@@ -7,7 +7,7 @@ Freebuff Sites Worker with D1 storage, with no accounts, no external assets and 
 **CAMPAIGN** (60 hand-tuned levels with new hazards, six scripted gauntlets with bosses at
 L40/L50/L60 and level-locked cosmetics) and **DUEL A FRIEND** (1v1 WITH A FRIEND — a no-backend link challenge where one
 run each is played on the same seeded field). A full **SETTINGS** screen (sound/volume, ball
-speed, controls, screen shake, reduce motion, haptics, reset progress) and **16 ACHIEVEMENTS**
+speed, music, controls, screen shake, reduce motion, haptics, reset progress) and **16 ACHIEVEMENTS**
 live behind the menu, pause card and game-over card.
 
 ## Play
@@ -16,7 +16,7 @@ live behind the menu, pause card and game-over card.
   ◀ / ▶ pads in the bottom corners. The orb follows your finger exactly and holds its place the
   moment you let go — there is no drift and no momentum. SETTINGS lets you pick **DRAG**,
   **PADS** (pads always shown, field drag off) or **KEYS** (keyboard only), swap the pads to the
-  left-hand side and set the ball's move speed to 60%–140% of the 900 units/s default.
+  left-hand side and set the ball's move speed to 50%–150% of the 900 units/s default.
 - **Keyboard:** ← → or A / D to steer (Caps Lock and Shift are fine), Esc / P to pause,
   Enter / Space to start or restart. Keyboard steering always works in every control mode.
 - Score rises while you survive. Gold **stars** add +250 points. Gold **shield** tokens give
@@ -119,9 +119,12 @@ the fill and the percent) plus a `NEXT: LEVEL N` chip or `ALL LEVELS CLEAR` at 6
   spawn interval `s(L) = max(0.46, 1.10 x 0.968^(L - 1))`, target
   `T(L) = 30 + L` seconds, multiplier `m(L) = 1 + 0.05(L - 1)`. Samples: L1 320/1.100, L10
   455/0.821, L18 625/0.633, L20 675/0.593, L25 820/0.504, L30 1000/0.460.
-  L31-60 continue the same formulas with interval fixed at 0.460: L31 1040, L40 1475, L50 2185,
-  L60 3235. Pressure `P = v / s` rises 3.56-4.29% per level (average ~4.0%) from 2,174 at L30 to
-  7,033 at L60 (3.23x L30 pressure).
+  L31-60 keep interval fixed at 0.460 and use a smooth capped curve
+  `v(L) = min(1400, round5(1000 + 400 x (1 - (1 - (L - 30)/30)^4)))`:
+  L31 1050, L35 1190, L40 1320, L45 1375, L50 1395, L55 1400, L60 1400. Pressure
+  `P = v / s` rises from 2,174 at L30 to 3,043 at L60 (1.40x L30 pressure). Reaction distance
+  850 gives 0.85 s at L30, 0.64 s at L40, 0.61 s at L50 and 0.61 s at L60; the 1,400 cap floors
+  base hazards at ~0.607 s, and a 1.35x Speed Zone stays at ~0.45 s (never below 0.42 s).
 - Stars: time `T(L) = 30 + L`, gold stars in a perfect run `gold(L) = floor(T/4)`, gold value
   `goldValue(L) = round(250 x m(L))`, perfect run `P(L) = 100 x T + gold(L) x goldValue(L)`.
   The 3-star goal is `round(P(L) x share(L))`, where share rises linearly from 0.80 at L1 to
@@ -137,7 +140,7 @@ the fill and the percent) plus a `NEXT: LEVEL N` chip or `ALL LEVELS CLEAR` at 6
   LS, SP, CO, CG, ST, HM, DG, DR, DS, FN, MF, SZ, CC in that order (one focus intro and solo
   window where the engine supports it); L47-60 use the full 19-code pool. No BL or GW.
 - L40 GATEKEEPER, L50 WARDEN and L60 OVERLORD are boss gauntlets with 20/22/24 s windows,
-  4/5/5 s calm, 1200/1320/1450 script speed, `BOSS INCOMING` 3 s before start, `BOSS: NAME`
+  4/5/5 s calm, 1200/1320/1400 script speed, `BOSS INCOMING` 3 s before start, `BOSS: NAME`
   banner, `BOSS n/3` HUD tag and longer warnings (laser 2.0-2.4 s, mirror 2.0-2.2 s, speed
   zone 2.0 s).
 - The full 60-row table (names, target, speed, spawn, multiplier, allowed pool, twists, tips,
@@ -149,7 +152,7 @@ the fill and the percent) plus a `NEXT: LEVEL N` chip or `ALL LEVELS CLEAR` at 6
 | --- | --- | --- | --- |
 | MG | Moving gap | L3 | Full-width wall, gap 280 / 265 / 250 / 240 by level band, centre starts 500 +-150 and moves 180 u/s bouncing inside the field margins. |
 | BN | Bouncing hazard | L5 | Falls at 1.0v to y=560, pauses 0.10 s, rises to y=420 in 0.35 s, pauses 0.05 s, falls again at 1.15v. x is fixed and shown from spawn; max 2. |
-| LS | Laser sweep | L7 | Beam 100 wide, sweeps at 380 u/s (2.89 s crossing), 1.1 s amber dashed warn column with countdown bar and direction arrow. Max 1. |
+| LS | Laser sweep | L7 | Beam 100 wide, sweeps at 380 u/s from the edge to the middle only (1.32 s default), leaving the opposite half field (500 wide) clear; 1.1 s amber dashed warn column with countdown bar and direction arrow. Max 1. |
 | SP | Splitting hazard | L9 | Block 200 wide at 0.9v; at y=400 splits over 0.45 s into two 70-wide children at centre +-110, leaving a 150 gap; children fall at 1.0v. |
 | GT | Gauntlet | L10, 20, 30, 40, 50, 60 | Scripted 3-wave rush (see below); no random spawns, no tokens. |
 | CG | Collapsing gap | L12 | Wall with a fixed gap 240-300 and a closing gap 260-280; from y=150 the closing gap shrinks to 0 over 1.2 s. |
@@ -162,12 +165,11 @@ Fairness rules apply on every level: at most 7 hazards, gaps >= 230 (double gaps
 reachable safe-lane movement between spawns, at least 0.60 s visible warnings, one new mechanic
 per intro level alone for its solo window first, and no unavoidable wall.
 
-**Documented deviation from the spec:** the spec's laser is a 100-wide beam sweeping 380 u/s
-across the full field (2.89 s). A full-width sweep is mathematically undodgeable in a 1D lane
-game, so the implemented beam stops 160 units short of the far wall (sweep centre ends at x=790
-for a left-to-right sweep and x=210 for right-to-left), leaving a 160-unit safe lane on the far
-side. Width 100, the 1.0 s warning, 380 u/s sweep speed and the scripted gauntlet sweep timings
-are unchanged.
+**Laser rule:** a laser never crosses the full field. Its leading edge stops at the middle
+(x=500): the centre stops at x=450 for a left-to-right sweep and x=550 for right-to-left. It
+covers at most half the lane (width 100) and always leaves the opposite half (500 units wide)
+clear. The same shared `MechSystem` laser logic is used in levels, boss gauntlets, duels and
+quick match. Width 100, the 380 u/s sweep speed and scripted gauntlet timings are unchanged.
 
 ### Gauntlets
 
@@ -190,7 +192,7 @@ tracker and a `GAUNTLET n/3` tag, and a `GAUNTLET` banner opens the rush. Spawne
 - **L50 BOSS WARDEN** (22 s window, 5 s calm, speed 1320, 11 entries, clear margin 2.2 s): MG
   300@360, LS left (warn 2.2 s) + SG, PR@500, MF 300@280/720 preview 2.0 s flip 0.8 s, SZ x=700
   (warn 2.0 s, 4 s) + SG, SP@300, DG 300@300/700, CG fixed 300@640 + closing 280@340, PR@500.
-- **L60 BOSS OVERLORD** (24 s window, 5 s calm, speed 1450, 13 entries, clear margin 2.4 s): MG
+- **L60 BOSS OVERLORD** (24 s window, 5 s calm, speed 1400, 13 entries, clear margin 2.4 s): MG
   320@360, LS right (warn 2.4 s) + SG, DG 300@280/720, MF 300@280/720 preview 2.2 s, SZ x=300
   (warn 2.0 s, 4 s) + SG, PR@640, CG fixed 300@340 + closing 280@660, LS left (warn 2.4 s) + SG,
   SP@500, PR@500.
@@ -255,11 +257,15 @@ the card it came from (the close X and BACK both work; Esc closes it). Every con
 target of at least 44 x 44 px, is keyboard reachable, saves in the safe save layer and applies
 live. The card has a scrolling body so it never overflows the page at 768 x 1024 or 1024 x 768.
 
-- **Sound:** ON/OFF toggle plus a volume slider 0–100 (shown as a number). The existing sound
-  preference stays in `neonDodge.save.sound`; the old `neondodge.sound.v1` key is still migrated
-  once and removed. Master gain is `0.5 x volume / 100`.
-- **Ball speed:** slider 60%–140% (step 1, default 100%, shown as `100%` and stored as
-  `ballSpeed`). It scales key/pad steering speed only (900 x percent/100 units/s, 540–1260);
+- **Sound effects:** ON/OFF toggle plus a volume slider 0–100 (shown as a number). The existing
+  sound preference stays in `neonDodge.save.sound`; the old `neondodge.sound.v1` key is still
+  migrated once and removed. Master gain is `0.5 x volume / 100`.
+- **Music:** separate ON/OFF toggle saved as `music` (default ON) with its own timestamp. It
+  does not follow the sound effects switch. Synthesised WebAudio only (no audio files): a soft
+  low-pass pad loop, warmer in the menu and lighter in runs, starts after the first tap, loops
+  without clicks, sits quietly under sound effects, and pauses when the tab is hidden.
+- **Ball speed:** slider 50%–150% (step 1, default 100%, shown as `100%` and stored as
+  `ballSpeed`). It scales key/pad steering speed only (900 x percent/100 units/s, 450–1350);
   drag steering still follows the finger. It never touches hazard speed, spawn interval or the
 difficulty curve. Applied live, including after a reload.
 - **Controls:** **DRAG** (default: drag anywhere; touch pads still auto-show on touch devices),
@@ -386,10 +392,10 @@ reduced motion), and its shield is a violet ring at r=31 with a dark violet halo
 One token at a time: the first at 12 s, then one every 20 to 26 s. Tokens fall at 180 units/s
 with a drawn radius of 24 and a glow radius of 50.4 (`24 x 2.1`). They are collected when the
 distance from the orb centre is at most 74 units (`24 + 50.4`, rounded), so the orb edge collects
-as soon as it touches the token glow. They are never hazards. Weights: Slow-Mo 17%, Ghost 12%,
-Magnet 22%, Double Points 27%, Freeze 9%, Aegis 6%, Bomb 7% (100% total). Timed powers share a
-slot; Bomb and Aegis are instant. A new token of the same slot replaces the effect and
-refreshes its timer (it never adds time). Both new powers work in Campaign and Infinite.
+as soon as it touches the token glow. They are never hazards. Weights: Slow-Mo 19%, Ghost 14%,
+Magnet 24%, Double Points 30%, Aegis 6%, Bomb 7% (100% total). Timed powers share a slot; Bomb
+and Aegis are instant. A new token of the same slot replaces the effect and refreshes its timer
+(it never adds time). All powers work in Campaign and Infinite.
 
 | Token | Colour | Effect |
 | --- | --- | --- |
@@ -397,11 +403,10 @@ refreshes its timer (it never adds time). Both new powers work in Campaign and I
 | Ghost | violet `#B26BFF` | no hazard can hit for 4 s; the orb is 50% transparent; the shield does not smash |
 | Magnet | lime arc `#9CFF3A` | stars within 220 units fly to the orb at 260 units/s for 6 s |
 | Double Points | orange `x2` `#FF8A00` | all points x2 for 8 s |
-| Freeze | ice white `#DFF7FF`, snowflake | hazards and lasers stop in place for 2.5 s; a static frost veil tints the field; HUD FREEZE pill |
 | Aegis | mint `#2DE2A6`, shield-plus | instant: adds a second shield charge; one shield starts now and the extra charge starts a fresh full shield when it ends; shield pill shows `+1` |
 | Bomb | white core, `#FF2E88` ring | instant: clears every hazard, 10 points each, max 100 |
 
-Ghost, Slow-Mo and Freeze cannot overlap: after one ends, the others cannot start for 2 s (a
+Ghost and Slow-Mo cannot overlap: after one ends, the other cannot start for 2 s (a
 token of the other kind stays on the field during that lock). Bomb and Aegis are instant and
 never take a slot. Aegis sets the active shield to a full timer and stores one extra charge.
 The first time each effect appears a short hint names it; the seen list is stored under
@@ -469,7 +474,7 @@ read-merge-write so two open tabs never overwrite each other:
 
 | Key | What it holds |
 | --- | --- |
-| `neonDodge.save` | The save object: `{ v: 1, best, sparks, sparksAt, owned, skin, skinAt, theme, themeAt, daily, sound, soundAt, volume, volumeAt, ballSpeed, ballSpeedAt, controls, controlsAt, leftHanded, leftHandedAt, shake, shakeAt, reduceMotion, reduceMotionAt, haptics, hapticsAt, updatedAt }` |
+| `neonDodge.save` | The save object: `{ v: 1, best, sparks, sparksAt, owned, skin, skinAt, theme, themeAt, daily, sound, soundAt, music, musicAt, volume, volumeAt, ballSpeed, ballSpeedAt, controls, controlsAt, leftHanded, leftHandedAt, shake, shakeAt, reduceMotion, reduceMotionAt, haptics, hapticsAt, updatedAt }` |
 | `neonDodge.campaign` | Campaign save: `{ version, levels: { "1": { cleared, stars, best } }, unlockedCosmetics, achievements: { [id]: { at, date } }, daily }`, merged read-merge-write (merged clears, per-level max stars/best, union of cosmetics, earliest achievement unlock, campaign daily dates) |
 | `neonDodge.best` | Plain number mirror of the best score (same value as `save.best`) |
 | `neonDodge.hintShown` | First-run drag hint shown |
@@ -484,7 +489,7 @@ Old keys are read once for migration and then removed: `neondodge.best.v1` (the 
 `neonDodge.best` exist, the higher score wins and only `neonDodge.best` is written.
 
 - **Merge rules:** every write reads storage first, then merges the highest `best`, the union of
-  `owned` skins, the newest `sparks` balance, `skin`, `theme`, `sound` and every settings field
+  `owned` skins, the newest `sparks` balance, `skin`, `theme`, `sound`, `music` and every settings field
   (`volume`, `ballSpeed`, `controls`, `leftHanded`, `shake`, `reduceMotion`, `haptics`) by their
   own timestamps, plus the union of recent `daily` dates. `reduceMotion` is `null` when it follows
   the system and `true`/`false` for an explicit choice, merged by `reduceMotionAt`. An operation (earning, buying, selecting) is applied on top of
@@ -519,7 +524,7 @@ changes. Every item has a Reduce Motion version and safety caps.
   1600+2000 Hz tick. No freeze, no flash.
 - **Shield hit:** ring 28 → 84u over 320 ms, 10 blue shards (under 400 ms), local blue glow 0.18
   (150 ms up, 200 ms down), 40 ms freeze, 4u shake over 140 ms, glass clang + thud.
-- **Power-up pickups:** slow, ghost, magnet, double, freeze, aegis and bomb each have a ring 12 → 56u, 8 sparks in
+- **Power-up pickups:** slow, ghost, magnet, double, aegis and bomb each have a ring 12 → 56u, 8 sparks in
   the pickup colour, a 30 ms freeze and their own short sound, plus a visible icon cue (Reduce Motion keeps the icon and static ring, with no sparks or freeze).
 - **Bomb smash:** ring 24 → 220u over 400 ms, 24 orange/gold sparks, whole-screen glow 0.18
   (150 ms up, 200 ms down, rate-limited to 3 per second), 60 ms freeze, 6u shake over 160 ms and

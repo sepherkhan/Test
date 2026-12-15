@@ -50,11 +50,11 @@ export interface Obstacle {
 
 export type PickupKind = 'shield' | 'bonus';
 
-/** The seven power-up tokens. */
-export type PowerKind = 'slow' | 'ghost' | 'magnet' | 'double' | 'freeze' | 'aegis' | 'bomb';
+/** The six power-up tokens. */
+export type PowerKind = 'slow' | 'ghost' | 'magnet' | 'double' | 'aegis' | 'bomb';
 
 /** Timed power slots. Bomb and Aegis are instant and never take a slot. */
-export type PowerSlot = 'slow' | 'ghost' | 'magnet' | 'double' | 'freeze';
+export type PowerSlot = 'slow' | 'ghost' | 'magnet' | 'double';
 
 export interface PowerToken {
   id: number;
@@ -163,7 +163,7 @@ export interface ControlState {
   dragTargetX: number | null;
   /** True when the orb must jump straight to dragTargetX (grab, fast move, big jump). */
   snap: boolean;
-  /** Ball move-speed multiplier from the settings slider (0.6..1.4). Input feel only. */
+  /** Ball move-speed multiplier from the settings slider (0.5..1.5). Input feel only. */
   speedScale?: number;
 }
 

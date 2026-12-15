@@ -116,12 +116,14 @@ test('M1 save shape loads with every field after pass A and seeds the backup', (
   globalThis.window = { localStorage: storage };
   const store = new saveMod.SaveStore();
   const campaign = new campaignMod.CampaignStore();
-  assert.deepEqual(store.current, m1);
+  // Old M1 saves had no music switch: it loads with the default ON.
+  const m1WithMusic = { ...m1, music: true, musicAt: 0 };
+  assert.deepEqual(store.current, m1WithMusic);
   assert.equal(store.storageIssue, 'none');
   assert.equal(store.recovered, false);
   assert.deepEqual(campaign.current, { ...m1Campaign, achievements: { first_light: { at: m1Campaign.achievements.first_light.at, date: '2026-12-13', claim: 'oldtab-1' } } });
   // The backup slot now holds the same fields.
-  assert.deepEqual(JSON.parse(storage.getItem('neonDodge.save.backup')), m1);
+  assert.deepEqual(JSON.parse(storage.getItem('neonDodge.save.backup')), m1WithMusic);
   assert.deepEqual(JSON.parse(storage.getItem('neonDodge.campaign.backup')), campaign.current);
   // No quarantine key on a clean load.
   assert.equal(storage.getItem('neonDodge.save.unreadable'), null);
@@ -146,7 +148,7 @@ test('a corrupted main save keeps its raw text and loads from the backup (both s
   assert.equal(storage.getItem('neonDodge.campaign.unreadable'), badCampaign, 'raw corrupt campaign is kept');
   assert.equal(store.recovered, true);
   assert.equal(store.storageIssue, 'recovered');
-  assert.deepEqual(store.current, good);
+  assert.deepEqual(store.current, { ...good, music: true, musicAt: 0 });
   assert.equal(campaign.recovered, true);
   assert.deepEqual(campaign.current.levels, goodCampaign.levels);
   assert.deepEqual(campaign.current.unlockedCosmetics, goodCampaign.unlockedCosmetics);

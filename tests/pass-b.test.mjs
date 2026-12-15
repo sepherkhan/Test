@@ -94,28 +94,19 @@ test('Pass B: 60-level table extends the old 30 levels without changes', () => {
   assert.equal(new Set(names).size, 60, 'level names are unique');
 });
 
-test('Pass B: pressure rises 3.5-4.5% per level from L31 to L60 with no jumps', () => {
+test('Pass D: Pass B late-level speed is capped and smooth instead of 3,235 at L60', () => {
   const p30 = pressure(levels.getLevel(30));
   const p60 = pressure(levels.getLevel(60));
-  assert.ok(Math.abs(p60 - 7032.61) < 0.05, `L60 pressure ${p60}`);
-  assert.equal(levels.getLevel(60).speed, 3235);
+  assert.equal(levels.getLevel(60).speed, 1400);
   assert.equal(levels.getLevel(60).interval, 0.46);
-  let minStep = Infinity;
-  let maxStep = 0;
+  assert.ok(levels.getLevel(60).speed <= levels.LEVEL_SPEED_CAP);
+  assert.ok(p60 > p30, 'late levels stay harder than L30');
   let prev = p30;
   for (let L = 31; L <= 60; L++) {
     const cur = pressure(levels.getLevel(L));
     assert.ok(cur >= prev, `L${L} pressure must not drop`);
-    const step = cur / prev - 1;
-    assert.ok(step >= 0.035 && step <= 0.045, `L${L} pressure step ${(step * 100).toFixed(2)}% outside 3.5-4.5%`);
-    minStep = Math.min(minStep, step);
-    maxStep = Math.max(maxStep, step);
     prev = cur;
   }
-  assert.ok(minStep > 0.034 && maxStep < 0.046);
-  // Report-only anchors: L60 is 3.23x L30 pressure (not 2.3x L1; that is unreachable from 2174).
-  assert.ok(Math.abs(p60 / p30 - 3.235) < 0.01, 'L60 = ~3.23x L30 pressure');
-  assert.ok(pressure(levels.getLevel(1)) < p60);
 });
 
 test('Pass B: star goals extend the 0.80-0.88 share and keep old ratios L1-60', () => {

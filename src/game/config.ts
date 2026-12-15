@@ -126,7 +126,6 @@ export const POWER = {
   magnetSpeed: 260,
   doubleDuration: 8,
   doubleMultiplier: 2,
-  freezeDuration: 2.5,
   /** Extra shield charges granted by one Aegis token (one active + one extra = 2). */
   aegisCharges: 1,
   bombPoints: 10,
@@ -135,7 +134,8 @@ export const POWER = {
   lockSeconds: 2,
   /** Seconds left when a pill starts to blink. */
   warnSeconds: 1.5,
-  weights: { slow: 17, ghost: 12, magnet: 22, double: 27, freeze: 9, aegis: 6, bomb: 7 },
+  // Six kinds only; the removed ice power's 9 points are spread into the rest.
+  weights: { slow: 19, ghost: 14, magnet: 24, double: 30, aegis: 6, bomb: 7 },
 } as const;
 
 export const TUNING = {

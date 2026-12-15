@@ -38,6 +38,7 @@ function seedSave(): SaveState {
     theme: 'magenta',
     daily: ['2026-12-13', '2026-12-14'],
     sound: false,
+    music: false,
     volume: 70,
     ballSpeed: 125,
     controls: 'keys',
@@ -105,6 +106,7 @@ describe('backup code', () => {
     expect(restored.skin).toBe('ember');
     expect(restored.theme).toBe('magenta');
     expect(restored.sound).toBe(false);
+    expect(restored.music).toBe(false);
     expect(restored.volume).toBe(70);
     expect(restored.ballSpeed).toBe(125);
     expect(restored.controls).toBe('keys');

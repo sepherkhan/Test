@@ -182,7 +182,7 @@ export function stepDuel(state: DuelSimState, input: DuelInput): DuelSimState {
   } else if (input.axis !== 0) {
     const speedScale =
       typeof input.speedScale === 'number' && Number.isFinite(input.speedScale)
-        ? clamp(input.speedScale, 0.6, 1.4)
+        ? clamp(input.speedScale, 0.5, 1.5)
         : 1;
     p.x += clamp(input.axis, -1, 1) * PLAYER.padSpeed * speedScale * dt;
   }

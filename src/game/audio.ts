@@ -1,7 +1,9 @@
 /**
- * Procedural synth for all game sounds (Web Audio API, no audio files).
+ * Procedural synth for all game sounds and background music (Web Audio API, no audio files).
  * The AudioContext is created lazily inside a user gesture so iOS Safari allows playback.
  */
+
+import { MUSIC, musicBar, type MusicMode, type MusicNote } from './music';
 
 export type SoundName =
   | 'click'
@@ -30,7 +32,6 @@ export type SoundName =
   | 'power-ghost'
   | 'power-magnet'
   | 'power-double'
-  | 'power-freeze'
   | 'power-aegis'
   | 'power-bomb'
   | 'clear'
@@ -74,6 +75,15 @@ export interface AudioDebugStats {
   cancelledSequences: number;
   lastCue: string;
   recent: string[];
+  music: {
+    enabled: boolean;
+    paused: boolean;
+    mode: MusicMode;
+    playing: boolean;
+    barsScheduled: number;
+    voices: number;
+    busLevel: number;
+  };
 }
 
 export class AudioEngine {
@@ -85,6 +95,19 @@ export class AudioEngine {
   private volume = 1;
   private broken = false;
   private activeSources = new Set<AudioScheduledSourceNode>();
+  // Background music state: separate from the SFX switch and volume.
+  private musicEnabled = true;
+  private musicPaused = false;
+  private musicMode: MusicMode = 'menu';
+  private musicGain: GainNode | null = null;
+  private musicFilter: BiquadFilterNode | null = null;
+  private musicTimer: number | null = null;
+  private musicNextAt = 0;
+  private musicBarIndex = 0;
+  private musicBarsScheduled = 0;
+  private musicVoices = new Set<OscillatorNode>();
+  private readonly musicAbort = new AbortController();
+  private visibilityBound = false;
   private recentCues: { name: string; at: number }[] = [];
   private stats = {
     played: 0,
@@ -98,9 +121,57 @@ export class AudioEngine {
     return this.enabled ? MASTER_VOLUME * this.volume : 0;
   }
 
+  private targetMusicGain(): number {
+    return this.musicEnabled && !this.musicPaused ? MUSIC.busLevel : 0.0001;
+  }
+
+  /** Sound effects switch. It does not change the separate music switch. */
   setEnabled(enabled: boolean): void {
     this.enabled = enabled;
     this.applyGain();
+  }
+
+  /** Background music switch. Starts at once only if audio was already unlocked. */
+  setMusicEnabled(enabled: boolean): void {
+    const next = Boolean(enabled);
+    if (this.musicEnabled === next) return;
+    this.musicEnabled = next;
+    if (next && this.ctx && !this.musicPaused) this.beginMusic();
+    else if (!next) this.haltMusic();
+  }
+
+  isMusicEnabled(): boolean {
+    return this.musicEnabled;
+  }
+
+  /** Pause music when the tab is hidden; resume smoothly when it returns. */
+  setMusicPaused(paused: boolean): void {
+    const next = Boolean(paused);
+    if (this.musicPaused === next) return;
+    this.musicPaused = next;
+    if (next) {
+      this.haltMusic();
+    } else if (this.ctx && this.musicEnabled) {
+      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
+      this.beginMusic();
+    }
+  }
+
+  isMusicPaused(): boolean {
+    return this.musicPaused;
+  }
+
+  /** Menu uses warm pads; runs use a lighter, airier bed. */
+  setMusicMode(mode: MusicMode): void {
+    if (mode !== 'menu' && mode !== 'run') return;
+    if (this.musicMode === mode) return;
+    this.musicMode = mode;
+    this.musicBarIndex = 0;
+    if (this.ctx && this.musicTimer !== null && this.musicEnabled && !this.musicPaused) {
+      this.musicNextAt = Math.min(this.musicNextAt || Infinity, this.ctx.currentTime + 0.08);
+      if (!Number.isFinite(this.musicNextAt)) this.musicNextAt = this.ctx.currentTime + 0.08;
+      this.scheduleMusic();
+    }
   }
 
   /** Set the player volume 0..100 (percent). Applied live and persisted by the save layer. */
@@ -148,10 +219,35 @@ export class AudioEngine {
         this.limiter.release.value = 0.1;
         this.master.connect(this.limiter);
         this.limiter.connect(this.ctx.destination);
+        // Quiet music bus: low-pass filter then a small gain, both below the SFX.
+        try {
+          const musicGain = this.ctx.createGain();
+          musicGain.gain.value = 0.0001;
+          const musicFilter = this.ctx.createBiquadFilter();
+          musicFilter.type = 'lowpass';
+          musicFilter.frequency.value = MUSIC.filterHz;
+          musicFilter.Q.value = 0.4;
+          musicFilter.connect(musicGain);
+          musicGain.connect(this.limiter);
+          this.musicGain = musicGain;
+          this.musicFilter = musicFilter;
+        } catch {
+          this.musicGain = null;
+          this.musicFilter = null;
+        }
       }
       if (this.ctx.state === 'suspended') {
         void this.ctx.resume().catch(() => undefined);
       }
+      if (!this.visibilityBound && typeof document !== 'undefined') {
+        this.visibilityBound = true;
+        document.addEventListener(
+          'visibilitychange',
+          () => this.setMusicPaused(document.hidden),
+          { signal: this.musicAbort.signal },
+        );
+      }
+      if (this.musicEnabled && !this.musicPaused) this.beginMusic();
     } catch {
       this.broken = true;
       this.ctx = null;
@@ -188,6 +284,15 @@ export class AudioEngine {
       minRetriggerMs: MIN_RETRIGGER_MS,
       ...this.stats,
       recent: this.recentCues.map((r) => r.name),
+      music: {
+        enabled: this.musicEnabled,
+        paused: this.musicPaused,
+        mode: this.musicMode,
+        playing: this.musicTimer !== null,
+        barsScheduled: this.musicBarsScheduled,
+        voices: this.musicVoices.size,
+        busLevel: MUSIC.busLevel,
+      },
     };
   }
 
@@ -197,7 +302,23 @@ export class AudioEngine {
     this.stats = { played: 0, blockedRetrigger: 0, blockedRate: 0, cancelledSequences: 0, lastCue: '' };
   }
 
-  /** Stop scheduled and sounding voices (used when a celebration is interrupted). */
+  /** Stop the music scheduler, its voices and the visibility listener. */
+  destroy(): void {
+    this.musicAbort.abort();
+    this.visibilityBound = false;
+    this.stopMusicTimer();
+    for (const osc of this.musicVoices) {
+      try {
+        osc.stop();
+      } catch {
+        /* Already stopped. */
+      }
+    }
+    this.musicVoices.clear();
+    this.stopAll();
+  }
+
+  /** Stop scheduled and sounding SFX voices (used when a celebration is interrupted). */
   stopAll(): void {
     this.stats.cancelledSequences++;
     for (const src of this.activeSources) {
@@ -343,11 +464,6 @@ export class AudioEngine {
           this.tone({ f: 660, type: 'triangle', d: 0.1, v: 0.09 });
           this.tone({ f: 1320, type: 'triangle', d: 0.12, v: 0.08, delay: 0.08 });
           break;
-        case 'power-freeze':
-          // Icy descending shimmer.
-          this.tone({ f: 1760, f2: 1320, type: 'sine', d: 0.14, v: 0.06 });
-          this.tone({ f: 2640, type: 'triangle', d: 0.2, v: 0.035, delay: 0.05 });
-          break;
         case 'power-aegis':
           // Rising two-note shield chord.
           this.tone({ f: 523, f2: 659, type: 'triangle', d: 0.14, v: 0.08 });
@@ -387,6 +503,101 @@ export class AudioEngine {
     const safe = Math.max(1, Math.min(12, Math.floor(step)));
     const f = 880 * Math.pow(1.06, safe - 1);
     this.tone({ f, type: 'triangle', d: 0.09, v: 0.06 });
+  }
+
+  // ------------------------------------------------------------------------
+  // Background music (soft synth, look-ahead scheduler, click-free loop)
+  // ------------------------------------------------------------------------
+
+  private applyMusicGain(): void {
+    if (this.ctx && this.musicGain) {
+      try {
+        this.musicGain.gain.setTargetAtTime(this.targetMusicGain(), this.ctx.currentTime, 0.08);
+      } catch {
+        /* Ignore. */
+      }
+    }
+  }
+
+  private stopMusicTimer(): void {
+    if (this.musicTimer !== null) {
+      window.clearInterval(this.musicTimer);
+      this.musicTimer = null;
+    }
+  }
+
+  private haltMusic(): void {
+    this.stopMusicTimer();
+    this.applyMusicGain();
+    const ctx = this.ctx;
+    if (!ctx) return;
+    for (const osc of this.musicVoices) {
+      try {
+        osc.stop(ctx.currentTime + 0.35);
+      } catch {
+        /* Already stopped. */
+      }
+    }
+    this.musicVoices.clear();
+    this.musicNextAt = 0;
+  }
+
+  private beginMusic(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicGain || !this.musicFilter || this.broken) return;
+    if (!this.musicEnabled || this.musicPaused) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    this.applyMusicGain();
+    if (this.musicTimer !== null) return;
+    this.musicNextAt = ctx.currentTime + 0.08;
+    this.musicBarIndex = 0;
+    this.scheduleMusic();
+    this.musicTimer = window.setInterval(() => this.scheduleMusic(), MUSIC.schedulerMs);
+  }
+
+  private scheduleMusic(): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.musicGain || !this.musicFilter || this.broken) return;
+    if (!this.musicEnabled || this.musicPaused) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (!(this.musicNextAt > 0) || this.musicNextAt < ctx.currentTime - 0.25) {
+      this.musicNextAt = ctx.currentTime + 0.08;
+    }
+    while (this.musicNextAt < ctx.currentTime + MUSIC.lookaheadSeconds) {
+      const bar = musicBar(this.musicMode, this.musicBarIndex++);
+      for (const note of bar.notes) this.scheduleMusicNote(note, this.musicNextAt);
+      this.musicNextAt += bar.duration;
+      this.musicBarsScheduled++;
+    }
+    this.applyMusicGain();
+  }
+
+  private scheduleMusicNote(note: MusicNote, barStart: number): void {
+    const ctx = this.ctx;
+    const filter = this.musicFilter;
+    if (!ctx || !filter) return;
+    try {
+      const t0 = barStart + note.at;
+      const end = t0 + note.dur;
+      const attack = Math.min(note.attack, note.dur * 0.4);
+      const releaseStart = Math.max(t0 + attack + 0.02, end - note.release);
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = note.type;
+      osc.frequency.setValueAtTime(Math.max(20, note.freq), t0);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, note.gain), t0 + attack);
+      gain.gain.setValueAtTime(Math.max(0.0002, note.gain), releaseStart);
+      gain.gain.exponentialRampToValueAtTime(0.0001, end);
+      osc.connect(gain);
+      gain.connect(filter);
+      this.musicVoices.add(osc);
+      osc.addEventListener('ended', () => this.musicVoices.delete(osc));
+      osc.start(t0);
+      osc.stop(end + 0.05);
+    } catch {
+      /* Music must never break the game or effects. */
+    }
   }
 
   private tone(opts: ToneOptions): void {

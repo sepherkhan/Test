@@ -869,11 +869,6 @@ svg {
   border-color: rgba(255, 138, 0, 0.45);
 }
 
-.power-pill--freeze {
-  color: #dff7ff;
-  border-color: rgba(223, 247, 255, 0.55);
-}
-
 /* Gentle 2 Hz blink in the last 1.5 s. */
 .power-pill.is-warn {
   animation: power-warn 0.5s ease-in-out infinite;
@@ -7059,10 +7054,6 @@ svg {
 
 .power-pop[data-kind='double'] {
   color: #a8ff60;
-}
-
-.power-pop[data-kind='freeze'] {
-  color: #dff7ff;
 }
 
 .power-pop[data-kind='aegis'] {

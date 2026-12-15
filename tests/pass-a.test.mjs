@@ -119,12 +119,13 @@ test('power-up pickup radius is at least 40% larger and covers the glow', () => 
   assert.ok(POWER.reach >= 38 * 1.4, `reach ${POWER.reach} must be at least 1.4x old 38`);
 });
 
-test('two new power-ups are weighted into the pool and tuned', () => {
+test('power-up weights sum to 100 with AEGIS kept and FREEZE removed', () => {
   const { POWER } = config;
   const weights = POWER.weights;
   assert.equal(Object.values(weights).reduce((a, b) => a + b, 0), 100);
-  assert.ok(weights.freeze > 0 && weights.aegis > 0);
-  assert.equal(POWER.freezeDuration, 2.5);
+  assert.ok(weights.aegis > 0);
   assert.equal(POWER.aegisCharges, 1);
-  assert.equal(Object.keys(weights).length, 7);
+  assert.equal(Object.keys(weights).length, 6);
+  assert.equal('freeze' in weights, false);
+  assert.equal('freezeDuration' in POWER, false);
 });

@@ -529,6 +529,7 @@ export class Game {
     this.settingsUI = new SettingsUI({
       onBack: () => this.closeSettings(),
       onSound: (on) => this.changeSound(on),
+      onMusic: (on) => this.changeMusic(on),
       onVolume: (value) => this.changeVolume(value),
       onBallSpeed: (value) => this.changeBallSpeed(value),
       onControls: (mode) => this.changeControls(mode),
@@ -614,6 +615,7 @@ export class Game {
     this.achievementTimers.clear();
     this.observer?.disconnect();
     this.input.destroy();
+    this.audio.destroy();
     this.ui.destroy();
     this.shop.destroy();
     this.lootUI.close();
@@ -674,6 +676,7 @@ export class Game {
     document.addEventListener(
       'visibilitychange',
       () => {
+        this.audio.setMusicPaused(document.hidden);
         if (document.hidden) {
           if (this.screen === 'duel-run') this.pauseDuel(true);
           else this.pause(true);
@@ -755,6 +758,7 @@ export class Game {
   private applySettings(): void {
     const state = this.save.current;
     this.audio.setVolume(state.volume);
+    this.audio.setMusicEnabled(state.music);
     this.input.setSpeedScale(state.ballSpeed / 100);
     this.input.setControlsMode(state.controls);
     this.app.dataset.controls = state.controls;
@@ -778,6 +782,7 @@ export class Game {
     const state = this.save.current;
     return {
       sound: state.sound,
+      music: state.music,
       volume: state.volume,
       ballSpeed: state.ballSpeed,
       controls: state.controls,
@@ -805,6 +810,13 @@ export class Game {
     this.save.setSound(on);
     this.applySave(this.save.current);
     this.audio.play('click');
+  }
+
+  private changeMusic(on: boolean): void {
+    this.save.setMusic(on);
+    this.applySave(this.save.current);
+    if (on) this.audio.unlock();
+    if (this.soundOn) this.audio.play('click');
   }
 
   private changeVolume(value: number): void {
@@ -1347,6 +1359,13 @@ export class Game {
 
   private readonly frame = (now: number): void => {
     if (this.destroyed) return;
+    const inRun =
+      this.screen === 'playing' ||
+      this.screen === 'paused' ||
+      this.screen === 'duel-run' ||
+      this.screen === 'duel-paused' ||
+      this.screen === 'quick';
+    this.audio.setMusicMode(inRun ? 'run' : 'menu');
     this.raf = requestAnimationFrame(this.frame);
     if (this.lastNow === 0) this.lastNow = now;
     const rawDt = Math.max(0, (now - this.lastNow) / 1000);
@@ -1692,7 +1711,7 @@ export class Game {
     this.ui.setEdgeGlow(0);
     this.campaignBest = this.campaignStore.current.levels[String(def.id)]?.best ?? 0;
     this.ui.setHudBest(this.campaignBest);
-    this.ui.setPowers({ slow: 0, ghost: 0, magnet: 0, double: 0, freeze: 0 });
+    this.ui.setPowers({ slow: 0, ghost: 0, magnet: 0, double: 0 });
     this.ui.setCampaignHud(true, def);
     this.ui.updateCampaignHud(0, def.target, def.gauntlet ? 0 : null);
     this.ui.hideBanner();
@@ -2099,7 +2118,6 @@ export class Game {
             | 'power-ghost'
             | 'power-magnet'
             | 'power-double'
-            | 'power-freeze'
             | 'power-aegis',
         );
         if (event.kind === 'aegis') this.shieldUsedThisRun = true;

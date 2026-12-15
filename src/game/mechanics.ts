@@ -16,8 +16,8 @@ export const MECH = {
   wallH: 44,
   spawnY: -46,
   bouncer: { w: 64, h: 48, bottom: 560, top: 420, pause1: 0.1, riseTime: 0.35, pause2: 0.05, firstScale: 1.0, secondScale: 1.15 },
-  // The sweep stops short of the far wall, leaving a 160-unit safe lane ("Safe lane >= 160 from beam").
-  laser: { width: 100, speed: 380, crossing: 2.89, warn: 1.1, cooldown: 4.0, safeLane: 160 },
+  // The sweep stops at the middle: the leading edge reaches x = fieldW / 2 and the opposite half stays safe.
+  laser: { width: 100, speed: 380, crossing: 1.32, warn: 1.1, cooldown: 4.0, maxCoverage: 0.5 },
   splitter: { w: 200, h: 44, firstScale: 0.9, splitY: 400, splitTime: 0.45, childW: 70, childOffset: 110, childScale: 1.0, gap: 150 },
   homing: { w: 52, h: 52, firstScale: 0.55, steer: 125, lag: 0.35, lockY: 520, lockScale: 0.8 },
   fan: { hubMin: 470, hubMax: 530, y: 600, armW: 40, armLen: 320, speed: Math.PI / 2, active: 3.2, warn: 1.2, safe: 360, clearAfter: 0.8 },
@@ -25,6 +25,21 @@ export const MECH = {
   zone: { width: 180, warn: 1.5, active: 4.0, factor: 1.35, outside: 500 },
   gauntletTag: 'gauntlet',
 } as const;
+
+/** Laser geometry helpers. A laser never covers more than half the field. */
+export function laserStartX(side: 'left' | 'right', fieldW = FIELD, width = MECH.laser.width): number {
+  return side === 'left' ? -width / 2 : fieldW + width / 2;
+}
+
+/** Stop centre so the leading edge reaches the middle of the field. */
+export function laserStopX(side: 'left' | 'right', fieldW = FIELD, width = MECH.laser.width): number {
+  return side === 'left' ? fieldW / 2 - width / 2 : fieldW / 2 + width / 2;
+}
+
+/** Open half-field width that stays clear of the beam for the whole sweep. */
+export function laserSafeWidth(fieldW = FIELD, width = MECH.laser.width): number {
+  return width <= fieldW / 2 ? fieldW / 2 : 0;
+}
 
 export type WallKind = 'WG' | 'DG' | 'DR' | 'ST' | 'MG' | 'CG' | 'MF';
 
@@ -489,8 +504,8 @@ export class MechSystem {
     opts: { warn?: number; sweep?: number; speed?: number; gauntlet?: boolean } = {},
   ): Laser {
     const warnDur = opts.warn ?? MECH.laser.warn;
-    // Default sweep: 380 u/s across 1100 units = 2.89 s. Scripts pass their exact sweep duration.
-    const sweepDur = opts.sweep ?? (opts.speed ? (this.fieldW + MECH.laser.width) / opts.speed : MECH.laser.crossing);
+    // Default sweep: from the edge to the middle (fieldW / 2 units). Scripts pass their exact sweep duration.
+    const sweepDur = opts.sweep ?? (opts.speed ? this.fieldW / 2 / opts.speed : MECH.laser.crossing);
     const l: Laser = {
       id: this.nextId++,
       kind: 'LS',
@@ -715,14 +730,11 @@ export class MechSystem {
           l.state = 'sweep';
           l.t = 0;
         }
-        l.x = l.side === 'left' ? -MECH.laser.width / 2 : this.fieldW + MECH.laser.width / 2;
+        l.x = laserStartX(l.side, this.fieldW);
       } else {
         const k = clamp(l.t / l.sweepDur, 0, 1);
-        const from = l.side === 'left' ? -MECH.laser.width / 2 : this.fieldW + MECH.laser.width / 2;
-        const to =
-          l.side === 'left'
-            ? this.fieldW - MECH.laser.safeLane - MECH.laser.width / 2
-            : MECH.laser.safeLane + MECH.laser.width / 2;
+        const from = laserStartX(l.side, this.fieldW);
+        const to = laserStopX(l.side, this.fieldW);
         l.x = lerp(from, to, k);
         if (k >= 1) {
           this.lasers.splice(i, 1);
