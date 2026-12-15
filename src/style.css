@@ -4594,11 +4594,199 @@ svg {
 .settings-actions {
   margin-top: 0;
   flex: 0 0 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--s2);
 }
 
 .settings-actions .btn {
-  width: 100%;
+  flex: 1 1 auto;
+  width: auto;
   min-height: 56px !important;
+}
+
+/* Hidden version entry and DEV panel (7 taps on the version number). */
+.settings-version {
+  flex: 0 0 auto;
+  align-self: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: rgba(147, 163, 200, 0.68);
+  font: inherit;
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+
+.settings-version:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.dev-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  border-color: rgba(178, 107, 255, 0.42);
+  background: rgba(20, 10, 42, 0.62);
+}
+
+.dev-panel[hidden],
+.dev-export[hidden] {
+  display: none;
+}
+
+.dev-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.dev-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  padding-top: var(--s2);
+  border-top: 1px solid rgba(125, 211, 252, 0.16);
+}
+
+.dev-label {
+  display: block;
+  font-size: var(--fs-meta);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #f2f7ff;
+  text-align: left;
+}
+
+.dev-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: var(--s1);
+  width: 100%;
+}
+
+.dev-input,
+.dev-textarea {
+  flex: 1 1 150px;
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: rgba(4, 8, 24, 0.88);
+  color: #f2f7ff;
+  font: inherit;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+
+.dev-textarea {
+  flex: 1 1 100%;
+  min-height: 84px;
+  resize: vertical;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  line-height: 1.4;
+  word-break: break-all;
+}
+
+.dev-input:focus-visible,
+.dev-textarea:focus-visible {
+  outline: 2px solid #9befff;
+  outline-offset: 2px;
+}
+
+.dev-btn {
+  min-height: 44px !important;
+  flex: 0 0 auto;
+  padding: 0 16px;
+  white-space: nowrap;
+}
+
+.dev-export {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  width: 100%;
+}
+
+.dev-msg {
+  margin: 0;
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.dev-msg:empty {
+  display: none;
+}
+
+.dev-msg[data-state='ok'] {
+  color: #7dffb2;
+}
+
+.dev-msg[data-state='error'] {
+  color: #ff9aa8;
+}
+
+.dev-msg[data-state='warn'] {
+  color: #ffd37a;
+}
+
+.dev-code-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+}
+
+.dev-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  border: 1px solid rgba(125, 211, 252, 0.14);
+  background: rgba(10, 16, 42, 0.6);
+}
+
+.dev-code--empty {
+  font-size: var(--fs-meta);
+  color: var(--muted);
+}
+
+.dev-code__code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+  font-weight: 800;
+  color: #9befff;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.dev-code__desc {
+  font-size: var(--fs-meta);
+  line-height: var(--lh-meta);
+  color: var(--muted);
+  text-align: left;
 }
 
 /* Achievements card. */
@@ -6487,6 +6675,11 @@ svg {
   .settings-body > .settings-group:nth-child(5) {
     grid-column: 2;
     grid-row: 3;
+  }
+
+  .settings-body > .dev-panel {
+    grid-column: 1 / -1;
+    grid-row: auto;
   }
 
   .ach-item {

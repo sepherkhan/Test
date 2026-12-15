@@ -632,6 +632,17 @@ export class SaveStore {
   }
 
   /**
+   * Take storage as the source of truth without merging with memory. Used after the DEV
+   * panel resets progress or restores a backup, where old memory values must not come back.
+   */
+  reloadFromStorage(): boolean {
+    const stored = this.readStored();
+    const changed = !sameSave(stored, this.state);
+    this.state = stored;
+    return changed;
+  }
+
+  /**
    * Commit a finished run: best, sparks, the daily bonus and its breakdown.
    * Compared against the merged best from storage, so a stale tab never takes
    * a false record bonus.

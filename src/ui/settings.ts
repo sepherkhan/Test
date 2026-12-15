@@ -1,8 +1,12 @@
 /**
  * Settings screen: sound + volume, ball speed, controls + handedness, screen shake,
- * reduce motion, haptics and the two-step reset-progress flow.
+ * reduce motion, haptics, the two-step reset-progress flow and the hidden DEV panel
+ * (cheat codes, backup export and import) opened by tapping the version number 7 times.
  */
 
+import { version as APP_VERSION } from '../../package.json';
+import { encodeSaveCode, importSaveCode } from '../backupCode';
+import { applyCheatCode, CHEAT_CODES } from '../cheats';
 import type { ControlsMode, ShakeMode } from '../game/save';
 
 export interface SettingsView {
@@ -32,6 +36,13 @@ export interface SettingsHandlers {
   onHaptics: (on: boolean) => void;
   /** Two-step reset: false = keep bought cosmetics, true = full reset. */
   onReset: (full: boolean) => void;
+  /** A DEV cheat or a backup import changed saved data in storage; refresh live state. */
+  onDataChanged: () => void;
+}
+
+interface CheatListEntry {
+  code: string;
+  description: string;
 }
 
 const CONTROL_HINTS: Record<ControlsMode, string> = {
@@ -39,6 +50,64 @@ const CONTROL_HINTS: Record<ControlsMode, string> = {
   pads: 'Use the two on-screen pads. Field dragging is off; keyboard always works.',
   keys: 'Keyboard only (arrows or A / D). Touch pads and field dragging are off.',
 };
+
+/** Taps on the version number needed to reveal the DEV panel. */
+const DEV_TAPS = 7;
+
+type DevMessageState = '' | 'ok' | 'error' | 'warn';
+
+function patternText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  if (value instanceof RegExp) return value.source.replace(/^\^/, '').replace(/\$$/, '');
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+  return '';
+}
+
+/**
+ * Read CHEAT_CODES without assuming one exact shape: an array of entries, an array of
+ * strings or a map of code -> description. Each entry may name its code/pattern field
+ * code, example, pattern, match, trigger, input, value, label, name or id.
+ */
+function collectCheatCodes(raw: unknown): CheatListEntry[] {
+  const source: unknown[] = [];
+  if (Array.isArray(raw)) {
+    source.push(...raw);
+  } else if (raw && typeof raw === 'object') {
+    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+      if (typeof value === 'string') source.push({ code: key, description: value });
+      else if (value && typeof value === 'object') {
+        const rec = value as Record<string, unknown>;
+        source.push({ ...rec, id: rec.id ?? key });
+      }
+    }
+  }
+
+  const out: CheatListEntry[] = [];
+  const seen = new Set<string>();
+  for (const item of source) {
+    if (typeof item === 'string') {
+      const code = item.trim();
+      const key = code.toLowerCase();
+      if (code && !seen.has(key)) {
+        seen.add(key);
+        out.push({ code, description: '' });
+      }
+      continue;
+    }
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const codeRaw =
+      rec.code ?? rec.example ?? rec.pattern ?? rec.match ?? rec.trigger ?? rec.input ?? rec.value ?? rec.label ?? rec.name ?? rec.id;
+    const descRaw = rec.description ?? rec.desc ?? rec.text ?? rec.hint ?? rec.effect ?? rec.blurb ?? rec.note ?? rec.label ?? rec.name ?? '';
+    const code = patternText(codeRaw).trim();
+    const description = typeof descRaw === 'string' ? descRaw.trim() : patternText(descRaw).trim();
+    const key = code.toLowerCase();
+    if (!code || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ code, description });
+  }
+  return out;
+}
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -72,6 +141,25 @@ export class SettingsUI {
   private readonly btnResetCancel: HTMLButtonElement;
   private readonly status: HTMLElement;
   private readonly btnClose: HTMLButtonElement;
+
+  // Hidden DEV panel.
+  private readonly btnVersion: HTMLButtonElement;
+  private readonly devPanel: HTMLElement;
+  private readonly btnDevClose: HTMLButtonElement;
+  private readonly devCheatInput: HTMLInputElement;
+  private readonly btnDevApply: HTMLButtonElement;
+  private readonly devCheatMsg: HTMLElement;
+  private readonly devCodeList: HTMLElement;
+  private readonly btnDevExport: HTMLButtonElement;
+  private readonly devExportWrap: HTMLElement;
+  private readonly devExportCode: HTMLTextAreaElement;
+  private readonly btnDevCopy: HTMLButtonElement;
+  private readonly devCopyMsg: HTMLElement;
+  private readonly devImportInput: HTMLTextAreaElement;
+  private readonly btnDevImport: HTMLButtonElement;
+  private readonly devImportMsg: HTMLElement;
+  private versionTaps = 0;
+
   /** Confirm-input guard: time the confirm opened and the latest pointerdown before it. */
   private resetOpenedAt = 0;
   private lastPointerDownAt = 0;
@@ -109,6 +197,26 @@ export class SettingsUI {
     this.btnResetCancel = byId<HTMLButtonElement>('btn-reset-cancel');
     this.status = byId('settings-status');
     this.btnClose = byId<HTMLButtonElement>('btn-settings-close');
+
+    this.btnVersion = byId<HTMLButtonElement>('btn-settings-version');
+    this.devPanel = byId('dev-panel');
+    this.btnDevClose = byId<HTMLButtonElement>('btn-dev-close');
+    this.devCheatInput = byId<HTMLInputElement>('dev-cheat-input');
+    this.btnDevApply = byId<HTMLButtonElement>('btn-dev-apply');
+    this.devCheatMsg = byId('dev-cheat-msg');
+    this.devCodeList = byId('dev-code-list');
+    this.btnDevExport = byId<HTMLButtonElement>('btn-dev-export');
+    this.devExportWrap = byId('dev-export-wrap');
+    this.devExportCode = byId<HTMLTextAreaElement>('dev-export-code');
+    this.btnDevCopy = byId<HTMLButtonElement>('btn-dev-copy');
+    this.devCopyMsg = byId('dev-copy-msg');
+    this.devImportInput = byId<HTMLTextAreaElement>('dev-import-input');
+    this.btnDevImport = byId<HTMLButtonElement>('btn-dev-import');
+    this.devImportMsg = byId('dev-import-msg');
+
+    this.btnVersion.textContent = `v${APP_VERSION}`;
+    this.btnVersion.setAttribute('aria-label', `Version ${APP_VERSION}`);
+    this.renderCodeList();
     this.bind();
   }
 
@@ -169,6 +277,72 @@ export class SettingsUI {
       { signal },
     );
     this.inputHaptics.addEventListener('change', () => this.handlers.onHaptics(this.inputHaptics.checked), { signal });
+
+    // Hidden entry: 7 taps on the version number open the DEV panel.
+    this.btnVersion.addEventListener('click', () => this.tapVersion(), { signal });
+    this.btnDevClose.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        this.closeDev();
+      },
+      { signal },
+    );
+
+    // Cheat code.
+    this.devCheatInput.addEventListener(
+      'input',
+      () => this.setDevMessage(this.devCheatMsg, '', ''),
+      { signal },
+    );
+    this.devCheatInput.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        this.applyCheat();
+      },
+      { signal },
+    );
+    this.btnDevApply.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        this.applyCheat();
+      },
+      { signal },
+    );
+
+    // Backup export, copy and import.
+    this.btnDevExport.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        this.exportCode();
+      },
+      { signal },
+    );
+    this.btnDevCopy.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        void this.copyExportCode();
+      },
+      { signal },
+    );
+    this.devImportInput.addEventListener(
+      'input',
+      () => this.setDevMessage(this.devImportMsg, '', ''),
+      { signal },
+    );
+    this.btnDevImport.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        this.importCode();
+      },
+      { signal },
+    );
 
     // Remember when the latest pointer press started so a click whose pointerdown predates the
     // confirm opening can never activate a reset choice.
@@ -245,10 +419,11 @@ export class SettingsUI {
     this.abort.abort();
   }
 
-  /** Fresh open: hide any previous confirm/status and show current values. */
+  /** Fresh open: hide any previous confirm/status/DEV panel and show current values. */
   open(view: SettingsView): void {
     this.closeResetConfirm();
     this.status.textContent = '';
+    this.resetDev();
     this.setView(view);
   }
 
@@ -281,6 +456,169 @@ export class SettingsUI {
         ? 'Small vibrations on hits.'
         : 'Vibrations are off.'
       : 'Not supported on this device.';
+  }
+
+  // ------------------------------------------------------------------------
+  // Hidden DEV panel
+  // ------------------------------------------------------------------------
+
+  private tapVersion(): void {
+    if (!this.devPanel.hidden) return;
+    this.versionTaps += 1;
+    if (this.versionTaps < DEV_TAPS) return;
+    this.versionTaps = 0;
+    this.devPanel.hidden = false;
+    this.devCheatInput.value = '';
+    this.setDevMessage(this.devCheatMsg, '', '');
+    this.devPanel.scrollIntoView({ block: 'nearest' });
+  }
+
+  private closeDev(): void {
+    this.devPanel.hidden = true;
+    this.versionTaps = 0;
+  }
+
+  /** Fresh settings open: both the DEV panel and its fields start clean. */
+  private resetDev(): void {
+    this.closeDev();
+    this.devCheatInput.value = '';
+    this.devImportInput.value = '';
+    this.devExportCode.value = '';
+    this.devExportWrap.hidden = true;
+    this.setDevMessage(this.devCheatMsg, '', '');
+    this.setDevMessage(this.devCopyMsg, '', '');
+    this.setDevMessage(this.devImportMsg, '', '');
+  }
+
+  private setDevMessage(el: HTMLElement, text: string, state: DevMessageState): void {
+    el.textContent = text;
+    if (state) el.dataset.state = state;
+    else delete el.dataset.state;
+  }
+
+  /** Show the available cheat codes from CHEAT_CODES so the owner can remember them. */
+  private renderCodeList(): void {
+    const entries = collectCheatCodes(CHEAT_CODES);
+    this.devCodeList.textContent = '';
+    if (entries.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'dev-code dev-code--empty';
+      li.textContent = 'No codes available.';
+      this.devCodeList.appendChild(li);
+      return;
+    }
+    for (const entry of entries) {
+      const li = document.createElement('li');
+      li.className = 'dev-code';
+      const code = document.createElement('code');
+      code.className = 'dev-code__code';
+      code.textContent = entry.code;
+      li.appendChild(code);
+      if (entry.description) {
+        const desc = document.createElement('span');
+        desc.className = 'dev-code__desc';
+        desc.textContent = entry.description;
+        li.appendChild(desc);
+      }
+      this.devCodeList.appendChild(li);
+    }
+  }
+
+  private applyCheat(): void {
+    const raw = this.devCheatInput.value;
+    let result: { ok: boolean; message: string };
+    try {
+      result = applyCheatCode(raw);
+    } catch {
+      result = { ok: false, message: 'Cheat code failed. Try again.' };
+    }
+    const ok = Boolean(result && result.ok);
+    const message = String(result?.message ?? '').trim() || (ok ? 'Cheat applied.' : 'Code not recognized.');
+    this.setDevMessage(this.devCheatMsg, message, ok ? 'ok' : 'error');
+    if (ok) {
+      this.devCheatInput.value = '';
+      this.handlers.onDataChanged();
+    }
+  }
+
+  private exportCode(): void {
+    let code = '';
+    try {
+      code = encodeSaveCode();
+    } catch {
+      code = '';
+    }
+    if (!code) {
+      this.devExportWrap.hidden = true;
+      this.setDevMessage(this.devCopyMsg, 'Could not create a backup code.', 'error');
+      return;
+    }
+    this.devExportCode.value = code;
+    this.devExportWrap.hidden = false;
+    this.setDevMessage(this.devCopyMsg, 'Backup code ready. Copy it and keep it safe.', 'ok');
+    this.devExportWrap.scrollIntoView({ block: 'nearest' });
+  }
+
+  private async copyExportCode(): Promise<void> {
+    const code = this.devExportCode.value;
+    if (!code) {
+      this.setDevMessage(this.devCopyMsg, 'Export a backup code first.', 'error');
+      return;
+    }
+    let copied = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(code);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied) {
+      // Clipboard API missing or blocked: copy through the selection fallback.
+      try {
+        this.devExportCode.focus();
+        this.devExportCode.select();
+        this.devExportCode.setSelectionRange(0, code.length);
+        copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+      } catch {
+        copied = false;
+      }
+    }
+    if (copied) {
+      this.setDevMessage(this.devCopyMsg, 'Code copied to clipboard.', 'ok');
+    } else {
+      // Last resort: select the code so the owner can copy it by hand.
+      try {
+        this.devExportCode.focus();
+        this.devExportCode.select();
+        this.devExportCode.setSelectionRange(0, code.length);
+      } catch {
+        /* Selection is best effort only. */
+      }
+      this.setDevMessage(
+        this.devCopyMsg,
+        'Clipboard unavailable. The code is selected — copy it manually.',
+        'warn',
+      );
+    }
+  }
+
+  private importCode(): void {
+    const raw = this.devImportInput.value;
+    let result: { ok: boolean; message: string };
+    try {
+      result = importSaveCode(raw);
+    } catch {
+      result = { ok: false, message: 'Import failed. Check the code and try again.' };
+    }
+    const ok = Boolean(result && result.ok);
+    const message = String(result?.message ?? '').trim() || (ok ? 'Save imported.' : 'Import failed.');
+    this.setDevMessage(this.devImportMsg, message, ok ? 'ok' : 'error');
+    if (ok) {
+      this.devImportInput.value = '';
+      this.handlers.onDataChanged();
+    }
   }
 
   /** Ignore the new confirm buttons for 350 ms and any click pressed before it opened. */

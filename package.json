@@ -9,10 +9,14 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --test tests/*.test.mjs"
+    "test:unit": "node --test tests/*.test.mjs",
+    "test:vitest": "vitest run",
+    "test": "npm run test:unit && npm run test:vitest"
   },
   "devDependencies": {
+    "happy-dom": "^21.0.4",
     "typescript": "^5.6.3",
-    "vite": "^7.0.0"
+    "vite": "^7.0.0",
+    "vitest": "^5.1.2"
   }
 }

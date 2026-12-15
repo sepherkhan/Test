@@ -683,9 +683,79 @@
                 <p id="settings-status" class="settings-status" role="status" aria-live="polite"></p>
               </div>
             </section>
+
+            <!-- DEV panel: hidden until the version number is tapped 7 times. -->
+            <section id="dev-panel" class="settings-group dev-panel" aria-label="DEV panel" hidden>
+              <div class="dev-head">
+                <div class="settings-row__label">
+                  <b>DEV PANEL</b>
+                  <small>Cheat codes, backup and restore.</small>
+                </div>
+                <button id="btn-dev-close" class="btn btn--ghost btn--sm dev-btn" type="button">HIDE</button>
+              </div>
+
+              <div class="dev-block" aria-label="Cheat code">
+                <label class="dev-label" for="dev-cheat-input"><b>CHEAT CODE</b></label>
+                <div class="dev-row">
+                  <input
+                    id="dev-cheat-input"
+                    class="dev-input"
+                    type="text"
+                    maxlength="120"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    autocorrect="off"
+                    spellcheck="false"
+                    placeholder="Enter code"
+                    aria-label="Cheat code"
+                  />
+                  <button id="btn-dev-apply" class="btn btn--primary btn--sm dev-btn" type="button">APPLY</button>
+                </div>
+                <p id="dev-cheat-msg" class="dev-msg" role="status" aria-live="polite"></p>
+                <ul id="dev-code-list" class="dev-code-list" aria-label="Available cheat codes"></ul>
+              </div>
+
+              <div class="dev-block" aria-label="Backup and restore">
+                <b class="dev-label">BACKUP CODE</b>
+                <p class="settings-hint">Export your save as a code. Paste a code to restore it.</p>
+                <button id="btn-dev-export" class="btn btn--ghost btn--sm dev-btn" type="button">EXPORT CODE</button>
+                <div id="dev-export-wrap" class="dev-export" hidden>
+                  <label class="dev-label" for="dev-export-code"><b>EXPORTED CODE</b></label>
+                  <textarea
+                    id="dev-export-code"
+                    class="dev-textarea"
+                    readonly
+                    rows="3"
+                    spellcheck="false"
+                    aria-label="Exported backup code"
+                  ></textarea>
+                  <div class="dev-row">
+                    <button id="btn-dev-copy" class="btn btn--primary btn--sm dev-btn" type="button">COPY CODE</button>
+                  </div>
+                  <p id="dev-copy-msg" class="dev-msg" role="status" aria-live="polite"></p>
+                </div>
+                <label class="dev-label" for="dev-import-input"><b>IMPORT CODE</b></label>
+                <textarea
+                  id="dev-import-input"
+                  class="dev-textarea"
+                  rows="3"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                  placeholder="Paste backup code here"
+                  aria-label="Backup code to import"
+                ></textarea>
+                <div class="dev-row">
+                  <button id="btn-dev-import" class="btn btn--ghost btn--sm dev-btn" type="button">IMPORT CODE</button>
+                </div>
+                <p id="dev-import-msg" class="dev-msg" role="status" aria-live="polite"></p>
+              </div>
+            </section>
           </div>
           <div class="card__actions settings-actions">
             <button id="btn-settings-back" class="btn btn--ghost btn--lg" type="button">BACK</button>
+            <button id="btn-settings-version" class="settings-version" type="button" aria-label="Version">v1.0.0</button>
           </div>
         </div>
       </section>
