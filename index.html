@@ -206,6 +206,12 @@
               <span class="mode-card__line">30 levels. New hazards as you go.</span>
               <small id="menu-campaign-sub" class="mode-card__sub">LEVEL 1 · FIRST LIGHT</small>
             </button>
+            <button id="btn-duel" class="mode-card mode-card--duel" type="button">
+              <span class="mode-card__eyebrow">MODE 03</span>
+              <b class="mode-card__title">DUEL A FRIEND</b>
+              <span class="mode-card__line">Same field. Send a link.</span>
+              <small class="mode-card__sub">1v1 · one run each</small>
+            </button>
           </div>
 
           <div class="menu-bottom" style="--i: 6">
@@ -229,6 +235,121 @@
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 3.4v2.2m0 13v2.2M3.4 12h2.2m13 0h2.2M5.9 5.9l1.6 1.6m9 9 1.6 1.6m0-12.2-1.6 1.6m-9 9-1.6 1.6" /></svg>
               <span>SETTINGS</span>
             </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 1v1 WITH A FRIEND (link challenge) -->
+      <section id="screen-duel" class="screen screen--duel" aria-label="Duel a friend">
+        <div id="duel-hud" class="duel-hud">
+          <div class="duel-hud__main">
+            <span id="duel-hud-tag" class="duel-hud__tag">SETTING THE SCORE</span>
+            <div id="duel-hud-scoreline" class="duel-hud__scoreline" hidden>
+              <span id="duel-hud-you" class="duel-hud__you">YOU 0.00 s</span>
+              <span id="duel-hud-target" class="duel-hud__target">TARGET 0.00 s</span>
+              <span id="duel-hud-max" class="duel-hud__max" hidden>Max reached</span>
+            </div>
+            <div id="duel-hud-bar" class="duel-hud__bar" hidden><i id="duel-hud-fill"></i></div>
+          </div>
+          <div class="duel-hud__actions">
+            <button id="btn-duel-menu" class="icon-btn duel-hud__btn" type="button" aria-label="Back to menu">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
+            </button>
+            <button id="btn-duel-pause" class="icon-btn duel-hud__btn duel-pause" type="button" aria-label="Pause run">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4" /><rect x="13.5" y="5" width="4" height="14" rx="1.4" /></svg>
+            </button>
+          </div>
+        </div>
+
+        <div id="duel-playfield" class="duel-playfield" aria-label="Duel playfield">
+          <div id="duel-panel-start" class="duel-panel duel-panel--start">
+            <p class="eyebrow">1v1 WITH A FRIEND</p>
+            <h2 class="duel-heading">DUEL A FRIEND</h2>
+            <p class="duel-body">One run each, same field. Set a score. Send the link. They try to beat it.</p>
+          </div>
+          <div id="duel-panel-challenge" class="duel-panel duel-panel--challenge" hidden>
+            <p class="eyebrow">LINK CHALLENGE</p>
+            <h2 class="duel-heading">CHALLENGE</h2>
+            <p id="duel-challenge-line" class="duel-body">A friend scored 0.00 s.</p>
+            <p class="duel-body">Beat it on the same field.</p>
+            <div id="duel-challenge-target" class="duel-target-big">0.00 s</div>
+          </div>
+          <div id="duel-panel-setter" class="duel-panel duel-panel--setter" hidden>
+            <p class="eyebrow">SCORE SET</p>
+            <h2 id="duel-setter-title" class="duel-heading duel-heading--score">Your score — 0.00 s</h2>
+            <p id="duel-setter-sub" class="duel-body">Send this to a friend. They get the same field.</p>
+            <div id="duel-code-box" class="duel-code-box">
+              <div class="duel-code-row"><span class="duel-code-label">CODE</span><b id="duel-code" class="duel-code-value">ASo_ixA</b></div>
+              <div class="duel-code-row"><span class="duel-code-label">LINK</span><code id="duel-link" class="duel-link"></code></div>
+            </div>
+            <p id="duel-short-msg" class="duel-short" hidden>Too short to send. Try again.</p>
+            <p id="duel-max-msg" class="duel-max-msg" hidden>Max reached</p>
+          </div>
+          <div id="duel-panel-win" class="duel-panel duel-panel--win" hidden>
+            <p class="eyebrow">DUEL RESULT</p>
+            <h2 class="duel-heading">You win!</h2>
+            <p id="duel-win-line" class="duel-body duel-result-line">0.00 s beats 0.00 s.</p>
+          </div>
+          <div id="duel-panel-loss" class="duel-panel duel-panel--loss" hidden>
+            <p class="eyebrow">DUEL RESULT</p>
+            <h2 class="duel-heading">Not this time.</h2>
+            <p id="duel-loss-line" class="duel-body duel-result-line">0.00 s vs 0.00 s.</p>
+          </div>
+          <div id="duel-panel-draw" class="duel-panel duel-panel--draw" hidden>
+            <p class="eyebrow">DUEL RESULT</p>
+            <h2 class="duel-heading">You matched it.</h2>
+            <p id="duel-draw-line" class="duel-body duel-result-line">0.00 s each.</p>
+          </div>
+          <div id="duel-panel-bad" class="duel-panel duel-panel--bad" hidden>
+            <p class="eyebrow">DUEL A FRIEND</p>
+            <h2 class="duel-heading">INVALID LINK</h2>
+            <p id="duel-bad-msg" class="duel-body">That code is not valid. Check the link.</p>
+          </div>
+          <div id="duel-beaten" class="duel-beaten" role="status" aria-live="polite">BEATEN — keep going</div>
+          <div id="duel-countdown" class="duel-countdown countdown" aria-hidden="true"></div>
+          <div id="duel-pause-card" class="duel-pause-card" hidden>
+            <h2 class="duel-heading">PAUSED</h2>
+            <p class="duel-body">Your run is safe.</p>
+            <div class="duel-pause-actions">
+              <button id="btn-duel-resume" class="btn btn--primary duel-btn" type="button">Resume</button>
+              <button id="btn-duel-giveup" class="btn btn--ghost duel-btn" type="button">Give up</button>
+            </div>
+          </div>
+          <p id="duel-copy-status" class="duel-copy-status" role="status" aria-live="polite"></p>
+        </div>
+
+        <div id="duel-actionbar" class="duel-actionbar" aria-label="Duel actions">
+          <div class="duel-actionbar__inner">
+            <form id="duel-code-form" class="duel-code-form" hidden novalidate>
+              <label class="duel-code-form__label" for="duel-code-input">Have a code?</label>
+              <input id="duel-code-input" class="duel-code-input" type="text" maxlength="96" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" placeholder="Paste code or link" aria-label="Duel code or link" />
+            </form>
+            <div id="duel-actions-start" class="duel-actions" hidden>
+              <button id="btn-duel-start" class="btn btn--primary duel-btn" type="button">Start my run</button>
+            </div>
+            <div id="duel-actions-setter" class="duel-actions" hidden>
+              <button id="btn-duel-copy-link" class="btn btn--primary duel-btn" type="button">Copy link</button>
+              <button id="btn-duel-share" class="btn btn--ghost duel-btn" type="button" hidden>Share…</button>
+              <button id="btn-duel-ipad" class="btn btn--ghost duel-btn" type="button">Let them try on this iPad</button>
+              <button id="btn-duel-short-retry" class="btn btn--primary duel-btn" type="button" hidden>Try again</button>
+              <button id="btn-duel-newfield" class="btn btn--ghost duel-btn duel-btn--small" type="button">New field</button>
+            </div>
+            <div id="duel-actions-challenge" class="duel-actions" hidden>
+              <button id="btn-duel-challenge-start" class="btn btn--primary duel-btn" type="button">Start run</button>
+              <button id="btn-duel-challenge-own" class="btn btn--ghost duel-btn" type="button">My own duel</button>
+            </div>
+            <div id="duel-actions-win" class="duel-actions" hidden>
+              <button id="btn-duel-sendback" class="btn btn--primary duel-btn" type="button">Send it back</button>
+              <button id="btn-duel-copy-result-win" class="btn btn--ghost duel-btn" type="button">Copy result</button>
+              <button id="btn-duel-play-solo" class="btn btn--ghost duel-btn" type="button">Play solo</button>
+            </div>
+            <div id="duel-actions-end" class="duel-actions" hidden>
+              <button id="btn-duel-retry" class="btn btn--primary duel-btn" type="button">Try again</button>
+              <button id="btn-duel-copy-result-end" class="btn btn--ghost duel-btn" type="button">Copy result</button>
+            </div>
+            <div id="duel-actions-bad" class="duel-actions" hidden>
+              <button id="btn-duel-bad-back" class="btn btn--primary duel-btn" type="button">Back</button>
+            </div>
           </div>
         </div>
       </section>

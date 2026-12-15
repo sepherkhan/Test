@@ -9,6 +9,7 @@ import { fanArms, MECH, splitterRects, wallSegments } from './mechanics';
 import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
 import { getTheme, type ThemeDef } from './themes';
 import type { GameEngine } from './engine';
+import type { DuelView } from './duelSim';
 import type { Obstacle, ObstacleKind, PickupKind, PlayerView, PowerKind } from './types';
 
 export type RenderMode = 'menu' | 'playing' | 'paused' | 'gameover';
@@ -241,6 +242,54 @@ export class Renderer {
     this.drawFloaters(ctx, engine);
     this.drawStarPops(ctx, engine);
     ctx.restore();
+  }
+
+  /**
+   * Duel rendering: a fixed 1000 x 1000 world letterboxed inside the playfield band.
+   * The same world size on every screen keeps both players on the same field.
+   */
+  renderDuel(dt: number, view: DuelView, band: { x: number; y: number; w: number; h: number }): void {
+    const ctx = this.ctx;
+    const canvas = this.canvas;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const W = 1000;
+    const H = WORLD_HEIGHT;
+    const scale = Math.max(0.0001, Math.min(band.w / W, band.h / H));
+    const fx = band.x + (band.w - W * scale) / 2;
+    const fy = band.y + (band.h - H * scale) / 2;
+
+    const prevWorldW = this.worldW;
+    this.worldW = W;
+    const targetSpeed = clamp(0.55 + view.time * 0.05, 0.55, 2.4);
+    this.speedNow += (targetSpeed - this.speedNow) * (1 - Math.exp(-3.2 * dt));
+    this.clock += dt;
+    this.gridPhase = (this.gridPhase + dt * this.speedNow * 0.36) % 10000;
+    this.updateStars(dt);
+
+    ctx.setTransform(this.dpr * scale, 0, 0, this.dpr * scale, this.dpr * fx, this.dpr * fy);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.clip();
+    this.drawBackground(ctx);
+    for (const o of view.hazards) {
+      const sprite = this.obstacleSprite(o, view.level);
+      const x = o.x - o.w / 2;
+      const y = o.y - o.h / 2;
+      ctx.drawImage(sprite, x - OBSTACLE_PAD, y - OBSTACLE_PAD, o.w + OBSTACLE_PAD * 2, o.h + OBSTACLE_PAD * 2);
+    }
+    if (view.player.alive) this.drawPlayer(ctx, view.player, this.clock, view.time, false);
+    ctx.restore();
+    this.worldW = prevWorldW;
+
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+    ctx.strokeStyle = 'rgba(125, 211, 252, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(fx + 0.5, fy + 0.5, W * scale - 1, H * scale - 1);
   }
 
   destroy(): void {

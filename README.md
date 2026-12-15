@@ -3,11 +3,12 @@
 A fast, polished neon arcade survival game for iPad, mobile and desktop. Dodge the red neon
 blocks, grab the gold power-ups, earn sparks, unlock orb skins and survive as long as you can.
 Built with Vite and TypeScript on a single HTML canvas — no backend, no accounts, no external
-assets, no real money. The menu has two modes: **INFINITE** (the endless arcade run) and
+assets, no real money. The menu has three modes: **INFINITE** (the endless arcade run),
 **CAMPAIGN** (30 hand-tuned levels with new hazards, three scripted gauntlets and level-locked
-cosmetics). A full **SETTINGS** screen (sound/volume, ball speed, controls, screen shake, reduce
-motion, haptics, reset progress) and **16 ACHIEVEMENTS** live behind the menu, pause card and
-game-over card.
+cosmetics) and **DUEL A FRIEND** (1v1 WITH A FRIEND — a no-backend link challenge where one
+run each is played on the same seeded field). A full **SETTINGS** screen (sound/volume, ball
+speed, controls, screen shake, reduce motion, haptics, reset progress) and **16 ACHIEVEMENTS**
+live behind the menu, pause card and game-over card.
 
 ## Play
 
@@ -539,6 +540,52 @@ Safety caps:
 Earlier calm juice is kept: score pulse, 500-point milestones, 25–45u near-miss bonus, 8-near-miss
 fever window at 2x, level-up ring/label, warm hazards, hue drift and capped edge glow.
 
+## 1v1 WITH A FRIEND (link challenge)
+
+**DUEL A FRIEND** on the modes menu (MODE 03) is a no-backend link challenge: one run each on
+the same field. Everything travels in the URL hash `#d/<code>` (never the query string), so a
+link works in a fresh browser context and keeps the code out of server logs. Duel runs never
+touch the save, best score, sparks, daily bonus, leaderboard, campaign or achievements.
+
+- **Setter flow:** Start my run -> countdown 3-2-1-GO at 0.8 s each with hazards frozen -> run ->
+  result `Your score — 42.35 s` with a code box. A run under 1.00 s gives no code:
+  `Too short to send. Try again.` Buttons: Copy link, Share… (only when `navigator.share`
+  exists), Let them try on this iPad (pass-and-play chaser run on the same code), New field
+  (new seed, the tapper plays first).
+- **Challenge flow:** opening a link or pasting a code/link into `Have a code?` shows
+  `CHALLENGE`, `A friend scored 42.35 s.`, `Beat it on the same field.` and the big target with
+  Start run / My own duel. The chaser HUD shows `YOU x.xx s`, `TARGET x.xx s` and a fill bar;
+  passing the target turns the target chip green and shows `BEATEN — keep going` for 1 s
+  without ending the run.
+- **Results:** win (`You win!` / `47.80 s beats 42.35 s.`: Send it back, Copy result, Play solo),
+  loss (`Not this time.` / `38.10 s vs 42.35 s.`: Try again, Copy result), draw
+  (`You matched it.` / `42.35 s each.`: Try again, Copy result). Send it back makes a new code
+  with the same seed, target = the winner's time, roles swap. Try again reuses the same code.
+- **Bad codes:** wrong length/characters/target show `That code is not valid. Check the link.`;
+  wrong version shows `This code is from another version of the game.` Both have Back.
+- **Fairness and simulation:** `src/game/duelSim.ts` is a pure 60 Hz fixed-step simulation
+  `stepDuel(state, input)` (one 1000 x 1000 world, orb at y=850). Hazards come from a seeded
+  mulberry32 generator that reads only the 16-bit seed and simulation time, never the orb, so
+  both players get the same field and hazard timeline. The render loop accumulates real time
+  into fixed steps (cap 15 steps/frame) and renders an interpolated view; the result does not
+  depend on display frame rate. Score is survival time in whole centiseconds (two decimals),
+  capped at 300.00 s (`Max reached`), and counts up over 0.5 s on the result screen. Solo
+  `GameEngine` is unchanged.
+- **Code:** 40 bits = 5 bytes = 7 base64url chars, no padding. Byte layout: version (8 bits,
+  currently 1), seed low, seed high, target low, target high; target is centiseconds 100..30000.
+  Example: v1 seed 16170 target 4235 -> `01 2A 3F 8B 10` -> `ASo_ixA`. Links are built from
+  `location.origin + location.pathname` (`...#d/<code>`) and stay <= 64 chars (falls back to the
+  bare `#d/<code>` hash if needed).
+- **Layout:** fixed bands with buttons off the playing field: portrait 768x1024 -> HUD 0-96,
+  playfield 96-928, action bar 928-1024; landscape 1024x768 -> HUD 0-64, playfield 64-704, action
+  bar 704-768. Pause is 48x48 top right in the HUD. The action bar is inert during a live run and
+  has a 0.4 s input lock after a run ends; every button is at least 44x44; the bottom safe-area
+  inset is applied to the action bar. The duel world stays fixed, so rotating or resizing pauses
+  the run and never moves the orb.
+- **Controls:** touch/drag in the playfield, arrows/A/D, P (or Esc) to pause. Pause overlay:
+  Resume / Give up. A second touch or palm never steers, and a second touch on Pause is ignored.
+  Backgrounding the tab also pauses a live duel.
+
 ## Reduce Motion and accessibility
 
 - Follows the system `prefers-reduced-motion` setting by default, with an explicit ON/OFF override
@@ -576,8 +623,11 @@ src/game/mechanics.ts   campaign mechanics: MG, BN, LS, SP, CG, HM, BL, GW, FN, 
 src/game/campaignSave.ts merge-safe campaign store (`neonDodge.campaign`)
 src/game/achievements.ts the 16 achievement definitions (ids, names, rules, sparks)
 src/game/engine.ts      simulation: movement, collisions, pickups, scoring, milestones, near misses, fever, campaign director, Ghost pass counter
-src/game/renderer.ts    canvas renderer: background, sprites, glow, effects, shake scale
-src/game/game.ts        state machine, animation loop, layout, persistence, settings, achievements, shop actions
+src/game/duelCode.ts    duel link codec (40-bit 7-char base64url, #d/<code> links, validation)
+src/game/duelSim.ts     pure 60 Hz fixed-step seeded duel simulation + offline debug helpers
+src/game/renderer.ts    canvas renderer: background, sprites, glow, effects, shake scale, duel view
+src/game/game.ts        state machine, animation loop, layout, persistence, settings, achievements, shop actions, duel wiring
+src/ui/duel.ts          duel screens, HUD, action bar, pause overlay, copy/share
 src/ui/ui.ts            DOM screens, HUD, counters, countdown, glows, confetti, achievement toasts
 src/ui/shop.ts          shop overlay: animated skin tiles, live preview, buy/equip, themes
 src/ui/settings.ts      settings screen controls + two-step reset
@@ -609,6 +659,15 @@ hooks: `debugState()` also includes `juice` (engine rings, sparks, glows, freeze
 star numbers, bomb events and last-cue logs), `juiceUi` (combo chip, power icon, sequence state,
 FX-layer counts and NEW BEST! chip) and `audio` (limiter/rate stats); plus `debugClearFx()`,
 `debugSetCombo(n)`, `debugPlaySound(name)`, `debugResetAudio()` and `debugCancelSequences()`.
+Duel hooks: `debugDuelEncode(seed, target)`, `debugDuelRaw(v, seed, target)`,
+`debugDuelDecode(text)`, `debugDuelLink(seed, target)`, `debugDuelSetSeed(seed|null)`,
+`debugDuelOpen(codeOrLink)`, `debugDuelStart(role, seed, targetCs?)`, `debugDuelSkipCountdown()`,
+`debugDuelStep(count, input?)` (steps the live simulation without real time),
+`debugDuelOffline(seed, input, maxSteps?, frameDt?)`, `debugDuelCap(seed)` and
+`debugDuelEndRun(overrideCentis?)`; `debugState().duel` exposes active, view, role, seed,
+targetCs, code, link, centis, time, mode, step, countdownRemainingMs, running,
+actionLockRemainingMs, lastCopied, shareCalls, outcome, maxReached, playerX/Y, hazards, field
+axes and the duel UI state.
 
 ## Performance guards
 

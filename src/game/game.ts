@@ -6,12 +6,34 @@
 
 import { AchievementsUI } from '../ui/achievements';
 import { BoardUI } from '../ui/board';
+import { DuelUI } from '../ui/duel';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
+import {
+  DUEL_TARGET_MAX,
+  DUEL_TARGET_MIN,
+  buildDuelLink,
+  decodeDuelCode,
+  duelSeconds,
+  encodeDuelCode,
+  encodeDuelRaw,
+} from './duelCode';
+import {
+  DUEL,
+  createDuelState,
+  duelSnapshot,
+  duelView,
+  simulateDuelCap,
+  simulateDuelOffline,
+  stepDuel,
+  type DuelInput,
+  type DuelRole,
+  type DuelSimState,
+} from './duelSim';
 import { GameEngine, type EngineJuiceSnapshot } from './engine';
 import { InputController } from './input';
 import {
@@ -177,6 +199,35 @@ export interface DebugState {
   juice: EngineJuiceSnapshot;
   juiceUi: Record<string, unknown>;
   audio: AudioDebugStats;
+  duel: {
+    active: boolean;
+    view: string;
+    role: DuelRole | null;
+    seed: number;
+    targetCs: number | null;
+    code: string | null;
+    link: string;
+    linkLength: number;
+    centis: number;
+    time: number;
+    mode: string;
+    step: number;
+    countdownRemainingMs: number;
+    running: boolean;
+    actionLockRemainingMs: number;
+    lastCopied: string;
+    shareCalls: number;
+    shareSupported: boolean;
+    outcome: string | null;
+    myCs: number;
+    lastTargetCs: number;
+    maxReached: boolean;
+    playerX: number;
+    playerY: number;
+    hazards: Array<{ id: number; kind: string; x: number; y: number; w: number; h: number; vx: number; vy: number }>;
+    field: { x: number; y: number; w: number; h: number; band: { x: number; y: number; w: number; h: number } };
+    ui: Record<string, unknown>;
+  };
 }
 
 export class Game {
@@ -190,6 +241,7 @@ export class Game {
   private readonly boardUI: BoardUI;
   private readonly settingsUI: SettingsUI;
   private readonly achievementsUI: AchievementsUI;
+  private readonly duelUI: DuelUI;
   private readonly input: InputController;
   private readonly audio = new AudioEngine();
   private readonly abort = new AbortController();
@@ -266,6 +318,38 @@ export class Game {
   private destroyed = false;
   private layoutQueued = false;
 
+  // 1v1 duel state (link challenge; never touches save, best, sparks, board or campaign).
+  private duelSim: DuelSimState | null = null;
+  private duelRole: DuelRole | null = null;
+  private duelSeed = 0;
+  private duelTargetCs: number | null = null;
+  private duelCode: string | null = null;
+  private duelLink = '';
+  private duelAccumulator = 0;
+  private duelCountdownLeftMs = 0;
+  private duelCountdownIndex = -1;
+  private duelGoLeft = 0;
+  private duelRunning = false;
+  private duelActionLockUntil = 0;
+  private duelLockTimer = 0;
+  private duelBeatenShown = false;
+  private duelBeatenUntil = 0;
+  private duelLastOutcome: 'setter' | 'win' | 'loss' | 'draw' | null = null;
+  private duelLastMyCs = 0;
+  private duelLastTargetCs = 0;
+  private duelLastCopied = '';
+  private duelNextSeed: number | null = null;
+  private duelShareCalls = 0;
+  private duelField = {
+    x: 0,
+    y: 0,
+    w: 1000,
+    h: 1000,
+    band: { x: 0, y: 0, w: 1000, h: 1000 },
+  };
+  private lastCssW = 0;
+  private lastCssH = 0;
+
   private readonly safeProbe: HTMLElement;
   private observer: ResizeObserver | null = null;
 
@@ -311,6 +395,7 @@ export class Game {
       onNameSave: (raw) => this.saveNameFromOver(raw),
       onNameSkip: () => this.skipName(),
       onCampaign: () => this.openCampaign(),
+      onDuel: () => this.onDuelMenu(),
       onLevels: () => this.levelButton(),
       onSettings: () => this.openSettings(),
       onAchievements: () => this.openAchievements(),
@@ -351,6 +436,28 @@ export class Game {
       onReset: (full) => this.resetProgress(full),
     });
     this.achievementsUI = new AchievementsUI(() => this.closeAchievements());
+    this.duelUI = new DuelUI({
+      onBack: () => this.duelToMenu(),
+      onStartMine: () => this.startDuelRun('setter', this.freshDuelSeed()),
+      onOpenCode: (text) => this.openDuelCode(text),
+      onCopyLink: () => this.copyDuelLink(),
+      onShare: () => this.shareDuel(),
+      onTryOnIpad: () => this.tryDuelOnIpad(),
+      onNewField: () => this.startDuelRun('setter', this.freshDuelSeed()),
+      onChallengeStart: () => this.startDuelChallenge(),
+      onMyOwnDuel: () => {
+        this.audio.play('click');
+        this.openDuelStart(true);
+      },
+      onSendBack: () => this.sendDuelBack(),
+      onCopyResult: () => this.copyDuelResult(),
+      onPlaySolo: () => this.playSoloFromDuel(),
+      onRetry: () => this.retryDuel(),
+      onBadBack: () => this.duelToMenu(),
+      onPause: () => this.pauseDuel(),
+      onResume: () => this.resumeDuel(),
+      onGiveUp: () => this.giveUpDuel(),
+    });
     this.username = normalizeUsername(readString(STORAGE_KEYS.username, '')) ?? '';
     this.boardUI.setUsername(this.username);
 
@@ -363,6 +470,7 @@ export class Game {
     this.screen = 'menu';
     this.ui.setState('menu');
     this.attachEvents();
+    this.handleDuelBootRoute();
   }
 
   // ------------------------------------------------------------------------
@@ -390,6 +498,8 @@ export class Game {
     this.boardUI.destroy();
     this.settingsUI.destroy();
     this.achievementsUI.destroy();
+    window.clearTimeout(this.duelLockTimer);
+    this.duelUI.destroy();
     this.renderer.destroy();
   }
 
@@ -397,7 +507,21 @@ export class Game {
     const { signal } = this.abort;
     const relayout = () => this.scheduleLayout();
     window.addEventListener('resize', relayout, { signal });
-    window.addEventListener('orientationchange', relayout, { signal });
+    window.addEventListener(
+      'orientationchange',
+      () => {
+        if (this.screen === 'duel-run') this.pauseDuel(true);
+        this.scheduleLayout();
+      },
+      { signal },
+    );
+    window.addEventListener(
+      'hashchange',
+      () => {
+        if (window.location.hash.startsWith('#d/')) this.routeDuelHash(window.location.hash);
+      },
+      { signal },
+    );
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', relayout, { signal });
     }
@@ -425,7 +549,8 @@ export class Game {
       'visibilitychange',
       () => {
         if (document.hidden) {
-          this.pause(true);
+          if (this.screen === 'duel-run') this.pauseDuel(true);
+          else this.pause(true);
         } else {
           this.lastNow = 0;
         }
@@ -823,14 +948,39 @@ export class Game {
     const cssW = Math.max(1, this.app.clientWidth);
     const cssH = Math.max(1, this.app.clientHeight);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const sizeChanged = this.lastCssW !== cssW || this.lastCssH !== cssH;
+    this.lastCssW = cssW;
+    this.lastCssH = cssH;
+    // Rotate or resize during a live duel pauses the run; the duel sim is never resized,
+    // so the orb does not move when the bands change.
+    if (sizeChanged && this.screen === 'duel-run') this.pauseDuel(true);
+
     this.renderer.resize(cssW, cssH, dpr);
     const worldW = this.renderer.worldW;
 
+    // Keep the solo/campaign field state current so leaving a duel never needs a resize.
+    if (this.fieldFixed) {
+      this.bottomOffset = 150;
+      this.engine.resize(1000, 1000, 150);
+    } else {
+      const scale = cssH / WORLD_HEIGHT;
+      const insets = this.readInsets();
+      const hasPads = this.app.classList.contains('has-touch');
+      const padReserve = hasPads ? insets.bottom + 10 + 68 + 10 : insets.bottom;
+      const needed = (padReserve + (PLAYER.radius + 12) * scale) / scale;
+      this.bottomOffset = clamp(Math.max(PLAYER.restOffset, needed), PLAYER.restOffset, 240);
+      this.engine.resize(worldW, WORLD_HEIGHT, this.bottomOffset);
+    }
+
+    if (this.isDuelScreen()) {
+      this.layoutDuel(cssW);
+      return;
+    }
+
+    this.input.setDragBand(-Infinity, Infinity);
     if (this.fieldFixed) {
       // Campaign: fixed 1000 x 1000 field centered in the canvas; orb at y=850 (bottomOffset 150).
-      this.bottomOffset = 150;
       const rect = this.renderer.fieldRect;
-      this.engine.resize(1000, 1000, 150);
       const minX = PLAYER.radius + PLAYER.sidePadding;
       const maxX = 1000 - PLAYER.radius - PLAYER.sidePadding;
       this.input.setField(rect.x, rect.w, cssW);
@@ -840,19 +990,36 @@ export class Game {
     }
 
     this.input.setField(0, cssW, cssW);
-    const scale = cssH / WORLD_HEIGHT;
-    const insets = this.readInsets();
-    const hasPads = this.app.classList.contains('has-touch');
-    const padReserve = hasPads ? insets.bottom + 10 + 68 + 10 : insets.bottom;
-    const needed = (padReserve + (PLAYER.radius + 12) * scale) / scale;
-    this.bottomOffset = clamp(Math.max(PLAYER.restOffset, needed), PLAYER.restOffset, 240);
-
-    this.engine.resize(worldW, WORLD_HEIGHT, this.bottomOffset);
-
     const minX = PLAYER.radius + PLAYER.sidePadding;
     const maxX = worldW - PLAYER.radius - PLAYER.sidePadding;
     this.input.setBounds(minX, maxX, worldW);
     this.input.setTargetX(this.engine.player.x);
+  }
+
+  /** Duel: fixed 1000 x 1000 world letterboxed in the playfield band between HUD and action bar. */
+  private layoutDuel(cssW: number): void {
+    const band = this.duelUI.fieldRect();
+    const size = Math.max(1, Math.min(band.w, band.h));
+    const scale = size / DUEL.worldW;
+    const fieldW = DUEL.worldW * scale;
+    const fieldH = DUEL.worldH * scale;
+    const fieldX = band.x + (band.w - fieldW) / 2;
+    const fieldY = band.y + (band.h - fieldH) / 2;
+    this.duelField = {
+      x: fieldX,
+      y: fieldY,
+      w: fieldW,
+      h: fieldH,
+      band: { x: band.x, y: band.y, w: band.w, h: band.h },
+    };
+    this.input.setField(fieldX, fieldW, cssW);
+    this.input.setBounds(
+      PLAYER.radius + PLAYER.sidePadding,
+      DUEL.worldW - PLAYER.radius - PLAYER.sidePadding,
+      DUEL.worldW,
+    );
+    this.input.setDragBand(band.y, band.y + band.h);
+    if (this.duelSim) this.input.setTargetX(this.duelSim.player.x);
   }
 
   // ------------------------------------------------------------------------
@@ -863,15 +1030,31 @@ export class Game {
     if (this.destroyed) return;
     this.raf = requestAnimationFrame(this.frame);
     if (this.lastNow === 0) this.lastNow = now;
-    let dt = (now - this.lastNow) / 1000;
+    const rawDt = Math.max(0, (now - this.lastNow) / 1000);
     this.lastNow = now;
-    if (!(dt > 0)) dt = 0;
     // Clamp long frames (tab switches, hitches) so the simulation never jumps.
-    if (dt > 0.05) dt = 0.05;
+    const dt = Math.min(rawDt, 0.05);
+    if (this.isDuelScreen()) {
+      this.updateDuel(Math.min(rawDt, 0.25));
+      this.renderDuelFrame(dt);
+      return;
+    }
     this.update(dt);
     const mode = this.screen === 'playing' ? 'playing' : this.screen === 'paused' ? 'paused' : 'menu';
     this.renderer.render(dt, mode, this.engine);
   };
+
+  private renderDuelFrame(dt: number): void {
+    const s = this.screen;
+    const frozenResult =
+      s === 'duel-setter-result' || s === 'duel-win' || s === 'duel-loss' || s === 'duel-draw';
+    if ((s === 'duel-run' || s === 'duel-paused' || frozenResult) && this.duelSim) {
+      const alpha = s === 'duel-run' ? clamp(this.duelAccumulator / DUEL.stepDt, 0, 1) : 1;
+      this.renderer.renderDuel(dt, duelView(this.duelSim, alpha), this.duelField.band);
+    } else {
+      this.renderer.render(dt, 'menu', this.engine);
+    }
+  }
 
   private update(dt: number): void {
     if (this.screen !== 'playing') return;
@@ -989,6 +1172,7 @@ export class Game {
   }
 
   private startRun(): void {
+    if (this.isDuelScreen()) this.endDuelSession(true);
     this.setFieldMode(false);
     this.activeLevel = null;
     this.ui.cancelSequences();
@@ -1380,6 +1564,7 @@ export class Game {
   }
 
   private goToMenu(): void {
+    if (this.isDuelScreen()) this.endDuelSession(true);
     this.boardSeq++;
     this.setFieldMode(false);
     this.activeLevel = null;
@@ -1408,6 +1593,9 @@ export class Game {
     else if (this.screen === 'levels') this.goToMenu();
     else if (this.screen === 'intro') this.openLevels();
     else if (this.screen === 'clear' || this.screen === 'fail') this.openLevels();
+    else if (this.screen === 'duel-run') this.pauseDuel();
+    else if (this.screen === 'duel-paused') this.resumeDuel();
+    else if (this.isDuelScreen()) this.duelToMenu();
     else this.togglePause();
   }
 
@@ -1718,6 +1906,530 @@ export class Game {
   }
 
   // ------------------------------------------------------------------------
+  // 1v1 WITH A FRIEND (link challenge)
+  // ------------------------------------------------------------------------
+
+  private isDuelScreen(): boolean {
+    return this.screen.startsWith('duel');
+  }
+
+  private freshDuelSeed(): number {
+    if (this.duelNextSeed !== null) {
+      const seed = this.duelNextSeed & 0xffff;
+      this.duelNextSeed = null;
+      return seed;
+    }
+    try {
+      const buf = new Uint16Array(1);
+      window.crypto.getRandomValues(buf);
+      return buf[0] & 0xffff;
+    } catch {
+      return Math.floor(Math.random() * 65536) & 0xffff;
+    }
+  }
+
+  private clearDuelHash(): void {
+    if (typeof window === 'undefined') return;
+    if (!window.location.hash.startsWith('#d/')) return;
+    try {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  private stopDuelLoop(): void {
+    window.clearTimeout(this.duelLockTimer);
+    this.duelLockTimer = 0;
+    this.duelActionLockUntil = 0;
+    this.duelUI.setActionLock(false);
+    this.duelRunning = false;
+    this.duelAccumulator = 0;
+    this.duelCountdownLeftMs = 0;
+    this.duelCountdownIndex = -1;
+    this.duelGoLeft = 0;
+    this.duelBeatenShown = false;
+  }
+
+  private endDuelSession(clearHash: boolean): void {
+    this.stopDuelLoop();
+    this.duelUI.showBeaten(false);
+    this.duelSim = null;
+    this.duelRole = null;
+    this.duelTargetCs = null;
+    this.duelCode = null;
+    this.duelLink = '';
+    this.input.setDragBand(-Infinity, Infinity);
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+    if (clearHash) this.clearDuelHash();
+  }
+
+  private prepareDuelScreen(): void {
+    this.setFieldMode(false);
+    this.activeLevel = null;
+    this.engine.cancelFreeze();
+    this.ui.cancelSequences();
+    this.ui.setHudNewBest(false);
+    this.ui.setCombo(0);
+    this.ui.setCampaignHud(false);
+    this.ui.hideBanner();
+    this.audio.stopAll();
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+  }
+
+  private enterDuelScreen(state: GameScreen): void {
+    this.screen = state;
+    this.ui.setState(state);
+  }
+
+  /** Menu mode card: DUEL A FRIEND. */
+  private openDuelStart(clearHash = true): void {
+    this.endDuelSession(clearHash);
+    this.prepareDuelScreen();
+    this.enterDuelScreen('duel-start');
+    this.duelUI.showStart();
+    this.duelUI.setActionLock(false);
+    this.layout();
+  }
+
+  private onDuelMenu(): void {
+    if (this.screen !== 'menu') return;
+    this.openDuelStart(true);
+  }
+
+  private openDuelFromPayload(seed: number, targetCs: number): void {
+    this.endDuelSession(false);
+    this.prepareDuelScreen();
+    this.duelSeed = seed & 0xffff;
+    this.duelTargetCs = targetCs;
+    this.duelCode = encodeDuelCode(this.duelSeed, targetCs);
+    this.duelLink = buildDuelLink(this.duelSeed, targetCs);
+    this.enterDuelScreen('duel-challenge');
+    this.duelUI.showChallenge(this.duelSeed, targetCs);
+    this.duelUI.setActionLock(false);
+    this.layout();
+  }
+
+  private showDuelBad(message: string): void {
+    this.endDuelSession(false);
+    this.prepareDuelScreen();
+    this.enterDuelScreen('duel-bad');
+    this.duelUI.showBad(message);
+    this.duelUI.setActionLock(false);
+    this.layout();
+  }
+
+  private openDuelCode(text: string): void {
+    const result = decodeDuelCode(text);
+    if (result.ok) {
+      this.audio.play('click');
+      this.openDuelFromPayload(result.payload.seed, result.payload.target);
+    } else {
+      this.audio.play('fail');
+      this.showDuelBad(result.message);
+    }
+  }
+
+  private routeDuelHash(hash: string): void {
+    const result = decodeDuelCode(hash);
+    if (result.ok) this.openDuelFromPayload(result.payload.seed, result.payload.target);
+    else this.showDuelBad(result.message);
+  }
+
+  private handleDuelBootRoute(): void {
+    if (typeof window === 'undefined') return;
+    if (window.location.hash.startsWith('#d/')) this.routeDuelHash(window.location.hash);
+  }
+
+  private duelToMenu(): void {
+    this.endDuelSession(true);
+    this.goToMenu();
+    this.layout();
+  }
+
+  private startDuelChallenge(): void {
+    if (this.screen !== 'duel-challenge' || this.duelTargetCs === null) return;
+    this.audio.play('click');
+    this.startDuelRun('chaser', this.duelSeed, this.duelTargetCs);
+  }
+
+  private startDuelRun(role: DuelRole, seed: number, targetCs: number | null = null): void {
+    window.clearTimeout(this.duelLockTimer);
+    this.duelLockTimer = 0;
+    this.duelActionLockUntil = 0;
+    this.duelUI.setActionLock(false);
+    this.prepareDuelScreen();
+    this.duelSeed = seed & 0xffff;
+    this.duelRole = role;
+    this.duelTargetCs = role === 'chaser' ? targetCs : null;
+    this.duelSim = createDuelState(this.duelSeed);
+    this.duelAccumulator = 0;
+    this.duelCountdownLeftMs = DUEL.countdownSteps * DUEL.countdownStepMs;
+    this.duelCountdownIndex = 0;
+    this.duelGoLeft = 0;
+    this.duelRunning = false;
+    this.duelBeatenShown = false;
+    this.duelBeatenUntil = 0;
+    this.duelLastOutcome = null;
+    this.duelCode = null;
+    this.duelLink = '';
+    if (role === 'chaser' && targetCs !== null) {
+      this.duelCode = encodeDuelCode(this.duelSeed, targetCs);
+      this.duelLink = buildDuelLink(this.duelSeed, targetCs);
+    }
+    this.enterDuelScreen('duel-run');
+    this.duelUI.showRun(role, this.duelTargetCs, 0);
+    this.duelUI.setCountdown(String(DUEL.countdownSteps));
+    this.duelUI.setActionLock(false);
+    this.layout();
+    this.audio.play('tick');
+  }
+
+  private beginDuelSimulation(): void {
+    if (!this.duelSim) return;
+    this.duelRunning = true;
+    this.duelAccumulator = 0;
+    this.duelCountdownIndex = -1;
+    this.duelGoLeft = DUEL.goMs / 1000;
+    this.duelUI.setCountdown('GO!');
+    this.audio.play('go');
+    this.input.reset(this.duelSim.player.x);
+    this.input.setEnabled(true);
+  }
+
+  private updateDuel(dt: number): void {
+    const sim = this.duelSim;
+    const role = this.duelRole;
+    if (!sim || !role) return;
+    if (this.screen !== 'duel-run') return;
+
+    if (this.duelCountdownLeftMs > 0) {
+      this.duelCountdownLeftMs = Math.max(0, this.duelCountdownLeftMs - dt * 1000);
+      if (this.duelCountdownLeftMs <= 0) {
+        this.beginDuelSimulation();
+      } else {
+        const elapsed = DUEL.countdownSteps * DUEL.countdownStepMs - this.duelCountdownLeftMs;
+        const idx = Math.min(DUEL.countdownSteps - 1, Math.floor(elapsed / DUEL.countdownStepMs));
+        if (idx !== this.duelCountdownIndex) {
+          this.duelCountdownIndex = idx;
+          this.duelUI.setCountdown(String(DUEL.countdownSteps - idx));
+          this.audio.play('tick');
+        }
+      }
+      return;
+    }
+
+    if (this.duelGoLeft > 0) {
+      this.duelGoLeft -= dt;
+      if (this.duelGoLeft <= 0) {
+        this.duelGoLeft = 0;
+        this.duelUI.setCountdown(null);
+      }
+    }
+
+    if (!this.duelRunning) return;
+    if (sim.mode !== 'running') {
+      this.finishDuelRun(false);
+      return;
+    }
+
+    this.duelAccumulator += dt;
+    const control = this.input.getState();
+    const duelInput: DuelInput = {
+      axis: control.axis,
+      dragTargetX: control.dragTargetX,
+      snap: control.snap,
+      speedScale: control.speedScale,
+    };
+    let steps = 0;
+    while (this.duelAccumulator >= DUEL.stepDt && steps < DUEL.maxStepsPerFrame) {
+      stepDuel(sim, duelInput);
+      duelInput.snap = false;
+      this.duelAccumulator -= DUEL.stepDt;
+      steps++;
+      if (sim.mode !== 'running') break;
+    }
+    if (steps >= DUEL.maxStepsPerFrame) this.duelAccumulator = 0;
+    if (steps > 0) {
+      if (control.axis !== 0) this.input.setTargetX(sim.player.x);
+      this.duelUI.updateRun(role, sim.centis, this.duelTargetCs);
+      if (
+        role === 'chaser' &&
+        this.duelTargetCs !== null &&
+        sim.centis > this.duelTargetCs &&
+        !this.duelBeatenShown
+      ) {
+        this.duelBeatenShown = true;
+        this.duelBeatenUntil = performance.now() + 1000;
+        this.duelUI.showBeaten(true);
+      }
+    }
+    if (this.duelBeatenShown && this.duelBeatenUntil > 0 && performance.now() >= this.duelBeatenUntil) {
+      // Hide the banner once; duelBeatenShown stays true so it never re-fires in this run.
+      this.duelBeatenUntil = 0;
+      this.duelUI.showBeaten(false);
+    }
+    if (sim.mode !== 'running') this.finishDuelRun(false);
+  }
+
+  private finishDuelRun(giveUp: boolean): void {
+    if ((this.screen !== 'duel-run' && this.screen !== 'duel-paused') || !this.duelSim || !this.duelRole) return;
+    const sim = this.duelSim;
+    const role = this.duelRole;
+    if (giveUp) {
+      if (sim.mode === 'running') sim.mode = 'dead';
+      sim.player.alive = false;
+    }
+    this.duelRunning = false;
+    this.duelGoLeft = 0;
+    this.duelCountdownLeftMs = 0;
+    this.duelUI.setPaused(false);
+    this.duelUI.setCountdown(null);
+    this.duelUI.showBeaten(false);
+    this.duelBeatenShown = false;
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+    const myCs = Math.max(0, Math.min(DUEL_TARGET_MAX, sim.centis));
+    const maxReached = sim.mode === 'max' || myCs >= DUEL_TARGET_MAX;
+    this.duelLastMyCs = myCs;
+    if (role === 'setter') {
+      this.duelLastOutcome = 'setter';
+      this.duelLastTargetCs = myCs;
+      this.duelTargetCs = myCs;
+      if (myCs >= DUEL.minCentisForCode) {
+        this.duelCode = encodeDuelCode(this.duelSeed, myCs);
+        this.duelLink = buildDuelLink(this.duelSeed, myCs);
+        this.enterDuelScreen('duel-setter-result');
+        this.duelUI.showSetterResult({
+          centis: myCs,
+          code: this.duelCode,
+          link: this.duelLink,
+          shareAvailable: this.duelUI.shareSupported(),
+          maxReached,
+        });
+      } else {
+        this.duelCode = null;
+        this.duelLink = '';
+        this.duelTargetCs = null;
+        this.enterDuelScreen('duel-setter-result');
+        this.duelUI.showSetterResult({
+          centis: myCs,
+          code: null,
+          link: '',
+          shareAvailable: false,
+          maxReached,
+        });
+      }
+      if (!giveUp && sim.mode === 'dead') this.audio.play('death');
+      else if (!giveUp) this.audio.play('record');
+    } else {
+      const target = Math.max(DUEL_TARGET_MIN, Math.min(DUEL_TARGET_MAX, this.duelTargetCs ?? DUEL_TARGET_MIN));
+      this.duelTargetCs = target;
+      this.duelLastTargetCs = target;
+      this.duelCode = encodeDuelCode(this.duelSeed, target);
+      this.duelLink = buildDuelLink(this.duelSeed, target);
+      let outcome: 'win' | 'loss' | 'draw';
+      if (myCs > target) outcome = 'win';
+      else if (myCs < target) outcome = 'loss';
+      else outcome = 'draw';
+      this.duelLastOutcome = outcome;
+      if (outcome === 'win') {
+        this.enterDuelScreen('duel-win');
+        this.duelUI.showWin(myCs, target);
+        this.audio.play('record');
+      } else if (outcome === 'loss') {
+        this.enterDuelScreen('duel-loss');
+        this.duelUI.showLoss(myCs, target);
+        this.audio.play(giveUp || sim.mode === 'dead' ? 'death' : 'fail');
+      } else {
+        this.enterDuelScreen('duel-draw');
+        this.duelUI.showDraw(myCs, target);
+        this.audio.play('click');
+      }
+    }
+    // 0.4 s input lock on the action bar after a run ends.
+    this.duelActionLockUntil = performance.now() + DUEL.inputLockMs;
+    this.duelUI.setActionLock(true);
+    window.clearTimeout(this.duelLockTimer);
+    this.duelLockTimer = window.setTimeout(() => {
+      this.duelLockTimer = 0;
+      this.duelActionLockUntil = 0;
+      this.duelUI.setActionLock(false);
+    }, DUEL.inputLockMs);
+  }
+
+  private pauseDuel(silent = false): void {
+    if (this.screen !== 'duel-run') return;
+    this.screen = 'duel-paused';
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+    this.ui.setState('duel-paused');
+    this.duelUI.setPaused(true);
+    this.duelUI.showBeaten(false);
+    if (!silent) this.audio.play('click');
+  }
+
+  private resumeDuel(): void {
+    if (this.screen !== 'duel-paused' || !this.duelSim) return;
+    this.screen = 'duel-run';
+    this.ui.setState('duel-run');
+    this.duelUI.setPaused(false);
+    this.duelAccumulator = 0;
+    this.lastNow = performance.now();
+    if (this.duelCountdownLeftMs > 0) {
+      const elapsed = DUEL.countdownSteps * DUEL.countdownStepMs - this.duelCountdownLeftMs;
+      const idx = Math.min(DUEL.countdownSteps - 1, Math.floor(elapsed / DUEL.countdownStepMs));
+      this.duelCountdownIndex = idx;
+      this.duelUI.setCountdown(String(DUEL.countdownSteps - idx));
+      this.input.setEnabled(false);
+    } else {
+      this.input.reset(this.duelSim.player.x);
+      this.input.setEnabled(true);
+    }
+    this.audio.play('click');
+  }
+
+  private giveUpDuel(): void {
+    if (this.screen !== 'duel-paused' || !this.duelSim) return;
+    this.finishDuelRun(true);
+  }
+
+  private retryDuel(): void {
+    if (this.screen === 'duel-loss' || this.screen === 'duel-draw') {
+      const target = this.duelLastTargetCs ?? this.duelTargetCs;
+      if (target !== null && target >= DUEL_TARGET_MIN) {
+        this.audio.play('click');
+        this.startDuelRun('chaser', this.duelSeed, target);
+      }
+      return;
+    }
+    if (this.screen === 'duel-setter-result' && this.duelRole === 'setter') {
+      this.audio.play('click');
+      this.startDuelRun('setter', this.duelSeed);
+    }
+  }
+
+  private sendDuelBack(): void {
+    if (this.screen !== 'duel-win' || this.duelLastOutcome !== 'win') return;
+    const winnerCs = this.duelLastMyCs;
+    if (winnerCs < DUEL_TARGET_MIN || winnerCs > DUEL_TARGET_MAX) return;
+    this.audio.play('click');
+    const seed = this.duelSeed;
+    const code = encodeDuelCode(seed, winnerCs);
+    const link = buildDuelLink(seed, winnerCs);
+    this.duelRole = 'setter';
+    this.duelTargetCs = winnerCs;
+    this.duelLastTargetCs = winnerCs;
+    this.duelLastOutcome = 'setter';
+    this.duelCode = code;
+    this.duelLink = link;
+    window.clearTimeout(this.duelLockTimer);
+    this.duelLockTimer = 0;
+    this.duelActionLockUntil = 0;
+    this.duelUI.setActionLock(false);
+    this.duelUI.setCountdown(null);
+    this.enterDuelScreen('duel-setter-result');
+    this.duelUI.showSetterResult({
+      centis: winnerCs,
+      code,
+      link,
+      shareAvailable: this.duelUI.shareSupported(),
+      maxReached: winnerCs >= DUEL_TARGET_MAX,
+    });
+  }
+
+  private tryDuelOnIpad(): void {
+    if (this.screen !== 'duel-setter-result' || !this.duelCode) return;
+    const target = this.duelLastTargetCs || this.duelTargetCs;
+    if (target === null || target < DUEL_TARGET_MIN) return;
+    this.audio.play('click');
+    this.startDuelRun('chaser', this.duelSeed, target);
+  }
+
+  private playSoloFromDuel(): void {
+    this.endDuelSession(true);
+    this.startRun();
+    this.layout();
+  }
+
+  private fallbackCopy(text: string): boolean {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand('copy');
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  private writeClipboard(text: string): void {
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        void navigator.clipboard.writeText(text).catch(() => this.fallbackCopy(text));
+        return;
+      }
+    } catch {
+      /* fall through */
+    }
+    this.fallbackCopy(text);
+  }
+
+  private copyDuelLink(): void {
+    if (this.screen !== 'duel-setter-result' || !this.duelCode) return;
+    this.duelLastCopied = this.duelLink;
+    this.duelUI.setCopiedStatus('Link copied');
+    this.audio.play('click');
+    this.writeClipboard(this.duelLink);
+  }
+
+  private shareDuel(): void {
+    if (this.screen !== 'duel-setter-result' || !this.duelCode) return;
+    const share = (navigator as Navigator & { share?: (data: ShareData) => Promise<void> }).share;
+    if (typeof share !== 'function') return;
+    this.duelShareCalls++;
+    this.audio.play('click');
+    try {
+      const targetCs = this.duelLastTargetCs || this.duelTargetCs || DUEL_TARGET_MIN;
+      void Promise.resolve(
+        share.call(navigator, {
+          title: 'NEON DODGE — Duel a friend',
+          text: `I scored ${duelSeconds(targetCs)} s. Beat it on the same field.`,
+          url: this.duelLink,
+        }),
+      ).catch(() => undefined);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  private copyDuelResult(): void {
+    const outcome = this.duelLastOutcome;
+    if (this.screen !== 'duel-win' && this.screen !== 'duel-loss' && this.screen !== 'duel-draw') return;
+    if (!outcome || outcome === 'setter') return;
+    if (!this.duelLink) this.duelLink = buildDuelLink(this.duelSeed, this.duelLastTargetCs);
+    const my = duelSeconds(this.duelLastMyCs);
+    const target = duelSeconds(this.duelLastTargetCs);
+    let text: string;
+    if (outcome === 'win') text = `NEON DODGE duel — I won! ${my} s beats ${target} s. ${this.duelLink}`;
+    else if (outcome === 'loss') text = `NEON DODGE duel — ${my} s vs ${target} s. ${this.duelLink}`;
+    else text = `NEON DODGE duel — ${target} s each. ${this.duelLink}`;
+    this.duelLastCopied = text;
+    this.duelUI.setCopiedStatus('Result copied');
+    this.audio.play('click');
+    this.writeClipboard(text);
+  }
+
+  // ------------------------------------------------------------------------
   // Debug hooks (?debug only)
   // ------------------------------------------------------------------------
 
@@ -1843,6 +2555,136 @@ export class Game {
   /** Debug only (?debug): override the date used for the daily bonus (null = real date). */
   debugSetToday(key: string | null): void {
     this.todayOverride = key && /^\d{4}-\d{2}-\d{2}$/.test(key) ? key : null;
+  }
+
+  // ------------------------------------------------------------------------
+  // Duel debug hooks (?debug only)
+  // ------------------------------------------------------------------------
+
+  /** Debug only: encode a duel code (or null if the seed/target is out of range). */
+  debugDuelEncode(seed: number, target: number): string | null {
+    try {
+      return encodeDuelCode(seed, target);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Debug only: encode any 5-byte payload with an explicit version (reject-case tests). */
+  debugDuelRaw(v: number, seed: number, target: number): string {
+    return encodeDuelRaw(v, seed, target);
+  }
+
+  /** Debug only: decode a bare code or full link. */
+  debugDuelDecode(text: string): ReturnType<typeof decodeDuelCode> {
+    return decodeDuelCode(text);
+  }
+
+  /** Debug only: build a link from location.origin + location.pathname. */
+  debugDuelLink(seed: number, target: number): { code: string; link: string; length: number; max: number } {
+    const code = encodeDuelCode(seed, target);
+    const link = buildDuelLink(seed, target);
+    return { code, link, length: link.length, max: 64 };
+  }
+
+  /** Debug only: force the seed used by the next fresh duel field (null = random). */
+  debugDuelSetSeed(seed: number | null): void {
+    this.duelNextSeed = seed === null || !Number.isFinite(seed) ? null : Math.floor(seed) & 0xffff;
+  }
+
+  /** Debug only: open a code or link the way the Have a code? form does. */
+  debugDuelOpen(text: string): void {
+    this.openDuelCode(text);
+  }
+
+  /** Debug only: start a duel run directly (setter with optional target for chaser). */
+  debugDuelStart(role: DuelRole, seed: number, targetCs?: number | null): boolean {
+    if (role === 'chaser') {
+      if (targetCs === undefined || targetCs === null || !Number.isFinite(targetCs)) return false;
+      if (targetCs < DUEL_TARGET_MIN || targetCs > DUEL_TARGET_MAX) return false;
+      this.startDuelRun('chaser', seed, Math.round(targetCs));
+      return true;
+    }
+    this.startDuelRun('setter', seed);
+    return true;
+  }
+
+  /** Debug only: end the 3-2-1 countdown now and start the fixed-step simulation. */
+  debugDuelSkipCountdown(): boolean {
+    if (this.screen !== 'duel-run' || !this.duelSim || this.duelCountdownLeftMs <= 0) return false;
+    this.duelCountdownLeftMs = 0;
+    this.beginDuelSimulation();
+    return true;
+  }
+
+  /** Debug only: step the live duel simulation without real time. */
+  debugDuelStep(count: number, input?: Partial<DuelInput>): ReturnType<typeof duelSnapshot> | null {
+    const sim = this.duelSim;
+    if (!sim) return null;
+    const n = Math.max(1, Math.min(DUEL.maxSteps, Math.round(Number.isFinite(count) ? count : 1)));
+    const duelInput: DuelInput = {
+      axis: typeof input?.axis === 'number' && Number.isFinite(input.axis) ? clamp(input.axis, -1, 1) : 0,
+      dragTargetX:
+        typeof input?.dragTargetX === 'number' && Number.isFinite(input.dragTargetX) ? input.dragTargetX : null,
+      snap: Boolean(input?.snap),
+      speedScale: typeof input?.speedScale === 'number' && Number.isFinite(input.speedScale) ? input.speedScale : undefined,
+    };
+    for (let i = 0; i < n && sim.mode === 'running'; i++) {
+      stepDuel(sim, duelInput);
+      duelInput.snap = false;
+    }
+    if (sim.mode !== 'running' && this.duelRunning && this.duelCountdownLeftMs <= 0) {
+      if (this.screen === 'duel-run' || this.screen === 'duel-paused') this.finishDuelRun(false);
+    }
+    if (this.duelRole) {
+      this.duelUI.updateRun(this.duelRole, sim.centis, this.duelTargetCs);
+    }
+    return duelSnapshot(sim);
+  }
+
+  /** Debug only: run a seeded duel offline with no rendering and optional fake frames. */
+  debugDuelOffline(
+    seed: number,
+    input: Partial<DuelInput>,
+    maxSteps?: number,
+    frameDt?: number | null,
+  ): ReturnType<typeof simulateDuelOffline> {
+    return simulateDuelOffline(
+      seed,
+      {
+        axis: typeof input.axis === 'number' ? input.axis : 0,
+        dragTargetX: typeof input.dragTargetX === 'number' ? input.dragTargetX : null,
+        snap: Boolean(input.snap),
+        speedScale: input.speedScale,
+      },
+      typeof maxSteps === 'number' && Number.isFinite(maxSteps) ? Math.max(1, Math.round(maxSteps)) : DUEL.maxSteps,
+      frameDt === undefined || frameDt === null || !(frameDt > 0) ? null : frameDt,
+    );
+  }
+
+  /** Debug only: check the 300.00 s cap without hazards. */
+  debugDuelCap(seed: number): ReturnType<typeof simulateDuelCap> {
+    return simulateDuelCap(seed);
+  }
+
+  /** Debug only: end the live duel run now, optionally at an exact centisecond score. */
+  debugDuelEndRun(overrideCentis?: number): ReturnType<typeof duelSnapshot> | null {
+    if ((this.screen !== 'duel-run' && this.screen !== 'duel-paused') || !this.duelSim) return null;
+    const sim = this.duelSim;
+    if (typeof overrideCentis === 'number' && Number.isFinite(overrideCentis)) {
+      const cs = Math.max(0, Math.min(DUEL_TARGET_MAX, Math.round(overrideCentis)));
+      sim.centis = cs;
+      const steps = Math.min(DUEL.maxSteps, Math.round((cs * DUEL.stepHz) / 100));
+      sim.step = steps;
+      sim.time = steps / DUEL.stepHz;
+      sim.mode = cs >= DUEL_TARGET_MAX ? 'max' : 'dead';
+      sim.player.alive = false;
+    } else if (sim.mode === 'running') {
+      sim.mode = 'dead';
+      sim.player.alive = false;
+    }
+    this.finishDuelRun(false);
+    return duelSnapshot(sim);
   }
 
   // ------------------------------------------------------------------------
@@ -2070,6 +2912,43 @@ export class Game {
       juice: this.engine.juiceState,
       juiceUi: this.ui.juiceState(),
       audio: this.audio.debugStats(),
+      duel: {
+        active: this.isDuelScreen(),
+        view: this.isDuelScreen() ? String(this.duelUI.debugInfo().view) : 'none',
+        role: this.duelRole,
+        seed: this.duelSeed,
+        targetCs: this.duelTargetCs,
+        code: this.duelCode,
+        link: this.duelLink,
+        linkLength: this.duelLink.length,
+        centis: this.duelSim ? this.duelSim.centis : 0,
+        time: this.duelSim ? this.duelSim.time : 0,
+        mode: this.duelSim ? this.duelSim.mode : 'none',
+        step: this.duelSim ? this.duelSim.step : 0,
+        countdownRemainingMs: Math.round(this.duelCountdownLeftMs),
+        running: this.duelRunning,
+        actionLockRemainingMs: Math.max(0, Math.round(this.duelActionLockUntil - performance.now())),
+        lastCopied: this.duelLastCopied,
+        shareCalls: this.duelShareCalls,
+        shareSupported: this.duelUI.shareSupported(),
+        outcome: this.duelLastOutcome,
+        myCs: this.duelLastMyCs,
+        lastTargetCs: this.duelLastTargetCs,
+        maxReached: this.duelSim
+          ? this.duelSim.mode === 'max' || this.duelSim.centis >= DUEL_TARGET_MAX
+          : false,
+        playerX: this.duelSim ? this.duelSim.player.x : 0,
+        playerY: this.duelSim ? this.duelSim.player.y : 0,
+        hazards: this.duelSim ? duelSnapshot(this.duelSim).hazards : [],
+        field: {
+          x: this.duelField.x,
+          y: this.duelField.y,
+          w: this.duelField.w,
+          h: this.duelField.h,
+          band: { ...this.duelField.band },
+        },
+        ui: this.duelUI.debugInfo(),
+      },
     };
   }
 }

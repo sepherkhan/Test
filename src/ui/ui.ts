@@ -37,6 +37,7 @@ export interface UIHandlers {
   onNameSkip: () => void;
   // Campaign.
   onCampaign: () => void;
+  onDuel: () => void;
   onLevels: () => void;
   onSettings: () => void;
   onAchievements: () => void;
@@ -165,6 +166,7 @@ export class UI {
   private readonly screenFail: HTMLElement;
   private readonly screenSettings: HTMLElement;
   private readonly screenAchievements: HTMLElement;
+  private readonly screenDuel: HTMLElement;
   private readonly achToasts: HTMLElement;
   private readonly achToastTimers = new Set<number>();
   private readonly achToastQueue: AchievementDef[] = [];
@@ -314,6 +316,7 @@ export class UI {
     this.screenFail = byId('screen-fail');
     this.screenSettings = byId('screen-settings');
     this.screenAchievements = byId('screen-achievements');
+    this.screenDuel = byId('screen-duel');
     this.achToasts = byId('achievement-toasts');
     this.levelGrid = byId('level-grid');
     this.levelsSummary = byId('levels-summary');
@@ -392,6 +395,7 @@ export class UI {
 
     // Campaign controls.
     wire('btn-campaign', () => this.handlers.onCampaign());
+    wire('btn-duel', () => this.handlers.onDuel());
     wire('btn-levels', () => this.handlers.onLevels());
     wire('btn-settings', () => this.handlers.onSettings());
     wire('btn-settings-pause', () => this.handlers.onSettings());
@@ -577,6 +581,7 @@ export class UI {
     this.screenFail.classList.toggle('show', state === 'fail');
     this.screenSettings.classList.toggle('show', state === 'settings');
     this.screenAchievements.classList.toggle('show', state === 'achievements');
+    this.screenDuel.classList.toggle('show', state.startsWith('duel'));
     if (state !== 'levels') this.levelsToast.textContent = '';
     if (state !== 'playing') {
       this.setCountdown(null);

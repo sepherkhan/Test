@@ -12,7 +12,16 @@ export type GameScreen =
   | 'settings'
   | 'clear'
   | 'fail'
-  | 'achievements';
+  | 'achievements'
+  | 'duel-start'
+  | 'duel-challenge'
+  | 'duel-setter-result'
+  | 'duel-run'
+  | 'duel-paused'
+  | 'duel-win'
+  | 'duel-loss'
+  | 'duel-draw'
+  | 'duel-bad';
 
 export type ObstacleKind = 'block' | 'pillar' | 'slab' | 'drifter';
 

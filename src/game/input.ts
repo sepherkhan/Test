@@ -62,6 +62,9 @@ export class InputController {
   private lastPointerTime = 0;
   private grabUntil = 0;
   private snapPending = false;
+  // Duel: pointerdowns outside the playfield band (HUD / action bar) never steer.
+  private dragBandTop = -Infinity;
+  private dragBandBottom = Infinity;
 
   // Pads.
   private padPointers = new Map<number, -1 | 1>();
@@ -89,11 +92,17 @@ export class InputController {
     if (this.targetX !== null) this.targetX = clamp(this.targetX, minX, this.maxX);
   }
 
-  /** Campaign: map clientX through the letterboxed 1000-wide field inside the canvas. */
+  /** Campaign/duel: map clientX through the letterboxed fixed field inside the canvas. */
   setField(offsetX: number, fieldWidthPx: number, canvasWidthPx: number): void {
     const cw = Math.max(1, canvasWidthPx);
     this.fieldLeftFrac = offsetX / cw;
     this.fieldWidthFrac = Math.max(0.0001, fieldWidthPx / cw);
+  }
+
+  /** Duel: pointerdowns outside this CSS-pixel y band (the playfield) never steer. */
+  setDragBand(top: number, bottom: number): void {
+    this.dragBandTop = Number.isFinite(top) ? top : -Infinity;
+    this.dragBandBottom = Number.isFinite(bottom) ? bottom : Infinity;
   }
 
   setEnabled(enabled: boolean): void {
@@ -281,8 +290,12 @@ export class InputController {
         // PADS and KEYS modes ignore field drags.
         if (this.controlsMode !== 'drag') return;
         if (this.dragPointer !== null) return;
-        e.preventDefault();
+        // One primary pointer only: a palm or second finger never steers.
+        if (e.pointerType === 'touch' && e.isPrimary === false) return;
         const rect = this.canvas.getBoundingClientRect();
+        const localY = e.clientY - rect.top;
+        if (localY < this.dragBandTop || localY > this.dragBandBottom) return;
+        e.preventDefault();
         this.dragPointer = e.pointerId;
         this.dragRectLeft = rect.left;
         this.dragRectWidth = Math.max(1, rect.width);
