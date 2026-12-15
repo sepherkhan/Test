@@ -190,11 +190,15 @@ describe('DUEL A FRIEND: shared runtime and seed', () => {
     });
 
     // The rival did not collect it and still sees the token on its own field.
+    expect(duelView(setter.sim, 1).quick?.rivalTokens[0]).toMatchObject({ index: 0, kind: 'double' });
     expect(quick(chaser).powerups.taken[0]).toBe(false);
     expect(quick(chaser).powerups.collected).toBe(0);
     expect(quick(chaser).powerups.powers.double).toBe(0);
     expect(duelView(setter.sim, 1).quick?.tokens.some((t) => t.index === 0)).toBe(false);
+    // Presentation only: the taken token still shows as a rival token on the collector's field.
+    expect(duelView(setter.sim, 1).quick?.rivalTokens.some((t) => t.index === 0)).toBe(true);
     expect(duelView(chaser.sim, 1).quick?.tokens.some((t) => t.index === 0)).toBe(true);
+    expect(duelView(chaser.sim, 1).quick?.rivalTokens.some((t) => t.index === 0)).toBe(false);
 
     // The rival can still collect the same token on its own field.
     const bInput: DuelInput = { axis: 0, dragTargetX: spawn.x, snap: true, speedScale: 1 };

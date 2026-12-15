@@ -15,6 +15,7 @@ import {
 } from './levels';
 import { circleHitsRect, clamp, rand, smoothFactor, TAU } from './math';
 import { MECH, MechSystem } from './mechanics';
+import { quickMechName } from './quickMechanics';
 import { ParticleSystem } from './particles';
 import {
   Spawner,
@@ -1919,6 +1920,56 @@ export class GameEngine {
   // ------------------------------------------------------------------------
 
   /** Keep the precomputed schedule long enough for very long Infinite runs. */
+  /** Reused presentation-only Infinite HUD object (no per-frame allocation). */
+  private readonly infiniteHudState: {
+    phaseName: string;
+    phaseKind: 'warmup' | 'mix' | 'pressure' | 'surge';
+    surge: boolean;
+    surgeRemaining: number;
+    mechanic: string | null;
+  } = { phaseName: '', phaseKind: 'warmup', surge: false, surgeRemaining: 0, mechanic: null };
+
+  /** Presentation-only Infinite HUD info: current mix phase and active mechanic name. */
+  get infiniteHud(): {
+    phaseName: string;
+    phaseKind: 'warmup' | 'mix' | 'pressure' | 'surge';
+    surge: boolean;
+    surgeRemaining: number;
+    mechanic: string | null;
+  } | null {
+    if (this.runMode !== 'infinite' || !this.infiniteSchedule) return null;
+    const phase = this.infiniteSchedule.phases[this.infinitePhaseIndex];
+    if (!phase) return null;
+    const surge = phase.kind === 'surge';
+    const out = this.infiniteHudState;
+    out.phaseName = phase.name;
+    out.phaseKind = phase.kind;
+    out.surge = surge;
+    out.surgeRemaining = surge
+      ? Math.max(0, phase.start + this.infiniteSchedule.surgeWindow - this.time)
+      : 0;
+    out.mechanic = this.infiniteMechanicName();
+    return out;
+  }
+
+  /** Name of the most urgent live campaign mechanic in Infinite (null when none). */
+  private infiniteMechanicName(): string | null {
+    const m = this.mechs;
+    if (m.lasers.length > 0) return quickMechName('LS');
+    if (m.fans.length > 0) return quickMechName('FN');
+    if (m.zones.length > 0) return quickMechName('SZ');
+    for (let i = m.walls.length - 1; i >= 0; i--) {
+      const w = m.walls[i];
+      if (w && (w.kind === 'WG' || w.kind === 'DG' || w.kind === 'DR' || w.kind === 'ST' || w.kind === 'MG' || w.kind === 'CG' || w.kind === 'MF')) {
+        return quickMechName(w.kind);
+      }
+    }
+    if (m.bouncers.length > 0) return quickMechName('BN');
+    if (m.splitters.length > 0) return quickMechName('SP');
+    if (m.homings.length > 0) return quickMechName('HM');
+    return null;
+  }
+
   private ensureInfiniteSchedule(): InfiniteSchedule {
     if (!this.infiniteSchedule) {
       this.infiniteSchedule = buildInfiniteSchedule(this.infiniteSeed);

@@ -7,15 +7,7 @@ import type { AchievementDef } from '../game/achievements';
 import type { CampaignState, CampaignSummary, ClearOutcome } from '../game/campaignSave';
 import { CAMPAIGN_SCORING, getLevel, isLevelOpen, LEVELS_TABLE, MAX_LEVEL, type LevelDef } from '../game/levels';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
-
-const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double', 'freeze'];
-const POWER_DURATIONS: Record<PowerSlot, number> = {
-  slow: POWER.slowDuration,
-  ghost: POWER.ghostDuration,
-  magnet: POWER.magnetDuration,
-  double: POWER.doubleDuration,
-  freeze: POWER.freezeDuration,
-};
+import { POWER_DURATIONS, POWER_ICONS, POWER_SLOTS, formatEffectTimer } from './duelHud';
 const POWER_HINTS: Record<PowerKind, string> = {
   slow: 'SLOW-MO · hazards fall 40% slower for 5 s',
   ghost: 'GHOST · nothing can hit you for 4 s',
@@ -57,17 +49,6 @@ export interface UIHandlers {
 
 const CONFETTI_COLORS = ['#22d3ee', '#3b82f6', '#8b5cf6', '#f472b6', '#ffc53d', '#fff3c4', '#ff2d55'];
 const FX_COLORS = ['#FFD34D', '#35F2FF', '#FF3EA5', '#B388FF', '#FF9F43', '#FFF3C4'];
-const POWER_ICONS: Record<PowerKind, string> = {
-  slow: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.2V13l2.6 1.7M9.5 2.5h5M12 2.5V5"/>',
-  ghost: '<path d="M5 19v-8a7 7 0 0 1 14 0v8l-2.3-2-2.3 2-2.4-2-2.4 2-2.3-2Z"/><circle cx="9.3" cy="11" r="1"/><circle cx="14.7" cy="11" r="1"/>',
-  magnet: '<path d="M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4Z"/>',
-  double: '<path d="m6 18 5-9 2 3 3-5 2 11Z"/>',
-  freeze:
-    '<path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8M12 5.6 9.6 4M12 5.6 14.4 4M12 18.4 9.6 20M12 18.4l2.4 1.6M5 10.5 3.2 9.4M5 10.5l-.2-2.2M19 13.5l1.8 1.1M19 13.5l.2 2.2"/>',
-  aegis:
-    '<path d="M12 2.8 19 5.5V11c0 4.2-2.8 7.5-7 9.4C7.8 18.5 5 15.2 5 11V5.5L12 2.8Z"/><path d="M12 8v6M9 11h6"/>',
-  bomb: '<circle cx="12" cy="14" r="6.5"/><path d="M15.5 6.5 19 3m-2 0h3v3"/>',
-};
 
 export interface SeqInfo {
   kind: 'clear' | 'gameover';
@@ -150,7 +131,9 @@ export class UI {
   private readonly overNameForm: HTMLFormElement;
   private readonly overNameInput: HTMLInputElement;
   private readonly overNameError: HTMLElement;
-  private readonly powerPills: Record<PowerSlot, { pill: HTMLElement; bar: HTMLElement }>;
+  private readonly powerPills: Record<PowerSlot, { pill: HTMLElement; bar: HTMLElement; time: HTMLElement }>;
+  private readonly powerTimeTenths: Record<PowerSlot, number> = { slow: -1, ghost: -1, magnet: -1, double: -1, freeze: -1 };
+  private readonly powerFracMilli: Record<PowerSlot, number> = { slow: -1, ghost: -1, magnet: -1, double: -1, freeze: -1 };
 
   private readonly menuBest: HTMLElement;
   private readonly menuCoins: HTMLElement;
@@ -215,6 +198,9 @@ export class UI {
   private readonly failShort: HTMLElement;
   private readonly failTip: HTMLElement;
   private readonly campaignHud: HTMLElement;
+  private readonly infiniteHud: HTMLElement;
+  private readonly infinitePhase: HTMLElement;
+  private readonly infiniteMech: HTMLElement;
   private readonly campaignFill: HTMLElement;
   private readonly campaignDanger: HTMLElement;
   private readonly campaignOrb: HTMLElement;
@@ -226,6 +212,10 @@ export class UI {
   private bannerTimer = 0;
   private levelsToastTimer = 0;
   private campaignHudKey = '';
+  private infiniteHudOn = false;
+  private infiniteSurge = false;
+  private infinitePhaseText = '';
+  private infiniteMechText = '';
 
   private hudScoreText = '';
   private hudBestText = '';
@@ -303,11 +293,11 @@ export class UI {
     this.overNameInput = byId<HTMLInputElement>('over-name-input');
     this.overNameError = byId('over-name-error');
     this.powerPills = {
-      slow: { pill: byId('power-slow'), bar: byId('power-slow').querySelector('i') as HTMLElement },
-      ghost: { pill: byId('power-ghost'), bar: byId('power-ghost').querySelector('i') as HTMLElement },
-      magnet: { pill: byId('power-magnet'), bar: byId('power-magnet').querySelector('i') as HTMLElement },
-      double: { pill: byId('power-double'), bar: byId('power-double').querySelector('i') as HTMLElement },
-      freeze: { pill: byId('power-freeze'), bar: byId('power-freeze').querySelector('i') as HTMLElement },
+      slow: { pill: byId('power-slow'), bar: byId('power-slow').querySelector('i') as HTMLElement, time: byId('power-slow-time') },
+      ghost: { pill: byId('power-ghost'), bar: byId('power-ghost').querySelector('i') as HTMLElement, time: byId('power-ghost-time') },
+      magnet: { pill: byId('power-magnet'), bar: byId('power-magnet').querySelector('i') as HTMLElement, time: byId('power-magnet-time') },
+      double: { pill: byId('power-double'), bar: byId('power-double').querySelector('i') as HTMLElement, time: byId('power-double-time') },
+      freeze: { pill: byId('power-freeze'), bar: byId('power-freeze').querySelector('i') as HTMLElement, time: byId('power-freeze-time') },
     };
 
     this.menuBest = byId('menu-best');
@@ -378,6 +368,9 @@ export class UI {
     this.campaignPipEls = Array.from(byId('campaign-pips').querySelectorAll<HTMLElement>('i'));
     this.campaignGauntletTag = byId('campaign-gauntlet-tag');
     this.campaignBanner = byId('campaign-banner');
+    this.infiniteHud = byId('infinite-hud');
+    this.infinitePhase = byId('infinite-phase');
+    this.infiniteMech = byId('infinite-mech');
 
     this.bind();
   }
@@ -616,6 +609,7 @@ export class UI {
       this.setCombo(0);
       this.setHudNewBest(false);
       this.hidePowerPop();
+      this.setInfiniteHud(null);
     }
     // Toasts must never draw over a card: hold them while any card is open and flush on menu/play.
     if (state === 'menu' || state === 'playing') this.flushAchievementToasts();
@@ -794,7 +788,7 @@ export class UI {
     }
   }
 
-  /** One pill per active power, with a shrinking bar and a blink in the last 1.5 s. */
+  /** One pill per active power, with icon, timer, shrinking bar and a blink in the last 1.5 s. */
   setPowers(powers: Record<PowerSlot, number>): void {
     for (const kind of POWER_SLOTS) {
       const refs = this.powerPills[kind];
@@ -803,10 +797,64 @@ export class UI {
       refs.pill.classList.toggle('is-on', active);
       if (!active) {
         refs.pill.classList.remove('is-warn');
+        if (this.powerTimeTenths[kind] !== -1) {
+          this.powerTimeTenths[kind] = -1;
+          refs.time.textContent = '';
+        }
+        if (this.powerFracMilli[kind] !== -1) {
+          this.powerFracMilli[kind] = -1;
+          refs.bar.style.transform = 'scaleX(0)';
+        }
         continue;
       }
-      refs.bar.style.transform = `scaleX(${clamp(time / POWER_DURATIONS[kind], 0, 1).toFixed(3)})`;
+      const tenths = Math.ceil(time * 10 - 1e-6);
+      if (this.powerTimeTenths[kind] !== tenths) {
+        this.powerTimeTenths[kind] = tenths;
+        refs.time.textContent = formatEffectTimer(time);
+      }
+      const milli = Math.round(clamp(time / POWER_DURATIONS[kind], 0, 1) * 1000);
+      if (this.powerFracMilli[kind] !== milli) {
+        this.powerFracMilli[kind] = milli;
+        refs.bar.style.transform = `scaleX(${(milli / 1000).toFixed(3)})`;
+      }
       refs.pill.classList.toggle('is-warn', time <= POWER.warnSeconds);
+    }
+  }
+
+  /** Infinite mode strip: current mix/phase name (or GAUNTLET SURGE) and live mechanic name. */
+  setInfiniteHud(
+    info: { phaseName: string; surge: boolean; mechanic: string | null } | null,
+  ): void {
+    const on = Boolean(info);
+    if (this.infiniteHudOn !== on) {
+      this.infiniteHudOn = on;
+      this.infiniteHud.hidden = !on;
+      this.infiniteHud.classList.toggle('is-on', on);
+      this.app.classList.toggle('has-infinite-hud', on);
+      if (!on) {
+        this.infiniteSurge = false;
+        this.infiniteHud.classList.remove('is-surge');
+        this.infinitePhaseText = '';
+        this.infiniteMechText = '';
+        this.infiniteMech.textContent = '';
+        this.infiniteMech.hidden = true;
+      }
+    }
+    if (!info) return;
+    const surge = Boolean(info.surge);
+    if (this.infiniteSurge !== surge) {
+      this.infiniteSurge = surge;
+      this.infiniteHud.classList.toggle('is-surge', surge);
+    }
+    if (this.infinitePhaseText !== info.phaseName) {
+      this.infinitePhaseText = info.phaseName;
+      this.infinitePhase.textContent = info.phaseName;
+    }
+    const mech = info.mechanic ?? '';
+    if (this.infiniteMechText !== mech) {
+      this.infiniteMechText = mech;
+      this.infiniteMech.textContent = mech;
+      this.infiniteMech.hidden = mech === '';
     }
   }
 

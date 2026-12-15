@@ -4,6 +4,8 @@
  */
 
 import type { QuickMatchJson } from '../net/quickClient';
+import type { QuickMechState } from '../game/quickMechanics';
+import { DuelPowerHud, type EffectSource } from './duelHud';
 import { quickBarFraction, quickBarScale, type QuickOutcome, type QuickView } from './quickState';
 
 export interface QuickMatchUIHandlers {
@@ -67,6 +69,7 @@ export class QuickMatchUI {
   private readonly barRival: HTMLElement;
   private readonly playfield: HTMLElement;
   private readonly countdown: HTMLElement;
+  private readonly fx: DuelPowerHud;
 
   private readonly panelSearch: HTMLElement;
   private readonly panelOffline: HTMLElement;
@@ -133,6 +136,18 @@ export class QuickMatchUI {
     this.btnReady = byId<HTMLButtonElement>('btn-quick-ready');
     this.btnRematch = byId<HTMLButtonElement>('btn-quick-rematch');
 
+    this.fx = new DuelPowerHud({
+      row: byId('quick-effects'),
+      x2: byId('quick-hud-x2'),
+      shield: byId('quick-hud-shield'),
+      shieldTime: byId('quick-hud-shield-time'),
+      shieldCharge: byId('quick-hud-shield-charge'),
+      shieldBar: byId('quick-hud-shield-bar'),
+      mechTag: byId('quick-mech-tag'),
+      mechText: byId('quick-mech-text'),
+      mechBar: byId('quick-mech-bar'),
+    });
+
     this.bind();
   }
 
@@ -194,6 +209,12 @@ export class QuickMatchUI {
   private setView(view: QuickView): void {
     this.view = view;
     this.screen.classList.toggle('is-race', view === 'racing' || view === 'waiting_rival' || view === 'bot_race');
+    if (view !== 'racing' && view !== 'bot_race') this.fx.reset();
+  }
+
+  /** Update active effects, score chips (x2 / shield) and mechanic tag during a live race. */
+  updatePowers(source: EffectSource | null | undefined, mech: QuickMechState | null | undefined): void {
+    this.fx.update(source, mech);
   }
 
   setCountdown(text: string | null): void {
@@ -351,6 +372,7 @@ export class QuickMatchUI {
         rematchWait: vis(this.actionsRematchWait),
       },
       rematchDisabled: this.btnRematch.disabled,
+      powers: this.fx.debugInfo(),
       raceMode: this.screen.classList.contains('is-race'),
       screenVisible: this.screen.classList.contains('show'),
     };

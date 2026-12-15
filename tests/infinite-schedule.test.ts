@@ -42,7 +42,22 @@ interface SimResult {
   lastPhaseName: string;
 }
 
+/** Deterministic PRNG so engine filler spawns do not make this fairness check flaky. */
+function seededRandom(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) | 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 function simulateInfinite(seed: number, seconds: number, width = 1000): SimResult {
+  const restoreRandom = Math.random;
+  Math.random = seededRandom(1);
+  try {
   const engine = new GameEngine({ infiniteSeed: seed });
   engine.reset({ width, height: 1000, bottomOffset: 150 });
   engine.debugGod();
@@ -121,6 +136,9 @@ function simulateInfinite(seed: number, seconds: number, width = 1000): SimResul
   }
   result.lastPhaseName = engine.banner + ':' + events;
   return result;
+  } finally {
+    Math.random = restoreRandom;
+  }
 }
 
 describe('Infinite mechanic schedule', () => {

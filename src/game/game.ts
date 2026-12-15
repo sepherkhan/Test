@@ -1495,6 +1495,7 @@ export class Game {
       const info = levelInfo(this.engine.level);
       this.ui.setLevel(this.engine.level, info.name, infiniteMultiplierFor(this.engine.time), speedFor(this.engine.time));
     }
+    this.ui.setInfiniteHud(level ? null : this.engine.infiniteHud);
     this.ui.setPowers(this.engine.powers);
   }
 
@@ -2521,6 +2522,7 @@ export class Game {
       resyncQuickRun(run, target, duelInput);
       steps = sim.step - before;
     }
+    if (sim.quick) this.duelUI.updatePowers(sim.quick.powerups, sim.quick.mech);
     if (steps > 0) {
       if (control.axis !== 0) this.input.setTargetX(sim.player.x);
       this.duelUI.updateRun(role, sim.centis, this.duelTargetCs);
@@ -3149,6 +3151,7 @@ export class Game {
           if (control.axis !== 0) this.input.setTargetX(run.sim.player.x);
         }
       }
+      if (run.sim.quick) this.quickUI.updatePowers(run.sim.quick.powerups, run.sim.quick.mech);
       const score = quickRunScore(run);
       const tMs = quickRunTMs(run);
       if (score !== st.localScore || tMs !== st.localTMs) {
@@ -3235,6 +3238,7 @@ export class Game {
           if (control.axis !== 0) this.input.setTargetX(run.sim.player.x);
         }
       }
+      if (run.sim.quick) this.quickUI.updatePowers(run.sim.quick.powerups, run.sim.quick.mech);
       const score = quickRunScore(run);
       const tMs = quickRunTMs(run);
       const botScore = quickScoreForTime(Math.min(elapsedMs, this.quickBotSurvivalMs));

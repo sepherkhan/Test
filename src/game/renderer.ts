@@ -9,8 +9,13 @@ import { fanArms, MECH, splitterRects, wallSegments } from './mechanics';
 import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
 import { getTheme, type ThemeDef } from './themes';
 import type { GameEngine } from './engine';
-import type { DuelView } from './duelSim';
-import type { Obstacle, ObstacleKind, PickupKind, PlayerView, PowerKind } from './types';
+import type { DuelView, QuickDuelView, QuickTokenView } from './duelSim';
+import {
+  quickMechGapCentre,
+  quickMechGapWidth,
+  type QuickMechEvent,
+} from './quickMechanics';
+import type { Obstacle, ObstacleKind, PickupKind, PlayerView, PowerKind, PowerSlot } from './types';
 
 export type RenderMode = 'menu' | 'playing' | 'paused' | 'gameover';
 
@@ -26,6 +31,19 @@ const MAX_FONTS = 64;
 const OBSTACLE_PAD = 22;
 const PICKUP_PAD = 26;
 const PICKUP_SPRITE_R = 27;
+const TOKEN_R = 24;
+const TOKEN_PAD = 20;
+const RIVAL_RGB = '255,62,165';
+const DUEL_WALL_CODES: readonly string[] = ['WG', 'ST', 'DG', 'DR', 'MG', 'MF', 'CG'];
+const DASH_NONE: number[] = [];
+const DASH_8_5: number[] = [8, 5];
+const DASH_9_6: number[] = [9, 6];
+const DASH_9_7: number[] = [9, 7];
+const DASH_10_7: number[] = [10, 7];
+const DASH_10_8: number[] = [10, 8];
+const DASH_12_8: number[] = [12, 8];
+const DASH_12_9: number[] = [12, 9];
+const DASH_14_10: number[] = [14, 10];
 
 /** Power token colours as "r, g, b". */
 const POWER_RGB: Record<PowerKind, string> = {
@@ -37,6 +55,39 @@ const POWER_RGB: Record<PowerKind, string> = {
   aegis: '45,226,166',
   bomb: '255,46,136',
 };
+
+type HaloStops = ReadonlyArray<readonly [number, number, string]>;
+const POWER_CSS_RGB = {} as Record<PowerKind, string>;
+const POWER_HALO_KEY = {} as Record<PowerKind, string>;
+const POWER_HALO_STOPS = {} as Record<PowerKind, HaloStops>;
+for (const kind of Object.keys(POWER_RGB) as PowerKind[]) {
+  const rgb = POWER_RGB[kind];
+  POWER_CSS_RGB[kind] = `rgb(${rgb})`;
+  POWER_HALO_KEY[kind] = `power:${rgb}`;
+  POWER_HALO_STOPS[kind] = [
+    [0, 0.5, rgb],
+    [0.55, 0.16, rgb],
+    [1, 0, rgb],
+  ];
+}
+const RIVAL_HALO_KEY = 'power:rival';
+const RIVAL_HALO_STOPS: HaloStops = [
+  [0, 0.5, RIVAL_RGB],
+  [0.55, 0.16, RIVAL_RGB],
+  [1, 0, RIVAL_RGB],
+];
+const RIVAL_ICON_RGB = '255,160,210';
+const RIVAL_ICON_CSS = `rgb(${RIVAL_ICON_RGB})`;
+const DUEL_WALL_COLORS = {
+  safeFill: 'rgba(120,240,255,0.05)',
+  closeFill: 'rgba(255,196,80,0.05)',
+  safeStroke: 'rgba(120,240,255',
+  closeStroke: 'rgba(255,196,80',
+  safeMark: 'rgba(120,240,255,0.95)',
+  closeMark: 'rgba(255,196,80,0.95)',
+  laneMark: 'rgba(110,255,210,0.98)',
+  fanMark: 'rgba(110,255,210,0.85)',
+} as const;
 
 interface Star {
   x: number;
@@ -79,6 +130,8 @@ export class Renderer {
   private spritePx = 2;
   /** Offscreen-cached radial halos keyed by colour/stops, so no gradient is built per frame. */
   private readonly halos = new Map<string, HTMLCanvasElement>();
+  private readonly duelTokenOwn: Partial<Record<PowerKind, HTMLCanvasElement>> = {};
+  private readonly duelTokenRival: Partial<Record<PowerKind, HTMLCanvasElement>> = {};
   /** Cached background grid gradients keyed by theme and quantised drift. */
   private readonly bgGradients = new Map<string, CanvasGradient>();
   /** Font strings keyed by rounded pixel size, so no string is built per frame. */
@@ -174,6 +227,7 @@ export class Renderer {
       this.fieldY = 0;
     }
     this.sprites.clear();
+    this.clearDuelTokenSprites();
     this.spritePx = clamp(this.dpr * this.scale, 1, 2);
     this.initStars();
   }
@@ -281,13 +335,42 @@ export class Renderer {
     ctx.rect(0, 0, W, H);
     ctx.clip();
     this.drawBackground(ctx);
+    const quick = view.quick;
+    if (quick) this.drawDuelMechBase(ctx, view, quick);
     for (const o of view.hazards) {
+      const q = o.q;
+      // LS, FN and SZ use their own readable beam, arms and lane drawing.
+      if (q && (q.code === 'LS' || q.code === 'FN' || q.code === 'SZ')) continue;
       const sprite = this.obstacleSprite(o, view.level);
       const x = o.x - o.w / 2;
       const y = o.y - o.h / 2;
       ctx.drawImage(sprite, x - OBSTACLE_PAD, y - OBSTACLE_PAD, o.w + OBSTACLE_PAD * 2, o.h + OBSTACLE_PAD * 2);
     }
-    if (view.player.alive) this.drawPlayer(ctx, view.player, this.clock, view.time, false);
+    if (quick) {
+      this.drawDuelMechOverlay(ctx, view, quick);
+      this.drawDuelTokens(ctx, quick.rivalTokens, true);
+      this.drawDuelTokens(ctx, quick.tokens, false);
+    }
+    const ghost = quick ? quick.powerups.powers.ghost > 0 : false;
+    if (view.player.alive) this.drawPlayer(ctx, view.player, this.clock, view.time, ghost);
+    if (quick && view.player.alive) {
+      const p = quick.powerups;
+      if (p.shieldTime > 0) {
+        this.drawShield(ctx, view.player, p.shieldTime, this.clock);
+        if (p.shieldCharges > 0) {
+          ctx.save();
+          ctx.translate(view.player.x, view.player.y);
+          ctx.strokeStyle = 'rgba(45,226,166,0.75)';
+          ctx.lineWidth = 3;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.arc(0, 0, view.player.radius * 1.62, 0, TAU);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+      this.drawDuelEffectFrame(ctx, quick.powerups.powers, p.shieldTime, p.shieldCharges, W, H);
+    }
     ctx.restore();
     this.worldW = prevWorldW;
 
@@ -297,8 +380,16 @@ export class Renderer {
     ctx.strokeRect(fx + 0.5, fy + 0.5, W * scale - 1, H * scale - 1);
   }
 
+  private clearDuelTokenSprites(): void {
+    for (const kind of Object.keys(POWER_RGB) as PowerKind[]) {
+      delete this.duelTokenOwn[kind];
+      delete this.duelTokenRival[kind];
+    }
+  }
+
   destroy(): void {
     this.sprites.clear();
+    this.clearDuelTokenSprites();
     this.halos.clear();
     this.bgGradients.clear();
     this.fonts.clear();
@@ -630,11 +721,7 @@ export class Renderer {
       // Halo (offscreen-cached radial sprite, same colours). It matches the collect glow.
       ctx.globalCompositeOperation = 'lighter';
       const haloR = r * POWER.haloScale;
-      const halo = this.radialHalo(`power:${rgb}`, 96, 0.3 / 2.1, [
-        [0, 0.5, rgb],
-        [0.55, 0.16, rgb],
-        [1, 0, rgb],
-      ]);
+      const halo = this.radialHalo(POWER_HALO_KEY[t.kind], 96, 0.3 / 2.1, POWER_HALO_STOPS[t.kind]);
       ctx.drawImage(halo, -haloR, -haloR, haloR * 2, haloR * 2);
       ctx.globalCompositeOperation = 'source-over';
 
@@ -657,129 +744,571 @@ export class Renderer {
       ctx.lineWidth = 2.4;
       ctx.stroke();
 
-      ctx.strokeStyle = `rgb(${rgb})`;
-      ctx.fillStyle = `rgb(${rgb})`;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      switch (t.kind) {
-        case 'slow': {
-          // Clock: a ring with two hands.
-          ctx.lineWidth = 3;
+      this.drawPowerIcon(ctx, t.kind, r, rgb, POWER_CSS_RGB[t.kind]);
+      ctx.restore();
+    }
+  }
+
+  /** Icon paths shared by the solo tokens and the cached duel token sprites. */
+  private drawPowerIcon(ctx: CanvasRenderingContext2D, kind: PowerKind, r: number, rgb: string, cssRgb?: string): void {
+    const css = cssRgb ?? `rgb(${rgb})`;
+    ctx.strokeStyle = css;
+    ctx.fillStyle = css;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    switch (kind) {
+      case 'slow': {
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.52, 0, TAU);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -r * 0.34);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(r * 0.26, r * 0.12);
+        ctx.stroke();
+        break;
+      }
+      case 'ghost': {
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.1, r * 0.46, Math.PI, 0);
+        ctx.lineTo(r * 0.46, r * 0.42);
+        ctx.lineTo(r * 0.2, r * 0.24);
+        ctx.lineTo(0, r * 0.42);
+        ctx.lineTo(-r * 0.2, r * 0.24);
+        ctx.lineTo(-r * 0.46, r * 0.42);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(6,10,24,0.9)';
+        ctx.beginPath();
+        ctx.arc(-r * 0.16, -r * 0.12, r * 0.09, 0, TAU);
+        ctx.arc(r * 0.16, -r * 0.12, r * 0.09, 0, TAU);
+        ctx.fill();
+        break;
+      }
+      case 'magnet': {
+        ctx.lineWidth = r * 0.26;
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.06, r * 0.42, Math.PI, 0);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.42, -r * 0.06);
+        ctx.lineTo(-r * 0.42, r * 0.34);
+        ctx.moveTo(r * 0.42, -r * 0.06);
+        ctx.lineTo(r * 0.42, r * 0.34);
+        ctx.stroke();
+        break;
+      }
+      case 'double': {
+        ctx.font = this.fontFor(r * 0.86);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('x2', 0, r * 0.04);
+        break;
+      }
+      case 'freeze': {
+        ctx.lineWidth = 3;
+        for (let i = 0; i < 3; i++) {
+          const a = (i * Math.PI) / 3;
+          const cx = Math.cos(a);
+          const sy = Math.sin(a);
           ctx.beginPath();
-          ctx.arc(0, 0, r * 0.52, 0, TAU);
+          ctx.moveTo(-cx * r * 0.56, -sy * r * 0.56);
+          ctx.lineTo(cx * r * 0.56, sy * r * 0.56);
           ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.lineTo(0, -r * 0.34);
-          ctx.moveTo(0, 0);
-          ctx.lineTo(r * 0.26, r * 0.12);
-          ctx.stroke();
-          break;
-        }
-        case 'ghost': {
-          // Ghost body with two eyes.
-          ctx.beginPath();
-          ctx.arc(0, -r * 0.1, r * 0.46, Math.PI, 0);
-          ctx.lineTo(r * 0.46, r * 0.42);
-          ctx.lineTo(r * 0.2, r * 0.24);
-          ctx.lineTo(0, r * 0.42);
-          ctx.lineTo(-r * 0.2, r * 0.24);
-          ctx.lineTo(-r * 0.46, r * 0.42);
-          ctx.closePath();
-          ctx.fill();
-          ctx.fillStyle = 'rgba(6,10,24,0.9)';
-          ctx.beginPath();
-          ctx.arc(-r * 0.16, -r * 0.12, r * 0.09, 0, TAU);
-          ctx.arc(r * 0.16, -r * 0.12, r * 0.09, 0, TAU);
-          ctx.fill();
-          break;
-        }
-        case 'magnet': {
-          // Horseshoe magnet.
-          ctx.lineWidth = r * 0.26;
-          ctx.beginPath();
-          ctx.arc(0, -r * 0.06, r * 0.42, Math.PI, 0);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(-r * 0.42, -r * 0.06);
-          ctx.lineTo(-r * 0.42, r * 0.34);
-          ctx.moveTo(r * 0.42, -r * 0.06);
-          ctx.lineTo(r * 0.42, r * 0.34);
-          ctx.stroke();
-          break;
-        }
-        case 'double': {
-          // Orange x2 badge.
-          ctx.font = `900 ${(r * 0.86).toFixed(1)}px ${FONT}`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('x2', 0, r * 0.04);
-          break;
-        }
-        case 'freeze': {
-          // Snowflake: three crossing arms with small branch tips.
-          ctx.lineWidth = 3;
-          for (let i = 0; i < 3; i++) {
-            const a = (i * Math.PI) / 3;
-            const cx = Math.cos(a);
-            const sy = Math.sin(a);
+          for (let d = 0; d < 2; d++) {
+            const dir = d === 0 ? -1 : 1;
+            const bx = cx * r * 0.34 * dir;
+            const by = sy * r * 0.34 * dir;
             ctx.beginPath();
-            ctx.moveTo(-cx * r * 0.56, -sy * r * 0.56);
-            ctx.lineTo(cx * r * 0.56, sy * r * 0.56);
+            ctx.moveTo(bx, by);
+            ctx.lineTo(bx - sy * r * 0.16 - cx * r * 0.16, by + cx * r * 0.16 - sy * r * 0.16);
+            ctx.moveTo(bx, by);
+            ctx.lineTo(bx + sy * r * 0.16 - cx * r * 0.16, by - cx * r * 0.16 - sy * r * 0.16);
             ctx.stroke();
-            for (const dir of [-1, 1]) {
-              const bx = cx * r * 0.34 * dir;
-              const by = sy * r * 0.34 * dir;
-              ctx.beginPath();
-              ctx.moveTo(bx, by);
-              ctx.lineTo(bx - sy * r * 0.16 - cx * r * 0.16, by + cx * r * 0.16 - sy * r * 0.16);
-              ctx.moveTo(bx, by);
-              ctx.lineTo(bx + sy * r * 0.16 - cx * r * 0.16, by - cx * r * 0.16 - sy * r * 0.16);
-              ctx.stroke();
-            }
           }
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(0, 0, r * 0.12, 0, TAU);
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.12, 0, TAU);
+        ctx.fill();
+        break;
+      }
+      case 'aegis': {
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(0, -r * 0.56);
+        ctx.lineTo(r * 0.44, -r * 0.36);
+        ctx.lineTo(r * 0.44, r * 0.06);
+        ctx.quadraticCurveTo(r * 0.4, r * 0.42, 0, r * 0.6);
+        ctx.quadraticCurveTo(-r * 0.4, r * 0.42, -r * 0.44, r * 0.06);
+        ctx.lineTo(-r * 0.44, -r * 0.36);
+        ctx.closePath();
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.2, -r * 0.02);
+        ctx.lineTo(r * 0.2, -r * 0.02);
+        ctx.moveTo(0, -r * 0.22);
+        ctx.lineTo(0, r * 0.18);
+        ctx.stroke();
+        break;
+      }
+      case 'bomb': {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.34, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = css;
+        ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 0.56, 0, TAU);
+        ctx.stroke();
+        break;
+      }
+    }
+  }
+
+  /** Cached badge sprite for one duel power token (own or rival style). */
+  private duelTokenSprite(kind: PowerKind, rival: boolean): HTMLCanvasElement {
+    const cache = rival ? this.duelTokenRival : this.duelTokenOwn;
+    const hit = cache[kind];
+    if (hit) return hit;
+    const R = TOKEN_R;
+    const pad = TOKEN_PAD;
+    const rgb = rival ? RIVAL_RGB : POWER_RGB[kind];
+    const sprite = this.makeSprite(`qt:${kind}:${rival ? 'r' : 'o'}`, (R + pad) * 2, (R + pad) * 2, (c) => {
+      c.translate(R + pad, R + pad);
+      // Dark disc with coloured rim so the badge reads on every palette.
+      c.fillStyle = rival ? 'rgba(20,6,22,0.78)' : 'rgba(6,10,24,0.88)';
+      c.beginPath();
+      c.arc(0, 0, R * 0.92, 0, TAU);
+      c.fill();
+      c.strokeStyle = `rgba(${rgb},0.95)`;
+      c.lineWidth = rival ? 2 : 3;
+      if (rival) c.setLineDash([6, 4]);
+      c.beginPath();
+      c.arc(0, 0, R * 0.92, 0, TAU);
+      c.stroke();
+      c.setLineDash([]);
+      // Outer ring: solid bright ring for your token, pink dashed ring for the rival copy.
+      c.strokeStyle = `rgba(${rgb},${rival ? '0.75' : '0.55'})`;
+      c.lineWidth = rival ? 2 : 2.5;
+      if (rival) c.setLineDash([4, 5]);
+      c.beginPath();
+      c.arc(0, 0, R * 1.32, 0, TAU);
+      c.stroke();
+      c.setLineDash([]);
+      const iconRgb = rival ? RIVAL_ICON_RGB : rgb;
+      this.drawPowerIcon(c, kind, R, iconRgb, rival ? RIVAL_ICON_CSS : POWER_CSS_RGB[kind]);
+      if (rival) {
+        // Rival tag makes the copy unmistakable.
+        c.setLineDash([]);
+        c.fillStyle = 'rgb(255,62,165)';
+        c.beginPath();
+        c.arc(R * 0.72, -R * 0.72, R * 0.3, 0, TAU);
+        c.fill();
+        c.fillStyle = '#ffffff';
+        c.font = this.fontFor(R * 0.42);
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        c.fillText('R', R * 0.72, -R * 0.68);
+      }
+    });
+    cache[kind] = sprite;
+    return sprite;
+  }
+
+  private drawDuelTokens(ctx: CanvasRenderingContext2D, tokens: readonly QuickTokenView[], rival: boolean): void {
+    if (tokens.length === 0) return;
+    const pad = TOKEN_PAD;
+    const size = (TOKEN_R + pad) * 2;
+    for (const t of tokens) {
+      const pulse = this.reducedMotion ? 0.5 : 0.5 + 0.5 * Math.sin(this.clock * 3.2 + t.index * 1.7);
+      ctx.save();
+      ctx.translate(t.x, t.y);
+      if (rival) {
+        ctx.globalAlpha = 0.62;
+      } else {
+        // Soft pocket halo behind the badge, cached offscreen; static with Reduce Motion.
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = this.reducedMotion ? 0.7 : 0.62 + 0.28 * pulse;
+        const haloR = TOKEN_R * POWER.haloScale * (this.reducedMotion ? 1 : 0.92 + 0.14 * pulse);
+        const halo = rival
+          ? this.radialHalo(RIVAL_HALO_KEY, 96, 0.3 / 2.1, RIVAL_HALO_STOPS)
+          : this.radialHalo(POWER_HALO_KEY[t.kind], 96, 0.3 / 2.1, POWER_HALO_STOPS[t.kind]);
+        ctx.drawImage(halo, -haloR, -haloR, haloR * 2, haloR * 2);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+      const scale = this.reducedMotion ? 1 : rival ? 0.94 : 1 + 0.04 * (pulse * 2 - 1);
+      const half = (size * scale) / 2;
+      const sprite = this.duelTokenSprite(t.kind, rival);
+      ctx.drawImage(sprite, -half, -half, size * scale, size * scale);
+      ctx.restore();
+    }
+  }
+
+  /** Speed zone, laser warning column and fan warn ring, drawn under the hazards. */
+  private drawDuelMechBase(ctx: CanvasRenderingContext2D, view: DuelView, quick: QuickDuelView): void {
+    const mech = quick.mechanics;
+    const mod = mech.modifiers;
+    const code = mech.event?.code;
+    const pulse = this.reducedMotion ? 0.6 : 0.55 + 0.25 * Math.sin(this.clock * 7);
+    if (code === 'SZ' && mech.phase !== 'idle' && mod.zoneWidth > 0) {
+      const left = mod.zoneX - mod.zoneWidth / 2;
+      const active = mod.zoneActive;
+      ctx.save();
+      ctx.fillStyle = 'rgb(255,170,40)';
+      ctx.globalAlpha = active ? 0.14 : 0.05 + 0.05 * pulse;
+      ctx.fillRect(left, 0, mod.zoneWidth, WORLD_HEIGHT);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = active ? 'rgba(255,200,80,0.95)' : 'rgba(255,200,80,0.75)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash(active ? DASH_NONE : DASH_10_8);
+      ctx.beginPath();
+      ctx.moveTo(left, 0);
+      ctx.lineTo(left, WORLD_HEIGHT);
+      ctx.moveTo(left + mod.zoneWidth, 0);
+      ctx.lineTo(left + mod.zoneWidth, WORLD_HEIGHT);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+    if (code === 'LS' && mech.phase === 'warning') {
+      const left = mod.laserDir > 0 ? 0 : 1000 - MECH.laser.width;
+      const alpha = this.reducedMotion ? 0.18 : 0.12 + 0.08 * pulse;
+      ctx.save();
+      ctx.fillStyle = 'rgb(255,180,50)';
+      ctx.globalAlpha = alpha;
+      ctx.fillRect(left, 0, MECH.laser.width, WORLD_HEIGHT);
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(255,200,80,0.95)';
+      ctx.lineWidth = 2.6;
+      ctx.setLineDash(DASH_12_9);
+      ctx.strokeRect(left + 2, 0, MECH.laser.width - 4, WORLD_HEIGHT);
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,214,102,0.95)';
+      ctx.font = this.fontFor(20);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('LASER', left + MECH.laser.width / 2, 160);
+      ctx.restore();
+    }
+    if (code === 'LS' && mech.phase === 'active') {
+      // Active beam uses the player's hazard x (already scaled by Slow / Freeze).
+      for (const o of view.hazards) {
+        if (!o.q || o.q.code !== 'LS') continue;
+        const half = MECH.laser.width / 2;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.fillStyle = 'rgba(255,150,40,0.38)';
+        ctx.fillRect(o.x - half, 0, MECH.laser.width, WORLD_HEIGHT);
+        ctx.fillStyle = 'rgba(255,205,120,0.55)';
+        ctx.fillRect(o.x - half * 0.55, 0, MECH.laser.width * 0.55, WORLD_HEIGHT);
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
+        ctx.fillRect(o.x - 8, 0, 16, WORLD_HEIGHT);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.strokeStyle = 'rgba(255,200,80,0.95)';
+        ctx.lineWidth = 2.4;
+        ctx.strokeRect(o.x - half + 2, 0, MECH.laser.width - 4, WORLD_HEIGHT);
+        ctx.restore();
+      }
+    }
+    if (code === 'FN' && mech.phase !== 'idle') {
+      const hubX = mod.fanHubX;
+      const hubY = MECH.fan.y;
+      const active = mech.phase === 'active';
+      const angle = active ? mod.fanAngle : 0;
+      const k = clamp(mech.progress, 0, 1);
+      ctx.save();
+      // Safe boundary arc at the campaign safe radius.
+      ctx.strokeStyle = active ? 'rgba(255,170,60,0.7)' : 'rgb(255,190,80)';
+      ctx.globalAlpha = active ? 1 : 0.5 + 0.3 * pulse;
+      ctx.lineWidth = 3;
+      ctx.setLineDash(DASH_14_10);
+      ctx.beginPath();
+      ctx.arc(hubX, hubY, MECH.fan.safe, Math.PI, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      if (!active) {
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = 'rgba(255,200,100,0.9)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash(DASH_9_7);
+        for (let i = 0; i < 3; i++) {
+          ctx.save();
+          ctx.translate(hubX, hubY);
+          ctx.rotate((i * TAU) / 3);
+          ctx.strokeRect(0, -MECH.fan.armW / 2, MECH.fan.armLen, MECH.fan.armW);
+          ctx.restore();
+        }
+        ctx.setLineDash([]);
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(hubX, hubY, 46, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - k));
+        ctx.stroke();
+      } else {
+        ctx.globalAlpha = 0.95;
+        for (let i = 0; i < 3; i++) {
+          ctx.save();
+          ctx.translate(hubX, hubY);
+          ctx.rotate(angle + (i * TAU) / 3);
+          ctx.fillStyle = 'rgba(255,150,60,0.92)';
+          roundRectPath(ctx, 10, -MECH.fan.armW / 2, MECH.fan.armLen - 10, MECH.fan.armW, 12);
           ctx.fill();
-          break;
-        }
-        case 'aegis': {
-          // Shield outline with a plus sign: the second shield charge.
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.moveTo(0, -r * 0.56);
-          ctx.lineTo(r * 0.44, -r * 0.36);
-          ctx.lineTo(r * 0.44, r * 0.06);
-          ctx.quadraticCurveTo(r * 0.4, r * 0.42, 0, r * 0.6);
-          ctx.quadraticCurveTo(-r * 0.4, r * 0.42, -r * 0.44, r * 0.06);
-          ctx.lineTo(-r * 0.44, -r * 0.36);
-          ctx.closePath();
+          ctx.strokeStyle = 'rgba(255,240,200,0.85)';
+          ctx.lineWidth = 2;
           ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(-r * 0.2, -r * 0.02);
-          ctx.lineTo(r * 0.2, -r * 0.02);
-          ctx.moveTo(0, -r * 0.22);
-          ctx.lineTo(0, r * 0.18);
-          ctx.stroke();
-          break;
+          ctx.restore();
         }
-        case 'bomb': {
-          // White core with a magenta ring.
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(0, 0, r * 0.34, 0, TAU);
-          ctx.fill();
-          ctx.strokeStyle = `rgb(${rgb})`;
-          ctx.lineWidth = 3.4;
-          ctx.beginPath();
-          ctx.arc(0, 0, r * 0.56, 0, TAU);
-          ctx.stroke();
-          break;
-        }
+        ctx.fillStyle = 'rgba(255,160,70,0.95)';
+        ctx.beginPath();
+        ctx.arc(hubX, hubY, 26, 0, TAU);
+        ctx.fill();
       }
       ctx.restore();
     }
+  }
+
+  /** Gap outlines, safe-lane corridors and arrow markers for the warning event. */
+  private drawDuelMechOverlay(ctx: CanvasRenderingContext2D, view: DuelView, quick: QuickDuelView): void {
+    const mech = quick.mechanics;
+    const event = mech.event;
+    if (!event || mech.phase === 'idle') return;
+    const mod = mech.modifiers;
+    const elapsed = mech.phase === 'active' ? this.duelLocalElapsed(view, event) : 0;
+    const warn = mech.phase === 'warning';
+    const blink = this.reducedMotion ? 0.65 : 0.5 + 0.22 * Math.sin(this.clock * 6);
+
+    const gapCodes = event.code === 'WG' || event.code === 'MG' || event.code === 'DR' || event.code === 'ST' || event.code === 'DG' || event.code === 'CG' || event.code === 'MF' || event.code === 'PR' || event.code === 'CO' || event.code === 'CC' || event.code === 'SP';
+    if (gapCodes) {
+      const count = event.gaps.length > 1 ? 2 : 1;
+      for (let gi = 0; gi < count; gi++) {
+        const width = quickMechGapWidth(event, elapsed, gi);
+        if (!(width > 4)) continue;
+        const centre = quickMechGapCentre(event, elapsed, gi);
+        const closing = event.code === 'ST' || (event.code === 'CG' && gi === 1);
+        this.drawSafeCorridor(ctx, centre, width, closing, warn, blink);
+      }
+      if (event.code === 'CG') {
+        for (let gi = 0; gi < count; gi++) {
+          const width = quickMechGapWidth(event, elapsed, gi);
+          if (!(width > 24)) continue;
+          const centre = quickMechGapCentre(event, elapsed, gi);
+          const closing = gi === 1;
+          this.drawLaneMarker(ctx, centre, closing ? 'rgba(255,196,80,0.95)' : 'rgba(120,240,255,0.95)', closing);
+        }
+      }
+    }
+    // Clear gap outlines on every wall/segment group in the field.
+    this.drawDuelWallGaps(ctx, view, event, elapsed);
+
+    if (event.code === 'LS') {
+      const safeX = mod.safeLaneX;
+      const safeW = mod.safeLaneWidth;
+      if (safeW > 0) {
+        ctx.save();
+        ctx.fillStyle = 'rgb(80,255,200)';
+        ctx.globalAlpha = warn ? 0.06 : 0.05;
+        ctx.fillRect(safeX, 0, safeW, WORLD_HEIGHT);
+        ctx.fillStyle = 'rgb(110,255,210)';
+        ctx.globalAlpha = warn ? blink + 0.25 : 0.9;
+        ctx.lineWidth = 3;
+        ctx.setLineDash(warn ? DASH_10_7 : DASH_NONE);
+        ctx.strokeRect(safeX + 3, 0, safeW - 6, WORLD_HEIGHT);
+        ctx.setLineDash([]);
+        ctx.restore();
+        this.drawLaneMarker(ctx, safeX + safeW / 2, DUEL_WALL_COLORS.laneMark, false);
+      }
+    } else if (event.code === 'FN') {
+      const hubX = mod.fanHubX;
+      const offset = MECH.fan.safe + 34;
+      this.drawLaneMarker(ctx, clamp(hubX - offset, 34, 1000 - 34), DUEL_WALL_COLORS.fanMark, false);
+      this.drawLaneMarker(ctx, clamp(hubX + offset, 34, 1000 - 34), DUEL_WALL_COLORS.fanMark, false);
+    }
+  }
+
+  private duelLocalElapsed(view: DuelView, event: QuickMechEvent): number {
+    for (const o of view.hazards) {
+      if (o.q && o.q.eventIndex === event.index) return o.q.elapsed;
+    }
+    return Math.max(0, view.time - event.at);
+  }
+
+  private drawSafeCorridor(
+    ctx: CanvasRenderingContext2D,
+    centre: number,
+    width: number,
+    closing: boolean,
+    warn: boolean,
+    blink: number,
+  ): void {
+    const left = Math.max(0, centre - width / 2);
+    const right = Math.min(1000, centre + width / 2);
+    const alpha = warn ? blink : 0.9;
+    ctx.save();
+    ctx.fillStyle = closing ? DUEL_WALL_COLORS.closeFill : DUEL_WALL_COLORS.safeFill;
+    ctx.fillRect(left, 0, Math.max(0, right - left), WORLD_HEIGHT);
+    ctx.strokeStyle = closing ? 'rgb(255,196,80)' : 'rgb(120,240,255)';
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 2.4;
+    ctx.setLineDash(closing || warn ? DASH_9_6 : DASH_NONE);
+    ctx.beginPath();
+    ctx.moveTo(left, 0);
+    ctx.lineTo(left, WORLD_HEIGHT);
+    ctx.moveTo(right, 0);
+    ctx.lineTo(right, WORLD_HEIGHT);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+    this.drawLaneMarker(ctx, centre, closing ? DUEL_WALL_COLORS.closeMark : DUEL_WALL_COLORS.safeMark, closing);
+  }
+
+  /** Downward arrow marker in the safe lane, above the orb row. */
+  private drawLaneMarker(ctx: CanvasRenderingContext2D, x: number, color: string, closing: boolean): void {
+    const y = 760;
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - 20, y - 18);
+    ctx.lineTo(x, y);
+    ctx.lineTo(x + 20, y - 18);
+    ctx.moveTo(x - 20, y + 2);
+    ctx.lineTo(x, y + 20);
+    ctx.lineTo(x + 20, y + 2);
+    ctx.stroke();
+    if (!closing) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y + 34, 5, 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** Bright outline around the actual opening in every stage wall. No per-frame arrays. */
+  private drawDuelWallGaps(
+    ctx: CanvasRenderingContext2D,
+    view: DuelView,
+    event: QuickMechEvent,
+    elapsed: number,
+  ): void {
+    const hazards = view.hazards;
+    let drew = false;
+    ctx.save();
+    for (let i = 0; i < hazards.length; i++) {
+      const a = hazards[i];
+      const qa = a.q;
+      if (!qa || qa.eventIndex !== event.index || DUEL_WALL_CODES.indexOf(qa.code) < 0 || a.w <= 0.5) continue;
+      const aRight = a.x + a.w / 2;
+      // Find the nearest wall segment to the right on the same event/wall row.
+      let best = -1;
+      let bestDx = Infinity;
+      for (let j = 0; j < hazards.length; j++) {
+        if (j === i) continue;
+        const b = hazards[j];
+        const qb = b.q;
+        if (!qb || qb.eventIndex !== event.index || DUEL_WALL_CODES.indexOf(qb.code) < 0 || b.w <= 0.5) continue;
+        if (Math.abs(b.y - a.y) > 4) continue;
+        const bLeft = b.x - b.w / 2;
+        const gap = bLeft - aRight;
+        if (gap > -2 && gap < 40) continue; // touching piece of the same wall
+        if (bLeft > aRight && gap < bestDx) {
+          bestDx = gap;
+          best = j;
+        }
+      }
+      if (best < 0) continue;
+      const b = hazards[best];
+      const left = aRight;
+      const right = b.x - b.w / 2;
+      const gapW = right - left;
+      if (gapW < 50) continue;
+      const top = a.y - a.h / 2;
+      const h = a.h;
+      const centre = (left + right) / 2;
+      const closing = event.code === 'ST' || (event.code === 'CG' && Math.abs(centre - quickMechGapCentre(event, elapsed, 1)) < gapW / 2 + 2);
+      const color = closing ? DUEL_WALL_COLORS.closeMark : DUEL_WALL_COLORS.safeMark;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 3;
+      ctx.setLineDash(closing ? DASH_8_5 : DASH_NONE);
+      ctx.beginPath();
+      ctx.moveTo(left + 4, top - 6);
+      ctx.lineTo(right - 4, top - 6);
+      ctx.lineTo(right - 4, top + h + 6);
+      ctx.lineTo(left + 4, top + h + 6);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(centre - 12, top - 24);
+      ctx.lineTo(centre + 12, top - 24);
+      ctx.lineTo(centre, top - 8);
+      ctx.closePath();
+      ctx.fill();
+      drew = true;
+    }
+    if (drew) ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  /** Subtle tint and frames for Ghost, Freeze, Slow, Shield and the extra Aegis charge. */
+  private drawDuelEffectFrame(
+    ctx: CanvasRenderingContext2D,
+    powers: Record<PowerSlot, number>,
+    shieldTime: number,
+    shieldCharges: number,
+    W: number,
+    H: number,
+  ): void {
+    const pulse = this.reducedMotion ? 1 : 0.82 + 0.18 * Math.sin(this.clock * 2.4);
+    ctx.save();
+    if (powers.freeze > 0) {
+      ctx.fillStyle = 'rgba(223,247,255,0.055)';
+      ctx.fillRect(0, 0, W, H);
+      this.effectFrame(ctx, W, H, 5, 'rgb(223,247,255)', 0.55 * pulse, false);
+    }
+    if (powers.ghost > 0) {
+      ctx.fillStyle = 'rgba(178,107,255,0.05)';
+      ctx.fillRect(0, 0, W, H);
+      this.effectFrame(ctx, W, H, 14, 'rgb(178,107,255)', 0.62 * pulse, true);
+    }
+    if (powers.slow > 0) {
+      ctx.fillStyle = 'rgba(0,229,255,0.035)';
+      ctx.fillRect(0, 0, W, H);
+      this.effectFrame(ctx, W, H, 23, 'rgb(0,229,255)', 0.55 * pulse, false);
+    }
+    if (shieldTime > 0) {
+      this.effectFrame(ctx, W, H, 32, 'rgb(255,197,61)', 0.5 * pulse, false);
+      if (shieldCharges > 0) {
+        this.effectFrame(ctx, W, H, 41, 'rgb(45,226,166)', 0.7 * pulse, true);
+      }
+    }
+    ctx.restore();
+  }
+
+  private effectFrame(
+    ctx: CanvasRenderingContext2D,
+    W: number,
+    H: number,
+    inset: number,
+    color: string,
+    alpha: number,
+    dashed: boolean,
+  ): void {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = 3;
+    if (dashed) ctx.setLineDash(DASH_12_8);
+    roundRectPath(ctx, inset, inset, W - inset * 2, H - inset * 2, 18);
+    ctx.stroke();
+    ctx.restore();
   }
 
   private pickupSprite(kind: PickupKind): HTMLCanvasElement {

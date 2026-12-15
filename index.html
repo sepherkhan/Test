@@ -71,23 +71,33 @@
             <span class="fever-pill__bar"><i id="fever-bar"></i></span>
           </div>
           <div id="power-slow" class="power-pill power-pill--slow" aria-live="off">
+            <svg class="power-pill__icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5"/><path d="M12 9.2V13l2.6 1.7M9.5 2.5h5M12 2.5V5"/></svg>
             <span class="power-pill__label">SLOW-MO</span>
+            <span id="power-slow-time" class="power-pill__time">0.0s</span>
             <span class="power-pill__bar"><i></i></span>
           </div>
           <div id="power-ghost" class="power-pill power-pill--ghost" aria-live="off">
+            <svg class="power-pill__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19v-8a7 7 0 0 1 14 0v8l-2.3-2-2.3 2-2.4-2-2.4 2-2.3-2Z"/><circle cx="9.3" cy="11" r="1"/><circle cx="14.7" cy="11" r="1"/></svg>
             <span class="power-pill__label">GHOST</span>
+            <span id="power-ghost-time" class="power-pill__time">0.0s</span>
             <span class="power-pill__bar"><i></i></span>
           </div>
           <div id="power-magnet" class="power-pill power-pill--magnet" aria-live="off">
+            <svg class="power-pill__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4Z"/></svg>
             <span class="power-pill__label">MAGNET</span>
+            <span id="power-magnet-time" class="power-pill__time">0.0s</span>
             <span class="power-pill__bar"><i></i></span>
           </div>
           <div id="power-double" class="power-pill power-pill--double" aria-live="off">
+            <svg class="power-pill__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 18 5-9 2 3 3-5 2 11Z"/></svg>
             <span class="power-pill__label">DOUBLE</span>
+            <span id="power-double-time" class="power-pill__time">0.0s</span>
             <span class="power-pill__bar"><i></i></span>
           </div>
           <div id="power-freeze" class="power-pill power-pill--freeze" aria-live="off">
+            <svg class="power-pill__icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8M12 5.6 9.6 4M12 5.6 14.4 4M12 18.4 9.6 20M12 18.4l2.4 1.6M5 10.5 3.2 9.4M5 10.5l-.2-2.2M19 13.5l1.8 1.1M19 13.5l.2 2.2"/></svg>
             <span class="power-pill__label">FREEZE</span>
+            <span id="power-freeze-time" class="power-pill__time">0.0s</span>
             <span class="power-pill__bar"><i></i></span>
           </div>
           <div id="combo-chip" class="combo-chip" aria-live="off" data-tier="0">
@@ -111,6 +121,10 @@
               <span id="campaign-pips" class="campaign-pips" hidden aria-hidden="true"><i></i><i></i><i></i></span>
             </span>
           </div>
+        </div>
+        <div id="infinite-hud" class="infinite-hud" hidden aria-live="off">
+          <span id="infinite-phase" class="infinite-hud__phase">FULL MIX</span>
+          <span id="infinite-mech" class="infinite-hud__mech" hidden>MOVING GAP</span>
         </div>
       </div>
 
@@ -260,6 +274,13 @@
               <span id="duel-hud-you" class="duel-hud__you">YOU 0.00 s</span>
               <span id="duel-hud-target" class="duel-hud__target">TARGET 0.00 s</span>
               <span id="duel-hud-max" class="duel-hud__max" hidden>Max reached</span>
+              <span id="duel-hud-x2" class="score-x2" hidden aria-label="Double points active">x2</span>
+              <span id="duel-hud-shield" class="score-shield" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 19 5.5V11c0 4.2-2.8 7.5-7 9.4C7.8 18.5 5 15.2 5 11V5.5L12 2.8Z"/></svg>
+                <span id="duel-hud-shield-charge" class="score-shield__charge">+1</span>
+                <span id="duel-hud-shield-time" class="score-shield__time">7.5s</span>
+                <span class="score-shield__bar"><i id="duel-hud-shield-bar"></i></span>
+              </span>
             </div>
             <div id="duel-hud-bar" class="duel-hud__bar" hidden><i id="duel-hud-fill"></i></div>
           </div>
@@ -270,6 +291,14 @@
             <button id="btn-duel-pause" class="icon-btn duel-hud__btn duel-pause" type="button" aria-label="Pause run">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4" /><rect x="13.5" y="5" width="4" height="14" rx="1.4" /></svg>
             </button>
+          </div>
+        </div>
+
+        <div id="duel-fx" class="duel-fx" aria-hidden="true">
+          <div id="duel-effects" class="effect-row"></div>
+          <div id="duel-mech-tag" class="mech-tag" hidden>
+            <span id="duel-mech-text" class="mech-tag__text"></span>
+            <span class="mech-tag__bar"><i id="duel-mech-bar"></i></span>
           </div>
         </div>
 
@@ -370,7 +399,18 @@
       <section id="screen-quick" class="screen screen--quick" aria-label="Quick match">
         <div id="quick-hud" class="quick-hud">
           <div class="quick-hud__main">
-            <span id="quick-hud-tag" class="quick-hud__tag">QUICK MATCH</span>
+            <div class="quick-hud__top">
+              <span id="quick-hud-tag" class="quick-hud__tag">QUICK MATCH</span>
+              <span class="quick-hud__chips">
+                <span id="quick-hud-x2" class="score-x2" hidden aria-label="Double points active">x2</span>
+                <span id="quick-hud-shield" class="score-shield" hidden>
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 19 5.5V11c0 4.2-2.8 7.5-7 9.4C7.8 18.5 5 15.2 5 11V5.5L12 2.8Z"/></svg>
+                  <span id="quick-hud-shield-charge" class="score-shield__charge">+1</span>
+                  <span id="quick-hud-shield-time" class="score-shield__time">7.5s</span>
+                  <span class="score-shield__bar"><i id="quick-hud-shield-bar"></i></span>
+                </span>
+              </span>
+            </div>
             <div class="quick-hud__scoreline">
               <span id="quick-hud-you" class="quick-hud__you">YOU 0</span>
               <span id="quick-hud-timer" class="quick-hud__timer">5:00</span>
@@ -380,6 +420,14 @@
               <i id="quick-bar-you" class="quick-bars__you"></i>
               <i id="quick-bar-rival" class="quick-bars__rival"></i>
             </div>
+          </div>
+        </div>
+
+        <div id="quick-fx" class="duel-fx duel-fx--quick" aria-hidden="true">
+          <div id="quick-effects" class="effect-row"></div>
+          <div id="quick-mech-tag" class="mech-tag" hidden>
+            <span id="quick-mech-text" class="mech-tag__text"></span>
+            <span class="mech-tag__bar"><i id="quick-mech-bar"></i></span>
           </div>
         </div>
 

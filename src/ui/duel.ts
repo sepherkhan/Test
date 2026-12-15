@@ -7,6 +7,8 @@
 import { DUEL_TARGET_MAX, duelSeconds } from '../game/duelCode';
 import { clamp } from '../game/math';
 import type { DuelRole } from '../game/duelSim';
+import type { QuickMechState } from '../game/quickMechanics';
+import { DuelPowerHud, type EffectSource } from './duelHud';
 
 export type DuelViewName =
   | 'start'
@@ -70,6 +72,7 @@ export class DuelUI {
   private readonly btnPause: HTMLButtonElement;
   private readonly playfield: HTMLElement;
   private readonly actionbar: HTMLElement;
+  private readonly fx: DuelPowerHud;
 
   private readonly panelStart: HTMLElement;
   private readonly panelChallenge: HTMLElement;
@@ -182,6 +185,18 @@ export class DuelUI {
     this.btnShortRetry = byId<HTMLButtonElement>('btn-duel-short-retry');
     this.btnNewField = byId<HTMLButtonElement>('btn-duel-newfield');
     this.actionButtons = Array.from(this.actionbar.querySelectorAll<HTMLButtonElement>('button'));
+
+    this.fx = new DuelPowerHud({
+      row: byId('duel-effects'),
+      x2: byId('duel-hud-x2'),
+      shield: byId('duel-hud-shield'),
+      shieldTime: byId('duel-hud-shield-time'),
+      shieldCharge: byId('duel-hud-shield-charge'),
+      shieldBar: byId('duel-hud-shield-bar'),
+      mechTag: byId('duel-mech-tag'),
+      mechText: byId('duel-mech-text'),
+      mechBar: byId('duel-mech-bar'),
+    });
 
     this.bind();
   }
@@ -364,6 +379,7 @@ export class DuelUI {
 
   private resetTransient(): void {
     this.cancelCountUp();
+    this.fx.reset();
     this.showBeaten(false);
     this.setCountdown(null);
     this.pauseCard.hidden = true;
@@ -550,6 +566,11 @@ export class DuelUI {
     this.pauseCard.hidden = true;
   }
 
+  /** Update active effects, score chips (x2 / shield) and mechanic tag for the live run. */
+  updatePowers(source: EffectSource | null | undefined, mech: QuickMechState | null | undefined): void {
+    this.fx.update(source, mech);
+  }
+
   /** Update the live HUD (two decimals, fill bar, beaten chip, max indicator). */
   updateRun(role: DuelRole, centis: number, targetCs: number | null): void {
     if (this.view !== 'run' && this.view !== 'paused') return;
@@ -672,6 +693,7 @@ export class DuelUI {
       shortMsgVisible: vis(this.shortMsg),
       maxMsgVisible: vis(this.maxMsg),
       hudVisible: vis(this.hud),
+      powers: this.fx.debugInfo(),
     };
   }
 }

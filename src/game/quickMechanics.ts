@@ -172,6 +172,33 @@ const SPEC: Readonly<Record<QuickMechCode, CodeSpec>> = {
   SZ: { warn: 1.5, banner: 'SPEED ZONE', cost: 1, hazard: 'zone' },
 };
 
+/** Campaign names for every mechanic code (shared by the duel HUD and Infinite HUD). */
+export const QUICK_MECH_NAMES: Readonly<Record<QuickMechCode, string>> = {
+  SG: SPEC.SG.banner,
+  PR: SPEC.PR.banner,
+  WG: SPEC.WG.banner,
+  FS: SPEC.FS.banner,
+  CO: SPEC.CO.banner,
+  ST: SPEC.ST.banner,
+  DG: SPEC.DG.banner,
+  DR: SPEC.DR.banner,
+  DS: SPEC.DS.banner,
+  CC: SPEC.CC.banner,
+  MG: SPEC.MG.banner,
+  BN: SPEC.BN.banner,
+  LS: SPEC.LS.banner,
+  SP: SPEC.SP.banner,
+  CG: SPEC.CG.banner,
+  HM: SPEC.HM.banner,
+  FN: SPEC.FN.banner,
+  MF: SPEC.MF.banner,
+  SZ: SPEC.SZ.banner,
+};
+
+export function quickMechName(code: QuickMechCode): string {
+  return QUICK_MECH_NAMES[code] ?? code;
+}
+
 export interface QuickMechGap {
   readonly centre: number;
   readonly width: number;

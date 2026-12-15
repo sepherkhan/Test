@@ -117,6 +117,8 @@ export interface QuickDuelView {
   events: readonly QuickPowerEvent[];
   /** Untaken tokens currently on this player's field (same schedule for both players). */
   tokens: QuickTokenView[];
+  /** Tokens already taken here but still falling on the rival's field (presentation only). */
+  rivalTokens: QuickTokenView[];
 }
 
 export interface DuelPlayer extends PlayerView {
@@ -889,18 +891,21 @@ export function duelView(state: DuelSimState, alpha: number): DuelView {
   }
   const quick = state.quick;
   const tokens: QuickTokenView[] = [];
+  const rivalTokens: QuickTokenView[] = [];
   const schedule = quick.powerups.schedule;
   for (let i = 0; i < schedule.length; i++) {
     const sp = schedule[i];
-    if (!sp || quick.powerups.taken[i] || !quickPowerActive(sp, state.time)) continue;
-    tokens.push({
+    if (!sp || !quickPowerActive(sp, state.time)) continue;
+    const view: QuickTokenView = {
       index: i,
       kind: sp.kind,
       x: sp.x,
       y: quickPowerY(sp, state.time),
       radius: sp.radius,
       at: sp.at,
-    });
+    };
+    if (quick.powerups.taken[i]) rivalTokens.push(view);
+    else tokens.push(view);
   }
   const quickView: QuickDuelView = {
     powerups: quick.powerups,
@@ -909,6 +914,7 @@ export function duelView(state: DuelSimState, alpha: number): DuelView {
     hazardFactor: quickPowerHazardFactor(quick.powerups),
     events: quick.powerups.events,
     tokens,
+    rivalTokens,
   };
   return {
     player,

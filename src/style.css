@@ -9447,3 +9447,463 @@ svg {
 .screen--shop.show .card--shop {
   animation-duration: 0.3s;
 }
+
+/* ==========================================================================
+   Duel presentation: effect icon row, mechanic tag, score chips, Infinite
+   mix strip and power pill icons. Kept compact for iPad portrait/landscape.
+   ========================================================================== */
+
+.quick-hud__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+.quick-hud__chips {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.score-x2,
+.score-shield {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  font-size: var(--fs-label);
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.score-x2[hidden],
+.score-shield[hidden] {
+  display: none !important;
+}
+
+.score-x2 {
+  color: #1d1000;
+  background: linear-gradient(180deg, #ffb347, #ff8a00);
+  border: 1px solid rgba(255, 220, 150, 0.9);
+  box-shadow: 0 0 14px -4px rgba(255, 138, 0, 0.85);
+  letter-spacing: 0.04em;
+}
+
+.score-shield {
+  color: #fff3c4;
+  background: rgba(40, 26, 4, 0.82);
+  border: 1px solid rgba(255, 197, 61, 0.65);
+  box-shadow: 0 0 14px -5px rgba(255, 197, 61, 0.75);
+}
+
+.score-shield svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--gold);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.score-shield__charge {
+  display: none;
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  background: rgba(45, 226, 166, 0.24);
+  border: 1px solid rgba(45, 226, 166, 0.75);
+  color: #7bffd0;
+}
+
+.score-shield__charge.is-on {
+  display: inline-block;
+}
+
+.score-shield__bar {
+  display: block;
+  width: 26px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.score-shield__bar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #ffb020, #ffe9a8);
+}
+
+.score-shield.is-warn {
+  animation: score-shield-warn 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes score-shield-warn {
+  from {
+    box-shadow: 0 0 10px -5px rgba(255, 197, 61, 0.55);
+  }
+  to {
+    box-shadow: 0 0 20px -2px rgba(255, 197, 61, 0.95);
+  }
+}
+
+.duel-fx {
+  position: absolute;
+  left: calc(env(safe-area-inset-left, 0px) + 12px);
+  right: calc(env(safe-area-inset-right, 0px) + 12px);
+  top: calc(var(--duel-hud-h) + 8px);
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.duel-fx--quick {
+  top: calc(var(--quick-hud-h) + 8px);
+}
+
+.screen--quick:not(.is-race) .duel-fx {
+  display: none;
+}
+
+.effect-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.fx-pill {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(125, 211, 252, 0.35);
+  background: rgba(6, 10, 24, 0.82);
+  color: #bfe9ff;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.fx-pill.is-on {
+  display: inline-flex;
+  opacity: 1;
+}
+
+.fx-pill--slow {
+  color: #00e5ff;
+  border-color: rgba(0, 229, 255, 0.55);
+}
+
+.fx-pill--ghost {
+  color: #b26bff;
+  border-color: rgba(178, 107, 255, 0.55);
+}
+
+.fx-pill--magnet {
+  color: #9cff3a;
+  border-color: rgba(156, 255, 58, 0.55);
+}
+
+.fx-pill--double {
+  color: #ff8a00;
+  border-color: rgba(255, 138, 0, 0.6);
+}
+
+.fx-pill--freeze {
+  color: #dff7ff;
+  border-color: rgba(223, 247, 255, 0.6);
+}
+
+.fx-pill--aegis {
+  color: #2de2a6;
+  border-color: rgba(45, 226, 166, 0.6);
+}
+
+.fx-pill__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.fx-pill__icon svg {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fx-pill__time {
+  min-width: 28px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.fx-pill__charge {
+  display: none;
+}
+
+.fx-pill__charge:not(:empty) {
+  display: inline;
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(45, 226, 166, 0.7);
+  color: #7bffd0;
+}
+
+.fx-pill__bar {
+  display: block;
+  width: 24px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.fx-pill__bar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: currentColor;
+}
+
+.fx-pill.is-warn {
+  animation: power-warn 0.5s ease-in-out infinite;
+}
+
+.mech-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(255, 200, 80, 0.7);
+  background: rgba(24, 12, 4, 0.82);
+  color: #ffe6b0;
+  font-size: var(--fs-meta);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  line-height: var(--lh-label);
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.mech-tag[hidden] {
+  display: none !important;
+}
+
+.mech-tag.is-on {
+  opacity: 1;
+}
+
+.mech-tag.is-warning {
+  animation: mech-warn 0.8s ease-in-out infinite alternate;
+}
+
+.mech-tag.is-active {
+  border-color: rgba(120, 240, 255, 0.6);
+  background: rgba(4, 16, 26, 0.84);
+  color: #d5fbff;
+}
+
+.mech-tag__text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mech-tag__bar {
+  display: block;
+  width: 36px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+
+.mech-tag__bar i {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform-origin: left center;
+  background: currentColor;
+}
+
+@keyframes mech-warn {
+  from {
+    opacity: 0.72;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Infinite mix / mechanic strip. */
+.infinite-hud {
+  position: absolute;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 84px);
+  transform: translateX(-50%);
+  display: none;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 28px);
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  background: rgba(6, 10, 24, 0.72);
+  pointer-events: none;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  line-height: var(--lh-label);
+  white-space: nowrap;
+}
+
+.infinite-hud.is-on {
+  display: inline-flex;
+}
+
+.infinite-hud[hidden] {
+  display: none !important;
+}
+
+.infinite-hud__phase {
+  color: #ffd166;
+}
+
+.infinite-hud__mech {
+  color: #a5f3fc;
+}
+
+.infinite-hud__mech:not(:empty)::before {
+  content: '·';
+  margin-right: 6px;
+  opacity: 0.6;
+}
+
+.infinite-hud.is-surge {
+  border-color: rgba(255, 197, 61, 0.85);
+  background: rgba(34, 18, 4, 0.86);
+  box-shadow: 0 0 22px -6px rgba(255, 160, 40, 0.85);
+  animation: mech-warn 0.8s ease-in-out infinite alternate;
+}
+
+.infinite-hud.is-surge .infinite-hud__phase {
+  color: #fff3c4;
+}
+
+#app.has-infinite-hud .hud__pills {
+  top: calc(env(safe-area-inset-top, 0px) + 124px);
+}
+
+@media (max-aspect-ratio: 1/1) {
+  .duel-fx {
+    gap: 8px;
+  }
+
+  .effect-row {
+    gap: 8px;
+  }
+
+  .fx-pill {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 11px;
+  }
+
+  .fx-pill__icon svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .mech-tag {
+    padding: 6px 14px;
+    font-size: var(--fs-body);
+  }
+}
+
+@media (max-height: 780px) and (min-aspect-ratio: 1/1) {
+  .infinite-hud {
+    top: calc(env(safe-area-inset-top, 0px) + 74px);
+  }
+
+  #app.has-infinite-hud .hud__pills {
+    top: calc(env(safe-area-inset-top, 0px) + 112px);
+  }
+
+  .duel-fx {
+    top: calc(var(--duel-hud-h) + 4px);
+  }
+
+  .duel-fx--quick {
+    top: calc(var(--quick-hud-h) + 4px);
+  }
+}
+
+/* Power pills: small icon + timer, same colours as the token. */
+.power-pill__icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.power-pill__time {
+  font-size: var(--fs-label);
+  font-variant-numeric: tabular-nums;
+  color: #ffffff;
+  min-width: 24px;
+}
+
+#app[data-reduce-motion='true'] .fx-pill.is-warn,
+#app[data-reduce-motion='true'] .mech-tag.is-warning,
+#app[data-reduce-motion='true'] .score-shield.is-warn,
+#app[data-reduce-motion='true'] .infinite-hud.is-surge {
+  animation: none !important;
+}
+
+#app[data-reduce-motion='true'] .fx-pill,
+#app[data-reduce-motion='true'] .mech-tag {
+  transition: opacity 0.2s ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-pill.is-warn,
+  .mech-tag.is-warning,
+  .score-shield.is-warn,
+  .infinite-hud.is-surge {
+    animation: none !important;
+  }
+}
+
+.infinite-hud__mech[hidden] { display: none !important; }
