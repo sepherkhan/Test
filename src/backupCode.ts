@@ -1,0 +1,194 @@
+/**
+ * Backup code export/import for the main NEON DODGE save (`neonDodge.save`).
+ *
+ * Export turns the complete current save, in the existing versioned save
+ * object shape, into one copyable text code:
+ *
+ *   ND1.<8-hex checksum>.<base64url JSON of the save>
+ *
+ * Import checks the version, checksum and save shape, then applies the save
+ * through the normal `SaveStore` read-merge-write path so `neonDodge.save`
+ * and its `neonDodge.best` mirror stay in sync. A bad, cut-off or tampered
+ * code changes nothing.
+ */
+
+import { SAVE_VERSION, SaveStore, sanitizeSave, sameSave, type SaveState } from './game/save';
+
+/** Prefix of the current backup code format. */
+export const BACKUP_CODE_VERSION = 'ND1';
+
+const CHECKSUM_LENGTH = 8;
+
+export interface ImportSaveCodeResult {
+  ok: boolean;
+  message: string;
+}
+
+type StampKey =
+  | 'sparksAt'
+  | 'skinAt'
+  | 'themeAt'
+  | 'soundAt'
+  | 'volumeAt'
+  | 'ballSpeedAt'
+  | 'controlsAt'
+  | 'leftHandedAt'
+  | 'shakeAt'
+  | 'reduceMotionAt'
+  | 'hapticsAt';
+
+function failure(message: string): ImportSaveCodeResult {
+  return { ok: false, message };
+}
+
+/** Short 32-bit FNV-1a checksum as 8 lowercase hex chars. */
+function checksumOf(text: string): string {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(CHECKSUM_LENGTH, '0');
+}
+
+function encodeBase64Url(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/** Decode base64url to text. Returns null for any invalid input. */
+function decodeBase64Url(payload: string): string | null {
+  if (!/^[A-Za-z0-9_-]+$/.test(payload) || payload.length % 4 === 1) return null;
+  const padded = payload.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (payload.length % 4)) % 4);
+  try {
+    const binary = atob(padded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/** True when the decoded value has the required fields of the existing save object. */
+function looksLikeSave(value: unknown): value is SaveState {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const r = value as Record<string, unknown>;
+  return (
+    r.v === SAVE_VERSION &&
+    typeof r.best === 'number' &&
+    Number.isFinite(r.best) &&
+    typeof r.sparks === 'number' &&
+    Number.isFinite(r.sparks) &&
+    Array.isArray(r.owned) &&
+    typeof r.skin === 'string' &&
+    typeof r.theme === 'string' &&
+    typeof r.sound === 'boolean'
+  );
+}
+
+/**
+ * Encode the whole current save as one compact text code.
+ * The code is prefix + checksum + base64url JSON, safe to copy and paste.
+ */
+export function encodeSaveCode(): string {
+  const store = new SaveStore();
+  const state = sanitizeSave(store.current);
+  const payload = encodeBase64Url(JSON.stringify(state));
+  return `${BACKUP_CODE_VERSION}.${checksumOf(payload)}.${payload}`;
+}
+
+/**
+ * Validate a backup code and restore the save through the normal save store.
+ * Bad, truncated or tampered codes change nothing and return `ok: false`.
+ */
+export function importSaveCode(raw: string): ImportSaveCodeResult {
+  if (typeof raw !== 'string') return failure('Enter a backup code first.');
+  const cleaned = raw.replace(/\s+/g, '');
+  if (cleaned === '') return failure('Enter a backup code first.');
+
+  const parts = cleaned.split('.');
+  if (parts.length !== 3) {
+    if (/^ND\d+$/i.test(parts[0] ?? '')) {
+      return failure('That backup code is cut off. Paste the whole code and try again.');
+    }
+    return failure('That is not a NEON DODGE backup code.');
+  }
+
+  const [version, check, payload] = parts;
+  const label = version.toUpperCase();
+  if (label !== BACKUP_CODE_VERSION) {
+    if (/^ND\d+$/.test(label)) return failure(`Backup code version ${label} is not supported here.`);
+    return failure('That is not a NEON DODGE backup code.');
+  }
+  if (!new RegExp(`^[0-9a-fA-F]{${CHECKSUM_LENGTH}}$`).test(check) || payload === '') {
+    return failure('That backup code is damaged or cut off. Paste the whole code and try again.');
+  }
+  if (checksumOf(payload) !== check.toLowerCase()) {
+    return failure('That backup code is damaged or was changed. Paste the whole code and try again.');
+  }
+
+  const json = decodeBase64Url(payload);
+  if (json === null) {
+    return failure('That backup code is damaged or was changed. Paste the whole code and try again.');
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(json);
+  } catch {
+    return failure('That backup code does not contain a valid save.');
+  }
+  if (!looksLikeSave(parsed)) {
+    return failure('That backup code does not contain a valid NEON DODGE save.');
+  }
+
+  const imported = sanitizeSave(parsed);
+  try {
+    const store = new SaveStore();
+    const stored = store.readStored();
+    const merged = store.mergeWrite(restorePatch(imported, stored));
+    // Read back to confirm the normal save path actually wrote to storage.
+    const after = store.readStored();
+    if (!sameSave(merged, after)) return failure('Could not write the save on this device.');
+  } catch {
+    return failure('Could not restore the save on this device.');
+  }
+  return { ok: true, message: 'Save restored from backup code.' };
+}
+
+/**
+ * Build the patch for `SaveStore.mergeWrite`. Imported values win over older
+ * or equal timestamps; when the target has a newer timestamp for a different
+ * value, the imported stamp is moved just above it so the backup still wins
+ * through the normal merge.
+ */
+function restorePatch(imported: SaveState, stored: SaveState): Partial<SaveState> {
+  const patch: SaveState = { ...imported };
+
+  const force = (key: StampKey, importedAt: number, storedAt: number, sameValue: boolean): void => {
+    if (importedAt > storedAt) return;
+    if (sameValue) return;
+    if (importedAt === storedAt || importedAt < storedAt) patch[key] = storedAt + 1;
+  };
+
+  force('sparksAt', imported.sparksAt, stored.sparksAt, imported.sparks === stored.sparks);
+  force('skinAt', imported.skinAt, stored.skinAt, imported.skin === stored.skin);
+  force('themeAt', imported.themeAt, stored.themeAt, imported.theme === stored.theme);
+  force('soundAt', imported.soundAt, stored.soundAt, imported.sound === stored.sound);
+  force('volumeAt', imported.volumeAt, stored.volumeAt, imported.volume === stored.volume);
+  force('ballSpeedAt', imported.ballSpeedAt, stored.ballSpeedAt, imported.ballSpeed === stored.ballSpeed);
+  force('controlsAt', imported.controlsAt, stored.controlsAt, imported.controls === stored.controls);
+  force('leftHandedAt', imported.leftHandedAt, stored.leftHandedAt, imported.leftHanded === stored.leftHanded);
+  force('shakeAt', imported.shakeAt, stored.shakeAt, imported.shake === stored.shake);
+  force(
+    'reduceMotionAt',
+    imported.reduceMotionAt,
+    stored.reduceMotionAt,
+    imported.reduceMotion === stored.reduceMotion,
+  );
+  force('hapticsAt', imported.hapticsAt, stored.hapticsAt, imported.haptics === stored.haptics);
+
+  return patch;
+}
