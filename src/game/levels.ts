@@ -1,5 +1,5 @@
 /**
- * NEON DODGE campaign: 30 typed levels, difficulty formulas, gauntlet scripts,
+ * NEON DODGE campaign: 60 typed levels, difficulty formulas, gauntlet scripts,
  * unlock tiers and the campaign copy.
  */
 

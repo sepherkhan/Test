@@ -4,6 +4,7 @@
  */
 
 import type { QuickMatchJson } from '../net/quickClient';
+import { blockName, isBlockedName, reportPlayer } from '../moderation';
 import { quickBarFraction, quickBarScale, type QuickOutcome, type QuickView } from './quickState';
 
 export interface QuickMatchUIHandlers {
@@ -92,9 +93,15 @@ export class QuickMatchUI {
   private readonly actionsRematchWait: HTMLElement;
   private readonly btnReady: HTMLButtonElement;
   private readonly btnRematch: HTMLButtonElement;
+  private readonly btnReportReady: HTMLButtonElement;
+  private readonly btnBlockReady: HTMLButtonElement;
+  private readonly btnReport: HTMLButtonElement;
+  private readonly btnBlock: HTMLButtonElement;
 
   private view: QuickView = 'menu';
   private countdownLabel: string | null = null;
+  private opponentName = '';
+  private lastResult: QuickResultView | null = null;
 
   constructor(handlers: QuickMatchUIHandlers) {
     this.handlers = handlers;
@@ -132,6 +139,10 @@ export class QuickMatchUI {
     this.actionsRematchWait = byId('quick-actions-rematch');
     this.btnReady = byId<HTMLButtonElement>('btn-quick-ready');
     this.btnRematch = byId<HTMLButtonElement>('btn-quick-rematch');
+    this.btnReportReady = byId<HTMLButtonElement>('btn-quick-report-ready');
+    this.btnBlockReady = byId<HTMLButtonElement>('btn-quick-block-ready');
+    this.btnReport = byId<HTMLButtonElement>('btn-quick-report');
+    this.btnBlock = byId<HTMLButtonElement>('btn-quick-block');
 
     this.bind();
   }
@@ -159,6 +170,80 @@ export class QuickMatchUI {
     wire('btn-quick-rematch', () => this.handlers.onRematch());
     wire('btn-quick-menu', () => this.handlers.onResultMenu());
     wire('btn-quick-menu-wait', () => this.handlers.onRematchMenu());
+    this.bindModeration(this.btnReportReady, this.btnBlockReady);
+    this.bindModeration(this.btnReport, this.btnBlock);
+  }
+
+  private bindModeration(reportBtn: HTMLButtonElement, blockBtn: HTMLButtonElement): void {
+    const { signal } = this.abort;
+    reportBtn.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        reportBtn.blur();
+        void this.reportOpponent(reportBtn);
+      },
+      { signal },
+    );
+    blockBtn.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        blockBtn.blur();
+        this.blockOpponent();
+      },
+      { signal },
+    );
+  }
+
+  private opponentLabel(name: string): string {
+    if (!name) return 'RIVAL';
+    return isBlockedName(name) ? 'BLOCKED PLAYER' : name;
+  }
+
+  private refreshOpponentLabels(): void {
+    this.readyRival.textContent = this.opponentLabel(this.opponentName);
+    this.renderResultLine();
+  }
+
+  private renderResultLine(): void {
+    const info = this.lastResult;
+    if (!info) return;
+    const rival = info.bot ? info.rivalName || 'RIVAL' : this.opponentLabel(info.rivalName || this.opponentName);
+    this.resultLine.textContent = `YOU ${formatQuickScore(info.youScore)} · ${rival} ${formatQuickScore(info.rivalScore)}`;
+  }
+
+  private setModButtons(reportBtn: HTMLButtonElement, blockBtn: HTMLButtonElement, visible: boolean): void {
+    reportBtn.hidden = !visible;
+    blockBtn.hidden = !visible;
+    reportBtn.disabled = false;
+    reportBtn.textContent = 'REPORT';
+    blockBtn.disabled = false;
+    blockBtn.textContent = isBlockedName(this.opponentName) ? 'BLOCKED' : 'BLOCK';
+  }
+
+  private async reportOpponent(reportBtn: HTMLButtonElement): Promise<void> {
+    const name = this.opponentName;
+    if (!name || reportBtn.disabled) return;
+    reportBtn.disabled = true;
+    reportBtn.textContent = '...';
+    const res = await reportPlayer({ name, source: 'quick' });
+    reportBtn.textContent = res.ok ? 'REPORTED' : 'REPORT';
+    reportBtn.disabled = res.ok;
+  }
+
+  private blockOpponent(): void {
+    if (!this.opponentName) return;
+    blockName(this.opponentName);
+    this.refreshOpponentLabels();
+    const readyVisible = this.view === 'ready' && this.opponentName.trim().length > 0;
+    const resultVisible =
+      (this.view === 'result' || this.view === 'rematch_wait') &&
+      !!this.lastResult &&
+      !this.lastResult.bot &&
+      (this.lastResult.rivalName ?? '').trim().length > 0;
+    this.setModButtons(this.btnReportReady, this.btnBlockReady, readyVisible);
+    this.setModButtons(this.btnReport, this.btnBlock, resultVisible);
   }
 
   destroy(): void {
@@ -243,9 +328,10 @@ export class QuickMatchUI {
     this.panelReady.hidden = false;
     this.actionsReady.hidden = false;
     const youName = match.you.name || 'YOU';
-    const rivalName = match.opponent.name || 'RIVAL';
+    this.opponentName = match.opponent.name || '';
     this.readyYou.textContent = youName;
-    this.readyRival.textContent = rivalName;
+    this.readyRival.textContent = this.opponentLabel(this.opponentName);
+    this.setModButtons(this.btnReportReady, this.btnBlockReady, this.opponentName.trim().length > 0);
     const status = youReady ? 'WAITING FOR RIVAL' : 'GET READY';
     this.readyStatus.textContent = status;
     this.btnReady.textContent = status;
@@ -280,7 +366,10 @@ export class QuickMatchUI {
     if (info.outcome === 'win') title = 'WIN';
     else if (info.outcome === 'lose') title = 'LOSE';
     this.resultTitle.textContent = title;
-    this.resultLine.textContent = `YOU ${formatQuickScore(info.youScore)} · ${info.rivalName || 'RIVAL'} ${formatQuickScore(info.rivalScore)}`;
+    this.lastResult = info;
+    if (!info.bot) this.opponentName = info.rivalName || this.opponentName;
+    this.renderResultLine();
+    this.setModButtons(this.btnReport, this.btnBlock, !info.bot && (info.rivalName ?? '').trim().length > 0);
     let note = '';
     if (info.rematchClosed) note = 'RIVAL LEFT';
     else if (info.rematchWaiting) note = 'WAITING FOR RIVAL';

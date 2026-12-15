@@ -10,6 +10,7 @@ import {
   type BoardRow,
   type BoardSnapshot,
 } from '../game/leaderboard';
+import { blockName, isBlockedName, reportPlayer } from '../moderation';
 
 export interface BoardHandlers {
   onClose: () => void;
@@ -50,6 +51,8 @@ export class BoardUI {
   private readonly nameError: HTMLElement;
 
   private name = '';
+  private lastSnap: BoardSnapshot | null = null;
+  private notice = '';
 
   constructor(handlers: BoardHandlers) {
     this.handlers = handlers;
@@ -123,6 +126,8 @@ export class BoardUI {
     this.list.replaceChildren();
     this.empty.hidden = true;
     this.meLine.textContent = '';
+    this.lastSnap = null;
+    this.notice = '';
   }
 
   close(): void {
@@ -154,28 +159,33 @@ export class BoardUI {
 
   /** Render one board snapshot: rows, highlight, own rank and offline tag. */
   render(snap: BoardSnapshot): void {
+    this.lastSnap = snap;
     this.setFilter(snap.filter);
     this.offlineTag.hidden = snap.source !== 'local';
     if (this.colMode) this.colMode.textContent = snap.source === 'remote' ? 'MODE' : 'LEVEL';
 
     const mineKey = this.name.trim().toLowerCase();
+    const visibleRows = snap.rows.filter((row) => !isBlockedName(row.username));
     const frag = document.createDocumentFragment();
-    snap.rows.forEach((row, i) => {
+    visibleRows.forEach((row, i) => {
       const rank = row.rank ?? i + 1;
       frag.appendChild(this.buildRow(row, rank, mineKey.length > 0 && row.username.toLowerCase() === mineKey));
     });
     this.list.replaceChildren(frag);
-    this.empty.hidden = snap.rows.length > 0;
+    this.empty.hidden = visibleRows.length > 0;
 
+    let base = '';
     if (snap.me) {
-      this.meLine.textContent = `YOUR BEST · RANK ${snap.me.rank} · ${formatScore(snap.me.score)} PTS · ${snap.me.name}`;
+      base = `YOUR BEST · RANK ${snap.me.rank} · ${formatScore(snap.me.score)} PTS · ${snap.me.name}`;
     } else if (mineKey.length > 0) {
-      if (snap.filter === 'today') this.meLine.textContent = 'NO RUN FROM YOU TODAY YET';
-      else if (snap.source === 'remote') this.meLine.textContent = 'NOT IN THE TOP 20 YET · PLAY TO GET A RANK';
-      else this.meLine.textContent = 'NOT ON THE BOARD YET · PLAY TO GET A RANK';
+      if (snap.filter === 'today') base = 'NO RUN FROM YOU TODAY YET';
+      else if (snap.source === 'remote') base = 'NOT IN THE TOP 20 YET · PLAY TO GET A RANK';
+      else base = 'NOT ON THE BOARD YET · PLAY TO GET A RANK';
     } else {
-      this.meLine.textContent = 'SET A NAME ON THE GAME-OVER CARD TO JOIN THE BOARD';
+      base = 'SET A NAME ON THE GAME-OVER CARD TO JOIN THE BOARD';
     }
+    this.meLine.textContent = this.notice ? `${this.notice} · ${base}` : base;
+    this.notice = '';
 
     // Bring the player's own row into view with a direct scroll (no smooth scroll).
     if (mineKey.length > 0) this.scrollToMe();
@@ -213,7 +223,47 @@ export class BoardUI {
     scoreEl.textContent = formatScore(row.score);
 
     li.append(rankEl, nameEl, levelEl, scoreEl);
+    if (!mine) li.appendChild(this.buildActions(row));
     return li;
+  }
+
+  /** REPORT and BLOCK buttons for another player's row. */
+  private buildActions(row: BoardRow): HTMLElement {
+    const actions = document.createElement('span');
+    actions.className = 'board-row__actions';
+
+    const report = document.createElement('button');
+    report.type = 'button';
+    report.className = 'board-row__action';
+    report.textContent = 'REPORT';
+    report.setAttribute('aria-label', `Report ${row.username}`);
+    report.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (report.disabled) return;
+      report.disabled = true;
+      report.textContent = '...';
+      void reportPlayer({ name: row.username, source: 'leaderboard' }).then((res) => {
+        report.textContent = res.ok ? 'SENT' : 'REPORT';
+        if (!res.ok) report.disabled = false;
+      });
+    });
+
+    const block = document.createElement('button');
+    block.type = 'button';
+    block.className = 'board-row__action';
+    block.textContent = 'BLOCK';
+    block.setAttribute('aria-label', `Block ${row.username}`);
+    block.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      blockName(row.username);
+      this.notice = `BLOCKED ${row.username.toUpperCase()}`;
+      if (this.lastSnap) this.render(this.lastSnap);
+    });
+
+    actions.append(report, block);
+    return actions;
   }
 
   private scrollToMe(): void {

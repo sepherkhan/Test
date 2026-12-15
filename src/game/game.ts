@@ -4,6 +4,7 @@
  * Simulation lives in GameEngine, drawing in Renderer.
  */
 
+import { haptic as fireHaptic, hapticsAvailable } from '../haptics';
 import { AchievementsUI } from '../ui/achievements';
 import { BoardUI } from '../ui/board';
 import { DuelUI } from '../ui/duel';
@@ -350,7 +351,7 @@ export class Game {
   private boardSnapshot: BoardSnapshot | null = null;
   /** One submit per run: set on the first submit attempt for the current run. */
   private runSubmitted = false;
-  private lastRun: { score: number; level: number } | null = null;
+  private lastRun: { score: number; level: number; durationMs: number } | null = null;
   private overRankText = '';
   private lastSubmitOutcome: SubmitOutcome | null = null;
 
@@ -771,7 +772,7 @@ export class Game {
   }
 
   private hapticsSupported(): boolean {
-    return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+    return hapticsAvailable();
   }
 
   private settingsView(): SettingsView {
@@ -790,14 +791,10 @@ export class Game {
     };
   }
 
-  /** Best-effort haptic tap; ignored when the device has no vibrate or haptics are off. */
+  /** Best-effort haptic tap; ignored when haptics are off or no plugin exists. */
   private haptic(ms: number): void {
-    if (!this.hapticsOn || !this.hapticsSupported()) return;
-    try {
-      navigator.vibrate(ms);
-    } catch {
-      /* Haptics must never break the game. */
-    }
+    if (!this.hapticsOn) return;
+    fireHaptic(ms, true);
   }
 
   // Settings handlers: save through the safe layer, then apply live.
@@ -1847,9 +1844,10 @@ export class Game {
     this.applySave(this.save.current);
 
     // Leaderboard: one submit per run, started at death. Without a name the card asks inline.
-    this.lastRun = { score, level };
+    const durationMs = Math.max(0, Math.round(this.engine.time * 1000));
+    this.lastRun = { score, level, durationMs };
     this.runSubmitted = false;
-    if (this.username) void this.submitRun(score, level);
+    if (this.username) void this.submitRun(score, level, durationMs);
   }
 
   private finishRun(): void {
@@ -1885,7 +1883,7 @@ export class Game {
     if (!this.username) {
       this.ui.showNamePrompt();
     } else if (!this.runSubmitted) {
-      void this.submitRun(result.score, this.engine.level);
+      void this.submitRun(result.score, this.engine.level, Math.max(0, Math.round(this.engine.time * 1000)));
     }
   }
 
@@ -2164,7 +2162,9 @@ export class Game {
     this.setUsername(clean);
     this.ui.hideNamePrompt();
     this.audio.play('bonus');
-    if (this.lastRun && !this.runSubmitted) void this.submitRun(this.lastRun.score, this.lastRun.level);
+    if (this.lastRun && !this.runSubmitted) {
+      void this.submitRun(this.lastRun.score, this.lastRun.level, this.lastRun.durationMs);
+    }
     return '';
   }
 
@@ -2229,7 +2229,7 @@ export class Game {
   }
 
   /** One submit per run. Never throws; a failed remote write falls back to the local board. */
-  private async submitRun(score: number, level: number): Promise<void> {
+  private async submitRun(score: number, level: number, durationMs: number): Promise<void> {
     if (this.runSubmitted) return;
     this.runSubmitted = true;
     const name = this.username;
@@ -2237,7 +2237,7 @@ export class Game {
     const seq = this.boardSeq;
     let outcome: SubmitOutcome;
     try {
-      outcome = await this.board.submit({ username: name, score, level, createdAt: Date.now() });
+      outcome = await this.board.submit({ username: name, score, level, createdAt: Date.now(), durationMs });
     } catch {
       outcome = { ok: false };
     }

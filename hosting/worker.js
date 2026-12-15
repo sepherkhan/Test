@@ -18,6 +18,11 @@ import {
 
 const MAX_BODY_BYTES = 2_048;
 const TOP_ROWS = 20;
+const REPORT_RATE_LIMIT_MS = 10_000;
+const SCORE_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
+const MATCH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const REPORT_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
+const RATE_LIMIT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS scores (
@@ -80,6 +85,15 @@ const SCHEMA_STATEMENTS = [
     updated_at INTEGER NOT NULL,
     PRIMARY KEY (match_id, player_id)
   )`,
+  `CREATE TABLE IF NOT EXISTS reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    source TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_reports_created ON reports (created_at)`,
+  `CREATE TABLE IF NOT EXISTS report_rate_limits (ip TEXT PRIMARY KEY, last_at INTEGER NOT NULL)`,
 ];
 
 let schemaReady = null;
@@ -94,6 +108,39 @@ function json(body, status = 200, extraHeaders = {}) {
       ...extraHeaders,
     },
   });
+}
+
+/** CORS headers for API routes. `CORS_ORIGINS` is an optional comma list; default `*`. */
+function corsHeaders(request, env) {
+  const raw = env && typeof env.CORS_ORIGINS === 'string' ? env.CORS_ORIGINS : '';
+  const allowed = raw
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const origin = request.headers.get('origin');
+  const headers = {
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-headers': 'content-type',
+    'access-control-max-age': '86400',
+  };
+  if (allowed.length === 0) {
+    headers['access-control-allow-origin'] = '*';
+    return headers;
+  }
+  headers.vary = 'Origin';
+  if (allowed.includes('*')) headers['access-control-allow-origin'] = '*';
+  else if (origin && allowed.includes(origin)) headers['access-control-allow-origin'] = origin;
+  return headers;
+}
+
+function withCors(response, request, env) {
+  const headers = new Headers(response.headers);
+  for (const [key, value] of Object.entries(corsHeaders(request, env))) headers.set(key, value);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
+function preflight(request, env) {
+  return new Response(null, { status: 204, headers: corsHeaders(request, env) });
 }
 
 function utcDay(ms) {
@@ -167,6 +214,22 @@ async function reserveRate(db, ip, now) {
   return Math.max(1, Math.ceil(remain / 1000));
 }
 
+async function reserveReportRate(db, ip, now) {
+  const result = await db
+    .prepare(
+      'INSERT INTO report_rate_limits (ip, last_at) VALUES (?, ?) ' +
+        'ON CONFLICT(ip) DO UPDATE SET last_at = excluded.last_at ' +
+        'WHERE excluded.last_at - report_rate_limits.last_at >= ?',
+    )
+    .bind(ip, now, REPORT_RATE_LIMIT_MS)
+    .run();
+  if (Number(result?.meta?.changes ?? 0) > 0) return 0;
+  const row = await db.prepare('SELECT last_at FROM report_rate_limits WHERE ip = ?').bind(ip).first();
+  const last = Number(row?.last_at ?? 0);
+  const remain = Math.max(1, REPORT_RATE_LIMIT_MS - (now - last));
+  return Math.max(1, Math.ceil(remain / 1000));
+}
+
 async function handleGet(request, env) {
   const url = new URL(request.url);
   const rawPeriod = url.searchParams.get('period');
@@ -195,7 +258,7 @@ async function handlePost(request, env) {
     return json({ ok: false, error: 'bad_json' }, 400);
   }
   const check = validateSubmission(body);
-  if (!check.ok) return json({ ok: false, error: `invalid_${check.field}` }, 400);
+  if (!check.ok) return json({ ok: false, error: check.code ?? `invalid_${check.field}` }, 400);
   const { name, score, mode } = check.value;
 
   const now = Date.now();
@@ -244,6 +307,43 @@ async function handleScores(request, env) {
   if (request.method === 'GET') return handleGet(request, env);
   if (request.method === 'POST') return handlePost(request, env);
   return json({ ok: false, error: 'method_not_allowed' }, 405, { allow: 'GET, POST' });
+}
+
+// ---------------------------------------------------------------------------
+// REPORTS (name moderation)
+// ---------------------------------------------------------------------------
+
+async function handleReport(request, env) {
+  if (!env || !env.DB) return json({ ok: false, error: 'storage_unavailable' }, 503);
+  if (request.method !== 'POST') {
+    return json({ ok: false, error: 'method_not_allowed' }, 405, { allow: 'POST' });
+  }
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return json({ ok: false, error: parsed.error.error }, parsed.error.status);
+  const body = parsed.body;
+  const rawName = typeof body.name === 'string' ? body.name.trim() : '';
+  const nameLength = Array.from(rawName).length;
+  if (nameLength < 1 || nameLength > 24 || /[\u0000-\u001f\u007f]/.test(rawName)) {
+    return json({ ok: false, error: 'invalid_name' }, 400);
+  }
+  const rawReason = typeof body.reason === 'string' ? body.reason.trim() : '';
+  if (Array.from(rawReason).length > 200) {
+    return json({ ok: false, error: 'invalid_reason' }, 400);
+  }
+  const source = ['leaderboard', 'quick', 'other'].includes(body.source) ? body.source : 'other';
+  const now = Date.now();
+  const ip = clientIp(request);
+  await ensureSchema(env);
+  const db = env.DB;
+  const waitSeconds = await reserveReportRate(db, ip, now);
+  if (waitSeconds > 0) {
+    return json({ ok: false, error: 'rate_limited' }, 429, { 'retry-after': String(waitSeconds) });
+  }
+  await db
+    .prepare('INSERT INTO reports (name, reason, source, created_at) VALUES (?, ?, ?, ?)')
+    .bind(rawName, rawReason, source, now)
+    .run();
+  return json({ ok: true });
 }
 
 // ---------------------------------------------------------------------------
@@ -1048,7 +1148,14 @@ async function handleQuickLeave(request, env) {
 }
 
 async function runQuickCron(db, now) {
-  const summary = { queueDropped: 0, readyAbandoned: 0, racingFinalized: 0, oldDeleted: 0 };
+  const summary = {
+    queueDropped: 0,
+    readyAbandoned: 0,
+    racingFinalized: 0,
+    oldDeleted: 0,
+    scoresDeleted: 0,
+    reportsDeleted: 0,
+  };
 
   const dropped = await db.prepare("DELETE FROM queue WHERE state = 'waiting' AND expires_at < ?").bind(now).run();
   summary.queueDropped = Number(dropped?.meta?.changes ?? 0);
@@ -1071,24 +1178,35 @@ async function runQuickCron(db, now) {
     summary.racingFinalized++;
   }
 
-  const cutoff = now - 24 * 60 * 60 * 1000;
+  const scoreCutoff = now - SCORE_MAX_AGE_MS;
+  const oldScores = await db.prepare('DELETE FROM scores WHERE created_at < ?').bind(scoreCutoff).run();
+  summary.scoresDeleted = Number(oldScores?.meta?.changes ?? 0);
+
+  const cutoff = now - MATCH_MAX_AGE_MS;
   await db
     .prepare(
-      "DELETE FROM results WHERE match_id IN (SELECT match_id FROM matches WHERE status = 'finished' AND COALESCE(finished_at, created_at) < ?)",
+      "DELETE FROM results WHERE match_id IN (SELECT match_id FROM matches WHERE status IN ('finished', 'abandoned') AND COALESCE(finished_at, created_at) < ?)",
     )
     .bind(cutoff)
     .run();
   await db
     .prepare(
-      "DELETE FROM queue WHERE state = 'claimed' AND match_id IN (SELECT match_id FROM matches WHERE status = 'finished' AND COALESCE(finished_at, created_at) < ?)",
+      "DELETE FROM queue WHERE state = 'claimed' AND match_id IN (SELECT match_id FROM matches WHERE status IN ('finished', 'abandoned') AND COALESCE(finished_at, created_at) < ?)",
     )
     .bind(cutoff)
     .run();
   const old = await db
-    .prepare("DELETE FROM matches WHERE status = 'finished' AND COALESCE(finished_at, created_at) < ?")
+    .prepare("DELETE FROM matches WHERE status IN ('finished', 'abandoned') AND COALESCE(finished_at, created_at) < ?")
     .bind(cutoff)
     .run();
   summary.oldDeleted = Number(old?.meta?.changes ?? 0);
+
+  const reportCutoff = now - REPORT_MAX_AGE_MS;
+  const oldReports = await db.prepare('DELETE FROM reports WHERE created_at < ?').bind(reportCutoff).run();
+  summary.reportsDeleted = Number(oldReports?.meta?.changes ?? 0);
+  const rateCutoff = now - RATE_LIMIT_MAX_AGE_MS;
+  await db.prepare('DELETE FROM rate_limits WHERE last_at < ?').bind(rateCutoff).run();
+  await db.prepare('DELETE FROM report_rate_limits WHERE last_at < ?').bind(rateCutoff).run();
   return summary;
 }
 
@@ -1114,22 +1232,32 @@ async function handleQuick(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const isApi = url.pathname === '/api' || url.pathname.startsWith('/api/');
+    if (isApi && request.method === 'OPTIONS') return preflight(request, env);
+    const respond = (response) => withCors(response, request, env);
     if (url.pathname === '/api/scores' || url.pathname === '/api/scores/') {
       try {
-        return await handleScores(request, env);
+        return respond(await handleScores(request, env));
       } catch {
-        return json({ ok: false, error: 'server_error' }, 500);
+        return respond(json({ ok: false, error: 'server_error' }, 500));
+      }
+    }
+    if (url.pathname === '/api/report' || url.pathname === '/api/report/') {
+      try {
+        return respond(await handleReport(request, env));
+      } catch {
+        return respond(json({ ok: false, error: 'server_error' }, 500));
       }
     }
     if (url.pathname === '/api/quick' || url.pathname.startsWith('/api/quick/')) {
       try {
-        return await handleQuick(request, env);
+        return respond(await handleQuick(request, env));
       } catch {
-        return quickError(Date.now(), 'server_error', 500);
+        return respond(quickError(Date.now(), 'server_error', 500));
       }
     }
     if (url.pathname.startsWith('/api/')) {
-      return json({ ok: false, error: 'not_found' }, 404);
+      return respond(json({ ok: false, error: 'not_found' }, 404));
     }
 
     const response = await env.ASSETS.fetch(request);

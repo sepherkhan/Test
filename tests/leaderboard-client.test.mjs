@@ -174,7 +174,7 @@ test('GET failures, bad payloads and timeouts fall back silently to the local bo
   assert.equal(fetched, 0);
 });
 
-test('POST submits {name, score, mode} and uses the returned rank/next/top 20', async () => {
+test('POST submits {name, score, mode, durationMs} and uses the returned rank/next/top 20', async () => {
   const calls = [];
   globalThis.fetch = async (url, init = {}) => {
     calls.push({ url, method: init.method, headers: init.headers, body: init.body });
@@ -190,12 +190,17 @@ test('POST submits {name, score, mode} and uses the returned rank/next/top 20', 
     });
   };
   const service = new mod.LeaderboardService('');
-  const outcome = await service.submit({ username: ' 小笼包-1 ', score: 6000, level: 4 });
+  const outcome = await service.submit({ username: ' 小笼包-1 ', score: 6000, level: 4, durationMs: 90_000 });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, '/api/scores');
   assert.equal(calls[0].method, 'POST');
   assert.match(calls[0].headers['Content-Type'], /application\/json/);
-  assert.deepEqual(JSON.parse(calls[0].body), { name: '小笼包-1', score: 6000, mode: 'infinite' });
+  assert.deepEqual(JSON.parse(calls[0].body), {
+    name: '小笼包-1',
+    score: 6000,
+    mode: 'infinite',
+    durationMs: 90_000,
+  });
   assert.equal(JSON.parse(calls[0].body).level, undefined);
   assert.equal(outcome.ok, true);
   assert.equal(outcome.source, 'remote');

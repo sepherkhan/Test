@@ -12,11 +12,30 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="Neon Dodge" />
+    <meta name="application-name" content="Neon Dodge" />
     <meta
       name="description"
       content="NEON DODGE - a neon arcade survival game. Dodge the red blocks, grab the gold, unlock orb skins, survive the grid."
     />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"
+      href="./splash/apple-splash-1170x2532.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)"
+      href="./splash/apple-splash-1290x2796.png"
+    />
+    <link
+      rel="apple-touch-startup-image"
+      media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)"
+      href="./splash/apple-splash-2048x2732.png"
+    />
     <title>NEON DODGE</title>
   </head>
   <body>
@@ -402,6 +421,10 @@
             <p class="eyebrow">QUICK MATCH</p>
             <h2 class="quick-heading">PLAYER FOUND</h2>
             <p class="quick-names"><b id="quick-ready-you">YOU</b> <span>VS</span> <b id="quick-ready-rival">RIVAL</b></p>
+            <div class="quick-mod">
+              <button id="btn-quick-report-ready" class="btn btn--ghost quick-btn quick-btn--small" type="button">REPORT</button>
+              <button id="btn-quick-block-ready" class="btn btn--ghost quick-btn quick-btn--small" type="button">BLOCK</button>
+            </div>
             <p id="quick-ready-status" class="quick-body">GET READY</p>
           </div>
 
@@ -441,6 +464,8 @@
             <div id="quick-actions-result" class="quick-actions" hidden>
               <button id="btn-quick-rematch" class="btn btn--primary quick-btn" type="button">REMATCH</button>
               <button id="btn-quick-menu" class="btn btn--ghost quick-btn" type="button">MENU</button>
+              <button id="btn-quick-report" class="btn btn--ghost quick-btn quick-btn--small" type="button">REPORT</button>
+              <button id="btn-quick-block" class="btn btn--ghost quick-btn quick-btn--small" type="button">BLOCK</button>
             </div>
             <div id="quick-actions-rematch" class="quick-actions" hidden>
               <button id="btn-quick-rematch-wait" class="btn btn--primary quick-btn" type="button" disabled>WAITING FOR RIVAL</button>
@@ -657,6 +682,26 @@
                   <input id="set-haptics" type="checkbox" aria-label="Haptics" aria-describedby="settings-haptics-hint" checked />
                   <span class="switch__track" aria-hidden="true"></span>
                 </label>
+              </div>
+            </section>
+
+            <section class="settings-group" aria-label="Privacy, terms and blocked players">
+              <div class="settings-row settings-row--stack">
+                <div class="settings-row__label">
+                  <b>PRIVACY &amp; TERMS</b>
+                  <small>What the game stores and the rules for play.</small>
+                </div>
+                <div class="settings-links">
+                  <a id="link-privacy" class="btn btn--ghost btn--sm settings-link" href="./privacy.html" target="_blank" rel="noopener">PRIVACY POLICY</a>
+                  <a id="link-terms" class="btn btn--ghost btn--sm settings-link" href="./terms.html" target="_blank" rel="noopener">TERMS &amp; CHILDREN</a>
+                </div>
+              </div>
+              <div class="settings-row settings-row--stack">
+                <div class="settings-row__label">
+                  <b>BLOCKED PLAYERS</b>
+                  <small id="settings-blocked-hint">No blocked players.</small>
+                </div>
+                <ul id="blocked-list" class="blocked-list" aria-label="Blocked players"></ul>
               </div>
             </section>
 
