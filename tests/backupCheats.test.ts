@@ -15,7 +15,7 @@ function storageSnapshot(): Record<string, string> {
   return out;
 }
 
-describe('cheat codes with the backup slot and backup code', () => {
+describe('cheat codes with the save backup slot and backup code', () => {
   beforeEach(() => window.localStorage.clear());
 
   it('round-trips a save changed by cheat codes to a fresh device', () => {
@@ -55,25 +55,32 @@ describe('cheat codes with the backup slot and backup code', () => {
     expect(window.localStorage.getItem(STORAGE_KEYS.best)).toBe('3210');
   });
 
-  it('keeps the save and best-score mirror consistent after every code', () => {
+  it('keeps the save backup slot and best-score mirror consistent after every code', () => {
     const codes = ['UNLOCKALL', 'SPARKS250', 'ALLSKINS', 'STARS25', 'RESETPROGRESS'];
     for (const code of codes) {
       window.localStorage.clear();
       const save = new SaveStore();
       save.mergeWrite({ best: 7777, sparks: 10 });
+      new CampaignStore().setLevel(1, { cleared: true, stars: 1, best: 900 });
 
       const result = applyCheatCode(code);
       expect(result.ok, `${code} should apply`).toBe(true);
 
-      const raw = window.localStorage.getItem(STORAGE_KEYS.save);
-      expect(raw, `${code} should keep neonDodge.save`).toBeTruthy();
+      const rawSave = window.localStorage.getItem(STORAGE_KEYS.save);
+      expect(rawSave, `${code} should keep neonDodge.save`).toBeTruthy();
       const stored = new SaveStore().readStored();
-      expect(JSON.parse(raw as string).best, `${code} stored best`).toBe(stored.best);
+      expect(JSON.parse(rawSave as string).best, `${code} stored best`).toBe(stored.best);
       expect(window.localStorage.getItem(STORAGE_KEYS.best), `${code} best mirror`).toBe(String(stored.best));
+
+      const rawCampaign = window.localStorage.getItem(STORAGE_KEYS.campaign);
+      expect(rawCampaign, `${code} should keep neonDodge.campaign`).toBeTruthy();
+      const storedCampaign = new CampaignStore().readStored();
+      expect(JSON.parse(rawCampaign as string), `${code} stored campaign`).toEqual(storedCampaign);
 
       if (code === 'RESETPROGRESS') {
         expect(stored.best).toBe(0);
         expect(window.localStorage.getItem(STORAGE_KEYS.best)).toBe('0');
+        expect(storedCampaign.levels).toEqual({});
       } else {
         expect(stored.best).toBe(7777);
         expect(window.localStorage.getItem(STORAGE_KEYS.best)).toBe('7777');

@@ -132,6 +132,12 @@ describe('SPARKS<number>', () => {
     expect(readSave().sparks).toBe(1_000_000);
   });
 
+  it('caps a number too large to represent at 1,000,000', () => {
+    const result = applyCheatCode(`SPARKS${'9'.repeat(400)}`);
+    expect(result.ok).toBe(true);
+    expect(readSave().sparks).toBe(CHEAT_SPARKS_CAP);
+  });
+
   it('adds nothing for SPARKS0 but still accepts it as a number', () => {
     const result = applyCheatCode('SPARKS0');
     expect(result.ok).toBe(true);
@@ -251,6 +257,7 @@ describe('RESETPROGRESS', () => {
     expect(campaign.achievements).toEqual({});
     expect(campaign.daily).toEqual([]);
 
+    expect(window.localStorage.getItem(STORAGE_KEYS.best)).toBe('0');
     expect(window.localStorage.getItem(STORAGE_KEYS.username)).toBe('');
     const rows = JSON.parse(window.localStorage.getItem(STORAGE_KEYS.leaderboard) ?? '[]') as Array<{ username: string }>;
     expect(rows.map((r) => r.username)).toEqual(['Other']);
