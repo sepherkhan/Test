@@ -1,7 +1,8 @@
 # QUICK MATCH POWER-UPS AND LEVEL MECHANICS
 
 This is the reference design for the Quick Match power-ups and stage mechanics feature.
-It is piece 1 of 5. Later chats add the stage mechanics, wire everything into the Quick
+Piece 1 adds the power-up core (`src/game/quickPowerups.ts`). Piece 2 adds the full level
+mechanic timeline (`src/game/quickMechanics.ts`). Later chats wire both into the Quick
 Match simulation, build the HUD, and verify the result.
 
 ## 1. Facts from the current Quick Match code
@@ -193,7 +194,7 @@ Hit resolution for the sim chat (helpers in the module):
 Reduce Motion and presentation are the HUD chat's job. They never change the schedule,
 collection checks or timers.
 
-## 6. Level mechanics (Quick Match stages)
+## 6. Level mechanics (Quick Match mechanic timeline)
 
 Quick Match uses the existing Infinite stage curve, not a new curve:
 
@@ -214,45 +215,94 @@ Quick Match uses the existing Infinite stage curve, not a new curve:
 - Stage changes happen at the same match time for both players and never pause the sim.
   The HUD shows `L{n} NAME` and the multiplier, with a stage-up cue that does not block
   play.
-- **Seeded stage waves.** At each stage start from L2 on, one scripted stage wave uses an
-  existing campaign mechanic and its existing constants from `src/game/mechanics.ts`.
-  Stage positions come from a third independent `mulberry32` stream salted from the same
-  match seed (hazards, power-ups and stages are three separate streams), so the wave is
-  identical for both players and the existing hazard and power-up streams stay unchanged.
-  No new art or new mechanics are invented.
 
-| Stage | Time | Code | Wave | Warning |
+### 6.1 Seeded mechanic timeline (`src/game/quickMechanics.ts`)
+
+The scripted mechanics live in `quickMechanics.ts`. The timeline is precomputed once from
+`match.seed` through its own salted `mulberry32` stream (`QUICK_MECH.seedSalt =
+0x51ed270b`). It never reads or advances the duel hazard RNG and never reads `Math.random`.
+Both players get the same events at the same times.
+
+- **Full pool:** all 19 non-gauntlet campaign codes are used: `SG`, `PR`, `WG`, `FS`,
+  `CO`, `ST`, `DG`, `DR`, `DS`, `CC`, `MG`, `BN`, `LS`, `SP`, `CG`, `HM`, `FN`, `MF`,
+  `SZ`. The campaign code names are kept: `SG` is the single block, `ST` is the shrinking
+  gap, `DG` is the double gap, `DS` is the diagonal stream, `DR` is the drifting wall and
+  `CC` is the narrow corridor. (`GT` gauntlets are not used.)
+- **Opening:** no scripted mechanic before 8.5 s. The first warning starts at 8.5 s.
+- **Intro (19 events, one at a time):** fixed teaching order `SG, PR, WG, MG, BN, FS, CO,
+  ST, LS, SP, CG, DG, HM, DR, DS, CC, FN, MF, SZ`. Every code appears once before any
+  repeat. All 19 codes are seen in a normal round before about 100 s.
+- **Mix (after the intro):** seeded shuffle bags of all 19 codes. Each bag contains every
+  code exactly once; the first item of a new bag never repeats the previous code. A slot
+  gap of 1.2 s follows each event, so mechanics keep rotating and mixing to the end.
+- **Deep (240 s and later):** the same full-pool rotation with a 0.9 s slot gap, so the
+  late-level mixes use every code up to the 300 s cap.
+- **No overlap:** every event has a warning phase `[warnAt, at)` and an active phase
+  `[at, end)`. The next event's warning starts after the previous `end` plus the slot gap,
+  so only one scripted mechanic is live at once and "one new mechanic at a time in its
+  first window" holds by construction. The last event ends at or before 300 s.
+- **Sim duties:** the timeline does not spawn hazards itself. The sim builds its local
+  hazards from the active event's geometry and must keep `event.cost + local hazards`
+  within 7. `event.blocksWalls` is true for `LS`, `FN` and `SZ`: while their warning or
+  active phase runs, pause random wall spawns and keep only the campaign-safe spawns
+  (`LS`: SG/PR; `FN`: SG/PR/BN/FS/SP; `SZ`: no wall codes).
+
+### 6.2 Wave table (all 19 codes)
+
+Geometry comes from the seeded event; constants are reused from `MECH`, `POWER`-style
+config and campaign rules. `speed` is `speedFor(at)` at spawn; `speedScale` multiplies it.
+
+| Code | Hazard | Geometry and behaviour | Cost | Warning lead |
 | --- | --- | --- | --- | --- |
-| L2 HEAT | 30 s | MG | Moving-gap wall: height 44 (`MECH.wallH`), gap 280, centre seeded in `[260, 740]`, moves at 180 units/s inside the gap margins (gap/2 + 120 from each wall). | Banner `MOVING GAP` 1.0 s before the wall spawns; the moving gap is visible from spawn. |
-| L3 SURGE | 75 s | LS | Laser sweep: side seeded left/right, sweeps at 380 units/s for 2.89 s, stops 160 units short of the far wall (`MECH.laser.safeLane`), leaving a 160-unit safe lane. | 1.1 s amber dashed column with countdown (`MECH.laser.warn`). |
-| L4 OVERDRIVE | 120 s | SP | Splitting hazard: centre seeded in `[160, 840]`, falls at 0.9x current speed, splits at y = 400 over 0.45 s into two 70-wide children at centre +-110, leaving a 150 gap; children fall at 1.0x. | Visible from spawn; the split and its 150 gap are shown over 0.45 s. |
-| L5 MELTDOWN | 165 s | BN | Bouncing hazard: x seeded in `[60, 940]`; falls at 1.0x to y = 560, pauses 0.10 s, rises to y = 420 in 0.35 s, pauses 0.05 s, then falls at 1.15x. | Visible from spawn and shown from its spawn x. |
-| L6 REDLINE | 210 s | HM | Homing mote: x seeded in `[60, 940]`; falls at 0.55x, steers toward the orb x at up to 125 units/s with 0.35 s lag, locks x at y = 520, then falls at 0.8x. | Visible from spawn. |
-| L7 DEEP REDLINE | 240 s | FN | Rotating fan: hub x seeded in `[360, 640]`, y = 600, three 40-wide 320-long arms at 90 deg/s for 3.2 s; safe outside hub +-360. | 1.2 s ghost warning (`MECH.fan.warn`). |
-| L7 DEEP REDLINE | 270 s | SZ | Speed zone: lane 180 wide, centre seeded in `[160, 840]`, hazards inside fall at 1.35x for 4.0 s; no walls during the zone. | 1.5 s amber chevron warning (`MECH.zone.warn`). |
+| `SG` | block | 64x44 single block at seeded x in `[40, 960]`. | 1 | 0.7 s |
+| `PR` | pair | Two 88x48 blocks with a 280 gap, centre in `[236, 764]`. | 2 | 0.7 s |
+| `WG` | wall | Full-width 44 wall, one 280 gap, centre in `[180, 820]` (same as campaign 280). | 2 | 0.8 s |
+| `FS` | stream | 4 blocks (64x44) in one lane, 0.32 s apart. | 4 | 0.7 s |
+| `CO` | corridor | 4 blocks with a 240 gap, centre in `[150, 850]`. | 4 | 0.7 s |
+| `ST` | shrink-wall | 44 wall, 300 gap shrinks to 230 over 1.2 s once the wall reaches y = 150. | 2 | 0.8 s |
+| `DG` | double-gap-wall | 44 wall with two 230 gaps, 320 apart (divider 90); first centre in `[135, 545]`. | 3 | 0.8 s |
+| `DR` | drift-wall | 44 wall, 280 gap, centre seeded in `[250, 750]`, drifts at 120 units/s and bounces. | 2 | 0.7 s |
+| `DS` | diagonal-stream | 5 blocks (64x44), 0.30 s apart, sideways +/-90 units/s. | 5 | 0.7 s |
+| `CC` | narrow-corridor | 4 blocks with a 230 gap, centre in `[150, 850]`. | 4 | 0.7 s |
+| `MG` | moving-gap-wall | 44 wall, gap 280 (< 30 s), 260 (< 120 s), 240 after; moves at 180 units/s and bounces inside `[gap/2 + 120, 1000 - gap/2 - 120]`. | 2 | 1.0 s |
+| `BN` | bouncer | 64x48, x in `[60, 940]`; falls to y = 560, pauses 0.10 s, rises to 420 in 0.35 s, pauses 0.05 s, falls at 1.15x (campaign `MECH.bouncer`). | 1 | 0.7 s |
+| `LS` | laser | 100-wide beam, side seeded, sweeps 2.89 s at 380 units/s; stops 160 short of the far wall (`MECH.laser.safeLane`), safe lane is the far 160. `blocksWalls`. | 1 | 1.1 s |
+| `SP` | splitter | 200x44 block at seeded x in `[200, 800]`, falls at 0.9x, splits at y = 400 over 0.45 s into two 70-wide children offset +/-150, leaving a 230 gap; children fall at 1.0x. | 2 | 0.8 s |
+| `CG` | collapsing-wall | 44 wall with a fixed 280 gap and a 260 decoy gap 370 away; the decoy closes to 0 over 1.2 s from y = 150. Fixed gap is always open. | 3 | 1.0 s |
+| `HM` | homing | 52x52 mote, x in `[60, 940]`, falls at 0.55x, steers at up to 125 units/s with 0.35 s lag, locks x at y = 520, falls at 0.8x. | 1 | 0.8 s |
+| `FN` | fan | Hub x seeded in `[470, 530]` (`MECH.fan.hubMin`/`hubMax`), y = 600, three 40-wide 320-long arms at 90 deg/s for 3.2 s. Arms leave at least 150 units safe at each edge; safe radius 360. `blocksWalls`. | 1 | 1.2 s |
+| `MF` | mirror-wall | 44 wall, single 280 gap (centre in `[180, 820]`) or two 230 gaps 320 apart; gaps show mirrored and flip to `x -> 1000 - x` over 0.6 s once the wall reaches y = 300 (`MECH.mirror`). Cost 3 for the double variant. | 2 or 3 | 0.75 s |
+| `SZ` | zone | 180-wide lane, centre seeded in `[160, 340]` or `[660, 840]`, active 4.0 s; hazards inside fall at 1.35x (`MECH.zone.factor`), no walls. `blocksWalls`. | 1 | 1.5 s |
 
-Stage wave fairness rules (same as the campaign):
+### 6.3 Fairness rules for the timeline
 
-- Every stage hazard has a visible warning of at least 0.60 s before it can hit. The
-  MG banner (1.0 s), LS column (1.1 s), FN ghost (1.2 s) and SZ chevrons (1.5 s) meet
-  this; SP, BN and HM are visible from spawn at the top of the field.
-- At most 7 hazards on the field (`DIFFICULTY.maxHazards`). Each wave reserves its cost
-  (1 for MG, 2 for SP, 1 for others). At the trigger time, if `hazards.length + cost > 7`,
-  the wave waits in 0.1 s steps for room, up to 1.5 s, then is skipped. The decision is a
-  pure function of the deterministic hazard list, so both players behave the same.
-- No random spawn group starts in the 1.0 s before a stage wave trigger and in the 1.0 s
-  after a scripted wave ends. The skipped random group is not moved, so the hazard
-  stream is unchanged before and after the solo window.
-- Only one stage wave at a time. Never two stage mechanics at once.
-- Reachable gaps: all gaps follow the existing fairness rules (double gaps >= 220,
-  reachable lane movement, no unavoidable wall). The LS laser keeps its 160-unit safe
-  lane; the MG gap moves inside the field margins; the SP gap is 150 wide after the
-  split but both children are visible and the split is slow (0.45 s).
-- Stage waves never pause the sim or the clock, never grant extra score, and do not
-  change the power-up schedule. Bomb clears stage wave hazards on the local field like
-  any other hazard.
-- If a player dies, the stage timeline of the rival does not change; stage waves keep
-  their fixed seed and times.
+- **Hazard cap:** event costs are 1, 2, 3, 4 or 5 (maximum 5, always <= 7). Events
+  never overlap, so the scripted mechanic contribution is at most 5 on its own. The sim
+  must keep its own local hazards plus `event.cost` at or below 7.
+- **Warnings:** every event has `warningLead >= 0.6 s`; the table gives the exact lead.
+- **Gaps:** single gaps are always >= 230 and double gaps >= 220. `WG` 280, `PR` 280,
+  `CO` 240, `CC` 230, `ST` 300 -> 230, `DG` 230 + 230, `DR` 280, `MG` 280/260/240,
+  `MF` 280 or 230 + 230, `CG` fixed gap 280 (its second gap is a collapsing decoy that
+  may reach 0; the fixed gap stays open), `SP` final gap 230. `SP` uses a split offset of
+  150 instead of the campaign 110 so the final gap is 230; this is the Quick Match
+  fairness value for the same splitter primitive.
+- **Laser and fan:** `LS` keeps the documented campaign 160-unit safe lane on the far
+  side. `FN` hub is limited to `[470, 530]` so both field edges keep at least 150 units
+  outside the 320-long arms, plus the 360 safe radius warning zone from `MECH.fan.safe`.
+- **No unavoidable wall:** every wall-like event has an open fair gap or a safe lane,
+  and the warning is visible before the hazard reaches the orb.
+- **One new mechanic at a time:** the 19 intro events are unique and sequential; no
+  repeat happens until every code has appeared once.
+- **Own field only:** the timeline is shared, but the sim applies hazards, slow, freeze
+  and collisions per player field. Stage waves never pause the sim or score, and the
+  power-up schedule is independent of this timeline.
+- **Slow and Freeze:** `stepQuickMechanics` modifiers are computed from match time at
+  1x speed. When Slow or Freeze changes a hazard's motion on one player's field, that
+  sim should track the hazard's local active time (Freeze adds 0, Slow scales by
+  `POWER.slowFactor`) and call the pure helpers `quickMechGapCentre`, `quickMechGapWidth`,
+  `quickMechMirrorFlip`, `quickMechLaserX`, `quickMechFanAngle`,
+  `quickMechShrinkProgress`, `quickMechSplitProgress` with that local time. Confirmed in
+  the sim wiring chat.
 
 ## 7. Fairness checklist
 
@@ -274,7 +324,7 @@ Stage wave fairness rules (same as the campaign):
 
 ## 8. Module API reference (what the next chats use)
 
-`src/game/quickPowerups.ts` exports:
+### 8.1 Power-up core: `src/game/quickPowerups.ts`
 
 - `QUICK_POWERUP` - timing and field constants: `firstAt: 4`, `interval: 10`,
   `fieldW: 1000`, `fieldH: 1000`, `spawnY: -44`, `edgeMargin: 44`, `cullY: 1050`,
@@ -296,16 +346,63 @@ Stage wave fairness rules (same as the campaign):
 
 Types: `QuickPowerSpawn`, `QuickPowerEvent`, `QuickPowerupState`.
 
+### 8.2 Level mechanics: `src/game/quickMechanics.ts`
+
+- `QUICK_MECH` - timeline constants: `firstWarnAt: 8.5`, `introGap: 0.9`,
+  `mixGap: 1.2`, `deepGap: 0.9`, `deepStart: 240`, `maxHazards: 7`, `minGap: 230`,
+  `minDoubleGap: 220`, `minWarning: 0.6`, `fieldW: 1000`, `fieldH: 1000`,
+  `matchSeconds: 300`, `laserSafeLane: 160`, `maxEvents: 120`, `seedSalt`.
+- `QUICK_MECH_CODES` (all 19 codes) and `QUICK_MECH_INTRO` (teaching order).
+- `quickMechTimeline(seed)` - deterministic `QuickMechEvent[]` from the match seed.
+- `createQuickMechState(seed)` - one player's cursor, phase fields and reusable
+  `modifiers` block, with the shared timeline included.
+- `stepQuickMechanics(state, time, dt)` - update the cursor, phase, warning and active
+  progress, transition flags (`warned`, `started`, `ended`) and the `modifiers` block
+  from `time`; returns the same state; no allocations.
+- State fields to read every frame: `phase` (`idle | warning | active`), `event`,
+  `index`, `nextEvent`, `nextIndex`, `warning`, `active`, `warnRemaining`,
+  `activeRemaining`, `progress`, `warned`, `started`, `ended`, `modifiers`.
+- `modifiers` fields: `code`, `hazard`, `phase`, `warning`, `warnAt`, `at`, `end`,
+  `warningLead`, `cost`, `blocksWalls`, `speed`, `speedScale`, `x`, `count`,
+  `gapCentre`, `gapWidth`, `gap2Centre`, `gap2Width`, `gapMin`, `gapMax`, `shrink`,
+  `split`, `laserX`, `laserDir`, `safeLaneX`, `safeLaneWidth`, `fanHubX`, `fanAngle`,
+  `fanSafeRadius`, `zoneX`, `zoneWidth`, `zoneFactor`, `zoneActive`, `mirrorFlip`,
+  `mirrorFlipped`, `warnRemaining`, `warnProgress`, `activeProgress`.
+- `quickMechGapCentre(event, elapsed, gapIndex?)` and
+  `quickMechGapWidth(event, elapsed, gapIndex?)` - current gap geometry at a hazard's
+  local elapsed seconds (index 1 for the second gap of DG/CG/MF).
+- `quickMechMirrorFlip(event, elapsed)` / `quickMechMirrorFlipped(event, elapsed)` -
+  MF flip progress 0..1 and flipped flag.
+- `quickMechShrinkProgress(event, elapsed)` - ST/CG trigger progress 0..1.
+- `quickMechSplitProgress(event, elapsed)` - SP split progress 0..1.
+- `quickMechLaserX(event, elapsed)` - beam x at active elapsed seconds.
+- `quickMechFanAngle(event, elapsed)` - fan arm angle in radians.
+- `quickMechPhaseOf(event, time)` - `idle`, `warning` or `active` for one event.
+- `quickMechSpeedFactorAt(state, x)` - 1.35 inside the active SZ lane, else 1.
+- `quickMechBlocksWalls(state)` - true while LS, FN or SZ is warning/active.
+
+Types: `QuickMechCode`, `QuickMechHazard`, `QuickMechTier`, `QuickMechPhase`,
+`QuickMechGap`, `QuickMechEvent`, `QuickMechModifiers`, `QuickMechState`.
+
 ## 9. Verification expectations
 
-This piece adds unit tests in `tests/quickPowerups.test.ts` for: the same seed gives the
+Piece 1 adds unit tests in `tests/quickPowerups.test.ts` for: the same seed gives the
 same schedule twice; both players get the same schedule and chances; one player
 collecting does not remove the pickup for the other; timed effects expire correctly
 (including shield recharge, Aegis, Bomb, Magnet pull, protective lock and refresh);
 Double Points stays under the existing server score cap; bad seeds, bad times, bad dt,
 bad orb values and unknown kinds do not crash.
 
-Later pieces verify in the browser: both players see the same token at the same time;
-collecting on one device does not remove the token on the other; the HUD shows the
-schedule token, active pills, shield charges and stage name; stage waves have their
-warnings and respect the 7-hazard cap; an iPad stays smooth.
+Piece 2 adds unit tests in `tests/quickMechanics.test.ts` for: the same seed gives the
+same timeline twice; the full 19-code pool appears and keeps rotating across a 300 s
+round (intro, mix and deep tiers); every mechanic warns before it acts and the phase
+step is correct; hazard costs, gaps, double gaps, laser safe lane, fan edges and
+non-overlap respect the fairness limits; timeline values are finite and in range;
+moving/shrinking/collapsing/mirror/laser/fan/zone/splitter modifiers are correct; bad
+seeds, bad times, bad `dt` and malformed inputs do not crash.
+
+Later pieces verify in the browser: both players see the same token and stage mechanic
+at the same time; collecting on one device does not remove the token on the other; the
+HUD shows the schedule token, active pills, shield charges, stage name and warning
+banner; stage mechanics respect the 7-hazard cap and their warnings; an iPad stays
+smooth.
