@@ -1,13 +1,13 @@
 {
-  "entrypoint": "hosting/worker.js",
+  "entrypoint": "worker.js",
   "compatibilityDate": "2026-12-15",
   "modules": [
     {
       "name": "worker.js",
-      "type": "es_module",
-      "path": "hosting/worker.js"
+      "type": "esm",
+      "path": "worker.js"
     }
   ],
-  "assetsDirectory": "dist",
+  "assetsDirectory": "../dist",
   "spa": true
 }
