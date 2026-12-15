@@ -1,0 +1,9 @@
+node_modules
+dist
+.vite
+*.log
+.DS_Store
+
+# Local test artefacts and hosting metadata (not part of the app)
+shots
+hosting/site.json

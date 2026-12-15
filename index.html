@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#03040e" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Neon Dodge" />
+    <meta
+      name="description"
+      content="NEON DODGE - a neon arcade survival game. Dodge the red blocks, grab the gold, survive the grid."
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>NEON DODGE</title>
+  </head>
+  <body>
+    <div id="app" data-state="menu">
+      <canvas id="game" aria-label="Neon Dodge playfield"></canvas>
+
+      <!-- Gameplay HUD -->
+      <div id="hud" class="hud">
+        <div class="hud__bar">
+          <div class="hud__score">
+            <span class="hud__label">SCORE</span>
+            <span id="hud-score" class="hud__value">0</span>
+          </div>
+          <div class="hud__timer" aria-label="Survival time">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.2" /><path d="M12 9v4.4l2.8 1.7M9.6 2.8h4.8M12 2.8v2" /></svg>
+            <span id="hud-time">0:00</span>
+          </div>
+          <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4" /><rect x="13.5" y="5" width="4" height="14" rx="1.4" /></svg>
+          </button>
+        </div>
+        <div id="shield-pill" class="shield-pill" aria-live="off">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 19.5 5.6v5.9c0 4.6-3 7.9-7.5 9.7-4.5-1.8-7.5-5.1-7.5-9.7V5.6L12 2.8Z" /></svg>
+          <span class="shield-pill__label">SHIELD</span>
+          <span id="shield-time" class="shield-pill__time">7.5s</span>
+          <span class="shield-pill__bar"><i id="shield-bar"></i></span>
+        </div>
+      </div>
+
+      <!-- Touch-only steering pads -->
+      <div id="touch-controls" class="touch-controls">
+        <button id="btn-left" class="pad-btn" type="button" aria-label="Move left">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>
+        </button>
+        <button id="btn-right" class="pad-btn" type="button" aria-label="Move right">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 5.5 16 12l-6.5 6.5" /></svg>
+        </button>
+      </div>
+
+      <!-- Resume / start countdown -->
+      <div id="countdown" class="countdown" aria-hidden="true"></div>
+
+      <!-- Start screen -->
+      <section id="screen-menu" class="screen screen--menu show" aria-label="Main menu">
+        <button id="btn-sound" class="sound-btn" type="button" aria-label="Toggle sound" aria-pressed="true">
+          <svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h3.4L12 5.6v12.8L7.4 14.5H4z" />
+            <path d="M15.4 9.2a4 4 0 0 1 0 5.6M17.9 6.7a7.5 7.5 0 0 1 0 10.6" />
+          </svg>
+          <svg class="sound-off" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h3.4L12 5.6v12.8L7.4 14.5H4z" />
+            <path d="m15.6 9.4 4.8 5.2m0-5.2-4.8 5.2" />
+          </svg>
+        </button>
+
+        <div class="menu">
+          <p class="eyebrow" style="--i: 0">ARCADE SURVIVAL</p>
+          <h1 class="logo" style="--i: 1">
+            <span class="logo__neon">NEON</span>
+            <span class="logo__dodge">DODGE</span>
+          </h1>
+          <p class="tagline" style="--i: 2">Outrun the grid. Chase the gold.</p>
+
+          <div class="best-chip" style="--i: 3">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9L12 2.6Z" /></svg>
+            <span class="best-chip__label">BEST</span>
+            <b id="menu-best" class="best-chip__value">0</b>
+          </div>
+
+          <button id="btn-start" class="btn btn--primary btn--xl" type="button" style="--i: 4">
+            <span>START GAME</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19.2 12 7 4.8Z" /></svg>
+          </button>
+
+          <ul class="howto" style="--i: 5">
+            <li>
+              <span class="howto__icon howto__icon--cyan">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4" /></svg>
+              </span>
+              <b>DRAG TO STEER</b>
+              <small>Touch &amp; drag, or <span class="nw">← →</span> / <span class="nw">A D</span></small>
+            </li>
+            <li>
+              <span class="howto__icon howto__icon--red">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.4" /></svg>
+              </span>
+              <b>DODGE THE RED</b>
+              <small>One hit ends the run. Stay sharp.</small>
+            </li>
+            <li>
+              <span class="howto__icon howto__icon--gold">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 14.5 9.5 21 12l-6.5 2.5L12 20.8 9.5 14.5 3 12l6.5-2.5L12 3.2Z" /></svg>
+              </span>
+              <b>GRAB THE GOLD</b>
+              <small>Shields block hits. Stars add points.</small>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Pause screen -->
+      <section id="screen-pause" class="screen screen--overlay" aria-label="Paused">
+        <div class="card">
+          <p class="eyebrow">RUN PAUSED</p>
+          <h2 class="card__title card__title--cyan">PAUSED</h2>
+          <p class="card__sub">Take a breath. The grid will wait.</p>
+          <div class="card__actions">
+            <button id="btn-resume" class="btn btn--primary btn--lg" type="button">RESUME</button>
+            <button id="btn-restart-pause" class="btn btn--ghost btn--lg" type="button">RESTART</button>
+            <button id="btn-menu-pause" class="btn btn--text" type="button">RETURN TO MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game over screen -->
+      <section id="screen-over" class="screen screen--overlay" aria-label="Game over">
+        <div id="over-card" class="card card--over">
+          <div id="record-badge" class="record-badge">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9L12 2.6Z" /></svg>
+            <span>NEW RECORD</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9L12 2.6Z" /></svg>
+          </div>
+          <p class="eyebrow eyebrow--danger">SIGNAL LOST</p>
+          <h2 class="card__title card__title--red">GAME OVER</h2>
+          <div class="final">
+            <span class="final__label">FINAL SCORE</span>
+            <span id="final-score" class="final__value">0</span>
+          </div>
+          <div class="stats">
+            <div class="stat">
+              <span>BEST SCORE</span>
+              <b id="final-best" class="stat__best">0</b>
+            </div>
+            <div class="stat">
+              <span>TIME SURVIVED</span>
+              <b id="final-time" class="stat__time">0:00</b>
+            </div>
+          </div>
+          <div class="card__actions">
+            <button id="btn-restart" class="btn btn--primary btn--xl" type="button">
+              <span>PLAY AGAIN</span>
+              <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.1-5M19 4.5V8h-3.5" /></svg>
+            </button>
+            <button id="btn-menu" class="btn btn--text" type="button">RETURN TO MENU</button>
+          </div>
+        </div>
+        <div id="confetti" class="confetti" aria-hidden="true"></div>
+      </section>
+
+      <div id="safe-probe" aria-hidden="true"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

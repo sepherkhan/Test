@@ -1,0 +1,101 @@
+/** Shared types for NEON DODGE. */
+
+export type GameScreen = 'menu' | 'playing' | 'paused' | 'gameover';
+
+export type ObstacleKind = 'block' | 'pillar' | 'slab' | 'drifter';
+
+export interface Obstacle {
+  id: number;
+  kind: ObstacleKind;
+  /** Centre position in world units. */
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  vx: number;
+  vy: number;
+  /** Free-running phase for subtle visual variation. */
+  phase: number;
+}
+
+export type PickupKind = 'shield' | 'bonus';
+
+export interface Pickup {
+  id: number;
+  kind: PickupKind;
+  x: number;
+  y: number;
+  vy: number;
+  radius: number;
+  phase: number;
+}
+
+export type ParticleShape = 'dot' | 'spark' | 'shard' | 'ring';
+
+export interface Particle {
+  shape: ParticleShape;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  size: number;
+  grow: number;
+  drag: number;
+  gravity: number;
+  alpha: number;
+  rot: number;
+  vr: number;
+  width: number;
+  /** Pre-built `r, g, b` string, used with rgba(). */
+  rgb: string;
+  /** Pre-built `rgb(...)` fill string. */
+  fill: string;
+}
+
+export interface Floater {
+  x: number;
+  y: number;
+  vy: number;
+  text: string;
+  life: number;
+  maxLife: number;
+  size: number;
+  rgb: string;
+}
+
+/** The slice of player state the renderer needs. */
+export interface PlayerView {
+  x: number;
+  y: number;
+  radius: number;
+  vx: number;
+  tilt: number;
+  pulse: number;
+  alive: boolean;
+}
+
+/** Normalised control input for one simulation step. */
+export interface ControlState {
+  /** -1 (left) to 1 (right) from keys or on-screen buttons. */
+  axis: number;
+  /** True while an on-screen button is held (slightly faster steering). */
+  fast: boolean;
+  /** World-space X the player should follow while dragging. */
+  dragTargetX: number | null;
+}
+
+export type GameEvent =
+  | { type: 'pickup'; kind: PickupKind }
+  | { type: 'smash' }
+  | { type: 'shield-end' }
+  | { type: 'levelup'; level: number }
+  | { type: 'death' };
+
+export interface RunResult {
+  score: number;
+  best: number;
+  time: number;
+  isRecord: boolean;
+}

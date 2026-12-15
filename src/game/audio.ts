@@ -1,0 +1,199 @@
+/**
+ * Procedural synth for all game sounds (Web Audio API, no audio files).
+ * The AudioContext is created lazily inside a user gesture so iOS Safari allows playback.
+ */
+
+export type SoundName =
+  | 'click'
+  | 'start'
+  | 'tick'
+  | 'go'
+  | 'bonus'
+  | 'shield'
+  | 'shield-end'
+  | 'smash'
+  | 'levelup'
+  | 'death'
+  | 'record';
+
+interface ToneOptions {
+  f: number;
+  f2?: number;
+  type?: OscillatorType;
+  d: number;
+  v: number;
+  delay?: number;
+  attack?: number;
+}
+
+interface NoiseOptions {
+  d: number;
+  v: number;
+  delay?: number;
+  f?: number;
+  f2?: number;
+  q?: number;
+}
+
+const MASTER_VOLUME = 0.5;
+
+export class AudioEngine {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private enabled = true;
+  private broken = false;
+
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    if (this.ctx && this.master) {
+      try {
+        this.master.gain.setTargetAtTime(enabled ? MASTER_VOLUME : 0, this.ctx.currentTime, 0.02);
+      } catch {
+        /* Ignore. */
+      }
+    }
+  }
+
+  /** Create/resume the audio context. Safe to call from any user gesture. */
+  unlock(): void {
+    if (this.broken) return;
+    try {
+      if (!this.ctx) {
+        const Ctor: typeof AudioContext | undefined =
+          window.AudioContext ??
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!Ctor) {
+          this.broken = true;
+          return;
+        }
+        this.ctx = new Ctor();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.enabled ? MASTER_VOLUME : 0;
+        this.master.connect(this.ctx.destination);
+      }
+      if (this.ctx.state === 'suspended') {
+        void this.ctx.resume().catch(() => undefined);
+      }
+    } catch {
+      this.broken = true;
+      this.ctx = null;
+      this.master = null;
+    }
+  }
+
+  play(name: SoundName): void {
+    if (!this.enabled) return;
+    this.unlock();
+    if (!this.ctx || !this.master) return;
+    if (this.ctx.state === 'suspended') {
+      void this.ctx.resume().catch(() => undefined);
+    }
+    try {
+      switch (name) {
+        case 'click':
+          this.tone({ f: 620, f2: 880, type: 'triangle', d: 0.07, v: 0.1 });
+          break;
+        case 'start':
+          this.tone({ f: 220, f2: 700, type: 'triangle', d: 0.22, v: 0.13 });
+          this.tone({ f: 440, f2: 1320, type: 'sine', d: 0.3, v: 0.08, delay: 0.05 });
+          this.noise({ d: 0.28, v: 0.07, f: 500, f2: 3200, q: 0.8 });
+          break;
+        case 'tick':
+          this.tone({ f: 540, type: 'triangle', d: 0.07, v: 0.11 });
+          break;
+        case 'go':
+          this.tone({ f: 880, f2: 1320, type: 'triangle', d: 0.18, v: 0.12 });
+          this.tone({ f: 1320, type: 'sine', d: 0.24, v: 0.06, delay: 0.02 });
+          break;
+        case 'bonus':
+          this.tone({ f: 1318.5, type: 'triangle', d: 0.1, v: 0.12 });
+          this.tone({ f: 1975.5, type: 'triangle', d: 0.16, v: 0.11, delay: 0.07 });
+          this.tone({ f: 2637, type: 'sine', d: 0.22, v: 0.06, delay: 0.14 });
+          break;
+        case 'shield':
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            this.tone({ f, type: 'triangle', d: 0.26, v: 0.095, delay: i * 0.07 });
+          });
+          this.tone({ f: 1568, type: 'sine', d: 0.34, v: 0.05, delay: 0.28 });
+          break;
+        case 'shield-end':
+          this.tone({ f: 880, f2: 440, type: 'sine', d: 0.2, v: 0.08 });
+          this.tone({ f: 440, f2: 220, type: 'sine', d: 0.24, v: 0.06, delay: 0.09 });
+          break;
+        case 'smash':
+          this.noise({ d: 0.2, v: 0.2, f: 2600, f2: 240, q: 0.7 });
+          this.tone({ f: 210, f2: 65, type: 'square', d: 0.16, v: 0.07 });
+          this.tone({ f: 990, f2: 660, type: 'triangle', d: 0.12, v: 0.07 });
+          break;
+        case 'levelup':
+          this.tone({ f: 783.99, f2: 1174.7, type: 'triangle', d: 0.16, v: 0.085 });
+          this.tone({ f: 1174.7, type: 'sine', d: 0.22, v: 0.05, delay: 0.09 });
+          break;
+        case 'death':
+          this.noise({ d: 0.6, v: 0.26, f: 2400, f2: 110, q: 0.6 });
+          this.tone({ f: 330, f2: 46, type: 'sawtooth', d: 0.58, v: 0.1 });
+          this.tone({ f: 160, f2: 40, type: 'square', d: 0.42, v: 0.055 });
+          break;
+        case 'record':
+          [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568].forEach((f, i) => {
+            this.tone({ f, type: 'triangle', d: 0.3, v: 0.095, delay: 0.1 + i * 0.085 });
+          });
+          this.tone({ f: 2093, type: 'sine', d: 0.5, v: 0.05, delay: 0.62 });
+          break;
+      }
+    } catch {
+      /* Never let audio break the game. */
+    }
+  }
+
+  private tone(opts: ToneOptions): void {
+    const ctx = this.ctx;
+    const master = this.master;
+    if (!ctx || !master) return;
+    const t0 = ctx.currentTime + (opts.delay ?? 0);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = opts.type ?? 'sine';
+    osc.frequency.setValueAtTime(Math.max(20, opts.f), t0);
+    if (opts.f2 !== undefined) {
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, opts.f2), t0 + opts.d);
+    }
+    const attack = Math.min(opts.attack ?? 0.006, opts.d * 0.5);
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, opts.v), t0 + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + opts.d);
+    osc.connect(gain);
+    gain.connect(master);
+    osc.start(t0);
+    osc.stop(t0 + opts.d + 0.04);
+  }
+
+  private noise(opts: NoiseOptions): void {
+    const ctx = this.ctx;
+    const master = this.master;
+    if (!ctx || !master) return;
+    const t0 = ctx.currentTime + (opts.delay ?? 0);
+    const frames = Math.max(1, Math.floor(ctx.sampleRate * opts.d));
+    const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < frames; i++) data[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.Q.value = opts.q ?? 0.8;
+    filter.frequency.setValueAtTime(Math.max(40, opts.f ?? 1200), t0);
+    if (opts.f2 !== undefined) {
+      filter.frequency.exponentialRampToValueAtTime(Math.max(40, opts.f2), t0 + opts.d);
+    }
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t0);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, opts.v), t0 + 0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + opts.d);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(master);
+    src.start(t0);
+    src.stop(t0 + opts.d + 0.03);
+  }
+}
