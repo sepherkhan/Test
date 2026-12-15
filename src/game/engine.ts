@@ -34,6 +34,7 @@ import type {
   JuiceGlow,
   Obstacle,
   Pickup,
+  ParticleShape,
   PickupKind,
   PlayerView,
   PowerKind,
@@ -41,6 +42,40 @@ import type {
   PowerToken,
   StarPop,
 } from './types';
+
+type BoxTrailWord = NonNullable<SkinDef['box']>['trail'];
+
+/** Trail words map to the existing particle shapes. Counts stay small and capped. */
+const BOX_TRAIL_FX: Record<
+  BoxTrailWord,
+  { shape: ParticleShape; count: number; size: number; alpha: number; biasX?: number; biasY?: number }
+> = {
+  none: { shape: 'dot', count: 0, size: 0, alpha: 0 },
+  dots: { shape: 'dot', count: 1, size: 2.2, alpha: 0.7 },
+  fuzz: { shape: 'dot', count: 2, size: 3.4, alpha: 0.55 },
+  thread: { shape: 'spark', count: 1, size: 2.2, alpha: 0.7 },
+  dust: { shape: 'dot', count: 1, size: 1.8, alpha: 0.5 },
+  crumbs: { shape: 'shard', count: 1, size: 2.6, alpha: 0.8 },
+  glint: { shape: 'sparkle', count: 1, size: 3.2, alpha: 0.9 },
+  bubbles: { shape: 'ring', count: 1, size: 2.8, alpha: 0.6 },
+  drips: { shape: 'dot', count: 1, size: 2.4, alpha: 0.7, biasY: 80 },
+  steam: { shape: 'dot', count: 1, size: 3.6, alpha: 0.35, biasY: -30 },
+  wobble: { shape: 'dot', count: 1, size: 2.8, alpha: 0.65 },
+  flutter: { shape: 'confetti', count: 1, size: 2.4, alpha: 0.8 },
+  pixel: { shape: 'shard', count: 1, size: 2.8, alpha: 0.9 },
+  spark: { shape: 'spark', count: 1, size: 2.4, alpha: 0.9 },
+  snow: { shape: 'dot', count: 1, size: 2.6, alpha: 0.7, biasY: 40 },
+  comet: { shape: 'spark', count: 2, size: 2.8, alpha: 0.8 },
+  stars: { shape: 'sparkle', count: 1, size: 3.4, alpha: 0.9 },
+  smoke: { shape: 'dot', count: 1, size: 4.2, alpha: 0.3, biasY: -20 },
+  ribbon: { shape: 'spark', count: 2, size: 2.2, alpha: 0.7 },
+  aurora: { shape: 'dot', count: 2, size: 3.2, alpha: 0.55 },
+  flames: { shape: 'dot', count: 2, size: 3.2, alpha: 0.8, biasY: -50 },
+  embers: { shape: 'sparkle', count: 1, size: 2.4, alpha: 0.85, biasY: -30 },
+  bolts: { shape: 'spark', count: 1, size: 2.6, alpha: 0.9 },
+  drops: { shape: 'dot', count: 1, size: 2.2, alpha: 0.7, biasY: 70 },
+  feathers: { shape: 'confetti', count: 1, size: 2.8, alpha: 0.7, biasY: 30 },
+};
 
 export interface EngineOptions {
   onEvent?: (event: GameEvent) => void;
@@ -58,12 +93,14 @@ export interface WorldLayout {
 const MAX_FLOATERS = 24;
 
 const GOLD = ['255,197,61', '255,214,102', '255,243,196'];
-const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
+const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double', 'freeze'];
 const POWER_COLORS: Record<PowerKind, string> = {
   slow: '139,233,255',
   ghost: '184,136,255',
   magnet: '255,159,67',
   double: '168,255,96',
+  freeze: '223,247,255',
+  aegis: '45,226,166',
   bomb: '255,90,54',
 };
 
@@ -109,7 +146,7 @@ function pickPowerKind(): PowerKind {
 }
 const CODE_WEIGHTS: Record<LevelCode, number> = {
   SG: 18, PR: 16, WG: 10, FS: 7, CO: 6, ST: 5, DG: 6, DR: 5, DS: 5, CC: 5,
-  MG: 9, BN: 8, LS: 5, SP: 8, GT: 0, CG: 8, HM: 6, BL: 3, GW: 4, FN: 4, MF: 5, SZ: 4,
+  MG: 9, BN: 8, LS: 5, SP: 8, GT: 0, CG: 8, HM: 6, FN: 4, MF: 5, SZ: 4,
 };
 
 function weightedCode(codes: readonly LevelCode[]): LevelCode {
@@ -148,13 +185,15 @@ export class GameEngine {
   score = 0;
   level = 1;
   shieldTime = 0;
+  /** Extra shield charges left after the active shield timer ends (0 or 1). */
+  shieldCharges = 0;
   mode: 'running' | 'dying' | 'won' = 'running';
   /** Infinite or campaign run. */
   runMode: 'infinite' | 'campaign' = 'infinite';
   /** Active campaign level definition (null in Infinite). */
   campaign: LevelDef | null = null;
   readonly mechs = new MechSystem();
-  /** Last banner text (LASER INCOMING, LIGHTS OUT, ...). */
+  /** Last banner text (LASER INCOMING, FAN INCOMING, ...). */
   banner = '';
 
   /** Run counters used for sparks and the debug snapshot. */
@@ -169,8 +208,8 @@ export class GameEngine {
   graceTime = 0;
   /** Invulnerability left at run start and after resume. */
   mercyTime = 0;
-  /** Active power-up timers in seconds (0 = off). Bomb is instant and never stored. */
-  powers: Record<PowerSlot, number> = { slow: 0, ghost: 0, magnet: 0, double: 0 };
+  /** Active power-up timers in seconds (0 = off). Bomb and Aegis are instant and never stored. */
+  powers: Record<PowerSlot, number> = { slow: 0, ghost: 0, magnet: 0, double: 0, freeze: 0 };
   /** Seconds before the other protective power may start. */
   protectLock = 0;
   /** Hazards passed through during the current Ghost activation (one count per hazard). */
@@ -207,13 +246,10 @@ export class GameEngine {
   private prevGapCentre = 500;
   private lastMGAt = -99;
   private lastFanAt = -99;
-  private gwUsed = 0;
   private fnUsed = 0;
   private mfUsed = 0;
   private szUsed = 0;
   private altGapMech: 'MG' | 'CG' = 'MG';
-  private nextGwAt = 8;
-  private soloBlFired = 0;
   private gauntletRun: {
     def: GauntletDef;
     start: number;
@@ -222,6 +258,7 @@ export class GameEngine {
     active: boolean;
     done: boolean;
     cleared: boolean;
+    warned: boolean;
   } | null = null;
   private deepTier = -1;
   private deepMechTimer = 6;
@@ -382,10 +419,9 @@ export class GameEngine {
   /** Visual-only update: runs during freeze and while the orb is dying. */
   private updateVisuals(dt: number): void {
     this.fxClock += dt;
-    // Keep the QA particle budget trim in blackout and gauntlet phases.
-    const blackoutPhase = this.mechs.blackoutIntensity() > 0.02;
+    // Keep the QA particle budget trim in gauntlet phases.
     const gauntletPhase = Boolean(this.gauntletRun && this.gauntletRun.active && !this.gauntletRun.done);
-    this.particles.setDensity(blackoutPhase ? 0.55 : gauntletPhase ? 0.7 : 1);
+    this.particles.setDensity(gauntletPhase ? 0.7 : 1);
     this.particles.update(dt);
     this.updateFloaters(dt);
     this.updateStarPops(dt);
@@ -516,13 +552,10 @@ export class GameEngine {
     this.starsTimer = CAMPAIGN_SCORING.starInterval;
     this.lastMGAt = -99;
     this.lastFanAt = -99;
-    this.gwUsed = 0;
     this.fnUsed = 0;
     this.mfUsed = 0;
     this.szUsed = 0;
     this.altGapMech = 'MG';
-    this.nextGwAt = 8;
-    this.soloBlFired = 0;
     this.deepTier = -1;
     this.deepMechTimer = 6;
     this.nextObstacleId = 1_000_000;
@@ -537,6 +570,7 @@ export class GameEngine {
         active: false,
         done: false,
         cleared: false,
+        warned: false,
       };
     }
 
@@ -566,6 +600,7 @@ export class GameEngine {
     this.bombEvents = 0;
     this.level = campaignLevel ? campaignLevel.id : 1;
     this.shieldTime = 0;
+    this.shieldCharges = 0;
     this.mode = 'running';
     this.invulnerable = false;
     this.shake = 0;
@@ -582,7 +617,7 @@ export class GameEngine {
     this.graceTime = 0;
     this.mercyTime = PLAYER.mercy;
     this.nearMissTimes = [];
-    this.powers = { slow: 0, ghost: 0, magnet: 0, double: 0 };
+    this.powers = { slow: 0, ghost: 0, magnet: 0, double: 0, freeze: 0 };
     this.ghostPasses = 0;
     this.ghostTouched.clear();
     this.ghostMechTouched.clear();
@@ -705,7 +740,7 @@ export class GameEngine {
       this.powers[kind] -= dt;
       if (this.powers[kind] <= 0) {
         this.powers[kind] = 0;
-        if (kind === 'slow' || kind === 'ghost') this.protectLock = POWER.lockSeconds;
+        if (kind === 'slow' || kind === 'ghost' || kind === 'freeze') this.protectLock = POWER.lockSeconds;
         this.onEvent({ type: 'power-end', kind });
       }
     }
@@ -746,8 +781,15 @@ export class GameEngine {
       this.shieldTime -= dt;
       if (this.shieldTime <= 0) {
         this.shieldTime = 0;
-        this.shieldExpiredFx();
-        this.onEvent({ type: 'shield-end' });
+        if (this.shieldCharges > 0) {
+          // Aegis second charge starts as soon as the first shield ends.
+          this.shieldCharges--;
+          this.shieldTime = SHIELD.duration;
+          this.graceTime = Math.max(this.graceTime, PLAYER.smashGrace);
+        } else {
+          this.shieldExpiredFx();
+          this.onEvent({ type: 'shield-end' });
+        }
       }
     }
 
@@ -833,23 +875,22 @@ export class GameEngine {
         if (!this.pickups.some((q) => q.kind === 'shield')) this.spawnPickup('shield');
       }
 
-      // DEEP REDLINE mechanics join after 240 s in this order: BN, LS, SP, HM, GW, FN, MF, SZ.
+      // DEEP REDLINE mechanics join after 240 s in this order: BN, LS, SP, HM, FN, MF, SZ.
       this.updateDeepMechanics(dt, W);
     }
 
-    // Mechanics update (warnings, timers, movement), fields, then hazards.
-    this.mechs.update(dt, {
-      playerX: p.x,
-      playerY: p.y,
-      obstacles: this.obstacles,
-      slow: this.powers.slow > 0 ? POWER.slowFactor : 1,
-      onBanner: (text) => this.emitBanner(text),
-      reducedMotion: this.reducedMotion,
-    });
-    this.mechs.applyFields(dt, this.obstacles);
-
-    // Move world, then resolve collisions.
-    this.moveObstacles(dt);
+    // FREEZE stops every hazard, mechanic timer and laser in place. Pickups and the orb still move.
+    const frozen = this.powers.freeze > 0;
+    if (!frozen) {
+      this.mechs.update(dt, {
+        playerX: p.x,
+        playerY: p.y,
+        slow: this.powers.slow > 0 ? POWER.slowFactor : 1,
+        onBanner: (text) => this.emitBanner(text),
+        reducedMotion: this.reducedMotion,
+      });
+      this.moveObstacles(dt);
+    }
     this.movePickups(dt);
     this.cull();
     this.collide();
@@ -974,15 +1015,6 @@ export class GameEngine {
       }
       case 'HM':
         this.mechs.spawnHM(clamp(px + 220, 60, W - 60), speed);
-        return true;
-      case 'BL':
-        if (this.mechs.startBlackout(MECH.blackout.duration, false, 1.0)) {
-          this.emitBanner('LIGHTS OUT');
-          return true;
-        }
-        return false;
-      case 'GW':
-        this.mechs.spawnGW(clamp(px, 120, W - 120));
         return true;
       case 'FN':
         this.mechs.spawnFN(clamp(px, 360, Math.max(361, W - 360)));
@@ -1118,6 +1150,7 @@ export class GameEngine {
     cleared: boolean;
     fired: number;
     entries: number;
+    boss: string | null;
   } | null {
     const g = this.gauntletRun;
     if (!g) return null;
@@ -1131,6 +1164,7 @@ export class GameEngine {
       cleared: g.cleared,
       fired: g.fired.filter(Boolean).length,
       entries: g.def.entries.length,
+      boss: g.def.boss ?? null,
     };
   }
 
@@ -1239,9 +1273,8 @@ export class GameEngine {
   private pickZoneX(): number {
     for (let i = 0; i < 10; i++) {
       const x = Math.random() < 0.5 ? rand(160, 340) : rand(660, 840);
-      const clearWell = !this.mechs.wells.some((w) => Math.abs(x - w.x) <= MECH.well.radius + MECH.zone.width / 2 + 20);
       const clearFan = !this.mechs.fans.some((f) => Math.abs(x - f.x) <= MECH.fan.safe + MECH.zone.width / 2);
-      if (clearWell && clearFan) return x;
+      if (clearFan) return x;
     }
     return 200;
   }
@@ -1305,25 +1338,30 @@ export class GameEngine {
     this.updateStreamQueue(dt, W);
 
     const g = this.gauntletRun;
+    // Long boss telegraph: a 3 s warning banner before a boss gauntlet starts.
+    if (g && g.def.boss && !g.warned && !g.active && this.time >= g.start - 3 && this.time < g.start) {
+      g.warned = true;
+      this.emitBanner('BOSS INCOMING');
+    }
     if (g && this.time >= g.start) {
       const rel = this.time - g.start;
       if (!g.active) {
         g.active = true;
+        g.warned = true;
         // Clean slate for the scripted waves: random spawns stop and the field is cleared.
         this.obstacles.length = 0;
         this.powerTokens.length = 0;
         this.streamQueue.length = 0;
         this.mechs.clearAll();
-        this.mechs.endBlackout();
         g.wave = 1;
-        this.emitBanner('GAUNTLET');
+        this.emitBanner(g.def.boss ? `BOSS: ${g.def.boss}` : 'GAUNTLET');
         this.onEvent({ type: 'gauntlet', wave: 1 });
       }
       if (!g.done && rel < g.def.window) {
         for (let i = 0; i < g.def.entries.length; i++) {
           if (g.fired[i]) continue;
           const e = g.def.entries[i];
-          const lead = e.code === 'SZ' ? MECH.zone.warn : e.code === 'GW' ? MECH.well.warn : e.code === 'BL' ? 1.0 : 0;
+          const lead = e.code === 'SZ' ? e.warn ?? MECH.zone.warn : 0;
           if (rel >= e.t - lead) {
             g.fired[i] = true;
             this.fireGauntletEntry(e, g.def.speed, L);
@@ -1340,32 +1378,9 @@ export class GameEngine {
         this.obstacles.length = 0;
         this.streamQueue.length = 0;
         this.mechs.clearGauntletField();
-        this.mechs.endBlackout();
       }
       this.updateCampaignPickups(dt, false);
       return;
-    }
-
-    // Scheduled blackouts: one 3.0 s at t=16 on Level 16; 15-18 and 45-48 on Level 28.
-    if (L.id === 16) {
-      if (this.soloBlFired < 1 && this.time >= 15.0) {
-        this.soloBlFired = 1;
-        if (this.mechs.startBlackout(MECH.blackout.duration, false, 1.0)) this.emitBanner('LIGHTS OUT');
-      }
-    } else if (L.id === 28) {
-      const times = [14.0, 44.0];
-      while (this.soloBlFired < times.length && this.time >= times[this.soloBlFired]) {
-        if (this.mechs.startBlackout(MECH.blackout.duration, false, 1.0)) this.emitBanner('LIGHTS OUT');
-        this.soloBlFired++;
-      }
-      // Level 28: a gravity well every 8 s.
-      if (this.time >= this.nextGwAt) {
-        this.nextGwAt += 8;
-        if (this.mechs.wells.length === 0 && !this.mechs.fanBusy()) {
-          this.gwUsed++;
-          this.mechs.spawnGW(rand(200, 800));
-        }
-      }
     }
 
     // Level 1 opening: first 10 s one SG every 1.4 s, centred x 350-650 (first one at 1.5 s).
@@ -1431,17 +1446,11 @@ export class GameEngine {
       case 'CG':
         this.mechs.spawnCG(e.fixedCentre, e.fixedGap, e.closeCentre, e.closeGap, speed, { gauntlet: true });
         break;
-      case 'BL':
-        if (this.mechs.startBlackout(e.duration, true, 1.0)) this.emitBanner('LIGHTS OUT');
-        break;
       case 'FS':
         for (let i = 0; i < e.count; i++) {
           if (i === 0) this.freeBlock(e.lane, speed);
           else this.streamQueue.push({ at: this.time + e.spacing * i, x: e.lane, vx: 0, speed });
         }
-        break;
-      case 'GW':
-        this.mechs.spawnGW(e.centre, { active: e.active, gauntlet: true });
         break;
       case 'DG':
         this.mechs.spawnWall(
@@ -1462,7 +1471,7 @@ export class GameEngine {
         this.emitBanner('MIRROR');
         break;
       case 'SZ':
-        this.mechs.spawnSZ(e.x, e.width, { warn: MECH.zone.warn, active: e.duration, gauntlet: true });
+        this.mechs.spawnSZ(e.x, e.width, { warn: e.warn ?? MECH.zone.warn, active: e.duration, gauntlet: true });
         this.emitBanner('SPEED ZONE');
         break;
       case 'HM':
@@ -1534,20 +1543,11 @@ export class GameEngine {
         this.mechs.spawnHM(clamp(this.player.x + rand(-220, 220), 60, 940), speed);
         return true;
       }
-      case 'GW': {
-        if (this.mechs.wells.length === 0 && this.gwUsed === 0) {
-          this.gwUsed = 1;
-          this.mechs.spawnGW(rand(260, 740));
-        }
-        if (this.availableRoom() >= 1) this.freeBlock(this.pickFreeX(L, 64), speed);
-        return this.mechs.wells.length > 0;
-      }
       case 'FN': {
         if (
           this.mechs.fans.length === 0 &&
           this.time - this.lastFanAt >= 6 &&
           this.mechs.lasers.length === 0 &&
-          this.mechs.wells.length === 0 &&
           this.mechs.zones.length === 0
         ) {
           this.lastFanAt = this.time;
@@ -1607,19 +1607,6 @@ export class GameEngine {
     }
   }
 
-  private tryRandomBlackout(L: LevelDef): boolean {
-    if (!L.allowed.includes('BL')) return false;
-    if (L.id === 16 || L.id === 28 || L.id === 20 || L.id === 10) return false;
-    if (this.mechs.blackout.state !== 'off') return false;
-    if (this.time < 10 || this.mechs.blackoutsStarted >= 2) return false;
-    if (this.time - this.mechs.lastBlackoutEnd < 12) return false;
-    if (this.mechs.fanBusy() || this.mechs.laserBusy()) return false;
-    if (Math.random() >= 0.08) return false;
-    if (!this.mechs.startBlackout(MECH.blackout.duration, false, 1.0)) return false;
-    this.emitBanner('LIGHTS OUT');
-    return true;
-  }
-
   private candidateCodes(L: LevelDef): LevelCode[] {
     const out: LevelCode[] = [];
     const fan = this.mechs.fanBusy();
@@ -1627,9 +1614,7 @@ export class GameEngine {
     const fanSafe: readonly LevelCode[] = ['SG', 'PR', 'BN', 'FS', 'SP'];
     const sz = this.mechs.zones.length > 0;
     const ls = this.mechs.lasers.length > 0;
-    const well = this.mechs.wells.length > 0;
-    const bl = this.mechs.blackout.state !== 'off';
-    const wallCodes: readonly LevelCode[] = ['WG', 'DG', 'ST', 'DR', 'MG', 'CG', 'MF', 'FN', 'GW', 'LS'];
+    const wallCodes: readonly LevelCode[] = ['WG', 'DG', 'ST', 'DR', 'MG', 'CG', 'MF', 'FN', 'LS'];
     for (const raw of L.allowed) {
       const code = raw;
       if (code === 'GT') continue;
@@ -1639,42 +1624,36 @@ export class GameEngine {
         if (code === 'CG' && this.altGapMech !== 'CG') continue;
       }
       if (L.id === 27 && code === 'SG') continue;
-      if (L.id === 28 && (code === 'GW' || code === 'FN')) continue;
       if (inFanLanes && !fanSafe.includes(code)) continue;
       if (ls && !(code === 'SG' || code === 'PR')) continue;
       if (sz && wallCodes.includes(code)) continue;
-      if (well && (code === 'GW' || code === 'FN')) continue;
       if (
         fan &&
-        (code === 'FN' || code === 'LS' || code === 'GW' || code === 'MG' || code === 'CG' || code === 'MF' ||
-          code === 'WG' || code === 'DG' || code === 'ST' || code === 'DR' || code === 'BL')
+        (code === 'FN' || code === 'LS' || code === 'MG' || code === 'CG' || code === 'MF' ||
+          code === 'WG' || code === 'DG' || code === 'ST' || code === 'DR')
       ) {
         continue;
       }
-      if (bl && ['BN', 'SP', 'HM', 'GW', 'FN', 'LS', 'BL'].includes(code)) continue;
       if (code === 'BN' && this.mechs.bouncers.length >= 2) continue;
-      if (code === 'SP' && (this.mechs.splitters.length >= 2 || well)) continue;
-      if (code === 'HM' && (this.mechs.homings.length >= 1 || bl || fan || ls)) continue;
+      if (code === 'SP' && this.mechs.splitters.length >= 2) continue;
+      if (code === 'HM' && (this.mechs.homings.length >= 1 || fan || ls)) continue;
       if (
         code === 'LS' &&
-        (ls || this.mechs.laserCooldown > 0 || this.mechs.walls.length > 0 || bl || fan || well || sz)
+        (ls || this.mechs.laserCooldown > 0 || this.mechs.walls.length > 0 || fan || sz)
       ) {
         continue;
       }
-      if (code === 'MG' && (this.time - this.lastMGAt < 1.2 || ls || fan || bl)) continue;
-      if (code === 'CG' && (ls || fan || bl || well)) continue;
-      if (code === 'GW' && (well || fan || bl || (L.id === 26 && this.gwUsed >= 1))) continue;
-      if (code === 'FN' && (fan || ls || well || bl || sz || (L.id === 26 && this.fnUsed >= 1))) continue;
-      if (code === 'SZ' && (sz || fan || well || (L.id === 26 && this.szUsed >= 1))) continue;
-      if (code === 'MF' && (ls || fan || well || (L.id === 26 && this.mfUsed >= 1))) continue;
-      if (code === 'BL' && (bl || (L.id === 26 && this.mechs.blackoutsStarted >= 2))) continue;
+      if (code === 'MG' && (this.time - this.lastMGAt < 1.2 || ls || fan)) continue;
+      if (code === 'CG' && (ls || fan)) continue;
+      if (code === 'FN' && (fan || ls || sz || (L.id === 26 && this.fnUsed >= 1))) continue;
+      if (code === 'SZ' && (sz || fan || (L.id === 26 && this.szUsed >= 1))) continue;
+      if (code === 'MF' && (ls || fan || (L.id === 26 && this.mfUsed >= 1))) continue;
       out.push(code);
     }
     return out;
   }
 
   private spawnRandom(L: LevelDef): boolean {
-    if (this.tryRandomBlackout(L)) return true;
     const codes = this.candidateCodes(L);
     if (codes.length === 0) return false;
     for (let attempt = 0; attempt < 6; attempt++) {
@@ -1782,14 +1761,7 @@ export class GameEngine {
       case 'LS': {
         if (this.availableRoom() < 1) return false;
         if (this.mechs.lasers.length > 0 || this.mechs.laserCooldown > 0) return false;
-        if (
-          this.mechs.walls.length > 0 ||
-          this.mechs.fanBusy() ||
-          this.mechs.wells.length > 0 ||
-          this.mechs.blackout.state !== 'off'
-        ) {
-          return false;
-        }
+        if (this.mechs.walls.length > 0 || this.mechs.fanBusy()) return false;
         this.mechs.spawnLS(Math.random() < 0.5 ? 'left' : 'right', {
           warn: MECH.laser.warn,
           sweep: MECH.laser.crossing,
@@ -1798,7 +1770,7 @@ export class GameEngine {
         return true;
       }
       case 'SP': {
-        if (this.availableRoom() < 2 || this.mechs.splitters.length >= 2 || this.mechs.wells.length > 0) return false;
+        if (this.availableRoom() < 2 || this.mechs.splitters.length >= 2) return false;
         this.mechs.spawnSP(this.pickGapCentre(150, 130, 870, L), speed);
         return true;
       }
@@ -1827,26 +1799,11 @@ export class GameEngine {
         this.mechs.spawnHM(x, speed);
         return true;
       }
-      case 'GW': {
-        if (
-          this.availableRoom() < 1 ||
-          this.mechs.wells.length > 0 ||
-          this.mechs.fanBusy() ||
-          this.mechs.blackout.state !== 'off'
-        ) {
-          return false;
-        }
-        if (L.id === 26 && this.gwUsed >= 1) return false;
-        this.gwUsed++;
-        this.mechs.spawnGW(rand(220, 780));
-        return true;
-      }
       case 'FN': {
         if (L.id === 26 && this.fnUsed >= 1) return false;
         if (this.availableRoom() < 1 || this.mechs.fans.length > 0 || this.mechs.fanClear > 0) return false;
         if (
           this.mechs.lasers.length > 0 ||
-          this.mechs.wells.length > 0 ||
           this.mechs.zones.length > 0 ||
           this.mechs.walls.length > 0
         ) {
@@ -1861,18 +1818,9 @@ export class GameEngine {
       }
       case 'MF': {
         if (this.availableRoom() < 1) return false;
-        if (this.mechs.lasers.length > 0 || this.mechs.fans.length > 0 || this.mechs.wells.length > 0) return false;
+        if (this.mechs.lasers.length > 0 || this.mechs.fans.length > 0) return false;
         if (L.id === 26 && this.mfUsed >= 1) return false;
         this.spawnMirrorWall(L, speed, MECH.mirror.preview, MECH.mirror.flipTime);
-        return true;
-      }
-      case 'BL': {
-        if (this.mechs.blackout.state !== 'off') return false;
-        if (this.mechs.blackoutsStarted >= 2 || this.time < 10) return false;
-        if (this.time - this.mechs.lastBlackoutEnd < 12) return false;
-        if (this.mechs.fanBusy() || this.mechs.laserBusy()) return false;
-        if (!this.mechs.startBlackout(MECH.blackout.duration, false, 1.0)) return false;
-        this.emitBanner('LIGHTS OUT');
         return true;
       }
       case 'SZ': {
@@ -1880,8 +1828,7 @@ export class GameEngine {
         if (
           this.availableRoom() < 1 ||
           this.mechs.zones.length > 0 ||
-          this.mechs.fans.length > 0 ||
-          this.mechs.wells.length > 0
+          this.mechs.fans.length > 0
         ) {
           return false;
         }
@@ -1901,7 +1848,7 @@ export class GameEngine {
     this.deepMechTimer -= dt;
     if (this.deepMechTimer > 0) return;
     this.deepMechTimer = 7.5;
-    const unlocked = ['BN', 'LS', 'SP', 'HM', 'GW', 'FN', 'MF', 'SZ'].filter((code) =>
+    const unlocked = ['BN', 'LS', 'SP', 'HM', 'FN', 'MF', 'SZ'].filter((code) =>
       deepMechanicActive(code, this.time),
     );
     if (unlocked.length === 0) return;
@@ -1912,7 +1859,7 @@ export class GameEngine {
     if (room < 1) return;
     switch (code) {
       case 'BN':
-        if (this.mechs.bouncers.length < 2 && !fan && this.mechs.blackout.state === 'off') {
+        if (this.mechs.bouncers.length < 2 && !fan) {
           this.mechs.spawnBN(rand(120, W - 120), speed);
         }
         break;
@@ -1925,18 +1872,13 @@ export class GameEngine {
         }
         break;
       case 'SP':
-        if (room >= 2 && this.mechs.splitters.length < 2 && this.mechs.wells.length === 0) {
+        if (room >= 2 && this.mechs.splitters.length < 2) {
           this.mechs.spawnSP(rand(160, W - 160), speed);
         }
         break;
       case 'HM':
-        if (this.mechs.homings.length < 1 && this.mechs.lasers.length === 0 && this.mechs.wells.length === 0) {
+        if (this.mechs.homings.length < 1 && this.mechs.lasers.length === 0) {
           this.mechs.spawnHM(clamp(this.player.x + rand(-260, 260), 60, W - 60), speed);
-        }
-        break;
-      case 'GW':
-        if (this.mechs.wells.length === 0 && !fan && this.mechs.blackout.state === 'off') {
-          this.mechs.spawnGW(rand(160, W - 160));
         }
         break;
       case 'FN':
@@ -1944,14 +1886,13 @@ export class GameEngine {
           this.mechs.fans.length === 0 &&
           this.mechs.fanClear <= 0 &&
           this.mechs.lasers.length === 0 &&
-          this.mechs.wells.length === 0 &&
           this.mechs.zones.length === 0
         ) {
           this.mechs.spawnFN(clamp(rand(470, 530), 360, Math.max(361, W - 360)));
         }
         break;
       case 'MF':
-        if (this.mechs.lasers.length === 0 && !fan && this.mechs.wells.length === 0 && this.mechs.mirrorCooldown <= 0) {
+        if (this.mechs.lasers.length === 0 && !fan && this.mechs.mirrorCooldown <= 0) {
           this.mechs.mirrorCooldown = MECH.mirror.cooldown;
           const gap = 240;
           const c = rand(gap / 2 + 60, W - gap / 2 - 60);
@@ -1959,7 +1900,7 @@ export class GameEngine {
         }
         break;
       case 'SZ':
-        if (this.mechs.zones.length === 0 && !fan && this.mechs.wells.length === 0) {
+        if (this.mechs.zones.length === 0 && !fan) {
           const x =
             Math.random() < 0.5
               ? rand(110, Math.max(111, W * 0.34))
@@ -1991,8 +1932,6 @@ export class GameEngine {
           o.x = W + pad - half;
           o.vx = -Math.abs(o.vx);
         }
-      } else if (o.pullVx) {
-        o.x = clamp(o.x + o.pullVx * dt, o.w / 2 + 4, W - o.w / 2 - 4);
       }
     }
   }
@@ -2133,13 +2072,14 @@ export class GameEngine {
       }
     }
 
-    // Power tokens: reach 38 units. A locked protective token stays on the field.
+    // Power tokens: collect when the orb edge touches the glow (POWER.reach = 74).
+    // A locked protective token stays on the field.
     for (let i = this.powerTokens.length - 1; i >= 0; i--) {
       const t = this.powerTokens[i];
       const dx = t.x - p.x;
       const dy = t.y - p.y;
       if (dx * dx + dy * dy > POWER.reach * POWER.reach) continue;
-      if ((t.kind === 'slow' || t.kind === 'ghost') && this.protectLock > 0) continue;
+      if ((t.kind === 'slow' || t.kind === 'ghost' || t.kind === 'freeze') && this.protectLock > 0) continue;
       this.powerTokens.splice(i, 1);
       this.applyPower(t.kind);
     }
@@ -2161,12 +2101,21 @@ export class GameEngine {
     });
   }
 
-  /** Apply a collected power. Bomb is instant; the others fill their slot. */
+  /** Apply a collected power. Bomb and Aegis are instant; the others fill their slot. */
   private applyPower(kind: PowerKind): void {
     const p = this.player;
     p.pulse = 1;
     // Campaign: collecting any power token pays 100 x m(L).
     if (this.campaign) this.addScore(CAMPAIGN_SCORING.token * this.scoreMultiplier());
+    if (kind === 'aegis') {
+      // Two shield charges: one active now and one extra charge when it ends.
+      this.shieldTime = SHIELD.duration;
+      this.shieldCharges = POWER.aegisCharges;
+      this.bumpCombo();
+      this.powerPickupFx(p.x, p.y, 'aegis');
+      this.onEvent({ type: 'power', kind, duration: 0 });
+      return;
+    }
     if (kind === 'bomb') {
       let cleared = this.obstacles.length;
       const mechCleared = this.mechs.clearAll();
@@ -2190,7 +2139,9 @@ export class GameEngine {
           ? POWER.ghostDuration
           : kind === 'magnet'
             ? POWER.magnetDuration
-            : POWER.doubleDuration;
+            : kind === 'freeze'
+              ? POWER.freezeDuration
+              : POWER.doubleDuration;
     // A new Ghost token starts a fresh "one Ghost" count; refreshing during Ghost keeps it.
     if (kind === 'ghost' && this.powers.ghost <= 0) {
       this.ghostPasses = 0;
@@ -2298,10 +2249,11 @@ export class GameEngine {
     p.alive = false;
     this.mode = 'dying';
     this.shieldTime = 0;
+    this.shieldCharges = 0;
     this.feverTime = 0;
     this.graceTime = 0;
     this.mercyTime = 0;
-    this.powers = { slow: 0, ghost: 0, magnet: 0, double: 0 };
+    this.powers = { slow: 0, ghost: 0, magnet: 0, double: 0, freeze: 0 };
     this.protectLock = 0;
     this.combo = 0;
     this.comboTrail.length = 0;
@@ -2331,6 +2283,26 @@ export class GameEngine {
       this.logSparks('gameover', go.shards, pink);
       this.shakeWith(go.shake, go.shakeMs);
       this.freeze(go.freezeMs);
+      // Red/mythic box skins get a capped death bloom on top of the normal burst.
+      if (this.skin.box?.tier === 'red' || this.skin.box?.tier === 'mythic') {
+        this.particles.ring(p.x, p.y, p.radius * 0.8, 420, 0.5, 8, this.skin.glow);
+        this.particles.emit({
+          count: 18,
+          x: p.x,
+          y: p.y,
+          speedMin: 80,
+          speedMax: 380,
+          lifeMin: 0.22,
+          lifeMax: 0.42,
+          sizeMin: 2.4,
+          sizeMax: 6,
+          colors: this.skin.trail,
+          shape: 'sparkle',
+          drag: 1.9,
+          gravity: 120,
+          alpha: 0.9,
+        });
+      }
     }
     this.onEvent({ type: 'death' });
   }
@@ -2461,23 +2433,32 @@ export class GameEngine {
     const r = p.radius;
     const star = this.skin.style === 'star';
     const sparkle = star && Math.random() < 0.55;
+    const boxTrail = this.skin.box?.trail;
+    if (boxTrail === 'none') return;
+    const fx = boxTrail ? BOX_TRAIL_FX[boxTrail] : null;
+    const red = this.skin.box?.tier === 'red';
+    const count = (fx?.count ?? 1) + (red ? 1 : 0);
+    const wobble = boxTrail === 'wobble' || boxTrail === 'ribbon' || boxTrail === 'bolts';
     this.particles.emit({
-      count: 1,
+      count,
       x: p.x + rand(-r * 0.45, r * 0.45),
       y: p.y + rand(-r * 0.2, r * 0.55),
       speedMin: 6,
       speedMax: 34,
       lifeMin: 0.26,
       lifeMax: 0.38,
-      sizeMin: sparkle ? 2.8 : 2.2,
-      sizeMax: sparkle ? 4.6 : 4.8,
+      sizeMin: sparkle ? 2.8 : (fx?.size ?? 2.2) * 0.8,
+      sizeMax: sparkle ? 4.6 : (fx?.size ?? 2.2) * 1.5,
       colors: sparkle ? ['255,255,255', '255,243,196'] : this.skin.trail,
-      shape: sparkle ? 'sparkle' : 'dot',
+      shape: sparkle ? 'sparkle' : (fx?.shape ?? 'dot'),
       drag: 2.2,
-      alpha: sparkle ? 0.9 : 0.7,
-      biasY: 62,
-      // Volt adds a zigzag to its trail (skipped with Reduce Motion, which exits above).
-      biasX: -this.playerVx * 0.07 + (this.skin.style === 'volt' ? Math.sin(this.time * 26) * 26 : 0),
+      alpha: sparkle ? 0.9 : (fx?.alpha ?? 0.7),
+      biasY: fx?.biasY ?? 62,
+      // Volt and a few box trail words add a zigzag (skipped with Reduce Motion, which exits above).
+      biasX:
+        -this.playerVx * 0.07 +
+        (this.skin.style === 'volt' ? Math.sin(this.time * 26) * 26 : 0) +
+        (wobble ? Math.sin(this.time * 18) * 18 : 0),
     });
   }
 

@@ -7,6 +7,12 @@
 import { AchievementsUI } from '../ui/achievements';
 import { BoardUI } from '../ui/board';
 import { DuelUI } from '../ui/duel';
+import { QuickMatchUI } from '../ui/quickMatch';
+import { LootUI } from '../ui/loot';
+import { CollectionUI } from '../ui/collection';
+import { QuickApiError, QuickClient, QuickPoller, type QuickMatchJson, type QuickResponse } from '../net/quickClient';
+import { initialQuickState, quickReducer, type QuickState } from '../ui/quickState';
+import { QUICK } from '../../hosting/leaderboard-rules.js';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
@@ -48,7 +54,16 @@ import {
 } from './leaderboard';
 import { clamp, smoothFactor } from './math';
 import { Renderer } from './renderer';
-import { getSkin, isSkinId, SKINS, type SkinDef } from './skins';
+import {
+  createQuickRun,
+  quickRunScore,
+  quickRunTMs,
+  quickScoreForTime,
+  stepQuickRun,
+  type QuickRun,
+} from './quickRun';
+import { BOX_SKINS, getSkin, isSkinId, SKINS, warmBoxGlowSprites, type SkinDef } from './skins';
+import { LOOT_COST, LOOT_ODDS, LOOT_TEN_COST, type LootOpenResult } from './loot';
 import {
   dateKey,
   isSaveStorageKey,
@@ -96,6 +111,7 @@ export interface DebugState {
   best: number;
   level: number;
   shieldTime: number;
+  shieldCharges: number;
   ready: number;
   worldW: number;
   playerX: number;
@@ -146,15 +162,30 @@ export interface DebugState {
   boardMe: { rank: number; score: number; next: { rank: number; gap: number } | null } | null;
   boardHasRemote: boolean;
   boardRateRemainingMs: number;
-  boardLastSubmit: { ok: boolean; reason?: string; source?: string; score?: number } | null;
+  boardLastSubmit: { ok: boolean; reason?: string; source?: string; score?: number; rank?: number; best?: number } | null;
   overRank: string;
   // Save state and run commit.
-  save: SaveState;
+        save: SaveState;
   saveStored: SaveState;
+  saveHealth: {
+    issue: string;
+    campaignIssue: string;
+    recoveredFromBackup: boolean;
+    campaignRecoveredFromBackup: boolean;
+  };
   runCommitted: boolean;
   runResult: RunCommitResult | null;
   today: string;
   shopReturn: string;
+  loot: {
+    odds: Record<string, number>;
+    balance: number;
+    owned: number;
+    total: number;
+    lastSpent: number;
+    lastRefund: number;
+    lastResults: Array<{ skinId: string; tier: string; duplicate: boolean; refund: number }>;
+  };
   // Campaign state.
   campaign: CampaignState;
   campaignStored: CampaignState;
@@ -179,12 +210,11 @@ export interface DebugState {
     allowed: string[];
     mechanics: string[];
     patterns: string[];
-    gauntlet: { window: number; calm: number; speed: number; start: number; entries: number; lastSpawn: number; clearBy: number } | null;
+    gauntlet: { window: number; calm: number; speed: number; start: number; entries: number; lastSpawn: number; clearBy: number; boss: string | null } | null;
   } | null;
-  gauntlet: { start: number; window: number; calm: number; wave: number; active: boolean; done: boolean; cleared: boolean; fired: number; entries: number } | null;
+  gauntlet: { start: number; window: number; calm: number; wave: number; active: boolean; done: boolean; cleared: boolean; fired: number; entries: number; boss: string | null } | null;
   mechs: unknown;
   banner: string;
-  blackout: { state: string; intensity: number };
   lastOutcome: ClearOutcome | null;
   onLevelClearHook: boolean;
   reducedMotion: boolean;
@@ -228,6 +258,32 @@ export interface DebugState {
     field: { x: number; y: number; w: number; h: number; band: { x: number; y: number; w: number; h: number } };
     ui: Record<string, unknown>;
   };
+  quick: {
+    active: boolean;
+    view: string;
+    matchId: string | null;
+    status: string | null;
+    seed: number;
+    tMs: number;
+    score: number;
+    localScore: number;
+    localTMs: number;
+    rivalScore: number;
+    searchingElapsedMs: number;
+    timedOut: boolean;
+    lookingAgain: boolean;
+    outcome: string | null;
+    rematchClosed: boolean;
+    countdown: string | null;
+    playerId: string;
+    clockOffsetMs: number;
+    poller: Record<string, unknown>;
+    bot: boolean;
+    runFinished: boolean;
+    runMode: string;
+    field: { x: number; y: number; w: number; h: number; band: { x: number; y: number; w: number; h: number } };
+    ui: Record<string, unknown>;
+  };
 }
 
 export class Game {
@@ -242,6 +298,9 @@ export class Game {
   private readonly settingsUI: SettingsUI;
   private readonly achievementsUI: AchievementsUI;
   private readonly duelUI: DuelUI;
+  private readonly quickUI: QuickMatchUI;
+  private readonly quickClient: QuickClient;
+  private readonly quickPoller: QuickPoller;
   private readonly input: InputController;
   private readonly audio = new AudioEngine();
   private readonly abort = new AbortController();
@@ -299,6 +358,10 @@ export class Game {
   private readonly save = new SaveStore();
   private readonly campaignStore = new CampaignStore();
   private shopReturn: 'menu' | 'paused' | 'gameover' = 'menu';
+  private readonly lootUI: LootUI;
+  private readonly collectionUI: CollectionUI;
+  private collectionReturn: 'shop' | 'loot' = 'shop';
+  private lastLoot: LootOpenResult | null = null;
   // Campaign run state.
   private activeLevel: LevelDef | null = null;
   private pendingLevel = 1;
@@ -350,6 +413,30 @@ export class Game {
   private lastCssW = 0;
   private lastCssH = 0;
 
+  // QUICK MATCH state (live 1v1; never touches save, best, sparks, board or campaign).
+  private quickState: QuickState = { ...initialQuickState };
+  private quickRun: QuickRun | null = null;
+  private quickField = {
+    x: 0,
+    y: 0,
+    w: 1000,
+    h: 1000,
+    band: { x: 0, y: 0, w: 1000, h: 1000 },
+  };
+  private quickJoining = false;
+  private quickCountdownIndex = -1;
+  private quickGoLeft = 0;
+  private quickProgressAt = 0;
+  private quickLastProgressTMs = 0;
+  private quickProgressInFlight = false;
+  private quickResultSending = false;
+  private quickResultSubmitted = false;
+  private quickResultRetryTimer = 0;
+  private quickResultSoundKey = '';
+  private quickBotSurvivalMs = 0;
+  private quickBotStarted = false;
+  private quickTimedOutCancelSeq = 0;
+
   private readonly safeProbe: HTMLElement;
   private observer: ResizeObserver | null = null;
 
@@ -396,6 +483,7 @@ export class Game {
       onNameSkip: () => this.skipName(),
       onCampaign: () => this.openCampaign(),
       onDuel: () => this.onDuelMenu(),
+      onQuick: () => this.onQuickMenu(),
       onLevels: () => this.levelButton(),
       onSettings: () => this.openSettings(),
       onAchievements: () => this.openAchievements(),
@@ -417,6 +505,21 @@ export class Game {
       onTheme: (themeId) => this.selectTheme(themeId),
     });
 
+    this.lootUI = new LootUI({
+      onClose: () => this.closeLoot(),
+      onOpen: (count) => this.openLootBox(count),
+      onCollection: () => this.openCollection('loot'),
+      onSound: (name) => this.audio.play(name),
+    });
+    this.collectionUI = new CollectionUI({
+      onClose: () => this.closeCollection(),
+      onEquip: (skinId) => this.equipBoxSkin(skinId),
+      onSound: (name) => this.audio.play(name),
+    });
+    document.getElementById('btn-shop-loot')?.addEventListener('click', () => this.openLoot());
+    document.getElementById('btn-shop-collection')?.addEventListener('click', () => this.openCollection('shop'));
+    warmBoxGlowSprites();
+
     this.boardUI = new BoardUI({
       onClose: () => this.closeBoard(),
       onFilter: (filter) => this.setBoardFilter(filter),
@@ -436,6 +539,23 @@ export class Game {
       onReset: (full) => this.resetProgress(full),
     });
     this.achievementsUI = new AchievementsUI(() => this.closeAchievements());
+    this.quickUI = new QuickMatchUI({
+      onCancel: () => this.quickOnCancel(),
+      onBot: () => this.quickStartBotRun(),
+      onRetry: () => this.quickRetrySearch(),
+      onBack: () => this.quickBackToMenu(),
+      onReady: () => this.quickOnReady(),
+      onLeaveWait: () => this.quickLeaveWait(),
+      onRematch: () => this.quickOnRematch(),
+      onResultMenu: () => this.quickResultMenu(),
+      onRematchMenu: () => this.quickResultMenu(),
+    });
+    this.quickClient = new QuickClient();
+    this.quickPoller = new QuickPoller({
+      client: this.quickClient,
+      onResult: (res) => this.handleQuickResponse(res),
+      onError: () => undefined,
+    });
     this.duelUI = new DuelUI({
       onBack: () => this.duelToMenu(),
       onStartMine: () => this.startDuelRun('setter', this.freshDuelSeed()),
@@ -495,10 +615,15 @@ export class Game {
     this.input.destroy();
     this.ui.destroy();
     this.shop.destroy();
+    this.lootUI.close();
+    this.collectionUI.close();
     this.boardUI.destroy();
     this.settingsUI.destroy();
     this.achievementsUI.destroy();
     window.clearTimeout(this.duelLockTimer);
+    window.clearTimeout(this.quickResultRetryTimer);
+    this.quickPoller.stop();
+    this.quickUI.destroy();
     this.duelUI.destroy();
     this.renderer.destroy();
   }
@@ -570,7 +695,7 @@ export class Game {
     window.addEventListener(
       'storage',
       (event) => {
-        if (event.key === STORAGE_KEYS.campaign || event.key === null) this.onCampaignStorageChange();
+        if (event.key === STORAGE_KEYS.campaign || event.key === STORAGE_KEYS.campaignBackup || event.key === null) this.onCampaignStorageChange();
         if (isSaveStorageKey(event.key)) this.onStorageChange();
       },
       { signal },
@@ -606,10 +731,23 @@ export class Game {
     this.ui.setCoins(this.coins);
     this.applyTheme();
     this.applySkin();
-    if (!initial && this.screen === 'shop') this.shop.update(this.shopState());
+    this.updateShopLootEntry();
+    if (!initial) {
+      if (this.screen === 'shop') this.shop.update(this.shopState());
+      if (this.screen === 'loot') this.lootUI.update(this.lootViewState());
+      if (this.screen === 'collection') this.collectionUI.update(this.collectionViewState());
+    }
     // Reaching 500 sparks through a local spark change unlocks Spark Saver. Storage merges and
     // cosmetic-only reward grants skip this, so a mirrored save never credits or toasts twice.
     if (allowShardCheck) this.checkShardSaver();
+    this.updateSaveWarning();
+  }
+
+  /** Show a notice when progress cannot be saved on this device or the old save was unreadable. */
+  private updateSaveWarning(): void {
+    const issues = [this.save.storageIssue, this.campaignStore.storageIssue];
+    const issue = issues.includes('unreadable') ? 'unreadable' : issues.includes('blocked') ? 'blocked' : 'none';
+    this.ui.setSaveWarning(issue);
   }
 
   /** Apply every saved preference live: audio, input, shake, motion, haptics and layout flags. */
@@ -626,6 +764,8 @@ export class Game {
     this.engine.setReducedMotion(this.reducedMotion);
     this.renderer.setReducedMotion(this.reducedMotion);
     this.ui.setReducedMotion(this.reducedMotion);
+    this.lootUI.setReducedMotion(this.reducedMotion);
+    this.collectionUI.setReducedMotion(this.reducedMotion);
     this.settingsUI.setView(this.settingsView());
   }
 
@@ -785,6 +925,7 @@ export class Game {
     this.ui.setCampaignSummary(summary, next);
     if (this.screen === 'levels') this.ui.renderLevels(state);
     if (this.screen === 'shop') this.shop.update(this.shopState());
+    this.updateSaveWarning();
   }
 
   private applySkin(): void {
@@ -901,6 +1042,129 @@ export class Game {
   }
 
   // ------------------------------------------------------------------------
+  // Loot box and collection
+  // ------------------------------------------------------------------------
+
+  private updateShopLootEntry(): void {
+    const el = document.getElementById('shop-loot-count');
+    if (!el) return;
+    const owned = BOX_SKINS.reduce((count, skin) => count + (this.owned.has(skin.id) ? 1 : 0), 0);
+    el.textContent = `${owned} / ${BOX_SKINS.length} OWNED`;
+  }
+
+  private lootViewState(): { balance: number; owned: ReadonlySet<string>; reduceMotion: boolean } {
+    return { balance: this.coins, owned: this.owned, reduceMotion: this.reducedMotion };
+  }
+
+  private collectionViewState(): {
+    owned: ReadonlySet<string>;
+    selected: string;
+    reduceMotion: boolean;
+    balance: number;
+  } {
+    return {
+      owned: this.owned,
+      selected: this.selectedSkinId,
+      reduceMotion: this.reducedMotion,
+      balance: this.coins,
+    };
+  }
+
+  private openLoot(): void {
+    if (this.screen !== 'shop') return;
+    this.audio.play('click');
+    this.shop.close();
+    this.screen = 'loot';
+    this.ui.setState('loot');
+    this.lootUI.open(this.lootViewState());
+  }
+
+  private closeLoot(): void {
+    if (this.screen !== 'loot') return;
+    this.lootUI.close();
+    this.screen = 'shop';
+    this.ui.setState('shop');
+    this.shop.openWith(this.shopState());
+    this.audio.play('click');
+  }
+
+  private openCollection(from: 'shop' | 'loot'): void {
+    if (from === 'shop' && this.screen !== 'shop') return;
+    if (from === 'loot' && this.screen !== 'loot') return;
+    this.audio.play('click');
+    this.collectionReturn = from;
+    if (from === 'shop') this.shop.close();
+    else this.lootUI.close();
+    this.screen = 'collection';
+    this.ui.setState('collection');
+    this.collectionUI.open(this.collectionViewState());
+  }
+
+  private closeCollection(): void {
+    if (this.screen !== 'collection') return;
+    this.collectionUI.close();
+    if (this.collectionReturn === 'loot') {
+      this.screen = 'loot';
+      this.ui.setState('loot');
+      this.lootUI.open(this.lootViewState());
+    } else {
+      this.screen = 'shop';
+      this.ui.setState('shop');
+      this.shop.openWith(this.shopState());
+    }
+    this.audio.play('click');
+  }
+
+  private lootSeed(): number {
+    try {
+      const values = new Uint32Array(1);
+      crypto.getRandomValues(values);
+      return values[0] >>> 0;
+    } catch {
+      return Math.floor(Math.random() * 0x1_0000_0000) >>> 0;
+    }
+  }
+
+  /** Charge and resolve an open. Below 100 SPARKS left, ask first. */
+  private openLootBox(count: 1 | 10): void {
+    if (this.screen !== 'loot') return;
+    const cost = count === 10 ? LOOT_TEN_COST : LOOT_COST;
+    if (this.coins < cost) {
+      this.lootUI.showInsufficient(cost);
+      return;
+    }
+    const after = this.coins - cost;
+    if (after < 100) {
+      this.lootUI.confirmOpen(count, after, () => this.performLootOpen(count));
+      return;
+    }
+    this.performLootOpen(count);
+  }
+
+  private performLootOpen(count: 1 | 10): void {
+    if (this.screen !== 'loot') return;
+    const result = this.save.openLootBox(count, this.lootSeed());
+    this.applySave(this.save.current);
+    // A milestone achievement can add SPARKS right after the spend; show the real balance.
+    const shown =
+      result.ok && this.coins !== result.balanceAfter ? { ...result, balanceAfter: this.coins } : result;
+    this.lastLoot = shown;
+    this.lootUI.play(shown, this.lootViewState());
+  }
+
+  /** Equip a box skin from the collection. Red tier gets the equip burst. */
+  private equipBoxSkin(id: string): void {
+    if (this.screen !== 'collection' || !isSkinId(id) || !this.owned.has(id)) return;
+    const changed = this.save.equipSkin(id);
+    this.applySave(this.save.current);
+    this.collectionUI.update(this.collectionViewState());
+    if (changed) {
+      this.audio.play('click');
+      if (getSkin(id).box?.tier === 'red') this.collectionUI.showEquipBurst();
+    }
+  }
+
+  // ------------------------------------------------------------------------
   // Layout
   // ------------------------------------------------------------------------
 
@@ -977,6 +1241,11 @@ export class Game {
       return;
     }
 
+    if (this.isQuickScreen()) {
+      this.layoutQuick(cssW);
+      return;
+    }
+
     this.input.setDragBand(-Infinity, Infinity);
     if (this.fieldFixed) {
       // Campaign: fixed 1000 x 1000 field centered in the canvas; orb at y=850 (bottomOffset 150).
@@ -1022,6 +1291,32 @@ export class Game {
     if (this.duelSim) this.input.setTargetX(this.duelSim.player.x);
   }
 
+  /** Quick match: fixed 1000 x 1000 world letterboxed in the playfield band. */
+  private layoutQuick(cssW: number): void {
+    const band = this.quickUI.fieldRect();
+    const size = Math.max(1, Math.min(band.w, band.h));
+    const scale = size / DUEL.worldW;
+    const fieldW = DUEL.worldW * scale;
+    const fieldH = DUEL.worldH * scale;
+    const fieldX = band.x + (band.w - fieldW) / 2;
+    const fieldY = band.y + (band.h - fieldH) / 2;
+    this.quickField = {
+      x: fieldX,
+      y: fieldY,
+      w: fieldW,
+      h: fieldH,
+      band: { x: band.x, y: band.y, w: band.w, h: band.h },
+    };
+    this.input.setField(fieldX, fieldW, cssW);
+    this.input.setBounds(
+      PLAYER.radius + PLAYER.sidePadding,
+      DUEL.worldW - PLAYER.radius - PLAYER.sidePadding,
+      DUEL.worldW,
+    );
+    this.input.setDragBand(band.y, band.y + band.h);
+    if (this.quickRun) this.input.setTargetX(this.quickRun.sim.player.x);
+  }
+
   // ------------------------------------------------------------------------
   // Main loop
   // ------------------------------------------------------------------------
@@ -1039,6 +1334,13 @@ export class Game {
       this.renderDuelFrame(dt);
       return;
     }
+    if (this.isQuickScreen()) {
+      this.updateQuick(Math.min(rawDt, 0.25));
+      this.renderQuickFrame(dt);
+      return;
+    }
+    // Loot and collection are DOM overlays; skip the canvas render underneath them.
+    if (this.screen === 'loot' || this.screen === 'collection') return;
     this.update(dt);
     const mode = this.screen === 'playing' ? 'playing' : this.screen === 'paused' ? 'paused' : 'menu';
     this.renderer.render(dt, mode, this.engine);
@@ -1051,6 +1353,18 @@ export class Game {
     if ((s === 'duel-run' || s === 'duel-paused' || frozenResult) && this.duelSim) {
       const alpha = s === 'duel-run' ? clamp(this.duelAccumulator / DUEL.stepDt, 0, 1) : 1;
       this.renderer.renderDuel(dt, duelView(this.duelSim, alpha), this.duelField.band);
+    } else {
+      this.renderer.render(dt, 'menu', this.engine);
+    }
+  }
+
+  private renderQuickFrame(dt: number): void {
+    const view = this.quickState.view;
+    const showRun =
+      this.quickRun !== null &&
+      (view === 'ready' || view === 'racing' || view === 'waiting_rival' || view === 'result' || view === 'rematch_wait' || view === 'bot_race');
+    if (showRun && this.quickRun) {
+      this.renderer.renderDuel(dt, duelView(this.quickRun.sim, 1), this.quickField.band);
     } else {
       this.renderer.render(dt, 'menu', this.engine);
     }
@@ -1139,13 +1453,14 @@ export class Game {
     if (Math.abs(score - this.displayScore) < 0.5) this.displayScore = score;
     if (level) {
       const left = Math.max(0, Math.ceil(level.target - this.engine.time));
-      this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime, `${left} s`);
+      this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime, `${left} s`, this.engine.shieldCharges);
       const g = this.engine.gauntletInfo;
       const pips = level.gauntlet ? (g ? (g.active ? Math.max(1, g.wave) : g.done ? 3 : 0) : 0) : null;
-      const tag = level.gauntlet && g && (g.active || g.done) ? `GAUNTLET ${Math.min(3, Math.max(1, g.wave))}/3` : null;
+      const tagName = level.gauntlet?.boss ? 'BOSS' : 'GAUNTLET';
+      const tag = level.gauntlet && g && (g.active || g.done) ? `${tagName} ${Math.min(3, Math.max(1, g.wave))}/3` : null;
       this.ui.updateCampaignHud(this.engine.time, level.target, pips, tag);
     } else {
-      this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime);
+      this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime, null, this.engine.shieldCharges);
     }
     this.ui.updateFever(this.engine.feverTime, JUICE.feverDuration);
     if (!level) {
@@ -1353,7 +1668,7 @@ export class Game {
     this.ui.setEdgeGlow(0);
     this.campaignBest = this.campaignStore.current.levels[String(def.id)]?.best ?? 0;
     this.ui.setHudBest(this.campaignBest);
-    this.ui.setPowers({ slow: 0, ghost: 0, magnet: 0, double: 0 });
+    this.ui.setPowers({ slow: 0, ghost: 0, magnet: 0, double: 0, freeze: 0 });
     this.ui.setCampaignHud(true, def);
     this.ui.updateCampaignHud(0, def.target, def.gauntlet ? 0 : null);
     this.ui.hideBanner();
@@ -1565,6 +1880,7 @@ export class Game {
 
   private goToMenu(): void {
     if (this.isDuelScreen()) this.endDuelSession(true);
+    if (this.screen === 'quick') this.endQuickSession();
     this.boardSeq++;
     this.setFieldMode(false);
     this.activeLevel = null;
@@ -1596,6 +1912,7 @@ export class Game {
     else if (this.screen === 'duel-run') this.pauseDuel();
     else if (this.screen === 'duel-paused') this.resumeDuel();
     else if (this.isDuelScreen()) this.duelToMenu();
+    else if (this.screen === 'quick') this.handleQuickBackKey();
     else this.togglePause();
   }
 
@@ -1752,7 +2069,16 @@ export class Game {
         this.audio.play('near-miss');
         break;
       case 'power':
-        this.audio.play(`power-${event.kind}` as 'power-slow' | 'power-ghost' | 'power-magnet' | 'power-double');
+        this.audio.play(
+          `power-${event.kind}` as
+            | 'power-slow'
+            | 'power-ghost'
+            | 'power-magnet'
+            | 'power-double'
+            | 'power-freeze'
+            | 'power-aegis',
+        );
+        if (event.kind === 'aegis') this.shieldUsedThisRun = true;
         this.ui.showPowerHint(event.kind);
         this.ui.showPowerPickup(event.kind);
         break;
@@ -1892,13 +2218,17 @@ export class Game {
       outcome = { ok: false };
     }
     this.lastSubmitOutcome = { ...outcome };
-    // Rank line: all-time placement of this run's score (shown even if the write was rate limited).
+    // Rank line: the POST returns the fresh all-time rank; local fallback uses the local pool.
     let text = '';
-    try {
-      const info = await this.board.rankForScore(score);
-      if (info) text = rankLine(info.rank, info.next);
-    } catch {
-      text = '';
+    if (outcome.ok && typeof outcome.rank === 'number' && outcome.rank > 0) {
+      text = rankLine(outcome.rank, outcome.next ?? null);
+    } else {
+      try {
+        const info = await this.board.rankForScore(score);
+        if (info) text = rankLine(info.rank, info.next);
+      } catch {
+        text = '';
+      }
     }
     if (!text) return;
     this.overRankText = text;
@@ -2430,6 +2760,731 @@ export class Game {
   }
 
   // ------------------------------------------------------------------------
+  // QUICK MATCH (live 1v1)
+  // ------------------------------------------------------------------------
+
+  private isQuickScreen(): boolean {
+    return this.screen === 'quick';
+  }
+
+  private prepareQuickScreen(): void {
+    this.setFieldMode(false);
+    this.activeLevel = null;
+    this.engine.cancelFreeze();
+    this.ui.cancelSequences();
+    this.ui.setHudNewBest(false);
+    this.ui.setCombo(0);
+    this.ui.setCampaignHud(false);
+    this.ui.hideBanner();
+    this.audio.stopAll();
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+  }
+
+  private endQuickSession(): void {
+    this.quickPoller.stop();
+    window.clearTimeout(this.quickResultRetryTimer);
+    this.quickResultRetryTimer = 0;
+    this.quickTimedOutCancelSeq++;
+    this.quickRun = null;
+    this.quickJoining = false;
+    this.quickCountdownIndex = -1;
+    this.quickGoLeft = 0;
+    this.quickProgressAt = 0;
+    this.quickLastProgressTMs = 0;
+    this.quickProgressInFlight = false;
+    this.quickResultSending = false;
+    this.quickResultSubmitted = false;
+    this.quickResultSoundKey = '';
+    this.quickBotStarted = false;
+    this.quickState = quickReducer(this.quickState, { type: 'menu' });
+    this.quickUI.setCountdown(null);
+    this.input.setDragBand(-Infinity, Infinity);
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+  }
+
+  private onQuickMenu(): void {
+    if (this.screen !== 'menu') return;
+    this.prepareQuickScreen();
+    this.screen = 'quick';
+    this.ui.setState('quick');
+    this.layout();
+    this.startQuickSearch(false);
+  }
+
+  private startQuickSearch(lookingAgain: boolean): void {
+    window.clearTimeout(this.quickResultRetryTimer);
+    this.quickResultRetryTimer = 0;
+    this.quickResultSubmitted = false;
+    this.quickResultSending = false;
+    this.quickRun = null;
+    this.quickProgressAt = 0;
+    this.quickLastProgressTMs = 0;
+    this.quickProgressInFlight = false;
+    this.quickCountdownIndex = -1;
+    this.quickGoLeft = 0;
+    this.quickBotStarted = false;
+    this.quickJoining = true;
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+    const now = this.quickClient.clock.estNow();
+    const next = quickReducer(this.quickState, { type: 'start_search', now, lookingAgain });
+    this.applyQuickState(next, true);
+    void this.joinQuick();
+  }
+
+  private async joinQuick(): Promise<void> {
+    const name = this.username || 'PLAYER';
+    try {
+      const res = await this.quickClient.join(name);
+      this.quickJoining = false;
+      if (this.screen !== 'quick') return;
+      this.handleQuickResponse(res);
+      if (this.quickState.view === 'searching' && !this.quickState.timedOut) {
+        this.quickPoller.configure('searching', null, false);
+      }
+    } catch {
+      this.quickJoining = false;
+      if (this.screen !== 'quick') return;
+      this.quickPoller.stop();
+      this.applyQuickState({ ...this.quickState, view: 'searching', timedOut: true, error: 'connect' }, true);
+      this.audio.play('fail');
+    }
+  }
+
+  private applyQuickState(next: QuickState, forceTransition = false): void {
+    const prev = this.quickState;
+    this.quickState = next;
+    if (this.screen !== 'quick') return;
+    this.handleQuickTransition(prev, next, forceTransition);
+    this.renderQuickView();
+  }
+
+  private handleQuickTransition(prev: QuickState, next: QuickState, force = false): void {
+    const prevId = prev.match?.matchId ?? null;
+    const nextId = next.match?.matchId ?? null;
+    const viewChanged = next.view !== prev.view || force;
+    const matchChanged = nextId !== prevId;
+
+    if (next.view === 'searching') {
+      if (next.timedOut) this.quickPoller.stop();
+      this.quickRun = null;
+      this.quickCountdownIndex = -1;
+      this.quickGoLeft = 0;
+      this.input.setEnabled(false);
+      this.input.releaseAll();
+      this.quickUI.setCountdown(null);
+      if (!next.timedOut && !this.quickJoining && viewChanged) {
+        this.quickPoller.configure('searching', null, false);
+      }
+      return;
+    }
+    if (next.view === 'menu') {
+      this.quickPoller.stop();
+      this.input.setEnabled(false);
+      this.input.releaseAll();
+      return;
+    }
+    if (next.view === 'bot_race') {
+      this.quickPoller.stop();
+      this.quickProgressAt = 0;
+      this.quickLastProgressTMs = 0;
+      this.quickResultSubmitted = false;
+      this.quickResultSending = false;
+      this.quickCountdownIndex = -1;
+      this.quickGoLeft = 0;
+      this.quickBotStarted = false;
+      this.input.setEnabled(false);
+      this.input.releaseAll();
+      this.quickUI.setCountdown(null);
+      return;
+    }
+
+    if (nextId) {
+      if (matchChanged || prev.view === 'bot_race') {
+        this.quickPoller.configure('match', nextId, false);
+      }
+    }
+    if (matchChanged) {
+      this.quickRun = next.match ? createQuickRun(next.match.seed) : null;
+      
+      this.quickProgressAt = 0;
+      this.quickLastProgressTMs = 0;
+      this.quickProgressInFlight = false;
+      this.quickResultSending = false;
+      this.quickResultSubmitted = false;
+      this.quickCountdownIndex = -1;
+      this.quickGoLeft = 0;
+      window.clearTimeout(this.quickResultRetryTimer);
+      this.quickResultRetryTimer = 0;
+    }
+    if (next.view === 'ready') {
+      if (!this.quickRun && next.match) {
+        this.quickRun = createQuickRun(next.match.seed);
+      }
+      this.input.setEnabled(false);
+      this.input.releaseAll();
+      if (next.match?.status === 'ready') this.quickUI.setCountdown(null);
+      return;
+    }
+    if (next.view === 'racing') {
+      if (!this.quickRun && next.match) {
+        this.quickRun = createQuickRun(next.match.seed);
+      }
+      this.quickCountdownIndex = -1;
+      if (viewChanged || matchChanged) {
+        this.quickProgressAt = this.quickClient.clock.estNow();
+        this.input.reset(this.quickRun ? this.quickRun.sim.player.x : DUEL.worldW / 2);
+      }
+      this.input.setEnabled(true);
+      return;
+    }
+    if (next.view === 'waiting_rival') {
+      this.input.setEnabled(false);
+      this.input.releaseAll();
+      return;
+    }
+    if (next.view === 'result' || next.view === 'rematch_wait') {
+      this.input.setEnabled(false);
+      this.input.releaseAll();
+      this.quickUI.setCountdown(null);
+      if (next.view === 'result') {
+        const key = next.match
+          ? `${next.match.matchId}:${next.match.winner ?? ''}:${next.outcome ?? ''}:${next.match.you.score}:${next.match.opponent.score}`
+          : `bot:${next.bot?.seed ?? 0}:${next.outcome ?? ''}:${next.localScore}:${next.bot?.botFinalScore ?? 0}`;
+        if (key !== this.quickResultSoundKey) {
+          this.quickResultSoundKey = key;
+          if (next.outcome === 'win') this.audio.play('win');
+          else if (next.outcome === 'lose') this.audio.play('fail');
+          else this.audio.play('click');
+        }
+      }
+    }
+  }
+
+  private renderQuickView(): void {
+    const st = this.quickState;
+    const now = this.quickClient.clock.estNow();
+    switch (st.view) {
+      case 'searching': {
+        this.quickUI.showSearching({
+          elapsedMs: Math.max(0, now - st.searchingSince),
+          timedOut: st.timedOut,
+          lookingAgain: st.lookingAgain,
+        });
+        break;
+      }
+      case 'ready': {
+        const m = st.match;
+        if (m) {
+          this.quickUI.showReady(m, m.you.ready);
+          this.quickUI.updateHud({
+            tag: m.status === 'racing' ? 'GET READY' : 'QUICK MATCH',
+            youScore: 0,
+            rivalScore: 0,
+            timeLeftMs: m.endsAt ? Math.max(0, m.endsAt - now) : QUICK.MATCH_MS,
+          });
+        }
+        break;
+      }
+      case 'racing':
+      case 'bot_race': {
+        this.quickUI.showRacing();
+        break;
+      }
+      case 'waiting_rival': {
+        this.quickUI.showWaiting(st.localScore);
+        this.quickUI.updateHud({
+          tag: 'RUN OVER',
+          youScore: st.localScore,
+          rivalScore: st.match?.opponent.score ?? 0,
+          timeLeftMs: 0,
+        });
+        break;
+      }
+      case 'result':
+      case 'rematch_wait': {
+        const m = st.match;
+        const bot = Boolean(st.bot);
+        this.quickUI.showResult({
+          outcome: st.outcome,
+          youName: m?.you.name ?? 'YOU',
+          rivalName: m?.opponent.name ?? (bot ? 'BOT' : 'RIVAL'),
+          youScore: m ? m.you.score : st.localScore,
+          rivalScore: m ? m.opponent.score : (st.bot?.botFinalScore ?? 0),
+          rematchClosed: st.rematchClosed,
+          rematchWaiting: st.view === 'rematch_wait',
+          bot,
+        });
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  private updateQuick(dt: number): void {
+    const st = this.quickState;
+    const now = this.quickClient.clock.estNow();
+
+    if (st.view === 'searching') {
+      const elapsed = Math.max(0, now - st.searchingSince);
+      const next = quickReducer(st, { type: 'tick', now });
+      if (!st.timedOut && next.timedOut) {
+        this.applyQuickState(next);
+        this.quickPoller.stop();
+        const seq = ++this.quickTimedOutCancelSeq;
+        void this.quickClient
+          .cancel()
+          .then((res) => {
+            if (seq !== this.quickTimedOutCancelSeq || this.screen !== 'quick') return;
+            if (this.quickState.view === 'searching' && this.quickState.timedOut && res.match) {
+              this.handleQuickResponse(res);
+            }
+          })
+          .catch(() => undefined);
+      } else {
+        this.quickUI.updateSearchElapsed(elapsed);
+      }
+      return;
+    }
+
+    if (st.view === 'ready') {
+      const m = st.match;
+      if (!m) return;
+      if (m.status === 'racing' && m.startAt !== null) {
+        const msLeft = m.startAt - now;
+        if (msLeft > 0) {
+          const idx = Math.min(3, Math.max(1, Math.ceil(msLeft / 1000)));
+          if (idx !== this.quickCountdownIndex) {
+            this.quickCountdownIndex = idx;
+            this.quickUI.setCountdown(String(idx));
+            this.audio.play('tick');
+          }
+          this.quickUI.updateHud({
+            tag: 'GET READY',
+            youScore: 0,
+            rivalScore: 0,
+            timeLeftMs: m.endsAt ? Math.max(0, m.endsAt - now) : QUICK.MATCH_MS,
+          });
+        } else {
+          this.quickCountdownIndex = -1;
+          this.applyQuickState(
+            quickReducer(st, {
+              type: 'response',
+              now,
+              response: { ok: true, match: m, serverTime: now },
+            }),
+          );
+          this.quickUI.setCountdown('GO!');
+          this.quickGoLeft = 0.8;
+          this.audio.play('go');
+        }
+      } else {
+        this.quickUI.setCountdown(null);
+      }
+      return;
+    }
+
+    if (st.view === 'racing') {
+      const m = st.match;
+      const run = this.quickRun;
+      if (!m || !run || m.startAt === null) return;
+      if (this.quickGoLeft > 0) {
+        this.quickGoLeft = Math.max(0, this.quickGoLeft - dt);
+        if (this.quickGoLeft === 0) this.quickUI.setCountdown(null);
+      }
+      if (!run.finished) {
+        const elapsedMs = Math.max(0, Math.min(QUICK.MATCH_MS, now - m.startAt));
+        const targetSteps = Math.min(DUEL.maxSteps, Math.floor((elapsedMs / 1000) * DUEL.stepHz + 1e-6));
+        if (run.sim.step < targetSteps) {
+          const control = this.input.getState();
+          const duelInput: DuelInput = {
+            axis: control.axis,
+            dragTargetX: control.dragTargetX,
+            snap: control.snap,
+            speedScale: control.speedScale,
+          };
+          let steps = 0;
+          while (run.sim.step < targetSteps && !run.finished && steps < 7200) {
+            stepQuickRun(run, duelInput);
+            duelInput.snap = false;
+            steps++;
+          }
+          if (control.axis !== 0) this.input.setTargetX(run.sim.player.x);
+        }
+      }
+      const score = quickRunScore(run);
+      const tMs = quickRunTMs(run);
+      if (score !== st.localScore || tMs !== st.localTMs) {
+        this.quickState = { ...this.quickState, localScore: score, localTMs: tMs };
+      }
+      const rivalScore = this.quickState.match?.opponent.score ?? m.opponent.score;
+      this.quickUI.updateHud({
+        tag: 'QUICK MATCH',
+        youScore: score,
+        rivalScore,
+        timeLeftMs: Math.max(0, (m.endsAt ?? m.startAt + QUICK.MATCH_MS) - now),
+      });
+      if (!run.finished && now - this.quickProgressAt >= QUICK.PROGRESS_INTERVAL_MS) {
+        this.quickProgressAt = now;
+        const sendTMs = Math.max(tMs, this.quickLastProgressTMs);
+        this.quickLastProgressTMs = sendTMs;
+        void this.sendQuickProgress(score, sendTMs);
+      }
+      if (run.finished) {
+        const finalTMs = Math.max(tMs, this.quickLastProgressTMs);
+        this.quickLastProgressTMs = finalTMs;
+        this.finishQuickRun(score, finalTMs);
+      }
+      return;
+    }
+
+    if (st.view === 'waiting_rival') {
+      const m = st.match;
+      this.quickUI.updateHud({
+        tag: 'RUN OVER',
+        youScore: st.localScore,
+        rivalScore: m?.opponent.score ?? 0,
+        timeLeftMs: 0,
+      });
+      return;
+    }
+
+    if (st.view === 'bot_race') {
+      const bot = st.bot;
+      const run = this.quickRun;
+      if (!bot || !run) return;
+      const startAt = bot.startedAt;
+      if (now < startAt) {
+        const msLeft = startAt - now;
+        const idx = Math.min(3, Math.max(1, Math.ceil(msLeft / 1000)));
+        if (idx !== this.quickCountdownIndex) {
+          this.quickCountdownIndex = idx;
+          this.quickUI.setCountdown(String(idx));
+          this.audio.play('tick');
+        }
+        this.quickUI.updateHud({
+          tag: 'BOT RACE',
+          youScore: 0,
+          rivalScore: 0,
+          timeLeftMs: QUICK.MATCH_MS,
+        });
+        return;
+      }
+      if (!this.quickBotStarted) {
+        this.quickBotStarted = true;
+        this.quickCountdownIndex = -1;
+        this.quickUI.setCountdown('GO!');
+        this.quickGoLeft = 0.8;
+        this.audio.play('go');
+        this.input.reset(run.sim.player.x);
+        this.input.setEnabled(true);
+      }
+      if (this.quickGoLeft > 0) {
+        this.quickGoLeft = Math.max(0, this.quickGoLeft - dt);
+        if (this.quickGoLeft === 0) this.quickUI.setCountdown(null);
+      }
+      const elapsedMs = Math.max(0, Math.min(QUICK.MATCH_MS, now - startAt));
+      if (!run.finished) {
+        const targetSteps = Math.min(DUEL.maxSteps, Math.floor((elapsedMs / 1000) * DUEL.stepHz + 1e-6));
+        if (run.sim.step < targetSteps) {
+          const control = this.input.getState();
+          const duelInput: DuelInput = {
+            axis: control.axis,
+            dragTargetX: control.dragTargetX,
+            snap: control.snap,
+            speedScale: control.speedScale,
+          };
+          let steps = 0;
+          while (run.sim.step < targetSteps && !run.finished && steps < 7200) {
+            stepQuickRun(run, duelInput);
+            duelInput.snap = false;
+            steps++;
+          }
+          if (control.axis !== 0) this.input.setTargetX(run.sim.player.x);
+        }
+      }
+      const score = quickRunScore(run);
+      const tMs = quickRunTMs(run);
+      const botScore = quickScoreForTime(Math.min(elapsedMs, this.quickBotSurvivalMs));
+      if (score !== this.quickState.localScore || tMs !== this.quickState.localTMs || botScore !== bot.botScore) {
+        this.quickState = {
+          ...this.quickState,
+          localScore: score,
+          localTMs: tMs,
+          bot: { ...bot, botScore },
+        };
+      }
+      this.quickUI.updateHud({
+        tag: 'BOT RACE',
+        youScore: score,
+        rivalScore: botScore,
+        timeLeftMs: Math.max(0, QUICK.MATCH_MS - elapsedMs),
+      });
+      if (run.finished) {
+        this.input.setEnabled(false);
+        this.input.releaseAll();
+        const finalTMs = Math.max(tMs, this.quickLastProgressTMs);
+        this.quickLastProgressTMs = finalTMs;
+        this.applyQuickState(
+          quickReducer(this.quickState, {
+            type: 'bot_finish',
+            score,
+            tMs: finalTMs,
+            botScore: bot.botFinalScore,
+          }),
+        );
+      }
+      return;
+    }
+  }
+
+  private handleQuickResponse(res: QuickResponse): void {
+    if (this.screen !== 'quick') return;
+    const now = this.quickClient.clock.estNow();
+    const next = quickReducer(this.quickState, { type: 'response', now, response: res });
+    this.applyQuickState(next);
+  }
+
+  private async sendQuickProgress(score: number, tMs: number): Promise<void> {
+    if (this.quickProgressInFlight || this.quickResultSending || this.quickResultSubmitted) return;
+    const m = this.quickState.match;
+    if (!m || m.status !== 'racing') return;
+    const id = m.matchId;
+    this.quickProgressInFlight = true;
+    try {
+      const res = await this.quickClient.progress(id, score, tMs);
+      if (this.screen !== 'quick') return;
+      const cur = this.quickState;
+      if (!res.match || cur.view !== 'racing' || cur.match?.matchId !== id) return;
+      const next = quickReducer(cur, { type: 'response', now: this.quickClient.clock.estNow(), response: res });
+      this.quickState = {
+        ...next,
+        localScore: Math.max(cur.localScore, next.localScore),
+        localTMs: Math.max(cur.localTMs, next.localTMs),
+      };
+    } catch (err) {
+      if (
+        err instanceof QuickApiError &&
+        (err.code === 'late' || err.code === 'already_submitted' || err.code === 'not_racing')
+      ) {
+        try {
+          const res = await this.quickClient.poll(id);
+          if (this.screen === 'quick') this.handleQuickResponse(res);
+        } catch {
+          /* Poller will resync. */
+        }
+      }
+    } finally {
+      this.quickProgressInFlight = false;
+    }
+  }
+
+  private finishQuickRun(score: number, tMs: number): void {
+    if (this.quickResultSubmitted || this.quickResultSending) return;
+    const m = this.quickState.match;
+    if (!m || m.status !== 'racing') return;
+    this.applyQuickState(quickReducer(this.quickState, { type: 'local_finished', score, tMs }));
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+    if (this.quickRun?.reason === 'dead') this.audio.play('death');
+    void this.submitQuickResult(score, tMs);
+  }
+
+  private scheduleQuickResultRetry(score: number, tMs: number): void {
+    window.clearTimeout(this.quickResultRetryTimer);
+    this.quickResultRetryTimer = window.setTimeout(() => {
+      this.quickResultRetryTimer = 0;
+      if (this.screen !== 'quick' || this.quickState.view !== 'waiting_rival' || this.quickResultSubmitted) return;
+      const m = this.quickState.match;
+      if (!m || m.status !== 'racing') return;
+      void this.submitQuickResult(score, tMs);
+    }, 1500);
+  }
+
+  private async submitQuickResult(score: number, tMs: number): Promise<void> {
+    if (this.quickResultSubmitted || this.quickResultSending) return;
+    const m = this.quickState.match;
+    if (!m) return;
+    const id = m.matchId;
+    this.quickResultSending = true;
+    try {
+      const res = await this.quickClient.result(id, score, tMs);
+      this.quickResultSending = false;
+      this.quickResultSubmitted = true;
+      if (this.screen === 'quick') this.handleQuickResponse(res);
+    } catch (err) {
+      this.quickResultSending = false;
+      if (err instanceof QuickApiError && err.status >= 400 && err.status < 500 && err.status !== 429) {
+        if (err.code === 'late' || err.code === 'already_submitted' || err.code === 'not_racing') {
+          this.quickResultSubmitted = true;
+          try {
+            const res = await this.quickClient.poll(id);
+            if (this.screen === 'quick') this.handleQuickResponse(res);
+          } catch {
+            this.scheduleQuickResultRetry(score, tMs);
+          }
+          return;
+        }
+        this.quickResultSubmitted = true;
+        try {
+          const res = await this.quickClient.poll(id);
+          if (this.screen === 'quick') this.handleQuickResponse(res);
+        } catch {
+          /* Poller will resync. */
+        }
+        return;
+      }
+      this.scheduleQuickResultRetry(score, tMs);
+    }
+  }
+
+  private quickOnReady(): void {
+    if (this.screen !== 'quick' || this.quickState.view !== 'ready') return;
+    const m = this.quickState.match;
+    if (!m || m.status !== 'ready' || m.you.ready) return;
+    this.audio.play('click');
+    const optimistic: QuickMatchJson = { ...m, you: { ...m.you, ready: true } };
+    this.quickUI.showReady(optimistic, true);
+    void (async () => {
+      try {
+        const res = await this.quickClient.ready(m.matchId);
+        if (this.screen === 'quick' && this.quickState.match?.matchId === m.matchId) this.handleQuickResponse(res);
+      } catch {
+        try {
+          const res = await this.quickClient.poll(m.matchId);
+          if (this.screen === 'quick') this.handleQuickResponse(res);
+        } catch {
+          /* Poller will resync. */
+        }
+      }
+    })();
+  }
+
+  private quickOnCancel(): void {
+    if (this.screen !== 'quick' || this.quickState.view !== 'searching') return;
+    this.audio.play('click');
+    this.quickPoller.stop();
+    this.quickJoining = false;
+    const seq = this.quickTimedOutCancelSeq;
+    void (async () => {
+      try {
+        const res = await this.quickClient.cancel();
+        if (this.screen !== 'quick' || seq !== this.quickTimedOutCancelSeq) return;
+        if (res.match && !res.cancelled) {
+          this.handleQuickResponse(res);
+          return;
+        }
+      } catch {
+        /* Go back to the menu even if cancel failed. */
+      }
+      if (this.screen === 'quick' && this.quickState.view === 'searching') this.quickBackToMenu();
+    })();
+  }
+
+  private quickRetrySearch(): void {
+    if (this.screen !== 'quick' || this.quickState.view !== 'searching' || !this.quickState.timedOut) return;
+    this.audio.play('click');
+    this.startQuickSearch(false);
+  }
+
+  private quickLeaveWait(): void {
+    if (this.screen !== 'quick' || this.quickState.view !== 'waiting_rival') return;
+    this.quickBackToMenu();
+  }
+
+  private quickResultMenu(): void {
+    if (this.screen !== 'quick') return;
+    if (this.quickState.view !== 'result' && this.quickState.view !== 'rematch_wait') return;
+    this.quickBackToMenu();
+  }
+
+  private quickBackToMenu(): void {
+    if (this.screen !== 'quick') return;
+    const view = this.quickState.view;
+    const matchId = this.quickState.match?.matchId ?? null;
+    this.quickPoller.stop();
+    this.quickTimedOutCancelSeq++;
+    window.clearTimeout(this.quickResultRetryTimer);
+    this.quickResultRetryTimer = 0;
+    if (view === 'searching') {
+      void this.quickClient.cancel().catch(() => undefined);
+    } else if (view !== 'menu' && view !== 'bot_race' && matchId) {
+      void this.quickClient.leave(matchId).catch(() => undefined);
+    }
+    this.goToMenu();
+  }
+
+  private quickOnRematch(): void {
+    if (this.screen !== 'quick' || this.quickState.view !== 'result') return;
+    if (this.quickState.bot) {
+      this.quickStartBotRun();
+      return;
+    }
+    const m = this.quickState.match;
+    if (!m || m.rematchClosed || m.status !== 'finished') return;
+    this.audio.play('click');
+    const optimistic: QuickMatchJson = { ...m, you: { ...m.you, rematch: true } };
+    this.applyQuickState(quickReducer(this.quickState, { type: 'rematch_wait', match: optimistic }));
+    void (async () => {
+      try {
+        const res = await this.quickClient.rematch(m.matchId);
+        if (this.screen === 'quick') this.handleQuickResponse(res);
+      } catch {
+        try {
+          const res = await this.quickClient.poll(m.matchId);
+          if (this.screen === 'quick') this.handleQuickResponse(res);
+        } catch {
+          /* Poller will resync. */
+        }
+      }
+    })();
+  }
+
+  private quickStartBotRun(): void {
+    if (this.screen !== 'quick') return;
+    this.audio.play('click');
+    this.quickPoller.stop();
+    this.quickTimedOutCancelSeq++;
+    this.quickUI.setCountdown(null);
+    this.quickCountdownIndex = -1;
+    this.quickGoLeft = 0;
+    this.quickBotStarted = false;
+    this.quickProgressAt = 0;
+    this.quickLastProgressTMs = 0;
+    this.quickResultSubmitted = false;
+    this.quickResultSending = false;
+    const seed = Math.floor(Math.random() * 65536) & 0xffff;
+    const survival = 8000 + (((seed * 2654435761) >>> 0) % 12000);
+    this.quickBotSurvivalMs = survival;
+    const botFinalScore = quickScoreForTime(survival);
+    this.quickRun = createQuickRun(seed);
+    const now = this.quickClient.clock.estNow();
+    this.applyQuickState(
+      quickReducer(this.quickState, {
+        type: 'bot_start',
+        now: now + QUICK.COUNTDOWN_MS,
+        seed,
+        botFinalScore,
+      }),
+      true,
+    );
+  }
+
+  private handleQuickBackKey(): void {
+    if (this.screen !== 'quick') return;
+    const view = this.quickState.view;
+    if (view === 'searching') {
+      if (this.quickState.timedOut) this.quickBackToMenu();
+      else this.quickOnCancel();
+    } else if (view === 'result' || view === 'rematch_wait') this.quickResultMenu();
+    else if (view === 'waiting_rival') this.quickLeaveWait();
+    else if (view === 'bot_race') this.quickBackToMenu();
+  }
+
+  // ------------------------------------------------------------------------
   // Debug hooks (?debug only)
   // ------------------------------------------------------------------------
 
@@ -2528,9 +3583,9 @@ export class Game {
     this.ui.setOverRank('');
   }
 
-  /** Debug only (?debug): point the board at a remote base URL and key ('' turns it off). */
-  debugSetRemote(url: string, anonKey: string): void {
-    this.board.setRemote(url, anonKey);
+  /** Debug only (?debug): point the board API at another base URL (null turns it off). */
+  debugSetApiBase(baseUrl: string | null): void {
+    this.board.setApiBase(baseUrl);
   }
 
   /** Debug only (?debug): freeze the score and end the run now (tests the death-time commit). */
@@ -2777,6 +3832,7 @@ export class Game {
             entries: def.gauntlet.entries.length,
             lastSpawn: def.gauntlet.lastSpawn,
             clearBy: def.gauntlet.clearBy,
+            boss: def.gauntlet.boss ?? null,
           }
         : null,
     };
@@ -2791,11 +3847,8 @@ export class Game {
       lasers: json(m.lasers),
       splitters: json(m.splitters),
       homings: json(m.homings),
-      wells: json(m.wells),
       fans: json(m.fans),
       zones: json(m.zones),
-      blackout: json(m.blackout),
-      blackoutIntensity: m.blackoutIntensity(),
     };
   }
 
@@ -2810,6 +3863,7 @@ export class Game {
       best: this.best,
       level: e.level,
       shieldTime: e.shieldTime,
+      shieldCharges: e.shieldCharges,
       ready: this.readyTimer,
       worldW: e.world.width,
       playerX: e.player.x,
@@ -2873,15 +3927,39 @@ export class Game {
             reason: this.lastSubmitOutcome.reason,
             source: this.lastSubmitOutcome.source,
             score: this.lastSubmitOutcome.entry?.score,
+            rank: this.lastSubmitOutcome.rank,
+            best: this.lastSubmitOutcome.best,
           }
         : null,
       overRank: this.overRankText,
       save: this.save.current,
       saveStored: this.save.readStored(),
+      saveHealth: {
+        issue: this.save.storageIssue,
+        campaignIssue: this.campaignStore.storageIssue,
+        recoveredFromBackup: this.save.recovered,
+        campaignRecoveredFromBackup: this.campaignStore.recovered,
+      },
       runCommitted: this.runCommitted,
       runResult: this.runResult,
       today: this.todayKey(),
       shopReturn: this.shopReturn,
+      loot: {
+        odds: { ...LOOT_ODDS },
+        balance: this.coins,
+        owned: BOX_SKINS.reduce((count, skin) => count + (this.owned.has(skin.id) ? 1 : 0), 0),
+        total: BOX_SKINS.length,
+        lastSpent: this.lastLoot?.ok ? this.lastLoot.spent : 0,
+        lastRefund: this.lastLoot?.ok ? this.lastLoot.refund : 0,
+        lastResults: this.lastLoot?.ok
+          ? this.lastLoot.results.map((item) => ({
+              skinId: item.skinId,
+              tier: item.tier,
+              duplicate: item.duplicate,
+              refund: item.refund,
+            }))
+          : [],
+      },
       campaign: this.campaignStore.current,
       campaignStored: this.campaignStore.readStored(),
       campaignSummary: summarizeCampaign(this.campaignStore.current),
@@ -2894,10 +3972,6 @@ export class Game {
       gauntlet: this.engine.gauntletInfo,
       mechs: this.debugMechSnapshot(),
       banner: this.engine.banner,
-      blackout: {
-        state: this.engine.mechs.blackout.state,
-        intensity: this.engine.mechs.blackoutIntensity(),
-      },
       lastOutcome: this.lastOutcome,
       onLevelClearHook: typeof this.onLevelClear === 'function',
       reducedMotion: this.reducedMotion,
@@ -2949,6 +4023,43 @@ export class Game {
         },
         ui: this.duelUI.debugInfo(),
       },
+      quick: (() => {
+        const st = this.quickState;
+        const m = st.match;
+        const now = this.quickClient.clock.estNow();
+        return {
+          active: this.isQuickScreen(),
+          view: st.view,
+          matchId: m ? m.matchId : null,
+          status: m ? m.status : null,
+          seed: m ? m.seed : (st.bot ? st.bot.seed : 0),
+          tMs: this.quickRun ? quickRunTMs(this.quickRun) : st.localTMs,
+          score: this.quickRun ? quickRunScore(this.quickRun) : st.localScore,
+          localScore: st.localScore,
+          localTMs: st.localTMs,
+          rivalScore: m ? m.opponent.score : (st.bot ? st.bot.botScore : 0),
+          searchingElapsedMs: st.view === 'searching' ? Math.max(0, now - st.searchingSince) : 0,
+          timedOut: st.timedOut,
+          lookingAgain: st.lookingAgain,
+          outcome: st.outcome,
+          rematchClosed: st.rematchClosed,
+          countdown: this.quickUI.debugInfo().countdown as string | null,
+          playerId: this.quickClient.playerId,
+          clockOffsetMs: Math.round(this.quickClient.clock.offsetMs),
+          poller: this.quickPoller.debugInfo(),
+          bot: Boolean(st.bot),
+          runFinished: this.quickRun ? this.quickRun.finished : false,
+          runMode: this.quickRun ? this.quickRun.sim.mode : 'none',
+          field: {
+            x: this.quickField.x,
+            y: this.quickField.y,
+            w: this.quickField.w,
+            h: this.quickField.h,
+            band: { ...this.quickField.band },
+          },
+          ui: this.quickUI.debugInfo(),
+        };
+      })(),
     };
   }
 }

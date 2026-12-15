@@ -1,0 +1,177 @@
+/**
+ * Shared leaderboard rules used by both the Worker API and the browser client.
+ * Plain ESM JavaScript so the Worker can import it directly and Vite can bundle it.
+ */
+
+export const NAME_MAX = 12;
+export const SCORE_MAX = 1_000_000;
+export const SERVER_RATE_LIMIT_MS = 3_000;
+
+/**
+ * QUICK MATCH sanity limit. Measured from the real Infinite survival scoring
+ * rules: over the 300 s race cap the continuous score reaches 12,212 points and
+ * the highest one-second rate is 72.9 points/s (DEEP REDLINE x2.7 at 300 s).
+ * 80 gives about 10% slack, so honest runs are never rejected.
+ */
+export const MAX_SCORE_PER_SEC = 80;
+export const QUICK_SCORE_BUFFER = 100;
+
+/** Shared QUICK MATCH timing and identity rules. */
+export const QUICK = Object.freeze({
+  PLAYER_ID_RE: /^[0-9a-f]{32}$/,
+  MATCH_ID_RE: /^m_[0-9a-f]{16}$/,
+  QUEUE_TTL_MS: 30_000,
+  QUEUE_TOUCH_MS: 5_000,
+  READY_TIMEOUT_MS: 10_000,
+  COUNTDOWN_MS: 3_000,
+  MATCH_MS: 300_000,
+  GRACE_MS: 15_000,
+  OFFLINE_MS: 20_000,
+  PROGRESS_INTERVAL_MS: 2_000,
+  PROGRESS_MIN_GAP_MS: 400,
+  TIME_SLACK_MS: 2_000,
+  MAX_TIME_MS: 300_000,
+  MAX_SCORE_PER_SEC,
+  SCORE_BUFFER: QUICK_SCORE_BUFFER,
+});
+
+/** Normalize a 32-hex player id. Returns the lower-case id or null. */
+export function normalizePlayerId(raw) {
+  if (typeof raw !== 'string') return null;
+  const id = raw.trim().toLowerCase();
+  return QUICK.PLAYER_ID_RE.test(id) ? id : null;
+}
+
+/** Normalize a match id. Returns the id or null. */
+export function normalizeMatchId(raw) {
+  if (typeof raw !== 'string') return null;
+  return QUICK.MATCH_ID_RE.test(raw) ? raw : null;
+}
+
+/** Highest score allowed at tMs elapsed, with a small latency buffer. */
+export function maxScoreAt(tMs) {
+  const t = typeof tMs === 'number' && Number.isFinite(tMs) ? Math.max(0, Math.min(QUICK.MAX_TIME_MS, tMs)) : 0;
+  return Math.floor((MAX_SCORE_PER_SEC * t) / 1000) + QUICK_SCORE_BUFFER;
+}
+
+/** Game modes that may be stored on the shared board. */
+export const KNOWN_MODES = ['infinite', 'campaign', 'duel'];
+export const PUBLIC_MODES = ['infinite', 'campaign', 'duel'];
+
+const USERNAME_RE = /^[\p{L}\p{N}_-]+$/u;
+
+/** Tiny word list. Compared against whole underscore/hyphen-separated tokens only. */
+const BLOCKED_WORDS = [
+  'arse',
+  'ass',
+  'asshole',
+  'bastard',
+  'bitch',
+  'bollocks',
+  'cock',
+  'cunt',
+  'dick',
+  'fag',
+  'faggot',
+  'fuck',
+  'fucker',
+  'fucking',
+  'nigga',
+  'nigger',
+  'penis',
+  'piss',
+  'prick',
+  'pussy',
+  'rape',
+  'shit',
+  'slut',
+  'tit',
+  'tits',
+  'twat',
+  'vagina',
+  'wank',
+  'whore',
+];
+
+const LEET = {
+  '0': 'o',
+  '1': 'i',
+  '3': 'e',
+  '4': 'a',
+  '5': 's',
+  '7': 't',
+  '@': 'a',
+  '$': 's',
+  '!': 'i',
+};
+
+function unleet(text) {
+  let out = '';
+  for (const ch of text) out += LEET[ch] ?? ch;
+  return out;
+}
+
+/** True when a name contains a blocked word as a whole token (or the whole name). */
+export function isBlockedName(name) {
+  const lower = String(name).toLowerCase();
+  const tokens = lower.split(/[_-]/).filter(Boolean);
+  for (const token of tokens) {
+    const raw = token.replace(/[^a-z]/g, '');
+    const plain = unleet(token).replace(/[^a-z]/g, '');
+    if (BLOCKED_WORDS.includes(raw) || BLOCKED_WORDS.includes(plain)) return true;
+  }
+  const whole = lower.replace(/[_-]/g, '');
+  const wholeRaw = whole.replace(/[^a-z]/g, '');
+  const wholeLeet = unleet(whole).replace(/[^a-z]/g, '');
+  return BLOCKED_WORDS.includes(wholeRaw) || BLOCKED_WORDS.includes(wholeLeet);
+}
+
+/** Trim and validate a username. Returns the clean name or null. */
+export function normalizeUsername(raw) {
+  if (typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  const length = Array.from(trimmed).length;
+  if (length === 0 || length > NAME_MAX) return null;
+  if (!USERNAME_RE.test(trimmed)) return null;
+  if (isBlockedName(trimmed)) return null;
+  return trimmed;
+}
+
+/** User-facing error for a name field. Empty string means the name is fine. */
+export function usernameError(raw) {
+  const text = typeof raw === 'string' ? raw.trim() : '';
+  const length = Array.from(text).length;
+  if (length === 0) return 'Type a name first.';
+  if (length > NAME_MAX) return 'Max 12 characters.';
+  if (!USERNAME_RE.test(text)) return 'Letters, numbers, Chinese, _ or - only.';
+  if (isBlockedName(text)) return 'Pick another name.';
+  return '';
+}
+
+/** Validate a score: an integer from 0 to 1,000,000. Returns the number or null. */
+export function validateScore(raw) {
+  if (typeof raw !== 'number' || !Number.isInteger(raw)) return null;
+  if (raw < 0 || raw > SCORE_MAX) return null;
+  return raw;
+}
+
+/** Validate a mode string. Returns the mode or null. */
+export function validateMode(raw) {
+  if (typeof raw !== 'string') return null;
+  return KNOWN_MODES.includes(raw) ? raw : null;
+}
+
+/** Validate a POST body. Returns the clean values or the first failing field. */
+export function validateSubmission(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { ok: false, field: 'body' };
+  }
+  const raw = /** @type {Record<string, unknown>} */ (input);
+  const name = normalizeUsername(raw.name);
+  if (!name) return { ok: false, field: 'name' };
+  const score = validateScore(raw.score);
+  if (score === null) return { ok: false, field: 'score' };
+  const mode = validateMode(raw.mode);
+  if (!mode) return { ok: false, field: 'mode' };
+  return { ok: true, value: { name, score, mode } };
+}

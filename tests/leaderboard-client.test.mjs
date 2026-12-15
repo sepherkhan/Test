@@ -1,0 +1,276 @@
+import test, { before, after, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+let mod;
+let tempDir;
+const realFetch = globalThis.fetch;
+
+before(async () => {
+  tempDir = await mkdtemp(path.join(tmpdir(), 'neon-leaderboard-'));
+  const outfile = path.join(tempDir, 'leaderboard.mjs');
+  await build({
+    entryPoints: [path.resolve('src/game/leaderboard.ts')],
+    bundle: true,
+    format: 'esm',
+    platform: 'neutral',
+    target: 'es2020',
+    outfile,
+    logLevel: 'silent',
+  });
+  mod = await import(pathToFileURL(outfile).href);
+});
+
+after(async () => {
+  globalThis.fetch = realFetch;
+  await rm(tempDir, { recursive: true, force: true });
+});
+
+function memoryStorage(seed = {}) {
+  const map = new Map(Object.entries(seed));
+  return {
+    getItem: (key) => (map.has(key) ? map.get(key) : null),
+    setItem: (key, value) => map.set(key, String(value)),
+    removeItem: (key) => map.delete(key),
+    clear: () => map.clear(),
+    dump: () => Object.fromEntries(map),
+  };
+}
+
+let storage;
+beforeEach(() => {
+  storage = memoryStorage();
+  globalThis.window = {
+    localStorage: storage,
+    setTimeout: globalThis.setTimeout.bind(globalThis),
+    clearTimeout: globalThis.clearTimeout.bind(globalThis),
+  };
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { onLine: true },
+    configurable: true,
+    writable: true,
+  });
+  globalThis.fetch = realFetch;
+});
+
+const jsonResponse = (body, status = 200) =>
+  new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+
+const seedLocal = (rows) => storage.setItem('neonDodge.leaderboard', JSON.stringify(rows));
+
+test('client validation: Chinese names, hyphen, limits and messages', () => {
+  assert.equal(mod.normalizeUsername(' 小笼包-01 '), '小笼包-01');
+  assert.equal(mod.normalizeUsername('玩家_7'), '玩家_7');
+  assert.equal(mod.normalizeUsername('bad name'), null);
+  assert.equal(mod.normalizeUsername('bad!'), null);
+  assert.equal(mod.normalizeUsername('x'.repeat(13)), null);
+  assert.equal(mod.usernameError('小笼包'), '');
+  assert.equal(mod.usernameError(''), 'Type a name first.');
+  assert.equal(mod.usernameError('bad name'), 'Letters, numbers, Chinese, _ or - only.');
+  assert.equal(mod.clampScore(1_234_567), 1_000_000);
+  assert.equal(mod.clampScore(-5), 0);
+});
+
+test('GET board maps /api/scores rows, own rank and total', async () => {
+  const calls = [];
+  const when1 = 1700000000000;
+  const when2 = 1700000001000;
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url, method: init.method || 'GET' });
+    return jsonResponse({
+      rows: [
+        { rank: 1, name: '陈小明', score: 9000, mode: 'infinite', when: when1 },
+        { rank: 2, name: 'TESTER', score: 5000, mode: 'campaign', when: when2 },
+      ],
+      total: 25,
+      extra: 'never exposed',
+    });
+  };
+  const service = new mod.LeaderboardService('');
+  const snap = await service.board('all', 'tester');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/api/scores?period=all');
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(snap.source, 'remote');
+  assert.equal(snap.filter, 'all');
+  assert.equal(snap.poolSize, 25);
+  assert.equal(snap.rows.length, 2);
+  assert.equal(snap.rows[0].username, '陈小明');
+  assert.equal(snap.rows[0].rank, 1);
+  assert.equal(snap.rows[0].mode, 'infinite');
+  assert.equal(snap.rows[0].createdAt, when1);
+  assert.equal(snap.rows[1].username, 'TESTER');
+  assert.equal(snap.rows[1].mode, 'campaign');
+  assert.equal(snap.me.name, 'TESTER');
+  assert.equal(snap.me.rank, 2);
+  assert.equal(snap.me.score, 5000);
+  assert.deepEqual(snap.me.next, { rank: 1, gap: 4000 });
+  assert.equal(service.hasRemote, true);
+
+  const today = await service.board('today', 'TESTER');
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, '/api/scores?period=today');
+  assert.equal(today.filter, 'today');
+  assert.equal(today.source, 'remote');
+});
+
+test('GET failures, bad payloads and timeouts fall back silently to the local board', async () => {
+  const now = Date.now();
+  seedLocal([
+    { id: 'l1', username: 'LOCAL', score: 4200, level: 3, createdAt: now - 1000 },
+    { id: 'l2', username: '小笼包', score: 3100, level: 2, createdAt: now - 500 },
+  ]);
+
+  globalThis.fetch = async () => jsonResponse({ rows: 'nope', total: 1 });
+  let snap = await new mod.LeaderboardService('').board('all', 'LOCAL');
+  assert.equal(snap.source, 'local');
+  assert.equal(snap.poolSize, 2);
+  assert.deepEqual(snap.rows.map((r) => r.username), ['LOCAL', '小笼包']);
+  assert.equal(snap.me.rank, 1);
+
+  globalThis.fetch = async () => jsonResponse({ ok: false }, 500);
+  snap = await new mod.LeaderboardService('').board('all', 'LOCAL');
+  assert.equal(snap.source, 'local');
+
+  globalThis.fetch = async () => {
+    throw new Error('network down');
+  };
+  snap = await new mod.LeaderboardService('').board('all', 'LOCAL');
+  assert.equal(snap.source, 'local');
+
+  // Timeout path: the abort controller fires and the fetch rejects.
+  globalThis.window.setTimeout = (fn) => {
+    fn();
+    return 1;
+  };
+  globalThis.fetch = (url, init = {}) =>
+    new Promise((_, reject) => {
+      if (init.signal?.aborted) reject(new Error('aborted'));
+      else init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+    });
+  snap = await new mod.LeaderboardService('').board('all', 'LOCAL');
+  assert.equal(snap.source, 'local');
+
+  // Offline skips fetch entirely.
+  let fetched = 0;
+  globalThis.fetch = async () => {
+    fetched++;
+    return jsonResponse({ rows: [], total: 0 });
+  };
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { onLine: false },
+    configurable: true,
+    writable: true,
+  });
+  snap = await new mod.LeaderboardService('').board('all', 'LOCAL');
+  assert.equal(snap.source, 'local');
+  assert.equal(fetched, 0);
+});
+
+test('POST submits {name, score, mode} and uses the returned rank/next/top 20', async () => {
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url, method: init.method, headers: init.headers, body: init.body });
+    return jsonResponse({
+      ok: true,
+      rank: 2,
+      best: 6500,
+      rows: [
+        { rank: 1, name: 'ACE', score: 9000, mode: 'infinite', when: 1700000000000 },
+        { rank: 2, name: '小笼包-1', score: 6000, mode: 'infinite', when: 1700000001000 },
+      ],
+      total: 3,
+    });
+  };
+  const service = new mod.LeaderboardService('');
+  const outcome = await service.submit({ username: ' 小笼包-1 ', score: 6000, level: 4 });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/api/scores');
+  assert.equal(calls[0].method, 'POST');
+  assert.match(calls[0].headers['Content-Type'], /application\/json/);
+  assert.deepEqual(JSON.parse(calls[0].body), { name: '小笼包-1', score: 6000, mode: 'infinite' });
+  assert.equal(JSON.parse(calls[0].body).level, undefined);
+  assert.equal(outcome.ok, true);
+  assert.equal(outcome.source, 'remote');
+  assert.equal(outcome.rank, 2);
+  assert.equal(outcome.best, 6500);
+  assert.deepEqual(outcome.next, { rank: 1, gap: 3000 });
+  assert.equal(outcome.entry.username, '小笼包-1');
+  assert.equal(outcome.entry.mode, 'infinite');
+  // A local mirror is still kept for the offline fallback.
+  const local = JSON.parse(storage.getItem('neonDodge.leaderboard'));
+  assert.equal(local.length, 1);
+  assert.equal(local[0].username, '小笼包-1');
+});
+
+test('POST rejection falls back to local silently; invalid name sends nothing', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return jsonResponse({ ok: false, error: 'rate_limited' }, 429);
+  };
+  const service = new mod.LeaderboardService('');
+  const outcome = await service.submit({ username: 'LOCAL', score: 2500, level: 2 });
+  assert.equal(calls, 1);
+  assert.equal(outcome.ok, true);
+  assert.equal(outcome.source, 'local');
+  assert.equal(outcome.rank, undefined);
+  const local = JSON.parse(storage.getItem('neonDodge.leaderboard'));
+  assert.equal(local.length, 1);
+  assert.equal(local[0].username, 'LOCAL');
+
+  const bad = await service.submit({ username: 'bad name!', score: 1000, level: 1 });
+  assert.deepEqual(bad, { ok: false, reason: 'invalid' });
+  assert.equal(calls, 1);
+});
+
+test('client submit guards: duplicate payload and 20 s rate limit', async () => {
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return jsonResponse({ ok: true, rank: 1, best: 1000, rows: [], total: 1 });
+  };
+  const service = new mod.LeaderboardService('');
+  const createdAt = Date.now();
+  const first = await service.submit({ username: 'TESTER', score: 1000, level: 1, createdAt });
+  assert.equal(first.ok, true);
+  assert.equal(calls, 1);
+
+  const again = await service.submit({ username: 'TESTER', score: 1000, level: 1, createdAt });
+  assert.deepEqual(again, { ok: false, reason: 'duplicate' });
+  assert.equal(calls, 1);
+
+  const rapid = await service.submit({ username: 'TESTER', score: 2000, level: 2, createdAt: createdAt + 1 });
+  assert.deepEqual(rapid, { ok: false, reason: 'rate' });
+  assert.equal(calls, 1);
+
+  service.resetRateLimit();
+  const afterReset = await service.submit({ username: 'TESTER', score: 2000, level: 2, createdAt: createdAt + 2 });
+  assert.equal(afterReset.ok, true);
+  assert.equal(calls, 2);
+});
+
+test('board fallback filters local Today rows and ranks own local row', async () => {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0).getTime();
+  const yesterday = today - 24 * 60 * 60 * 1000;
+  seedLocal([
+    { id: 'a', username: 'OLD', score: 9900, level: 4, createdAt: yesterday },
+    { id: 'b', username: 'ME', score: 5000, level: 3, createdAt: today },
+  ]);
+  globalThis.fetch = async () => {
+    throw new Error('offline');
+  };
+  const snap = await new mod.LeaderboardService('').board('today', 'ME');
+  assert.equal(snap.source, 'local');
+  assert.equal(snap.rows.length, 1);
+  assert.equal(snap.rows[0].username, 'ME');
+  assert.equal(snap.me.rank, 1);
+});

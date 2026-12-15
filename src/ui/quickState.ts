@@ -1,0 +1,310 @@
+/**
+ * Pure QUICK MATCH reducer. No DOM and no timers: every transition is a
+ * function of the previous state and one action, so routing can be unit tested.
+ */
+
+import { QUICK } from '../../hosting/leaderboard-rules.js';
+import type { QuickMatchJson, QuickResponse } from '../net/quickClient';
+
+export type QuickView =
+  | 'menu'
+  | 'searching'
+  | 'ready'
+  | 'racing'
+  | 'waiting_rival'
+  | 'result'
+  | 'rematch_wait'
+  | 'bot_race';
+
+export type QuickOutcome = 'win' | 'lose' | 'draw';
+
+export interface QuickBotState {
+  seed: number;
+  botScore: number;
+  botFinalScore: number;
+  startedAt: number;
+}
+
+export interface QuickState {
+  view: QuickView;
+  match: QuickMatchJson | null;
+  searchingSince: number;
+  lookingAgain: boolean;
+  timedOut: boolean;
+  localScore: number;
+  localTMs: number;
+  submitted: boolean;
+  outcome: QuickOutcome | null;
+  rematchClosed: boolean;
+  bot: QuickBotState | null;
+  error: string;
+}
+
+export type QuickAction =
+  | { type: 'menu' }
+  | { type: 'start_search'; now: number; lookingAgain?: boolean }
+  | { type: 'response'; now: number; response: QuickResponse }
+  | { type: 'tick'; now: number }
+  | { type: 'local_progress'; score: number; tMs: number }
+  | { type: 'local_finished'; score: number; tMs: number }
+  | { type: 'rematch_wait'; match: QuickMatchJson }
+  | { type: 'bot_start'; now: number; seed: number; botFinalScore: number }
+  | { type: 'bot_progress'; score: number; tMs: number; botScore: number }
+  | { type: 'bot_finish'; score: number; tMs: number; botScore: number }
+  | { type: 'error'; message: string };
+
+export const initialQuickState: QuickState = {
+  view: 'menu',
+  match: null,
+  searchingSince: 0,
+  lookingAgain: false,
+  timedOut: false,
+  localScore: 0,
+  localTMs: 0,
+  submitted: false,
+  outcome: null,
+  rematchClosed: false,
+  bot: null,
+  error: '',
+};
+
+export function quickOutcomeFor(match: QuickMatchJson): QuickOutcome | null {
+  if (match.winner === 'draw') return 'draw';
+  if (match.winner === 'a' || match.winner === 'b') return match.winner === match.you.side ? 'win' : 'lose';
+  return null;
+}
+
+/** Bar scale: max(1000, ceil(peak / 1000) * 1000). */
+export function quickBarScale(youScore: number, rivalScore: number): number {
+  const peak = Math.max(0, Number.isFinite(youScore) ? youScore : 0, Number.isFinite(rivalScore) ? rivalScore : 0);
+  return Math.max(1000, Math.ceil(peak / 1000) * 1000);
+}
+
+export function quickBarFraction(score: number, scale: number): number {
+  if (!(scale > 0) || !Number.isFinite(score)) return 0;
+  return Math.max(0, Math.min(1, score / scale));
+}
+
+function searchingState(state: QuickState, now: number, lookingAgain: boolean, timedOut = false): QuickState {
+  return {
+    ...initialQuickState,
+    view: 'searching',
+    match: null,
+    searchingSince: lookingAgain ? now : state.view === 'searching' && !state.timedOut ? state.searchingSince : now,
+    lookingAgain,
+    timedOut,
+    error: state.error,
+  };
+}
+
+/** Route a match object (from join, poll, ready, result or rematch) to a view. */
+export function routeQuickMatch(state: QuickState, now: number, match: QuickMatchJson): QuickState {
+  if (match.status === 'ready') {
+    return {
+      ...state,
+      view: 'ready',
+      match,
+      lookingAgain: false,
+      timedOut: false,
+      localScore: 0,
+      localTMs: 0,
+      submitted: false,
+      outcome: null,
+      rematchClosed: false,
+      bot: null,
+      error: '',
+    };
+  }
+
+  if (match.status === 'racing') {
+    const startsInFuture = match.startAt !== null && now < match.startAt;
+    if (startsInFuture) {
+      return {
+        ...state,
+        view: 'ready',
+        match,
+        lookingAgain: false,
+        timedOut: false,
+        outcome: null,
+        rematchClosed: false,
+        bot: null,
+        error: '',
+      };
+    }
+    if (state.view === 'waiting_rival' || state.submitted || match.you.finished === 1 || match.you.final === 1) {
+      return {
+        ...state,
+        view: 'waiting_rival',
+        match,
+        submitted: true,
+        localScore: Math.max(state.localScore, match.you.score),
+        localTMs: Math.max(state.localTMs, match.you.tMs),
+        outcome: null,
+        rematchClosed: false,
+        error: '',
+      };
+    }
+    return {
+      ...state,
+      view: 'racing',
+      match,
+      lookingAgain: false,
+      timedOut: false,
+      outcome: null,
+      rematchClosed: false,
+      bot: null,
+      error: '',
+    };
+  }
+
+  if (match.status === 'finished') {
+    const outcome = quickOutcomeFor(match);
+    const rematchClosed = Boolean(match.rematchClosed);
+    if (rematchClosed) {
+      return {
+        ...state,
+        view: 'result',
+        match,
+        outcome,
+        submitted: true,
+        rematchClosed: true,
+        localScore: match.you.score,
+        localTMs: match.you.tMs,
+        bot: null,
+        error: '',
+      };
+    }
+    if (state.view === 'rematch_wait' || match.you.rematch) {
+      return {
+        ...state,
+        view: 'rematch_wait',
+        match,
+        outcome,
+        submitted: true,
+        rematchClosed: false,
+        localScore: match.you.score,
+        localTMs: match.you.tMs,
+        bot: null,
+        error: '',
+      };
+    }
+    return {
+      ...state,
+      view: 'result',
+      match,
+      outcome,
+      submitted: true,
+      rematchClosed: false,
+      localScore: match.you.score,
+      localTMs: match.you.tMs,
+      bot: null,
+      error: '',
+    };
+  }
+
+  // Abandoned: the survivor is usually requeued by the server and reported as
+  // match: null + searching: true; without that, show the offline/retry screen.
+  return searchingState(state, now, false, true);
+}
+
+/** Apply any quick API response to the reducer state. */
+export function applyQuickResponse(state: QuickState, now: number, response: QuickResponse): QuickState {
+  if (response.match) return routeQuickMatch(state, now, response.match);
+  if (response.searching) return searchingState(state, now, Boolean(response.requeued));
+  return searchingState(state, now, false, true);
+}
+
+export function quickReducer(state: QuickState, action: QuickAction): QuickState {
+  switch (action.type) {
+    case 'menu':
+      return { ...initialQuickState };
+    case 'start_search':
+      return searchingState(
+        { ...initialQuickState, error: state.error },
+        action.now,
+        Boolean(action.lookingAgain),
+      );
+    case 'response':
+      return applyQuickResponse(state, action.now, action.response);
+    case 'tick': {
+      if (state.view !== 'searching' || state.timedOut) return state;
+      if (action.now - state.searchingSince >= QUICK.OFFLINE_MS) {
+        return { ...state, timedOut: true };
+      }
+      return state;
+    }
+    case 'local_progress': {
+      if (state.view !== 'racing' && state.view !== 'ready') return state;
+      const tMs = Math.max(state.localTMs, Math.max(0, Math.floor(action.tMs)));
+      const score = Math.max(state.localScore, Math.max(0, Math.floor(action.score)));
+      return { ...state, localScore: score, localTMs: tMs };
+    }
+    case 'local_finished': {
+      if (state.view !== 'racing' && state.view !== 'waiting_rival') return state;
+      const tMs = Math.max(state.localTMs, Math.max(0, Math.floor(action.tMs)));
+      const score = Math.max(state.localScore, Math.max(0, Math.floor(action.score)));
+      return { ...state, view: 'waiting_rival', submitted: true, localScore: score, localTMs: tMs };
+    }
+    case 'rematch_wait': {
+      if (action.match.status !== 'finished') return routeQuickMatch(state, 0, action.match);
+      return {
+        ...state,
+        view: action.match.rematchClosed ? 'result' : 'rematch_wait',
+        match: action.match,
+        rematchClosed: Boolean(action.match.rematchClosed),
+        outcome: quickOutcomeFor(action.match),
+        submitted: true,
+        localScore: action.match.you.score,
+        localTMs: action.match.you.tMs,
+        bot: null,
+        error: '',
+      };
+    }
+    case 'bot_start': {
+      return {
+        ...initialQuickState,
+        view: 'bot_race',
+        bot: {
+          seed: action.seed,
+          botScore: 0,
+          botFinalScore: Math.max(0, Math.floor(action.botFinalScore)),
+          startedAt: action.now,
+        },
+        error: state.error,
+      };
+    }
+    case 'bot_progress': {
+      if (state.view !== 'bot_race' || !state.bot) return state;
+      return {
+        ...state,
+        localScore: Math.max(0, Math.floor(action.score)),
+        localTMs: Math.max(0, Math.floor(action.tMs)),
+        bot: {
+          ...state.bot,
+          botScore: Math.max(0, Math.floor(action.botScore)),
+          botFinalScore: state.bot.botFinalScore,
+        },
+      };
+    }
+    case 'bot_finish': {
+      if (state.view !== 'bot_race' || !state.bot) return state;
+      const my = Math.max(0, Math.floor(action.score));
+      const rival = Math.max(0, Math.floor(action.botScore));
+      const outcome: QuickOutcome = my > rival ? 'win' : my < rival ? 'lose' : 'draw';
+      return {
+        ...state,
+        view: 'result',
+        outcome,
+        submitted: true,
+        localScore: my,
+        localTMs: Math.max(0, Math.floor(action.tMs)),
+        bot: { ...state.bot, botScore: rival, botFinalScore: rival },
+        rematchClosed: false,
+      };
+    }
+    case 'error':
+      return { ...state, error: action.message };
+    default:
+      return state;
+  }
+}

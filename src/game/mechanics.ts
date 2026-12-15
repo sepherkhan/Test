@@ -1,12 +1,12 @@
 /**
  * Campaign mechanics (exact numbers from the campaign spec):
  * MG moving gap wall, BN bouncing hazard, LS laser sweep, SP splitting hazard,
- * CG collapsing gap, HM homing mote, BL blackout, GW gravity well, FN rotating fan,
- * MF mirror flip, SZ speed zone. (GT gauntlets are scripted by the engine.)
+ * CG collapsing gap, HM homing mote, FN rotating fan, MF mirror flip, SZ speed zone.
+ * (GT gauntlets are scripted by the engine.)
  *
  * Every timed mechanic starts with a visible warning of at least 0.60 s before it
- * can hit. The system is DOM-free: the engine calls update(), applyFields() and
- * hitTest(); the renderer reads the public arrays.
+ * can hit. The system is DOM-free: the engine calls update() and hitTest(); the
+ * renderer reads the public arrays.
  */
 
 import { clamp, circleHitsRect, lerp, TAU } from './math';
@@ -17,11 +17,9 @@ export const MECH = {
   spawnY: -46,
   bouncer: { w: 64, h: 48, bottom: 560, top: 420, pause1: 0.1, riseTime: 0.35, pause2: 0.05, firstScale: 1.0, secondScale: 1.15 },
   // The sweep stops short of the far wall, leaving a 160-unit safe lane ("Safe lane >= 160 from beam").
-  laser: { width: 100, speed: 380, crossing: 2.89, warn: 1.0, cooldown: 4.0, safeLane: 160 },
+  laser: { width: 100, speed: 380, crossing: 2.89, warn: 1.1, cooldown: 4.0, safeLane: 160 },
   splitter: { w: 200, h: 44, firstScale: 0.9, splitY: 400, splitTime: 0.45, childW: 70, childOffset: 110, childScale: 1.0, gap: 150 },
-  homing: { w: 52, h: 52, firstScale: 0.55, steer: 140, lag: 0.35, lockY: 520, lockScale: 0.8 },
-  blackout: { duration: 3.0, warn: 1.0, fade: 0.25, maxPerLevel: 2, minGap: 12, firstAt: 10 },
-  well: { y: 420, warn: 1.2, active: 4.0, radius: 250, accel: 240, maxPull: 150 },
+  homing: { w: 52, h: 52, firstScale: 0.55, steer: 125, lag: 0.35, lockY: 520, lockScale: 0.8 },
   fan: { hubMin: 470, hubMax: 530, y: 600, armW: 40, armLen: 320, speed: Math.PI / 2, active: 3.2, warn: 1.2, safe: 360, clearAfter: 0.8 },
   mirror: { flipY: 300, flipTime: 0.6, reduceFlip: 0.2, preview: 0.75, cooldown: 8.0 },
   zone: { width: 180, warn: 1.5, active: 4.0, factor: 1.35, outside: 500 },
@@ -86,7 +84,6 @@ export interface Bouncer {
   v: number;
   state: 'fall1' | 'pause1' | 'rise' | 'pause2' | 'fall2';
   timer: number;
-  pullVx: number;
   phase: number;
   gauntlet: boolean;
 }
@@ -135,18 +132,6 @@ export interface Homing {
   gauntlet: boolean;
 }
 
-export interface Well {
-  id: number;
-  kind: 'GW';
-  x: number;
-  y: number;
-  state: 'warn' | 'active';
-  t: number;
-  warnDur: number;
-  activeDur: number;
-  gauntlet: boolean;
-}
-
 export interface Fan {
   id: number;
   kind: 'FN';
@@ -172,15 +157,6 @@ export interface SpeedZone {
   gauntlet: boolean;
 }
 
-export interface BlackoutState {
-  state: 'off' | 'warn' | 'on';
-  warnLeft: number;
-  warnDur: number;
-  onLeft: number;
-  duration: number;
-  gauntlet: boolean;
-}
-
 export interface MechHit {
   mech: WallKind | 'BN' | 'LS' | 'SP' | 'HM' | 'FN';
   destructible: boolean;
@@ -194,7 +170,6 @@ export interface MechHit {
 export interface MechEnv {
   playerX: number;
   playerY: number;
-  obstacles: Obstacle[];
   /** Slow-Mo factor for vertical/lateral hazard movement (1 = normal). */
   slow: number;
   /** Called once when a warning banner should be shown. */
@@ -278,26 +253,14 @@ export class MechSystem {
   readonly lasers: Laser[] = [];
   readonly splitters: Splitter[] = [];
   readonly homings: Homing[] = [];
-  readonly wells: Well[] = [];
   readonly fans: Fan[] = [];
   readonly zones: SpeedZone[] = [];
-  blackout: BlackoutState = {
-    state: 'off',
-    warnLeft: 0,
-    warnDur: MECH.blackout.warn,
-    onLeft: 0,
-    duration: MECH.blackout.duration,
-    gauntlet: false,
-  };
   /** Time (seconds) until the next laser may start (>= 4 s after the last one ends). */
   laserCooldown = 0;
   /** Time (seconds) until a mirror flip wall may spawn again (8 s cooldown). */
   mirrorCooldown = 0;
   /** Time (seconds) until random spawns may resume after a fan ends. */
   fanClear = 0;
-  /** Counts per level for blackout and other caps. */
-  blackoutsStarted = 0;
-  lastBlackoutEnd = -999;
   /** Playfield width in world units (1000 in campaign, the layout width in Infinite). */
   fieldW = FIELD;
   private nextId = 1;
@@ -311,22 +274,11 @@ export class MechSystem {
     this.lasers.length = 0;
     this.splitters.length = 0;
     this.homings.length = 0;
-    this.wells.length = 0;
     this.fans.length = 0;
     this.zones.length = 0;
-    this.blackout = {
-      state: 'off',
-      warnLeft: 0,
-      warnDur: MECH.blackout.warn,
-      onLeft: 0,
-      duration: MECH.blackout.duration,
-      gauntlet: false,
-    };
     this.laserCooldown = 0;
     this.mirrorCooldown = 0;
     this.fanClear = 0;
-    this.blackoutsStarted = 0;
-    this.lastBlackoutEnd = -999;
     this.nextId = 1;
     this.playerHistory = [];
     this.clock = 0;
@@ -340,16 +292,9 @@ export class MechSystem {
       this.splitters.length * 2 +
       this.homings.length +
       this.lasers.length +
-      this.wells.length +
       this.fans.length +
       this.zones.length
     );
-  }
-
-  activeWells(): number {
-    let n = 0;
-    for (const w of this.wells) if (w.state === 'active') n++;
-    return n;
   }
 
   laserBusy(): boolean {
@@ -378,15 +323,6 @@ export class MechSystem {
   inFanZone(x: number): boolean {
     for (const f of this.fans) if (Math.abs(x - f.x) < 340) return true;
     return false;
-  }
-
-  blackoutIntensity(): number {
-    const b = this.blackout;
-    if (b.state !== 'on') return 0;
-    const elapsed = b.duration - b.onLeft;
-    const fadeIn = clamp(elapsed / MECH.blackout.fade, 0, 1);
-    const fadeOut = clamp(b.onLeft / MECH.blackout.fade, 0, 1);
-    return Math.min(fadeIn, fadeOut);
   }
 
   // ------------------------------------------------------------------------
@@ -541,7 +477,6 @@ export class MechSystem {
       v: speed,
       state: 'fall1',
       timer: 0,
-      pullVx: 0,
       phase: Math.random() * TAU,
       gauntlet: opts.gauntlet === true,
     };
@@ -615,22 +550,6 @@ export class MechSystem {
     return h;
   }
 
-  spawnGW(x: number, opts: { warn?: number; active?: number; gauntlet?: boolean } = {}): Well {
-    const w: Well = {
-      id: this.nextId++,
-      kind: 'GW',
-      x: clamp(x, 60, this.fieldW - 60),
-      y: MECH.well.y,
-      state: 'warn',
-      t: 0,
-      warnDur: opts.warn ?? MECH.well.warn,
-      activeDur: opts.active ?? MECH.well.active,
-      gauntlet: opts.gauntlet === true,
-    };
-    this.wells.push(w);
-    return w;
-  }
-
   spawnFN(hubX: number, opts: { warn?: number; active?: number; gauntlet?: boolean } = {}): Fan {
     const f: Fan = {
       id: this.nextId++,
@@ -665,21 +584,6 @@ export class MechSystem {
     return z;
   }
 
-  /** Start a blackout warning. Returns false when one is already running. */
-  startBlackout(duration: number = MECH.blackout.duration, gauntlet = false, warn: number = MECH.blackout.warn): boolean {
-    if (this.blackout.state !== 'off') return false;
-    this.blackout = {
-      state: 'warn',
-      warnLeft: warn,
-      warnDur: warn,
-      onLeft: duration,
-      duration,
-      gauntlet,
-    };
-    this.blackoutsStarted++;
-    return true;
-  }
-
   // ------------------------------------------------------------------------
   // Update
   // ------------------------------------------------------------------------
@@ -696,23 +600,6 @@ export class MechSystem {
     if (this.laserCooldown > 0) this.laserCooldown = Math.max(0, this.laserCooldown - dt);
     if (this.mirrorCooldown > 0) this.mirrorCooldown = Math.max(0, this.mirrorCooldown - dt);
     if (this.fanClear > 0) this.fanClear = Math.max(0, this.fanClear - dt);
-
-    // Blackout.
-    const b = this.blackout;
-    if (b.state === 'warn') {
-      b.warnLeft -= dt;
-      if (b.warnLeft <= 0) {
-        b.state = 'on';
-        b.onLeft = b.duration;
-      }
-    } else if (b.state === 'on') {
-      b.onLeft -= dt;
-      if (b.onLeft <= 0) {
-        b.state = 'off';
-        b.onLeft = 0;
-        this.lastBlackoutEnd = this.clock;
-      }
-    }
 
     // Walls.
     for (let i = this.walls.length - 1; i >= 0; i--) {
@@ -787,9 +674,6 @@ export class MechSystem {
     // Bouncers.
     for (let i = this.bouncers.length - 1; i >= 0; i--) {
       const bn = this.bouncers[i];
-      if (bn.pullVx !== 0) {
-        bn.x = clamp(bn.x + bn.pullVx * sdt, 34, this.fieldW - 34);
-      }
       switch (bn.state) {
         case 'fall1':
           bn.y += bn.v * MECH.bouncer.firstScale * sdt;
@@ -813,11 +697,7 @@ export class MechSystem {
           break;
         case 'pause2':
           bn.timer -= dt;
-          if (bn.timer <= 0) {
-            bn.state = 'fall2';
-            // No pull while it rises; after the second pause it falls again at 1.15v.
-            bn.pullVx = 0;
-          }
+          if (bn.timer <= 0) bn.state = 'fall2';
           break;
         case 'fall2':
           bn.y += bn.v * MECH.bouncer.secondScale * sdt;
@@ -870,20 +750,16 @@ export class MechSystem {
     }
 
     // Homing motes.
-    const wellOn = this.activeWells() > 0;
     for (let i = this.homings.length - 1; i >= 0; i--) {
       const h = this.homings[i];
       h.age += dt;
       if (!h.locked) {
         h.y += h.v * h.speedScale * sdt;
-        // Gravity wells turn its steering off.
-        if (!wellOn) {
-          const laggedX = this.laggedPlayerX();
-          const dx = laggedX - h.x;
-          if (Math.abs(dx) > 0.5) {
-            const step = Math.min(Math.abs(dx), h.maxLateral * sdt);
-            h.x = clamp(h.x + Math.sign(dx) * step, 30, this.fieldW - 30);
-          }
+        const laggedX = this.laggedPlayerX();
+        const dx = laggedX - h.x;
+        if (Math.abs(dx) > 0.5) {
+          const step = Math.min(Math.abs(dx), h.maxLateral * sdt);
+          h.x = clamp(h.x + Math.sign(dx) * step, 30, this.fieldW - 30);
         }
         if (h.y >= h.lockY) {
           h.y = h.lockY;
@@ -894,18 +770,6 @@ export class MechSystem {
         h.y += h.v * MECH.homing.lockScale * sdt;
       }
       if (h.y - h.h / 2 > H + 70) this.homings.splice(i, 1);
-    }
-
-    // Gravity wells.
-    for (let i = this.wells.length - 1; i >= 0; i--) {
-      const w = this.wells[i];
-      w.t += dt;
-      if (w.state === 'warn' && w.t >= w.warnDur) {
-        w.state = 'active';
-        w.t = 0;
-      } else if (w.state === 'active' && w.t >= w.activeDur) {
-        this.wells.splice(i, 1);
-      }
     }
 
     // Fans.
@@ -944,35 +808,6 @@ export class MechSystem {
       if (this.playerHistory[i].t <= target) return this.playerHistory[i].x;
     }
     return this.playerHistory.length > 0 ? this.playerHistory[0].x : 500;
-  }
-
-  /**
-   * Gravity well pull and speed zone effect on free hazards (SG, PR, BN, FS, DS, HM).
-   * Walls, MG, splitters, CG and fans ignore both fields.
-   */
-  applyFields(dt: number, obstacles: Obstacle[]): void {
-    const well = this.wells.find((w) => w.state === 'active') ?? null;
-    for (const o of obstacles) {
-      if (!o.free) {
-        o.pullVx = 0;
-        continue;
-      }
-      if (well && Math.abs(o.x - well.x) <= MECH.well.radius) {
-        const dir = well.x >= o.x ? 1 : -1;
-        const next = (o.pullVx ?? 0) + dir * MECH.well.accel * dt;
-        o.pullVx = clamp(next, -MECH.well.maxPull, MECH.well.maxPull);
-      } else {
-        o.pullVx = 0;
-      }
-    }
-    for (const b of this.bouncers) {
-      if (well && Math.abs(b.x - well.x) <= MECH.well.radius) {
-        const dir = well.x >= b.x ? 1 : -1;
-        b.pullVx = clamp(b.pullVx + dir * MECH.well.accel * dt, -MECH.well.maxPull, MECH.well.maxPull);
-      } else {
-        b.pullVx = 0;
-      }
-    }
   }
 
   /** Extra fall-speed factor for a free hazard inside an active Speed Zone (1.35x). */
@@ -1065,17 +900,16 @@ export class MechSystem {
     return false;
   }
 
-  /** Bomb: clear every hazard (walls, mechanics, wells, fans, zones). */
+  /** Bomb: clear every hazard (walls, mechanics, fans, zones). */
   clearAll(): number {
     let cleared = 0;
     cleared += this.walls.length + this.bouncers.length + this.splitters.length + this.homings.length;
-    cleared += this.lasers.length + this.wells.length + this.fans.length + this.zones.length;
+    cleared += this.lasers.length + this.fans.length + this.zones.length;
     this.walls.length = 0;
     this.bouncers.length = 0;
     this.splitters.length = 0;
     this.homings.length = 0;
     this.lasers.length = 0;
-    this.wells.length = 0;
     this.fans.length = 0;
     this.zones.length = 0;
     return cleared;
@@ -1088,16 +922,8 @@ export class MechSystem {
     for (let i = this.lasers.length - 1; i >= 0; i--) if (this.lasers[i].gauntlet) this.lasers.splice(i, 1);
     for (let i = this.splitters.length - 1; i >= 0; i--) if (this.splitters[i].gauntlet) this.splitters.splice(i, 1);
     for (let i = this.homings.length - 1; i >= 0; i--) if (this.homings[i].gauntlet) this.homings.splice(i, 1);
-    for (let i = this.wells.length - 1; i >= 0; i--) if (this.wells[i].gauntlet) this.wells.splice(i, 1);
     for (let i = this.fans.length - 1; i >= 0; i--) if (this.fans[i].gauntlet) this.fans.splice(i, 1);
     for (let i = this.zones.length - 1; i >= 0; i--) if (this.zones[i].gauntlet) this.zones.splice(i, 1);
-    if (this.blackout.gauntlet && this.blackout.state !== 'off') this.endBlackout();
-  }
-
-  endBlackout(): void {
-    this.blackout.state = 'off';
-    this.blackout.warnLeft = 0;
-    this.blackout.onLeft = 0;
   }
 }
 

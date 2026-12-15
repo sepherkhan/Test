@@ -35,7 +35,7 @@ export interface BurstOptions {
 
 export class ParticleSystem {
   readonly items: Particle[] = [];
-  /** Emission budget multiplier, 1 normally and lower during heavy blackout/gauntlet phases. */
+  /** Emission budget multiplier, 1 normally and lower during heavy gauntlet phases. */
   private budget = 1;
 
   get density(): number {

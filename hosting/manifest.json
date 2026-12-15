@@ -6,6 +6,11 @@
       "name": "worker.js",
       "type": "esm",
       "path": "worker.js"
+    },
+    {
+      "name": "leaderboard-rules.js",
+      "type": "esm",
+      "path": "leaderboard-rules.js"
     }
   ],
   "assetsDirectory": "../dist",

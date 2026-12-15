@@ -21,7 +21,10 @@ export type GameScreen =
   | 'duel-win'
   | 'duel-loss'
   | 'duel-draw'
-  | 'duel-bad';
+  | 'duel-bad'
+  | 'quick'
+  | 'loot'
+  | 'collection';
 
 export type ObstacleKind = 'block' | 'pillar' | 'slab' | 'drifter';
 
@@ -41,19 +44,17 @@ export interface Obstacle {
   nearMissed?: boolean;
   /** False for drifting walls, which leave the field instead of bouncing. */
   bounce?: boolean;
-  /** Free hazard (SG, PR, FS, DS): pulled by Gravity Wells and sped up by Speed Zones. */
+  /** Free hazard (SG, PR, FS, DS): sped up by Speed Zones. */
   free?: boolean;
-  /** Horizontal pull speed from an active Gravity Well (units/s). */
-  pullVx?: number;
 }
 
 export type PickupKind = 'shield' | 'bonus';
 
-/** The five power-up tokens. */
-export type PowerKind = 'slow' | 'ghost' | 'magnet' | 'double' | 'bomb';
+/** The seven power-up tokens. */
+export type PowerKind = 'slow' | 'ghost' | 'magnet' | 'double' | 'freeze' | 'aegis' | 'bomb';
 
-/** Timed power slots. Bomb is instant and never takes a slot. */
-export type PowerSlot = 'slow' | 'ghost' | 'magnet' | 'double';
+/** Timed power slots. Bomb and Aegis are instant and never take a slot. */
+export type PowerSlot = 'slow' | 'ghost' | 'magnet' | 'double' | 'freeze';
 
 export interface PowerToken {
   id: number;

@@ -102,14 +102,22 @@ export const LEVELS = [
 ] as const;
 
 /** Power-up tokens and their effects. */
+const POWER_RADIUS = 24;
+const POWER_HALO_SCALE = 2.1;
 export const POWER = {
   firstDelay: 12,
   gapMin: 20,
   gapMax: 26,
   fallSpeed: 180,
-  /** Distance from the orb centre that collects a token. */
-  reach: 38,
-  radius: 24,
+  /**
+   * Distance from the orb centre that collects a token. This equals the drawn orb
+   * radius plus the outer glow radius (24 + 24 x 2.1 = 74), so touching the glow with
+   * the orb edge collects the token.
+   */
+  reach: Math.round(PLAYER.radius + POWER_RADIUS * POWER_HALO_SCALE),
+  radius: POWER_RADIUS,
+  /** Power-token glow radius as a multiple of the token radius. */
+  haloScale: POWER_HALO_SCALE,
   slowDuration: 5,
   slowFactor: 0.6,
   ghostDuration: 4,
@@ -118,13 +126,16 @@ export const POWER = {
   magnetSpeed: 260,
   doubleDuration: 8,
   doubleMultiplier: 2,
+  freezeDuration: 2.5,
+  /** Extra shield charges granted by one Aegis token (one active + one extra = 2). */
+  aegisCharges: 1,
   bombPoints: 10,
   bombMaxPoints: 100,
   /** Seconds before the other protective power may start. */
   lockSeconds: 2,
   /** Seconds left when a pill starts to blink. */
   warnSeconds: 1.5,
-  weights: { slow: 20, ghost: 15, magnet: 25, double: 30, bomb: 10 },
+  weights: { slow: 17, ghost: 12, magnet: 22, double: 27, freeze: 9, aegis: 6, bomb: 7 },
 } as const;
 
 export const TUNING = {
@@ -314,6 +325,10 @@ export const JUICE = {
 export const STORAGE_KEYS = {
   /** One versioned save object: best, sparks, skins, selected skin/theme, sound, daily dates. */
   save: 'neonDodge.save',
+  /** Last known-good copy of the save object, written before the main key. */
+  saveBackup: 'neonDodge.save.backup',
+  /** Raw text of an unreadable save, kept before anything can overwrite it. */
+  saveUnreadable: 'neonDodge.save.unreadable',
   /** Plain number mirror of the best score (the same value lives inside the save). */
   best: 'neonDodge.best',
   /** Old individual keys: read once for migration, then removed. */
@@ -336,4 +351,8 @@ export const STORAGE_KEYS = {
   lastSubmit: 'neonDodge.lastSubmit',
   /** Campaign progress: per-level cleared/stars/best, unlocked rewards, achievements, daily dates. */
   campaign: 'neonDodge.campaign',
+  /** Last known-good copy of the campaign save. */
+  campaignBackup: 'neonDodge.campaign.backup',
+  /** Raw text of an unreadable campaign save. */
+  campaignUnreadable: 'neonDodge.campaign.unreadable',
 } as const;

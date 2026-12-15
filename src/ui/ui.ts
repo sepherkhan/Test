@@ -8,18 +8,21 @@ import type { CampaignState, CampaignSummary, ClearOutcome } from '../game/campa
 import { CAMPAIGN_SCORING, getLevel, isLevelOpen, LEVELS_TABLE, MAX_LEVEL, type LevelDef } from '../game/levels';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
 
-const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
+const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double', 'freeze'];
 const POWER_DURATIONS: Record<PowerSlot, number> = {
   slow: POWER.slowDuration,
   ghost: POWER.ghostDuration,
   magnet: POWER.magnetDuration,
   double: POWER.doubleDuration,
+  freeze: POWER.freezeDuration,
 };
 const POWER_HINTS: Record<PowerKind, string> = {
   slow: 'SLOW-MO · hazards fall 40% slower for 5 s',
   ghost: 'GHOST · nothing can hit you for 4 s',
   magnet: 'MAGNET · nearby stars fly to you for 6 s',
   double: 'DOUBLE POINTS · all points x2 for 8 s',
+  freeze: 'FREEZE · hazards stop in place for 2.5 s',
+  aegis: 'AEGIS · adds a second shield charge',
   bomb: 'BOMB · clears every hazard on screen',
 };
 
@@ -38,6 +41,7 @@ export interface UIHandlers {
   // Campaign.
   onCampaign: () => void;
   onDuel: () => void;
+  onQuick: () => void;
   onLevels: () => void;
   onSettings: () => void;
   onAchievements: () => void;
@@ -58,6 +62,10 @@ const POWER_ICONS: Record<PowerKind, string> = {
   ghost: '<path d="M5 19v-8a7 7 0 0 1 14 0v8l-2.3-2-2.3 2-2.4-2-2.4 2-2.3-2Z"/><circle cx="9.3" cy="11" r="1"/><circle cx="14.7" cy="11" r="1"/>',
   magnet: '<path d="M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4Z"/>',
   double: '<path d="m6 18 5-9 2 3 3-5 2 11Z"/>',
+  freeze:
+    '<path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8M12 5.6 9.6 4M12 5.6 14.4 4M12 18.4 9.6 20M12 18.4l2.4 1.6M5 10.5 3.2 9.4M5 10.5l-.2-2.2M19 13.5l1.8 1.1M19 13.5l.2 2.2"/>',
+  aegis:
+    '<path d="M12 2.8 19 5.5V11c0 4.2-2.8 7.5-7 9.4C7.8 18.5 5 15.2 5 11V5.5L12 2.8Z"/><path d="M12 8v6M9 11h6"/>',
   bomb: '<circle cx="12" cy="14" r="6.5"/><path d="M15.5 6.5 19 3m-2 0h3v3"/>',
 };
 
@@ -110,6 +118,8 @@ export class UI {
   private readonly screenPause: HTMLElement;
   private readonly screenOver: HTMLElement;
   private readonly screenShop: HTMLElement;
+  private readonly screenLoot: HTMLElement;
+  private readonly screenCollection: HTMLElement;
   private readonly screenBoard: HTMLElement;
   private readonly overCard: HTMLElement;
   private readonly confettiBox: HTMLElement;
@@ -121,6 +131,7 @@ export class UI {
   private readonly hudBest: HTMLElement;
   private readonly hudTime: HTMLElement;
   private readonly shieldPill: HTMLElement;
+  private readonly shieldCharge: HTMLElement;
   private readonly shieldTime: HTMLElement;
   private readonly shieldBar: HTMLElement;
   private readonly feverPill: HTMLElement;
@@ -167,6 +178,7 @@ export class UI {
   private readonly screenSettings: HTMLElement;
   private readonly screenAchievements: HTMLElement;
   private readonly screenDuel: HTMLElement;
+  private readonly screenQuick: HTMLElement;
   private readonly achToasts: HTMLElement;
   private readonly achToastTimers = new Set<number>();
   private readonly achToastQueue: AchievementDef[] = [];
@@ -174,6 +186,7 @@ export class UI {
   private readonly levelGrid: HTMLElement;
   private readonly levelsSummary: HTMLElement;
   private readonly levelsToast: HTMLElement;
+  private readonly saveWarning: HTMLElement;
   private readonly menuCampaignPct: HTMLElement;
   private readonly menuCampaignFill: HTMLElement;
   private readonly menuCampaignOrb: HTMLElement;
@@ -219,6 +232,8 @@ export class UI {
   private hudTimeText = '';
   private shieldText = '';
   private shieldOn = false;
+  private shieldChargeOn = false;
+  private shieldChargeText = '';
   private pillExpiring = false;
   private feverText = '';
   private feverOn = false;
@@ -256,6 +271,8 @@ export class UI {
     this.screenPause = byId('screen-pause');
     this.screenOver = byId('screen-over');
     this.screenShop = byId('screen-shop');
+    this.screenLoot = byId('screen-loot');
+    this.screenCollection = byId('screen-collection');
     this.screenBoard = byId('screen-board');
     this.overCard = byId('over-card');
     this.confettiBox = byId('confetti');
@@ -267,6 +284,7 @@ export class UI {
     this.hudBest = byId('hud-best');
     this.hudTime = byId('hud-time');
     this.shieldPill = byId('shield-pill');
+    this.shieldCharge = byId('shield-charge');
     this.shieldTime = byId('shield-time');
     this.shieldBar = byId('shield-bar');
     this.feverPill = byId('fever-pill');
@@ -289,10 +307,12 @@ export class UI {
       ghost: { pill: byId('power-ghost'), bar: byId('power-ghost').querySelector('i') as HTMLElement },
       magnet: { pill: byId('power-magnet'), bar: byId('power-magnet').querySelector('i') as HTMLElement },
       double: { pill: byId('power-double'), bar: byId('power-double').querySelector('i') as HTMLElement },
+      freeze: { pill: byId('power-freeze'), bar: byId('power-freeze').querySelector('i') as HTMLElement },
     };
 
     this.menuBest = byId('menu-best');
     this.menuCoins = byId('menu-coins');
+    this.saveWarning = byId('save-warning');
     this.shopCoins = byId('shop-coins');
     this.finalScore = byId('final-score');
     this.finalBest = byId('final-best');
@@ -317,6 +337,7 @@ export class UI {
     this.screenSettings = byId('screen-settings');
     this.screenAchievements = byId('screen-achievements');
     this.screenDuel = byId('screen-duel');
+    this.screenQuick = byId('screen-quick');
     this.achToasts = byId('achievement-toasts');
     this.levelGrid = byId('level-grid');
     this.levelsSummary = byId('levels-summary');
@@ -396,6 +417,7 @@ export class UI {
     // Campaign controls.
     wire('btn-campaign', () => this.handlers.onCampaign());
     wire('btn-duel', () => this.handlers.onDuel());
+    wire('btn-quick', () => this.handlers.onQuick());
     wire('btn-levels', () => this.handlers.onLevels());
     wire('btn-settings', () => this.handlers.onSettings());
     wire('btn-settings-pause', () => this.handlers.onSettings());
@@ -574,6 +596,8 @@ export class UI {
     this.screenPause.classList.toggle('show', state === 'paused');
     this.screenOver.classList.toggle('show', state === 'gameover');
     this.screenShop.classList.toggle('show', state === 'shop');
+    this.screenLoot.classList.toggle('show', state === 'loot');
+    this.screenCollection.classList.toggle('show', state === 'collection');
     this.screenBoard.classList.toggle('show', state === 'leaderboard');
     this.screenLevels.classList.toggle('show', state === 'levels');
     this.screenIntro.classList.toggle('show', state === 'intro');
@@ -582,6 +606,7 @@ export class UI {
     this.screenSettings.classList.toggle('show', state === 'settings');
     this.screenAchievements.classList.toggle('show', state === 'achievements');
     this.screenDuel.classList.toggle('show', state.startsWith('duel'));
+    this.screenQuick.classList.toggle('show', state === 'quick');
     if (state !== 'levels') this.levelsToast.textContent = '';
     if (state !== 'playing') {
       this.setCountdown(null);
@@ -599,6 +624,19 @@ export class UI {
 
   setBest(best: number): void {
     this.menuBest.textContent = formatScore(best);
+  }
+
+  /** Show a persistent menu notice when progress cannot be saved or the old save was unreadable. */
+  setSaveWarning(issue: string): void {
+    const text =
+      issue === 'blocked'
+        ? 'PROGRESS NOT SAVED · Storage is blocked or this is a private tab.'
+        : issue === 'unreadable'
+          ? 'SAVE UNREADABLE · Your old save is kept. Progress is not saved this session.'
+          : '';
+    if (this.saveWarning.textContent === text) return;
+    this.saveWarning.textContent = text;
+    this.saveWarning.hidden = text === '';
   }
 
   /** Update the spark balance on the start screen and in the shop. */
@@ -668,7 +706,13 @@ export class UI {
   }
 
   /** Refresh the in-game HUD. Writes to the DOM only when a value actually changed. */
-  updateHud(score: number, time: number, shieldTime: number, campaignTime?: string | null): void {
+  updateHud(
+    score: number,
+    time: number,
+    shieldTime: number,
+    campaignTime?: string | null,
+    shieldCharges = 0,
+  ): void {
     const scoreText = formatScore(score);
     if (scoreText !== this.hudScoreText) {
       this.hudScoreText = scoreText;
@@ -700,6 +744,21 @@ export class UI {
     } else if (this.pillExpiring) {
       this.pillExpiring = false;
       this.shieldPill.classList.remove('is-expiring');
+    }
+    const extra = active && shieldCharges > 0;
+    if (extra !== this.shieldChargeOn) {
+      this.shieldChargeOn = extra;
+      this.shieldCharge.classList.toggle('is-on', extra);
+    }
+    if (extra) {
+      const text = `+${shieldCharges}`;
+      if (text !== this.shieldChargeText) {
+        this.shieldChargeText = text;
+        this.shieldCharge.textContent = text;
+      }
+    } else if (this.shieldChargeText) {
+      this.shieldChargeText = '';
+      this.shieldCharge.textContent = '+1';
     }
   }
 
@@ -871,7 +930,7 @@ export class UI {
   setCampaignSummary(summary: CampaignSummary, nextLevel: number | null): void {
     const done = summary.cleared >= MAX_LEVEL || nextLevel === null;
     const next = getLevel(nextLevel ?? MAX_LEVEL);
-    // One metric for the number, the fill and the orb marker: stars / 90.
+    // One metric for the number, the fill and the orb marker: stars / (MAX_LEVEL * 3).
     const starPercent = (summary.stars / (MAX_LEVEL * 3)) * 100;
     this.menuCampaignPct.textContent = `CAMPAIGN ${summary.percent}%`;
     this.menuCampaignPct.title = `${summary.percent}% of all ${MAX_LEVEL * 3} stars`;
@@ -879,10 +938,10 @@ export class UI {
     this.menuCampaignOrb.style.left = `${starPercent}%`;
     this.menuCampaignLabel.textContent = `${summary.cleared}/${MAX_LEVEL} LEVELS · ${summary.stars}/${MAX_LEVEL * 3} ★`;
     this.menuNextChip.textContent = done ? 'ALL LEVELS CLEAR' : `NEXT: LEVEL ${nextLevel}`;
-    this.menuCampaignSub.textContent = done ? 'ALL 30 LEVELS CLEARED' : `LEVEL ${next.id} · ${next.name}`;
+    this.menuCampaignSub.textContent = done ? `ALL ${MAX_LEVEL} LEVELS CLEARED` : `LEVEL ${next.id} · ${next.name}`;
   }
 
-  /** Build the 30-tile level select grid: locked, current (with NEXT tag) and cleared (with stars and best). */
+  /** Build the level select grid: locked, current (with NEXT tag) and cleared (with stars and best). */
   renderLevels(state: CampaignState): void {
     const cleared = new Set<number>();
     for (let i = 1; i <= MAX_LEVEL; i++) if (state.levels[String(i)]?.cleared) cleared.add(i);
@@ -986,7 +1045,9 @@ export class UI {
       this.introNew.hidden = true;
     }
     this.introGauntlet.hidden = !def.gauntlet;
-    this.introGauntlet.textContent = 'ENDS WITH A GAUNTLET · 3 WAVES';
+    this.introGauntlet.textContent = def.gauntlet?.boss
+      ? 'ENDS WITH A BOSS · LONG TELEGRAPHS'
+      : 'ENDS WITH A GAUNTLET · 3 WAVES';
     this.introStars.textContent = `1 CLEAR · 2 ${formatScore(def.silver)} · 3 ${formatScore(def.gold)}`;
     this.introBest.textContent = `BEST ${formatScore(best)}`;
   }
@@ -1003,7 +1064,7 @@ export class UI {
     }`;
     this.clearUnlock.textContent = nextDef
       ? `UNLOCKED — NEXT LEVEL: ${nextDef.name}`
-      : 'ALL 30 LEVELS CLEARED';
+      : `ALL ${MAX_LEVEL} LEVELS CLEARED`;
     this.clearReward.textContent =
       outcome.rewardNew && outcome.reward ? `UNLOCKED — ${outcome.reward.label}` : '';
     const total = outcome.shards + outcome.dailyShards;
@@ -1078,7 +1139,7 @@ export class UI {
     }
   }
 
-  /** Short center banner (LASER INCOMING, LIGHTS OUT, FAN INCOMING, MIRROR, SPEED ZONE, COLLAPSING GAP). */
+  /** Short center banner (LASER INCOMING, FAN INCOMING, MIRROR, SPEED ZONE, COLLAPSING GAP). */
   showBanner(text: string): void {
     if (!text) return;
     const el = this.campaignBanner;

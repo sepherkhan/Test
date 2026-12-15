@@ -60,6 +60,7 @@
           <div id="shield-pill" class="shield-pill" aria-live="off">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 19.5 5.6v5.9c0 4.6-3 7.9-7.5 9.7-4.5-1.8-7.5-5.1-7.5-9.7V5.6L12 2.8Z" /></svg>
             <span class="shield-pill__label">SHIELD</span>
+            <span id="shield-charge" class="shield-pill__charge" aria-label="Extra shield charge">+1</span>
             <span id="shield-time" class="shield-pill__time">7.5s</span>
             <span class="shield-pill__bar"><i id="shield-bar"></i></span>
           </div>
@@ -83,6 +84,10 @@
           </div>
           <div id="power-double" class="power-pill power-pill--double" aria-live="off">
             <span class="power-pill__label">DOUBLE</span>
+            <span class="power-pill__bar"><i></i></span>
+          </div>
+          <div id="power-freeze" class="power-pill power-pill--freeze" aria-live="off">
+            <span class="power-pill__label">FREEZE</span>
             <span class="power-pill__bar"><i></i></span>
           </div>
           <div id="combo-chip" class="combo-chip" aria-live="off" data-tier="0">
@@ -109,7 +114,7 @@
         </div>
       </div>
 
-      <!-- Campaign banners (LASER INCOMING, LIGHTS OUT, FAN INCOMING, ...) -->
+      <!-- Campaign banners (LASER INCOMING, FAN INCOMING, MIRROR, ...) -->
       <div id="campaign-banner" class="campaign-banner" aria-live="polite"></div>
 
       <!-- Achievement unlock toasts (top of the playfield, never over the orb or HUD) -->
@@ -165,6 +170,7 @@
             <span class="logo__dodge">DODGE</span>
           </h1>
           <p class="tagline" style="--i: 2">DODGE. SURVIVE. REPEAT.</p>
+          <p id="save-warning" class="save-warning" role="alert" hidden></p>
 
           <div class="menu-chips" style="--i: 3">
             <div class="best-chip">
@@ -190,7 +196,7 @@
               <span class="campaign-progress__tick" style="left: 66.666%"></span>
               <span id="menu-campaign-orb" class="campaign-progress__orb"></span>
             </div>
-            <div id="menu-campaign-label" class="campaign-progress__label">0/30 LEVELS · 0/90 ★</div>
+            <div id="menu-campaign-label" class="campaign-progress__label">0/60 LEVELS · 0/180 ★</div>
           </div>
 
           <div class="mode-cards" style="--i: 5">
@@ -203,8 +209,14 @@
             <button id="btn-campaign" class="mode-card mode-card--campaign" type="button">
               <span class="mode-card__eyebrow">MODE 02</span>
               <b class="mode-card__title">CAMPAIGN</b>
-              <span class="mode-card__line">30 levels. New hazards as you go.</span>
+              <span class="mode-card__line">60 levels. New hazards as you go.</span>
               <small id="menu-campaign-sub" class="mode-card__sub">LEVEL 1 · FIRST LIGHT</small>
+            </button>
+            <button id="btn-quick" class="mode-card-quick" type="button">
+              <span class="mode-card__eyebrow">LIVE 1v1</span>
+              <b class="mode-card__title">QUICK MATCH</b>
+              <span class="mode-card__line">Play a random player now.</span>
+              <small class="mode-card__sub">Same seed · same start</small>
             </button>
             <button id="btn-duel" class="mode-card mode-card--duel" type="button">
               <span class="mode-card__eyebrow">MODE 03</span>
@@ -354,6 +366,90 @@
         </div>
       </section>
 
+      <!-- LIVE 1v1 QUICK MATCH -->
+      <section id="screen-quick" class="screen screen--quick" aria-label="Quick match">
+        <div id="quick-hud" class="quick-hud">
+          <div class="quick-hud__main">
+            <span id="quick-hud-tag" class="quick-hud__tag">QUICK MATCH</span>
+            <div class="quick-hud__scoreline">
+              <span id="quick-hud-you" class="quick-hud__you">YOU 0</span>
+              <span id="quick-hud-timer" class="quick-hud__timer">5:00</span>
+              <span id="quick-hud-rival" class="quick-hud__rival">RIVAL 0</span>
+            </div>
+            <div class="quick-bars">
+              <i id="quick-bar-you" class="quick-bars__you"></i>
+              <i id="quick-bar-rival" class="quick-bars__rival"></i>
+            </div>
+          </div>
+        </div>
+
+        <div id="quick-playfield" class="quick-playfield" aria-label="Quick match playfield">
+          <div id="quick-panel-search" class="quick-panel" hidden>
+            <p class="eyebrow">QUICK MATCH</p>
+            <h2 class="quick-heading">FINDING A PLAYER</h2>
+            <div class="quick-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            <p id="quick-search-elapsed" class="quick-elapsed">0:00</p>
+            <p id="quick-search-again" class="quick-looking" hidden>LOOKING AGAIN</p>
+          </div>
+
+          <div id="quick-panel-offline" class="quick-panel" hidden>
+            <p class="eyebrow">QUICK MATCH</p>
+            <h2 class="quick-heading">NO ONE IS ONLINE</h2>
+            <p class="quick-body">Play a bot or try again.</p>
+          </div>
+
+          <div id="quick-panel-ready" class="quick-panel" hidden>
+            <p class="eyebrow">QUICK MATCH</p>
+            <h2 class="quick-heading">PLAYER FOUND</h2>
+            <p class="quick-names"><b id="quick-ready-you">YOU</b> <span>VS</span> <b id="quick-ready-rival">RIVAL</b></p>
+            <p id="quick-ready-status" class="quick-body">GET READY</p>
+          </div>
+
+          <div id="quick-panel-waiting" class="quick-panel" hidden>
+            <p class="eyebrow">QUICK MATCH</p>
+            <h2 class="quick-heading">RUN OVER</h2>
+            <p id="quick-wait-score" class="quick-body">YOU 0</p>
+            <p class="quick-body">WAITING FOR RIVAL</p>
+          </div>
+
+          <div id="quick-panel-result" class="quick-panel" hidden>
+            <p class="eyebrow">QUICK MATCH</p>
+            <h2 id="quick-result-title" class="quick-heading">WIN</h2>
+            <p id="quick-result-line" class="quick-result-line">YOU 0 · RIVAL 0</p>
+            <p id="quick-result-note" class="quick-result-note" hidden></p>
+          </div>
+
+          <div id="quick-countdown" class="quick-countdown countdown" aria-hidden="true"></div>
+        </div>
+
+        <div id="quick-actionbar" class="quick-actionbar">
+          <div class="quick-actionbar__inner">
+            <div id="quick-actions-search" class="quick-actions" hidden>
+              <button id="btn-quick-cancel" class="btn btn--ghost quick-btn" type="button">CANCEL</button>
+            </div>
+            <div id="quick-actions-offline" class="quick-actions" hidden>
+              <button id="btn-quick-bot" class="btn btn--primary quick-btn" type="button">PLAY A BOT</button>
+              <button id="btn-quick-retry" class="btn btn--ghost quick-btn" type="button">TRY AGAIN</button>
+              <button id="btn-quick-back" class="btn btn--ghost quick-btn" type="button">BACK</button>
+            </div>
+            <div id="quick-actions-ready" class="quick-actions" hidden>
+              <button id="btn-quick-ready" class="btn btn--primary quick-btn" type="button">GET READY</button>
+            </div>
+            <div id="quick-actions-wait" class="quick-actions" hidden>
+              <button id="btn-quick-wait-menu" class="btn btn--ghost quick-btn" type="button">MENU</button>
+            </div>
+            <div id="quick-actions-result" class="quick-actions" hidden>
+              <button id="btn-quick-rematch" class="btn btn--primary quick-btn" type="button">REMATCH</button>
+              <button id="btn-quick-menu" class="btn btn--ghost quick-btn" type="button">MENU</button>
+            </div>
+            <div id="quick-actions-rematch" class="quick-actions" hidden>
+              <button id="btn-quick-rematch-wait" class="btn btn--primary quick-btn" type="button" disabled>WAITING FOR RIVAL</button>
+              <button id="btn-quick-menu-wait" class="btn btn--ghost quick-btn" type="button">MENU</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- Campaign level select -->
       <section id="screen-levels" class="screen screen--overlay screen--levels" aria-label="Campaign levels">
         <div class="card card--levels">
@@ -366,9 +462,9 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
             </button>
           </div>
-          <p id="levels-summary" class="levels-summary">0/30 CLEARED · 0/90 ★ · 0%</p>
+          <p id="levels-summary" class="levels-summary">0/60 CLEARED · 0/180 ★ · 0%</p>
           <div class="levels-grid-wrap">
-            <div id="level-grid" class="levels-grid" role="list" aria-label="30 campaign levels"></div>
+            <div id="level-grid" class="levels-grid" role="list" aria-label="60 campaign levels"></div>
           </div>
           <p id="levels-toast" class="levels-toast" role="status" aria-live="polite"></p>
         </div>
@@ -641,6 +737,19 @@
             </div>
           </div>
 
+          <div id="shop-loot-entry" class="shop-loot-entry">
+            <div class="shop-loot-entry__copy">
+              <p class="eyebrow">LOOT BOX</p>
+              <b class="shop-loot-entry__title">306 SKINS</b>
+              <small class="shop-loot-entry__line">50 SPARKS PER OPEN · DUPLICATES REFUND</small>
+              <small id="shop-loot-count" class="shop-loot-entry__count">0 / 306 OWNED</small>
+            </div>
+            <div class="shop-loot-entry__actions">
+              <button id="btn-shop-loot" class="btn btn--ghost shop-loot-entry__open" type="button">OPEN LOOT BOX</button>
+              <button id="btn-shop-collection" class="btn btn--ghost shop-loot-entry__collection" type="button">COLLECTION</button>
+            </div>
+          </div>
+
           <div class="shop-body">
             <div class="shop-grid-wrap">
               <div id="shop-grid" class="shop-grid" role="listbox" aria-label="Orb skins"></div>
@@ -671,6 +780,163 @@
         </div>
       </section>
 
+      <!-- Loot box -->
+      <section id="screen-loot" class="screen screen--overlay screen--loot" aria-label="Loot box">
+        <div class="card card--loot">
+          <div class="loot-head">
+            <div class="loot-head__titles">
+              <p class="eyebrow">LOOT BOX</p>
+              <h2 class="loot-title">OPEN A BOX</h2>
+            </div>
+            <div class="loot-head__right">
+              <div class="loot-balance" aria-label="Sparks">
+                <span>SPARKS</span>
+                <b id="loot-balance">0</b>
+              </div>
+              <button id="btn-loot-close" class="icon-btn panel-close" type="button" aria-label="Close loot box">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="loot-view-open" class="loot-view loot-view--open">
+            <div class="loot-hero" aria-hidden="true">
+              <div class="loot-hero__glow"></div>
+              <div class="loot-hero__box">
+                <span class="loot-hero__lid"></span>
+                <span class="loot-hero__spark loot-hero__spark--a"></span>
+                <span class="loot-hero__spark loot-hero__spark--b"></span>
+                <span class="loot-hero__spark loot-hero__spark--c"></span>
+              </div>
+            </div>
+            <p class="loot-lead">ONE BOX. ONE SKIN. 306 TO FIND.</p>
+            <div class="loot-actions">
+              <button id="btn-loot-open-one" class="btn btn--primary loot-btn" type="button">OPEN · 50</button>
+              <button id="btn-loot-open-ten" class="btn btn--primary loot-btn loot-btn--ten" type="button">OPEN 10 · 500</button>
+              <button id="btn-loot-odds" class="btn btn--ghost loot-btn loot-btn--small" type="button">ODDS</button>
+              <button id="btn-loot-collection" class="btn btn--ghost loot-btn loot-btn--small" type="button">COLLECTION</button>
+            </div>
+            <p id="loot-status" class="loot-status" role="status" aria-live="polite"></p>
+          </div>
+
+          <div id="loot-confirm" class="loot-confirm" hidden>
+            <p class="eyebrow">CHECK BALANCE</p>
+            <p id="loot-confirm-text" class="loot-confirm__text"></p>
+            <div class="loot-confirm__actions">
+              <button id="btn-loot-confirm" class="btn btn--primary" type="button">CONFIRM</button>
+              <button id="btn-loot-cancel" class="btn btn--ghost" type="button">CANCEL</button>
+            </div>
+          </div>
+
+          <div id="loot-view-spin" class="loot-view loot-view--spin" hidden>
+            <p id="loot-spin-label" class="loot-spin-label">OPENING…</p>
+            <div id="loot-strip-window" class="loot-strip-window">
+              <div id="loot-strip" class="loot-strip"></div>
+              <span class="loot-marker" aria-hidden="true"></span>
+            </div>
+          </div>
+
+          <div id="loot-view-reveal" class="loot-view loot-view--reveal" hidden>
+            <div class="loot-reveal-card">
+              <canvas id="loot-reveal-canvas" aria-hidden="true"></canvas>
+              <p id="loot-reveal-tier" class="loot-reveal__tier">COMMON</p>
+              <h3 id="loot-reveal-name" class="loot-reveal__name">SKIN</h3>
+              <p id="loot-reveal-note" class="loot-reveal__note"></p>
+            </div>
+            <div class="loot-reveal__actions">
+              <button id="btn-loot-again-one" class="btn btn--primary" type="button">OPEN AGAIN · 50</button>
+              <button id="btn-loot-again-ten" class="btn btn--ghost" type="button">OPEN 10 · 500</button>
+              <button id="btn-loot-reveal-collection" class="btn btn--ghost" type="button">COLLECTION</button>
+              <button id="btn-loot-reveal-done" class="btn btn--text" type="button">DONE</button>
+            </div>
+          </div>
+
+          <div id="loot-view-ten" class="loot-view loot-view--ten" hidden>
+            <p id="loot-ten-label" class="loot-spin-label">QUICK REVEALS</p>
+            <div id="loot-ten-grid" class="loot-ten-grid"></div>
+          </div>
+
+          <button id="btn-loot-skip" class="btn btn--ghost loot-skip" type="button" hidden>SKIP</button>
+
+          <div id="loot-view-summary" class="loot-view loot-view--summary" hidden>
+            <p class="eyebrow">10x OPEN</p>
+            <h3 class="loot-summary__title">YOUR SKINS</h3>
+            <p class="loot-summary__line"><span id="loot-summary-spent">SPENT 500</span><span id="loot-summary-refund">DUPLICATES +0</span></p>
+            <div id="loot-summary-grid" class="loot-summary-grid"></div>
+            <div class="loot-summary__actions">
+              <button id="btn-loot-summary-again" class="btn btn--primary" type="button">OPEN 10 AGAIN · 500</button>
+              <button id="btn-loot-summary-collection" class="btn btn--ghost" type="button">COLLECTION</button>
+              <button id="btn-loot-summary-done" class="btn btn--text" type="button">DONE</button>
+            </div>
+          </div>
+
+          <div id="loot-view-odds" class="loot-view loot-view--odds" hidden>
+            <div class="loot-odds__head">
+              <div>
+                <p class="eyebrow">REAL ODDS</p>
+                <h3 class="loot-summary__title">PER OPEN</h3>
+              </div>
+              <button id="btn-loot-odds-close" class="icon-btn panel-close" type="button" aria-label="Close odds">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
+              </button>
+            </div>
+            <div id="loot-odds-body" class="loot-odds-body"></div>
+            <p class="loot-odds__note">Odds are fixed. Every open uses one roll out of 1,000,000.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Box skin collection -->
+      <section id="screen-collection" class="screen screen--overlay screen--collection" aria-label="Skin collection">
+        <div class="card card--collection">
+          <div class="collection-head">
+            <div class="collection-head__titles">
+              <p class="eyebrow">COLLECTION</p>
+              <h2 class="collection-title">BOX SKINS</h2>
+              <small id="collection-count" class="collection-count">0 / 306 OWNED</small>
+            </div>
+            <div class="collection-head__right">
+              <div class="loot-balance" aria-label="Sparks">
+                <span>SPARKS</span>
+                <b id="collection-balance">0</b>
+              </div>
+              <button id="btn-collection-close" class="icon-btn panel-close" type="button" aria-label="Close collection">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="collection-filters" class="collection-filters" role="group" aria-label="Filter by tier">
+            <button class="collection-filter is-on" type="button" data-tier="all">ALL</button>
+            <button class="collection-filter" type="button" data-tier="common">COMMON</button>
+            <button class="collection-filter" type="button" data-tier="uncommon">UNCOMMON</button>
+            <button class="collection-filter" type="button" data-tier="rare">RARE</button>
+            <button class="collection-filter" type="button" data-tier="epic">EPIC</button>
+            <button class="collection-filter" type="button" data-tier="red">RED</button>
+            <button class="collection-filter" type="button" data-tier="mythic">MYTHIC</button>
+          </div>
+
+          <div id="collection-grid" class="collection-grid" role="list" aria-label="Box skins"></div>
+
+          <div id="collection-detail" class="collection-detail">
+            <div id="collection-detail-burst" class="collection-detail__burst" aria-hidden="true"></div>
+            <canvas id="collection-detail-canvas" aria-hidden="true"></canvas>
+            <div class="collection-detail__copy">
+              <p id="collection-detail-tier" class="collection-detail__tier">COMMON</p>
+              <h3 id="collection-detail-name" class="collection-detail__name">SKIN</h3>
+              <p id="collection-detail-shape" class="collection-detail__meta">SHAPE · CIRCLE</p>
+              <p id="collection-detail-trail" class="collection-detail__meta">TRAIL · DOTS</p>
+              <div id="collection-detail-palette" class="collection-detail__palette" aria-label="Palette"></div>
+              <p id="collection-detail-owned" class="collection-detail__owned">LOCKED</p>
+              <button id="btn-collection-equip" class="btn btn--primary" type="button">LOCKED</button>
+            </div>
+            <button id="btn-collection-detail-close" class="icon-btn panel-close collection-detail__close" type="button" aria-label="Close skin details">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
+            </button>
+          </div>
+        </div>
+      </section>
+
       <!-- Leaderboard -->
       <section id="screen-board" class="screen screen--overlay screen--board" aria-label="Leaderboard">
         <div class="card card--board">
@@ -688,7 +954,7 @@
             <button id="board-tab-all" class="board-tab is-active" type="button" role="tab" aria-selected="true">ALL TIME</button>
             <button id="board-tab-today" class="board-tab" type="button" role="tab" aria-selected="false">TODAY</button>
           </div>
-          <span id="board-offline" class="board-offline" hidden>THIS DEVICE</span>
+          <span id="board-offline" class="board-offline" hidden>OFFLINE</span>
 
           <div class="board-cols" aria-hidden="true">
             <span>#</span><span>PLAYER</span><span>LEVEL</span><span>SCORE</span>

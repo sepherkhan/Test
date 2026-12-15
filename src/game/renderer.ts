@@ -3,7 +3,7 @@
  * particles and floating text. Sprites are pre-rendered and cached for speed on iPad.
  */
 
-import { PLAYER, WORLD_HEIGHT } from './config';
+import { PLAYER, POWER, WORLD_HEIGHT } from './config';
 import { clamp, rand, TAU } from './math';
 import { fanArms, MECH, splitterRects, wallSegments } from './mechanics';
 import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
@@ -33,6 +33,8 @@ const POWER_RGB: Record<PowerKind, string> = {
   ghost: '178,107,255',
   magnet: '156,255,58',
   double: '255,138,0',
+  freeze: '223,247,255',
+  aegis: '45,226,166',
   bomb: '255,46,136',
 };
 
@@ -212,21 +214,12 @@ export class Renderer {
       return;
     }
 
-    // Blackout (campaign): dim the whole background first so hazards and the orb stay bright.
-    const dark = engine.mechs.blackoutIntensity();
-    if (dark > 0.01) {
-      const alpha = (this.reducedMotion ? 0.3 : 0.85) * dark;
-      ctx.fillStyle = `rgba(1,2,10,${alpha.toFixed(3)})`;
-      ctx.fillRect(0, 0, this.worldW, WORLD_HEIGHT);
-    }
-
     const shake = engine.shake * this.shakeScale;
     ctx.save();
     if (shake > 0.05) {
       ctx.translate((Math.random() * 2 - 1) * shake, (Math.random() * 2 - 1) * shake);
     }
     this.drawZones(ctx, engine);
-    this.drawWells(ctx, engine);
     this.drawFans(ctx, engine);
     this.drawComboTrail(ctx, engine);
     engine.particles.draw(ctx);
@@ -239,8 +232,13 @@ export class Renderer {
     this.drawHomings(ctx, engine);
     this.drawLasers(ctx, engine);
     this.drawPlayer(ctx, engine.player, this.clock, engine.time, engine.powers.ghost > 0);
-    if (engine.mechs.blackoutIntensity() > 0.02 && engine.player.alive) {
-      this.drawBlackoutHalo(ctx, engine.player);
+    if (engine.powers.freeze > 0 && engine.player.alive) {
+      // Static frost veil: the same look with or without Reduce Motion.
+      const k = clamp(engine.powers.freeze / POWER.freezeDuration, 0, 1);
+      ctx.save();
+      ctx.fillStyle = `rgba(223,247,255,${(0.04 + 0.03 * k).toFixed(3)})`;
+      ctx.fillRect(0, 0, this.worldW, WORLD_HEIGHT);
+      ctx.restore();
     }
     if (engine.shieldTime > 0 && engine.player.alive) {
       this.drawShield(ctx, engine.player, engine.shieldTime, this.clock);
@@ -624,13 +622,14 @@ export class Renderer {
     for (const t of engine.powerTokens) {
       const rgb = POWER_RGB[t.kind];
       const r = t.radius;
-      const bob = Math.sin(t.phase * 2.4) * 3;
+      // Reduce Motion: no bob or orbit spin; the token stays a still, readable badge.
+      const bob = this.reducedMotion ? 0 : Math.sin(t.phase * 2.4) * 3;
       ctx.save();
       ctx.translate(t.x, t.y + bob);
 
-      // Halo (offscreen-cached radial sprite, same colours).
+      // Halo (offscreen-cached radial sprite, same colours). It matches the collect glow.
       ctx.globalCompositeOperation = 'lighter';
-      const haloR = r * 2.1;
+      const haloR = r * POWER.haloScale;
       const halo = this.radialHalo(`power:${rgb}`, 96, 0.3 / 2.1, [
         [0, 0.5, rgb],
         [0.55, 0.16, rgb],
@@ -643,7 +642,7 @@ export class Renderer {
       ctx.strokeStyle = `rgba(${rgb},0.6)`;
       ctx.lineWidth = 2;
       ctx.setLineDash([r * 0.5, r * 0.4]);
-      ctx.lineDashOffset = -t.phase * 24;
+      ctx.lineDashOffset = this.reducedMotion ? 0 : -t.phase * 24;
       ctx.beginPath();
       ctx.arc(0, 0, r * 1.4, 0, TAU);
       ctx.stroke();
@@ -715,6 +714,54 @@ export class Renderer {
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('x2', 0, r * 0.04);
+          break;
+        }
+        case 'freeze': {
+          // Snowflake: three crossing arms with small branch tips.
+          ctx.lineWidth = 3;
+          for (let i = 0; i < 3; i++) {
+            const a = (i * Math.PI) / 3;
+            const cx = Math.cos(a);
+            const sy = Math.sin(a);
+            ctx.beginPath();
+            ctx.moveTo(-cx * r * 0.56, -sy * r * 0.56);
+            ctx.lineTo(cx * r * 0.56, sy * r * 0.56);
+            ctx.stroke();
+            for (const dir of [-1, 1]) {
+              const bx = cx * r * 0.34 * dir;
+              const by = sy * r * 0.34 * dir;
+              ctx.beginPath();
+              ctx.moveTo(bx, by);
+              ctx.lineTo(bx - sy * r * 0.16 - cx * r * 0.16, by + cx * r * 0.16 - sy * r * 0.16);
+              ctx.moveTo(bx, by);
+              ctx.lineTo(bx + sy * r * 0.16 - cx * r * 0.16, by - cx * r * 0.16 - sy * r * 0.16);
+              ctx.stroke();
+            }
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.12, 0, TAU);
+          ctx.fill();
+          break;
+        }
+        case 'aegis': {
+          // Shield outline with a plus sign: the second shield charge.
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(0, -r * 0.56);
+          ctx.lineTo(r * 0.44, -r * 0.36);
+          ctx.lineTo(r * 0.44, r * 0.06);
+          ctx.quadraticCurveTo(r * 0.4, r * 0.42, 0, r * 0.6);
+          ctx.quadraticCurveTo(-r * 0.4, r * 0.42, -r * 0.44, r * 0.06);
+          ctx.lineTo(-r * 0.44, -r * 0.36);
+          ctx.closePath();
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.2, -r * 0.02);
+          ctx.lineTo(r * 0.2, -r * 0.02);
+          ctx.moveTo(0, -r * 0.22);
+          ctx.lineTo(0, r * 0.18);
+          ctx.stroke();
           break;
         }
         case 'bomb': {
@@ -830,23 +877,11 @@ export class Renderer {
   // ------------------------------------------------------------------------
 
   private drawObstacles(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    const dark = engine.mechs.blackoutIntensity() > 0.05;
     for (const o of engine.obstacles) {
       const sprite = this.obstacleSprite(o, engine.level);
       const x = o.x - o.w / 2;
       const y = o.y - o.h / 2;
       ctx.drawImage(sprite, x - OBSTACLE_PAD, y - OBSTACLE_PAD, o.w + OBSTACLE_PAD * 2, o.h + OBSTACLE_PAD * 2);
-      if (dark) {
-        // Two flat strokes fake the old blurred outline without a per-frame shadowBlur pass.
-        ctx.save();
-        ctx.strokeStyle = 'rgba(255,60,90,0.35)';
-        ctx.lineWidth = 7;
-        ctx.strokeRect(x + 1, y + 1, Math.max(1, o.w - 2), Math.max(1, o.h - 2));
-        ctx.strokeStyle = 'rgba(255,110,130,0.98)';
-        ctx.lineWidth = 2.6;
-        ctx.strokeRect(x + 1, y + 1, Math.max(1, o.w - 2), Math.max(1, o.h - 2));
-        ctx.restore();
-      }
     }
   }
 
@@ -861,20 +896,10 @@ export class Renderer {
     );
   }
 
-  private drawWallRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, level: number, dark: boolean): void {
+  private drawWallRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, level: number): void {
     if (w < 1) return;
     const sprite = this.slabSprite(Math.max(8, Math.round(w)), Math.max(8, Math.round(h)), level);
     ctx.drawImage(sprite, x - OBSTACLE_PAD, y - OBSTACLE_PAD, w + OBSTACLE_PAD * 2, h + OBSTACLE_PAD * 2);
-    if (dark) {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255,60,90,0.35)';
-      ctx.lineWidth = 7;
-      ctx.strokeRect(x + 1, y + 1, Math.max(1, w - 2), Math.max(1, h - 2));
-      ctx.strokeStyle = 'rgba(255,110,130,0.98)';
-      ctx.lineWidth = 2.6;
-      ctx.strokeRect(x + 1, y + 1, Math.max(1, w - 2), Math.max(1, h - 2));
-      ctx.restore();
-    }
   }
 
   private chevronDown(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, color: string): void {
@@ -908,15 +933,14 @@ export class Renderer {
   private drawWalls(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
     const W = engine.world.width;
     const H = WORLD_HEIGHT;
-    const dark = engine.mechs.blackoutIntensity() > 0.05;
     const t = this.clock;
     for (const w of engine.mechs.walls) {
       const top = w.y - w.h / 2;
       const segments = wallSegments(w, W);
       for (const seg of segments) {
-        this.drawWallRect(ctx, seg.x, top, seg.w, w.h, engine.level, dark);
+        this.drawWallRect(ctx, seg.x, top, seg.w, w.h, engine.level);
       }
-      // Gap markers (bright with or without blackout).
+      // Gap markers.
       ctx.save();
       for (const g of w.gaps) {
         const alpha = clamp(1 - w.y / 1200, 0.25, 1);
@@ -1000,7 +1024,6 @@ export class Renderer {
   }
 
   private drawBouncers(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    const dark = engine.mechs.blackoutIntensity() > 0.05;
     for (const b of engine.mechs.bouncers) {
       if (b.y < -60) continue;
       const top = b.y - b.h / 2;
@@ -1022,16 +1045,6 @@ export class Renderer {
       ctx.restore();
       const sprite = this.obstacleSprite({ id: 0, kind: 'block', x: 0, y: 0, w: b.w, h: b.h, vx: 0, vy: 0, phase: 0 }, engine.level);
       ctx.drawImage(sprite, b.x - b.w / 2 - OBSTACLE_PAD, top - OBSTACLE_PAD, b.w + OBSTACLE_PAD * 2, b.h + OBSTACLE_PAD * 2);
-      if (dark) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(255,60,90,0.35)';
-        ctx.lineWidth = 7;
-        ctx.strokeRect(b.x - b.w / 2 + 1, top + 1, b.w - 2, b.h - 2);
-        ctx.strokeStyle = 'rgba(255,110,130,0.98)';
-        ctx.lineWidth = 2.6;
-        ctx.strokeRect(b.x - b.w / 2 + 1, top + 1, b.w - 2, b.h - 2);
-        ctx.restore();
-      }
       // Up arrow while it is rising.
       if (b.state === 'rise' || b.state === 'pause1') {
         ctx.save();
@@ -1049,7 +1062,6 @@ export class Renderer {
   }
 
   private drawSplitters(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    const dark = engine.mechs.blackoutIntensity() > 0.05;
     for (const s of engine.mechs.splitters) {
       const top = s.y - s.h / 2;
       // Ghost child outlines from spawn + cyan chevron at the future gap.
@@ -1069,13 +1081,12 @@ export class Renderer {
       }
       for (const seg of splitterRects(s)) {
         if (seg.w < 1) continue;
-        this.drawWallRect(ctx, seg.x, top, seg.w, s.h, engine.level, dark);
+        this.drawWallRect(ctx, seg.x, top, seg.w, s.h, engine.level);
       }
     }
   }
 
   private drawHomings(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    const dark = engine.mechs.blackoutIntensity() > 0.05;
     const p = engine.player;
     for (const h of engine.mechs.homings) {
       const top = h.y - h.h / 2;
@@ -1113,13 +1124,6 @@ export class Renderer {
       ctx.restore();
       const sprite = this.obstacleSprite({ id: 0, kind: 'pillar', x: 0, y: 0, w: h.w, h: h.h, vx: 0, vy: 0, phase: 0 }, engine.level);
       ctx.drawImage(sprite, h.x - h.w / 2 - OBSTACLE_PAD, top - OBSTACLE_PAD, h.w + OBSTACLE_PAD * 2, h.h + OBSTACLE_PAD * 2);
-      if (dark) {
-        ctx.save();
-        ctx.strokeStyle = 'rgba(255,110,130,0.98)';
-        ctx.lineWidth = 2.6;
-        ctx.strokeRect(h.x - h.w / 2 + 1, top + 1, h.w - 2, h.h - 2);
-        ctx.restore();
-      }
     }
   }
 
@@ -1181,60 +1185,11 @@ export class Renderer {
         ctx.fillStyle = 'rgba(255,255,255,0.92)';
         ctx.fillRect(l.x - 8, 0, 16, WORLD_HEIGHT);
         ctx.globalCompositeOperation = 'source-over';
-        // Bright edge markers so the beam reads during blackout.
+        // Bright edge markers keep the beam easy to read.
         ctx.strokeStyle = 'rgba(255,200,80,0.95)';
         ctx.lineWidth = 2.4;
         ctx.strokeRect(l.x - half + 2, 0, MECH.laser.width - 4, WORLD_HEIGHT);
       }
-      ctx.restore();
-    }
-  }
-
-  private drawWells(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    for (const w of engine.mechs.wells) {
-      const active = w.state === 'active';
-      const t = active ? w.t / Math.max(0.001, w.activeDur) : w.t / Math.max(0.001, w.warnDur);
-      ctx.save();
-      ctx.translate(w.x, w.y);
-      const R = MECH.well.radius;
-      // Pull radius ring (always visible so it reads in blackout).
-      ctx.strokeStyle = active ? 'rgba(178,107,255,0.75)' : 'rgba(178,107,255,0.45)';
-      ctx.lineWidth = 2.4;
-      ctx.setLineDash([10, 10]);
-      ctx.beginPath();
-      ctx.arc(0, 0, R, 0, TAU);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      const spin = active ? this.clock * 2.2 : this.clock * 0.6;
-      ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 3; i++) {
-        const rr = 34 + i * 30 + 6 * Math.sin(this.clock * 3 + i);
-        ctx.strokeStyle = `rgba(${i === 1 ? '120,200,255' : '178,107,255'},${active ? 0.8 : 0.35})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.arc(0, 0, rr, spin + i * 1.3, spin + i * 1.3 + 2.2);
-        ctx.stroke();
-      }
-      ctx.globalCompositeOperation = 'source-over';
-      // Countdown ring (warn) or draining ring (active) + inward arrow.
-      ctx.strokeStyle = active ? 'rgba(255,214,102,0.85)' : 'rgba(255,255,255,0.85)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      const frac = active ? 1 - t : 1 - t;
-      ctx.arc(0, 0, 19, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(frac, 0, 1));
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(-R - 26, 0);
-      ctx.lineTo(-R - 6, 0);
-      ctx.moveTo(R + 6, 0);
-      ctx.lineTo(R + 26, 0);
-      ctx.stroke();
-      this.chevronRight(ctx, -R - 22, 0, 8, 'rgba(178,107,255,0.95)');
-      ctx.save();
-      ctx.translate(R + 22, 0);
-      ctx.scale(-1, 1);
-      this.chevronRight(ctx, 0, 0, 8, 'rgba(178,107,255,0.95)');
-      ctx.restore();
       ctx.restore();
     }
   }
@@ -1358,19 +1313,6 @@ export class Renderer {
       }
       ctx.restore();
     }
-  }
-
-  private drawBlackoutHalo(ctx: CanvasRenderingContext2D, p: PlayerView): void {
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    const radius = 140;
-    const halo = this.radialHalo('blackout', 128, 12 / radius, [
-      [0, 0.42, '210,240,255'],
-      [0.45, 0.16, '140,210,255'],
-      [1, 0, '120,180,255'],
-    ]);
-    ctx.drawImage(halo, p.x - radius, p.y - radius, radius * 2, radius * 2);
-    ctx.restore();
   }
 
   private drawPickups(ctx: CanvasRenderingContext2D, engine: GameEngine): void {

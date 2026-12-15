@@ -7,8 +7,11 @@
 
 import { SHIELD } from './config';
 import { TAU } from './math';
+import { BOX_SKIN_DATA, type BoxShape, type BoxSkinData, type BoxTrail, type SkinTier } from './boxSkins';
 
-export type SkinStyle = 'standard' | 'magma' | 'prism' | 'panda' | 'star' | 'volt' | 'aurora' | 'nova';
+export type { BoxShape, BoxTrail, SkinTier } from './boxSkins';
+
+export type SkinStyle = 'standard' | 'magma' | 'prism' | 'panda' | 'star' | 'volt' | 'aurora' | 'nova' | 'box';
 
 export interface ShieldTint {
   /** Gradient stops for the hexagon ring. */
@@ -44,6 +47,13 @@ export interface SkinDef {
   trail: readonly string[];
   spark: string;
   shield: ShieldTint;
+  /** Loot-box metadata. Present only on BOX_SKINS. */
+  box?: {
+    tier: SkinTier;
+    shape: BoxShape;
+    trail: BoxTrail;
+    palette: readonly string[];
+  };
 }
 
 export const SKINS: readonly SkinDef[] = [
@@ -273,7 +283,84 @@ export const SKINS: readonly SkinDef[] = [
   },
 ];
 
-const SKIN_INDEX: Map<string, SkinDef> = new Map(SKINS.map((skin) => [skin.id, skin]));
+// ---------------------------------------------------------------------------
+// Loot-box catalogue
+// ---------------------------------------------------------------------------
+
+function hexToRgb(hex: string): { r: number; g: number; b: number } {
+  const raw = hex.replace('#', '');
+  const value = raw.length === 3 ? raw.split('').map((c) => c + c).join('') : raw;
+  const n = Number.parseInt(value, 16);
+  return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+function rgbTriplet(hex: string): string {
+  const { r, g, b } = hexToRgb(hex);
+  return `${r}, ${g}, ${b}`;
+}
+
+function rgba(hex: string, alpha: number): string {
+  return `rgba(${rgbTriplet(hex)},${alpha})`;
+}
+
+function mixHex(a: string, b: string, t: number): string {
+  const ca = hexToRgb(a);
+  const cb = hexToRgb(b);
+  const k = Math.max(0, Math.min(1, t));
+  const to = (x: number, y: number): string => Math.round(x + (y - x) * k).toString(16).padStart(2, '0');
+  return `#${to(ca.r, cb.r)}${to(ca.g, cb.g)}${to(ca.b, cb.b)}`;
+}
+
+/** One data row becomes one SkinDef. Every box skin shares this palette-band mapping. */
+function boxSkinDef(data: BoxSkinData): SkinDef {
+  const body = data.palette[0];
+  const mid = data.palette[1];
+  const accent = data.palette[2];
+  const outline = data.palette[3] ?? data.palette[2];
+  return {
+    id: data.id,
+    name: data.name,
+    price: 0,
+    unlockLevel: 1,
+    blurb: `${data.tier.toUpperCase()} ${data.shape} with a ${data.trail} trail.`,
+    style: 'box',
+    body: [mixHex(body, '#ffffff', 0.55), body, mid, accent, mixHex(outline, '#000000', 0.35)],
+    rim: rgba(outline, 0.9),
+    glow: rgbTriplet(mid),
+    glow2: rgbTriplet(accent),
+    arcMain: rgba(body, 0.85),
+    arcAlt: rgba(mid, 0.55),
+    trail: [rgbTriplet(mid), rgbTriplet(accent), rgbTriplet(body)],
+    spark: rgbTriplet(body),
+    shield: {
+      light: body,
+      mid,
+      deep: outline,
+      rgb: rgbTriplet(mid),
+      rgbLight: rgbTriplet(body),
+    },
+    box: {
+      tier: data.tier,
+      shape: data.shape,
+      trail: data.trail,
+      palette: data.palette,
+    },
+  };
+}
+
+/** 306 loot-box skins. They are never added to the shop grid. */
+export const BOX_SKINS: readonly SkinDef[] = BOX_SKIN_DATA.map(boxSkinDef);
+
+/** Shop skins first, then box skins. Used for ownership and lookup only. */
+export const ALL_SKINS: readonly SkinDef[] = [...SKINS, ...BOX_SKINS];
+
+/** Catalogue shape used by the pure loot roller. */
+export const BOX_LOOT_CATALOGUE: readonly { id: string; tier: SkinTier }[] = BOX_SKINS.map((skin) => ({
+  id: skin.id,
+  tier: skin.box?.tier ?? 'common',
+}));
+
+const SKIN_INDEX: Map<string, SkinDef> = new Map(ALL_SKINS.map((skin) => [skin.id, skin]));
 
 /** Panda shield ring: violet at r=31 with a #7B2CBF halo. */
 const PANDA_SHIELD: ShieldTint = {
@@ -341,6 +428,34 @@ function star4(ctx: CanvasRenderingContext2D, x: number, y: number, outer: numbe
 
 const PANDA_DARK = '#141B27';
 
+// Box skins share a small set of baked glow sprites. No shadowBlur in the frame loop.
+const BOX_GLOW_CACHE = new Map<string, HTMLCanvasElement>();
+
+function boxGlowSprite(rgb: string): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  const cached = BOX_GLOW_CACHE.get(rgb);
+  if (cached) return cached;
+  const size = 128;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const gradient = ctx.createRadialGradient(size / 2, size / 2, 2, size / 2, size / 2, size / 2);
+  gradient.addColorStop(0, `rgba(${rgb},0.55)`);
+  gradient.addColorStop(0.42, `rgba(${rgb},0.2)`);
+  gradient.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, size, size);
+  BOX_GLOW_CACHE.set(rgb, canvas);
+  return canvas;
+}
+
+/** Bake the shared box glow sprites once, after the DOM is ready. */
+export function warmBoxGlowSprites(): void {
+  for (const skin of BOX_SKINS) boxGlowSprite(skin.glow);
+}
+
 /**
  * Draw the orb centred on the current origin of `ctx`.
  * `radius` is the body radius in world units; `pulse` (0..1) is the pickup pop.
@@ -365,24 +480,40 @@ export function drawOrbArt(
   // --- Outer bloom -------------------------------------------------------
   ctx.globalCompositeOperation = 'lighter';
   const glowR = r * (3.5 + 0.35 * Math.sin(time * 5.2)) * (style === 'star' ? 1.12 : 1);
-  const glow = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, glowR);
-  if (style === 'prism') {
-    glow.addColorStop(0, hsl(hue, 95, 62, 0.5));
-    glow.addColorStop(0.4, hsl(hue + 40, 95, 62, 0.2));
-    glow.addColorStop(1, hsl(hue + 40, 95, 62, 0));
-  } else if (style === 'aurora') {
-    glow.addColorStop(0, hsl(auroraHue, 90, 66, 0.5));
-    glow.addColorStop(0.4, hsl(auroraHue + 70, 90, 66, 0.22));
-    glow.addColorStop(1, hsl(auroraHue + 110, 90, 66, 0));
+  if (style === 'box') {
+    const sprite = boxGlowSprite(skin.glow);
+    if (sprite) {
+      ctx.drawImage(sprite, -glowR, -glowR, glowR * 2, glowR * 2);
+    } else {
+      const fallback = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, glowR);
+      fallback.addColorStop(0, `rgba(${skin.glow},0.5)`);
+      fallback.addColorStop(0.4, `rgba(${skin.glow2},0.2)`);
+      fallback.addColorStop(1, `rgba(${skin.glow2},0)`);
+      ctx.fillStyle = fallback;
+      ctx.beginPath();
+      ctx.arc(0, 0, glowR, 0, TAU);
+      ctx.fill();
+    }
   } else {
-    glow.addColorStop(0, `rgba(${skin.glow},0.5)`);
-    glow.addColorStop(0.4, `rgba(${skin.glow2},0.2)`);
-    glow.addColorStop(1, `rgba(${skin.glow2},0)`);
+    const glow = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, glowR);
+    if (style === 'prism') {
+      glow.addColorStop(0, hsl(hue, 95, 62, 0.5));
+      glow.addColorStop(0.4, hsl(hue + 40, 95, 62, 0.2));
+      glow.addColorStop(1, hsl(hue + 40, 95, 62, 0));
+    } else if (style === 'aurora') {
+      glow.addColorStop(0, hsl(auroraHue, 90, 66, 0.5));
+      glow.addColorStop(0.4, hsl(auroraHue + 70, 90, 66, 0.22));
+      glow.addColorStop(1, hsl(auroraHue + 110, 90, 66, 0));
+    } else {
+      glow.addColorStop(0, `rgba(${skin.glow},0.5)`);
+      glow.addColorStop(0.4, `rgba(${skin.glow2},0.2)`);
+      glow.addColorStop(1, `rgba(${skin.glow2},0)`);
+    }
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(0, 0, glowR, 0, TAU);
+    ctx.fill();
   }
-  ctx.fillStyle = glow;
-  ctx.beginPath();
-  ctx.arc(0, 0, glowR, 0, TAU);
-  ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
 
   // --- Orbiting energy arcs ---------------------------------------------
@@ -408,6 +539,13 @@ export function drawOrbArt(
   // --- Panda has its own complete look ----------------------------------
   if (style === 'panda') {
     drawPanda(ctx, time, r, options);
+    ctx.restore();
+    return;
+  }
+
+  // --- Box skins: one shared draw function for all 306 -------------------
+  if (style === 'box') {
+    drawBoxSkin(ctx, skin, time, r, tilt, pulse, options);
     ctx.restore();
     return;
   }
@@ -707,6 +845,352 @@ function drawPanda(ctx: CanvasRenderingContext2D, time: number, radius: number, 
   ctx.beginPath();
   ctx.arc(0, 0, 17, 0, TAU);
   ctx.stroke();
+
+  ctx.restore();
+}
+
+// ---------------------------------------------------------------------------
+// Box skin art: shared path templates + palette bands
+// ---------------------------------------------------------------------------
+
+function polygonPath(ctx: CanvasRenderingContext2D, points: readonly (readonly [number, number])[]): void {
+  ctx.beginPath();
+  for (let i = 0; i < points.length; i++) {
+    const [x, y] = points[i];
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+function starPath(ctx: CanvasRenderingContext2D, outer: number, inner: number, points: number, rotation = 0): void {
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const rr = i % 2 === 0 ? outer : inner;
+    const a = rotation + (i * Math.PI) / points - Math.PI / 2;
+    const x = Math.cos(a) * rr;
+    const y = Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+}
+
+/** One path template per shape word. All 306 box skins use this switch. */
+function boxShapePath(ctx: CanvasRenderingContext2D, shape: BoxShape, r: number, time: number, calm: boolean): void {
+  const wobble = calm ? 0 : Math.sin(time * 2.1) * 0.035;
+  switch (shape) {
+    case 'circle':
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0, TAU);
+      break;
+    case 'diamond':
+      polygonPath(ctx, [
+        [0, -r * 1.04],
+        [r * 0.78, 0],
+        [0, r * 1.04],
+        [-r * 0.78, 0],
+      ]);
+      break;
+    case 'star':
+      starPath(ctx, r * 1.04, r * 0.46, 5, calm ? 0 : time * 0.12);
+      break;
+    case 'hex':
+      polygonPath(
+        ctx,
+        Array.from({ length: 6 }, (_, i) => {
+          const a = (i * TAU) / 6 - Math.PI / 2;
+          return [Math.cos(a) * r, Math.sin(a) * r] as const;
+        }),
+      );
+      break;
+    case 'ring':
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.78, 0, TAU);
+      break;
+    case 'square':
+      polygonPath(ctx, [
+        [-r * 0.8, -r * 0.8],
+        [r * 0.8, -r * 0.8],
+        [r * 0.8, r * 0.8],
+        [-r * 0.8, r * 0.8],
+      ]);
+      break;
+    case 'capsule':
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.52, -r * 0.9);
+      ctx.lineTo(r * 0.52, -r * 0.9);
+      ctx.arc(r * 0.52, 0, r * 0.9, -Math.PI / 2, Math.PI / 2);
+      ctx.lineTo(-r * 0.52, r * 0.9);
+      ctx.arc(-r * 0.52, 0, r * 0.9, Math.PI / 2, (Math.PI * 3) / 2);
+      ctx.closePath();
+      break;
+    case 'triangle':
+      polygonPath(ctx, [
+        [0, -r * 1.02],
+        [r * 0.92, r * 0.76],
+        [-r * 0.92, r * 0.76],
+      ]);
+      break;
+    case 'heart':
+      ctx.beginPath();
+      ctx.moveTo(0, r * 0.9);
+      ctx.bezierCurveTo(-r * 1.25, r * 0.05, -r * 0.72, -r * 0.95, 0, -r * 0.35);
+      ctx.bezierCurveTo(r * 0.72, -r * 0.95, r * 1.25, r * 0.05, 0, r * 0.9);
+      ctx.closePath();
+      break;
+    case 'moon':
+      ctx.beginPath();
+      ctx.arc(0, 0, r, 0.35, TAU - 0.35, false);
+      ctx.arc(r * 0.36, 0, r * 0.82, TAU - 0.5, 0.5, true);
+      ctx.closePath();
+      break;
+    case 'cloud':
+      ctx.beginPath();
+      ctx.arc(-r * 0.42, r * 0.08, r * 0.42, Math.PI * 0.5, Math.PI * 1.5);
+      ctx.arc(-r * 0.05, -r * 0.28, r * 0.5, Math.PI, TAU);
+      ctx.arc(r * 0.46, r * 0.02, r * 0.4, Math.PI * 1.5, Math.PI * 0.5);
+      ctx.closePath();
+      break;
+    case 'blob':
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * TAU;
+        const rr = r * (0.92 + wobble * Math.sin(i * 2.7 + time * 1.4));
+        const x = Math.cos(a) * rr;
+        const y = Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      break;
+    case 'leaf':
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.bezierCurveTo(r * 1.05, -r * 0.45, r * 0.78, r * 0.55, 0, r);
+      ctx.bezierCurveTo(-r * 0.78, r * 0.55, -r * 1.05, -r * 0.45, 0, -r);
+      ctx.closePath();
+      break;
+    case 'spiral':
+      ctx.beginPath();
+      for (let i = 0; i < 46; i++) {
+        const a = (i / 46) * TAU * 2.4;
+        const rr = (i / 46) * r * 0.92;
+        const x = Math.cos(a) * rr;
+        const y = Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      break;
+    case 'flower':
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * TAU;
+        ctx.ellipse(Math.cos(a) * r * 0.48, Math.sin(a) * r * 0.48, r * 0.42, r * 0.25, a, 0, TAU);
+      }
+      ctx.closePath();
+      break;
+    case 'gem':
+      polygonPath(ctx, [
+        [0, -r],
+        [r * 0.82, -r * 0.35],
+        [r * 0.58, r * 0.82],
+        [0, r],
+        [-r * 0.58, r * 0.82],
+        [-r * 0.82, -r * 0.35],
+      ]);
+      break;
+    case 'pixel':
+      polygonPath(ctx, [
+        [-r * 0.72, -r * 0.72],
+        [r * 0.24, -r * 0.72],
+        [r * 0.24, -r * 0.24],
+        [r * 0.72, -r * 0.24],
+        [r * 0.72, r * 0.72],
+        [-r * 0.24, r * 0.72],
+        [-r * 0.24, r * 0.24],
+        [-r * 0.72, r * 0.24],
+      ]);
+      break;
+    case 'skull':
+      ctx.beginPath();
+      ctx.arc(0, -r * 0.12, r * 0.82, Math.PI, TAU);
+      ctx.lineTo(r * 0.62, r * 0.48);
+      ctx.lineTo(r * 0.34, r * 0.48);
+      ctx.lineTo(r * 0.34, r * 0.82);
+      ctx.lineTo(-r * 0.34, r * 0.82);
+      ctx.lineTo(-r * 0.34, r * 0.48);
+      ctx.lineTo(-r * 0.62, r * 0.48);
+      ctx.closePath();
+      break;
+    case 'ellipse':
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r * 0.72, r, 0, 0, TAU);
+      break;
+    case 'egg':
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.bezierCurveTo(r * 0.9, -r * 0.55, r * 0.82, r * 0.82, 0, r);
+      ctx.bezierCurveTo(-r * 0.82, r * 0.82, -r * 0.9, -r * 0.55, 0, -r);
+      ctx.closePath();
+      break;
+    case 'creature':
+      ctx.beginPath();
+      ctx.arc(0, r * 0.08, r * 0.82, 0, TAU);
+      ctx.moveTo(-r * 0.58, -r * 0.48);
+      ctx.lineTo(-r * 0.34, -r * 0.96);
+      ctx.lineTo(-r * 0.08, -r * 0.5);
+      ctx.moveTo(r * 0.58, -r * 0.48);
+      ctx.lineTo(r * 0.34, -r * 0.96);
+      ctx.lineTo(r * 0.08, -r * 0.5);
+      break;
+  }
+}
+
+/** PIXA: original pixel spirit. Cyan body, lime pixels, deep violet outline. */
+function drawPixa(ctx: CanvasRenderingContext2D, skin: SkinDef, time: number, r: number, calm: boolean): void {
+  const palette = skin.box?.palette ?? skin.body;
+  const body = palette[2] ?? '#22d3ee';
+  const lime = palette[1] ?? '#a3e635';
+  const outline = palette[3] ?? '#1e1b4b';
+  const u = r / 8;
+  const bob = calm ? 0 : Math.sin(time * 2.4) * u * 0.45;
+  ctx.save();
+  ctx.translate(0, bob);
+  ctx.lineWidth = Math.max(1, u * 0.45);
+  ctx.strokeStyle = outline;
+  ctx.fillStyle = body;
+  const blocks: readonly (readonly [number, number, number, number])[] = [
+    [-5, -6, 10, 7],
+    [-6, -4, 12, 5],
+    [-4, 1, 8, 5],
+    [-6, 1, 2, 3],
+    [4, 1, 2, 3],
+    [-3, 6, 2, 2],
+    [1, 6, 2, 2],
+  ];
+  for (const [x, y, w, h] of blocks) {
+    ctx.fillRect(x * u, y * u, w * u, h * u);
+    ctx.strokeRect(x * u, y * u, w * u, h * u);
+  }
+  // Lime cheek pixels and a small lime antenna.
+  ctx.fillStyle = lime;
+  ctx.fillRect(-5 * u, 2 * u, 2 * u, 2 * u);
+  ctx.fillRect(3 * u, 2 * u, 2 * u, 2 * u);
+  ctx.fillRect(-1 * u, -8 * u, 2 * u, 2 * u);
+  // Eyes: white blocks with dark pupils.
+  ctx.fillStyle = '#f8fafc';
+  ctx.fillRect(-3 * u, -3 * u, 2 * u, 2 * u);
+  ctx.fillRect(1 * u, -3 * u, 2 * u, 2 * u);
+  ctx.fillStyle = outline;
+  ctx.fillRect(-2.5 * u, -2.5 * u, u, u);
+  ctx.fillRect(1.5 * u, -2.5 * u, u, u);
+  ctx.restore();
+}
+
+function drawBoxSkin(
+  ctx: CanvasRenderingContext2D,
+  skin: SkinDef,
+  time: number,
+  r: number,
+  tilt: number,
+  pulse: number,
+  options: OrbArtOptions,
+): void {
+  const box = skin.box;
+  if (!box) return;
+  const calm = options.reducedMotion === true;
+  const palette = box.palette;
+  const body = palette[0] ?? skin.body[1];
+  const mid = palette[1] ?? skin.body[2];
+  const accent = palette[2] ?? skin.body[3];
+  const outline = palette[3] ?? accent;
+
+  ctx.save();
+  ctx.scale(1 + 0.06 * pulse, 1 + 0.06 * pulse);
+
+  if (skin.id === 'box-pixa') {
+    drawPixa(ctx, skin, time, r, calm);
+    ctx.restore();
+    return;
+  }
+
+  const fill = ctx.createLinearGradient(-r, -r, r, r);
+  fill.addColorStop(0, mixHex(body, '#ffffff', 0.35));
+  fill.addColorStop(0.45, body);
+  fill.addColorStop(0.78, mid);
+  fill.addColorStop(1, accent);
+
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.fillStyle = fill;
+  ctx.strokeStyle = rgba(outline, 0.92);
+  ctx.lineWidth = Math.max(1.4, r * 0.1);
+
+  if (box.shape === 'ring') {
+    ctx.lineWidth = Math.max(3, r * 0.26);
+    ctx.strokeStyle = fill;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.78, 0, TAU);
+    ctx.stroke();
+    ctx.lineWidth = Math.max(1.2, r * 0.06);
+    ctx.strokeStyle = rgba(outline, 0.9);
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 0.92, 0, TAU);
+    ctx.stroke();
+  } else if (box.shape === 'spiral') {
+    boxShapePath(ctx, box.shape, r, time, calm);
+    ctx.lineWidth = Math.max(2.4, r * 0.16);
+    ctx.strokeStyle = fill;
+    ctx.stroke();
+    ctx.lineWidth = Math.max(1, r * 0.05);
+    ctx.strokeStyle = rgba(outline, 0.8);
+    ctx.stroke();
+  } else {
+    boxShapePath(ctx, box.shape, r, time, calm);
+    ctx.fill();
+    ctx.stroke();
+    // Gem facets and flower centre add depth without a second draw function.
+    if (box.shape === 'gem') {
+      ctx.globalAlpha = 0.5;
+      ctx.strokeStyle = mixHex(body, '#ffffff', 0.65);
+      ctx.lineWidth = Math.max(1, r * 0.04);
+      ctx.beginPath();
+      ctx.moveTo(0, -r);
+      ctx.lineTo(0, r);
+      ctx.moveTo(-r * 0.82, -r * 0.35);
+      ctx.lineTo(r * 0.82, -r * 0.35);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    } else if (box.shape === 'flower') {
+      ctx.fillStyle = mixHex(accent, '#ffffff', 0.2);
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.28, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  // Soft specular highlight, biased by tilt.
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = 'rgba(255,255,255,0.75)';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.28 + tilt * r * 0.08, -r * 0.34, r * 0.3, r * 0.15, -0.55, 0, TAU);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+
+  // Red and mythic tiers get capped orbiting particles. Reduce Motion freezes them.
+  if (box.tier === 'red' || box.tier === 'mythic') {
+    const count = 4;
+    for (let i = 0; i < count; i++) {
+      const a = (calm ? 0 : time * 1.7) + (i * TAU) / count;
+      const dist = r * 1.55;
+      ctx.fillStyle = i % 2 === 0 ? `rgb(${skin.glow})` : `rgb(${skin.glow2})`;
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * dist, Math.sin(a) * dist, Math.max(1.6, r * 0.09), 0, TAU);
+      ctx.fill();
+    }
+  }
 
   ctx.restore();
 }

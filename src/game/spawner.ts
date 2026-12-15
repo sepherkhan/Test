@@ -107,10 +107,9 @@ export const DEEP_MECHANIC_TIMES: ReadonlyArray<{ at: number; code: string }> = 
   { at: 290, code: 'LS' },
   { at: 340, code: 'SP' },
   { at: 390, code: 'HM' },
-  { at: 440, code: 'GW' },
-  { at: 490, code: 'FN' },
-  { at: 540, code: 'MF' },
-  { at: 590, code: 'SZ' },
+  { at: 440, code: 'FN' },
+  { at: 490, code: 'MF' },
+  { at: 540, code: 'SZ' },
 ];
 
 /** True when a deep mechanic is unlocked at this run time. */

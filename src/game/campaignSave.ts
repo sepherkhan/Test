@@ -12,6 +12,7 @@
 import { ACHIEVEMENT_IDS, getAchievement, isAchievementId, type AchievementId } from './achievements';
 import { STORAGE_KEYS } from './config';
 import { LEVEL_REWARDS, MAX_LEVEL, CAMPAIGN_SCORING, themeRewardKey, skinRewardKey } from './levels';
+import type { StorageIssue } from './save';
 
 export const CAMPAIGN_VERSION = 1;
 export const CAMPAIGN_DAILY_KEEP = 14;
@@ -83,6 +84,34 @@ export interface FailOutcome {
 function safeGet(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** Read one key and say whether storage could be read at all (blocked storage throws). */
+function readRaw(key: string): { ok: boolean; value: string | null } {
+  try {
+    return { ok: true, value: window.localStorage.getItem(key) };
+  } catch {
+    return { ok: false, value: null };
+  }
+}
+
+/** True when a parsed value has the shape of a campaign object. */
+function looksLikeCampaign(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const r = value as Record<string, unknown>;
+  return 'levels' in r || 'unlockedCosmetics' in r || 'achievements' in r || 'daily' in r;
+}
+
+/** Parse stored campaign JSON. Returns null when it is absent, unreadable or not a campaign object. */
+function parseCampaignRaw(raw: string | null): CampaignState | null {
+  if (raw === null || raw === '') return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!looksLikeCampaign(parsed)) return null;
+    return sanitizeCampaign(parsed);
   } catch {
     return null;
   }
@@ -273,34 +302,131 @@ export class CampaignStore {
   private state: CampaignState = emptyCampaign();
   private readonly tabClaim = Math.random().toString(36).slice(2, 10) || 'tab';
   private claimSeq = 0;
+  /** True when the stored campaign could not be read and no usable backup exists. */
+  private loadFailed = false;
+  private recoveredFromBackup = false;
+  private blocked = false;
 
   constructor() {
+    const mainRead = readRaw(STORAGE_KEYS.campaign);
+    const backupRead = readRaw(STORAGE_KEYS.campaignBackup);
+    if (!mainRead.ok || !backupRead.ok) {
+      // Storage threw on read (blocked, private tab): keep the in-memory campaign and never
+      // write empty progress over a save that may still be in storage.
+      this.loadFailed = true;
+      this.blocked = true;
+      this.state = this.readStored();
+      return;
+    }
+    const mainRaw = mainRead.value;
+    const backupRaw = backupRead.value;
+    const main = parseCampaignRaw(mainRaw);
+    const backup = parseCampaignRaw(backupRaw);
+    const mainPresent = mainRaw !== null && mainRaw !== '';
+    const backupPresent = backupRaw !== null && backupRaw !== '';
+    const mainBroken = mainPresent && main === null;
+    const backupBroken = backupPresent && backup === null;
+
+    // Keep the raw text of an unreadable campaign save before anything else.
+    const mainRawKept = mainBroken ? this.preserveRaw(mainRaw as string) : true;
+    if (backupBroken && !mainBroken) this.preserveRaw(backupRaw as string);
+
+    if (mainBroken) {
+      if (backup && mainRawKept) {
+        this.state = this.readStored();
+        this.recoveredFromBackup = true;
+        this.persist(this.state);
+      } else {
+        this.state = this.readStored();
+        this.loadFailed = true;
+        if (backup) this.recoveredFromBackup = true;
+      }
+      return;
+    }
+
+    if (main === null) {
+      if (backup) {
+        this.state = this.readStored();
+        this.recoveredFromBackup = true;
+        this.persist(this.state);
+        return;
+      }
+      if (backupBroken) {
+        this.state = this.readStored();
+        this.loadFailed = true;
+        return;
+      }
+      // Fresh device: write the empty campaign and its backup once.
+      this.state = this.readStored();
+      this.persist(this.state);
+      return;
+    }
+
+    // Main campaign is readable: seed or repair the backup slot.
     this.state = this.readStored();
-    // Write the key once so a fresh save is present (and self-healing).
-    if (safeGet(STORAGE_KEYS.campaign) === null) this.persist(this.state);
+    if (backup === null) this.persist(this.state);
   }
 
   get current(): CampaignState {
     return this.state;
   }
 
+  /** What happened to storage on load or on the last write. Never throws. */
+  get storageIssue(): StorageIssue {
+    if (this.blocked) return 'blocked';
+    if (this.loadFailed) return 'unreadable';
+    if (this.recoveredFromBackup) return 'recovered';
+    return 'none';
+  }
+
+  /** True when the load fell back to the backup slot. */
+  get recovered(): boolean {
+    return this.recoveredFromBackup;
+  }
+
   readStored(): CampaignState {
-    const raw = safeGet(STORAGE_KEYS.campaign);
-    if (!raw) return emptyCampaign();
+    // The backup is only used when the main slot is unreadable or missing (it is never merged
+    // over a good main, so a stale backup can never override another tab's claim).
+    const main = parseCampaignRaw(safeGet(STORAGE_KEYS.campaign));
+    if (main) return main;
+    const backup = parseCampaignRaw(safeGet(STORAGE_KEYS.campaignBackup));
+    if (backup) return backup;
+    return emptyCampaign();
+  }
+
+  private preserveRaw(raw: string): boolean {
     try {
-      return sanitizeCampaign(JSON.parse(raw));
+      window.localStorage.setItem(STORAGE_KEYS.campaignUnreadable, raw);
+      return true;
     } catch {
-      return emptyCampaign();
+      return false;
     }
   }
 
   private persist(state: CampaignState): CampaignState {
     this.state = state;
+    // A load failure must never be replaced by empty progress (or any new in-memory state).
+    if (this.loadFailed) return state;
+    const json = JSON.stringify(state);
+    let mainOk = false;
+    let backupOk = false;
     try {
-      window.localStorage.setItem(STORAGE_KEYS.campaign, JSON.stringify(state));
+      window.localStorage.setItem(STORAGE_KEYS.campaign, json);
+      mainOk = true;
     } catch {
       /* Storage full or blocked: the campaign keeps running in memory. */
     }
+    if (mainOk) {
+      // Refresh the backup only after the main write succeeded, so the backup is always a
+      // valid last-good copy and never newer than the main slot.
+      try {
+        window.localStorage.setItem(STORAGE_KEYS.campaignBackup, json);
+        backupOk = true;
+      } catch {
+        /* The previous backup is still usable. */
+      }
+    }
+    this.blocked = !mainOk || !backupOk;
     return state;
   }
 
@@ -510,8 +636,11 @@ export class CampaignStore {
   /** Debug/helper: wipe the campaign save in memory and storage (levels, stars, rewards, achievements, daily). */
   reset(): CampaignState {
     const fresh = emptyCampaign();
+    this.loadFailed = false;
+    this.blocked = false;
+    this.recoveredFromBackup = false;
     try {
-      window.localStorage.removeItem(STORAGE_KEYS.campaign);
+      window.localStorage.removeItem(STORAGE_KEYS.campaignUnreadable);
     } catch {
       /* Ignore blocked storage. */
     }

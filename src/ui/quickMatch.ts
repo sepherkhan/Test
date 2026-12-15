@@ -1,0 +1,358 @@
+/**
+ * QUICK MATCH DOM overlay: searching, ready, race HUD, waiting, result and
+ * rematch screens. Short strings, big touch targets, Reduce Motion friendly.
+ */
+
+import type { QuickMatchJson } from '../net/quickClient';
+import { quickBarFraction, quickBarScale, type QuickOutcome, type QuickView } from './quickState';
+
+export interface QuickMatchUIHandlers {
+  onCancel: () => void;
+  onBot: () => void;
+  onRetry: () => void;
+  onBack: () => void;
+  onReady: () => void;
+  onLeaveWait: () => void;
+  onRematch: () => void;
+  onResultMenu: () => void;
+  onRematchMenu: () => void;
+}
+
+function byId<T extends HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`NEON DODGE: missing element #${id}`);
+  return el as T;
+}
+
+export function formatQuickScore(value: number): string {
+  const n = Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0;
+  return n.toLocaleString('en-US');
+}
+
+export function formatQuickTime(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const m = Math.floor(total / 60);
+  const s = total % 60;
+  return `${m}:${s.toString().padStart(2, '0')}`;
+}
+
+export interface QuickHudInfo {
+  tag: string;
+  youScore: number;
+  rivalScore: number;
+  timeLeftMs: number;
+}
+
+export interface QuickResultView {
+  outcome: QuickOutcome | null;
+  youName: string;
+  rivalName: string;
+  youScore: number;
+  rivalScore: number;
+  rematchClosed: boolean;
+  rematchWaiting: boolean;
+  bot: boolean;
+}
+
+export class QuickMatchUI {
+  private readonly abort = new AbortController();
+  private readonly handlers: QuickMatchUIHandlers;
+
+  private readonly screen: HTMLElement;
+  private readonly hudTag: HTMLElement;
+  private readonly hudYou: HTMLElement;
+  private readonly hudTimer: HTMLElement;
+  private readonly hudRival: HTMLElement;
+  private readonly barYou: HTMLElement;
+  private readonly barRival: HTMLElement;
+  private readonly playfield: HTMLElement;
+  private readonly countdown: HTMLElement;
+
+  private readonly panelSearch: HTMLElement;
+  private readonly panelOffline: HTMLElement;
+  private readonly panelReady: HTMLElement;
+  private readonly panelWaiting: HTMLElement;
+  private readonly panelResult: HTMLElement;
+
+  private readonly searchElapsed: HTMLElement;
+  private readonly searchAgain: HTMLElement;
+  private readonly readyYou: HTMLElement;
+  private readonly readyRival: HTMLElement;
+  private readonly readyStatus: HTMLElement;
+  private readonly waitScore: HTMLElement;
+  private readonly resultTitle: HTMLElement;
+  private readonly resultLine: HTMLElement;
+  private readonly resultNote: HTMLElement;
+
+  private readonly actionsSearch: HTMLElement;
+  private readonly actionsOffline: HTMLElement;
+  private readonly actionsReady: HTMLElement;
+  private readonly actionsWait: HTMLElement;
+  private readonly actionsResult: HTMLElement;
+  private readonly actionsRematchWait: HTMLElement;
+  private readonly btnReady: HTMLButtonElement;
+  private readonly btnRematch: HTMLButtonElement;
+
+  private view: QuickView = 'menu';
+  private countdownLabel: string | null = null;
+
+  constructor(handlers: QuickMatchUIHandlers) {
+    this.handlers = handlers;
+    this.screen = byId('screen-quick');
+    this.hudTag = byId('quick-hud-tag');
+    this.hudYou = byId('quick-hud-you');
+    this.hudTimer = byId('quick-hud-timer');
+    this.hudRival = byId('quick-hud-rival');
+    this.barYou = byId('quick-bar-you');
+    this.barRival = byId('quick-bar-rival');
+    this.playfield = byId('quick-playfield');
+    this.countdown = byId('quick-countdown');
+
+    this.panelSearch = byId('quick-panel-search');
+    this.panelOffline = byId('quick-panel-offline');
+    this.panelReady = byId('quick-panel-ready');
+    this.panelWaiting = byId('quick-panel-waiting');
+    this.panelResult = byId('quick-panel-result');
+
+    this.searchElapsed = byId('quick-search-elapsed');
+    this.searchAgain = byId('quick-search-again');
+    this.readyYou = byId('quick-ready-you');
+    this.readyRival = byId('quick-ready-rival');
+    this.readyStatus = byId('quick-ready-status');
+    this.waitScore = byId('quick-wait-score');
+    this.resultTitle = byId('quick-result-title');
+    this.resultLine = byId('quick-result-line');
+    this.resultNote = byId('quick-result-note');
+
+    this.actionsSearch = byId('quick-actions-search');
+    this.actionsOffline = byId('quick-actions-offline');
+    this.actionsReady = byId('quick-actions-ready');
+    this.actionsWait = byId('quick-actions-wait');
+    this.actionsResult = byId('quick-actions-result');
+    this.actionsRematchWait = byId('quick-actions-rematch');
+    this.btnReady = byId<HTMLButtonElement>('btn-quick-ready');
+    this.btnRematch = byId<HTMLButtonElement>('btn-quick-rematch');
+
+    this.bind();
+  }
+
+  private bind(): void {
+    const { signal } = this.abort;
+    const wire = (id: string, fn: () => void) => {
+      const btn = byId<HTMLButtonElement>(id);
+      btn.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          btn.blur();
+          fn();
+        },
+        { signal },
+      );
+    };
+    wire('btn-quick-cancel', () => this.handlers.onCancel());
+    wire('btn-quick-bot', () => this.handlers.onBot());
+    wire('btn-quick-retry', () => this.handlers.onRetry());
+    wire('btn-quick-back', () => this.handlers.onBack());
+    wire('btn-quick-ready', () => this.handlers.onReady());
+    wire('btn-quick-wait-menu', () => this.handlers.onLeaveWait());
+    wire('btn-quick-rematch', () => this.handlers.onRematch());
+    wire('btn-quick-menu', () => this.handlers.onResultMenu());
+    wire('btn-quick-menu-wait', () => this.handlers.onRematchMenu());
+  }
+
+  destroy(): void {
+    this.abort.abort();
+  }
+
+  sharesScreen(el: HTMLElement): boolean {
+    return this.screen === el;
+  }
+
+  fieldRect(): { x: number; y: number; w: number; h: number } {
+    const r = this.playfield.getBoundingClientRect();
+    return { x: r.left, y: r.top, w: r.width, h: r.height };
+  }
+
+  private hidePanels(): void {
+    this.panelSearch.hidden = true;
+    this.panelOffline.hidden = true;
+    this.panelReady.hidden = true;
+    this.panelWaiting.hidden = true;
+    this.panelResult.hidden = true;
+  }
+
+  private hideActions(): void {
+    this.actionsSearch.hidden = true;
+    this.actionsOffline.hidden = true;
+    this.actionsReady.hidden = true;
+    this.actionsWait.hidden = true;
+    this.actionsResult.hidden = true;
+    this.actionsRematchWait.hidden = true;
+  }
+
+  private setView(view: QuickView): void {
+    this.view = view;
+    this.screen.classList.toggle('is-race', view === 'racing' || view === 'waiting_rival' || view === 'bot_race');
+  }
+
+  setCountdown(text: string | null): void {
+    if (text === null) {
+      if (this.countdownLabel !== null) {
+        this.countdownLabel = null;
+        this.countdown.textContent = '';
+        this.countdown.classList.remove('is-on', 'pop');
+      }
+      return;
+    }
+    if (text === this.countdownLabel) return;
+    this.countdownLabel = text;
+    this.countdown.textContent = text;
+    this.countdown.classList.add('is-on');
+    this.countdown.classList.remove('pop');
+    void this.countdown.offsetWidth;
+    this.countdown.classList.add('pop');
+  }
+
+  showSearching(opts: { elapsedMs: number; timedOut: boolean; lookingAgain: boolean }): void {
+    this.setView('searching');
+    this.setCountdown(null);
+    this.hidePanels();
+    this.hideActions();
+    if (opts.timedOut) {
+      this.panelOffline.hidden = false;
+      this.actionsOffline.hidden = false;
+    } else {
+      this.panelSearch.hidden = false;
+      this.actionsSearch.hidden = false;
+      this.searchAgain.hidden = !opts.lookingAgain;
+      this.searchElapsed.textContent = formatQuickTime(opts.elapsedMs);
+    }
+  }
+
+  updateSearchElapsed(elapsedMs: number): void {
+    if (this.view !== 'searching' || this.panelSearch.hidden) return;
+    const text = formatQuickTime(elapsedMs);
+    if (this.searchElapsed.textContent !== text) this.searchElapsed.textContent = text;
+  }
+
+  showReady(match: QuickMatchJson, youReady: boolean): void {
+    this.setView('ready');
+    this.hidePanels();
+    this.hideActions();
+    this.panelReady.hidden = false;
+    this.actionsReady.hidden = false;
+    const youName = match.you.name || 'YOU';
+    const rivalName = match.opponent.name || 'RIVAL';
+    this.readyYou.textContent = youName;
+    this.readyRival.textContent = rivalName;
+    const status = youReady ? 'WAITING FOR RIVAL' : 'GET READY';
+    this.readyStatus.textContent = status;
+    this.btnReady.textContent = status;
+    this.btnReady.disabled = youReady;
+    this.btnReady.setAttribute('aria-disabled', youReady ? 'true' : 'false');
+  }
+
+  showRacing(): void {
+    this.setView('racing');
+    this.hidePanels();
+    this.hideActions();
+    this.btnReady.disabled = false;
+  }
+
+  showWaiting(score: number): void {
+    this.setView('waiting_rival');
+    this.setCountdown(null);
+    this.hidePanels();
+    this.hideActions();
+    this.panelWaiting.hidden = false;
+    this.actionsWait.hidden = false;
+    this.waitScore.textContent = `YOU ${formatQuickScore(score)}`;
+  }
+
+  showResult(info: QuickResultView): void {
+    this.setView(info.rematchWaiting ? 'rematch_wait' : 'result');
+    this.setCountdown(null);
+    this.hidePanels();
+    this.hideActions();
+    this.panelResult.hidden = false;
+    let title = 'DRAW';
+    if (info.outcome === 'win') title = 'WIN';
+    else if (info.outcome === 'lose') title = 'LOSE';
+    this.resultTitle.textContent = title;
+    this.resultLine.textContent = `YOU ${formatQuickScore(info.youScore)} · ${info.rivalName || 'RIVAL'} ${formatQuickScore(info.rivalScore)}`;
+    let note = '';
+    if (info.rematchClosed) note = 'RIVAL LEFT';
+    else if (info.rematchWaiting) note = 'WAITING FOR RIVAL';
+    this.resultNote.textContent = note;
+    this.resultNote.hidden = note === '';
+    this.resultNote.classList.toggle('is-closed', info.rematchClosed);
+
+    if (info.rematchWaiting && !info.rematchClosed) {
+      this.actionsRematchWait.hidden = false;
+    } else {
+      this.actionsResult.hidden = false;
+      this.btnRematch.disabled = info.rematchClosed;
+      this.btnRematch.hidden = false;
+      this.btnRematch.textContent = info.bot ? 'REMATCH' : 'REMATCH';
+      this.btnRematch.setAttribute('aria-disabled', info.rematchClosed ? 'true' : 'false');
+    }
+  }
+
+  updateHud(info: QuickHudInfo): void {
+    const tag = info.tag;
+    if (this.hudTag.textContent !== tag) this.hudTag.textContent = tag;
+    const youText = `YOU ${formatQuickScore(info.youScore)}`;
+    if (this.hudYou.textContent !== youText) this.hudYou.textContent = youText;
+    const rivalText = `RIVAL ${formatQuickScore(info.rivalScore)}`;
+    if (this.hudRival.textContent !== rivalText) this.hudRival.textContent = rivalText;
+    const timeText = formatQuickTime(info.timeLeftMs);
+    if (this.hudTimer.textContent !== timeText) this.hudTimer.textContent = timeText;
+    const scale = quickBarScale(info.youScore, info.rivalScore);
+    this.barYou.style.transform = `scaleX(${quickBarFraction(info.youScore, scale).toFixed(3)})`;
+    this.barRival.style.transform = `scaleX(${quickBarFraction(info.rivalScore, scale).toFixed(3)})`;
+  }
+
+  debugInfo(): Record<string, unknown> {
+    const vis = (el: HTMLElement) => !el.hidden;
+    return {
+      view: this.view,
+      hudTag: this.hudTag.textContent ?? '',
+      you: this.hudYou.textContent ?? '',
+      rival: this.hudRival.textContent ?? '',
+      timer: this.hudTimer.textContent ?? '',
+      barYou: this.barYou.style.transform,
+      barRival: this.barRival.style.transform,
+      countdown: this.countdownLabel,
+      searchElapsed: this.searchElapsed.textContent ?? '',
+      lookingAgain: vis(this.searchAgain),
+      readyYou: this.readyYou.textContent ?? '',
+      readyRival: this.readyRival.textContent ?? '',
+      readyStatus: this.readyStatus.textContent ?? '',
+      readyDisabled: this.btnReady.disabled,
+      waitScore: this.waitScore.textContent ?? '',
+      resultTitle: this.resultTitle.textContent ?? '',
+      resultLine: this.resultLine.textContent ?? '',
+      resultNote: this.resultNote.textContent ?? '',
+      noteVisible: vis(this.resultNote),
+      panels: {
+        search: vis(this.panelSearch),
+        offline: vis(this.panelOffline),
+        ready: vis(this.panelReady),
+        waiting: vis(this.panelWaiting),
+        result: vis(this.panelResult),
+      },
+      actions: {
+        search: vis(this.actionsSearch),
+        offline: vis(this.actionsOffline),
+        ready: vis(this.actionsReady),
+        wait: vis(this.actionsWait),
+        result: vis(this.actionsResult),
+        rematchWait: vis(this.actionsRematchWait),
+      },
+      rematchDisabled: this.btnRematch.disabled,
+      raceMode: this.screen.classList.contains('is-race'),
+      screenVisible: this.screen.classList.contains('show'),
+    };
+  }
+}

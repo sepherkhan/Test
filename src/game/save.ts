@@ -20,7 +20,8 @@
  */
 
 import { SHOP, STORAGE_KEYS } from './config';
-import { isSkinId, isStarterSkin, SKINS } from './skins';
+import { ALL_SKINS, BOX_LOOT_CATALOGUE, isSkinId, isStarterSkin, SKINS } from './skins';
+import { resolveLootOpen, type LootOpenResult } from './loot';
 import { getTheme, isThemeId } from './themes';
 import type { SparksBreakdown } from './types';
 
@@ -97,8 +98,10 @@ const LEGACY_KEYS: readonly string[] = [
 
 const WATCH_KEYS = new Set<string>([
   STORAGE_KEYS.save,
+  STORAGE_KEYS.saveBackup,
   STORAGE_KEYS.best,
   STORAGE_KEYS.campaign,
+  STORAGE_KEYS.campaignBackup,
   ...LEGACY_KEYS,
 ]);
 
@@ -121,6 +124,35 @@ export function isDateKey(value: unknown): value is string {
 function safeGet(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+/** Read one key and say whether storage could be read at all (blocked storage throws). */
+function readRaw(key: string): { ok: boolean; value: string | null } {
+  try {
+    return { ok: true, value: window.localStorage.getItem(key) };
+  } catch {
+    return { ok: false, value: null };
+  }
+}
+
+/** True when a parsed value has the shape of a save object (not an empty or foreign object). */
+function looksLikeSave(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const r = value as Record<string, unknown>;
+  const numish = (v: unknown) => typeof v === 'number' || typeof v === 'string';
+  return numish(r.best) || numish(r.sparks) || Array.isArray(r.owned);
+}
+
+/** Parse stored save JSON. Returns null when it is absent, unreadable or not a save object. */
+function parseSaveRaw(raw: string | null): SaveState | null {
+  if (raw === null || raw === '') return null;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!looksLikeSave(parsed)) return null;
+    return sanitizeSave(parsed);
   } catch {
     return null;
   }
@@ -346,23 +378,99 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
   return a.daily.every((v, i) => v === b.daily[i]);
 }
 
+export type StorageIssue = 'none' | 'recovered' | 'unreadable' | 'blocked';
+
 export class SaveStore {
   private state: SaveState = defaultSave();
+  /** True when the stored save could not be read and no usable backup exists: nothing is written. */
+  private loadFailed = false;
+  private recoveredFromBackup = false;
+  private blocked = false;
 
   constructor() {
     const hadLegacy = LEGACY_KEYS.some((key) => safeGet(key) !== null);
-    const stored = this.readStored();
-    this.state = stored;
-    // Migrate old individual keys (and the old best key) into the new object once.
-    if (hadLegacy || safeGet(STORAGE_KEYS.save) === null) this.persist(stored);
-    else this.persistBestMirror(stored.best);
+    const mainRead = readRaw(STORAGE_KEYS.save);
+    const backupRead = readRaw(STORAGE_KEYS.saveBackup);
+    if (!mainRead.ok || !backupRead.ok) {
+      // Storage threw on read (blocked, private tab): keep the in-memory save and never
+      // write defaults over a save that may still be in storage.
+      this.loadFailed = true;
+      this.blocked = true;
+      this.state = this.readStored();
+      return;
+    }
+    const mainRaw = mainRead.value;
+    const backupRaw = backupRead.value;
+    const main = parseSaveRaw(mainRaw);
+    const backup = parseSaveRaw(backupRaw);
+    const mainPresent = mainRaw !== null && mainRaw !== '';
+    const backupPresent = backupRaw !== null && backupRaw !== '';
+    const mainBroken = mainPresent && main === null;
+    const backupBroken = backupPresent && backup === null;
+
+    // Keep the raw text of an unreadable save under its own key before anything else.
+    const mainRawKept = mainBroken ? this.preserveRaw(mainRaw as string) : true;
+    if (backupBroken && !mainBroken) this.preserveRaw(backupRaw as string);
+
+    if (mainBroken) {
+      if (backup && mainRawKept) {
+        // Fall back to the backup and repair the main slot from it.
+        this.state = this.readStored();
+        this.recoveredFromBackup = true;
+        this.persist(this.state);
+      } else {
+        // Never write defaults over an unreadable save: keep the raw text and play in memory.
+        this.state = this.readStored();
+        this.loadFailed = true;
+        if (backup) this.recoveredFromBackup = true;
+      }
+      return;
+    }
+
+    if (main === null) {
+      if (backup) {
+        // Main slot missing but the backup is good: restore it.
+        this.state = this.readStored();
+        this.recoveredFromBackup = true;
+        this.persist(this.state);
+        return;
+      }
+      if (backupBroken) {
+        // Only an unreadable backup exists: keep its raw text and do not write defaults.
+        this.state = this.readStored();
+        this.loadFailed = true;
+        return;
+      }
+      // Fresh device (or first load after legacy keys): write the first save.
+      this.state = this.readStored();
+      this.persist(this.state);
+      return;
+    }
+
+    // Main save is readable. Migrate legacy keys, seed or repair the backup slot.
+    this.state = this.readStored();
+    if (hadLegacy || backup === null) this.persist(this.state);
+    else this.persistBestMirror(this.state.best);
   }
 
   get current(): SaveState {
     return this.state;
   }
 
-  /** Read the save from storage, merged with the legacy keys and the best mirror. Never throws. */
+  /** What happened to storage on load or on the last write. Never throws. */
+  get storageIssue(): StorageIssue {
+    if (this.blocked) return 'blocked';
+    if (this.loadFailed) return 'unreadable';
+    if (this.recoveredFromBackup) return 'recovered';
+    return 'none';
+  }
+
+  /** True when the load fell back to the backup slot. */
+  get recovered(): boolean {
+    return this.recoveredFromBackup;
+  }
+
+  /** Read the save from storage, merged with the backup, legacy keys and the best mirror. Never throws. */
   readStored(): SaveState {
     let out = defaultSave();
 
@@ -411,15 +519,15 @@ export class SaveStore {
     }
     if (anyLegacy) out = mergeSaves(out, legacy);
 
-    // Current versioned save object. It goes first so it wins timestamp ties against the
-    // defaults and the legacy layer (a hand-written save without timestamps is still read).
-    const rawSave = safeGet(STORAGE_KEYS.save);
-    if (rawSave) {
-      try {
-        out = mergeSaves(sanitizeSave(JSON.parse(rawSave)), out);
-      } catch {
-        /* Corrupt save: keep the defaults and legacy layers. */
-      }
+    // Current versioned save object first so it wins timestamp ties against the defaults and
+    // the legacy layer (a hand-written save without timestamps is still read). The backup is
+    // only used when the main slot is unreadable or missing (it is never merged over a good main).
+    const main = parseSaveRaw(safeGet(STORAGE_KEYS.save));
+    if (main) {
+      out = mergeSaves(main, out);
+    } else {
+      const backup = parseSaveRaw(safeGet(STORAGE_KEYS.saveBackup));
+      if (backup) out = mergeSaves(backup, out);
     }
 
     // New best key (neonDodge.best) is a plain mirror of the best score.
@@ -429,29 +537,63 @@ export class SaveStore {
     return out;
   }
 
-  private persistBestMirror(best: number): void {
+  private preserveRaw(raw: string): boolean {
     try {
-      window.localStorage.setItem(STORAGE_KEYS.best, String(best));
+      window.localStorage.setItem(STORAGE_KEYS.saveUnreadable, raw);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  private clearUnreadable(): void {
+    try {
+      window.localStorage.removeItem(STORAGE_KEYS.saveUnreadable);
     } catch {
       /* Ignore. */
     }
   }
 
+  private persistBestMirror(best: number): void {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.best, String(best));
+    } catch {
+      this.blocked = true;
+    }
+  }
+
   private persist(state: SaveState): SaveState {
     this.state = state;
+    // A load failure must never be replaced by defaults (or any new in-memory state).
+    if (this.loadFailed) return state;
+    const json = JSON.stringify(state);
+    let mainOk = false;
+    let backupOk = false;
     try {
-      window.localStorage.setItem(STORAGE_KEYS.save, JSON.stringify(state));
-      window.localStorage.setItem(STORAGE_KEYS.best, String(state.best));
+      window.localStorage.setItem(STORAGE_KEYS.save, json);
+      mainOk = true;
     } catch {
       /* Storage full or blocked: the game keeps running with the in-memory save. */
     }
-    for (const key of LEGACY_KEYS) {
+    if (mainOk) {
+      // Refresh the backup only after the main write succeeded, so the backup is always a
+      // valid last-good copy and never newer than the main slot.
       try {
-        window.localStorage.removeItem(key);
+        window.localStorage.setItem(STORAGE_KEYS.saveBackup, json);
+        backupOk = true;
       } catch {
-        /* Ignore. */
+        /* The previous backup is still usable. */
+      }
+      this.persistBestMirror(state.best);
+      for (const key of LEGACY_KEYS) {
+        try {
+          window.localStorage.removeItem(key);
+        } catch {
+          /* Ignore. */
+        }
       }
     }
+    this.blocked = !mainOk || !backupOk;
     return state;
   }
 
@@ -551,6 +693,31 @@ export class SaveStore {
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
     return true;
+  }
+
+  /**
+   * Open one loot box or a 10x batch. One read-merge-write: the cost is charged
+   * once, every result is applied in order, and duplicate refunds are added back.
+   */
+  openLootBox(count: 1 | 10, seed: number): LootOpenResult {
+    const s = this.base();
+    const result = resolveLootOpen({
+      balance: s.sparks,
+      owned: s.owned,
+      count,
+      seed,
+      catalogue: BOX_LOOT_CATALOGUE,
+    });
+    if (!result.ok) {
+      this.state = s;
+      return result;
+    }
+    s.sparks = result.balanceAfter;
+    s.sparksAt = nextStamp(s.sparksAt);
+    s.owned = result.ownedAfter.filter(isSkinId);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return result;
   }
 
   /** Equip an owned skin. */
@@ -692,7 +859,7 @@ export class SaveStore {
    * level-only rewards are removed. Campaign data is cleared separately by CampaignStore.
    */
   resetProgress(full: boolean): SaveState {
-    const cur = this.base();
+    const cur = this.loadFailed ? defaultSave() : this.base();
     const def = defaultSave();
     const s: SaveState = {
       ...def,
@@ -729,7 +896,7 @@ export class SaveStore {
       s.sparksAt = cur.sparksAt;
       const keep = new Set<string>(def.owned);
       for (const id of cur.owned) {
-        const sk = SKINS.find((x) => x.id === id);
+        const sk = ALL_SKINS.find((x) => x.id === id);
         if (sk && !sk.levelOnly) keep.add(id);
       }
       s.owned = Array.from(keep).filter(isSkinId);
@@ -738,6 +905,12 @@ export class SaveStore {
       s.theme = getTheme(cur.theme).unlockLevel > 0 ? def.theme : cur.theme;
       s.themeAt = nextStamp(cur.themeAt);
     }
+    // An explicit reset may replace an unreadable save: clear the quarantined raw copy and
+    // write the reset state to both slots so old progress cannot come back.
+    this.loadFailed = false;
+    this.blocked = false;
+    this.recoveredFromBackup = false;
+    this.clearUnreadable();
     return this.persist(s);
   }
 }

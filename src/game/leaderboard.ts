@@ -1,17 +1,29 @@
 /**
  * Leaderboard module: shared top-20 scores with one interface and two providers.
  *
- * - Remote provider: Supabase REST (`/rest/v1/scores`), enabled when
- *   VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set at build time.
+ * - Remote provider: same-origin Freebuff Sites Worker API (`/api/scores`) backed
+ *   by D1. Enabled whenever the browser is online; any network error, timeout
+ *   (2.5 s) or bad payload falls back silently to the local board.
  * - Local provider: keeps the top 50 in localStorage (`neonDodge.leaderboard`).
- *   Used when the env vars are missing, when the browser is offline, or when a
- *   request fails or takes longer than 2.5 s.
+ *   Used when offline, when the API fails or times out, or in local previews.
  *
  * Nothing here throws to the caller: every failure falls back silently.
  */
 
+import {
+  NAME_MAX,
+  PUBLIC_MODES,
+  SCORE_MAX,
+  normalizeUsername,
+  usernameError,
+  validateScore,
+  type BoardMode,
+} from '../../hosting/leaderboard-rules.js';
 import { STORAGE_KEYS } from './config';
 import { readNumber, writeNumber } from './storage';
+
+export { normalizeUsername, usernameError };
+export type { BoardMode };
 
 export type BoardFilter = 'all' | 'today';
 export type BoardSource = 'remote' | 'local';
@@ -23,6 +35,10 @@ export interface BoardRow {
   level: number;
   /** Milliseconds since the epoch. */
   createdAt: number;
+  /** Shared-board mode (remote rows only). */
+  mode?: BoardMode;
+  /** Server-provided rank (remote rows only). */
+  rank?: number;
 }
 
 export interface BoardMe {
@@ -38,7 +54,7 @@ export interface BoardSnapshot {
   source: BoardSource;
   /** Top 20 rows for the filter. */
   rows: BoardRow[];
-  /** How many valid rows were available for this filter. */
+  /** Remote total rows for the filter, or local filtered rows before top-20 trim. */
   poolSize: number;
   me: BoardMe | null;
 }
@@ -48,107 +64,21 @@ export interface SubmitOutcome {
   reason?: 'rate' | 'invalid' | 'duplicate';
   source?: BoardSource;
   entry?: BoardRow;
+  rank?: number;
+  best?: number;
+  next?: { rank: number; gap: number } | null;
 }
 
 export const BOARD = {
-  usernameMax: 12,
+  usernameMax: NAME_MAX,
   topRows: 20,
   localLimit: 50,
-  /** Rows fetched from the remote board so a rank can be found outside the top 20. */
-  remotePool: 200,
+  /** Client-side guard between submits (the server also limits per IP). */
   rateLimitMs: 20_000,
   timeoutMs: 2_500,
-  maxScore: 9_999_999,
+  maxScore: SCORE_MAX,
   maxLevel: 6,
 } as const;
-
-const USERNAME_RE = /^[A-Za-z0-9_]+$/;
-
-/** Tiny word list. Compared against whole underscore-separated tokens only. */
-const BLOCKED_WORDS = [
-  'arse',
-  'ass',
-  'asshole',
-  'bastard',
-  'bitch',
-  'bollocks',
-  'cock',
-  'cunt',
-  'dick',
-  'fag',
-  'faggot',
-  'fuck',
-  'fucker',
-  'fucking',
-  'nigga',
-  'nigger',
-  'penis',
-  'piss',
-  'prick',
-  'pussy',
-  'rape',
-  'shit',
-  'slut',
-  'tit',
-  'tits',
-  'twat',
-  'vagina',
-  'wank',
-  'whore',
-];
-
-const LEET: Record<string, string> = {
-  '0': 'o',
-  '1': 'i',
-  '3': 'e',
-  '4': 'a',
-  '5': 's',
-  '7': 't',
-  '@': 'a',
-  '$': 's',
-  '!': 'i',
-};
-
-function unleet(text: string): string {
-  let out = '';
-  for (const ch of text) out += LEET[ch] ?? ch;
-  return out;
-}
-
-/** True when a name contains a blocked word as a whole token (or the whole name). */
-export function isBlockedName(name: string): boolean {
-  const lower = name.toLowerCase();
-  const tokens = lower.split('_').filter(Boolean);
-  for (const token of tokens) {
-    const raw = token.replace(/[^a-z]/g, '');
-    const plain = unleet(token).replace(/[^a-z]/g, '');
-    if (BLOCKED_WORDS.includes(raw) || BLOCKED_WORDS.includes(plain)) return true;
-  }
-  const whole = lower.replace(/_/g, '');
-  const wholeRaw = whole.replace(/[^a-z]/g, '');
-  const wholeLeet = unleet(whole).replace(/[^a-z]/g, '');
-  return BLOCKED_WORDS.includes(wholeRaw) || BLOCKED_WORDS.includes(wholeLeet);
-}
-
-/** Trim and validate a username. Returns the clean name or null. */
-export function normalizeUsername(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim();
-  if (trimmed.length === 0 || trimmed.length > BOARD.usernameMax) return null;
-  if (!USERNAME_RE.test(trimmed)) return null;
-  if (isBlockedName(trimmed)) return null;
-  return trimmed;
-}
-
-/** User-facing error for a name field. Empty string means the name is fine. */
-export function usernameError(raw: unknown): string {
-  const text = typeof raw === 'string' ? raw.trim() : '';
-  if (text.length === 0) return 'Type a name first.';
-  if (text.length > BOARD.usernameMax) return 'Max 12 characters.';
-  if (!USERNAME_RE.test(text)) return 'Letters, numbers and _ only.';
-  if (isBlockedName(text)) return 'Pick another name.';
-  return '';
-}
 
 export function clampScore(value: unknown): number {
   const n = typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : 0;
@@ -158,13 +88,6 @@ export function clampScore(value: unknown): number {
 export function clampLevel(value: unknown): number {
   const n = typeof value === 'number' && Number.isFinite(value) ? Math.floor(value) : 1;
   return Math.max(1, Math.min(BOARD.maxLevel, n));
-}
-
-/** Local midnight of today as an ISO string (for the "Today" filter). */
-export function startOfTodayIso(now = Date.now()): string {
-  const d = new Date(now);
-  d.setHours(0, 0, 0, 0);
-  return d.toISOString();
 }
 
 function sortRows(rows: BoardRow[]): BoardRow[] {
@@ -189,6 +112,23 @@ export function rankFor(
   const above = rows[rank - 2];
   if (!above) return { rank, next: null };
   return { rank, next: { rank: rank - 1, gap: Math.max(1, above.score - score) } };
+}
+
+/** Next-rank info for a score at `rank`, using the fresh top 20 rows. */
+export function nextRankFromRows(
+  rows: readonly BoardRow[],
+  rank: number,
+  score: number,
+): { rank: number; gap: number } | null {
+  if (rank <= 1) return null;
+  if (rank > 10) {
+    const tenth = rows[9];
+    if (!tenth) return null;
+    return { rank: 10, gap: Math.max(1, tenth.score - score) };
+  }
+  const above = rows[rank - 2];
+  if (!above) return null;
+  return { rank: rank - 1, gap: Math.max(1, above.score - score) };
 }
 
 /** "RANK 12 · 340 TO TOP 10", "RANK 4 · 120 TO RANK 3", "RANK 1 · TOP OF THE BOARD". */
@@ -217,6 +157,29 @@ export function buildSnapshot(
     me = { name: mine.username, score: mine.score, rank: info.rank, next: info.next };
   }
   return { filter, source, rows: rows.slice(0, BOARD.topRows), poolSize: rows.length, me };
+}
+
+/** Build a remote snapshot from the API's already-sorted top 20 and total count. */
+function buildRemoteSnapshot(
+  rows: BoardRow[],
+  total: number,
+  filter: BoardFilter,
+  myName: string,
+): BoardSnapshot {
+  const name = myName.trim().toLowerCase();
+  const index = name ? rows.findIndex((r) => r.username.toLowerCase() === name) : -1;
+  let me: BoardMe | null = null;
+  if (index >= 0) {
+    const mine = rows[index];
+    const rank = mine.rank ?? index + 1;
+    me = {
+      name: mine.username,
+      score: mine.score,
+      rank,
+      next: nextRankFromRows(rows, rank, mine.score),
+    };
+  }
+  return { filter, source: 'remote', rows: rows.slice(0, BOARD.topRows), poolSize: total, me };
 }
 
 // ---------------------------------------------------------------------------
@@ -282,35 +245,36 @@ class LocalBoardStore {
 }
 
 // ---------------------------------------------------------------------------
-// Remote provider (Supabase REST)
+// Remote provider (Freebuff Sites Worker + D1, same-origin /api/scores)
 // ---------------------------------------------------------------------------
 
-interface RemoteRow {
-  id?: unknown;
-  username?: unknown;
+interface ApiRow {
+  rank?: unknown;
+  name?: unknown;
   score?: unknown;
-  level?: unknown;
-  created_at?: unknown;
+  mode?: unknown;
+  when?: unknown;
 }
 
-class RemoteProvider {
+interface ApiBoard {
+  rows: BoardRow[];
+  total: number;
+}
+
+interface ApiSubmitResult extends ApiBoard {
+  rank: number;
+  best: number;
+}
+
+class ApiProvider {
   constructor(
     private readonly baseUrl: string,
-    private readonly anonKey: string,
     private readonly timeoutMs: number,
   ) {}
 
-  private endpoint(path: string): string {
-    return `${this.baseUrl.replace(/\/+$/, '')}/rest/v1/${path}`;
-  }
-
-  private headers(extra: Record<string, string> = {}): Record<string, string> {
-    return {
-      apikey: this.anonKey,
-      Authorization: `Bearer ${this.anonKey}`,
-      Accept: 'application/json',
-      ...extra,
-    };
+  private endpoint(): string {
+    const base = this.baseUrl.replace(/\/+$/, '');
+    return `${base}/api/scores`;
   }
 
   private async request(url: string, init: RequestInit): Promise<Response> {
@@ -323,43 +287,75 @@ class RemoteProvider {
     }
   }
 
-  async fetchRows(filter: BoardFilter): Promise<BoardRow[]> {
-    const params = new URLSearchParams();
-    params.set('select', 'id,username,score,level,created_at');
-    params.set('order', 'score.desc,created_at.asc');
-    params.set('limit', String(BOARD.remotePool));
-    if (filter === 'today') params.set('created_at', `gte.${startOfTodayIso()}`);
-    const res = await this.request(this.endpoint(`scores?${params.toString()}`), {
-      method: 'GET',
-      headers: this.headers(),
-    });
-    if (!res.ok) throw new Error(`leaderboard GET ${res.status}`);
-    const data: unknown = await res.json();
-    if (!Array.isArray(data)) throw new Error('leaderboard: bad payload');
+  /** Map only the public API fields; reject bad payloads so the caller falls back. */
+  private parseBoard(data: unknown): ApiBoard {
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('leaderboard: bad payload');
+    }
+    const raw = data as Record<string, unknown>;
+    if (!Array.isArray(raw.rows)) throw new Error('leaderboard: bad payload');
     const rows: BoardRow[] = [];
-    for (const item of data) {
-      const r = (item ?? {}) as RemoteRow;
-      const name = normalizeUsername(r.username);
+    let index = 0;
+    for (const item of raw.rows) {
+      index++;
+      if (!item || typeof item !== 'object') continue;
+      const r = item as ApiRow;
+      const name = normalizeUsername(r.name);
       if (!name) continue;
-      const created = typeof r.created_at === 'string' ? Date.parse(r.created_at) : NaN;
+      if (typeof r.mode !== 'string' || !(PUBLIC_MODES as readonly string[]).includes(r.mode)) continue;
+      const score = validateScore(r.score);
+      if (score === null) continue;
+      const when = typeof r.when === 'number' && Number.isFinite(r.when) ? Math.trunc(r.when) : 0;
+      const rank =
+        typeof r.rank === 'number' && Number.isFinite(r.rank) && r.rank > 0 ? Math.trunc(r.rank) : index;
       rows.push({
-        id: String(r.id ?? ''),
+        id: `r${rank}-${when}-${name}`,
         username: name,
-        score: clampScore(r.score),
-        level: clampLevel(r.level),
-        createdAt: Number.isFinite(created) ? created : 0,
+        score,
+        level: 1,
+        createdAt: when,
+        mode: r.mode as BoardMode,
+        rank,
       });
     }
-    return sortRows(rows);
+    const total =
+      typeof raw.total === 'number' && Number.isFinite(raw.total) && raw.total >= 0
+        ? Math.trunc(raw.total)
+        : rows.length;
+    return { rows, total };
   }
 
-  async insert(entry: BoardRow): Promise<void> {
-    const res = await this.request(this.endpoint('scores'), {
+  async fetchBoard(filter: BoardFilter): Promise<ApiBoard> {
+    const period = filter === 'today' ? 'today' : 'all';
+    const res = await this.request(`${this.endpoint()}?period=${period}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) throw new Error(`leaderboard GET ${res.status}`);
+    return this.parseBoard(await res.json());
+  }
+
+  async insert(payload: { name: string; score: number; mode: BoardMode }): Promise<ApiSubmitResult> {
+    const res = await this.request(this.endpoint(), {
       method: 'POST',
-      headers: this.headers({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
-      body: JSON.stringify({ username: entry.username, score: entry.score, level: entry.level }),
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(payload),
     });
     if (!res.ok) throw new Error(`leaderboard POST ${res.status}`);
+    const data: unknown = await res.json();
+    if (!data || typeof data !== 'object' || Array.isArray(data)) {
+      throw new Error('leaderboard: bad submit payload');
+    }
+    const raw = data as Record<string, unknown>;
+    if (raw.ok !== true) throw new Error('leaderboard: submit rejected');
+    const board = this.parseBoard(raw);
+    const rank =
+      typeof raw.rank === 'number' && Number.isFinite(raw.rank) && raw.rank > 0 ? Math.trunc(raw.rank) : 0;
+    const best =
+      typeof raw.best === 'number' && Number.isFinite(raw.best) && raw.best >= 0
+        ? Math.trunc(raw.best)
+        : payload.score;
+    return { rank, best, rows: board.rows, total: board.total };
   }
 }
 
@@ -369,29 +365,27 @@ class RemoteProvider {
 
 export class LeaderboardService {
   private readonly local = new LocalBoardStore();
-  private remote: RemoteProvider | null;
+  private api: ApiProvider | null;
   private lastSubmitAt = 0;
   private lastSubmitKey = '';
 
-  constructor(url = '', anonKey = '') {
-    this.remote = url && anonKey ? new RemoteProvider(url, anonKey, BOARD.timeoutMs) : null;
+  constructor(baseUrl = '') {
+    this.api = new ApiProvider(baseUrl, BOARD.timeoutMs);
     const saved = readNumber(STORAGE_KEYS.lastSubmit, 0);
     this.lastSubmitAt = Number.isFinite(saved) && saved > 0 ? saved : 0;
   }
 
   get hasRemote(): boolean {
-    return this.remote !== null;
+    return this.api !== null;
   }
 
   get online(): boolean {
     return typeof navigator === 'undefined' || navigator.onLine !== false;
   }
 
-  /** Point at a remote backend at runtime (debugging / tests). Empty strings turn it off. */
-  setRemote(url: string, anonKey: string): void {
-    const u = url.trim();
-    const k = anonKey.trim();
-    this.remote = u && k ? new RemoteProvider(u, k, BOARD.timeoutMs) : null;
+  /** Point the API client at another base URL at runtime (debugging / tests). null turns it off. */
+  setApiBase(baseUrl: string | null): void {
+    this.api = baseUrl === null ? null : new ApiProvider(baseUrl.trim(), BOARD.timeoutMs);
   }
 
   /** Milliseconds until another submit is allowed (0 when ready). */
@@ -416,40 +410,62 @@ export class LeaderboardService {
     return this.local.removeByName(name);
   }
 
-  private async pool(filter: BoardFilter): Promise<{ rows: BoardRow[]; source: BoardSource }> {
-    if (this.remote && this.online) {
+  private async pool(
+    filter: BoardFilter,
+  ): Promise<{ rows: BoardRow[]; total: number; source: BoardSource }> {
+    if (this.api && this.online) {
       try {
-        const rows = await this.remote.fetchRows(filter);
-        return { rows, source: 'remote' };
+        const result = await this.api.fetchBoard(filter);
+        return { rows: result.rows, total: result.total, source: 'remote' };
       } catch {
         /* Timeout, offline drop or bad payload: fall back to the local board. */
       }
     }
-    return { rows: this.local.read(), source: 'local' };
+    const rows = this.local.read();
+    return { rows, total: rows.length, source: 'local' };
   }
 
   /** Rows for the board screen. Never rejects. */
   async board(filter: BoardFilter, myName: string): Promise<BoardSnapshot> {
     try {
-      const { rows, source } = await this.pool(filter);
+      const { rows, total, source } = await this.pool(filter);
+      if (source === 'remote') return buildRemoteSnapshot(rows, total, filter, myName);
       return buildSnapshot(rows, filter, source, myName);
     } catch {
-      return buildSnapshot([], filter, 'local', myName);
+      return buildSnapshot(this.local.read(), filter, 'local', myName);
     }
   }
 
   /** All-time rank of a score. Never rejects. */
   async rankForScore(score: number): Promise<{ rank: number; next: { rank: number; gap: number } | null } | null> {
+    const clean = clampScore(score);
     try {
-      const { rows } = await this.pool('all');
-      return rankFor(rows, clampScore(score));
+      if (this.api && this.online) {
+        try {
+          const { rows, total } = await this.api.fetchBoard('all');
+          if (total > rows.length && rows.length > 0 && clean <= rows[rows.length - 1].score) {
+            // Rank is below the top 20; the API only returns the top 20, so do not guess.
+            return null;
+          }
+          return rankFor(rows, clean);
+        } catch {
+          /* Fall through to local. */
+        }
+      }
+      return rankFor(this.local.read(), clean);
     } catch {
       return null;
     }
   }
 
   /** Submit one run. One submit per 20 s. Never rejects. */
-  async submit(input: { username: string; score: number; level: number; createdAt?: number }): Promise<SubmitOutcome> {
+  async submit(input: {
+    username: string;
+    score: number;
+    level: number;
+    mode?: BoardMode;
+    createdAt?: number;
+  }): Promise<SubmitOutcome> {
     const name = normalizeUsername(input.username);
     if (!name) return { ok: false, reason: 'invalid' };
     const score = clampScore(input.score);
@@ -464,7 +480,9 @@ export class LeaderboardService {
     this.lastSubmitKey = key;
     writeNumber(STORAGE_KEYS.lastSubmit, now);
 
-    const entry: BoardRow = {
+    const mode: BoardMode =
+      input.mode && (PUBLIC_MODES as readonly string[]).includes(input.mode) ? input.mode : 'infinite';
+    const localEntry: BoardRow = {
       id: `l${createdAt}-${Math.random().toString(36).slice(2, 8)}`,
       username: name,
       score,
@@ -472,25 +490,25 @@ export class LeaderboardService {
       createdAt,
     };
 
-    let source: BoardSource = 'local';
-    if (this.remote && this.online) {
+    if (this.api && this.online) {
       try {
-        await this.remote.insert(entry);
-        source = 'remote';
+        const result = await this.api.insert({ name, score, mode });
+        this.local.add(localEntry);
+        const rank = result.rank > 0 ? result.rank : undefined;
+        const entry: BoardRow = { ...localEntry, mode, rank };
+        const next = rank ? nextRankFromRows(result.rows, rank, score) : null;
+        return { ok: true, source: 'remote', entry, rank, best: result.best, next };
       } catch {
-        source = 'local';
+        /* Timeout, offline drop or rejected write: fall back to the local board. */
       }
     }
-    // Keep a local copy too, so the board still fills when offline or on the fallback.
-    this.local.add(entry);
-    return { ok: true, source, entry };
+    // Keep a local copy too, so the board still fills offline or on the fallback.
+    this.local.add(localEntry);
+    return { ok: true, source: 'local', entry: localEntry };
   }
 }
 
-/** Build the service from the Vite env vars. Empty or missing values = local board. */
+/** Build the service. The shared board uses the same-origin /api/scores route. */
 export function createLeaderboard(): LeaderboardService {
-  const url = typeof import.meta.env.VITE_SUPABASE_URL === 'string' ? import.meta.env.VITE_SUPABASE_URL.trim() : '';
-  const key =
-    typeof import.meta.env.VITE_SUPABASE_ANON_KEY === 'string' ? import.meta.env.VITE_SUPABASE_ANON_KEY.trim() : '';
-  return new LeaderboardService(url, key);
+  return new LeaderboardService('');
 }

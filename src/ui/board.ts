@@ -27,6 +27,12 @@ function formatScore(value: number): string {
   return Math.floor(value).toLocaleString('en-US');
 }
 
+function modeLabel(mode: string): string {
+  if (mode === 'campaign') return 'CAM';
+  if (mode === 'duel') return 'DUEL';
+  return 'INF';
+}
+
 export class BoardUI {
   private readonly abort = new AbortController();
   private readonly handlers: BoardHandlers;
@@ -38,6 +44,7 @@ export class BoardUI {
   private readonly usernameLine: HTMLElement;
   private readonly tabAll: HTMLButtonElement;
   private readonly tabToday: HTMLButtonElement;
+  private readonly colMode: HTMLElement | null;
   private readonly nameForm: HTMLFormElement;
   private readonly nameInput: HTMLInputElement;
   private readonly nameError: HTMLElement;
@@ -54,6 +61,7 @@ export class BoardUI {
     this.usernameLine = byId('board-username');
     this.tabAll = byId<HTMLButtonElement>('board-tab-all');
     this.tabToday = byId<HTMLButtonElement>('board-tab-today');
+    this.colMode = document.querySelector<HTMLElement>('.board-cols span:nth-child(3)');
     this.nameForm = byId<HTMLFormElement>('board-name-form');
     this.nameInput = byId<HTMLInputElement>('board-name-input');
     this.nameError = byId('board-name-error');
@@ -148,11 +156,13 @@ export class BoardUI {
   render(snap: BoardSnapshot): void {
     this.setFilter(snap.filter);
     this.offlineTag.hidden = snap.source !== 'local';
+    if (this.colMode) this.colMode.textContent = snap.source === 'remote' ? 'MODE' : 'LEVEL';
 
     const mineKey = this.name.trim().toLowerCase();
     const frag = document.createDocumentFragment();
     snap.rows.forEach((row, i) => {
-      frag.appendChild(this.buildRow(row, i + 1, mineKey.length > 0 && row.username.toLowerCase() === mineKey));
+      const rank = row.rank ?? i + 1;
+      frag.appendChild(this.buildRow(row, rank, mineKey.length > 0 && row.username.toLowerCase() === mineKey));
     });
     this.list.replaceChildren(frag);
     this.empty.hidden = snap.rows.length > 0;
@@ -160,8 +170,9 @@ export class BoardUI {
     if (snap.me) {
       this.meLine.textContent = `YOUR BEST · RANK ${snap.me.rank} · ${formatScore(snap.me.score)} PTS · ${snap.me.name}`;
     } else if (mineKey.length > 0) {
-      this.meLine.textContent =
-        snap.filter === 'today' ? 'NO RUN FROM YOU TODAY YET' : 'NOT ON THE BOARD YET · PLAY TO GET A RANK';
+      if (snap.filter === 'today') this.meLine.textContent = 'NO RUN FROM YOU TODAY YET';
+      else if (snap.source === 'remote') this.meLine.textContent = 'NOT IN THE TOP 20 YET · PLAY TO GET A RANK';
+      else this.meLine.textContent = 'NOT ON THE BOARD YET · PLAY TO GET A RANK';
     } else {
       this.meLine.textContent = 'SET A NAME ON THE GAME-OVER CARD TO JOIN THE BOARD';
     }
@@ -195,7 +206,7 @@ export class BoardUI {
 
     const levelEl = document.createElement('span');
     levelEl.className = 'board-row__level';
-    levelEl.textContent = String(row.level);
+    levelEl.textContent = row.mode ? modeLabel(row.mode) : String(row.level);
 
     const scoreEl = document.createElement('span');
     scoreEl.className = 'board-row__score';

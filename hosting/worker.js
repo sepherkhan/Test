@@ -1,14 +1,1140 @@
 /**
  * Cloudflare Worker entry for NEON DODGE.
- * Serves the static Vite build (dist/) through the ASSETS binding and adds
- * sensible cache headers: hashed assets are immutable, the HTML shell always revalidates.
+ *
+ * - GET/POST /api/scores: shared leaderboard backed by D1 (env.DB).
+ * - Everything else: serves the static Vite build (dist/) through env.ASSETS
+ *   and adds cache headers. Hashed assets are immutable; the HTML shell revalidates.
  */
+
+import {
+  QUICK,
+  SERVER_RATE_LIMIT_MS,
+  maxScoreAt,
+  normalizeMatchId,
+  normalizePlayerId,
+  normalizeUsername,
+  validateSubmission,
+} from './leaderboard-rules.js';
+
+const MAX_BODY_BYTES = 2_048;
+const TOP_ROWS = 20;
+
+const SCHEMA_STATEMENTS = [
+  `CREATE TABLE IF NOT EXISTS scores (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    score INTEGER NOT NULL CHECK (score >= 0 AND score <= 1000000),
+    mode TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    day TEXT NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_scores_rank ON scores (score DESC, created_at ASC)`,
+  `CREATE INDEX IF NOT EXISTS idx_scores_day_rank ON scores (day, score DESC, created_at ASC)`,
+  `CREATE TABLE IF NOT EXISTS rate_limits (ip TEXT PRIMARY KEY, last_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS queue (
+    player_id TEXT PRIMARY KEY,
+    username TEXT NOT NULL,
+    state TEXT NOT NULL CHECK (state IN ('waiting', 'claimed')),
+    match_id TEXT,
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    last_seen_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_queue_waiting ON queue (state, expires_at, created_at)`,
+  `CREATE TABLE IF NOT EXISTS matches (
+    match_id TEXT PRIMARY KEY,
+    parent_id TEXT,
+    seed INTEGER NOT NULL,
+    target INTEGER NOT NULL DEFAULT 0,
+    player_a TEXT NOT NULL,
+    player_b TEXT NOT NULL,
+    name_a TEXT NOT NULL,
+    name_b TEXT NOT NULL,
+    status TEXT NOT NULL CHECK (status IN ('ready', 'racing', 'finished', 'abandoned')),
+    created_at INTEGER NOT NULL,
+    start_at INTEGER,
+    ends_at INTEGER,
+    deadline_at INTEGER,
+    ready_a INTEGER NOT NULL DEFAULT 0,
+    ready_b INTEGER NOT NULL DEFAULT 0,
+    finished_at INTEGER,
+    winner TEXT,
+    reason TEXT,
+    rematch_a INTEGER NOT NULL DEFAULT 0,
+    rematch_b INTEGER NOT NULL DEFAULT 0,
+    rematch_closed INTEGER NOT NULL DEFAULT 0,
+    rematch_match TEXT,
+    rematch_at INTEGER
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_matches_status_created ON matches (status, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_matches_player_a ON matches (player_a, created_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_matches_player_b ON matches (player_b, created_at)`,
+  `CREATE TABLE IF NOT EXISTS results (
+    match_id TEXT NOT NULL,
+    player_id TEXT NOT NULL,
+    side TEXT NOT NULL CHECK (side IN ('a', 'b')),
+    score INTEGER NOT NULL DEFAULT 0,
+    t_ms INTEGER NOT NULL DEFAULT 0,
+    final INTEGER NOT NULL DEFAULT 0,
+    finished INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (match_id, player_id)
+  )`,
+];
+
+let schemaReady = null;
+
+function json(body, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'content-type': 'application/json; charset=utf-8',
+      'cache-control': 'no-store',
+      'x-content-type-options': 'nosniff',
+      ...extraHeaders,
+    },
+  });
+}
+
+function utcDay(ms) {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+function ensureSchema(env) {
+  if (!env || !env.DB) return Promise.reject(new Error('storage_unavailable'));
+  if (!schemaReady) {
+    schemaReady = (async () => {
+      const statements = SCHEMA_STATEMENTS.map((sql) => env.DB.prepare(sql));
+      if (typeof env.DB.batch === 'function') await env.DB.batch(statements);
+      else for (const stmt of statements) await stmt.run();
+    })().catch((err) => {
+      schemaReady = null;
+      throw err;
+    });
+  }
+  return schemaReady;
+}
+
+async function readBoard(db, period, now) {
+  const today = period === 'today';
+  const where = today ? 'WHERE day = ?' : '';
+  const args = today ? [utcDay(now)] : [];
+  const rowsResult = await db
+    .prepare(
+      `SELECT id, name, score, mode, created_at FROM scores ${where} ` +
+        'ORDER BY score DESC, created_at ASC, id ASC LIMIT ?',
+    )
+    .bind(...args, TOP_ROWS)
+    .all();
+  const countRow = await db.prepare(`SELECT COUNT(*) AS total FROM scores ${where}`).bind(...args).first();
+  const results = Array.isArray(rowsResult?.results) ? rowsResult.results : [];
+  const rows = results.slice(0, TOP_ROWS).map((row, index) => ({
+    rank: index + 1,
+    name: String(row.name),
+    score: Number(row.score),
+    mode: String(row.mode),
+    when: Number(row.created_at),
+  }));
+  const total = Number(countRow?.total ?? 0);
+  return { rows, total: Number.isFinite(total) ? total : rows.length };
+}
+
+function clientIp(request) {
+  const cf = request.headers.get('cf-connecting-ip');
+  if (cf) return cf.trim();
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0].trim();
+  return 'unknown';
+}
+
+/**
+ * Reserve one insert for this IP in D1. Returns 0 when allowed, else seconds to wait.
+ * The conditional upsert is atomic, so two Worker isolates cannot both pass.
+ */
+async function reserveRate(db, ip, now) {
+  const result = await db
+    .prepare(
+      'INSERT INTO rate_limits (ip, last_at) VALUES (?, ?) ' +
+        'ON CONFLICT(ip) DO UPDATE SET last_at = excluded.last_at ' +
+        'WHERE excluded.last_at - rate_limits.last_at >= ?',
+    )
+    .bind(ip, now, SERVER_RATE_LIMIT_MS)
+    .run();
+  if (Number(result?.meta?.changes ?? 0) > 0) return 0;
+  const row = await db.prepare('SELECT last_at FROM rate_limits WHERE ip = ?').bind(ip).first();
+  const last = Number(row?.last_at ?? 0);
+  const remain = Math.max(1, SERVER_RATE_LIMIT_MS - (now - last));
+  return Math.max(1, Math.ceil(remain / 1000));
+}
+
+async function handleGet(request, env) {
+  const url = new URL(request.url);
+  const rawPeriod = url.searchParams.get('period');
+  const period = rawPeriod === null || rawPeriod === '' ? 'all' : rawPeriod;
+  if (period !== 'all' && period !== 'today') {
+    return json({ ok: false, error: 'invalid_period' }, 400);
+  }
+  await ensureSchema(env);
+  const db = env.DB;
+  const board = await readBoard(db, period, Date.now());
+  return json(board);
+}
+
+async function handlePost(request, env) {
+  let text;
+  try {
+    text = await request.text();
+  } catch {
+    return json({ ok: false, error: 'bad_body' }, 400);
+  }
+  if (text.length > MAX_BODY_BYTES) return json({ ok: false, error: 'body_too_large' }, 413);
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return json({ ok: false, error: 'bad_json' }, 400);
+  }
+  const check = validateSubmission(body);
+  if (!check.ok) return json({ ok: false, error: `invalid_${check.field}` }, 400);
+  const { name, score, mode } = check.value;
+
+  const now = Date.now();
+  const ip = clientIp(request);
+
+  await ensureSchema(env);
+  const db = env.DB;
+  const waitSeconds = await reserveRate(db, ip, now);
+  if (waitSeconds > 0) {
+    return json({ ok: false, error: 'rate_limited' }, 429, { 'retry-after': String(waitSeconds) });
+  }
+
+  const day = utcDay(now);
+  const inserted = await db
+    .prepare('INSERT INTO scores (name, score, mode, created_at, day) VALUES (?, ?, ?, ?, ?)')
+    .bind(name, score, mode, now, day)
+    .run();
+
+  const meta = inserted?.meta ?? {};
+  const id = Number(meta.last_row_id ?? meta.lastRowId ?? 0);
+
+  let rank = 1;
+  if (id > 0) {
+    const better = await db
+      .prepare(
+        'SELECT COUNT(*) AS n FROM scores WHERE id <> ? AND ' +
+          '(score > ? OR (score = ? AND (created_at < ? OR (created_at = ? AND id < ?))))',
+      )
+      .bind(id, score, score, now, now, id)
+      .first();
+    rank = 1 + Number(better?.n ?? 0);
+  }
+
+  const bestRow = await db
+    .prepare('SELECT MAX(score) AS best FROM scores WHERE name = ? COLLATE NOCASE')
+    .bind(name)
+    .first();
+  const best = Math.max(Number(bestRow?.best ?? 0), score);
+  const board = await readBoard(db, 'all', now);
+
+  return json({ ok: true, rank, best, rows: board.rows, total: board.total });
+}
+
+async function handleScores(request, env) {
+  if (!env || !env.DB) return json({ ok: false, error: 'storage_unavailable' }, 503);
+  if (request.method === 'GET') return handleGet(request, env);
+  if (request.method === 'POST') return handlePost(request, env);
+  return json({ ok: false, error: 'method_not_allowed' }, 405, { allow: 'GET, POST' });
+}
+
+// ---------------------------------------------------------------------------
+// QUICK MATCH
+// ---------------------------------------------------------------------------
+
+function quickJson(now, body, status = 200, extraHeaders = {}) {
+  return json({ ...body, serverTime: now }, status, extraHeaders);
+}
+
+function quickError(now, error, status, extraHeaders = {}) {
+  return quickJson(now, { ok: false, error }, status, extraHeaders);
+}
+
+function randomBytes(count) {
+  const bytes = new Uint8Array(count);
+  if (globalThis.crypto && typeof globalThis.crypto.getRandomValues === 'function') {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < count; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return bytes;
+}
+
+function randomHex(bytes) {
+  let out = '';
+  for (const b of bytes) out += b.toString(16).padStart(2, '0');
+  return out;
+}
+
+function newMatchId() {
+  return `m_${randomHex(randomBytes(8))}`;
+}
+
+function newSeed() {
+  const b = randomBytes(2);
+  return ((b[0] << 8) | b[1]) & 0xffff;
+}
+
+async function readQuickBody(request) {
+  let text;
+  try {
+    text = await request.text();
+  } catch {
+    return { error: { error: 'bad_body', status: 400 } };
+  }
+  if (text.length > MAX_BODY_BYTES) return { error: { error: 'body_too_large', status: 413 } };
+  let body;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return { error: { error: 'bad_json', status: 400 } };
+  }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { error: { error: 'bad_json', status: 400 } };
+  }
+  return { body };
+}
+
+function matchSide(row, playerId) {
+  if (!row) return null;
+  if (row.player_a === playerId) return 'a';
+  if (row.player_b === playerId) return 'b';
+  return null;
+}
+
+async function getMatchRow(db, matchId) {
+  return db.prepare('SELECT * FROM matches WHERE match_id = ?').bind(matchId).first();
+}
+
+async function getResultRow(db, matchId, playerId) {
+  return db
+    .prepare('SELECT * FROM results WHERE match_id = ? AND player_id = ?')
+    .bind(matchId, playerId)
+    .first();
+}
+
+async function getResultRows(db, matchId) {
+  const res = await db.prepare('SELECT * FROM results WHERE match_id = ?').bind(matchId).all();
+  return Array.isArray(res?.results) ? res.results : [];
+}
+
+function scoreWinner(scoreA, scoreB) {
+  if (scoreA > scoreB) return 'a';
+  if (scoreB > scoreA) return 'b';
+  return 'draw';
+}
+
+function matchJson(row, resultRows, playerId) {
+  const side = matchSide(row, playerId) ?? 'a';
+  const byPlayer = new Map(resultRows.map((r) => [r.player_id, r]));
+  const pick = (which) => {
+    const pid = which === 'a' ? row.player_a : row.player_b;
+    const r = byPlayer.get(pid) ?? null;
+    return {
+      side: which,
+      name: which === 'a' ? row.name_a : row.name_b,
+      score: Number(r?.score ?? 0),
+      tMs: Number(r?.t_ms ?? 0),
+      final: Number(r?.final ?? 0),
+      finished: Number(r?.finished ?? 0),
+      ready: Number(which === 'a' ? row.ready_a : row.ready_b) === 1,
+      rematch: Number(which === 'a' ? row.rematch_a : row.rematch_b) === 1,
+    };
+  };
+  return {
+    matchId: row.match_id,
+    seed: Number(row.seed),
+    target: Number(row.target),
+    status: row.status,
+    startAt: row.start_at === null || row.start_at === undefined ? null : Number(row.start_at),
+    endsAt: row.ends_at === null || row.ends_at === undefined ? null : Number(row.ends_at),
+    deadlineAt: row.deadline_at === null || row.deadline_at === undefined ? null : Number(row.deadline_at),
+    you: pick(side),
+    opponent: pick(side === 'a' ? 'b' : 'a'),
+    winner: row.winner ?? null,
+    reason: row.reason ?? null,
+    rematchClosed: Number(row.rematch_closed ?? 0) === 1,
+  };
+}
+
+async function loadMatchJson(db, matchId, playerId) {
+  const row = await getMatchRow(db, matchId);
+  if (!row) return null;
+  const results = await getResultRows(db, matchId);
+  return matchJson(row, results, playerId);
+}
+
+function waitingStmt(db, playerId, username, now) {
+  return db
+    .prepare(
+      `INSERT INTO queue (player_id, username, state, match_id, created_at, expires_at, last_seen_at)
+       VALUES (?, ?, 'waiting', NULL, ?, ?, ?)
+       ON CONFLICT(player_id) DO UPDATE SET
+         username = excluded.username,
+         state = 'waiting',
+         match_id = NULL,
+         created_at = excluded.created_at,
+         expires_at = excluded.expires_at,
+         last_seen_at = excluded.last_seen_at`,
+    )
+    .bind(playerId, username, now, now + QUICK.QUEUE_TTL_MS, now);
+}
+
+/** Abandon a ready match at the 10 s ready timeout and requeue the ready survivor. */
+async function abandonReadyMatch(db, row, now, reason) {
+  const readyA = Number(row.ready_a) === 1;
+  const readyB = Number(row.ready_b) === 1;
+  let survivor = null;
+  if (readyA !== readyB) {
+    survivor = readyA
+      ? { playerId: row.player_a, username: row.name_a }
+      : { playerId: row.player_b, username: row.name_b };
+  }
+  const statements = [
+    db
+      .prepare("UPDATE matches SET status = 'abandoned', finished_at = ?, reason = ? WHERE match_id = ? AND status = 'ready'")
+      .bind(now, reason, row.match_id),
+  ];
+  if (survivor) statements.push(waitingStmt(db, survivor.playerId, survivor.username, now));
+  await db.batch(statements);
+  return survivor;
+}
+
+/** One side leaves before the race starts: abandon and requeue the other side. */
+async function abandonBeforeStart(db, row, leaverId, now) {
+  const otherId = row.player_a === leaverId ? row.player_b : row.player_a;
+  const otherName = row.player_a === leaverId ? row.name_b : row.name_a;
+  await db.batch([
+    db
+      .prepare(
+        "UPDATE matches SET status = 'abandoned', finished_at = ?, reason = 'left' " +
+          "WHERE match_id = ? AND (status = 'ready' OR (status = 'racing' AND start_at > ?))",
+      )
+      .bind(now, row.match_id, now),
+    waitingStmt(db, otherId, otherName, now),
+    db.prepare('DELETE FROM queue WHERE player_id = ?').bind(leaverId),
+  ]);
+}
+
+/** Finalize a racing match at the deadline, keeping last scores for missing sides. */
+async function finalizeRacingMatch(db, row, now, reason) {
+  const statements = [];
+  for (const which of ['a', 'b']) {
+    const pid = which === 'a' ? row.player_a : row.player_b;
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO results (match_id, player_id, side, score, t_ms, final, finished, updated_at)
+           VALUES (?, ?, ?, 0, 0, 1, 0, ?)
+           ON CONFLICT(match_id, player_id) DO UPDATE SET
+             final = 1,
+             finished = CASE WHEN results.final = 1 THEN results.finished ELSE 0 END,
+             updated_at = excluded.updated_at
+           WHERE results.final = 0`,
+        )
+        .bind(row.match_id, pid, which, now),
+    );
+  }
+  await db.batch(statements);
+  const results = await getResultRows(db, row.match_id);
+  const scoreA = Number(results.find((r) => r.player_id === row.player_a)?.score ?? 0);
+  const scoreB = Number(results.find((r) => r.player_id === row.player_b)?.score ?? 0);
+  const winner = scoreWinner(scoreA, scoreB);
+  await db
+    .prepare(
+      "UPDATE matches SET status = 'finished', finished_at = ?, winner = ?, reason = ? WHERE match_id = ? AND status = 'racing'",
+    )
+    .bind(now, winner, reason, row.match_id)
+    .run();
+  return getMatchRow(db, row.match_id);
+}
+
+async function finalizeIfBothFinal(db, row, now) {
+  if (!row || row.status !== 'racing') return row;
+  const results = await getResultRows(db, row.match_id);
+  const a = results.find((r) => r.player_id === row.player_a);
+  const b = results.find((r) => r.player_id === row.player_b);
+  if (!a || !b || Number(a.final) !== 1 || Number(b.final) !== 1) return row;
+  const winner = scoreWinner(Number(a.score ?? 0), Number(b.score ?? 0));
+  await db
+    .prepare(
+      "UPDATE matches SET status = 'finished', finished_at = ?, winner = ?, reason = 'finished' WHERE match_id = ? AND status = 'racing'",
+    )
+    .bind(now, winner, row.match_id)
+    .run();
+  return getMatchRow(db, row.match_id);
+}
+
+function validateQuickBody(body) {
+  const playerId = normalizePlayerId(body.playerId);
+  if (!playerId) return { error: 'invalid_player', status: 400 };
+  const matchId = normalizeMatchId(body.matchId);
+  if (!matchId) return { error: 'invalid_match', status: 400 };
+  const score = body.score;
+  if (typeof score !== 'number' || !Number.isInteger(score) || score < 0) {
+    return { error: 'invalid_score', status: 400 };
+  }
+  const tMs = body.tMs;
+  if (typeof tMs !== 'number' || !Number.isInteger(tMs) || tMs < 0 || tMs > QUICK.MAX_TIME_MS) {
+    return { error: 'invalid_time', status: 400 };
+  }
+  return { ok: true, playerId, matchId, score, tMs };
+}
+
+async function handleQuickJoin(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const body = parsed.body;
+  const playerId = normalizePlayerId(body.playerId);
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  const name = normalizeUsername(body.name) ?? 'PLAYER';
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+
+  // Already paired and still in a live match: return it instead of queueing again.
+  const existing = await db.prepare('SELECT * FROM queue WHERE player_id = ?').bind(playerId).first();
+  if (existing && existing.state === 'claimed' && existing.match_id) {
+    const live = await getMatchRow(db, existing.match_id);
+    if (live && (live.status === 'ready' || live.status === 'racing')) {
+      return quickJson(now, {
+        ok: true,
+        match: await loadMatchJson(db, existing.match_id, playerId),
+        searching: false,
+      });
+    }
+    await db.prepare('DELETE FROM queue WHERE player_id = ?').bind(playerId).run();
+  }
+
+  const matchId = newMatchId();
+  const seed = newSeed();
+  const statements = [
+    db.prepare("DELETE FROM queue WHERE state = 'waiting' AND expires_at < ?").bind(now),
+    db
+      .prepare(
+        `INSERT INTO queue (player_id, username, state, match_id, created_at, expires_at, last_seen_at)
+         VALUES (?, ?, 'waiting', NULL, ?, ?, ?)
+         ON CONFLICT(player_id) DO UPDATE SET
+           username = excluded.username,
+           state = 'waiting',
+           match_id = NULL,
+           created_at = excluded.created_at,
+           expires_at = excluded.expires_at,
+           last_seen_at = excluded.last_seen_at`,
+      )
+      .bind(playerId, name, now, now + QUICK.QUEUE_TTL_MS, now),
+    // Claim the oldest waiting opponent (excluding me).
+    db
+      .prepare(
+        `UPDATE queue SET state = 'claimed', match_id = ?, last_seen_at = ?
+         WHERE player_id = (
+           SELECT player_id FROM queue
+           WHERE state = 'waiting' AND player_id <> ? AND expires_at >= ?
+           ORDER BY created_at ASC, player_id ASC LIMIT 1
+         ) AND state = 'waiting' AND expires_at >= ?
+         RETURNING player_id`,
+      )
+      .bind(matchId, now, playerId, now, now),
+    // Claim me only if the opponent was claimed.
+    db
+      .prepare(
+        `UPDATE queue SET state = 'claimed', match_id = ?, last_seen_at = ?
+         WHERE player_id = ? AND state = 'waiting'
+           AND EXISTS (
+             SELECT 1 FROM queue
+             WHERE match_id = ? AND state = 'claimed' AND player_id <> ?
+           )
+         RETURNING player_id`,
+      )
+      .bind(matchId, now, playerId, matchId, playerId),
+    // Insert the match only if both rows are claimed for this match id.
+    db
+      .prepare(
+        `INSERT INTO matches (
+           match_id, parent_id, seed, target, player_a, player_b, name_a, name_b,
+           status, created_at, ready_a, ready_b, rematch_a, rematch_b, rematch_closed
+         )
+         SELECT ?, NULL, ?, 0,
+           (SELECT player_id FROM queue WHERE match_id = ? AND state = 'claimed' AND player_id <> ? LIMIT 1),
+           ?,
+           (SELECT username FROM queue WHERE match_id = ? AND state = 'claimed' AND player_id <> ? LIMIT 1),
+           ?,
+           'ready', ?, 0, 0, 0, 0, 0
+         WHERE EXISTS (SELECT 1 FROM queue WHERE match_id = ? AND state = 'claimed' AND player_id <> ?)
+           AND EXISTS (SELECT 1 FROM queue WHERE match_id = ? AND state = 'claimed' AND player_id = ?)`,
+      )
+      .bind(matchId, seed, matchId, playerId, playerId, matchId, playerId, name, now, matchId, playerId, matchId, playerId),
+  ];
+  await db.batch(statements);
+  const row = await getMatchRow(db, matchId);
+  if (row) {
+    return quickJson(now, {
+      ok: true,
+      match: await loadMatchJson(db, matchId, playerId),
+      searching: false,
+    });
+  }
+  return quickJson(now, { ok: true, match: null, searching: true });
+}
+
+async function handleQuickPoll(request, env) {
+  if (request.method !== 'GET') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'GET' });
+  const url = new URL(request.url);
+  const playerId = normalizePlayerId(url.searchParams.get('playerId'));
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  const rawMatchId = url.searchParams.get('matchId');
+  let matchId = null;
+  if (rawMatchId !== null && rawMatchId !== '') {
+    matchId = normalizeMatchId(rawMatchId);
+    if (!matchId) return quickError(Date.now(), 'invalid_match', 400);
+  }
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+
+  if (!matchId) {
+    const q = await db.prepare('SELECT * FROM queue WHERE player_id = ?').bind(playerId).first();
+    if (!q) return quickJson(now, { ok: true, match: null, searching: false });
+    if (q.state === 'claimed' && q.match_id) matchId = q.match_id;
+    else {
+      if (Number(q.expires_at) < now) {
+        await db.prepare("DELETE FROM queue WHERE player_id = ? AND state = 'waiting'").bind(playerId).run();
+        return quickJson(now, { ok: true, match: null, searching: false });
+      }
+      // Slide the 30 s queue TTL while polling, with at most one write every 5 s.
+      if (now - Number(q.last_seen_at) >= QUICK.QUEUE_TOUCH_MS) {
+        await db
+          .prepare("UPDATE queue SET last_seen_at = ?, expires_at = ? WHERE player_id = ? AND state = 'waiting'")
+          .bind(now, now + QUICK.QUEUE_TTL_MS, playerId)
+          .run();
+      }
+      return quickJson(now, { ok: true, match: null, searching: true });
+    }
+  }
+
+  let row = await getMatchRow(db, matchId);
+  if (!row) return quickJson(now, { ok: true, match: null, searching: false });
+  if (!matchSide(row, playerId)) return quickError(now, 'not_found', 404);
+
+  // A finished match that already started a rematch points at the new match.
+  if (row.rematch_match) {
+    const next = await getMatchRow(db, row.rematch_match);
+    if (next) row = next;
+  }
+
+  // Ready timeout: abandon at created_at + 10 s and requeue the ready survivor.
+  if (row.status === 'ready' && now >= Number(row.created_at) + QUICK.READY_TIMEOUT_MS) {
+    const survivor = await abandonReadyMatch(db, row, now, 'ready_timeout');
+    const updated = await getMatchRow(db, row.match_id);
+    if (survivor && survivor.playerId === playerId) {
+      return quickJson(now, {
+        ok: true,
+        match: null,
+        searching: true,
+        requeued: true,
+        reason: 'ready_timeout',
+      });
+    }
+    return quickJson(now, {
+      ok: true,
+      match: updated ? matchJson(updated, await getResultRows(db, updated.match_id), playerId) : null,
+      searching: false,
+      reason: 'ready_timeout',
+    });
+  }
+
+  // Deadline finalize happens lazily on poll too, so clients do not wait for cron.
+  if (row.status === 'racing' && now > Number(row.deadline_at)) {
+    row = await finalizeRacingMatch(db, row, now, 'deadline');
+  }
+
+  if (row.status === 'abandoned') {
+    const q = await db.prepare('SELECT state FROM queue WHERE player_id = ?').bind(playerId).first();
+    if (q && q.state === 'waiting') {
+      return quickJson(now, {
+        ok: true,
+        match: null,
+        searching: true,
+        requeued: true,
+        reason: row.reason ?? null,
+      });
+    }
+    return quickJson(now, {
+      ok: true,
+      match: matchJson(row, await getResultRows(db, row.match_id), playerId),
+      searching: false,
+    });
+  }
+
+  return quickJson(now, {
+    ok: true,
+    match: matchJson(row, await getResultRows(db, row.match_id), playerId),
+    searching: false,
+  });
+}
+
+async function handleQuickCancel(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const playerId = normalizePlayerId(parsed.body.playerId);
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  const q = await db.prepare('SELECT * FROM queue WHERE player_id = ?').bind(playerId).first();
+  if (!q) return quickJson(now, { ok: true, cancelled: true, match: null });
+  if (q.state === 'waiting') {
+    await db.prepare("DELETE FROM queue WHERE player_id = ? AND state = 'waiting'").bind(playerId).run();
+    return quickJson(now, { ok: true, cancelled: true, match: null });
+  }
+  if (q.match_id) {
+    const row = await getMatchRow(db, q.match_id);
+    if (row) {
+      // Cancel while claimed returns the matched game, never idle.
+      return quickJson(now, {
+        ok: true,
+        cancelled: false,
+        match: matchJson(row, await getResultRows(db, row.match_id), playerId),
+      });
+    }
+  }
+  await db.prepare('DELETE FROM queue WHERE player_id = ?').bind(playerId).run();
+  return quickJson(now, { ok: true, cancelled: true, match: null });
+}
+
+async function handleQuickReady(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const playerId = normalizePlayerId(parsed.body.playerId);
+  const matchId = normalizeMatchId(parsed.body.matchId);
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  if (!matchId) return quickError(Date.now(), 'invalid_match', 400);
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  let row = await getMatchRow(db, matchId);
+  if (!row) return quickError(now, 'not_found', 404);
+  const side = matchSide(row, playerId);
+  if (!side) return quickError(now, 'not_side', 403);
+
+  if (row.status === 'ready' && now >= Number(row.created_at) + QUICK.READY_TIMEOUT_MS) {
+    const survivor = await abandonReadyMatch(db, row, now, 'ready_timeout');
+    if (survivor && survivor.playerId === playerId) {
+      return quickJson(now, {
+        ok: true,
+        match: null,
+        searching: true,
+        requeued: true,
+        reason: 'ready_timeout',
+      });
+    }
+    row = await getMatchRow(db, matchId);
+    return quickJson(now, {
+      ok: true,
+      match: row ? matchJson(row, await getResultRows(db, matchId), playerId) : null,
+      searching: false,
+    });
+  }
+
+  if (row.status !== 'ready') {
+    return quickJson(now, {
+      ok: true,
+      match: matchJson(row, await getResultRows(db, matchId), playerId),
+      searching: false,
+    });
+  }
+
+  const col = side === 'a' ? 'ready_a' : 'ready_b';
+  await db.prepare(`UPDATE matches SET ${col} = 1 WHERE match_id = ? AND status = 'ready'`).bind(matchId).run();
+  row = await getMatchRow(db, matchId);
+  if (Number(row.ready_a) === 1 && Number(row.ready_b) === 1) {
+    const startAt = now + QUICK.COUNTDOWN_MS;
+    const endsAt = startAt + QUICK.MATCH_MS;
+    const deadlineAt = endsAt + QUICK.GRACE_MS;
+    await db
+      .prepare(
+        "UPDATE matches SET status = 'racing', start_at = ?, ends_at = ?, deadline_at = ? " +
+          "WHERE match_id = ? AND status = 'ready' AND ready_a = 1 AND ready_b = 1",
+      )
+      .bind(startAt, endsAt, deadlineAt, matchId)
+      .run();
+    row = await getMatchRow(db, matchId);
+  }
+  return quickJson(now, {
+    ok: true,
+    match: matchJson(row, await getResultRows(db, matchId), playerId),
+    searching: false,
+  });
+}
+
+async function handleQuickProgress(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const checked = validateQuickBody(parsed.body);
+  if (!checked.ok) return quickError(Date.now(), checked.error, checked.status);
+  const { playerId, matchId, score, tMs } = checked;
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  const row = await getMatchRow(db, matchId);
+  if (!row) return quickError(now, 'not_found', 404);
+  if (!matchSide(row, playerId)) return quickError(now, 'not_side', 403);
+  let existing = await getResultRow(db, matchId, playerId);
+  if (existing && Number(existing.final) === 1) return quickError(now, 'already_submitted', 409);
+  if (row.status !== 'racing') {
+    return quickError(now, row.status === 'finished' || row.status === 'abandoned' ? 'late' : 'not_racing', 409);
+  }
+  if (now > Number(row.deadline_at)) {
+    await finalizeRacingMatch(db, row, now, 'deadline');
+    return quickError(now, 'late', 409);
+  }
+  if (tMs > now - Number(row.start_at) + QUICK.TIME_SLACK_MS) {
+    return quickError(now, 'invalid_time', 400);
+  }
+  if (score > maxScoreAt(tMs)) return quickError(now, 'invalid_score', 400);
+  if (existing && now - Number(existing.updated_at) < QUICK.PROGRESS_MIN_GAP_MS) {
+    return quickError(now, 'too_fast', 429, { 'retry-after': '1' });
+  }
+  if (existing && (score < Number(existing.score) || tMs < Number(existing.t_ms))) {
+    return quickError(now, 'stale', 409);
+  }
+  const res = await db
+    .prepare(
+      `INSERT INTO results (match_id, player_id, side, score, t_ms, final, finished, updated_at)
+       VALUES (?, ?, ?, ?, ?, 0, 0, ?)
+       ON CONFLICT(match_id, player_id) DO UPDATE SET
+         score = excluded.score,
+         t_ms = excluded.t_ms,
+         final = 0,
+         finished = 0,
+         updated_at = excluded.updated_at
+       WHERE results.final = 0
+         AND excluded.score >= results.score
+         AND excluded.t_ms >= results.t_ms`,
+    )
+    .bind(matchId, playerId, matchSide(row, playerId), score, tMs, now)
+    .run();
+  if (Number(res?.meta?.changes ?? 0) === 0) {
+    existing = await getResultRow(db, matchId, playerId);
+    if (existing && Number(existing.final) === 1) return quickError(now, 'already_submitted', 409);
+    return quickError(now, 'stale', 409);
+  }
+  return quickJson(now, {
+    ok: true,
+    match: matchJson(await getMatchRow(db, matchId), await getResultRows(db, matchId), playerId),
+    searching: false,
+  });
+}
+
+async function handleQuickResult(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const checked = validateQuickBody(parsed.body);
+  if (!checked.ok) return quickError(Date.now(), checked.error, checked.status);
+  const { playerId, matchId, score, tMs } = checked;
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  let row = await getMatchRow(db, matchId);
+  if (!row) return quickError(now, 'not_found', 404);
+  if (!matchSide(row, playerId)) return quickError(now, 'not_side', 403);
+  let existing = await getResultRow(db, matchId, playerId);
+  // Final rows are immutable, even after the match has finished.
+  if (existing && Number(existing.final) === 1) return quickError(now, 'already_submitted', 409);
+  if (row.status !== 'racing') {
+    return quickError(now, row.status === 'finished' || row.status === 'abandoned' ? 'late' : 'not_racing', 409);
+  }
+  if (now > Number(row.deadline_at)) {
+    await finalizeRacingMatch(db, row, now, 'deadline');
+    return quickError(now, 'late', 409);
+  }
+  if (tMs > now - Number(row.start_at) + QUICK.TIME_SLACK_MS) {
+    return quickError(now, 'invalid_time', 400);
+  }
+  if (score > maxScoreAt(tMs)) return quickError(now, 'invalid_score', 400);
+  if (existing && (score < Number(existing.score) || tMs < Number(existing.t_ms))) {
+    return quickError(now, 'stale', 409);
+  }
+  const res = await db
+    .prepare(
+      `INSERT INTO results (match_id, player_id, side, score, t_ms, final, finished, updated_at)
+       VALUES (?, ?, ?, ?, ?, 1, 1, ?)
+       ON CONFLICT(match_id, player_id) DO UPDATE SET
+         score = excluded.score,
+         t_ms = excluded.t_ms,
+         final = 1,
+         finished = 1,
+         updated_at = excluded.updated_at
+       WHERE results.final = 0`,
+    )
+    .bind(matchId, playerId, matchSide(row, playerId), score, tMs, now)
+    .run();
+  if (Number(res?.meta?.changes ?? 0) === 0) return quickError(now, 'already_submitted', 409);
+  row = await finalizeIfBothFinal(db, await getMatchRow(db, matchId), now);
+  return quickJson(now, {
+    ok: true,
+    match: matchJson(row, await getResultRows(db, matchId), playerId),
+    searching: false,
+  });
+}
+
+async function handleQuickRematch(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const playerId = normalizePlayerId(parsed.body.playerId);
+  const matchId = normalizeMatchId(parsed.body.matchId);
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  if (!matchId) return quickError(Date.now(), 'invalid_match', 400);
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  let row = await getMatchRow(db, matchId);
+  if (!row) return quickError(now, 'not_found', 404);
+  const side = matchSide(row, playerId);
+  if (!side) return quickError(now, 'not_side', 403);
+  if (row.status !== 'finished') return quickError(now, 'not_finished', 409);
+  if (Number(row.rematch_closed) === 1 && !row.rematch_match) return quickError(now, 'rematch_closed', 409);
+  if (row.rematch_match) {
+    const next = await getMatchRow(db, row.rematch_match);
+    if (next) {
+      return quickJson(now, {
+        ok: true,
+        match: matchJson(next, await getResultRows(db, next.match_id), playerId),
+        searching: false,
+      });
+    }
+  }
+
+  const nextId = newMatchId();
+  const nextSeed = newSeed();
+  const col = side === 'a' ? 'rematch_a' : 'rematch_b';
+  await db.batch([
+    db.prepare(`UPDATE matches SET ${col} = 1 WHERE match_id = ? AND status = 'finished'`).bind(matchId),
+    db
+      .prepare(
+        `INSERT INTO matches (
+           match_id, parent_id, seed, target, player_a, player_b, name_a, name_b,
+           status, created_at, ready_a, ready_b, rematch_a, rematch_b, rematch_closed
+         )
+         SELECT ?, match_id, ?, 0, player_a, player_b, name_a, name_b, 'ready', ?, 0, 0, 0, 0, 0
+         FROM matches
+         WHERE match_id = ? AND rematch_a = 1 AND rematch_b = 1 AND rematch_match IS NULL`,
+      )
+      .bind(nextId, nextSeed, now, matchId),
+    db
+      .prepare(
+        'UPDATE matches SET rematch_match = ?, rematch_at = ? ' +
+          'WHERE match_id = ? AND rematch_match IS NULL AND rematch_a = 1 AND rematch_b = 1',
+      )
+      .bind(nextId, now, matchId),
+  ]);
+  row = await getMatchRow(db, matchId);
+  if (row.rematch_match) {
+    const next = await getMatchRow(db, row.rematch_match);
+    if (next) {
+      return quickJson(now, {
+        ok: true,
+        match: matchJson(next, await getResultRows(db, next.match_id), playerId),
+        searching: false,
+      });
+    }
+  }
+  return quickJson(now, {
+    ok: true,
+    match: matchJson(row, await getResultRows(db, matchId), playerId),
+    searching: false,
+  });
+}
+
+async function handleQuickLeave(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const playerId = normalizePlayerId(parsed.body.playerId);
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  let matchId = null;
+  if (parsed.body.matchId !== undefined && parsed.body.matchId !== null && parsed.body.matchId !== '') {
+    matchId = normalizeMatchId(parsed.body.matchId);
+    if (!matchId) return quickError(Date.now(), 'invalid_match', 400);
+  }
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+
+  if (!matchId) {
+    const q = await db.prepare('SELECT * FROM queue WHERE player_id = ?').bind(playerId).first();
+    if (!q) return quickJson(now, { ok: true, left: true, match: null });
+    if (q.state === 'waiting') {
+      await db.prepare("DELETE FROM queue WHERE player_id = ? AND state = 'waiting'").bind(playerId).run();
+      return quickJson(now, { ok: true, left: true, match: null });
+    }
+    matchId = q.match_id;
+    if (!matchId) return quickJson(now, { ok: true, left: true, match: null });
+  }
+  let row = await getMatchRow(db, matchId);
+  if (!row) return quickJson(now, { ok: true, left: true, match: null });
+  const side = matchSide(row, playerId);
+  if (!side) return quickError(now, 'not_side', 403);
+
+  if (row.status === 'ready' || (row.status === 'racing' && now < Number(row.start_at))) {
+    await abandonBeforeStart(db, row, playerId, now);
+    return quickJson(now, { ok: true, left: true, match: null });
+  }
+
+  if (row.status === 'racing') {
+    if (now > Number(row.deadline_at)) {
+      row = await finalizeRacingMatch(db, row, now, 'deadline');
+      return quickJson(now, {
+        ok: true,
+        left: true,
+        match: matchJson(row, await getResultRows(db, matchId), playerId),
+        searching: false,
+      });
+    }
+    const existing = await getResultRow(db, matchId, playerId);
+    if (!existing) {
+      await db
+        .prepare(
+          'INSERT INTO results (match_id, player_id, side, score, t_ms, final, finished, updated_at) VALUES (?, ?, ?, 0, 0, 1, 0, ?)',
+        )
+        .bind(matchId, playerId, side, now)
+        .run();
+    } else if (Number(existing.final) === 0) {
+      await db
+        .prepare('UPDATE results SET final = 1, finished = 0, updated_at = ? WHERE match_id = ? AND player_id = ? AND final = 0')
+        .bind(now, matchId, playerId)
+        .run();
+    }
+    row = await finalizeIfBothFinal(db, await getMatchRow(db, matchId), now);
+    return quickJson(now, {
+      ok: true,
+      left: true,
+      match: matchJson(row, await getResultRows(db, matchId), playerId),
+      searching: false,
+    });
+  }
+
+  if (row.status === 'finished') {
+    if (!row.rematch_match) {
+      await db
+        .prepare('UPDATE matches SET rematch_closed = 1 WHERE match_id = ? AND rematch_match IS NULL')
+        .bind(matchId)
+        .run();
+      row = await getMatchRow(db, matchId);
+    }
+    return quickJson(now, {
+      ok: true,
+      left: true,
+      match: matchJson(row, await getResultRows(db, matchId), playerId),
+      searching: false,
+    });
+  }
+
+  return quickJson(now, { ok: true, left: true, match: null });
+}
+
+async function runQuickCron(db, now) {
+  const summary = { queueDropped: 0, readyAbandoned: 0, racingFinalized: 0, oldDeleted: 0 };
+
+  const dropped = await db.prepare("DELETE FROM queue WHERE state = 'waiting' AND expires_at < ?").bind(now).run();
+  summary.queueDropped = Number(dropped?.meta?.changes ?? 0);
+
+  const readyRows = await db
+    .prepare("SELECT * FROM matches WHERE status = 'ready' AND created_at <= ?")
+    .bind(now - QUICK.READY_TIMEOUT_MS)
+    .all();
+  for (const row of Array.isArray(readyRows?.results) ? readyRows.results : []) {
+    await abandonReadyMatch(db, row, now, 'ready_timeout');
+    summary.readyAbandoned++;
+  }
+
+  const racingRows = await db
+    .prepare("SELECT * FROM matches WHERE status = 'racing' AND deadline_at < ?")
+    .bind(now)
+    .all();
+  for (const row of Array.isArray(racingRows?.results) ? racingRows.results : []) {
+    await finalizeRacingMatch(db, row, now, 'deadline');
+    summary.racingFinalized++;
+  }
+
+  const cutoff = now - 24 * 60 * 60 * 1000;
+  await db
+    .prepare(
+      "DELETE FROM results WHERE match_id IN (SELECT match_id FROM matches WHERE status = 'finished' AND COALESCE(finished_at, created_at) < ?)",
+    )
+    .bind(cutoff)
+    .run();
+  await db
+    .prepare(
+      "DELETE FROM queue WHERE state = 'claimed' AND match_id IN (SELECT match_id FROM matches WHERE status = 'finished' AND COALESCE(finished_at, created_at) < ?)",
+    )
+    .bind(cutoff)
+    .run();
+  const old = await db
+    .prepare("DELETE FROM matches WHERE status = 'finished' AND COALESCE(finished_at, created_at) < ?")
+    .bind(cutoff)
+    .run();
+  summary.oldDeleted = Number(old?.meta?.changes ?? 0);
+  return summary;
+}
+
+async function handleQuick(request, env) {
+  if (!env || !env.DB) return quickError(Date.now(), 'storage_unavailable', 503);
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, '');
+  const routes = {
+    '/api/quick/join': handleQuickJoin,
+    '/api/quick/poll': handleQuickPoll,
+    '/api/quick/cancel': handleQuickCancel,
+    '/api/quick/ready': handleQuickReady,
+    '/api/quick/progress': handleQuickProgress,
+    '/api/quick/result': handleQuickResult,
+    '/api/quick/rematch': handleQuickRematch,
+    '/api/quick/leave': handleQuickLeave,
+  };
+  const handler = routes[path];
+  if (!handler) return quickError(Date.now(), 'not_found', 404);
+  return handler(request, env);
+}
+
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === '/api/scores' || url.pathname === '/api/scores/') {
+      try {
+        return await handleScores(request, env);
+      } catch {
+        return json({ ok: false, error: 'server_error' }, 500);
+      }
+    }
+    if (url.pathname === '/api/quick' || url.pathname.startsWith('/api/quick/')) {
+      try {
+        return await handleQuick(request, env);
+      } catch {
+        return quickError(Date.now(), 'server_error', 500);
+      }
+    }
+    if (url.pathname.startsWith('/api/')) {
+      return json({ ok: false, error: 'not_found' }, 404);
+    }
+
     const response = await env.ASSETS.fetch(request);
     if (request.method !== 'GET' || response.status !== 200) return response;
 
-    const url = new URL(request.url);
     const headers = new Headers(response.headers);
     if (url.pathname.startsWith('/assets/')) {
       headers.set('cache-control', 'public, max-age=31536000, immutable');
@@ -22,5 +1148,12 @@ export default {
       statusText: response.statusText,
       headers,
     });
+  },
+
+  /** Cron every 10 min: drop stale queue, abandon timed-out ready matches, finalize racing, clean old rows. */
+  async scheduled(event, env) {
+    if (!env || !env.DB) return null;
+    await ensureSchema(env);
+    return runQuickCron(env.DB, Date.now());
   },
 };

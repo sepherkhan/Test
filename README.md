@@ -2,10 +2,10 @@
 
 A fast, polished neon arcade survival game for iPad, mobile and desktop. Dodge the red neon
 blocks, grab the gold power-ups, earn sparks, unlock orb skins and survive as long as you can.
-Built with Vite and TypeScript on a single HTML canvas — no backend, no accounts, no external
-assets, no real money. The menu has three modes: **INFINITE** (the endless arcade run),
-**CAMPAIGN** (30 hand-tuned levels with new hazards, three scripted gauntlets and level-locked
-cosmetics) and **DUEL A FRIEND** (1v1 WITH A FRIEND — a no-backend link challenge where one
+Built with Vite and TypeScript on a single HTML canvas — a small shared leaderboard runs on a
+Freebuff Sites Worker with D1 storage, with no accounts, no external assets and no real money. The menu has three modes: **INFINITE** (the endless arcade run),
+**CAMPAIGN** (60 hand-tuned levels with new hazards, six scripted gauntlets with bosses at
+L40/L50/L60 and level-locked cosmetics) and **DUEL A FRIEND** (1v1 WITH A FRIEND — a no-backend link challenge where one
 run each is played on the same seeded field). A full **SETTINGS** screen (sound/volume, ball
 speed, controls, screen shake, reduce motion, haptics, reset progress) and **16 ACHIEVEMENTS**
 live behind the menu, pause card and game-over card.
@@ -95,52 +95,65 @@ that:
 - Speed `v = min(1400, 1040 + 0.40 x (t - 240))` units/s, spawn interval
   `s = max(0.36, 0.50 x 0.996^(t - 240))` s.
 - Multiplier `2.6 + 0.05 x floor((t - 240) / 30)`, capped at `5.0`.
-- New campaign mechanics join one at a time at 240, 290, 340, 390, 440, 490, 540 and 590 s in
+- New campaign mechanics join one at a time at 240, 290, 340, 390, 440, 490 and 540 s in
   this order: **BN** bouncing hazard, **LS** laser sweep, **SP** splitting hazard, **HM** homing
-  mote, **GW** gravity well, **FN** rotating fan, **MF** mirror flip, **SZ** speed zone. The same
-  fairness rules as the campaign apply (7 hazards max, visible warnings, reachable gaps).
+  mote, **FN** rotating fan, **MF** mirror flip, **SZ** speed zone. The same fairness rules as
+  the campaign apply (7 hazards max, visible warnings, reachable gaps).
 
 ## CAMPAIGN
 
-**CAMPAIGN** on the modes menu (or **LEVELS** at the bottom) opens the 30-tile level select:
-5 x 6 in portrait, 6 x 5 in landscape, tap targets at least 88 units. Tiles are locked
+**CAMPAIGN** on the modes menu (or **LEVELS** at the bottom) opens the 60-tile level select,
+tap targets at least 88 units. Tiles are locked
 (`CLEAR LEVEL N`), current (`NEXT` tag, cyan border, only on an uncleared tile) or cleared
 (stars and best score; tap to replay, a replay never removes stars). A failed run saves the
-level best only — no stars and no clear — and the tile shows that `BEST` too. At 30/30 cleared
+level best only — no stars and no clear — and the tile shows that `BEST` too. At 60/60 cleared
 no tile is current and no `NEXT` marker shows. Tapping a locked tile shows
 `LOCKED — Clear Level N to open this level.` Level 1 is open and clearing level N opens level
-N+1 with no star minimum. The menu progress bar shows `CAMPAIGN {pct}%`, `{cleared}/30 LEVELS ·
-{stars}/90 ★`, ticks every 10 levels, and an orb marker at `stars/90` (the same stars metric as
-the fill and the percent) plus a `NEXT: LEVEL N` chip or `ALL LEVELS CLEAR` at 30/30.
+N+1 with no star minimum. The menu progress bar shows `CAMPAIGN {pct}%`, `{cleared}/60 LEVELS ·
+{stars}/180 ★`, ticks every 10 levels, and an orb marker at `stars/180` (the same stars metric as
+the fill and the percent) plus a `NEXT: LEVEL N` chip or `ALL LEVELS CLEAR` at 60/60.
 
 ### Level table and formulas
 
-- Difficulty `D(L) = 1.06^(L - 1)`, speed `v(L) = round5(320 x 1.0465^(L - 1))`,
-  spawn interval `s(L) = max(0.40, 1.10 x 0.9635^(L - 1))` (shown in the table printed values,
-  e.g. L14 v=575, L16 v=630, L18 v=690, L25 v=950, L27 v=1040), target
-  `T(L) = round(40 + 1.2(L - 1))` seconds, multiplier `m(L) = 1 + 0.05(L - 1)`.
-- Stars: Silver `round100(m x T x 131.25)`, Gold `round100(m x T x 178.125)`. 1 star = clear,
-  2 = score >= Silver, 3 = score >= Gold.
+- Difficulty `D(L) = 1.045^(L - 1)`, speed `v(L) = round5(320 x 1.04^(L - 1))`,
+  spawn interval `s(L) = max(0.46, 1.10 x 0.968^(L - 1))`, target
+  `T(L) = 30 + L` seconds, multiplier `m(L) = 1 + 0.05(L - 1)`. Samples: L1 320/1.100, L10
+  455/0.821, L18 625/0.633, L20 675/0.593, L25 820/0.504, L30 1000/0.460.
+  L31-60 continue the same formulas with interval fixed at 0.460: L31 1040, L40 1475, L50 2185,
+  L60 3235. Pressure `P = v / s` rises 3.56-4.29% per level (average ~4.0%) from 2,174 at L30 to
+  7,033 at L60 (3.23x L30 pressure).
+- Stars: time `T(L) = 30 + L`, gold stars in a perfect run `gold(L) = floor(T/4)`, gold value
+  `goldValue(L) = round(250 x m(L))`, perfect run `P(L) = 100 x T + gold(L) x goldValue(L)`.
+  The 3-star goal is `round(P(L) x share(L))`, where share rises linearly from 0.80 at L1 to
+  0.88 at L60. The 2-star goal keeps the old Silver/Gold ratio `round(Gold x 131.25 / 178.125)`.
+  1 star = clear, 2 = score >= Silver, 3 = score >= Gold. L1 3,880 / 2,859; L10 6,197 / 4,566;
+  L20 8,964 / 6,605; L30 12,753 / 9,397; L31 13,009 / 9,586; L40 16,670 / 12,283;
+  L50 21,886 / 16,127; L60 27,048 / 19,930. Old saves keep their stored stars.
 - Scoring: `100 x m(L)` per full second alive, star `250 x m(L)`, shield `100 x m(L)`, power
   token `100 x m(L)`, bomb smash `10 x m(L)` per hazard. Gold stars every 2.0 s; power tokens at
   7 s then every 11 s (random type). Campaign score never touches the Infinite best, sparks
   breakdown or leaderboard; Double Points still applies; fever and near misses are off.
-- The full 30-row table (names, target, speed, spawn, multiplier, allowed pool, twists, tips,
+- L31-60 bring back existing codes one at a time and never two at once: L31-46 add MG, BN, FS,
+  LS, SP, CO, CG, ST, HM, DG, DR, DS, FN, MF, SZ, CC in that order (one focus intro and solo
+  window where the engine supports it); L47-60 use the full 19-code pool. No BL or GW.
+- L40 GATEKEEPER, L50 WARDEN and L60 OVERLORD are boss gauntlets with 20/22/24 s windows,
+  4/5/5 s calm, 1200/1320/1450 script speed, `BOSS INCOMING` 3 s before start, `BOSS: NAME`
+  banner, `BOSS n/3` HUD tag and longer warnings (laser 2.0-2.4 s, mirror 2.0-2.2 s, speed
+  zone 2.0 s).
+- The full 60-row table (names, target, speed, spawn, multiplier, allowed pool, twists, tips,
   gauntlet scripts) is typed in `src/game/levels.ts`.
 
 ### Mechanics
 
 | Code | Name | First level | Behaviour |
 | --- | --- | --- | --- |
-| MG | Moving gap | L3 | Full-width wall, gap 280 / 260 / 240 / 230 by level band, centre starts 500 +-150 and moves 180 u/s bouncing inside the field margins. |
+| MG | Moving gap | L3 | Full-width wall, gap 280 / 265 / 250 / 240 by level band, centre starts 500 +-150 and moves 180 u/s bouncing inside the field margins. |
 | BN | Bouncing hazard | L5 | Falls at 1.0v to y=560, pauses 0.10 s, rises to y=420 in 0.35 s, pauses 0.05 s, falls again at 1.15v. x is fixed and shown from spawn; max 2. |
-| LS | Laser sweep | L7 | Beam 100 wide, sweeps at 380 u/s (2.89 s crossing), 1.0 s amber dashed warn column with countdown bar and direction arrow. Max 1. |
+| LS | Laser sweep | L7 | Beam 100 wide, sweeps at 380 u/s (2.89 s crossing), 1.1 s amber dashed warn column with countdown bar and direction arrow. Max 1. |
 | SP | Splitting hazard | L9 | Block 200 wide at 0.9v; at y=400 splits over 0.45 s into two 70-wide children at centre +-110, leaving a 150 gap; children fall at 1.0v. |
-| GT | Gauntlet | L10, 20, 30 | Scripted 3-wave rush (see below); no random spawns, no tokens. |
+| GT | Gauntlet | L10, 20, 30, 40, 50, 60 | Scripted 3-wave rush (see below); no random spawns, no tokens. |
 | CG | Collapsing gap | L12 | Wall with a fixed gap 240-300 and a closing gap 260-280; from y=150 the closing gap shrinks to 0 over 1.2 s. |
-| HM | Homing mote | L14 | Falls at 0.55v, steers toward orb x up to 140 u/s with 0.35 s lag, locks x at y=520 and falls at 0.8v. Max 1. |
-| BL | Blackout | L16 | 3.0 s dim (background 15%, hazards 45% with bright red outline, orb with 140-unit halo, chevrons and warnings stay bright); 1.0 s ring warn; 0.25 s fades; max 2, 12 s apart. |
-| GW | Gravity well | L18 | Ring at fixed x, active 4.0 s at y=420; free hazards within 250 are pulled at up to 150 u/s (240 u/s^2). Orb is not affected. |
+| HM | Homing mote | L14 | Falls at 0.55v, steers toward orb x up to 125 u/s with 0.35 s lag, locks x at y=520 and falls at 0.8v. Max 1. |
 | FN | Rotating fan | L21 | Hub x 470-530 at y=600, three 40-wide 320-long arms at 90 deg/s for 3.2 s; 1.2 s ghost warn; safe outside hub +-360. |
 | MF | Mirror flip | L23 | WG/DG walls flip `x -> 1000 - x` at y=300 over 0.6 s; ghost final layout and curved arrows from spawn; 8 s cooldown. |
 | SZ | Speed zone | L25 | Lane 180 wide turns amber for 4.0 s; free hazards inside fall at 1.35x; 1.5 s amber chevron warn; no walls during SZ. |
@@ -162,29 +175,39 @@ Random spawns stop and the field is cleared at the end of the window; the HUD sh
 tracker and a `GAUNTLET n/3` tag, and a `GAUNTLET` banner opens the rush. Spawner off at 10.5 s
 (L10/L20) and 12.8 s (L30), so the last spawn is at least 2.2 s before the window ends.
 
-- **L10 GAUNTLET I** (12 s window, 2 s calm, speed 480): MG 280@400, PR@560, MG 280@440, LS left
+- **L10 GAUNTLET I** (12 s window, 2 s calm, speed 455): MG 280@400, PR@560, MG 280@440, LS left
   (warn 4.0-5.0, sweep 5.0-7.4) + SG x=760, BN x=350, SP@560, WG 280@560.
-- **L20 GAUNTLET II** (12 s window, 2 s calm, speed 760): CG fixed 300@380 + closing 280@640,
-  BN x=400, PR@560, LS right (warn 4.0-5.0, sweep 5.0-7.4) + SG x=240, BL 8.0-10.5, FS lane 220,
-  GW@680 active 8.5-12.0, DG 280@320 and 680.
-- **L30 REDLINE GAUNTLET** (15 s window, 3 s calm, speed 1195): MG 230@380 lateral 90 u/s
+- **L20 GAUNTLET II** (12 s window, 2 s calm, speed 675): CG fixed 300@380 + closing 280@640,
+  BN x=400, PR@560, LS right (warn 4.0-5.0, sweep 5.0-7.4) + SG x=240, FS lane 220, DG 280@320
+  and 680.
+- **L30 REDLINE GAUNTLET** (15 s window, 3 s calm, speed 1000): MG 230@380 lateral 90 u/s
   range +-60, MF 240@260/620 flipping to 740/380, SZ x=700 (2.4-6.4), PR@700, LS left (warn
   4.6-5.6, sweep 5.6-8.1), HM, CG fixed 240@620 + closing 240@380, SZ x=300 (8.6-12.6), SP@300,
-  GW@380 (9.8-13.8), DG 230@380 and 680.
+  DG 230@380 and 680.
+- **L40 BOSS GATEKEEPER** (20 s window, 4 s calm, speed 1200, 10 entries, clear margin 2.6 s):
+  MG 320@360, LS left (warn 2.0 s, sweep 2.6 s) + SG, PR@560, DG 300@280/720, SP@500, BN x=320,
+  CG fixed 300@340 + closing 280@660, HM, PR@500.
+- **L50 BOSS WARDEN** (22 s window, 5 s calm, speed 1320, 11 entries, clear margin 2.2 s): MG
+  300@360, LS left (warn 2.2 s) + SG, PR@500, MF 300@280/720 preview 2.0 s flip 0.8 s, SZ x=700
+  (warn 2.0 s, 4 s) + SG, SP@300, DG 300@300/700, CG fixed 300@640 + closing 280@340, PR@500.
+- **L60 BOSS OVERLORD** (24 s window, 5 s calm, speed 1450, 13 entries, clear margin 2.4 s): MG
+  320@360, LS right (warn 2.4 s) + SG, DG 300@280/720, MF 300@280/720 preview 2.2 s, SZ x=300
+  (warn 2.0 s, 4 s) + SG, PR@640, CG fixed 300@340 + closing 280@660, LS left (warn 2.4 s) + SG,
+  SP@500, PR@500.
 
 ### Cards and HUD
 
-- **Intro card:** `LEVEL 7 · LASER LINE`, `SURVIVE 47 s`, `NEW: LASER SWEEP` + line, optional
-  `ENDS WITH A GAUNTLET · 3 WAVES`, star line `1 CLEAR · 2 8,000 · 3 10,900`, `BEST 9,250`,
-  `PLAY` and `BACK`.
-- **In-play HUD:** countdown (`47 s`), time bar with red hatched last 12 s (15 s at L30),
-  `LEVEL N · NAME`, 3-pip gauntlet tracker inside gauntlet levels, `GAUNTLET n/3` tag during the
-  rush, pause button `II`, and banners `LASER INCOMING`, `LIGHTS OUT`, `FAN INCOMING`, `MIRROR`,
-  `SPEED ZONE`, `COLLAPSING GAP`.
+- **Intro card:** `LEVEL 7 · LASER LINE`, `SURVIVE 37 s`, `NEW: LASER SWEEP` + line, optional
+  `ENDS WITH A GAUNTLET · 3 WAVES` (bosses: `ENDS WITH A BOSS · LONG TELEGRAPHS`), star line
+  `1 CLEAR · 2 3,945 · 3 5,354`, `BEST 9,250`, `PLAY` and `BACK`.
+- **In-play HUD:** countdown (`37 s`), time bar with red hatched last 12 s (15 s at L30),
+  `LEVEL N · NAME`, 3-pip gauntlet tracker inside gauntlet levels, `GAUNTLET n/3` (bosses
+  `BOSS n/3`) tag during the rush, pause button `II`, and banners `LASER INCOMING`, `FAN INCOMING`,
+  `MIRROR`, `SPEED ZONE`, `BOSS INCOMING`, `BOSS: NAME`, `COLLAPSING GAP`.
 - **Clear card:** `LEVEL CLEAR`, level name, stars, `SCORE · BEST · NEW BEST`, `UNLOCKED — NEXT
   LEVEL: ...` or `UNLOCKED — <reward>`, reward line, spark payout, `NEXT LEVEL / REPLAY / LEVELS`
-  (NEXT LEVEL hides after L30).
-- **Fail card:** `RUN OVER`, `LEVEL 7 · 31 s / 47 s`, `SCORE 6,800 · BEST 12,450`, an optional
+  (NEXT LEVEL hides after L60; `ALL 60 LEVELS CLEARED`).
+- **Fail card:** `RUN OVER`, `LEVEL 7 · 31 s / 37 s`, `SCORE 6,800 · BEST 12,450`, an optional
   `+25 SPARKS · DAILY BONUS` line when the daily bonus pays, a gold-goal shortfall line, one tip
   line and `TRY AGAIN / LEVELS`. No ad-continue offers.
 
@@ -208,8 +231,8 @@ and best, union of unlocked cosmetics and campaign daily dates. `Game` exposes t
   `CLEAR LEVEL N` and cannot be bought or equipped until that level is cleared; already-bought
   skins stay owned (including after a campaign reset). Volt, Aurora and Nova are level-only and
   free once unlocked; NEON VOID and EMBER DUSK are level-only themes.
-- **Reduce Motion:** 30% blackout dim with no pulse, mirror flips become a 0.2 s crossfade, and
-  the existing no-shake / no-particles rules also apply to campaign runs. Reduce Motion can be
+- **Reduce Motion:** mirror flips become a 0.2 s crossfade, power tokens stop bobbing and
+  spinning, and the existing no-shake / no-particles rules also apply to campaign runs. Reduce Motion can be
   set to follow the device automatically or overridden in SETTINGS.
 
 Pattern mix by time (basic / wall / stream / advanced): 0 s 100/0/0/0, 60 s 50/22/18/10,
@@ -360,11 +383,13 @@ reduced motion), and its shield is a violet ring at r=31 with a dark violet halo
 
 ## Power-ups
 
-One token at a time: the first at 12 s, then one every 20 to 26 s. Tokens fall at 180 units/s,
-are collected within 38 units of the orb centre, and are never hazards. Weights: Slow-Mo 20%,
-Ghost 15%, Magnet 25%, Double Points 30%, Bomb 10%. There are two slots, one protective and one
-greedy, and both can run together. A new token of the same slot replaces the effect and
-refreshes its timer (it never adds time).
+One token at a time: the first at 12 s, then one every 20 to 26 s. Tokens fall at 180 units/s
+with a drawn radius of 24 and a glow radius of 50.4 (`24 x 2.1`). They are collected when the
+distance from the orb centre is at most 74 units (`24 + 50.4`, rounded), so the orb edge collects
+as soon as it touches the token glow. They are never hazards. Weights: Slow-Mo 17%, Ghost 12%,
+Magnet 22%, Double Points 27%, Freeze 9%, Aegis 6%, Bomb 7% (100% total). Timed powers share a
+slot; Bomb and Aegis are instant. A new token of the same slot replaces the effect and
+refreshes its timer (it never adds time). Both new powers work in Campaign and Infinite.
 
 | Token | Colour | Effect |
 | --- | --- | --- |
@@ -372,76 +397,61 @@ refreshes its timer (it never adds time).
 | Ghost | violet `#B26BFF` | no hazard can hit for 4 s; the orb is 50% transparent; the shield does not smash |
 | Magnet | lime arc `#9CFF3A` | stars within 220 units fly to the orb at 260 units/s for 6 s |
 | Double Points | orange `x2` `#FF8A00` | all points x2 for 8 s |
+| Freeze | ice white `#DFF7FF`, snowflake | hazards and lasers stop in place for 2.5 s; a static frost veil tints the field; HUD FREEZE pill |
+| Aegis | mint `#2DE2A6`, shield-plus | instant: adds a second shield charge; one shield starts now and the extra charge starts a fresh full shield when it ends; shield pill shows `+1` |
 | Bomb | white core, `#FF2E88` ring | instant: clears every hazard, 10 points each, max 100 |
 
-Ghost and Slow-Mo cannot overlap: after one ends, the other cannot start for 2 s (a token of the
-other kind stays on the field during that lock). Bomb is instant and never takes a slot. The
-first time each effect appears a short hint names it; the seen list is stored under
+Ghost, Slow-Mo and Freeze cannot overlap: after one ends, the others cannot start for 2 s (a
+token of the other kind stays on the field during that lock). Bomb and Aegis are instant and
+never take a slot. Aegis sets the active shield to a full timer and stores one extra charge.
+The first time each effect appears a short hint names it; the seen list is stored under
 `neonDodge.powerHints`.
 
 ## Leaderboard
 
 A shared username leaderboard, reachable from the main menu (**LEADERBOARD**) and from the game-over
-card (**LEADERBOARD**). It shows the top 20 rows: rank, username, level (plain number) and score. The
-player's own rows are highlighted with a **YOU** tag and scrolled into view. **ALL TIME** and
-**TODAY** tabs filter the board. The footer shows the player's best rank on the active filter,
-even when that rank is below the top 20.
+card (**LEADERBOARD**). It shows the top 20 rows: rank, username, mode (or level on the local
+fallback board) and score. The player's own rows are highlighted with a **YOU** tag and scrolled into
+view. **ALL TIME** and **TODAY** tabs filter the board; Today uses the UTC date. The footer shows the
+player's best rank on the active filter when their row is in the top 20.
 
-- **Name:** asked once on the game-over card in a small inline field (letters, numbers and `_`
-only, max 12, trimmed, checked against a tiny word list, blank is rejected). Saved under
-`neonDodge.username`. The field is labelled **SAVE YOUR SCORE** (placeholder `Enter name`), and
-the prompt is dismissable (**SKIP**) and never blocks the card: the best score, sparks and shop
-still save locally if it is skipped. **CHANGE NAME** on the leaderboard changes it later.
+- **Name:** asked once on the game-over card in a small inline field (letters, numbers, Chinese
+characters, `_` and `-`; max 12, trimmed, checked against a tiny word list, blank is rejected).
+Saved under `neonDodge.username`. The field is labelled **SAVE YOUR SCORE** (placeholder
+`Enter name`), and the prompt is dismissable (**SKIP**) and never blocks the card: the best score,
+sparks and shop still save locally if it is skipped. **CHANGE NAME** on the leaderboard changes it
+later.
 - **Rank line:** the game-over card shows `RANK 12 · 340 TO TOP 10` (or `RANK 4 · 120 TO RANK 3`,
 `RANK 1 · TOP OF THE BOARD`) in the old `#over-extra` slot.
 - **Guards:** one submit per run (a second game over or a refresh never writes again), scores are
-clamped to `0..9,999,999`, levels to `1..6`, and only one submit is accepted per 20 s (saved in
-`neonDodge.lastSubmit`). A refused submit still shows the rank line; the game never shows an
-error dialog.
+clamped to `0..1,000,000`, levels to `1..6`, and the client accepts one submit per 20 s (saved in
+`neonDodge.lastSubmit`). The server also allows one insert per IP per 3 s. A refused submit still
+shows the rank line; the game never shows an error dialog.
 
-### Providers (one interface, two implementations)
+### API and providers (one interface, two implementations)
 
-`src/game/leaderboard.ts` holds the board logic:
+`src/game/leaderboard.ts` holds the board logic and `hosting/leaderboard-rules.js` holds the shared
+validation rules used by both the browser and the Worker:
 
-- **Remote:** Supabase REST at `/rest/v1/scores` — `POST` on submit, ordered `GET` for each
-  filter, 2.5 s timeout. It is switched on when both env vars are set at build time:
-  `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the publishable anon key; put them in a `.env`
-  file for local builds or in the build environment for deploys — they are inlined into the
-  client bundle, so never use a service key).
+- **Remote:** same-origin Freebuff Sites Worker API backed by D1 (`env.DB`), 2.5 s timeout.
+  - `GET /api/scores?period=all|today` returns the top 20 rows sorted by score descending (ties
+    older first) as `{rank, name, score, mode, when}` plus `total`. It never returns other fields.
+  - `POST /api/scores {name, score, mode}` validates the name, integer score `0..1000000` and known
+    mode (`infinite`, `campaign`, `duel`) on the server, inserts
+    with a server timestamp and UTC `day`, and returns `{ok, rank, best, rows, total}`.
+  - `scores` table: `id`, `name`, `score`, `mode`, `created_at` (epoch ms), `day` (UTC
+    `YYYY-MM-DD`), with indexes on `(score DESC, created_at ASC)` and
+    `(day, score DESC, created_at ASC)`; `rate_limits` holds the per-IP 3 s guard (see
+    `migrations/0001_scores.sql`). The Worker runs the same `CREATE IF NOT EXISTS` schema on the
+    first API request.
 - **Local fallback:** keeps the top 50 in `localStorage` under `neonDodge.leaderboard`. It is used
-  when the env vars are missing, when the browser is offline, or when a request fails or times
-  out. The board then shows a small **THIS DEVICE** tag.
+  when the browser is offline, or when a request fails or times out. The board then shows a small
+  **OFFLINE** tag (the offline tag) and the LEVEL column.
 
-### Turn it on with your own free Supabase project
+### Tests
 
-1. Create a free project at supabase.com and open **SQL Editor**.
-2. Run this SQL (also in `supabase/schema.sql`):
-
-```sql
-create table if not exists public.scores (
-  id bigint generated always as identity primary key,
-  username text not null check (char_length(username) between 1 and 12),
-  score integer not null check (score >= 0 and score <= 9999999),
-  level smallint not null check (level between 1 and 6),
-  created_at timestamptz not null default now()
-);
-
-alter table public.scores enable row level security;
-
-create policy "scores_read_all" on public.scores
-  for select using (true);
-
-create policy "scores_insert_all" on public.scores
-  for insert with check (true);
-
-create index if not exists scores_rank_idx on public.scores (score desc, created_at asc);
-create index if not exists scores_day_idx on public.scores (created_at desc);
-```
-
-3. In **Project Settings → API**, copy the Project URL and the `anon` public key.
-4. Build with `VITE_SUPABASE_URL=https://YOUR-PROJECT.supabase.co` and
-   `VITE_SUPABASE_ANON_KEY=YOUR-ANON-KEY` (or save them as project secrets / build env). Rebuild
-   and deploy. Without them the game uses the local board and shows **THIS DEVICE**.
+`npm run test:unit` runs the shared validation, Worker API (fake D1 via `node:sqlite`) and API
+client unit tests. `shots/t14-leaderboard.mjs` checks the browser flows against a mocked API.
 
 ## Colour themes
 
@@ -509,8 +519,8 @@ changes. Every item has a Reduce Motion version and safety caps.
   1600+2000 Hz tick. No freeze, no flash.
 - **Shield hit:** ring 28 → 84u over 320 ms, 10 blue shards (under 400 ms), local blue glow 0.18
   (150 ms up, 200 ms down), 40 ms freeze, 4u shake over 140 ms, glass clang + thud.
-- **Power-up pickups:** slow, ghost, magnet, double and bomb each have a ring 12 → 56u, 8 sparks in
-  the pickup colour, a 30 ms freeze and their own short sound, plus a visible icon cue.
+- **Power-up pickups:** slow, ghost, magnet, double, freeze, aegis and bomb each have a ring 12 → 56u, 8 sparks in
+  the pickup colour, a 30 ms freeze and their own short sound, plus a visible icon cue (Reduce Motion keeps the icon and static ring, with no sparks or freeze).
 - **Bomb smash:** ring 24 → 220u over 400 ms, 24 orange/gold sparks, whole-screen glow 0.18
   (150 ms up, 200 ms down, rate-limited to 3 per second), 60 ms freeze, 6u shake over 160 ms and
   a deep boom. One event per bomb token.
@@ -620,7 +630,7 @@ src/game/skins.ts       orb skins: prices and Canvas drawing for orb, glow, shie
 src/game/themes.ts      background themes: grid colours and star palettes
 src/game/spawner.ts     obstacle patterns, fairness check and difficulty curve
 src/game/levels.ts      campaign: 30 typed level rows, formulas, stars, rewards, copy
-src/game/mechanics.ts   campaign mechanics: MG, BN, LS, SP, CG, HM, BL, GW, FN, MF, SZ + fields
+src/game/mechanics.ts   campaign mechanics: MG, BN, LS, SP, CG, HM, FN, MF, SZ + fields
 src/game/campaignSave.ts merge-safe campaign store (`neonDodge.campaign`)
 src/game/achievements.ts the 16 achievement definitions (ids, names, rules, sparks)
 src/game/engine.ts      simulation: movement, collisions, pickups, scoring, milestones, near misses, fever, campaign director, Ghost pass counter
@@ -652,7 +662,7 @@ tests. Campaign hooks: `debugStartLevel(n)`, `debugWin(score?)`, `debugForceMech
 `debugMergeCampaign(patch)`, `debugSyncCampaign()`, `debugResetCampaign()`, `debugLevelInfo(n)`,
 `debugCatalog()`, `debugStars(level, score)` and `debugGod()`; `debugState()` also includes
 campaign, campaignStored, campaignSummary, nextLevel, activeLevel, fixedField, fieldRect,
-fieldScale, levelDef, gauntlet, mechs, banner, blackout, lastOutcome, onLevelClearHook and
+fieldScale, levelDef, gauntlet, mechs, banner, shieldCharges, lastOutcome, onLevelClearHook and
 reducedMotion; plus `systemReducedMotion`, `shakeScale`, `moveSpeed`, `audioVolume`, `runStars`,
 `ghostPasses`, `shieldUsedThisRun` and `settingsReturn` for settings/achievement checks
 (campaign runs use a fixed 1000 x 1000 letterboxed field with the orb at y=850). Feel-layer
@@ -678,8 +688,8 @@ axes and the duel UI state.
   rasterised at the current output pixel scale (1–2 px per world unit), and radial halos plus
   background gradients are cached offscreen so frames do not rebuild them.
 - The internal render DPR is capped at `min(devicePixelRatio, 2)`, so iPad stays sharp at 2x.
-- Particle emission and the live particle cap are trimmed during blackout (55%) and gauntlet
-  (70%) phases; normal play keeps the full budget.
+- Particle emission and the live particle cap are trimmed during gauntlet (70%) phases; normal
+  play keeps the full budget.
 - Shop swatches redraw at about 30 fps; the large preview stays at full rate.
 - Feel-layer caps: 6 star score numbers, 6 combo trail nodes, 8 live glows, 32/16 confetti
   (40/20 for 3 stars), 8–24 sparks per event, and one shared FX layer reused between sequences.
