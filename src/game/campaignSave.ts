@@ -68,6 +68,16 @@ export interface ClearOutcome {
   rewardNew: boolean;
 }
 
+export interface FailOutcome {
+  level: number;
+  score: number;
+  best: number;
+  previousBest: number;
+  newBest: boolean;
+  /** Daily +25 paid on this fail, or 0 when already paid today or score below 5,000. */
+  dailyShards: number;
+}
+
 function safeGet(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
@@ -381,6 +391,40 @@ export class CampaignStore {
       reward,
       rewardNew,
     };
+  }
+
+  /**
+   * Record a failed campaign run: saves the level best only (no clear, no stars, no clear
+   * rewards) and pays the daily +25 once per date when the score is 5,000+.
+   */
+  recordFail(level: number, scoreRaw: number, today: string | null): FailOutcome {
+    const id = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
+    const score = clampInt(scoreRaw, 0, MAX_CAMPAIGN_SCORE, 0);
+    const s = this.base();
+    const key = String(id);
+    const prev = s.levels[key] ?? { cleared: false, stars: 0, best: 0 };
+    const previousBest = prev.best;
+    const best = Math.max(prev.best, score);
+    if (prev.cleared || prev.stars > 0 || best > 0) {
+      s.levels[key] = { cleared: prev.cleared, stars: prev.stars, best };
+    } else {
+      delete s.levels[key];
+    }
+
+    let dailyShards = 0;
+    if (
+      today &&
+      /^\d{4}-\d{2}-\d{2}$/.test(today) &&
+      score >= CAMPAIGN_SCORING.dailyScore &&
+      !s.daily.includes(today)
+    ) {
+      dailyShards = CAMPAIGN_SCORING.dailyShards;
+      s.daily.push(today);
+      while (s.daily.length > CAMPAIGN_DAILY_KEEP) s.daily.shift();
+    }
+
+    this.persist(s);
+    return { level: id, score, best, previousBest, newBest: score > previousBest, dailyShards };
   }
 
   /** Pay the daily +25 after a failed campaign run with score >= 5,000 (once per date). */

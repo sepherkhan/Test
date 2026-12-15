@@ -351,6 +351,10 @@ export class GameEngine {
   }
 
   update(dt: number, control: ControlState): void {
+    // Trim particle emission during the two heaviest phases (blackout and gauntlet).
+    const blackoutPhase = this.mechs.blackoutIntensity() > 0.02;
+    const gauntletPhase = Boolean(this.gauntletRun && this.gauntletRun.active && !this.gauntletRun.done);
+    this.particles.setDensity(blackoutPhase ? 0.55 : gauntletPhase ? 0.7 : 1);
     this.particles.update(dt);
     this.updateFloaters(dt);
     this.shake *= Math.exp(-9 * dt);

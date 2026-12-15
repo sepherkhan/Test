@@ -553,8 +553,8 @@ export function isLevelOpen(id: number, cleared: ReadonlySet<number>): boolean {
   return cleared.has(id - 1);
 }
 
-/** First level that is not cleared yet (1..30), or 30 when all are cleared. */
-export function nextLevelFor(cleared: ReadonlySet<number>): number {
+/** First level that is not cleared yet (1..30), or null when all 30 levels are cleared. */
+export function nextLevelFor(cleared: ReadonlySet<number>): number | null {
   for (let i = 1; i <= MAX_LEVEL; i++) if (!cleared.has(i)) return i;
-  return MAX_LEVEL;
+  return null;
 }

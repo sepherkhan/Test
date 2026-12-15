@@ -35,6 +35,21 @@ export interface BurstOptions {
 
 export class ParticleSystem {
   readonly items: Particle[] = [];
+  /** Emission budget multiplier, 1 normally and lower during heavy blackout/gauntlet phases. */
+  private budget = 1;
+
+  get density(): number {
+    return this.budget;
+  }
+
+  /** Lower the particle budget during heavy phases without changing the visual style. */
+  setDensity(factor: number): void {
+    const next = Math.max(0.35, Math.min(1, Number.isFinite(factor) ? factor : 1));
+    if (next === this.budget) return;
+    this.budget = next;
+    const limit = Math.max(1, Math.round(TUNING.maxParticles * next));
+    if (this.items.length > limit) this.items.splice(0, this.items.length - limit);
+  }
 
   clear(): void {
     this.items.length = 0;
@@ -45,7 +60,9 @@ export class ParticleSystem {
     const spread = opts.spread ?? TAU;
     const hasAngle = opts.angle !== undefined && opts.angle !== null;
     const baseAngle = opts.angle ?? 0;
-    for (let i = 0; i < opts.count; i++) {
+    const count =
+      opts.count <= 0 ? 0 : Math.max(1, Math.min(opts.count, Math.round(opts.count * this.budget)));
+    for (let i = 0; i < count; i++) {
       const a = hasAngle ? baseAngle + rand(-spread / 2, spread / 2) : rand(0, TAU);
       const speed = rand(opts.speedMin, opts.speedMax);
       const offset = opts.offset ? rand(0, opts.offset) : 0;
@@ -192,9 +209,10 @@ export class ParticleSystem {
   }
 
   private push(p: Particle): void {
-    if (this.items.length >= TUNING.maxParticles) {
-      // Recycle the oldest particle to keep the frame cost bounded.
-      this.items.shift();
+    const limit = Math.max(1, Math.round(TUNING.maxParticles * this.budget));
+    if (this.items.length >= limit) {
+      // Recycle the oldest particle(s) to keep the frame cost bounded.
+      this.items.splice(0, this.items.length - limit + 1);
     }
     this.items.push(p);
   }

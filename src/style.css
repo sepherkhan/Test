@@ -3872,6 +3872,19 @@ svg {
   }
 }
 
+.fail-shards {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: var(--lh-meta);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: var(--gold-hi);
+}
+
+.fail-shards:empty {
+  display: none;
+}
+
 .fail-short {
   margin: 0;
   font-size: var(--fs-body);
@@ -6152,6 +6165,7 @@ svg {
 
 .clear-score,
 .fail-score,
+.fail-shards,
 .clear-shards,
 .clear-reward,
 .fail-short,

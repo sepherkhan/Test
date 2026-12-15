@@ -137,7 +137,7 @@ export interface DebugState {
   campaign: CampaignState;
   campaignStored: CampaignState;
   campaignSummary: CampaignSummary;
-  nextLevel: number;
+  nextLevel: number | null;
   activeLevel: number;
   fixedField: boolean;
   fieldRect: { x: number; y: number; w: number; h: number };
@@ -1215,15 +1215,14 @@ export class Game {
     }
   }
 
-  /** Campaign fail: pay the daily bonus if due, then show the fail card. Never touches Infinite best/board. */
+  /** Campaign fail: save the level best (no clear, no stars), pay the daily bonus if due, then show the fail card. Never touches Infinite best/board. */
   private finishCampaignFail(def: LevelDef): void {
     const score = Math.max(0, Math.floor(this.engine.score));
-    const daily = this.campaignStore.recordDaily(this.todayKey(), score);
-    if (daily > 0) {
-      this.save.earnSparks(daily);
+    const outcome = this.campaignStore.recordFail(def.id, score, this.todayKey());
+    if (outcome.dailyShards > 0) {
+      this.save.earnSparks(outcome.dailyShards);
       this.applySave(this.save.current);
     }
-    const best = this.campaignStore.current.levels[String(def.id)]?.best ?? 0;
     this.screen = 'fail';
     this.input.setEnabled(false);
     this.input.releaseAll();
@@ -1233,7 +1232,7 @@ export class Game {
     this.ui.hideBanner();
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(0);
-    this.ui.showFail(def, this.engine.time, score, best);
+    this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards);
     this.ui.setState('fail');
     this.refreshCampaignUI();
     this.audio.play('fail');

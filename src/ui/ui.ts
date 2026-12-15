@@ -159,6 +159,7 @@ export class UI {
   private readonly btnClearNext: HTMLButtonElement;
   private readonly failLevel: HTMLElement;
   private readonly failScore: HTMLElement;
+  private readonly failShards: HTMLElement;
   private readonly failShort: HTMLElement;
   private readonly failTip: HTMLElement;
   private readonly campaignHud: HTMLElement;
@@ -291,6 +292,7 @@ export class UI {
     this.btnClearNext = byId<HTMLButtonElement>('btn-clear-next');
     this.failLevel = byId('fail-level');
     this.failScore = byId('fail-score');
+    this.failShards = byId('fail-shards');
     this.failShort = byId('fail-short');
     this.failTip = byId('fail-tip');
     this.campaignHud = byId('campaign-hud');
@@ -707,13 +709,15 @@ export class UI {
   // ------------------------------------------------------------------------
 
   /** Menu progress bar, next-level chip and campaign mode card subtitle. */
-  setCampaignSummary(summary: CampaignSummary, nextLevel: number): void {
-    const next = getLevel(nextLevel);
-    const done = summary.cleared >= MAX_LEVEL;
+  setCampaignSummary(summary: CampaignSummary, nextLevel: number | null): void {
+    const done = summary.cleared >= MAX_LEVEL || nextLevel === null;
+    const next = getLevel(nextLevel ?? MAX_LEVEL);
+    // One metric for the number, the fill and the orb marker: stars / 90.
+    const starPercent = (summary.stars / (MAX_LEVEL * 3)) * 100;
     this.menuCampaignPct.textContent = `CAMPAIGN ${summary.percent}%`;
-    this.menuCampaignFill.style.width = `${summary.percent}%`;
-    // Orb marks cleared levels (cleared/30); the fill marks stars (stars/90).
-    this.menuCampaignOrb.style.left = `${(summary.cleared / MAX_LEVEL) * 100}%`;
+    this.menuCampaignPct.title = `${summary.percent}% of all ${MAX_LEVEL * 3} stars`;
+    this.menuCampaignFill.style.width = `${starPercent}%`;
+    this.menuCampaignOrb.style.left = `${starPercent}%`;
     this.menuCampaignLabel.textContent = `${summary.cleared}/${MAX_LEVEL} LEVELS · ${summary.stars}/${MAX_LEVEL * 3} ★`;
     this.menuNextChip.textContent = done ? 'ALL LEVELS CLEAR' : `NEXT: LEVEL ${nextLevel}`;
     this.menuCampaignSub.textContent = done ? 'ALL 30 LEVELS CLEARED' : `LEVEL ${next.id} · ${next.name}`;
@@ -723,7 +727,7 @@ export class UI {
   renderLevels(state: CampaignState): void {
     const cleared = new Set<number>();
     for (let i = 1; i <= MAX_LEVEL; i++) if (state.levels[String(i)]?.cleared) cleared.add(i);
-    let current = MAX_LEVEL;
+    let current: number | null = null;
     for (let i = 1; i <= MAX_LEVEL; i++) {
       if (!cleared.has(i)) {
         current = i;
@@ -741,7 +745,7 @@ export class UI {
       const prog = state.levels[String(def.id)];
       const isCleared = cleared.has(def.id);
       const open = isLevelOpen(def.id, cleared);
-      const isCurrent = def.id === current && open;
+      const isCurrent = current !== null && def.id === current && open && !isCleared;
       const stars = Math.max(0, Math.min(3, prog?.stars ?? 0));
       const best = prog?.best ?? 0;
 
@@ -790,8 +794,10 @@ export class UI {
 
       const stateLine = document.createElement('span');
       stateLine.className = 'level-tile__state';
-      if (!open) stateLine.textContent = `CLEAR LEVEL ${def.id - 1}`;
-      else if (isCleared) stateLine.textContent = `BEST ${formatScore(best)}`;
+      // A best saved on a failed attempt is shown on the tile, so the fail card never
+      // shows a BEST that the level select does not also show.
+      if (isCleared || best > 0) stateLine.textContent = `BEST ${formatScore(best)}`;
+      else if (!open) stateLine.textContent = `CLEAR LEVEL ${def.id - 1}`;
       else stateLine.textContent = `SURVIVE ${def.target} s`;
 
       btn.append(top, name, starRow, stateLine);
@@ -855,11 +861,13 @@ export class UI {
     this.clearReward.classList.add('is-pop');
   }
 
-  /** Fill the fail card: time, score, gold shortfall and one tip. */
-  showFail(def: LevelDef, time: number, score: number, best: number): void {
+  /** Fill the fail card: time, score, saved best, daily sparks, gold shortfall and one tip. */
+  showFail(def: LevelDef, time: number, score: number, best: number, dailyShards = 0): void {
     const shown = Math.min(def.target, Math.max(0, Math.floor(time)));
     this.failLevel.textContent = `LEVEL ${def.id} · ${shown} s / ${def.target} s`;
-    this.failScore.textContent = `SCORE ${formatScore(score)} · BEST ${formatScore(Math.max(best, score))}`;
+    this.failScore.textContent = `SCORE ${formatScore(score)} · BEST ${formatScore(best)}`;
+    this.failShards.textContent =
+      dailyShards > 0 ? `+${formatScore(dailyShards)} SPARKS · DAILY BONUS` : '';
     const short = Math.max(0, def.gold - score);
     this.failShort.textContent = short > 0 ? `${formatScore(short)} SHORT OF THE GOLD GOAL` : '';
     this.failTip.textContent = def.tip;

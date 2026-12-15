@@ -103,11 +103,14 @@ that:
 
 **CAMPAIGN** on the modes menu (or **LEVELS** at the bottom) opens the 30-tile level select:
 5 x 6 in portrait, 6 x 5 in landscape, tap targets at least 88 units. Tiles are locked
-(`CLEAR LEVEL N`), current (`NEXT` tag, cyan border) or cleared (stars and best score; tap to
-replay, a replay never removes stars). Tapping a locked tile shows
+(`CLEAR LEVEL N`), current (`NEXT` tag, cyan border, only on an uncleared tile) or cleared
+(stars and best score; tap to replay, a replay never removes stars). A failed run saves the
+level best only — no stars and no clear — and the tile shows that `BEST` too. At 30/30 cleared
+no tile is current and no `NEXT` marker shows. Tapping a locked tile shows
 `LOCKED — Clear Level N to open this level.` Level 1 is open and clearing level N opens level
 N+1 with no star minimum. The menu progress bar shows `CAMPAIGN {pct}%`, `{cleared}/30 LEVELS ·
-{stars}/90 ★`, ticks every 10 levels, an orb marker at `cleared/30` and a `NEXT: LEVEL N` chip.
+{stars}/90 ★`, ticks every 10 levels, and an orb marker at `stars/90` (the same stars metric as
+the fill and the percent) plus a `NEXT: LEVEL N` chip or `ALL LEVELS CLEAR` at 30/30.
 
 ### Level table and formulas
 
@@ -180,8 +183,9 @@ tracker and a `GAUNTLET n/3` tag, and a `GAUNTLET` banner opens the rush. Spawne
 - **Clear card:** `LEVEL CLEAR`, level name, stars, `SCORE · BEST · NEW BEST`, `UNLOCKED — NEXT
   LEVEL: ...` or `UNLOCKED — <reward>`, reward line, spark payout, `NEXT LEVEL / REPLAY / LEVELS`
   (NEXT LEVEL hides after L30).
-- **Fail card:** `RUN OVER`, `LEVEL 7 · 31 s / 47 s`, `SCORE 6,800 · BEST 12,450`, a gold-goal
-  shortfall line, one tip line and `TRY AGAIN / LEVELS`. No ad-continue offers.
+- **Fail card:** `RUN OVER`, `LEVEL 7 · 31 s / 47 s`, `SCORE 6,800 · BEST 12,450`, an optional
+  `+25 SPARKS · DAILY BONUS` line when the daily bonus pays, a gold-goal shortfall line, one tip
+  line and `TRY AGAIN / LEVELS`. No ad-continue offers.
 
 ### Campaign rewards and save
 
@@ -193,7 +197,8 @@ and best, union of unlocked cosmetics and campaign daily dates. `Game` exposes t
 
 - **Currency:** the spec's "SHARDS" are shown as the existing **SPARKS** currency. First clear
   pays +20, each new star +10, replays pay 0 (total 1,500 across the campaign), and the first
-  campaign run of the day with score >= 5,000 pays +25 once.
+  campaign run of the day with score >= 5,000 pays +25 once (on a clear or a fail). A failed run
+  saves the level best only (no stars, no clear) and the fail card shows the sparks it paid.
 - **Level-only rewards** (free, granted on first clear, shown once on the clear card):
   **NEON VOID** theme (L10), **VOLT** skin (L15), **AURORA** skin (L20), **EMBER DUSK** theme
   (L25), **NOVA** skin (L30).
@@ -572,4 +577,7 @@ reducedMotion; plus `systemReducedMotion`, `shakeScale`, `moveSpeed`, `audioVolu
 - Floating labels are capped at 24; the oldest is dropped when a new one arrives.
 - Floating-text font strings are cached per rounded size, so no string is built per frame.
 - The renderer's sprite cache is capped at 48 entries and evicts the oldest sprite.
+- The internal render DPR is capped at `min(devicePixelRatio, 2)`, so iPad stays sharp at 2x.
+- Particle emission and the live particle cap are trimmed during blackout (55%) and gauntlet
+  (70%) phases; normal play keeps the full budget.
 - Shop swatches redraw at about 30 fps; the large preview stays at full rate.
