@@ -766,6 +766,7 @@ export class Game {
     this.renderer.setShakeMode(state.shake);
     this.hapticsOn = state.haptics;
     this.reducedMotion = state.reduceMotion === null ? this.systemReducedMotion : state.reduceMotion;
+    this.audio.setReducedMotion(this.reducedMotion);
     this.engine.setReducedMotion(this.reducedMotion);
     this.renderer.setReducedMotion(this.reducedMotion);
     this.ui.setReducedMotion(this.reducedMotion);
@@ -1064,7 +1065,7 @@ export class Game {
     if (this.screen !== 'shop' || !isSkinId(id) || !this.owned.has(id)) return;
     const changed = this.save.equipSkin(id);
     this.applySave(this.save.current);
-    if (changed) this.audio.play('click');
+    if (changed) this.audio.play('equip');
     this.shop.update(this.shopState());
   }
 
@@ -1195,7 +1196,7 @@ export class Game {
     this.applySave(this.save.current);
     this.collectionUI.update(this.collectionViewState());
     if (changed) {
-      this.audio.play('click');
+      this.audio.play('equip');
       if (getSkin(id).box?.tier === 'red') this.collectionUI.showEquipBurst();
     }
   }
@@ -1469,12 +1470,14 @@ export class Game {
       if (!this.bestPassed) {
         this.bestPassed = true;
         this.ui.pulseHudBest();
+        this.audio.play('new-best');
       }
       this.ui.setHudBest(Math.floor(this.engine.score));
     } else if (level && this.engine.score > this.campaignBest) {
       if (!this.bestPassed) {
         this.bestPassed = true;
         this.ui.pulseHudBest();
+        this.audio.play('new-best');
       }
       this.ui.setHudBest(Math.floor(this.engine.score));
     }
@@ -1898,7 +1901,7 @@ export class Game {
     if (this.overRankText) this.ui.setOverRank(this.overRankText);
     this.ui.playGameOverSequence(result.isRecord);
     if (result.isRecord) {
-      this.audio.play('record');
+      this.audio.play('new-best');
     }
 
     if (!this.username) {
@@ -2153,6 +2156,7 @@ export class Game {
         break;
       case 'banner':
         this.ui.showBanner(event.text);
+        if (event.text === 'BOSS INCOMING') this.audio.play('boss-warning');
         break;
       case 'gauntlet':
         this.audio.play('gauntlet');

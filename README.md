@@ -259,11 +259,15 @@ live. The card has a scrolling body so it never overflows the page at 768 x 1024
 
 - **Sound effects:** ON/OFF toggle plus a volume slider 0–100 (shown as a number). The existing
   sound preference stays in `neonDodge.save.sound`; the old `neondodge.sound.v1` key is still
-  migrated once and removed. Master gain is `0.5 x volume / 100`.
+  migrated once and removed. Master gain is `0.45 x volume / 100`. Cues stay in a warm range
+  (no piercing highs, gentle attacks), and the music bus ducks under cues. Reduce Motion keeps
+  sound on but skips the motion-tied start whoosh.
 - **Music:** separate ON/OFF toggle saved as `music` (default ON) with its own timestamp. It
-  does not follow the sound effects switch. Synthesised WebAudio only (no audio files): a soft
-  low-pass pad loop, warmer in the menu and lighter in runs, starts after the first tap, loops
-  without clicks, sits quietly under sound effects, and pauses when the tab is hidden.
+  does not follow the sound effects switch. Synthesised WebAudio only (no audio files): two
+  16-bar loops at 108 BPM in A minor (Am-F-C-G, about 35.6 s each), with bass, pad, arpeggio and
+  soft bell voices. Menu and run share the same key, tempo and bar clock, so mode changes
+  crossfade on the next bar without a jump or click. The music bus sits quietly under sound
+  effects, ducks under cues without clipping, and pauses when the tab is hidden.
 - **Ball speed:** slider 50%–150% (step 1, default 100%, shown as `100%` and stored as
   `ballSpeed`). It scales key/pad steering speed only (900 x percent/100 units/s, 450–1350);
   drag steering still follows the finger. It never touches hazard speed, spawn interval or the
@@ -628,7 +632,9 @@ src/game/config.ts      tuning constants (gameplay, shop economy, juice)
 src/game/types.ts       shared types
 src/game/math.ts        math helpers
 src/game/storage.ts     localStorage helpers (numbers, booleans, strings, lists)
-src/game/audio.ts       procedural Web Audio sound effects (incl. milestone and fever)
+src/game/audio.ts       procedural Web Audio sound effects, ducking, toggles and music scheduler
+src/game/music.ts       two 16-bar A-minor music loops (108 BPM, Am-F-C-G)
+src/game/cues.ts        cue recipes, wheel tick/landing coalescing and the crate audio hook
 src/game/input.ts       keyboard, drag and touch-pad input
 src/game/particles.ts   particle system (dots, sparks, shards, rings, confetti, sparkles)
 src/game/skins.ts       orb skins: prices and Canvas drawing for orb, glow, shield ring

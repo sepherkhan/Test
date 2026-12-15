@@ -3,49 +3,12 @@
  * The AudioContext is created lazily inside a user gesture so iOS Safari allows playback.
  */
 
-import { MUSIC, musicBar, type MusicMode, type MusicNote } from './music';
+import { MUSIC, musicBar, musicGainTarget, type MusicMode, type MusicNote } from './music';
+import { CUE_GATE, CUE_TONES, CueGate, type CueTone, type SoundName } from './cues';
 
-export type SoundName =
-  | 'click'
-  | 'start'
-  | 'tick'
-  | 'go'
-  | 'bonus'
-  | 'shield'
-  | 'shield-end'
-  | 'smash'
-  | 'levelup'
-  | 'milestone'
-  | 'fever'
-  | 'power'
-  | 'bomb'
-  | 'death'
-  | 'record'
-  | 'win'
-  | 'fail'
-  | 'unlock'
-  | 'gauntlet'
-  | 'star'
-  | 'near-miss'
-  | 'shield-hit'
-  | 'power-slow'
-  | 'power-ghost'
-  | 'power-magnet'
-  | 'power-double'
-  | 'power-aegis'
-  | 'power-bomb'
-  | 'clear'
-  | 'clear3';
+export type { SoundName } from './cues';
 
-interface ToneOptions {
-  f: number;
-  f2?: number;
-  type?: OscillatorType;
-  d: number;
-  v: number;
-  delay?: number;
-  attack?: number;
-}
+type ToneOptions = CueTone;
 
 interface NoiseOptions {
   d: number;
@@ -56,11 +19,14 @@ interface NoiseOptions {
   q?: number;
 }
 
-const MASTER_VOLUME = 0.5;
+const MASTER_VOLUME = 0.45;
 /** Safety caps: master limiter ceiling, one-shot rate and same-cue retrigger guard. */
 const LIMITER_THRESHOLD_DB = -3;
-const MAX_ONESHOTS_PER_SECOND = 10;
-const MIN_RETRIGGER_MS = 45;
+const MAX_ONESHOTS_PER_SECOND = CUE_GATE.maxOneshotsPerSecond;
+const MIN_RETRIGGER_MS = CUE_GATE.minRetriggerMs;
+/** Keep every cue tone warm: no piercing highs and no abrupt attack. */
+const MAX_CUE_HZ = 1800;
+const MIN_ATTACK_SECONDS = 0.012;
 
 export interface AudioDebugStats {
   limiterThresholdDb: number;
@@ -69,9 +35,12 @@ export interface AudioDebugStats {
   masterVolume: number;
   maxOneshotsPerSecond: number;
   minRetriggerMs: number;
+  soundEnabled: boolean;
+  reducedMotion: boolean;
   played: number;
   blockedRetrigger: number;
   blockedRate: number;
+  blockedCoalesced: number;
   cancelledSequences: number;
   lastCue: string;
   recent: string[];
@@ -81,8 +50,11 @@ export interface AudioDebugStats {
     mode: MusicMode;
     playing: boolean;
     barsScheduled: number;
+    barIndex: number;
     voices: number;
     busLevel: number;
+    ducking: boolean;
+    duckLevel: number;
   };
 }
 
@@ -108,11 +80,15 @@ export class AudioEngine {
   private musicVoices = new Set<OscillatorNode>();
   private readonly musicAbort = new AbortController();
   private visibilityBound = false;
-  private recentCues: { name: string; at: number }[] = [];
+  private musicDucking = false;
+  private musicDuckTimer: number | null = null;
+  private reducedMotion = false;
+  private readonly gate = new CueGate();
   private stats = {
     played: 0,
     blockedRetrigger: 0,
     blockedRate: 0,
+    blockedCoalesced: 0,
     cancelledSequences: 0,
     lastCue: '',
   };
@@ -122,7 +98,7 @@ export class AudioEngine {
   }
 
   private targetMusicGain(): number {
-    return this.musicEnabled && !this.musicPaused ? MUSIC.busLevel : 0.0001;
+    return musicGainTarget(this.musicEnabled, this.musicPaused, this.musicDucking);
   }
 
   /** Sound effects switch. It does not change the separate music switch. */
@@ -161,17 +137,21 @@ export class AudioEngine {
     return this.musicPaused;
   }
 
-  /** Menu uses warm pads; runs use a lighter, airier bed. */
+  /**
+   * Menu uses warm pads; runs use a lighter, airier bed. Both loops share the
+   * key, tempo, chord progression and bar clock, so only the next scheduled bar
+   * changes arrangement while the old pads ring out over it (a crossfade, not
+   * a restart or click). The bar index is never reset mid-loop.
+   */
   setMusicMode(mode: MusicMode): void {
     if (mode !== 'menu' && mode !== 'run') return;
     if (this.musicMode === mode) return;
     this.musicMode = mode;
-    this.musicBarIndex = 0;
-    if (this.ctx && this.musicTimer !== null && this.musicEnabled && !this.musicPaused) {
-      this.musicNextAt = Math.min(this.musicNextAt || Infinity, this.ctx.currentTime + 0.08);
-      if (!Number.isFinite(this.musicNextAt)) this.musicNextAt = this.ctx.currentTime + 0.08;
-      this.scheduleMusic();
-    }
+  }
+
+  /** Reduce Motion keeps sound and music on; only motion-tied whoosh layers are skipped. */
+  setReducedMotion(enabled: boolean): void {
+    this.reducedMotion = Boolean(enabled);
   }
 
   /** Set the player volume 0..100 (percent). Applied live and persisted by the save layer. */
@@ -255,23 +235,22 @@ export class AudioEngine {
     }
   }
 
-  /** Admit or drop a one-shot: max 10 per second, same cue not within 45 ms. */
+  /**
+   * Admit or drop a one-shot. Global rate, same-cue retrigger, wheel-tick
+   * spacing and wheel-landing coalescing live in the pure CueGate.
+   */
   private admit(name: string): boolean {
-    const now = performance.now();
-    this.recentCues = this.recentCues.filter((r) => now - r.at < 1000);
-    const same = this.recentCues.find((r) => r.name === name);
-    if (same && now - same.at < MIN_RETRIGGER_MS) {
-      this.stats.blockedRetrigger++;
-      return false;
+    const result = this.gate.admit(name, performance.now());
+    if (result === 'ok') {
+      this.stats.played++;
+      this.stats.lastCue = name;
+      this.duckMusic();
+      return true;
     }
-    if (this.recentCues.length >= MAX_ONESHOTS_PER_SECOND) {
-      this.stats.blockedRate++;
-      return false;
-    }
-    this.recentCues.push({ name, at: now });
-    this.stats.played++;
-    this.stats.lastCue = name;
-    return true;
+    if (result === 'rate') this.stats.blockedRate++;
+    else if (result === 'coalesced') this.stats.blockedCoalesced++;
+    else this.stats.blockedRetrigger++;
+    return false;
   }
 
   debugStats(): AudioDebugStats {
@@ -282,28 +261,34 @@ export class AudioEngine {
       masterVolume: MASTER_VOLUME,
       maxOneshotsPerSecond: MAX_ONESHOTS_PER_SECOND,
       minRetriggerMs: MIN_RETRIGGER_MS,
+      soundEnabled: this.enabled,
+      reducedMotion: this.reducedMotion,
       ...this.stats,
-      recent: this.recentCues.map((r) => r.name),
+      recent: this.gate.recentNames(),
       music: {
         enabled: this.musicEnabled,
         paused: this.musicPaused,
         mode: this.musicMode,
         playing: this.musicTimer !== null,
         barsScheduled: this.musicBarsScheduled,
+        barIndex: this.musicBarIndex,
         voices: this.musicVoices.size,
         busLevel: MUSIC.busLevel,
+        ducking: this.musicDucking,
+        duckLevel: MUSIC.duckLevel,
       },
     };
   }
 
   /** Debug only: clear the rate-limit window and counters. */
   debugResetStats(): void {
-    this.recentCues = [];
-    this.stats = { played: 0, blockedRetrigger: 0, blockedRate: 0, cancelledSequences: 0, lastCue: '' };
+    this.gate.reset();
+    this.stats = { played: 0, blockedRetrigger: 0, blockedRate: 0, blockedCoalesced: 0, cancelledSequences: 0, lastCue: '' };
   }
 
   /** Stop the music scheduler, its voices and the visibility listener. */
   destroy(): void {
+    this.clearDuck();
     this.musicAbort.abort();
     this.visibilityBound = false;
     this.stopMusicTimer();
@@ -340,6 +325,12 @@ export class AudioEngine {
       void this.ctx.resume().catch(() => undefined);
     }
     try {
+      // Polished cue list: warm, slow-attack recipes shared with crate hooks.
+      const spec = (CUE_TONES as Partial<Record<SoundName, readonly CueTone[]>>)[name];
+      if (spec) {
+        for (const tone of spec) this.tone(tone);
+        return;
+      }
       switch (name) {
         case 'click':
           this.tone({ f: 620, f2: 880, type: 'triangle', d: 0.07, v: 0.1 });
@@ -347,7 +338,8 @@ export class AudioEngine {
         case 'start':
           this.tone({ f: 220, f2: 700, type: 'triangle', d: 0.22, v: 0.13 });
           this.tone({ f: 440, f2: 1320, type: 'sine', d: 0.3, v: 0.08, delay: 0.05 });
-          this.noise({ d: 0.28, v: 0.07, f: 500, f2: 3200, q: 0.8 });
+          // Rising air whoosh is tied to motion: skipped under Reduce Motion.
+          this.whoosh({ d: 0.28, v: 0.07, f: 500, f2: 3200, q: 0.8 });
           break;
         case 'tick':
           this.tone({ f: 540, type: 'triangle', d: 0.07, v: 0.11 });
@@ -501,8 +493,31 @@ export class AudioEngine {
     this.unlock();
     if (!this.ctx || !this.master) return;
     const safe = Math.max(1, Math.min(12, Math.floor(step)));
-    const f = 880 * Math.pow(1.06, safe - 1);
+    const f = Math.min(MAX_CUE_HZ, 880 * Math.pow(1.06, safe - 1));
     this.tone({ f, type: 'triangle', d: 0.09, v: 0.06 });
+  }
+
+  // ------------------------------------------------------------------------
+  // Ducking helper: music dips gently under any admitted cue, then recovers.
+  // ------------------------------------------------------------------------
+
+  private duckMusic(): void {
+    if (!this.musicEnabled || this.musicPaused) return;
+    this.musicDucking = true;
+    this.applyMusicGain();
+    if (typeof window === 'undefined') return;
+    if (this.musicDuckTimer !== null) window.clearTimeout(this.musicDuckTimer);
+    this.musicDuckTimer = window.setTimeout(() => {
+      this.musicDuckTimer = null;
+      this.musicDucking = false;
+      this.applyMusicGain();
+    }, MUSIC.duckMs);
+  }
+
+  private clearDuck(): void {
+    if (typeof window !== 'undefined' && this.musicDuckTimer !== null) window.clearTimeout(this.musicDuckTimer);
+    this.musicDuckTimer = null;
+    this.musicDucking = false;
   }
 
   // ------------------------------------------------------------------------
@@ -512,7 +527,7 @@ export class AudioEngine {
   private applyMusicGain(): void {
     if (this.ctx && this.musicGain) {
       try {
-        this.musicGain.gain.setTargetAtTime(this.targetMusicGain(), this.ctx.currentTime, 0.08);
+        this.musicGain.gain.setTargetAtTime(this.targetMusicGain(), this.ctx.currentTime, 0.06);
       } catch {
         /* Ignore. */
       }
@@ -528,6 +543,7 @@ export class AudioEngine {
 
   private haltMusic(): void {
     this.stopMusicTimer();
+    this.clearDuck();
     this.applyMusicGain();
     const ctx = this.ctx;
     if (!ctx) return;
@@ -608,11 +624,11 @@ export class AudioEngine {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = opts.type ?? 'sine';
-    osc.frequency.setValueAtTime(Math.max(20, opts.f), t0);
+    osc.frequency.setValueAtTime(Math.max(20, Math.min(MAX_CUE_HZ, opts.f)), t0);
     if (opts.f2 !== undefined) {
-      osc.frequency.exponentialRampToValueAtTime(Math.max(20, opts.f2), t0 + opts.d);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, Math.min(MAX_CUE_HZ, opts.f2)), t0 + opts.d);
     }
-    const attack = Math.min(opts.attack ?? 0.006, opts.d * 0.5);
+    const attack = Math.min(Math.max(opts.attack ?? MIN_ATTACK_SECONDS, MIN_ATTACK_SECONDS), opts.d * 0.5);
     gain.gain.setValueAtTime(0.0001, t0);
     gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, opts.v), t0 + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + opts.d);
@@ -622,6 +638,12 @@ export class AudioEngine {
     osc.addEventListener('ended', () => this.activeSources.delete(osc));
     osc.start(t0);
     osc.stop(t0 + opts.d + 0.04);
+  }
+
+  /** Motion-tied whoosh layer: skipped under Reduce Motion while the cue stays on. */
+  private whoosh(opts: NoiseOptions): void {
+    if (this.reducedMotion) return;
+    this.noise(opts);
   }
 
   private noise(opts: NoiseOptions): void {

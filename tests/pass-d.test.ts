@@ -311,8 +311,14 @@ describe('Pass D: background music and saved switch', () => {
     audio.destroy();
   });
 
-  it('schedules soft, quiet, click-free bars that cycle smoothly', () => {
-    expect(MUSIC.barSeconds).toBe(2);
+  it('schedules soft, quiet, click-free 16-bar loops that cycle smoothly', () => {
+    expect(MUSIC.bpm).toBe(108);
+    expect(MUSIC.key).toBe('A minor');
+    expect(MUSIC.bars).toBe(16);
+    expect(MUSIC.barSeconds).toBeCloseTo((60 / 108) * 4, 8);
+    expect(MUSIC.loopSeconds).toBeCloseTo(MUSIC.barSeconds * 16, 8);
+    expect(MUSIC.loopSeconds).toBeGreaterThan(35.5);
+    expect(MUSIC.loopSeconds).toBeLessThan(35.7);
     expect(MUSIC.busLevel).toBeGreaterThan(0);
     expect(MUSIC.busLevel).toBeLessThanOrEqual(0.2);
     for (const mode of ['menu', 'run'] as const) {
@@ -326,6 +332,8 @@ describe('Pass D: background music and saved switch', () => {
           expect(note.at + note.dur).toBeLessThanOrEqual(MUSIC.barSeconds + MUSIC.maxOvershoot + 1e-9);
           peak += note.gain;
         }
+        // All four synth voices are present in every bar.
+        expect(new Set(bar.notes.map((note) => note.voice))).toEqual(new Set(['bass', 'pad', 'arp', 'bell']));
         // Quiet under the sound effects even when all voices overlap.
         expect(peak * MUSIC.busLevel).toBeLessThan(0.05);
         // The pad starts from silence with a slow attack, never a click.
@@ -333,6 +341,8 @@ describe('Pass D: background music and saved switch', () => {
         expect(bar.notes[0].attack).toBeGreaterThanOrEqual(0.1);
       }
       expect(musicBar(mode, MUSIC.cycleBars)).toEqual(musicBar(mode, 0));
+      // The 16-bar loop has movement across its four 4-bar phrases.
+      expect(musicBar(mode, 4)).not.toEqual(musicBar(mode, 0));
     }
   });
 });
