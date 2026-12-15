@@ -1,11 +1,13 @@
 /**
- * QUICK MATCH run wrapper around the deterministic 60 Hz duelSim.
+ * Shared run wrapper around the deterministic 60 Hz duelSim, used by QUICK MATCH
+ * and DUEL A FRIEND.
  *
  * Both players run the same seed. The sim owns the seeded power-up schedule and
- * mechanic timeline for this player's field. Score is earned with the real Infinite
- * survival scoring rules (SCORING constants + level/stage multipliers from
- * spawner.ts), multiplied by 2 while Double Points is active. MAX_SCORE_PER_SEC in
- * hosting/leaderboard-rules.js is measured from the same curve.
+ * mechanic timeline for this player's field. QUICK MATCH also accumulates points with
+ * the real Infinite survival scoring rules (SCORING constants + level/stage
+ * multipliers from spawner.ts), multiplied by 2 while Double Points is active.
+ * DUEL A FRIEND uses only the deterministic sim state and survival centiseconds.
+ * MAX_SCORE_PER_SEC in hosting/leaderboard-rules.js is measured from the same curve.
  */
 
 import { SCORING } from './config';
@@ -77,8 +79,9 @@ export function stepQuickRun(run: QuickRun, input: DuelInput): QuickRun {
 
 /**
  * Deterministic catch-up after a background pause, reconnect or poll resync.
- * Replays fixed steps from the current step to `targetSteps`, so scheduled
- * power-up, mechanic and stage waves are never skipped. Bad targets are safe.
+ * Shared by QUICK MATCH and DUEL A FRIEND. Replays fixed steps from the current
+ * step to `targetSteps`, so scheduled power-up, mechanic and stage waves are never
+ * skipped. Bad targets are safe.
  */
 export function resyncQuickRun(
   run: QuickRun,

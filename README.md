@@ -575,13 +575,17 @@ touch the save, best score, sparks, daily bonus, leaderboard, campaign or achiev
 - **Bad codes:** wrong length/characters/target show `That code is not valid. Check the link.`;
   wrong version shows `This code is from another version of the game.` Both have Back.
 - **Fairness and simulation:** `src/game/duelSim.ts` is a pure 60 Hz fixed-step simulation
-  `stepDuel(state, input)` (one 1000 x 1000 world, orb at y=850). Hazards come from a seeded
-  mulberry32 generator that reads only the 16-bit seed and simulation time, never the orb, so
-  both players get the same field and hazard timeline. The render loop accumulates real time
-  into fixed steps (cap 15 steps/frame) and renders an interpolated view; the result does not
-  depend on display frame rate. Score is survival time in whole centiseconds (two decimals),
-  capped at 300.00 s (`Max reached`), and counts up over 0.5 s on the result screen. Solo
-  `GameEngine` is unchanged.
+  `stepDuel(state, input)` (one 1000 x 1000 world, orb at y=850). DUEL A FRIEND uses the
+  shared QUICK MATCH runtime from the duel-code seed: both clients get the same power-up
+  schedule and 19-mechanic stage timeline, while pickups, effects, hazards and timers stay on
+  each player's own field. The timeline keeps the 7-hazard cap, gaps of at least 230 (220 for
+  double gaps) and warnings of at least 0.6 s. Hazards come from a seeded mulberry32 generator
+  that reads only the 16-bit seed and simulation time, never the orb. The render loop
+  accumulates real time into fixed steps (cap 15 steps/frame), uses `resyncQuickRun` for
+  deterministic catch-up, and renders an interpolated view; the result does not depend on
+  display frame rate. Score is survival time in whole centiseconds (two decimals), capped at
+  300.00 s (`Max reached`), and counts up over 0.5 s on the result screen. Solo `GameEngine`
+  is unchanged.
 - **Code:** 40 bits = 5 bytes = 7 base64url chars, no padding. Byte layout: version (8 bits,
   currently 1), seed low, seed high, target low, target high; target is centiseconds 100..30000.
   Example: v1 seed 16170 target 4235 -> `01 2A 3F 8B 10` -> `ASo_ixA`. Links are built from

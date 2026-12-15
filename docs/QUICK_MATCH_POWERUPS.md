@@ -399,9 +399,14 @@ Types: `QuickMechCode`, `QuickMechHazard`, `QuickMechTier`, `QuickMechPhase`,
   catch-up after a pause, reconnect or poll resync. Replays every fixed step from the
   current step to the target (bounded per call so the UI can spread a long catch-up
   over frames) and never skips a token, warning or stage wave.
-- `DuelSimState.quick: QuickDuelRuntime | null` - `null` for the normal link-duel mode;
-  `createQuickDuelState(seed)` creates a Quick Match state, `createDuelState(seed, true)`
-  does the same. `createDuelState(seed)` stays unchanged for normal duels.
+- `DuelSimState.quick: QuickDuelRuntime | null` - QUICK MATCH and DUEL A FRIEND both use
+  the shared `QuickRun` wrapper and seed runtime. `createQuickDuelState(seed)` creates a
+  quick-enabled state, `createDuelState(seed, true)` does the same. `createDuelState(seed)`
+  stays unchanged for legacy callers and leaves `quick` null.
+- **DUEL A FRIEND wiring:** the duel code seed seeds `createQuickRun(seed)` for both clients,
+  so both build the same power-up schedule and 19-mechanic timeline. Pickups, effects,
+  hazards and score multipliers stay on each player's own field. Pause and catch-up use
+  `resyncQuickRun` and the shared 300 s cap ends on the exact step.
 - `QuickDuelRuntime`: `powerups` (`QuickPowerupState`), `mech` (`QuickMechState`),
   `waves` (`QuickWave[]`), `lastEventIndex`.
 - `DuelHazard.q?: QuickHazardMeta`: `code`, `eventIndex`, `part`, `elapsed`, `locked`.
@@ -413,8 +418,8 @@ Types: `QuickMechCode`, `QuickMechHazard`, `QuickMechTier`, `QuickMechPhase`,
   (`QuickTokenView[]`: `index`, `kind`, `x`, `y`, `radius`, `at`) for the untaken
   tokens currently on this player's field. The HUD chat can also read
   `view.quick.mechanics.modifiers` for warning/banner/phase data.
-- `DuelView.level` uses `levelFor(time)` for Quick Match runs (including DEEP
-  REDLINE), while the normal link duel keeps its old level value.
+- `DuelView.level` uses `levelFor(time)` for QUICK MATCH and DUEL A FRIEND runs
+  (including DEEP REDLINE); legacy `createDuelState(seed)` runs keep their old level value.
 - Round cap remains `DUEL.maxSteps` / `DUEL.maxCentis` (300.00 s). Double Points only
   changes the local score rate; the server limit (`maxScoreAt`) is unchanged.
 

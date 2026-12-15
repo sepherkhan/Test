@@ -30,12 +30,10 @@ import {
 } from './duelCode';
 import {
   DUEL,
-  createDuelState,
   duelSnapshot,
   duelView,
   simulateDuelCap,
   simulateDuelOffline,
-  stepDuel,
   type DuelInput,
   type DuelRole,
   type DuelSimState,
@@ -100,6 +98,8 @@ import {
 import type { GameEvent, GameScreen, PowerKind, PowerSlot, SparksBreakdown } from './types';
 
 const COUNTDOWN_STEP = TUNING.resumeCountdown / 3;
+/** Fallback duel-field seed counter when Web Crypto is unavailable (no clock, no Math.random). */
+let duelSeedFallback = 1;
 /** Index 2 = 3 steps left, index 1 = 2 steps left, index 0 = 1 step left. */
 const COUNTDOWN_LABELS = ['1', '2', '3'];
 
@@ -382,7 +382,11 @@ export class Game {
   private layoutQueued = false;
 
   // 1v1 duel state (link challenge; never touches save, best, sparks, board or campaign).
-  private duelSim: DuelSimState | null = null;
+  private duelRun: QuickRun | null = null;
+  /** Shared Duel A Friend sim state (the quick runtime is enabled from the handshake seed). */
+  private get duelSim(): DuelSimState | null {
+    return this.duelRun ? this.duelRun.sim : null;
+  }
   private duelRole: DuelRole | null = null;
   private duelSeed = 0;
   private duelTargetCs: number | null = null;
@@ -2278,7 +2282,10 @@ export class Game {
       window.crypto.getRandomValues(buf);
       return buf[0] & 0xffff;
     } catch {
-      return Math.floor(Math.random() * 65536) & 0xffff;
+      const seed = duelSeedFallback & 0xffff;
+      duelSeedFallback = (duelSeedFallback + 1) & 0xffff;
+      if (duelSeedFallback === 0) duelSeedFallback = 1;
+      return seed;
     }
   }
 
@@ -2308,7 +2315,7 @@ export class Game {
   private endDuelSession(clearHash: boolean): void {
     this.stopDuelLoop();
     this.duelUI.showBeaten(false);
-    this.duelSim = null;
+    this.duelRun = null;
     this.duelRole = null;
     this.duelTargetCs = null;
     this.duelCode = null;
@@ -2418,7 +2425,8 @@ export class Game {
     this.duelSeed = seed & 0xffff;
     this.duelRole = role;
     this.duelTargetCs = role === 'chaser' ? targetCs : null;
-    this.duelSim = createDuelState(this.duelSeed);
+    // Both clients build the same power-up and mechanic timeline from the duel-code seed.
+    this.duelRun = createQuickRun(this.duelSeed);
     this.duelAccumulator = 0;
     this.duelCountdownLeftMs = DUEL.countdownSteps * DUEL.countdownStepMs;
     this.duelCountdownIndex = 0;
@@ -2454,9 +2462,10 @@ export class Game {
   }
 
   private updateDuel(dt: number): void {
-    const sim = this.duelSim;
+    const run = this.duelRun;
+    const sim = run ? run.sim : null;
     const role = this.duelRole;
-    if (!sim || !role) return;
+    if (!run || !sim || !role) return;
     if (this.screen !== 'duel-run') return;
 
     if (this.duelCountdownLeftMs > 0) {
@@ -2497,15 +2506,21 @@ export class Game {
       snap: control.snap,
       speedScale: control.speedScale,
     };
-    let steps = 0;
-    while (this.duelAccumulator >= DUEL.stepDt && steps < DUEL.maxStepsPerFrame) {
-      stepDuel(sim, duelInput);
-      duelInput.snap = false;
+    let due = 0;
+    while (this.duelAccumulator >= DUEL.stepDt && due < DUEL.maxStepsPerFrame) {
       this.duelAccumulator -= DUEL.stepDt;
-      steps++;
-      if (sim.mode !== 'running') break;
+      due++;
     }
-    if (steps >= DUEL.maxStepsPerFrame) this.duelAccumulator = 0;
+    if (due >= DUEL.maxStepsPerFrame) this.duelAccumulator = 0;
+    let steps = 0;
+    if (due > 0) {
+      const target = Math.min(DUEL.maxSteps, sim.step + due);
+      const before = sim.step;
+      // Same deterministic catch-up helper as QUICK MATCH: never skips power-ups,
+      // mechanic warnings or stage waves after a pause, hitch or resync.
+      resyncQuickRun(run, target, duelInput);
+      steps = sim.step - before;
+    }
     if (steps > 0) {
       if (control.axis !== 0) this.input.setTargetX(sim.player.x);
       this.duelUI.updateRun(role, sim.centis, this.duelTargetCs);
@@ -3688,8 +3703,9 @@ export class Game {
 
   /** Debug only: step the live duel simulation without real time. */
   debugDuelStep(count: number, input?: Partial<DuelInput>): ReturnType<typeof duelSnapshot> | null {
+    const run = this.duelRun;
     const sim = this.duelSim;
-    if (!sim) return null;
+    if (!run || !sim) return null;
     const n = Math.max(1, Math.min(DUEL.maxSteps, Math.round(Number.isFinite(count) ? count : 1)));
     const duelInput: DuelInput = {
       axis: typeof input?.axis === 'number' && Number.isFinite(input.axis) ? clamp(input.axis, -1, 1) : 0,
@@ -3698,9 +3714,8 @@ export class Game {
       snap: Boolean(input?.snap),
       speedScale: typeof input?.speedScale === 'number' && Number.isFinite(input.speedScale) ? input.speedScale : undefined,
     };
-    for (let i = 0; i < n && sim.mode === 'running'; i++) {
-      stepDuel(sim, duelInput);
-      duelInput.snap = false;
+    if (sim.mode === 'running') {
+      resyncQuickRun(run, Math.min(DUEL.maxSteps, sim.step + n), duelInput);
     }
     if (sim.mode !== 'running' && this.duelRunning && this.duelCountdownLeftMs <= 0) {
       if (this.screen === 'duel-run' || this.screen === 'duel-paused') this.finishDuelRun(false);

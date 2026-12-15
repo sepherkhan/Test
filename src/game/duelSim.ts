@@ -149,7 +149,7 @@ export interface DuelSimState {
   stream: DuelStream | null;
   nextId: number;
   deathStep: number | null;
-  /** Present only for QUICK MATCH runs; normal duel challenge leaves it null. */
+  /** Present for QUICK MATCH and DUEL A FRIEND runs; legacy createDuelState(seed) leaves it null. */
   quick: QuickDuelRuntime | null;
 }
 
@@ -160,7 +160,7 @@ export interface DuelView {
   centis: number;
   mode: DuelSimState['mode'];
   level: number;
-  /** Present only for QUICK MATCH runs. */
+  /** Present for QUICK MATCH and DUEL A FRIEND runs. */
   quick?: QuickDuelView;
 }
 
@@ -793,6 +793,11 @@ export function stepDuel(state: DuelSimState, input: DuelInput): DuelSimState {
   if (quick) {
     moveQuickHazards(state, quick, dt);
     resolveQuickCollisions(state, quick);
+    if (state.mode === 'running' && state.step >= DUEL.maxSteps) {
+      state.mode = 'max';
+      state.centis = DUEL.maxCentis;
+      state.time = DUEL.maxSteps / DUEL.stepHz;
+    }
     return state;
   }
 
@@ -840,6 +845,11 @@ export function stepDuel(state: DuelSimState, input: DuelInput): DuelSimState {
     state.mode = 'dead';
     state.deathStep = state.step;
     break;
+  }
+  if (state.mode === 'running' && state.step >= DUEL.maxSteps) {
+    state.mode = 'max';
+    state.centis = DUEL.maxCentis;
+    state.time = DUEL.maxSteps / DUEL.stepHz;
   }
   return state;
 }
@@ -1329,7 +1339,8 @@ export function simulateDuelOffline(
   maxSteps: number = DUEL.maxSteps,
   frameDt: number | null = null,
 ): DuelOfflineResult {
-  const state = createDuelState(seed);
+  // DUEL A FRIEND uses the shared power-up and stage-mechanic runtime.
+  const state = createQuickDuelState(seed);
   const snap: DuelInput = {
     axis: input.axis ?? 0,
     dragTargetX: input.dragTargetX ?? null,
@@ -1373,7 +1384,7 @@ export function simulateDuelOffline(
 
 /** Debug cap check: step without hazards to 300.00 s. */
 export function simulateDuelCap(seed: number): { mode: DuelSimState['mode']; centis: number; time: number; steps: number } {
-  const state = createDuelState(seed);
+  const state = createQuickDuelState(seed);
   const input: DuelInput = { axis: 0, dragTargetX: null, snap: false };
   let guard = 0;
   while (state.mode === 'running' && guard < DUEL.maxSteps + 10) {
