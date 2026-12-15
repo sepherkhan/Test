@@ -168,16 +168,37 @@ export const CHEAT_CODES: readonly CheatCodeInfo[] = CHEAT_DEFS.map(({ code, pat
 
 let cueEngine: AudioEngine | null = null;
 
-/** Short sound cue, gated by the saved sound setting and volume. Never breaks a cheat. */
-function playCue(save: SaveStore, cue: SoundName): void {
+function playCueWith(sound: boolean, volume: number, cue: SoundName): void {
   try {
     if (!cueEngine) cueEngine = new AudioEngine();
-    cueEngine.setEnabled(save.current.sound);
-    cueEngine.setVolume(save.current.volume);
+    cueEngine.setEnabled(sound);
+    cueEngine.setVolume(volume);
     cueEngine.play(cue);
   } catch {
     /* Sound is optional feedback; the code still applies. */
   }
+}
+
+/** Short sound cue, gated by the saved sound setting and volume. Never breaks a cheat. */
+function playCue(save: SaveStore, cue: SoundName): void {
+  playCueWith(save.current.sound, save.current.volume, cue);
+}
+
+/** Cue for a rejected code: read the sound preference only, never create or write a save. */
+function playStoredCue(cue: SoundName): void {
+  let sound = true;
+  let volume = 100;
+  try {
+    const raw = readString(STORAGE_KEYS.save, '');
+    if (raw) {
+      const parsed = JSON.parse(raw) as { sound?: unknown; volume?: unknown };
+      if (typeof parsed.sound === 'boolean') sound = parsed.sound;
+      if (typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)) volume = parsed.volume;
+    }
+  } catch {
+    /* Corrupt save: use the defaults for the cue only. */
+  }
+  playCueWith(sound, volume, cue);
 }
 
 /**
@@ -203,7 +224,6 @@ export function applyCheatCode(raw: string): CheatResult {
     }
   }
 
-  const save = new SaveStore();
-  playCue(save, 'tick');
+  playStoredCue('tick');
   return { ok: false, message: 'Unknown code. Check the DEV code list.' };
 }

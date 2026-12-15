@@ -617,12 +617,26 @@ export class Game {
     this.audio.play('click');
   }
 
-  /** DEV panel: a cheat or backup import wrote storage directly, so merge it into live state. */
+  /**
+   * DEV panel: a cheat or backup import rewrote storage directly, so storage is the new live
+   * state. Reload instead of merging: a reset must not bring old memory values back.
+   */
   private refreshAfterDevAction(): void {
-    if (this.save.syncFromStorage()) this.applySave(this.save.current, false, false);
-    this.onCampaignStorageChange();
-    // Level-only rewards from a restored campaign can grant skins into the save.
+    this.save.reloadFromStorage();
+    this.campaignStore.reloadFromStorage();
+    // Level-only rewards from a restored or cheated campaign can grant skins into the save.
+    this.applyCampaignRewards();
+    // A reset or import can clear or restore the leaderboard name.
+    const storedName = normalizeUsername(readString(STORAGE_KEYS.username, '')) ?? '';
+    if (storedName !== this.username) {
+      this.username = storedName;
+      this.boardUI.setUsername(storedName);
+    }
+    this.boardSnapshot = null;
     this.applySave(this.save.current, false, false);
+    this.refreshCampaignUI();
+    if (this.screen === 'levels') this.ui.renderLevels(this.campaignStore.current);
+    this.achievementsUI.render(this.campaignStore.current);
     this.settingsUI.setView(this.settingsView());
   }
 

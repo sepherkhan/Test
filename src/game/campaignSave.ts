@@ -316,6 +316,17 @@ export class CampaignStore {
     return changed;
   }
 
+  /**
+   * Take storage as the source of truth without merging with memory. Used after the DEV
+   * panel resets progress, where old memory progress must not come back.
+   */
+  reloadFromStorage(): boolean {
+    const stored = this.readStored();
+    const changed = !sameCampaign(stored, this.state);
+    this.state = stored;
+    return changed;
+  }
+
   /** Read-merge-write an external (possibly stale) snapshot. Never lowers stored progress. */
   mergeWrite(patch: Partial<CampaignState>): CampaignState {
     const stored = this.readStored();
