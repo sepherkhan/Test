@@ -7,15 +7,16 @@
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
 import { AudioEngine } from './audio';
-import { JUICE, PLAYER, SHOP, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
+import { DIFFICULTY, JUICE, PLAYER, SHOP, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { GameEngine } from './engine';
 import { InputController } from './input';
 import { clamp, smoothFactor } from './math';
 import { Renderer } from './renderer';
 import { getSkin, isSkinId, SKINS } from './skins';
+import { intervalFor, levelInfo, speedFor } from './spawner';
 import { readBool, readList, readNumber, readString, writeBool, writeList, writeNumber, writeString } from './storage';
 import { getTheme, isThemeId } from './themes';
-import type { GameEvent, GameScreen, SparksBreakdown } from './types';
+import type { GameEvent, GameScreen, PowerKind, PowerSlot, SparksBreakdown } from './types';
 
 const COUNTDOWN_STEP = TUNING.resumeCountdown / 3;
 /** Index 2 = 3 steps left, index 1 = 2 steps left, index 0 = 1 step left. */
@@ -59,6 +60,16 @@ export interface DebugState {
   particles: number;
   shake: number;
   flash: number;
+  levelName: string;
+  multiplier: number;
+  speed: number;
+  interval: number;
+  powers: Record<PowerSlot, number>;
+  protectLock: number;
+  powerTokens: Array<{ id: number; kind: string; x: number; y: number }>;
+  combo: number;
+  hazardCount: number;
+  maxHazards: number;
 }
 
 export class Game {
@@ -519,6 +530,9 @@ export class Game {
     if (Math.abs(score - this.displayScore) < 0.5) this.displayScore = score;
     this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime);
     this.ui.updateFever(this.engine.feverTime, JUICE.feverDuration);
+    const info = levelInfo(this.engine.level);
+    this.ui.setLevel(this.engine.level, info.name, info.multiplier, speedFor(this.engine.time));
+    this.ui.setPowers(this.engine.powers);
   }
 
   // ------------------------------------------------------------------------
@@ -612,7 +626,7 @@ export class Game {
     const breakdown: SparksBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
     let earned = 0;
     if (score >= SHOP.minScoreForSparks) {
-      breakdown.score = Math.floor(score / 50) * SHOP.sparksPer50Score;
+      breakdown.score = Math.floor(score / SHOP.scoreDivisor);
       breakdown.smash = this.engine.smashes * SHOP.sparksPerSmash;
       breakdown.best = isRecord ? SHOP.sparksPerRecord : 0;
       const today = this.todayKey();
@@ -641,6 +655,7 @@ export class Game {
       best: this.best,
       time: this.engine.time,
       isRecord,
+      level: this.engine.level,
       sparks: earned,
       breakdown,
       overBest: isRecord ? score - previousBest : 0,
@@ -720,6 +735,7 @@ export class Game {
       case 'levelup':
         this.audio.play('levelup');
         this.ui.setEdgeGlow(this.edgeGlowForLevel(event.level));
+        this.ui.bumpScore();
         break;
       case 'milestone':
         this.audio.play('milestone');
@@ -727,6 +743,19 @@ export class Game {
         break;
       case 'near-miss':
         this.ui.bumpScore();
+        this.ui.setCombo(event.combo);
+        this.audio.combo(event.combo);
+        break;
+      case 'power':
+        this.audio.play('power');
+        this.ui.showPowerHint(event.kind);
+        break;
+      case 'power-end':
+        break;
+      case 'bomb':
+        this.audio.play('bomb');
+        this.ui.bumpScore();
+        this.ui.showPowerHint('bomb');
         break;
       case 'fever':
         this.audio.play('fever');
@@ -744,6 +773,44 @@ export class Game {
   debugSetScore(value: number): void {
     if (!Number.isFinite(value)) return;
     this.engine.score = Math.max(0, value);
+  }
+
+  /** Debug only (?debug): jump the run clock to check the difficulty curve. */
+  debugSetTime(value: number): void {
+    if (!Number.isFinite(value)) return;
+    this.engine.time = Math.max(0, value);
+  }
+
+  /** Debug only (?debug): add base points through the score multiplier. */
+  debugAddPoints(base: number): void {
+    if (!Number.isFinite(base)) return;
+    this.engine.debugGain(base);
+  }
+
+  /** Debug only (?debug): toggle a test shield. */
+  debugGod(): void {
+    this.engine.debugGod();
+  }
+
+  /** Debug only (?debug): drop a star at an offset from the orb. */
+  debugStar(dx: number, dy: number): void {
+    this.engine.debugStar(dx, dy);
+  }
+
+  /** Debug only (?debug): drop a block right on the orb. */
+  debugBlockOnOrb(): void {
+    this.engine.debugBlockOnOrb();
+  }
+
+  /** Debug only (?debug): send a block past the orb for a near miss. */
+  debugNearMiss(): void {
+    this.engine.debugNearMiss();
+  }
+
+  /** Debug only (?debug): drop a power token onto the orb. */
+  debugSpawnPower(kind: PowerKind): void {
+    const p = this.engine.player;
+    this.engine.powerTokens.push({ id: 9999, kind, x: p.x, y: p.y - 30, vy: 0, radius: 24, phase: 0 });
   }
 
   /** Read-only snapshot used by automated checks (available with ?debug in the URL). */
@@ -786,6 +853,16 @@ export class Game {
       particles: e.particles.items.length,
       shake: e.shake,
       flash: e.flash,
+      levelName: levelInfo(e.level).name,
+      multiplier: levelInfo(e.level).multiplier,
+      speed: speedFor(e.time),
+      interval: intervalFor(e.time),
+      powers: { ...e.powers },
+      protectLock: e.protectLock,
+      powerTokens: e.powerTokens.map((t) => ({ id: t.id, kind: t.kind, x: t.x, y: t.y })),
+      combo: e.combo,
+      hazardCount: e.obstacles.length,
+      maxHazards: DIFFICULTY.maxHazards,
     };
   }
 }

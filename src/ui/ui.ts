@@ -1,8 +1,24 @@
 /** DOM user interface: screens, HUD, animated numbers, countdown, glows and confetti. */
 
-import { JUICE, SHIELD } from '../game/config';
+import { JUICE, POWER, SHIELD, STORAGE_KEYS } from '../game/config';
 import { clamp } from '../game/math';
-import type { GameScreen, RunResult } from '../game/types';
+import { readString, writeString } from '../game/storage';
+import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
+
+const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
+const POWER_DURATIONS: Record<PowerSlot, number> = {
+  slow: POWER.slowDuration,
+  ghost: POWER.ghostDuration,
+  magnet: POWER.magnetDuration,
+  double: POWER.doubleDuration,
+};
+const POWER_HINTS: Record<PowerKind, string> = {
+  slow: 'SLOW-MO · hazards fall 40% slower for 5 s',
+  ghost: 'GHOST · nothing can hit you for 4 s',
+  magnet: 'MAGNET · nearby stars fly to you for 6 s',
+  double: 'DOUBLE POINTS · all points x2 for 8 s',
+  bomb: 'BOMB · clears every hazard on screen',
+};
 
 export interface UIHandlers {
   onStart: () => void;
@@ -57,6 +73,12 @@ export class UI {
   private readonly feverPill: HTMLElement;
   private readonly feverTime: HTMLElement;
   private readonly feverBar: HTMLElement;
+  private readonly levelLine: HTMLElement;
+  private readonly speedBar: HTMLElement;
+  private readonly comboChip: HTMLElement;
+  private readonly powerHint: HTMLElement;
+  private readonly finalLevel: HTMLElement;
+  private readonly powerPills: Record<PowerSlot, { pill: HTMLElement; bar: HTMLElement }>;
 
   private readonly menuBest: HTMLElement;
   private readonly menuCoins: HTMLElement;
@@ -93,6 +115,10 @@ export class UI {
   private padsDimmed = false;
   private hintTimer = 0;
   private bestPulseTimer = 0;
+  private levelText = '';
+  private speedPct = -1;
+  private comboTimer = 0;
+  private powerHintTimer = 0;
   private readonly reducedMotion: boolean;
 
   constructor(handlers: UIHandlers) {
@@ -119,6 +145,17 @@ export class UI {
     this.feverPill = byId('fever-pill');
     this.feverTime = byId('fever-time');
     this.feverBar = byId('fever-bar');
+    this.levelLine = byId('level-line');
+    this.speedBar = byId('speed-bar');
+    this.comboChip = byId('combo-chip');
+    this.powerHint = byId('power-hint');
+    this.finalLevel = byId('final-level');
+    this.powerPills = {
+      slow: { pill: byId('power-slow'), bar: byId('power-slow').querySelector('i') as HTMLElement },
+      ghost: { pill: byId('power-ghost'), bar: byId('power-ghost').querySelector('i') as HTMLElement },
+      magnet: { pill: byId('power-magnet'), bar: byId('power-magnet').querySelector('i') as HTMLElement },
+      double: { pill: byId('power-double'), bar: byId('power-double').querySelector('i') as HTMLElement },
+    };
 
     this.menuBest = byId('menu-best');
     this.menuCoins = byId('menu-coins');
@@ -176,6 +213,8 @@ export class UI {
     window.clearTimeout(this.confettiTimer);
     window.clearTimeout(this.hintTimer);
     window.clearTimeout(this.bestPulseTimer);
+    window.clearTimeout(this.comboTimer);
+    window.clearTimeout(this.powerHintTimer);
   }
 
   /** Show exactly one screen (or none, during gameplay). */
@@ -316,6 +355,58 @@ export class UI {
     this.feverBar.style.transform = `scaleX(${clamp(feverTime / Math.max(0.001, duration), 0, 1).toFixed(3)})`;
   }
 
+  /** Bottom-left chip: speed, level name and score multiplier, plus the speed meter. */
+  setLevel(level: number, name: string, multiplier: number, speed: number): void {
+    const text = `SPEED ${Math.round(speed)} · L${level} ${name} · x${multiplier.toFixed(1)}`;
+    if (text !== this.levelText) {
+      this.levelText = text;
+      this.levelLine.textContent = text;
+    }
+    const pct = Math.round(clamp((speed - 320) / (1040 - 320), 0, 1) * 100);
+    if (pct !== this.speedPct) {
+      this.speedPct = pct;
+      this.speedBar.style.transform = `scaleX(${(pct / 100).toFixed(3)})`;
+    }
+  }
+
+  /** One pill per active power, with a shrinking bar and a blink in the last 1.5 s. */
+  setPowers(powers: Record<PowerSlot, number>): void {
+    for (const kind of POWER_SLOTS) {
+      const refs = this.powerPills[kind];
+      const time = powers[kind];
+      const active = time > 0;
+      refs.pill.classList.toggle('is-on', active);
+      if (!active) {
+        refs.pill.classList.remove('is-warn');
+        continue;
+      }
+      refs.bar.style.transform = `scaleX(${clamp(time / POWER_DURATIONS[kind], 0, 1).toFixed(3)})`;
+      refs.pill.classList.toggle('is-warn', time <= POWER.warnSeconds);
+    }
+  }
+
+  /** Short combo counter for near misses in a row. Hides after 4 s. */
+  setCombo(combo: number): void {
+    if (combo < 2) return;
+    this.comboChip.textContent = `COMBO x${combo}`;
+    this.comboChip.classList.add('is-on');
+    window.clearTimeout(this.comboTimer);
+    this.comboTimer = window.setTimeout(() => this.comboChip.classList.remove('is-on'), 4000);
+  }
+
+  /** Say what a power does, once per kind. */
+  showPowerHint(kind: PowerKind): void {
+    const seen = readString(STORAGE_KEYS.powerHints, '')
+      .split(',')
+      .filter(Boolean);
+    if (seen.includes(kind)) return;
+    writeString(STORAGE_KEYS.powerHints, [...seen, kind].join(','));
+    this.powerHint.textContent = POWER_HINTS[kind];
+    this.powerHint.classList.add('is-on');
+    window.clearTimeout(this.powerHintTimer);
+    this.powerHintTimer = window.setTimeout(() => this.powerHint.classList.remove('is-on'), 1900);
+  }
+
   /** Soft edge glow that grows slightly with the difficulty level. 0 hides it. */
   setEdgeGlow(value: number): void {
     const v = clamp(Number.isFinite(value) ? value : 0, 0, 1);
@@ -361,6 +452,7 @@ export class UI {
     this.overCard.classList.toggle('is-record', result.isRecord);
     this.finalBest.textContent = formatScore(result.best);
     this.finalTime.textContent = formatTime(result.time);
+    this.finalLevel.textContent = String(result.level);
     this.finalSparks.textContent = `+${formatScore(result.sparks)} sparks`;
     this.recordOver.textContent =
       result.isRecord && result.overBest > 0 ? `+${formatScore(result.overBest)} over your best` : '';
@@ -396,6 +488,7 @@ export class UI {
     this.finalSparks.textContent = '+0 sparks';
     this.finalSparksDetail.textContent = '';
     this.recordOver.textContent = '';
+    this.finalLevel.textContent = '1';
   }
 
   /** Confetti burst of 40 coloured pieces for a new record (each piece under 400 ms). */

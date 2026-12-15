@@ -1,12 +1,15 @@
 /**
- * Obstacle patterns and difficulty curve.
+ * Obstacle patterns and the difficulty surge.
  *
- * Every group is validated before it is accepted: two hazards that reach the player's
- * lane at the same time must leave a clear corridor of at least TUNING.minCorridor units.
+ * Speed and spawn interval follow one curve (see DIFFICULTY): a gentle warm-up, a ramp to
+ * 120 s, a slower surge to 240 s and a soft cap after that.
+ *
+ * Every group is validated before it is accepted: two hazards that reach the player's lane
+ * at the same time must leave a clear corridor of at least TUNING.minCorridor units.
  * If no fair pattern fits, the spawner retries and finally falls back to a single block.
  */
 
-import { SCORING, TUNING } from './config';
+import { DIFFICULTY, LEVELS, TUNING } from './config';
 import { clamp, pick, rand, randInt } from './math';
 import type { Obstacle, ObstacleKind } from './types';
 
@@ -20,109 +23,180 @@ export interface SpawnWorld {
   existing: readonly Obstacle[];
 }
 
-type Draft = Omit<Obstacle, 'id'>;
-type PatternName = 'single' | 'pair' | 'wall' | 'stream' | 'drifter' | 'slalom';
+export interface SpawnResult {
+  hazards: Obstacle[];
+  /** Seconds until the next spawn call. */
+  interval: number;
+}
+
+type Draft = Omit<Obstacle, 'id'> & { linked?: boolean };
+type PatternName = 'basic' | 'wall' | 'stream' | 'advanced';
+type WallVariant = 'plain' | 'shrink' | 'double' | 'drift';
+
+interface StreamState {
+  remaining: number;
+  x: number;
+  step: number;
+  interval: number;
+}
+
+interface Built {
+  drafts: Draft[];
+  stream?: StreamState;
+}
 
 const EDGE = 26;
 
-export function levelFor(time: number): number {
-  return 1 + Math.floor(time / SCORING.levelSeconds);
+/** Surge progress 0..1: slow for the first 20 s, then a smooth ramp to 120 s. */
+export function surgeP(time: number): number {
+  const t = Math.max(0, time);
+  const ramp = 1 - Math.pow(1 - clamp(t / DIFFICULTY.rampSeconds, 0, 1), DIFFICULTY.rampPower);
+  const warm = clamp(t / DIFFICULTY.warmupSeconds, 0, 1);
+  return ramp * warm;
 }
 
+/** Hazard fall speed in world units per second. */
 export function speedFor(time: number): number {
-  return Math.min(TUNING.speedMax, TUNING.speedBase + TUNING.speedGrowth * time);
+  if (time < DIFFICULTY.rampSeconds) {
+    return DIFFICULTY.speedStart + DIFFICULTY.speedGain * surgeP(time);
+  }
+  if (time < DIFFICULTY.rampSeconds + DIFFICULTY.surgeSeconds) {
+    const w = clamp((time - DIFFICULTY.rampSeconds) / DIFFICULTY.surgeSeconds, 0, 1);
+    return DIFFICULTY.speedSurge + DIFFICULTY.speedSurgeGain * w;
+  }
+  return DIFFICULTY.speedCap;
 }
 
+/** Seconds between spawn groups. */
 export function intervalFor(time: number): number {
-  return Math.max(TUNING.intervalMin, TUNING.intervalBase - TUNING.intervalDrop * time);
+  if (time < DIFFICULTY.rampSeconds) {
+    return DIFFICULTY.intervalStart - DIFFICULTY.intervalDrop * surgeP(time);
+  }
+  if (time < DIFFICULTY.rampSeconds + DIFFICULTY.surgeSeconds) {
+    const w = clamp((time - DIFFICULTY.rampSeconds) / DIFFICULTY.surgeSeconds, 0, 1);
+    return DIFFICULTY.intervalSurge - DIFFICULTY.intervalSurgeDrop * w;
+  }
+  return DIFFICULTY.intervalCap;
 }
 
-/** Reachable corridor width between paired hazards. Shrinks slowly with time, never below 230. */
+export function levelFor(time: number): number {
+  let level = 1;
+  for (const entry of LEVELS) {
+    if (time >= entry.at) level = entry.level;
+  }
+  return level;
+}
+
+export function levelInfo(level: number): (typeof LEVELS)[number] {
+  return LEVELS[clamp(level, 1, LEVELS.length) - 1];
+}
+
+/** Pattern mix by run time: basic / wall / stream / advanced. */
+const MIX = [
+  { t: 0, basic: 100, wall: 0, stream: 0, advanced: 0 },
+  { t: 60, basic: 50, wall: 22, stream: 18, advanced: 10 },
+  { t: 120, basic: 30, wall: 22, stream: 25, advanced: 23 },
+  { t: 240, basic: 14, wall: 22, stream: 28, advanced: 36 },
+];
+
+function mixFor(time: number): Array<[PatternName, number]> {
+  const t = Math.max(0, time);
+  let a = MIX[0];
+  let b = MIX[MIX.length - 1];
+  for (let i = 0; i < MIX.length - 1; i++) {
+    if (t >= MIX[i].t && t <= MIX[i + 1].t) {
+      a = MIX[i];
+      b = MIX[i + 1];
+      break;
+    }
+  }
+  const k = b.t === a.t ? 0 : clamp((t - a.t) / (b.t - a.t), 0, 1);
+  const lerp = (x: number, y: number) => x + (y - x) * k;
+  return [
+    ['basic', lerp(a.basic, b.basic)],
+    ['wall', lerp(a.wall, b.wall)],
+    ['stream', lerp(a.stream, b.stream)],
+    ['advanced', lerp(a.advanced, b.advanced)],
+  ];
+}
+
+/** Reachable corridor width between paired hazards. Never below 230. */
 function pairGap(world: SpawnWorld): number {
   return clamp(world.width * 0.34 - 0.8 * world.time, 230, 360);
 }
 
-/** Gap in a full-width wall. Shrinks slowly with time, never below 220. */
+/** Gap in a plain full-width wall. Never below 220. */
 function wallGap(world: SpawnWorld): number {
   return clamp(world.width * 0.44 - 1.4 * world.time, 220, 500);
 }
 
-const WEIGHTS: Record<number, Array<[PatternName, number]>> = {
-  1: [['single', 100]],
-  2: [
-    ['single', 46],
-    ['pair', 30],
-    ['stream', 24],
-  ],
-  3: [
-    ['single', 30],
-    ['pair', 24],
-    ['wall', 22],
-    ['stream', 14],
-    ['drifter', 10],
-  ],
-  4: [
-    ['single', 20],
-    ['pair', 20],
-    ['wall', 26],
-    ['stream', 14],
-    ['drifter', 12],
-    ['slalom', 8],
-  ],
-  5: [
-    ['single', 16],
-    ['pair', 18],
-    ['wall', 28],
-    ['stream', 14],
-    ['drifter', 14],
-    ['slalom', 10],
-  ],
-};
-
 export class Spawner {
   private nextId = 1;
+  private stream: StreamState | null = null;
 
   reset(): void {
     this.nextId = 1;
+    this.stream = null;
   }
 
   /** Build the next obstacle group for the current difficulty. */
-  next(world: SpawnWorld): Obstacle[] {
-    const table = WEIGHTS[Math.min(5, Math.max(1, world.level))];
+  next(world: SpawnWorld): SpawnResult {
+    // A stream emits one hazard per call at its own spacing.
+    if (this.stream) {
+      const s = this.stream;
+      const w = rand(52, 78);
+      const h = rand(42, 56);
+      const x = clamp(s.x, EDGE + w / 2, Math.max(EDGE + w / 2 + 1, world.width - EDGE - w / 2));
+      const draft = this.draft('block', x, -h / 2 - 24, w, h, 0, world.speed);
+      s.x += s.step;
+      s.remaining--;
+      if (s.remaining <= 0) this.stream = null;
+      return { hazards: this.stamp([draft]), interval: s.interval };
+    }
+
+    const table = mixFor(world.time);
     for (let attempt = 0; attempt < 10; attempt++) {
-      const group = this.build(weightedPick(table), world);
-      if (group && group.length > 0 && this.isFair(group, world.existing, world.width)) {
-        return this.stamp(group);
+      const built = this.build(weightedPick(table), world);
+      if (built && built.drafts.length > 0 && this.isFair(built.drafts, world.existing, world.width)) {
+        if (built.stream) this.stream = built.stream;
+        return { hazards: this.stamp(built.drafts), interval: this.nextInterval(world) };
       }
     }
     // Fallback: keep trying single blocks until one fits into a free lane.
     for (let attempt = 0; attempt < 28; attempt++) {
       const group = this.buildSingle(world);
       if (this.isFair(group, world.existing, world.width)) {
-        return this.stamp(group);
+        return { hazards: this.stamp(group), interval: this.nextInterval(world) };
       }
     }
-    return [];
+    return { hazards: [], interval: 0.16 };
+  }
+
+  private nextInterval(world: SpawnWorld): number {
+    return intervalFor(world.time) * rand(TUNING.intervalJitterMin, TUNING.intervalJitterMax);
   }
 
   private stamp(group: Draft[]): Obstacle[] {
-    return group.map((draft) => ({ ...draft, id: this.nextId++ }));
+    return group.map((draft) => {
+      const { linked: _linked, ...rest } = draft;
+      return { ...rest, id: this.nextId++ };
+    });
   }
 
-  private build(name: PatternName, world: SpawnWorld): Draft[] | null {
+  private build(name: PatternName, world: SpawnWorld): Built | null {
     switch (name) {
-      case 'single':
-        return this.buildSingle(world);
-      case 'pair':
-        return this.buildPair(world);
-      case 'wall':
-        return this.buildWall(world);
+      case 'basic':
+        return { drafts: this.buildSingle(world) };
+      case 'wall': {
+        const drafts = this.buildWallVariant(world);
+        return drafts ? { drafts } : null;
+      }
       case 'stream':
-        return this.buildStream(world);
-      case 'drifter':
-        return this.buildDrifter(world);
-      case 'slalom':
-        return this.buildSlalom(world);
+        return this.buildStreamVariant(world);
+      case 'advanced': {
+        const drafts = this.buildCluster(world);
+        return drafts ? { drafts } : null;
+      }
     }
   }
 
@@ -194,9 +268,25 @@ export class Spawner {
     return list;
   }
 
-  private buildWall(world: SpawnWorld): Draft[] | null {
+  /** Walls: plain, shrinking (60 s), double gap (90 s) and drifting (120 s). */
+  private buildWallVariant(world: SpawnWorld): Draft[] | null {
+    const options: WallVariant[] = ['plain'];
+    if (world.time >= 60) options.push('shrink');
+    if (world.time >= 90) options.push('double');
+    if (world.time >= 120) options.push('drift');
+    const variant = pick(options);
+    if (variant === 'double') return this.buildDoubleWall(world);
+    return this.buildWall(world, variant);
+  }
+
+  private buildWall(world: SpawnWorld, variant: WallVariant): Draft[] | null {
     const W = world.width;
-    const gap = wallGap(world);
+    const gap =
+      variant === 'shrink'
+        ? Math.max(220, 260 - 10 * (world.level - 1))
+        : variant === 'drift'
+          ? clamp(W * 0.4, 220, 320)
+          : wallGap(world);
     if (gap > W - 110) return null;
     const gcMin = EDGE + gap / 2 + 24;
     const gcMax = W - EDGE - gap / 2 - 24;
@@ -208,66 +298,113 @@ export class Spawner {
     const rightInner = gc + gap / 2;
     const list: Draft[] = [];
     const bleed = 14;
+    // A drifting wall moves sideways as a whole: at most 110 units of drift.
+    const vx = variant === 'drift' ? (Math.random() < 0.5 ? -1 : 1) * rand(70, 110) : 0;
     if (leftInner > 40) {
       const w = leftInner + bleed;
-      list.push(this.draft('slab', -bleed + w / 2, y, w, h, 0, world.speed));
+      list.push({ ...this.draft('slab', -bleed + w / 2, y, w, h, vx, world.speed), linked: true, bounce: false });
     }
     if (W - rightInner > 40) {
       const w = W - rightInner + bleed;
-      list.push(this.draft('slab', rightInner + w / 2 - bleed, y, w, h, 0, world.speed));
+      list.push({ ...this.draft('slab', rightInner + w / 2 - bleed, y, w, h, vx, world.speed), linked: true, bounce: false });
     }
     return list.length > 0 ? list : null;
   }
 
-  private buildStream(world: SpawnWorld): Draft[] | null {
+  /** Two gaps of at least 220 with a divider of at least 180; the nearest gap is near the orb. */
+  private buildDoubleWall(world: SpawnWorld): Draft[] | null {
     const W = world.width;
-    const count = world.level >= 4 ? randInt(2, 3) : Math.random() < 0.4 ? 3 : 2;
+    const gap = 220;
+    const divider = 180;
+    if (W < gap * 2 + divider + EDGE * 2) return null;
+    const h = rand(38, 50);
+    const y = -h / 2 - 24;
+    const gc1 = clamp(
+      world.playerX + rand(-120, 120),
+      EDGE + gap / 2 + 10,
+      W - EDGE - gap / 2 - 10,
+    );
+    const minDist = gap + divider;
+    const leftSpace = gc1 - (EDGE + gap / 2);
+    const rightSpace = W - EDGE - gap / 2 - gc1;
+    let gc2: number;
+    if (rightSpace >= minDist) gc2 = rand(gc1 + minDist, W - EDGE - gap / 2);
+    else if (leftSpace >= minDist) gc2 = rand(EDGE + gap / 2, gc1 - minDist);
+    else return null;
+    const segments: Array<[number, number]> = [
+      [0, gc1 - gap / 2],
+      [gc1 + gap / 2, gc2 - gap / 2],
+      [gc2 + gap / 2, W],
+    ];
+    segments.sort((a, b) => a[0] - b[0]);
     const list: Draft[] = [];
-    let top = -24;
-    for (let i = 0; i < count; i++) {
-      const pillar = Math.random() < 0.24;
-      const w = pillar ? rand(46, 58) : clamp(rand(W * 0.075, W * 0.11), 56, 86);
-      const h = pillar ? rand(86, 116) : rand(44, 56);
-      top -= h;
+    for (const [from, to] of segments) {
+      const w = to - from;
+      if (w < 40) continue;
+      list.push({ ...this.draft('slab', from + w / 2, y, w, h, 0, world.speed), linked: true });
+    }
+    return list.length >= 2 ? list : null;
+  }
+
+  /** Fast stream (30 s) in one lane, or a diagonal stream (135 s) that steps sideways. */
+  private buildStreamVariant(world: SpawnWorld): Built | null {
+    const W = world.width;
+    if (world.time >= 135 && Math.random() < 0.5) {
+      const step = (Math.random() < 0.5 ? -1 : 1) * rand(60, 90);
+      const w = rand(52, 74);
+      const h = rand(42, 54);
+      const startX = clamp(
+        world.playerX + rand(-W * 0.2, W * 0.2),
+        EDGE + w / 2,
+        Math.max(EDGE + w / 2 + 1, W - EDGE - w / 2),
+      );
+      const first = this.draft('block', startX, -h / 2 - 24, w, h, 0, world.speed);
+      return { drafts: [first], stream: { remaining: randInt(3, 4), x: startX + step, step, interval: 0.34 } };
+    }
+    if (world.time >= 30) {
+      const spacing = clamp(0.42 - (world.time - 30) * 0.0008, 0.3, 0.42);
+      const w = rand(52, 76);
+      const h = rand(42, 56);
       const x = rand(EDGE + w / 2, Math.max(EDGE + w / 2 + 1, W - EDGE - w / 2));
-      list.push(this.draft(pillar ? 'pillar' : 'block', x, top + h / 2, w, h, 0, world.speed));
-      top -= rand(265, 330);
+      const first = this.draft('block', x, -h / 2 - 24, w, h, 0, world.speed);
+      return { drafts: [first], stream: { remaining: randInt(3, 5), x, step: 0, interval: spacing } };
     }
-    return list;
+    return { drafts: this.buildSingle(world) };
   }
 
-  private buildDrifter(world: SpawnWorld): Draft[] | null {
+  /** Corridor cluster (165 s): 3 to 5 blocks with one gap of at least 240 near the orb. */
+  private buildCluster(world: SpawnWorld): Draft[] | null {
     const W = world.width;
-    const count = world.level >= 5 && Math.random() < 0.35 ? 2 : 1;
+    if (world.time < 165) return this.buildPair(world);
+    const gap = 240;
+    if (W < gap + EDGE * 2 + 80) return null;
+    const count = randInt(3, 5);
+    const h = rand(40, 52);
+    const y = -h / 2 - 24;
+    const gc = clamp(
+      world.playerX + rand(-260, 260),
+      EDGE + gap / 2 + 10,
+      W - EDGE - gap / 2 - 10,
+    );
+    const left = gc - gap / 2;
+    const right = gc + gap / 2;
     const list: Draft[] = [];
-    let top = -24;
-    for (let i = 0; i < count; i++) {
-      const w = rand(56, 78);
-      const h = rand(34, 44);
-      top -= h;
-      const x = rand(EDGE + w / 2 + 24, Math.max(EDGE + w / 2 + 25, W - EDGE - w / 2 - 24));
-      const dir = Math.random() < 0.5 ? -1 : 1;
-      list.push(this.draft('drifter', x, top + h / 2, w, h, dir * rand(72, 122), world.speed));
-      top -= 330;
-    }
-    return list;
-  }
-
-  private buildSlalom(world: SpawnWorld): Draft[] | null {
-    const W = world.width;
-    const dir = Math.random() < 0.5 ? -1 : 1;
-    const list: Draft[] = [];
-    let top = -24;
-    for (let i = 0; i < 2; i++) {
-      const w = rand(56, 76);
-      const h = rand(34, 42);
-      top -= h;
-      const x = rand(EDGE + w / 2 + 30, Math.max(EDGE + w / 2 + 31, W - EDGE - w / 2 - 30));
-      const vx = (i === 0 ? dir : -dir) * rand(85, 125);
-      list.push(this.draft('drifter', x, top + h / 2, w, h, vx, world.speed));
-      top -= 335;
-    }
-    return list;
+    const addSide = (from: number, to: number, blocks: number) => {
+      const width = to - from;
+      if (width < 30 || blocks <= 0) return;
+      const bw = width / blocks;
+      for (let i = 0; i < blocks; i++) {
+        list.push({
+          ...this.draft('block', from + bw * i + bw / 2, y, bw, h, 0, world.speed),
+          linked: true,
+        });
+      }
+    };
+    const leftBlocks = randInt(1, 2);
+    const rightBlocks = Math.max(1, count - 1 - leftBlocks);
+    addSide(0, left, leftBlocks);
+    addSide(right, W, rightBlocks);
+    return list.length >= 3 ? list : null;
   }
 
   /** True when every pair of near-simultaneous hazards leaves a fair corridor. */
@@ -278,7 +415,8 @@ export class Spawner {
         if (this.tooClose(a, b)) return false;
       }
       for (const b of group) {
-        if (a !== b && this.tooClose(a, b)) return false;
+        // Blocks of one wall or cluster are meant to touch: they are checked as a group.
+        if (a !== b && !(a.linked && b.linked) && this.tooClose(a, b)) return false;
       }
     }
     return true;

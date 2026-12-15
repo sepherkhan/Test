@@ -15,6 +15,8 @@ export type SoundName =
   | 'levelup'
   | 'milestone'
   | 'fever'
+  | 'power'
+  | 'bomb'
   | 'death'
   | 'record';
 
@@ -141,6 +143,15 @@ export class AudioEngine {
           this.tone({ f: 660, f2: 1320, type: 'triangle', d: 0.16, v: 0.075 });
           this.tone({ f: 990, f2: 1980, type: 'sine', d: 0.2, v: 0.04, delay: 0.07 });
           break;
+        case 'power':
+          this.tone({ f: 660, f2: 990, type: 'triangle', d: 0.14, v: 0.09 });
+          this.tone({ f: 1320, type: 'sine', d: 0.2, v: 0.05, delay: 0.06 });
+          break;
+        case 'bomb':
+          this.noise({ d: 0.34, v: 0.24, f: 3200, f2: 120, q: 0.6 });
+          this.tone({ f: 180, f2: 50, type: 'square', d: 0.3, v: 0.09 });
+          this.tone({ f: 880, f2: 220, type: 'triangle', d: 0.26, v: 0.07 });
+          break;
         case 'death':
           this.noise({ d: 0.6, v: 0.26, f: 2400, f2: 110, q: 0.6 });
           this.tone({ f: 330, f2: 46, type: 'sawtooth', d: 0.58, v: 0.1 });
@@ -156,6 +167,16 @@ export class AudioEngine {
     } catch {
       /* Never let audio break the game. */
     }
+  }
+
+  /** Rising pitch for a near-miss combo. Step 1 is the base note. */
+  combo(step: number): void {
+    if (!this.enabled) return;
+    this.unlock();
+    if (!this.ctx || !this.master) return;
+    const safe = Math.max(1, Math.min(12, Math.floor(step)));
+    const f = 880 * Math.pow(1.06, safe - 1);
+    this.tone({ f, type: 'triangle', d: 0.09, v: 0.06 });
   }
 
   private tone(opts: ToneOptions): void {

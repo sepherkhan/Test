@@ -18,9 +18,27 @@ export interface Obstacle {
   phase: number;
   /** Set once the hazard has passed the player, so each near miss counts only once. */
   nearMissed?: boolean;
+  /** False for drifting walls, which leave the field instead of bouncing. */
+  bounce?: boolean;
 }
 
 export type PickupKind = 'shield' | 'bonus';
+
+/** The five power-up tokens. */
+export type PowerKind = 'slow' | 'ghost' | 'magnet' | 'double' | 'bomb';
+
+/** Timed power slots. Bomb is instant and never takes a slot. */
+export type PowerSlot = 'slow' | 'ghost' | 'magnet' | 'double';
+
+export interface PowerToken {
+  id: number;
+  kind: PowerKind;
+  x: number;
+  y: number;
+  vy: number;
+  radius: number;
+  phase: number;
+}
 
 export interface Pickup {
   id: number;
@@ -92,10 +110,13 @@ export type GameEvent =
   | { type: 'pickup'; kind: PickupKind }
   | { type: 'smash' }
   | { type: 'shield-end' }
-  | { type: 'levelup'; level: number }
+  | { type: 'levelup'; level: number; name: string; multiplier: number }
   | { type: 'milestone'; value: number }
-  | { type: 'near-miss' }
+  | { type: 'near-miss'; combo: number }
   | { type: 'fever' }
+  | { type: 'power'; kind: PowerKind; duration: number }
+  | { type: 'power-end'; kind: PowerKind }
+  | { type: 'bomb'; cleared: number; points: number }
   | { type: 'death' };
 
 /** Where the sparks of a run came from. */
@@ -110,6 +131,8 @@ export interface RunResult {
   score: number;
   best: number;
   time: number;
+  /** Level reached (1 to 6). */
+  level: number;
   isRecord: boolean;
   /** Sparks earned during this run (already capped). */
   sparks: number;

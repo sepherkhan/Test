@@ -68,8 +68,34 @@
             <span id="fever-time" class="fever-pill__time">4.0s</span>
             <span class="fever-pill__bar"><i id="fever-bar"></i></span>
           </div>
+          <div id="power-slow" class="power-pill power-pill--slow" aria-live="off">
+            <span class="power-pill__label">SLOW-MO</span>
+            <span class="power-pill__bar"><i></i></span>
+          </div>
+          <div id="power-ghost" class="power-pill power-pill--ghost" aria-live="off">
+            <span class="power-pill__label">GHOST</span>
+            <span class="power-pill__bar"><i></i></span>
+          </div>
+          <div id="power-magnet" class="power-pill power-pill--magnet" aria-live="off">
+            <span class="power-pill__label">MAGNET</span>
+            <span class="power-pill__bar"><i></i></span>
+          </div>
+          <div id="power-double" class="power-pill power-pill--double" aria-live="off">
+            <span class="power-pill__label">DOUBLE</span>
+            <span class="power-pill__bar"><i></i></span>
+          </div>
         </div>
+        <div id="combo-chip" class="combo-chip" aria-live="off">COMBO x2</div>
       </div>
+
+      <!-- Level and speed chip -->
+      <div id="level-chip" class="level-chip" aria-live="off">
+        <span id="level-line" class="level-chip__line">SPEED 320 · L1 WARM UP · x1.0</span>
+        <span class="level-chip__meter"><i id="speed-bar"></i></span>
+      </div>
+
+      <!-- First-time power-up hint -->
+      <div id="power-hint" class="power-hint" aria-live="polite"></div>
 
       <!-- Touch-only steering pads -->
       <div id="touch-controls" class="touch-controls">
@@ -266,7 +292,13 @@
               <span>TIME SURVIVED</span>
               <b id="final-time" class="stat__time">0:00</b>
             </div>
+            <div class="stat">
+              <span>LEVEL</span>
+              <b id="final-level">1</b>
+            </div>
           </div>
+          <!-- Room for the leaderboard in a later pass. -->
+          <div id="over-extra" class="over-extra"></div>
           <div class="sparks-earned">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4c.8 5.2 2.9 7.3 8.1 8.1-5.2.8-7.3 2.9-8.1 8.1-.8-5.2-2.9-7.3-8.1-8.1 5.2-.8 7.3-2.9 8.1-8.1Z" /></svg>
             <span>SPARKS EARNED</span>

@@ -30,6 +30,10 @@ assets, no real money.
   state and one `aria-pressed` value. The HUD buttons sit in the top bar, so they never take a
   tap from the play area.
 - The pause card shows the score, run time and best above its buttons.
+- A bottom-left chip shows `SPEED 1000 · L4 OVERDRIVE · x1.8`, with a speed meter under it that
+  fills as the hazard speed rises from 320 to 1040.
+- Each active power-up has a small pill in its own colour with a shrinking bar. The pill blinks
+  in the last 1.5 s. A short combo chip appears for near misses in a row and hides after 4 s.
 
 ## Precision and forgiveness
 
@@ -45,14 +49,55 @@ assets, no real money.
   2.5 units smaller on every side. Pickups reach `17 + pickup radius + 6`. A shield smash gives
   0.6 s of grace, and every run starts (and resumes) with 0.25 s of mercy.
 - **Fair gaps.** Paired hazards keep a corridor of at least 230 units, walls at least 220, and the
-  spawner still checks that a reachable path exists. Difficulty still rises with time.
+  spawner still checks that a reachable path exists. At most 7 hazards are on screen at once.
+  The player speed stays 900.
+
+## Difficulty surge and levels
+
+Hazard speed `v` and spawn interval `S` follow one curve, where
+`p = (1 - (1 - clamp(t/120, 0, 1))^1.7) * clamp(t/20, 0, 1)`:
+
+| Time | Speed `v` | Interval `S` |
+| --- | --- | --- |
+| 0 to 120 s | `320 + 640p` | `1.10 - 0.48p` |
+| 120 to 240 s | `960 + 80w`, `w = (t-120)/120` | `0.62 - 0.12w` |
+| 240 s and later | `1040` | `0.50` |
+
+The first 20 s stay gentle because `p` is scaled by `t/20`. Levels, labels and score
+multipliers:
+
+| Level | Name | Starts | Multiplier |
+| --- | --- | --- | --- |
+| L1 | WARM UP | 0 s | x1.0 |
+| L2 | HEAT | 30 s | x1.2 |
+| L3 | SURGE | 75 s | x1.5 |
+| L4 | OVERDRIVE | 120 s | x1.8 |
+| L5 | MELTDOWN | 165 s | x2.2 |
+| L6 | REDLINE | 210 s | x2.6 |
+
+Every score gain is multiplied by the level multiplier (and by Double Points and fever when they
+are on). A level-up gives a 0.35 s ring flash on the orb, the level label with its multiplier and
+a short sound. It never pauses spawning.
+
+Pattern mix by time (basic / wall / stream / advanced): 0 s 100/0/0/0, 60 s 50/22/18/10,
+120 s 30/22/25/23, 240 s 14/22/28/36. New patterns and their first time:
+
+- **Fast stream** (30 s): 4 to 6 blocks in one lane, spacing 0.42 s down to 0.30 s.
+- **Shrinking wall** (60 s): gap 260, -10 per level, floor 220.
+- **Double-gap wall** (90 s): two gaps of at least 220 with a divider of at least 180; the nearest
+  gap is within 300 of the orb.
+- **Drifting wall** (120 s): a wall that slides sideways at up to 120 units/s, at most 110 units
+  of drift.
+- **Diagonal stream** (135 s): 4 to 5 blocks 0.34 s apart, stepping 60 to 90 units sideways.
+- **Corridor cluster** (165 s): 3 to 5 blocks with one gap of at least 240, centred within 260 of
+  the orb.
 
 ## Shop and sparks
 
 **SHOP** on the start screen opens the skins overlay (in the same card style as pause and game
 over). Sparks are earned only by playing:
 
-- 2 per 100 score (`floor(score / 50)`)
+- `floor(score / 18)` for the run score
 - 3 per shield-smashed hazard
 - 10 for a new best score
 - 5 for the first completed run of each day (the local date is stored; no timer is shown)
@@ -89,6 +134,27 @@ pupils, nose, two mouth strokes and paws kept inside the body. A soft inner ring
 r=17 hitbox, the ears blink and bounce briefly (skipped in the first second of a run and with
 reduced motion), and its shield is a violet ring at r=31 with a dark violet halo.
 
+## Power-ups
+
+One token at a time: the first at 12 s, then one every 20 to 26 s. Tokens fall at 180 units/s,
+are collected within 38 units of the orb centre, and are never hazards. Weights: Slow-Mo 20%,
+Ghost 15%, Magnet 25%, Double Points 30%, Bomb 10%. There are two slots, one protective and one
+greedy, and both can run together. A new token of the same slot replaces the effect and
+refreshes its timer (it never adds time).
+
+| Token | Colour | Effect |
+| --- | --- | --- |
+| Slow-Mo | cyan ring `#00E5FF` | hazards fall at 60% speed for 5 s |
+| Ghost | violet `#B26BFF` | no hazard can hit for 4 s; the orb is 50% transparent; the shield does not smash |
+| Magnet | lime arc `#9CFF3A` | stars within 220 units fly to the orb at 260 units/s for 6 s |
+| Double Points | orange `x2` `#FF8A00` | all points x2 for 8 s |
+| Bomb | white core, `#FF2E88` ring | instant: clears every hazard, 10 points each, max 100 |
+
+Ghost and Slow-Mo cannot overlap: after one ends, the other cannot start for 2 s (a token of the
+other kind stays on the field during that lock). Bomb is instant and never takes a slot. The
+first time each effect appears a short hint names it; the seen list is stored under
+`neonDodge.powerHints`.
+
 ## Colour themes
 
 Four free background themes are picked inside the shop: **Midnight** (default), **Magenta Dusk**,
@@ -109,6 +175,12 @@ No strobing, no more than 3 flashes per second, and every timed effect stays at 
   flash, and the window always ends on its own.
 - **Confetti:** 40 coloured pieces in 380 ms on a new best (once per run), and a small pop on every
   shield smash.
+- **Level up:** a 0.35 s ring flash on the orb, the level label with its multiplier and a short
+  sound. No spawn pause.
+- **Combo:** near misses in a row raise a combo counter with a rising pitch. It resets after 4 s
+  without a near miss. The combo chip hides after 4 s.
+- **Hazards** turn slightly warmer as the level rises, and the grid makes a slow hue drift inside
+  the current theme colours.
 - **Edge glow:** a soft violet/cyan edge glow that grows slightly with the level and is capped.
 - `prefers-reduced-motion` removes the CSS animations (score bump, card/menu entrances, confetti,
   loops) and the in-canvas pops, particles and shake.
@@ -147,8 +219,9 @@ src/ui/shop.ts          shop overlay: animated skin tiles, live preview, buy/equ
 
 Add `?debug` to the URL to expose `window.__neonDodge.debugState()` (score, level, sparks,
 owned/selected skins, theme, fever time, grace/mercy timers, the last sparks breakdown, run
-counters, particle count, shake and flash) and `window.__neonDodge.debugSetScore(n)` to force a
-score for automated checks.
+counters, particle count, shake and flash, level name and multiplier, speed, interval, powers,
+protect lock, tokens, combo and hazard count) plus debug hooks for automated checks:
+`debugSetScore(n)`, `debugSetTime(seconds)` and `debugSpawnPower(kind)`.
 
 ## Performance guards
 

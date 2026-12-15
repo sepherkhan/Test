@@ -58,8 +58,65 @@ export const SCORING = {
   ratePerLevel: 2.5,
   bonusPoints: 250,
   smashPoints: 25,
-  /** Seconds of survival per difficulty level. */
-  levelSeconds: 11,
+} as const;
+
+/**
+ * Difficulty surge. Speed and spawn interval follow one curve:
+ * p = (1 - (1 - clamp(t/120))^1.7) * clamp(t/20), then a slower surge to 240 s and a soft cap.
+ */
+export const DIFFICULTY = {
+  rampSeconds: 120,
+  warmupSeconds: 20,
+  rampPower: 1.7,
+  speedStart: 320,
+  speedGain: 640,
+  intervalStart: 1.1,
+  intervalDrop: 0.48,
+  surgeSeconds: 120,
+  speedSurge: 960,
+  speedSurgeGain: 80,
+  intervalSurge: 0.62,
+  intervalSurgeDrop: 0.12,
+  speedCap: 1040,
+  intervalCap: 0.5,
+  /** Hard limit of hazards on screen at once. */
+  maxHazards: 7,
+} as const;
+
+/** Level thresholds and score multipliers. */
+export const LEVELS = [
+  { level: 1, name: 'WARM UP', at: 0, multiplier: 1.0 },
+  { level: 2, name: 'HEAT', at: 30, multiplier: 1.2 },
+  { level: 3, name: 'SURGE', at: 75, multiplier: 1.5 },
+  { level: 4, name: 'OVERDRIVE', at: 120, multiplier: 1.8 },
+  { level: 5, name: 'MELTDOWN', at: 165, multiplier: 2.2 },
+  { level: 6, name: 'REDLINE', at: 210, multiplier: 2.6 },
+] as const;
+
+/** Power-up tokens and their effects. */
+export const POWER = {
+  firstDelay: 12,
+  gapMin: 20,
+  gapMax: 26,
+  fallSpeed: 180,
+  /** Distance from the orb centre that collects a token. */
+  reach: 38,
+  radius: 24,
+  slowDuration: 5,
+  slowFactor: 0.6,
+  ghostDuration: 4,
+  magnetDuration: 6,
+  magnetRadius: 220,
+  magnetSpeed: 260,
+  doubleDuration: 8,
+  doubleMultiplier: 2,
+  bombPoints: 10,
+  bombMaxPoints: 100,
+  /** Seconds before the other protective power may start. */
+  lockSeconds: 2,
+  /** Seconds left when a pill starts to blink. */
+  warnSeconds: 1.5,
+  weights: { slow: 20, ghost: 15, magnet: 25, double: 30, bomb: 10 },
 } as const;
 
 export const TUNING = {
@@ -91,8 +148,8 @@ export const TUNING = {
 
 /** Shop economy: sparks earned per run. No real money — sparks come only from playing. */
 export const SHOP = {
-  /** 2 sparks per 100 score: floor(score / 50) * 1. */
-  sparksPer50Score: 1,
+  /** Score sparks: floor(score / 18), still capped at sparksCap. */
+  scoreDivisor: 18,
   sparksPerSmash: 3,
   sparksPerRecord: 10,
   /** First completed run of each day. */
@@ -131,6 +188,10 @@ export const JUICE = {
   edgeGlowMax: 0.45,
   scorePopScale: 1.18,
   scorePopMs: 180,
+  /** Seconds without a near miss before the combo resets. */
+  comboWindow: 4,
+  /** Level-up ring flash on the orb. */
+  levelFlash: 0.35,
 } as const;
 
 export const STORAGE_KEYS = {
@@ -144,4 +205,6 @@ export const STORAGE_KEYS = {
   daily: 'neonDodge.daily',
   /** True once the first-run drag hint has been shown. */
   hintShown: 'neonDodge.hintShown',
+  /** Comma list of power-up kinds whose first-time hint was shown. */
+  powerHints: 'neonDodge.powerHints',
 } as const;

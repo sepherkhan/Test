@@ -8,7 +8,7 @@ import { clamp, rand, TAU } from './math';
 import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
 import { getTheme, type ThemeDef } from './themes';
 import type { GameEngine } from './engine';
-import type { Obstacle, ObstacleKind, PickupKind, PlayerView } from './types';
+import type { Obstacle, ObstacleKind, PickupKind, PlayerView, PowerKind } from './types';
 
 export type RenderMode = 'menu' | 'playing' | 'paused' | 'gameover';
 
@@ -24,6 +24,15 @@ const MAX_FONTS = 64;
 const OBSTACLE_PAD = 22;
 const PICKUP_PAD = 26;
 const PICKUP_SPRITE_R = 27;
+
+/** Power token colours as "r, g, b". */
+const POWER_RGB: Record<PowerKind, string> = {
+  slow: '0,229,255',
+  ghost: '178,107,255',
+  magnet: '156,255,58',
+  double: '255,138,0',
+  bomb: '255,46,136',
+};
 
 interface Star {
   x: number;
@@ -153,8 +162,9 @@ export class Renderer {
     }
     engine.particles.draw(ctx);
     this.drawPickups(ctx, engine);
+    this.drawPowerTokens(ctx, engine);
     this.drawObstacles(ctx, engine);
-    this.drawPlayer(ctx, engine.player, this.clock, engine.time);
+    this.drawPlayer(ctx, engine.player, this.clock, engine.time, engine.powers.ghost > 0);
     if (engine.shieldTime > 0 && engine.player.alive) {
       this.drawShield(ctx, engine.player, engine.shieldTime, this.clock);
     }
@@ -223,13 +233,18 @@ export class Renderer {
     const vpx = W / 2;
     const grid = this.theme.grid;
 
+    // Slow hue drift inside the theme colours.
+    const drift = 0.5 + 0.5 * Math.sin(this.clock * 0.05);
+    const gridA = mixRgb(grid[0], grid[1], drift);
+    const gridB = mixRgb(grid[1], grid[2], drift);
+
     // Perspective floor grid, tinted by the theme.
     ctx.save();
     const grad = ctx.createLinearGradient(0, horizon, 0, H);
-    grad.addColorStop(0, `rgba(${grid[0]},0)`);
-    grad.addColorStop(0.22, `rgba(${grid[0]},0.2)`);
-    grad.addColorStop(0.6, `rgba(${grid[1]},0.2)`);
-    grad.addColorStop(1, `rgba(${grid[2]},0.32)`);
+    grad.addColorStop(0, `rgba(${gridA},0)`);
+    grad.addColorStop(0.22, `rgba(${gridA},0.2)`);
+    grad.addColorStop(0.6, `rgba(${gridB},0.2)`);
+    grad.addColorStop(1, `rgba(${gridB},0.32)`);
     ctx.strokeStyle = grad;
     ctx.lineWidth = 1.1;
 
@@ -322,7 +337,7 @@ export class Renderer {
       pulse: 0,
       alive: true,
     };
-    this.drawPlayer(ctx, hero, t, t);
+    this.drawPlayer(ctx, hero, t, t, false);
   }
 
   // ------------------------------------------------------------------------
@@ -361,10 +376,12 @@ export class Renderer {
     return font;
   }
 
-  private obstacleSprite(o: Obstacle): HTMLCanvasElement {
+  private obstacleSprite(o: Obstacle, level = 1): HTMLCanvasElement {
     const w = Math.max(16, Math.round(o.w));
     const h = Math.max(16, Math.round(o.h));
-    const key = `o:${o.kind}:${w}:${h}`;
+    // Hazards turn slightly warmer as the level rises.
+    const warmStep = clamp(Math.round(level) - 1, 0, 5);
+    const key = `o:${o.kind}:${w}:${h}:${warmStep}`;
     return this.makeSprite(key, w + OBSTACLE_PAD * 2, h + OBSTACLE_PAD * 2, (c) => {
       c.translate(OBSTACLE_PAD, OBSTACLE_PAD);
       const radius = o.kind === 'slab' ? 7 : o.kind === 'drifter' ? 16 : o.kind === 'pillar' ? 12 : 10;
@@ -435,7 +452,134 @@ export class Renderer {
       c.strokeStyle = isDrifter ? 'rgba(255,205,240,0.9)' : 'rgba(255,196,206,0.9)';
       roundRectPath(c, 0.9, 0.9, w - 1.8, h - 1.8, Math.max(2, radius - 0.9));
       c.stroke();
+
+      // Warm tint with the level, kept inside the hazard colours.
+      if (warmStep > 0) {
+        c.save();
+        c.globalCompositeOperation = 'source-atop';
+        c.fillStyle = `rgba(255,140,0,${(warmStep * 0.05).toFixed(3)})`;
+        c.fillRect(0, 0, w, h);
+        c.restore();
+      }
     });
+  }
+
+  /** Power tokens: one clear shape and colour per effect. */
+  private drawPowerTokens(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    for (const t of engine.powerTokens) {
+      const rgb = POWER_RGB[t.kind];
+      const r = t.radius;
+      const bob = Math.sin(t.phase * 2.4) * 3;
+      ctx.save();
+      ctx.translate(t.x, t.y + bob);
+
+      // Halo.
+      ctx.globalCompositeOperation = 'lighter';
+      const haloR = r * 2.1;
+      const halo = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, haloR);
+      halo.addColorStop(0, `rgba(${rgb},0.5)`);
+      halo.addColorStop(0.55, `rgba(${rgb},0.16)`);
+      halo.addColorStop(1, `rgba(${rgb},0)`);
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(0, 0, haloR, 0, TAU);
+      ctx.fill();
+      ctx.globalCompositeOperation = 'source-over';
+
+      // Rotating dashed orbit.
+      ctx.strokeStyle = `rgba(${rgb},0.6)`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([r * 0.5, r * 0.4]);
+      ctx.lineDashOffset = -t.phase * 24;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 1.4, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Dark disc so the shape reads on any backdrop.
+      ctx.fillStyle = 'rgba(6,10,24,0.82)';
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.92, 0, TAU);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(${rgb},0.9)`;
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      ctx.strokeStyle = `rgb(${rgb})`;
+      ctx.fillStyle = `rgb(${rgb})`;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      switch (t.kind) {
+        case 'slow': {
+          // Clock: a ring with two hands.
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.52, 0, TAU);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(0, -r * 0.34);
+          ctx.moveTo(0, 0);
+          ctx.lineTo(r * 0.26, r * 0.12);
+          ctx.stroke();
+          break;
+        }
+        case 'ghost': {
+          // Ghost body with two eyes.
+          ctx.beginPath();
+          ctx.arc(0, -r * 0.1, r * 0.46, Math.PI, 0);
+          ctx.lineTo(r * 0.46, r * 0.42);
+          ctx.lineTo(r * 0.2, r * 0.24);
+          ctx.lineTo(0, r * 0.42);
+          ctx.lineTo(-r * 0.2, r * 0.24);
+          ctx.lineTo(-r * 0.46, r * 0.42);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = 'rgba(6,10,24,0.9)';
+          ctx.beginPath();
+          ctx.arc(-r * 0.16, -r * 0.12, r * 0.09, 0, TAU);
+          ctx.arc(r * 0.16, -r * 0.12, r * 0.09, 0, TAU);
+          ctx.fill();
+          break;
+        }
+        case 'magnet': {
+          // Horseshoe magnet.
+          ctx.lineWidth = r * 0.26;
+          ctx.beginPath();
+          ctx.arc(0, -r * 0.06, r * 0.42, Math.PI, 0);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(-r * 0.42, -r * 0.06);
+          ctx.lineTo(-r * 0.42, r * 0.34);
+          ctx.moveTo(r * 0.42, -r * 0.06);
+          ctx.lineTo(r * 0.42, r * 0.34);
+          ctx.stroke();
+          break;
+        }
+        case 'double': {
+          // Orange x2 badge.
+          ctx.font = `900 ${(r * 0.86).toFixed(1)}px ${FONT}`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('x2', 0, r * 0.04);
+          break;
+        }
+        case 'bomb': {
+          // White core with a magenta ring.
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.34, 0, TAU);
+          ctx.fill();
+          ctx.strokeStyle = `rgb(${rgb})`;
+          ctx.lineWidth = 3.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, r * 0.56, 0, TAU);
+          ctx.stroke();
+          break;
+        }
+      }
+      ctx.restore();
+    }
   }
 
   private pickupSprite(kind: PickupKind): HTMLCanvasElement {
@@ -534,7 +678,7 @@ export class Renderer {
 
   private drawObstacles(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
     for (const o of engine.obstacles) {
-      const sprite = this.obstacleSprite(o);
+      const sprite = this.obstacleSprite(o, engine.level);
       ctx.drawImage(
         sprite,
         o.x - o.w / 2 - OBSTACLE_PAD,
@@ -584,11 +728,19 @@ export class Renderer {
     }
   }
 
-  private drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerView, time: number, runTime: number): void {
+  private drawPlayer(
+    ctx: CanvasRenderingContext2D,
+    p: PlayerView,
+    time: number,
+    runTime: number,
+    ghost: boolean,
+  ): void {
     if (!p.alive) return;
     const r = p.radius * (1 + 0.28 * p.pulse);
     ctx.save();
     ctx.translate(p.x, p.y);
+    // Ghost: the orb turns half transparent for 4 s.
+    if (ghost) ctx.globalAlpha = 0.5;
     drawOrbArt(ctx, this.skin, time, r, p.tilt, p.pulse, {
       runTime,
       reducedMotion: this.reducedMotion,
@@ -630,6 +782,15 @@ export class Renderer {
 // --------------------------------------------------------------------------
 // Path helpers
 // --------------------------------------------------------------------------
+
+/** Blend two "r, g, b" colour strings. */
+function mixRgb(a: string, b: string, k: number): string {
+  const pa = a.split(',').map(Number);
+  const pb = b.split(',').map(Number);
+  if (pa.length < 3 || pb.length < 3) return a;
+  const mix = (i: number) => Math.round(pa[i] + (pb[i] - pa[i]) * k);
+  return `${mix(0)},${mix(1)},${mix(2)}`;
+}
 
 function roundRectPath(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   const radius = Math.min(r, w / 2, h / 2);
