@@ -178,26 +178,13 @@ svg {
 
 .fever-glow {
   opacity: 0;
+  transition: opacity 0.25s ease;
   box-shadow: inset 0 0 90px 4px rgba(255, 90, 170, 0.62), inset 0 0 26px 0 rgba(255, 214, 102, 0.42);
 }
 
+/* Steady glow for the whole fever window: no flash, no burst. */
 .fever-glow.is-on {
-  animation: fever-glow 0.8s ease-out both;
-}
-
-@keyframes fever-glow {
-  0% {
-    opacity: 0;
-  }
-  18% {
-    opacity: 1;
-  }
-  55% {
-    opacity: 0.72;
-  }
-  100% {
-    opacity: 0;
-  }
+  opacity: 0.5;
 }
 
 @keyframes nebula-a {
@@ -303,7 +290,7 @@ svg {
 }
 
 .hud__value.is-bump {
-  animation: score-bump 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+  animation: score-bump 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.4);
 }
 
 @keyframes score-bump {
@@ -311,7 +298,7 @@ svg {
     transform: scale(1);
   }
   35% {
-    transform: scale(1.15);
+    transform: scale(1.18);
     color: var(--gold-hi);
   }
   100% {
@@ -570,6 +557,14 @@ svg {
   opacity: 0.92;
   visibility: visible;
   transition: opacity 0.2s ease, transform 0.12s ease, background-color 0.12s ease;
+}
+
+/* A field drag close to the orb fades the pads away (opacity 0.35 to 0). */
+#app.pads-dim .touch-controls .pad-btn {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.18s ease, visibility 0s linear 0.18s;
 }
 
 .pad-btn {
@@ -1461,6 +1456,41 @@ svg {
   color: #ffffff;
 }
 
+.sparks-detail {
+  margin: 6px 0 0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: rgba(186, 230, 253, 0.72);
+  font-variant-numeric: tabular-nums;
+}
+
+.balance-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 8px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 197, 61, 0.28);
+  background: rgba(8, 13, 34, 0.5);
+}
+
+.balance-chip span {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  color: rgba(255, 236, 179, 0.8);
+}
+
+.balance-chip b {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--gold-hi);
+  font-variant-numeric: tabular-nums;
+}
+
 /* --------------------------------------------------------------------------
    Skins shop
    -------------------------------------------------------------------------- */
@@ -1673,6 +1703,19 @@ svg {
 .skin-tile__price.is-owned {
   color: #8fe6ff;
   letter-spacing: 0.12em;
+}
+
+/* Shortfall on a locked tile: "120 more". */
+.skin-tile__more {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: rgba(255, 180, 180, 0.85);
+  font-variant-numeric: tabular-nums;
+}
+
+.skin-tile__more.is-hidden {
+  display: none;
 }
 
 .skin-tile.is-preview {

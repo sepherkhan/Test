@@ -55,8 +55,12 @@ export class GameEngine {
   milestones = 0;
   fevers = 0;
   nextMilestone: number = JUICE.milestoneEvery;
-  /** Seconds of boosted pickups left (0 = no fever). */
+  /** Seconds of the 2x score fever window left (0 = no fever). */
   feverTime = 0;
+  /** Invulnerability left after a shield smash. */
+  graceTime = 0;
+  /** Invulnerability left at run start and after resume. */
+  mercyTime = 0;
 
   /** Screen shake magnitude in world units. */
   shake = 0;
@@ -64,6 +68,8 @@ export class GameEngine {
   flash = 0;
   flashRgb = '255,45,85';
 
+  /** Timestamps of recent near misses, used to open a fever. */
+  private nearMissTimes: number[] = [];
   private playerVx = 0;
   private bottomOffset: number = PLAYER.restOffset;
   private spawner = new Spawner();
@@ -72,7 +78,6 @@ export class GameEngine {
   private shieldTimer = 0;
   private trailTimer = 0;
   private nextPickupId = 1;
-  private lastPickupTime = -1;
   private skin: SkinDef = getSkin(null);
   private onEvent: (event: GameEvent) => void;
   private reducedMotion = false;
@@ -119,7 +124,9 @@ export class GameEngine {
     this.fevers = 0;
     this.nextMilestone = JUICE.milestoneEvery;
     this.feverTime = 0;
-    this.lastPickupTime = -1;
+    this.graceTime = 0;
+    this.mercyTime = PLAYER.mercy;
+    this.nearMissTimes = [];
 
     this.spawnTimer = TUNING.firstSpawnDelay;
     this.bonusTimer = TUNING.firstBonusDelay;
@@ -134,7 +141,8 @@ export class GameEngine {
     p.pulse = 0;
     p.alive = true;
 
-    // Spawn flourish in the skin's trail colours.
+    // Spawn flourish in the skin's trail colours (skipped with reduced motion).
+    if (this.reducedMotion) return;
     const trail = this.skin.trail;
     this.particles.ring(p.x, p.y, p.radius * 0.8, 300, 0.36, 7, trail[1]);
     this.particles.emit({
@@ -150,6 +158,16 @@ export class GameEngine {
       colors: trail,
       drag: 2.6,
     });
+  }
+
+  /** Near misses counted inside the fever window (debug and tests). */
+  get recentNearMissCount(): number {
+    return this.nearMissTimes.length;
+  }
+
+  /** Short invulnerability after a resume, so the player is never hit on the first frame. */
+  grantMercy(): void {
+    this.mercyTime = Math.max(this.mercyTime, PLAYER.mercy);
   }
 
   /** Update the playfield after a resize or rotation, keeping everything on screen. */
@@ -192,10 +210,18 @@ export class GameEngine {
     const H = this.world.height;
     this.time += dt;
 
-    // Fever countdown (pickup boost).
+    // Fever countdown. It always ends on its own.
     if (this.feverTime > 0) {
       this.feverTime -= dt;
       if (this.feverTime < 0) this.feverTime = 0;
+    }
+    if (this.graceTime > 0) {
+      this.graceTime -= dt;
+      if (this.graceTime < 0) this.graceTime = 0;
+    }
+    if (this.mercyTime > 0) {
+      this.mercyTime -= dt;
+      if (this.mercyTime < 0) this.mercyTime = 0;
     }
 
     // Difficulty level.
@@ -206,8 +232,8 @@ export class GameEngine {
       this.addFloater(W / 2, H * 0.34, `LEVEL ${nextLevel}`, 44, '167,139,250', 1.25, -8);
     }
 
-    // Continuous survival score.
-    this.score += (SCORING.baseRate + SCORING.ratePerLevel * (this.level - 1)) * dt;
+    // Continuous survival score (doubled during a fever).
+    this.score += (SCORING.baseRate + SCORING.ratePerLevel * (this.level - 1)) * dt * this.scoreMultiplier();
     this.checkMilestones();
 
     // Shield countdown.
@@ -220,16 +246,21 @@ export class GameEngine {
       }
     }
 
-    // Player steering.
+    // Player steering: one target, no inertia.
     const minX = p.radius + PLAYER.sidePadding;
     const maxX = W - p.radius - PLAYER.sidePadding;
     const prevX = p.x;
-    if (control.axis !== 0) {
-      const speed = (W / PLAYER.crossSeconds) * (control.fast ? PLAYER.buttonBoost : 1);
-      p.x += control.axis * speed * dt;
-    } else if (control.dragTargetX !== null) {
+    if (control.dragTargetX !== null) {
       const target = clamp(control.dragTargetX, minX, maxX);
-      p.x += (target - p.x) * smoothFactor(PLAYER.dragFollow, dt);
+      if (control.snap) {
+        // Grab, big jump or fast finger: land exactly on the target this frame.
+        p.x = target;
+      } else {
+        p.x += (target - p.x) * (1 - Math.exp(-PLAYER.dragFollow * dt));
+      }
+    } else if (control.axis !== 0) {
+      // Keys and pads both steer at 900 units/s: full speed on the next frame.
+      p.x += control.axis * PLAYER.padSpeed * dt;
     }
     p.x = clamp(p.x, minX, maxX);
     const instantVx = (p.x - prevX) / Math.max(dt, 0.0001);
@@ -289,6 +320,11 @@ export class GameEngine {
     if (this.player.alive) this.checkNearMisses();
   }
 
+  /** 2x score while the fever window is open. */
+  private scoreMultiplier(): number {
+    return this.feverTime > 0 ? JUICE.feverMultiplier : 1;
+  }
+
   /** Add score and fire a milestone for every 500-point mark that was crossed. */
   private addScore(points: number): void {
     this.score += points;
@@ -305,11 +341,10 @@ export class GameEngine {
     }
   }
 
-  /** "500!" burst text near the centre plus two short ring pulses. The game keeps running. */
+  /** "500!" text (400 ms) plus 12 short particles (300 ms). The game keeps running. */
   private milestoneFx(value: number): void {
     const cx = this.world.width / 2;
     const cy = this.world.height * 0.4;
-    // Milestone text is the one effect allowed to last longer than 400 ms.
     this.floaters.push({
       x: cx,
       y: cy,
@@ -320,15 +355,28 @@ export class GameEngine {
       size: JUICE.milestoneTextSize,
       rgb: '255,243,196',
     });
-    // Ring pulses, both short. No screen flash.
-    this.particles.ring(cx, cy, 30, 520, 0.38, 8, '255,214,102');
-    this.particles.ring(cx, cy, 10, 360, 0.3, 5, '255,255,255');
+    if (this.reducedMotion) return;
+    this.particles.emit({
+      count: JUICE.milestoneParticles,
+      x: cx,
+      y: cy,
+      speedMin: 60,
+      speedMax: 280,
+      lifeMin: 0.18,
+      lifeMax: JUICE.milestoneParticleLife,
+      sizeMin: 2,
+      sizeMax: 4.5,
+      colors: ['255,243,196', '255,214,102', '255,255,255'],
+      shape: 'sparkle',
+      drag: 2.6,
+      alpha: 0.9,
+    });
   }
 
   /** Award a near miss when a hazard slips past with a 25-45 unit gap to the player's hitbox. */
   private checkNearMisses(): void {
     const p = this.player;
-    const hitR = p.radius * PLAYER.hitScale;
+    const hitR = PLAYER.hitRadius;
     for (const o of this.obstacles) {
       if (o.nearMissed) continue;
       // Wait until the hazard's top edge has passed the bottom of the player's hitbox.
@@ -342,47 +390,44 @@ export class GameEngine {
       if (gap < JUICE.nearMissGapMin || gap > JUICE.nearMissGapMax) continue;
 
       this.nearMisses++;
-      this.particles.emit({
-        count: JUICE.nearMissSparks,
-        x: clamp(p.x, left, right),
-        y: p.y + 3,
-        speedMin: 30,
-        speedMax: 150,
-        lifeMin: 0.14,
-        lifeMax: 0.28,
-        sizeMin: 1.6,
-        sizeMax: 3.2,
-        colors: NEAR_MISS_COLORS,
-        shape: 'spark',
-        angle: Math.PI / 2,
-        spread: 2.6,
-        drag: 3.2,
-        gravity: 70,
-        alpha: 0.95,
-      });
-      this.addScore(JUICE.nearMissBonus);
+      if (!this.reducedMotion) {
+        this.particles.emit({
+          count: JUICE.nearMissSparks,
+          x: clamp(p.x, left, right),
+          y: p.y + 3,
+          speedMin: 30,
+          speedMax: 150,
+          lifeMin: 0.14,
+          lifeMax: 0.28,
+          sizeMin: 1.6,
+          sizeMax: 3.2,
+          colors: NEAR_MISS_COLORS,
+          shape: 'spark',
+          angle: Math.PI / 2,
+          spread: 2.6,
+          drag: 3.2,
+          gravity: 70,
+          alpha: 0.95,
+        });
+      }
+      this.addScore(JUICE.nearMissBonus * this.scoreMultiplier());
       this.onEvent({ type: 'near-miss' });
+      this.registerNearMiss();
     }
   }
 
-  /** Second pickup within the fever window starts a short fever that boosts pickups. */
-  private registerPickup(): void {
-    const t = this.time;
-    if (this.feverTime <= 0 && this.lastPickupTime >= 0 && t - this.lastPickupTime <= JUICE.feverWindow) {
-      this.feverTime = JUICE.feverDuration;
-      this.fevers++;
-      this.addFloater(
-        this.world.width / 2,
-        this.world.height * 0.52,
-        'FEVER x1.5',
-        42,
-        '255,150,214',
-        0.38,
-        -18,
-      );
-      this.onEvent({ type: 'fever' });
-    }
-    this.lastPickupTime = t;
+  /** 8 near misses inside 12 s open a 4 s 2x score window. */
+  private registerNearMiss(): void {
+    this.nearMissTimes.push(this.time);
+    const cutoff = this.time - JUICE.feverWindow;
+    while (this.nearMissTimes.length > 0 && this.nearMissTimes[0] < cutoff) this.nearMissTimes.shift();
+    if (this.feverTime > 0) return;
+    if (this.nearMissTimes.length < JUICE.feverNearMisses) return;
+    this.feverTime = JUICE.feverDuration;
+    this.nearMissTimes = [];
+    this.fevers++;
+    this.addFloater(this.world.width / 2, this.world.height * 0.52, 'FEVER x2', 42, '255,150,214', 0.38, -18);
+    this.onEvent({ type: 'fever' });
   }
 
   private moveObstacles(dt: number): void {
@@ -425,17 +470,31 @@ export class GameEngine {
 
   private collide(): void {
     const p = this.player;
-    const hitR = p.radius * PLAYER.hitScale;
+    const hitR = PLAYER.hitRadius;
+    const inset = PLAYER.hazardInset;
 
     for (let i = this.obstacles.length - 1; i >= 0; i--) {
       const o = this.obstacles[i];
-      if (!circleHitsRect(p.x, p.y, hitR, o.x - o.w / 2, o.y - o.h / 2, o.w, o.h)) continue;
+      // Hazards are treated 2.5 units smaller on every side: forgiving, but the orb looks the same.
+      const hit = circleHitsRect(
+        p.x,
+        p.y,
+        hitR,
+        o.x - o.w / 2 + inset,
+        o.y - o.h / 2 + inset,
+        Math.max(1, o.w - inset * 2),
+        Math.max(1, o.h - inset * 2),
+      );
+      if (!hit) continue;
       if (this.shieldTime > 0) {
         this.obstacles.splice(i, 1);
         this.smashes++;
-        this.addScore(SCORING.smashPoints);
+        this.addScore(SCORING.smashPoints * this.scoreMultiplier());
+        this.graceTime = PLAYER.smashGrace;
         this.smashFx(o);
         this.onEvent({ type: 'smash' });
+      } else if (this.graceTime > 0 || this.mercyTime > 0) {
+        // Forgiveness window: pass through without damage.
       } else {
         this.die(o);
         return;
@@ -446,29 +505,30 @@ export class GameEngine {
       const q = this.pickups[i];
       const dx = q.x - p.x;
       const dy = q.y - p.y;
-      const reach = p.radius + q.radius * PICKUP.grabScale;
+      const reach = PLAYER.hitRadius + q.radius + PLAYER.pickupBonus;
       if (dx * dx + dy * dy > reach * reach) continue;
       this.pickups.splice(i, 1);
       p.pulse = 1;
-      const boosted = this.feverTime > 0;
       if (q.kind === 'shield') {
-        const duration = boosted
-          ? Math.min(SHIELD.maxDuration, SHIELD.duration * JUICE.feverMultiplier)
-          : SHIELD.duration;
-        this.shieldTime = duration;
-        this.addFloater(q.x, q.y - 14, boosted ? 'SHIELD x1.5' : 'SHIELD', 34, '255,214,102', 1.0, -46);
+        this.shieldTime = SHIELD.duration;
+        this.addFloater(q.x, q.y - 14, 'SHIELD', 34, '255,214,102', 1.0, -46);
         this.pickupFx(q.x, q.y, true);
         this.onEvent({ type: 'pickup', kind: 'shield' });
       } else {
-        const points = boosted
-          ? Math.round(SCORING.bonusPoints * JUICE.feverMultiplier)
-          : SCORING.bonusPoints;
+        const points = SCORING.bonusPoints * this.scoreMultiplier();
         this.addScore(points);
-        this.addFloater(q.x, q.y - 14, `+${points}`, 40, boosted ? '255,170,220' : '255,224,130', 1.05, -54);
+        this.addFloater(
+          q.x,
+          q.y - 14,
+          `+${Math.round(points)}`,
+          40,
+          this.feverTime > 0 ? '255,170,220' : '255,224,130',
+          1.05,
+          -54,
+        );
         this.pickupFx(q.x, q.y, false);
         this.onEvent({ type: 'pickup', kind: 'bonus' });
       }
-      this.registerPickup();
     }
   }
 
@@ -509,7 +569,16 @@ export class GameEngine {
     this.mode = 'dying';
     this.shieldTime = 0;
     this.feverTime = 0;
-    this.shake = this.reducedMotion ? 6 : 24;
+    this.graceTime = 0;
+    this.mercyTime = 0;
+
+    if (this.reducedMotion) {
+      // No particles, no flash, no shake.
+      this.onEvent({ type: 'death' });
+      return;
+    }
+
+    this.shake = 24;
     this.flash = 0.9;
     this.flashRgb = '255,45,85';
 
@@ -583,7 +652,17 @@ export class GameEngine {
   }
 
   private smashFx(o: Obstacle): void {
-    this.shake = Math.max(this.shake, this.reducedMotion ? 3 : 9);
+    this.addFloater(
+      o.x,
+      o.y - 10,
+      `+${Math.round(SCORING.smashPoints * this.scoreMultiplier())}`,
+      26,
+      '255,214,102',
+      0.72,
+      -34,
+    );
+    if (this.reducedMotion) return;
+    this.shake = Math.max(this.shake, 9);
     const count = clamp(Math.round((o.w + o.h) / 20), 12, 28);
     this.particles.emit({
       count,
@@ -638,11 +717,11 @@ export class GameEngine {
       alpha: 0.95,
     });
     this.particles.ring(o.x, o.y, Math.max(o.w, o.h) * 0.32, 340, 0.36, 7, '255,197,61');
-    this.addFloater(o.x, o.y - 10, `+${SCORING.smashPoints}`, 26, '255,214,102', 0.72, -34);
   }
 
   private pickupFx(x: number, y: number, shield: boolean): void {
-    this.shake = Math.max(this.shake, this.reducedMotion ? 1.5 : 4);
+    if (this.reducedMotion) return;
+    this.shake = Math.max(this.shake, 4);
     // A very soft gold tint, well under the 3-per-second flash limit.
     this.flash = Math.max(this.flash, shield ? 0.12 : 0.08);
     this.flashRgb = '255,197,61';
@@ -679,6 +758,7 @@ export class GameEngine {
   }
 
   private shieldExpiredFx(): void {
+    if (this.reducedMotion) return;
     const p = this.player;
     this.particles.emit({
       count: 16,
@@ -698,6 +778,7 @@ export class GameEngine {
   }
 
   private emitTrail(): void {
+    if (this.reducedMotion) return;
     const p = this.player;
     const r = p.radius;
     const star = this.skin.style === 'star';

@@ -32,6 +32,8 @@ interface Swatch {
 interface TileRefs {
   button: HTMLButtonElement;
   price: HTMLElement;
+  /** "120 more" line under the price of a locked tile. */
+  more: HTMLElement;
 }
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -158,9 +160,12 @@ export class ShopUI {
       const price = document.createElement('span');
       price.className = 'skin-tile__price';
 
-      btn.append(art, name, price);
+      const more = document.createElement('span');
+      more.className = 'skin-tile__more';
+
+      btn.append(art, name, price, more);
       this.grid.appendChild(btn);
-      this.tiles.set(skin.id, { button: btn, price });
+      this.tiles.set(skin.id, { button: btn, price, more });
       this.swatches.push({
         canvas,
         ctx: canvas.getContext('2d'),
@@ -255,6 +260,9 @@ export class ShopUI {
       );
       refs.price.classList.toggle('is-owned', owned);
       refs.price.textContent = owned ? (selected ? 'EQUIPPED' : 'OWNED') : String(skin.price);
+      const shortfall = Math.max(0, Math.ceil(skin.price) - state.coins);
+      refs.more.textContent = owned || shortfall <= 0 ? '' : `${shortfall} more`;
+      refs.more.classList.toggle('is-hidden', owned || shortfall <= 0);
     }
 
     this.previewName.textContent = preview.name;
@@ -338,7 +346,10 @@ export class ShopUI {
     const r = Math.min(size.w, size.h) * 0.2;
     ctx.save();
     ctx.translate(size.w / 2, size.h / 2);
-    drawOrbArt(ctx, skin, this.time, r, 0.5 * Math.sin(this.time * 1.4), 0);
+    drawOrbArt(ctx, skin, this.time, r, 0.5 * Math.sin(this.time * 1.4), 0, {
+      runTime: this.time,
+      reducedMotion: this.reducedMotion,
+    });
     // Show the skin's shield ring tint around the preview orb.
     drawShieldArt(ctx, skin, SHIELD.duration, this.time, r, true);
     ctx.restore();
@@ -353,7 +364,10 @@ export class ShopUI {
       const r = Math.min(size.w, size.h) * 0.19;
       ctx.save();
       ctx.translate(size.w / 2, size.h / 2);
-      drawOrbArt(ctx, sw.skin, this.time + sw.phase, r, 0.55 * Math.sin(this.time * 0.9 + sw.phase), 0);
+      drawOrbArt(ctx, sw.skin, this.time + sw.phase, r, 0.55 * Math.sin(this.time * 0.9 + sw.phase), 0, {
+        runTime: this.time + sw.phase,
+        reducedMotion: this.reducedMotion,
+      });
       ctx.restore();
     }
   }

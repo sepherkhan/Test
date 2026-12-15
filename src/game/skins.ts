@@ -62,7 +62,7 @@ export const SKINS: readonly SkinDef[] = [
   {
     id: 'ember',
     name: 'Ember',
-    price: 15,
+    price: 40,
     blurb: 'A hot little ember with a fiery wake.',
     style: 'standard',
     body: ['#fff8ec', '#ffd18c', '#ff7d33', '#e0341f', '#7c1224'],
@@ -78,7 +78,7 @@ export const SKINS: readonly SkinDef[] = [
   {
     id: 'violet',
     name: 'Violet Pulse',
-    price: 30,
+    price: 60,
     blurb: 'Electric violet with a purple halo.',
     style: 'standard',
     body: ['#fcf7ff', '#d8b4fe', '#a855f7', '#7c3aed', '#3b1a8f'],
@@ -94,7 +94,7 @@ export const SKINS: readonly SkinDef[] = [
   {
     id: 'lime',
     name: 'Toxic Lime',
-    price: 45,
+    price: 100,
     blurb: 'Toxic green glow. Handle with gloves.',
     style: 'standard',
     body: ['#f7ffe8', '#d9ff8a', '#a3e635', '#57a30d', '#1f5a1a'],
@@ -110,7 +110,7 @@ export const SKINS: readonly SkinDef[] = [
   {
     id: 'solar',
     name: 'Solar Gold',
-    price: 60,
+    price: 110,
     blurb: 'Polished gold with a sunny shimmer.',
     style: 'standard',
     body: ['#fffdf0', '#fff1a8', '#ffc53d', '#f59e0b', '#9a4a06'],
@@ -124,25 +124,25 @@ export const SKINS: readonly SkinDef[] = [
     shield: { light: '#fffbe6', mid: '#ffe08a', deep: '#f59e0b', rgb: '255,205,80', rgbLight: '255,243,196' },
   },
   {
-    id: 'ice',
-    name: 'Ice White',
-    price: 80,
-    blurb: 'Cold white light and a frosty trail.',
-    style: 'standard',
-    body: ['#ffffff', '#f0f9ff', '#c3e4ff', '#7fb8f0', '#3b6fbf'],
-    rim: 'rgba(255,255,255,0.92)',
-    glow: '191,227,255',
-    glow2: '147,197,253',
-    arcMain: 'rgba(255,255,255,0.9)',
-    arcAlt: 'rgba(186,230,253,0.6)',
-    trail: ['224,242,254', '191,219,254', '147,197,253'],
+    id: 'panda',
+    name: 'Panda',
+    price: 120,
+    blurb: 'A tiny panda wrapped around your orb.',
+    style: 'panda',
+    body: ['#ffffff', '#ffffff', '#f4fdff', '#e9f8ff', '#dff4ff'],
+    rim: 'rgba(191,239,255,0.35)',
+    glow: '159,243,255',
+    glow2: '201,246,255',
+    arcMain: 'rgba(255,255,255,0.8)',
+    arcAlt: 'rgba(159,243,255,0.5)',
+    trail: ['255,255,255', '233,248,255', '201,246,255'],
     spark: '255,255,255',
-    shield: { light: '#ffffff', mid: '#dbeafe', deep: '#60a5fa', rgb: '191,219,254', rgbLight: '255,255,255' },
+    shield: { light: '#E5C6FF', mid: '#C77DFF', deep: '#7B2CBF', rgb: '199,125,255', rgbLight: '229,198,255' },
   },
   {
     id: 'magma',
     name: 'Magma',
-    price: 110,
+    price: 140,
     blurb: 'Dark obsidian core, molten orange rim.',
     style: 'magma',
     body: ['#3a1408', '#220a05', '#120405', '#0c0304', '#080203'],
@@ -156,9 +156,25 @@ export const SKINS: readonly SkinDef[] = [
     shield: { light: '#ffe1c2', mid: '#ff8c42', deep: '#d92d0f', rgb: '255,120,50', rgbLight: '255,200,150' },
   },
   {
+    id: 'ice',
+    name: 'Ice White',
+    price: 160,
+    blurb: 'Cold white light and a frosty trail.',
+    style: 'standard',
+    body: ['#ffffff', '#f0f9ff', '#c3e4ff', '#7fb8f0', '#3b6fbf'],
+    rim: 'rgba(255,255,255,0.92)',
+    glow: '191,227,255',
+    glow2: '147,197,253',
+    arcMain: 'rgba(255,255,255,0.9)',
+    arcAlt: 'rgba(186,230,253,0.6)',
+    trail: ['224,242,254', '191,219,254', '147,197,253'],
+    spark: '255,255,255',
+    shield: { light: '#ffffff', mid: '#dbeafe', deep: '#60a5fa', rgb: '191,219,254', rgbLight: '255,255,255' },
+  },
+  {
     id: 'prism',
     name: 'Prism',
-    price: 140,
+    price: 250,
     blurb: 'A shifting rainbow core that never sits still.',
     style: 'prism',
     body: ['#ffffff', '#ffffff', '#ffffff', '#ffffff', '#ffffff'],
@@ -172,25 +188,9 @@ export const SKINS: readonly SkinDef[] = [
     shield: { light: '#ffffff', mid: '#d8b4fe', deep: '#60a5fa', rgb: '170,120,255', rgbLight: '255,255,255' },
   },
   {
-    id: 'panda',
-    name: 'Panda',
-    price: 180,
-    blurb: 'A tiny panda wrapped around your orb.',
-    style: 'panda',
-    body: ['#ffffff', '#ffffff', '#f1f5f9', '#dbe3ee', '#a9b6c9'],
-    rim: 'rgba(226,232,240,0.95)',
-    glow: '226,232,240',
-    glow2: '203,213,225',
-    arcMain: 'rgba(255,255,255,0.85)',
-    arcAlt: 'rgba(203,213,225,0.5)',
-    trail: ['248,250,252', '226,232,240', '203,213,225'],
-    spark: '255,255,255',
-    shield: { light: '#f0fdf4', mid: '#bbf7d0', deep: '#16a34a', rgb: '134,239,172', rgbLight: '220,252,231' },
-  },
-  {
     id: 'star',
     name: 'Star',
-    price: 240,
+    price: 400,
     blurb: 'White-gold starlight with a sparkling trail.',
     style: 'star',
     body: ['#ffffff', '#fff8dc', '#ffe08a', '#ffc53d', '#d98a00'],
@@ -206,6 +206,15 @@ export const SKINS: readonly SkinDef[] = [
 ];
 
 const SKIN_INDEX: Map<string, SkinDef> = new Map(SKINS.map((skin) => [skin.id, skin]));
+
+/** Panda shield ring: violet at r=31 with a #7B2CBF halo. */
+const PANDA_SHIELD: ShieldTint = {
+  light: '#E5C6FF',
+  mid: '#C77DFF',
+  deep: '#7B2CBF',
+  rgb: '199,125,255',
+  rgbLight: '229,198,255',
+};
 
 export function isSkinId(value: unknown): value is string {
   return typeof value === 'string' && SKIN_INDEX.has(value);
@@ -223,6 +232,12 @@ export function getSkin(id: string | null | undefined): SkinDef {
 // ---------------------------------------------------------------------------
 // Art
 // ---------------------------------------------------------------------------
+
+export interface OrbArtOptions {
+  /** Seconds since the run started (drives the panda blink and ear bounce). */
+  runTime?: number;
+  reducedMotion?: boolean;
+}
 
 function hueColor(hue: number, sat: number, light: number): string {
   return `hsl(${(((hue % 360) + 360) % 360).toFixed(1)}, ${sat}%, ${light}%)`;
@@ -246,7 +261,7 @@ function star4(ctx: CanvasRenderingContext2D, x: number, y: number, outer: numbe
   ctx.fill();
 }
 
-const PANDA_DARK = '#12151e';
+const PANDA_DARK = '#141B27';
 
 /**
  * Draw the orb centred on the current origin of `ctx`.
@@ -259,6 +274,7 @@ export function drawOrbArt(
   radius: number,
   tilt = 0,
   pulse = 0,
+  options: OrbArtOptions = {},
 ): void {
   const r = radius;
   const style = skin.style;
@@ -303,27 +319,11 @@ export function drawOrbArt(
     ctx.stroke();
   }
 
-  // --- Looks that need shapes behind the body ---------------------------
+  // --- Panda has its own complete look ----------------------------------
   if (style === 'panda') {
-    ctx.fillStyle = PANDA_DARK;
-    // Ears.
-    for (const side of [-1, 1]) {
-      ctx.beginPath();
-      ctx.arc(side * r * 0.72, -r * 0.74, r * 0.36, 0, TAU);
-      ctx.fill();
-    }
-    // Limbs hugging the orb.
-    const limbs: ReadonlyArray<readonly [number, number, number, number]> = [
-      [-0.98, 0.34, 0.29, 0.24],
-      [0.98, 0.34, 0.29, 0.24],
-      [-0.62, 0.88, 0.27, 0.22],
-      [0.62, 0.88, 0.27, 0.22],
-    ];
-    for (const [lx, ly, rx, ry] of limbs) {
-      ctx.beginPath();
-      ctx.ellipse(lx * r, ly * r, rx * r, ry * r, lx * 0.5, 0, TAU);
-      ctx.fill();
-    }
+    drawPanda(ctx, time, r, options);
+    ctx.restore();
+    return;
   }
 
   const popScale = 1 + 0.06 * pulse;
@@ -380,7 +380,7 @@ export function drawOrbArt(
     ctx.stroke();
     ctx.restore();
   } else {
-    // Standard radial body (also used by Prism, Panda and Star with their own colours).
+    // Standard radial body (also used by Prism and Star with their own colours).
     ctx.save();
     ctx.scale(popScale, popScale);
     const body = ctx.createRadialGradient(-r * 0.3 - tilt * r * 0.14, -r * 0.36, r * 0.08, 0, 0, r * 1.08);
@@ -405,8 +405,8 @@ export function drawOrbArt(
     // Hot core, biased toward the direction of travel.
     const coreX = tilt * r * 0.14;
     const core = ctx.createRadialGradient(coreX, 0, 0, coreX, 0, r * 0.64);
-    core.addColorStop(0, style === 'panda' ? 'rgba(255,255,255,0.7)' : 'rgba(255,255,255,0.95)');
-    core.addColorStop(0.5, style === 'panda' ? 'rgba(255,255,255,0.25)' : 'rgba(255,255,255,0.42)');
+    core.addColorStop(0, 'rgba(255,255,255,0.95)');
+    core.addColorStop(0.5, 'rgba(255,255,255,0.42)');
     core.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = core;
     ctx.beginPath();
@@ -426,25 +426,6 @@ export function drawOrbArt(
     ctx.beginPath();
     ctx.arc(tilt * r * 0.1, 0, r - 4.4, -2.4, 0.5);
     ctx.stroke();
-
-    if (style === 'panda') {
-      // Black eye patches with tiny white glints.
-      const eyeX = tilt * r * 0.08;
-      for (const side of [-1, 1]) {
-        ctx.fillStyle = PANDA_DARK;
-        ctx.save();
-        ctx.translate(side * r * 0.36 + eyeX, -r * 0.06);
-        ctx.rotate(side * 0.5);
-        ctx.beginPath();
-        ctx.ellipse(0, 0, r * 0.26, r * 0.34, 0, 0, TAU);
-        ctx.fill();
-        ctx.restore();
-        ctx.fillStyle = 'rgba(255,255,255,0.95)';
-        ctx.beginPath();
-        ctx.arc(side * r * 0.34 + eyeX - r * 0.05, -r * 0.17, r * 0.075, 0, TAU);
-        ctx.fill();
-      }
-    }
     ctx.restore();
 
     if (style === 'star') {
@@ -468,6 +449,118 @@ export function drawOrbArt(
 }
 
 /**
+ * Panda: white body, dark ears, eye patches, nose, mouth, paws and arms.
+ * All coordinates are in orb units where the body radius is 24, then scaled.
+ * The soft inner ring marks the true hitbox (r=17).
+ */
+function drawPanda(ctx: CanvasRenderingContext2D, time: number, radius: number, options: OrbArtOptions): void {
+  const scale = radius / 24;
+  const runTime = options.runTime ?? time;
+  const calm = options.reducedMotion === true;
+  const animate = !calm && runTime > 1;
+
+  // Ear bounce: 220 ms about every 5 s.
+  const bouncePhase = animate ? runTime % 5 : 5;
+  const earLift = animate && bouncePhase < 0.22 ? -3 * Math.sin((Math.PI * bouncePhase) / 0.22) : 0;
+  // Blink: 180 ms about every 4 s.
+  const blinkPhase = animate ? runTime % 4 : 4;
+  const blinking = animate && blinkPhase < 0.18;
+
+  ctx.save();
+  ctx.scale(scale, scale);
+
+  // Rim glow #9FF3FF at 45% under the body.
+  ctx.globalCompositeOperation = 'lighter';
+  const glow = ctx.createRadialGradient(0, 0, 10, 0, 0, 34);
+  glow.addColorStop(0, 'rgba(159,243,255,0.45)');
+  glow.addColorStop(0.55, 'rgba(159,243,255,0.16)');
+  glow.addColorStop(1, 'rgba(159,243,255,0)');
+  ctx.fillStyle = glow;
+  ctx.beginPath();
+  ctx.arc(0, 0, 34, 0, TAU);
+  ctx.fill();
+  ctx.globalCompositeOperation = 'source-over';
+
+  // Ears: r=5.5 at (-13,-22) and (13,-22), 85% opacity, no rim glow.
+  ctx.globalAlpha = 0.85;
+  ctx.fillStyle = PANDA_DARK;
+  for (const ex of [-13, 13]) {
+    ctx.beginPath();
+    ctx.arc(ex, -22 + earLift, 5.5, 0, TAU);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Body: white radial #FFFFFF to #E9F8FF.
+  const body = ctx.createRadialGradient(-7, -9, 2, 0, 0, 24);
+  body.addColorStop(0, '#FFFFFF');
+  body.addColorStop(0.68, '#F4FDFF');
+  body.addColorStop(1, '#E9F8FF');
+  ctx.fillStyle = body;
+  ctx.beginPath();
+  ctx.arc(0, 0, 24, 0, TAU);
+  ctx.fill();
+
+  // Arms and paws: small dark ovals kept inside r=22, 85% opacity.
+  ctx.globalAlpha = 0.85;
+  ctx.fillStyle = PANDA_DARK;
+  const limbs: ReadonlyArray<readonly [number, number, number, number, number]> = [
+    [-16, 7, 4, 5.2, -0.5],
+    [16, 7, 4, 5.2, 0.5],
+    [-12, 14, 3.4, 2.8, -0.3],
+    [12, 14, 3.4, 2.8, 0.3],
+  ];
+  for (const [lx, ly, rx, ry, rot] of limbs) {
+    ctx.beginPath();
+    ctx.ellipse(lx, ly, rx, ry, rot, 0, TAU);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+
+  // Eye patches: rx=5.5, ry=6.5 at (-9,-6) and (9,-6), tilted ±15 degrees, no pupils.
+  const eyeRy = blinking ? 1.1 : 6.5;
+  const eyes: ReadonlyArray<readonly [number, number]> = [
+    [-9, -0.26],
+    [9, 0.26],
+  ];
+  for (const [ex, rot] of eyes) {
+    ctx.beginPath();
+    ctx.ellipse(ex, -6, 5.5, eyeRy, rot, 0, TAU);
+    ctx.fill();
+  }
+
+  // Nose: rx=2.6, ry=1.8 at (0,3), then two short mouth strokes.
+  ctx.beginPath();
+  ctx.ellipse(0, 3, 2.6, 1.8, 0, 0, TAU);
+  ctx.fill();
+  ctx.strokeStyle = PANDA_DARK;
+  ctx.lineWidth = 1.1;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(-2.8, 6.1);
+  ctx.quadraticCurveTo(-1.4, 7.2, 0, 6.4);
+  ctx.moveTo(0, 6.4);
+  ctx.quadraticCurveTo(1.4, 7.2, 2.8, 6.1);
+  ctx.stroke();
+
+  // Outline #BFEFFF at 35%.
+  ctx.strokeStyle = 'rgba(191,239,255,0.35)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.arc(0, 0, 23.4, 0, TAU);
+  ctx.stroke();
+
+  // True hitbox ring r=17, #8FE9FF at 35%.
+  ctx.strokeStyle = 'rgba(143,233,255,0.35)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, 17, 0, TAU);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+/**
  * Draw the shield ring around the current origin. `radius` is the orb body radius;
  * the ring uses the skin's shield tint. `remaining` is the seconds left, used for the expiry blink.
  */
@@ -479,10 +572,14 @@ export function drawShieldArt(
   radius: number,
   calm = false,
 ): void {
-  const tint = skin.shield;
+  const panda = skin.style === 'panda';
+  const tint = panda ? PANDA_SHIELD : skin.shield;
   const prism = skin.style === 'prism';
   const hue = (time * 52 + 180) % 360;
-  const R = radius * SHIELD.radiusScale * (1 + 0.035 * Math.sin(time * 6.5));
+  // Panda shield sits close to the body: r=31 with a #7B2CBF halo.
+  const R = panda
+    ? (radius / 24) * 31
+    : radius * SHIELD.radiusScale * (1 + 0.035 * Math.sin(time * 6.5));
   const expiring = remaining < SHIELD.expireWarn;
   // Slow, gentle blink (about 1.6 pulses per second) — never a strobe.
   const blink = expiring && !calm ? 0.55 + 0.45 * Math.sin(time * 10) : 1;
@@ -506,7 +603,7 @@ export function drawShieldArt(
   } else {
     bubble.addColorStop(0, `rgba(${bubbleRgb},${(0.05 * blink).toFixed(3)})`);
     bubble.addColorStop(0.7, `rgba(${bubbleRgb},${(0.11 * blink).toFixed(3)})`);
-    bubble.addColorStop(0.92, `rgba(${tint.rgbLight},${(0.34 * blink).toFixed(3)})`);
+    bubble.addColorStop(0.92, `rgba(${panda ? '123,44,191' : tint.rgbLight},${(0.34 * blink).toFixed(3)})`);
     bubble.addColorStop(1, `rgba(${bubbleRgb},0)`);
   }
   ctx.fillStyle = bubble;
@@ -519,6 +616,13 @@ export function drawShieldArt(
   ctx.rotate(time * 0.7);
   ctx.globalAlpha = blink;
   ctx.lineJoin = 'round';
+  if (panda) {
+    // Violet halo behind the ring.
+    ctx.strokeStyle = 'rgba(123,44,191,0.5)';
+    ctx.lineWidth = 9;
+    hexPath(ctx, R, 6);
+    ctx.stroke();
+  }
   ctx.strokeStyle = prism ? hsl(hue, 95, 66, 0.32) : `rgba(${tint.rgb},0.32)`;
   ctx.lineWidth = 8.5;
   hexPath(ctx, R, 6);

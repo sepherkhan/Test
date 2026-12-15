@@ -8,43 +8,69 @@ assets, no real money.
 ## Play
 
 - **Touch (iPad / phone):** touch and drag anywhere on the playfield to steer, or hold the
-  ◀ / ▶ pads in the bottom corners.
-- **Keyboard:** ← → or A / D to steer, Esc / P to pause, Enter / Space to start or restart.
+  ◀ / ▶ pads in the bottom corners. The orb follows your finger exactly and holds its place the
+  moment you let go — there is no drift and no momentum.
+- **Keyboard:** ← → or A / D to steer (Caps Lock and Shift are fine), Esc / P to pause,
+  Enter / Space to start or restart.
 - Score rises while you survive. Gold **stars** add +250 points. Gold **shield** tokens give
   7.5 seconds of protection that smashes hazards on contact (+25 points each).
 - Your best score, sound setting, sparks, owned skins, selected skin and theme are stored in
   `localStorage`.
+
+## Precision and forgiveness
+
+- **One pointer only.** The first finger down takes control (with pointer capture); other touches
+  are ignored, so two fingers never average into a jump.
+- **Absolute drag.** Every pointer event sets the target from `clientX` in field units; `clientY`
+  is ignored. The orb eases to the target with `x += (target - x) * (1 - exp(-30 * dt))`, snaps
+  straight to it on a grab, a move over 180 units or a finger speed over 2500 units/s, and holds
+  its place in the same frame as release. A 4-unit drag dead zone and a 6-unit pad dead zone stop
+  jitter; pads run at 900 units/s with 10 ms of hysteresis so a quick tap latches, and they fade
+  out while a finger drags near the orb.
+- **Forgiving hitbox.** The orb is drawn at r=24 but collides at r=17, and hazards are treated
+  2.5 units smaller on every side. Pickups reach `17 + pickup radius + 6`. A shield smash gives
+  0.6 s of grace, and every run starts (and resumes) with 0.25 s of mercy.
+- **Fair gaps.** Paired hazards keep a corridor of at least 230 units, walls at least 220, and the
+  spawner still checks that a reachable path exists. Difficulty still rises with time.
 
 ## Shop and sparks
 
 **SHOP** on the start screen opens the skins overlay (in the same card style as pause and game
 over). Sparks are earned only by playing:
 
-- +1 per 100 score
-- +2 per shield-smashed hazard
-- +5 for a new best score
+- 2 per 100 score (`floor(score / 50)`)
+- 3 per shield-smashed hazard
+- 10 for a new best score
+- 5 for the first completed run of each day (the local date is stored; no timer is shown)
 
-The balance is saved in `localStorage` under `neonDodge.coins`. Ten orb skins (0–400 sparks):
+A run under 100 score pays nothing, and one run never pays more than 150 sparks. The balance is
+saved in `localStorage` under `neonDodge.coins` and shown small on the menu, in the shop and on the
+end screen. Ten orb skins:
 
 | Skin | Sparks | Look |
 | --- | --- | --- |
 | Classic Cyan | 0 | The default cyan orb |
-| Ember | 15 | Red / orange with a fiery trail |
-| Violet Pulse | 30 | Purple orb and halo |
-| Toxic Lime | 45 | Bright green |
-| Solar Gold | 60 | Gold orb with a sunny shimmer |
-| Ice White | 80 | Cold white light |
-| Magma | 110 | Dark obsidian core with a molten orange rim |
-| Prism | 140 | Cycling rainbow hue |
-| Panda | 180 | White orb with black ears, eye patches and limbs |
-| Star | 240 | White-gold orb with a sparkling trail |
+| Ember | 40 | Red / orange with a fiery trail |
+| Violet Pulse | 60 | Purple orb and halo |
+| Toxic Lime | 100 | Bright green |
+| Solar Gold | 110 | Gold orb with a sunny shimmer |
+| Panda | 120 | White panda orb with dark ears, eye patches, nose and paws |
+| Magma | 140 | Dark obsidian core with a molten orange rim |
+| Ice White | 160 | Cold white light |
+| Prism | 250 | Cycling rainbow hue |
+| Star | 400 | White-gold orb with a sparkling trail |
 
 Tap a skin tile to preview it (animated swatch plus a large live preview showing its shield ring
-tint). A locked skin shows **BUY · price**; the button is disabled and greyed when you do not have
-enough sparks, and a hint says how many more you need. Buying deducts the price and saves the
-owned list (`neonDodge.skins`) and selection (`neonDodge.skin`). Each skin changes the core colour,
-glow, trail/particles and shield ring tint only; hazards, pickups and interface colours stay the
-same so gameplay stays clear.
+tint). A locked tile shows its price and a shortfall line such as **120 more**; the **BUY · price**
+button is disabled and greyed when you do not have enough sparks. Buying deducts the price and
+saves the owned list (`neonDodge.skins`) and selection (`neonDodge.skin`). Each skin changes the
+core colour, glow, trail/particles and shield ring tint only; hazards, pickups and interface
+colours stay the same so gameplay stays clear.
+
+The **Panda** skin is drawn in orb units: white radial body, dark ears, tilted eye patches with no
+pupils, nose, two mouth strokes and paws kept inside the body. A soft inner ring marks the true
+r=17 hitbox, the ears blink and bounce briefly (skipped in the first second of a run and with
+reduced motion), and its shield is a violet ring at r=31 with a dark violet halo.
 
 ## Colour themes
 
@@ -54,21 +80,21 @@ colours and the star tint. The choice applies at once and is saved under `neonDo
 
 ## Juice (kept calm and safe)
 
-No strobing, no more than 3 flashes per second, and every timed effect stays at or under 400 ms
-except the milestone text and the fever border glow:
+No strobing, no more than 3 flashes per second, and every timed effect stays at or under 400 ms:
 
-- **Score pulse:** the HUD score pops to 1.15x on a bonus, smash, near miss or milestone.
-- **Milestones:** every 500 points a big short "500!" burst, two ring pulses and a quiet bright
-  chime play without pausing the game.
+- **Score pulse:** the HUD score pops 1.0 → 1.18 → 1.0 in 180 ms, one pop at a time.
+- **Milestones:** every 500 points a "500!" text (400 ms) and 12 short particles (300 ms) play
+  without pausing the game.
 - **Near miss:** slipping past a hazard with a 25–45 unit gap between hitboxes gives a tiny white
   spark burst and +2 score.
-- **Fever:** collecting a second pickup within 6 seconds starts a fever (0.8 s pink border glow,
-  FEVER pill with its timer) for 8 seconds; pickups are worth 1.5x while it lasts (stars +375,
-  shields 11.25 s).
-- **Confetti:** about 24 coloured pieces on a new best and on every shield smash.
+- **Fever:** 8 near misses inside 12 seconds open a 4-second window at 2x score (survival, stars,
+  smashes and near misses). A steady pink edge glow and the FEVER pill show it; there is no screen
+  flash, and the window always ends on its own.
+- **Confetti:** 40 coloured pieces in 380 ms on a new best (once per run), and a small pop on every
+  shield smash.
 - **Edge glow:** a soft violet/cyan edge glow that grows slightly with the level and is capped.
 - `prefers-reduced-motion` removes the CSS animations (score bump, card/menu entrances, confetti,
-  loops) and quietens the in-canvas effects.
+  loops) and the in-canvas pops, particles and shake.
 
 ## Develop
 
@@ -103,4 +129,5 @@ src/ui/shop.ts          shop overlay: animated skin tiles, live preview, buy/equ
 ```
 
 Add `?debug` to the URL to expose a read-only `window.__neonDodge.debugState()` snapshot
-(score, level, sparks, owned/selected skins, theme, fever time and run counters).
+(score, level, sparks, owned/selected skins, theme, fever time, grace/mercy timers, the last sparks
+breakdown and run counters).

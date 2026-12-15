@@ -3,25 +3,44 @@
 export const WORLD_HEIGHT = 1000;
 
 export const PLAYER = {
+  /** Drawn orb radius. The hitbox is smaller (see hitRadius). */
   radius: 24,
-  /** Hitbox scale. The collision circle is a little smaller than the art, so near misses feel fair. */
-  hitScale: 0.8,
+  /** True collision radius. The drawn orb is bigger, so near misses feel fair. */
+  hitRadius: 17,
+  /** Hazards are treated this much smaller on every side for collisions. */
+  hazardInset: 2.5,
   sidePadding: 14,
   /** Default distance of the orb centre from the bottom edge (world units). */
   restOffset: 150,
-  /** Seconds to cross the full playfield width with keyboard or buttons. */
-  crossSeconds: 0.8,
-  /** On-screen buttons steer slightly faster than keys. */
-  buttonBoost: 1.12,
-  /** Exponential follow rate while dragging (higher is snappier). */
-  dragFollow: 28,
+  /** On-screen pad speed in world units per second (full speed on the next frame). */
+  padSpeed: 900,
+  /** Exponential follow rate for drag steering: x += (target - x) * (1 - exp(-k*dt)). */
+  dragFollow: 30,
+  /** Ignore drag target changes smaller than this (world units). */
+  dragDeadZone: 4,
+  /** Pad dead zone in world units (the pad must travel this far before it steers). */
+  padDeadZone: 6,
+  /** Keep a pad direction this long after release so a quick tap latches. */
+  padHysteresis: 0.01,
+  /** Snap the orb to the finger when one move is larger than this (world units). */
+  snapDistance: 180,
+  /** Snap when the finger moves faster than this (world units per second). */
+  snapSpeed: 2500,
+  /** Snap for this long after grabbing the field (seconds). */
+  grabSnap: 0.1,
+  /** Fade the pads out when a drag point is this close to the orb (world units). */
+  padFadeDistance: 150,
+  /** Pickup reach: hitRadius + pickup radius + this. */
+  pickupBonus: 6,
+  /** Invulnerability after a shield smash (seconds). */
+  smashGrace: 0.6,
+  /** Invulnerability at run start and after resume (seconds). */
+  mercy: 0.25,
   trailInterval: 0.03,
 } as const;
 
 export const SHIELD = {
   duration: 7.5,
-  /** Longest possible shield when boosted by fever (1.5x). */
-  maxDuration: 11.25,
   radiusScale: 1.9,
   /** Seconds left when the shield starts to blink. */
   expireWarn: 1.6,
@@ -29,7 +48,6 @@ export const SHIELD = {
 
 export const PICKUP = {
   radius: 27,
-  grabScale: 0.94,
   speedBase: 150,
   speedPerSecond: 1.1,
   speedMax: 225,
@@ -73,35 +91,46 @@ export const TUNING = {
 
 /** Shop economy: sparks earned per run. No real money — sparks come only from playing. */
 export const SHOP = {
-  sparksPer100Score: 1,
-  sparksPerSmash: 2,
-  sparksPerRecord: 5,
+  /** 2 sparks per 100 score: floor(score / 50) * 1. */
+  sparksPer50Score: 1,
+  sparksPerSmash: 3,
+  sparksPerRecord: 10,
+  /** First completed run of each day. */
+  sparksPerDay: 5,
+  /** Hard cap per run. */
+  sparksCap: 150,
+  /** Runs under this score pay nothing. */
+  minScoreForSparks: 100,
 } as const;
 
-/** Juice tuning. Every timed effect stays at or under 400 ms, except the milestone text and the fever glow. */
+/** Juice tuning. Every timed effect stays at or under 400 ms. */
 export const JUICE = {
   milestoneEvery: 500,
+  milestoneParticles: 12,
+  milestoneParticleLife: 0.3,
+  milestoneTextLife: 0.4,
   milestoneTextSize: 84,
-  milestoneTextLife: 1.05,
   /** Horizontal gap between hitboxes (world units) that counts as a near miss. */
   nearMissGapMin: 25,
   nearMissGapMax: 45,
   nearMissBonus: 2,
   nearMissSparks: 7,
-  /** Seconds between two pickups that start a fever. */
-  feverWindow: 6,
-  /** Seconds that pickups stay boosted after a fever starts. */
-  feverDuration: 8,
-  feverMultiplier: 1.5,
-  feverGlowSeconds: 0.8,
-  confettiCount: 24,
-  confettiLifeMin: 0.28,
-  confettiLifeMax: 0.4,
+  /** Near misses needed inside the window to start a fever. */
+  feverNearMisses: 8,
+  /** Seconds that near misses are counted for. */
+  feverWindow: 12,
+  /** Seconds the fever score window lasts. It always ends on its own. */
+  feverDuration: 4,
+  feverMultiplier: 2,
+  confettiCount: 40,
+  confettiLife: 0.38,
   smashConfettiCount: 24,
   smashConfettiLifeMin: 0.26,
   smashConfettiLifeMax: 0.4,
   edgeGlowPerLevel: 0.07,
   edgeGlowMax: 0.45,
+  scorePopScale: 1.18,
+  scorePopMs: 180,
 } as const;
 
 export const STORAGE_KEYS = {
@@ -111,4 +140,6 @@ export const STORAGE_KEYS = {
   skins: 'neonDodge.skins',
   skin: 'neonDodge.skin',
   theme: 'neonDodge.theme',
+  /** Local date (YYYY-MM-DD) of the last run that paid the daily bonus. */
+  daily: 'neonDodge.daily',
 } as const;

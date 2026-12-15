@@ -51,8 +51,8 @@
           </div>
           <div id="fever-pill" class="fever-pill" aria-live="off">
             <span class="fever-pill__label">FEVER</span>
-            <span class="fever-pill__x">1.5×</span>
-            <span id="fever-time" class="fever-pill__time">8.0s</span>
+            <span class="fever-pill__x">2×</span>
+            <span id="fever-time" class="fever-pill__time">4.0s</span>
             <span class="fever-pill__bar"><i id="fever-bar"></i></span>
           </div>
         </div>
@@ -187,7 +187,7 @@
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>
               <span>BACK TO MENU</span>
             </button>
-            <span class="shop-hint">Earn sparks: +1 per 100 score · +2 per smash · +5 per new best</span>
+            <span class="shop-hint">Earn sparks: 2 per 100 score · 3 per smash · 10 per new best · 5 daily</span>
           </div>
         </div>
       </section>
@@ -233,7 +233,12 @@
           <div class="sparks-earned">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4c.8 5.2 2.9 7.3 8.1 8.1-5.2.8-7.3 2.9-8.1 8.1-.8-5.2-2.9-7.3-8.1-8.1 5.2-.8 7.3-2.9 8.1-8.1Z" /></svg>
             <span>SPARKS EARNED</span>
-            <b id="final-sparks">+0</b>
+            <b id="final-sparks">+0 sparks</b>
+          </div>
+          <p id="final-sparks-detail" class="sparks-detail"></p>
+          <div class="balance-chip" aria-label="Spark balance">
+            <span>BALANCE</span>
+            <b id="final-balance">0</b>
           </div>
           <div class="card__actions">
             <button id="btn-restart" class="btn btn--primary btn--xl" type="button">

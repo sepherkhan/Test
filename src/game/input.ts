@@ -1,8 +1,14 @@
 /**
- * Input controller: keyboard (arrows / A-D), drag anywhere on the playfield,
- * and the optional on-screen left/right buttons for touch devices.
+ * Input controller: keyboard (arrows / A-D), absolute drag steering on the playfield
+ * and the optional on-screen left/right pads for touch devices.
+ *
+ * Precision rules:
+ * - One active pointer only, tracked by pointerId, with pointer capture.
+ * - The drag target is set on every pointer event from clientX in field units; clientY is ignored.
+ * - No inertia: the orb follows the target and holds its place the moment the finger lifts.
  */
 
+import { PLAYER } from './config';
 import { clamp } from './math';
 import type { ControlState } from './types';
 
@@ -17,10 +23,11 @@ export interface InputHandlers {
   onTouchDetected: () => void;
 }
 
-const LEFT_KEYS = new Set(['ArrowLeft', 'a', 'A']);
-const RIGHT_KEYS = new Set(['ArrowRight', 'd', 'D']);
-/** Drag gain: the orb travels slightly further than the finger for relaxed thumb play. */
-const DRAG_GAIN = 1.3;
+/** Keys are stored lower-case so Caps Lock and Shift never break steering. */
+const LEFT_KEYS = new Set(['arrowleft', 'a']);
+const RIGHT_KEYS = new Set(['arrowright', 'd']);
+/** Pad dead zone in milliseconds: the time a pad needs to travel PLAYER.padDeadZone units. */
+const PAD_DEAD_ZONE_MS = (PLAYER.padDeadZone / PLAYER.padSpeed) * 1000;
 
 export class InputController {
   /** Steering is only accepted while the game is running. */
@@ -38,12 +45,21 @@ export class InputController {
 
   private targetX: number | null = null;
   private keys = new Set<string>();
-  private buttons = new Map<number, -1 | 1>();
 
+  // One active drag pointer only.
   private dragPointer: number | null = null;
-  private dragStartClientX = 0;
+  private dragRectLeft = 0;
   private dragRectWidth = 1;
-  private dragBaseWorldX = 0;
+  private lastPointerX = 0;
+  private lastPointerTime = 0;
+  private grabUntil = 0;
+  private snapPending = false;
+
+  // Pads.
+  private padPointers = new Map<number, -1 | 1>();
+  private padDir: -1 | 0 | 1 = 0;
+  private padHeldUntil = 0;
+  private padPressedAt = 0;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -71,7 +87,7 @@ export class InputController {
     if (!enabled) this.releaseAll();
   }
 
-  /** Follow the player position (used after steering with keys/buttons or after a reset). */
+  /** Follow the player position (used after steering with keys/pads or after a reset). */
   setTargetX(x: number): void {
     this.targetX = clamp(x, this.minX, this.maxX);
   }
@@ -80,42 +96,82 @@ export class InputController {
     return this.targetX ?? this.worldWidth / 2;
   }
 
+  /** True while a field drag is active. */
+  get dragging(): boolean {
+    return this.dragPointer !== null;
+  }
+
   /** Forget any in-progress drag and place the steering target at x. */
   reset(x: number): void {
-    this.dragPointer = null;
+    this.clearPointer();
     this.targetX = clamp(x, this.minX, this.maxX);
   }
 
-  /** Release all held inputs (used when pausing or losing focus). */
+  /** Release all held inputs and clear the steering target (pause, blur, tab switch). */
   releaseAll(): void {
     this.keys.clear();
-    this.buttons.clear();
+    this.padPointers.clear();
+    this.padDir = 0;
+    this.padHeldUntil = 0;
     this.leftBtn.classList.remove('is-held');
     this.rightBtn.classList.remove('is-held');
-    this.dragPointer = null;
+    this.clearPointer();
   }
 
   getState(): ControlState {
+    const now = performance.now();
+    const snap = this.snapPending;
+    this.snapPending = false;
+
+    // A field drag always wins over the pads.
+    if (this.dragPointer !== null) {
+      return { axis: 0, dragTargetX: this.targetX, snap };
+    }
+
     let axis = 0;
-    let fast = false;
-    for (const key of this.keys) {
-      if (key === 'ArrowLeft' || key === 'a') axis -= 1;
-      else if (key === 'ArrowRight' || key === 'd') axis += 1;
+    const left = this.keys.has('arrowleft') || this.keys.has('a');
+    const right = this.keys.has('arrowright') || this.keys.has('d');
+    if (left !== right) axis = left ? -1 : 1;
+
+    if (this.padPointers.size > 0) {
+      let dir = 0;
+      for (const value of this.padPointers.values()) dir += value;
+      this.padDir = clamp(dir, -1, 1) as -1 | 0 | 1;
+      // Pad dead zone: ignore the first few milliseconds of a press.
+      if (now - this.padPressedAt >= PAD_DEAD_ZONE_MS && this.padDir !== 0) axis = this.padDir;
+    } else if (this.padDir !== 0) {
+      if (now < this.padHeldUntil) {
+        if (now - this.padPressedAt >= PAD_DEAD_ZONE_MS) axis = this.padDir;
+      } else {
+        this.padDir = 0;
+      }
     }
-    for (const dir of this.buttons.values()) {
-      axis += dir;
-      fast = true;
-    }
-    axis = clamp(axis, -1, 1);
-    return {
-      axis,
-      fast,
-      dragTargetX: this.dragPointer !== null ? this.targetX : null,
-    };
+
+    return { axis, dragTargetX: null, snap: false };
   }
 
   destroy(): void {
     this.abort.abort();
+  }
+
+  // ------------------------------------------------------------------------
+  // Internals
+  // ------------------------------------------------------------------------
+
+  private clearPointer(): void {
+    this.dragPointer = null;
+    this.targetX = null;
+    this.snapPending = false;
+    this.grabUntil = 0;
+  }
+
+  /** Map clientX to field units and store it as the drag target. */
+  private setTargetFromClientX(clientX: number, force: boolean): void {
+    const worldX = ((clientX - this.dragRectLeft) / this.dragRectWidth) * this.worldWidth;
+    const next = clamp(worldX, this.minX, this.maxX);
+    // Dead zone: ignore tiny finger jitter unless this move must snap.
+    if (!force && this.targetX !== null && Math.abs(next - this.targetX) < PLAYER.dragDeadZone) return;
+    this.targetX = next;
   }
 
   private attach(): void {
@@ -125,18 +181,19 @@ export class InputController {
       'keydown',
       (e: KeyboardEvent) => {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
-        const key = e.key;
+        const key = e.key.toLowerCase();
         if (LEFT_KEYS.has(key) || RIGHT_KEYS.has(key)) {
           e.preventDefault();
+          if (e.repeat) return;
           this.keys.add(key);
           this.handlers.onGesture();
           return;
         }
-        if (key === 'Escape' || key === 'p' || key === 'P') {
+        if (key === 'escape' || key === 'p') {
           if (!e.repeat) this.handlers.onPauseToggle();
           return;
         }
-        if (key === ' ' || key === 'Enter') {
+        if (key === ' ' || key === 'enter') {
           const target = e.target as HTMLElement | null;
           if (target && typeof target.closest === 'function' && target.closest('button')) return;
           e.preventDefault();
@@ -149,14 +206,21 @@ export class InputController {
     window.addEventListener(
       'keyup',
       (e: KeyboardEvent) => {
-        this.keys.delete(e.key);
+        this.keys.delete(e.key.toLowerCase());
       },
       { signal },
     );
 
     window.addEventListener('blur', () => this.releaseAll(), { signal });
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) this.releaseAll();
+      },
+      { signal },
+    );
 
-    // Drag steering on the playfield.
+    // Drag steering on the playfield: one pointer, absolute position, no inertia.
     this.canvas.addEventListener(
       'pointerdown',
       (e: PointerEvent) => {
@@ -168,9 +232,13 @@ export class InputController {
         e.preventDefault();
         const rect = this.canvas.getBoundingClientRect();
         this.dragPointer = e.pointerId;
-        this.dragStartClientX = e.clientX;
+        this.dragRectLeft = rect.left;
         this.dragRectWidth = Math.max(1, rect.width);
-        this.dragBaseWorldX = this.targetX ?? this.worldWidth / 2;
+        this.lastPointerX = e.clientX;
+        this.lastPointerTime = e.timeStamp || performance.now();
+        this.grabUntil = performance.now() + PLAYER.grabSnap * 1000;
+        this.snapPending = true;
+        this.setTargetFromClientX(e.clientX, true);
         try {
           this.canvas.setPointerCapture(e.pointerId);
         } catch {
@@ -184,15 +252,23 @@ export class InputController {
       'pointermove',
       (e: PointerEvent) => {
         if (e.pointerId !== this.dragPointer) return;
-        const pointerDx = e.clientX - this.dragStartClientX;
-        const worldDx = (pointerDx / this.dragRectWidth) * this.worldWidth * DRAG_GAIN;
-        this.targetX = clamp(this.dragBaseWorldX + worldDx, this.minX, this.maxX);
+        const now = e.timeStamp || performance.now();
+        const dt = Math.max(0.001, (now - this.lastPointerTime) / 1000);
+        const dxWorld = ((e.clientX - this.lastPointerX) / this.dragRectWidth) * this.worldWidth;
+        const speed = Math.abs(dxWorld) / dt;
+        this.lastPointerX = e.clientX;
+        this.lastPointerTime = now;
+        const snap =
+          Math.abs(dxWorld) > PLAYER.snapDistance || speed > PLAYER.snapSpeed || now < this.grabUntil;
+        if (snap) this.snapPending = true;
+        this.setTargetFromClientX(e.clientX, snap);
       },
       { signal },
     );
 
     const endDrag = (e: PointerEvent) => {
-      if (e.pointerId === this.dragPointer) this.dragPointer = null;
+      if (e.pointerId !== this.dragPointer) return;
+      this.clearPointer();
     };
     this.canvas.addEventListener('pointerup', endDrag, { signal });
     this.canvas.addEventListener('pointercancel', endDrag, { signal });
@@ -207,7 +283,12 @@ export class InputController {
           e.stopPropagation();
           this.handlers.onGesture();
           this.handlers.onTouchDetected();
-          this.buttons.set(e.pointerId, dir);
+          if (!this.enabled) return;
+          // A field drag wins over a pad.
+          if (this.dragPointer !== null) return;
+          this.padPointers.set(e.pointerId, dir);
+          this.padPressedAt = performance.now();
+          this.padHeldUntil = 0;
           btn.classList.add('is-held');
           try {
             btn.setPointerCapture(e.pointerId);
@@ -218,7 +299,11 @@ export class InputController {
         { signal },
       );
       const release = (e: PointerEvent) => {
-        if (!this.buttons.delete(e.pointerId)) return;
+        if (!this.padPointers.delete(e.pointerId)) return;
+        // 10 ms hysteresis so a quick tap still latches.
+        this.padHeldUntil = performance.now() + PLAYER.padHysteresis * 1000;
+        // Pad release clears the steering target: the orb holds its place.
+        this.targetX = null;
         this.syncPadClasses();
       };
       btn.addEventListener('pointerup', release, { signal });
@@ -231,7 +316,7 @@ export class InputController {
   }
 
   private syncPadClasses(): void {
-    const dirs = Array.from(this.buttons.values());
+    const dirs = Array.from(this.padPointers.values());
     this.leftBtn.classList.toggle('is-held', dirs.includes(-1));
     this.rightBtn.classList.toggle('is-held', dirs.includes(1));
   }

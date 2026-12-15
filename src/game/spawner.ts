@@ -37,14 +37,14 @@ export function intervalFor(time: number): number {
   return Math.max(TUNING.intervalMin, TUNING.intervalBase - TUNING.intervalDrop * time);
 }
 
-/** Reachable corridor width between paired hazards. Shrinks slowly with time. */
+/** Reachable corridor width between paired hazards. Shrinks slowly with time, never below 230. */
 function pairGap(world: SpawnWorld): number {
-  return clamp(world.width * 0.34 - 0.8 * world.time, 185, 360);
+  return clamp(world.width * 0.34 - 0.8 * world.time, 230, 360);
 }
 
-/** Gap in a full-width wall. Shrinks slowly with time. */
+/** Gap in a full-width wall. Shrinks slowly with time, never below 220. */
 function wallGap(world: SpawnWorld): number {
-  return clamp(world.width * 0.44 - 1.4 * world.time, 215, 500);
+  return clamp(world.width * 0.44 - 1.4 * world.time, 220, 500);
 }
 
 const WEIGHTS: Record<number, Array<[PatternName, number]>> = {

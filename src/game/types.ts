@@ -80,12 +80,12 @@ export interface PlayerView {
 
 /** Normalised control input for one simulation step. */
 export interface ControlState {
-  /** -1 (left) to 1 (right) from keys or on-screen buttons. */
+  /** -1 (left) to 1 (right) from keys or on-screen pads. */
   axis: number;
-  /** True while an on-screen button is held (slightly faster steering). */
-  fast: boolean;
   /** World-space X the player should follow while dragging. */
   dragTargetX: number | null;
+  /** True when the orb must jump straight to dragTargetX (grab, fast move, big jump). */
+  snap: boolean;
 }
 
 export type GameEvent =
@@ -98,11 +98,20 @@ export type GameEvent =
   | { type: 'fever' }
   | { type: 'death' };
 
+/** Where the sparks of a run came from. */
+export interface SparksBreakdown {
+  score: number;
+  smash: number;
+  best: number;
+  daily: number;
+}
+
 export interface RunResult {
   score: number;
   best: number;
   time: number;
   isRecord: boolean;
-  /** Sparks earned during this run (score, smashes and new-best bonus). */
+  /** Sparks earned during this run (already capped). */
   sparks: number;
+  breakdown: SparksBreakdown;
 }

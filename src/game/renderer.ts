@@ -148,7 +148,7 @@ export class Renderer {
     engine.particles.draw(ctx);
     this.drawPickups(ctx, engine);
     this.drawObstacles(ctx, engine);
-    this.drawPlayer(ctx, engine.player, this.clock);
+    this.drawPlayer(ctx, engine.player, this.clock, engine.time);
     if (engine.shieldTime > 0 && engine.player.alive) {
       this.drawShield(ctx, engine.player, engine.shieldTime, this.clock);
     }
@@ -315,7 +315,7 @@ export class Renderer {
       pulse: 0,
       alive: true,
     };
-    this.drawPlayer(ctx, hero, t);
+    this.drawPlayer(ctx, hero, t, t);
   }
 
   // ------------------------------------------------------------------------
@@ -560,12 +560,15 @@ export class Renderer {
     }
   }
 
-  private drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerView, time: number): void {
+  private drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerView, time: number, runTime: number): void {
     if (!p.alive) return;
     const r = p.radius * (1 + 0.28 * p.pulse);
     ctx.save();
     ctx.translate(p.x, p.y);
-    drawOrbArt(ctx, this.skin, time, r, p.tilt, p.pulse);
+    drawOrbArt(ctx, this.skin, time, r, p.tilt, p.pulse, {
+      runTime,
+      reducedMotion: this.reducedMotion,
+    });
     ctx.restore();
   }
 

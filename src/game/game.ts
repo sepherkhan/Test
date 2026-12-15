@@ -15,7 +15,7 @@ import { Renderer } from './renderer';
 import { getSkin, isSkinId, SKINS } from './skins';
 import { readBool, readList, readNumber, readString, writeBool, writeList, writeNumber, writeString } from './storage';
 import { getTheme, isThemeId } from './themes';
-import type { GameEvent, GameScreen } from './types';
+import type { GameEvent, GameScreen, SparksBreakdown } from './types';
 
 const COUNTDOWN_STEP = TUNING.resumeCountdown / 3;
 /** Index 2 = 3 steps left, index 1 = 2 steps left, index 0 = 1 step left. */
@@ -51,6 +51,11 @@ export interface DebugState {
   milestones: number;
   fevers: number;
   lastSparks: number;
+  lastBreakdown: SparksBreakdown;
+  graceTime: number;
+  mercyTime: number;
+  recentNearMisses: number;
+  dailyKey: string;
 }
 
 export class Game {
@@ -73,6 +78,7 @@ export class Game {
   private selectedSkinId: string = SKINS[0].id;
   private themeId: string = getTheme(null).id;
   private lastSparks = 0;
+  private lastBreakdown: SparksBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
 
   private displayScore = 0;
   private deathTimer = 0;
@@ -469,6 +475,7 @@ export class Game {
     const control = this.input.getState();
     this.engine.update(dt, control);
     if (control.axis !== 0) this.input.setTargetX(this.engine.player.x);
+    this.updatePadFade();
 
     if (this.engine.mode === 'dying') {
       this.deathTimer -= dt;
@@ -504,6 +511,8 @@ export class Game {
     this.readyIndex = -1;
     this.goFlash = 0;
     this.lastSparks = 0;
+    this.lastBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
+    this.ui.setPadsDimmed(false);
     this.ui.setEdgeGlow(0);
     this.ui.setCountdown(null);
     this.ui.updateHud(0, 0, 0);
@@ -529,6 +538,8 @@ export class Game {
     this.readyTimer = TUNING.resumeCountdown;
     this.readyIndex = -1;
     this.goFlash = 0;
+    // Mercy on resume: the first 0.25 s after GO cannot be fatal.
+    this.engine.grantMercy();
     this.lastNow = performance.now();
     this.ui.setEdgeGlow(this.edgeGlowForLevel(this.engine.level));
     this.ui.updateFever(this.engine.feverTime, JUICE.feverDuration);
@@ -543,12 +554,23 @@ export class Game {
       writeNumber(STORAGE_KEYS.best, score);
     }
 
-    // Sparks: +1 per 100 score, +2 per shield-smashed hazard, +5 for a new best.
-    const earned =
-      Math.floor(score / 100) * SHOP.sparksPer100Score +
-      this.engine.smashes * SHOP.sparksPerSmash +
-      (isRecord ? SHOP.sparksPerRecord : 0);
+    // Sparks: 2 per 100 score, 3 per smash, 10 for a new best, 5 for the first run of the day.
+    // Runs under 100 score pay nothing, and one run never pays more than the cap.
+    const breakdown: SparksBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
+    let earned = 0;
+    if (score >= SHOP.minScoreForSparks) {
+      breakdown.score = Math.floor(score / 50) * SHOP.sparksPer50Score;
+      breakdown.smash = this.engine.smashes * SHOP.sparksPerSmash;
+      breakdown.best = isRecord ? SHOP.sparksPerRecord : 0;
+      const today = this.todayKey();
+      if (readString(STORAGE_KEYS.daily, '') !== today) {
+        breakdown.daily = SHOP.sparksPerDay;
+        writeString(STORAGE_KEYS.daily, today);
+      }
+      earned = Math.min(SHOP.sparksCap, breakdown.score + breakdown.smash + breakdown.best + breakdown.daily);
+    }
     this.lastSparks = earned;
+    this.lastBreakdown = breakdown;
     if (earned > 0) {
       this.coins = Math.max(0, Math.floor(this.coins + earned));
       writeNumber(STORAGE_KEYS.coins, this.coins);
@@ -559,13 +581,29 @@ export class Game {
     this.input.setEnabled(false);
     this.input.releaseAll();
     this.input.reset(this.engine.player.x);
+    this.ui.setPadsDimmed(false);
     this.ui.setBest(this.best);
-    this.ui.showGameOver({ score, best: this.best, time: this.engine.time, isRecord, sparks: earned });
+    this.ui.showGameOver({ score, best: this.best, time: this.engine.time, isRecord, sparks: earned, breakdown });
     this.ui.setState('gameover');
     if (isRecord) {
       this.ui.confetti();
       this.audio.play('record');
     }
+  }
+
+  /** Local date as YYYY-MM-DD, used for the once-per-day bonus. */
+  private todayKey(): string {
+    const d = new Date();
+    const month = `${d.getMonth() + 1}`.padStart(2, '0');
+    const day = `${d.getDate()}`.padStart(2, '0');
+    return `${d.getFullYear()}-${month}-${day}`;
+  }
+
+  /** Fade the pads out while a finger drags close to the orb. */
+  private updatePadFade(): void {
+    const near =
+      this.input.dragging && Math.abs(this.input.worldX - this.engine.player.x) < PLAYER.padFadeDistance;
+    this.ui.setPadsDimmed(near);
   }
 
   private goToMenu(): void {
@@ -631,7 +669,6 @@ export class Game {
         break;
       case 'fever':
         this.audio.play('fever');
-        this.ui.feverBurst();
         break;
       case 'death':
         this.audio.play('death');
@@ -674,6 +711,11 @@ export class Game {
       milestones: e.milestones,
       fevers: e.fevers,
       lastSparks: this.lastSparks,
+      lastBreakdown: this.lastBreakdown,
+      graceTime: e.graceTime,
+      mercyTime: e.mercyTime,
+      recentNearMisses: e.recentNearMissCount,
+      dailyKey: readString(STORAGE_KEYS.daily, ''),
     };
   }
 }

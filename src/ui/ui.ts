@@ -1,6 +1,6 @@
 /** DOM user interface: screens, HUD, animated numbers, countdown, glows and confetti. */
 
-import { SHIELD } from '../game/config';
+import { JUICE, SHIELD } from '../game/config';
 import { clamp } from '../game/math';
 import type { GameScreen, RunResult } from '../game/types';
 
@@ -64,6 +64,8 @@ export class UI {
   private readonly finalBest: HTMLElement;
   private readonly finalTime: HTMLElement;
   private readonly finalSparks: HTMLElement;
+  private readonly finalSparksDetail: HTMLElement;
+  private readonly finalBalance: HTMLElement;
   private readonly btnSound: HTMLButtonElement;
 
   private hudScoreText = '';
@@ -78,6 +80,8 @@ export class UI {
   private countdownText: string | null = null;
   private counterRaf = 0;
   private confettiTimer = 0;
+  private bumpUntil = 0;
+  private padsDimmed = false;
   private readonly reducedMotion: boolean;
 
   constructor(handlers: UIHandlers) {
@@ -111,6 +115,8 @@ export class UI {
     this.finalBest = byId('final-best');
     this.finalTime = byId('final-time');
     this.finalSparks = byId('final-sparks');
+    this.finalSparksDetail = byId('final-sparks-detail');
+    this.finalBalance = byId('final-balance');
     this.btnSound = byId<HTMLButtonElement>('btn-sound');
 
     this.bind();
@@ -159,6 +165,7 @@ export class UI {
     if (state !== 'playing') {
       this.setCountdown(null);
       this.setEdgeGlow(0);
+      this.setPadsDimmed(false);
       this.updateFever(0, 1);
     }
   }
@@ -175,6 +182,14 @@ export class UI {
     this.coinsText = text;
     this.menuCoins.textContent = text;
     this.shopCoins.textContent = text;
+    this.finalBalance.textContent = text;
+  }
+
+  /** Fade the steering pads out while a finger drags close to the orb. */
+  setPadsDimmed(value: boolean): void {
+    if (value === this.padsDimmed) return;
+    this.padsDimmed = value;
+    this.app.classList.toggle('pads-dim', value);
   }
 
   setSound(on: boolean): void {
@@ -203,7 +218,7 @@ export class UI {
       this.shieldPill.classList.toggle('is-on', active);
     }
     if (active) {
-      const label = `${Math.min(shieldTime, SHIELD.maxDuration).toFixed(1)}s`;
+      const label = `${Math.min(shieldTime, SHIELD.duration).toFixed(1)}s`;
       if (label !== this.shieldText) {
         this.shieldText = label;
         this.shieldTime.textContent = label;
@@ -226,6 +241,8 @@ export class UI {
     if (active !== this.feverOn) {
       this.feverOn = active;
       this.feverPill.classList.toggle('is-on', active);
+      // Steady pink edge glow while the window is open. No flash, no burst.
+      this.feverGlow.classList.toggle('is-on', active);
     }
     if (!active) return;
     const label = `${Math.min(feverTime, duration).toFixed(1)}s`;
@@ -236,15 +253,6 @@ export class UI {
     this.feverBar.style.transform = `scaleX(${clamp(feverTime / Math.max(0.001, duration), 0, 1).toFixed(3)})`;
   }
 
-  /** Short pink border glow when a fever starts (0.8 s, single gentle fade). */
-  feverBurst(): void {
-    const el = this.feverGlow;
-    el.classList.remove('is-on');
-    // Force a reflow so the animation restarts if fevers ever chain closely.
-    void el.offsetWidth;
-    el.classList.add('is-on');
-  }
-
   /** Soft edge glow that grows slightly with the difficulty level. 0 hides it. */
   setEdgeGlow(value: number): void {
     const v = clamp(Number.isFinite(value) ? value : 0, 0, 1);
@@ -253,8 +261,12 @@ export class UI {
     this.edgeGlow.style.opacity = v.toFixed(3);
   }
 
-  /** Little scale \"bump\" on the HUD score (bonus, smash, near miss, milestone). */
+  /** Little scale "bump" on the HUD score (bonus, smash, near miss, milestone). */
   bumpScore(): void {
+    const now = performance.now();
+    // One pop at a time: ignore events that arrive while the 180 ms pop is running.
+    if (now < this.bumpUntil) return;
+    this.bumpUntil = now + JUICE.scorePopMs;
     const el = this.hudScore;
     el.classList.remove('is-bump');
     // Force a reflow so the animation restarts even on rapid events.
@@ -286,7 +298,14 @@ export class UI {
     this.overCard.classList.toggle('is-record', result.isRecord);
     this.finalBest.textContent = formatScore(result.best);
     this.finalTime.textContent = formatTime(result.time);
-    this.finalSparks.textContent = `+${formatScore(result.sparks)}`;
+    this.finalSparks.textContent = `+${formatScore(result.sparks)} sparks`;
+    const b = result.breakdown;
+    this.finalSparksDetail.textContent =
+      result.sparks > 0
+        ? `score ${formatScore(b.score)} · smash ${formatScore(b.smash)} · best ${formatScore(b.best)}${
+            b.daily > 0 ? ` · daily ${formatScore(b.daily)}` : ''
+          }`
+        : 'Score 100 or more to earn sparks';
 
     if (this.reducedMotion) {
       this.finalScore.textContent = formatScore(result.score);
@@ -309,15 +328,16 @@ export class UI {
     this.clearConfetti();
     this.overCard.classList.remove('is-record');
     this.finalScore.textContent = '0';
-    this.finalSparks.textContent = '+0';
+    this.finalSparks.textContent = '+0 sparks';
+    this.finalSparksDetail.textContent = '';
   }
 
-  /** Confetti burst of about 24 coloured pieces for a new record (each piece under 400 ms). */
+  /** Confetti burst of 40 coloured pieces for a new record (each piece under 400 ms). */
   confetti(): void {
     this.clearConfetti();
     if (this.reducedMotion) return;
     const frag = document.createDocumentFragment();
-    const count = 24;
+    const count = JUICE.confettiCount;
     for (let i = 0; i < count; i++) {
       const piece = document.createElement('i');
       const color = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
@@ -330,7 +350,7 @@ export class UI {
       piece.style.setProperty('--dx', `${(Math.cos(angle) * dist).toFixed(1)}px`);
       piece.style.setProperty('--dy', `${(Math.sin(angle) * dist * 0.85).toFixed(1)}px`);
       piece.style.setProperty('--rot', `${Math.round((Math.random() * 2 - 1) * 520)}deg`);
-      piece.style.setProperty('--t', `${(0.28 + Math.random() * 0.1).toFixed(2)}s`);
+      piece.style.setProperty('--t', `${(0.3 + Math.random() * 0.08).toFixed(2)}s`);
       if (i % 3 === 0) piece.style.borderRadius = '50%';
       frag.appendChild(piece);
     }
