@@ -4,12 +4,23 @@
  * Simulation lives in GameEngine, drawing in Renderer.
  */
 
+import { BoardUI } from '../ui/board';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
 import { AudioEngine } from './audio';
 import { DIFFICULTY, JUICE, PLAYER, SHOP, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { GameEngine } from './engine';
 import { InputController } from './input';
+import {
+  createLeaderboard,
+  normalizeUsername,
+  rankLine,
+  usernameError,
+  type BoardFilter,
+  type BoardSnapshot,
+  type BoardSource,
+  type SubmitOutcome,
+} from './leaderboard';
 import { clamp, smoothFactor } from './math';
 import { Renderer } from './renderer';
 import { getSkin, isSkinId, SKINS } from './skins';
@@ -70,6 +81,18 @@ export interface DebugState {
   combo: number;
   hazardCount: number;
   maxHazards: number;
+  // Leaderboard state.
+  username: string;
+  boardOpen: boolean;
+  boardFilter: BoardFilter;
+  boardSource: BoardSource | 'none';
+  boardRows: Array<{ rank: number; username: string; score: number; level: number }>;
+  boardPool: number;
+  boardMe: { rank: number; score: number; next: { rank: number; gap: number } | null } | null;
+  boardHasRemote: boolean;
+  boardRateRemainingMs: number;
+  boardLastSubmit: { ok: boolean; reason?: string; source?: string; score?: number } | null;
+  overRank: string;
 }
 
 export class Game {
@@ -79,6 +102,8 @@ export class Game {
   private readonly renderer: Renderer;
   private readonly ui: UI;
   private readonly shop: ShopUI;
+  private readonly board = createLeaderboard();
+  private readonly boardUI: BoardUI;
   private readonly input: InputController;
   private readonly audio = new AudioEngine();
   private readonly abort = new AbortController();
@@ -105,6 +130,18 @@ export class Game {
   private readyIndex = -1;
   private goFlash = 0;
   private bottomOffset: number = PLAYER.restOffset;
+
+  // Leaderboard state.
+  private username = '';
+  private boardFilter: BoardFilter = 'all';
+  private boardReturn: 'menu' | 'gameover' = 'menu';
+  private boardSeq = 0;
+  private boardSnapshot: BoardSnapshot | null = null;
+  /** One submit per run: set on the first submit attempt for the current run. */
+  private runSubmitted = false;
+  private lastRun: { score: number; level: number } | null = null;
+  private overRankText = '';
+  private lastSubmitOutcome: SubmitOutcome | null = null;
 
   private raf = 0;
   private lastNow = 0;
@@ -150,6 +187,9 @@ export class Game {
       onMenu: () => this.goToMenu(),
       onSoundToggle: () => this.toggleSound(),
       onShop: () => this.openShop(),
+      onBoard: (from) => this.openBoard(from),
+      onNameSave: (raw) => this.saveNameFromOver(raw),
+      onNameSkip: () => this.skipName(),
     });
 
     this.shop = new ShopUI({
@@ -159,6 +199,14 @@ export class Game {
       onEquip: (skinId) => this.equipSkin(skinId),
       onTheme: (themeId) => this.selectTheme(themeId),
     });
+
+    this.boardUI = new BoardUI({
+      onClose: () => this.closeBoard(),
+      onFilter: (filter) => this.setBoardFilter(filter),
+      onName: (name) => this.saveBoardName(name),
+    });
+    this.username = normalizeUsername(readString(STORAGE_KEYS.username, '')) ?? '';
+    this.boardUI.setUsername(this.username);
 
     this.best = Math.max(0, Math.floor(readNumber(STORAGE_KEYS.best, 0)));
     this.soundOn = readBool(STORAGE_KEYS.sound, true);
@@ -197,6 +245,7 @@ export class Game {
     this.input.destroy();
     this.ui.destroy();
     this.shop.destroy();
+    this.boardUI.destroy();
     this.renderer.destroy();
   }
 
@@ -461,7 +510,8 @@ export class Game {
     // Clamp long frames (tab switches, hitches) so the simulation never jumps.
     if (dt > 0.05) dt = 0.05;
     this.update(dt);
-    this.renderer.render(dt, this.screen === 'shop' ? 'menu' : this.screen, this.engine);
+    const mode = this.screen === 'shop' || this.screen === 'leaderboard' ? 'menu' : this.screen;
+    this.renderer.render(dt, mode, this.engine);
   };
 
   private update(dt: number): void {
@@ -558,6 +608,12 @@ export class Game {
     this.lastSparks = 0;
     this.lastBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
     this.bestPassed = false;
+    // New run: allow one leaderboard submit and ignore any older rank result.
+    this.boardSeq++;
+    this.runSubmitted = false;
+    this.lastRun = null;
+    this.overRankText = '';
+    this.lastSubmitOutcome = null;
     this.ui.setPadsDimmed(false);
     this.ui.setEdgeGlow(0);
     this.ui.setHudBest(this.best);
@@ -665,6 +721,17 @@ export class Game {
       this.ui.confetti();
       this.audio.play('record');
     }
+
+    // Leaderboard: one submit per run. Without a saved name, ask inline on the card.
+    this.lastRun = { score, level: this.engine.level };
+    this.runSubmitted = false;
+    this.overRankText = '';
+    this.ui.setOverRank('');
+    if (this.username) {
+      void this.submitRun(score, this.engine.level);
+    } else {
+      this.ui.showNamePrompt();
+    }
   }
 
   /** Local date as YYYY-MM-DD, used for the once-per-day bonus. */
@@ -683,6 +750,7 @@ export class Game {
   }
 
   private goToMenu(): void {
+    this.boardSeq++;
     this.screen = 'menu';
     this.input.setEnabled(false);
     this.input.releaseAll();
@@ -694,6 +762,7 @@ export class Game {
 
   private handlePauseKey(): void {
     if (this.screen === 'shop') this.closeShop();
+    else if (this.screen === 'leaderboard') this.closeBoard();
     else this.togglePause();
   }
 
@@ -769,6 +838,120 @@ export class Game {
     }
   }
 
+  // ------------------------------------------------------------------------
+  // Leaderboard
+  // ------------------------------------------------------------------------
+
+  private setUsername(name: string): void {
+    this.username = name;
+    writeString(STORAGE_KEYS.username, name);
+    this.boardUI.setUsername(name);
+  }
+
+  /** Save the name typed on the game-over card. Returns an error message, or '' on success. */
+  private saveNameFromOver(raw: string): string {
+    const error = usernameError(raw);
+    if (error) return error;
+    const clean = normalizeUsername(raw);
+    if (!clean) return 'Pick another name.';
+    this.setUsername(clean);
+    this.ui.hideNamePrompt();
+    this.audio.play('bonus');
+    if (this.lastRun && !this.runSubmitted) void this.submitRun(this.lastRun.score, this.lastRun.level);
+    return '';
+  }
+
+  /** Player skipped the name prompt: scores still save locally, nothing is sent. */
+  private skipName(): void {
+    this.ui.hideNamePrompt();
+    this.audio.play('click');
+  }
+
+  /** Change the name from the leaderboard screen. */
+  private saveBoardName(name: string): void {
+    const clean = normalizeUsername(name);
+    if (!clean) return;
+    this.setUsername(clean);
+    this.audio.play('click');
+    void this.refreshBoard();
+  }
+
+  private openBoard(from: 'menu' | 'gameover'): void {
+    if (this.screen !== 'menu' && this.screen !== 'gameover') return;
+    this.audio.play('click');
+    this.boardReturn = from;
+    this.screen = 'leaderboard';
+    this.boardFilter = 'all';
+    this.boardSnapshot = null;
+    this.ui.setState('leaderboard');
+    this.boardUI.open(this.boardFilter, this.username);
+    void this.refreshBoard();
+  }
+
+  private closeBoard(): void {
+    if (this.screen !== 'leaderboard') return;
+    this.boardSeq++;
+    this.boardUI.close();
+    this.screen = this.boardReturn;
+    this.ui.setState(this.boardReturn);
+    this.audio.play('click');
+  }
+
+  private setBoardFilter(filter: BoardFilter): void {
+    if (this.screen !== 'leaderboard') return;
+    if (filter !== 'all' && filter !== 'today') return;
+    this.boardFilter = filter;
+    void this.refreshBoard();
+  }
+
+  private async refreshBoard(): Promise<void> {
+    const seq = ++this.boardSeq;
+    const filter = this.boardFilter;
+    const name = this.username;
+    this.boardUI.setLoading(true);
+    let snap: BoardSnapshot | null = null;
+    try {
+      snap = await this.board.board(filter, name);
+    } catch {
+      snap = null;
+    }
+    if (seq !== this.boardSeq || this.screen !== 'leaderboard') return;
+    this.boardUI.setLoading(false);
+    this.boardSnapshot = snap;
+    if (snap) this.boardUI.render(snap);
+  }
+
+  /** One submit per run. Never throws; a failed remote write falls back to the local board. */
+  private async submitRun(score: number, level: number): Promise<void> {
+    if (this.runSubmitted) return;
+    this.runSubmitted = true;
+    const name = this.username;
+    if (!name) return;
+    const seq = this.boardSeq;
+    let outcome: SubmitOutcome;
+    try {
+      outcome = await this.board.submit({ username: name, score, level, createdAt: Date.now() });
+    } catch {
+      outcome = { ok: false };
+    }
+    this.lastSubmitOutcome = { ...outcome };
+    // Rank line: all-time placement of this run's score (shown even if the write was rate limited).
+    let text = '';
+    try {
+      const info = await this.board.rankForScore(score);
+      if (info) text = rankLine(info.rank, info.next);
+    } catch {
+      text = '';
+    }
+    if (!text) return;
+    this.overRankText = text;
+    if (this.screen === 'gameover' && seq === this.boardSeq) this.ui.setOverRank(text);
+  }
+
+  // ------------------------------------------------------------------------
+  // Debug hooks (?debug only)
+  // ------------------------------------------------------------------------
+
   /** Debug only (?debug): force the current run score, used by automated checks. */
   debugSetScore(value: number): void {
     if (!Number.isFinite(value)) return;
@@ -811,6 +994,35 @@ export class Game {
   debugSpawnPower(kind: PowerKind): void {
     const p = this.engine.player;
     this.engine.powerTokens.push({ id: 9999, kind, x: p.x, y: p.y - 30, vy: 0, radius: 24, phase: 0 });
+  }
+
+  /** Debug only (?debug): set or clear the stored username. */
+  debugSetUsername(name: string | null): void {
+    if (name === null) {
+      this.username = '';
+      writeString(STORAGE_KEYS.username, '');
+      this.boardUI.setUsername('');
+      return;
+    }
+    const clean = normalizeUsername(name);
+    if (clean) this.setUsername(clean);
+  }
+
+  /** Debug only (?debug): clear the local board, the rate limit and the leaderboard state. */
+  debugResetBoard(): void {
+    this.board.clearLocal();
+    this.board.resetRateLimit();
+    this.boardSnapshot = null;
+    this.lastSubmitOutcome = null;
+    this.overRankText = '';
+    this.runSubmitted = false;
+    this.lastRun = null;
+    this.ui.setOverRank('');
+  }
+
+  /** Debug only (?debug): point the board at a remote base URL and key ('' turns it off). */
+  debugSetRemote(url: string, anonKey: string): void {
+    this.board.setRemote(url, anonKey);
   }
 
   /** Read-only snapshot used by automated checks (available with ?debug in the URL). */
@@ -863,6 +1075,33 @@ export class Game {
       combo: e.combo,
       hazardCount: e.obstacles.length,
       maxHazards: DIFFICULTY.maxHazards,
+      username: this.username,
+      boardOpen: this.screen === 'leaderboard',
+      boardFilter: this.boardFilter,
+      boardSource: this.boardSnapshot ? this.boardSnapshot.source : 'none',
+      boardRows: this.boardSnapshot
+        ? this.boardSnapshot.rows.map((r, i) => ({ rank: i + 1, username: r.username, score: r.score, level: r.level }))
+        : [],
+      boardPool: this.boardSnapshot ? this.boardSnapshot.poolSize : 0,
+      boardMe:
+        this.boardSnapshot && this.boardSnapshot.me
+          ? {
+              rank: this.boardSnapshot.me.rank,
+              score: this.boardSnapshot.me.score,
+              next: this.boardSnapshot.me.next,
+            }
+          : null,
+      boardHasRemote: this.board.hasRemote,
+      boardRateRemainingMs: Math.round(this.board.rateRemainingMs()),
+      boardLastSubmit: this.lastSubmitOutcome
+        ? {
+            ok: this.lastSubmitOutcome.ok,
+            reason: this.lastSubmitOutcome.reason,
+            source: this.lastSubmitOutcome.source,
+            score: this.lastSubmitOutcome.entry?.score,
+          }
+        : null,
+      overRank: this.overRankText,
     };
   }
 }

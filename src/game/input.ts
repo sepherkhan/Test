@@ -181,6 +181,14 @@ export class InputController {
       'keydown',
       (e: KeyboardEvent) => {
         if (e.ctrlKey || e.metaKey || e.altKey) return;
+        // Typing in a name field must never steer, pause or start the game.
+        const origin = e.target as HTMLElement | null;
+        if (
+          origin &&
+          (origin.tagName === 'INPUT' || origin.tagName === 'TEXTAREA' || origin.isContentEditable)
+        ) {
+          return;
+        }
         const key = e.key.toLowerCase();
         if (LEFT_KEYS.has(key) || RIGHT_KEYS.has(key)) {
           e.preventDefault();

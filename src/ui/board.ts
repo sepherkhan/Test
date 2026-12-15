@@ -1,0 +1,248 @@
+/**
+ * Leaderboard overlay: filter tabs, top-20 rows, own-row highlight, own rank
+ * line, offline tag and the "change name" inline form.
+ */
+
+import {
+  normalizeUsername,
+  usernameError,
+  type BoardFilter,
+  type BoardRow,
+  type BoardSnapshot,
+} from '../game/leaderboard';
+
+export interface BoardHandlers {
+  onClose: () => void;
+  onFilter: (filter: BoardFilter) => void;
+  onName: (name: string) => void;
+}
+
+function byId<T extends HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`NEON DODGE: missing element #${id}`);
+  return el as T;
+}
+
+function formatScore(value: number): string {
+  return Math.floor(value).toLocaleString('en-US');
+}
+
+export class BoardUI {
+  private readonly abort = new AbortController();
+  private readonly handlers: BoardHandlers;
+  private readonly list: HTMLElement;
+  private readonly empty: HTMLElement;
+  private readonly loading: HTMLElement;
+  private readonly offlineTag: HTMLElement;
+  private readonly meLine: HTMLElement;
+  private readonly usernameLine: HTMLElement;
+  private readonly tabAll: HTMLButtonElement;
+  private readonly tabToday: HTMLButtonElement;
+  private readonly nameForm: HTMLFormElement;
+  private readonly nameInput: HTMLInputElement;
+  private readonly nameError: HTMLElement;
+
+  private name = '';
+
+  constructor(handlers: BoardHandlers) {
+    this.handlers = handlers;
+    this.list = byId('board-list');
+    this.empty = byId('board-empty');
+    this.loading = byId('board-loading');
+    this.offlineTag = byId('board-offline');
+    this.meLine = byId('board-me');
+    this.usernameLine = byId('board-username');
+    this.tabAll = byId<HTMLButtonElement>('board-tab-all');
+    this.tabToday = byId<HTMLButtonElement>('board-tab-today');
+    this.nameForm = byId<HTMLFormElement>('board-name-form');
+    this.nameInput = byId<HTMLInputElement>('board-name-input');
+    this.nameError = byId('board-name-error');
+    this.bind();
+  }
+
+  private bind(): void {
+    const { signal } = this.abort;
+    const click = (el: HTMLElement, fn: () => void) => {
+      el.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          el.blur();
+          fn();
+        },
+        { signal },
+      );
+    };
+
+    click(byId('btn-board-close'), () => this.handlers.onClose());
+    click(this.tabAll, () => {
+      this.setFilter('all');
+      this.handlers.onFilter('all');
+    });
+    click(this.tabToday, () => {
+      this.setFilter('today');
+      this.handlers.onFilter('today');
+    });
+    click(byId('btn-board-name'), () => this.openNameForm());
+    click(byId('board-name-cancel'), () => this.closeNameForm());
+    this.nameForm.addEventListener(
+      'submit',
+      (e) => {
+        e.preventDefault();
+        this.submitName();
+      },
+      { signal },
+    );
+    this.nameInput.addEventListener(
+      'input',
+      () => {
+        this.nameError.textContent = '';
+      },
+      { signal },
+    );
+  }
+
+  destroy(): void {
+    this.abort.abort();
+  }
+
+  /** Prepare the screen for a fresh open. */
+  open(filter: BoardFilter, name: string): void {
+    this.setFilter(filter);
+    this.closeNameForm();
+    this.setUsername(name);
+    this.offlineTag.hidden = true;
+    this.list.replaceChildren();
+    this.empty.hidden = true;
+    this.meLine.textContent = '';
+  }
+
+  close(): void {
+    this.closeNameForm();
+  }
+
+  setUsername(name: string): void {
+    this.name = name;
+    this.usernameLine.textContent = name ? `PLAYING AS ${name}` : 'NO NAME YET';
+    byId('btn-board-name').textContent = name ? 'CHANGE NAME' : 'SET NAME';
+  }
+
+  setFilter(filter: BoardFilter): void {
+    const all = filter === 'all';
+    this.tabAll.classList.toggle('is-active', all);
+    this.tabToday.classList.toggle('is-active', !all);
+    this.tabAll.setAttribute('aria-selected', String(all));
+    this.tabToday.setAttribute('aria-selected', String(!all));
+  }
+
+  setLoading(on: boolean): void {
+    this.loading.hidden = !on;
+    this.list.classList.toggle('is-loading', on);
+    if (on) {
+      this.empty.hidden = true;
+      this.meLine.textContent = 'LOADING…';
+    }
+  }
+
+  /** Render one board snapshot: rows, highlight, own rank and offline tag. */
+  render(snap: BoardSnapshot): void {
+    this.setFilter(snap.filter);
+    this.offlineTag.hidden = snap.source !== 'local';
+
+    const mineKey = this.name.trim().toLowerCase();
+    const frag = document.createDocumentFragment();
+    snap.rows.forEach((row, i) => {
+      frag.appendChild(this.buildRow(row, i + 1, mineKey.length > 0 && row.username.toLowerCase() === mineKey));
+    });
+    this.list.replaceChildren(frag);
+    this.empty.hidden = snap.rows.length > 0;
+
+    if (snap.me) {
+      this.meLine.textContent = `YOUR BEST · RANK ${snap.me.rank} · ${formatScore(snap.me.score)} PTS · ${snap.me.name}`;
+    } else if (mineKey.length > 0) {
+      this.meLine.textContent =
+        snap.filter === 'today' ? 'NO RUN FROM YOU TODAY YET' : 'NOT ON THE BOARD YET · PLAY TO GET A RANK';
+    } else {
+      this.meLine.textContent = 'SET A NAME ON THE GAME-OVER CARD TO JOIN THE BOARD';
+    }
+
+    // Bring the player's own row into view with a direct scroll (no smooth scroll).
+    if (mineKey.length > 0) this.scrollToMe();
+  }
+
+  private buildRow(row: BoardRow, rank: number, mine: boolean): HTMLLIElement {
+    const li = document.createElement('li');
+    li.className = 'board-row';
+    if (rank <= 3) li.classList.add(`board-row--top${rank}`);
+    if (mine) li.classList.add('is-me');
+
+    const rankEl = document.createElement('span');
+    rankEl.className = 'board-row__rank';
+    rankEl.textContent = String(rank);
+
+    const nameEl = document.createElement('span');
+    nameEl.className = 'board-row__name';
+    const nameText = document.createElement('span');
+    nameText.className = 'board-row__name-text';
+    nameText.textContent = row.username;
+    nameEl.appendChild(nameText);
+    if (mine) {
+      const tag = document.createElement('em');
+      tag.className = 'board-row__you';
+      tag.textContent = 'YOU';
+      nameEl.appendChild(tag);
+    }
+
+    const levelEl = document.createElement('span');
+    levelEl.className = 'board-row__level';
+    levelEl.textContent = `L${row.level}`;
+
+    const scoreEl = document.createElement('span');
+    scoreEl.className = 'board-row__score';
+    scoreEl.textContent = formatScore(row.score);
+
+    li.append(rankEl, nameEl, levelEl, scoreEl);
+    return li;
+  }
+
+  private scrollToMe(): void {
+    const row = this.list.querySelector<HTMLElement>('.board-row.is-me');
+    if (!row) return;
+    const target = row.offsetTop - (this.list.clientHeight - row.offsetHeight) / 2;
+    const max = Math.max(0, this.list.scrollHeight - this.list.clientHeight);
+    this.list.scrollTop = Math.min(max, Math.max(0, target));
+  }
+
+  private openNameForm(): void {
+    this.nameInput.value = this.name;
+    this.nameError.textContent = '';
+    this.nameForm.hidden = false;
+    try {
+      this.nameInput.focus();
+      this.nameInput.select();
+    } catch {
+      /* Ignore focus failures. */
+    }
+  }
+
+  private closeNameForm(): void {
+    this.nameForm.hidden = true;
+    this.nameError.textContent = '';
+  }
+
+  private submitName(): void {
+    const raw = this.nameInput.value;
+    const error = usernameError(raw);
+    if (error) {
+      this.nameError.textContent = error;
+      return;
+    }
+    const clean = normalizeUsername(raw);
+    if (!clean) {
+      this.nameError.textContent = 'Pick another name.';
+      return;
+    }
+    this.closeNameForm();
+    this.handlers.onName(clean);
+  }
+}

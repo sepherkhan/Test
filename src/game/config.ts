@@ -207,4 +207,10 @@ export const STORAGE_KEYS = {
   hintShown: 'neonDodge.hintShown',
   /** Comma list of power-up kinds whose first-time hint was shown. */
   powerHints: 'neonDodge.powerHints',
+  /** Leaderboard username (asked once, changeable on the leaderboard screen). */
+  username: 'neonDodge.username',
+  /** Local leaderboard fallback: top 50 rows as JSON. */
+  leaderboard: 'neonDodge.leaderboard',
+  /** Time (ms) of the last accepted leaderboard submit, for the 20 s rate limit. */
+  lastSubmit: 'neonDodge.lastSubmit',
 } as const;

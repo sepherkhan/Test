@@ -1,6 +1,6 @@
 /** Shared types for NEON DODGE. */
 
-export type GameScreen = 'menu' | 'playing' | 'paused' | 'gameover' | 'shop';
+export type GameScreen = 'menu' | 'playing' | 'paused' | 'gameover' | 'shop' | 'leaderboard';
 
 export type ObstacleKind = 'block' | 'pillar' | 'slab' | 'drifter';
 

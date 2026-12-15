@@ -157,10 +157,16 @@
               <span>START GAME</span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19.2 12 7 4.8Z" /></svg>
             </button>
-            <button id="btn-shop" class="btn btn--ghost btn--lg menu-shop" type="button">
-              <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.4h14l-1.1 10a1.8 1.8 0 0 1-1.8 1.6H7.9A1.8 1.8 0 0 1 6.1 18.4L5 8.4Z" /><path d="M8.6 8.4V7.2a3.4 3.4 0 0 1 6.8 0v1.2" /></svg>
-              <span>SHOP</span>
-            </button>
+            <div class="menu-secondary">
+              <button id="btn-shop" class="btn btn--ghost btn--lg menu-shop" type="button">
+                <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.4h14l-1.1 10a1.8 1.8 0 0 1-1.8 1.6H7.9A1.8 1.8 0 0 1 6.1 18.4L5 8.4Z" /><path d="M8.6 8.4V7.2a3.4 3.4 0 0 1 6.8 0v1.2" /></svg>
+                <span>SHOP</span>
+              </button>
+              <button id="btn-board" class="btn btn--ghost btn--lg menu-shop" type="button">
+                <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg>
+                <span>SCORES</span>
+              </button>
+            </div>
           </div>
 
           <ul class="howto" style="--i: 5">
@@ -239,6 +245,55 @@
         </div>
       </section>
 
+      <!-- Leaderboard -->
+      <section id="screen-board" class="screen screen--overlay screen--board" aria-label="Leaderboard">
+        <div class="card card--board">
+          <div class="board-head">
+            <div class="board-head__titles">
+              <p class="eyebrow">HALL OF FAME</p>
+              <h2 class="board-title">LEADERBOARD</h2>
+            </div>
+            <div class="board-head__right">
+              <span id="board-offline" class="board-offline" hidden>OFFLINE BOARD</span>
+              <button id="btn-board-close" class="icon-btn board-close" type="button" aria-label="Close leaderboard">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="board-tabs" role="tablist" aria-label="Leaderboard filter">
+            <button id="board-tab-all" class="board-tab is-active" type="button" role="tab" aria-selected="true">ALL TIME</button>
+            <button id="board-tab-today" class="board-tab" type="button" role="tab" aria-selected="false">TODAY</button>
+          </div>
+
+          <div class="board-cols" aria-hidden="true">
+            <span>#</span><span>PLAYER</span><span>LVL</span><span>SCORE</span>
+          </div>
+          <div class="board-list-wrap">
+            <ol id="board-list" class="board-list" aria-label="Top scores"></ol>
+            <p id="board-loading" class="board-loading" hidden>LOADING…</p>
+            <p id="board-empty" class="board-empty" hidden>No scores yet. Be the first on the board.</p>
+          </div>
+
+          <div class="board-foot">
+            <p id="board-me" class="board-me" role="status"></p>
+            <div class="board-who">
+              <span id="board-username" class="board-who__name">NO NAME YET</span>
+              <button id="btn-board-name" class="link-btn" type="button">SET NAME</button>
+            </div>
+            <form id="board-name-form" class="name-form name-form--board" hidden novalidate>
+              <label class="name-form__label" for="board-name-input">CHANGE NAME</label>
+              <div class="name-form__row">
+                <input id="board-name-input" class="name-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="NAME (A-Z 0-9 _)" aria-label="Leaderboard username" />
+                <button id="board-name-save" class="btn btn--primary btn--sm" type="submit">SAVE</button>
+              </div>
+              <p id="board-name-error" class="name-form__error" role="status"></p>
+              <button id="board-name-cancel" class="link-btn" type="button">CANCEL</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
       <!-- Pause screen -->
       <section id="screen-pause" class="screen screen--overlay" aria-label="Paused">
         <div class="card">
@@ -297,8 +352,19 @@
               <b id="final-level">1</b>
             </div>
           </div>
-          <!-- Room for the leaderboard in a later pass. -->
-          <div id="over-extra" class="over-extra"></div>
+          <!-- Leaderboard: rank line and the one-time name prompt. -->
+          <div id="over-extra" class="over-extra">
+            <p id="over-rank" class="over-rank" hidden></p>
+            <form id="over-name" class="name-form" hidden novalidate>
+              <label class="name-form__label" for="over-name-input">TYPE A NAME FOR THE LEADERBOARD</label>
+              <div class="name-form__row">
+                <input id="over-name-input" class="name-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="NAME (A-Z 0-9 _)" aria-label="Leaderboard username" />
+                <button id="over-name-save" class="btn btn--primary btn--sm" type="submit">SAVE</button>
+              </div>
+              <p id="over-name-error" class="name-form__error" role="status"></p>
+              <button id="over-name-skip" class="link-btn" type="button">NOT NOW</button>
+            </form>
+          </div>
           <div class="sparks-earned">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4c.8 5.2 2.9 7.3 8.1 8.1-5.2.8-7.3 2.9-8.1 8.1-.8-5.2-2.9-7.3-8.1-8.1 5.2-.8 7.3-2.9 8.1-8.1Z" /></svg>
             <span>SPARKS EARNED</span>
@@ -313,6 +379,10 @@
             <button id="btn-restart" class="btn btn--primary btn--xl" type="button">
               <span>PLAY AGAIN</span>
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.1-5M19 4.5V8h-3.5" /></svg>
+            </button>
+            <button id="btn-over-board" class="btn btn--ghost btn--lg over-board" type="button">
+              <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg>
+              <span>LEADERBOARD</span>
             </button>
             <button id="btn-menu" class="btn btn--text" type="button">RETURN TO MENU</button>
           </div>

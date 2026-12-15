@@ -155,6 +155,70 @@ other kind stays on the field during that lock). Bomb is instant and never takes
 first time each effect appears a short hint names it; the seen list is stored under
 `neonDodge.powerHints`.
 
+## Leaderboard
+
+A shared username leaderboard, reachable from the main menu (**SCORES**) and from the game-over
+card (**LEADERBOARD**). It shows the top 20 rows: rank, username, score and level (`L4`). The
+player's own rows are highlighted with a **YOU** tag and scrolled into view. **ALL TIME** and
+**TODAY** tabs filter the board. The footer shows the player's best rank on the active filter,
+even when that rank is below the top 20.
+
+- **Name:** asked once on the game-over card in a small inline field (letters, numbers and `_`
+only, max 12, trimmed, checked against a tiny word list, blank is rejected). Saved under
+`neonDodge.username`. The prompt is dismissable (**NOT NOW**) and never blocks the card: the best
+score, sparks and shop still save locally if it is skipped. **CHANGE NAME** on the leaderboard
+changes it later.
+- **Rank line:** the game-over card shows `RANK 12 · 340 TO TOP 10` (or `RANK 4 · 120 TO RANK 3`,
+`RANK 1 · TOP OF THE BOARD`) in the old `#over-extra` slot.
+- **Guards:** one submit per run (a second game over or a refresh never writes again), scores are
+clamped to `0..9,999,999`, levels to `1..6`, and only one submit is accepted per 20 s (saved in
+`neonDodge.lastSubmit`). A refused submit still shows the rank line; the game never shows an
+error dialog.
+
+### Providers (one interface, two implementations)
+
+`src/game/leaderboard.ts` holds the board logic:
+
+- **Remote:** Supabase REST at `/rest/v1/scores` — `POST` on submit, ordered `GET` for each
+  filter, 2.5 s timeout. It is switched on when both env vars are set at build time:
+  `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (the publishable anon key; put them in a `.env`
+  file for local builds or in the build environment for deploys — they are inlined into the
+  client bundle, so never use a service key).
+- **Local fallback:** keeps the top 50 in `localStorage` under `neonDodge.leaderboard`. It is used
+  when the env vars are missing, when the browser is offline, or when a request fails or times
+  out. The board then shows a small **OFFLINE BOARD** tag.
+
+### Turn it on with your own free Supabase project
+
+1. Create a free project at supabase.com and open **SQL Editor**.
+2. Run this SQL (also in `supabase/schema.sql`):
+
+```sql
+create table if not exists public.scores (
+  id bigint generated always as identity primary key,
+  username text not null check (char_length(username) between 1 and 12),
+  score integer not null check (score >= 0 and score <= 9999999),
+  level smallint not null check (level between 1 and 6),
+  created_at timestamptz not null default now()
+);
+
+alter table public.scores enable row level security;
+
+create policy "scores_read_all" on public.scores
+  for select using (true);
+
+create policy "scores_insert_all" on public.scores
+  for insert with check (true);
+
+create index if not exists scores_rank_idx on public.scores (score desc, created_at asc);
+create index if not exists scores_day_idx on public.scores (created_at desc);
+```
+
+3. In **Project Settings → API**, copy the Project URL and the `anon` public key.
+4. Build with `VITE_SUPABASE_URL=https://YOUR-PROJECT.supabase.co` and
+   `VITE_SUPABASE_ANON_KEY=YOUR-ANON-KEY` (or save them as project secrets / build env). Rebuild
+   and deploy. Without them the game uses the local board and shows **OFFLINE BOARD**.
+
 ## Colour themes
 
 Four free background themes are picked inside the shop: **Midnight** (default), **Magenta Dusk**,
@@ -221,7 +285,11 @@ Add `?debug` to the URL to expose `window.__neonDodge.debugState()` (score, leve
 owned/selected skins, theme, fever time, grace/mercy timers, the last sparks breakdown, run
 counters, particle count, shake and flash, level name and multiplier, speed, interval, powers,
 protect lock, tokens, combo and hazard count) plus debug hooks for automated checks:
-`debugSetScore(n)`, `debugSetTime(seconds)` and `debugSpawnPower(kind)`.
+`debugSetScore(n)`, `debugSetTime(seconds)` and `debugSpawnPower(kind)`, plus leaderboard hooks:
+`debugState()` now includes username, board filter/source/rows/me, rate-limit time, last submit
+outcome and the game-over rank line; `debugSetUsername(name|null)`, `debugResetBoard()` (clears
+the local board and the rate limit) and `debugSetRemote(url, key)` (points the board at a
+different REST base, `''` turns it off).
 
 ## Performance guards
 

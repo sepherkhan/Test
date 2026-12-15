@@ -28,6 +28,10 @@ export interface UIHandlers {
   onMenu: () => void;
   onSoundToggle: () => void;
   onShop: () => void;
+  onBoard: (from: 'menu' | 'gameover') => void;
+  /** Save the name typed on the game-over card. Returns an error message, or '' on success. */
+  onNameSave: (raw: string) => string;
+  onNameSkip: () => void;
 }
 
 const CONFETTI_COLORS = ['#22d3ee', '#3b82f6', '#8b5cf6', '#f472b6', '#ffc53d', '#fff3c4', '#ff2d55'];
@@ -58,6 +62,7 @@ export class UI {
   private readonly screenPause: HTMLElement;
   private readonly screenOver: HTMLElement;
   private readonly screenShop: HTMLElement;
+  private readonly screenBoard: HTMLElement;
   private readonly overCard: HTMLElement;
   private readonly confettiBox: HTMLElement;
   private readonly countdown: HTMLElement;
@@ -78,6 +83,10 @@ export class UI {
   private readonly comboChip: HTMLElement;
   private readonly powerHint: HTMLElement;
   private readonly finalLevel: HTMLElement;
+  private readonly overRank: HTMLElement;
+  private readonly overNameForm: HTMLFormElement;
+  private readonly overNameInput: HTMLInputElement;
+  private readonly overNameError: HTMLElement;
   private readonly powerPills: Record<PowerSlot, { pill: HTMLElement; bar: HTMLElement }>;
 
   private readonly menuBest: HTMLElement;
@@ -130,6 +139,7 @@ export class UI {
     this.screenPause = byId('screen-pause');
     this.screenOver = byId('screen-over');
     this.screenShop = byId('screen-shop');
+    this.screenBoard = byId('screen-board');
     this.overCard = byId('over-card');
     this.confettiBox = byId('confetti');
     this.countdown = byId('countdown');
@@ -150,6 +160,10 @@ export class UI {
     this.comboChip = byId('combo-chip');
     this.powerHint = byId('power-hint');
     this.finalLevel = byId('final-level');
+    this.overRank = byId('over-rank');
+    this.overNameForm = byId<HTMLFormElement>('over-name');
+    this.overNameInput = byId<HTMLInputElement>('over-name-input');
+    this.overNameError = byId('over-name-error');
     this.powerPills = {
       slow: { pill: byId('power-slow'), bar: byId('power-slow').querySelector('i') as HTMLElement },
       ghost: { pill: byId('power-ghost'), bar: byId('power-ghost').querySelector('i') as HTMLElement },
@@ -205,6 +219,35 @@ export class UI {
     wire('btn-sound', () => this.handlers.onSoundToggle());
     wire('btn-sound-hud', () => this.handlers.onSoundToggle());
     wire('btn-sound-pause', () => this.handlers.onSoundToggle());
+    wire('btn-board', () => this.handlers.onBoard('menu'));
+    wire('btn-over-board', () => this.handlers.onBoard('gameover'));
+
+    // Inline name prompt on the game-over card. It never blocks the card buttons.
+    this.overNameForm.addEventListener(
+      'submit',
+      (e) => {
+        e.preventDefault();
+        const error = this.handlers.onNameSave(this.overNameInput.value);
+        this.overNameError.textContent = error;
+      },
+      { signal },
+    );
+    this.overNameInput.addEventListener(
+      'input',
+      () => {
+        this.overNameError.textContent = '';
+      },
+      { signal },
+    );
+    const skip = byId<HTMLButtonElement>('over-name-skip');
+    skip.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        this.handlers.onNameSkip();
+      },
+      { signal },
+    );
   }
 
   destroy(): void {
@@ -224,6 +267,7 @@ export class UI {
     this.screenPause.classList.toggle('show', state === 'paused');
     this.screenOver.classList.toggle('show', state === 'gameover');
     this.screenShop.classList.toggle('show', state === 'shop');
+    this.screenBoard.classList.toggle('show', state === 'leaderboard');
     if (state !== 'playing') {
       this.setCountdown(null);
       this.setEdgeGlow(0);
@@ -489,6 +533,29 @@ export class UI {
     this.finalSparksDetail.textContent = '';
     this.recordOver.textContent = '';
     this.finalLevel.textContent = '1';
+    this.hideNamePrompt();
+    this.overRank.textContent = '';
+    this.overRank.hidden = true;
+  }
+
+  /** Inline name prompt on the game-over card (first run without a saved name). */
+  showNamePrompt(): void {
+    this.overRank.hidden = true;
+    this.overRank.textContent = '';
+    this.overNameError.textContent = '';
+    this.overNameInput.value = '';
+    this.overNameForm.hidden = false;
+  }
+
+  hideNamePrompt(): void {
+    this.overNameForm.hidden = true;
+    this.overNameError.textContent = '';
+  }
+
+  /** "RANK 12 · 340 TO TOP 10" line in the game-over slot. Empty hides it. */
+  setOverRank(text: string): void {
+    this.overRank.textContent = text;
+    this.overRank.hidden = text.length === 0;
   }
 
   /** Confetti burst of 40 coloured pieces for a new record (each piece under 400 ms). */
