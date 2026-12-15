@@ -488,29 +488,59 @@ Old keys are read once for migration and then removed: `neondodge.best.v1` (the 
 - **Balance clamp:** a loaded balance is a finite whole number between 0 and 1,000,000,000, and
   every balance is shown with thousands separators.
 
-## Juice (kept calm and safe)
+## Juice / feel layer (presentation only, capped and safe)
 
-No strobing, no more than 3 flashes per second, and every timed effect stays at or under 400 ms:
+All feedback is presentation only: no game rule, mode, score value, spark value or level curve
+changes. Every item has a Reduce Motion version and safety caps.
 
-- **Score pulse:** the HUD score pops 1.0 → 1.18 → 1.0 in 180 ms, one pop at a time.
-- **Milestones:** every 500 points a "500!" text (400 ms) and 12 short particles (300 ms) play
-  without pausing the game.
-- **Near miss:** slipping past a hazard with a 25–45 unit gap between hitboxes gives a tiny white
-  spark burst and +2 score.
-- **Fever:** 8 near misses inside 12 seconds open a 4-second window at 2x score (survival, stars,
-  smashes and near misses). A steady pink edge glow and the FEVER pill show it; there is no screen
-  flash, and the window always ends on its own.
-- **Confetti:** 40 coloured pieces in 380 ms on a new best (once per run), and a small pop on every
-  shield smash.
-- **Level up:** a 0.35 s ring flash on the orb, the level label with its multiplier and a short
-  sound. No spawn pause.
-- **Combo:** near misses in a row raise a combo counter with a rising pitch. It resets after 4 s
-  without a near miss. The combo chip hides after 4 s.
-- **Hazards** turn slightly warmer as the level rises, and the grid makes a slow hue drift inside
-  the current theme colours.
-- **Edge glow:** a soft violet/cyan edge glow that grows slightly with the level and is capped.
-- `prefers-reduced-motion` removes the CSS animations (score bump, card/menu entrances, confetti,
-  loops) and the in-canvas pops, particles and shake.
+- **Star collect:** ring 10 → 44u over 220 ms, 8 gold sparks, 880+1320 Hz bell, and a +score number
+  that starts 36u above the star, rises 44u, fades over 650 ms and is capped at 6 live numbers.
+- **Combo chip:** 5 tiers (cyan, gold, amber, hot pink, violet) in the centred wrapping HUD pills
+  row, 160 px wide and kept at the 22 px pill height. It shows the count plus 5 pips, grows +1 on
+  a star, near miss, pickup, shield block or bomb, and resets on an unshielded hit or 5 s idle.
+  An orb trail shows 0–6 nodes at 0.22 → 0.06 opacity.
+- **Near miss:** ring 12 → 36u at the closest midpoint over 180 ms, 4 cyan sparks and a soft
+  1600+2000 Hz tick. No freeze, no flash.
+- **Shield hit:** ring 28 → 84u over 320 ms, 10 blue shards, local blue glow 0.18 (150 ms up,
+  200 ms down), 40 ms freeze, 4u shake over 140 ms, glass clang + thud.
+- **Power-up pickups:** slow, ghost, magnet, double and bomb each have a ring 12 → 56u, 8 sparks in
+  the pickup colour, a 30 ms freeze and their own short sound, plus a visible icon cue.
+- **Bomb smash:** ring 24 → 220u over 420 ms, 24 orange/gold sparks, whole-screen glow 0.18
+  (150 ms up, 200 ms down, rate-limited to 3 per second), 60 ms freeze, 6u shake over 160 ms and
+  a deep boom. One event per bomb token.
+- **Level clear:** 1250 ms sequence (1500 ms for 3 stars): 250 ms dim, gold ring 36 → 160u,
+  banner, 32/16 confetti (40/20 for 3 stars), three star pings and a final chord on 3 stars,
+  plus a rising arpeggio cue.
+- **Game over / NEW BEST:** 1100 ms sequence with 50 ms freeze, 4u shake, pink ring 24 → 140u,
+  16 shards, 250 ms dim, panel fade, score roll and the NEW BEST! badge. A gold NEW BEST! chip
+  also shows beside the score during play.
+
+Safety caps:
+
+- No strobe and no full-screen brightness flash; engine flash stays at 0. Spec glows cap at 0.18
+  with smooth ease in/out, never pulse, and screen glows are limited to 3 per second. Nothing on
+  screen flashes more than 3 times per second.
+- Master audio passes through a limiter at -3 dBFS (ratio 20, knee 0, master 0.5); at most 10
+  one-shot cues are admitted per second, and the same cue cannot retrigger within 45 ms. Every
+  sound has a visible partner.
+- Reduce Motion: no zoom, slide, confetti, sparks, shards, projectile particles, trail or flash;
+  rings become static outlines fading in place (140–240 ms) and glows are removed. Durations and
+  sound cues stay the same and no gameplay cue is removed; numbers stay static, the combo chip
+  keeps colour/count/pips, power pickups keep the ring and icon, and the game-over panel and
+  badge stay with no count-up.
+- Sequences use the DOM FX layer above screens and clean up timers, classes, nodes and scheduled
+  sounds on end or interrupt. Pausing, resetting, resizing, rotating, backgrounding or a second
+  tab does not leave a stuck freeze, leftover FX or a doubled cue.
+
+Earlier calm juice is kept: score pulse, 500-point milestones, 25–45u near-miss bonus, 8-near-miss
+fever window at 2x, level-up ring/label, warm hazards, hue drift and capped edge glow.
+
+## Reduce Motion and accessibility
+
+- Follows the system `prefers-reduced-motion` setting by default, with an explicit ON/OFF override
+  in Settings.
+- CSS animations (score bump, card/menu entrances, confetti, loops, star pops, ring growth) stop;
+  in-canvas pops, particles, shards, trail, glow and shake are skipped. Static rings still fade.
 
 ## Develop
 
@@ -570,7 +600,11 @@ campaign, campaignStored, campaignSummary, nextLevel, activeLevel, fixedField, f
 fieldScale, levelDef, gauntlet, mechs, banner, blackout, lastOutcome, onLevelClearHook and
 reducedMotion; plus `systemReducedMotion`, `shakeScale`, `moveSpeed`, `audioVolume`, `runStars`,
 `ghostPasses`, `shieldUsedThisRun` and `settingsReturn` for settings/achievement checks
-(campaign runs use a fixed 1000 x 1000 letterboxed field with the orb at y=850).
+(campaign runs use a fixed 1000 x 1000 letterboxed field with the orb at y=850). Feel-layer
+hooks: `debugState()` also includes `juice` (engine rings, sparks, glows, freeze, shake, trail,
+star numbers, bomb events and last-cue logs), `juiceUi` (combo chip, power icon, sequence state,
+FX-layer counts and NEW BEST! chip) and `audio` (limiter/rate stats); plus `debugClearFx()`,
+`debugSetCombo(n)`, `debugPlaySound(name)`, `debugResetAudio()` and `debugCancelSequences()`.
 
 ## Performance guards
 
@@ -581,3 +615,6 @@ reducedMotion; plus `systemReducedMotion`, `shakeScale`, `moveSpeed`, `audioVolu
 - Particle emission and the live particle cap are trimmed during blackout (55%) and gauntlet
   (70%) phases; normal play keeps the full budget.
 - Shop swatches redraw at about 30 fps; the large preview stays at full rate.
+- Feel-layer caps: 6 star score numbers, 6 combo trail nodes, 8 live glows, 32/16 confetti
+  (40/20 for 3 stars), 8–24 sparks per event, and one shared FX layer reused between sequences.
+  Freeze is capped at 60 ms per event; screen glows at 3 per second.

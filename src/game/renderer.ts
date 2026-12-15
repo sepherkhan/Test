@@ -220,6 +220,7 @@ export class Renderer {
     this.drawZones(ctx, engine);
     this.drawWells(ctx, engine);
     this.drawFans(ctx, engine);
+    this.drawComboTrail(ctx, engine);
     engine.particles.draw(ctx);
     this.drawPickups(ctx, engine);
     this.drawPowerTokens(ctx, engine);
@@ -236,15 +237,10 @@ export class Renderer {
     if (engine.shieldTime > 0 && engine.player.alive) {
       this.drawShield(ctx, engine.player, engine.shieldTime, this.clock);
     }
+    this.drawGlows(ctx, engine);
     this.drawFloaters(ctx, engine);
+    this.drawStarPops(ctx, engine);
     ctx.restore();
-
-    if (engine.flash > 0.01) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = `rgba(${engine.flashRgb},${(engine.flash * 0.3).toFixed(3)})`;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-    }
   }
 
   destroy(): void {
@@ -1349,6 +1345,75 @@ export class Renderer {
     ctx.save();
     ctx.translate(p.x, p.y);
     drawShieldArt(ctx, this.skin, remaining, time, baseR, this.reducedMotion);
+    ctx.restore();
+  }
+
+  /** Combo orb trail: up to 6 nodes, alpha 0.22 (newest) to 0.06 (oldest). No trail with Reduce Motion. */
+  private drawComboTrail(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    if (this.reducedMotion || engine.comboTrail.length === 0) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    for (let i = engine.comboTrail.length - 1; i >= 0; i--) {
+      const n = engine.comboTrail[i];
+      ctx.globalAlpha = n.alpha;
+      ctx.fillStyle = 'rgb(53,242,255)';
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, Math.max(4, 11 - i * 1.1), 0, TAU);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /** One-shot glows: local radial (shield) or whole-screen fill (bomb), capped at 0.18 and never pulsing. */
+  private drawGlows(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    if (engine.glows.length === 0) return;
+    ctx.save();
+    for (const g of engine.glows) {
+      let opacity = 0;
+      if (g.age > 0 && g.age < g.up) {
+        const t = clamp(g.age / Math.max(0.001, g.up), 0, 1);
+        opacity = g.peak * (t * t * (3 - 2 * t));
+      } else if (g.age >= g.up) {
+        const t = clamp((g.age - g.up) / Math.max(0.001, g.down), 0, 1);
+        opacity = g.peak * (1 - t * t * (3 - 2 * t));
+      }
+      if (opacity <= 0.004) continue;
+      if (g.kind === 'screen') {
+        ctx.fillStyle = `rgba(${g.rgb},${opacity.toFixed(3)})`;
+        ctx.fillRect(0, 0, this.worldW, WORLD_HEIGHT);
+      } else {
+        const radius = 180;
+        const grad = ctx.createRadialGradient(g.x, g.y, 8, g.x, g.y, radius);
+        grad.addColorStop(0, `rgba(${g.rgb},${opacity.toFixed(3)})`);
+        grad.addColorStop(1, `rgba(${g.rgb},0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, radius, 0, TAU);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  /** Star score numbers: start 36u above the star, rise 44u and fade over 650 ms. */
+  private drawStarPops(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    if (engine.starPops.length === 0) return;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.globalCompositeOperation = 'lighter';
+    for (const s of engine.starPops) {
+      const k = clamp(s.life / s.maxLife, 0, 1);
+      const elapsed = 1 - k;
+      const appear = clamp(elapsed / 0.08, 0, 1);
+      const fade = clamp(k / 0.35, 0, 1);
+      const alpha = appear * fade;
+      if (alpha <= 0.004) continue;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = `rgb(${s.rgb})`;
+      ctx.font = this.fontFor(s.size);
+      ctx.fillText(s.text, s.x, s.y);
+    }
     ctx.restore();
   }
 

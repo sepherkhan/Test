@@ -168,7 +168,116 @@ export const SHOP = {
   minScoreForSparks: 100,
 } as const;
 
-/** Juice tuning. Every timed effect stays at or under 400 ms. */
+/** Combo presentation tuning. Presentation only: no score or reward changes. */
+export const COMBO = {
+  tiers: [
+    { min: 1, color: '#35F2FF', rgb: '53,242,255' },
+    { min: 3, color: '#FFD34D', rgb: '255,211,77' },
+    { min: 5, color: '#FF9F43', rgb: '255,159,67' },
+    { min: 8, color: '#FF3EA5', rgb: '255,62,165' },
+    { min: 12, color: '#B388FF', rgb: '179,136,255' },
+  ],
+  idleSeconds: 5,
+  maxTrailNodes: 6,
+  trailAlphaNear: 0.22,
+  trailAlphaFar: 0.06,
+} as const;
+
+/** Tier 1..5 for a combo count, or 0 when the combo is inactive. */
+export function comboTier(combo: number): number {
+  if (!(combo > 0)) return 0;
+  let tier = 1;
+  for (let i = 0; i < COMBO.tiers.length; i++) {
+    if (combo >= COMBO.tiers[i].min) tier = i + 1;
+  }
+  return tier;
+}
+
+/** Feel and reward layer: presentation-only timings, radii, counts and colours. */
+export const FEEL = {
+  maxScreenGlow: 0.18,
+  maxScreenGlowsPerSecond: 3,
+  star: {
+    r0: 10,
+    r1: 44,
+    ms: 220,
+    width: 5,
+    rgb: '255,211,77',
+    rmMs: 220,
+  },
+  starSparks: 8,
+  starPopStartAbove: 36,
+  starPopRise: 44,
+  starPopMs: 650,
+  starPopCap: 6,
+  nearMiss: {
+    r0: 12,
+    r1: 36,
+    ms: 180,
+    width: 4,
+    rgb: '53,242,255',
+    rmMs: 180,
+  },
+  nearMissSparks: 4,
+  shieldHit: {
+    r0: 28,
+    r1: 84,
+    ms: 320,
+    width: 6,
+    rgb: '88,166,255',
+    rmMs: 240,
+  },
+  shieldShards: 10,
+  shieldGlow: { peak: 0.18, upMs: 150, downMs: 200, rgb: '88,166,255' },
+  shieldFreezeMs: 40,
+  shieldShake: 4,
+  shieldShakeMs: 140,
+  powerRing: { r0: 12, r1: 56, ms: 240, width: 5, rmMs: 240 },
+  powerSparks: 8,
+  powerFreezeMs: 30,
+  bomb: {
+    r0: 24,
+    r1: 220,
+    ms: 420,
+    width: 7,
+    rgb: '255,90,54',
+    rmMs: 260,
+  },
+  bombSparks: 24,
+  bombGlow: { peak: 0.18, upMs: 150, downMs: 200, rgb: '255,159,67' },
+  bombFreezeMs: 60,
+  bombShake: 6,
+  bombShakeMs: 160,
+  clear: {
+    ms: 1250,
+    ms3: 1500,
+    dimMs: 250,
+    ringR0: 36,
+    ringR1: 160,
+    ringMs: 900,
+    rmRingMs: 220,
+    confettiDesktop: 32,
+    confettiMobile: 16,
+    confetti3Desktop: 40,
+    confetti3Mobile: 20,
+  },
+  gameover: {
+    ms: 1100,
+    freezeMs: 50,
+    shake: 4,
+    shakeMs: 140,
+    ringR0: 24,
+    ringR1: 140,
+    ringMs: 420,
+    rmRingMs: 220,
+    shards: 16,
+    dimMs: 250,
+    panelMs: 300,
+    rollMs: 950,
+  },
+} as const;
+
+/** Legacy juice tuning kept for the existing effects. */
 export const JUICE = {
   milestoneEvery: 500,
   milestoneParticles: 12,
@@ -196,7 +305,7 @@ export const JUICE = {
   edgeGlowMax: 0.45,
   scorePopScale: 1.18,
   scorePopMs: 180,
-  /** Seconds without a near miss before the combo resets. */
+  /** Seconds without a near miss before the legacy near-miss counter resets. */
   comboWindow: 4,
   /** Level-up ring flash on the orb. */
   levelFlash: 0.35,

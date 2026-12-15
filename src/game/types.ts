@@ -101,6 +101,39 @@ export interface Floater {
   rgb: string;
 }
 
+/** Star score pop: starts above the star, rises, and fades. */
+export interface StarPop {
+  x: number;
+  y: number;
+  startAbove: number;
+  rise: number;
+  vy: number;
+  text: string;
+  rgb: string;
+  size: number;
+  life: number;
+  maxLife: number;
+}
+
+/** One-shot glow (local blue shield glow or whole-screen bomb glow). Opacity never exceeds 0.18. */
+export interface JuiceGlow {
+  kind: 'local' | 'screen';
+  x: number;
+  y: number;
+  rgb: string;
+  peak: number;
+  up: number;
+  down: number;
+  age: number;
+}
+
+/** One orb trail node. The newest is brightest (0.22), the oldest faintest (0.06). */
+export interface ComboTrailNode {
+  x: number;
+  y: number;
+  alpha: number;
+}
+
 /** The slice of player state the renderer needs. */
 export interface PlayerView {
   x: number;

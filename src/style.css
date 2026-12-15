@@ -6536,3 +6536,391 @@ svg {
 #app[data-reduce-motion='true'] .power-pill.is-warn {
   animation: none !important;
 }
+
+/* ==========================================================================
+   FEEL AND REWARD LAYER (juice pass) — presentation only
+   ========================================================================== */
+
+/* Celebration layer above overlay screens, below nothing interactive. */
+.fx-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 36;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.fx-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(var(--r1) * 2);
+  height: calc(var(--r1) * 2);
+  border: 3px solid var(--c);
+  border-radius: 50%;
+  opacity: 0;
+  transform: translate(-50%, -50%) scale(var(--s0));
+  animation: fx-ring-grow var(--ms) cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes fx-ring-grow {
+  0% {
+    transform: translate(-50%, -50%) scale(var(--s0));
+    opacity: 0.95;
+  }
+  12% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+.fx-ring.is-static {
+  animation: fx-ring-static 220ms ease-out forwards;
+}
+
+@keyframes fx-ring-static {
+  0% {
+    opacity: 0.9;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(1);
+  }
+}
+
+.fx-bit {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: var(--w);
+  height: var(--h);
+  border-radius: 0;
+  background: var(--c);
+  opacity: 0;
+  box-shadow: 0 0 8px var(--c);
+  animation: fx-bit-fly var(--t) cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+}
+
+@keyframes fx-bit-fly {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.5) rotate(0deg);
+  }
+  10% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(1) rotate(var(--rot));
+  }
+}
+
+.fx-shard {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 14px;
+  border-radius: 0;
+  background: var(--c);
+  opacity: 0;
+  animation: fx-bit-fly var(--t) cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+}
+
+/* 250 ms sequence dim behind the card. */
+.seq-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: rgba(1, 2, 10, 0.55);
+  opacity: 0;
+  transition: opacity 250ms ease;
+}
+
+.screen.is-seq .seq-dim {
+  opacity: 1;
+}
+
+.screen.is-seq > .card {
+  position: relative;
+  z-index: 1;
+}
+
+/* Game-over panel fade and score roll (score roll lives in showGameOver). */
+.card--over.is-seq,
+.screen.show .card--over.is-seq {
+  animation: over-panel-fade 300ms ease both;
+}
+
+@keyframes over-panel-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Clear sequence: stars pop in order for 3-star clears; normal clears keep them lit. */
+.card--clear.is-seq .clear-star.is-on {
+  animation: clear-star-pop 360ms cubic-bezier(0.2, 0.9, 0.3, 1.4) both;
+}
+
+.card--clear.is-seq .clear-star.is-on:nth-child(2) {
+  animation-delay: 140ms;
+}
+
+.card--clear.is-seq .clear-star.is-on:nth-child(3) {
+  animation-delay: 280ms;
+}
+
+@keyframes clear-star-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.card--clear.is-seq .eyebrow {
+  animation: clear-banner-fade 320ms ease both;
+}
+
+@keyframes clear-banner-fade {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* NEW BEST! chip beside the HUD score during play. */
+.hud__score {
+  position: relative;
+}
+
+.hud-newbest {
+  position: absolute;
+  left: 100%;
+  top: 12px;
+  margin-left: 8px;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 211, 102, 0.65);
+  background: rgba(42, 26, 0, 0.85);
+  color: #ffd166;
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+}
+
+.hud-newbest.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s ease;
+}
+
+/* Power-up pickup icon cue (ring and sparks live on the canvas). */
+.power-pop {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  transform: translate(-50%, -50%);
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  background: rgba(6, 10, 24, 0.72);
+  color: #35f2ff;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.18s ease, visibility 0s linear 0.18s;
+}
+
+.power-pop.is-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.18s ease;
+}
+
+.power-pop[data-kind='slow'] {
+  color: #8be9ff;
+}
+
+.power-pop[data-kind='ghost'] {
+  color: #b388ff;
+}
+
+.power-pop[data-kind='magnet'] {
+  color: #ff9f43;
+}
+
+.power-pop[data-kind='double'] {
+  color: #a8ff60;
+}
+
+.power-pop[data-kind='bomb'] {
+  color: #ff5a36;
+}
+
+.power-pop__icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Combo chip in the centred wrapping pills row: 160 px wide, five tiers, five pips. */
+.hud__pills > .combo-chip {
+  position: static;
+  left: auto;
+  top: auto;
+  transform: none;
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 auto;
+  width: 160px;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 8px;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(53, 242, 255, 0.55);
+  background: rgba(6, 18, 28, 0.78);
+  opacity: 1;
+  color: #35f2ff;
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.hud__pills > .combo-chip.is-on {
+  display: inline-flex;
+  transform: none;
+  animation: pill-in 0.18s ease both;
+}
+
+.combo-chip__label {
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  white-space: nowrap;
+}
+
+.combo-chip__pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.combo-chip__pips i {
+  width: 5px;
+  height: 5px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.combo-chip__pips i.is-on {
+  background: currentColor;
+  box-shadow: 0 0 5px currentColor;
+}
+
+.combo-chip[data-tier='1'] {
+  color: #35f2ff;
+  border-color: rgba(53, 242, 255, 0.55);
+  background: rgba(6, 18, 28, 0.78);
+}
+
+.combo-chip[data-tier='2'] {
+  color: #ffd34d;
+  border-color: rgba(255, 211, 77, 0.58);
+  background: rgba(34, 26, 6, 0.78);
+}
+
+.combo-chip[data-tier='3'] {
+  color: #ff9f43;
+  border-color: rgba(255, 159, 67, 0.58);
+  background: rgba(38, 20, 4, 0.78);
+}
+
+.combo-chip[data-tier='4'] {
+  color: #ff3ea5;
+  border-color: rgba(255, 62, 165, 0.6);
+  background: rgba(38, 8, 26, 0.78);
+}
+
+.combo-chip[data-tier='5'] {
+  color: #b388ff;
+  border-color: rgba(179, 136, 255, 0.62);
+  background: rgba(24, 12, 44, 0.8);
+}
+
+/* Reduce Motion for the new layer: static ring fade only, no confetti/star pop/banner growth. */
+#app[data-reduce-motion='true'] .fx-ring,
+#app[data-reduce-motion='true'] .fx-bit,
+#app[data-reduce-motion='true'] .fx-shard {
+  animation: none !important;
+}
+
+#app[data-reduce-motion='true'] .fx-ring {
+  opacity: 0;
+}
+
+#app[data-reduce-motion='true'] .card--clear.is-seq .clear-star.is-on,
+#app[data-reduce-motion='true'] .card--clear.is-seq .eyebrow {
+  animation: none !important;
+}
+
+#app[data-reduce-motion='true'] .hud__pills > .combo-chip.is-on {
+  animation: none !important;
+}
+
+@media (max-width: 480px) {
+  .hud-newbest {
+    left: 0;
+    top: calc(100% + 2px);
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-ring,
+  .fx-bit,
+  .fx-shard,
+  .card--clear.is-seq .clear-star.is-on,
+  .card--clear.is-seq .eyebrow,
+  .hud__pills > .combo-chip.is-on {
+    animation: none !important;
+  }
+}

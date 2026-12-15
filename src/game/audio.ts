@@ -22,7 +22,17 @@ export type SoundName =
   | 'win'
   | 'fail'
   | 'unlock'
-  | 'gauntlet';
+  | 'gauntlet'
+  | 'star'
+  | 'near-miss'
+  | 'shield-hit'
+  | 'power-slow'
+  | 'power-ghost'
+  | 'power-magnet'
+  | 'power-double'
+  | 'power-bomb'
+  | 'clear'
+  | 'clear3';
 
 interface ToneOptions {
   f: number;
@@ -44,14 +54,43 @@ interface NoiseOptions {
 }
 
 const MASTER_VOLUME = 0.5;
+/** Safety caps: master limiter ceiling, one-shot rate and same-cue retrigger guard. */
+const LIMITER_THRESHOLD_DB = -3;
+const MAX_ONESHOTS_PER_SECOND = 10;
+const MIN_RETRIGGER_MS = 45;
+
+export interface AudioDebugStats {
+  limiterThresholdDb: number;
+  limiterRatio: number;
+  limiterKnee: number;
+  masterVolume: number;
+  maxOneshotsPerSecond: number;
+  minRetriggerMs: number;
+  played: number;
+  blockedRetrigger: number;
+  blockedRate: number;
+  cancelledSequences: number;
+  lastCue: string;
+  recent: string[];
+}
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  private limiter: DynamicsCompressorNode | null = null;
   private enabled = true;
   /** Player volume 0..1, applied on top of the master volume. */
   private volume = 1;
   private broken = false;
+  private activeSources = new Set<AudioScheduledSourceNode>();
+  private recentCues: { name: string; at: number }[] = [];
+  private stats = {
+    played: 0,
+    blockedRetrigger: 0,
+    blockedRate: 0,
+    cancelledSequences: 0,
+    lastCue: '',
+  };
 
   private targetGain(): number {
     return this.enabled ? MASTER_VOLUME * this.volume : 0;
@@ -98,7 +137,15 @@ export class AudioEngine {
         this.ctx = new Ctor();
         this.master = this.ctx.createGain();
         this.master.gain.value = this.targetGain();
-        this.master.connect(this.ctx.destination);
+        // Limiter ceiling at -3 dBFS so overlaps and arpeggios never clip above the cap.
+        this.limiter = this.ctx.createDynamicsCompressor();
+        this.limiter.threshold.value = LIMITER_THRESHOLD_DB;
+        this.limiter.knee.value = 0;
+        this.limiter.ratio.value = 20;
+        this.limiter.attack.value = 0.001;
+        this.limiter.release.value = 0.1;
+        this.master.connect(this.limiter);
+        this.limiter.connect(this.ctx.destination);
       }
       if (this.ctx.state === 'suspended') {
         void this.ctx.resume().catch(() => undefined);
@@ -110,8 +157,60 @@ export class AudioEngine {
     }
   }
 
+  /** Admit or drop a one-shot: max 10 per second, same cue not within 45 ms. */
+  private admit(name: string): boolean {
+    const now = performance.now();
+    this.recentCues = this.recentCues.filter((r) => now - r.at < 1000);
+    const same = this.recentCues.find((r) => r.name === name);
+    if (same && now - same.at < MIN_RETRIGGER_MS) {
+      this.stats.blockedRetrigger++;
+      return false;
+    }
+    if (this.recentCues.length >= MAX_ONESHOTS_PER_SECOND) {
+      this.stats.blockedRate++;
+      return false;
+    }
+    this.recentCues.push({ name, at: now });
+    this.stats.played++;
+    this.stats.lastCue = name;
+    return true;
+  }
+
+  debugStats(): AudioDebugStats {
+    return {
+      limiterThresholdDb: LIMITER_THRESHOLD_DB,
+      limiterRatio: 20,
+      limiterKnee: 0,
+      masterVolume: MASTER_VOLUME,
+      maxOneshotsPerSecond: MAX_ONESHOTS_PER_SECOND,
+      minRetriggerMs: MIN_RETRIGGER_MS,
+      ...this.stats,
+      recent: this.recentCues.map((r) => r.name),
+    };
+  }
+
+  /** Debug only: clear the rate-limit window and counters. */
+  debugResetStats(): void {
+    this.recentCues = [];
+    this.stats = { played: 0, blockedRetrigger: 0, blockedRate: 0, cancelledSequences: 0, lastCue: '' };
+  }
+
+  /** Stop scheduled and sounding voices (used when a celebration is interrupted). */
+  stopAll(): void {
+    this.stats.cancelledSequences++;
+    for (const src of this.activeSources) {
+      try {
+        src.stop();
+      } catch {
+        /* Already stopped. */
+      }
+    }
+    this.activeSources.clear();
+  }
+
   play(name: SoundName): void {
     if (!this.enabled) return;
+    if (!this.admit(name)) return;
     this.unlock();
     if (!this.ctx || !this.master) return;
     if (this.ctx.state === 'suspended') {
@@ -173,9 +272,10 @@ export class AudioEngine {
           this.tone({ f: 1320, type: 'sine', d: 0.2, v: 0.05, delay: 0.06 });
           break;
         case 'bomb':
-          this.noise({ d: 0.34, v: 0.24, f: 3200, f2: 120, q: 0.6 });
-          this.tone({ f: 180, f2: 50, type: 'square', d: 0.3, v: 0.09 });
-          this.tone({ f: 880, f2: 220, type: 'triangle', d: 0.26, v: 0.07 });
+          // Deep boom for the bomb smash.
+          this.noise({ d: 0.42, v: 0.24, f: 2800, f2: 90, q: 0.6 });
+          this.tone({ f: 150, f2: 42, type: 'square', d: 0.4, v: 0.09 });
+          this.tone({ f: 880, f2: 180, type: 'triangle', d: 0.3, v: 0.06 });
           break;
         case 'death':
           this.noise({ d: 0.6, v: 0.26, f: 2400, f2: 110, q: 0.6 });
@@ -208,6 +308,58 @@ export class AudioEngine {
           this.tone({ f: 196, f2: 392, type: 'square', d: 0.2, v: 0.06 });
           this.tone({ f: 392, f2: 784, type: 'triangle', d: 0.24, v: 0.08, delay: 0.1 });
           break;
+        case 'star':
+          // 880 + 1320 Hz bell.
+          this.tone({ f: 880, type: 'triangle', d: 0.16, v: 0.1 });
+          this.tone({ f: 1320, type: 'sine', d: 0.22, v: 0.07, delay: 0.03 });
+          break;
+        case 'near-miss':
+          // Soft 1600 + 2000 Hz tick.
+          this.tone({ f: 1600, type: 'sine', d: 0.07, v: 0.045 });
+          this.tone({ f: 2000, type: 'sine', d: 0.09, v: 0.03, delay: 0.02 });
+          break;
+        case 'shield-hit':
+          // Glass clang and thud.
+          this.tone({ f: 2200, f2: 1600, type: 'triangle', d: 0.11, v: 0.09 });
+          this.tone({ f: 3100, type: 'sine', d: 0.15, v: 0.04, delay: 0.01 });
+          this.noise({ d: 0.18, v: 0.12, f: 220, f2: 50, q: 0.7, delay: 0.03 });
+          this.tone({ f: 130, f2: 55, type: 'square', d: 0.18, v: 0.09, delay: 0.03 });
+          break;
+        case 'power-slow':
+          this.tone({ f: 660, f2: 330, type: 'triangle', d: 0.2, v: 0.09 });
+          this.tone({ f: 440, f2: 220, type: 'sine', d: 0.2, v: 0.05, delay: 0.02 });
+          break;
+        case 'power-ghost':
+          this.tone({ f: 520, f2: 780, type: 'sine', d: 0.18, v: 0.08 });
+          this.tone({ f: 780, f2: 1040, type: 'triangle', d: 0.16, v: 0.04, delay: 0.04 });
+          break;
+        case 'power-magnet':
+          this.tone({ f: 330, f2: 660, type: 'triangle', d: 0.18, v: 0.09 });
+          this.tone({ f: 660, f2: 990, type: 'square', d: 0.16, v: 0.03, delay: 0.02 });
+          break;
+        case 'power-double':
+          this.tone({ f: 660, type: 'triangle', d: 0.1, v: 0.09 });
+          this.tone({ f: 1320, type: 'triangle', d: 0.12, v: 0.08, delay: 0.08 });
+          break;
+        case 'power-bomb':
+          this.tone({ f: 440, f2: 880, type: 'square', d: 0.16, v: 0.055 });
+          this.tone({ f: 220, f2: 110, type: 'triangle', d: 0.2, v: 0.075, delay: 0.01 });
+          break;
+        case 'clear':
+          // Rising arpeggio for a normal clear.
+          [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => {
+            this.tone({ f, type: 'triangle', d: 0.26, v: 0.08, delay: i * 0.13 });
+          });
+          break;
+        case 'clear3':
+          // Three star pings, then a final chord.
+          [1318.5, 1568, 2093].forEach((f, i) => {
+            this.tone({ f, type: 'sine', d: 0.2, v: 0.075, delay: i * 0.22 });
+          });
+          [523.25, 659.25, 783.99, 1046.5].forEach((f) => {
+            this.tone({ f, type: 'triangle', d: 0.5, v: 0.055, delay: 0.85 });
+          });
+          break;
       }
     } catch {
       /* Never let audio break the game. */
@@ -217,6 +369,7 @@ export class AudioEngine {
   /** Rising pitch for a near-miss combo. Step 1 is the base note. */
   combo(step: number): void {
     if (!this.enabled) return;
+    if (!this.admit('combo')) return;
     this.unlock();
     if (!this.ctx || !this.master) return;
     const safe = Math.max(1, Math.min(12, Math.floor(step)));
@@ -242,6 +395,8 @@ export class AudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + opts.d);
     osc.connect(gain);
     gain.connect(master);
+    this.activeSources.add(osc);
+    osc.addEventListener('ended', () => this.activeSources.delete(osc));
     osc.start(t0);
     osc.stop(t0 + opts.d + 0.04);
   }
@@ -271,6 +426,8 @@ export class AudioEngine {
     src.connect(filter);
     filter.connect(gain);
     gain.connect(master);
+    this.activeSources.add(src);
+    src.addEventListener('ended', () => this.activeSources.delete(src));
     src.start(t0);
     src.stop(t0 + opts.d + 0.03);
   }

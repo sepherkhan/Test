@@ -10,9 +10,9 @@ import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
 import { getAchievement, type AchievementId } from './achievements';
-import { AudioEngine } from './audio';
+import { AudioEngine, type AudioDebugStats } from './audio';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
-import { GameEngine } from './engine';
+import { GameEngine, type EngineJuiceSnapshot } from './engine';
 import { InputController } from './input';
 import {
   createLeaderboard,
@@ -174,6 +174,9 @@ export interface DebugState {
   ghostPasses: number;
   shieldUsedThisRun: boolean;
   settingsReturn: GameScreen;
+  juice: EngineJuiceSnapshot;
+  juiceUi: Record<string, unknown>;
+  audio: AudioDebugStats;
 }
 
 export class Game {
@@ -905,6 +908,7 @@ export class Game {
     this.engine.update(dt, control);
     // A campaign win switches to the clear card inside the event handler.
     if (this.screen !== 'playing') return;
+    this.ui.setCombo(this.engine.combo);
     if (control.axis !== 0) this.input.setTargetX(this.engine.player.x);
     this.updatePadFade();
 
@@ -924,6 +928,8 @@ export class Game {
       }
       this.ui.setHudBest(Math.floor(this.engine.score));
     }
+
+    this.ui.setHudNewBest(this.bestPassed && this.engine.mode !== 'dying' && this.engine.score > 0);
 
     if (this.engine.mode === 'dying') {
       this.deathTimer -= dt;
@@ -975,8 +981,12 @@ export class Game {
   private startRun(): void {
     this.setFieldMode(false);
     this.activeLevel = null;
+    this.ui.cancelSequences();
+    this.ui.setHudNewBest(false);
+    this.ui.setCombo(0);
     this.ui.setCampaignHud(false);
     this.ui.hideBanner();
+    this.audio.stopAll();
     this.audio.play('start');
     this.ui.clearGameOver();
     this.screen = 'playing';
@@ -1043,6 +1053,7 @@ export class Game {
     if (this.screen === 'playing' || this.screen === 'paused') return;
     this.setFieldMode(false);
     this.activeLevel = null;
+    this.audio.stopAll();
     this.audio.play('click');
     this.screen = 'levels';
     this.ui.setCampaignHud(false);
@@ -1114,6 +1125,10 @@ export class Game {
     this.pendingLevel = def.id;
     this.activeLevel = def;
     this.setFieldMode(true);
+    this.ui.cancelSequences();
+    this.ui.setHudNewBest(false);
+    this.ui.setCombo(0);
+    this.audio.stopAll();
     this.audio.play('start');
     this.ui.clearGameOver();
     this.screen = 'playing';
@@ -1170,6 +1185,7 @@ export class Game {
   private nextFromClear(): void {
     const id = this.activeLevel?.id ?? this.pendingLevel;
     if (id >= MAX_LEVEL) return;
+    this.audio.stopAll();
     this.audio.play('click');
     this.openIntro(id + 1);
   }
@@ -1178,6 +1194,7 @@ export class Game {
   private finishCampaignClear(): void {
     const def = this.activeLevel;
     if (!def || this.screen !== 'playing') return;
+    this.engine.cancelFreeze();
     const score = Math.max(0, Math.floor(this.engine.score));
     const stars = starsForScore(def.id, score);
     const outcome = this.campaignStore.recordClear(def.id, score, stars, this.todayKey());
@@ -1204,8 +1221,9 @@ export class Game {
     this.ui.setBest(this.best);
     this.refreshCampaignUI();
     this.evaluateClearAchievements(def, outcome);
-    this.audio.play(outcome.rewardNew ? 'unlock' : 'win');
-    if (outcome.stars >= 3 || outcome.newBest) this.ui.confetti();
+    this.audio.stopAll();
+    this.audio.play(outcome.stars >= 3 ? 'clear3' : 'clear');
+    this.ui.playClearSequence(outcome.stars);
     if (typeof this.onLevelClear === 'function') {
       try {
         this.onLevelClear(def.id, outcome.stars);
@@ -1217,6 +1235,7 @@ export class Game {
 
   /** Campaign fail: save the level best (no clear, no stars), pay the daily bonus if due, then show the fail card. Never touches Infinite best/board. */
   private finishCampaignFail(def: LevelDef): void {
+    this.engine.cancelFreeze();
     const score = Math.max(0, Math.floor(this.engine.score));
     const outcome = this.campaignStore.recordFail(def.id, score, this.todayKey());
     if (outcome.dailyShards > 0) {
@@ -1235,6 +1254,7 @@ export class Game {
     this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards);
     this.ui.setState('fail');
     this.refreshCampaignUI();
+    this.audio.stopAll();
     this.audio.play('fail');
   }
 
@@ -1248,6 +1268,7 @@ export class Game {
 
   private pause(silent = false): void {
     if (this.screen !== 'playing' || this.engine.mode === 'dying') return;
+    this.engine.cancelFreeze();
     this.screen = 'paused';
     this.input.setEnabled(false);
     this.input.releaseAll();
@@ -1302,6 +1323,7 @@ export class Game {
     if (!this.runResult) this.commitRunAtDeath();
     const result = this.runResult;
     if (!result) return;
+    this.engine.cancelFreeze();
 
     this.screen = 'gameover';
     this.input.setEnabled(false);
@@ -1322,8 +1344,8 @@ export class Game {
     this.ui.setState('gameover');
     // A rank computed during the death animation is shown now; a later one updates the card.
     if (this.overRankText) this.ui.setOverRank(this.overRankText);
+    this.ui.playGameOverSequence(result.isRecord);
     if (result.isRecord) {
-      this.ui.confetti();
       this.audio.play('record');
     }
 
@@ -1351,6 +1373,11 @@ export class Game {
     this.boardSeq++;
     this.setFieldMode(false);
     this.activeLevel = null;
+    this.engine.cancelFreeze();
+    this.ui.cancelSequences();
+    this.ui.setHudNewBest(false);
+    this.ui.setCombo(0);
+    this.audio.stopAll();
     this.screen = 'menu';
     this.input.setEnabled(false);
     this.input.releaseAll();
@@ -1472,14 +1499,14 @@ export class Game {
           this.audio.play('shield');
           this.haptic(5);
         } else {
-          this.audio.play('bonus');
+          this.audio.play('star');
           this.ui.bumpScore();
           this.runStars++;
           if (this.runStars === 25) this.unlockAchievements(['star_hunter']);
         }
         break;
       case 'smash':
-        this.audio.play('smash');
+        this.audio.play('shield-hit');
         this.ui.bumpScore();
         this.haptic(6);
         break;
@@ -1500,17 +1527,24 @@ export class Game {
         break;
       case 'near-miss':
         this.ui.bumpScore();
-        this.ui.setCombo(event.combo);
-        this.audio.combo(event.combo);
+        this.audio.play('near-miss');
         break;
       case 'power':
-        this.audio.play('power');
+        this.audio.play(`power-${event.kind}` as 'power-slow' | 'power-ghost' | 'power-magnet' | 'power-double');
         this.ui.showPowerHint(event.kind);
+        this.ui.showPowerPickup(event.kind);
         break;
       case 'power-end':
         break;
       case 'bomb':
-        this.audio.play('bomb');
+        if (this.reducedMotion) {
+          // Reduce Motion bomb: one static ring and one smash sound, no icon pop.
+          this.audio.play('bomb');
+        } else {
+          this.audio.play('power-bomb');
+          this.audio.play('bomb');
+          this.ui.showPowerPickup('bomb');
+        }
         this.ui.bumpScore();
         this.ui.showPowerHint('bomb');
         if (event.cleared >= 5) this.unlockAchievements(['bombardier']);
@@ -1679,6 +1713,33 @@ export class Game {
   /** Debug only (?debug): drop a star at an offset from the orb. */
   debugStar(dx: number, dy: number): void {
     this.engine.debugStar(dx, dy);
+  }
+
+  /** Debug only: clear transient particles and FX logs. */
+  debugClearFx(): void {
+    this.engine.debugClearFx();
+  }
+
+  /** Debug only: set the combo presentation count. */
+  debugSetCombo(value: number): void {
+    this.engine.debugSetCombo(value);
+    this.ui.setCombo(this.engine.combo);
+  }
+
+  /** Debug only: play one sound cue through the normal limiter and rate gate. */
+  debugPlaySound(name: string): void {
+    this.audio.play(name as Parameters<AudioEngine['play']>[0]);
+  }
+
+  /** Debug only: reset the audio rate window and counters. */
+  debugResetAudio(): void {
+    this.audio.debugResetStats();
+  }
+
+  /** Debug only: cancel all running celebration timers and FX. */
+  debugCancelSequences(): void {
+    this.ui.cancelSequences();
+    this.audio.stopAll();
   }
 
   /** Debug only (?debug): drop a block right on the orb. */
@@ -1972,6 +2033,9 @@ export class Game {
       ghostPasses: e.ghostPasses,
       shieldUsedThisRun: this.shieldUsedThisRun,
       settingsReturn: this.settingsReturn,
+      juice: this.engine.juiceState,
+      juiceUi: this.ui.juiceState(),
+      audio: this.audio.debugStats(),
     };
   }
 }

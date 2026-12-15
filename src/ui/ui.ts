@@ -1,6 +1,6 @@
 /** DOM user interface: screens, HUD, animated numbers, countdown, glows and confetti. */
 
-import { JUICE, POWER, SHIELD, STORAGE_KEYS } from '../game/config';
+import { FEEL, JUICE, POWER, SHIELD, STORAGE_KEYS, comboTier } from '../game/config';
 import { clamp } from '../game/math';
 import { readString, writeString } from '../game/storage';
 import type { AchievementDef } from '../game/achievements';
@@ -51,6 +51,37 @@ export interface UIHandlers {
 }
 
 const CONFETTI_COLORS = ['#22d3ee', '#3b82f6', '#8b5cf6', '#f472b6', '#ffc53d', '#fff3c4', '#ff2d55'];
+const FX_COLORS = ['#FFD34D', '#35F2FF', '#FF3EA5', '#B388FF', '#FF9F43', '#FFF3C4'];
+const POWER_ICONS: Record<PowerKind, string> = {
+  slow: '<circle cx="12" cy="13" r="7.5"/><path d="M12 9.2V13l2.6 1.7M9.5 2.5h5M12 2.5V5"/>',
+  ghost: '<path d="M5 19v-8a7 7 0 0 1 14 0v8l-2.3-2-2.3 2-2.4-2-2.4 2-2.3-2Z"/><circle cx="9.3" cy="11" r="1"/><circle cx="14.7" cy="11" r="1"/>',
+  magnet: '<path d="M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4Z"/>',
+  double: '<path d="m6 18 5-9 2 3 3-5 2 11Z"/>',
+  bomb: '<circle cx="12" cy="14" r="6.5"/><path d="M15.5 6.5 19 3m-2 0h3v3"/>',
+};
+
+export interface SeqInfo {
+  kind: 'clear' | 'gameover';
+  durationMs: number;
+  dimMs: number;
+  ringR0: number;
+  ringR1: number;
+  staticRing: boolean;
+  startedAt: number;
+  stars?: number;
+  confetti?: number;
+  pings?: number;
+  chord?: boolean;
+  isRecord?: boolean;
+  shards?: number;
+  freezeMs?: number;
+  shake?: number;
+  scoreRoll?: boolean;
+  panelFade?: boolean;
+  active?: boolean;
+  cleaned?: boolean;
+  cancelled?: boolean;
+}
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -98,6 +129,10 @@ export class UI {
   private readonly speedBar: HTMLElement;
   private readonly comboChip: HTMLElement;
   private readonly powerHint: HTMLElement;
+  private readonly powerPop: HTMLElement;
+  private readonly hudNewBest: HTMLElement;
+  private readonly fxLayer: HTMLElement;
+  private readonly clearCard: HTMLElement;
   private readonly finalLevel: HTMLElement;
   private readonly overRank: HTMLElement;
   private readonly overNameForm: HTMLFormElement;
@@ -196,6 +231,15 @@ export class UI {
   private speedPct = -1;
   private comboTimer = 0;
   private powerHintTimer = 0;
+  private powerPopTimer = 0;
+  private comboValue = 0;
+  private comboTierValue = 0;
+  private newBestOn = false;
+  private seqTimer = 0;
+  private seqToken = 0;
+  private seqKind: 'clear' | 'gameover' | null = null;
+  private seqInfo: SeqInfo | null = null;
+  private lastSeq: SeqInfo | null = null;
   private reducedMotion: boolean;
 
   constructor(handlers: UIHandlers) {
@@ -228,6 +272,9 @@ export class UI {
     this.speedBar = byId('speed-bar');
     this.comboChip = byId('combo-chip');
     this.powerHint = byId('power-hint');
+    this.powerPop = byId('power-pop');
+    this.hudNewBest = byId('hud-newbest');
+    this.fxLayer = byId('fx-layer');
     this.finalLevel = byId('final-level');
     this.overRank = byId('over-rank');
     this.overNameForm = byId<HTMLFormElement>('over-name');
@@ -261,6 +308,7 @@ export class UI {
     this.screenLevels = byId('screen-levels');
     this.screenIntro = byId('screen-intro');
     this.screenClear = byId('screen-clear');
+    this.clearCard = this.screenClear.querySelector('.card') as HTMLElement;
     this.screenFail = byId('screen-fail');
     this.screenSettings = byId('screen-settings');
     this.screenAchievements = byId('screen-achievements');
@@ -408,6 +456,9 @@ export class UI {
     window.clearTimeout(this.bestPulseTimer);
     window.clearTimeout(this.comboTimer);
     window.clearTimeout(this.powerHintTimer);
+    window.clearTimeout(this.powerPopTimer);
+    window.clearTimeout(this.seqTimer);
+    this.fxLayer.replaceChildren();
     window.clearTimeout(this.bannerTimer);
     window.clearTimeout(this.levelsToastTimer);
     for (const timer of this.achToastTimers) window.clearTimeout(timer);
@@ -418,6 +469,10 @@ export class UI {
   setReducedMotion(value: boolean): void {
     this.reducedMotion = value;
     this.app.dataset.reduceMotion = String(value);
+    // Turning Reduce Motion on mid-celebration removes the moving pieces at once.
+    if (value) {
+      this.fxLayer.querySelectorAll('.fx-bit, .fx-shard').forEach((el) => el.remove());
+    }
   }
 
   /** Small top-of-playfield toast for a newly unlocked achievement. Fades only under Reduce Motion. */
@@ -468,6 +523,8 @@ export class UI {
 
   /** Show exactly one screen (or none, during gameplay). */
   setState(state: GameScreen): void {
+    // Leaving a celebration screen ends its sequence cleanly (no timers or FX left behind).
+    if (state !== 'clear' && state !== 'gameover') this.cancelSequences();
     this.app.dataset.state = state;
     this.screenMenu.classList.toggle('show', state === 'menu');
     this.screenPause.classList.toggle('show', state === 'paused');
@@ -486,6 +543,9 @@ export class UI {
       this.setEdgeGlow(0);
       this.setPadsDimmed(false);
       this.updateFever(0, 1);
+      this.setCombo(0);
+      this.setHudNewBest(false);
+      this.hidePowerPop();
     }
   }
 
@@ -643,13 +703,61 @@ export class UI {
     }
   }
 
-  /** Short combo counter for near misses in a row. Hides after 4 s. */
+  /** Combo chip: number, five pips and tier colour. No trail or scale pop with Reduce Motion. */
   setCombo(combo: number): void {
-    if (combo < 2) return;
-    this.comboChip.textContent = `COMBO x${combo}`;
+    const n = Number.isFinite(combo) ? Math.max(0, Math.floor(combo)) : 0;
+    if (n <= 0) {
+      if (this.comboValue !== 0 || this.comboChip.classList.contains('is-on')) {
+        this.comboValue = 0;
+        this.comboTierValue = 0;
+        this.comboChip.classList.remove('is-on');
+        this.comboChip.dataset.tier = '0';
+        this.syncComboDom(0, 0);
+      }
+      return;
+    }
+    if (!this.comboChip.querySelector('.combo-chip__label')) {
+      this.comboChip.innerHTML =
+        '<span class="combo-chip__label"></span><span class="combo-chip__pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
+    }
+    const tier = comboTier(n);
+    this.comboValue = n;
+    this.comboTierValue = tier;
     this.comboChip.classList.add('is-on');
-    window.clearTimeout(this.comboTimer);
-    this.comboTimer = window.setTimeout(() => this.comboChip.classList.remove('is-on'), 4000);
+    this.comboChip.dataset.tier = String(tier);
+    this.syncComboDom(n, tier);
+  }
+
+  private syncComboDom(n: number, tier: number): void {
+    const label = this.comboChip.querySelector('.combo-chip__label');
+    if (label) label.textContent = `COMBO x${n}`;
+    const pips = this.comboChip.querySelectorAll<HTMLElement>('.combo-chip__pips i');
+    pips.forEach((pip, i) => pip.classList.toggle('is-on', i < tier));
+  }
+
+  /** Gold NEW BEST! chip beside the score during play. Text cue stays with Reduce Motion. */
+  setHudNewBest(on: boolean): void {
+    if (on === this.newBestOn) return;
+    this.newBestOn = on;
+    this.hudNewBest.classList.toggle('is-on', on);
+  }
+
+  /** Power-up icon cue. Reduce Motion keeps the icon (no scale pop, just a fade). */
+  showPowerPickup(kind: PowerKind): void {
+    this.powerPop.dataset.kind = kind;
+    const svg = this.powerPop.querySelector('svg');
+    if (svg) svg.innerHTML = POWER_ICONS[kind];
+    this.powerPop.classList.remove('is-on');
+    void this.powerPop.offsetWidth;
+    this.powerPop.classList.add('is-on');
+    window.clearTimeout(this.powerPopTimer);
+    this.powerPopTimer = window.setTimeout(() => this.hidePowerPop(), 520);
+  }
+
+  hidePowerPop(): void {
+    window.clearTimeout(this.powerPopTimer);
+    this.powerPop.classList.remove('is-on');
+    this.powerPop.dataset.kind = '';
   }
 
   /** Say what a power does, once per kind. */
@@ -834,6 +942,7 @@ export class UI {
 
   /** Fill the 3-star clear card. */
   showClear(def: LevelDef, outcome: ClearOutcome, nextDef: LevelDef | null): void {
+    this.cancelSequences();
     this.clearLevel.textContent = `LEVEL ${def.id} · ${def.name}`;
     for (let i = 0; i < this.clearStars.length; i++) {
       this.clearStars[i].classList.toggle('is-on', i < outcome.stars);
@@ -863,6 +972,7 @@ export class UI {
 
   /** Fill the fail card: time, score, saved best, daily sparks, gold shortfall and one tip. */
   showFail(def: LevelDef, time: number, score: number, best: number, dailyShards = 0): void {
+    this.cancelSequences();
     const shown = Math.min(def.target, Math.max(0, Math.floor(time)));
     this.failLevel.textContent = `LEVEL ${def.id} · ${shown} s / ${def.target} s`;
     this.failScore.textContent = `SCORE ${formatScore(score)} · BEST ${formatScore(best)}`;
@@ -937,6 +1047,7 @@ export class UI {
   }
 
   showGameOver(result: RunResult): void {
+    this.cancelSequences();
     this.clearConfetti();
     cancelAnimationFrame(this.counterRaf);
     this.overCard.classList.toggle('is-record', result.isRecord);
@@ -1004,7 +1115,192 @@ export class UI {
     this.overRank.hidden = text.length === 0;
   }
 
-  /** Confetti burst of 40 coloured pieces for a new record (each piece under 400 ms). */
+  /** Cancel any running celebration cleanly: timers, classes and overlay nodes. */
+  cancelSequences(): void {
+    this.seqToken++;
+    if (this.seqTimer) {
+      window.clearTimeout(this.seqTimer);
+      this.seqTimer = 0;
+    }
+    if (this.seqKind !== null && this.seqInfo) {
+      this.lastSeq = { ...this.seqInfo, active: false, cleaned: true, cancelled: true };
+    }
+    this.seqKind = null;
+    this.seqInfo = null;
+    this.screenClear.classList.remove('is-seq');
+    this.screenOver.classList.remove('is-seq');
+    this.clearCard.classList.remove('is-seq');
+    this.overCard.classList.remove('is-seq');
+    this.fxLayer.replaceChildren();
+  }
+
+  private finishSequence(token: number): void {
+    if (token !== this.seqToken || !this.seqInfo) return;
+    this.lastSeq = { ...this.seqInfo, active: false, cleaned: true, cancelled: false };
+    this.seqKind = null;
+    this.seqInfo = null;
+    this.seqTimer = 0;
+    this.screenClear.classList.remove('is-seq');
+    this.screenOver.classList.remove('is-seq');
+    this.clearCard.classList.remove('is-seq');
+    this.overCard.classList.remove('is-seq');
+    this.fxLayer.replaceChildren();
+  }
+
+  private spawnFxRing(r0: number, r1: number, color: string, ms: number, isStatic: boolean): void {
+    const el = document.createElement('i');
+    el.className = 'fx-ring' + (isStatic ? ' is-static' : '');
+    el.dataset.r0 = String(r0);
+    el.dataset.r1 = String(r1);
+    el.dataset.color = color;
+    el.style.setProperty('--r1', `${r1}px`);
+    el.style.setProperty('--s0', (r0 / Math.max(1, r1)).toFixed(4));
+    el.style.setProperty('--c', color);
+    el.style.setProperty('--ms', `${isStatic ? Math.min(240, ms) : ms}ms`);
+    this.fxLayer.appendChild(el);
+  }
+
+  private spawnFxConfetti(count: number): void {
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < count; i++) {
+      const el = document.createElement('i');
+      el.className = 'fx-bit';
+      const c = FX_COLORS[i % FX_COLORS.length];
+      const w = 5 + Math.random() * 5;
+      const angle = (i / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.5;
+      const dist = 90 + Math.random() * 170;
+      el.style.setProperty('--w', `${w.toFixed(1)}px`);
+      el.style.setProperty('--h', `${(w * (0.6 + Math.random() * 0.8)).toFixed(1)}px`);
+      el.style.setProperty('--c', c);
+      el.style.setProperty('--dx', `${(Math.cos(angle) * dist).toFixed(1)}px`);
+      el.style.setProperty('--dy', `${(Math.sin(angle) * dist * 0.82).toFixed(1)}px`);
+      el.style.setProperty('--rot', `${Math.round((Math.random() * 2 - 1) * 480)}deg`);
+      el.style.setProperty('--t', `${(0.62 + Math.random() * 0.12).toFixed(2)}s`);
+      frag.appendChild(el);
+    }
+    this.fxLayer.appendChild(frag);
+  }
+
+  /** Clear sequence: 1250 ms (1500 ms for 3 stars), 250 ms dim, gold ring 36 -> 160, confetti. */
+  playClearSequence(stars: number): void {
+    this.cancelSequences();
+    const three = stars >= 3;
+    const durationMs = three ? FEEL.clear.ms3 : FEEL.clear.ms;
+    const small = Math.min(window.innerWidth, window.innerHeight) <= 480;
+    const confetti = three
+      ? small
+        ? FEEL.clear.confetti3Mobile
+        : FEEL.clear.confetti3Desktop
+      : small
+        ? FEEL.clear.confettiMobile
+        : FEEL.clear.confettiDesktop;
+    const token = ++this.seqToken;
+    this.seqKind = 'clear';
+    this.seqInfo = {
+      kind: 'clear',
+      durationMs,
+      dimMs: FEEL.clear.dimMs,
+      ringR0: FEEL.clear.ringR0,
+      ringR1: FEEL.clear.ringR1,
+      staticRing: this.reducedMotion,
+      stars,
+      confetti: this.reducedMotion ? 0 : confetti,
+      pings: three ? 3 : 0,
+      chord: three,
+      startedAt: performance.now(),
+      active: true,
+    };
+    this.screenClear.classList.add('is-seq');
+    this.clearCard.classList.add('is-seq');
+    this.spawnFxRing(
+      FEEL.clear.ringR0,
+      FEEL.clear.ringR1,
+      '#FFD34D',
+      this.reducedMotion ? FEEL.clear.rmRingMs : FEEL.clear.ringMs,
+      this.reducedMotion,
+    );
+    if (!this.reducedMotion) this.spawnFxConfetti(confetti);
+    this.seqTimer = window.setTimeout(() => this.finishSequence(token), durationMs);
+  }
+
+  /** Game-over sequence: 1100 ms, 250 ms dim, panel fade, score roll, NEW BEST! badge. */
+  playGameOverSequence(isRecord: boolean): void {
+    this.cancelSequences();
+    const token = ++this.seqToken;
+    this.seqKind = 'gameover';
+    this.seqInfo = {
+      kind: 'gameover',
+      durationMs: FEEL.gameover.ms,
+      dimMs: FEEL.gameover.dimMs,
+      ringR0: FEEL.gameover.ringR0,
+      ringR1: FEEL.gameover.ringR1,
+      staticRing: this.reducedMotion,
+      isRecord,
+      shards: FEEL.gameover.shards,
+      freezeMs: FEEL.gameover.freezeMs,
+      shake: FEEL.gameover.shake,
+      scoreRoll: !this.reducedMotion,
+      panelFade: true,
+      startedAt: performance.now(),
+      active: true,
+    };
+    this.screenOver.classList.add('is-seq');
+    this.overCard.classList.add('is-seq');
+    this.seqTimer = window.setTimeout(() => this.finishSequence(token), FEEL.gameover.ms);
+  }
+
+  /** Debug snapshot of the feel layer UI state (sequences, FX layer, chip, icon). */
+  juiceState(): Record<string, unknown> {
+    const chip = this.comboChip;
+    const label = chip.querySelector('.combo-chip__label');
+    const pips = Array.from(chip.querySelectorAll<HTMLElement>('.combo-chip__pips i'));
+    const rect = chip.getBoundingClientRect();
+    return {
+      seqKind: this.seqKind,
+      seqActive: this.seqKind !== null,
+      seq: this.seqInfo ? { ...this.seqInfo } : null,
+      lastSeq: this.lastSeq ? { ...this.lastSeq } : null,
+      clearSeqClass: this.screenClear.classList.contains('is-seq'),
+      clearCardSeqClass: this.clearCard.classList.contains('is-seq'),
+      overSeqClass: this.screenOver.classList.contains('is-seq'),
+      overCardSeqClass: this.overCard.classList.contains('is-seq'),
+      clearDimClass: this.screenClear.classList.contains('is-seq'),
+      overDimClass: this.screenOver.classList.contains('is-seq'),
+      fxChildren: this.fxLayer.children.length,
+      fxRings: Array.from(this.fxLayer.querySelectorAll<HTMLElement>('.fx-ring')).map((el) => ({
+        r0: Number(el.dataset.r0),
+        r1: Number(el.dataset.r1),
+        color: el.dataset.color,
+        isStatic: el.classList.contains('is-static'),
+      })),
+      fxBits: this.fxLayer.querySelectorAll('.fx-bit').length,
+      fxShards: this.fxLayer.querySelectorAll('.fx-shard').length,
+      combo: {
+        value: this.comboValue,
+        tier: this.comboTierValue,
+        on: chip.classList.contains('is-on'),
+        label: label ? label.textContent ?? '' : '',
+        pips: pips.length,
+        pipsLit: pips.filter((i) => i.classList.contains('is-on')).length,
+        width: Math.round(rect.width * 100) / 100,
+        height: Math.round(rect.height * 100) / 100,
+        parent: chip.parentElement ? chip.parentElement.className : '',
+        tierAttr: chip.dataset.tier ?? '',
+      },
+      hudNewBest: this.hudNewBest.classList.contains('is-on'),
+      powerPop: { on: this.powerPop.classList.contains('is-on'), kind: this.powerPop.dataset.kind ?? '', hasIcon: Boolean(this.powerPop.querySelector('svg path, svg circle')) },
+      recordBadgeVisible: this.getComputedStyleVisible('record-badge'),
+    };
+  }
+
+  private getComputedStyleVisible(id: string): boolean {
+    const el = document.getElementById(id);
+    if (!el) return false;
+    const cs = window.getComputedStyle(el);
+    return cs.display !== 'none' && cs.visibility !== 'hidden' && el.getBoundingClientRect().height > 0;
+  }
+
+  /** Confetti burst of 40 coloured pieces for a new record (legacy helper, unused by the new sequences). */
   confetti(): void {
     this.clearConfetti();
     if (this.reducedMotion) return;

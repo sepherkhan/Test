@@ -3,7 +3,7 @@
  * No DOM access and no rendering here — the engine only mutates its own state.
  */
 
-import { DIFFICULTY, JUICE, PICKUP, PLAYER, POWER, SCORING, SHIELD, TUNING, WORLD_HEIGHT } from './config';
+import { COMBO, DIFFICULTY, FEEL, JUICE, PICKUP, PLAYER, POWER, SCORING, SHIELD, TUNING, WORLD_HEIGHT, comboTier } from './config';
 import {
   CAMPAIGN_SCORING,
   FIELD_WIDTH,
@@ -27,9 +27,11 @@ import {
 } from './spawner';
 import { getSkin, type SkinDef } from './skins';
 import type {
+  ComboTrailNode,
   ControlState,
   Floater,
   GameEvent,
+  JuiceGlow,
   Obstacle,
   Pickup,
   PickupKind,
@@ -37,6 +39,7 @@ import type {
   PowerKind,
   PowerSlot,
   PowerToken,
+  StarPop,
 } from './types';
 
 export interface EngineOptions {
@@ -57,12 +60,40 @@ const MAX_FLOATERS = 24;
 const GOLD = ['255,197,61', '255,214,102', '255,243,196'];
 const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
 const POWER_COLORS: Record<PowerKind, string> = {
-  slow: '0,229,255',
-  ghost: '178,107,255',
-  magnet: '156,255,58',
-  double: '255,138,0',
-  bomb: '255,46,136',
+  slow: '139,233,255',
+  ghost: '184,136,255',
+  magnet: '255,159,67',
+  double: '168,255,96',
+  bomb: '255,90,54',
 };
+
+export interface EngineJuiceSnapshot {
+  freezeMs: number;
+  shake: number;
+  shakeMs: number;
+  shakePeak: number;
+  combo: number;
+  comboTier: number;
+  comboTierColor: string;
+  comboIdleMs: number;
+  trail: { x: number; y: number; alpha: number }[];
+  starPops: { x: number; y: number; startAbove: number; rise: number; life: number; maxLife: number; text: string }[];
+  glows: { kind: 'local' | 'screen'; x: number; y: number; rgb: string; peak: number; upMs: number; downMs: number; opacity: number }[];
+  rings: { x: number; y: number; r: number; grow: number; life: number; maxLife: number; width: number; rgb: string }[];
+  shards: number;
+  sparks: number;
+  particles: number;
+  density: number;
+  maxScreenGlow: number;
+  flash: number;
+  bombEvents: number;
+  lastRing: { kind: string; r0: number; r1: number; life: number; width: number; rgb: string; static: boolean } | null;
+  lastSparks: { kind: string; count: number; rgb: string } | null;
+  lastGlow: { kind: string; peak: number; upMs: number; downMs: number; rgb: string } | null;
+  lastShake: { amount: number; ms: number } | null;
+  lastIcon: { kind: string } | null;
+  lastFreeze: number | null;
+}
 
 /** Weighted pick for the next power token. */
 function pickPowerKind(): PowerKind {
@@ -92,14 +123,15 @@ function weightedCode(codes: readonly LevelCode[]): LevelCode {
   return codes[codes.length - 1];
 }
 
-const CONFETTI_COLORS = ['255,107,129', '255,197,61', '125,211,252', '192,132,252', '255,255,255', '244,114,182'];
-const NEAR_MISS_COLORS = ['255,255,255', '224,242,254', '191,219,254'];
 
 export class GameEngine {
   readonly particles = new ParticleSystem();
   readonly obstacles: Obstacle[] = [];
   readonly pickups: Pickup[] = [];
   readonly floaters: Floater[] = [];
+  readonly starPops: StarPop[] = [];
+  readonly glows: JuiceGlow[] = [];
+  readonly comboTrail: ComboTrailNode[] = [];
 
   world = { width: 750, height: WORLD_HEIGHT };
   player: PlayerView & { radius: number } = {
@@ -145,9 +177,25 @@ export class GameEngine {
   ghostPasses = 0;
   private ghostTouched = new Set<number>();
   private ghostMechTouched = new Set<number>();
-  /** Near misses in a row, and the time of the last one. */
+  /** Combo presentation count, reset on an unshielded hit or 5 s idle. */
   combo = 0;
   lastNearMissTime = -99;
+  private lastComboTime = -99;
+  private trailSamples: { x: number; y: number }[] = [];
+  /** Remaining simulation-only freeze in seconds (max 60 ms). */
+  freezeTime = 0;
+  private shakeLeft = 0;
+  private shakeTotal = 0;
+  private shakePeak = 0;
+  private fxClock = 0;
+  private glowTimes: number[] = [];
+  bombEvents = 0;
+  lastRing: EngineJuiceSnapshot['lastRing'] = null;
+  lastSparks: EngineJuiceSnapshot['lastSparks'] = null;
+  lastGlow: EngineJuiceSnapshot['lastGlow'] = null;
+  lastShake: EngineJuiceSnapshot['lastShake'] = null;
+  lastIcon: EngineJuiceSnapshot['lastIcon'] = null;
+  lastFreeze: number | null = null;
   /** Power tokens on the field (never more than one). */
   readonly powerTokens: PowerToken[] = [];
   private invulnerable = false;
@@ -208,6 +256,234 @@ export class GameEngine {
 
   setReducedMotion(value: boolean): void {
     this.reducedMotion = value;
+    if (value) {
+      this.freezeTime = 0;
+      this.glows.length = 0;
+      this.comboTrail.length = 0;
+      this.trailSamples.length = 0;
+    }
+  }
+
+  /** Pause the simulation for a short moment. Ignored with Reduce Motion. */
+  freeze(ms: number): void {
+    if (this.reducedMotion) return;
+    const seconds = Math.min(60, Math.max(0, ms)) / 1000;
+    if (seconds > this.freezeTime) {
+      this.freezeTime = seconds;
+      this.lastFreeze = ms;
+    }
+  }
+
+  /** Drop any remaining freeze (used on pause, reset and state changes). */
+  cancelFreeze(): void {
+    this.freezeTime = 0;
+  }
+
+  /** Timed screen shake. Ignored with Reduce Motion (and scaled by the shake setting in the renderer). */
+  shakeWith(amount: number, ms: number): void {
+    if (this.reducedMotion) return;
+    this.shakePeak = amount;
+    this.shake = amount;
+    this.shakeLeft = ms / 1000;
+    this.shakeTotal = this.shakeLeft;
+    this.lastShake = { amount, ms };
+  }
+
+  /** +1 combo for a star, near miss, pickup, shield block or bomb. */
+  private bumpCombo(): void {
+    this.combo++;
+    this.lastComboTime = this.time;
+  }
+
+  /** One-shot glow: ease in, then ease out, capped at 0.18 and never pulsing. */
+  private addGlow(kind: 'local' | 'screen', x: number, y: number, rgb: string, peakRaw: number, upMs: number, downMs: number): void {
+    if (this.reducedMotion) return;
+    this.glowTimes = this.glowTimes.filter((t) => this.fxClock - t <= 1);
+    if (kind === 'screen') {
+      if (this.glowTimes.length >= FEEL.maxScreenGlowsPerSecond) return;
+      this.glowTimes.push(this.fxClock);
+    }
+    const peak = Math.min(FEEL.maxScreenGlow, Math.max(0, peakRaw));
+    if (this.glows.length >= 8) this.glows.shift();
+    this.glows.push({ kind, x, y, rgb, peak, up: upMs / 1000, down: downMs / 1000, age: 0 });
+    this.lastGlow = { kind, peak, upMs, downMs, rgb };
+  }
+
+  private glowOpacity(g: JuiceGlow): number {
+    if (g.age <= 0) return 0;
+    if (g.age < g.up) {
+      const t = clamp(g.age / Math.max(0.001, g.up), 0, 1);
+      return g.peak * (t * t * (3 - 2 * t));
+    }
+    const t = clamp((g.age - g.up) / Math.max(0.001, g.down), 0, 1);
+    return g.peak * (1 - t * t * (3 - 2 * t));
+  }
+
+  private updateGlows(dt: number): void {
+    for (let i = this.glows.length - 1; i >= 0; i--) {
+      const g = this.glows[i];
+      g.age += dt;
+      if (g.age >= g.up + g.down) this.glows.splice(i, 1);
+    }
+  }
+
+  /** Add one rising star score number (capped at 6). */
+  private addStarPop(x: number, y: number, text: string): void {
+    const id = y - FEEL.starPopStartAbove;
+    const life = FEEL.starPopMs / 1000;
+    const rise = this.reducedMotion ? 0 : FEEL.starPopRise;
+    if (this.starPops.length >= FEEL.starPopCap) this.starPops.shift();
+    this.starPops.push({
+      x,
+      y: id,
+      startAbove: FEEL.starPopStartAbove,
+      rise,
+      vy: -rise / life,
+      text,
+      rgb: '255,211,77',
+      size: 34,
+      life,
+      maxLife: life,
+    });
+  }
+
+  private updateStarPops(dt: number): void {
+    for (let i = this.starPops.length - 1; i >= 0; i--) {
+      const s = this.starPops[i];
+      s.life -= dt;
+      s.y += s.vy * dt;
+      if (s.life <= 0) this.starPops.splice(i, 1);
+    }
+  }
+
+  /** Add a juice ring. With Reduce Motion the ring is a static outline that fades in place. */
+  private juiceRing(
+    kind: string,
+    x: number,
+    y: number,
+    r0: number,
+    r1: number,
+    ms: number,
+    width: number,
+    rgb: string,
+    rmMs = ms,
+  ): void {
+    const isStatic = this.reducedMotion;
+    const life = (isStatic ? rmMs : ms) / 1000;
+    if (isStatic) this.particles.ring(x, y, r1, 0, life, width, rgb);
+    else this.particles.ring(x, y, r0, (r1 - r0) / life, life, width, rgb);
+    this.lastRing = { kind, r0, r1, life, width, rgb, static: isStatic };
+  }
+
+  private logSparks(kind: string, count: number, rgb: string): void {
+    this.lastSparks = { kind, count, rgb };
+  }
+
+  /** Visual-only update: runs during freeze and while the orb is dying. */
+  private updateVisuals(dt: number): void {
+    this.fxClock += dt;
+    // Keep the QA particle budget trim in blackout and gauntlet phases.
+    const blackoutPhase = this.mechs.blackoutIntensity() > 0.02;
+    const gauntletPhase = Boolean(this.gauntletRun && this.gauntletRun.active && !this.gauntletRun.done);
+    this.particles.setDensity(blackoutPhase ? 0.55 : gauntletPhase ? 0.7 : 1);
+    this.particles.update(dt);
+    this.updateFloaters(dt);
+    this.updateStarPops(dt);
+    this.updateGlows(dt);
+    if (this.shakeTotal > 0) {
+      this.shakeLeft = Math.max(0, this.shakeLeft - dt);
+      if (this.shakeLeft <= 0) {
+        this.shake = 0;
+        this.shakeTotal = 0;
+      } else {
+        this.shake = this.shakePeak * (this.shakeLeft / this.shakeTotal);
+      }
+    } else {
+      this.shake *= Math.exp(-9 * dt);
+      if (this.shake < 0.05) this.shake = 0;
+    }
+    this.flash = Math.max(0, this.flash - dt * 4.2);
+    const p = this.player;
+    p.pulse *= Math.exp(-7 * dt);
+    if (p.pulse < 0.005) p.pulse = 0;
+
+    // Orb trail: 0-6 nodes, newest at 0.22 opacity down to 0.06. Never with Reduce Motion.
+    if (this.reducedMotion || this.combo <= 0) {
+      this.comboTrail.length = 0;
+      this.trailSamples.length = 0;
+    } else {
+      this.trailSamples.unshift({ x: p.x, y: p.y });
+      if (this.trailSamples.length > 24) this.trailSamples.length = 24;
+      const count = Math.min(COMBO.maxTrailNodes, this.combo);
+      this.comboTrail.length = 0;
+      for (let i = 0; i < count; i++) {
+        const alpha =
+          count <= 1
+            ? COMBO.trailAlphaNear
+            : COMBO.trailAlphaNear - (COMBO.trailAlphaNear - COMBO.trailAlphaFar) * (i / (count - 1));
+        const sample = this.trailSamples[Math.min(this.trailSamples.length - 1, (i + 1) * 2)] ?? { x: p.x, y: p.y };
+        this.comboTrail.push({ x: sample.x, y: sample.y, alpha });
+      }
+    }
+  }
+
+  /** Debug snapshot of the feel layer (deterministic values for checks). */
+  get juiceState(): EngineJuiceSnapshot {
+    const items = this.particles.items;
+    return {
+      freezeMs: Math.round(this.freezeTime * 1000),
+      shake: Math.round(this.shake * 100) / 100,
+      shakeMs: Math.round(this.shakeLeft * 1000),
+      shakePeak: this.shakePeak,
+      combo: this.combo,
+      comboTier: comboTier(this.combo),
+      comboTierColor: COMBO.tiers[Math.max(0, comboTier(this.combo) - 1)].color,
+      comboIdleMs: this.combo > 0 ? Math.max(0, Math.round((COMBO.idleSeconds - (this.time - Math.max(this.lastComboTime, this.lastNearMissTime))) * 1000)) : 0,
+      trail: this.comboTrail.map((n) => ({ x: n.x, y: n.y, alpha: Math.round(n.alpha * 1000) / 1000 })),
+      starPops: this.starPops.map((s) => ({ x: s.x, y: s.y, startAbove: s.startAbove, rise: s.rise, life: s.life, maxLife: s.maxLife, text: s.text })),
+      glows: this.glows.map((g) => ({ kind: g.kind, x: g.x, y: g.y, rgb: g.rgb, peak: g.peak, upMs: Math.round(g.up * 1000), downMs: Math.round(g.down * 1000), opacity: Math.round(this.glowOpacity(g) * 1000) / 1000 })),
+      rings: items.filter((q) => q.shape === 'ring').map((q) => ({ x: q.x, y: q.y, r: q.size, grow: q.grow, life: q.life, maxLife: q.maxLife, width: q.width, rgb: q.rgb })),
+      shards: items.filter((q) => q.shape === 'shard').length,
+      sparks: items.filter((q) => q.shape === 'spark' || q.shape === 'dot' || q.shape === 'sparkle').length,
+      particles: items.length,
+      density: this.particles.density,
+      maxScreenGlow: FEEL.maxScreenGlow,
+      flash: this.flash,
+      bombEvents: this.bombEvents,
+      lastRing: this.lastRing ? { ...this.lastRing } : null,
+      lastSparks: this.lastSparks ? { ...this.lastSparks } : null,
+      lastGlow: this.lastGlow ? { ...this.lastGlow } : null,
+      lastShake: this.lastShake ? { ...this.lastShake } : null,
+      lastIcon: this.lastIcon ? { ...this.lastIcon } : null,
+      lastFreeze: this.lastFreeze,
+    };
+  }
+
+  /** Debug only: clear transient particles and FX logs before one event check. */
+  debugClearFx(): void {
+    this.particles.clear();
+    this.floaters.length = 0;
+    this.starPops.length = 0;
+    this.glows.length = 0;
+    this.freezeTime = 0;
+    this.shake = 0;
+    this.shakeLeft = 0;
+    this.shakeTotal = 0;
+    this.flash = 0;
+    this.lastRing = null;
+    this.lastSparks = null;
+    this.lastGlow = null;
+    this.lastShake = null;
+    this.lastIcon = null;
+    this.lastFreeze = null;
+  }
+
+  /** Debug only: set the combo count for chip/trail checks. */
+  debugSetCombo(value: number): void {
+    this.combo = Math.max(0, Math.min(999, Math.floor(value)));
+    this.lastComboTime = this.time;
+    this.lastNearMissTime = this.time;
+    this.trailSamples.length = 0;
   }
 
   /** Change the orb look (colours of trail, death burst and spawn flourish). */
@@ -258,11 +534,27 @@ export class GameEngine {
     this.obstacles.length = 0;
     this.pickups.length = 0;
     this.floaters.length = 0;
+    this.starPops.length = 0;
+    this.glows.length = 0;
+    this.comboTrail.length = 0;
+    this.trailSamples.length = 0;
     this.particles.clear();
+    this.freezeTime = 0;
+    this.shakeLeft = 0;
+    this.shakeTotal = 0;
+    this.shakePeak = 0;
+    this.glowTimes = [];
+    this.lastRing = null;
+    this.lastSparks = null;
+    this.lastGlow = null;
+    this.lastShake = null;
+    this.lastIcon = null;
+    this.lastFreeze = null;
     this.spawner.reset();
 
     this.time = 0;
     this.score = 0;
+    this.bombEvents = 0;
     this.level = campaignLevel ? campaignLevel.id : 1;
     this.shieldTime = 0;
     this.mode = 'running';
@@ -288,6 +580,7 @@ export class GameEngine {
     this.protectLock = 0;
     this.combo = 0;
     this.lastNearMissTime = -99;
+    this.lastComboTime = -99;
     this.powerTokens.length = 0;
     this.powerTimer = campaignLevel ? CAMPAIGN_SCORING.tokenFirst : POWER.firstDelay;
     this.nextPowerId = 1;
@@ -351,18 +644,13 @@ export class GameEngine {
   }
 
   update(dt: number, control: ControlState): void {
-    // Trim particle emission during the two heaviest phases (blackout and gauntlet).
-    const blackoutPhase = this.mechs.blackoutIntensity() > 0.02;
-    const gauntletPhase = Boolean(this.gauntletRun && this.gauntletRun.active && !this.gauntletRun.done);
-    this.particles.setDensity(blackoutPhase ? 0.55 : gauntletPhase ? 0.7 : 1);
-    this.particles.update(dt);
-    this.updateFloaters(dt);
-    this.shake *= Math.exp(-9 * dt);
-    if (this.shake < 0.05) this.shake = 0;
-    this.flash = Math.max(0, this.flash - dt * 4.2);
+    this.updateVisuals(dt);
+    // Freeze pauses the simulation only; particles, glows, shake and UI keep animating.
+    if (this.freezeTime > 0) {
+      this.freezeTime = Math.max(0, this.freezeTime - dt);
+      return;
+    }
     const p = this.player;
-    p.pulse *= Math.exp(-7 * dt);
-    if (p.pulse < 0.005) p.pulse = 0;
 
     if (this.mode === 'dying') {
       // Let hazards drift on while the explosion plays out.
@@ -416,8 +704,9 @@ export class GameEngine {
       this.protectLock -= dt;
       if (this.protectLock < 0) this.protectLock = 0;
     }
-    // The combo resets after 4 s without a near miss.
-    if (this.combo > 0 && this.time - this.lastNearMissTime > JUICE.comboWindow) this.combo = 0;
+    // The combo resets after 5 s without a star, near miss, pickup, shield block or bomb.
+    const comboRef = Math.max(this.lastComboTime, this.lastNearMissTime);
+    if (this.combo > 0 && this.time - comboRef > COMBO.idleSeconds) this.combo = 0;
 
     // Infinite stage and multiplier (DEEP REDLINE adds +0.05 every 30 s after 240 s).
     if (!this.campaign) {
@@ -757,29 +1046,33 @@ export class GameEngine {
       if (gap < JUICE.nearMissGapMin || gap > JUICE.nearMissGapMax) continue;
 
       this.nearMisses++;
-      // Combo: near misses in a row, reset after 4 s without one.
-      if (this.time - this.lastNearMissTime <= JUICE.comboWindow) this.combo++;
-      else this.combo = 1;
+      this.bumpCombo();
       this.lastNearMissTime = this.time;
+      // Ring at the closest midpoint between the orb hitbox and the hazard edge.
+      let midX = clamp(p.x, left, right);
+      const pr = PLAYER.hitRadius;
+      if (p.x + pr < left) midX = (p.x + pr + left) / 2;
+      else if (p.x - pr > right) midX = (p.x - pr + right) / 2;
+      const midY = p.y;
+      const nm = FEEL.nearMiss;
+      this.juiceRing('near-miss', midX, midY, nm.r0, nm.r1, nm.ms, nm.width, nm.rgb, nm.rmMs);
       if (!this.reducedMotion) {
         this.particles.emit({
-          count: JUICE.nearMissSparks,
-          x: clamp(p.x, left, right),
-          y: p.y + 3,
-          speedMin: 30,
+          count: FEEL.nearMissSparks,
+          x: midX,
+          y: midY,
+          speedMin: 40,
           speedMax: 150,
           lifeMin: 0.14,
-          lifeMax: 0.28,
-          sizeMin: 1.6,
+          lifeMax: 0.24,
+          sizeMin: 1.8,
           sizeMax: 3.2,
-          colors: NEAR_MISS_COLORS,
+          colors: ['53,242,255', '165,243,252'],
           shape: 'spark',
-          angle: Math.PI / 2,
-          spread: 2.6,
           drag: 3.2,
-          gravity: 70,
           alpha: 0.95,
         });
+        this.logSparks('near-miss', FEEL.nearMissSparks, nm.rgb);
       }
       this.addScore(JUICE.nearMissBonus * this.scoreMultiplier());
       this.onEvent({ type: 'near-miss', combo: this.combo });
@@ -1766,6 +2059,7 @@ export class GameEngine {
         this.smashes++;
         if (!this.campaign) this.addScore(SCORING.smashPoints * this.scoreMultiplier());
         this.graceTime = PLAYER.smashGrace;
+        this.bumpCombo();
         this.smashFx(o);
         this.onEvent({ type: 'smash' });
       } else if (this.graceTime > 0 || this.mercyTime > 0) {
@@ -1794,6 +2088,7 @@ export class GameEngine {
         this.smashes++;
         if (!this.campaign) this.addScore(SCORING.smashPoints * this.scoreMultiplier());
         this.graceTime = PLAYER.smashGrace;
+        this.bumpCombo();
         this.smashFx({ x: mhit.x, y: mhit.y, w: mhit.w, h: mhit.h });
         this.onEvent({ type: 'smash' });
       } else if (this.graceTime > 0 || this.mercyTime > 0) {
@@ -1815,22 +2110,16 @@ export class GameEngine {
       if (q.kind === 'shield') {
         this.shieldTime = SHIELD.duration;
         if (this.campaign) this.addScore(CAMPAIGN_SCORING.shield * this.scoreMultiplier());
+        this.bumpCombo();
         this.addFloater(q.x, q.y - 14, 'SHIELD', 34, '255,214,102', 1.0, -46);
         this.pickupFx(q.x, q.y, true);
         this.onEvent({ type: 'pickup', kind: 'shield' });
       } else {
         const points = (this.campaign ? CAMPAIGN_SCORING.star : SCORING.bonusPoints) * this.scoreMultiplier();
         this.addScore(points);
-        this.addFloater(
-          q.x,
-          q.y - 14,
-          `+${Math.round(points)}`,
-          40,
-          this.feverTime > 0 ? '255,170,220' : '255,224,130',
-          1.05,
-          -54,
-        );
-        this.pickupFx(q.x, q.y, false);
+        this.bumpCombo();
+        this.addStarPop(q.x, q.y, `+${Math.round(points)}`);
+        this.starPickupFx(q.x, q.y);
         this.onEvent({ type: 'pickup', kind: 'bonus' });
       }
     }
@@ -1878,6 +2167,9 @@ export class GameEngine {
         : Math.min(POWER.bombMaxPoints, cleared * POWER.bombPoints);
       this.obstacles.length = 0;
       if (points > 0) this.addScore(points * this.scoreMultiplier());
+      this.bumpCombo();
+      // Pickup cue for the bomb token (non-RM ring/sparks + 30 ms freeze), then the smash.
+      if (!this.reducedMotion) this.powerPickupFx(p.x, p.y, 'bomb');
       this.bombFx(p.x, p.y);
       this.onEvent({ type: 'bomb', cleared, points });
       return;
@@ -1898,47 +2190,63 @@ export class GameEngine {
     }
     // A new token of the same slot replaces it and refreshes the timer.
     this.powers[kind] = duration;
-    this.powerFx(p.x, p.y, kind);
+    this.bumpCombo();
+    this.powerPickupFx(p.x, p.y, kind);
     this.onEvent({ type: 'power', kind, duration });
   }
 
-  private powerFx(x: number, y: number, kind: PowerKind): void {
-    if (this.reducedMotion) return;
+  /** Shared power-up pickup cue: ring 12 -> 56u, 8 sparks in the pickup colour, 30 ms freeze. */
+  private powerPickupFx(x: number, y: number, kind: PowerKind): void {
+    const pr = FEEL.powerRing;
     const rgb = POWER_COLORS[kind];
-    this.particles.ring(x, y, 18, 300, 0.34, 6, rgb);
+    this.lastIcon = { kind };
+    this.juiceRing('power', x, y, pr.r0, pr.r1, pr.ms, pr.width, rgb, pr.rmMs);
+    if (this.reducedMotion) return;
     this.particles.emit({
-      count: 14,
+      count: FEEL.powerSparks,
       x,
       y,
-      speedMin: 70,
-      speedMax: 260,
-      lifeMin: 0.2,
-      lifeMax: 0.34,
-      sizeMin: 2,
-      sizeMax: 4.5,
+      speedMin: 60,
+      speedMax: 240,
+      lifeMin: 0.18,
+      lifeMax: 0.32,
+      sizeMin: 1.8,
+      sizeMax: 4.2,
       colors: [rgb, '255,255,255'],
+      shape: 'spark',
       drag: 2.6,
+      alpha: 0.95,
     });
+    this.logSparks('power', FEEL.powerSparks, rgb);
+    this.freeze(FEEL.powerFreezeMs);
   }
 
   private bombFx(x: number, y: number): void {
+    this.bombEvents++;
+    const b = FEEL.bomb;
+    this.lastIcon = { kind: 'bomb' };
+    // Reduce Motion: one 260 ms static ring and the sound only.
+    this.juiceRing('bomb', x, y, b.r0, b.r1, b.ms, b.width, b.rgb, b.rmMs);
     if (this.reducedMotion) return;
-    this.shake = Math.max(this.shake, 8);
-    this.particles.ring(x, y, 20, 620, 0.36, 10, '255,46,136');
-    this.particles.ring(x, y, 10, 420, 0.3, 6, '255,255,255');
     this.particles.emit({
-      count: 30,
+      count: FEEL.bombSparks,
       x,
       y,
       speedMin: 120,
       speedMax: 520,
-      lifeMin: 0.22,
-      lifeMax: 0.38,
+      lifeMin: 0.26,
+      lifeMax: 0.42,
       sizeMin: 2,
-      sizeMax: 6,
-      colors: ['255,46,136', '255,255,255', '255,138,0'],
+      sizeMax: 5.5,
+      colors: ['255,90,54', '255,159,67', '255,211,77'],
+      shape: 'spark',
       drag: 2.4,
+      alpha: 0.95,
     });
+    this.logSparks('bomb', FEEL.bombSparks, '255,159,67');
+    this.addGlow('screen', 0, 0, FEEL.bombGlow.rgb, FEEL.bombGlow.peak, FEEL.bombGlow.upMs, FEEL.bombGlow.downMs);
+    this.freeze(FEEL.bombFreezeMs);
+    this.shakeWith(FEEL.bombShake, FEEL.bombShakeMs);
   }
 
   private spawnPickup(kind: PickupKind): void {
@@ -1976,7 +2284,7 @@ export class GameEngine {
     this.die({ x, y, w, h });
   }
 
-  private die(obstacle: { x: number; y: number; w: number; h: number }): void {
+  private die(_obstacle: { x: number; y: number; w: number; h: number }): void {
     const p = this.player;
     p.alive = false;
     this.mode = 'dying';
@@ -1987,160 +2295,105 @@ export class GameEngine {
     this.powers = { slow: 0, ghost: 0, magnet: 0, double: 0 };
     this.protectLock = 0;
     this.combo = 0;
-
-    if (this.reducedMotion) {
-      // No particles, no flash, no shake.
-      this.onEvent({ type: 'death' });
-      return;
+    this.comboTrail.length = 0;
+    this.trailSamples.length = 0;
+    const go = FEEL.gameover;
+    const pink = '255,62,165';
+    // Pink ring + 16 shards at the hit. Reduce Motion keeps a static ring only.
+    this.juiceRing('gameover', p.x, p.y, go.ringR0, go.ringR1, go.ringMs, 6, pink, go.rmRingMs);
+    if (!this.reducedMotion) {
+      this.particles.emit({
+        count: go.shards,
+        x: p.x,
+        y: p.y,
+        speedMin: 90,
+        speedMax: 460,
+        lifeMin: 0.3,
+        lifeMax: 0.7,
+        sizeMin: 3,
+        sizeMax: 8,
+        colors: [pink, '255,107,129', '255,211,77'],
+        shape: 'shard',
+        drag: 1.8,
+        gravity: 200,
+        rotSpeed: 12,
+        alpha: 0.95,
+      });
+      this.logSparks('gameover', go.shards, pink);
+      this.shakeWith(go.shake, go.shakeMs);
+      this.freeze(go.freezeMs);
     }
-
-    this.shake = 24;
-    this.flash = 0.9;
-    this.flashRgb = '255,45,85';
-
-    const trail = this.skin.trail;
-    this.particles.emit({
-      count: 48,
-      x: p.x,
-      y: p.y,
-      speedMin: 60,
-      speedMax: 580,
-      lifeMin: 0.35,
-      lifeMax: 1.05,
-      sizeMin: 2.5,
-      sizeMax: 8,
-      colors: [...trail, '255,255,255'],
-      drag: 2.4,
-      gravity: 150,
-    });
-    this.particles.emit({
-      count: 14,
-      x: p.x,
-      y: p.y,
-      speedMin: 120,
-      speedMax: 540,
-      lifeMin: 0.4,
-      lifeMax: 0.95,
-      sizeMin: 5,
-      sizeMax: 12,
-      colors: [...trail],
-      shape: 'shard',
-      drag: 1.6,
-      gravity: 280,
-      rotSpeed: 10,
-    });
-    this.particles.emit({
-      count: 16,
-      x: p.x,
-      y: p.y,
-      speedMin: 90,
-      speedMax: 440,
-      lifeMin: 0.3,
-      lifeMax: 0.8,
-      sizeMin: 2,
-      sizeMax: 6,
-      colors: ['255,45,85', '255,107,129', '255,143,163'],
-      drag: 2.2,
-      gravity: 190,
-    });
-    this.particles.ring(p.x, p.y, 16, 420, 0.55, 10, trail[0]);
-    this.particles.ring(p.x, p.y, 8, 260, 0.75, 6, '255,45,85');
-
-    // Impact sparks at the contact point.
-    const ix = clamp(p.x, obstacle.x - obstacle.w / 2, obstacle.x + obstacle.w / 2);
-    const iy = clamp(p.y, obstacle.y - obstacle.h / 2, obstacle.y + obstacle.h / 2);
-    this.particles.emit({
-      count: 20,
-      x: ix,
-      y: iy,
-      speedMin: 110,
-      speedMax: 480,
-      lifeMin: 0.25,
-      lifeMax: 0.62,
-      sizeMin: 2,
-      sizeMax: 5,
-      colors: ['255,107,129', '255,197,61', '255,255,255'],
-      shape: 'spark',
-      drag: 2.6,
-    });
-
     this.onEvent({ type: 'death' });
   }
 
+  /** Shield block: ring 28 -> 84u (320 ms), 10 blue shards, local blue glow, 40 ms freeze, 4u shake. */
   private smashFx(o: { x: number; y: number; w: number; h: number }): void {
-    this.addFloater(
-      o.x,
-      o.y - 10,
-      `+${Math.round(SCORING.smashPoints * this.scoreMultiplier())}`,
-      26,
-      '255,214,102',
-      0.72,
-      -34,
-    );
+    const p = this.player;
+    const x = clamp(p.x, o.x - o.w / 2, o.x + o.w / 2);
+    const y = clamp(p.y, o.y - o.h / 2, o.y + o.h / 2);
+    const sh = FEEL.shieldHit;
+    if (!this.reducedMotion) {
+      this.addFloater(
+        o.x,
+        o.y - 10,
+        `+${Math.round(SCORING.smashPoints * this.scoreMultiplier())}`,
+        26,
+        '255,214,102',
+        0.72,
+        -34,
+      );
+    }
+    this.juiceRing('shield-hit', x, y, sh.r0, sh.r1, sh.ms, sh.width, sh.rgb, sh.rmMs);
     if (this.reducedMotion) return;
-    this.shake = Math.max(this.shake, 9);
-    const count = clamp(Math.round((o.w + o.h) / 20), 12, 28);
     this.particles.emit({
-      count,
-      x: o.x,
-      y: o.y,
-      speedMin: 70,
-      speedMax: 430,
-      lifeMin: 0.24,
-      lifeMax: 0.38,
-      sizeMin: 2,
-      sizeMax: 6.5,
-      colors: ['255,45,85', '255,107,129', '255,197,61', '255,255,255'],
-      drag: 2.4,
-      gravity: 170,
-      offset: Math.min(o.w, o.h) * 0.32,
-    });
-    this.particles.emit({
-      count: 6,
-      x: o.x,
-      y: o.y,
-      speedMin: 130,
-      speedMax: 380,
-      lifeMin: 0.22,
-      lifeMax: 0.38,
-      sizeMin: 4,
-      sizeMax: 8,
-      colors: ['255,107,129', '255,197,61'],
+      count: FEEL.shieldShards,
+      x,
+      y,
+      speedMin: 120,
+      speedMax: 420,
+      lifeMin: 0.28,
+      lifeMax: 0.42,
+      sizeMin: 3,
+      sizeMax: 7,
+      colors: ['88,166,255', '165,243,252', '53,242,255'],
       shape: 'shard',
       drag: 1.8,
-      gravity: 230,
-      rotSpeed: 9,
-    });
-    // Confetti pop: about 24 coloured pieces, each under 400 ms.
-    this.particles.emit({
-      count: JUICE.smashConfettiCount,
-      x: o.x,
-      y: o.y,
-      speedMin: 90,
-      speedMax: 340,
-      lifeMin: JUICE.smashConfettiLifeMin,
-      lifeMax: JUICE.smashConfettiLifeMax,
-      sizeMin: 4.5,
-      sizeMax: 7.5,
-      colors: CONFETTI_COLORS,
-      shape: 'confetti',
-      angle: -Math.PI / 2,
-      spread: Math.PI,
-      drag: 2,
-      gravity: 210,
-      biasY: -40,
-      rotSpeed: 13,
+      gravity: 180,
+      rotSpeed: 10,
       alpha: 0.95,
     });
-    this.particles.ring(o.x, o.y, Math.max(o.w, o.h) * 0.32, 340, 0.36, 7, '255,197,61');
+    this.logSparks('shield-hit', FEEL.shieldShards, sh.rgb);
+    this.addGlow('local', p.x, p.y, FEEL.shieldGlow.rgb, FEEL.shieldGlow.peak, FEEL.shieldGlow.upMs, FEEL.shieldGlow.downMs);
+    this.freeze(FEEL.shieldFreezeMs);
+    this.shakeWith(FEEL.shieldShake, FEEL.shieldShakeMs);
+  }
+
+  /** Star collect: ring 10 -> 44u (220 ms), 8 gold sparks; Reduce Motion keeps the ring only. */
+  private starPickupFx(x: number, y: number): void {
+    const st = FEEL.star;
+    this.juiceRing('star', x, y, st.r0, st.r1, st.ms, st.width, st.rgb, st.rmMs);
+    if (this.reducedMotion) return;
+    this.particles.emit({
+      count: FEEL.starSparks,
+      x,
+      y,
+      speedMin: 60,
+      speedMax: 240,
+      lifeMin: 0.18,
+      lifeMax: 0.32,
+      sizeMin: 1.8,
+      sizeMax: 4,
+      colors: ['255,211,77', '255,227,150', '255,243,196'],
+      shape: 'spark',
+      drag: 2.6,
+      alpha: 0.95,
+    });
+    this.logSparks('star', FEEL.starSparks, st.rgb);
   }
 
   private pickupFx(x: number, y: number, shield: boolean): void {
     if (this.reducedMotion) return;
     this.shake = Math.max(this.shake, 4);
-    // A very soft gold tint, well under the 3-per-second flash limit.
-    this.flash = Math.max(this.flash, shield ? 0.12 : 0.08);
-    this.flashRgb = '255,197,61';
     this.particles.emit({
       count: shield ? 30 : 22,
       x,

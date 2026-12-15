@@ -34,6 +34,7 @@
             <span class="hud__label">SCORE</span>
             <span id="hud-score" class="hud__value">0</span>
             <span id="hud-best" class="hud__best">BEST 0</span>
+            <span id="hud-newbest" class="hud-newbest" aria-live="off">NEW BEST!</span>
           </div>
           <div class="hud__timer" aria-label="Survival time">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="8.2" /><path d="M12 9v4.4l2.8 1.7M9.6 2.8h4.8M12 2.8v2" /></svg>
@@ -84,7 +85,13 @@
             <span class="power-pill__label">DOUBLE</span>
             <span class="power-pill__bar"><i></i></span>
           </div>
-          <div id="combo-chip" class="combo-chip" aria-live="off">COMBO x2</div>
+          <div id="combo-chip" class="combo-chip" aria-live="off" data-tier="0">
+            <span class="combo-chip__label">COMBO x2</span>
+            <span class="combo-chip__pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+        </div>
+        <div id="power-pop" class="power-pop" aria-hidden="true" data-kind="">
+          <svg class="power-pop__icon" viewBox="0 0 24 24" aria-hidden="true"></svg>
         </div>
         <div id="campaign-hud" class="campaign-hud" hidden>
           <div class="campaign-hud__track" aria-hidden="true">
@@ -271,6 +278,7 @@
 
       <!-- Campaign clear card -->
       <section id="screen-clear" class="screen screen--overlay" aria-label="Level clear">
+        <div id="clear-dim" class="seq-dim" aria-hidden="true"></div>
         <div class="card card--clear">
           <button id="btn-clear-close" class="icon-btn panel-close card-close" type="button" aria-label="Back to levels">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
@@ -624,13 +632,14 @@
 
       <!-- Game over screen -->
       <section id="screen-over" class="screen screen--overlay" aria-label="Game over">
+        <div id="over-dim" class="seq-dim" aria-hidden="true"></div>
         <div id="over-card" class="card card--over">
           <button id="btn-over-close" class="icon-btn panel-close card-close" type="button" aria-label="Return to menu">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
           </button>
           <div id="record-badge" class="record-badge">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9L12 2.6Z" /></svg>
-            <span>NEW BEST</span>
+            <span>NEW BEST!</span>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9L12 2.6Z" /></svg>
           </div>
           <p id="record-over" class="record-over"></p>
@@ -702,6 +711,9 @@
         </div>
         <div id="confetti" class="confetti" aria-hidden="true"></div>
       </section>
+
+      <!-- Celebration layer: rings, confetti and shards above overlay screens (pointer-events none). -->
+      <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
 
       <div id="safe-probe" aria-hidden="true"></div>
     </div>
