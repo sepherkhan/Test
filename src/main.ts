@@ -1,4 +1,5 @@
 import './style.css';
+import './onboarding.css';
 import { Game } from './game/game';
 
 const game = new Game();

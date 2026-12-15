@@ -13,6 +13,7 @@ import { CollectionUI } from '../ui/collection';
 import { QuickApiError, QuickClient, QuickPoller, type QuickMatchJson, type QuickResponse } from '../net/quickClient';
 import { initialQuickState, quickReducer, type QuickState } from '../ui/quickState';
 import { QUICK } from '../../hosting/leaderboard-rules.js';
+import { OnboardingUI } from '../ui/onboarding';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
@@ -53,6 +54,7 @@ import {
   type SubmitOutcome,
 } from './leaderboard';
 import { clamp, smoothFactor } from './math';
+import { ONBOARDING_LEVEL, shouldShowOnboarding } from './onboarding';
 import { Renderer } from './renderer';
 import {
   createQuickRun,
@@ -105,6 +107,7 @@ const COUNTDOWN_LABELS = ['1', '2', '3'];
 
 export interface DebugState {
   screen: GameScreen;
+  onboarding: { phase: string; beat: number; active: boolean };
   mode: string;
   time: number;
   score: number;
@@ -292,6 +295,8 @@ export class Game {
   private readonly engine: GameEngine;
   private readonly renderer: Renderer;
   private readonly ui: UI;
+  private readonly onboardingUI: OnboardingUI;
+  private onboardingActive = false;
   private readonly shop: ShopUI;
   private readonly board = createLeaderboard();
   private readonly boardUI: BoardUI;
@@ -497,6 +502,12 @@ export class Game {
       onFailLevels: () => this.openLevels(),
     });
 
+    this.onboardingUI = new OnboardingUI({
+      onStart: () => this.startOnboardingTutorial(),
+      onComplete: () => this.finishOnboarding(),
+      onSkip: () => this.skipOnboarding(),
+    });
+
     this.shop = new ShopUI({
       onClose: () => this.closeShop(),
       onPreview: (skinId) => this.previewSkin(skinId),
@@ -592,6 +603,7 @@ export class Game {
     this.ui.setState('menu');
     this.attachEvents();
     this.handleDuelBootRoute();
+    this.maybeShowOnboarding();
   }
 
   // ------------------------------------------------------------------------
@@ -614,6 +626,7 @@ export class Game {
     this.achievementTimers.clear();
     this.observer?.disconnect();
     this.input.destroy();
+    this.onboardingUI.destroy();
     this.ui.destroy();
     this.shop.destroy();
     this.lootUI.close();
@@ -1396,6 +1409,11 @@ export class Game {
 
   private update(dt: number): void {
     if (this.screen !== 'playing') return;
+    if (this.onboardingActive) {
+      this.updateTutorialOrb(dt);
+      this.ui.setCountdown(null);
+      return;
+    }
 
     if (this.readyTimer > 0) {
       this.readyTimer -= dt;
@@ -1511,6 +1529,7 @@ export class Game {
   }
 
   private startRun(): void {
+    this.closeOnboardingView();
     if (this.isDuelScreen()) this.endDuelSession(true);
     this.setFieldMode(false);
     this.activeLevel = null;
@@ -1566,8 +1585,101 @@ export class Game {
   }
 
   // ------------------------------------------------------------------------
-  // Campaign transitions
+  // First-run onboarding
   // ------------------------------------------------------------------------
+
+  /** Fresh saves only: show the whole-screen welcome cover on the menu. */
+  private maybeShowOnboarding(): void {
+    if (this.onboardingUI.isOpen || this.screen !== 'menu') return;
+    if (window.location.hash.startsWith('#d/')) return;
+    if (!shouldShowOnboarding(this.save.current)) return;
+    this.onboardingUI.openCover();
+    this.app.dataset.onboarding = 'cover';
+    this.input.setEnabled(false);
+  }
+
+  /** Cover tapped: load level 1 behind the tutorial and show beat 1. */
+  private startOnboardingTutorial(): void {
+    if (this.onboardingUI.currentPhase !== 'cover') return;
+    this.startCampaignLevel(ONBOARDING_LEVEL, true);
+    this.onboardingActive = true;
+    this.onboardingUI.openTutorial(0);
+    this.app.dataset.onboarding = 'tutorial';
+    this.input.reset(this.engine.player.x);
+    this.input.setEnabled(true);
+  }
+
+  /** Gentle orb movement during the tutorial: no hazards, no score, no timer. */
+  private updateTutorialOrb(dt: number): void {
+    const control = this.input.getState();
+    const p = this.engine.player;
+    const worldW = this.fieldFixed ? 1000 : this.renderer.worldW;
+    const minX = p.radius + PLAYER.sidePadding;
+    const maxX = worldW - p.radius - PLAYER.sidePadding;
+    const prevX = p.x;
+    if (control.dragTargetX !== null) {
+      const target = clamp(control.dragTargetX, minX, maxX);
+      if (control.snap) p.x = target;
+      else p.x += (target - p.x) * (1 - Math.exp(-PLAYER.dragFollow * dt));
+    } else if (control.axis !== 0) {
+      const speedScale =
+        typeof control.speedScale === 'number' && Number.isFinite(control.speedScale)
+          ? clamp(control.speedScale, 0.6, 1.4)
+          : 1;
+      p.x += control.axis * PLAYER.padSpeed * speedScale * dt;
+    }
+    p.x = clamp(p.x, minX, maxX);
+    const vx = (p.x - prevX) / Math.max(dt, 0.0001);
+    p.vx += (vx - p.vx) * smoothFactor(14, dt);
+    p.tilt = clamp(p.vx / 950, -1, 1);
+  }
+
+  /** Tutorial done (PLAY on the last beat): remember it and start level 1. */
+  private finishOnboarding(): void {
+    if (!this.onboardingActive) return;
+    this.onboardingActive = false;
+    this.onboardingUI.close();
+    delete this.app.dataset.onboarding;
+    this.markOnboardingDone();
+    // The tutorial held level 1 at time 0: start the real run with a calm READY cue.
+    if (this.reducedMotion) {
+      this.cueTimer = 0;
+      this.cueStage = 2;
+      this.ui.setCountdown(null);
+    } else {
+      this.cueTimer = 0.9;
+      this.cueStage = 0;
+      this.ui.setCountdown('READY');
+    }
+    this.input.reset(this.engine.player.x);
+    this.input.setEnabled(true);
+  }
+
+  /** One SKIP tap skips every remaining beat and starts level 1. */
+  private skipOnboarding(): void {
+    const phase = this.onboardingUI.currentPhase;
+    if (phase === 'closed') return;
+    if (phase === 'cover') {
+      this.closeOnboardingView();
+      this.markOnboardingDone();
+      this.startCampaignLevel(ONBOARDING_LEVEL, false, true);
+      return;
+    }
+    this.finishOnboarding();
+  }
+
+  private markOnboardingDone(): void {
+    this.save.setOnboarded();
+    this.applySave(this.save.current);
+    // The tutorial replaces the old first-run drag hint.
+    writeBool(STORAGE_KEYS.hintShown, true);
+  }
+
+  private closeOnboardingView(): void {
+    this.onboardingActive = false;
+    this.onboardingUI.close();
+    delete this.app.dataset.onboarding;
+  }
 
   private openCampaign(): void {
     this.openLevels();
@@ -1653,8 +1765,9 @@ export class Game {
     this.audio.play('click');
   }
 
-  private startCampaignLevel(level: number): void {
+  private startCampaignLevel(level: number, tutorial = false, quietStart = false): void {
     const def = getLevel(level);
+    if (!tutorial) this.closeOnboardingView();
     this.pendingLevel = def.id;
     this.activeLevel = def;
     this.setFieldMode(true);
@@ -1662,7 +1775,7 @@ export class Game {
     this.ui.setHudNewBest(false);
     this.ui.setCombo(0);
     this.audio.stopAll();
-    this.audio.play('start');
+    if (!tutorial && !quietStart) this.audio.play('start');
     this.ui.clearGameOver();
     this.screen = 'playing';
     this.ui.setState('playing');
@@ -1697,7 +1810,11 @@ export class Game {
     this.ui.updateCampaignHud(0, def.target, def.gauntlet ? 0 : null);
     this.ui.hideBanner();
     this.ui.updateHud(0, 0, 0, `${def.target} s`);
-    if (this.reducedMotion) {
+    if (tutorial) {
+      this.cueTimer = 0;
+      this.cueStage = 2;
+      this.ui.setCountdown(null);
+    } else if (this.reducedMotion) {
       this.cueTimer = 0;
       this.cueStage = 2;
       this.ui.setCountdown(null);
@@ -1800,6 +1917,7 @@ export class Game {
   }
 
   private pause(silent = false): void {
+    if (this.onboardingActive) return;
     if (this.screen !== 'playing' || this.engine.mode === 'dying') return;
     this.engine.cancelFreeze();
     this.screen = 'paused';
@@ -1903,6 +2021,7 @@ export class Game {
   }
 
   private goToMenu(): void {
+    this.closeOnboardingView();
     if (this.isDuelScreen()) this.endDuelSession(true);
     if (this.screen === 'quick') this.endQuickSession();
     this.boardSeq++;
@@ -1926,6 +2045,7 @@ export class Game {
   }
 
   private handlePauseKey(): void {
+    if (this.onboardingActive) return;
     if (this.screen === 'shop') this.closeShop();
     else if (this.screen === 'leaderboard') this.closeBoard();
     else if (this.screen === 'settings') this.closeSettings();
@@ -1946,6 +2066,7 @@ export class Game {
   }
 
   private confirm(): void {
+    if (this.onboardingUI.isOpen) return;
     if (this.screen === 'menu' || this.screen === 'gameover') this.startRun();
     else if (this.screen === 'paused') this.resume();
     else if (this.screen === 'intro') this.startCampaignLevel(this.pendingLevel);
@@ -3881,6 +4002,11 @@ export class Game {
     const e = this.engine;
     return {
       screen: this.screen,
+      onboarding: {
+        phase: this.onboardingUI.currentPhase,
+        beat: this.onboardingUI.currentBeat,
+        active: this.onboardingActive,
+      },
       mode: e.mode,
       time: e.time,
       score: e.score,

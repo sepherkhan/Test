@@ -1176,6 +1176,31 @@
       <!-- Celebration layer: rings, confetti and shards above overlay screens (pointer-events none). -->
       <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
 
+      <!-- First-run onboarding: welcome cover and three short tutorial beats -->
+      <section id="onboarding" class="onboarding" aria-label="Welcome to Neon Dodge" data-phase="closed" hidden>
+        <button id="btn-onboarding-start" class="onboarding__cover" type="button">
+          <span class="onboarding__eyebrow">FIRST TIME HERE?</span>
+          <span class="onboarding__logo">NEON DODGE</span>
+          <span class="onboarding__lead">Learn to play in 10 seconds.</span>
+          <span class="onboarding__start">TAP TO START</span>
+          <span class="onboarding__sub">Move. Dodge. Collect.</span>
+        </button>
+        <div id="onboarding-tutorial" class="onboarding__tutorial" hidden>
+          <div class="onboarding__card">
+            <div class="onboarding__head">
+              <span class="onboarding__eyebrow">LEVEL 1</span>
+              <span id="onboarding-step" class="onboarding__step">1 / 3</span>
+            </div>
+            <div id="onboarding-dots" class="onboarding__dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            <p id="onboarding-line" class="onboarding__line" aria-live="polite"></p>
+            <div class="onboarding__actions">
+              <button id="btn-onboarding-next" class="btn btn--primary onboarding__next" type="button">NEXT</button>
+            </div>
+          </div>
+        </div>
+        <button id="btn-onboarding-skip" class="onboarding__skip" type="button">SKIP</button>
+      </section>
+
       <div id="safe-probe" aria-hidden="true"></div>
     </div>
     <script type="module" src="/src/main.ts"></script>

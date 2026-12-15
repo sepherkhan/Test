@@ -46,6 +46,7 @@ function seedSave(): SaveState {
     reduceMotion: true,
     haptics: false,
   });
+  store.setOnboarded();
   return store.current;
 }
 
@@ -112,6 +113,7 @@ describe('backup code', () => {
     expect(restored.shake).toBe('low');
     expect(restored.reduceMotion).toBe(true);
     expect(restored.haptics).toBe(false);
+    expect(restored.onboarded).toBe(true);
     expect(restored.daily).toEqual(['2026-12-13', '2026-12-14']);
     expect(restored.v).toBe(1);
   });

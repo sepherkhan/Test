@@ -23,8 +23,13 @@ live behind the menu, pause card and game-over card.
   7.5 seconds of protection that smashes hazards on contact (+25 points each).
 - A short **READY / GO!** cue plays on Start and Play Again. It lasts 900 ms and never blocks
   play: the run starts on the first frame and the first hazard timing is unchanged.
-- On the very first run a small **DRAG TO STEER** hint fades in near the orb for about 2 s. It is
-  stored under `neonDodge.hintShown` and never shows again. Reduced motion skips it.
+- On the very first run a friendly **TAP TO START** cover explains the game in three short beats:
+  move the orb with your thumb, dodge the red blocks, collect the glowing pickups. It uses a
+  calm level 1 backdrop, defaults to DRAG controls, never flashes or plays onboarding sounds,
+  and one **SKIP** tap skips the whole tutorial. Completion is saved as `onboarded` in the
+  main save; returning players (including old saves without the field) never see it.
+- Onboarding replaces the old small **DRAG TO STEER** hint: completing or skipping it marks
+  `neonDodge.hintShown` as shown, so the hint never appears twice.
 - Your best score, sound setting, sparks, owned skins, selected skin, theme and daily dates are
   kept in one versioned save object in `localStorage` (see **Save data and storage keys**).
 
@@ -469,7 +474,7 @@ read-merge-write so two open tabs never overwrite each other:
 
 | Key | What it holds |
 | --- | --- |
-| `neonDodge.save` | The save object: `{ v: 1, best, sparks, sparksAt, owned, skin, skinAt, theme, themeAt, daily, sound, soundAt, volume, volumeAt, ballSpeed, ballSpeedAt, controls, controlsAt, leftHanded, leftHandedAt, shake, shakeAt, reduceMotion, reduceMotionAt, haptics, hapticsAt, updatedAt }` |
+| `neonDodge.save` | The save object: `{ v: 1, best, sparks, sparksAt, owned, skin, skinAt, theme, themeAt, daily, sound, soundAt, volume, volumeAt, ballSpeed, ballSpeedAt, controls, controlsAt, leftHanded, leftHandedAt, shake, shakeAt, reduceMotion, reduceMotionAt, haptics, hapticsAt, onboarded, onboardedAt, updatedAt }` |
 | `neonDodge.campaign` | Campaign save: `{ version, levels: { "1": { cleared, stars, best } }, unlockedCosmetics, achievements: { [id]: { at, date } }, daily }`, merged read-merge-write (merged clears, per-level max stars/best, union of cosmetics, earliest achievement unlock, campaign daily dates) |
 | `neonDodge.best` | Plain number mirror of the best score (same value as `save.best`) |
 | `neonDodge.hintShown` | First-run drag hint shown |
@@ -486,7 +491,9 @@ Old keys are read once for migration and then removed: `neondodge.best.v1` (the 
 - **Merge rules:** every write reads storage first, then merges the highest `best`, the union of
   `owned` skins, the newest `sparks` balance, `skin`, `theme`, `sound` and every settings field
   (`volume`, `ballSpeed`, `controls`, `leftHanded`, `shake`, `reduceMotion`, `haptics`) by their
-  own timestamps, plus the union of recent `daily` dates. `reduceMotion` is `null` when it follows
+  own timestamps, plus the union of recent `daily` dates. `onboarded` is one-way (OR merge), so a
+  stale tab never brings the first-run tutorial back; both kinds of progress reset keep it true.
+  `reduceMotion` is `null` when it follows
   the system and `true`/`false` for an explicit choice, merged by `reduceMotionAt`. An operation (earning, buying, selecting) is applied on top of
   the merged values, so a stale tab never writes back an older value. The balance is ordered by
   `sparksAt` rather than a plain maximum: each write starts from the merged balance, so a purchase
