@@ -95,10 +95,23 @@ that:
 - Speed `v = min(1400, 1040 + 0.40 x (t - 240))` units/s, spawn interval
   `s = max(0.36, 0.50 x 0.996^(t - 240))` s.
 - Multiplier `2.6 + 0.05 x floor((t - 240) / 30)`, capped at `5.0`.
-- New campaign mechanics join one at a time at 240, 290, 340, 390, 440, 490 and 540 s in
-  this order: **BN** bouncing hazard, **LS** laser sweep, **SP** splitting hazard, **HM** homing
-  mote, **FN** rotating fan, **MF** mirror flip, **SZ** speed zone. The same fairness rules as
-  the campaign apply (7 hazards max, visible warnings, reachable gaps).
+- New campaign mechanics join one at a time, 50 s apart, with a `NEW:` banner: **BN** bouncing
+  hazard (240 s), **LS** laser sweep (290 s), **SP** splitting hazard (340 s), **HM** homing mote
+  (390 s), **FN** rotating fan (440 s), **MF** mirror flip (490 s), **SZ** speed zone (540 s),
+  **MG** moving gap (590 s), **CG** collapsing gap (640 s) and **CC** narrow corridor (690 s).
+- Each run picks a seed. From 240 s the full 19-code campaign pool (`SG`, `PR`, `WG`, `FS`, `CO`,
+  `ST`, `DG`, `DR`, `DS`, `CC`, `MG`, `BN`, `LS`, `SP`, `CG`, `HM`, `FN`, `MF`, `SZ`) rotates
+  through seeded 30 s phases using late-campaign style mixes: **FULL MIX**, **PRESSURE** (no
+  single blocks), **TIGHTEN** (gap tools), **CROSS CURRENT** (stream-heavy), **OVERCLOCK**
+  (mechanics-heavy) and **TWIN STREAMS**. Seeded shuffles, mix order and surge timing mean two
+  runs do not repeat the same sequence.
+- Every 5 or 6 phases after 540 s, a seeded **GAUNTLET SURGE** runs a scripted 3-wave pressure
+  rush (9 entries, 12 s window, 2 s calm) with a `GAUNTLET SURGE` banner, then normal spawning
+  resumes. All power-ups work with the new hazards (Bomb clears every mechanic; Speed Zones
+  speed free hazards inside to 1.35x in Infinite too).
+- The same fairness rules as the campaign apply (7 hazards max, gaps >= 230 and >= 220 for
+  double gaps, visible warnings of at least 0.60 s, one new code at a time in the intro,
+  reachable gaps and no unavoidable wall).
 
 ## CAMPAIGN
 

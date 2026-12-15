@@ -18,12 +18,17 @@ import { MECH, MechSystem } from './mechanics';
 import { ParticleSystem } from './particles';
 import {
   Spawner,
-  deepMechanicActive,
+  INFINITE_INTRO,
+  INFINITE_POOL,
+  buildInfiniteSchedule,
   deepTierFor,
   infiniteMultiplierFor,
+  infiniteUnlockAt,
+  intervalFor,
   levelFor,
   levelInfo,
   speedFor,
+  type InfiniteSchedule,
 } from './spawner';
 import { getSkin, type SkinDef } from './skins';
 import type {
@@ -80,6 +85,8 @@ const BOX_TRAIL_FX: Record<
 export interface EngineOptions {
   onEvent?: (event: GameEvent) => void;
   reducedMotion?: boolean;
+  /** Optional fixed Infinite seed (debug and tests). Bad or zero seeds are normalised. */
+  infiniteSeed?: number;
 }
 
 export interface WorldLayout {
@@ -149,6 +156,11 @@ const CODE_WEIGHTS: Record<LevelCode, number> = {
   MG: 9, BN: 8, LS: 5, SP: 8, GT: 0, CG: 8, HM: 6, FN: 4, MF: 5, SZ: 4,
 };
 
+const INFINITE_WALL_CODES = new Set<LevelCode>(['WG', 'DG', 'ST', 'DR', 'MG', 'CG', 'MF', 'FN', 'LS']);
+const INFINITE_FAN_SAFE = new Set<LevelCode>(['SG', 'PR', 'BN', 'FS', 'SP']);
+const INFINITE_CODE_BITS: Record<string, number> = {};
+for (let i = 0; i < INFINITE_POOL.length; i++) INFINITE_CODE_BITS[INFINITE_POOL[i]] = 1 << i;
+
 function weightedCode(codes: readonly LevelCode[]): LevelCode {
   let total = 0;
   for (const c of codes) total += CODE_WEIGHTS[c] ?? 1;
@@ -195,6 +207,10 @@ export class GameEngine {
   readonly mechs = new MechSystem();
   /** Last banner text (LASER INCOMING, FAN INCOMING, ...). */
   banner = '';
+  /** Seed for the current Infinite late-game schedule (normalised 32-bit). */
+  infiniteSeed = 0;
+  /** Bitmask of the Infinite pool codes spawned in this run (debug and tests). */
+  infinitePoolMask = 0;
 
   /** Run counters used for sparks and the debug snapshot. */
   smashes = 0;
@@ -261,7 +277,13 @@ export class GameEngine {
     warned: boolean;
   } | null = null;
   private deepTier = -1;
-  private deepMechTimer = 6;
+  private infiniteSchedule: InfiniteSchedule | null = null;
+  private infinitePhaseIndex = 0;
+  private infiniteCursor = 0;
+  private infiniteSurgeFired = 0;
+  private infiniteSurgeDone = false;
+  private infiniteIntroIndex = 0;
+  private forcedInfiniteSeed: number | null = null;
   private nextObstacleId = 1_000_000;
 
   /** Screen shake magnitude in world units. */
@@ -289,6 +311,10 @@ export class GameEngine {
   constructor(options: EngineOptions = {}) {
     this.onEvent = options.onEvent ?? (() => undefined);
     this.reducedMotion = options.reducedMotion ?? false;
+    this.forcedInfiniteSeed =
+      typeof options.infiniteSeed === 'number' && Number.isFinite(options.infiniteSeed)
+        ? options.infiniteSeed
+        : null;
   }
 
   setReducedMotion(value: boolean): void {
@@ -557,8 +583,20 @@ export class GameEngine {
     this.szUsed = 0;
     this.altGapMech = 'MG';
     this.deepTier = -1;
-    this.deepMechTimer = 6;
     this.nextObstacleId = 1_000_000;
+    this.infiniteCursor = 0;
+    this.infiniteSurgeFired = 0;
+    this.infiniteSurgeDone = false;
+    this.infiniteIntroIndex = 0;
+    this.infinitePoolMask = 0;
+    this.infinitePhaseIndex = 0;
+    if (campaignLevel) {
+      this.infiniteSchedule = null;
+    } else {
+      const picked = this.forcedInfiniteSeed !== null ? this.forcedInfiniteSeed : Math.floor(Math.random() * 0x100000000);
+      this.infiniteSeed = Number.isFinite(picked) ? Math.floor(picked) >>> 0 : 0;
+      this.infiniteSchedule = buildInfiniteSchedule(this.infiniteSeed);
+    }
     this.gauntletRun = null;
     if (campaignLevel?.gauntlet) {
       const def = campaignLevel.gauntlet;
@@ -684,6 +722,22 @@ export class GameEngine {
       for (const o of this.obstacles) o.x *= ratio;
       for (const q of this.pickups) q.x *= ratio;
       for (const f of this.floaters) f.x *= ratio;
+      // Keep campaign mechanics aligned when the Infinite field rotates or resizes.
+      this.mechs.fieldW = width;
+      for (const w of this.mechs.walls) {
+        for (const g of w.gaps) g.centre *= ratio;
+        for (let i = 0; i < w.flipFrom.length; i++) w.flipFrom[i] *= ratio;
+        w.moveMin *= ratio;
+        w.moveMax *= ratio;
+        w.x *= ratio;
+      }
+      for (const b of this.mechs.bouncers) b.x *= ratio;
+      for (const s of this.mechs.splitters) s.x *= ratio;
+      for (const h of this.mechs.homings) h.x *= ratio;
+      for (const f of this.mechs.fans) f.x *= ratio;
+      for (const z of this.mechs.zones) z.x *= ratio;
+    } else {
+      this.mechs.fieldW = width;
     }
   }
 
@@ -831,25 +885,30 @@ export class GameEngine {
     if (this.campaign) {
       this.updateCampaignSpawns(dt, W);
     } else {
-      this.spawnTimer -= dt;
-      if (this.spawnTimer <= 0) {
-        const speed = speedFor(this.time);
-        const result = this.spawner.next({
-          width: W,
-          height: H,
-          time: this.time,
-          level: this.level,
-          speed,
-          playerX: p.x,
-          existing: this.obstacles,
-        });
-        const room = DIFFICULTY.maxHazards - this.obstacles.length;
-        if (result.hazards.length > 0 && result.hazards.length <= room) {
-          for (const o of result.hazards) this.obstacles.push(o);
-          this.spawnTimer = result.interval;
-        } else {
-          this.spawnTimer = 0.16;
+      if (this.time < DIFFICULTY.deepStart) {
+        // Early Infinite keeps the gentle 0-240 s spawner and difficulty curve.
+        this.spawnTimer -= dt;
+        if (this.spawnTimer <= 0) {
+          const speed = speedFor(this.time);
+          const result = this.spawner.next({
+            width: W,
+            height: H,
+            time: this.time,
+            level: this.level,
+            speed,
+            playerX: p.x,
+            existing: this.obstacles,
+          });
+          const room = DIFFICULTY.maxHazards - this.obstacles.length;
+          if (result.hazards.length > 0 && result.hazards.length <= room) {
+            for (const o of result.hazards) this.obstacles.push(o);
+            this.spawnTimer = result.interval;
+          } else {
+            this.spawnTimer = 0.16;
+          }
         }
+      } else {
+        this.updateInfiniteDeep(dt, W);
       }
 
       // Power tokens: one at a time, first at 12 s, then every 20 to 26 s.
@@ -874,9 +933,6 @@ export class GameEngine {
         this.shieldTimer = rand(TUNING.shieldGapMin, TUNING.shieldGapMax);
         if (!this.pickups.some((q) => q.kind === 'shield')) this.spawnPickup('shield');
       }
-
-      // DEEP REDLINE mechanics join after 240 s in this order: BN, LS, SP, HM, FN, MF, SZ.
-      this.updateDeepMechanics(dt, W);
     }
 
     // FREEZE stops every hazard, mechanic timer and laser in place. Pickups and the orb still move.
@@ -1192,11 +1248,19 @@ export class GameEngine {
     return DIFFICULTY.maxHazards - this.obstacles.length - this.mechs.hazardCost() - this.streamQueue.length;
   }
 
-  private addCampaignBlock(x: number, speed: number, w = 64, h = 44, vx = 0, free = true): void {
+  private addCampaignBlock(
+    x: number,
+    speed: number,
+    w = 64,
+    h = 44,
+    vx = 0,
+    free = true,
+    worldW: number = FIELD_WIDTH,
+  ): void {
     const o: Obstacle = {
       id: this.nextObstacleId++,
       kind: 'block',
-      x: clamp(x, w / 2 + 8, FIELD_WIDTH - w / 2 - 8),
+      x: clamp(x, w / 2 + 8, Math.max(w / 2 + 9, worldW - w / 2 - 8)),
       y: -h / 2 - 24,
       w,
       h,
@@ -1208,8 +1272,8 @@ export class GameEngine {
     this.obstacles.push(o);
   }
 
-  private freeBlock(x: number, speed: number, w = 64, h = 44, vx = 0): void {
-    this.addCampaignBlock(x, speed, w, h, vx, true);
+  private freeBlock(x: number, speed: number, w = 64, h = 44, vx = 0, worldW: number = FIELD_WIDTH): void {
+    this.addCampaignBlock(x, speed, w, h, vx, true, worldW);
   }
 
   private pickGapCentre(gap: number, min: number, max: number, L: LevelDef): number {
@@ -1223,28 +1287,36 @@ export class GameEngine {
     return out;
   }
 
-  private updateStreamQueue(_dt: number, _W: number): void {
+  private updateStreamQueue(_dt: number, _W: number, worldW: number = FIELD_WIDTH): void {
     while (this.streamQueue.length > 0 && this.streamQueue[0].at <= this.time) {
       const item = this.streamQueue.shift();
       if (!item) break;
       if (this.obstacles.length + this.mechs.hazardCost() >= DIFFICULTY.maxHazards) continue;
-      this.freeBlock(item.x, item.speed, 64, 44, item.vx);
+      this.freeBlock(item.x, item.speed, 64, 44, item.vx, worldW);
     }
   }
 
-  private spawnPairAt(centre: number, gap: number, speed: number, _gauntlet: boolean): void {
+  private spawnPairAt(
+    centre: number,
+    gap: number,
+    speed: number,
+    _gauntlet: boolean,
+    worldW: number = FIELD_WIDTH,
+  ): void {
     const w = 88;
     const h = 48;
-    const c = clamp(centre, gap / 2 + w + 8, FIELD_WIDTH - gap / 2 - w - 8);
-    this.addCampaignBlock(c - gap / 2 - w / 2, speed, w, h, 0, true);
-    this.addCampaignBlock(c + gap / 2 + w / 2, speed, w, h, 0, true);
+    const lo = gap / 2 + w + 8;
+    const hi = Math.max(lo, worldW - gap / 2 - w - 8);
+    const c = clamp(centre, lo, hi);
+    this.addCampaignBlock(c - gap / 2 - w / 2, speed, w, h, 0, true, worldW);
+    this.addCampaignBlock(c + gap / 2 + w / 2, speed, w, h, 0, true, worldW);
   }
 
-  private spawnCorridor(centre: number, gap: number, blocks: number, speed: number): void {
+  private spawnCorridor(centre: number, gap: number, blocks: number, speed: number, worldW: number = FIELD_WIDTH): void {
     const h = 46;
     const y = -h / 2 - 24;
     const left = Math.max(0, centre - gap / 2);
-    const right = Math.min(FIELD_WIDTH, centre + gap / 2);
+    const right = Math.min(worldW, centre + gap / 2);
     const leftBlocks = Math.max(1, Math.floor(blocks / 2));
     const rightBlocks = Math.max(1, blocks - leftBlocks);
     const addSide = (from: number, to: number, n: number) => {
@@ -1267,7 +1339,7 @@ export class GameEngine {
       }
     };
     addSide(0, left, leftBlocks);
-    addSide(right, FIELD_WIDTH, rightBlocks);
+    addSide(right, worldW, rightBlocks);
   }
 
   private pickZoneX(): number {
@@ -1842,72 +1914,436 @@ export class GameEngine {
     }
   }
 
-  /** DEEP REDLINE: new mechanics join Infinite after 240 s, in spec order. */
-  private updateDeepMechanics(dt: number, W: number): void {
-    if (this.time < DIFFICULTY.deepStart) return;
-    this.deepMechTimer -= dt;
-    if (this.deepMechTimer > 0) return;
-    this.deepMechTimer = 7.5;
-    const unlocked = ['BN', 'LS', 'SP', 'HM', 'FN', 'MF', 'SZ'].filter((code) =>
-      deepMechanicActive(code, this.time),
-    );
-    if (unlocked.length === 0) return;
-    const code = unlocked[Math.floor(Math.random() * unlocked.length)];
+  // ------------------------------------------------------------------------
+  // Infinite DEEP REDLINE director: seeded full-pool rotation and surge pressure
+  // ------------------------------------------------------------------------
+
+  /** Keep the precomputed schedule long enough for very long Infinite runs. */
+  private ensureInfiniteSchedule(): InfiniteSchedule {
+    if (!this.infiniteSchedule) {
+      this.infiniteSchedule = buildInfiniteSchedule(this.infiniteSeed);
+    }
+    const schedule = this.infiniteSchedule;
+    const last = schedule.phases[schedule.phases.length - 1];
+    if (last && this.time >= last.end) {
+      this.infiniteSchedule = buildInfiniteSchedule(this.infiniteSeed, this.time + 4 * 60 * 60);
+    }
+    return this.infiniteSchedule;
+  }
+
+  private enterInfinitePhase(index: number, schedule: InfiniteSchedule): void {
+    this.infinitePhaseIndex = index;
+    this.infiniteCursor = 0;
+    const phase = schedule.phases[index];
+    if (!phase) return;
+    if (phase.kind === 'surge') {
+      // Clean slate for the scripted 3-wave pressure rush (same idea as campaign gauntlets).
+      this.obstacles.length = 0;
+      this.streamQueue.length = 0;
+      this.mechs.clearAll();
+      this.infiniteSurgeFired = 0;
+      this.infiniteSurgeDone = false;
+      this.spawnTimer = 0.4;
+      this.emitBanner('GAUNTLET SURGE');
+      this.onEvent({ type: 'gauntlet', wave: 1 });
+    }
+  }
+
+  private updateInfiniteDeep(dt: number, W: number): void {
+    const schedule = this.ensureInfiniteSchedule();
+
+    // One-at-a-time unlock banners after DEEP REDLINE.
+    while (
+      this.infiniteIntroIndex < INFINITE_INTRO.length &&
+      this.time >= INFINITE_INTRO[this.infiniteIntroIndex].at
+    ) {
+      this.emitBanner(INFINITE_INTRO[this.infiniteIntroIndex].title);
+      this.infiniteIntroIndex++;
+    }
+
+    // Advance the seeded phase sequence without per-frame allocations.
+    while (
+      this.infinitePhaseIndex + 1 < schedule.phases.length &&
+      this.time >= schedule.phases[this.infinitePhaseIndex + 1].start
+    ) {
+      this.enterInfinitePhase(this.infinitePhaseIndex + 1, schedule);
+    }
+    const phase = schedule.phases[this.infinitePhaseIndex];
+    if (!phase) return;
+
+    // Delayed stream hazards (FS / DS) always drain, including during a surge.
+    this.updateStreamQueue(dt, W, W);
+
+    if (phase.kind === 'surge') {
+      const rel = this.time - phase.start;
+      if (rel < schedule.surgeWindow) {
+        for (let i = 0; i < phase.entries.length; i++) {
+          const bit = 1 << i;
+          if (this.infiniteSurgeFired & bit) continue;
+          const entry = phase.entries[i];
+          if (rel < entry.t) continue;
+          this.infiniteSurgeFired |= bit;
+          if (this.spawnInfiniteCode(entry.code, W, true)) {
+            this.infinitePoolMask |= INFINITE_CODE_BITS[entry.code] ?? 0;
+          } else if (this.availableRoom() >= 1) {
+            this.freeBlock(this.pickInfiniteFreeX(64, W), speedFor(this.time), 64, 44, 0, W);
+            this.infinitePoolMask |= INFINITE_CODE_BITS.SG ?? 0;
+          }
+        }
+        return;
+      }
+      if (!this.infiniteSurgeDone) {
+        this.infiniteSurgeDone = true;
+        this.obstacles.length = 0;
+        this.streamQueue.length = 0;
+        this.mechs.clearAll();
+      }
+      if (rel < schedule.surgeWindow + schedule.surgeCalm) return;
+    }
+
+    this.spawnTimer -= dt;
+    if (this.spawnTimer > 0) return;
+    const ok = this.spawnNextInfiniteCode(W);
+    this.spawnTimer = ok
+      ? intervalFor(this.time) * rand(TUNING.intervalJitterMin, TUNING.intervalJitterMax)
+      : 0.12;
+  }
+
+  private spawnNextInfiniteCode(W: number): boolean {
+    const schedule = this.infiniteSchedule;
+    if (!schedule) return false;
+    const phase = schedule.phases[this.infinitePhaseIndex];
+    if (!phase || phase.order.length === 0) return false;
+    const n = phase.order.length;
+    for (let attempt = 0; attempt < n; attempt++) {
+      const code = phase.order[this.infiniteCursor % n];
+      this.infiniteCursor = (this.infiniteCursor + 1) % n;
+      if (this.time < infiniteUnlockAt(code)) continue;
+      if (!this.spawnInfiniteCode(code, W, false)) continue;
+      this.infinitePoolMask |= INFINITE_CODE_BITS[code] ?? 0;
+      return true;
+    }
+    return false;
+  }
+
+  /** Reachable gap centre for Infinite walls (bounded movement per spawn). */
+  private pickInfiniteGap(gap: number, min: number, max: number, W: number, interval: number): number {
+    const lo = Math.max(gap / 2 + 10, min);
+    const hi = Math.min(W - gap / 2 - 10, max);
+    if (hi < lo) return W / 2;
+    const delta = 520 * Math.max(0.1, interval);
+    const target = clamp(this.player.x + rand(-100, 100), lo, hi);
+    const reach = clamp(target, this.prevGapCentre - delta, this.prevGapCentre + delta);
+    const out = clamp(reach, lo, hi);
+    this.prevGapCentre = out;
+    return out;
+  }
+
+  /** Free-hazard lane that avoids active fan, laser and speed-zone danger lanes when possible. */
+  private pickInfiniteFreeX(w: number, W: number): number {
+    const half = w / 2 + 14;
+    let lo = half;
+    let hi = W - half;
+    if (hi <= lo) return W / 2;
+    let fanX = NaN;
+    const fan = this.mechs.fanAt();
+    if (fan) fanX = fan.x;
+    if (!Number.isNaN(fanX)) {
+      if (fanX >= W / 2) hi = Math.min(hi, fanX - 360 - half);
+      else lo = Math.max(lo, fanX + 360 + half);
+    }
+    let laserX = NaN;
+    for (const l of this.mechs.lasers) {
+      if (l.state === 'sweep') {
+        laserX = l.x;
+        break;
+      }
+    }
+    if (!Number.isNaN(laserX)) {
+      if (laserX >= W / 2) hi = Math.min(hi, laserX - 160 - half);
+      else lo = Math.max(lo, laserX + 160 + half);
+    }
+    let zoneX = NaN;
+    for (const z of this.mechs.zones) {
+      if (z.state === 'active' || z.state === 'warn') {
+        zoneX = z.x;
+        break;
+      }
+    }
+    if (!Number.isNaN(zoneX)) {
+      if (zoneX > W / 2) hi = Math.min(hi, zoneX - 550 - half + 14);
+      else lo = Math.max(lo, zoneX + 550 + half - 14);
+    }
+    if (lo >= hi) {
+      lo = half;
+      hi = W - half;
+    }
+    return rand(lo, Math.max(lo, hi));
+  }
+
+  private pickInfiniteZoneX(W: number): number {
+    const half = MECH.zone.width / 2 + 20;
+    const lo = Math.min(half, W / 2);
+    const hi = Math.max(lo, W - half);
+    const leftHi = Math.max(lo, Math.min(hi, W * 0.34));
+    const rightLo = Math.min(hi, Math.max(lo, W * 0.66));
+    for (let i = 0; i < 10; i++) {
+      const left = Math.random() < 0.5;
+      const a = left ? lo : rightLo;
+      const b = left ? leftHi : hi;
+      if (b <= a) continue;
+      const x = rand(a, b);
+      let clearFan = true;
+      for (const f of this.mechs.fans) {
+        if (Math.abs(x - f.x) <= MECH.fan.safe + MECH.zone.width / 2) {
+          clearFan = false;
+          break;
+        }
+      }
+      if (clearFan) return x;
+    }
+    return clamp(W * 0.25, lo, hi);
+  }
+
+  /** Spawn one code from the full campaign pool using Infinite field width and fairness rules. */
+  private spawnInfiniteCode(code: LevelCode, W: number, surge: boolean): boolean {
     const speed = speedFor(this.time);
-    const room = DIFFICULTY.maxHazards - this.obstacles.length - this.mechs.hazardCost();
-    const fan = this.mechs.fanBusy();
-    if (room < 1) return;
+    const interval = intervalFor(this.time);
+    const fanBusy = this.mechs.fanBusy();
+    const hasZone = this.mechs.zones.length > 0;
+    const hasLaser = this.mechs.lasers.length > 0;
+    if (fanBusy && !INFINITE_FAN_SAFE.has(code)) return false;
+    if (hasLaser && code !== 'SG' && code !== 'PR') return false;
+    if (hasZone && INFINITE_WALL_CODES.has(code)) return false;
+
     switch (code) {
-      case 'BN':
-        if (this.mechs.bouncers.length < 2 && !fan) {
-          this.mechs.spawnBN(rand(120, W - 120), speed);
+      case 'SG': {
+        if (this.availableRoom() < 1) return false;
+        const z = this.mechs.zoneActive();
+        const inside = z !== null && Math.random() < 0.4;
+        const x = inside && z ? z.x : this.pickInfiniteFreeX(64, W);
+        this.freeBlock(x, speed, 64, 44, 0, W);
+        return true;
+      }
+      case 'PR': {
+        const gap = 280;
+        const w = 88;
+        if (this.availableRoom() < 2) return false;
+        if (W < gap + w * 2 + 24) return false;
+        let centre = this.pickInfiniteGap(gap, gap / 2 + 100, W - gap / 2 - 100, W, interval);
+        if (hasLaser) {
+          const l = this.mechs.lasers[0];
+          if (Math.abs(centre - l.x) < 160) {
+            centre = clamp(l.x + (l.x > W / 2 ? -180 : 180), gap / 2 + 100, W - gap / 2 - 100);
+            this.prevGapCentre = centre;
+          }
         }
-        break;
-      case 'LS':
-        if (this.mechs.lasers.length === 0 && this.mechs.laserCooldown <= 0 && this.mechs.walls.length === 0 && !fan) {
-          this.mechs.spawnLS(Math.random() < 0.5 ? 'left' : 'right', {
-            warn: MECH.laser.warn,
-            sweep: MECH.laser.crossing,
-          });
+        this.spawnPairAt(centre, gap, speed, false, W);
+        return true;
+      }
+      case 'WG': {
+        if (this.availableRoom() < 1) return false;
+        const gap = clamp(W * 0.4, 230, 320);
+        if (W < gap + 44) return false;
+        const centre = this.pickInfiniteGap(gap, gap / 2 + 30, W - gap / 2 - 30, W, interval);
+        this.mechs.spawnWall('WG', [{ centre, width: gap }], speed, { gauntlet: surge });
+        return true;
+      }
+      case 'ST': {
+        if (this.availableRoom() < 1) return false;
+        const gap = 300;
+        if (W < gap + 44) return false;
+        const centre = this.pickInfiniteGap(gap, gap / 2 + 20, W - gap / 2 - 20, W, interval);
+        this.mechs.spawnST(centre, speed, gap);
+        return true;
+      }
+      case 'DG': {
+        const gap = 230;
+        const sep = 300;
+        if (this.availableRoom() < 1) return false;
+        if (W < gap + sep + 60) return false;
+        const half = gap / 2 + 30;
+        const onLeft = this.player.x <= W / 2;
+        let c1: number;
+        let c2: number;
+        if (onLeft) {
+          c1 = this.pickInfiniteGap(gap, half, W - half - sep, W, interval);
+          c2 = c1 + sep;
+        } else {
+          c1 = this.pickInfiniteGap(gap, half + sep, W - half, W, interval);
+          c2 = c1 - sep;
         }
-        break;
-      case 'SP':
-        if (room >= 2 && this.mechs.splitters.length < 2) {
-          this.mechs.spawnSP(rand(160, W - 160), speed);
+        const low = Math.min(c1, c2);
+        const high = Math.max(c1, c2);
+        this.mechs.spawnWall(
+          'DG',
+          [{ centre: low, width: gap }, { centre: high, width: gap }],
+          speed,
+          { gauntlet: surge },
+        );
+        return true;
+      }
+      case 'DR': {
+        const gap = 280;
+        if (this.availableRoom() < 1) return false;
+        if (W < gap + 44) return false;
+        const minC = Math.min(250, Math.max(gap / 2 + 10, W * 0.25));
+        const maxC = W - minC;
+        const centre = this.pickInfiniteGap(gap, minC, maxC, W, interval);
+        this.mechs.spawnDR(clamp(centre, minC, maxC), gap, speed);
+        return true;
+      }
+      case 'FS':
+      case 'DS': {
+        const count = code === 'DS' ? 5 : 4;
+        const spacing = code === 'DS' ? 0.3 : 0.32;
+        if (this.availableRoom() < count) return false;
+        const x = this.pickInfiniteFreeX(64, W);
+        const vx = code === 'DS' ? (x <= W / 2 ? 90 : -90) : 0;
+        this.freeBlock(x, speed, 64, 44, vx, W);
+        for (let i = 1; i < count; i++) this.streamQueue.push({ at: this.time + spacing * i, x, vx, speed });
+        return true;
+      }
+      case 'CO':
+      case 'CC': {
+        // CC is the narrow corridor (230 gap); CO is the standard 240 gap.
+        const gap = code === 'CC' ? 230 : 240;
+        if (W < gap + 70) return false;
+        const room = this.availableRoom();
+        if (room < 3) return false;
+        const blocks = Math.min(4, room);
+        const centre = this.pickInfiniteGap(gap, gap / 2 + 20, W - gap / 2 - 20, W, interval);
+        this.spawnCorridor(centre, gap, blocks, speed, W);
+        return true;
+      }
+      case 'MG': {
+        const gap = 240;
+        if (this.availableRoom() < 1) return false;
+        if (this.time - this.lastMGAt < 1.2) return false;
+        if (W < gap + 30) return false;
+        const centre = this.pickInfiniteGap(gap, gap / 2 + 30, W - gap / 2 - 30, W, interval);
+        this.mechs.spawnMG(centre, gap, speed, { centre, gauntlet: surge });
+        this.lastMGAt = this.time;
+        return true;
+      }
+      case 'BN': {
+        if (this.availableRoom() < 1 || this.mechs.bouncers.length >= 2) return false;
+        this.mechs.spawnBN(this.pickInfiniteFreeX(70, W), speed, { gauntlet: surge });
+        return true;
+      }
+      case 'LS': {
+        if (this.availableRoom() < 1) return false;
+        if (this.mechs.lasers.length > 0 || this.mechs.laserCooldown > 0) return false;
+        if (this.mechs.walls.length > 0 || fanBusy || hasZone) return false;
+        this.mechs.spawnLS(Math.random() < 0.5 ? 'left' : 'right', {
+          warn: MECH.laser.warn,
+          sweep: MECH.laser.crossing,
+          gauntlet: surge,
+        });
+        this.emitBanner('LASER INCOMING');
+        return true;
+      }
+      case 'SP': {
+        if (this.availableRoom() < 2 || this.mechs.splitters.length >= 2) return false;
+        const centre = this.pickInfiniteGap(
+          150,
+          MECH.splitter.w / 2 + 10,
+          W - MECH.splitter.w / 2 - 10,
+          W,
+          interval,
+        );
+        this.mechs.spawnSP(centre, speed, { gauntlet: surge });
+        return true;
+      }
+      case 'CG': {
+        if (this.availableRoom() < 1) return false;
+        if (W < 680) return false;
+        const fixedGap = 280;
+        const closeGap = 260;
+        const sep = (fixedGap + closeGap) / 2 + 100;
+        let fixedCentre = this.pickInfiniteGap(fixedGap, fixedGap / 2 + 20, W - fixedGap / 2 - 20, W, interval);
+        let closeCentre = fixedCentre + sep;
+        if (closeCentre > W - closeGap / 2 - 20 || closeCentre < closeGap / 2 + 20) {
+          closeCentre = fixedCentre - sep;
         }
-        break;
-      case 'HM':
-        if (this.mechs.homings.length < 1 && this.mechs.lasers.length === 0) {
-          this.mechs.spawnHM(clamp(this.player.x + rand(-260, 260), 60, W - 60), speed);
+        if (closeCentre > W - closeGap / 2 - 20 || closeCentre < closeGap / 2 + 20) {
+          const minFixed = fixedGap / 2 + 20;
+          const maxFixed = W - fixedGap / 2 - 20;
+          if (this.player.x <= W / 2) {
+            const hiFixed = Math.min(maxFixed, W - closeGap / 2 - 20 - sep);
+            if (hiFixed < minFixed) return false;
+            fixedCentre = clamp(fixedCentre, minFixed, hiFixed);
+            closeCentre = fixedCentre + sep;
+          } else {
+            const loFixed = Math.max(minFixed, closeGap / 2 + 20 + sep);
+            if (loFixed > maxFixed) return false;
+            fixedCentre = clamp(fixedCentre, loFixed, maxFixed);
+            closeCentre = fixedCentre - sep;
+          }
         }
-        break;
-      case 'FN':
-        if (
-          this.mechs.fans.length === 0 &&
-          this.mechs.fanClear <= 0 &&
-          this.mechs.lasers.length === 0 &&
-          this.mechs.zones.length === 0
-        ) {
-          this.mechs.spawnFN(clamp(rand(470, 530), 360, Math.max(361, W - 360)));
+        this.mechs.spawnCG(fixedCentre, fixedGap, closeCentre, closeGap, speed, { gauntlet: surge });
+        return true;
+      }
+      case 'HM': {
+        if (this.availableRoom() < 1 || this.mechs.homings.length >= 1) return false;
+        if (fanBusy || hasLaser) return false;
+        const x = clamp(this.player.x + rand(-260, 260), 60, Math.max(60, W - 60));
+        this.mechs.spawnHM(x, speed, { gauntlet: surge });
+        return true;
+      }
+      case 'FN': {
+        if (this.availableRoom() < 1 || this.mechs.fans.length > 0 || this.mechs.fanClear > 0) return false;
+        if (hasLaser || hasZone || this.mechs.walls.length > 0) return false;
+        if (this.time - this.lastFanAt < 1.5) return false;
+        this.lastFanAt = this.time;
+        this.fnUsed++;
+        const lo = Math.min(MECH.fan.hubMin, W / 2);
+        const hi = Math.max(lo, Math.min(MECH.fan.hubMax, W - 360));
+        this.mechs.spawnFN(hi > lo ? rand(lo, hi) : lo, { gauntlet: surge });
+        this.emitBanner('FAN INCOMING');
+        return true;
+      }
+      case 'MF': {
+        if (this.availableRoom() < 1) return false;
+        if (hasLaser || fanBusy) return false;
+        if (this.mechs.mirrorCooldown > 0) return false;
+        let gaps: Array<{ centre: number; width: number }>;
+        const useDouble = Math.random() < 0.5 && W >= 590;
+        if (useDouble) {
+          const gap = 230;
+          const sep = 320;
+          const half = gap / 2 + 20;
+          const onLeft = this.player.x <= W / 2;
+          const c1 = onLeft
+            ? this.pickInfiniteGap(gap, half, W - half - sep, W, interval)
+            : this.pickInfiniteGap(gap, half + sep, W - half, W, interval);
+          const c2 = onLeft ? c1 + sep : c1 - sep;
+          gaps = [
+            { centre: Math.min(c1, c2), width: gap },
+            { centre: Math.max(c1, c2), width: gap },
+          ];
+        } else {
+          const gap = 280;
+          if (W < gap + 60) return false;
+          const c = this.pickInfiniteGap(gap, gap / 2 + 20, W - gap / 2 - 20, W, interval);
+          gaps = [{ centre: c, width: gap }];
         }
-        break;
-      case 'MF':
-        if (this.mechs.lasers.length === 0 && !fan && this.mechs.mirrorCooldown <= 0) {
-          this.mechs.mirrorCooldown = MECH.mirror.cooldown;
-          const gap = 240;
-          const c = rand(gap / 2 + 60, W - gap / 2 - 60);
-          this.mechs.spawnMF([{ centre: c, width: gap }], speed, MECH.mirror.preview, MECH.mirror.flipTime);
-        }
-        break;
-      case 'SZ':
-        if (this.mechs.zones.length === 0 && !fan) {
-          const x =
-            Math.random() < 0.5
-              ? rand(110, Math.max(111, W * 0.34))
-              : rand(Math.min(W - 111, W * 0.66), Math.max(112, W - 110));
-          this.mechs.spawnSZ(x, MECH.zone.width);
-        }
-        break;
+        this.mfUsed++;
+        this.mechs.mirrorCooldown = MECH.mirror.cooldown;
+        this.mechs.spawnMF(gaps, speed, MECH.mirror.preview, MECH.mirror.flipTime, { gauntlet: surge });
+        this.emitBanner('MIRROR');
+        return true;
+      }
+      case 'SZ': {
+        if (this.availableRoom() < 1) return false;
+        if (this.mechs.zones.length > 0 || this.mechs.fans.length > 0 || hasLaser) return false;
+        this.szUsed++;
+        this.mechs.spawnSZ(this.pickInfiniteZoneX(W), MECH.zone.width, { gauntlet: surge });
+        this.emitBanner('SPEED ZONE');
+        return true;
+      }
+      default:
+        return false;
     }
   }
 
@@ -1917,8 +2353,8 @@ export class GameEngine {
     // Slow-Mo: hazards fall at 60% speed, including the ones already on screen.
     const slow = this.powers.slow > 0 ? POWER.slowFactor : 1;
     for (const o of this.obstacles) {
-      // Campaign Speed Zones: free hazards inside fall at 1.35x.
-      const zone = this.campaign ? this.mechs.speedFactor(o) : 1;
+      // Speed Zones: free hazards inside fall at 1.35x (Campaign and Infinite).
+      const zone = this.mechs.speedFactor(o);
       o.y += o.vy * dt * slow * zone;
       o.phase += dt;
       if (o.vx !== 0) {
