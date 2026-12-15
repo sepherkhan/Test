@@ -52,7 +52,7 @@ export const SKINS: readonly SkinDef[] = [
     name: 'Classic Cyan',
     price: 0,
     unlockLevel: 1,
-    blurb: 'The original cyan classic.',
+    blurb: 'The classic cyan orb.',
     style: 'standard',
     body: ['#f4feff', '#8df2ff', '#22c1e8', '#1d6fe0', '#3730a3'],
     rim: 'rgba(207,250,254,0.9)',

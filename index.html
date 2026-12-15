@@ -84,8 +84,8 @@
             <span class="power-pill__label">DOUBLE</span>
             <span class="power-pill__bar"><i></i></span>
           </div>
+          <div id="combo-chip" class="combo-chip" aria-live="off">COMBO x2</div>
         </div>
-        <div id="combo-chip" class="combo-chip" aria-live="off">COMBO x2</div>
         <div id="campaign-hud" class="campaign-hud" hidden>
           <div class="campaign-hud__track" aria-hidden="true">
             <i id="campaign-fill" class="campaign-hud__fill"></i>
@@ -110,7 +110,7 @@
 
       <!-- Level and speed chip -->
       <div id="level-chip" class="level-chip" aria-live="off">
-        <span id="level-line" class="level-chip__line">SPEED 320 · L1 WARM UP · x1.0</span>
+        <span id="level-line" class="level-chip__line">LVL 1 · WARM UP · x1.0</span>
         <span class="level-chip__meter"><i id="speed-bar"></i></span>
       </div>
 
@@ -212,7 +212,7 @@
             </button>
             <button id="btn-board" class="btn btn--ghost btn--lg menu-shop" type="button">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg>
-              <span>SCORES</span>
+              <span>LEADERBOARD</span>
             </button>
             <button id="btn-achievements" class="btn btn--ghost btn--lg menu-shop menu-shop--wide" type="button">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H5v2a3 3 0 0 0 3 3m8-5h3v2a3 3 0 0 1-3 3M12 13v4m-3 3h6" /></svg>
@@ -234,7 +234,7 @@
               <p class="eyebrow">CAMPAIGN</p>
               <h2 class="levels-title">LEVELS</h2>
             </div>
-            <button id="btn-levels-close" class="icon-btn shop-close" type="button" aria-label="Back to menu">
+            <button id="btn-levels-close" class="icon-btn panel-close" type="button" aria-label="Back to menu">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
             </button>
           </div>
@@ -249,6 +249,9 @@
       <!-- Campaign intro card -->
       <section id="screen-intro" class="screen screen--overlay screen--intro" aria-label="Level intro">
         <div class="card card--intro">
+          <button id="btn-intro-close" class="icon-btn panel-close card-close" type="button" aria-label="Back to levels">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
           <p id="intro-eyebrow" class="eyebrow">LEVEL 1</p>
           <h2 id="intro-title" class="card__title card__title--cyan intro-title">FIRST LIGHT</h2>
           <p id="intro-goal" class="intro-goal">SURVIVE 40 s</p>
@@ -269,6 +272,9 @@
       <!-- Campaign clear card -->
       <section id="screen-clear" class="screen screen--overlay" aria-label="Level clear">
         <div class="card card--clear">
+          <button id="btn-clear-close" class="icon-btn panel-close card-close" type="button" aria-label="Back to levels">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
           <p class="eyebrow">LEVEL CLEAR</p>
           <h2 id="clear-level" class="card__title card__title--cyan clear-level">LEVEL 1 · FIRST LIGHT</h2>
           <div id="clear-stars" class="clear-stars" aria-label="Stars earned">
@@ -289,6 +295,9 @@
       <!-- Campaign fail card -->
       <section id="screen-fail" class="screen screen--overlay" aria-label="Level failed">
         <div class="card card--fail">
+          <button id="btn-fail-close" class="icon-btn panel-close card-close" type="button" aria-label="Back to levels">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
           <p class="eyebrow eyebrow--danger">SIGNAL LOST</p>
           <h2 class="card__title card__title--red">RUN OVER</h2>
           <p id="fail-level" class="card__sub">LEVEL 1 · 0 s / 40 s</p>
@@ -310,7 +319,7 @@
               <p class="eyebrow">OPTIONS</p>
               <h2 class="card__title card__title--cyan settings-title">SETTINGS</h2>
             </div>
-            <button id="btn-settings-close" class="settings-close" type="button" aria-label="Close settings">
+            <button id="btn-settings-close" class="icon-btn panel-close settings-close" type="button" aria-label="Close settings">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
             </button>
           </div>
@@ -459,9 +468,14 @@
               <p class="eyebrow">MILESTONES</p>
               <h2 class="card__title card__title--cyan ach-title">ACHIEVEMENTS</h2>
             </div>
-            <div class="ach-count" aria-label="Achievements unlocked">
-              <b id="achievements-count">0/16</b>
-              <span>UNLOCKED</span>
+            <div class="ach-head__right">
+              <div class="ach-count" aria-label="Achievements unlocked">
+                <b id="achievements-count">0/16</b>
+                <span>UNLOCKED</span>
+              </div>
+              <button id="btn-achievements-close" class="icon-btn panel-close" type="button" aria-label="Close achievements">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+              </button>
             </div>
           </div>
           <div class="ach-scroll">
@@ -487,7 +501,7 @@
                 <span class="shop-coins__label">SPARKS</span>
                 <b id="shop-coins" class="shop-coins__value">0</b>
               </div>
-              <button id="btn-shop-close" class="icon-btn shop-close" type="button" aria-label="Close shop">
+              <button id="btn-shop-close" class="icon-btn panel-close" type="button" aria-label="Close shop">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
               </button>
             </div>
@@ -501,7 +515,7 @@
               <div class="shop-preview"><canvas id="shop-preview" aria-hidden="true"></canvas></div>
               <div class="shop-info">
                 <b id="shop-skin-name" class="shop-preview__name">Classic Cyan</b>
-                <small id="shop-skin-blurb" class="shop-preview__blurb">The original cyan classic.</small>
+                <small id="shop-skin-blurb" class="shop-preview__blurb">The classic cyan orb.</small>
                 <small id="shop-skin-need" class="shop-preview__need"></small>
               </div>
               <button id="btn-shop-action" class="btn btn--primary shop-action" type="button">EQUIPPED</button>
@@ -518,7 +532,7 @@
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>
               <span>BACK TO MENU</span>
             </button>
-            <span class="shop-hint">Earn sparks: 5 per 100 score · 3 per smash · 10 per new best · 5 daily · cap 150 per run</span>
+            <span class="shop-hint">Sparks: 1 per 18 score · 3 per smash · 10 new best · 5 daily · max 150 per run</span>
           </div>
         </div>
       </section>
@@ -528,24 +542,22 @@
         <div class="card card--board">
           <div class="board-head">
             <div class="board-head__titles">
-              <p class="eyebrow">HALL OF FAME</p>
+              <p class="eyebrow">TOP SCORES</p>
               <h2 class="board-title">LEADERBOARD</h2>
             </div>
-            <div class="board-head__right">
-              <span id="board-offline" class="board-offline" hidden>OFFLINE BOARD</span>
-              <button id="btn-board-close" class="icon-btn board-close" type="button" aria-label="Close leaderboard">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
-              </button>
-            </div>
+            <button id="btn-board-close" class="icon-btn panel-close" type="button" aria-label="Close leaderboard">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
           </div>
 
           <div class="board-tabs" role="tablist" aria-label="Leaderboard filter">
             <button id="board-tab-all" class="board-tab is-active" type="button" role="tab" aria-selected="true">ALL TIME</button>
             <button id="board-tab-today" class="board-tab" type="button" role="tab" aria-selected="false">TODAY</button>
           </div>
+          <span id="board-offline" class="board-offline" hidden>THIS DEVICE</span>
 
           <div class="board-cols" aria-hidden="true">
-            <span>#</span><span>PLAYER</span><span>LVL</span><span>SCORE</span>
+            <span>#</span><span>PLAYER</span><span>LEVEL</span><span>SCORE</span>
           </div>
           <div class="board-list-wrap">
             <ol id="board-list" class="board-list" aria-label="Top scores"></ol>
@@ -562,7 +574,7 @@
             <form id="board-name-form" class="name-form name-form--board" hidden novalidate>
               <label class="name-form__label" for="board-name-input">CHANGE NAME</label>
               <div class="name-form__row">
-                <input id="board-name-input" class="name-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="NAME (A-Z 0-9 _)" aria-label="Leaderboard username" />
+                <input id="board-name-input" class="name-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter name" aria-label="Leaderboard username" />
                 <button id="board-name-save" class="btn btn--primary btn--sm" type="submit">SAVE</button>
               </div>
               <p id="board-name-error" class="name-form__error" role="status"></p>
@@ -575,9 +587,11 @@
       <!-- Pause screen -->
       <section id="screen-pause" class="screen screen--overlay" aria-label="Paused">
         <div class="card">
-          <p class="eyebrow">RUN PAUSED</p>
+          <button id="btn-pause-close" class="icon-btn panel-close card-close" type="button" aria-label="Resume game">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
           <h2 class="card__title card__title--cyan">PAUSED</h2>
-          <p class="card__sub">Take a breath. The grid will wait.</p>
+          <p class="card__sub">Your run is safe.</p>
           <div class="stats pause-stats">
             <div class="stat">
               <span>SCORE</span>
@@ -592,13 +606,17 @@
               <b id="pause-best">0</b>
             </div>
           </div>
-          <div class="card__actions">
-            <button id="btn-resume" class="btn btn--primary btn--lg" type="button">RESUME</button>
-            <button id="btn-restart-pause" class="btn btn--ghost btn--lg" type="button">RESTART</button>
-            <button id="btn-shop-pause" class="btn btn--ghost btn--lg pause-sound" type="button">SHOP</button>
-            <button id="btn-sound-pause" class="btn btn--ghost btn--lg pause-sound" type="button" aria-pressed="true">SOUND ON</button>
-            <button id="btn-settings-pause" class="btn btn--ghost btn--lg" type="button">SETTINGS</button>
-            <button id="btn-menu-pause" class="btn btn--text" type="button">RETURN TO MENU</button>
+          <div class="card__actions pause-actions">
+            <button id="btn-resume" class="btn btn--primary" type="button">RESUME</button>
+            <div class="pause-row">
+              <button id="btn-restart-pause" class="btn btn--ghost" type="button">RESTART</button>
+              <button id="btn-shop-pause" class="btn btn--ghost pause-sound" type="button">SHOP</button>
+            </div>
+            <button id="btn-settings-pause" class="btn btn--ghost pause-wide" type="button">SETTINGS</button>
+            <div class="pause-quiet-row">
+              <button id="btn-sound-pause" class="btn btn--text pause-sound" type="button" aria-pressed="true">SOUND: ON</button>
+              <button id="btn-menu-pause" class="btn btn--text" type="button">MENU</button>
+            </div>
           </div>
         </div>
       </section>
@@ -606,6 +624,9 @@
       <!-- Game over screen -->
       <section id="screen-over" class="screen screen--overlay" aria-label="Game over">
         <div id="over-card" class="card card--over">
+          <button id="btn-over-close" class="icon-btn panel-close card-close" type="button" aria-label="Return to menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
           <div id="record-badge" class="record-badge">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9L12 2.6Z" /></svg>
             <span>NEW BEST</span>
@@ -620,11 +641,11 @@
           </div>
           <div class="stats">
             <div class="stat">
-              <span>BEST SCORE</span>
+              <span>BEST</span>
               <b id="final-best" class="stat__best">0</b>
             </div>
             <div class="stat">
-              <span>TIME SURVIVED</span>
+              <span>TIME</span>
               <b id="final-time" class="stat__time">0:00</b>
             </div>
             <div class="stat">
@@ -636,13 +657,13 @@
           <div id="over-extra" class="over-extra">
             <p id="over-rank" class="over-rank" hidden></p>
             <form id="over-name" class="name-form" hidden novalidate>
-              <label class="name-form__label" for="over-name-input">TYPE A NAME FOR THE LEADERBOARD</label>
+              <label class="name-form__label" for="over-name-input">SAVE YOUR SCORE</label>
               <div class="name-form__row">
-                <input id="over-name-input" class="name-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="NAME (A-Z 0-9 _)" aria-label="Leaderboard username" />
-                <button id="over-name-save" class="btn btn--primary btn--sm" type="submit">SAVE</button>
+                <input id="over-name-input" class="name-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter name" aria-label="Leaderboard username" />
+                <button id="over-name-save" class="btn btn--ghost btn--sm" type="submit">SAVE</button>
               </div>
               <p id="over-name-error" class="name-form__error" role="status"></p>
-              <button id="over-name-skip" class="link-btn" type="button">NOT NOW</button>
+              <button id="over-name-skip" class="link-btn" type="button">SKIP</button>
             </form>
           </div>
           <div class="sparks-earned">
@@ -672,7 +693,10 @@
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 3.4v2.2m0 13v2.2M3.4 12h2.2m13 0h2.2M5.9 5.9l1.6 1.6m9 9 1.6 1.6m0-12.2-1.6 1.6m-9 9-1.6 1.6" /></svg>
               <span>SETTINGS</span>
             </button>
-            <button id="btn-menu" class="btn btn--text" type="button">RETURN TO MENU</button>
+            <button id="btn-menu" class="btn btn--ghost btn--lg over-board" type="button">
+              <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>
+              <span>MENU</span>
+            </button>
           </div>
         </div>
         <div id="confetti" class="confetti" aria-hidden="true"></div>

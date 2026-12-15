@@ -195,7 +195,7 @@ export class BoardUI {
 
     const levelEl = document.createElement('span');
     levelEl.className = 'board-row__level';
-    levelEl.textContent = `L${row.level}`;
+    levelEl.textContent = String(row.level);
 
     const scoreEl = document.createElement('span');
     scoreEl.className = 'board-row__score';

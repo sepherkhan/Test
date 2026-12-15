@@ -79,6 +79,7 @@ export class ShopUI {
   private readonly abort = new AbortController();
   private readonly handlers: ShopHandlers;
   private readonly grid: HTMLElement;
+  private readonly gridWrap: HTMLElement;
   private readonly themeGrid: HTMLElement;
   private readonly previewCanvas: HTMLCanvasElement;
   private readonly previewCtx: CanvasRenderingContext2D | null;
@@ -105,6 +106,7 @@ export class ShopUI {
     this.handlers = handlers;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.grid = byId('shop-grid');
+    this.gridWrap = this.grid.parentElement as HTMLElement;
     this.themeGrid = byId('theme-grid');
     this.previewCanvas = byId<HTMLCanvasElement>('shop-preview');
     this.previewCtx = this.previewCanvas.getContext('2d');
@@ -126,6 +128,8 @@ export class ShopUI {
     this.sync();
     this.visible = true;
     this.lastNow = 0;
+    this.updateScrollFade();
+    requestAnimationFrame(() => this.updateScrollFade());
     if (this.reducedMotion) {
       this.draw();
     } else if (this.raf === 0) {
@@ -150,6 +154,7 @@ export class ShopUI {
     this.state = state;
     if (!isSkinId(this.previewId)) this.previewId = state.selected;
     this.sync();
+    this.updateScrollFade();
     if (this.visible && this.reducedMotion) this.draw();
   }
 
@@ -287,8 +292,10 @@ export class ShopUI {
     }
 
     this.actionBtn.addEventListener('click', () => this.activate(this.previewId), { signal });
+    this.gridWrap.addEventListener('scroll', () => this.updateScrollFade(), { signal, passive: true });
 
     const redraw = () => {
+      this.updateScrollFade();
       if (this.visible && this.reducedMotion) this.draw();
     };
     window.addEventListener('resize', redraw, { signal });
@@ -456,6 +463,14 @@ export class ShopUI {
       refs.need.textContent = themeOpen ? '' : `CLEAR LEVEL ${theme.unlockLevel}`;
       refs.button.tabIndex = active ? 0 : -1;
     }
+    this.updateScrollFade();
+  }
+
+  /** Bottom fade hint while more skin rows sit below the fold; removed at the end. */
+  private updateScrollFade(): void {
+    const wrap = this.gridWrap;
+    const more = wrap.scrollHeight - wrap.clientHeight - wrap.scrollTop > 2;
+    wrap.classList.toggle('has-fade', wrap.scrollHeight > wrap.clientHeight + 1 && more);
   }
 
   // ------------------------------------------------------------------------

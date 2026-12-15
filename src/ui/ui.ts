@@ -348,11 +348,16 @@ export class UI {
     wire('btn-levels-close', () => this.handlers.onLevels());
     wire('btn-intro-play', () => this.handlers.onIntroPlay());
     wire('btn-intro-back', () => this.handlers.onIntroBack());
+    wire('btn-intro-close', () => this.handlers.onIntroBack());
     wire('btn-clear-next', () => this.handlers.onClearNext());
     wire('btn-clear-replay', () => this.handlers.onClearReplay());
     wire('btn-clear-levels', () => this.handlers.onClearLevels());
+    wire('btn-clear-close', () => this.handlers.onClearLevels());
     wire('btn-fail-retry', () => this.handlers.onFailRetry());
     wire('btn-fail-levels', () => this.handlers.onFailLevels());
+    wire('btn-fail-close', () => this.handlers.onFailLevels());
+    wire('btn-pause-close', () => this.handlers.onResume());
+    wire('btn-over-close', () => this.handlers.onMenu());
     this.levelGrid.addEventListener(
       'click',
       (e) => {
@@ -513,7 +518,7 @@ export class UI {
       btn.setAttribute('aria-label', label);
       btn.title = label;
     }
-    this.btnSoundPause.textContent = on ? 'SOUND ON' : 'SOUND OFF';
+    this.btnSoundPause.textContent = on ? 'SOUND: ON' : 'SOUND: OFF';
   }
 
   /** Small BEST chip under the HUD score. */
@@ -606,9 +611,9 @@ export class UI {
     this.feverBar.style.transform = `scaleX(${clamp(feverTime / Math.max(0.001, duration), 0, 1).toFixed(3)})`;
   }
 
-  /** Bottom-left chip: speed, level name and score multiplier, plus the speed meter. */
+  /** Bottom-left chip: level, heat name and score multiplier, plus the speed meter. */
   setLevel(level: number, name: string, multiplier: number, speed: number): void {
-    const text = `SPEED ${Math.round(speed)} · L${level} ${name} · x${multiplier.toFixed(1)}`;
+    const text = `LVL ${level} · ${name} · x${multiplier.toFixed(1)}`;
     if (text !== this.levelText) {
       this.levelText = text;
       this.levelLine.textContent = text;

@@ -64,16 +64,18 @@ export class AchievementsUI {
   constructor(onBack: () => void) {
     this.count = byId('achievements-count');
     this.grid = byId('achievements-grid');
-    const back = byId<HTMLButtonElement>('btn-achievements-back');
-    back.addEventListener(
-      'click',
-      (e) => {
-        e.preventDefault();
-        back.blur();
-        onBack();
-      },
-      { signal: this.abort.signal },
-    );
+    for (const id of ['btn-achievements-back', 'btn-achievements-close']) {
+      const btn = byId<HTMLButtonElement>(id);
+      btn.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          btn.blur();
+          onBack();
+        },
+        { signal: this.abort.signal },
+      );
+    }
   }
 
   destroy(): void {

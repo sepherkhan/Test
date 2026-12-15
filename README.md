@@ -36,10 +36,11 @@ game-over card.
   state and one `aria-pressed` value. The HUD buttons sit in the top bar, so they never take a
   tap from the play area.
 - The pause card shows the score, run time and best above its buttons.
-- A bottom-left chip shows `SPEED 1000 · L4 OVERDRIVE · x1.8`, with a speed meter under it that
+- A bottom-left chip shows `LVL 4 · OVERDRIVE · x1.8`, with a speed meter under it that
   fills as the hazard speed rises from 320 to 1040.
 - Each active power-up has a small pill in its own colour with a shrinking bar. The pill blinks
-  in the last 1.5 s. A short combo chip appears for near misses in a row and hides after 4 s.
+  in the last 1.5 s. Status pills sit in a wrapping row under the score bar (never over the
+  score); a short combo chip joins that row for near misses in a row and hides after 4 s.
 
 ## Precision and forgiveness
 
@@ -315,7 +316,7 @@ level-only rewards):
 
 | Skin | Sparks | Campaign unlock | Look |
 | --- | --- | --- | --- |
-| Classic Cyan | 0 | Start | The default cyan orb |
+| Classic Cyan | 0 | Start | The classic cyan orb. |
 | Ember | 40 | Clear L3 | Red / orange with a fiery trail |
 | Violet Pulse | 60 | Clear L6 | Purple orb and halo |
 | Toxic Lime | 100 | Clear L9 | Bright green |
@@ -370,17 +371,17 @@ first time each effect appears a short hint names it; the seen list is stored un
 
 ## Leaderboard
 
-A shared username leaderboard, reachable from the main menu (**SCORES**) and from the game-over
-card (**LEADERBOARD**). It shows the top 20 rows: rank, username, score and level (`L4`). The
+A shared username leaderboard, reachable from the main menu (**LEADERBOARD**) and from the game-over
+card (**LEADERBOARD**). It shows the top 20 rows: rank, username, level (plain number) and score. The
 player's own rows are highlighted with a **YOU** tag and scrolled into view. **ALL TIME** and
 **TODAY** tabs filter the board. The footer shows the player's best rank on the active filter,
 even when that rank is below the top 20.
 
 - **Name:** asked once on the game-over card in a small inline field (letters, numbers and `_`
 only, max 12, trimmed, checked against a tiny word list, blank is rejected). Saved under
-`neonDodge.username`. The prompt is dismissable (**NOT NOW**) and never blocks the card: the best
-score, sparks and shop still save locally if it is skipped. **CHANGE NAME** on the leaderboard
-changes it later.
+`neonDodge.username`. The field is labelled **SAVE YOUR SCORE** (placeholder `Enter name`), and
+the prompt is dismissable (**SKIP**) and never blocks the card: the best score, sparks and shop
+still save locally if it is skipped. **CHANGE NAME** on the leaderboard changes it later.
 - **Rank line:** the game-over card shows `RANK 12 · 340 TO TOP 10` (or `RANK 4 · 120 TO RANK 3`,
 `RANK 1 · TOP OF THE BOARD`) in the old `#over-extra` slot.
 - **Guards:** one submit per run (a second game over or a refresh never writes again), scores are
@@ -399,7 +400,7 @@ error dialog.
   client bundle, so never use a service key).
 - **Local fallback:** keeps the top 50 in `localStorage` under `neonDodge.leaderboard`. It is used
   when the env vars are missing, when the browser is offline, or when a request fails or times
-  out. The board then shows a small **OFFLINE BOARD** tag.
+  out. The board then shows a small **THIS DEVICE** tag.
 
 ### Turn it on with your own free Supabase project
 
@@ -430,7 +431,7 @@ create index if not exists scores_day_idx on public.scores (created_at desc);
 3. In **Project Settings → API**, copy the Project URL and the `anon` public key.
 4. Build with `VITE_SUPABASE_URL=https://YOUR-PROJECT.supabase.co` and
    `VITE_SUPABASE_ANON_KEY=YOUR-ANON-KEY` (or save them as project secrets / build env). Rebuild
-   and deploy. Without them the game uses the local board and shows **OFFLINE BOARD**.
+   and deploy. Without them the game uses the local board and shows **THIS DEVICE**.
 
 ## Colour themes
 
