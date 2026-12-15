@@ -3,6 +3,8 @@
 import { JUICE, POWER, SHIELD, STORAGE_KEYS } from '../game/config';
 import { clamp } from '../game/math';
 import { readString, writeString } from '../game/storage';
+import type { CampaignState, CampaignSummary, ClearOutcome } from '../game/campaignSave';
+import { CAMPAIGN_SCORING, getLevel, isLevelOpen, LEVELS_TABLE, MAX_LEVEL, type LevelDef } from '../game/levels';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
 
 const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
@@ -32,6 +34,19 @@ export interface UIHandlers {
   /** Save the name typed on the game-over card. Returns an error message, or '' on success. */
   onNameSave: (raw: string) => string;
   onNameSkip: () => void;
+  // Campaign.
+  onCampaign: () => void;
+  onLevels: () => void;
+  onSettings: () => void;
+  onLevelPick: (level: number) => void;
+  onIntroPlay: () => void;
+  onIntroBack: () => void;
+  onClearNext: () => void;
+  onClearReplay: () => void;
+  onClearLevels: () => void;
+  onFailRetry: () => void;
+  onFailLevels: () => void;
+  onSettingsBack: () => void;
 }
 
 const CONFETTI_COLORS = ['#22d3ee', '#3b82f6', '#8b5cf6', '#f472b6', '#ffc53d', '#fff3c4', '#ff2d55'];
@@ -106,6 +121,54 @@ export class UI {
   private readonly btnSound: HTMLButtonElement;
   private readonly btnSoundHud: HTMLButtonElement;
   private readonly btnSoundPause: HTMLButtonElement;
+
+  // Campaign elements.
+  private readonly screenLevels: HTMLElement;
+  private readonly screenIntro: HTMLElement;
+  private readonly screenClear: HTMLElement;
+  private readonly screenFail: HTMLElement;
+  private readonly screenSettings: HTMLElement;
+  private readonly levelGrid: HTMLElement;
+  private readonly levelsSummary: HTMLElement;
+  private readonly levelsToast: HTMLElement;
+  private readonly menuCampaignPct: HTMLElement;
+  private readonly menuCampaignFill: HTMLElement;
+  private readonly menuCampaignOrb: HTMLElement;
+  private readonly menuCampaignLabel: HTMLElement;
+  private readonly menuNextChip: HTMLElement;
+  private readonly menuCampaignSub: HTMLElement;
+  private readonly introEyebrow: HTMLElement;
+  private readonly introTitle: HTMLElement;
+  private readonly introGoal: HTMLElement;
+  private readonly introNew: HTMLElement;
+  private readonly introNewTitle: HTMLElement;
+  private readonly introNewLine: HTMLElement;
+  private readonly introGauntlet: HTMLElement;
+  private readonly introStars: HTMLElement;
+  private readonly introBest: HTMLElement;
+  private readonly clearLevel: HTMLElement;
+  private readonly clearStars: HTMLElement[];
+  private readonly clearScore: HTMLElement;
+  private readonly clearUnlock: HTMLElement;
+  private readonly clearReward: HTMLElement;
+  private readonly clearShards: HTMLElement;
+  private readonly btnClearNext: HTMLButtonElement;
+  private readonly failLevel: HTMLElement;
+  private readonly failScore: HTMLElement;
+  private readonly failShort: HTMLElement;
+  private readonly failTip: HTMLElement;
+  private readonly campaignHud: HTMLElement;
+  private readonly campaignFill: HTMLElement;
+  private readonly campaignDanger: HTMLElement;
+  private readonly campaignOrb: HTMLElement;
+  private readonly campaignLevelLabel: HTMLElement;
+  private readonly campaignPips: HTMLElement;
+  private readonly campaignPipEls: HTMLElement[];
+  private readonly campaignGauntletTag: HTMLElement;
+  private readonly campaignBanner: HTMLElement;
+  private bannerTimer = 0;
+  private levelsToastTimer = 0;
+  private campaignHudKey = '';
 
   private hudScoreText = '';
   private hudBestText = '';
@@ -189,6 +252,50 @@ export class UI {
     this.btnSoundHud = byId<HTMLButtonElement>('btn-sound-hud');
     this.btnSoundPause = byId<HTMLButtonElement>('btn-sound-pause');
 
+    this.screenLevels = byId('screen-levels');
+    this.screenIntro = byId('screen-intro');
+    this.screenClear = byId('screen-clear');
+    this.screenFail = byId('screen-fail');
+    this.screenSettings = byId('screen-settings');
+    this.levelGrid = byId('level-grid');
+    this.levelsSummary = byId('levels-summary');
+    this.levelsToast = byId('levels-toast');
+    this.menuCampaignPct = byId('menu-campaign-pct');
+    this.menuCampaignFill = byId('menu-campaign-fill');
+    this.menuCampaignOrb = byId('menu-campaign-orb');
+    this.menuCampaignLabel = byId('menu-campaign-label');
+    this.menuNextChip = byId('menu-next-chip');
+    this.menuCampaignSub = byId('menu-campaign-sub');
+    this.introEyebrow = byId('intro-eyebrow');
+    this.introTitle = byId('intro-title');
+    this.introGoal = byId('intro-goal');
+    this.introNew = byId('intro-new');
+    this.introNewTitle = byId('intro-new-title');
+    this.introNewLine = byId('intro-new-line');
+    this.introGauntlet = byId('intro-gauntlet');
+    this.introStars = byId('intro-stars');
+    this.introBest = byId('intro-best');
+    this.clearLevel = byId('clear-level');
+    this.clearStars = Array.from(byId('clear-stars').querySelectorAll<HTMLElement>('.clear-star'));
+    this.clearScore = byId('clear-score');
+    this.clearUnlock = byId('clear-unlock');
+    this.clearReward = byId('clear-reward');
+    this.clearShards = byId('clear-shards');
+    this.btnClearNext = byId<HTMLButtonElement>('btn-clear-next');
+    this.failLevel = byId('fail-level');
+    this.failScore = byId('fail-score');
+    this.failShort = byId('fail-short');
+    this.failTip = byId('fail-tip');
+    this.campaignHud = byId('campaign-hud');
+    this.campaignFill = byId('campaign-fill');
+    this.campaignDanger = byId('campaign-danger');
+    this.campaignOrb = byId('campaign-orb');
+    this.campaignLevelLabel = byId('campaign-level-label');
+    this.campaignPips = byId('campaign-pips');
+    this.campaignPipEls = Array.from(byId('campaign-pips').querySelectorAll<HTMLElement>('i'));
+    this.campaignGauntletTag = byId('campaign-gauntlet-tag');
+    this.campaignBanner = byId('campaign-banner');
+
     this.bind();
   }
 
@@ -223,6 +330,31 @@ export class UI {
     wire('btn-sound-pause', () => this.handlers.onSoundToggle());
     wire('btn-board', () => this.handlers.onBoard('menu'));
     wire('btn-over-board', () => this.handlers.onBoard('gameover'));
+
+    // Campaign controls.
+    wire('btn-campaign', () => this.handlers.onCampaign());
+    wire('btn-levels', () => this.handlers.onLevels());
+    wire('btn-settings', () => this.handlers.onSettings());
+    wire('btn-levels-close', () => this.handlers.onLevels());
+    wire('btn-intro-play', () => this.handlers.onIntroPlay());
+    wire('btn-intro-back', () => this.handlers.onIntroBack());
+    wire('btn-clear-next', () => this.handlers.onClearNext());
+    wire('btn-clear-replay', () => this.handlers.onClearReplay());
+    wire('btn-clear-levels', () => this.handlers.onClearLevels());
+    wire('btn-fail-retry', () => this.handlers.onFailRetry());
+    wire('btn-fail-levels', () => this.handlers.onFailLevels());
+    wire('btn-settings-back', () => this.handlers.onSettingsBack());
+    this.levelGrid.addEventListener(
+      'click',
+      (e) => {
+        const target = e.target as HTMLElement | null;
+        const tile = target && typeof target.closest === 'function' ? target.closest<HTMLElement>('.level-tile') : null;
+        if (!tile) return;
+        const level = Number(tile.dataset.level);
+        if (Number.isInteger(level) && level >= 1 && level <= MAX_LEVEL) this.handlers.onLevelPick(level);
+      },
+      { signal },
+    );
 
     // Inline name prompt on the game-over card. It never blocks the card buttons.
     this.overNameForm.addEventListener(
@@ -260,6 +392,8 @@ export class UI {
     window.clearTimeout(this.bestPulseTimer);
     window.clearTimeout(this.comboTimer);
     window.clearTimeout(this.powerHintTimer);
+    window.clearTimeout(this.bannerTimer);
+    window.clearTimeout(this.levelsToastTimer);
   }
 
   /** Show exactly one screen (or none, during gameplay). */
@@ -270,6 +404,12 @@ export class UI {
     this.screenOver.classList.toggle('show', state === 'gameover');
     this.screenShop.classList.toggle('show', state === 'shop');
     this.screenBoard.classList.toggle('show', state === 'leaderboard');
+    this.screenLevels.classList.toggle('show', state === 'levels');
+    this.screenIntro.classList.toggle('show', state === 'intro');
+    this.screenClear.classList.toggle('show', state === 'clear');
+    this.screenFail.classList.toggle('show', state === 'fail');
+    this.screenSettings.classList.toggle('show', state === 'settings');
+    if (state !== 'levels') this.levelsToast.textContent = '';
     if (state !== 'playing') {
       this.setCountdown(null);
       this.setEdgeGlow(0);
@@ -349,13 +489,13 @@ export class UI {
   }
 
   /** Refresh the in-game HUD. Writes to the DOM only when a value actually changed. */
-  updateHud(score: number, time: number, shieldTime: number): void {
+  updateHud(score: number, time: number, shieldTime: number, campaignTime?: string | null): void {
     const scoreText = formatScore(score);
     if (scoreText !== this.hudScoreText) {
       this.hudScoreText = scoreText;
       this.hudScore.textContent = scoreText;
     }
-    const timeText = formatTime(time);
+    const timeText = campaignTime ?? formatTime(time);
     if (timeText !== this.hudTimeText) {
       this.hudTimeText = timeText;
       this.hudTime.textContent = timeText;
@@ -491,6 +631,232 @@ export class UI {
     this.countdown.classList.remove('pop');
     void this.countdown.offsetWidth;
     this.countdown.classList.add('pop');
+  }
+
+  // ------------------------------------------------------------------------
+  // Campaign UI
+  // ------------------------------------------------------------------------
+
+  /** Menu progress bar, next-level chip and campaign mode card subtitle. */
+  setCampaignSummary(summary: CampaignSummary, nextLevel: number): void {
+    const next = getLevel(nextLevel);
+    const done = summary.cleared >= MAX_LEVEL;
+    this.menuCampaignPct.textContent = `CAMPAIGN ${summary.percent}%`;
+    this.menuCampaignFill.style.width = `${summary.percent}%`;
+    // Orb marks cleared levels (cleared/30); the fill marks stars (stars/90).
+    this.menuCampaignOrb.style.left = `${(summary.cleared / MAX_LEVEL) * 100}%`;
+    this.menuCampaignLabel.textContent = `${summary.cleared}/${MAX_LEVEL} LEVELS · ${summary.stars}/${MAX_LEVEL * 3} ★`;
+    this.menuNextChip.textContent = done ? 'ALL LEVELS CLEAR' : `NEXT: LEVEL ${nextLevel}`;
+    this.menuCampaignSub.textContent = done ? 'ALL 30 LEVELS CLEARED' : `LEVEL ${next.id} · ${next.name}`;
+  }
+
+  /** Build the 30-tile level select grid: locked, current (with NEXT tag) and cleared (with stars and best). */
+  renderLevels(state: CampaignState): void {
+    const cleared = new Set<number>();
+    for (let i = 1; i <= MAX_LEVEL; i++) if (state.levels[String(i)]?.cleared) cleared.add(i);
+    let current = MAX_LEVEL;
+    for (let i = 1; i <= MAX_LEVEL; i++) {
+      if (!cleared.has(i)) {
+        current = i;
+        break;
+      }
+    }
+    const clearedCount = cleared.size;
+    let starsTotal = 0;
+    for (let i = 1; i <= MAX_LEVEL; i++) starsTotal += state.levels[String(i)]?.stars ?? 0;
+    const percent = Math.round((starsTotal / (MAX_LEVEL * 3)) * 100);
+    this.levelsSummary.textContent = `${clearedCount}/${MAX_LEVEL} CLEARED · ${starsTotal}/${MAX_LEVEL * 3} ★ · ${percent}%`;
+
+    const frag = document.createDocumentFragment();
+    for (const def of LEVELS_TABLE) {
+      const prog = state.levels[String(def.id)];
+      const isCleared = cleared.has(def.id);
+      const open = isLevelOpen(def.id, cleared);
+      const isCurrent = def.id === current && open;
+      const stars = Math.max(0, Math.min(3, prog?.stars ?? 0));
+      const best = prog?.best ?? 0;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'level-tile' + (isCleared ? ' is-cleared' : isCurrent ? ' is-current' : open ? '' : ' is-locked');
+      btn.dataset.level = String(def.id);
+      btn.dataset.state = isCleared ? 'cleared' : isCurrent ? 'current' : open ? 'open' : 'locked';
+      btn.setAttribute('role', 'listitem');
+      btn.setAttribute(
+        'aria-label',
+        `Level ${def.id}, ${def.name}, ${!open ? 'locked' : isCleared ? `cleared, ${stars} stars, best ${formatScore(best)}` : 'next level'}`,
+      );
+
+      const top = document.createElement('span');
+      top.className = 'level-tile__top';
+      const num = document.createElement('span');
+      num.className = 'level-tile__num';
+      num.textContent = String(def.id).padStart(2, '0');
+      top.appendChild(num);
+      if (isCurrent) {
+        const tag = document.createElement('span');
+        tag.className = 'level-tile__tag';
+        tag.textContent = 'NEXT';
+        top.appendChild(tag);
+      } else if (!open) {
+        const lock = document.createElement('span');
+        lock.className = 'level-tile__tag level-tile__tag--lock';
+        lock.textContent = 'LOCKED';
+        top.appendChild(lock);
+      }
+
+      const name = document.createElement('span');
+      name.className = 'level-tile__name';
+      name.textContent = def.name;
+
+      const starRow = document.createElement('span');
+      starRow.className = 'level-tile__stars';
+      starRow.setAttribute('aria-hidden', 'true');
+      for (let s = 0; s < 3; s++) {
+        const star = document.createElement('span');
+        star.className = 'level-tile__star' + (s < stars ? ' is-on' : '');
+        star.textContent = '★';
+        starRow.appendChild(star);
+      }
+
+      const stateLine = document.createElement('span');
+      stateLine.className = 'level-tile__state';
+      if (!open) stateLine.textContent = `CLEAR LEVEL ${def.id - 1}`;
+      else if (isCleared) stateLine.textContent = `BEST ${formatScore(best)}`;
+      else stateLine.textContent = `SURVIVE ${def.target} s`;
+
+      btn.append(top, name, starRow, stateLine);
+      frag.appendChild(btn);
+    }
+    this.levelGrid.replaceChildren(frag);
+  }
+
+  showLevelsToast(text: string): void {
+    this.levelsToast.textContent = text;
+    window.clearTimeout(this.levelsToastTimer);
+    this.levelsToastTimer = window.setTimeout(() => {
+      this.levelsToast.textContent = '';
+    }, 2600);
+  }
+
+  /** Fill the intro card for a level. */
+  showIntro(def: LevelDef, best: number): void {
+    this.introEyebrow.textContent = `LEVEL ${def.id}`;
+    this.introTitle.textContent = def.name;
+    this.introGoal.textContent = `SURVIVE ${def.target} s`;
+    if (def.intro) {
+      this.introNew.hidden = false;
+      this.introNewTitle.textContent = def.intro.title;
+      this.introNewLine.textContent = def.intro.line;
+    } else {
+      this.introNew.hidden = true;
+    }
+    this.introGauntlet.hidden = !def.gauntlet;
+    this.introGauntlet.textContent = 'ENDS WITH A GAUNTLET · 3 WAVES';
+    this.introStars.textContent = `1 CLEAR · 2 ${formatScore(def.silver)} · 3 ${formatScore(def.gold)}`;
+    this.introBest.textContent = `BEST ${formatScore(best)}`;
+  }
+
+  /** Fill the 3-star clear card. */
+  showClear(def: LevelDef, outcome: ClearOutcome, nextDef: LevelDef | null): void {
+    this.clearLevel.textContent = `LEVEL ${def.id} · ${def.name}`;
+    for (let i = 0; i < this.clearStars.length; i++) {
+      this.clearStars[i].classList.toggle('is-on', i < outcome.stars);
+    }
+    this.clearScore.textContent = `SCORE ${formatScore(outcome.score)} · BEST ${formatScore(Math.max(outcome.previousBest, outcome.score))}${
+      outcome.newBest ? ' · NEW BEST' : ''
+    }`;
+    this.clearUnlock.textContent = nextDef
+      ? `UNLOCKED — NEXT LEVEL: ${nextDef.name}`
+      : 'ALL 30 LEVELS CLEARED';
+    this.clearReward.textContent =
+      outcome.rewardNew && outcome.reward ? `UNLOCKED — ${outcome.reward.label}` : '';
+    const total = outcome.shards + outcome.dailyShards;
+    this.clearShards.textContent = `+${formatScore(total)} SPARKS${
+      outcome.dailyShards > 0 ? ` · DAILY +${outcome.dailyShards}` : ''
+    }${total === 0 ? ' · NO NEW STARS' : ''}`;
+    this.btnClearNext.hidden = !nextDef;
+    this.btnClearNext.textContent = 'NEXT LEVEL';
+    if (outcome.rewardNew) this.audioCue();
+  }
+
+  private audioCue(): void {
+    this.clearReward.classList.remove('is-pop');
+    void this.clearReward.offsetWidth;
+    this.clearReward.classList.add('is-pop');
+  }
+
+  /** Fill the fail card: time, score, gold shortfall and one tip. */
+  showFail(def: LevelDef, time: number, score: number, best: number): void {
+    const shown = Math.min(def.target, Math.max(0, Math.floor(time)));
+    this.failLevel.textContent = `LEVEL ${def.id} · ${shown} s / ${def.target} s`;
+    this.failScore.textContent = `SCORE ${formatScore(score)} · BEST ${formatScore(Math.max(best, score))}`;
+    const short = Math.max(0, def.gold - score);
+    this.failShort.textContent = short > 0 ? `${formatScore(short)} SHORT OF THE GOLD GOAL` : '';
+    this.failTip.textContent = def.tip;
+  }
+
+  /** Show/hide the campaign progress HUD (progress bar, danger hatch, level label, gauntlet pips). */
+  setCampaignHud(active: boolean, def?: LevelDef | null): void {
+    if (!active || !def) {
+      if (this.campaignHudKey !== '') {
+        this.campaignHudKey = '';
+        this.campaignHud.hidden = true;
+        this.campaignPips.hidden = true;
+        this.campaignGauntletTag.hidden = true;
+        this.campaignFill.style.width = '0%';
+        this.campaignOrb.style.left = '0%';
+      }
+      return;
+    }
+    const key = String(def.id);
+    if (key === this.campaignHudKey) return;
+    this.campaignHudKey = key;
+    this.campaignHud.hidden = false;
+    this.campaignLevelLabel.textContent = `LEVEL ${def.id} · ${def.name}`;
+    const danger =
+      def.id === MAX_LEVEL ? CAMPAIGN_SCORING.dangerSecondsFinal : CAMPAIGN_SCORING.dangerSeconds;
+    this.campaignDanger.style.width = `${(clamp(danger / def.target, 0, 1) * 100).toFixed(2)}%`;
+    this.campaignPips.hidden = !def.gauntlet;
+    this.campaignGauntletTag.hidden = true;
+    for (const pip of this.campaignPipEls) pip.classList.remove('is-on');
+  }
+
+  /** Progress bar fill, time label, gauntlet pips and the GAUNTLET n/3 tag during a campaign run. */
+  updateCampaignHud(time: number, target: number, gauntletWave: number | null, gauntletTag: string | null = null): void {
+    const pct = clamp(time / Math.max(1, target), 0, 1) * 100;
+    this.campaignFill.style.width = `${pct.toFixed(2)}%`;
+    this.campaignOrb.style.left = `${pct.toFixed(2)}%`;
+    if (gauntletWave !== null) {
+      for (let i = 0; i < this.campaignPipEls.length; i++) {
+        this.campaignPipEls[i].classList.toggle('is-on', i < gauntletWave);
+      }
+      if (gauntletTag) {
+        this.campaignGauntletTag.hidden = false;
+        this.campaignGauntletTag.textContent = gauntletTag;
+      } else {
+        this.campaignGauntletTag.hidden = true;
+      }
+    }
+  }
+
+  /** Short center banner (LASER INCOMING, LIGHTS OUT, FAN INCOMING, MIRROR, SPEED ZONE, COLLAPSING GAP). */
+  showBanner(text: string): void {
+    if (!text) return;
+    const el = this.campaignBanner;
+    el.textContent = text;
+    el.classList.remove('is-on');
+    void el.offsetWidth;
+    el.classList.add('is-on');
+    window.clearTimeout(this.bannerTimer);
+    this.bannerTimer = window.setTimeout(() => {
+      el.classList.remove('is-on');
+    }, 1500);
+  }
+
+  hideBanner(): void {
+    window.clearTimeout(this.bannerTimer);
+    this.campaignBanner.classList.remove('is-on');
   }
 
   showGameOver(result: RunResult): void {

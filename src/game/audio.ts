@@ -18,7 +18,11 @@ export type SoundName =
   | 'power'
   | 'bomb'
   | 'death'
-  | 'record';
+  | 'record'
+  | 'win'
+  | 'fail'
+  | 'unlock'
+  | 'gauntlet';
 
 interface ToneOptions {
   f: number;
@@ -162,6 +166,26 @@ export class AudioEngine {
             this.tone({ f, type: 'triangle', d: 0.3, v: 0.095, delay: 0.1 + i * 0.085 });
           });
           this.tone({ f: 2093, type: 'sine', d: 0.5, v: 0.05, delay: 0.62 });
+          break;
+        case 'win':
+          [659.25, 783.99, 987.77, 1318.5].forEach((f, i) => {
+            this.tone({ f, type: 'triangle', d: 0.26, v: 0.1, delay: i * 0.09 });
+          });
+          this.tone({ f: 1975.5, type: 'sine', d: 0.42, v: 0.55 * 0.1, delay: 0.36 });
+          break;
+        case 'fail':
+          this.tone({ f: 392, f2: 196, type: 'triangle', d: 0.24, v: 0.1 });
+          this.tone({ f: 261.6, f2: 130.8, type: 'triangle', d: 0.34, v: 0.09, delay: 0.16 });
+          break;
+        case 'unlock':
+          [783.99, 987.77, 1174.66, 1567.98].forEach((f, i) => {
+            this.tone({ f, type: 'triangle', d: 0.28, v: 0.1, delay: i * 0.08 });
+          });
+          this.tone({ f: 2349.3, type: 'sine', d: 0.5, v: 0.05, delay: 0.32 });
+          break;
+        case 'gauntlet':
+          this.tone({ f: 196, f2: 392, type: 'square', d: 0.2, v: 0.06 });
+          this.tone({ f: 392, f2: 784, type: 'triangle', d: 0.24, v: 0.08, delay: 0.1 });
           break;
       }
     } catch {

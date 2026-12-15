@@ -1,0 +1,374 @@
+/**
+ * Campaign save (`neonDodge.campaign`), in its own key and with the same
+ * read-merge-write rules as the main save:
+ *   1. read the campaign save from storage,
+ *   2. merge it with the in-memory copy (highest stars and best per level,
+ *      cleared stays cleared, union of unlocked rewards and daily dates),
+ *   3. apply the operation (record a clear) on top of the merged values,
+ *   4. write the result back.
+ * Two open tabs can never wipe each other's levels, stars or rewards.
+ */
+
+import { STORAGE_KEYS } from './config';
+import { LEVEL_REWARDS, MAX_LEVEL, CAMPAIGN_SCORING, themeRewardKey, skinRewardKey } from './levels';
+
+export const CAMPAIGN_VERSION = 1;
+export const CAMPAIGN_DAILY_KEEP = 14;
+export const MAX_CAMPAIGN_SCORE = 1_000_000_000;
+
+export interface LevelProgress {
+  cleared: boolean;
+  /** Best stars earned: 1..3. */
+  stars: number;
+  /** Best score for the level. */
+  best: number;
+}
+
+export interface CampaignState {
+  version: number;
+  /** Keyed by level number as a string ("1".."30"). */
+  levels: Record<string, LevelProgress>;
+  /** Level-only rewards already granted: "theme:neonvoid", "skin:volt", ... */
+  unlockedCosmetics: string[];
+  /** Reserved for the achievements pass. */
+  achievements: Record<string, unknown>;
+  /** Dates (YYYY-MM-DD) that already paid the daily +25 campaign bonus. */
+  daily: string[];
+}
+
+export interface CampaignSummary {
+  cleared: number;
+  stars: number;
+  /** 0..100 whole percent of total stars (stars / 90). */
+  percent: number;
+}
+
+export interface ClearOutcome {
+  level: number;
+  score: number;
+  stars: number;
+  firstClear: boolean;
+  previousStars: number;
+  previousBest: number;
+  newBest: boolean;
+  newStars: number;
+  /** Shards (sparks) earned by this clear: +20 first clear, +10 per new star, 0 replay. */
+  shards: number;
+  dailyShards: number;
+  /** Level-only reward granted by this clear, or null. */
+  reward: { kind: 'skin' | 'theme'; id: string; label: string } | null;
+  rewardNew: boolean;
+}
+
+function safeGet(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function toInt(value: unknown, fallback = 0): number {
+  const n =
+    typeof value === 'number'
+      ? value
+      : typeof value === 'string' && value.trim() !== ''
+        ? Number(value)
+        : NaN;
+  if (!Number.isFinite(n)) return fallback;
+  return Math.trunc(n);
+}
+
+function clampInt(value: unknown, min: number, max: number, fallback = 0): number {
+  return Math.max(min, Math.min(max, toInt(value, fallback)));
+}
+
+export function emptyCampaign(): CampaignState {
+  return { version: CAMPAIGN_VERSION, levels: {}, unlockedCosmetics: [], achievements: {}, daily: [] };
+}
+
+export function sanitizeLevelProgress(raw: unknown): LevelProgress | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const r = raw as Record<string, unknown>;
+  const cleared = r.cleared === true;
+  const stars = clampInt(r.stars, 0, 3, 0);
+  const best = clampInt(r.best, 0, MAX_CAMPAIGN_SCORE, 0);
+  if (!cleared && stars === 0 && best === 0) return null;
+  return { cleared, stars, best };
+}
+
+export function sanitizeCampaign(raw: unknown): CampaignState {
+  const base = emptyCampaign();
+  if (!raw || typeof raw !== 'object') return base;
+  const r = raw as Record<string, unknown>;
+
+  if (r.levels && typeof r.levels === 'object' && !Array.isArray(r.levels)) {
+    for (const [key, value] of Object.entries(r.levels as Record<string, unknown>)) {
+      const id = Number(key);
+      if (!Number.isInteger(id) || id < 1 || id > MAX_LEVEL) continue;
+      const prog = sanitizeLevelProgress(value);
+      if (prog) base.levels[String(id)] = prog;
+    }
+  }
+
+  if (Array.isArray(r.unlockedCosmetics)) {
+    for (const item of r.unlockedCosmetics) {
+      if (typeof item === 'string' && item.length > 0 && item.length <= 48 && !base.unlockedCosmetics.includes(item)) {
+        base.unlockedCosmetics.push(item);
+      }
+    }
+  }
+
+  if (r.achievements && typeof r.achievements === 'object' && !Array.isArray(r.achievements)) {
+    base.achievements = { ...(r.achievements as Record<string, unknown>) };
+  }
+
+  if (Array.isArray(r.daily)) {
+    for (const d of r.daily) {
+      if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && !base.daily.includes(d)) base.daily.push(d);
+    }
+  }
+  while (base.daily.length > CAMPAIGN_DAILY_KEEP) base.daily.shift();
+
+  return base;
+}
+
+export function mergeCampaign(a: CampaignState, b: CampaignState): CampaignState {
+  const out = emptyCampaign();
+  const keys = new Set<string>([...Object.keys(a.levels), ...Object.keys(b.levels)]);
+  for (const key of keys) {
+    const la = a.levels[key];
+    const lb = b.levels[key];
+    if (!la && !lb) continue;
+    const pa = la ?? { cleared: false, stars: 0, best: 0 };
+    const pb = lb ?? { cleared: false, stars: 0, best: 0 };
+    out.levels[key] = {
+      cleared: pa.cleared || pb.cleared,
+      stars: Math.max(pa.stars, pb.stars),
+      best: Math.max(pa.best, pb.best),
+    };
+  }
+  const seen = new Set<string>();
+  for (const item of [...a.unlockedCosmetics, ...b.unlockedCosmetics]) {
+    if (!seen.has(item)) {
+      seen.add(item);
+      out.unlockedCosmetics.push(item);
+    }
+  }
+  // A cleared level always grants its level-only reward (heals old or partial saves).
+  for (let level = 1; level <= MAX_LEVEL; level++) {
+    const prog = out.levels[String(level)];
+    const reward = LEVEL_REWARDS[level];
+    if (prog && prog.cleared && reward) {
+      const key = reward.kind === 'skin' ? skinRewardKey(reward.id) : themeRewardKey(reward.id);
+      if (!seen.has(key)) {
+        seen.add(key);
+        out.unlockedCosmetics.push(key);
+      }
+    }
+  }
+  out.achievements = { ...a.achievements, ...b.achievements };
+  for (const d of [...a.daily, ...b.daily]) if (!out.daily.includes(d)) out.daily.push(d);
+  while (out.daily.length > CAMPAIGN_DAILY_KEEP) out.daily.shift();
+  return out;
+}
+
+export function sameCampaign(a: CampaignState, b: CampaignState): boolean {
+  const keys = new Set<string>([...Object.keys(a.levels), ...Object.keys(b.levels)]);
+  for (const key of keys) {
+    const la = a.levels[key];
+    const lb = b.levels[key];
+    if (!la || !lb) return false;
+    if (la.cleared !== lb.cleared || la.stars !== lb.stars || la.best !== lb.best) return false;
+  }
+  if (a.unlockedCosmetics.length !== b.unlockedCosmetics.length) return false;
+  const ca = a.unlockedCosmetics.slice().sort();
+  const cb = b.unlockedCosmetics.slice().sort();
+  if (ca.some((v, i) => v !== cb[i])) return false;
+  if (a.daily.length !== b.daily.length || a.daily.some((v, i) => v !== b.daily[i])) return false;
+  return JSON.stringify(a.achievements) === JSON.stringify(b.achievements);
+}
+
+export function summarizeCampaign(state: CampaignState): CampaignSummary {
+  let cleared = 0;
+  let stars = 0;
+  for (let i = 1; i <= MAX_LEVEL; i++) {
+    const p = state.levels[String(i)];
+    if (!p) continue;
+    if (p.cleared) cleared++;
+    stars += Math.max(0, Math.min(3, p.stars));
+  }
+  return { cleared, stars, percent: Math.round((stars / (MAX_LEVEL * 3)) * 100) };
+}
+
+export function clearedLevelSet(state: CampaignState): Set<number> {
+  const out = new Set<number>();
+  for (let i = 1; i <= MAX_LEVEL; i++) if (state.levels[String(i)]?.cleared) out.add(i);
+  return out;
+}
+
+export class CampaignStore {
+  private state: CampaignState = emptyCampaign();
+
+  constructor() {
+    this.state = this.readStored();
+    // Write the key once so a fresh save is present (and self-healing).
+    if (safeGet(STORAGE_KEYS.campaign) === null) this.persist(this.state);
+  }
+
+  get current(): CampaignState {
+    return this.state;
+  }
+
+  readStored(): CampaignState {
+    const raw = safeGet(STORAGE_KEYS.campaign);
+    if (!raw) return emptyCampaign();
+    try {
+      return sanitizeCampaign(JSON.parse(raw));
+    } catch {
+      return emptyCampaign();
+    }
+  }
+
+  private persist(state: CampaignState): CampaignState {
+    this.state = state;
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.campaign, JSON.stringify(state));
+    } catch {
+      /* Storage full or blocked: the campaign keeps running in memory. */
+    }
+    return state;
+  }
+
+  private base(): CampaignState {
+    return mergeCampaign(this.readStored(), this.state);
+  }
+
+  /** Refresh from storage after another tab wrote. Returns true when something changed. */
+  syncFromStorage(): boolean {
+    const merged = mergeCampaign(this.readStored(), this.state);
+    const changed = !sameCampaign(merged, this.state);
+    this.state = merged;
+    return changed;
+  }
+
+  /** Read-merge-write an external (possibly stale) snapshot. Never lowers stored progress. */
+  mergeWrite(patch: Partial<CampaignState>): CampaignState {
+    const stored = this.readStored();
+    const incoming = sanitizeCampaign({ ...emptyCampaign(), ...patch });
+    const merged = mergeCampaign(mergeCampaign(stored, this.state), incoming);
+    return this.persist(merged);
+  }
+
+  /** Write a small progress patch for one level through read-merge-write (debug + helpers). */
+  setLevel(level: number, progress: Partial<LevelProgress>): CampaignState {
+    const id = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
+    const merged = this.base();
+    const prev = merged.levels[String(id)] ?? { cleared: false, stars: 0, best: 0 };
+    const next = sanitizeLevelProgress({
+      cleared: progress.cleared ?? prev.cleared,
+      stars: Math.max(prev.stars, progress.stars ?? 0),
+      best: Math.max(prev.best, progress.best ?? 0),
+    });
+    if (next) merged.levels[String(id)] = next;
+    else delete merged.levels[String(id)];
+    const withRewards = mergeCampaign(merged, emptyCampaign());
+    return this.persist(withRewards);
+  }
+
+  /**
+   * Record a completed level (win). Applies the operation on top of the merged state:
+   * cleared stays true, stars and best never go down, first clear pays +20 shards and
+   * each new star pays +10. The daily +25 is paid once per date when the score is 5,000+.
+   */
+  recordClear(level: number, scoreRaw: number, starsRaw: number, today: string | null): ClearOutcome {
+    const id = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
+    const score = clampInt(scoreRaw, 0, MAX_CAMPAIGN_SCORE, 0);
+    const stars = clampInt(starsRaw, 1, 3, 1);
+    const s = this.base();
+    const key = String(id);
+    const prev = s.levels[key] ?? { cleared: false, stars: 0, best: 0 };
+    const firstClear = !prev.cleared;
+    const previousStars = prev.stars;
+    const previousBest = prev.best;
+    const best = Math.max(prev.best, score);
+    const bestStars = Math.max(prev.stars, stars);
+    s.levels[key] = { cleared: true, stars: bestStars, best };
+
+    const newStars = Math.max(0, bestStars - previousStars);
+    let shards = 0;
+    if (firstClear) shards += CAMPAIGN_SCORING.shardsFirstClear;
+    shards += newStars * CAMPAIGN_SCORING.shardsPerNewStar;
+
+    let dailyShards = 0;
+    if (
+      today &&
+      /^\d{4}-\d{2}-\d{2}$/.test(today) &&
+      score >= CAMPAIGN_SCORING.dailyScore &&
+      !s.daily.includes(today)
+    ) {
+      dailyShards = CAMPAIGN_SCORING.dailyShards;
+      s.daily.push(today);
+      while (s.daily.length > CAMPAIGN_DAILY_KEEP) s.daily.shift();
+    }
+
+    let rewardNew = false;
+    let reward: ClearOutcome['reward'] = null;
+    const def = LEVEL_REWARDS[id];
+    if (def) {
+      const rewardKey = def.kind === 'skin' ? skinRewardKey(def.id) : themeRewardKey(def.id);
+      reward = { kind: def.kind, id: def.id, label: def.label };
+      if (!s.unlockedCosmetics.includes(rewardKey)) {
+        s.unlockedCosmetics.push(rewardKey);
+        rewardNew = true;
+      }
+    }
+
+    this.persist(s);
+    return {
+      level: id,
+      score,
+      stars: bestStars,
+      firstClear,
+      previousStars,
+      previousBest,
+      newBest: score > previousBest,
+      newStars,
+      shards,
+      dailyShards,
+      reward,
+      rewardNew,
+    };
+  }
+
+  /** Pay the daily +25 after a failed campaign run with score >= 5,000 (once per date). */
+  recordDaily(today: string | null, scoreRaw: number): number {
+    if (!today || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return 0;
+    if (clampInt(scoreRaw, 0, MAX_CAMPAIGN_SCORE, 0) < CAMPAIGN_SCORING.dailyScore) return 0;
+    const s = this.base();
+    if (s.daily.includes(today)) {
+      this.state = s;
+      return 0;
+    }
+    s.daily.push(today);
+    while (s.daily.length > CAMPAIGN_DAILY_KEEP) s.daily.shift();
+    this.persist(s);
+    return CAMPAIGN_SCORING.dailyShards;
+  }
+
+  /** True when a level-only cosmetic key has been granted. */
+  hasCosmetic(key: string): boolean {
+    return this.state.unlockedCosmetics.includes(key);
+  }
+
+  /** Debug/helper: wipe the campaign save in memory and storage. */
+  reset(): CampaignState {
+    const fresh = emptyCampaign();
+    try {
+      window.localStorage.removeItem(STORAGE_KEYS.campaign);
+    } catch {
+      /* Ignore blocked storage. */
+    }
+    return this.persist(fresh);
+  }
+}

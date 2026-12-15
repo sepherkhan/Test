@@ -5,14 +5,19 @@
 
 import { SHIELD } from '../game/config';
 import { clamp } from '../game/math';
-import { drawOrbArt, drawShieldArt, getSkin, isSkinId, SKINS, type SkinDef } from '../game/skins';
-import { THEMES } from '../game/themes';
+import { skinRewardKey, themeRewardKey } from '../game/levels';
+import { drawOrbArt, drawShieldArt, getSkin, isSkinId, type SkinDef, SKINS } from '../game/skins';
+import { THEMES, type ThemeDef } from '../game/themes';
 
 export interface ShopState {
   coins: number;
   owned: ReadonlySet<string>;
   selected: string;
   theme: string;
+  /** Campaign levels cleared so far (level-locked cosmetics open after the previous level is cleared). */
+  cleared: ReadonlySet<number>;
+  /** Level-only rewards granted by campaign clears ("skin:volt", "theme:neonvoid", ...). */
+  unlockedCosmetics: ReadonlySet<string>;
 }
 
 export interface ShopHandlers {
@@ -37,6 +42,24 @@ interface TileRefs {
   more: HTMLElement;
 }
 
+interface ThemeRefs {
+  button: HTMLButtonElement;
+  need: HTMLElement;
+}
+
+/** A shop skin is open once the level before its unlock level is cleared, or once granted (level-only). */
+function skinIsOpen(skin: SkinDef, state: ShopState): boolean {
+  if (state.owned.has(skin.id)) return true;
+  if (skin.levelOnly) return state.unlockedCosmetics.has(skinRewardKey(skin.id));
+  if (skin.unlockLevel <= 1) return true;
+  return state.cleared.has(skin.unlockLevel);
+}
+
+function themeIsOpen(theme: ThemeDef, state: ShopState): boolean {
+  if (theme.unlockLevel <= 0) return true;
+  return state.unlockedCosmetics.has(themeRewardKey(theme.id));
+}
+
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
   if (!el) throw new Error(`NEON DODGE: missing element #${id}`);
@@ -48,6 +71,8 @@ const INITIAL_STATE: ShopState = {
   owned: new Set<string>([SKINS[0].id]),
   selected: SKINS[0].id,
   theme: THEMES[0].id,
+  cleared: new Set<number>(),
+  unlockedCosmetics: new Set<string>(),
 };
 
 export class ShopUI {
@@ -63,7 +88,7 @@ export class ShopUI {
   private readonly actionBtn: HTMLButtonElement;
   private readonly backLabel: HTMLElement | null;
   private readonly tiles = new Map<string, TileRefs>();
-  private readonly themeButtons = new Map<string, HTMLButtonElement>();
+  private readonly themeButtons = new Map<string, ThemeRefs>();
   private readonly swatches: Swatch[] = [];
   private readonly reducedMotion: boolean;
 
@@ -199,7 +224,14 @@ export class ShopUI {
       btn.dataset.themeId = theme.id;
       btn.setAttribute('role', 'radio');
       btn.tabIndex = -1;
-      btn.addEventListener('click', () => this.handlers.onTheme(theme.id), { signal });
+      btn.addEventListener(
+        'click',
+        () => {
+          if (!themeIsOpen(theme, this.state)) return;
+          this.handlers.onTheme(theme.id);
+        },
+        { signal },
+      );
       btn.addEventListener(
         'keydown',
         (e) => {
@@ -209,9 +241,15 @@ export class ShopUI {
           e.preventDefault();
           const dir = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
           const index = THEMES.findIndex((t) => t.id === theme.id);
-          const next = THEMES[(index + dir + THEMES.length) % THEMES.length];
+          // Skip level-locked themes when moving with the keyboard.
+          let cursor = index;
+          for (let step = 0; step < THEMES.length; step++) {
+            cursor = (cursor + dir + THEMES.length) % THEMES.length;
+            if (themeIsOpen(THEMES[cursor], this.state)) break;
+          }
+          const next = THEMES[cursor];
           this.handlers.onTheme(next.id);
-          this.themeButtons.get(next.id)?.focus();
+          this.themeButtons.get(next.id)?.button.focus();
         },
         { signal },
       );
@@ -224,9 +262,12 @@ export class ShopUI {
       name.className = 'theme-tile__name';
       name.textContent = theme.name;
 
-      btn.append(swatch, name);
+      const need = document.createElement('span');
+      need.className = 'theme-tile__need';
+
+      btn.append(swatch, name, need);
       this.themeGrid.appendChild(btn);
-      this.themeButtons.set(theme.id, btn);
+      this.themeButtons.set(theme.id, { button: btn, need });
     }
   }
 
@@ -302,9 +343,10 @@ export class ShopUI {
     this.tiles.get(skin.id)?.button.focus();
   }
 
-  /** Equip an owned skin, or buy a locked one when the balance covers it. */
+  /** Equip an owned skin, or buy an open one when the balance covers it. Level-locked tiles do nothing. */
   private activate(id: string): void {
     const skin = getSkin(id);
+    if (!skinIsOpen(skin, this.state)) return;
     if (this.state.owned.has(skin.id)) {
       if (skin.id !== this.state.selected) this.handlers.onEquip(skin.id);
     } else if (this.state.coins >= skin.price) {
@@ -324,24 +366,38 @@ export class ShopUI {
       const refs = this.tiles.get(skin.id);
       if (!refs) continue;
       const owned = state.owned.has(skin.id);
+      const open = skinIsOpen(skin, state);
       const selected = state.selected === skin.id;
       refs.button.classList.toggle('is-owned', owned);
       refs.button.classList.toggle('is-selected', selected);
       refs.button.classList.toggle('is-preview', skin.id === preview.id);
       refs.button.dataset.locked = String(!owned);
+      refs.button.dataset.levelLocked = String(!open);
+      refs.button.dataset.levelOnly = String(skin.levelOnly === true);
       refs.button.setAttribute('aria-selected', String(selected));
       refs.button.setAttribute(
         'aria-label',
         owned
           ? `${skin.name}${selected ? ', equipped' : ', owned'}`
-          : `${skin.name}, ${skin.price} sparks`,
+          : !open
+            ? `${skin.name}, locked until level ${skin.unlockLevel} is cleared`
+            : `${skin.name}, ${skin.price} sparks`,
       );
       refs.button.tabIndex = skin.id === preview.id ? 0 : -1;
       refs.price.classList.toggle('is-owned', owned);
-      refs.price.textContent = owned ? (selected ? 'EQUIPPED' : 'OWNED') : String(skin.price);
+      if (!open) {
+        refs.price.textContent = `CLEAR LEVEL ${skin.unlockLevel}`;
+      } else if (owned) {
+        refs.price.textContent = selected ? 'EQUIPPED' : 'OWNED';
+      } else if (skin.levelOnly) {
+        refs.price.textContent = 'LEVEL REWARD';
+      } else {
+        refs.price.textContent = String(skin.price);
+      }
       const shortfall = Math.max(0, Math.ceil(skin.price) - state.coins);
-      refs.more.textContent = owned || shortfall <= 0 ? '' : `${shortfall} more`;
-      refs.more.classList.toggle('is-hidden', owned || shortfall <= 0);
+      const showMore = open && !owned && !skin.levelOnly && shortfall > 0;
+      refs.more.textContent = showMore ? `${shortfall} more` : '';
+      refs.more.classList.toggle('is-hidden', !showMore);
     }
 
     this.grid.setAttribute('aria-activedescendant', `skin-tile-${preview.id}`);
@@ -349,12 +405,17 @@ export class ShopUI {
     this.previewBlurb.textContent = preview.blurb;
 
     const owned = state.owned.has(preview.id);
+    const open = skinIsOpen(preview, state);
     const selected = state.selected === preview.id;
     const price = Math.max(0, Math.floor(preview.price));
-    const short = !owned && state.coins < price;
+    const short = open && !owned && state.coins < price;
 
     this.actionBtn.dataset.skin = preview.id;
-    if (selected) {
+    if (!open) {
+      this.actionBtn.className = 'btn btn--ghost shop-action is-locked';
+      this.actionBtn.textContent = `CLEAR LEVEL ${preview.unlockLevel}`;
+      this.actionBtn.disabled = true;
+    } else if (selected) {
       this.actionBtn.className = 'btn btn--ghost shop-action is-equipped';
       this.actionBtn.textContent = 'EQUIPPED';
       this.actionBtn.disabled = true;
@@ -362,6 +423,10 @@ export class ShopUI {
       this.actionBtn.className = 'btn btn--primary shop-action';
       this.actionBtn.textContent = 'EQUIP';
       this.actionBtn.disabled = false;
+    } else if (preview.levelOnly) {
+      this.actionBtn.className = 'btn btn--primary shop-action is-short';
+      this.actionBtn.textContent = 'LEVEL REWARD';
+      this.actionBtn.disabled = true;
     } else if (short) {
       this.actionBtn.className = 'btn btn--primary shop-action is-short';
       this.actionBtn.textContent = `BUY · ${price}`;
@@ -371,15 +436,25 @@ export class ShopUI {
       this.actionBtn.textContent = `BUY · ${price}`;
       this.actionBtn.disabled = false;
     }
-    this.previewNeed.textContent = short ? `Need ${price - state.coins} more sparks` : '';
+    this.previewNeed.textContent = !open
+      ? `Clear Level ${preview.unlockLevel} to unlock`
+      : short
+        ? `Need ${price - state.coins} more sparks`
+        : preview.levelOnly && !owned
+          ? `Free reward for clearing Level ${preview.unlockLevel}`
+          : '';
 
     for (const theme of THEMES) {
-      const btn = this.themeButtons.get(theme.id);
-      if (!btn) continue;
+      const refs = this.themeButtons.get(theme.id);
+      if (!refs) continue;
       const active = theme.id === state.theme;
-      btn.classList.toggle('is-selected', active);
-      btn.setAttribute('aria-checked', String(active));
-      btn.tabIndex = active ? 0 : -1;
+      const themeOpen = themeIsOpen(theme, state);
+      refs.button.classList.toggle('is-selected', active);
+      refs.button.classList.toggle('is-locked', !themeOpen);
+      refs.button.dataset.levelLocked = String(!themeOpen);
+      refs.button.setAttribute('aria-checked', String(active));
+      refs.need.textContent = themeOpen ? '' : `CLEAR LEVEL ${theme.unlockLevel}`;
+      refs.button.tabIndex = active ? 0 : -1;
     }
   }
 

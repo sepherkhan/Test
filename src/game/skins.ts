@@ -8,7 +8,7 @@
 import { SHIELD } from './config';
 import { TAU } from './math';
 
-export type SkinStyle = 'standard' | 'magma' | 'prism' | 'panda' | 'star';
+export type SkinStyle = 'standard' | 'magma' | 'prism' | 'panda' | 'star' | 'volt' | 'aurora' | 'nova';
 
 export interface ShieldTint {
   /** Gradient stops for the hexagon ring. */
@@ -26,6 +26,10 @@ export interface SkinDef {
   name: string;
   /** Price in sparks (0 = free). */
   price: number;
+  /** Campaign level needed to buy or equip this skin (already-owned skins stay owned). */
+  unlockLevel: number;
+  /** True for level-only rewards: never buyable, granted by a campaign clear only. */
+  levelOnly?: boolean;
   blurb: string;
   style: SkinStyle;
   /** Radial body gradient stops: highlight, mid, deep, edge, far edge. */
@@ -47,6 +51,7 @@ export const SKINS: readonly SkinDef[] = [
     id: 'classic',
     name: 'Classic Cyan',
     price: 0,
+    unlockLevel: 1,
     blurb: 'The original cyan classic.',
     style: 'standard',
     body: ['#f4feff', '#8df2ff', '#22c1e8', '#1d6fe0', '#3730a3'],
@@ -63,6 +68,7 @@ export const SKINS: readonly SkinDef[] = [
     id: 'ember',
     name: 'Ember',
     price: 40,
+    unlockLevel: 3,
     blurb: 'A hot little ember with a fiery wake.',
     style: 'standard',
     body: ['#fff8ec', '#ffd18c', '#ff7d33', '#e0341f', '#7c1224'],
@@ -79,6 +85,7 @@ export const SKINS: readonly SkinDef[] = [
     id: 'violet',
     name: 'Violet Pulse',
     price: 60,
+    unlockLevel: 6,
     blurb: 'Electric violet with a purple halo.',
     style: 'standard',
     body: ['#fcf7ff', '#d8b4fe', '#a855f7', '#7c3aed', '#3b1a8f'],
@@ -95,6 +102,7 @@ export const SKINS: readonly SkinDef[] = [
     id: 'lime',
     name: 'Toxic Lime',
     price: 100,
+    unlockLevel: 9,
     blurb: 'Toxic green glow. Handle with gloves.',
     style: 'standard',
     body: ['#f7ffe8', '#d9ff8a', '#a3e635', '#57a30d', '#1f5a1a'],
@@ -111,6 +119,7 @@ export const SKINS: readonly SkinDef[] = [
     id: 'solar',
     name: 'Solar Gold',
     price: 110,
+    unlockLevel: 12,
     blurb: 'Polished gold with a sunny shimmer.',
     style: 'standard',
     body: ['#fffdf0', '#fff1a8', '#ffc53d', '#f59e0b', '#9a4a06'],
@@ -127,6 +136,7 @@ export const SKINS: readonly SkinDef[] = [
     id: 'panda',
     name: 'Panda',
     price: 120,
+    unlockLevel: 15,
     blurb: 'A tiny panda wrapped around your orb.',
     style: 'panda',
     body: ['#ffffff', '#ffffff', '#f4fdff', '#e9f8ff', '#dff4ff'],
@@ -143,6 +153,7 @@ export const SKINS: readonly SkinDef[] = [
     id: 'magma',
     name: 'Magma',
     price: 140,
+    unlockLevel: 18,
     blurb: 'Dark obsidian core, molten orange rim.',
     style: 'magma',
     body: ['#3a1408', '#220a05', '#120405', '#0c0304', '#080203'],
@@ -159,6 +170,7 @@ export const SKINS: readonly SkinDef[] = [
     id: 'ice',
     name: 'Ice White',
     price: 160,
+    unlockLevel: 21,
     blurb: 'Cold white light and a frosty trail.',
     style: 'standard',
     body: ['#ffffff', '#f0f9ff', '#c3e4ff', '#7fb8f0', '#3b6fbf'],
@@ -175,6 +187,7 @@ export const SKINS: readonly SkinDef[] = [
     id: 'prism',
     name: 'Prism',
     price: 250,
+    unlockLevel: 24,
     blurb: 'A shifting rainbow core that never sits still.',
     style: 'prism',
     body: ['#ffffff', '#ffffff', '#ffffff', '#ffffff', '#ffffff'],
@@ -191,6 +204,7 @@ export const SKINS: readonly SkinDef[] = [
     id: 'star',
     name: 'Star',
     price: 400,
+    unlockLevel: 27,
     blurb: 'White-gold starlight with a sparkling trail.',
     style: 'star',
     body: ['#ffffff', '#fff8dc', '#ffe08a', '#ffc53d', '#d98a00'],
@@ -202,6 +216,60 @@ export const SKINS: readonly SkinDef[] = [
     trail: ['255,243,196', '255,214,102', '255,255,255'],
     spark: '255,255,255',
     shield: { light: '#fffdf2', mid: '#ffe9a8', deep: '#ffb020', rgb: '255,220,130', rgbLight: '255,246,214' },
+  },
+  {
+    id: 'volt',
+    name: 'Volt',
+    price: 0,
+    unlockLevel: 15,
+    levelOnly: true,
+    blurb: 'Yellow orb, white core, zigzag trail. Clear Level 15.',
+    style: 'volt',
+    body: ['#ffffff', '#fff8b8', '#ffe14a', '#ffb300', '#b86e00'],
+    rim: 'rgba(255,248,196,0.95)',
+    glow: '255,225,74',
+    glow2: '255,179,0',
+    arcMain: 'rgba(255,250,214,0.95)',
+    arcAlt: 'rgba(255,225,74,0.62)',
+    trail: ['255,236,120', '255,255,255', '255,200,40'],
+    spark: '255,255,255',
+    shield: { light: '#fffbe0', mid: '#ffe36b', deep: '#f59e0b', rgb: '255,225,100', rgbLight: '255,248,200' },
+  },
+  {
+    id: 'aurora',
+    name: 'Aurora',
+    price: 0,
+    unlockLevel: 20,
+    levelOnly: true,
+    blurb: 'A hue that cycles over six seconds. Clear Level 20.',
+    style: 'aurora',
+    body: ['#ffffff', '#b8fff4', '#5eead4', '#818cf8', '#4c1d95'],
+    rim: 'rgba(220,255,248,0.92)',
+    glow: '94,234,212',
+    glow2: '129,140,248',
+    arcMain: 'rgba(220,255,248,0.9)',
+    arcAlt: 'rgba(129,140,248,0.6)',
+    trail: ['94,234,212', '129,140,248', '244,114,182'],
+    spark: '230,255,250',
+    shield: { light: '#e6fffb', mid: '#7df3e1', deep: '#6366f1', rgb: '110,231,216', rgbLight: '214,255,248' },
+  },
+  {
+    id: 'nova',
+    name: 'Nova',
+    price: 0,
+    unlockLevel: 30,
+    levelOnly: true,
+    blurb: 'White-gold orb with a six-point flare. Clear Level 30.',
+    style: 'nova',
+    body: ['#ffffff', '#fffbe8', '#ffe9a8', '#ffd166', '#d98a00'],
+    rim: 'rgba(255,252,232,0.96)',
+    glow: '255,236,170',
+    glow2: '255,197,61',
+    arcMain: 'rgba(255,252,232,0.95)',
+    arcAlt: 'rgba(255,214,102,0.66)',
+    trail: ['255,248,214', '255,214,102', '255,255,255'],
+    spark: '255,255,255',
+    shield: { light: '#fffef4', mid: '#fff0b8', deep: '#ffb020', rgb: '255,230,150', rgbLight: '255,250,224' },
   },
 ];
 
@@ -218,6 +286,16 @@ const PANDA_SHIELD: ShieldTint = {
 
 export function isSkinId(value: unknown): value is string {
   return typeof value === 'string' && SKIN_INDEX.has(value);
+}
+
+/** Starter skins are free and open from the start (Classic Cyan only). */
+export function isStarterSkin(skin: SkinDef): boolean {
+  return !skin.levelOnly && skin.price <= 0 && skin.unlockLevel <= 1;
+}
+
+/** Level-only reward skins are never buyable with sparks. */
+export function isLevelOnlySkin(id: string): boolean {
+  return getSkin(id).levelOnly === true;
 }
 
 /** Look up a skin by id. Unknown or missing ids fall back to Classic Cyan. */
@@ -279,6 +357,8 @@ export function drawOrbArt(
   const r = radius;
   const style = skin.style;
   const hue = (time * 52 + 180) % 360;
+  // Aurora cycles its hue over 6 s; Reduce Motion freezes it on one fixed gradient.
+  const auroraHue = style === 'aurora' ? (options.reducedMotion ? 176 : ((time % 6) / 6) * 360) : hue;
 
   ctx.save();
 
@@ -290,6 +370,10 @@ export function drawOrbArt(
     glow.addColorStop(0, hsl(hue, 95, 62, 0.5));
     glow.addColorStop(0.4, hsl(hue + 40, 95, 62, 0.2));
     glow.addColorStop(1, hsl(hue + 40, 95, 62, 0));
+  } else if (style === 'aurora') {
+    glow.addColorStop(0, hsl(auroraHue, 90, 66, 0.5));
+    glow.addColorStop(0.4, hsl(auroraHue + 70, 90, 66, 0.22));
+    glow.addColorStop(1, hsl(auroraHue + 110, 90, 66, 0));
   } else {
     glow.addColorStop(0, `rgba(${skin.glow},0.5)`);
     glow.addColorStop(0.4, `rgba(${skin.glow2},0.2)`);
@@ -309,6 +393,8 @@ export function drawOrbArt(
     let stroke: string;
     if (style === 'prism') {
       stroke = i === 0 ? 'rgba(255,255,255,0.85)' : hsl(hue + 120 + i * 60, 95, 70, 0.6);
+    } else if (style === 'aurora') {
+      stroke = i === 0 ? 'rgba(255,255,255,0.88)' : hsl(auroraHue + 60 + i * 80, 92, 72, 0.62);
     } else {
       stroke = i === 0 ? skin.arcMain : skin.arcAlt;
     }
@@ -390,6 +476,12 @@ export function drawOrbArt(
       body.addColorStop(0.55, hueColor(hue + 45, 92, 62));
       body.addColorStop(0.82, hueColor(hue + 75, 88, 52));
       body.addColorStop(1, hueColor(hue + 115, 78, 36));
+    } else if (style === 'aurora') {
+      body.addColorStop(0, hueColor(auroraHue, 100, 97));
+      body.addColorStop(0.26, hueColor(auroraHue + 55, 92, 84));
+      body.addColorStop(0.55, hueColor(auroraHue + 120, 86, 68));
+      body.addColorStop(0.82, hueColor(auroraHue + 180, 82, 58));
+      body.addColorStop(1, hueColor(auroraHue + 230, 72, 38));
     } else {
       body.addColorStop(0, skin.body[0]);
       body.addColorStop(0.26, skin.body[1]);
@@ -415,7 +507,12 @@ export function drawOrbArt(
 
     // Rim.
     ctx.lineWidth = 2.2;
-    ctx.strokeStyle = style === 'prism' ? hsl(hue + 30, 100, 88, 0.9) : skin.rim;
+    ctx.strokeStyle =
+      style === 'prism'
+        ? hsl(hue + 30, 100, 88, 0.9)
+        : style === 'aurora'
+          ? hsl(auroraHue + 40, 100, 90, 0.92)
+          : skin.rim;
     ctx.beginPath();
     ctx.arc(0, 0, r - 1.1, 0, TAU);
     ctx.stroke();
@@ -443,9 +540,63 @@ export function drawOrbArt(
       }
       ctx.restore();
     }
+
+    if (style === 'nova') {
+      // Six-point white-gold flare; steady with Reduce Motion.
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const spin = options.reducedMotion ? 0 : time * 0.35;
+      const flare = r * (options.reducedMotion ? 2.05 : 1.95 + 0.2 * Math.sin(time * 3.6));
+      ctx.fillStyle = 'rgba(255,248,214,0.9)';
+      starPoints(ctx, flare, r * 0.3, 6, spin);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      starPoints(ctx, flare * 0.66, r * 0.22, 6, spin + Math.PI / 6);
+      ctx.restore();
+    }
+
+    if (style === 'volt') {
+      // Zigzag crackle ring: a sharp yellow-white lightning loop around the core.
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = 'rgba(255,240,140,0.9)';
+      ctx.lineWidth = 2.2;
+      ctx.lineJoin = 'miter';
+      const rot = options.reducedMotion ? 0 : time * 1.2;
+      const spikes = 10;
+      ctx.beginPath();
+      for (let i = 0; i < spikes; i++) {
+        const a = rot + (i / spikes) * TAU;
+        const rr = r * (i % 2 === 0 ? 1.62 : 1.24);
+        const px = Math.cos(a) * rr;
+        const py = Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.restore();
+    }
   }
 
   ctx.restore();
+}
+
+/** N-point star path (used for the Nova six-point flare). */
+function starPoints(ctx: CanvasRenderingContext2D, outer: number, inner: number, points: number, rotation: number): void {
+  ctx.beginPath();
+  for (let i = 0; i < points * 2; i++) {
+    const rr = i % 2 === 0 ? outer : inner;
+    const a = rotation + (i * Math.PI) / points - Math.PI / 2;
+    const px = Math.cos(a) * rr;
+    const py = Math.sin(a) * rr;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
 }
 
 /**

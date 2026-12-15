@@ -1,6 +1,17 @@
 /** Shared types for NEON DODGE. */
 
-export type GameScreen = 'menu' | 'playing' | 'paused' | 'gameover' | 'shop' | 'leaderboard';
+export type GameScreen =
+  | 'menu'
+  | 'playing'
+  | 'paused'
+  | 'gameover'
+  | 'shop'
+  | 'leaderboard'
+  | 'levels'
+  | 'intro'
+  | 'settings'
+  | 'clear'
+  | 'fail';
 
 export type ObstacleKind = 'block' | 'pillar' | 'slab' | 'drifter';
 
@@ -20,6 +31,10 @@ export interface Obstacle {
   nearMissed?: boolean;
   /** False for drifting walls, which leave the field instead of bouncing. */
   bounce?: boolean;
+  /** Free hazard (SG, PR, FS, DS): pulled by Gravity Wells and sped up by Speed Zones. */
+  free?: boolean;
+  /** Horizontal pull speed from an active Gravity Well (units/s). */
+  pullVx?: number;
 }
 
 export type PickupKind = 'shield' | 'bonus';
@@ -117,6 +132,9 @@ export type GameEvent =
   | { type: 'power'; kind: PowerKind; duration: number }
   | { type: 'power-end'; kind: PowerKind }
   | { type: 'bomb'; cleared: number; points: number }
+  | { type: 'banner'; text: string }
+  | { type: 'gauntlet'; wave: number }
+  | { type: 'win' }
   | { type: 'death' };
 
 /** Where the sparks of a run came from. */

@@ -23,11 +23,32 @@ import {
 } from './leaderboard';
 import { clamp, smoothFactor } from './math';
 import { Renderer } from './renderer';
-import { getSkin, isSkinId, SKINS } from './skins';
+import { getSkin, isSkinId, SKINS, type SkinDef } from './skins';
 import { dateKey, isSaveStorageKey, SaveStore, type RunCommitResult, type SaveState } from './save';
-import { intervalFor, levelInfo, speedFor } from './spawner';
+import { infiniteMultiplierFor, intervalFor, levelInfo, speedFor } from './spawner';
 import { readBool, readString, writeBool, writeString } from './storage';
 import { getTheme, isThemeId } from './themes';
+import {
+  CampaignStore,
+  clearedLevelSet,
+  summarizeCampaign,
+  type CampaignState,
+  type CampaignSummary,
+  type ClearOutcome,
+} from './campaignSave';
+import {
+  CAMPAIGN_SCORING,
+  COPY,
+  getLevel,
+  isLevelOpen,
+  LEVELS_TABLE,
+  MAX_LEVEL,
+  nextLevelFor,
+  skinRewardKey,
+  starsForScore,
+  themeRewardKey,
+  type LevelDef,
+} from './levels';
 import type { GameEvent, GameScreen, PowerKind, PowerSlot, SparksBreakdown } from './types';
 
 const COUNTDOWN_STEP = TUNING.resumeCountdown / 3;
@@ -101,6 +122,39 @@ export interface DebugState {
   runResult: RunCommitResult | null;
   today: string;
   shopReturn: string;
+  // Campaign state.
+  campaign: CampaignState;
+  campaignStored: CampaignState;
+  campaignSummary: CampaignSummary;
+  nextLevel: number;
+  activeLevel: number;
+  fixedField: boolean;
+  fieldRect: { x: number; y: number; w: number; h: number };
+  fieldScale: number;
+  levelDef: {
+    id: number;
+    name: string;
+    target: number;
+    speed: number;
+    interval: number;
+    multiplier: number;
+    difficulty: number;
+    silver: number;
+    gold: number;
+    mgGap: number;
+    wallGap: number;
+    allowed: string[];
+    mechanics: string[];
+    patterns: string[];
+    gauntlet: { window: number; calm: number; speed: number; start: number; entries: number; lastSpawn: number; clearBy: number } | null;
+  } | null;
+  gauntlet: { start: number; window: number; calm: number; wave: number; active: boolean; done: boolean; cleared: boolean; fired: number; entries: number } | null;
+  mechs: unknown;
+  banner: string;
+  blackout: { state: string; intensity: number };
+  lastOutcome: ClearOutcome | null;
+  onLevelClearHook: boolean;
+  reducedMotion: boolean;
 }
 
 export class Game {
@@ -153,7 +207,16 @@ export class Game {
 
   // Save and run commit.
   private readonly save = new SaveStore();
+  private readonly campaignStore = new CampaignStore();
   private shopReturn: 'menu' | 'paused' | 'gameover' = 'menu';
+  // Campaign run state.
+  private activeLevel: LevelDef | null = null;
+  private pendingLevel = 1;
+  private fieldFixed = false;
+  private campaignBest = 0;
+  /** Public hook for the next pass: called after a campaign level is cleared and saved. */
+  onLevelClear: ((level: number, stars: number) => void) | null = null;
+  private lastOutcome: ClearOutcome | null = null;
   /** True once the current run's best, sparks, daily and submit are committed (at death). */
   private runCommitted = false;
   private runResult: RunCommitResult | null = null;
@@ -200,13 +263,25 @@ export class Game {
       onStart: () => this.startRun(),
       onPause: () => this.pause(),
       onResume: () => this.resume(),
-      onRestart: () => this.startRun(),
+      onRestart: () => this.restartFromCard(),
       onMenu: () => this.goToMenu(),
       onSoundToggle: () => this.toggleSound(),
       onShop: () => this.openShop(),
       onBoard: (from) => this.openBoard(from),
       onNameSave: (raw) => this.saveNameFromOver(raw),
       onNameSkip: () => this.skipName(),
+      onCampaign: () => this.openCampaign(),
+      onLevels: () => this.levelButton(),
+      onSettings: () => this.openSettings(),
+      onLevelPick: (level) => this.pickLevel(level),
+      onIntroPlay: () => this.startCampaignLevel(this.pendingLevel),
+      onIntroBack: () => this.openLevels(),
+      onClearNext: () => this.nextFromClear(),
+      onClearReplay: () => this.replayLevel(),
+      onClearLevels: () => this.openLevels(),
+      onFailRetry: () => this.replayLevel(),
+      onFailLevels: () => this.openLevels(),
+      onSettingsBack: () => this.goToMenu(),
     });
 
     this.shop = new ShopUI({
@@ -227,6 +302,8 @@ export class Game {
 
     // One versioned save object (migrates the old individual keys on first load).
     this.applySave(this.save.current, true);
+    this.applyCampaignRewards();
+    this.refreshCampaignUI();
 
     this.layout();
     this.screen = 'menu';
@@ -310,6 +387,7 @@ export class Game {
     window.addEventListener(
       'storage',
       (event) => {
+        if (event.key === STORAGE_KEYS.campaign || event.key === null) this.onCampaignStorageChange();
         if (isSaveStorageKey(event.key)) this.onStorageChange();
       },
       { signal },
@@ -336,7 +414,7 @@ export class Game {
     this.coins = state.sparks;
     this.owned = new Set<string>(state.owned);
     this.selectedSkinId = isSkinId(state.skin) && this.owned.has(state.skin) ? state.skin : SKINS[0].id;
-    this.themeId = getTheme(state.theme).id;
+    this.themeId = this.themeAllowed(state.theme) ? getTheme(state.theme).id : getTheme(null).id;
     this.soundOn = state.sound;
     this.audio.setEnabled(this.soundOn);
     this.ui.setSound(this.soundOn);
@@ -358,6 +436,41 @@ export class Game {
     }
   }
 
+  /** Campaign key changed in another tab: merge, grant any level-only skins, redraw campaign UI. */
+  private onCampaignStorageChange(): void {
+    const changed = this.campaignStore.syncFromStorage();
+    const granted = this.applyCampaignRewards();
+    if (changed || granted) this.refreshCampaignUI();
+    if (changed && this.screen === 'levels') this.ui.renderLevels(this.campaignStore.current);
+  }
+
+  /** Copy granted level-only skins into the main save's owned list (read-merge-write). */
+  private applyCampaignRewards(): boolean {
+    let changed = false;
+    const state = this.campaignStore.current;
+    for (const key of state.unlockedCosmetics) {
+      if (!key.startsWith('skin:')) continue;
+      const id = key.slice(5);
+      if (!isSkinId(id)) continue;
+      if (this.save.current.owned.includes(id)) continue;
+      if (this.save.grantSkin(id)) changed = true;
+    }
+    if (changed) {
+      this.applySave(this.save.current);
+    }
+    return changed;
+  }
+
+  /** Menu progress bar, level select, campaign HUD off and shop gating. */
+  private refreshCampaignUI(): void {
+    const state = this.campaignStore.current;
+    const summary = summarizeCampaign(state);
+    const next = nextLevelFor(clearedLevelSet(state));
+    this.ui.setCampaignSummary(summary, next);
+    if (this.screen === 'levels') this.ui.renderLevels(state);
+    if (this.screen === 'shop') this.shop.update(this.shopState());
+  }
+
   private applySkin(): void {
     const skin = getSkin(this.selectedSkinId);
     this.engine.setSkin(skin);
@@ -371,12 +484,22 @@ export class Game {
   }
 
   private shopState(): ShopState {
+    const c = this.campaignStore.current;
     return {
       coins: this.coins,
       owned: this.owned,
       selected: this.selectedSkinId,
       theme: this.themeId,
+      cleared: clearedLevelSet(c),
+      unlockedCosmetics: new Set(c.unlockedCosmetics),
     };
+  }
+
+  /** A theme is selectable when it is free or its level-only reward was granted. */
+  private themeAllowed(id: string): boolean {
+    if (!isThemeId(id)) return false;
+    const theme = getTheme(id);
+    return theme.unlockLevel <= 0 || this.campaignStore.hasCosmetic(themeRewardKey(theme.id));
   }
 
   // ------------------------------------------------------------------------
@@ -417,14 +540,25 @@ export class Game {
     this.audio.play('click');
   }
 
-  /** Buy a locked skin with sparks. Validates id, price and balance. */
+  /** Level gate: a level-only skin needs its campaign reward; a shop skin needs the level before it cleared. */
+  private skinUnlocked(skin: SkinDef): boolean {
+    if (skin.levelOnly) {
+      return this.owned.has(skin.id) || this.campaignStore.hasCosmetic(skinRewardKey(skin.id));
+    }
+    if (skin.unlockLevel <= 1) return true;
+    return clearedLevelSet(this.campaignStore.current).has(skin.unlockLevel);
+  }
+
+  /** Buy an open skin with sparks. Validates id, level gate, price and balance. */
   private buySkin(id: string): void {
     if (this.screen !== 'shop' || !isSkinId(id)) return;
     const skin = getSkin(id);
+    if (!this.skinUnlocked(skin)) return;
     if (this.owned.has(skin.id)) {
       this.equipSkin(skin.id);
       return;
     }
+    if (skin.levelOnly) return;
     // Read-merge-write: merge storage first, then subtract the price from the merged balance.
     const bought = this.save.buySkin(skin.id, Math.max(0, Math.floor(skin.price)));
     this.applySave(this.save.current);
@@ -441,9 +575,9 @@ export class Game {
     this.shop.update(this.shopState());
   }
 
-  /** Pick a free background theme; applies at once and persists. */
+  /** Pick an open background theme; applies at once and persists. */
   private selectTheme(id: string): void {
-    if (this.screen !== 'shop' || !isThemeId(id)) return;
+    if (this.screen !== 'shop' || !isThemeId(id) || !this.themeAllowed(id)) return;
     const changed = this.save.setTheme(id);
     this.applySave(this.save.current);
     if (changed) this.audio.play('click');
@@ -485,14 +619,37 @@ export class Game {
     });
   }
 
+  /** Switch between the full-bleed Infinite field and the fixed 1000 x 1000 campaign field. */
+  private setFieldMode(fixed: boolean): void {
+    if (this.fieldFixed === fixed) return;
+    this.fieldFixed = fixed;
+    this.renderer.setFixedField(fixed);
+    this.app.classList.toggle('is-campaign', fixed);
+    this.layout();
+  }
+
   private layout(): void {
     const cssW = Math.max(1, this.app.clientWidth);
     const cssH = Math.max(1, this.app.clientHeight);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.renderer.resize(cssW, cssH, dpr);
     const worldW = this.renderer.worldW;
-    const scale = cssH / WORLD_HEIGHT;
 
+    if (this.fieldFixed) {
+      // Campaign: fixed 1000 x 1000 field centered in the canvas; orb at y=850 (bottomOffset 150).
+      this.bottomOffset = 150;
+      const rect = this.renderer.fieldRect;
+      this.engine.resize(1000, 1000, 150);
+      const minX = PLAYER.radius + PLAYER.sidePadding;
+      const maxX = 1000 - PLAYER.radius - PLAYER.sidePadding;
+      this.input.setField(rect.x, rect.w, cssW);
+      this.input.setBounds(minX, maxX, 1000);
+      this.input.setTargetX(this.engine.player.x);
+      return;
+    }
+
+    this.input.setField(0, cssW, cssW);
+    const scale = cssH / WORLD_HEIGHT;
     const insets = this.readInsets();
     const hasPads = this.app.classList.contains('has-touch');
     const padReserve = hasPads ? insets.bottom + 10 + 68 + 10 : insets.bottom;
@@ -521,7 +678,7 @@ export class Game {
     // Clamp long frames (tab switches, hitches) so the simulation never jumps.
     if (dt > 0.05) dt = 0.05;
     this.update(dt);
-    const mode = this.screen === 'shop' || this.screen === 'leaderboard' ? 'menu' : this.screen;
+    const mode = this.screen === 'playing' ? 'playing' : this.screen === 'paused' ? 'paused' : 'menu';
     this.renderer.render(dt, mode, this.engine);
   };
 
@@ -568,11 +725,20 @@ export class Game {
 
     const control = this.input.getState();
     this.engine.update(dt, control);
+    // A campaign win switches to the clear card inside the event handler.
+    if (this.screen !== 'playing') return;
     if (control.axis !== 0) this.input.setTargetX(this.engine.player.x);
     this.updatePadFade();
 
-    // BEST chip: pulse once when the live score first passes the stored best.
-    if (this.best > 0 && this.engine.score > this.best) {
+    const level = this.activeLevel;
+    // BEST chip (Infinite): pulse once when the live score first passes the stored best.
+    if (!level && this.best > 0 && this.engine.score > this.best) {
+      if (!this.bestPassed) {
+        this.bestPassed = true;
+        this.ui.pulseHudBest();
+      }
+      this.ui.setHudBest(Math.floor(this.engine.score));
+    } else if (level && this.engine.score > this.campaignBest) {
       if (!this.bestPassed) {
         this.bestPassed = true;
         this.ui.pulseHudBest();
@@ -582,17 +748,32 @@ export class Game {
 
     if (this.engine.mode === 'dying') {
       this.deathTimer -= dt;
-      if (this.deathTimer <= 0) this.finishRun();
+      if (this.deathTimer <= 0) {
+        if (level) this.finishCampaignFail(level);
+        else this.finishRun();
+        return;
+      }
     }
 
     // Animated HUD counter eases toward the true score.
     const score = this.engine.score;
     this.displayScore += (score - this.displayScore) * smoothFactor(14, dt);
     if (Math.abs(score - this.displayScore) < 0.5) this.displayScore = score;
-    this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime);
+    if (level) {
+      const left = Math.max(0, Math.ceil(level.target - this.engine.time));
+      this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime, `${left} s`);
+      const g = this.engine.gauntletInfo;
+      const pips = level.gauntlet ? (g ? (g.active ? Math.max(1, g.wave) : g.done ? 3 : 0) : 0) : null;
+      const tag = level.gauntlet && g && (g.active || g.done) ? `GAUNTLET ${Math.min(3, Math.max(1, g.wave))}/3` : null;
+      this.ui.updateCampaignHud(this.engine.time, level.target, pips, tag);
+    } else {
+      this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime);
+    }
     this.ui.updateFever(this.engine.feverTime, JUICE.feverDuration);
-    const info = levelInfo(this.engine.level);
-    this.ui.setLevel(this.engine.level, info.name, info.multiplier, speedFor(this.engine.time));
+    if (!level) {
+      const info = levelInfo(this.engine.level);
+      this.ui.setLevel(this.engine.level, info.name, infiniteMultiplierFor(this.engine.time), speedFor(this.engine.time));
+    }
     this.ui.setPowers(this.engine.powers);
   }
 
@@ -604,7 +785,19 @@ export class Game {
     return clamp(JUICE.edgeGlowPerLevel * Math.max(0, level - 1), 0, JUICE.edgeGlowMax);
   }
 
+  private restartFromCard(): void {
+    if (this.screen === 'paused' && this.activeLevel) {
+      this.startCampaignLevel(this.activeLevel.id);
+      return;
+    }
+    this.startRun();
+  }
+
   private startRun(): void {
+    this.setFieldMode(false);
+    this.activeLevel = null;
+    this.ui.setCampaignHud(false);
+    this.ui.hideBanner();
     this.audio.play('start');
     this.ui.clearGameOver();
     this.screen = 'playing';
@@ -646,6 +839,189 @@ export class Game {
     this.input.setEnabled(true);
   }
 
+  // ------------------------------------------------------------------------
+  // Campaign transitions
+  // ------------------------------------------------------------------------
+
+  private openCampaign(): void {
+    this.openLevels();
+  }
+
+  /** LEVELS button: from the level select it returns to the menu, otherwise it opens the level select. */
+  private levelButton(): void {
+    if (this.screen === 'levels') {
+      this.goToMenu();
+      return;
+    }
+    this.openLevels();
+  }
+
+  private openLevels(): void {
+    if (this.screen === 'playing' || this.screen === 'paused') return;
+    this.setFieldMode(false);
+    this.activeLevel = null;
+    this.audio.play('click');
+    this.screen = 'levels';
+    this.ui.setCampaignHud(false);
+    this.ui.hideBanner();
+    this.ui.renderLevels(this.campaignStore.current);
+    this.ui.setState('levels');
+  }
+
+  private pickLevel(level: number): void {
+    if (this.screen !== 'levels') return;
+    const id = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
+    const cleared = clearedLevelSet(this.campaignStore.current);
+    if (!isLevelOpen(id, cleared)) {
+      this.audio.play('click');
+      this.ui.showLevelsToast(`${COPY.lockedTitle} — ${COPY.lockedBody(id - 1)}`);
+      return;
+    }
+    this.audio.play('click');
+    this.openIntro(id);
+  }
+
+  private openIntro(level: number): void {
+    const def = getLevel(level);
+    this.pendingLevel = def.id;
+    this.setFieldMode(false);
+    this.screen = 'intro';
+    this.ui.showIntro(def, this.campaignStore.current.levels[String(def.id)]?.best ?? 0);
+    this.ui.setState('intro');
+  }
+
+  private openSettings(): void {
+    if (this.screen !== 'menu') return;
+    this.audio.play('click');
+    this.screen = 'settings';
+    this.ui.setState('settings');
+  }
+
+  private startCampaignLevel(level: number): void {
+    const def = getLevel(level);
+    this.pendingLevel = def.id;
+    this.activeLevel = def;
+    this.setFieldMode(true);
+    this.audio.play('start');
+    this.ui.clearGameOver();
+    this.screen = 'playing';
+    this.ui.setState('playing');
+
+    this.engine.reset({ width: 1000, height: 1000, bottomOffset: 150 }, def);
+    this.displayScore = 0;
+    this.deathTimer = 0;
+    this.readyTimer = 0;
+    this.readyIndex = -1;
+    this.goFlash = 0;
+    this.lastSparks = 0;
+    this.lastBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
+    this.bestPassed = false;
+    this.runCommitted = false;
+    this.runResult = null;
+    this.runSubmitted = false;
+    this.lastRun = null;
+    this.overRankText = '';
+    this.lastSubmitOutcome = null;
+    this.lastOutcome = null;
+    this.boardSeq++;
+    this.ui.setPadsDimmed(false);
+    this.ui.setEdgeGlow(0);
+    this.campaignBest = this.campaignStore.current.levels[String(def.id)]?.best ?? 0;
+    this.ui.setHudBest(this.campaignBest);
+    this.ui.setPowers({ slow: 0, ghost: 0, magnet: 0, double: 0 });
+    this.ui.setCampaignHud(true, def);
+    this.ui.updateCampaignHud(0, def.target, def.gauntlet ? 0 : null);
+    this.ui.hideBanner();
+    this.ui.updateHud(0, 0, 0, `${def.target} s`);
+    if (this.reducedMotion) {
+      this.cueTimer = 0;
+      this.cueStage = 2;
+      this.ui.setCountdown(null);
+    } else {
+      this.cueTimer = 0.9;
+      this.cueStage = 0;
+      this.ui.setCountdown('READY');
+    }
+    this.input.reset(this.engine.player.x);
+    this.input.setEnabled(true);
+  }
+
+  private replayLevel(): void {
+    const id = this.activeLevel?.id ?? this.pendingLevel;
+    this.startCampaignLevel(id);
+  }
+
+  private nextFromClear(): void {
+    const id = this.activeLevel?.id ?? this.pendingLevel;
+    if (id >= MAX_LEVEL) return;
+    this.audio.play('click');
+    this.openIntro(id + 1);
+  }
+
+  /** Campaign win: record the clear, pay sparks and rewards, then show the 3-star clear card. */
+  private finishCampaignClear(): void {
+    const def = this.activeLevel;
+    if (!def || this.screen !== 'playing') return;
+    const score = Math.max(0, Math.floor(this.engine.score));
+    const stars = starsForScore(def.id, score);
+    const outcome = this.campaignStore.recordClear(def.id, score, stars, this.todayKey());
+    this.lastOutcome = outcome;
+    if (outcome.reward && outcome.reward.kind === 'skin' && isSkinId(outcome.reward.id)) {
+      this.save.grantSkin(outcome.reward.id);
+    }
+    const paid = outcome.shards + outcome.dailyShards;
+    if (paid > 0) this.save.earnSparks(paid);
+    this.applySave(this.save.current);
+    this.applyCampaignRewards();
+    this.screen = 'clear';
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+    this.input.reset(this.engine.player.x);
+    this.ui.setPadsDimmed(false);
+    this.ui.setCampaignHud(false);
+    this.ui.hideBanner();
+    this.ui.setCountdown(null);
+    this.ui.setEdgeGlow(0);
+    const nextDef = def.id < MAX_LEVEL ? getLevel(def.id + 1) : null;
+    this.ui.showClear(def, outcome, nextDef);
+    this.ui.setState('clear');
+    this.ui.setBest(this.best);
+    this.refreshCampaignUI();
+    this.audio.play(outcome.rewardNew ? 'unlock' : 'win');
+    if (outcome.stars >= 3 || outcome.newBest) this.ui.confetti();
+    if (typeof this.onLevelClear === 'function') {
+      try {
+        this.onLevelClear(def.id, outcome.stars);
+      } catch {
+        /* The hook must never break the game. */
+      }
+    }
+  }
+
+  /** Campaign fail: pay the daily bonus if due, then show the fail card. Never touches Infinite best/board. */
+  private finishCampaignFail(def: LevelDef): void {
+    const score = Math.max(0, Math.floor(this.engine.score));
+    const daily = this.campaignStore.recordDaily(this.todayKey(), score);
+    if (daily > 0) {
+      this.save.earnSparks(daily);
+      this.applySave(this.save.current);
+    }
+    const best = this.campaignStore.current.levels[String(def.id)]?.best ?? 0;
+    this.screen = 'fail';
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+    this.input.reset(this.engine.player.x);
+    this.ui.setPadsDimmed(false);
+    this.ui.setCampaignHud(false);
+    this.ui.hideBanner();
+    this.ui.setCountdown(null);
+    this.ui.setEdgeGlow(0);
+    this.ui.showFail(def, this.engine.time, score, best);
+    this.ui.setState('fail');
+    this.refreshCampaignUI();
+    this.audio.play('fail');
+  }
+
   /** First run only: a short fading drag hint near the orb. */
   private showHintIfNeeded(): void {
     if (this.reducedMotion) return;
@@ -659,7 +1035,7 @@ export class Game {
     this.screen = 'paused';
     this.input.setEnabled(false);
     this.input.releaseAll();
-    this.ui.setPauseStats(this.engine.score, this.engine.time, this.best);
+    this.ui.setPauseStats(this.engine.score, this.engine.time, this.activeLevel ? this.campaignBest : this.best);
     this.ui.setState('paused');
     if (!silent) this.audio.play('click');
   }
@@ -676,7 +1052,7 @@ export class Game {
     // Mercy on resume: the first 0.25 s after GO cannot be fatal.
     this.engine.grantMercy();
     this.lastNow = performance.now();
-    this.ui.setEdgeGlow(this.edgeGlowForLevel(this.engine.level));
+    this.ui.setEdgeGlow(this.activeLevel ? 0 : this.edgeGlowForLevel(this.engine.level));
     this.ui.updateFever(this.engine.feverTime, JUICE.feverDuration);
     this.audio.play('click');
   }
@@ -757,11 +1133,16 @@ export class Game {
 
   private goToMenu(): void {
     this.boardSeq++;
+    this.setFieldMode(false);
+    this.activeLevel = null;
     this.screen = 'menu';
     this.input.setEnabled(false);
     this.input.releaseAll();
     this.ui.clearGameOver();
+    this.ui.setCampaignHud(false);
+    this.ui.hideBanner();
     this.ui.setBest(this.best);
+    this.refreshCampaignUI();
     this.ui.setState('menu');
     this.audio.play('click');
   }
@@ -769,6 +1150,9 @@ export class Game {
   private handlePauseKey(): void {
     if (this.screen === 'shop') this.closeShop();
     else if (this.screen === 'leaderboard') this.closeBoard();
+    else if (this.screen === 'levels' || this.screen === 'settings') this.goToMenu();
+    else if (this.screen === 'intro') this.openLevels();
+    else if (this.screen === 'clear' || this.screen === 'fail') this.openLevels();
     else this.togglePause();
   }
 
@@ -780,6 +1164,7 @@ export class Game {
   private confirm(): void {
     if (this.screen === 'menu' || this.screen === 'gameover') this.startRun();
     else if (this.screen === 'paused') this.resume();
+    else if (this.screen === 'intro') this.startCampaignLevel(this.pendingLevel);
   }
 
   private toggleSound(): void {
@@ -838,7 +1223,17 @@ export class Game {
         this.deathTimer = TUNING.deathDuration;
         this.ui.setCountdown(null);
         this.ui.setEdgeGlow(0);
-        this.commitRunAtDeath();
+        // Campaign deaths never touch the Infinite best, sparks breakdown or leaderboard.
+        if (!this.activeLevel) this.commitRunAtDeath();
+        break;
+      case 'banner':
+        this.ui.showBanner(event.text);
+        break;
+      case 'gauntlet':
+        this.audio.play('gauntlet');
+        break;
+      case 'win':
+        this.finishCampaignClear();
         break;
     }
   }
@@ -1054,6 +1449,118 @@ export class Game {
     this.todayOverride = key && /^\d{4}-\d{2}-\d{2}$/.test(key) ? key : null;
   }
 
+  // ------------------------------------------------------------------------
+  // Campaign debug hooks (?debug only)
+  // ------------------------------------------------------------------------
+
+  /** Debug only: start any campaign level directly, bypassing the level gate. */
+  debugStartLevel(level: number): void {
+    this.startCampaignLevel(Math.max(1, Math.min(MAX_LEVEL, Math.round(level))));
+  }
+
+  /** Debug only: force the active campaign level to end now with a score and show the clear card. */
+  debugWin(score?: number): void {
+    if (this.screen !== 'playing' || !this.activeLevel) return;
+    if (typeof score === 'number' && Number.isFinite(score)) this.engine.score = Math.max(0, score);
+    this.engine.mode = 'won';
+    this.finishCampaignClear();
+  }
+
+  /** Debug only: force one mechanic to spawn now. */
+  debugForceMech(code: string): boolean {
+    return this.engine.debugForceMech(code);
+  }
+
+  /** Debug only: merge a campaign patch through read-merge-write. */
+  debugMergeCampaign(patch: Partial<CampaignState>): CampaignState {
+    const next = this.campaignStore.mergeWrite(patch);
+    this.applyCampaignRewards();
+    this.refreshCampaignUI();
+    return next;
+  }
+
+  /** Debug only: refresh the campaign from storage the way a storage event does. */
+  debugSyncCampaign(): CampaignState {
+    this.campaignStore.syncFromStorage();
+    this.applyCampaignRewards();
+    this.refreshCampaignUI();
+    return this.campaignStore.current;
+  }
+
+  /** Debug only: wipe the campaign save (levels, stars, rewards, daily). */
+  debugResetCampaign(): CampaignState {
+    const next = this.campaignStore.reset();
+    this.refreshCampaignUI();
+    return next;
+  }
+
+  /** Debug only: plain data for one level from the typed table. */
+  debugLevelInfo(level: number): DebugState['levelDef'] {
+    return this.campaignLevelInfo(getLevel(level));
+  }
+
+  /** Debug only: full typed level table + scoring constants. */
+  debugCatalog(): { levels: Array<NonNullable<DebugState['levelDef']>>; scoring: typeof CAMPAIGN_SCORING } {
+    return {
+      levels: LEVELS_TABLE.map((d) => this.campaignLevelInfo(d)).filter(
+        (d): d is NonNullable<DebugState['levelDef']> => d !== null,
+      ),
+      scoring: CAMPAIGN_SCORING,
+    };
+  }
+
+  /** Debug only: star rating for a level and score. */
+  debugStars(level: number, score: number): number {
+    return starsForScore(level, score);
+  }
+
+  private campaignLevelInfo(def: LevelDef): DebugState['levelDef'] {
+    return {
+      id: def.id,
+      name: def.name,
+      target: def.target,
+      speed: def.speed,
+      interval: def.interval,
+      multiplier: def.multiplier,
+      difficulty: def.difficulty,
+      silver: def.silver,
+      gold: def.gold,
+      mgGap: def.mgGap,
+      wallGap: def.wallGap,
+      allowed: [...def.allowed],
+      mechanics: [...def.mechanics],
+      patterns: [...def.patterns],
+      gauntlet: def.gauntlet
+        ? {
+            window: def.gauntlet.window,
+            calm: def.gauntlet.calm,
+            speed: def.gauntlet.speed,
+            start: def.gauntlet.start(def.target),
+            entries: def.gauntlet.entries.length,
+            lastSpawn: def.gauntlet.lastSpawn,
+            clearBy: def.gauntlet.clearBy,
+          }
+        : null,
+    };
+  }
+
+  private debugMechSnapshot(): unknown {
+    const m = this.engine.mechs;
+    const json = (v: unknown) => JSON.parse(JSON.stringify(v)) as unknown;
+    return {
+      walls: json(m.walls),
+      bouncers: json(m.bouncers),
+      lasers: json(m.lasers),
+      splitters: json(m.splitters),
+      homings: json(m.homings),
+      wells: json(m.wells),
+      fans: json(m.fans),
+      zones: json(m.zones),
+      blackout: json(m.blackout),
+      blackoutIntensity: m.blackoutIntensity(),
+    };
+  }
+
   /** Read-only snapshot used by automated checks (available with ?debug in the URL). */
   debugState(): DebugState {
     const e = this.engine;
@@ -1095,7 +1602,7 @@ export class Game {
       shake: e.shake,
       flash: e.flash,
       levelName: levelInfo(e.level).name,
-      multiplier: levelInfo(e.level).multiplier,
+      multiplier: e.campaign ? e.campaign.multiplier : infiniteMultiplierFor(e.time),
       speed: speedFor(e.time),
       interval: intervalFor(e.time),
       powers: { ...e.powers },
@@ -1137,6 +1644,25 @@ export class Game {
       runResult: this.runResult,
       today: this.todayKey(),
       shopReturn: this.shopReturn,
+      campaign: this.campaignStore.current,
+      campaignStored: this.campaignStore.readStored(),
+      campaignSummary: summarizeCampaign(this.campaignStore.current),
+      nextLevel: nextLevelFor(clearedLevelSet(this.campaignStore.current)),
+      activeLevel: this.activeLevel ? this.activeLevel.id : 0,
+      fixedField: this.fieldFixed,
+      fieldRect: this.renderer.fieldRect,
+      fieldScale: this.renderer.scaleFactor,
+      levelDef: this.activeLevel ? this.campaignLevelInfo(this.activeLevel) : null,
+      gauntlet: this.engine.gauntletInfo,
+      mechs: this.debugMechSnapshot(),
+      banner: this.engine.banner,
+      blackout: {
+        state: this.engine.mechs.blackout.state,
+        intensity: this.engine.mechs.blackoutIntensity(),
+      },
+      lastOutcome: this.lastOutcome,
+      onLevelClearHook: typeof this.onLevelClear === 'function',
+      reducedMotion: this.reducedMotion,
     };
   }
 }

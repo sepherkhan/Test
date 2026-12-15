@@ -5,6 +5,7 @@
 
 import { PLAYER, WORLD_HEIGHT } from './config';
 import { clamp, rand, TAU } from './math';
+import { fanArms, MECH, splitterRects, wallSegments } from './mechanics';
 import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
 import { getTheme, type ThemeDef } from './themes';
 import type { GameEngine } from './engine';
@@ -80,6 +81,10 @@ export class Renderer {
   private reducedMotion = false;
   private skin: SkinDef = getSkin(null);
   private theme: ThemeDef = getTheme(null);
+  // Campaign uses a fixed 1000 x 1000 field, centered in the canvas.
+  private fixedField = false;
+  private fieldX = 0;
+  private fieldY = 0;
 
   constructor(canvas: HTMLCanvasElement, reducedMotion = false) {
     this.canvas = canvas;
@@ -91,6 +96,21 @@ export class Renderer {
 
   setReducedMotion(value: boolean): void {
     this.reducedMotion = value;
+  }
+
+  /** Campaign fixed field: the playfield is always 1000 x 1000 units, centered. */
+  setFixedField(enabled: boolean): void {
+    this.fixedField = enabled;
+  }
+
+  /** Playfield rectangle in CSS pixels (letterboxed in campaign, full canvas in Infinite). */
+  get fieldRect(): { x: number; y: number; w: number; h: number } {
+    return { x: this.fieldX, y: this.fieldY, w: this.worldW * this.scale, h: WORLD_HEIGHT * this.scale };
+  }
+
+  /** Current world-unit to CSS-pixel scale. */
+  get scaleFactor(): number {
+    return this.scale;
   }
 
   /** Change the orb look (also used by the shop preview to show a skin on the menu hero). */
@@ -120,8 +140,17 @@ export class Renderer {
     this.dpr = dpr;
     this.canvas.width = Math.max(1, Math.round(w * dpr));
     this.canvas.height = Math.max(1, Math.round(h * dpr));
-    this.scale = h / WORLD_HEIGHT;
-    this.worldW = w / this.scale;
+    if (this.fixedField) {
+      this.scale = Math.min(w / 1000, h / 1000);
+      this.worldW = 1000;
+      this.fieldX = (w - 1000 * this.scale) / 2;
+      this.fieldY = (h - 1000 * this.scale) / 2;
+    } else {
+      this.scale = h / WORLD_HEIGHT;
+      this.worldW = w / this.scale;
+      this.fieldX = 0;
+      this.fieldY = 0;
+    }
     this.sprites.clear();
     this.initStars();
   }
@@ -147,7 +176,14 @@ export class Renderer {
     this.gridPhase = (this.gridPhase + dt * this.speedNow * 0.36) % 10000;
     this.updateStars(dt);
 
-    ctx.setTransform(this.dpr * this.scale, 0, 0, this.dpr * this.scale, 0, 0);
+    ctx.setTransform(
+      this.dpr * this.scale,
+      0,
+      0,
+      this.dpr * this.scale,
+      this.dpr * this.fieldX,
+      this.dpr * this.fieldY,
+    );
     this.drawBackground(ctx);
 
     if (mode === 'menu') {
@@ -155,16 +191,35 @@ export class Renderer {
       return;
     }
 
+    // Blackout (campaign): dim the whole background first so hazards and the orb stay bright.
+    const dark = engine.mechs.blackoutIntensity();
+    if (dark > 0.01) {
+      const alpha = (this.reducedMotion ? 0.3 : 0.85) * dark;
+      ctx.fillStyle = `rgba(1,2,10,${alpha.toFixed(3)})`;
+      ctx.fillRect(0, 0, this.worldW, WORLD_HEIGHT);
+    }
+
     const shake = engine.shake * (this.reducedMotion ? 0.3 : 1);
     ctx.save();
     if (shake > 0.05) {
       ctx.translate((Math.random() * 2 - 1) * shake, (Math.random() * 2 - 1) * shake);
     }
+    this.drawZones(ctx, engine);
+    this.drawWells(ctx, engine);
+    this.drawFans(ctx, engine);
     engine.particles.draw(ctx);
     this.drawPickups(ctx, engine);
     this.drawPowerTokens(ctx, engine);
+    this.drawWalls(ctx, engine);
     this.drawObstacles(ctx, engine);
+    this.drawSplitters(ctx, engine);
+    this.drawBouncers(ctx, engine);
+    this.drawHomings(ctx, engine);
+    this.drawLasers(ctx, engine);
     this.drawPlayer(ctx, engine.player, this.clock, engine.time, engine.powers.ghost > 0);
+    if (engine.mechs.blackoutIntensity() > 0.02 && engine.player.alive) {
+      this.drawBlackoutHalo(ctx, engine.player);
+    }
     if (engine.shieldTime > 0 && engine.player.alive) {
       this.drawShield(ctx, engine.player, engine.shieldTime, this.clock);
     }
@@ -677,16 +732,544 @@ export class Renderer {
   // ------------------------------------------------------------------------
 
   private drawObstacles(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const dark = engine.mechs.blackoutIntensity() > 0.05;
     for (const o of engine.obstacles) {
       const sprite = this.obstacleSprite(o, engine.level);
-      ctx.drawImage(
-        sprite,
-        o.x - o.w / 2 - OBSTACLE_PAD,
-        o.y - o.h / 2 - OBSTACLE_PAD,
-        o.w + OBSTACLE_PAD * 2,
-        o.h + OBSTACLE_PAD * 2,
-      );
+      const x = o.x - o.w / 2;
+      const y = o.y - o.h / 2;
+      ctx.drawImage(sprite, x - OBSTACLE_PAD, y - OBSTACLE_PAD, o.w + OBSTACLE_PAD * 2, o.h + OBSTACLE_PAD * 2);
+      if (dark) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,60,90,1)';
+        ctx.shadowBlur = 12;
+        ctx.strokeStyle = 'rgba(255,110,130,0.98)';
+        ctx.lineWidth = 2.6;
+        ctx.strokeRect(x + 1, y + 1, Math.max(1, o.w - 2), Math.max(1, o.h - 2));
+        ctx.restore();
+      }
     }
+  }
+
+  // ------------------------------------------------------------------------
+  // Campaign mechanics
+  // ------------------------------------------------------------------------
+
+  private slabSprite(w: number, h: number, level: number): HTMLCanvasElement {
+    return this.obstacleSprite(
+      { id: 0, kind: 'slab', x: 0, y: 0, w, h, vx: 0, vy: 0, phase: 0 },
+      level,
+    );
+  }
+
+  private drawWallRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, level: number, dark: boolean): void {
+    if (w < 1) return;
+    const sprite = this.slabSprite(Math.max(8, Math.round(w)), Math.max(8, Math.round(h)), level);
+    ctx.drawImage(sprite, x - OBSTACLE_PAD, y - OBSTACLE_PAD, w + OBSTACLE_PAD * 2, h + OBSTACLE_PAD * 2);
+    if (dark) {
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,60,90,1)';
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = 'rgba(255,110,130,0.98)';
+      ctx.lineWidth = 2.6;
+      ctx.strokeRect(x + 1, y + 1, Math.max(1, w - 2), Math.max(1, h - 2));
+      ctx.restore();
+    }
+  }
+
+  private chevronDown(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, color: string): void {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(2, s * 0.28);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - s, y - s * 0.5);
+    ctx.lineTo(x, y + s * 0.5);
+    ctx.lineTo(x + s, y - s * 0.5);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private chevronRight(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, color: string): void {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(2, s * 0.3);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - s * 0.5, y - s);
+    ctx.lineTo(x + s * 0.5, y);
+    ctx.lineTo(x - s * 0.5, y + s);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawWalls(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const W = engine.world.width;
+    const H = WORLD_HEIGHT;
+    const dark = engine.mechs.blackoutIntensity() > 0.05;
+    const t = this.clock;
+    for (const w of engine.mechs.walls) {
+      const top = w.y - w.h / 2;
+      const segments = wallSegments(w, W);
+      for (const seg of segments) {
+        this.drawWallRect(ctx, seg.x, top, seg.w, w.h, engine.level, dark);
+      }
+      // Gap markers (bright with or without blackout).
+      ctx.save();
+      for (const g of w.gaps) {
+        const alpha = clamp(1 - w.y / 1200, 0.25, 1);
+        const half = g.width / 2;
+        const closing = w.kind === 'CG' && w.closeIndex === w.gaps.indexOf(g);
+        ctx.globalAlpha = alpha;
+        if (g.width > 2) {
+          ctx.strokeStyle = closing ? 'rgba(255,196,80,0.95)' : 'rgba(120,240,255,0.9)';
+          ctx.lineWidth = 2.4;
+          ctx.setLineDash(closing || w.kind === 'ST' ? [7, 5] : []);
+          ctx.beginPath();
+          ctx.moveTo(g.centre - half, top + 2);
+          ctx.lineTo(g.centre - half, top + w.h - 2);
+          ctx.moveTo(g.centre + half, top + 2);
+          ctx.lineTo(g.centre + half, top + w.h - 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+        // Entry chevrons pointing at the safe gap.
+        if (g.width > 8) {
+          ctx.globalAlpha = alpha * 0.95;
+          this.chevronDown(ctx, g.centre, top - 16 - 4 * Math.sin(t * 6), 9, closing ? 'rgba(255,196,80,0.95)' : 'rgba(120,240,255,0.95)');
+        }
+      }
+      // Collapsing gap: CLOSING strip + ring timer.
+      if (w.kind === 'CG') {
+        const close = w.gaps[w.closeIndex];
+        if (close) {
+          const cx = close.centre;
+          if (w.gaps[w.closeIndex].width < w.closeFrom - 1) {
+            const k = 1 - w.gaps[w.closeIndex].width / Math.max(1, w.closeFrom);
+            ctx.globalAlpha = clamp(1 - w.y / 1200, 0.3, 1);
+            ctx.strokeStyle = 'rgba(255,180,60,0.95)';
+            ctx.lineWidth = 3;
+            const ringR = 20;
+            ctx.beginPath();
+            ctx.arc(cx, w.y, ringR, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - k));
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(255,196,80,0.95)';
+            ctx.font = `900 13px ${FONT}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('CLOSING', cx, w.y);
+          } else if (!w.triggered) {
+            ctx.globalAlpha = 0.7;
+            ctx.strokeStyle = 'rgba(255,180,60,0.7)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 6]);
+            ctx.strokeRect(cx - close.width / 2, top, close.width, w.h);
+            ctx.setLineDash([]);
+          }
+        }
+      }
+      // Mirror flip: ghost of the final layout and two curved arrows.
+      if (w.kind === 'MF' && !w.flipped) {
+        const ghostY = MECH.mirror.flipY;
+        ctx.globalAlpha = 0.45 + 0.15 * Math.sin(t * 5);
+        ctx.strokeStyle = 'rgba(120,240,255,0.95)';
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([9, 7]);
+        const finalGaps = w.flipFrom.map((c) => ({ centre: W - c, width: w.gaps[0]?.width ?? 240 }));
+        const ghostSegs = wallSegments({ gaps: finalGaps }, W);
+        for (const seg of ghostSegs) ctx.strokeRect(seg.x, ghostY - w.h / 2, seg.w, w.h);
+        ctx.setLineDash([]);
+        // Two curved arrows from the sides.
+        for (const side of [0, 1]) {
+          const dir = side === 0 ? 1 : -1;
+          const ax = W / 2 + dir * (W * 0.32);
+          const ay = top + w.h / 2;
+          ctx.beginPath();
+          ctx.moveTo(ax, ay);
+          ctx.quadraticCurveTo(ax + dir * 90, ay - 70, ax + dir * 170, ay);
+          ctx.stroke();
+          this.chevronRight(ctx, ax + dir * 160, ay, 8, 'rgba(120,240,255,0.95)');
+        }
+      }
+      ctx.restore();
+    }
+    // Fade helper reference so unused warnings never fire.
+    void H;
+  }
+
+  private drawBouncers(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const dark = engine.mechs.blackoutIntensity() > 0.05;
+    for (const b of engine.mechs.bouncers) {
+      if (b.y < -60) continue;
+      const top = b.y - b.h / 2;
+      // Fixed x lane guide from spawn to the bounce line.
+      ctx.save();
+      ctx.strokeStyle = 'rgba(255,120,90,0.28)';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 8]);
+      ctx.beginPath();
+      ctx.moveTo(b.x, top + b.h);
+      ctx.lineTo(b.x, MECH.bouncer.bottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(255,150,80,0.6)';
+      ctx.beginPath();
+      ctx.moveTo(b.x - b.w * 0.7, MECH.bouncer.bottom + 6);
+      ctx.lineTo(b.x + b.w * 0.7, MECH.bouncer.bottom + 6);
+      ctx.stroke();
+      ctx.restore();
+      const sprite = this.obstacleSprite({ id: 0, kind: 'block', x: 0, y: 0, w: b.w, h: b.h, vx: 0, vy: 0, phase: 0 }, engine.level);
+      ctx.drawImage(sprite, b.x - b.w / 2 - OBSTACLE_PAD, top - OBSTACLE_PAD, b.w + OBSTACLE_PAD * 2, b.h + OBSTACLE_PAD * 2);
+      if (dark) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,110,130,0.98)';
+        ctx.shadowColor = 'rgba(255,60,90,1)';
+        ctx.shadowBlur = 12;
+        ctx.lineWidth = 2.6;
+        ctx.strokeRect(b.x - b.w / 2 + 1, top + 1, b.w - 2, b.h - 2);
+        ctx.restore();
+      }
+      // Up arrow while it is rising.
+      if (b.state === 'rise' || b.state === 'pause1') {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,200,90,0.9)';
+        ctx.lineWidth = 3;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(b.x - 9, top - 14);
+        ctx.lineTo(b.x, top - 24);
+        ctx.lineTo(b.x + 9, top - 14);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  private drawSplitters(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const dark = engine.mechs.blackoutIntensity() > 0.05;
+    for (const s of engine.mechs.splitters) {
+      const top = s.y - s.h / 2;
+      // Ghost child outlines from spawn + cyan chevron at the future gap.
+      if (s.splitT < 1) {
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = 'rgba(120,240,255,0.9)'; // cyan outline
+        ctx.lineWidth = 2;
+        ctx.setLineDash([7, 5]);
+        const ghostW = MECH.splitter.childW;
+        ctx.strokeRect(s.x - MECH.splitter.childOffset - ghostW / 2, top, ghostW, s.h);
+        ctx.strokeRect(s.x + MECH.splitter.childOffset - ghostW / 2, top, ghostW, s.h);
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.95;
+        this.chevronDown(ctx, s.x, top - 16, 9, 'rgba(120,240,255,0.95)');
+        ctx.restore();
+      }
+      for (const seg of splitterRects(s)) {
+        if (seg.w < 1) continue;
+        this.drawWallRect(ctx, seg.x, top, seg.w, s.h, engine.level, dark);
+      }
+    }
+  }
+
+  private drawHomings(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const dark = engine.mechs.blackoutIntensity() > 0.05;
+    const p = engine.player;
+    for (const h of engine.mechs.homings) {
+      const top = h.y - h.h / 2;
+      ctx.save();
+      // Amber tether while it steers.
+      if (!h.locked) {
+        ctx.strokeStyle = 'rgba(255,190,80,0.55)';
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([8, 7]);
+        ctx.beginPath();
+        ctx.moveTo(h.x, h.y + h.h / 2);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      // One-pulse lock ring when it locks x.
+      if (h.locked) {
+        const age = engine.time - h.lockedAt;
+        if (age >= 0 && age < 0.5) {
+          const k = age / 0.5;
+          ctx.globalAlpha = 1 - k;
+          ctx.strokeStyle = 'rgba(255,214,102,0.95)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(h.x, h.y, 24 + k * 46, 0, TAU);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+        ctx.strokeStyle = 'rgba(255,214,102,0.85)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(h.x, h.y, h.w * 0.72, 0, TAU);
+        ctx.stroke();
+      }
+      ctx.restore();
+      const sprite = this.obstacleSprite({ id: 0, kind: 'pillar', x: 0, y: 0, w: h.w, h: h.h, vx: 0, vy: 0, phase: 0 }, engine.level);
+      ctx.drawImage(sprite, h.x - h.w / 2 - OBSTACLE_PAD, top - OBSTACLE_PAD, h.w + OBSTACLE_PAD * 2, h.h + OBSTACLE_PAD * 2);
+      if (dark) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(255,110,130,0.98)';
+        ctx.lineWidth = 2.6;
+        ctx.strokeRect(h.x - h.w / 2 + 1, top + 1, h.w - 2, h.h - 2);
+        ctx.restore();
+      }
+    }
+  }
+
+  private drawLasers(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    for (const l of engine.mechs.lasers) {
+      const half = MECH.laser.width / 2;
+      ctx.save();
+      if (l.state === 'warn') {
+        const k = clamp(l.t / Math.max(0.001, l.warnDur), 0, 1);
+        const colX = l.side === 'left' ? 0 : this.worldW - MECH.laser.width;
+        // Dashed amber column.
+        const pulse = 0.55 + 0.25 * Math.sin(this.clock * 12);
+        ctx.fillStyle = `rgba(255,180,50,${(0.12 + 0.08 * pulse).toFixed(3)})`;
+        ctx.fillRect(colX, 0, MECH.laser.width, WORLD_HEIGHT);
+        ctx.strokeStyle = 'rgba(255,200,80,0.95)';
+        ctx.lineWidth = 2.6;
+        ctx.setLineDash([12, 9]);
+        ctx.strokeRect(colX + 2, 0, MECH.laser.width - 4, WORLD_HEIGHT);
+        ctx.setLineDash([]);
+        // Countdown bar.
+        const barX = l.side === 'left' ? colX + MECH.laser.width + 16 : colX - 30;
+        ctx.fillStyle = 'rgba(255,255,255,0.14)';
+        ctx.fillRect(barX, 220, 14, 360);
+        ctx.fillStyle = 'rgba(255,196,80,0.95)';
+        const bh = 360 * (1 - k);
+        ctx.fillRect(barX, 220 + 360 - bh, 14, bh);
+        // Direction arrows.
+        for (let i = 0; i < 3; i++) {
+          const ax = l.side === 'left' ? 140 + i * 90 : this.worldW - 140 - i * 90;
+          const ay = WORLD_HEIGHT * 0.55;
+          ctx.globalAlpha = 0.5 + 0.4 * Math.sin(this.clock * 8 - i * 0.8);
+          this.chevronRight(ctx, ax, ay, 11, 'rgba(255,200,80,0.95)');
+          if (l.side === 'right') {
+            ctx.save();
+            ctx.translate(ax, ay);
+            ctx.scale(-1, 1);
+            ctx.translate(-ax, -ay);
+            this.chevronRight(ctx, ax, ay, 11, 'rgba(255,200,80,0.95)');
+            ctx.restore();
+          }
+        }
+        ctx.globalAlpha = 0.95;
+        ctx.fillStyle = 'rgba(255,214,102,0.95)';
+        ctx.font = `900 20px ${FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('LASER', colX + MECH.laser.width / 2, 170);
+      } else {
+        // Active beam.
+        ctx.globalCompositeOperation = 'lighter';
+        const grad = ctx.createLinearGradient(l.x - half, 0, l.x + half, 0);
+        grad.addColorStop(0, 'rgba(255,140,30,0)');
+        grad.addColorStop(0.22, 'rgba(255,170,50,0.55)');
+        grad.addColorStop(0.5, 'rgba(255,245,210,0.95)');
+        grad.addColorStop(0.78, 'rgba(255,170,50,0.55)');
+        grad.addColorStop(1, 'rgba(255,140,30,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(l.x - half, 0, MECH.laser.width, WORLD_HEIGHT);
+        ctx.fillStyle = 'rgba(255,255,255,0.92)';
+        ctx.fillRect(l.x - 8, 0, 16, WORLD_HEIGHT);
+        ctx.globalCompositeOperation = 'source-over';
+        // Bright edge markers so the beam reads during blackout.
+        ctx.strokeStyle = 'rgba(255,200,80,0.95)';
+        ctx.lineWidth = 2.4;
+        ctx.strokeRect(l.x - half + 2, 0, MECH.laser.width - 4, WORLD_HEIGHT);
+      }
+      ctx.restore();
+    }
+  }
+
+  private drawWells(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    for (const w of engine.mechs.wells) {
+      const active = w.state === 'active';
+      const t = active ? w.t / Math.max(0.001, w.activeDur) : w.t / Math.max(0.001, w.warnDur);
+      ctx.save();
+      ctx.translate(w.x, w.y);
+      const R = MECH.well.radius;
+      // Pull radius ring (always visible so it reads in blackout).
+      ctx.strokeStyle = active ? 'rgba(178,107,255,0.75)' : 'rgba(178,107,255,0.45)';
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([10, 10]);
+      ctx.beginPath();
+      ctx.arc(0, 0, R, 0, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const spin = active ? this.clock * 2.2 : this.clock * 0.6;
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 3; i++) {
+        const rr = 34 + i * 30 + 6 * Math.sin(this.clock * 3 + i);
+        ctx.strokeStyle = `rgba(${i === 1 ? '120,200,255' : '178,107,255'},${active ? 0.8 : 0.35})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, rr, spin + i * 1.3, spin + i * 1.3 + 2.2);
+        ctx.stroke();
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      // Countdown ring (warn) or draining ring (active) + inward arrow.
+      ctx.strokeStyle = active ? 'rgba(255,214,102,0.85)' : 'rgba(255,255,255,0.85)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      const frac = active ? 1 - t : 1 - t;
+      ctx.arc(0, 0, 19, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(frac, 0, 1));
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(-R - 26, 0);
+      ctx.lineTo(-R - 6, 0);
+      ctx.moveTo(R + 6, 0);
+      ctx.lineTo(R + 26, 0);
+      ctx.stroke();
+      this.chevronRight(ctx, -R - 22, 0, 8, 'rgba(178,107,255,0.95)');
+      ctx.save();
+      ctx.translate(R + 22, 0);
+      ctx.scale(-1, 1);
+      this.chevronRight(ctx, 0, 0, 8, 'rgba(178,107,255,0.95)');
+      ctx.restore();
+      ctx.restore();
+    }
+  }
+
+  private drawFans(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    for (const f of engine.mechs.fans) {
+      const active = f.state === 'active';
+      ctx.save();
+      // Safe-area boundary arcs at hub +- 340.
+      const warnArc = 0.5 + 0.3 * Math.sin(this.clock * 7);
+      ctx.strokeStyle = active ? 'rgba(255,170,60,0.7)' : `rgba(255,190,80,${warnArc.toFixed(3)})`;
+      ctx.lineWidth = 3;
+      ctx.setLineDash([14, 10]);
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 340, Math.PI, TAU);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Steady ring at the hub.
+      ctx.strokeStyle = 'rgba(255,220,140,0.9)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, 34, 0, TAU);
+      ctx.stroke();
+      if (!active) {
+        // Ghost fan.
+        ctx.globalAlpha = 0.5 + 0.2 * Math.sin(this.clock * 6);
+        ctx.strokeStyle = 'rgba(255,200,100,0.9)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([9, 7]);
+        for (const arm of fanArms({ x: f.x, y: f.y, angle: 0 })) {
+          ctx.save();
+          ctx.translate(arm.ax, arm.ay);
+          ctx.rotate(arm.angle);
+          ctx.strokeRect(0, -MECH.fan.armW / 2, MECH.fan.armLen, MECH.fan.armW);
+          ctx.restore();
+        }
+        ctx.setLineDash([]);
+        // Warn countdown ring.
+        const k = clamp(f.t / Math.max(0.001, f.warnDur), 0, 1);
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, 46, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - k));
+        ctx.stroke();
+      } else {
+        // Spinning arms.
+        ctx.globalAlpha = 0.95;
+        for (const arm of fanArms(f)) {
+          ctx.save();
+          ctx.translate(arm.ax, arm.ay);
+          ctx.rotate(arm.angle);
+          const grad = ctx.createLinearGradient(0, 0, MECH.fan.armLen, 0);
+          grad.addColorStop(0, 'rgba(255,220,140,0.95)');
+          grad.addColorStop(1, 'rgba(255,90,60,0.95)');
+          ctx.fillStyle = grad;
+          roundRectPath(ctx, 10, -MECH.fan.armW / 2, MECH.fan.armLen - 10, MECH.fan.armW, 12);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(255,240,200,0.85)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.fillStyle = 'rgba(255,160,70,0.95)';
+        ctx.beginPath();
+        ctx.arc(f.x, f.y, 26, 0, TAU);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,240,200,0.95)';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  private drawZones(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    for (const z of engine.mechs.zones) {
+      const active = z.state === 'active';
+      const left = z.x - z.width / 2;
+      ctx.save();
+      const alpha = active ? 0.16 : 0.08 + 0.04 * Math.sin(this.clock * 7);
+      const grad = ctx.createLinearGradient(left, 0, left + z.width, 0);
+      grad.addColorStop(0, 'rgba(255,170,40,0)');
+      grad.addColorStop(0.25, `rgba(255,170,40,${alpha + 0.12})`);
+      grad.addColorStop(0.75, `rgba(255,170,40,${alpha + 0.12})`);
+      grad.addColorStop(1, 'rgba(255,170,40,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(left, 0, z.width, WORLD_HEIGHT);
+      // Steady border.
+      ctx.strokeStyle = active ? 'rgba(255,200,80,0.95)' : 'rgba(255,200,80,0.75)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash(active ? [] : [10, 8]);
+      ctx.beginPath();
+      ctx.moveTo(left, 0);
+      ctx.lineTo(left, WORLD_HEIGHT);
+      ctx.moveTo(left + z.width, 0);
+      ctx.lineTo(left + z.width, WORLD_HEIGHT);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // Amber chevrons moving up the lane.
+      const shift = (this.clock * (active ? 150 : 60)) % 90;
+      ctx.globalAlpha = active ? 0.85 : 0.55;
+      for (let y = WORLD_HEIGHT - 40 + shift; y > 40; y -= 90) {
+        ctx.save();
+        ctx.translate(0, y);
+        ctx.scale(1, -1);
+        this.chevronDown(ctx, z.x, 0, 12, 'rgba(255,200,80,0.9)');
+        ctx.restore();
+      }
+      if (!active) {
+        const k = clamp(z.t / Math.max(0.001, z.warnDur), 0, 1);
+        ctx.globalAlpha = 0.95;
+        ctx.fillStyle = 'rgba(255,220,140,0.95)';
+        ctx.font = `900 18px ${FONT}`;
+        ctx.textAlign = 'center';
+        ctx.fillText('SPEED +35%', z.x, 130);
+        ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(z.x, 168, 20, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - k));
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  private drawBlackoutHalo(ctx: CanvasRenderingContext2D, p: PlayerView): void {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const halo = ctx.createRadialGradient(p.x, p.y, 12, p.x, p.y, 140);
+    halo.addColorStop(0, 'rgba(210,240,255,0.42)');
+    halo.addColorStop(0.45, 'rgba(140,210,255,0.16)');
+    halo.addColorStop(1, 'rgba(120,180,255,0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 140, 0, TAU);
+    ctx.fill();
+    ctx.restore();
   }
 
   private drawPickups(ctx: CanvasRenderingContext2D, engine: GameEngine): void {

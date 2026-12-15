@@ -50,6 +50,9 @@ export class InputController {
   private dragPointer: number | null = null;
   private dragRectLeft = 0;
   private dragRectWidth = 1;
+  // Campaign fixed field: fraction of the canvas occupied by the playfield.
+  private fieldLeftFrac = 0;
+  private fieldWidthFrac = 1;
   private lastPointerX = 0;
   private lastPointerTime = 0;
   private grabUntil = 0;
@@ -79,6 +82,13 @@ export class InputController {
     this.maxX = Math.max(minX, maxX);
     this.worldWidth = Math.max(1, worldWidth);
     if (this.targetX !== null) this.targetX = clamp(this.targetX, minX, this.maxX);
+  }
+
+  /** Campaign: map clientX through the letterboxed 1000-wide field inside the canvas. */
+  setField(offsetX: number, fieldWidthPx: number, canvasWidthPx: number): void {
+    const cw = Math.max(1, canvasWidthPx);
+    this.fieldLeftFrac = offsetX / cw;
+    this.fieldWidthFrac = Math.max(0.0001, fieldWidthPx / cw);
   }
 
   setEnabled(enabled: boolean): void {
@@ -167,7 +177,8 @@ export class InputController {
 
   /** Map clientX to field units and store it as the drag target. */
   private setTargetFromClientX(clientX: number, force: boolean): void {
-    const worldX = ((clientX - this.dragRectLeft) / this.dragRectWidth) * this.worldWidth;
+    const screenFrac = (clientX - this.dragRectLeft) / Math.max(1, this.dragRectWidth);
+    const worldX = ((screenFrac - this.fieldLeftFrac) / this.fieldWidthFrac) * this.worldWidth;
     const next = clamp(worldX, this.minX, this.maxX);
     // Dead zone: ignore tiny finger jitter unless this move must snap.
     if (!force && this.targetX !== null && Math.abs(next - this.targetX) < PLAYER.dragDeadZone) return;
@@ -262,7 +273,8 @@ export class InputController {
         if (e.pointerId !== this.dragPointer) return;
         const now = e.timeStamp || performance.now();
         const dt = Math.max(0.001, (now - this.lastPointerTime) / 1000);
-        const dxWorld = ((e.clientX - this.lastPointerX) / this.dragRectWidth) * this.worldWidth;
+        const dxWorld =
+          ((e.clientX - this.lastPointerX) / Math.max(1, this.dragRectWidth) / this.fieldWidthFrac) * this.worldWidth;
         const speed = Math.abs(dxWorld) / dt;
         this.lastPointerX = e.clientX;
         this.lastPointerTime = now;

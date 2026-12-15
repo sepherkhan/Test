@@ -3,7 +3,9 @@
 A fast, polished neon arcade survival game for iPad, mobile and desktop. Dodge the red neon
 blocks, grab the gold power-ups, earn sparks, unlock orb skins and survive as long as you can.
 Built with Vite and TypeScript on a single HTML canvas — no backend, no accounts, no external
-assets, no real money.
+assets, no real money. The menu has two modes: **INFINITE** (the endless arcade run) and
+**CAMPAIGN** (30 hand-tuned levels with new hazards, three scripted gauntlets and level-locked
+cosmetics).
 
 ## Play
 
@@ -61,7 +63,7 @@ Hazard speed `v` and spawn interval `S` follow one curve, where
 | --- | --- | --- |
 | 0 to 120 s | `320 + 640p` | `1.10 - 0.48p` |
 | 120 to 240 s | `960 + 80w`, `w = (t-120)/120` | `0.62 - 0.12w` |
-| 240 s and later | `1040` | `0.50` |
+| 240 s and later (DEEP REDLINE) | `min(1400, 1040 + 0.40(t-240))` | `max(0.36, 0.50 x 0.996^(t-240))` |
 
 The first 20 s stay gentle because `p` is scaled by `t/20`. Levels, labels and score
 multipliers:
@@ -78,6 +80,128 @@ multipliers:
 Every score gain is multiplied by the level multiplier (and by Double Points and fever when they
 are on). A level-up gives a 0.35 s ring flash on the orb, the level label with its multiplier and
 a short sound. It never pauses spawning.
+
+### DEEP REDLINE (240 s and later, Infinite)
+
+At 240 s the stage badge becomes **DEEP REDLINE**. The 0-240 s curve above is unchanged. After
+that:
+
+- Speed `v = min(1400, 1040 + 0.40 x (t - 240))` units/s, spawn interval
+  `s = max(0.36, 0.50 x 0.996^(t - 240))` s.
+- Multiplier `2.6 + 0.05 x floor((t - 240) / 30)`, capped at `5.0`.
+- New campaign mechanics join one at a time at 240, 290, 340, 390, 440, 490, 540 and 590 s in
+  this order: **BN** bouncing hazard, **LS** laser sweep, **SP** splitting hazard, **HM** homing
+  mote, **GW** gravity well, **FN** rotating fan, **MF** mirror flip, **SZ** speed zone. The same
+  fairness rules as the campaign apply (7 hazards max, visible warnings, reachable gaps).
+
+## CAMPAIGN
+
+**CAMPAIGN** on the modes menu (or **LEVELS** at the bottom) opens the 30-tile level select:
+5 x 6 in portrait, 6 x 5 in landscape, tap targets at least 88 units. Tiles are locked
+(`CLEAR LEVEL N`), current (`NEXT` tag, cyan border) or cleared (stars and best score; tap to
+replay, a replay never removes stars). Tapping a locked tile shows
+`LOCKED — Clear Level N to open this level.` Level 1 is open and clearing level N opens level
+N+1 with no star minimum. The menu progress bar shows `CAMPAIGN {pct}%`, `{cleared}/30 LEVELS ·
+{stars}/90 ★`, ticks every 10 levels, an orb marker at `cleared/30` and a `NEXT: LEVEL N` chip.
+
+### Level table and formulas
+
+- Difficulty `D(L) = 1.06^(L - 1)`, speed `v(L) = round5(320 x 1.0465^(L - 1))`,
+  spawn interval `s(L) = max(0.40, 1.10 x 0.9635^(L - 1))` (shown in the table printed values,
+  e.g. L14 v=575, L16 v=630, L18 v=690, L25 v=950, L27 v=1040), target
+  `T(L) = round(40 + 1.2(L - 1))` seconds, multiplier `m(L) = 1 + 0.05(L - 1)`.
+- Stars: Silver `round100(m x T x 131.25)`, Gold `round100(m x T x 178.125)`. 1 star = clear,
+  2 = score >= Silver, 3 = score >= Gold.
+- Scoring: `100 x m(L)` per full second alive, star `250 x m(L)`, shield `100 x m(L)`, power
+  token `100 x m(L)`, bomb smash `10 x m(L)` per hazard. Gold stars every 2.0 s; power tokens at
+  7 s then every 11 s (random type). Campaign score never touches the Infinite best, sparks
+  breakdown or leaderboard; Double Points still applies; fever and near misses are off.
+- The full 30-row table (names, target, speed, spawn, multiplier, allowed pool, twists, tips,
+  gauntlet scripts) is typed in `src/game/levels.ts`.
+
+### Mechanics
+
+| Code | Name | First level | Behaviour |
+| --- | --- | --- | --- |
+| MG | Moving gap | L3 | Full-width wall, gap 280 / 260 / 240 / 230 by level band, centre starts 500 +-150 and moves 180 u/s bouncing inside the field margins. |
+| BN | Bouncing hazard | L5 | Falls at 1.0v to y=560, pauses 0.10 s, rises to y=420 in 0.35 s, pauses 0.05 s, falls again at 1.15v. x is fixed and shown from spawn; max 2. |
+| LS | Laser sweep | L7 | Beam 100 wide, sweeps at 380 u/s (2.89 s crossing), 1.0 s amber dashed warn column with countdown bar and direction arrow. Max 1. |
+| SP | Splitting hazard | L9 | Block 200 wide at 0.9v; at y=400 splits over 0.45 s into two 70-wide children at centre +-110, leaving a 150 gap; children fall at 1.0v. |
+| GT | Gauntlet | L10, 20, 30 | Scripted 3-wave rush (see below); no random spawns, no tokens. |
+| CG | Collapsing gap | L12 | Wall with a fixed gap 240-300 and a closing gap 260-280; from y=150 the closing gap shrinks to 0 over 1.2 s. |
+| HM | Homing mote | L14 | Falls at 0.55v, steers toward orb x up to 140 u/s with 0.35 s lag, locks x at y=520 and falls at 0.8v. Max 1. |
+| BL | Blackout | L16 | 3.0 s dim (background 15%, hazards 45% with bright red outline, orb with 140-unit halo, chevrons and warnings stay bright); 1.0 s ring warn; 0.25 s fades; max 2, 12 s apart. |
+| GW | Gravity well | L18 | Ring at fixed x, active 4.0 s at y=420; free hazards within 250 are pulled at up to 150 u/s (240 u/s^2). Orb is not affected. |
+| FN | Rotating fan | L21 | Hub x 470-530 at y=600, three 40-wide 320-long arms at 90 deg/s for 3.2 s; 1.2 s ghost warn; safe outside hub +-360. |
+| MF | Mirror flip | L23 | WG/DG walls flip `x -> 1000 - x` at y=300 over 0.6 s; ghost final layout and curved arrows from spawn; 8 s cooldown. |
+| SZ | Speed zone | L25 | Lane 180 wide turns amber for 4.0 s; free hazards inside fall at 1.35x; 1.5 s amber chevron warn; no walls during SZ. |
+
+Fairness rules apply on every level: at most 7 hazards, gaps >= 230 (double gaps >= 220),
+reachable safe-lane movement between spawns, at least 0.60 s visible warnings, one new mechanic
+per intro level alone for its solo window first, and no unavoidable wall.
+
+**Documented deviation from the spec:** the spec's laser is a 100-wide beam sweeping 380 u/s
+across the full field (2.89 s). A full-width sweep is mathematically undodgeable in a 1D lane
+game, so the implemented beam stops 160 units short of the far wall (sweep centre ends at x=790
+for a left-to-right sweep and x=210 for right-to-left), leaving a 160-unit safe lane on the far
+side. Width 100, the 1.0 s warning, 380 u/s sweep speed and the scripted gauntlet sweep timings
+are unchanged.
+
+### Gauntlets
+
+Random spawns stop and the field is cleared at the end of the window; the HUD shows a 3-pip
+tracker and a `GAUNTLET n/3` tag, and a `GAUNTLET` banner opens the rush. Spawner off at 10.5 s
+(L10/L20) and 12.8 s (L30), so the last spawn is at least 2.2 s before the window ends.
+
+- **L10 GAUNTLET I** (12 s window, 2 s calm, speed 480): MG 280@400, PR@560, MG 280@440, LS left
+  (warn 4.0-5.0, sweep 5.0-7.4) + SG x=760, BN x=350, SP@560, WG 280@560.
+- **L20 GAUNTLET II** (12 s window, 2 s calm, speed 760): CG fixed 300@380 + closing 280@640,
+  BN x=400, PR@560, LS right (warn 4.0-5.0, sweep 5.0-7.4) + SG x=240, BL 8.0-10.5, FS lane 220,
+  GW@680 active 8.5-12.0, DG 280@320 and 680.
+- **L30 REDLINE GAUNTLET** (15 s window, 3 s calm, speed 1195): MG 230@380 lateral 90 u/s
+  range +-60, MF 240@260/620 flipping to 740/380, SZ x=700 (2.4-6.4), PR@700, LS left (warn
+  4.6-5.6, sweep 5.6-8.1), HM, CG fixed 240@620 + closing 240@380, SZ x=300 (8.6-12.6), SP@300,
+  GW@380 (9.8-13.8), DG 230@380 and 680.
+
+### Cards and HUD
+
+- **Intro card:** `LEVEL 7 · LASER LINE`, `SURVIVE 47 s`, `NEW: LASER SWEEP` + line, optional
+  `ENDS WITH A GAUNTLET · 3 WAVES`, star line `1 CLEAR · 2 8,000 · 3 10,900`, `BEST 9,250`,
+  `PLAY` and `BACK`.
+- **In-play HUD:** countdown (`47 s`), time bar with red hatched last 12 s (15 s at L30),
+  `LEVEL N · NAME`, 3-pip gauntlet tracker inside gauntlet levels, `GAUNTLET n/3` tag during the
+  rush, pause button `II`, and banners `LASER INCOMING`, `LIGHTS OUT`, `FAN INCOMING`, `MIRROR`,
+  `SPEED ZONE`, `COLLAPSING GAP`.
+- **Clear card:** `LEVEL CLEAR`, level name, stars, `SCORE · BEST · NEW BEST`, `UNLOCKED — NEXT
+  LEVEL: ...` or `UNLOCKED — <reward>`, reward line, spark payout, `NEXT LEVEL / REPLAY / LEVELS`
+  (NEXT LEVEL hides after L30).
+- **Fail card:** `RUN OVER`, `LEVEL 7 · 31 s / 47 s`, `SCORE 6,800 · BEST 12,450`, a gold-goal
+  shortfall line, one tip line and `TRY AGAIN / LEVELS`. No ad-continue offers.
+
+### Campaign rewards and save
+
+`neonDodge.campaign` holds
+`{ version, levels: { "1": { cleared, stars, best } }, unlockedCosmetics, achievements, daily }`
+and uses the same read-merge-write layer as the main save: merged clears, per-level max stars
+and best, union of unlocked cosmetics and campaign daily dates. `Game` exposes the next-pass hook
+`onLevelClear(level, stars)`; it is called after the clear is saved and errors are caught.
+
+- **Currency:** the spec's "SHARDS" are shown as the existing **SPARKS** currency. First clear
+  pays +20, each new star +10, replays pay 0 (total 1,500 across the campaign), and the first
+  campaign run of the day with score >= 5,000 pays +25 once.
+- **Level-only rewards** (free, granted on first clear, shown once on the clear card):
+  **NEON VOID** theme (L10), **VOLT** skin (L15), **AURORA** skin (L20), **EMBER DUSK** theme
+  (L25), **NOVA** skin (L30).
+- **Level-locked shop skins:** Classic Cyan start, Ember clear L3, Violet Pulse L6, Toxic Lime L9,
+  Solar Gold L12, Panda L15, Magma L18, Ice White L21, Prism L24, Star L27. Locked items show
+  `CLEAR LEVEL N` and cannot be bought or equipped until that level is cleared; already-bought
+  skins stay owned (including after a campaign reset). Volt, Aurora and Nova are level-only and
+  free once unlocked; NEON VOID and EMBER DUSK are level-only themes.
+- **SETTINGS** on the modes menu opens a placeholder screen that lists the planned controls
+  (SOUND, MUSIC, HAPTICS, REDUCE MOTION, SCREEN SHAKE, CONTROLS DRAG/PADS/BOTH, PAD SIDE, SHOW
+  HITBOX, RESET PROGRESS); full controls come in the next pass.
+- **Reduce Motion:** 30% blackout dim with no pulse, mirror flips become a 0.2 s crossfade, and
+  the existing no-shake / no-particles rules also apply to campaign runs.
 
 Pattern mix by time (basic / wall / stream / advanced): 0 s 100/0/0/0, 60 s 50/22/18/10,
 120 s 30/22/25/23, 240 s 14/22/28/36. New patterns and their first time:
@@ -104,21 +228,28 @@ same card style) and returns to the same card. Sparks are earned only by playing
 
 A run under 100 score pays nothing, and one run never pays more than 150 sparks. The shop hint,
 the game-over breakdown and this list use the same numbers. The balance is kept inside the save
-object and shown with thousands separators on the menu, in the shop and on the end screen. Ten orb
-skins:
+object and shown with thousands separators on the menu, in the shop and on the end screen. Thirteen
+orb skins (the ten spark-bought skins are also gated by campaign level; the last three are free
+level-only rewards):
 
-| Skin | Sparks | Look |
-| --- | --- | --- |
-| Classic Cyan | 0 | The default cyan orb |
-| Ember | 40 | Red / orange with a fiery trail |
-| Violet Pulse | 60 | Purple orb and halo |
-| Toxic Lime | 100 | Bright green |
-| Solar Gold | 110 | Gold orb with a sunny shimmer |
-| Panda | 120 | White panda orb with dark ears, eye patches, nose and paws |
-| Magma | 140 | Dark obsidian core with a molten orange rim |
-| Ice White | 160 | Cold white light |
-| Prism | 250 | Cycling rainbow hue |
-| Star | 400 | White-gold orb with a sparkling trail |
+| Skin | Sparks | Campaign unlock | Look |
+| --- | --- | --- | --- |
+| Classic Cyan | 0 | Start | The default cyan orb |
+| Ember | 40 | Clear L3 | Red / orange with a fiery trail |
+| Violet Pulse | 60 | Clear L6 | Purple orb and halo |
+| Toxic Lime | 100 | Clear L9 | Bright green |
+| Solar Gold | 110 | Clear L12 | Gold orb with a sunny shimmer |
+| Panda | 120 | Clear L15 | White panda orb with dark ears, eye patches, nose and paws |
+| Magma | 140 | Clear L18 | Dark obsidian core with a molten orange rim |
+| Ice White | 160 | Clear L21 | Cold white light |
+| Prism | 250 | Clear L24 | Cycling rainbow hue |
+| Star | 400 | Clear L27 | White-gold orb with a sparkling trail |
+| Volt | Free | Clear L15 | Yellow orb, white core, zigzag trail (static with Reduce Motion) |
+| Aurora | Free | Clear L20 | Hue cycles over 6 s; fixed gradient with Reduce Motion |
+| Nova | Free | Clear L30 | White-gold orb with a 6-point flare |
+
+A locked card shows a lock and `CLEAR LEVEL N`; it can be previewed but not bought or equipped,
+and the game ignores direct buy/equip calls for it. Already-bought skins stay owned.
 
 Tap a skin tile to preview it (animated swatch plus a large live preview showing its shield ring
 tint). With a keyboard, the grid is a listbox with a roving tabindex and `aria-activedescendant`:
@@ -222,9 +353,12 @@ create index if not exists scores_day_idx on public.scores (created_at desc);
 
 ## Colour themes
 
-Four free background themes are picked inside the shop: **Midnight** (default), **Magenta Dusk**,
-**Deep Teal** and **Blood Moon**. A theme changes only the backdrop gradient, the perspective grid
-colours and the star tint. The choice applies at once and is saved inside `neonDodge.save`.
+Six background themes are picked inside the shop: four free themes — **Midnight** (default),
+**Magenta Dusk**, **Deep Teal** and **Blood Moon** — plus two free level-only themes,
+**NEON VOID** (clear L10) and **EMBER DUSK** (clear L25). A theme changes only the backdrop
+gradient, the perspective grid colours and the star tint. The choice applies at once and is
+saved inside `neonDodge.save`. Locked level-only themes show `CLEAR LEVEL N` and cannot be
+selected until they are earned.
 
 ## Save data and storage keys
 
@@ -234,6 +368,7 @@ read-merge-write so two open tabs never overwrite each other:
 | Key | What it holds |
 | --- | --- |
 | `neonDodge.save` | The save object: `{ v: 1, best, sparks, sparksAt, owned, skin, skinAt, theme, themeAt, daily, sound, soundAt, updatedAt }` |
+| `neonDodge.campaign` | Campaign save: `{ version, levels: { "1": { cleared, stars, best } }, unlockedCosmetics, achievements, daily }`, merged read-merge-write (merged clears, per-level max stars/best, union of cosmetics and campaign daily dates) |
 | `neonDodge.best` | Plain number mirror of the best score (same value as `save.best`) |
 | `neonDodge.hintShown` | First-run drag hint shown |
 | `neonDodge.powerHints` | Power-up kinds whose first-time hint was shown |
@@ -313,7 +448,10 @@ src/game/particles.ts   particle system (dots, sparks, shards, rings, confetti, 
 src/game/skins.ts       orb skins: prices and Canvas drawing for orb, glow, shield ring
 src/game/themes.ts      background themes: grid colours and star palettes
 src/game/spawner.ts     obstacle patterns, fairness check and difficulty curve
-src/game/engine.ts      simulation: movement, collisions, pickups, scoring, milestones, near misses, fever
+src/game/levels.ts      campaign: 30 typed level rows, formulas, stars, rewards, copy
+src/game/mechanics.ts   campaign mechanics: MG, BN, LS, SP, CG, HM, BL, GW, FN, MF, SZ + fields
+src/game/campaignSave.ts merge-safe campaign store (`neonDodge.campaign`)
+src/game/engine.ts      simulation: movement, collisions, pickups, scoring, milestones, near misses, fever, campaign director
 src/game/renderer.ts    canvas renderer: background, sprites, glow, effects
 src/game/game.ts        state machine, animation loop, layout, persistence, shop actions
 src/ui/ui.ts            DOM screens, HUD, counters, countdown, glows, confetti
@@ -333,7 +471,12 @@ different REST base, `''` turns it off). Save and commit hooks: `debugState()` a
 ends the run now with a fixed score (death-time commit), `debugMergeSave(patch)` writes a stale
 snapshot through read-merge-write and returns the merged save, `debugSyncSave()` refreshes from
 storage like a storage event, and `debugSetToday('YYYY-MM-DD'|null)` overrides the daily date for
-tests.
+tests. Campaign hooks: `debugStartLevel(n)`, `debugWin(score?)`, `debugForceMech(code)`,
+`debugMergeCampaign(patch)`, `debugSyncCampaign()`, `debugResetCampaign()`, `debugLevelInfo(n)`,
+`debugCatalog()`, `debugStars(level, score)` and `debugGod()`; `debugState()` also includes
+campaign, campaignStored, campaignSummary, nextLevel, activeLevel, fixedField, fieldRect,
+fieldScale, levelDef, gauntlet, mechs, banner, blackout, lastOutcome, onLevelClearHook and
+reducedMotion (campaign runs use a fixed 1000 x 1000 letterboxed field with the orb at y=850).
 
 ## Performance guards
 

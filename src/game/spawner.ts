@@ -64,7 +64,12 @@ export function speedFor(time: number): number {
     const w = clamp((time - DIFFICULTY.rampSeconds) / DIFFICULTY.surgeSeconds, 0, 1);
     return DIFFICULTY.speedSurge + DIFFICULTY.speedSurgeGain * w;
   }
-  return DIFFICULTY.speedCap;
+  if (time < DIFFICULTY.deepStart) return DIFFICULTY.speedCap;
+  // DEEP REDLINE: v = min(1400, 1040 + 0.40(t - 240)).
+  return Math.min(
+    DIFFICULTY.deepSpeedCap,
+    DIFFICULTY.speedCap + DIFFICULTY.deepSpeedGain * (time - DIFFICULTY.deepStart),
+  );
 }
 
 /** Seconds between spawn groups. */
@@ -76,7 +81,42 @@ export function intervalFor(time: number): number {
     const w = clamp((time - DIFFICULTY.rampSeconds) / DIFFICULTY.surgeSeconds, 0, 1);
     return DIFFICULTY.intervalSurge - DIFFICULTY.intervalSurgeDrop * w;
   }
-  return DIFFICULTY.intervalCap;
+  if (time < DIFFICULTY.deepStart) return DIFFICULTY.intervalCap;
+  // DEEP REDLINE: s = max(0.36, 0.50 x 0.996^(t - 240)).
+  return Math.max(
+    DIFFICULTY.deepIntervalFloor,
+    DIFFICULTY.deepIntervalBase * Math.pow(DIFFICULTY.deepIntervalDecay, time - DIFFICULTY.deepStart),
+  );
+}
+
+/** Infinite-mode multiplier: 2.6 up to 240 s, then +0.05 every 30 s, capped at 5.0. */
+export function infiniteMultiplierFor(time: number): number {
+  if (time < DIFFICULTY.deepStart) return levelInfo(levelFor(time)).multiplier;
+  return Math.min(5.0, 2.6 + 0.05 * Math.floor((time - DIFFICULTY.deepStart) / 30));
+}
+
+/** Deep Redline stage multiplier (debug and display). */
+export function deepTierFor(time: number): number {
+  if (time < DIFFICULTY.deepStart) return 0;
+  return Math.floor((time - DIFFICULTY.deepStart) / 30);
+}
+
+/** New mechanics join Infinite at these times after 240 s, in this order. */
+export const DEEP_MECHANIC_TIMES: ReadonlyArray<{ at: number; code: string }> = [
+  { at: 240, code: 'BN' },
+  { at: 290, code: 'LS' },
+  { at: 340, code: 'SP' },
+  { at: 390, code: 'HM' },
+  { at: 440, code: 'GW' },
+  { at: 490, code: 'FN' },
+  { at: 540, code: 'MF' },
+  { at: 590, code: 'SZ' },
+];
+
+/** True when a deep mechanic is unlocked at this run time. */
+export function deepMechanicActive(code: string, time: number): boolean {
+  const entry = DEEP_MECHANIC_TIMES.find((m) => m.code === code);
+  return entry !== undefined && time >= entry.at;
 }
 
 export function levelFor(time: number): number {
@@ -89,6 +129,13 @@ export function levelFor(time: number): number {
 
 export function levelInfo(level: number): (typeof LEVELS)[number] {
   return LEVELS[clamp(level, 1, LEVELS.length) - 1];
+}
+
+/** Display info for the stage at a given run time (Deep Redline multiplier grows every 30 s). */
+export function stageAt(time: number): { level: number; name: string; multiplier: number } {
+  const level = levelFor(time);
+  const info = levelInfo(level);
+  return { level: info.level, name: info.name, multiplier: infiniteMultiplierFor(time) };
 }
 
 /** Pattern mix by run time: basic / wall / stream / advanced. */

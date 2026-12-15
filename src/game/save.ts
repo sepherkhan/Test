@@ -20,7 +20,7 @@
  */
 
 import { SHOP, STORAGE_KEYS } from './config';
-import { isSkinId, SKINS } from './skins';
+import { isSkinId, isStarterSkin, SKINS } from './skins';
 import { getTheme, isThemeId } from './themes';
 import type { SparksBreakdown } from './types';
 
@@ -68,7 +68,12 @@ const LEGACY_KEYS: readonly string[] = [
   STORAGE_KEYS.dailyLegacy,
 ];
 
-const WATCH_KEYS = new Set<string>([STORAGE_KEYS.save, STORAGE_KEYS.best, ...LEGACY_KEYS]);
+const WATCH_KEYS = new Set<string>([
+  STORAGE_KEYS.save,
+  STORAGE_KEYS.best,
+  STORAGE_KEYS.campaign,
+  ...LEGACY_KEYS,
+]);
 
 /** True when a `storage` event key can change the save. */
 export function isSaveStorageKey(key: string | null): boolean {
@@ -131,7 +136,8 @@ function stamp(value: unknown): number {
 }
 
 export function defaultSave(): SaveState {
-  const owned = SKINS.filter((s) => s.price <= 0).map((s) => s.id);
+  // Only starter skins are free from the start; level-only rewards come from campaign clears.
+  const owned = SKINS.filter(isStarterSkin).map((s) => s.id);
   return {
     v: SAVE_VERSION,
     best: 0,
@@ -193,7 +199,7 @@ function nextStamp(prev: number): number {
 /** Merge two saves: highest best, newest balance, union of skins, newest picks. */
 export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   const owned = new Set<string>([...a.owned, ...b.owned]);
-  for (const s of SKINS) if (s.price <= 0) owned.add(s.id);
+  for (const s of SKINS) if (isStarterSkin(s)) owned.add(s.id);
 
   const sparksSrc = b.sparksAt > a.sparksAt ? b : a;
   const skinSrc = b.skinAt > a.skinAt ? b : a;
@@ -476,6 +482,36 @@ export class SaveStore {
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
     return true;
+  }
+
+  /** Grant a level-only skin reward (read-merge-write, never equips it). */
+  grantSkin(id: string): boolean {
+    if (!isSkinId(id)) return false;
+    const s = this.base();
+    if (s.owned.includes(id)) {
+      this.state = s;
+      return false;
+    }
+    s.owned.push(id);
+    s.owned = s.owned.filter(isSkinId);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return true;
+  }
+
+  /** Add shards (sparks) from a campaign clear, on top of the merged balance. */
+  earnSparks(amountRaw: number): number {
+    const amount = clampInt(amountRaw, 0, MAX_SAVE_BALANCE, 0);
+    const s = this.base();
+    if (amount <= 0) {
+      this.state = s;
+      return s.sparks;
+    }
+    s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + amount);
+    s.sparksAt = nextStamp(s.sparksAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return s.sparks;
   }
 
   /** Turn sound on or off. */

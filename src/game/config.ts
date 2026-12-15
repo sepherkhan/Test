@@ -79,6 +79,13 @@ export const DIFFICULTY = {
   intervalSurgeDrop: 0.12,
   speedCap: 1040,
   intervalCap: 0.5,
+  /** DEEP REDLINE (240 s and later): slow climb to 1400 and a 0.36 s spawn floor. */
+  deepStart: 240,
+  deepSpeedGain: 0.4,
+  deepSpeedCap: 1400,
+  deepIntervalBase: 0.5,
+  deepIntervalDecay: 0.996,
+  deepIntervalFloor: 0.36,
   /** Hard limit of hazards on screen at once. */
   maxHazards: 7,
 } as const;
@@ -91,6 +98,7 @@ export const LEVELS = [
   { level: 4, name: 'OVERDRIVE', at: 120, multiplier: 1.8 },
   { level: 5, name: 'MELTDOWN', at: 165, multiplier: 2.2 },
   { level: 6, name: 'REDLINE', at: 210, multiplier: 2.6 },
+  { level: 7, name: 'DEEP REDLINE', at: 240, multiplier: 2.6 },
 ] as const;
 
 /** Power-up tokens and their effects. */
@@ -217,4 +225,6 @@ export const STORAGE_KEYS = {
   leaderboard: 'neonDodge.leaderboard',
   /** Time (ms) of the last accepted leaderboard submit, for the 20 s rate limit. */
   lastSubmit: 'neonDodge.lastSubmit',
+  /** Campaign progress: per-level cleared/stars/best, unlocked rewards, achievements, daily dates. */
+  campaign: 'neonDodge.campaign',
 } as const;
