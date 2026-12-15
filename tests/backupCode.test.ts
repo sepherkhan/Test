@@ -1,5 +1,4 @@
-import assert from 'node:assert/strict';
-import { beforeEach, test } from 'node:test';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { BACKUP_CODE_VERSION, encodeSaveCode, importSaveCode } from '../src/backupCode';
 import { STORAGE_KEYS } from '../src/game/config';
 import { SaveStore, sanitizeSave, sameSave, type SaveState } from '../src/game/save';
@@ -52,8 +51,8 @@ function seedSave(): SaveState {
 
 function storedSave(): SaveState {
   const raw = storage.getItem(STORAGE_KEYS.save);
-  assert.ok(raw, 'neonDodge.save should exist');
-  return sanitizeSave(JSON.parse(raw));
+  expect(raw, 'neonDodge.save should exist').toBeTruthy();
+  return sanitizeSave(JSON.parse(raw as string));
 }
 
 function codepoints(text: string): boolean {
@@ -83,149 +82,150 @@ beforeEach(() => {
   storage.clear();
 });
 
-test('round-trip encodes the whole save and restores it on a fresh device', () => {
-  const original = seedSave();
-  const code = encodeSaveCode();
+describe('backup code', () => {
+  it('round-trip encodes the whole save and restores it on a fresh device', () => {
+    const original = seedSave();
+    const code = encodeSaveCode();
 
-  assert.ok(code.startsWith(`${BACKUP_CODE_VERSION}.`));
-  assert.ok(codepoints(code), 'code uses only copy/type-safe characters');
-  assert.ok(code.length < 1400, `code stays short (${code.length} chars)`);
+    expect(code.startsWith(`${BACKUP_CODE_VERSION}.`)).toBe(true);
+    expect(codepoints(code), 'code uses only copy/type-safe characters').toBe(true);
+    expect(code.length).toBeLessThan(1400);
 
-  // Simulate another device with empty storage.
-  storage.clear();
-  const result = importSaveCode(code);
-  assert.equal(result.ok, true);
-  assert.match(result.message, /restored/i);
+    // Simulate another device with empty storage.
+    storage.clear();
+    const result = importSaveCode(code);
+    expect(result.ok).toBe(true);
+    expect(result.message).toMatch(/restored/i);
 
-  const restored = storedSave();
-  assert.equal(sameSave(restored, original), true);
-  assert.equal(restored.best, 12345);
-  assert.equal(restored.sparks, 678);
-  assert.deepEqual([...restored.owned].sort(), ['classic', 'ember', 'panda']);
-  assert.equal(restored.skin, 'ember');
-  assert.equal(restored.theme, 'magenta');
-  assert.equal(restored.sound, false);
-  assert.equal(restored.volume, 70);
-  assert.equal(restored.ballSpeed, 125);
-  assert.equal(restored.controls, 'keys');
-  assert.equal(restored.leftHanded, true);
-  assert.equal(restored.shake, 'low');
-  assert.equal(restored.reduceMotion, true);
-  assert.equal(restored.haptics, false);
-  assert.deepEqual(restored.daily, ['2026-12-13', '2026-12-14']);
-  assert.equal(restored.v, 1);
-});
+    const restored = storedSave();
+    expect(sameSave(restored, original)).toBe(true);
+    expect(restored.best).toBe(12345);
+    expect(restored.sparks).toBe(678);
+    expect([...restored.owned].sort()).toEqual(['classic', 'ember', 'panda']);
+    expect(restored.skin).toBe('ember');
+    expect(restored.theme).toBe('magenta');
+    expect(restored.sound).toBe(false);
+    expect(restored.volume).toBe(70);
+    expect(restored.ballSpeed).toBe(125);
+    expect(restored.controls).toBe('keys');
+    expect(restored.leftHanded).toBe(true);
+    expect(restored.shake).toBe('low');
+    expect(restored.reduceMotion).toBe(true);
+    expect(restored.haptics).toBe(false);
+    expect(restored.daily).toEqual(['2026-12-13', '2026-12-14']);
+    expect(restored.v).toBe(1);
+  });
 
-test('import restores the backup over a reset save and updates the best mirror slot', () => {
-  const original = seedSave();
-  const code = encodeSaveCode();
+  it('import restores the backup over a reset save and updates the best mirror slot', () => {
+    const original = seedSave();
+    const code = encodeSaveCode();
 
-  // Reset on the same device bumps several timestamps to now.
-  const store = new SaveStore();
-  store.resetProgress(true);
-  const reset = storedSave();
-  assert.equal(reset.best, 0);
-  assert.equal(reset.sparks, 0);
-  assert.equal(reset.skin, 'classic');
-  assert.equal(storage.getItem(STORAGE_KEYS.best), '0');
+    // Reset on the same device bumps several timestamps to now.
+    const store = new SaveStore();
+    store.resetProgress(true);
+    const reset = storedSave();
+    expect(reset.best).toBe(0);
+    expect(reset.sparks).toBe(0);
+    expect(reset.skin).toBe('classic');
+    expect(storage.getItem(STORAGE_KEYS.best)).toBe('0');
 
-  const result = importSaveCode(code);
-  assert.equal(result.ok, true);
+    const result = importSaveCode(code);
+    expect(result.ok).toBe(true);
 
-  const restored = storedSave();
-  assert.equal(restored.best, original.best);
-  assert.equal(restored.sparks, original.sparks);
-  assert.equal(restored.skin, original.skin);
-  assert.equal(restored.theme, original.theme);
-  assert.ok(restored.owned.includes('ember'));
-  // The existing best-score mirror slot stays in sync with neonDodge.save.
-  assert.equal(storage.getItem(STORAGE_KEYS.best), String(restored.best));
-  assert.equal(restored.best, 12345);
-});
+    const restored = storedSave();
+    expect(restored.best).toBe(original.best);
+    expect(restored.sparks).toBe(original.sparks);
+    expect(restored.skin).toBe(original.skin);
+    expect(restored.theme).toBe(original.theme);
+    expect(restored.owned.includes('ember')).toBe(true);
+    // The existing best-score mirror slot stays in sync with neonDodge.save.
+    expect(storage.getItem(STORAGE_KEYS.best)).toBe(String(restored.best));
+    expect(restored.best).toBe(12345);
+  });
 
-test('the backup slot keeps the higher best score and owned skins on merge', () => {
-  const store = new SaveStore();
-  const code = encodeSaveCode(); // default save
-  storage.clear();
+  it('the backup slot keeps the higher best score and owned skins on merge', () => {
+    const code = encodeSaveCode(); // default save
+    storage.clear();
 
-  const target = new SaveStore();
-  target.mergeWrite({ best: 90000, sparks: 100, owned: ['classic', 'violet'], skin: 'violet' });
+    const target = new SaveStore();
+    target.mergeWrite({ best: 90000, sparks: 100, owned: ['classic', 'violet'], skin: 'violet' });
 
-  const result = importSaveCode(code);
-  assert.equal(result.ok, true);
+    const result = importSaveCode(code);
+    expect(result.ok).toBe(true);
 
-  const merged = storedSave();
-  assert.equal(merged.best, 90000, 'a backup never lowers the stored best score');
-  assert.ok(merged.owned.includes('violet'), 'owned skins are kept');
-  assert.equal(storage.getItem(STORAGE_KEYS.best), '90000');
-});
+    const merged = storedSave();
+    expect(merged.best, 'a backup never lowers the stored best score').toBe(90000);
+    expect(merged.owned.includes('violet'), 'owned skins are kept').toBe(true);
+    expect(storage.getItem(STORAGE_KEYS.best)).toBe('90000');
+  });
 
-test('pastable codes tolerate surrounding and inner whitespace', () => {
-  seedSave();
-  const code = encodeSaveCode();
-  storage.clear();
-  const wrapped = `  ${code.slice(0, 20)}\n${code.slice(20)}  `;
-  const result = importSaveCode(wrapped);
-  assert.equal(result.ok, true);
-  assert.equal(storedSave().best, 12345);
-});
+  it('pastable codes tolerate surrounding and inner whitespace', () => {
+    seedSave();
+    const code = encodeSaveCode();
+    storage.clear();
+    const wrapped = `  ${code.slice(0, 20)}\n${code.slice(20)}  `;
+    const result = importSaveCode(wrapped);
+    expect(result.ok).toBe(true);
+    expect(storedSave().best).toBe(12345);
+  });
 
-test('bad, cut-off or tampered codes return ok:false and change nothing', () => {
-  seedSave();
-  const beforeRaw = storage.getItem(STORAGE_KEYS.save);
-  const beforeBest = storage.getItem(STORAGE_KEYS.best);
-  const code = encodeSaveCode();
+  it('bad, cut-off or tampered codes return ok:false and change nothing', () => {
+    seedSave();
+    const beforeRaw = storage.getItem(STORAGE_KEYS.save);
+    const beforeBest = storage.getItem(STORAGE_KEYS.best);
+    const code = encodeSaveCode();
 
-  const payloadStart = code.lastIndexOf('.') + 1;
-  const flipAt = payloadStart + Math.floor((code.length - payloadStart) / 2);
-  const flippedChar = code[flipAt] === 'A' ? 'B' : 'A';
-  const tampered = `${code.slice(0, flipAt)}${flippedChar}${code.slice(flipAt + 1)}`;
+    const payloadStart = code.lastIndexOf('.') + 1;
+    const flipAt = payloadStart + Math.floor((code.length - payloadStart) / 2);
+    const flippedChar = code[flipAt] === 'A' ? 'B' : 'A';
+    const tampered = `${code.slice(0, flipAt)}${flippedChar}${code.slice(flipAt + 1)}`;
 
-  const badInputs: Array<[unknown, RegExp]> = [
-    ['', /enter a backup code/i],
-    ['   \n\t ', /enter a backup code/i],
-    [null, /enter a backup code/i],
-    [42, /enter a backup code/i],
-    ['hello world', /not a neon dodge backup code/i],
-    ['XX1.' + code.split('.').slice(1).join('.'), /not a neon dodge backup code/i],
-    [code.slice(0, Math.floor(code.length / 2)), /cut off|damaged/i],
-    [code.slice(0, 12), /cut off|damaged/i],
-    [`ND1.00000000.${code.split('.')[2]}`, /damaged|changed/i],
-    [`ND1.${code.split('.')[1]}`, /cut off|damaged/i],
-    [code.replace(`.${code.split('.')[1]}.`, '.zzzzzzzz.'), /damaged|cut off/i],
-    [tampered, /damaged|changed/i],
-    [makeCode('not json at all'), /valid save/i],
-    [makeCode(JSON.stringify({ v: 1, best: 10 })), /valid neon dodge save/i],
-    [makeCode(JSON.stringify({ v: 99, best: 1, sparks: 1, owned: [], skin: 'classic', theme: 'midnight', sound: true })), /valid neon dodge save/i],
-    [makeCode(JSON.stringify({ v: 1, best: 1, sparks: 1, owned: [], skin: 'classic', theme: 'midnight', sound: true }), 'ND2'), /not supported/i],
-  ];
+    const badInputs: Array<[unknown, RegExp]> = [
+      ['', /enter a backup code/i],
+      ['   \n\t ', /enter a backup code/i],
+      [null, /enter a backup code/i],
+      [42, /enter a backup code/i],
+      ['hello world', /not a neon dodge backup code/i],
+      ['XX1.' + code.split('.').slice(1).join('.'), /not a neon dodge backup code/i],
+      [code.slice(0, Math.floor(code.length / 2)), /cut off|damaged/i],
+      [code.slice(0, 12), /cut off|damaged/i],
+      [`ND1.00000000.${code.split('.')[2]}`, /damaged|changed/i],
+      [`ND1.${code.split('.')[1]}`, /cut off|damaged/i],
+      [code.replace(`.${code.split('.')[1]}.`, '.zzzzzzzz.'), /damaged|cut off/i],
+      [tampered, /damaged|changed/i],
+      [makeCode('not json at all'), /valid save/i],
+      [makeCode(JSON.stringify({ v: 1, best: 10 })), /valid neon dodge save/i],
+      [makeCode(JSON.stringify({ v: 99, best: 1, sparks: 1, owned: [], skin: 'classic', theme: 'midnight', sound: true })), /valid neon dodge save/i],
+      [makeCode(JSON.stringify({ v: 1, best: 1, sparks: 1, owned: [], skin: 'classic', theme: 'midnight', sound: true }), 'ND2'), /not supported/i],
+    ];
 
-  for (const [input, pattern] of badInputs) {
-    const result = importSaveCode(input as string);
-    assert.equal(result.ok, false, `expected failure for ${String(input)}`);
-    assert.match(result.message, pattern);
-    assert.ok(result.message.length > 0);
-    assert.equal(storage.getItem(STORAGE_KEYS.save), beforeRaw, 'failed import must not change the save');
-    assert.equal(storage.getItem(STORAGE_KEYS.best), beforeBest, 'failed import must not change the best mirror');
-  }
-});
+    for (const [input, pattern] of badInputs) {
+      const result = importSaveCode(input as string);
+      expect(result.ok, `expected failure for ${String(input)}`).toBe(false);
+      expect(result.message).toMatch(pattern);
+      expect(result.message.length).toBeGreaterThan(0);
+      expect(storage.getItem(STORAGE_KEYS.save), 'failed import must not change the save').toBe(beforeRaw);
+      expect(storage.getItem(STORAGE_KEYS.best), 'failed import must not change the best mirror').toBe(beforeBest);
+    }
+  });
 
-test('bad input on an empty device leaves storage untouched', () => {
-  assert.equal(storage.length, 0);
-  for (const input of ['', 'nonsense', 'ND1.00000000.abc', 'ND1.bad.payload']) {
-    const result = importSaveCode(input);
-    assert.equal(result.ok, false);
-  }
-  assert.equal(storage.length, 0, 'failed import must not create or change any key');
-});
+  it('bad input on an empty device leaves storage untouched', () => {
+    expect(storage.length).toBe(0);
+    for (const input of ['', 'nonsense', 'ND1.00000000.abc', 'ND1.bad.payload']) {
+      const result = importSaveCode(input);
+      expect(result.ok).toBe(false);
+    }
+    expect(storage.length, 'failed import must not create or change any key').toBe(0);
+  });
 
-test('a tampered code with a recomputed checksum but wrong old data is rejected by shape', () => {
-  seedSave();
-  const beforeRaw = storage.getItem(STORAGE_KEYS.save);
-  // Valid checksum over JSON that is not a save object.
-  const bad = makeCode(JSON.stringify([1, 2, 3]));
-  const result = importSaveCode(bad);
-  assert.equal(result.ok, false);
-  assert.match(result.message, /valid neon dodge save/i);
-  assert.equal(storage.getItem(STORAGE_KEYS.save), beforeRaw);
+  it('a tampered code with a recomputed checksum but wrong old data is rejected by shape', () => {
+    seedSave();
+    const beforeRaw = storage.getItem(STORAGE_KEYS.save);
+    // Valid checksum over JSON that is not a save object.
+    const bad = makeCode(JSON.stringify([1, 2, 3]));
+    const result = importSaveCode(bad);
+    expect(result.ok).toBe(false);
+    expect(result.message).toMatch(/valid neon dodge save/i);
+    expect(storage.getItem(STORAGE_KEYS.save)).toBe(beforeRaw);
+  });
 });
