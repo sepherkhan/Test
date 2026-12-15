@@ -2,8 +2,9 @@
 
 This is the reference design for the Quick Match power-ups and stage mechanics feature.
 Piece 1 adds the power-up core (`src/game/quickPowerups.ts`). Piece 2 adds the full level
-mechanic timeline (`src/game/quickMechanics.ts`). Later chats wire both into the Quick
-Match simulation, build the HUD, and verify the result.
+mechanic timeline (`src/game/quickMechanics.ts`). Piece 3 wires both into the Quick Match
+simulation (`duelSim.ts` and `quickRun.ts`). Later chats build the HUD and visuals, and
+verify the result in the browser.
 
 ## 1. Facts from the current Quick Match code
 
@@ -241,11 +242,13 @@ Both players get the same events at the same times.
   `[at, end)`. The next event's warning starts after the previous `end` plus the slot gap,
   so only one scripted mechanic is live at once and "one new mechanic at a time in its
   first window" holds by construction. The last event ends at or before 300 s.
-- **Sim duties:** the timeline does not spawn hazards itself. The sim builds its local
-  hazards from the active event's geometry and must keep `event.cost + local hazards`
-  within 7. `event.blocksWalls` is true for `LS`, `FN` and `SZ`: while their warning or
-  active phase runs, pause random wall spawns and keep only the campaign-safe spawns
-  (`LS`: SG/PR; `FN`: SG/PR/BN/FS/SP; `SZ`: no wall codes).
+- **Sim duties (wired in piece 3):** the timeline does not spawn hazards itself. The
+  sim spawns one local wave from the active event's geometry at `event.at` and keeps the
+  total hazard list at or below 7 by reserving the next event cost and pruning the
+  oldest filler hazards if a slowed earlier wave still occupies too many slots.
+  `event.blocksWalls` is true for `LS`, `FN` and `SZ`: while their warning or active
+  phase runs, the sim pauses all random spawns (and any active random stream). Stage
+  hazards carry a `DuelHazard.q` tag (`code`, `eventIndex`, `part`, `elapsed`, `locked`).
 
 ### 6.2 Wave table (all 19 codes)
 
@@ -296,13 +299,14 @@ config and campaign rules. `speed` is `speedFor(at)` at spawn; `speedScale` mult
 - **Own field only:** the timeline is shared, but the sim applies hazards, slow, freeze
   and collisions per player field. Stage waves never pause the sim or score, and the
   power-up schedule is independent of this timeline.
-- **Slow and Freeze:** `stepQuickMechanics` modifiers are computed from match time at
-  1x speed. When Slow or Freeze changes a hazard's motion on one player's field, that
-  sim should track the hazard's local active time (Freeze adds 0, Slow scales by
-  `POWER.slowFactor`) and call the pure helpers `quickMechGapCentre`, `quickMechGapWidth`,
-  `quickMechMirrorFlip`, `quickMechLaserX`, `quickMechFanAngle`,
-  `quickMechShrinkProgress`, `quickMechSplitProgress` with that local time. Confirmed in
-  the sim wiring chat.
+- **Slow and Freeze (wired in piece 3):** `stepQuickMechanics` modifiers are computed
+  from match time at 1x speed. Each local stage hazard tracks its own local active time
+  `q.elapsed`, advanced by `dt * quickPowerHazardFactor` (0 during Freeze, 0.6 during
+  Slow, 1 otherwise). The sim calls `quickMechGapCentre`, `quickMechGapWidth`,
+  `quickMechLaserX`, `quickMechFanAngle` and `quickMechSplitProgress` with that local
+  time, so wall gaps, mirror flips, shrink/collapse, laser sweep, fan angle and split
+  progress slow or freeze on that player's field only. Stage waves still spawn at the
+  shared match-time `event.at`, and a bomb clears that player's local hazards and waves.
 
 ## 7. Fairness checklist
 
@@ -384,6 +388,36 @@ Types: `QuickPowerSpawn`, `QuickPowerEvent`, `QuickPowerupState`.
 Types: `QuickMechCode`, `QuickMechHazard`, `QuickMechTier`, `QuickMechPhase`,
 `QuickMechGap`, `QuickMechEvent`, `QuickMechModifiers`, `QuickMechState`.
 
+### 8.3 Quick Match wiring: `duelSim.ts` and `quickRun.ts`
+
+- `createQuickRun(seed)` - creates a `QuickRun` whose `sim` has a non-null `quick`
+  runtime with the seeded power-up state, mechanic state and stage waves.
+- `stepQuickRun(run, input)` - steps the 60 Hz sim, drains local power-up effects
+  (Ghost, Freeze, Slow, Magnet, Double, Bomb, Aegis, shield smash) and adds survival
+  score; Double Points multiplies the score rate by 2.
+- `resyncQuickRun(run, targetSteps, input, maxStepsPerCall = 7200)` - deterministic
+  catch-up after a pause, reconnect or poll resync. Replays every fixed step from the
+  current step to the target (bounded per call so the UI can spread a long catch-up
+  over frames) and never skips a token, warning or stage wave.
+- `DuelSimState.quick: QuickDuelRuntime | null` - `null` for the normal link-duel mode;
+  `createQuickDuelState(seed)` creates a Quick Match state, `createDuelState(seed, true)`
+  does the same. `createDuelState(seed)` stays unchanged for normal duels.
+- `QuickDuelRuntime`: `powerups` (`QuickPowerupState`), `mech` (`QuickMechState`),
+  `waves` (`QuickWave[]`), `lastEventIndex`.
+- `DuelHazard.q?: QuickHazardMeta`: `code`, `eventIndex`, `part`, `elapsed`, `locked`.
+  `duelView` keeps this tag on viewed hazards so the HUD chat can style each stage
+  hazard (walls are already split into segment rectangles with open gaps; `LS` is a
+  full-height beam; `FN` is the hub marker; `SZ` is a zero-height lane marker).
+- `DuelView.quick?: QuickDuelView`: `powerups`, `mechanics`, `scoreMultiplier`,
+  `hazardFactor`, `events` (last step's `QuickPowerEvent[]`) and `tokens`
+  (`QuickTokenView[]`: `index`, `kind`, `x`, `y`, `radius`, `at`) for the untaken
+  tokens currently on this player's field. The HUD chat can also read
+  `view.quick.mechanics.modifiers` for warning/banner/phase data.
+- `DuelView.level` uses `levelFor(time)` for Quick Match runs (including DEEP
+  REDLINE), while the normal link duel keeps its old level value.
+- Round cap remains `DUEL.maxSteps` / `DUEL.maxCentis` (300.00 s). Double Points only
+  changes the local score rate; the server limit (`maxScoreAt`) is unchanged.
+
 ## 9. Verification expectations
 
 Piece 1 adds unit tests in `tests/quickPowerups.test.ts` for: the same seed gives the
@@ -400,6 +434,16 @@ step is correct; hazard costs, gaps, double gaps, laser safe lane, fan edges and
 non-overlap respect the fairness limits; timeline values are finite and in range;
 moving/shrinking/collapsing/mirror/laser/fan/zone/splitter modifiers are correct; bad
 seeds, bad times, bad `dt` and malformed inputs do not crash.
+
+Piece 3 adds wiring tests in `tests/quickWiring.test.ts` for: same seed gives identical
+power-up schedules, mechanic timelines and stage events for both players; collecting a
+token on one side leaves it for the other; all seven kinds appear in seeded schedules;
+Double Points doubles the score rate, expires and stays under `maxScoreAt`; Slow,
+Freeze, Ghost, shield smash, grace, Bomb and Aegis work on the local field only; every
+one of the 19 mechanics changes the wired hazard state correctly; Slow and Freeze scale
+stage helper geometry on one field only; the 7-hazard cap and warning-before-active hold
+through a full 300 s round; 0 s and 300 s boundaries are safe; and bounded resync catch-up
+matches a continuous run with no missed events.
 
 Later pieces verify in the browser: both players see the same token and stage mechanic
 at the same time; collecting on one device does not remove the token on the other; the

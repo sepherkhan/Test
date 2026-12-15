@@ -59,7 +59,7 @@ import {
   quickRunScore,
   quickRunTMs,
   quickScoreForTime,
-  stepQuickRun,
+  resyncQuickRun,
   type QuickRun,
 } from './quickRun';
 import { BOX_SKINS, getSkin, isSkinId, SKINS, warmBoxGlowSprites, type SkinDef } from './skins';
@@ -3130,12 +3130,7 @@ export class Game {
             snap: control.snap,
             speedScale: control.speedScale,
           };
-          let steps = 0;
-          while (run.sim.step < targetSteps && !run.finished && steps < 7200) {
-            stepQuickRun(run, duelInput);
-            duelInput.snap = false;
-            steps++;
-          }
+          resyncQuickRun(run, targetSteps, duelInput);
           if (control.axis !== 0) this.input.setTargetX(run.sim.player.x);
         }
       }
@@ -3221,12 +3216,7 @@ export class Game {
             snap: control.snap,
             speedScale: control.speedScale,
           };
-          let steps = 0;
-          while (run.sim.step < targetSteps && !run.finished && steps < 7200) {
-            stepQuickRun(run, duelInput);
-            duelInput.snap = false;
-            steps++;
-          }
+          resyncQuickRun(run, targetSteps, duelInput);
           if (control.axis !== 0) this.input.setTargetX(run.sim.player.x);
         }
       }

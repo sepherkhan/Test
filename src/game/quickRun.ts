@@ -1,14 +1,16 @@
 /**
  * QUICK MATCH run wrapper around the deterministic 60 Hz duelSim.
  *
- * Both players run the same seed. Score is earned with the real Infinite
+ * Both players run the same seed. The sim owns the seeded power-up schedule and
+ * mechanic timeline for this player's field. Score is earned with the real Infinite
  * survival scoring rules (SCORING constants + level/stage multipliers from
- * spawner.ts), so MAX_SCORE_PER_SEC in hosting/leaderboard-rules.js is measured
- * from the same curve. No pickups or power-ups exist on the duel field.
+ * spawner.ts), multiplied by 2 while Double Points is active. MAX_SCORE_PER_SEC in
+ * hosting/leaderboard-rules.js is measured from the same curve.
  */
 
 import { SCORING } from './config';
-import { DUEL, createDuelState, stepDuel, type DuelInput, type DuelSimState } from './duelSim';
+import { DUEL, createQuickDuelState, stepDuel, type DuelInput, type DuelSimState } from './duelSim';
+import { quickPowerScoreMultiplier } from './quickPowerups';
 import { infiniteMultiplierFor, levelFor } from './spawner';
 
 export type QuickRunMode = 'running' | 'dead' | 'max';
@@ -41,7 +43,7 @@ export function quickScoreForTime(ms: number): number {
 }
 
 export function createQuickRun(seed: number): QuickRun {
-  return { sim: createDuelState(seed), score: 0, finished: false, reason: 'running' };
+  return { sim: createQuickDuelState(seed), score: 0, finished: false, reason: 'running' };
 }
 
 /** Step one fixed 60 Hz step and add survival score with the real scoring rules. */
@@ -59,7 +61,8 @@ export function stepQuickRun(run: QuickRun, input: DuelInput): QuickRun {
   }
   stepDuel(run.sim, input);
   const t = Math.min(DUEL.maxSteps / DUEL.stepHz, run.sim.step / DUEL.stepHz);
-  run.score += quickScoreRateAt(t) / DUEL.stepHz;
+  const multiplier = run.sim.quick ? quickPowerScoreMultiplier(run.sim.quick.powerups) : 1;
+  run.score += (quickScoreRateAt(t) * multiplier) / DUEL.stepHz;
   if (run.sim.mode !== 'running') {
     run.finished = true;
     run.reason = run.sim.mode === 'max' ? 'max' : 'dead';
@@ -68,6 +71,35 @@ export function stepQuickRun(run: QuickRun, input: DuelInput): QuickRun {
     run.sim.mode = 'max';
     run.finished = true;
     run.reason = 'max';
+  }
+  return run;
+}
+
+/**
+ * Deterministic catch-up after a background pause, reconnect or poll resync.
+ * Replays fixed steps from the current step to `targetSteps`, so scheduled
+ * power-up, mechanic and stage waves are never skipped. Bad targets are safe.
+ */
+export function resyncQuickRun(
+  run: QuickRun,
+  targetSteps: number,
+  input: DuelInput,
+  maxStepsPerCall = 7200,
+): QuickRun {
+  const target = Number.isFinite(targetSteps) ? Math.max(0, Math.min(DUEL.maxSteps, Math.floor(targetSteps))) : run.sim.step;
+  if (target <= run.sim.step) return run;
+  const stepInput: DuelInput = {
+    axis: Number.isFinite(input.axis) ? input.axis : 0,
+    dragTargetX: input.dragTargetX,
+    snap: Boolean(input.snap),
+    speedScale: input.speedScale,
+  };
+  const limit = Number.isFinite(maxStepsPerCall) ? Math.max(1, Math.floor(maxStepsPerCall)) : 7200;
+  let done = 0;
+  while (!run.finished && run.sim.step < target && done < limit) {
+    stepQuickRun(run, stepInput);
+    stepInput.snap = false;
+    done += 1;
   }
   return run;
 }

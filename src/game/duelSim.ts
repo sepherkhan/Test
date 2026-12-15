@@ -11,8 +11,34 @@
  */
 
 import { DIFFICULTY, PLAYER, TUNING } from './config';
-import { circleHitsRect, clamp } from './math';
-import { intervalFor, speedFor } from './spawner';
+import { circleHitsRect, clamp, TAU } from './math';
+import { MECH } from './mechanics';
+import {
+  createQuickMechState,
+  quickMechBlocksWalls,
+  quickMechFanAngle,
+  quickMechGapCentre,
+  quickMechGapWidth,
+  quickMechLaserX,
+  quickMechSplitProgress,
+  stepQuickMechanics,
+  type QuickMechCode,
+  type QuickMechEvent,
+  type QuickMechState,
+} from './quickMechanics';
+import {
+  createQuickPowerupState,
+  quickPowerActive,
+  quickPowerGhostActive,
+  quickPowerHazardFactor,
+  quickPowerScoreMultiplier,
+  quickPowerShieldSmash,
+  quickPowerY,
+  stepQuickPowerup,
+  type QuickPowerEvent,
+  type QuickPowerupState,
+} from './quickPowerups';
+import { intervalFor, levelFor, speedFor } from './spawner';
 import type { ControlState, Obstacle, ObstacleKind, PlayerView } from './types';
 
 export const DUEL = {
@@ -36,10 +62,61 @@ export const DUEL = {
 export type DuelInput = Pick<ControlState, 'axis' | 'dragTargetX' | 'snap' | 'speedScale'>;
 export type DuelRole = 'setter' | 'chaser';
 
+/** Extra data for one Quick Match stage-mechanic hazard. */
+export interface QuickHazardMeta {
+  code: QuickMechCode;
+  eventIndex: number;
+  part: number;
+  /** Local active time in seconds, scaled by the player's Slow/Freeze factor. */
+  elapsed: number;
+  /** Homing mote has locked its lane. */
+  locked: boolean;
+}
+
 export interface DuelHazard extends Obstacle {
   /** Previous fixed-step position, for interpolated rendering. */
   prevX: number;
   prevY: number;
+  /** Set only for a Quick Match stage-mechanic hazard. */
+  q?: QuickHazardMeta;
+}
+
+export interface QuickWave {
+  eventIndex: number;
+  event: QuickMechEvent;
+  /** Local stream-spawn clock, scaled by the player's Slow/Freeze factor. */
+  elapsed: number;
+  /** Next part index to spawn for a stream (all other codes spawn all parts at once). */
+  nextPart: number;
+  /** Total hazard parts for this event (equals the event hazard cost). */
+  parts: number;
+}
+
+export interface QuickDuelRuntime {
+  powerups: QuickPowerupState;
+  mech: QuickMechState;
+  waves: QuickWave[];
+  /** Last timeline event index that has spawned its wave. */
+  lastEventIndex: number;
+}
+
+export interface QuickTokenView {
+  index: number;
+  kind: QuickPowerupState['schedule'][number]['kind'];
+  x: number;
+  y: number;
+  radius: number;
+  at: number;
+}
+
+export interface QuickDuelView {
+  powerups: QuickPowerupState;
+  mechanics: QuickMechState;
+  scoreMultiplier: number;
+  hazardFactor: number;
+  events: readonly QuickPowerEvent[];
+  /** Untaken tokens currently on this player's field (same schedule for both players). */
+  tokens: QuickTokenView[];
 }
 
 export interface DuelPlayer extends PlayerView {
@@ -72,15 +149,19 @@ export interface DuelSimState {
   stream: DuelStream | null;
   nextId: number;
   deathStep: number | null;
+  /** Present only for QUICK MATCH runs; normal duel challenge leaves it null. */
+  quick: QuickDuelRuntime | null;
 }
 
 export interface DuelView {
   player: PlayerView;
-  hazards: Obstacle[];
+  hazards: Array<Obstacle & { q?: QuickHazardMeta }>;
   time: number;
   centis: number;
   mode: DuelSimState['mode'];
   level: number;
+  /** Present only for QUICK MATCH runs. */
+  quick?: QuickDuelView;
 }
 
 // ---------------------------------------------------------------------------
@@ -111,7 +192,7 @@ function dPick<T>(state: DuelSimState, items: readonly T[]): T {
 // State and stepping
 // ---------------------------------------------------------------------------
 
-export function createDuelState(seed: number): DuelSimState {
+export function createDuelState(seed: number, quickMode = false): DuelSimState {
   const safeSeed = (Number.isFinite(seed) ? Math.floor(seed) : 0) & 0xffff;
   return {
     seed: safeSeed,
@@ -136,7 +217,503 @@ export function createDuelState(seed: number): DuelSimState {
     stream: null,
     nextId: 1,
     deathStep: null,
+    quick: quickMode ? createQuickRuntime(safeSeed) : null,
   };
+}
+
+/** Create a 60 Hz duel state with the QUICK MATCH power-up and mechanic runtime. */
+export function createQuickDuelState(seed: number): DuelSimState {
+  return createDuelState(seed, true);
+}
+
+function createQuickRuntime(seed: number): QuickDuelRuntime {
+  return {
+    powerups: createQuickPowerupState(seed),
+    mech: createQuickMechState(seed),
+    waves: [],
+    lastEventIndex: -1,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// QUICK MATCH stage mechanics (power-ups, seeded timeline, custom hazards)
+// ---------------------------------------------------------------------------
+
+const QUICK_ZONE_FACTOR = MECH.zone.factor;
+
+function isQuickWallCode(code: QuickMechCode): boolean {
+  return (
+    code === 'WG' ||
+    code === 'ST' ||
+    code === 'DG' ||
+    code === 'DR' ||
+    code === 'MG' ||
+    code === 'MF' ||
+    code === 'CG'
+  );
+}
+
+function pushQuickHazard(
+  state: DuelSimState,
+  code: QuickMechCode,
+  eventIndex: number,
+  part: number,
+  kind: ObstacleKind,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  vx: number,
+  vy: number,
+): DuelHazard {
+  const o: DuelHazard = {
+    id: state.nextId++,
+    kind,
+    x,
+    y,
+    w,
+    h,
+    vx,
+    vy,
+    phase: 0,
+    bounce: true,
+    prevX: x,
+    prevY: y,
+    q: { code, eventIndex, part, elapsed: 0, locked: false },
+  };
+  state.hazards.push(o);
+  return o;
+}
+
+/**
+ * Recompute one compact wall segment from the timeline helpers at the hazard's
+ * local elapsed time. Slow and Freeze therefore move the gaps on this field only.
+ */
+function updateQuickWallSegment(o: DuelHazard, event: QuickMechEvent, elapsed: number): void {
+  const W = DUEL.worldW;
+  const two = event.gaps.length > 1;
+  let l0 = quickMechGapCentre(event, elapsed, 0) - quickMechGapWidth(event, elapsed, 0) / 2;
+  let r0 = quickMechGapCentre(event, elapsed, 0) + quickMechGapWidth(event, elapsed, 0) / 2;
+  let l1 = 0;
+  let r1 = 0;
+  if (two) {
+    l1 = quickMechGapCentre(event, elapsed, 1) - quickMechGapWidth(event, elapsed, 1) / 2;
+    r1 = quickMechGapCentre(event, elapsed, 1) + quickMechGapWidth(event, elapsed, 1) / 2;
+    if (l1 < l0) {
+      const tl = l0;
+      const tr = r0;
+      l0 = l1;
+      r0 = r1;
+      l1 = tl;
+      r1 = tr;
+    }
+  }
+  l0 = clamp(l0, 0, W);
+  r0 = clamp(r0, 0, W);
+  l1 = clamp(l1, 0, W);
+  r1 = clamp(r1, 0, W);
+  const part = o.q ? o.q.part : 0;
+  let x = 0;
+  let w = 0;
+  if (part === 0) {
+    w = l0;
+    x = l0 / 2;
+  } else if (part === 1) {
+    const left = r0;
+    const right = two ? l1 : W;
+    w = Math.max(0, right - left);
+    x = left + w / 2;
+  } else if (two) {
+    w = Math.max(0, W - r1);
+    x = r1 + w / 2;
+  }
+  o.x = x;
+  o.w = w;
+  o.y = -event.height / 2 - 24 + event.speed * elapsed;
+  o.h = event.height;
+}
+
+function bouncerY(event: QuickMechEvent, elapsed: number): number {
+  const firstY = -event.height / 2 - 24;
+  const bottom = MECH.bouncer.bottom;
+  const top = MECH.bouncer.top;
+  const speed = Math.max(1, event.speed);
+  const t1 = (bottom - firstY) / speed;
+  const t2 = t1 + MECH.bouncer.pause1;
+  const t3 = t2 + MECH.bouncer.riseTime;
+  const t4 = t3 + MECH.bouncer.pause2;
+  if (elapsed < t1) return firstY + speed * elapsed;
+  if (elapsed < t2) return bottom;
+  if (elapsed < t3) return bottom - ((bottom - top) * (elapsed - t2)) / MECH.bouncer.riseTime;
+  if (elapsed < t4) return top;
+  return top + event.speed * MECH.bouncer.secondScale * (elapsed - t4);
+}
+
+function updateSplitterChild(o: DuelHazard, event: QuickMechEvent, elapsed: number): void {
+  const startY = -event.height / 2 - 24;
+  const firstSpeed = Math.max(0.01, event.speed * event.speedScale);
+  const toSplit = (event.splitY - startY) / firstSpeed;
+  const splitTime = MECH.splitter.splitTime;
+  let y: number;
+  if (elapsed <= toSplit) y = startY + firstSpeed * elapsed;
+  else if (elapsed <= toSplit + splitTime) y = event.splitY + firstSpeed * (elapsed - toSplit);
+  else y = event.splitY + firstSpeed * splitTime + event.speed * (elapsed - toSplit - splitTime);
+  const progress = quickMechSplitProgress(event, elapsed);
+  const eased = 1 - (1 - progress) * (1 - progress);
+  const offset = event.splitOffset * eased;
+  const width = event.blockW + (MECH.splitter.childW - event.blockW) * eased;
+  const part = o.q ? o.q.part : 0;
+  o.x = event.x + (part === 0 ? -offset : offset);
+  o.w = width;
+  o.y = y;
+  o.h = event.height;
+}
+
+function quickWaveSpawnPart(state: DuelSimState, wave: QuickWave, part: number): void {
+  const event = wave.event;
+  const code = event.code;
+  const ei = event.index;
+  const W = DUEL.worldW;
+  const y = -event.height / 2 - 24;
+  if (isQuickWallCode(code)) {
+    const h = event.height > 0 ? event.height : MECH.wallH;
+    const o = pushQuickHazard(state, code, ei, part, 'slab', event.x, -h / 2 - 24, 0, h, 0, 0);
+    updateQuickWallSegment(o, event, 0);
+    return;
+  }
+  switch (code) {
+    case 'SG': {
+      pushQuickHazard(state, code, ei, part, 'block', event.x, y, event.blockW, event.height, 0, event.speed);
+      break;
+    }
+    case 'PR': {
+      const offset = event.gap / 2 + event.blockW / 2;
+      const x = event.x + (part === 0 ? -offset : offset);
+      pushQuickHazard(state, code, ei, part, 'block', x, y, event.blockW, event.height, 0, event.speed);
+      break;
+    }
+    case 'FS':
+    case 'DS': {
+      const vx = code === 'DS' ? event.dir * event.lateral : 0;
+      pushQuickHazard(state, code, ei, part, 'block', event.x, y, event.blockW, event.height, vx, event.speed);
+      break;
+    }
+    case 'CO':
+    case 'CC': {
+      const gapLeft = Math.max(0, event.x - event.gap / 2);
+      const gapRight = Math.min(W, event.x + event.gap / 2);
+      const leftHalf = part < 2;
+      const from = leftHalf ? 0 : gapRight;
+      const to = leftHalf ? gapLeft : W;
+      const bw = Math.max(0, to - from) / 2;
+      const idx = leftHalf ? part : part - 2;
+      const x = from + bw * idx + bw / 2;
+      if (bw > 0.01) {
+        pushQuickHazard(state, code, ei, part, 'block', x, -event.height / 2 - 24, bw, event.height, 0, event.speed);
+      }
+      break;
+    }
+    case 'ST':
+    case 'DG':
+    case 'DR':
+    case 'MG':
+    case 'MF':
+    case 'CG':
+    case 'WG': {
+      // Handled by isQuickWallCode above.
+      break;
+    }
+    case 'BN': {
+      pushQuickHazard(state, code, ei, part, 'block', event.x, y, event.blockW, event.height, 0, event.speed);
+      break;
+    }
+    case 'SP': {
+      const o = pushQuickHazard(state, code, ei, part, 'block', event.x, y, event.blockW, event.height, 0, event.speed);
+      updateSplitterChild(o, event, 0);
+      break;
+    }
+    case 'HM': {
+      pushQuickHazard(state, code, ei, part, 'drifter', event.x, y, event.blockW, event.height, 0, event.speed * event.speedScale);
+      break;
+    }
+    case 'LS': {
+      const lx = quickMechLaserX(event, 0);
+      pushQuickHazard(state, code, ei, part, 'slab', lx, 500, MECH.laser.width, 1100, 0, 0);
+      break;
+    }
+    case 'FN': {
+      pushQuickHazard(state, code, ei, part, 'pillar', event.x, MECH.fan.y, MECH.fan.armW, MECH.fan.armW, 0, 0);
+      break;
+    }
+    case 'SZ': {
+      pushQuickHazard(state, code, ei, part, 'slab', event.x, 0, event.width, 0, 0, 0);
+      break;
+    }
+  }
+}
+
+function spawnQuickWave(state: DuelSimState, quick: QuickDuelRuntime, event: QuickMechEvent): void {
+  // Reserve the full event cost, pruning the oldest filler hazards if a slowed
+  // earlier wave still occupies too many of the 7 slots. Never exceed 7 hazards.
+  while (state.hazards.length + event.cost > DIFFICULTY.maxHazards && state.hazards.length > 0) {
+    let removeAt = 0;
+    for (let i = 0; i < state.hazards.length; i++) {
+      if (!state.hazards[i].q) {
+        removeAt = i;
+        break;
+      }
+    }
+    state.hazards.splice(removeAt, 1);
+  }
+  const wave: QuickWave = {
+    eventIndex: event.index,
+    event,
+    elapsed: 0,
+    nextPart: 0,
+    parts: event.cost,
+  };
+  quick.waves.push(wave);
+  if (event.code === 'FS' || event.code === 'DS') {
+    quickWaveSpawnPart(state, wave, 0);
+    wave.nextPart = 1;
+  } else {
+    for (let p = 0; p < event.cost; p++) quickWaveSpawnPart(state, wave, p);
+    wave.nextPart = event.cost;
+  }
+}
+
+/** Tick power-ups and the mechanic timeline, then spawn/track stage waves. */
+function stepQuickStart(state: DuelSimState, quick: QuickDuelRuntime, dt: number): void {
+  const power = quick.powerups;
+  const p = state.player;
+  stepQuickPowerup(power, state.time, dt, p.x, p.y);
+  let bombed = false;
+  for (let i = 0; i < power.events.length; i++) {
+    const ev = power.events[i];
+    if (ev && ev.type === 'collect' && ev.kind === 'bomb') bombed = true;
+  }
+  if (bombed) {
+    state.hazards.length = 0;
+    quick.waves.length = 0;
+    state.stream = null;
+  }
+
+  stepQuickMechanics(quick.mech, state.time, dt);
+  const mech = quick.mech;
+  if (mech.active && mech.event && quick.lastEventIndex !== mech.event.index) {
+    quick.lastEventIndex = mech.event.index;
+    spawnQuickWave(state, quick, mech.event);
+  }
+
+  const sdt = dt * quickPowerHazardFactor(power);
+  for (let i = 0; i < quick.waves.length; i++) {
+    const w = quick.waves[i];
+    w.elapsed += sdt;
+    if ((w.event.code === 'FS' || w.event.code === 'DS') && w.nextPart < w.parts) {
+      while (w.nextPart < w.parts && w.elapsed >= w.event.spacing * w.nextPart) {
+        quickWaveSpawnPart(state, w, w.nextPart);
+        w.nextPart += 1;
+      }
+    }
+  }
+}
+
+function fanHits(event: QuickMechEvent, elapsed: number, px: number, py: number, hitR: number): boolean {
+  const angle = quickMechFanAngle(event, elapsed);
+  const hubX = event.x;
+  const hubY = MECH.fan.y;
+  const reach = MECH.fan.armLen;
+  const armHit = MECH.fan.armW / 2 - PLAYER.hazardInset + hitR;
+  for (let i = 0; i < 3; i++) {
+    const a = angle + (i * TAU) / 3;
+    const bx = hubX + Math.cos(a) * reach;
+    const by = hubY + Math.sin(a) * reach;
+    const dx = bx - hubX;
+    const dy = by - hubY;
+    const len2 = dx * dx + dy * dy;
+    const t = len2 > 0 ? clamp(((px - hubX) * dx + (py - hubY) * dy) / len2, 0, 1) : 0;
+    const nx = hubX + dx * t;
+    const ny = hubY + dy * t;
+    if (Math.hypot(px - nx, py - ny) <= armHit) return true;
+  }
+  return false;
+}
+
+/** Move every hazard with the local player's Slow/Freeze and stage geometry. */
+function moveQuickHazards(state: DuelSimState, quick: QuickDuelRuntime, dt: number): void {
+  const W = DUEL.worldW;
+  const H = DUEL.worldH;
+  const pad = 8;
+  const power = quick.powerups;
+  const factor = quickPowerHazardFactor(power);
+  const sdt = dt * factor;
+  const timeline = quick.mech.timeline;
+
+  // One active Speed Zone at most; capture its lane for all moving hazards.
+  let zoneOn = false;
+  let zoneX = 0;
+  let zoneHalf = 0;
+  for (let i = 0; i < state.hazards.length; i++) {
+    const oz = state.hazards[i];
+    if (!oz.q || oz.q.code !== 'SZ') continue;
+    const ev = timeline[oz.q.eventIndex];
+    if (ev && oz.q.elapsed < ev.duration) {
+      zoneOn = true;
+      zoneX = ev.x;
+      zoneHalf = ev.width / 2;
+      break;
+    }
+  }
+
+  for (let i = state.hazards.length - 1; i >= 0; i--) {
+    const o = state.hazards[i];
+    const q = o.q;
+    if (!q) {
+      const zf = zoneOn && Math.abs(o.x - zoneX) <= zoneHalf ? QUICK_ZONE_FACTOR : 1;
+      o.y += o.vy * sdt * zf;
+      o.phase += sdt;
+      if (o.vx !== 0) {
+        o.x += o.vx * sdt;
+        if (o.bounce !== false) {
+          const half = o.w / 2;
+          if (o.x - half < -pad) {
+            o.x = -pad + half;
+            o.vx = Math.abs(o.vx);
+          } else if (o.x + half > W + pad) {
+            o.x = W + pad - half;
+            o.vx = -Math.abs(o.vx);
+          }
+        }
+      }
+      if (o.y - o.h / 2 > H + 70) state.hazards.splice(i, 1);
+      continue;
+    }
+
+    const event = timeline[q.eventIndex];
+    if (!event) {
+      state.hazards.splice(i, 1);
+      continue;
+    }
+    q.elapsed += sdt;
+    let remove = false;
+    const code = event.code;
+    if (isQuickWallCode(code)) {
+      updateQuickWallSegment(o, event, q.elapsed);
+    } else if (code === 'BN') {
+      o.y = bouncerY(event, q.elapsed);
+    } else if (code === 'SP') {
+      updateSplitterChild(o, event, q.elapsed);
+    } else if (code === 'HM') {
+      if (!q.locked) {
+        o.y += event.speed * event.speedScale * sdt;
+        const dx = state.player.x - o.x;
+        if (Math.abs(dx) > 0.5) {
+          const move = Math.min(Math.abs(dx), event.maxLateral * sdt);
+          o.x = clamp(o.x + Math.sign(dx) * move, 30, W - 30);
+        }
+        if (o.y >= event.lockY) {
+          o.y = event.lockY;
+          q.locked = true;
+        }
+      } else {
+        o.y += event.speed * MECH.homing.lockScale * sdt;
+      }
+    } else if (code === 'LS') {
+      o.x = quickMechLaserX(event, q.elapsed);
+      o.y = 500;
+      o.w = MECH.laser.width;
+      o.h = 1100;
+      if (q.elapsed >= event.duration) remove = true;
+    } else if (code === 'FN') {
+      o.x = event.x;
+      o.y = MECH.fan.y;
+      o.w = MECH.fan.armW;
+      o.h = MECH.fan.armW;
+      o.phase = quickMechFanAngle(event, q.elapsed);
+      if (q.elapsed >= event.duration) remove = true;
+    } else if (code === 'SZ') {
+      o.x = event.x;
+      o.y = 0;
+      o.w = event.width;
+      o.h = 0;
+      if (q.elapsed >= event.duration) remove = true;
+    } else {
+      // SG, PR, FS, DS, CO, CC: normal falling blocks.
+      const zf = zoneOn && Math.abs(o.x - zoneX) <= zoneHalf ? QUICK_ZONE_FACTOR : 1;
+      o.y += o.vy * sdt * zf;
+      o.phase += sdt;
+      if (o.vx !== 0) {
+        o.x += o.vx * sdt;
+        if (o.bounce !== false) {
+          const half = o.w / 2;
+          if (o.x - half < -pad) {
+            o.x = -pad + half;
+            o.vx = Math.abs(o.vx);
+          } else if (o.x + half > W + pad) {
+            o.x = W + pad - half;
+            o.vx = -Math.abs(o.vx);
+          }
+        }
+      }
+    }
+    if (remove || o.y - o.h / 2 > H + 70) state.hazards.splice(i, 1);
+  }
+
+  // Drop completed waves that no longer own any hazard.
+  for (let wi = quick.waves.length - 1; wi >= 0; wi--) {
+    const w = quick.waves[wi];
+    if (w.nextPart < w.parts) continue;
+    let hasHazard = false;
+    for (let i = 0; i < state.hazards.length; i++) {
+      const q = state.hazards[i].q;
+      if (q && q.eventIndex === w.eventIndex) {
+        hasHazard = true;
+        break;
+      }
+    }
+    if (!hasHazard) quick.waves.splice(wi, 1);
+  }
+}
+
+/** Resolve touches on this player's field with Ghost, shield smash and grace. */
+function resolveQuickCollisions(state: DuelSimState, quick: QuickDuelRuntime): void {
+  const power = quick.powerups;
+  if (quickPowerGhostActive(power)) return;
+  const p = state.player;
+  const hitR = PLAYER.hitRadius;
+  const inset = PLAYER.hazardInset;
+  const timeline = quick.mech.timeline;
+  for (let i = state.hazards.length - 1; i >= 0; i--) {
+    const o = state.hazards[i];
+    if (o.w <= 0 || o.h <= 0) continue;
+    const q = o.q;
+    let hit = false;
+    if (q && q.code === 'SZ') continue;
+    if (q && q.code === 'FN') {
+      const event = timeline[q.eventIndex];
+      if (event && q.elapsed < event.duration) hit = fanHits(event, q.elapsed, p.x, p.y, hitR);
+    } else {
+      hit = circleHitsRect(
+        p.x,
+        p.y,
+        hitR,
+        o.x - o.w / 2 + inset,
+        o.y - o.h / 2 + inset,
+        Math.max(1, o.w - inset * 2),
+        Math.max(1, o.h - inset * 2),
+      );
+    }
+    if (!hit) continue;
+    if (quickPowerShieldSmash(power)) {
+      state.hazards.splice(i, 1);
+      continue;
+    }
+    if (power.graceTime > 0) continue;
+    p.alive = false;
+    state.mode = 'dead';
+    state.deathStep = state.step;
+    return;
+  }
 }
 
 /** Whole centiseconds for a completed fixed step: floor(step * 100 / 60). */
@@ -193,17 +770,30 @@ export function stepDuel(state: DuelSimState, input: DuelInput): DuelSimState {
   p.tilt = clamp(state.playerVx / 950, -1, 1);
   p.y = DUEL.orbY;
 
+  const quick = state.quick;
+  if (quick) stepQuickStart(state, quick, dt);
+
   // Hazards: spawn schedule depends only on the seed and simulation time.
-  state.spawnTimer -= dt;
-  if (state.spawnTimer <= 0) {
-    const result = nextHazardGroup(state);
-    const room = DIFFICULTY.maxHazards - state.hazards.length;
-    if (result.hazards.length > 0 && result.hazards.length <= room) {
-      for (const o of result.hazards) state.hazards.push(o);
-      state.spawnTimer = result.interval;
-    } else {
-      state.spawnTimer = 0.16;
+  // In Quick Match, LS/FN/SZ block random spawns, and the next stage cost is reserved.
+  if (!quick || !quickMechBlocksWalls(quick.mech)) {
+    state.spawnTimer -= dt;
+    if (state.spawnTimer <= 0) {
+      const result = nextHazardGroup(state);
+      const reserve = quick && quick.mech.event ? quick.mech.modifiers.cost : 0;
+      const room = DIFFICULTY.maxHazards - state.hazards.length - reserve;
+      if (result.hazards.length > 0 && result.hazards.length <= room) {
+        for (const o of result.hazards) state.hazards.push(o);
+        state.spawnTimer = result.interval;
+      } else {
+        state.spawnTimer = 0.16;
+      }
     }
+  }
+
+  if (quick) {
+    moveQuickHazards(state, quick, dt);
+    resolveQuickCollisions(state, quick);
+    return state;
   }
 
   // Move hazards.
@@ -270,7 +860,7 @@ export function duelView(state: DuelSimState, alpha: number): DuelView {
     pulse: p.pulse,
     alive: p.alive,
   };
-  const hazards: Obstacle[] = state.hazards.map((o) => ({
+  const hazards: Array<Obstacle & { q?: QuickHazardMeta }> = state.hazards.map((o) => ({
     id: o.id,
     kind: o.kind,
     x: o.prevX + (o.x - o.prevX) * a,
@@ -281,9 +871,44 @@ export function duelView(state: DuelSimState, alpha: number): DuelView {
     vy: o.vy,
     phase: o.phase,
     bounce: o.bounce,
+    ...(o.q ? { q: o.q } : {}),
   }));
-  const level = Math.min(6, Math.floor(state.time / 30) + 1);
-  return { player, hazards, time: state.time, centis: state.centis, mode: state.mode, level };
+  const level = state.quick ? levelFor(state.time) : Math.min(6, Math.floor(state.time / 30) + 1);
+  if (!state.quick) {
+    return { player, hazards, time: state.time, centis: state.centis, mode: state.mode, level };
+  }
+  const quick = state.quick;
+  const tokens: QuickTokenView[] = [];
+  const schedule = quick.powerups.schedule;
+  for (let i = 0; i < schedule.length; i++) {
+    const sp = schedule[i];
+    if (!sp || quick.powerups.taken[i] || !quickPowerActive(sp, state.time)) continue;
+    tokens.push({
+      index: i,
+      kind: sp.kind,
+      x: sp.x,
+      y: quickPowerY(sp, state.time),
+      radius: sp.radius,
+      at: sp.at,
+    });
+  }
+  const quickView: QuickDuelView = {
+    powerups: quick.powerups,
+    mechanics: quick.mech,
+    scoreMultiplier: quickPowerScoreMultiplier(quick.powerups),
+    hazardFactor: quickPowerHazardFactor(quick.powerups),
+    events: quick.powerups.events,
+    tokens,
+  };
+  return {
+    player,
+    hazards,
+    time: state.time,
+    centis: state.centis,
+    mode: state.mode,
+    level,
+    quick: quickView,
+  };
 }
 
 /** Plain snapshot for tests/debug. */
