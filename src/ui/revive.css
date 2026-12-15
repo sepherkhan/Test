@@ -1,0 +1,56 @@
+/* Revive control on the game-over card. No animation: safe under Reduce Motion. */
+
+.revive {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 12px;
+}
+
+.revive[hidden],
+.revive-reason[hidden],
+.revive-overlay[hidden] {
+  display: none;
+}
+
+.revive-btn {
+  min-width: 230px;
+  letter-spacing: 0.06em;
+}
+
+.revive-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.revive-reason {
+  margin: 0;
+  max-width: 320px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.35;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #ffb4c2;
+}
+
+.revive-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(3, 4, 14, 0.78);
+}
+
+.revive-countdown {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(28px, 6vw, 52px);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #35f2ff;
+  text-shadow: 0 0 24px rgba(53, 242, 255, 0.55);
+}

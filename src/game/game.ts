@@ -13,6 +13,7 @@ import { CollectionUI } from '../ui/collection';
 import { QuickApiError, QuickClient, QuickPoller, type QuickMatchJson, type QuickResponse } from '../net/quickClient';
 import { initialQuickState, quickReducer, type QuickState } from '../ui/quickState';
 import { QUICK } from '../../hosting/leaderboard-rules.js';
+import { ReviveUI } from '../ui/revive';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
@@ -54,6 +55,7 @@ import {
 } from './leaderboard';
 import { clamp, smoothFactor } from './math';
 import { Renderer } from './renderer';
+import { ReviveGate } from './revive';
 import {
   createQuickRun,
   quickRunScore,
@@ -175,6 +177,17 @@ export interface DebugState {
   };
   runCommitted: boolean;
   runResult: RunCommitResult | null;
+  revive: {
+    used: number;
+    countdownMs: number;
+    enabled: boolean;
+    reason: string;
+    reasonCode: string | null;
+    label: string;
+    cost: number;
+    previousCommit: boolean;
+    finalCommitted: boolean;
+  };
   today: string;
   shopReturn: string;
   loot: {
@@ -373,6 +386,10 @@ export class Game {
   /** True once the current run's best, sparks, daily and submit are committed (at death). */
   private runCommitted = false;
   private runResult: RunCommitResult | null = null;
+  private readonly reviveGate = new ReviveGate();
+  private readonly reviveUI: ReviveUI;
+  private revivePreviousResult: RunCommitResult | null = null;
+  private reviveFinalCommitted = false;
   /** Debug only: overrides the date key used for the daily bonus. */
   private todayOverride: string | null = null;
 
@@ -496,6 +513,9 @@ export class Game {
       onFailRetry: () => this.replayLevel(),
       onFailLevels: () => this.openLevels(),
     });
+    this.reviveUI = new ReviveUI({
+      onRevive: () => this.requestRevive(),
+    });
 
     this.shop = new ShopUI({
       onClose: () => this.closeShop(),
@@ -615,6 +635,7 @@ export class Game {
     this.observer?.disconnect();
     this.input.destroy();
     this.ui.destroy();
+    this.reviveUI.destroy();
     this.shop.destroy();
     this.lootUI.close();
     this.collectionUI.close();
@@ -742,6 +763,7 @@ export class Game {
     // cosmetic-only reward grants skip this, so a mirrored save never credits or toasts twice.
     if (allowShardCheck) this.checkShardSaver();
     this.updateSaveWarning();
+    if (!initial && this.screen === 'gameover' && !this.activeLevel) this.refreshReviveUI();
   }
 
   /** Show a notice when progress cannot be saved on this device or the old save was unreadable. */
@@ -989,6 +1011,7 @@ export class Game {
 
   /** Open the shop from the menu, the pause card or the game-over card; it returns to that card. */
   private openShop(): void {
+    if (this.reviveLocked()) return;
     if (this.screen !== 'menu' && this.screen !== 'paused' && this.screen !== 'gameover') return;
     this.audio.play('click');
     this.shopReturn = this.screen;
@@ -1395,6 +1418,7 @@ export class Game {
   }
 
   private update(dt: number): void {
+    this.updateRevive(dt);
     if (this.screen !== 'playing') return;
 
     if (this.readyTimer > 0) {
@@ -1511,6 +1535,7 @@ export class Game {
   }
 
   private startRun(): void {
+    if (this.reviveLocked()) return;
     if (this.isDuelScreen()) this.endDuelSession(true);
     this.setFieldMode(false);
     this.activeLevel = null;
@@ -1522,6 +1547,7 @@ export class Game {
     this.audio.stopAll();
     this.audio.play('start');
     this.ui.clearGameOver();
+    this.resetRevive();
     this.screen = 'playing';
     this.ui.setState('playing');
 
@@ -1619,6 +1645,7 @@ export class Game {
 
   /** Settings is reachable from the menu, the pause card and the game-over card. */
   private openSettings(): void {
+    if (this.reviveLocked()) return;
     if (this.screen === 'menu' || this.screen === 'paused' || this.screen === 'gameover') {
       this.settingsReturn = this.screen;
     } else if (this.screen !== 'settings') {
@@ -1664,6 +1691,7 @@ export class Game {
     this.audio.stopAll();
     this.audio.play('start');
     this.ui.clearGameOver();
+    this.resetRevive();
     this.screen = 'playing';
     this.ui.setState('playing');
 
@@ -1833,10 +1861,32 @@ export class Game {
    * Guarded so it commits once only.
    */
   private commitRunAtDeath(): void {
-    if (this.runCommitted) return;
-    this.runCommitted = true;
     const score = Math.max(0, Math.floor(this.engine.score));
     const level = this.engine.level;
+    if (this.runCommitted) {
+      if (
+        this.reviveGate.state.used > 0 &&
+        this.revivePreviousResult &&
+        !this.reviveFinalCommitted
+      ) {
+        const result = this.save.commitRevivedRun(
+          this.revivePreviousResult,
+          score,
+          this.engine.smashes,
+          this.todayKey(),
+        );
+        this.runResult = result;
+        this.reviveFinalCommitted = true;
+        this.lastSparks = result.sparks;
+        this.lastBreakdown = result.breakdown;
+        this.overRankText = '';
+        this.ui.setOverRank('');
+        this.applySave(this.save.current);
+        this.lastRun = { score: result.score, level };
+      }
+      return;
+    }
+    this.runCommitted = true;
     // Read-merge-write against storage, so a stale tab never takes a false record bonus.
     const result = this.save.commitRun(score, this.engine.smashes, this.todayKey());
     this.runResult = result;
@@ -1881,12 +1931,96 @@ export class Game {
     if (result.isRecord) {
       this.audio.play('record');
     }
+    this.refreshReviveUI();
 
     if (!this.username) {
       this.ui.showNamePrompt();
     } else if (!this.runSubmitted) {
       void this.submitRun(result.score, this.engine.level);
     }
+  }
+
+  /** True while the paid revive countdown blocks leaving or starting another run. */
+  private reviveLocked(): boolean {
+    return this.screen === 'gameover' && this.reviveGate.state.countdownMs > 0;
+  }
+
+  private resetRevive(): void {
+    this.reviveGate.reset();
+    this.revivePreviousResult = null;
+    this.reviveFinalCommitted = false;
+    this.reviveUI.clear();
+  }
+
+  private refreshReviveUI(): void {
+    if (this.screen !== 'gameover' || this.activeLevel) {
+      this.reviveUI.clear();
+      return;
+    }
+    this.reviveUI.show(this.reviveGate.status(this.coins));
+  }
+
+  /** Spend 250 SPARKS once and start the 3 second revive countdown. */
+  private requestRevive(): void {
+    if (this.screen !== 'gameover' || this.activeLevel) return;
+    const result = this.reviveGate.request(this.coins, (cost) => this.save.spendSparks(cost));
+    if (!result.ok) {
+      this.applySave(this.save.current);
+      this.refreshReviveUI();
+      return;
+    }
+    this.revivePreviousResult = this.runResult;
+    this.reviveFinalCommitted = false;
+    this.engine.cancelFreeze();
+    this.audio.play('click');
+    this.applySave(this.save.current);
+    this.refreshReviveUI();
+  }
+
+  /** Tick the revive countdown even though the screen is still the game-over card. */
+  private updateRevive(dt: number): void {
+    if (this.screen !== 'gameover' || this.activeLevel) return;
+    const before = this.reviveGate.state.countdownMs;
+    if (before <= 0) return;
+    const beforeSeconds = Math.ceil(before / 1000);
+    const after = this.reviveGate.tick(dt * 1000).countdownMs;
+    if (after <= 0) {
+      this.completeRevive();
+      return;
+    }
+    if (Math.ceil(after / 1000) !== beforeSeconds) {
+      this.audio.play('tick');
+      this.refreshReviveUI();
+    }
+  }
+
+  /** Resume the same run after the countdown, keeping score, time and run stats. */
+  private completeRevive(): void {
+    if (this.screen !== 'gameover' || this.activeLevel) return;
+    if (!this.engine.revive()) {
+      this.refreshReviveUI();
+      return;
+    }
+    this.reviveUI.clear();
+    this.ui.cancelSequences();
+    this.ui.clearGameOver();
+    this.engine.cancelFreeze();
+    this.deathTimer = 0;
+    this.readyTimer = 0;
+    this.readyIndex = -1;
+    this.goFlash = 0;
+    this.cueTimer = 0;
+    this.cueStage = 2;
+    this.ui.setCountdown(null);
+    this.ui.setHudNewBest(false);
+    this.ui.setPadsDimmed(false);
+    this.screen = 'playing';
+    this.ui.setState('playing');
+    this.input.reset(this.engine.player.x);
+    this.input.setEnabled(true);
+    this.audio.play('go');
+    this.lastNow = performance.now();
+    this.ui.updateHud(this.engine.score, this.engine.time, this.engine.shieldTime, null, this.engine.shieldCharges);
   }
 
   /** Local date as YYYY-MM-DD, used for the daily bonus. */
@@ -1903,6 +2037,7 @@ export class Game {
   }
 
   private goToMenu(): void {
+    if (this.reviveLocked()) return;
     if (this.isDuelScreen()) this.endDuelSession(true);
     if (this.screen === 'quick') this.endQuickSession();
     this.boardSeq++;
@@ -1917,6 +2052,7 @@ export class Game {
     this.input.setEnabled(false);
     this.input.releaseAll();
     this.ui.clearGameOver();
+    this.resetRevive();
     this.ui.setCampaignHud(false);
     this.ui.hideBanner();
     this.ui.setBest(this.best);
@@ -1946,6 +2082,7 @@ export class Game {
   }
 
   private confirm(): void {
+    if (this.reviveLocked()) return;
     if (this.screen === 'menu' || this.screen === 'gameover') this.startRun();
     else if (this.screen === 'paused') this.resume();
     else if (this.screen === 'intro') this.startCampaignLevel(this.pendingLevel);
@@ -2184,6 +2321,7 @@ export class Game {
   }
 
   private openBoard(from: 'menu' | 'gameover'): void {
+    if (this.reviveLocked()) return;
     if (this.screen !== 'menu' && this.screen !== 'gameover') return;
     this.audio.play('click');
     this.boardReturn = from;
@@ -3618,6 +3756,21 @@ export class Game {
     this.engine.debugKill(score);
   }
 
+  /** Debug only (?debug): press Revive on the game-over card through the same guard as the UI. */
+  debugRevive(): boolean {
+    this.requestRevive();
+    return this.reviveGate.state.countdownMs > 0;
+  }
+
+  /** Debug only (?debug): advance the revive countdown without real time. */
+  debugAdvanceRevive(ms: number): void {
+    if (this.screen !== 'gameover' || !Number.isFinite(ms) || ms <= 0) return;
+    if (this.reviveGate.state.countdownMs <= 0) return;
+    this.reviveGate.tick(ms);
+    if (this.reviveGate.state.countdownMs <= 0) this.completeRevive();
+    else this.refreshReviveUI();
+  }
+
   /** Debug only (?debug): write a (possibly stale) save snapshot through read-merge-write. */
   debugMergeSave(patch: Partial<SaveState>): SaveState {
     const next = this.save.mergeWrite(patch);
@@ -3879,6 +4032,7 @@ export class Game {
   /** Read-only snapshot used by automated checks (available with ?debug in the URL). */
   debugState(): DebugState {
     const e = this.engine;
+    const revive = this.reviveGate.status(this.coins);
     return {
       screen: this.screen,
       mode: e.mode,
@@ -3966,6 +4120,17 @@ export class Game {
       },
       runCommitted: this.runCommitted,
       runResult: this.runResult,
+      revive: {
+        used: revive.used,
+        countdownMs: revive.countdownMs,
+        enabled: revive.enabled,
+        reason: revive.reason,
+        reasonCode: revive.reasonCode,
+        label: revive.label,
+        cost: revive.cost,
+        previousCommit: this.revivePreviousResult !== null,
+        finalCommitted: this.reviveFinalCommitted,
+      },
       today: this.todayKey(),
       shopReturn: this.shopReturn,
       loot: {

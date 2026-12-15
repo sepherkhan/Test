@@ -683,6 +683,69 @@ export class SaveStore {
     };
   }
 
+  /**
+   * Final commit for a run that already committed at its first death, revived
+   * with SPARKS and continued. Only the extra run sparks are added, so the run
+   * keeps its 150 SPARKS cap, one daily date and one record bonus.
+   */
+  commitRevivedRun(
+    previous: RunCommitResult,
+    scoreRaw: number,
+    smashesRaw: number,
+    today: string,
+  ): RunCommitResult {
+    const score = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
+    const smashes = clampInt(smashesRaw, 0, 1_000_000, 0);
+    const s = this.base();
+    const originalBest = previous.isRecord
+      ? Math.max(0, previous.best - previous.overBest)
+      : previous.best;
+    const currentBest = Math.max(s.best, previous.best);
+    const isRecord = previous.isRecord || score > currentBest;
+    const priorPaid = clampInt(previous.sparks, 0, SHOP.sparksCap, 0);
+    const breakdown: SparksBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
+    let total = priorPaid;
+
+    if (score >= SHOP.minScoreForSparks) {
+      breakdown.score = Math.floor(score / SHOP.scoreDivisor);
+      breakdown.smash = smashes * SHOP.sparksPerSmash;
+      breakdown.best = isRecord ? SHOP.sparksPerRecord : 0;
+      breakdown.daily = previous.breakdown.daily;
+      if (breakdown.daily === 0 && isDateKey(today) && !s.daily.includes(today)) {
+        breakdown.daily = SHOP.sparksPerDay;
+        s.daily.push(today);
+        while (s.daily.length > DAILY_KEEP) s.daily.shift();
+      }
+      total = Math.min(
+        SHOP.sparksCap,
+        breakdown.score + breakdown.smash + breakdown.best + breakdown.daily,
+      );
+    }
+
+    const extra = Math.max(0, total - priorPaid);
+    const bestChanged = score > s.best;
+    if (bestChanged) s.best = score;
+    if (extra > 0) {
+      s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + extra);
+      s.sparksAt = nextStamp(s.sparksAt);
+    }
+    if (extra > 0 || bestChanged) {
+      s.updatedAt = nextStamp(s.updatedAt);
+      this.persist(s);
+    } else {
+      this.state = s;
+    }
+
+    return {
+      score,
+      best: s.best,
+      isRecord,
+      overBest: isRecord ? Math.max(0, score - originalBest) : 0,
+      sparks: total,
+      breakdown,
+    };
+  }
+
   /** Buy a locked skin: merge first, then subtract the price from the merged balance. */
   buySkin(id: string, priceRaw: number): boolean {
     if (!isSkinId(id)) return false;
@@ -775,6 +838,25 @@ export class SaveStore {
     }
     s.owned.push(id);
     s.owned = s.owned.filter(isSkinId);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return true;
+  }
+
+  /**
+   * Spend SPARKS with one read-merge-write. Returns false and keeps storage
+   * unchanged when the merged balance is too low, so a stale tab cannot overdraw.
+   */
+  spendSparks(amountRaw: number): boolean {
+    const amount = clampInt(amountRaw, 0, MAX_SAVE_BALANCE, 0);
+    if (amount <= 0) return false;
+    const s = this.base();
+    if (s.sparks < amount) {
+      this.state = s;
+      return false;
+    }
+    s.sparks -= amount;
+    s.sparksAt = nextStamp(s.sparksAt);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
     return true;

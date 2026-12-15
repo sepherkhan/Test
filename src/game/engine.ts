@@ -671,6 +671,26 @@ export class GameEngine {
     this.mercyTime = Math.max(this.mercyTime, PLAYER.mercy);
   }
 
+  /**
+   * Continue the same run after a paid revive. Score, time, level and run
+   * counters stay; hazards are cleared and a short mercy window protects the orb.
+   */
+  revive(): boolean {
+    if (this.mode !== 'dying') return false;
+    const p = this.player;
+    p.alive = true;
+    p.vx = 0;
+    p.tilt = 0;
+    p.pulse = 0;
+    this.mode = 'running';
+    this.obstacles.length = 0;
+    this.streamQueue.length = 0;
+    this.freezeTime = 0;
+    this.mercyTime = Math.max(this.mercyTime, PLAYER.mercy);
+    this.spawnTimer = Math.max(this.spawnTimer, 1.2);
+    return true;
+  }
+
   /** Update the playfield after a resize or rotation, keeping everything on screen. */
   resize(width: number, height: number, bottomOffset: number): void {
     const oldWidth = this.world.width;
