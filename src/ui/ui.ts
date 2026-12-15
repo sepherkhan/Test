@@ -210,6 +210,8 @@ export class UI {
 
     wire('btn-start', () => this.handlers.onStart());
     wire('btn-shop', () => this.handlers.onShop());
+    wire('btn-shop-pause', () => this.handlers.onShop());
+    wire('btn-shop-over', () => this.handlers.onShop());
     wire('btn-pause', () => this.handlers.onPause());
     wire('btn-resume', () => this.handlers.onResume());
     wire('btn-restart-pause', () => this.handlers.onRestart());
@@ -282,7 +284,8 @@ export class UI {
 
   /** Update the spark balance on the start screen and in the shop. */
   setCoins(coins: number): void {
-    const safe = Number.isFinite(coins) ? Math.max(0, Math.floor(coins)) : 0;
+    // Whole number, clamped to the same 0..1,000,000,000 range as the save.
+    const safe = Number.isFinite(coins) ? Math.max(0, Math.min(1_000_000_000, Math.floor(coins))) : 0;
     const text = formatScore(safe);
     if (text === this.coinsText) return;
     this.coinsText = text;

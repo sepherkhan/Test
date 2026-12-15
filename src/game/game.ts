@@ -8,7 +8,7 @@ import { BoardUI } from '../ui/board';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
 import { AudioEngine } from './audio';
-import { DIFFICULTY, JUICE, PLAYER, SHOP, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
+import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { GameEngine } from './engine';
 import { InputController } from './input';
 import {
@@ -24,8 +24,9 @@ import {
 import { clamp, smoothFactor } from './math';
 import { Renderer } from './renderer';
 import { getSkin, isSkinId, SKINS } from './skins';
+import { dateKey, isSaveStorageKey, SaveStore, type RunCommitResult, type SaveState } from './save';
 import { intervalFor, levelInfo, speedFor } from './spawner';
-import { readBool, readList, readNumber, readString, writeBool, writeList, writeNumber, writeString } from './storage';
+import { readBool, readString, writeBool, writeString } from './storage';
 import { getTheme, isThemeId } from './themes';
 import type { GameEvent, GameScreen, PowerKind, PowerSlot, SparksBreakdown } from './types';
 
@@ -93,6 +94,13 @@ export interface DebugState {
   boardRateRemainingMs: number;
   boardLastSubmit: { ok: boolean; reason?: string; source?: string; score?: number } | null;
   overRank: string;
+  // Save state and run commit.
+  save: SaveState;
+  saveStored: SaveState;
+  runCommitted: boolean;
+  runResult: RunCommitResult | null;
+  today: string;
+  shopReturn: string;
 }
 
 export class Game {
@@ -142,6 +150,15 @@ export class Game {
   private lastRun: { score: number; level: number } | null = null;
   private overRankText = '';
   private lastSubmitOutcome: SubmitOutcome | null = null;
+
+  // Save and run commit.
+  private readonly save = new SaveStore();
+  private shopReturn: 'menu' | 'paused' | 'gameover' = 'menu';
+  /** True once the current run's best, sparks, daily and submit are committed (at death). */
+  private runCommitted = false;
+  private runResult: RunCommitResult | null = null;
+  /** Debug only: overrides the date key used for the daily bonus. */
+  private todayOverride: string | null = null;
 
   private raf = 0;
   private lastNow = 0;
@@ -208,16 +225,8 @@ export class Game {
     this.username = normalizeUsername(readString(STORAGE_KEYS.username, '')) ?? '';
     this.boardUI.setUsername(this.username);
 
-    this.best = Math.max(0, Math.floor(readNumber(STORAGE_KEYS.best, 0)));
-    this.soundOn = readBool(STORAGE_KEYS.sound, true);
-    this.audio.setEnabled(this.soundOn);
-    this.ui.setSound(this.soundOn);
-    this.ui.setBest(this.best);
-
-    this.loadShopState();
-    this.applyTheme();
-    this.applySkin();
-    this.ui.setCoins(this.coins);
+    // One versioned save object (migrates the old individual keys on first load).
+    this.applySave(this.save.current, true);
 
     this.layout();
     this.screen = 'menu';
@@ -297,6 +306,15 @@ export class Game {
       { signal },
     );
 
+    // Another tab wrote the save: refresh best, sparks, skins, theme and sound from storage.
+    window.addEventListener(
+      'storage',
+      (event) => {
+        if (isSaveStorageKey(event.key)) this.onStorageChange();
+      },
+      { signal },
+    );
+
     const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     const onMotionChange = (event: MediaQueryListEvent) => {
       this.reducedMotion = event.matches;
@@ -309,34 +327,35 @@ export class Game {
   }
 
   // ------------------------------------------------------------------------
-  // Persistence: sparks, skins, theme
+  // Persistence: one versioned save object
   // ------------------------------------------------------------------------
 
-  private loadShopState(): void {
-    const rawCoins = readNumber(STORAGE_KEYS.coins, 0);
-    this.coins = Number.isFinite(rawCoins) ? Math.max(0, Math.floor(rawCoins)) : 0;
-
-    const owned = new Set<string>();
-    for (const skin of SKINS) {
-      if (skin.price <= 0) owned.add(skin.id);
-    }
-    if (owned.size === 0) owned.add(SKINS[0].id);
-    for (const id of readList(STORAGE_KEYS.skins)) {
-      if (isSkinId(id)) owned.add(id);
-    }
-    this.owned = owned;
-
-    const savedSkin = readString(STORAGE_KEYS.skin, '');
-    this.selectedSkinId = isSkinId(savedSkin) && owned.has(savedSkin) ? savedSkin : SKINS[0].id;
-
-    this.themeId = getTheme(readString(STORAGE_KEYS.theme, '')).id;
+  /** Copy the save into memory and refresh every place that shows it. */
+  private applySave(state: SaveState, initial = false): void {
+    this.best = state.best;
+    this.coins = state.sparks;
+    this.owned = new Set<string>(state.owned);
+    this.selectedSkinId = isSkinId(state.skin) && this.owned.has(state.skin) ? state.skin : SKINS[0].id;
+    this.themeId = getTheme(state.theme).id;
+    this.soundOn = state.sound;
+    this.audio.setEnabled(this.soundOn);
+    this.ui.setSound(this.soundOn);
+    this.ui.setBest(this.best);
+    this.ui.setCoins(this.coins);
+    this.applyTheme();
+    this.applySkin();
+    if (!initial && this.screen === 'shop') this.shop.update(this.shopState());
   }
 
-  private persistShop(): void {
-    writeNumber(STORAGE_KEYS.coins, this.coins);
-    writeList(STORAGE_KEYS.skins, Array.from(this.owned).filter(isSkinId));
-    writeString(STORAGE_KEYS.skin, this.selectedSkinId);
-    writeString(STORAGE_KEYS.theme, this.themeId);
+  /** Storage event from another tab: merge in memory, then refresh the interface. */
+  private onStorageChange(): void {
+    const changed = this.save.syncFromStorage();
+    if (!changed) return;
+    this.applySave(this.save.current);
+    if (this.screen === 'playing') {
+      this.ui.setHudBest(this.best);
+      if (this.engine.score > this.best) this.bestPassed = true;
+    }
   }
 
   private applySkin(): void {
@@ -364,21 +383,30 @@ export class Game {
   // Shop actions
   // ------------------------------------------------------------------------
 
+  /** Open the shop from the menu, the pause card or the game-over card; it returns to that card. */
   private openShop(): void {
-    if (this.screen !== 'menu') return;
+    if (this.screen !== 'menu' && this.screen !== 'paused' && this.screen !== 'gameover') return;
     this.audio.play('click');
+    this.shopReturn = this.screen;
     this.screen = 'shop';
     this.ui.setState('shop');
     this.renderer.setSkin(getSkin(this.selectedSkinId));
+    this.shop.setBackLabel(
+      this.shopReturn === 'menu'
+        ? 'BACK TO MENU'
+        : this.shopReturn === 'paused'
+          ? 'BACK TO PAUSE'
+          : 'BACK TO GAME OVER',
+    );
     this.shop.openWith(this.shopState());
   }
 
   private closeShop(): void {
     if (this.screen !== 'shop') return;
     this.shop.close();
-    this.screen = 'menu';
+    this.screen = this.shopReturn;
     this.renderer.setSkin(getSkin(this.selectedSkinId));
-    this.ui.setState('menu');
+    this.ui.setState(this.shopReturn);
     this.audio.play('click');
   }
 
@@ -397,45 +425,28 @@ export class Game {
       this.equipSkin(skin.id);
       return;
     }
-    const price = Math.max(0, Math.floor(skin.price));
-    const balance = Number.isFinite(this.coins) ? Math.max(0, Math.floor(this.coins)) : 0;
-    if (balance < price) {
-      // Not enough sparks: never deduct, just refresh the shop.
-      this.coins = balance;
-      this.shop.update(this.shopState());
-      return;
-    }
-    this.coins = Math.max(0, balance - price);
-    this.owned.add(skin.id);
-    this.selectedSkinId = skin.id;
-    this.persistShop();
-    this.applySkin();
-    this.ui.setCoins(this.coins);
-    this.audio.play('bonus');
+    // Read-merge-write: merge storage first, then subtract the price from the merged balance.
+    const bought = this.save.buySkin(skin.id, Math.max(0, Math.floor(skin.price)));
+    this.applySave(this.save.current);
+    if (bought) this.audio.play('bonus');
     this.shop.update(this.shopState());
   }
 
   /** Equip an owned skin. */
   private equipSkin(id: string): void {
     if (this.screen !== 'shop' || !isSkinId(id) || !this.owned.has(id)) return;
-    if (this.selectedSkinId !== id) {
-      this.selectedSkinId = id;
-      this.persistShop();
-      this.applySkin();
-      this.audio.play('click');
-    }
+    const changed = this.save.equipSkin(id);
+    this.applySave(this.save.current);
+    if (changed) this.audio.play('click');
     this.shop.update(this.shopState());
   }
 
   /** Pick a free background theme; applies at once and persists. */
   private selectTheme(id: string): void {
     if (this.screen !== 'shop' || !isThemeId(id)) return;
-    if (this.themeId !== id) {
-      this.themeId = id;
-      writeString(STORAGE_KEYS.theme, id);
-      this.applyTheme();
-      this.audio.play('click');
-    }
+    const changed = this.save.setTheme(id);
+    this.applySave(this.save.current);
+    if (changed) this.audio.play('click');
     this.shop.update(this.shopState());
   }
 
@@ -608,8 +619,10 @@ export class Game {
     this.lastSparks = 0;
     this.lastBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
     this.bestPassed = false;
-    // New run: allow one leaderboard submit and ignore any older rank result.
+    // New run: allow one commit, one leaderboard submit, and ignore any older rank result.
     this.boardSeq++;
+    this.runCommitted = false;
+    this.runResult = null;
     this.runSubmitted = false;
     this.lastRun = null;
     this.overRankText = '';
@@ -668,37 +681,35 @@ export class Game {
     this.audio.play('click');
   }
 
-  private finishRun(): void {
-    const score = Math.floor(this.engine.score);
-    const previousBest = this.best;
-    const isRecord = score > previousBest;
-    if (isRecord) {
-      this.best = score;
-      writeNumber(STORAGE_KEYS.best, score);
-    }
+  /**
+   * Commit the run at the moment of death: best, sparks, the daily bonus and the
+   * leaderboard submit. A reload or close during the death animation keeps them.
+   * Guarded so it commits once only.
+   */
+  private commitRunAtDeath(): void {
+    if (this.runCommitted) return;
+    this.runCommitted = true;
+    const score = Math.max(0, Math.floor(this.engine.score));
+    const level = this.engine.level;
+    // Read-merge-write against storage, so a stale tab never takes a false record bonus.
+    const result = this.save.commitRun(score, this.engine.smashes, this.todayKey());
+    this.runResult = result;
+    this.lastSparks = result.sparks;
+    this.lastBreakdown = result.breakdown;
+    this.overRankText = '';
+    this.ui.setOverRank('');
+    this.applySave(this.save.current);
 
-    // Sparks: 2 per 100 score, 3 per smash, 10 for a new best, 5 for the first run of the day.
-    // Runs under 100 score pay nothing, and one run never pays more than the cap.
-    const breakdown: SparksBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
-    let earned = 0;
-    if (score >= SHOP.minScoreForSparks) {
-      breakdown.score = Math.floor(score / SHOP.scoreDivisor);
-      breakdown.smash = this.engine.smashes * SHOP.sparksPerSmash;
-      breakdown.best = isRecord ? SHOP.sparksPerRecord : 0;
-      const today = this.todayKey();
-      if (readString(STORAGE_KEYS.daily, '') !== today) {
-        breakdown.daily = SHOP.sparksPerDay;
-        writeString(STORAGE_KEYS.daily, today);
-      }
-      earned = Math.min(SHOP.sparksCap, breakdown.score + breakdown.smash + breakdown.best + breakdown.daily);
-    }
-    this.lastSparks = earned;
-    this.lastBreakdown = breakdown;
-    if (earned > 0) {
-      this.coins = Math.max(0, Math.floor(this.coins + earned));
-      writeNumber(STORAGE_KEYS.coins, this.coins);
-      this.ui.setCoins(this.coins);
-    }
+    // Leaderboard: one submit per run, started at death. Without a name the card asks inline.
+    this.lastRun = { score, level };
+    this.runSubmitted = false;
+    if (this.username) void this.submitRun(score, level);
+  }
+
+  private finishRun(): void {
+    if (!this.runResult) this.commitRunAtDeath();
+    const result = this.runResult;
+    if (!result) return;
 
     this.screen = 'gameover';
     this.input.setEnabled(false);
@@ -707,39 +718,34 @@ export class Game {
     this.ui.setPadsDimmed(false);
     this.ui.setBest(this.best);
     this.ui.showGameOver({
-      score,
-      best: this.best,
+      score: result.score,
+      best: result.best,
       time: this.engine.time,
-      isRecord,
+      isRecord: result.isRecord,
       level: this.engine.level,
-      sparks: earned,
-      breakdown,
-      overBest: isRecord ? score - previousBest : 0,
+      sparks: result.sparks,
+      breakdown: result.breakdown,
+      overBest: result.overBest,
     });
     this.ui.setState('gameover');
-    if (isRecord) {
+    // A rank computed during the death animation is shown now; a later one updates the card.
+    if (this.overRankText) this.ui.setOverRank(this.overRankText);
+    if (result.isRecord) {
       this.ui.confetti();
       this.audio.play('record');
     }
 
-    // Leaderboard: one submit per run. Without a saved name, ask inline on the card.
-    this.lastRun = { score, level: this.engine.level };
-    this.runSubmitted = false;
-    this.overRankText = '';
-    this.ui.setOverRank('');
-    if (this.username) {
-      void this.submitRun(score, this.engine.level);
-    } else {
+    if (!this.username) {
       this.ui.showNamePrompt();
+    } else if (!this.runSubmitted) {
+      void this.submitRun(result.score, this.engine.level);
     }
   }
 
-  /** Local date as YYYY-MM-DD, used for the once-per-day bonus. */
+  /** Local date as YYYY-MM-DD, used for the daily bonus. */
   private todayKey(): string {
-    const d = new Date();
-    const month = `${d.getMonth() + 1}`.padStart(2, '0');
-    const day = `${d.getDate()}`.padStart(2, '0');
-    return `${d.getFullYear()}-${month}-${day}`;
+    if (this.todayOverride) return this.todayOverride;
+    return dateKey();
   }
 
   /** Fade the pads out while a finger drags close to the orb. */
@@ -777,10 +783,8 @@ export class Game {
   }
 
   private toggleSound(): void {
-    this.soundOn = !this.soundOn;
-    writeBool(STORAGE_KEYS.sound, this.soundOn);
-    this.audio.setEnabled(this.soundOn);
-    this.ui.setSound(this.soundOn);
+    this.save.setSound(!this.soundOn);
+    this.applySave(this.save.current);
     this.audio.play('click');
   }
 
@@ -834,6 +838,7 @@ export class Game {
         this.deathTimer = TUNING.deathDuration;
         this.ui.setCountdown(null);
         this.ui.setEdgeGlow(0);
+        this.commitRunAtDeath();
         break;
     }
   }
@@ -1025,6 +1030,30 @@ export class Game {
     this.board.setRemote(url, anonKey);
   }
 
+  /** Debug only (?debug): freeze the score and end the run now (tests the death-time commit). */
+  debugKill(score: number): void {
+    if (this.screen !== 'playing') return;
+    this.engine.debugKill(score);
+  }
+
+  /** Debug only (?debug): write a (possibly stale) save snapshot through read-merge-write. */
+  debugMergeSave(patch: Partial<SaveState>): SaveState {
+    const next = this.save.mergeWrite(patch);
+    this.applySave(this.save.current);
+    return next;
+  }
+
+  /** Debug only (?debug): refresh from storage the way a storage event does. */
+  debugSyncSave(): SaveState {
+    this.onStorageChange();
+    return this.save.current;
+  }
+
+  /** Debug only (?debug): override the date used for the daily bonus (null = real date). */
+  debugSetToday(key: string | null): void {
+    this.todayOverride = key && /^\d{4}-\d{2}-\d{2}$/.test(key) ? key : null;
+  }
+
   /** Read-only snapshot used by automated checks (available with ?debug in the URL). */
   debugState(): DebugState {
     const e = this.engine;
@@ -1061,7 +1090,7 @@ export class Game {
       graceTime: e.graceTime,
       mercyTime: e.mercyTime,
       recentNearMisses: e.recentNearMissCount,
-      dailyKey: readString(STORAGE_KEYS.daily, ''),
+      dailyKey: this.save.current.daily[this.save.current.daily.length - 1] ?? '',
       particles: e.particles.items.length,
       shake: e.shake,
       flash: e.flash,
@@ -1102,6 +1131,12 @@ export class Game {
           }
         : null,
       overRank: this.overRankText,
+      save: this.save.current,
+      saveStored: this.save.readStored(),
+      runCommitted: this.runCommitted,
+      runResult: this.runResult,
+      today: this.todayKey(),
+      shopReturn: this.shopReturn,
     };
   }
 }

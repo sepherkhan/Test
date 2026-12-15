@@ -18,8 +18,8 @@ assets, no real money.
   play: the run starts on the first frame and the first hazard timing is unchanged.
 - On the very first run a small **DRAG TO STEER** hint fades in near the orb for about 2 s. It is
   stored under `neonDodge.hintShown` and never shows again. Reduced motion skips it.
-- Your best score, sound setting, sparks, owned skins, selected skin and theme are stored in
-  `localStorage`.
+- Your best score, sound setting, sparks, owned skins, selected skin, theme and daily dates are
+  kept in one versioned save object in `localStorage` (see **Save data and storage keys**).
 
 ## HUD and pause
 
@@ -94,17 +94,18 @@ Pattern mix by time (basic / wall / stream / advanced): 0 s 100/0/0/0, 60 s 50/2
 
 ## Shop and sparks
 
-**SHOP** on the start screen opens the skins overlay (in the same card style as pause and game
-over). Sparks are earned only by playing:
+**SHOP** on the start screen, the pause card and the game-over card opens the skins overlay (in the
+same card style) and returns to the same card. Sparks are earned only by playing:
 
-- `floor(score / 18)` for the run score
+- about 5 per 100 score (`floor(score / 18)`)
 - 3 per shield-smashed hazard
 - 10 for a new best score
-- 5 for the first completed run of each day (the local date is stored; no timer is shown)
+- 5 for the first completed run of each day (never twice for the same date)
 
-A run under 100 score pays nothing, and one run never pays more than 150 sparks. The balance is
-saved in `localStorage` under `neonDodge.coins` and shown small on the menu, in the shop and on the
-end screen. Ten orb skins:
+A run under 100 score pays nothing, and one run never pays more than 150 sparks. The shop hint,
+the game-over breakdown and this list use the same numbers. The balance is kept inside the save
+object and shown with thousands separators on the menu, in the shop and on the end screen. Ten orb
+skins:
 
 | Skin | Sparks | Look |
 | --- | --- | --- |
@@ -125,7 +126,7 @@ arrow keys move across the tiles, Home/End jump to the ends, and Enter or Space 
 skin or buys a locked one. The theme row is a radiogroup: left/right (or up/down) moves between
 themes and selects them. Touch behaviour is unchanged. A locked tile shows its price and a shortfall line such as **120 more**; the **BUY · price**
 button is disabled and greyed when you do not have enough sparks. Buying deducts the price and
-saves the owned list (`neonDodge.skins`) and selection (`neonDodge.skin`). Each skin changes the
+saves the owned list and selection inside `neonDodge.save`. Each skin changes the
 core colour, glow, trail/particles and shield ring tint only; hazards, pickups and interface
 colours stay the same so gameplay stays clear.
 
@@ -223,7 +224,45 @@ create index if not exists scores_day_idx on public.scores (created_at desc);
 
 Four free background themes are picked inside the shop: **Midnight** (default), **Magenta Dusk**,
 **Deep Teal** and **Blood Moon**. A theme changes only the backdrop gradient, the perspective grid
-colours and the star tint. The choice applies at once and is saved under `neonDodge.theme`.
+colours and the star tint. The choice applies at once and is saved inside `neonDodge.save`.
+
+## Save data and storage keys
+
+All progress lives in `localStorage`. The save is one versioned JSON object, written with
+read-merge-write so two open tabs never overwrite each other:
+
+| Key | What it holds |
+| --- | --- |
+| `neonDodge.save` | The save object: `{ v: 1, best, sparks, sparksAt, owned, skin, skinAt, theme, themeAt, daily, sound, soundAt, updatedAt }` |
+| `neonDodge.best` | Plain number mirror of the best score (same value as `save.best`) |
+| `neonDodge.hintShown` | First-run drag hint shown |
+| `neonDodge.powerHints` | Power-up kinds whose first-time hint was shown |
+| `neonDodge.username` | Leaderboard username |
+| `neonDodge.leaderboard` | Local leaderboard fallback (top 50 rows) |
+| `neonDodge.lastSubmit` | Time of the last accepted leaderboard submit (20 s rate limit) |
+
+Old keys are read once for migration and then removed: `neondodge.best.v1` (the old best key;
+`neonDodge.best` is the new one), `neondodge.sound.v1`, `neonDodge.coins`, `neonDodge.skins`,
+`neonDodge.skin`, `neonDodge.theme` and `neonDodge.daily`. If both `neondodge.best.v1` and
+`neonDodge.best` exist, the higher score wins and only `neonDodge.best` is written.
+
+- **Merge rules:** every write reads storage first, then merges the highest `best`, the union of
+  `owned` skins, the newest `sparks` balance, `skin`, `theme` and `sound` (by their timestamps) and
+  the union of recent `daily` dates. An operation (earning, buying, selecting) is applied on top of
+  the merged values, so a stale tab never writes back an older value. The balance is ordered by
+  `sparksAt` rather than a plain maximum: each write starts from the merged balance, so a purchase
+  sticks and two tabs that each buy a skin end with the union of skins and the right balance, even
+  when one tab had not refreshed yet. When only earnings differ, the merged balance is the larger
+  one plus the new earnings.
+- **Other tabs:** a `storage` event listener refreshes best, sparks, skins, theme and sound in open
+  tabs at once. A record and its +10 sparks bonus are always checked against the merged best.
+- **Death-time commit:** best, sparks, the daily date and the leaderboard submit are written the
+  moment the orb dies, not when the game-over card appears. A reload during the death animation
+  keeps them. The commit runs once per run.
+- **Daily dates:** the save keeps the last 14 paid dates (`daily`). A date that is already in the
+  list never pays again, even if the device clock goes back.
+- **Balance clamp:** a loaded balance is a finite whole number between 0 and 1,000,000,000, and
+  every balance is shown with thousands separators.
 
 ## Juice (kept calm and safe)
 
@@ -289,7 +328,12 @@ protect lock, tokens, combo and hazard count) plus debug hooks for automated che
 `debugState()` now includes username, board filter/source/rows/me, rate-limit time, last submit
 outcome and the game-over rank line; `debugSetUsername(name|null)`, `debugResetBoard()` (clears
 the local board and the rate limit) and `debugSetRemote(url, key)` (points the board at a
-different REST base, `''` turns it off).
+different REST base, `''` turns it off). Save and commit hooks: `debugState()` also includes
+`save`, `saveStored`, `runCommitted`, `runResult`, `today` and `shopReturn`; `debugKill(score)`
+ends the run now with a fixed score (death-time commit), `debugMergeSave(patch)` writes a stale
+snapshot through read-merge-write and returns the merged save, `debugSyncSave()` refreshes from
+storage like a storage event, and `debugSetToday('YYYY-MM-DD'|null)` overrides the daily date for
+tests.
 
 ## Performance guards
 

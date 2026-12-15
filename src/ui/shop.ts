@@ -61,6 +61,7 @@ export class ShopUI {
   private readonly previewBlurb: HTMLElement;
   private readonly previewNeed: HTMLElement;
   private readonly actionBtn: HTMLButtonElement;
+  private readonly backLabel: HTMLElement | null;
   private readonly tiles = new Map<string, TileRefs>();
   private readonly themeButtons = new Map<string, HTMLButtonElement>();
   private readonly swatches: Swatch[] = [];
@@ -86,6 +87,7 @@ export class ShopUI {
     this.previewBlurb = byId('shop-skin-blurb');
     this.previewNeed = byId('shop-skin-need');
     this.actionBtn = byId<HTMLButtonElement>('btn-shop-action');
+    this.backLabel = byId('btn-shop-back').querySelector('span');
 
     this.buildTiles();
     this.buildThemes();
@@ -110,6 +112,12 @@ export class ShopUI {
     this.visible = false;
     cancelAnimationFrame(this.raf);
     this.raf = 0;
+  }
+
+  /** Text on the back button: the shop can open from the menu, pause card or game-over card. */
+  setBackLabel(label: string): void {
+    const el = this.backLabel;
+    if (el) el.textContent = label;
   }
 
   /** Refresh tile states, preview info and the action button after a purchase or selection. */

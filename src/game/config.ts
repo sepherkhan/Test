@@ -195,14 +195,18 @@ export const JUICE = {
 } as const;
 
 export const STORAGE_KEYS = {
-  best: 'neondodge.best.v1',
-  sound: 'neondodge.sound.v1',
-  coins: 'neonDodge.coins',
-  skins: 'neonDodge.skins',
-  skin: 'neonDodge.skin',
-  theme: 'neonDodge.theme',
-  /** Local date (YYYY-MM-DD) of the last run that paid the daily bonus. */
-  daily: 'neonDodge.daily',
+  /** One versioned save object: best, sparks, skins, selected skin/theme, sound, daily dates. */
+  save: 'neonDodge.save',
+  /** Plain number mirror of the best score (the same value lives inside the save). */
+  best: 'neonDodge.best',
+  /** Old individual keys: read once for migration, then removed. */
+  bestLegacy: 'neondodge.best.v1',
+  soundLegacy: 'neondodge.sound.v1',
+  coinsLegacy: 'neonDodge.coins',
+  skinsLegacy: 'neonDodge.skins',
+  skinLegacy: 'neonDodge.skin',
+  themeLegacy: 'neonDodge.theme',
+  dailyLegacy: 'neonDodge.daily',
   /** True once the first-run drag hint has been shown. */
   hintShown: 'neonDodge.hintShown',
   /** Comma list of power-up kinds whose first-time hint was shown. */

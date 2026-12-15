@@ -1,0 +1,489 @@
+/**
+ * One versioned save object (`neonDodge.save`) shared by every open tab.
+ *
+ * Every write is a read-merge-write:
+ *   1. read the save from storage (merged with the old individual keys on load),
+ *   2. merge it with the in-memory state: highest best, union of owned skins,
+ *      newest spark balance / selected skin / theme / sound (by timestamp),
+ *      union of recent daily dates,
+ *   3. apply the operation (earn, spend, select) on top of the merged values,
+ *   4. write the result back.
+ *
+ * The balance is merged by timestamp, not by max: each write starts from the
+ * merged, up-to-date balance, so spends stick and concurrent earns add up,
+ * while a stale tab with an older (possibly larger) balance can never undo a
+ * newer write. Equal timestamps keep the stored value.
+ *
+ * So a stale tab can never write back an older value than what is in storage.
+ * The old keys are migrated once and then removed. `neonDodge.best` is kept as
+ * a plain number mirror of the best score.
+ */
+
+import { SHOP, STORAGE_KEYS } from './config';
+import { isSkinId, SKINS } from './skins';
+import { getTheme, isThemeId } from './themes';
+import type { SparksBreakdown } from './types';
+
+export const SAVE_VERSION = 1;
+/** Hard upper bound for a stored balance or best score (1 billion). */
+export const MAX_SAVE_BALANCE = 1_000_000_000;
+/** How many recent paid dates the daily bonus remembers. */
+export const DAILY_KEEP = 14;
+
+export interface SaveState {
+  v: number;
+  best: number;
+  sparks: number;
+  /** Time (ms) the current balance was written. Newest wins when two tabs merge. */
+  sparksAt: number;
+  owned: string[];
+  skin: string;
+  /** Time (ms) the current skin was chosen. Newest wins when two tabs merge. */
+  skinAt: number;
+  theme: string;
+  themeAt: number;
+  /** Dates (YYYY-MM-DD) that already paid the daily bonus, oldest first. */
+  daily: string[];
+  sound: boolean;
+  soundAt: number;
+  updatedAt: number;
+}
+
+export interface RunCommitResult {
+  score: number;
+  best: number;
+  isRecord: boolean;
+  overBest: number;
+  sparks: number;
+  breakdown: SparksBreakdown;
+}
+
+const LEGACY_KEYS: readonly string[] = [
+  STORAGE_KEYS.bestLegacy,
+  STORAGE_KEYS.soundLegacy,
+  STORAGE_KEYS.coinsLegacy,
+  STORAGE_KEYS.skinsLegacy,
+  STORAGE_KEYS.skinLegacy,
+  STORAGE_KEYS.themeLegacy,
+  STORAGE_KEYS.dailyLegacy,
+];
+
+const WATCH_KEYS = new Set<string>([STORAGE_KEYS.save, STORAGE_KEYS.best, ...LEGACY_KEYS]);
+
+/** True when a `storage` event key can change the save. */
+export function isSaveStorageKey(key: string | null): boolean {
+  return key === null || WATCH_KEYS.has(key);
+}
+
+/** Local date as YYYY-MM-DD. */
+export function dateKey(d: Date = new Date()): string {
+  const month = `${d.getMonth() + 1}`.padStart(2, '0');
+  const day = `${d.getDate()}`.padStart(2, '0');
+  return `${d.getFullYear()}-${month}-${day}`;
+}
+
+export function isDateKey(value: unknown): value is string {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
+function safeGet(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function readNumberish(key: string): number {
+  const raw = safeGet(key);
+  if (raw === null || raw === '') return NaN;
+  const n = Number(raw);
+  return Number.isFinite(n) ? n : NaN;
+}
+
+function readListish(key: string): string[] {
+  const raw = safeGet(key);
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    const out: string[] = [];
+    for (const item of parsed) if (typeof item === 'string' && item.length > 0 && !out.includes(item)) out.push(item);
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+function toInt(value: unknown, fallback = 0): number {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+  if (!Number.isFinite(n)) return fallback;
+  return Math.trunc(n);
+}
+
+function clampInt(value: unknown, min: number, max: number, fallback = 0): number {
+  return Math.max(min, Math.min(max, toInt(value, fallback)));
+}
+
+function stamp(value: unknown): number {
+  const n = typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
+  return Math.min(n, 8_640_000_000_000_000);
+}
+
+export function defaultSave(): SaveState {
+  const owned = SKINS.filter((s) => s.price <= 0).map((s) => s.id);
+  return {
+    v: SAVE_VERSION,
+    best: 0,
+    sparks: 0,
+    sparksAt: 0,
+    owned: owned.length > 0 ? owned : [SKINS[0].id],
+    skin: SKINS[0].id,
+    skinAt: 0,
+    theme: getTheme(null).id,
+    themeAt: 0,
+    daily: [],
+    sound: true,
+    soundAt: 0,
+    updatedAt: 0,
+  };
+}
+
+/** Validate and clamp anything read from storage or a debug snapshot. */
+export function sanitizeSave(raw: unknown): SaveState {
+  const base = defaultSave();
+  if (!raw || typeof raw !== 'object') return base;
+  const r = raw as Record<string, unknown>;
+
+  const owned = new Set<string>(base.owned);
+  if (Array.isArray(r.owned)) {
+    for (const id of r.owned) if (typeof id === 'string' && isSkinId(id)) owned.add(id);
+  }
+  const skin = typeof r.skin === 'string' && isSkinId(r.skin) && owned.has(r.skin) ? r.skin : base.skin;
+  const theme = typeof r.theme === 'string' && isThemeId(r.theme) ? r.theme : base.theme;
+
+  const daily: string[] = [];
+  if (Array.isArray(r.daily)) {
+    for (const d of r.daily) if (isDateKey(d) && !daily.includes(d)) daily.push(d);
+  }
+  while (daily.length > DAILY_KEEP) daily.shift();
+
+  return {
+    v: SAVE_VERSION,
+    best: clampInt(r.best, 0, MAX_SAVE_BALANCE, 0),
+    sparks: clampInt(r.sparks, 0, MAX_SAVE_BALANCE, 0),
+    sparksAt: stamp(r.sparksAt),
+    owned: Array.from(owned).filter(isSkinId),
+    skin,
+    skinAt: stamp(r.skinAt),
+    theme,
+    themeAt: stamp(r.themeAt),
+    daily,
+    sound: typeof r.sound === 'boolean' ? r.sound : true,
+    soundAt: stamp(r.soundAt),
+    updatedAt: stamp(r.updatedAt),
+  };
+}
+
+/** Next strictly newer timestamp (ms), so two picks in the same ms still order. */
+function nextStamp(prev: number): number {
+  return Math.max(Date.now(), prev + 1);
+}
+
+/** Merge two saves: highest best, newest balance, union of skins, newest picks. */
+export function mergeSaves(a: SaveState, b: SaveState): SaveState {
+  const owned = new Set<string>([...a.owned, ...b.owned]);
+  for (const s of SKINS) if (s.price <= 0) owned.add(s.id);
+
+  const sparksSrc = b.sparksAt > a.sparksAt ? b : a;
+  const skinSrc = b.skinAt > a.skinAt ? b : a;
+  const themeSrc = b.themeAt > a.themeAt ? b : a;
+  const soundSrc = b.soundAt > a.soundAt ? b : a;
+
+  const daily = a.daily.slice();
+  for (const d of b.daily) if (!daily.includes(d)) daily.push(d);
+  while (daily.length > DAILY_KEEP) daily.shift();
+
+  return {
+    v: SAVE_VERSION,
+    best: Math.max(a.best, b.best),
+    sparks: sparksSrc.sparks,
+    sparksAt: sparksSrc.sparksAt,
+    owned: Array.from(owned).filter(isSkinId),
+    skin: owned.has(skinSrc.skin) ? skinSrc.skin : SKINS[0].id,
+    skinAt: skinSrc.skinAt,
+    theme: themeSrc.theme,
+    themeAt: themeSrc.themeAt,
+    daily,
+    sound: soundSrc.sound,
+    soundAt: soundSrc.soundAt,
+    updatedAt: Math.max(a.updatedAt, b.updatedAt),
+  };
+}
+
+/** Field-by-field comparison (owned skins and daily dates are sets). */
+export function sameSave(a: SaveState, b: SaveState): boolean {
+  if (
+    a.best !== b.best ||
+    a.sparks !== b.sparks ||
+    a.sparksAt !== b.sparksAt ||
+    a.skin !== b.skin ||
+    a.skinAt !== b.skinAt ||
+    a.theme !== b.theme ||
+    a.themeAt !== b.themeAt ||
+    a.sound !== b.sound ||
+    a.soundAt !== b.soundAt ||
+    a.updatedAt !== b.updatedAt ||
+    a.daily.length !== b.daily.length
+  ) {
+    return false;
+  }
+  const oa = a.owned.slice().sort();
+  const ob = b.owned.slice().sort();
+  if (oa.length !== ob.length || oa.some((v, i) => v !== ob[i])) return false;
+  return a.daily.every((v, i) => v === b.daily[i]);
+}
+
+export class SaveStore {
+  private state: SaveState = defaultSave();
+
+  constructor() {
+    const hadLegacy = LEGACY_KEYS.some((key) => safeGet(key) !== null);
+    const stored = this.readStored();
+    this.state = stored;
+    // Migrate old individual keys (and the old best key) into the new object once.
+    if (hadLegacy || safeGet(STORAGE_KEYS.save) === null) this.persist(stored);
+    else this.persistBestMirror(stored.best);
+  }
+
+  get current(): SaveState {
+    return this.state;
+  }
+
+  /** Read the save from storage, merged with the legacy keys and the best mirror. Never throws. */
+  readStored(): SaveState {
+    let out = defaultSave();
+
+    // Legacy layer: old individual keys, timestamp 1 so a real pick (Date.now) always beats them.
+    const legacy = defaultSave();
+    let anyLegacy = false;
+    const oldBest = readNumberish(STORAGE_KEYS.bestLegacy);
+    if (Number.isFinite(oldBest)) {
+      legacy.best = clampInt(oldBest, 0, MAX_SAVE_BALANCE, 0);
+      anyLegacy = true;
+    }
+    const oldCoins = readNumberish(STORAGE_KEYS.coinsLegacy);
+    if (Number.isFinite(oldCoins)) {
+      legacy.sparks = clampInt(oldCoins, 0, MAX_SAVE_BALANCE, 0);
+      legacy.sparksAt = 1;
+      anyLegacy = true;
+    }
+    const oldSkins = readListish(STORAGE_KEYS.skinsLegacy);
+    if (oldSkins.length > 0) {
+      const set = new Set<string>([...legacy.owned, ...oldSkins.filter(isSkinId)]);
+      legacy.owned = Array.from(set);
+      anyLegacy = true;
+    }
+    const oldSkin = safeGet(STORAGE_KEYS.skinLegacy);
+    if (oldSkin && isSkinId(oldSkin) && legacy.owned.includes(oldSkin)) {
+      legacy.skin = oldSkin;
+      legacy.skinAt = 1;
+      anyLegacy = true;
+    }
+    const oldTheme = safeGet(STORAGE_KEYS.themeLegacy);
+    if (oldTheme && isThemeId(oldTheme)) {
+      legacy.theme = oldTheme;
+      legacy.themeAt = 1;
+      anyLegacy = true;
+    }
+    const oldDaily = safeGet(STORAGE_KEYS.dailyLegacy);
+    if (isDateKey(oldDaily)) {
+      legacy.daily = [oldDaily];
+      anyLegacy = true;
+    }
+    const oldSound = safeGet(STORAGE_KEYS.soundLegacy);
+    if (oldSound !== null && oldSound !== '') {
+      legacy.sound = oldSound !== '0' && oldSound !== 'false';
+      legacy.soundAt = 1;
+      anyLegacy = true;
+    }
+    if (anyLegacy) out = mergeSaves(out, legacy);
+
+    // Current versioned save object. It goes first so it wins timestamp ties against the
+    // defaults and the legacy layer (a hand-written save without timestamps is still read).
+    const rawSave = safeGet(STORAGE_KEYS.save);
+    if (rawSave) {
+      try {
+        out = mergeSaves(sanitizeSave(JSON.parse(rawSave)), out);
+      } catch {
+        /* Corrupt save: keep the defaults and legacy layers. */
+      }
+    }
+
+    // New best key (neonDodge.best) is a plain mirror of the best score.
+    const mirror = readNumberish(STORAGE_KEYS.best);
+    if (Number.isFinite(mirror)) out.best = Math.max(out.best, clampInt(mirror, 0, MAX_SAVE_BALANCE, 0));
+
+    return out;
+  }
+
+  private persistBestMirror(best: number): void {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.best, String(best));
+    } catch {
+      /* Ignore. */
+    }
+  }
+
+  private persist(state: SaveState): SaveState {
+    this.state = state;
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.save, JSON.stringify(state));
+      window.localStorage.setItem(STORAGE_KEYS.best, String(state.best));
+    } catch {
+      /* Storage full or blocked: the game keeps running with the in-memory save. */
+    }
+    for (const key of LEGACY_KEYS) {
+      try {
+        window.localStorage.removeItem(key);
+      } catch {
+        /* Ignore. */
+      }
+    }
+    return state;
+  }
+
+  /** Stored save merged with the in-memory state: the base for every operation. */
+  private base(): SaveState {
+    return mergeSaves(this.readStored(), this.state);
+  }
+
+  /** Read-merge-write an external (possibly stale) snapshot. Never lowers a stored value. */
+  mergeWrite(incoming: Partial<SaveState>): SaveState {
+    const stored = this.readStored();
+    const patch: Partial<SaveState> = { ...incoming };
+    // A patched field without an explicit timestamp counts as the newest write; pass an old
+    // timestamp (for example 0) to simulate a stale snapshot that must not win.
+    if (patch.sparks !== undefined && patch.sparksAt === undefined) patch.sparksAt = nextStamp(stored.sparksAt);
+    if (patch.skin !== undefined && patch.skinAt === undefined) patch.skinAt = nextStamp(stored.skinAt);
+    if (patch.theme !== undefined && patch.themeAt === undefined) patch.themeAt = nextStamp(stored.themeAt);
+    if (patch.sound !== undefined && patch.soundAt === undefined) patch.soundAt = nextStamp(stored.soundAt);
+    const merged = mergeSaves(stored, sanitizeSave({ ...defaultSave(), ...patch }));
+    return this.persist(merged);
+  }
+
+  /** Refresh the in-memory save after another tab wrote. Returns true when something changed. */
+  syncFromStorage(): boolean {
+    const merged = mergeSaves(this.readStored(), this.state);
+    const changed = !sameSave(merged, this.state);
+    this.state = merged;
+    return changed;
+  }
+
+  /**
+   * Commit a finished run: best, sparks, the daily bonus and its breakdown.
+   * Compared against the merged best from storage, so a stale tab never takes
+   * a false record bonus.
+   */
+  commitRun(scoreRaw: number, smashesRaw: number, today: string): RunCommitResult {
+    const score = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
+    const smashes = clampInt(smashesRaw, 0, 1_000_000, 0);
+    const s = this.base();
+    const previousBest = s.best;
+    const isRecord = score > previousBest;
+
+    const breakdown: SparksBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
+    let earned = 0;
+    if (score >= SHOP.minScoreForSparks) {
+      breakdown.score = Math.floor(score / SHOP.scoreDivisor);
+      breakdown.smash = smashes * SHOP.sparksPerSmash;
+      breakdown.best = isRecord ? SHOP.sparksPerRecord : 0;
+      if (isDateKey(today) && !s.daily.includes(today)) {
+        breakdown.daily = SHOP.sparksPerDay;
+        s.daily.push(today);
+        while (s.daily.length > DAILY_KEEP) s.daily.shift();
+      }
+      earned = Math.min(SHOP.sparksCap, breakdown.score + breakdown.smash + breakdown.best + breakdown.daily);
+    }
+
+    if (isRecord) s.best = score;
+    s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + earned);
+    s.sparksAt = nextStamp(s.sparksAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return {
+      score,
+      best: s.best,
+      isRecord,
+      overBest: isRecord ? score - previousBest : 0,
+      sparks: earned,
+      breakdown,
+    };
+  }
+
+  /** Buy a locked skin: merge first, then subtract the price from the merged balance. */
+  buySkin(id: string, priceRaw: number): boolean {
+    if (!isSkinId(id)) return false;
+    const price = clampInt(priceRaw, 0, MAX_SAVE_BALANCE, 0);
+    const s = this.base();
+    if (s.owned.includes(id)) {
+      this.state = s;
+      return false;
+    }
+    if (s.sparks < price) {
+      this.state = s;
+      return false;
+    }
+    s.sparks -= price;
+    s.sparksAt = nextStamp(s.sparksAt);
+    if (!s.owned.includes(id)) s.owned.push(id);
+    s.skin = id;
+    s.skinAt = nextStamp(s.skinAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return true;
+  }
+
+  /** Equip an owned skin. */
+  equipSkin(id: string): boolean {
+    if (!isSkinId(id)) return false;
+    const s = this.base();
+    if (!s.owned.includes(id)) {
+      this.state = s;
+      return false;
+    }
+    if (s.skin === id) {
+      this.state = s;
+      return false;
+    }
+    s.skin = id;
+    s.skinAt = nextStamp(s.skinAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return true;
+  }
+
+  /** Pick a background theme. */
+  setTheme(id: string): boolean {
+    if (!isThemeId(id)) return false;
+    const s = this.base();
+    if (s.theme === id) {
+      this.state = s;
+      return false;
+    }
+    s.theme = id;
+    s.themeAt = nextStamp(s.themeAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return true;
+  }
+
+  /** Turn sound on or off. */
+  setSound(on: boolean): void {
+    const s = this.base();
+    s.sound = on;
+    s.soundAt = nextStamp(s.soundAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+}

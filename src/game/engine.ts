@@ -436,6 +436,14 @@ export class GameEngine {
     this.addScore(base * this.scoreMultiplier());
   }
 
+  /** Debug only: freeze the score and end the run now (tests the death-time commit). */
+  debugKill(scoreRaw: number): void {
+    if (this.mode !== 'running') return;
+    this.score = Math.max(0, Number.isFinite(scoreRaw) ? Math.floor(scoreRaw) : 0);
+    const p = this.player;
+    this.die({ id: -1, kind: 'block', x: p.x, y: p.y, w: 60, h: 60, vx: 0, vy: 0, phase: 0 });
+  }
+
   /** Debug only: toggle a test shield so checks do not end in a death. */
   debugGod(): void {
     this.invulnerable = !this.invulnerable;
