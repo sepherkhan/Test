@@ -41,7 +41,7 @@ live behind the menu, pause card and game-over card.
   fills as the hazard speed rises from 320 to 1040.
 - Each active power-up has a small pill in its own colour with a shrinking bar. The pill blinks
   in the last 1.5 s. Status pills sit in a wrapping row under the score bar (never over the
-  score); a short combo chip joins that row for near misses in a row and hides after 4 s.
+  score); a short combo chip joins that row from combo 2 upward and hides after 4 s.
 
 ## Precision and forgiveness
 
@@ -503,7 +503,8 @@ changes. Every item has a Reduce Motion version and safety caps.
 - **Combo chip:** 5 tiers (cyan, gold, amber, hot pink, violet) in the centred wrapping HUD pills
   row, 160 px wide and kept at the 22 px pill height. It shows the count plus 5 pips, grows +1 on
   a star, near miss, pickup, shield block or bomb, and resets on an unshielded hit or 4 s idle.
-  An orb trail shows 0–6 nodes at 0.22 → 0.06 opacity.
+  The chip stays hidden at combo 1 and appears from combo 2 upward. An orb trail shows 0–6 nodes
+  at 0.22 → 0.06 opacity.
 - **Near miss:** ring 12 → 36u at the closest midpoint over 180 ms, 4 cyan sparks and a soft
   1600+2000 Hz tick. No freeze, no flash.
 - **Shield hit:** ring 28 → 84u over 320 ms, 10 blue shards (under 400 ms), local blue glow 0.18

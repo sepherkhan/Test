@@ -769,10 +769,12 @@ export class UI {
         '<span class="combo-chip__label"></span><span class="combo-chip__pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
     }
     const tier = comboTier(n);
-    if (this.comboValue === n && this.comboChip.classList.contains('is-on') && this.comboTierValue === tier) return;
+    // Keep counting from 1, but only show the chip from combo 2 upward.
+    const visible = n >= 2;
+    if (this.comboValue === n && this.comboChip.classList.contains('is-on') === visible && this.comboTierValue === tier) return;
     this.comboValue = n;
     this.comboTierValue = tier;
-    this.comboChip.classList.add('is-on');
+    this.comboChip.classList.toggle('is-on', visible);
     this.comboChip.dataset.tier = String(tier);
     this.syncComboDom(n, tier);
   }
