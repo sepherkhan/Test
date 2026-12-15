@@ -1,7 +1,9 @@
 import { defineConfig } from 'vite';
+import { pwaOfflinePlugin } from './scripts/pwa-offline.mjs';
 
 export default defineConfig({
   base: './',
+  plugins: [pwaOfflinePlugin()],
   build: {
     target: 'es2020',
     sourcemap: false,

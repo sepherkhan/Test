@@ -7252,7 +7252,7 @@ svg {
   right: 0;
   z-index: 5;
   box-sizing: border-box;
-  height: var(--duel-hud-h);
+  height: calc(var(--duel-hud-h) + env(safe-area-inset-top, 0px));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -7366,8 +7366,8 @@ svg {
 
 .duel-playfield {
   position: absolute;
-  top: var(--duel-hud-h);
-  bottom: var(--duel-action-h);
+  top: calc(var(--duel-hud-h) + env(safe-area-inset-top, 0px));
+  bottom: calc(var(--duel-action-h) + env(safe-area-inset-bottom, 0px));
   left: 0;
   right: 0;
   z-index: 1;
@@ -7582,7 +7582,7 @@ svg {
   bottom: 0;
   z-index: 6;
   box-sizing: border-box;
-  height: var(--duel-action-h);
+  height: calc(var(--duel-action-h) + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -7877,7 +7877,7 @@ svg {
   right: 0;
   z-index: 5;
   box-sizing: border-box;
-  height: var(--quick-hud-h);
+  height: calc(var(--quick-hud-h) + env(safe-area-inset-top, 0px));
   display: flex;
   align-items: center;
   padding-top: env(safe-area-inset-top, 0px);
@@ -7980,8 +7980,8 @@ svg {
 
 .quick-playfield {
   position: absolute;
-  top: var(--quick-hud-h);
-  bottom: var(--quick-action-h);
+  top: calc(var(--quick-hud-h) + env(safe-area-inset-top, 0px));
+  bottom: calc(var(--quick-action-h) + env(safe-area-inset-bottom, 0px));
   left: 0;
   right: 0;
   z-index: 1;
@@ -8147,7 +8147,7 @@ svg {
   bottom: 0;
   z-index: 6;
   box-sizing: border-box;
-  height: var(--quick-action-h);
+  height: calc(var(--quick-action-h) + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: center;
   justify-content: center;
