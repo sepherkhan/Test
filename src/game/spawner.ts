@@ -10,6 +10,7 @@
  */
 
 import { DIFFICULTY, LEVELS, TUNING } from './config';
+import type { LevelCode } from './levels';
 import { clamp, pick, rand, randInt } from './math';
 import type { Obstacle, ObstacleKind } from './types';
 
@@ -101,21 +102,302 @@ export function deepTierFor(time: number): number {
   return Math.floor((time - DIFFICULTY.deepStart) / 30);
 }
 
-/** New mechanics join Infinite at these times after 240 s, in this order. */
-export const DEEP_MECHANIC_TIMES: ReadonlyArray<{ at: number; code: string }> = [
-  { at: 240, code: 'BN' },
-  { at: 290, code: 'LS' },
-  { at: 340, code: 'SP' },
-  { at: 390, code: 'HM' },
-  { at: 440, code: 'FN' },
-  { at: 490, code: 'MF' },
-  { at: 540, code: 'SZ' },
+export interface InfiniteIntroEntry {
+  at: number;
+  code: LevelCode;
+  title: string;
+  /** True for campaign mechanics (MG, BN, LS, SP, CG, HM, FN, MF, SZ). */
+  mechanic: boolean;
+}
+
+/** Full campaign pool (19 codes) rotated and mixed after DEEP REDLINE. */
+export const INFINITE_POOL: readonly LevelCode[] = [
+  'SG', 'PR', 'WG', 'FS', 'CO', 'ST', 'DG', 'DR', 'DS', 'CC',
+  'MG', 'BN', 'LS', 'SP', 'CG', 'HM', 'FN', 'MF', 'SZ',
 ];
 
-/** True when a deep mechanic is unlocked at this run time. */
+/** Base mix weights (same balance as the campaign pool). */
+export const INFINITE_CODE_WEIGHTS: Readonly<Record<LevelCode, number>> = {
+  SG: 16, PR: 14, WG: 10, FS: 7, CO: 6, ST: 5, DG: 6, DR: 5, DS: 5, CC: 5,
+  MG: 9, BN: 8, LS: 4, SP: 8, GT: 0, CG: 8, HM: 5, FN: 3, MF: 4, SZ: 3,
+};
+
+/**
+ * Deep Redline intro: one new code at a time, 50 s apart. The first seven are the
+ * original DEEP REDLINE mechanics; MG, CG and CC complete the full campaign pool.
+ * Every start time is unique so no two mechanics are introduced together.
+ */
+export const INFINITE_INTRO: readonly InfiniteIntroEntry[] = [
+  { at: 240, code: 'BN', title: 'NEW: BOUNCING HAZARD', mechanic: true },
+  { at: 290, code: 'LS', title: 'NEW: LASER SWEEP', mechanic: true },
+  { at: 340, code: 'SP', title: 'NEW: SPLITTING HAZARD', mechanic: true },
+  { at: 390, code: 'HM', title: 'NEW: HOMING MOTE', mechanic: true },
+  { at: 440, code: 'FN', title: 'NEW: ROTATING FAN', mechanic: true },
+  { at: 490, code: 'MF', title: 'NEW: MIRROR FLIP', mechanic: true },
+  { at: 540, code: 'SZ', title: 'NEW: SPEED ZONE', mechanic: true },
+  { at: 590, code: 'MG', title: 'NEW: MOVING GAP', mechanic: true },
+  { at: 640, code: 'CG', title: 'NEW: COLLAPSING GAP', mechanic: true },
+  { at: 690, code: 'CC', title: 'NEW: NARROW CORRIDOR', mechanic: false },
+];
+
+/** Mechanics unlock times (BN, LS, SP, HM, FN, MF, SZ, MG, CG). */
+export const DEEP_MECHANIC_TIMES: ReadonlyArray<{ at: number; code: string }> = INFINITE_INTRO
+  .filter((entry) => entry.mechanic)
+  .map((entry) => ({ at: entry.at, code: entry.code }));
+
+const INFINITE_UNLOCK_AT: Readonly<Record<string, number>> = (() => {
+  const out: Record<string, number> = {};
+  for (const entry of INFINITE_INTRO) out[entry.code] = entry.at;
+  return out;
+})();
+
+/** Run time when a code first joins Infinite (0 for codes already in the early pool). */
+export function infiniteUnlockAt(code: string): number {
+  return INFINITE_UNLOCK_AT[code] ?? 0;
+}
+
+/** True when a deep code is unlocked at this run time. */
 export function deepMechanicActive(code: string, time: number): boolean {
   const entry = DEEP_MECHANIC_TIMES.find((m) => m.code === code);
   return entry !== undefined && time >= entry.at;
+}
+
+export const INFINITE_PHASE_SECONDS = 30;
+export const INFINITE_SURGE_WINDOW = 12;
+export const INFINITE_SURGE_CALM = 2;
+const SURGE_TIMES: readonly number[] = [0, 1.2, 2.4, 4.0, 5.2, 6.4, 8.0, 8.8, 9.6];
+
+export interface InfiniteSurgeEntry {
+  wave: 1 | 2 | 3;
+  /** Seconds after the surge phase starts. */
+  t: number;
+  code: LevelCode;
+}
+
+export type InfinitePhaseKind = 'warmup' | 'mix' | 'pressure' | 'surge';
+
+export interface InfinitePhase {
+  index: number;
+  /** Absolute run time in seconds. */
+  start: number;
+  end: number;
+  kind: InfinitePhaseKind;
+  name: string;
+  /** Seeded weighted rotation order. Every code in the mix appears at least once. */
+  order: readonly LevelCode[];
+  /** Scripted 3-wave pressure rush for surge phases. */
+  entries: readonly InfiniteSurgeEntry[];
+}
+
+export interface InfiniteSchedule {
+  /** Normalised 32-bit seed (finite, unsigned). */
+  seed: number;
+  intro: readonly InfiniteIntroEntry[];
+  pool: readonly LevelCode[];
+  phases: readonly InfinitePhase[];
+  surgeWindow: number;
+  surgeCalm: number;
+}
+
+interface InfiniteMixTemplate {
+  name: string;
+  kind: 'mix' | 'pressure';
+  pool: readonly LevelCode[];
+  boost?: Partial<Record<LevelCode, number>>;
+}
+
+/** Late-campaign style mixes: full pool, pressure (no SG), gap tools, streams and mechanics. */
+const INFINITE_MIXES: readonly InfiniteMixTemplate[] = [
+  { name: 'FULL MIX', kind: 'mix', pool: INFINITE_POOL },
+  { name: 'PRESSURE', kind: 'pressure', pool: INFINITE_POOL.filter((code) => code !== 'SG') },
+  {
+    name: 'TIGHTEN',
+    kind: 'mix',
+    pool: ['SG', 'PR', 'WG', 'MG', 'FS', 'LS', 'ST', 'DG', 'DR', 'CG', 'HM', 'CC', 'MF'],
+  },
+  {
+    name: 'CROSS CURRENT',
+    kind: 'mix',
+    pool: INFINITE_POOL,
+    boost: { FS: 2, DS: 2, CO: 2, CC: 2, PR: 2 },
+  },
+  {
+    name: 'OVERCLOCK',
+    kind: 'mix',
+    pool: ['SG', 'PR', 'FS', 'DS', 'BN', 'HM', 'SZ', 'MG', 'LS', 'SP', 'CG', 'FN', 'MF'],
+  },
+  {
+    name: 'TWIN STREAMS',
+    kind: 'mix',
+    pool: ['SG', 'PR', 'WG', 'FS', 'DS', 'SP', 'BN', 'MG', 'CG', 'DR', 'HM', 'CO', 'CC'],
+  },
+];
+
+function normalizeInfiniteSeed(seed: unknown): number {
+  const n = typeof seed === 'number' && Number.isFinite(seed) ? Math.floor(seed) : 0;
+  return n >>> 0;
+}
+
+/** Small deterministic PRNG (mulberry32) so a seed always builds the same run. */
+function makeSeededRng(seed: number): () => number {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function buildPhaseOrder(
+  pool: readonly LevelCode[],
+  boost: Partial<Record<LevelCode, number>> | undefined,
+  rng: () => number,
+): LevelCode[] {
+  const out: LevelCode[] = [];
+  for (const code of pool) {
+    const base = INFINITE_CODE_WEIGHTS[code] ?? 4;
+    const mult = boost ? boost[code] ?? 1 : 1;
+    const copies = Math.max(1, Math.min(6, Math.round((base * mult) / 4)));
+    for (let i = 0; i < copies; i++) out.push(code);
+  }
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = out[i];
+    out[i] = out[j];
+    out[j] = tmp;
+  }
+  return out;
+}
+
+function pickWeightedCode(
+  codes: readonly LevelCode[],
+  rng: () => number,
+  avoid: LevelCode | null,
+): LevelCode | null {
+  if (codes.length === 0) return null;
+  let total = 0;
+  for (const code of codes) total += INFINITE_CODE_WEIGHTS[code] ?? 4;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    let roll = rng() * total;
+    let picked = codes[codes.length - 1];
+    for (const code of codes) {
+      roll -= INFINITE_CODE_WEIGHTS[code] ?? 4;
+      if (roll <= 0) {
+        picked = code;
+        break;
+      }
+    }
+    if (picked !== avoid || codes.length === 1) return picked;
+  }
+  return codes[Math.floor(rng() * codes.length)];
+}
+
+function buildSurgeEntries(start: number, rng: () => number): InfiniteSurgeEntry[] {
+  const available = INFINITE_POOL.filter((code) => infiniteUnlockAt(code) <= start);
+  const entries: InfiniteSurgeEntry[] = [];
+  let last: LevelCode | null = null;
+  for (let i = 0; i < SURGE_TIMES.length; i++) {
+    const code = pickWeightedCode(available, rng, last);
+    if (!code) break;
+    last = code;
+    entries.push({ wave: (Math.floor(i / 3) + 1) as 1 | 2 | 3, t: SURGE_TIMES[i], code });
+  }
+  return entries;
+}
+
+/**
+ * Pure Infinite schedule for one seed. Early play (0-240 s) is covered by the warm-up
+ * phase and the existing gentle spawner; after DEEP REDLINE the full 19-code pool is
+ * rotated through seeded late-campaign mixes, with a seeded 3-wave pressure surge.
+ * Bad, NaN, negative or zero seeds are normalised and never throw.
+ */
+export function buildInfiniteSchedule(seedInput: number = 0, horizonSeconds = 4 * 60 * 60): InfiniteSchedule {
+  const seed = normalizeInfiniteSeed(seedInput);
+  const rng = makeSeededRng(seed);
+  const horizon = Number.isFinite(horizonSeconds) ? Math.max(DIFFICULTY.deepStart, horizonSeconds) : 4 * 60 * 60;
+  const deepCount = Math.max(1, Math.ceil((horizon - DIFFICULTY.deepStart) / INFINITE_PHASE_SECONDS));
+  const phases: InfinitePhase[] = [
+    {
+      index: 0,
+      start: 0,
+      end: DIFFICULTY.deepStart,
+      kind: 'warmup',
+      name: 'WARM UP',
+      order: ['SG', 'PR', 'WG', 'FS', 'ST', 'DG', 'DR', 'DS', 'CO'],
+      entries: [],
+    },
+  ];
+
+  let bag: number[] = [];
+  const nextTemplate = (): InfiniteMixTemplate => {
+    if (bag.length === 0) {
+      bag = INFINITE_MIXES.map((_, i) => i);
+      for (let i = bag.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        const tmp = bag[i];
+        bag[i] = bag[j];
+        bag[j] = tmp;
+      }
+    }
+    return INFINITE_MIXES[bag.pop() ?? 0];
+  };
+
+  const surgeEvery = 5 + Math.floor(rng() * 2);
+  const surgeOffset = Math.floor(rng() * surgeEvery);
+
+  for (let i = 0; i < deepCount; i++) {
+    const start = DIFFICULTY.deepStart + i * INFINITE_PHASE_SECONDS;
+    const end = start + INFINITE_PHASE_SECONDS;
+    const isSurge = start >= 540 && (i - 10 + surgeOffset) % surgeEvery === surgeEvery - 1;
+    if (isSurge) {
+      phases.push({
+        index: phases.length,
+        start,
+        end,
+        kind: 'surge',
+        name: 'GAUNTLET SURGE',
+        order: buildPhaseOrder(INFINITE_POOL, undefined, rng),
+        entries: buildSurgeEntries(start, rng),
+      });
+    } else {
+      const tpl = nextTemplate();
+      phases.push({
+        index: phases.length,
+        start,
+        end,
+        kind: tpl.kind,
+        name: tpl.name,
+        order: buildPhaseOrder(tpl.pool, tpl.boost, rng),
+        entries: [],
+      });
+    }
+  }
+
+  return {
+    seed,
+    intro: INFINITE_INTRO,
+    pool: INFINITE_POOL,
+    phases,
+    surgeWindow: INFINITE_SURGE_WINDOW,
+    surgeCalm: INFINITE_SURGE_CALM,
+  };
+}
+
+/** Phase active at a run time (0 s returns the warm-up phase; late times return a deep phase). */
+export function infinitePhaseIndexAt(schedule: InfiniteSchedule, time: number): number {
+  const phases = schedule.phases;
+  if (phases.length === 0) return -1;
+  if (!(time > 0)) return 0;
+  let lo = 0;
+  let hi = phases.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (time >= phases[mid].start) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
 }
 
 export function levelFor(time: number): number {

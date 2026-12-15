@@ -413,8 +413,15 @@ export class MechSystem {
       wall.moveMax = base + opts.range;
       wall.moveVx = opts.lateral ?? 180;
     } else {
-      wall.moveMin = gap / 2 + 120;
-      wall.moveMax = this.fieldW - gap / 2 - 120;
+      // Keep the moving range valid on narrow Infinite layouts as well as the 1000-wide campaign.
+      const margin = Math.min(120, Math.max(4, (this.fieldW - gap) / 2 - 8));
+      wall.moveMin = gap / 2 + margin;
+      wall.moveMax = this.fieldW - gap / 2 - margin;
+      if (wall.moveMax < wall.moveMin) {
+        const mid = this.fieldW / 2;
+        wall.moveMin = mid;
+        wall.moveMax = mid;
+      }
       wall.moveVx = opts.lateral ?? 180;
     }
     wall.gaps[0].centre = clamp(wall.gaps[0].centre, wall.moveMin, wall.moveMax);
@@ -551,10 +558,12 @@ export class MechSystem {
   }
 
   spawnFN(hubX: number, opts: { warn?: number; active?: number; gauntlet?: boolean } = {}): Fan {
+    const minHub = Math.min(360, this.fieldW / 2);
+    const maxHub = Math.max(minHub, this.fieldW - 360);
     const f: Fan = {
       id: this.nextId++,
       kind: 'FN',
-      x: clamp(hubX, 360, this.fieldW - 360),
+      x: clamp(hubX, minHub, maxHub),
       y: MECH.fan.y,
       state: 'warn',
       t: 0,
@@ -620,11 +629,14 @@ export class MechSystem {
       } else if (w.kind === 'DR') {
         const g = w.gaps[0];
         g.centre += w.driftVx * w.moveDir * sdt;
-        if (g.centre <= 250) {
-          g.centre = 250;
+        // Campaign drifts at x 250/750 on a 1000-wide field; scale the bounds for Infinite.
+        const minC = Math.min(250, Math.max(w.gapWidth / 2 + 10, this.fieldW * 0.25));
+        const maxC = this.fieldW - minC;
+        if (g.centre <= minC) {
+          g.centre = minC;
           w.moveDir = 1;
-        } else if (g.centre >= 750) {
-          g.centre = 750;
+        } else if (g.centre >= maxC) {
+          g.centre = maxC;
           w.moveDir = -1;
         }
       } else if (w.kind === 'ST') {
