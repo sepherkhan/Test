@@ -167,6 +167,8 @@ export class UI {
   private readonly screenAchievements: HTMLElement;
   private readonly achToasts: HTMLElement;
   private readonly achToastTimers = new Set<number>();
+  private readonly achToastQueue: AchievementDef[] = [];
+  private currentState: GameScreen = 'menu';
   private readonly levelGrid: HTMLElement;
   private readonly levelsSummary: HTMLElement;
   private readonly levelsToast: HTMLElement;
@@ -461,8 +463,8 @@ export class UI {
     this.fxLayer.replaceChildren();
     window.clearTimeout(this.bannerTimer);
     window.clearTimeout(this.levelsToastTimer);
-    for (const timer of this.achToastTimers) window.clearTimeout(timer);
-    this.achToastTimers.clear();
+    this.clearAchievementToasts();
+    this.achToastQueue.length = 0;
   }
 
   /** Reduce Motion from the user setting (or the system setting when it is on auto). */
@@ -475,9 +477,43 @@ export class UI {
     }
   }
 
-  /** Small top-of-playfield toast for a newly unlocked achievement. Fades only under Reduce Motion. */
+  /**
+   * Queue a newly unlocked achievement toast. Toasts draw only on the menu or in gameplay;
+   * while a card is open they are held and shown when the player returns to the menu or play.
+   * Fades only under Reduce Motion and stays 3.2 s for normal play.
+   */
   showAchievementToast(def: AchievementDef): void {
-    while (this.achToasts.children.length >= 3) this.achToasts.firstElementChild?.remove();
+    if (this.hasAchievementToast(def.id)) return;
+    this.achToastQueue.push(def);
+    if (this.currentState === 'menu' || this.currentState === 'playing') this.flushAchievementToasts();
+  }
+
+  private hasAchievementToast(id: string): boolean {
+    if (this.achToastQueue.some((def) => def.id === id)) return true;
+    return Array.from(this.achToasts.children).some((el) => (el as HTMLElement).dataset.ach === id);
+  }
+
+  private flushAchievementToasts(): void {
+    if (this.currentState !== 'menu' && this.currentState !== 'playing') return;
+    while (this.achToastQueue.length > 0 && this.achToasts.children.length < 3) {
+      const def = this.achToastQueue.shift();
+      if (def) this.renderAchievementToast(def);
+    }
+  }
+
+  private clearAchievementToasts(): void {
+    for (const timer of this.achToastTimers) window.clearTimeout(timer);
+    this.achToastTimers.clear();
+    this.achToasts.replaceChildren();
+    this.syncAchToastClass();
+  }
+
+  /** Reserves the top band on the menu while toasts are shown, so they never cover the logo. */
+  private syncAchToastClass(): void {
+    this.app.classList.toggle('has-ach-toasts', this.achToasts.children.length > 0);
+  }
+
+  private renderAchievementToast(def: AchievementDef): void {
     const el = document.createElement('div');
     el.className = 'ach-toast';
     el.dataset.ach = def.id;
@@ -506,6 +542,7 @@ export class UI {
     body.append(eyebrow, line);
     el.append(badge, body);
     this.achToasts.appendChild(el);
+    this.syncAchToastClass();
     void el.offsetWidth;
     el.classList.add('is-on');
 
@@ -515,6 +552,8 @@ export class UI {
       const remove = window.setTimeout(() => {
         el.remove();
         this.achToastTimers.delete(remove);
+        this.syncAchToastClass();
+        this.flushAchievementToasts();
       }, 320);
       this.achToastTimers.add(remove);
     }, 3200);
@@ -523,6 +562,7 @@ export class UI {
 
   /** Show exactly one screen (or none, during gameplay). */
   setState(state: GameScreen): void {
+    this.currentState = state;
     // Leaving a celebration screen ends its sequence cleanly (no timers or FX left behind).
     if (state !== 'clear' && state !== 'gameover') this.cancelSequences();
     this.app.dataset.state = state;
@@ -547,6 +587,9 @@ export class UI {
       this.setHudNewBest(false);
       this.hidePowerPop();
     }
+    // Toasts must never draw over a card: hold them while any card is open and flush on menu/play.
+    if (state === 'menu' || state === 'playing') this.flushAchievementToasts();
+    else this.clearAchievementToasts();
   }
 
   setBest(best: number): void {
@@ -957,7 +1000,7 @@ export class UI {
       outcome.rewardNew && outcome.reward ? `UNLOCKED — ${outcome.reward.label}` : '';
     const total = outcome.shards + outcome.dailyShards;
     this.clearShards.textContent = `+${formatScore(total)} SPARKS${
-      outcome.dailyShards > 0 ? ` · DAILY +${outcome.dailyShards}` : ''
+      outcome.dailyShards > 0 ? ` (includes daily +${outcome.dailyShards})` : ''
     }${total === 0 ? ' · NO NEW STARS' : ''}`;
     this.btnClearNext.hidden = !nextDef;
     this.btnClearNext.textContent = 'NEXT LEVEL';

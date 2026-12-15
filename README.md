@@ -195,7 +195,7 @@ and uses the same read-merge-write layer as the main save: merged clears, per-le
 and best, union of unlocked cosmetics and campaign daily dates. `Game` exposes the next-pass hook
 `onLevelClear(level, stars)`; it is called after the clear is saved and errors are caught.
 
-- **Currency:** the spec's "SHARDS" are shown as the existing **SPARKS** currency. First clear
+- **Currency:** **SPARKS** is the only currency name used in the interface, rules and toasts. First clear
   pays +20, each new star +10, replays pay 0 (total 1,500 across the campaign), and the first
   campaign run of the day with score >= 5,000 pays +25 once (on a clear or a fail). A failed run
   saves the level best only (no stars, no clear) and the fail card shows the sparks it paid.
@@ -251,24 +251,26 @@ difficulty curve. Applied live, including after a reload.
   the hint reads `Not supported on this device.` Small taps fire on shield pickup, smash,
   achievement unlock and death when enabled.
 - **Reset progress:** the first tap only opens a confirm (`RESET ALL PROGRESS?`) and never
-  clears anything. **CANCEL** closes it. **RESET · KEEP COSMETICS** clears campaign levels,
-  stars, level-only rewards, daily dates, achievements, best score (including the
-  `neonDodge.best` mirror), leaderboard name and daily list; it keeps sparks, bought and
-  starter cosmetics, removes level-only skins/themes and reverts a level-only selection/theme
-  to classic/midnight. **FULL RESET · ERASES COSMETICS** additionally sets sparks to 0, owned
-  skins back to Classic Cyan, skin/theme to defaults and clears the local leaderboard. Both
-  paths keep every preference setting. A normal reset does not instantly re-unlock Shard Saver
-  from kept sparks; the achievement stays cleared until the next real earn.
+  clears anything; confirm choices ignore input for 350 ms and ignore any click pressed before
+  the confirm opened. **CANCEL** closes it. The confirm states both paths: **KEEP** keeps
+  sparks and bought skins, clears campaign levels, stars, level-only rewards, daily dates,
+  achievements, best score (including the `neonDodge.best` mirror), leaderboard name and the
+  local leaderboard rows for that name; it removes level-only skins/themes and reverts a
+  level-only selection/theme to classic/midnight. **FULL** erases sparks, bought skins,
+  level-reward cosmetics, themes and all local scores, resets owned skins to Classic Cyan and
+  skin/theme to defaults. Both paths keep every preference setting. A normal reset does not
+  instantly re-unlock Shard Saver from kept sparks; the achievement stays cleared until the
+  next real earn.
 
 ## ACHIEVEMENTS
 
 **ACHIEVEMENTS** on the menu opens the achievements screen. The header shows `N/16 UNLOCKED`.
-All 16 slots are always listed: each has a badge icon, name, rule and shard value; locked slots
-show a dashed lock badge and `LOCKED · rule · +N SHARDS`, unlocked slots show a gold star badge
-and `UNLOCKED YYYY-MM-DD · +N SHARDS`. Every slot has content so an empty one never looks like
+All 16 slots are always listed: each has a badge icon, name, rule and spark value; locked slots
+show a dashed lock badge and `LOCKED · rule · +N SPARKS`, unlocked slots show a gold star badge
+and `UNLOCKED YYYY-MM-DD · +N SPARKS`. Every slot has content so an empty one never looks like
 a bug. The grid is two columns (one column on very narrow screens) and fits both iPad layouts.
 
-| id | Name | Rule | Shards |
+| id | Name | Rule | Sparks |
 | --- | --- | --- | --- |
 | `first_light` | First Light | clear L1 | +10 |
 | `clean_exit` | Clean Exit | 3 stars on any level | +20 |
@@ -285,23 +287,25 @@ a bug. The grid is two columns (one column on very narrow screens) and fits both
 | `ghost_walker` | Ghost Walker | 10 hazards in one Ghost | +20 |
 | `marathon` | Marathon | 240 s in Infinite | +40 |
 | `redline_diver` | Redline Diver | reach REDLINE in Infinite | +50 |
-| `shard_saver` | Shard Saver | hold 500 shards | +20 |
+| `shard_saver` | Shard Saver | hold 500 sparks | +20 |
 
 Unlock rules fire from real game events only, never from timers: recorded level clear outcomes
 (level, stars, shield picked up during the level), cumulative campaign stars and 3-star level
 count after a clear, bonus-star pickups in one run, a Bomb event whose `cleared >= 5`, the 10th
 unique hazard passed during one Ghost activation (tracked in the engine), the live Infinite
 clock at 240 s and reaching REDLINE (level 6, 210 s), and the held spark balance crossing 500
-on a shard update. Each unlock is read-merge-write in `neonDodge.campaign.achievements` as
-`{ [id]: { at, date } }`, so a rule firing again, a replay, a second tab or a reload can never
-unlock twice. The shard reward is paid once through `save.earnSparks` (the existing shard path
-and 1,000,000,000 cap) and the record survives reloads and merges. Campaign achievement merging
-unions both saves and keeps the earliest unlock.
+on a spark balance update. Each unlock is read-merge-write in `neonDodge.campaign.achievements` as
+`{ [id]: { at, date, claim? } }`, then read back before sparks are credited, so a rule firing
+again, a replay, a second tab or a reload can never unlock or pay twice. The spark reward is
+paid once through `save.earnSparks` (the existing spark path and 1,000,000,000 cap) and the
+record survives reloads and merges. Campaign achievement merging unions both saves and keeps
+the earliest unlock; only the tab whose claim is still stored credits and toasts.
 
 On unlock a small toast appears at the top of the playfield: it is stacked below the whole HUD
 (bar, pills and campaign strip) and far above the orb, has `pointer-events: none`, stacks up to
-3 and fades out after 3.2 s. On cards it moves to the top edge. With Reduce Motion the toast
-fades only (opacity transition, no slide or loop animation).
+3 and fades out after 3.2 s. Toasts never draw over a card: unlocks while a card is open are
+held and shown on the menu or in gameplay. With Reduce Motion the toast fades only (opacity
+transition, no slide or loop animation).
 
 ## Shop and sparks
 
@@ -570,7 +574,7 @@ src/game/spawner.ts     obstacle patterns, fairness check and difficulty curve
 src/game/levels.ts      campaign: 30 typed level rows, formulas, stars, rewards, copy
 src/game/mechanics.ts   campaign mechanics: MG, BN, LS, SP, CG, HM, BL, GW, FN, MF, SZ + fields
 src/game/campaignSave.ts merge-safe campaign store (`neonDodge.campaign`)
-src/game/achievements.ts the 16 achievement definitions (ids, names, rules, shards)
+src/game/achievements.ts the 16 achievement definitions (ids, names, rules, sparks)
 src/game/engine.ts      simulation: movement, collisions, pickups, scoring, milestones, near misses, fever, campaign director, Ghost pass counter
 src/game/renderer.ts    canvas renderer: background, sprites, glow, effects, shake scale
 src/game/game.ts        state machine, animation loop, layout, persistence, settings, achievements, shop actions

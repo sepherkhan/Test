@@ -447,15 +447,19 @@
               <div class="settings-row settings-row--stack">
                 <div class="settings-row__label">
                   <b>RESET PROGRESS</b>
-                  <small>Clears campaign progress, best score, leaderboard name and achievements. Bought cosmetics stay.</small>
+                  <small>KEEP keeps sparks and bought skins. FULL also erases themes and local scores. Settings stay.</small>
                 </div>
                 <button id="btn-reset-progress" class="btn btn--ghost btn--lg settings-reset-btn" type="button">RESET PROGRESS</button>
                 <div id="reset-confirm" class="reset-confirm" hidden>
                   <p class="reset-confirm__title" tabindex="-1" id="reset-confirm-title">RESET ALL PROGRESS?</p>
-                  <p id="reset-confirm-body" class="reset-confirm__body">Campaign levels, stars, best score, leaderboard name and achievements are removed. Bought cosmetics stay.</p>
+                  <div id="reset-confirm-body" class="reset-confirm__body">
+                    <p><b>KEEP</b> keeps sparks and bought skins. Clears levels, stars, best score, leaderboard name, achievements, level-reward cosmetics and themes. Local scores under the cleared name are removed.</p>
+                    <p><b>FULL</b> erases sparks, bought skins, level-reward cosmetics, themes and all local scores. Also clears levels, stars, best score, leaderboard name and achievements.</p>
+                    <p>Settings always stay.</p>
+                  </div>
                   <div class="reset-confirm__actions">
-                    <button id="btn-reset-keep" class="btn btn--ghost btn--lg" type="button">RESET · KEEP COSMETICS</button>
-                    <button id="btn-reset-full" class="btn btn--ghost btn--lg reset-full-btn" type="button">FULL RESET · ERASES COSMETICS</button>
+                    <button id="btn-reset-keep" class="btn btn--ghost btn--lg" type="button">RESET · KEEP SPARKS &amp; SKINS</button>
+                    <button id="btn-reset-full" class="btn btn--ghost btn--lg reset-full-btn" type="button">FULL RESET · ERASES ALL</button>
                     <button id="btn-reset-cancel" class="btn btn--text" type="button">CANCEL</button>
                   </div>
                 </div>

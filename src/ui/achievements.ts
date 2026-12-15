@@ -1,4 +1,4 @@
-/** Achievements screen: all 16 listed with a header counter, rules, dates and shard values. */
+/** Achievements screen: all 16 listed with a header counter, rules, dates and spark values. */
 
 import { ACHIEVEMENTS, type AchievementDef } from '../game/achievements';
 import type { CampaignState } from '../game/campaignSave';
@@ -46,9 +46,9 @@ function item(def: AchievementDef, record: { at: number; date: string } | undefi
   const meta = document.createElement('p');
   meta.className = 'ach-item__meta';
   if (unlocked && record) {
-    meta.textContent = `UNLOCKED ${record.date} · +${def.shards} SHARDS`;
+    meta.textContent = `UNLOCKED ${record.date} · +${def.shards} SPARKS`;
   } else {
-    meta.textContent = `LOCKED · ${def.rule} · +${def.shards} SHARDS`;
+    meta.textContent = `LOCKED · ${def.rule} · +${def.shards} SPARKS`;
   }
 
   body.append(top, rule, meta);

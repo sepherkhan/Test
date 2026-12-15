@@ -30,6 +30,8 @@ export interface AchievementRecord {
   at: number;
   /** Local YYYY-MM-DD date of the unlock. */
   date: string;
+  /** Per-write claim token so two tabs can verify which write won before paying sparks. */
+  claim?: string;
 }
 
 export interface CampaignState {
@@ -145,7 +147,11 @@ export function sanitizeCampaign(raw: unknown): CampaignState {
       const at = clampInt(rec.at, 0, 8_640_000_000_000_000, 0);
       const date = typeof rec.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rec.date) ? rec.date : '';
       if (at <= 0 && date === '') continue;
-      base.achievements[id] = { at, date: date || dateFromStamp(at) };
+      const claim =
+        typeof rec.claim === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(rec.claim) ? rec.claim : undefined;
+      base.achievements[id] = claim
+        ? { at, date: date || dateFromStamp(at), claim }
+        : { at, date: date || dateFromStamp(at) };
     }
   }
 
@@ -202,7 +208,11 @@ export function mergeCampaign(a: CampaignState, b: CampaignState): CampaignState
     if (!ra && !rb) continue;
     if (!ra) out.achievements[id] = { ...rb };
     else if (!rb) out.achievements[id] = { ...ra };
-    else out.achievements[id] = rb.at < ra.at ? { ...rb } : { ...ra };
+    else {
+      const aWins =
+        ra.at < rb.at || (ra.at === rb.at && (ra.claim ?? '') <= (rb.claim ?? ''));
+      out.achievements[id] = aWins ? { ...ra } : { ...rb };
+    }
   }
   for (const d of [...a.daily, ...b.daily]) if (!out.daily.includes(d)) out.daily.push(d);
   while (out.daily.length > CAMPAIGN_DAILY_KEEP) out.daily.shift();
@@ -261,6 +271,8 @@ export function clearedLevelSet(state: CampaignState): Set<number> {
 
 export class CampaignStore {
   private state: CampaignState = emptyCampaign();
+  private readonly tabClaim = Math.random().toString(36).slice(2, 10) || 'tab';
+  private claimSeq = 0;
 
   constructor() {
     this.state = this.readStored();
@@ -453,22 +465,46 @@ export class CampaignStore {
   }
 
   /**
-   * Unlock an achievement once. Read-merge-write against storage so two tabs or a replayed
-   * event can never unlock (or pay) the same achievement twice. Returns true only for the
-   * tab/event that actually unlocked it.
+   * Unlock an achievement once. Read-merge-write against storage, then read the save back
+   * and return the unique write claim only if this tab's write is the stored record. A
+   * concurrent tab sees the winning record instead and gets null (no credit, no toast).
    */
-  unlockAchievement(id: AchievementId, date: string, at: number = Date.now()): boolean {
-    if (!isAchievementId(id) || !getAchievement(id)) return false;
+  unlockAchievement(id: AchievementId, date: string, at: number = Date.now()): string | null {
+    if (!isAchievementId(id) || !getAchievement(id)) return null;
     const s = this.base();
     if (s.achievements[id]) {
       this.state = s;
-      return false;
+      return null;
     }
     const safeAt = Number.isFinite(at) && at > 0 ? Math.trunc(at) : Date.now();
     const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : dateFromStamp(safeAt);
-    s.achievements[id] = { at: safeAt, date: safeDate };
-    this.persist(s);
-    return true;
+    const claim = `${this.tabClaim}-${++this.claimSeq}`;
+    s.achievements[id] = { at: safeAt, date: safeDate, claim };
+    this.persist(mergeCampaign(this.readStored(), s));
+    const stored = this.readStored();
+    const rec = stored.achievements[id];
+    if (!rec || rec.claim !== claim || rec.at !== safeAt || rec.date !== safeDate) {
+      this.syncStoredAchievement(stored, id);
+      return null;
+    }
+    return claim;
+  }
+
+  /** Read the save back again and confirm this tab's claim is still the stored unlock. */
+  verifyAchievementClaim(id: AchievementId, claim: string): boolean {
+    const stored = this.readStored();
+    const rec = stored.achievements[id];
+    const ok = rec?.claim === claim;
+    this.syncStoredAchievement(stored, id);
+    return ok;
+  }
+
+  /** Merge storage into memory, keeping the stored record for this id as the final word. */
+  private syncStoredAchievement(stored: CampaignState, id: AchievementId): void {
+    const merged = mergeCampaign(stored, this.state);
+    const rec = stored.achievements[id];
+    if (rec) merged.achievements[id] = { ...rec };
+    this.state = merged;
   }
 
   /** Debug/helper: wipe the campaign save in memory and storage (levels, stars, rewards, achievements, daily). */

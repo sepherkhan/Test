@@ -1,5 +1,5 @@
 /**
- * The 16 achievements. Ids, names, rules and shard rewards match the spec table exactly;
+ * The 16 achievements. Ids, names, rules and spark rewards match the spec table exactly;
  * they are stored in `neonDodge.campaign.achievements` as `{ [id]: { at, date } }`.
  */
 
@@ -26,7 +26,7 @@ export interface AchievementDef {
   name: string;
   /** Rule text exactly as listed in the spec table. */
   rule: string;
-  /** Shard reward paid once through the normal shard path. */
+  /** Spark reward paid once through the normal spark path. */
   shards: number;
 }
 
@@ -46,7 +46,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'ghost_walker', name: 'Ghost Walker', rule: '10 hazards in one Ghost', shards: 20 },
   { id: 'marathon', name: 'Marathon', rule: '240 s in Infinite', shards: 40 },
   { id: 'redline_diver', name: 'Redline Diver', rule: 'reach REDLINE in Infinite', shards: 50 },
-  { id: 'shard_saver', name: 'Shard Saver', rule: 'hold 500 shards', shards: 20 },
+  { id: 'shard_saver', name: 'Shard Saver', rule: 'hold 500 sparks', shards: 20 },
 ];
 
 export const ACHIEVEMENT_IDS: readonly AchievementId[] = ACHIEVEMENTS.map((a) => a.id);

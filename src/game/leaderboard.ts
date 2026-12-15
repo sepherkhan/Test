@@ -257,6 +257,21 @@ class LocalBoardStore {
     }
   }
 
+  /** Remove every local row with this player name (case-insensitive). */
+  removeByName(nameRaw: string): boolean {
+    const target = nameRaw.trim().toLowerCase();
+    if (!target) return false;
+    const rows = this.read();
+    const kept = rows.filter((r) => r.username.toLowerCase() !== target);
+    if (kept.length === rows.length) return false;
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.leaderboard, JSON.stringify(kept));
+    } catch {
+      /* Ignore. */
+    }
+    return true;
+  }
+
   clear(): void {
     try {
       window.localStorage.setItem(STORAGE_KEYS.leaderboard, '[]');
@@ -394,6 +409,11 @@ export class LeaderboardService {
   /** Clear the local mirror (debug only). */
   clearLocal(): void {
     this.local.clear();
+  }
+
+  /** Remove local rows for one player name. Never touches remote rows. */
+  removeLocalByName(name: string): boolean {
+    return this.local.removeByName(name);
   }
 
   private async pool(filter: BoardFilter): Promise<{ rows: BoardRow[]; source: BoardSource }> {

@@ -72,6 +72,9 @@ export class SettingsUI {
   private readonly btnResetCancel: HTMLButtonElement;
   private readonly status: HTMLElement;
   private readonly btnClose: HTMLButtonElement;
+  /** Confirm-input guard: time the confirm opened and the latest pointerdown before it. */
+  private resetOpenedAt = 0;
+  private lastPointerDownAt = 0;
 
   constructor(handlers: SettingsHandlers) {
     this.handlers = handlers;
@@ -166,6 +169,23 @@ export class SettingsUI {
     );
     this.inputHaptics.addEventListener('change', () => this.handlers.onHaptics(this.inputHaptics.checked), { signal });
 
+    // Remember when the latest pointer press started so a click whose pointerdown predates the
+    // confirm opening can never activate a reset choice.
+    window.addEventListener(
+      'pointerdown',
+      () => {
+        this.lastPointerDownAt = performance.now();
+      },
+      { capture: true, signal },
+    );
+    window.addEventListener(
+      'pointercancel',
+      () => {
+        this.lastPointerDownAt = 0;
+      },
+      { capture: true, signal },
+    );
+
     this.btnReset.addEventListener(
       'click',
       (e) => {
@@ -179,6 +199,7 @@ export class SettingsUI {
       'click',
       (e) => {
         e.preventDefault();
+        if (!this.canConfirmReset(e)) return;
         this.btnResetKeep.blur();
         this.handlers.onReset(false);
       },
@@ -188,6 +209,7 @@ export class SettingsUI {
       'click',
       (e) => {
         e.preventDefault();
+        if (!this.canConfirmReset(e)) return;
         this.btnResetFull.blur();
         this.handlers.onReset(true);
       },
@@ -234,7 +256,9 @@ export class SettingsUI {
     this.inputReduceMotion.checked = view.reduceMotion;
     this.motionHint.textContent = view.reduceMotionAuto
       ? `Follows your device setting (currently ${view.reduceMotion ? 'ON' : 'OFF'}).`
-      : `Custom: ${view.reduceMotion ? 'ON' : 'OFF'} (fades only, no shake or zoom).`;
+      : view.reduceMotion
+        ? 'Custom: ON (fades only, no shake or zoom).'
+        : 'Custom: OFF (full motion; shake follows SCREEN SHAKE)';
     this.inputHaptics.disabled = !view.hapticsSupported;
     this.inputHaptics.checked = view.hapticsSupported ? view.haptics : false;
     this.hapticsHint.textContent = view.hapticsSupported
@@ -244,8 +268,18 @@ export class SettingsUI {
       : 'Not supported on this device.';
   }
 
+  /** Ignore the new confirm buttons for 350 ms and any click pressed before it opened. */
+  private canConfirmReset(event: MouseEvent): boolean {
+    if (this.resetConfirm.hidden) return false;
+    const now = performance.now();
+    if (now - this.resetOpenedAt < 350) return false;
+    if (event.detail > 0 && this.lastPointerDownAt > 0 && this.lastPointerDownAt < this.resetOpenedAt) return false;
+    return true;
+  }
+
   /** Two-step reset: the first tap only reveals the confirm choices. */
   private openResetConfirm(): void {
+    this.resetOpenedAt = performance.now();
     this.resetConfirm.hidden = false;
     this.btnReset.hidden = true;
     this.status.textContent = '';
@@ -264,7 +298,7 @@ export class SettingsUI {
     this.closeResetConfirm();
     this.status.textContent = full
       ? 'Full reset complete. All progress and cosmetics cleared. Settings kept.'
-      : 'Progress reset. Bought cosmetics and settings kept.';
+      : 'Progress reset. Campaign, name, achievements and level-reward cosmetics cleared; sparks and bought skins kept. Settings kept.';
   }
 
   /** Accessible focus target when the confirm opens. */

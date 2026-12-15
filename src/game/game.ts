@@ -9,7 +9,7 @@ import { BoardUI } from '../ui/board';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
-import { getAchievement, type AchievementId } from './achievements';
+import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { GameEngine, type EngineJuiceSnapshot } from './engine';
@@ -209,6 +209,8 @@ export class Game {
   private checkingShardSaver = false;
   /** True while a progress reset writes the cleared save, so 500+ kept shards do not instantly re-unlock. */
   private suppressShardCheck = false;
+  /** Pending read-back timers for achievement unlocks before paying/toasting. */
+  private readonly achievementTimers = new Set<number>();
 
   private coins = 0;
   private owned: Set<string> = new Set<string>([SKINS[0].id]);
@@ -379,6 +381,8 @@ export class Game {
     cancelAnimationFrame(this.raf);
     this.raf = 0;
     this.abort.abort();
+    for (const timer of this.achievementTimers) window.clearTimeout(timer);
+    this.achievementTimers.clear();
     this.observer?.disconnect();
     this.input.destroy();
     this.ui.destroy();
@@ -463,7 +467,7 @@ export class Game {
   // ------------------------------------------------------------------------
 
   /** Copy the save into memory and refresh every place that shows it. */
-  private applySave(state: SaveState, initial = false): void {
+  private applySave(state: SaveState, initial = false, allowShardCheck = true): void {
     this.best = state.best;
     this.coins = state.sparks;
     this.owned = new Set<string>(state.owned);
@@ -478,8 +482,9 @@ export class Game {
     this.applyTheme();
     this.applySkin();
     if (!initial && this.screen === 'shop') this.shop.update(this.shopState());
-    // Reaching 500 shards (held balance) through any shard path unlocks Shard Saver.
-    this.checkShardSaver();
+    // Reaching 500 sparks through a local spark change unlocks Shard Saver. Storage merges and
+    // cosmetic-only reward grants skip this, so a mirrored save never credits or toasts twice.
+    if (allowShardCheck) this.checkShardSaver();
   }
 
   /** Apply every saved preference live: audio, input, shake, motion, haptics and layout flags. */
@@ -574,8 +579,9 @@ export class Game {
     if (on) this.haptic(10);
   }
 
-  /** Two-step reset: clears campaign, best, leaderboard name and achievements. Preferences stay. */
+  /** Two-step reset: clears campaign, best, leaderboard name, achievements and the local rows for that name. Preferences stay. */
   private resetProgress(full: boolean): void {
+    const clearedName = this.username;
     this.campaignStore.reset();
     this.suppressShardCheck = true;
     try {
@@ -595,6 +601,10 @@ export class Game {
       this.runSubmitted = false;
       this.lastRun = null;
       this.ui.setOverRank('');
+    } else {
+      // KEEP clears the name, so remove this player's local board rows too. Remote rows are untouched.
+      this.board.removeLocalByName(clearedName);
+      this.boardSnapshot = null;
     }
     this.boardSeq++;
     this.refreshCampaignUI();
@@ -610,7 +620,7 @@ export class Game {
   private onStorageChange(): void {
     const changed = this.save.syncFromStorage();
     if (!changed) return;
-    this.applySave(this.save.current);
+    this.applySave(this.save.current, false, true);
     if (this.screen === 'playing') {
       this.ui.setHudBest(this.best);
       if (this.engine.score > this.best) this.bestPassed = true;
@@ -637,7 +647,7 @@ export class Game {
       if (this.save.grantSkin(id)) changed = true;
     }
     if (changed) {
-      this.applySave(this.save.current);
+      this.applySave(this.save.current, false, false);
     }
     return changed;
   }
@@ -1419,26 +1429,50 @@ export class Game {
   }
 
   /**
-   * Unlock each achievement once (read-merge-write in the campaign save), pay its shards through
-   * the normal earn path, and show a toast. Returns the ones this call actually unlocked.
+   * Unlock each achievement once (read-merge-write in the campaign save). The write is read back
+   * before sparks are paid or toasts are shown, and once more after a short settle so two tabs
+   * racing on the same unlock credit and toast only the winning write.
    */
   private unlockAchievements(ids: AchievementId[]): void {
-    const unlocked = [];
-    let paid = 0;
+    const pending: Array<{ id: AchievementId; def: AchievementDef; claim: string }> = [];
     const date = this.todayKey();
     const now = Date.now();
     for (const id of ids) {
       const def = getAchievement(id);
       if (!def) continue;
-      if (!this.campaignStore.unlockAchievement(id, date, now)) continue;
-      paid += def.shards;
-      unlocked.push(def);
+      const claim = this.campaignStore.unlockAchievement(id, date, now);
+      if (claim) pending.push({ id, def, claim });
     }
-    if (unlocked.length === 0) return;
+    if (pending.length === 0) return;
+    const timer = window.setTimeout(() => {
+      this.achievementTimers.delete(timer);
+      this.finalizeAchievementClaims(pending);
+    }, 50);
+    this.achievementTimers.add(timer);
+  }
+
+  /** Read the save back after the settle delay, then pay/toast only claims still stored as winner. */
+  private finalizeAchievementClaims(pending: Array<{ id: AchievementId; def: AchievementDef; claim: string }>): void {
+    let paid = 0;
+    const unlocked: AchievementDef[] = [];
+    for (const item of pending) {
+      if (!this.campaignStore.verifyAchievementClaim(item.id, item.claim)) continue;
+      paid += item.def.shards;
+      unlocked.push(item.def);
+    }
+    if (unlocked.length === 0) {
+      this.refreshCampaignUI();
+      if (this.screen === 'achievements') this.achievementsUI.render(this.campaignStore.current);
+      return;
+    }
     this.save.earnSparks(paid);
     for (const def of unlocked) this.ui.showAchievementToast(def);
-    this.audio.play('unlock');
-    this.haptic(12);
+    // A clear/fail card already plays its own clear/fail cue right away; match the old behaviour
+    // where the unlock cue was stopped by that card cue, not replayed after the settle delay.
+    if (this.screen !== 'clear' && this.screen !== 'fail') {
+      this.audio.play('unlock');
+      this.haptic(12);
+    }
     this.applySave(this.save.current);
     if (this.screen === 'achievements') this.achievementsUI.render(this.campaignStore.current);
   }
