@@ -9,6 +9,7 @@
  * Two open tabs can never wipe each other's levels, stars or rewards.
  */
 
+import { ACHIEVEMENT_IDS, getAchievement, isAchievementId, type AchievementId } from './achievements';
 import { STORAGE_KEYS } from './config';
 import { LEVEL_REWARDS, MAX_LEVEL, CAMPAIGN_SCORING, themeRewardKey, skinRewardKey } from './levels';
 
@@ -24,14 +25,21 @@ export interface LevelProgress {
   best: number;
 }
 
+export interface AchievementRecord {
+  /** Unlock time (ms since epoch). */
+  at: number;
+  /** Local YYYY-MM-DD date of the unlock. */
+  date: string;
+}
+
 export interface CampaignState {
   version: number;
   /** Keyed by level number as a string ("1".."30"). */
   levels: Record<string, LevelProgress>;
   /** Level-only rewards already granted: "theme:neonvoid", "skin:volt", ... */
   unlockedCosmetics: string[];
-  /** Reserved for the achievements pass. */
-  achievements: Record<string, unknown>;
+  /** Unlocked achievements keyed by id, with the unlock time and date. */
+  achievements: Record<string, AchievementRecord>;
   /** Dates (YYYY-MM-DD) that already paid the daily +25 campaign bonus. */
   daily: string[];
 }
@@ -120,7 +128,15 @@ export function sanitizeCampaign(raw: unknown): CampaignState {
   }
 
   if (r.achievements && typeof r.achievements === 'object' && !Array.isArray(r.achievements)) {
-    base.achievements = { ...(r.achievements as Record<string, unknown>) };
+    for (const [id, value] of Object.entries(r.achievements as Record<string, unknown>)) {
+      if (!isAchievementId(id)) continue;
+      if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+      const rec = value as Record<string, unknown>;
+      const at = clampInt(rec.at, 0, 8_640_000_000_000_000, 0);
+      const date = typeof rec.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(rec.date) ? rec.date : '';
+      if (at <= 0 && date === '') continue;
+      base.achievements[id] = { at, date: date || dateFromStamp(at) };
+    }
   }
 
   if (Array.isArray(r.daily)) {
@@ -167,7 +183,17 @@ export function mergeCampaign(a: CampaignState, b: CampaignState): CampaignState
       }
     }
   }
-  out.achievements = { ...a.achievements, ...b.achievements };
+  // Union of achievements: an unlock is kept forever and the earliest unlock wins.
+  const achIds = new Set<string>([...Object.keys(a.achievements), ...Object.keys(b.achievements)]);
+  for (const id of ACHIEVEMENT_IDS) {
+    if (!achIds.has(id)) continue;
+    const ra = a.achievements[id];
+    const rb = b.achievements[id];
+    if (!ra && !rb) continue;
+    if (!ra) out.achievements[id] = { ...rb };
+    else if (!rb) out.achievements[id] = { ...ra };
+    else out.achievements[id] = rb.at < ra.at ? { ...rb } : { ...ra };
+  }
   for (const d of [...a.daily, ...b.daily]) if (!out.daily.includes(d)) out.daily.push(d);
   while (out.daily.length > CAMPAIGN_DAILY_KEEP) out.daily.shift();
   return out;
@@ -186,7 +212,23 @@ export function sameCampaign(a: CampaignState, b: CampaignState): boolean {
   const cb = b.unlockedCosmetics.slice().sort();
   if (ca.some((v, i) => v !== cb[i])) return false;
   if (a.daily.length !== b.daily.length || a.daily.some((v, i) => v !== b.daily[i])) return false;
-  return JSON.stringify(a.achievements) === JSON.stringify(b.achievements);
+  const ka = Object.keys(a.achievements).sort();
+  const kb = Object.keys(b.achievements).sort();
+  if (ka.length !== kb.length || ka.some((k, i) => k !== kb[i])) return false;
+  for (const k of ka) {
+    const ra = a.achievements[k];
+    const rb = b.achievements[k];
+    if (!ra || !rb || ra.at !== rb.at || ra.date !== rb.date) return false;
+  }
+  return true;
+}
+
+function dateFromStamp(at: number): string {
+  const d = new Date(at);
+  if (!Number.isFinite(d.getTime())) return '';
+  const month = `${d.getMonth() + 1}`.padStart(2, '0');
+  const day = `${d.getDate()}`.padStart(2, '0');
+  return `${d.getFullYear()}-${month}-${day}`;
 }
 
 export function summarizeCampaign(state: CampaignState): CampaignSummary {
@@ -361,7 +403,31 @@ export class CampaignStore {
     return this.state.unlockedCosmetics.includes(key);
   }
 
-  /** Debug/helper: wipe the campaign save in memory and storage. */
+  /** True when the achievement is already unlocked in the merged save. */
+  hasAchievement(id: string): boolean {
+    return isAchievementId(id) && Boolean(this.base().achievements[id]);
+  }
+
+  /**
+   * Unlock an achievement once. Read-merge-write against storage so two tabs or a replayed
+   * event can never unlock (or pay) the same achievement twice. Returns true only for the
+   * tab/event that actually unlocked it.
+   */
+  unlockAchievement(id: AchievementId, date: string, at: number = Date.now()): boolean {
+    if (!isAchievementId(id) || !getAchievement(id)) return false;
+    const s = this.base();
+    if (s.achievements[id]) {
+      this.state = s;
+      return false;
+    }
+    const safeAt = Number.isFinite(at) && at > 0 ? Math.trunc(at) : Date.now();
+    const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : dateFromStamp(safeAt);
+    s.achievements[id] = { at: safeAt, date: safeDate };
+    this.persist(s);
+    return true;
+  }
+
+  /** Debug/helper: wipe the campaign save in memory and storage (levels, stars, rewards, achievements, daily). */
   reset(): CampaignState {
     const fresh = emptyCampaign();
     try {

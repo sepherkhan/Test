@@ -10,6 +10,7 @@
 
 import { PLAYER } from './config';
 import { clamp } from './math';
+import { BALL_SPEED_MAX, BALL_SPEED_MIN, type ControlsMode } from './save';
 import type { ControlState } from './types';
 
 export interface InputHandlers {
@@ -45,6 +46,10 @@ export class InputController {
 
   private targetX: number | null = null;
   private keys = new Set<string>();
+
+  // Settings: control scheme and input-speed scale. Keyboard steering always works.
+  private controlsMode: ControlsMode = 'drag';
+  private speedScale = 1;
 
   // One active drag pointer only.
   private dragPointer: number | null = null;
@@ -97,6 +102,28 @@ export class InputController {
     if (!enabled) this.releaseAll();
   }
 
+  /** Select DRAG, PADS or KEYS. Switching drops any held input. */
+  setControlsMode(mode: ControlsMode): void {
+    if (mode !== 'drag' && mode !== 'pads' && mode !== 'keys') return;
+    if (this.controlsMode === mode) return;
+    this.controlsMode = mode;
+    this.releaseAll();
+  }
+
+  getControlsMode(): ControlsMode {
+    return this.controlsMode;
+  }
+
+  /** Ball move-speed multiplier (0.6..1.4). Does not touch hazard speed or difficulty. */
+  setSpeedScale(scale: number): void {
+    if (!Number.isFinite(scale)) return;
+    this.speedScale = clamp(scale, BALL_SPEED_MIN / 100, BALL_SPEED_MAX / 100);
+  }
+
+  getSpeedScale(): number {
+    return this.speedScale;
+  }
+
   /** Follow the player position (used after steering with keys/pads or after a reset). */
   setTargetX(x: number): void {
     this.targetX = clamp(x, this.minX, this.maxX);
@@ -133,15 +160,19 @@ export class InputController {
     const snap = this.snapPending;
     this.snapPending = false;
 
-    // A field drag always wins over the pads.
-    if (this.dragPointer !== null) {
-      return { axis: 0, dragTargetX: this.targetX, snap };
+    // A field drag always wins over the pads (DRAG mode only).
+    if (this.dragPointer !== null && this.controlsMode === 'drag') {
+      return { axis: 0, dragTargetX: this.targetX, snap, speedScale: this.speedScale };
     }
 
     let axis = 0;
     const left = this.keys.has('arrowleft') || this.keys.has('a');
     const right = this.keys.has('arrowright') || this.keys.has('d');
     if (left !== right) axis = left ? -1 : 1;
+
+    if (this.controlsMode === 'keys') {
+      return { axis, dragTargetX: null, snap: false, speedScale: this.speedScale };
+    }
 
     if (this.padPointers.size > 0) {
       let dir = 0;
@@ -157,7 +188,7 @@ export class InputController {
       }
     }
 
-    return { axis, dragTargetX: null, snap: false };
+    return { axis, dragTargetX: null, snap: false, speedScale: this.speedScale };
   }
 
   destroy(): void {
@@ -247,6 +278,8 @@ export class InputController {
         this.handlers.onGesture();
         if (e.pointerType === 'touch') this.handlers.onTouchDetected();
         if (!this.enabled) return;
+        // PADS and KEYS modes ignore field drags.
+        if (this.controlsMode !== 'drag') return;
         if (this.dragPointer !== null) return;
         e.preventDefault();
         const rect = this.canvas.getBoundingClientRect();
@@ -304,8 +337,9 @@ export class InputController {
           this.handlers.onGesture();
           this.handlers.onTouchDetected();
           if (!this.enabled) return;
-          // A field drag wins over a pad.
-          if (this.dragPointer !== null) return;
+          // KEYS mode disables the touch pads; otherwise a field drag wins over a pad.
+          if (this.controlsMode === 'keys') return;
+          if (this.dragPointer !== null && this.controlsMode === 'drag') return;
           this.padPointers.set(e.pointerId, dir);
           this.padPressedAt = performance.now();
           this.padHeldUntil = 0;

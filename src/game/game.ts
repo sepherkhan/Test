@@ -4,9 +4,12 @@
  * Simulation lives in GameEngine, drawing in Renderer.
  */
 
+import { AchievementsUI } from '../ui/achievements';
 import { BoardUI } from '../ui/board';
+import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
+import { getAchievement, type AchievementId } from './achievements';
 import { AudioEngine } from './audio';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { GameEngine } from './engine';
@@ -24,7 +27,15 @@ import {
 import { clamp, smoothFactor } from './math';
 import { Renderer } from './renderer';
 import { getSkin, isSkinId, SKINS, type SkinDef } from './skins';
-import { dateKey, isSaveStorageKey, SaveStore, type RunCommitResult, type SaveState } from './save';
+import {
+  dateKey,
+  isSaveStorageKey,
+  SaveStore,
+  type ControlsMode,
+  type RunCommitResult,
+  type SaveState,
+  type ShakeMode,
+} from './save';
 import { infiniteMultiplierFor, intervalFor, levelInfo, speedFor } from './spawner';
 import { readBool, readString, writeBool, writeString } from './storage';
 import { getTheme, isThemeId } from './themes';
@@ -155,6 +166,14 @@ export interface DebugState {
   lastOutcome: ClearOutcome | null;
   onLevelClearHook: boolean;
   reducedMotion: boolean;
+  systemReducedMotion: boolean;
+  shakeScale: number;
+  moveSpeed: number;
+  audioVolume: number;
+  runStars: number;
+  ghostPasses: number;
+  shieldUsedThisRun: boolean;
+  settingsReturn: GameScreen;
 }
 
 export class Game {
@@ -166,6 +185,8 @@ export class Game {
   private readonly shop: ShopUI;
   private readonly board = createLeaderboard();
   private readonly boardUI: BoardUI;
+  private readonly settingsUI: SettingsUI;
+  private readonly achievementsUI: AchievementsUI;
   private readonly input: InputController;
   private readonly audio = new AudioEngine();
   private readonly abort = new AbortController();
@@ -173,6 +194,18 @@ export class Game {
   private best = 0;
   private soundOn = true;
   private reducedMotion = false;
+  private systemReducedMotion = false;
+  private readonly motionQuery: MediaQueryList;
+  private hapticsOn = true;
+  private settingsReturn: 'menu' | 'paused' | 'gameover' = 'menu';
+  // Achievement tracking for the current run.
+  private runStars = 0;
+  private shieldUsedThisRun = false;
+  private redlineChecked = false;
+  private marathonChecked = false;
+  private checkingShardSaver = false;
+  /** True while a progress reset writes the cleared save, so 500+ kept shards do not instantly re-unlock. */
+  private suppressShardCheck = false;
 
   private coins = 0;
   private owned: Set<string> = new Set<string>([SKINS[0].id]);
@@ -243,7 +276,9 @@ export class Game {
     this.app = app;
     this.safeProbe = safeProbe;
 
-    this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.systemReducedMotion = this.motionQuery.matches;
+    this.reducedMotion = this.systemReducedMotion;
     this.renderer = new Renderer(canvas, this.reducedMotion);
     this.engine = new GameEngine({
       onEvent: (event) => this.handleEvent(event),
@@ -273,6 +308,7 @@ export class Game {
       onCampaign: () => this.openCampaign(),
       onLevels: () => this.levelButton(),
       onSettings: () => this.openSettings(),
+      onAchievements: () => this.openAchievements(),
       onLevelPick: (level) => this.pickLevel(level),
       onIntroPlay: () => this.startCampaignLevel(this.pendingLevel),
       onIntroBack: () => this.openLevels(),
@@ -281,7 +317,6 @@ export class Game {
       onClearLevels: () => this.openLevels(),
       onFailRetry: () => this.replayLevel(),
       onFailLevels: () => this.openLevels(),
-      onSettingsBack: () => this.goToMenu(),
     });
 
     this.shop = new ShopUI({
@@ -297,6 +332,20 @@ export class Game {
       onFilter: (filter) => this.setBoardFilter(filter),
       onName: (name) => this.saveBoardName(name),
     });
+
+    this.settingsUI = new SettingsUI({
+      onBack: () => this.closeSettings(),
+      onSound: (on) => this.changeSound(on),
+      onVolume: (value) => this.changeVolume(value),
+      onBallSpeed: (value) => this.changeBallSpeed(value),
+      onControls: (mode) => this.changeControls(mode),
+      onLeftHanded: (on) => this.changeLeftHanded(on),
+      onShake: (mode) => this.changeShake(mode),
+      onReduceMotion: (on) => this.changeReduceMotion(on),
+      onHaptics: (on) => this.changeHaptics(on),
+      onReset: (full) => this.resetProgress(full),
+    });
+    this.achievementsUI = new AchievementsUI(() => this.closeAchievements());
     this.username = normalizeUsername(readString(STORAGE_KEYS.username, '')) ?? '';
     this.boardUI.setUsername(this.username);
 
@@ -332,6 +381,8 @@ export class Game {
     this.ui.destroy();
     this.shop.destroy();
     this.boardUI.destroy();
+    this.settingsUI.destroy();
+    this.achievementsUI.destroy();
     this.renderer.destroy();
   }
 
@@ -393,14 +444,14 @@ export class Game {
       { signal },
     );
 
-    const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     const onMotionChange = (event: MediaQueryListEvent) => {
-      this.reducedMotion = event.matches;
-      this.engine.setReducedMotion(event.matches);
-      this.renderer.setReducedMotion(event.matches);
+      this.systemReducedMotion = event.matches;
+      // Only follow the system when the player has not picked an explicit setting.
+      if (this.save.current.reduceMotion === null) this.applySettings();
+      else this.settingsUI.setView(this.settingsView());
     };
-    if (typeof motionQuery.addEventListener === 'function') {
-      motionQuery.addEventListener('change', onMotionChange, { signal });
+    if (typeof this.motionQuery.addEventListener === 'function') {
+      this.motionQuery.addEventListener('change', onMotionChange, { signal });
     }
   }
 
@@ -418,11 +469,138 @@ export class Game {
     this.soundOn = state.sound;
     this.audio.setEnabled(this.soundOn);
     this.ui.setSound(this.soundOn);
+    this.applySettings();
     this.ui.setBest(this.best);
     this.ui.setCoins(this.coins);
     this.applyTheme();
     this.applySkin();
     if (!initial && this.screen === 'shop') this.shop.update(this.shopState());
+    // Reaching 500 shards (held balance) through any shard path unlocks Shard Saver.
+    this.checkShardSaver();
+  }
+
+  /** Apply every saved preference live: audio, input, shake, motion, haptics and layout flags. */
+  private applySettings(): void {
+    const state = this.save.current;
+    this.audio.setVolume(state.volume);
+    this.input.setSpeedScale(state.ballSpeed / 100);
+    this.input.setControlsMode(state.controls);
+    this.app.dataset.controls = state.controls;
+    this.app.classList.toggle('left-handed', state.leftHanded);
+    this.renderer.setShakeMode(state.shake);
+    this.hapticsOn = state.haptics;
+    this.reducedMotion = state.reduceMotion === null ? this.systemReducedMotion : state.reduceMotion;
+    this.engine.setReducedMotion(this.reducedMotion);
+    this.renderer.setReducedMotion(this.reducedMotion);
+    this.ui.setReducedMotion(this.reducedMotion);
+    this.settingsUI.setView(this.settingsView());
+  }
+
+  private hapticsSupported(): boolean {
+    return typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function';
+  }
+
+  private settingsView(): SettingsView {
+    const state = this.save.current;
+    return {
+      sound: state.sound,
+      volume: state.volume,
+      ballSpeed: state.ballSpeed,
+      controls: state.controls,
+      leftHanded: state.leftHanded,
+      shake: state.shake,
+      reduceMotion: state.reduceMotion === null ? this.systemReducedMotion : state.reduceMotion,
+      reduceMotionAuto: state.reduceMotion === null,
+      haptics: state.haptics,
+      hapticsSupported: this.hapticsSupported(),
+    };
+  }
+
+  /** Best-effort haptic tap; ignored when the device has no vibrate or haptics are off. */
+  private haptic(ms: number): void {
+    if (!this.hapticsOn || !this.hapticsSupported()) return;
+    try {
+      navigator.vibrate(ms);
+    } catch {
+      /* Haptics must never break the game. */
+    }
+  }
+
+  // Settings handlers: save through the safe layer, then apply live.
+  private changeSound(on: boolean): void {
+    this.save.setSound(on);
+    this.applySave(this.save.current);
+    this.audio.play('click');
+  }
+
+  private changeVolume(value: number): void {
+    this.save.setVolume(value);
+    this.applySave(this.save.current);
+  }
+
+  private changeBallSpeed(value: number): void {
+    this.save.setBallSpeed(value);
+    this.applySave(this.save.current);
+  }
+
+  private changeControls(mode: ControlsMode): void {
+    this.save.setControls(mode);
+    this.applySave(this.save.current);
+    this.audio.play('click');
+  }
+
+  private changeLeftHanded(on: boolean): void {
+    this.save.setLeftHanded(on);
+    this.applySave(this.save.current);
+  }
+
+  private changeShake(mode: ShakeMode): void {
+    this.save.setShake(mode);
+    this.applySave(this.save.current);
+    this.audio.play('click');
+  }
+
+  private changeReduceMotion(on: boolean): void {
+    this.save.setReduceMotion(on);
+    this.applySave(this.save.current);
+  }
+
+  private changeHaptics(on: boolean): void {
+    this.save.setHaptics(on);
+    this.applySave(this.save.current);
+    if (on) this.haptic(10);
+  }
+
+  /** Two-step reset: clears campaign, best, leaderboard name and achievements. Preferences stay. */
+  private resetProgress(full: boolean): void {
+    this.campaignStore.reset();
+    this.suppressShardCheck = true;
+    try {
+      this.applySave(this.save.resetProgress(full));
+    } finally {
+      this.suppressShardCheck = false;
+    }
+    // Leaderboard name is always cleared.
+    this.setUsername('');
+    this.ui.clearGameOver();
+    if (full) {
+      this.board.clearLocal();
+      this.board.resetRateLimit();
+      this.boardSnapshot = null;
+      this.lastSubmitOutcome = null;
+      this.overRankText = '';
+      this.runSubmitted = false;
+      this.lastRun = null;
+      this.ui.setOverRank('');
+    }
+    this.boardSeq++;
+    this.refreshCampaignUI();
+    this.achievementsUI.render(this.campaignStore.current);
+    // A reset opened from the game-over card returns to the menu (the card is now stale).
+    if (this.settingsReturn === 'gameover') this.settingsReturn = 'menu';
+    this.settingsUI.showResetDone(full);
+    this.settingsUI.setView(this.settingsView());
+    this.audio.play('click');
   }
 
   /** Storage event from another tab: merge in memory, then refresh the interface. */
@@ -730,6 +908,7 @@ export class Game {
     if (control.axis !== 0) this.input.setTargetX(this.engine.player.x);
     this.updatePadFade();
 
+    if (!this.activeLevel) this.checkInfiniteAchievements();
     const level = this.activeLevel;
     // BEST chip (Infinite): pulse once when the live score first passes the stored best.
     if (!level && this.best > 0 && this.engine.score > this.best) {
@@ -812,6 +991,10 @@ export class Game {
     this.lastSparks = 0;
     this.lastBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
     this.bestPassed = false;
+    this.runStars = 0;
+    this.shieldUsedThisRun = false;
+    this.redlineChecked = false;
+    this.marathonChecked = false;
     // New run: allow one commit, one leaderboard submit, and ignore any older rank result.
     this.boardSeq++;
     this.runCommitted = false;
@@ -890,11 +1073,40 @@ export class Game {
     this.ui.setState('intro');
   }
 
+  /** Settings is reachable from the menu, the pause card and the game-over card. */
   private openSettings(): void {
-    if (this.screen !== 'menu') return;
+    if (this.screen === 'menu' || this.screen === 'paused' || this.screen === 'gameover') {
+      this.settingsReturn = this.screen;
+    } else if (this.screen !== 'settings') {
+      return;
+    }
     this.audio.play('click');
     this.screen = 'settings';
     this.ui.setState('settings');
+    this.settingsUI.open(this.settingsView());
+  }
+
+  private closeSettings(): void {
+    if (this.screen !== 'settings') return;
+    this.settingsUI.closeResetConfirm();
+    this.screen = this.settingsReturn;
+    this.ui.setState(this.screen);
+    this.audio.play('click');
+  }
+
+  private openAchievements(): void {
+    if (this.screen !== 'menu') return;
+    this.audio.play('click');
+    this.achievementsUI.render(this.campaignStore.current);
+    this.screen = 'achievements';
+    this.ui.setState('achievements');
+  }
+
+  private closeAchievements(): void {
+    if (this.screen !== 'achievements') return;
+    this.screen = 'menu';
+    this.ui.setState('menu');
+    this.audio.play('click');
   }
 
   private startCampaignLevel(level: number): void {
@@ -916,6 +1128,10 @@ export class Game {
     this.lastSparks = 0;
     this.lastBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
     this.bestPassed = false;
+    this.runStars = 0;
+    this.shieldUsedThisRun = false;
+    this.redlineChecked = false;
+    this.marathonChecked = false;
     this.runCommitted = false;
     this.runResult = null;
     this.runSubmitted = false;
@@ -987,6 +1203,7 @@ export class Game {
     this.ui.setState('clear');
     this.ui.setBest(this.best);
     this.refreshCampaignUI();
+    this.evaluateClearAchievements(def, outcome);
     this.audio.play(outcome.rewardNew ? 'unlock' : 'win');
     if (outcome.stars >= 3 || outcome.newBest) this.ui.confetti();
     if (typeof this.onLevelClear === 'function') {
@@ -1150,7 +1367,9 @@ export class Game {
   private handlePauseKey(): void {
     if (this.screen === 'shop') this.closeShop();
     else if (this.screen === 'leaderboard') this.closeBoard();
-    else if (this.screen === 'levels' || this.screen === 'settings') this.goToMenu();
+    else if (this.screen === 'settings') this.closeSettings();
+    else if (this.screen === 'achievements') this.closeAchievements();
+    else if (this.screen === 'levels') this.goToMenu();
     else if (this.screen === 'intro') this.openLevels();
     else if (this.screen === 'clear' || this.screen === 'fail') this.openLevels();
     else this.togglePause();
@@ -1173,19 +1392,100 @@ export class Game {
     this.audio.play('click');
   }
 
+  /**
+   * Unlock each achievement once (read-merge-write in the campaign save), pay its shards through
+   * the normal earn path, and show a toast. Returns the ones this call actually unlocked.
+   */
+  private unlockAchievements(ids: AchievementId[]): void {
+    const unlocked = [];
+    let paid = 0;
+    const date = this.todayKey();
+    const now = Date.now();
+    for (const id of ids) {
+      const def = getAchievement(id);
+      if (!def) continue;
+      if (!this.campaignStore.unlockAchievement(id, date, now)) continue;
+      paid += def.shards;
+      unlocked.push(def);
+    }
+    if (unlocked.length === 0) return;
+    this.save.earnSparks(paid);
+    for (const def of unlocked) this.ui.showAchievementToast(def);
+    this.audio.play('unlock');
+    this.haptic(12);
+    this.applySave(this.save.current);
+    if (this.screen === 'achievements') this.achievementsUI.render(this.campaignStore.current);
+  }
+
+  /** Clear-based rules, evaluated from the real recorded clear outcome. */
+  private evaluateClearAchievements(def: LevelDef, outcome: ClearOutcome): void {
+    const ids: AchievementId[] = [];
+    if (def.id === 1) ids.push('first_light');
+    if (def.id === 10) ids.push('campaign_10');
+    if (def.id === 15) ids.push('halfway');
+    if (def.id === 20) ids.push('gauntlet_runner');
+    if (def.id === 30) ids.push('redline');
+    if (outcome.stars >= 3) ids.push('clean_exit');
+    if (!this.shieldUsedThisRun) ids.push('no_shield');
+    const state = this.campaignStore.current;
+    const summary = summarizeCampaign(state);
+    if (summary.stars >= 30) ids.push('stars_30');
+    if (summary.stars >= 60) ids.push('stars_60');
+    let perfect = 0;
+    for (let i = 1; i <= MAX_LEVEL; i++) {
+      const p = state.levels[String(i)];
+      if (p && p.cleared && p.stars >= 3) perfect++;
+    }
+    if (perfect >= 10) ids.push('perfect_10');
+    this.unlockAchievements(ids);
+  }
+
+  /** Shard Saver: holding 500 shards, checked whenever the balance is refreshed after shard changes. */
+  private checkShardSaver(): void {
+    if (this.checkingShardSaver || this.suppressShardCheck) return;
+    if (this.coins < 500) return;
+    if (this.campaignStore.hasAchievement('shard_saver')) return;
+    this.checkingShardSaver = true;
+    try {
+      this.unlockAchievements(['shard_saver']);
+    } finally {
+      this.checkingShardSaver = false;
+    }
+  }
+
+  /** Infinite-only run-length and REDLINE rules, checked from the live run clock. */
+  private checkInfiniteAchievements(): void {
+    if (!this.redlineChecked && (this.engine.level >= 6 || this.engine.time >= 210)) {
+      this.redlineChecked = true;
+      this.unlockAchievements(['redline_diver']);
+    }
+    if (!this.marathonChecked && this.engine.time >= 240) {
+      this.marathonChecked = true;
+      this.unlockAchievements(['marathon']);
+    }
+  }
+
   private handleEvent(event: GameEvent): void {
     switch (event.type) {
       case 'pickup':
         if (event.kind === 'shield') {
+          this.shieldUsedThisRun = true;
           this.audio.play('shield');
+          this.haptic(5);
         } else {
           this.audio.play('bonus');
           this.ui.bumpScore();
+          this.runStars++;
+          if (this.runStars === 25) this.unlockAchievements(['star_hunter']);
         }
         break;
       case 'smash':
         this.audio.play('smash');
         this.ui.bumpScore();
+        this.haptic(6);
+        break;
+      case 'ghost-pass':
+        if (event.count === 10) this.unlockAchievements(['ghost_walker']);
         break;
       case 'shield-end':
         this.audio.play('shield-end');
@@ -1214,12 +1514,14 @@ export class Game {
         this.audio.play('bomb');
         this.ui.bumpScore();
         this.ui.showPowerHint('bomb');
+        if (event.cleared >= 5) this.unlockAchievements(['bombardier']);
         break;
       case 'fever':
         this.audio.play('fever');
         break;
       case 'death':
         this.audio.play('death');
+        this.haptic(24);
         this.deathTimer = TUNING.deathDuration;
         this.ui.setCountdown(null);
         this.ui.setEdgeGlow(0);
@@ -1663,6 +1965,14 @@ export class Game {
       lastOutcome: this.lastOutcome,
       onLevelClearHook: typeof this.onLevelClear === 'function',
       reducedMotion: this.reducedMotion,
+      systemReducedMotion: this.systemReducedMotion,
+      shakeScale: this.renderer.shakeScale,
+      moveSpeed: PLAYER.padSpeed * (this.save.current.ballSpeed / 100),
+      audioVolume: this.audio.getVolume(),
+      runStars: this.runStars,
+      ghostPasses: e.ghostPasses,
+      shieldUsedThisRun: this.shieldUsedThisRun,
+      settingsReturn: this.settingsReturn,
     };
   }
 }

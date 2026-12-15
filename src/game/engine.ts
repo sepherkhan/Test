@@ -141,6 +141,10 @@ export class GameEngine {
   powers: Record<PowerSlot, number> = { slow: 0, ghost: 0, magnet: 0, double: 0 };
   /** Seconds before the other protective power may start. */
   protectLock = 0;
+  /** Hazards passed through during the current Ghost activation (one count per hazard). */
+  ghostPasses = 0;
+  private ghostTouched = new Set<number>();
+  private ghostMechTouched = new Set<number>();
   /** Near misses in a row, and the time of the last one. */
   combo = 0;
   lastNearMissTime = -99;
@@ -278,6 +282,9 @@ export class GameEngine {
     this.mercyTime = PLAYER.mercy;
     this.nearMissTimes = [];
     this.powers = { slow: 0, ghost: 0, magnet: 0, double: 0 };
+    this.ghostPasses = 0;
+    this.ghostTouched.clear();
+    this.ghostMechTouched.clear();
     this.protectLock = 0;
     this.combo = 0;
     this.lastNearMissTime = -99;
@@ -455,8 +462,12 @@ export class GameEngine {
         p.x += (target - p.x) * (1 - Math.exp(-PLAYER.dragFollow * dt));
       }
     } else if (control.axis !== 0) {
-      // Keys and pads both steer at 900 units/s: full speed on the next frame.
-      p.x += control.axis * PLAYER.padSpeed * dt;
+      // Keys and pads steer at 900 units/s; the settings slider scales input speed only.
+      const speedScale =
+        typeof control.speedScale === 'number' && Number.isFinite(control.speedScale)
+          ? clamp(control.speedScale, 0.6, 1.4)
+          : 1;
+      p.x += control.axis * PLAYER.padSpeed * speedScale * dt;
     }
     p.x = clamp(p.x, minX, maxX);
     const instantVx = (p.x - prevX) / Math.max(dt, 0.0001);
@@ -628,7 +639,7 @@ export class GameEngine {
   /** Debug only: drop a block right on the orb (to test Ghost and shields). */
   debugBlockOnOrb(): void {
     const p = this.player;
-    this.obstacles.push({ id: -9999, kind: 'block', x: p.x, y: p.y, w: 90, h: 60, vx: 0, vy: 0, phase: 0 });
+    this.obstacles.push({ id: this.nextObstacleId--, kind: 'block', x: p.x, y: p.y, w: 90, h: 60, vx: 0, vy: 0, phase: 0 });
   }
 
   /** Debug only: force one mechanic to spawn now (campaign and Infinite). */
@@ -1738,7 +1749,14 @@ export class GameEngine {
       if (!hit) continue;
       if (this.invulnerable) continue;
       // Ghost: no hazard can hit, and the shield does not smash while it is on.
-      if (this.powers.ghost > 0) continue;
+      if (this.powers.ghost > 0) {
+        if (!this.ghostTouched.has(o.id)) {
+          this.ghostTouched.add(o.id);
+          this.ghostPasses++;
+          this.onEvent({ type: 'ghost-pass', count: this.ghostPasses });
+        }
+        continue;
+      }
       if (this.shieldTime > 0) {
         this.obstacles.splice(i, 1);
         this.smashes++;
@@ -1759,6 +1777,14 @@ export class GameEngine {
     if (mhit) {
       if (this.invulnerable || this.powers.ghost > 0) {
         // No damage while invulnerable or in Ghost.
+        if (!this.invulnerable && this.powers.ghost > 0) {
+          const refId = (mhit.ref as { id?: number }).id ?? 0;
+          if (refId && !this.ghostMechTouched.has(refId)) {
+            this.ghostMechTouched.add(refId);
+            this.ghostPasses++;
+            this.onEvent({ type: 'ghost-pass', count: this.ghostPasses });
+          }
+        }
       } else if (this.shieldTime > 0) {
         this.mechs.smash(mhit);
         this.smashes++;
@@ -1860,6 +1886,12 @@ export class GameEngine {
           : kind === 'magnet'
             ? POWER.magnetDuration
             : POWER.doubleDuration;
+    // A new Ghost token starts a fresh "one Ghost" count; refreshing during Ghost keeps it.
+    if (kind === 'ghost' && this.powers.ghost <= 0) {
+      this.ghostPasses = 0;
+      this.ghostTouched.clear();
+      this.ghostMechTouched.clear();
+    }
     // A new token of the same slot replaces it and refreshes the timer.
     this.powers[kind] = duration;
     this.powerFx(p.x, p.y, kind);

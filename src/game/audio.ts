@@ -49,13 +49,34 @@ export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private enabled = true;
+  /** Player volume 0..1, applied on top of the master volume. */
+  private volume = 1;
   private broken = false;
+
+  private targetGain(): number {
+    return this.enabled ? MASTER_VOLUME * this.volume : 0;
+  }
 
   setEnabled(enabled: boolean): void {
     this.enabled = enabled;
+    this.applyGain();
+  }
+
+  /** Set the player volume 0..100 (percent). Applied live and persisted by the save layer. */
+  setVolume(percentRaw: number): void {
+    const pct = Number.isFinite(percentRaw) ? Math.max(0, Math.min(100, percentRaw)) : 100;
+    this.volume = pct / 100;
+    this.applyGain();
+  }
+
+  getVolume(): number {
+    return Math.round(this.volume * 100);
+  }
+
+  private applyGain(): void {
     if (this.ctx && this.master) {
       try {
-        this.master.gain.setTargetAtTime(enabled ? MASTER_VOLUME : 0, this.ctx.currentTime, 0.02);
+        this.master.gain.setTargetAtTime(this.targetGain(), this.ctx.currentTime, 0.02);
       } catch {
         /* Ignore. */
       }
@@ -76,7 +97,7 @@ export class AudioEngine {
         }
         this.ctx = new Ctor();
         this.master = this.ctx.createGain();
-        this.master.gain.value = this.enabled ? MASTER_VOLUME : 0;
+        this.master.gain.value = this.targetGain();
         this.master.connect(this.ctx.destination);
       }
       if (this.ctx.state === 'suspended') {

@@ -5,15 +5,19 @@ blocks, grab the gold power-ups, earn sparks, unlock orb skins and survive as lo
 Built with Vite and TypeScript on a single HTML canvas — no backend, no accounts, no external
 assets, no real money. The menu has two modes: **INFINITE** (the endless arcade run) and
 **CAMPAIGN** (30 hand-tuned levels with new hazards, three scripted gauntlets and level-locked
-cosmetics).
+cosmetics). A full **SETTINGS** screen (sound/volume, ball speed, controls, screen shake, reduce
+motion, haptics, reset progress) and **16 ACHIEVEMENTS** live behind the menu, pause card and
+game-over card.
 
 ## Play
 
 - **Touch (iPad / phone):** touch and drag anywhere on the playfield to steer, or hold the
   ◀ / ▶ pads in the bottom corners. The orb follows your finger exactly and holds its place the
-  moment you let go — there is no drift and no momentum.
+  moment you let go — there is no drift and no momentum. SETTINGS lets you pick **DRAG**,
+  **PADS** (pads always shown, field drag off) or **KEYS** (keyboard only), swap the pads to the
+  left-hand side and set the ball's move speed to 60%–140% of the 900 units/s default.
 - **Keyboard:** ← → or A / D to steer (Caps Lock and Shift are fine), Esc / P to pause,
-  Enter / Space to start or restart.
+  Enter / Space to start or restart. Keyboard steering always works in every control mode.
 - Score rises while you survive. Gold **stars** add +250 points. Gold **shield** tokens give
   7.5 seconds of protection that smashes hazards on contact (+25 points each).
 - A short **READY / GO!** cue plays on Start and Play Again. It lasts 900 ms and never blocks
@@ -197,11 +201,9 @@ and best, union of unlocked cosmetics and campaign daily dates. `Game` exposes t
   `CLEAR LEVEL N` and cannot be bought or equipped until that level is cleared; already-bought
   skins stay owned (including after a campaign reset). Volt, Aurora and Nova are level-only and
   free once unlocked; NEON VOID and EMBER DUSK are level-only themes.
-- **SETTINGS** on the modes menu opens a placeholder screen that lists the planned controls
-  (SOUND, MUSIC, HAPTICS, REDUCE MOTION, SCREEN SHAKE, CONTROLS DRAG/PADS/BOTH, PAD SIDE, SHOW
-  HITBOX, RESET PROGRESS); full controls come in the next pass.
 - **Reduce Motion:** 30% blackout dim with no pulse, mirror flips become a 0.2 s crossfade, and
-  the existing no-shake / no-particles rules also apply to campaign runs.
+  the existing no-shake / no-particles rules also apply to campaign runs. Reduce Motion can be
+  set to follow the device automatically or overridden in SETTINGS.
 
 Pattern mix by time (basic / wall / stream / advanced): 0 s 100/0/0/0, 60 s 50/22/18/10,
 120 s 30/22/25/23, 240 s 14/22/28/36. New patterns and their first time:
@@ -215,6 +217,85 @@ Pattern mix by time (basic / wall / stream / advanced): 0 s 100/0/0/0, 60 s 50/2
 - **Diagonal stream** (135 s): 4 to 5 blocks 0.34 s apart, stepping 60 to 90 units sideways.
 - **Corridor cluster** (165 s): 3 to 5 blocks with one gap of at least 240, centred within 260 of
   the orb.
+
+## SETTINGS
+
+**SETTINGS** is reachable from the menu, the pause card and the game-over card and returns to
+the card it came from (the close X and BACK both work; Esc closes it). Every control has a touch
+target of at least 44 x 44 px, is keyboard reachable, saves in the safe save layer and applies
+live. The card has a scrolling body so it never overflows the page at 768 x 1024 or 1024 x 768.
+
+- **Sound:** ON/OFF toggle plus a volume slider 0–100 (shown as a number). The existing sound
+  preference stays in `neonDodge.save.sound`; the old `neondodge.sound.v1` key is still migrated
+  once and removed. Master gain is `0.5 x volume / 100`.
+- **Ball speed:** slider 60%–140% (step 1, default 100%, shown as `100%` and stored as
+  `ballSpeed`). It scales key/pad steering speed only (900 x percent/100 units/s, 540–1260);
+  drag steering still follows the finger. It never touches hazard speed, spawn interval or the
+difficulty curve. Applied live, including after a reload.
+- **Controls:** **DRAG** (default: drag anywhere; touch pads still auto-show on touch devices),
+  **PADS** (pads always shown, field dragging off) or **KEYS** (keyboard only; pads hidden and
+  dragging off). Keyboard steering always works. **LEFT-HANDED PADS** swaps the two pads
+  (`row-reverse`) and is remembered.
+- **Screen shake:** **OFF** (0x), **LOW** (0.4x) or **FULL** (1x), scaling the renderer shake.
+- **Reduce motion:** ON/OFF switch whose default follows the system
+  `prefers-reduced-motion` media query (`reduceMotion: null` in the save). An explicit choice
+  overrides the system; while on auto the game follows live media-query changes. It drives the
+  engine, renderer, UI and `#app[data-reduce-motion]` CSS rules.
+- **Haptics:** ON/OFF switch. When `navigator.vibrate` is unavailable the switch is disabled and
+  the hint reads `Not supported on this device.` Small taps fire on shield pickup, smash,
+  achievement unlock and death when enabled.
+- **Reset progress:** the first tap only opens a confirm (`RESET ALL PROGRESS?`) and never
+  clears anything. **CANCEL** closes it. **RESET · KEEP COSMETICS** clears campaign levels,
+  stars, level-only rewards, daily dates, achievements, best score (including the
+  `neonDodge.best` mirror), leaderboard name and daily list; it keeps sparks, bought and
+  starter cosmetics, removes level-only skins/themes and reverts a level-only selection/theme
+  to classic/midnight. **FULL RESET · ERASES COSMETICS** additionally sets sparks to 0, owned
+  skins back to Classic Cyan, skin/theme to defaults and clears the local leaderboard. Both
+  paths keep every preference setting. A normal reset does not instantly re-unlock Shard Saver
+  from kept sparks; the achievement stays cleared until the next real earn.
+
+## ACHIEVEMENTS
+
+**ACHIEVEMENTS** on the menu opens the achievements screen. The header shows `N/16 UNLOCKED`.
+All 16 slots are always listed: each has a badge icon, name, rule and shard value; locked slots
+show a dashed lock badge and `LOCKED · rule · +N SHARDS`, unlocked slots show a gold star badge
+and `UNLOCKED YYYY-MM-DD · +N SHARDS`. Every slot has content so an empty one never looks like
+a bug. The grid is two columns (one column on very narrow screens) and fits both iPad layouts.
+
+| id | Name | Rule | Shards |
+| --- | --- | --- | --- |
+| `first_light` | First Light | clear L1 | +10 |
+| `clean_exit` | Clean Exit | 3 stars on any level | +20 |
+| `campaign_10` | Gauntlet Breaker | clear L10 | +30 |
+| `halfway` | Halfway | clear L15 | +40 |
+| `gauntlet_runner` | Gauntlet Runner | clear L20 | +50 |
+| `redline` | Redline | clear L30 | +100 |
+| `stars_30` | Star Collector | 30 stars | +40 |
+| `stars_60` | Star Master | 60 stars | +80 |
+| `perfect_10` | Perfectionist | 3-star 10 levels | +60 |
+| `no_shield` | Bare Orb | clear any level without a shield | +20 |
+| `star_hunter` | Star Hunter | 25 stars in one run | +25 |
+| `bombardier` | Bombardier | 5 hazards with one Bomb | +20 |
+| `ghost_walker` | Ghost Walker | 10 hazards in one Ghost | +20 |
+| `marathon` | Marathon | 240 s in Infinite | +40 |
+| `redline_diver` | Redline Diver | reach REDLINE in Infinite | +50 |
+| `shard_saver` | Shard Saver | hold 500 shards | +20 |
+
+Unlock rules fire from real game events only, never from timers: recorded level clear outcomes
+(level, stars, shield picked up during the level), cumulative campaign stars and 3-star level
+count after a clear, bonus-star pickups in one run, a Bomb event whose `cleared >= 5`, the 10th
+unique hazard passed during one Ghost activation (tracked in the engine), the live Infinite
+clock at 240 s and reaching REDLINE (level 6, 210 s), and the held spark balance crossing 500
+on a shard update. Each unlock is read-merge-write in `neonDodge.campaign.achievements` as
+`{ [id]: { at, date } }`, so a rule firing again, a replay, a second tab or a reload can never
+unlock twice. The shard reward is paid once through `save.earnSparks` (the existing shard path
+and 1,000,000,000 cap) and the record survives reloads and merges. Campaign achievement merging
+unions both saves and keeps the earliest unlock.
+
+On unlock a small toast appears at the top of the playfield: it is stacked below the whole HUD
+(bar, pills and campaign strip) and far above the orb, has `pointer-events: none`, stacks up to
+3 and fades out after 3.2 s. On cards it moves to the top edge. With Reduce Motion the toast
+fades only (opacity transition, no slide or loop animation).
 
 ## Shop and sparks
 
@@ -367,8 +448,8 @@ read-merge-write so two open tabs never overwrite each other:
 
 | Key | What it holds |
 | --- | --- |
-| `neonDodge.save` | The save object: `{ v: 1, best, sparks, sparksAt, owned, skin, skinAt, theme, themeAt, daily, sound, soundAt, updatedAt }` |
-| `neonDodge.campaign` | Campaign save: `{ version, levels: { "1": { cleared, stars, best } }, unlockedCosmetics, achievements, daily }`, merged read-merge-write (merged clears, per-level max stars/best, union of cosmetics and campaign daily dates) |
+| `neonDodge.save` | The save object: `{ v: 1, best, sparks, sparksAt, owned, skin, skinAt, theme, themeAt, daily, sound, soundAt, volume, volumeAt, ballSpeed, ballSpeedAt, controls, controlsAt, leftHanded, leftHandedAt, shake, shakeAt, reduceMotion, reduceMotionAt, haptics, hapticsAt, updatedAt }` |
+| `neonDodge.campaign` | Campaign save: `{ version, levels: { "1": { cleared, stars, best } }, unlockedCosmetics, achievements: { [id]: { at, date } }, daily }`, merged read-merge-write (merged clears, per-level max stars/best, union of cosmetics, earliest achievement unlock, campaign daily dates) |
 | `neonDodge.best` | Plain number mirror of the best score (same value as `save.best`) |
 | `neonDodge.hintShown` | First-run drag hint shown |
 | `neonDodge.powerHints` | Power-up kinds whose first-time hint was shown |
@@ -382,8 +463,10 @@ Old keys are read once for migration and then removed: `neondodge.best.v1` (the 
 `neonDodge.best` exist, the higher score wins and only `neonDodge.best` is written.
 
 - **Merge rules:** every write reads storage first, then merges the highest `best`, the union of
-  `owned` skins, the newest `sparks` balance, `skin`, `theme` and `sound` (by their timestamps) and
-  the union of recent `daily` dates. An operation (earning, buying, selecting) is applied on top of
+  `owned` skins, the newest `sparks` balance, `skin`, `theme`, `sound` and every settings field
+  (`volume`, `ballSpeed`, `controls`, `leftHanded`, `shake`, `reduceMotion`, `haptics`) by their
+  own timestamps, plus the union of recent `daily` dates. `reduceMotion` is `null` when it follows
+  the system and `true`/`false` for an explicit choice, merged by `reduceMotionAt`. An operation (earning, buying, selecting) is applied on top of
   the merged values, so a stale tab never writes back an older value. The balance is ordered by
   `sparksAt` rather than a plain maximum: each write starts from the merged balance, so a purchase
   sticks and two tabs that each buy a skin end with the union of skins and the right balance, even
@@ -451,11 +534,14 @@ src/game/spawner.ts     obstacle patterns, fairness check and difficulty curve
 src/game/levels.ts      campaign: 30 typed level rows, formulas, stars, rewards, copy
 src/game/mechanics.ts   campaign mechanics: MG, BN, LS, SP, CG, HM, BL, GW, FN, MF, SZ + fields
 src/game/campaignSave.ts merge-safe campaign store (`neonDodge.campaign`)
-src/game/engine.ts      simulation: movement, collisions, pickups, scoring, milestones, near misses, fever, campaign director
-src/game/renderer.ts    canvas renderer: background, sprites, glow, effects
-src/game/game.ts        state machine, animation loop, layout, persistence, shop actions
-src/ui/ui.ts            DOM screens, HUD, counters, countdown, glows, confetti
+src/game/achievements.ts the 16 achievement definitions (ids, names, rules, shards)
+src/game/engine.ts      simulation: movement, collisions, pickups, scoring, milestones, near misses, fever, campaign director, Ghost pass counter
+src/game/renderer.ts    canvas renderer: background, sprites, glow, effects, shake scale
+src/game/game.ts        state machine, animation loop, layout, persistence, settings, achievements, shop actions
+src/ui/ui.ts            DOM screens, HUD, counters, countdown, glows, confetti, achievement toasts
 src/ui/shop.ts          shop overlay: animated skin tiles, live preview, buy/equip, themes
+src/ui/settings.ts      settings screen controls + two-step reset
+src/ui/achievements.ts  achievements screen (16 slots, header counter)
 ```
 
 Add `?debug` to the URL to expose `window.__neonDodge.debugState()` (score, level, sparks,
@@ -476,7 +562,9 @@ tests. Campaign hooks: `debugStartLevel(n)`, `debugWin(score?)`, `debugForceMech
 `debugCatalog()`, `debugStars(level, score)` and `debugGod()`; `debugState()` also includes
 campaign, campaignStored, campaignSummary, nextLevel, activeLevel, fixedField, fieldRect,
 fieldScale, levelDef, gauntlet, mechs, banner, blackout, lastOutcome, onLevelClearHook and
-reducedMotion (campaign runs use a fixed 1000 x 1000 letterboxed field with the orb at y=850).
+reducedMotion; plus `systemReducedMotion`, `shakeScale`, `moveSpeed`, `audioVolume`, `runStars`,
+`ghostPasses`, `shieldUsedThisRun` and `settingsReturn` for settings/achievement checks
+(campaign runs use a fixed 1000 x 1000 letterboxed field with the orb at y=850).
 
 ## Performance guards
 

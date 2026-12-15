@@ -11,7 +11,8 @@ export type GameScreen =
   | 'intro'
   | 'settings'
   | 'clear'
-  | 'fail';
+  | 'fail'
+  | 'achievements';
 
 export type ObstacleKind = 'block' | 'pillar' | 'slab' | 'drifter';
 
@@ -119,6 +120,8 @@ export interface ControlState {
   dragTargetX: number | null;
   /** True when the orb must jump straight to dragTargetX (grab, fast move, big jump). */
   snap: boolean;
+  /** Ball move-speed multiplier from the settings slider (0.6..1.4). Input feel only. */
+  speedScale?: number;
 }
 
 export type GameEvent =
@@ -131,6 +134,7 @@ export type GameEvent =
   | { type: 'fever' }
   | { type: 'power'; kind: PowerKind; duration: number }
   | { type: 'power-end'; kind: PowerKind }
+  | { type: 'ghost-pass'; count: number }
   | { type: 'bomb'; cleared: number; points: number }
   | { type: 'banner'; text: string }
   | { type: 'gauntlet'; wave: number }

@@ -3,6 +3,7 @@
 import { JUICE, POWER, SHIELD, STORAGE_KEYS } from '../game/config';
 import { clamp } from '../game/math';
 import { readString, writeString } from '../game/storage';
+import type { AchievementDef } from '../game/achievements';
 import type { CampaignState, CampaignSummary, ClearOutcome } from '../game/campaignSave';
 import { CAMPAIGN_SCORING, getLevel, isLevelOpen, LEVELS_TABLE, MAX_LEVEL, type LevelDef } from '../game/levels';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
@@ -38,6 +39,7 @@ export interface UIHandlers {
   onCampaign: () => void;
   onLevels: () => void;
   onSettings: () => void;
+  onAchievements: () => void;
   onLevelPick: (level: number) => void;
   onIntroPlay: () => void;
   onIntroBack: () => void;
@@ -46,7 +48,6 @@ export interface UIHandlers {
   onClearLevels: () => void;
   onFailRetry: () => void;
   onFailLevels: () => void;
-  onSettingsBack: () => void;
 }
 
 const CONFETTI_COLORS = ['#22d3ee', '#3b82f6', '#8b5cf6', '#f472b6', '#ffc53d', '#fff3c4', '#ff2d55'];
@@ -128,6 +129,9 @@ export class UI {
   private readonly screenClear: HTMLElement;
   private readonly screenFail: HTMLElement;
   private readonly screenSettings: HTMLElement;
+  private readonly screenAchievements: HTMLElement;
+  private readonly achToasts: HTMLElement;
+  private readonly achToastTimers = new Set<number>();
   private readonly levelGrid: HTMLElement;
   private readonly levelsSummary: HTMLElement;
   private readonly levelsToast: HTMLElement;
@@ -191,13 +195,14 @@ export class UI {
   private speedPct = -1;
   private comboTimer = 0;
   private powerHintTimer = 0;
-  private readonly reducedMotion: boolean;
+  private reducedMotion: boolean;
 
   constructor(handlers: UIHandlers) {
     this.handlers = handlers;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     this.app = byId('app');
+    this.app.dataset.reduceMotion = String(this.reducedMotion);
     this.screenMenu = byId('screen-menu');
     this.screenPause = byId('screen-pause');
     this.screenOver = byId('screen-over');
@@ -257,6 +262,8 @@ export class UI {
     this.screenClear = byId('screen-clear');
     this.screenFail = byId('screen-fail');
     this.screenSettings = byId('screen-settings');
+    this.screenAchievements = byId('screen-achievements');
+    this.achToasts = byId('achievement-toasts');
     this.levelGrid = byId('level-grid');
     this.levelsSummary = byId('levels-summary');
     this.levelsToast = byId('levels-toast');
@@ -335,6 +342,9 @@ export class UI {
     wire('btn-campaign', () => this.handlers.onCampaign());
     wire('btn-levels', () => this.handlers.onLevels());
     wire('btn-settings', () => this.handlers.onSettings());
+    wire('btn-settings-pause', () => this.handlers.onSettings());
+    wire('btn-settings-over', () => this.handlers.onSettings());
+    wire('btn-achievements', () => this.handlers.onAchievements());
     wire('btn-levels-close', () => this.handlers.onLevels());
     wire('btn-intro-play', () => this.handlers.onIntroPlay());
     wire('btn-intro-back', () => this.handlers.onIntroBack());
@@ -343,7 +353,6 @@ export class UI {
     wire('btn-clear-levels', () => this.handlers.onClearLevels());
     wire('btn-fail-retry', () => this.handlers.onFailRetry());
     wire('btn-fail-levels', () => this.handlers.onFailLevels());
-    wire('btn-settings-back', () => this.handlers.onSettingsBack());
     this.levelGrid.addEventListener(
       'click',
       (e) => {
@@ -394,6 +403,60 @@ export class UI {
     window.clearTimeout(this.powerHintTimer);
     window.clearTimeout(this.bannerTimer);
     window.clearTimeout(this.levelsToastTimer);
+    for (const timer of this.achToastTimers) window.clearTimeout(timer);
+    this.achToastTimers.clear();
+  }
+
+  /** Reduce Motion from the user setting (or the system setting when it is on auto). */
+  setReducedMotion(value: boolean): void {
+    this.reducedMotion = value;
+    this.app.dataset.reduceMotion = String(value);
+  }
+
+  /** Small top-of-playfield toast for a newly unlocked achievement. Fades only under Reduce Motion. */
+  showAchievementToast(def: AchievementDef): void {
+    while (this.achToasts.children.length >= 3) this.achToasts.firstElementChild?.remove();
+    const el = document.createElement('div');
+    el.className = 'ach-toast';
+    el.dataset.ach = def.id;
+    el.setAttribute('role', 'status');
+
+    const badge = document.createElement('span');
+    badge.className = 'ach-toast__badge';
+    badge.setAttribute('aria-hidden', 'true');
+    badge.innerHTML =
+      '<svg viewBox="0 0 24 24"><path d="m12 2.8 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.7l-5.8 3 1.1-6.5L2.6 9.6l6.5-.9L12 2.8Z"/></svg>';
+
+    const body = document.createElement('span');
+    body.className = 'ach-toast__body';
+    const eyebrow = document.createElement('span');
+    eyebrow.className = 'ach-toast__eyebrow';
+    eyebrow.textContent = 'ACHIEVEMENT UNLOCKED';
+    const line = document.createElement('span');
+    line.className = 'ach-toast__line';
+    const name = document.createElement('b');
+    name.className = 'ach-toast__name';
+    name.textContent = def.name;
+    const shards = document.createElement('span');
+    shards.className = 'ach-toast__shards';
+    shards.textContent = `+${def.shards} SPARKS`;
+    line.append(name, shards);
+    body.append(eyebrow, line);
+    el.append(badge, body);
+    this.achToasts.appendChild(el);
+    void el.offsetWidth;
+    el.classList.add('is-on');
+
+    const hide = window.setTimeout(() => {
+      el.classList.remove('is-on');
+      this.achToastTimers.delete(hide);
+      const remove = window.setTimeout(() => {
+        el.remove();
+        this.achToastTimers.delete(remove);
+      }, 320);
+      this.achToastTimers.add(remove);
+    }, 3200);
+    this.achToastTimers.add(hide);
   }
 
   /** Show exactly one screen (or none, during gameplay). */
@@ -409,6 +472,7 @@ export class UI {
     this.screenClear.classList.toggle('show', state === 'clear');
     this.screenFail.classList.toggle('show', state === 'fail');
     this.screenSettings.classList.toggle('show', state === 'settings');
+    this.screenAchievements.classList.toggle('show', state === 'achievements');
     if (state !== 'levels') this.levelsToast.textContent = '';
     if (state !== 'playing') {
       this.setCountdown(null);

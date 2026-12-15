@@ -105,6 +105,9 @@
       <!-- Campaign banners (LASER INCOMING, LIGHTS OUT, FAN INCOMING, ...) -->
       <div id="campaign-banner" class="campaign-banner" aria-live="polite"></div>
 
+      <!-- Achievement unlock toasts (top of the playfield, never over the orb or HUD) -->
+      <div id="achievement-toasts" class="achievement-toasts" aria-live="polite" aria-atomic="false"></div>
+
       <!-- Level and speed chip -->
       <div id="level-chip" class="level-chip" aria-live="off">
         <span id="level-line" class="level-chip__line">SPEED 320 · L1 WARM UP · x1.0</span>
@@ -211,6 +214,10 @@
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg>
               <span>SCORES</span>
             </button>
+            <button id="btn-achievements" class="btn btn--ghost btn--lg menu-shop menu-shop--wide" type="button">
+              <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8v5a4 4 0 0 1-8 0V4ZM8 6H5v2a3 3 0 0 0 3 3m8-5h3v2a3 3 0 0 1-3 3M12 13v4m-3 3h6" /></svg>
+              <span>ACHIEVEMENTS</span>
+            </button>
             <button id="btn-settings" class="btn btn--ghost btn--lg menu-shop" type="button">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 3.4v2.2m0 13v2.2M3.4 12h2.2m13 0h2.2M5.9 5.9l1.6 1.6m9 9 1.6 1.6m0-12.2-1.6 1.6m-9 9-1.6 1.6" /></svg>
               <span>SETTINGS</span>
@@ -295,25 +302,173 @@
         </div>
       </section>
 
-      <!-- Settings placeholder -->
-      <section id="screen-settings" class="screen screen--overlay" aria-label="Settings">
+      <!-- Settings -->
+      <section id="screen-settings" class="screen screen--overlay screen--settings" aria-label="Settings">
         <div class="card card--settings">
-          <p class="eyebrow">OPTIONS</p>
-          <h2 class="card__title card__title--cyan">SETTINGS</h2>
-          <p class="settings-note">Full controls come in the next pass.</p>
-          <ul class="settings-list">
-            <li>SOUND</li>
-            <li>MUSIC</li>
-            <li>HAPTICS</li>
-            <li>REDUCE MOTION</li>
-            <li>SCREEN SHAKE</li>
-            <li>CONTROLS · DRAG / PADS / BOTH</li>
-            <li>PAD SIDE</li>
-            <li>SHOW HITBOX</li>
-            <li>RESET PROGRESS</li>
-          </ul>
-          <div class="card__actions">
+          <div class="settings-head">
+            <div class="settings-head__titles">
+              <p class="eyebrow">OPTIONS</p>
+              <h2 class="card__title card__title--cyan settings-title">SETTINGS</h2>
+            </div>
+            <button id="btn-settings-close" class="settings-close" type="button" aria-label="Close settings">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
+          <div class="settings-body">
+            <section class="settings-group" aria-label="Sound">
+              <div class="settings-row">
+                <div class="settings-row__label">
+                  <b>SOUND</b>
+                  <small id="settings-sound-state">ON</small>
+                </div>
+                <label class="switch">
+                  <input id="set-sound" type="checkbox" aria-label="Sound" checked />
+                  <span class="switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+              <div class="settings-row settings-row--slider">
+                <label class="settings-row__label" for="set-volume">
+                  <b>VOLUME</b>
+                </label>
+                <div class="settings-slider">
+                  <input id="set-volume" type="range" min="0" max="100" step="1" value="100" aria-label="Sound volume" />
+                  <output id="set-volume-value" for="set-volume">100</output>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-group" aria-label="Ball speed">
+              <div class="settings-row settings-row--slider">
+                <label class="settings-row__label" for="set-ball-speed">
+                  <b>BALL SPEED</b>
+                  <small>Move speed only. Hazards stay the same.</small>
+                </label>
+                <div class="settings-slider">
+                  <input id="set-ball-speed" type="range" min="60" max="140" step="1" value="100" aria-label="Ball speed percent" />
+                  <output id="set-ball-speed-value" for="set-ball-speed">100%</output>
+                </div>
+              </div>
+            </section>
+
+            <section class="settings-group" aria-label="Controls">
+              <div class="settings-row settings-row--stack">
+                <div class="settings-row__label">
+                  <b>CONTROLS</b>
+                </div>
+                <div class="seg" role="radiogroup" aria-label="Control scheme">
+                  <label class="seg__opt">
+                    <input type="radio" name="controls-mode" id="set-controls-drag" value="drag" checked />
+                    <span>DRAG</span>
+                  </label>
+                  <label class="seg__opt">
+                    <input type="radio" name="controls-mode" id="set-controls-pads" value="pads" />
+                    <span>PADS</span>
+                  </label>
+                  <label class="seg__opt">
+                    <input type="radio" name="controls-mode" id="set-controls-keys" value="keys" />
+                    <span>KEYS</span>
+                  </label>
+                </div>
+                <small id="settings-controls-hint" class="settings-hint">Drag anywhere. Pads also show on touch; keyboard always works.</small>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row__label">
+                  <b>LEFT-HANDED PADS</b>
+                  <small>Swap the side of the two touch pads.</small>
+                </div>
+                <label class="switch">
+                  <input id="set-left-handed" type="checkbox" aria-label="Left-handed touch pads" />
+                  <span class="switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </section>
+
+            <section class="settings-group" aria-label="Motion and feedback">
+              <div class="settings-row settings-row--stack">
+                <div class="settings-row__label">
+                  <b>SCREEN SHAKE</b>
+                </div>
+                <div class="seg" role="radiogroup" aria-label="Screen shake">
+                  <label class="seg__opt">
+                    <input type="radio" name="shake-mode" id="set-shake-off" value="off" />
+                    <span>OFF</span>
+                  </label>
+                  <label class="seg__opt">
+                    <input type="radio" name="shake-mode" id="set-shake-low" value="low" />
+                    <span>LOW</span>
+                  </label>
+                  <label class="seg__opt">
+                    <input type="radio" name="shake-mode" id="set-shake-full" value="full" checked />
+                    <span>FULL</span>
+                  </label>
+                </div>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row__label">
+                  <b>REDUCE MOTION</b>
+                  <small id="settings-motion-hint">Follows your device setting.</small>
+                </div>
+                <label class="switch">
+                  <input id="set-reduce-motion" type="checkbox" aria-label="Reduce motion" aria-describedby="settings-motion-hint" />
+                  <span class="switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row__label">
+                  <b>HAPTICS</b>
+                  <small id="settings-haptics-hint">Small vibrations on hits.</small>
+                </div>
+                <label class="switch">
+                  <input id="set-haptics" type="checkbox" aria-label="Haptics" aria-describedby="settings-haptics-hint" checked />
+                  <span class="switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </section>
+
+            <section class="settings-group settings-group--danger" aria-label="Reset progress">
+              <div class="settings-row settings-row--stack">
+                <div class="settings-row__label">
+                  <b>RESET PROGRESS</b>
+                  <small>Clears campaign progress, best score, leaderboard name and achievements. Bought cosmetics stay.</small>
+                </div>
+                <button id="btn-reset-progress" class="btn btn--ghost btn--lg settings-reset-btn" type="button">RESET PROGRESS</button>
+                <div id="reset-confirm" class="reset-confirm" hidden>
+                  <p class="reset-confirm__title" tabindex="-1" id="reset-confirm-title">RESET ALL PROGRESS?</p>
+                  <p id="reset-confirm-body" class="reset-confirm__body">Campaign levels, stars, best score, leaderboard name and achievements are removed. Bought cosmetics stay.</p>
+                  <div class="reset-confirm__actions">
+                    <button id="btn-reset-keep" class="btn btn--ghost btn--lg" type="button">RESET · KEEP COSMETICS</button>
+                    <button id="btn-reset-full" class="btn btn--ghost btn--lg reset-full-btn" type="button">FULL RESET · ERASES COSMETICS</button>
+                    <button id="btn-reset-cancel" class="btn btn--text" type="button">CANCEL</button>
+                  </div>
+                </div>
+                <p id="settings-status" class="settings-status" role="status" aria-live="polite"></p>
+              </div>
+            </section>
+          </div>
+          <div class="card__actions settings-actions">
             <button id="btn-settings-back" class="btn btn--ghost btn--lg" type="button">BACK</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Achievements -->
+      <section id="screen-achievements" class="screen screen--overlay screen--achievements" aria-label="Achievements">
+        <div class="card card--achievements">
+          <div class="ach-head">
+            <div class="ach-head__titles">
+              <p class="eyebrow">MILESTONES</p>
+              <h2 class="card__title card__title--cyan ach-title">ACHIEVEMENTS</h2>
+            </div>
+            <div class="ach-count" aria-label="Achievements unlocked">
+              <b id="achievements-count">0/16</b>
+              <span>UNLOCKED</span>
+            </div>
+          </div>
+          <div class="ach-scroll">
+            <ul id="achievements-grid" class="ach-grid" aria-label="16 achievements"></ul>
+          </div>
+          <div class="card__actions ach-actions">
+            <button id="btn-achievements-back" class="btn btn--ghost btn--lg" type="button">BACK</button>
           </div>
         </div>
       </section>
@@ -442,6 +597,7 @@
             <button id="btn-restart-pause" class="btn btn--ghost btn--lg" type="button">RESTART</button>
             <button id="btn-shop-pause" class="btn btn--ghost btn--lg pause-sound" type="button">SHOP</button>
             <button id="btn-sound-pause" class="btn btn--ghost btn--lg pause-sound" type="button" aria-pressed="true">SOUND ON</button>
+            <button id="btn-settings-pause" class="btn btn--ghost btn--lg" type="button">SETTINGS</button>
             <button id="btn-menu-pause" class="btn btn--text" type="button">RETURN TO MENU</button>
           </div>
         </div>
@@ -511,6 +667,10 @@
             <button id="btn-over-board" class="btn btn--ghost btn--lg over-board" type="button">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg>
               <span>LEADERBOARD</span>
+            </button>
+            <button id="btn-settings-over" class="btn btn--ghost btn--lg over-board" type="button">
+              <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" /><path d="M12 3.4v2.2m0 13v2.2M3.4 12h2.2m13 0h2.2M5.9 5.9l1.6 1.6m9 9 1.6 1.6m0-12.2-1.6 1.6m-9 9-1.6 1.6" /></svg>
+              <span>SETTINGS</span>
             </button>
             <button id="btn-menu" class="btn btn--text" type="button">RETURN TO MENU</button>
           </div>

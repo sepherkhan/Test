@@ -29,6 +29,16 @@ export const SAVE_VERSION = 1;
 export const MAX_SAVE_BALANCE = 1_000_000_000;
 /** How many recent paid dates the daily bonus remembers. */
 export const DAILY_KEEP = 14;
+/** Player-facing settings ranges. Ball speed is a percent of the default input speed. */
+export const BALL_SPEED_MIN = 60;
+export const BALL_SPEED_MAX = 140;
+export const BALL_SPEED_DEFAULT = 100;
+export const VOLUME_DEFAULT = 100;
+
+export type ControlsMode = 'drag' | 'pads' | 'keys';
+export type ShakeMode = 'off' | 'low' | 'full';
+export const CONTROLS_MODES: readonly ControlsMode[] = ['drag', 'pads', 'keys'];
+export const SHAKE_MODES: readonly ShakeMode[] = ['off', 'low', 'full'];
 
 export interface SaveState {
   v: number;
@@ -46,6 +56,23 @@ export interface SaveState {
   daily: string[];
   sound: boolean;
   soundAt: number;
+  /** Sound volume 0..100. */
+  volume: number;
+  volumeAt: number;
+  /** Ball left-right move speed as a percent of the default (60..140). Input feel only. */
+  ballSpeed: number;
+  ballSpeedAt: number;
+  controls: ControlsMode;
+  controlsAt: number;
+  leftHanded: boolean;
+  leftHandedAt: number;
+  shake: ShakeMode;
+  shakeAt: number;
+  /** Explicit reduce-motion choice, or null to follow the system setting. */
+  reduceMotion: boolean | null;
+  reduceMotionAt: number;
+  haptics: boolean;
+  hapticsAt: number;
   updatedAt: number;
 }
 
@@ -151,6 +178,20 @@ export function defaultSave(): SaveState {
     daily: [],
     sound: true,
     soundAt: 0,
+    volume: VOLUME_DEFAULT,
+    volumeAt: 0,
+    ballSpeed: BALL_SPEED_DEFAULT,
+    ballSpeedAt: 0,
+    controls: 'drag',
+    controlsAt: 0,
+    leftHanded: false,
+    leftHandedAt: 0,
+    shake: 'full',
+    shakeAt: 0,
+    reduceMotion: null,
+    reduceMotionAt: 0,
+    haptics: true,
+    hapticsAt: 0,
     updatedAt: 0,
   };
 }
@@ -187,6 +228,26 @@ export function sanitizeSave(raw: unknown): SaveState {
     daily,
     sound: typeof r.sound === 'boolean' ? r.sound : true,
     soundAt: stamp(r.soundAt),
+    volume: clampInt(r.volume, 0, 100, base.volume),
+    volumeAt: stamp(r.volumeAt),
+    ballSpeed: clampInt(r.ballSpeed, BALL_SPEED_MIN, BALL_SPEED_MAX, base.ballSpeed),
+    ballSpeedAt: stamp(r.ballSpeedAt),
+    controls:
+      typeof r.controls === 'string' && (CONTROLS_MODES as readonly string[]).includes(r.controls)
+        ? (r.controls as ControlsMode)
+        : base.controls,
+    controlsAt: stamp(r.controlsAt),
+    leftHanded: typeof r.leftHanded === 'boolean' ? r.leftHanded : base.leftHanded,
+    leftHandedAt: stamp(r.leftHandedAt),
+    shake:
+      typeof r.shake === 'string' && (SHAKE_MODES as readonly string[]).includes(r.shake)
+        ? (r.shake as ShakeMode)
+        : base.shake,
+    shakeAt: stamp(r.shakeAt),
+    reduceMotion: typeof r.reduceMotion === 'boolean' ? r.reduceMotion : null,
+    reduceMotionAt: stamp(r.reduceMotionAt),
+    haptics: typeof r.haptics === 'boolean' ? r.haptics : base.haptics,
+    hapticsAt: stamp(r.hapticsAt),
     updatedAt: stamp(r.updatedAt),
   };
 }
@@ -205,6 +266,13 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   const skinSrc = b.skinAt > a.skinAt ? b : a;
   const themeSrc = b.themeAt > a.themeAt ? b : a;
   const soundSrc = b.soundAt > a.soundAt ? b : a;
+  const volumeSrc = b.volumeAt > a.volumeAt ? b : a;
+  const ballSpeedSrc = b.ballSpeedAt > a.ballSpeedAt ? b : a;
+  const controlsSrc = b.controlsAt > a.controlsAt ? b : a;
+  const leftHandedSrc = b.leftHandedAt > a.leftHandedAt ? b : a;
+  const shakeSrc = b.shakeAt > a.shakeAt ? b : a;
+  const reduceMotionSrc = b.reduceMotionAt > a.reduceMotionAt ? b : a;
+  const hapticsSrc = b.hapticsAt > a.hapticsAt ? b : a;
 
   const daily = a.daily.slice();
   for (const d of b.daily) if (!daily.includes(d)) daily.push(d);
@@ -223,6 +291,20 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     daily,
     sound: soundSrc.sound,
     soundAt: soundSrc.soundAt,
+    volume: volumeSrc.volume,
+    volumeAt: volumeSrc.volumeAt,
+    ballSpeed: ballSpeedSrc.ballSpeed,
+    ballSpeedAt: ballSpeedSrc.ballSpeedAt,
+    controls: controlsSrc.controls,
+    controlsAt: controlsSrc.controlsAt,
+    leftHanded: leftHandedSrc.leftHanded,
+    leftHandedAt: leftHandedSrc.leftHandedAt,
+    shake: shakeSrc.shake,
+    shakeAt: shakeSrc.shakeAt,
+    reduceMotion: reduceMotionSrc.reduceMotion,
+    reduceMotionAt: reduceMotionSrc.reduceMotionAt,
+    haptics: hapticsSrc.haptics,
+    hapticsAt: hapticsSrc.hapticsAt,
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };
 }
@@ -239,6 +321,20 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.themeAt !== b.themeAt ||
     a.sound !== b.sound ||
     a.soundAt !== b.soundAt ||
+    a.volume !== b.volume ||
+    a.volumeAt !== b.volumeAt ||
+    a.ballSpeed !== b.ballSpeed ||
+    a.ballSpeedAt !== b.ballSpeedAt ||
+    a.controls !== b.controls ||
+    a.controlsAt !== b.controlsAt ||
+    a.leftHanded !== b.leftHanded ||
+    a.leftHandedAt !== b.leftHandedAt ||
+    a.shake !== b.shake ||
+    a.shakeAt !== b.shakeAt ||
+    a.reduceMotion !== b.reduceMotion ||
+    a.reduceMotionAt !== b.reduceMotionAt ||
+    a.haptics !== b.haptics ||
+    a.hapticsAt !== b.hapticsAt ||
     a.updatedAt !== b.updatedAt ||
     a.daily.length !== b.daily.length
   ) {
@@ -374,6 +470,13 @@ export class SaveStore {
     if (patch.skin !== undefined && patch.skinAt === undefined) patch.skinAt = nextStamp(stored.skinAt);
     if (patch.theme !== undefined && patch.themeAt === undefined) patch.themeAt = nextStamp(stored.themeAt);
     if (patch.sound !== undefined && patch.soundAt === undefined) patch.soundAt = nextStamp(stored.soundAt);
+    if (patch.volume !== undefined && patch.volumeAt === undefined) patch.volumeAt = nextStamp(stored.volumeAt);
+    if (patch.ballSpeed !== undefined && patch.ballSpeedAt === undefined) patch.ballSpeedAt = nextStamp(stored.ballSpeedAt);
+    if (patch.controls !== undefined && patch.controlsAt === undefined) patch.controlsAt = nextStamp(stored.controlsAt);
+    if (patch.leftHanded !== undefined && patch.leftHandedAt === undefined) patch.leftHandedAt = nextStamp(stored.leftHandedAt);
+    if (patch.shake !== undefined && patch.shakeAt === undefined) patch.shakeAt = nextStamp(stored.shakeAt);
+    if (patch.reduceMotion !== undefined && patch.reduceMotionAt === undefined) patch.reduceMotionAt = nextStamp(stored.reduceMotionAt);
+    if (patch.haptics !== undefined && patch.hapticsAt === undefined) patch.hapticsAt = nextStamp(stored.hapticsAt);
     const merged = mergeSaves(stored, sanitizeSave({ ...defaultSave(), ...patch }));
     return this.persist(merged);
   }
@@ -521,5 +624,120 @@ export class SaveStore {
     s.soundAt = nextStamp(s.soundAt);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
+  }
+
+  /** Settings setters. Each one read-merge-writes its own timestamped field. */
+  setVolume(percentRaw: number): void {
+    const s = this.base();
+    s.volume = clampInt(percentRaw, 0, 100, VOLUME_DEFAULT);
+    s.volumeAt = nextStamp(s.volumeAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setBallSpeed(percentRaw: number): void {
+    const s = this.base();
+    s.ballSpeed = clampInt(percentRaw, BALL_SPEED_MIN, BALL_SPEED_MAX, BALL_SPEED_DEFAULT);
+    s.ballSpeedAt = nextStamp(s.ballSpeedAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setControls(modeRaw: ControlsMode): void {
+    if (!(CONTROLS_MODES as readonly string[]).includes(modeRaw)) return;
+    const s = this.base();
+    s.controls = modeRaw;
+    s.controlsAt = nextStamp(s.controlsAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setLeftHanded(on: boolean): void {
+    const s = this.base();
+    s.leftHanded = Boolean(on);
+    s.leftHandedAt = nextStamp(s.leftHandedAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setShake(modeRaw: ShakeMode): void {
+    if (!(SHAKE_MODES as readonly string[]).includes(modeRaw)) return;
+    const s = this.base();
+    s.shake = modeRaw;
+    s.shakeAt = nextStamp(s.shakeAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setReduceMotion(value: boolean | null): void {
+    const s = this.base();
+    s.reduceMotion = value === null ? null : Boolean(value);
+    s.reduceMotionAt = nextStamp(s.reduceMotionAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setHaptics(on: boolean): void {
+    const s = this.base();
+    s.haptics = Boolean(on);
+    s.hapticsAt = nextStamp(s.hapticsAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  /**
+   * Reset progress. Both paths clear the best score, sparks daily history and keep every
+   * preference setting. `full` also wipes sparks, bought cosmetics, the selected skin/theme
+   * and every campaign cosmetic; otherwise bought and starter cosmetics stay and only
+   * level-only rewards are removed. Campaign data is cleared separately by CampaignStore.
+   */
+  resetProgress(full: boolean): SaveState {
+    const cur = this.base();
+    const def = defaultSave();
+    const s: SaveState = {
+      ...def,
+      // Preferences always survive a reset.
+      sound: cur.sound,
+      soundAt: cur.soundAt,
+      volume: cur.volume,
+      volumeAt: cur.volumeAt,
+      ballSpeed: cur.ballSpeed,
+      ballSpeedAt: cur.ballSpeedAt,
+      controls: cur.controls,
+      controlsAt: cur.controlsAt,
+      leftHanded: cur.leftHanded,
+      leftHandedAt: cur.leftHandedAt,
+      shake: cur.shake,
+      shakeAt: cur.shakeAt,
+      reduceMotion: cur.reduceMotion,
+      reduceMotionAt: cur.reduceMotionAt,
+      haptics: cur.haptics,
+      hapticsAt: cur.hapticsAt,
+      best: 0,
+      updatedAt: nextStamp(cur.updatedAt),
+    };
+    if (full) {
+      s.sparks = 0;
+      s.sparksAt = nextStamp(cur.sparksAt);
+      s.owned = def.owned.slice();
+      s.skin = def.skin;
+      s.skinAt = nextStamp(cur.skinAt);
+      s.theme = def.theme;
+      s.themeAt = nextStamp(cur.themeAt);
+    } else {
+      s.sparks = cur.sparks;
+      s.sparksAt = cur.sparksAt;
+      const keep = new Set<string>(def.owned);
+      for (const id of cur.owned) {
+        const sk = SKINS.find((x) => x.id === id);
+        if (sk && !sk.levelOnly) keep.add(id);
+      }
+      s.owned = Array.from(keep).filter(isSkinId);
+      s.skin = s.owned.includes(cur.skin) ? cur.skin : def.skin;
+      s.skinAt = nextStamp(cur.skinAt);
+      s.theme = getTheme(cur.theme).unlockLevel > 0 ? def.theme : cur.theme;
+      s.themeAt = nextStamp(cur.themeAt);
+    }
+    return this.persist(s);
   }
 }

@@ -79,6 +79,7 @@ export class Renderer {
   private clock = 0;
   private speedNow = 0.35;
   private reducedMotion = false;
+  private shakeMode: 'off' | 'low' | 'full' = 'full';
   private skin: SkinDef = getSkin(null);
   private theme: ThemeDef = getTheme(null);
   // Campaign uses a fixed 1000 x 1000 field, centered in the canvas.
@@ -96,6 +97,18 @@ export class Renderer {
 
   setReducedMotion(value: boolean): void {
     this.reducedMotion = value;
+  }
+
+  /** Screen-shake setting: OFF = 0, LOW = 0.4x, FULL = 1x. Reduce Motion always gives 0. */
+  setShakeMode(mode: 'off' | 'low' | 'full'): void {
+    this.shakeMode = mode;
+  }
+
+  get shakeScale(): number {
+    if (this.reducedMotion) return 0;
+    if (this.shakeMode === 'off') return 0;
+    if (this.shakeMode === 'low') return 0.4;
+    return 1;
   }
 
   /** Campaign fixed field: the playfield is always 1000 x 1000 units, centered. */
@@ -199,7 +212,7 @@ export class Renderer {
       ctx.fillRect(0, 0, this.worldW, WORLD_HEIGHT);
     }
 
-    const shake = engine.shake * (this.reducedMotion ? 0.3 : 1);
+    const shake = engine.shake * this.shakeScale;
     ctx.save();
     if (shake > 0.05) {
       ctx.translate((Math.random() * 2 - 1) * shake, (Math.random() * 2 - 1) * shake);
