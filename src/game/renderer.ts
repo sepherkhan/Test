@@ -17,10 +17,10 @@ export type RenderMode = 'menu' | 'playing' | 'paused' | 'gameover';
 const FONT =
   '"Avenir Next", "Avenir", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 
-/** Sprite resolution in pixels per world unit. */
-const PX = 2;
 /** Upper bound for the sprite cache. The oldest sprite is evicted first. */
-const MAX_SPRITES = 48;
+const MAX_SPRITES = 64;
+/** Upper bound for cached radial halo canvases. */
+const MAX_HALOS = 48;
 /** Upper bound for the floating-text font cache. */
 const MAX_FONTS = 64;
 const OBSTACLE_PAD = 22;
@@ -73,6 +73,12 @@ export class Renderer {
   private dpr = 1;
   private scale = 1;
   private sprites = new Map<string, HTMLCanvasElement>();
+  /** Current sprite resolution in pixels per world unit (matches output pixels, 1..2). */
+  private spritePx = 2;
+  /** Offscreen-cached radial halos keyed by colour/stops, so no gradient is built per frame. */
+  private readonly halos = new Map<string, HTMLCanvasElement>();
+  /** Cached background grid gradients keyed by theme and quantised drift. */
+  private readonly bgGradients = new Map<string, CanvasGradient>();
   /** Font strings keyed by rounded pixel size, so no string is built per frame. */
   private readonly fonts = new Map<string, string>();
   private stars: Star[] = [];
@@ -166,6 +172,7 @@ export class Renderer {
       this.fieldY = 0;
     }
     this.sprites.clear();
+    this.spritePx = clamp(this.dpr * this.scale, 1, 2);
     this.initStars();
   }
 
@@ -294,6 +301,8 @@ export class Renderer {
 
   destroy(): void {
     this.sprites.clear();
+    this.halos.clear();
+    this.bgGradients.clear();
     this.fonts.clear();
     this.stars.length = 0;
   }
@@ -346,18 +355,25 @@ export class Renderer {
     const vpx = W / 2;
     const grid = this.theme.grid;
 
-    // Slow hue drift inside the theme colours.
-    const drift = 0.5 + 0.5 * Math.sin(this.clock * 0.05);
-    const gridA = mixRgb(grid[0], grid[1], drift);
-    const gridB = mixRgb(grid[1], grid[2], drift);
+    // Slow hue drift inside the theme colours. Quantised to 20 steps and cached, so the
+    // gradient and its colour strings are not rebuilt every frame.
+    const drift = Math.round((0.5 + 0.5 * Math.sin(this.clock * 0.05)) * 20) / 20;
+    const gradKey = `${this.theme.id}:${drift.toFixed(2)}`;
+    let grad = this.bgGradients.get(gradKey);
+    if (!grad) {
+      const gridA = mixRgb(grid[0], grid[1], drift);
+      const gridB = mixRgb(grid[1], grid[2], drift);
+      grad = ctx.createLinearGradient(0, horizon, 0, H);
+      grad.addColorStop(0, `rgba(${gridA},0)`);
+      grad.addColorStop(0.22, `rgba(${gridA},0.2)`);
+      grad.addColorStop(0.6, `rgba(${gridB},0.2)`);
+      grad.addColorStop(1, `rgba(${gridB},0.32)`);
+      if (this.bgGradients.size >= 48) this.bgGradients.clear();
+      this.bgGradients.set(gradKey, grad);
+    }
 
     // Perspective floor grid, tinted by the theme.
     ctx.save();
-    const grad = ctx.createLinearGradient(0, horizon, 0, H);
-    grad.addColorStop(0, `rgba(${gridA},0)`);
-    grad.addColorStop(0.22, `rgba(${gridA},0.2)`);
-    grad.addColorStop(0.6, `rgba(${gridB},0.2)`);
-    grad.addColorStop(1, `rgba(${gridB},0.32)`);
     ctx.strokeStyle = grad;
     ctx.lineWidth = 1.1;
 
@@ -460,12 +476,13 @@ export class Renderer {
   private makeSprite(key: string, wUnits: number, hUnits: number, draw: (c: CanvasRenderingContext2D) => void): HTMLCanvasElement {
     const cached = this.sprites.get(key);
     if (cached) return cached;
+    const px = this.spritePx;
     const canvas = document.createElement('canvas');
-    canvas.width = Math.max(2, Math.ceil(wUnits * PX));
-    canvas.height = Math.max(2, Math.ceil(hUnits * PX));
+    canvas.width = Math.max(2, Math.ceil(wUnits * px));
+    canvas.height = Math.max(2, Math.ceil(hUnits * px));
     const c = canvas.getContext('2d');
     if (c) {
-      c.setTransform(PX, 0, 0, PX, 0, 0);
+      c.setTransform(px, 0, 0, px, 0, 0);
       draw(c);
     }
     this.sprites.set(key, canvas);
@@ -474,6 +491,31 @@ export class Renderer {
       const oldest = this.sprites.keys().next().value;
       if (oldest !== undefined) this.sprites.delete(oldest);
     }
+    return canvas;
+  }
+
+  /** Cached radial halo canvas: built once from the same colour stops and drawn scaled. */
+  private radialHalo(
+    key: string,
+    size: number,
+    inner: number,
+    stops: ReadonlyArray<readonly [number, number, string]>,
+  ): HTMLCanvasElement {
+    const cached = this.halos.get(key);
+    if (cached) return cached;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const c = canvas.getContext('2d');
+    if (c) {
+      const half = size / 2;
+      const grad = c.createRadialGradient(half, half, half * inner, half, half, half);
+      for (const [offset, alpha, rgb] of stops) grad.addColorStop(offset, `rgba(${rgb},${alpha})`);
+      c.fillStyle = grad;
+      c.fillRect(0, 0, size, size);
+    }
+    if (this.halos.size >= MAX_HALOS) this.halos.clear();
+    this.halos.set(key, canvas);
     return canvas;
   }
 
@@ -504,10 +546,10 @@ export class Renderer {
       c.save();
       c.shadowColor = isDrifter ? 'rgba(255,45,160,0.95)' : 'rgba(255,35,80,0.95)';
       c.fillStyle = isDrifter ? 'rgba(255,45,138,0.6)' : 'rgba(255,45,85,0.6)';
-      c.shadowBlur = 22 * PX;
+      c.shadowBlur = 22 * this.spritePx;
       roundRectPath(c, 0, 0, w, h, radius);
       c.fill();
-      c.shadowBlur = 9 * PX;
+      c.shadowBlur = 9 * this.spritePx;
       c.fill();
       c.restore();
 
@@ -586,17 +628,15 @@ export class Renderer {
       ctx.save();
       ctx.translate(t.x, t.y + bob);
 
-      // Halo.
+      // Halo (offscreen-cached radial sprite, same colours).
       ctx.globalCompositeOperation = 'lighter';
       const haloR = r * 2.1;
-      const halo = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, haloR);
-      halo.addColorStop(0, `rgba(${rgb},0.5)`);
-      halo.addColorStop(0.55, `rgba(${rgb},0.16)`);
-      halo.addColorStop(1, `rgba(${rgb},0)`);
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(0, 0, haloR, 0, TAU);
-      ctx.fill();
+      const halo = this.radialHalo(`power:${rgb}`, 96, 0.3 / 2.1, [
+        [0, 0.5, rgb],
+        [0.55, 0.16, rgb],
+        [1, 0, rgb],
+      ]);
+      ctx.drawImage(halo, -haloR, -haloR, haloR * 2, haloR * 2);
       ctx.globalCompositeOperation = 'source-over';
 
       // Rotating dashed orbit.
@@ -716,7 +756,7 @@ export class Renderer {
         hexPath(c, R * 0.96, 6, -Math.PI / 2);
         c.save();
         c.shadowColor = 'rgba(255,190,60,0.95)';
-        c.shadowBlur = 16 * PX;
+        c.shadowBlur = 16 * this.spritePx;
         c.fillStyle = '#ffc53d';
         c.fill();
         c.restore();
@@ -749,7 +789,7 @@ export class Renderer {
         // Round star coin.
         c.save();
         c.shadowColor = 'rgba(255,190,60,0.95)';
-        c.shadowBlur = 16 * PX;
+        c.shadowBlur = 16 * this.spritePx;
         c.fillStyle = '#ffc53d';
         c.beginPath();
         c.arc(0, 0, R * 0.92, 0, TAU);
@@ -797,9 +837,11 @@ export class Renderer {
       const y = o.y - o.h / 2;
       ctx.drawImage(sprite, x - OBSTACLE_PAD, y - OBSTACLE_PAD, o.w + OBSTACLE_PAD * 2, o.h + OBSTACLE_PAD * 2);
       if (dark) {
+        // Two flat strokes fake the old blurred outline without a per-frame shadowBlur pass.
         ctx.save();
-        ctx.shadowColor = 'rgba(255,60,90,1)';
-        ctx.shadowBlur = 12;
+        ctx.strokeStyle = 'rgba(255,60,90,0.35)';
+        ctx.lineWidth = 7;
+        ctx.strokeRect(x + 1, y + 1, Math.max(1, o.w - 2), Math.max(1, o.h - 2));
         ctx.strokeStyle = 'rgba(255,110,130,0.98)';
         ctx.lineWidth = 2.6;
         ctx.strokeRect(x + 1, y + 1, Math.max(1, o.w - 2), Math.max(1, o.h - 2));
@@ -825,8 +867,9 @@ export class Renderer {
     ctx.drawImage(sprite, x - OBSTACLE_PAD, y - OBSTACLE_PAD, w + OBSTACLE_PAD * 2, h + OBSTACLE_PAD * 2);
     if (dark) {
       ctx.save();
-      ctx.shadowColor = 'rgba(255,60,90,1)';
-      ctx.shadowBlur = 12;
+      ctx.strokeStyle = 'rgba(255,60,90,0.35)';
+      ctx.lineWidth = 7;
+      ctx.strokeRect(x + 1, y + 1, Math.max(1, w - 2), Math.max(1, h - 2));
       ctx.strokeStyle = 'rgba(255,110,130,0.98)';
       ctx.lineWidth = 2.6;
       ctx.strokeRect(x + 1, y + 1, Math.max(1, w - 2), Math.max(1, h - 2));
@@ -981,9 +1024,10 @@ export class Renderer {
       ctx.drawImage(sprite, b.x - b.w / 2 - OBSTACLE_PAD, top - OBSTACLE_PAD, b.w + OBSTACLE_PAD * 2, b.h + OBSTACLE_PAD * 2);
       if (dark) {
         ctx.save();
+        ctx.strokeStyle = 'rgba(255,60,90,0.35)';
+        ctx.lineWidth = 7;
+        ctx.strokeRect(b.x - b.w / 2 + 1, top + 1, b.w - 2, b.h - 2);
         ctx.strokeStyle = 'rgba(255,110,130,0.98)';
-        ctx.shadowColor = 'rgba(255,60,90,1)';
-        ctx.shadowBlur = 12;
         ctx.lineWidth = 2.6;
         ctx.strokeRect(b.x - b.w / 2 + 1, top + 1, b.w - 2, b.h - 2);
         ctx.restore();
@@ -1319,14 +1363,13 @@ export class Renderer {
   private drawBlackoutHalo(ctx: CanvasRenderingContext2D, p: PlayerView): void {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const halo = ctx.createRadialGradient(p.x, p.y, 12, p.x, p.y, 140);
-    halo.addColorStop(0, 'rgba(210,240,255,0.42)');
-    halo.addColorStop(0.45, 'rgba(140,210,255,0.16)');
-    halo.addColorStop(1, 'rgba(120,180,255,0)');
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, 140, 0, TAU);
-    ctx.fill();
+    const radius = 140;
+    const halo = this.radialHalo('blackout', 128, 12 / radius, [
+      [0, 0.42, '210,240,255'],
+      [0.45, 0.16, '140,210,255'],
+      [1, 0, '120,180,255'],
+    ]);
+    ctx.drawImage(halo, p.x - radius, p.y - radius, radius * 2, radius * 2);
     ctx.restore();
   }
 
@@ -1338,17 +1381,16 @@ export class Renderer {
       ctx.save();
       ctx.translate(q.x, q.y + bob);
 
-      // Pulsing halo.
+      // Pulsing halo (offscreen-cached radial sprite, pulse quantised to 5%).
       ctx.globalCompositeOperation = 'lighter';
       const haloR = r * (2.4 + pulse * 0.5);
-      const halo = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, haloR);
-      halo.addColorStop(0, `rgba(255,197,61,${(0.3 + 0.18 * pulse).toFixed(3)})`);
-      halo.addColorStop(0.5, 'rgba(255,170,30,0.12)');
-      halo.addColorStop(1, 'rgba(255,170,30,0)');
-      ctx.fillStyle = halo;
-      ctx.beginPath();
-      ctx.arc(0, 0, haloR, 0, TAU);
-      ctx.fill();
+      const pQ = Math.round(pulse * 20) / 20;
+      const halo = this.radialHalo(`pickup:${pQ.toFixed(2)}`, 96, 0.3 / (2.4 + pQ * 0.5), [
+        [0, 0.3 + 0.18 * pQ, '255,197,61'],
+        [0.5, 0.12, '255,170,30'],
+        [1, 0, '255,170,30'],
+      ]);
+      ctx.drawImage(halo, -haloR, -haloR, haloR * 2, haloR * 2);
       ctx.globalCompositeOperation = 'source-over';
 
       // Rotating dashed orbit.
@@ -1432,13 +1474,14 @@ export class Renderer {
         ctx.fillRect(0, 0, this.worldW, WORLD_HEIGHT);
       } else {
         const radius = 180;
-        const grad = ctx.createRadialGradient(g.x, g.y, 8, g.x, g.y, radius);
-        grad.addColorStop(0, `rgba(${g.rgb},${opacity.toFixed(3)})`);
-        grad.addColorStop(1, `rgba(${g.rgb},0)`);
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.arc(g.x, g.y, radius, 0, TAU);
-        ctx.fill();
+        const halo = this.radialHalo(`glow:${g.rgb}`, 128, 8 / radius, [
+          [0, 1, g.rgb],
+          [1, 0, g.rgb],
+        ]);
+        const prevAlpha = ctx.globalAlpha;
+        ctx.globalAlpha = opacity;
+        ctx.drawImage(halo, g.x - radius, g.y - radius, radius * 2, radius * 2);
+        ctx.globalAlpha = prevAlpha;
       }
     }
     ctx.restore();

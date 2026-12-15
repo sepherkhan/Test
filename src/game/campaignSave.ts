@@ -62,7 +62,7 @@ export interface ClearOutcome {
   previousBest: number;
   newBest: boolean;
   newStars: number;
-  /** Shards (sparks) earned by this clear: +20 first clear, +10 per new star, 0 replay. */
+  /** Sparks earned by this clear: +20 first clear, +10 per new star, 0 replay. */
   shards: number;
   dailyShards: number;
   /** Level-only reward granted by this clear, or null. */

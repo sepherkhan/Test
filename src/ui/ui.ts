@@ -769,6 +769,7 @@ export class UI {
         '<span class="combo-chip__label"></span><span class="combo-chip__pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
     }
     const tier = comboTier(n);
+    if (this.comboValue === n && this.comboChip.classList.contains('is-on') && this.comboTierValue === tier) return;
     this.comboValue = n;
     this.comboTierValue = tier;
     this.comboChip.classList.add('is-on');
@@ -1223,7 +1224,7 @@ export class UI {
       el.style.setProperty('--dx', `${(Math.cos(angle) * dist).toFixed(1)}px`);
       el.style.setProperty('--dy', `${(Math.sin(angle) * dist * 0.82).toFixed(1)}px`);
       el.style.setProperty('--rot', `${Math.round((Math.random() * 2 - 1) * 480)}deg`);
-      el.style.setProperty('--t', `${(0.62 + Math.random() * 0.12).toFixed(2)}s`);
+      el.style.setProperty('--t', `${(0.28 + Math.random() * 0.10).toFixed(2)}s`);
       frag.appendChild(el);
     }
     this.fxLayer.appendChild(frag);
@@ -1371,7 +1372,7 @@ export class UI {
       frag.appendChild(piece);
     }
     this.confettiBox.appendChild(frag);
-    this.confettiTimer = window.setTimeout(() => this.clearConfetti(), 620);
+    this.confettiTimer = window.setTimeout(() => this.clearConfetti(), 400);
   }
 
   private clearConfetti(): void {

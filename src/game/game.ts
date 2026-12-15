@@ -259,7 +259,7 @@ export class Game {
   private redlineChecked = false;
   private marathonChecked = false;
   private checkingShardSaver = false;
-  /** True while a progress reset writes the cleared save, so 500+ kept shards do not instantly re-unlock. */
+  /** True while a progress reset writes the cleared save, so 500+ kept sparks do not instantly re-unlock. */
   private suppressShardCheck = false;
   /** Pending read-back timers for achievement unlocks before paying/toasting. */
   private readonly achievementTimers = new Set<number>();
@@ -607,7 +607,7 @@ export class Game {
     this.applyTheme();
     this.applySkin();
     if (!initial && this.screen === 'shop') this.shop.update(this.shopState());
-    // Reaching 500 sparks through a local spark change unlocks Shard Saver. Storage merges and
+    // Reaching 500 sparks through a local spark change unlocks Spark Saver. Storage merges and
     // cosmetic-only reward grants skip this, so a mirrored save never credits or toasts twice.
     if (allowShardCheck) this.checkShardSaver();
   }
@@ -1688,7 +1688,7 @@ export class Game {
     this.unlockAchievements(ids);
   }
 
-  /** Shard Saver: holding 500 shards, checked whenever the balance is refreshed after shard changes. */
+  /** Spark Saver: holding 500 sparks, checked whenever the balance is refreshed after spark changes. */
   private checkShardSaver(): void {
     if (this.checkingShardSaver || this.suppressShardCheck) return;
     if (this.coins < 500) return;

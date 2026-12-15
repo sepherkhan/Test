@@ -260,7 +260,7 @@ difficulty curve. Applied live, including after a reload.
   level-only selection/theme to classic/midnight. **FULL** erases sparks, bought skins,
   level-reward cosmetics, themes and all local scores, resets owned skins to Classic Cyan and
   skin/theme to defaults. Both paths keep every preference setting. A normal reset does not
-  instantly re-unlock Shard Saver from kept sparks; the achievement stays cleared until the
+  instantly re-unlock Spark Saver from kept sparks; the achievement stays cleared until the
   next real earn.
 
 ## ACHIEVEMENTS
@@ -288,7 +288,7 @@ a bug. The grid is two columns (one column on very narrow screens) and fits both
 | `ghost_walker` | Ghost Walker | 10 hazards in one Ghost | +20 |
 | `marathon` | Marathon | 240 s in Infinite | +40 |
 | `redline_diver` | Redline Diver | reach REDLINE in Infinite | +50 |
-| `shard_saver` | Shard Saver | hold 500 sparks | +20 |
+| `shard_saver` | Spark Saver | hold 500 sparks | +20 |
 
 Unlock rules fire from real game events only, never from timers: recorded level clear outcomes
 (level, stars, shield picked up during the level), cumulative campaign stars and 3-star level
@@ -499,26 +499,26 @@ All feedback is presentation only: no game rule, mode, score value, spark value 
 changes. Every item has a Reduce Motion version and safety caps.
 
 - **Star collect:** ring 10 → 44u over 220 ms, 8 gold sparks, 880+1320 Hz bell, and a +score number
-  that starts 36u above the star, rises 44u, fades over 650 ms and is capped at 6 live numbers.
+  that starts 36u above the star, rises 44u, fades over 400 ms and is capped at 6 live numbers.
 - **Combo chip:** 5 tiers (cyan, gold, amber, hot pink, violet) in the centred wrapping HUD pills
   row, 160 px wide and kept at the 22 px pill height. It shows the count plus 5 pips, grows +1 on
-  a star, near miss, pickup, shield block or bomb, and resets on an unshielded hit or 5 s idle.
+  a star, near miss, pickup, shield block or bomb, and resets on an unshielded hit or 4 s idle.
   An orb trail shows 0–6 nodes at 0.22 → 0.06 opacity.
 - **Near miss:** ring 12 → 36u at the closest midpoint over 180 ms, 4 cyan sparks and a soft
   1600+2000 Hz tick. No freeze, no flash.
-- **Shield hit:** ring 28 → 84u over 320 ms, 10 blue shards, local blue glow 0.18 (150 ms up,
-  200 ms down), 40 ms freeze, 4u shake over 140 ms, glass clang + thud.
+- **Shield hit:** ring 28 → 84u over 320 ms, 10 blue shards (under 400 ms), local blue glow 0.18
+  (150 ms up, 200 ms down), 40 ms freeze, 4u shake over 140 ms, glass clang + thud.
 - **Power-up pickups:** slow, ghost, magnet, double and bomb each have a ring 12 → 56u, 8 sparks in
   the pickup colour, a 30 ms freeze and their own short sound, plus a visible icon cue.
-- **Bomb smash:** ring 24 → 220u over 420 ms, 24 orange/gold sparks, whole-screen glow 0.18
+- **Bomb smash:** ring 24 → 220u over 400 ms, 24 orange/gold sparks, whole-screen glow 0.18
   (150 ms up, 200 ms down, rate-limited to 3 per second), 60 ms freeze, 6u shake over 160 ms and
   a deep boom. One event per bomb token.
-- **Level clear:** 1250 ms sequence (1500 ms for 3 stars): 250 ms dim, gold ring 36 → 160u,
-  banner, 32/16 confetti (40/20 for 3 stars), three star pings and a final chord on 3 stars,
-  plus a rising arpeggio cue.
-- **Game over / NEW BEST:** 1100 ms sequence with 50 ms freeze, 4u shake, pink ring 24 → 140u,
-  16 shards, 250 ms dim, panel fade, score roll and the NEW BEST! badge. A gold NEW BEST! chip
-  also shows beside the score during play.
+- **Level clear:** 1250 ms sequence (1500 ms for 3 stars): 250 ms dim, gold ring 36 → 160u
+  (400 ms), banner, 32/16 confetti (40/20 for 3 stars, each under 400 ms), three star pings and a
+  final chord on 3 stars, plus a rising arpeggio cue.
+- **Game over / NEW BEST:** 1100 ms sequence with 50 ms freeze, 4u shake, pink ring 24 → 140u
+  (400 ms), 16 shards (under 400 ms), 250 ms dim, panel fade, score roll and the NEW BEST!
+  badge. A gold NEW BEST! chip also shows beside the score during play.
 
 Safety caps:
 
@@ -673,7 +673,9 @@ axes and the duel UI state.
 
 - Floating labels are capped at 24; the oldest is dropped when a new one arrives.
 - Floating-text font strings are cached per rounded size, so no string is built per frame.
-- The renderer's sprite cache is capped at 48 entries and evicts the oldest sprite.
+- The renderer's sprite cache is capped at 64 entries and evicts the oldest sprite. Sprites are
+  rasterised at the current output pixel scale (1–2 px per world unit), and radial halos plus
+  background gradients are cached offscreen so frames do not rebuild them.
 - The internal render DPR is capped at `min(devicePixelRatio, 2)`, so iPad stays sharp at 2x.
 - Particle emission and the live particle cap are trimmed during blackout (55%) and gauntlet
   (70%) phases; normal play keeps the full budget.

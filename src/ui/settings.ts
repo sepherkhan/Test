@@ -75,6 +75,7 @@ export class SettingsUI {
   /** Confirm-input guard: time the confirm opened and the latest pointerdown before it. */
   private resetOpenedAt = 0;
   private lastPointerDownAt = 0;
+  private resetGuardTimer = 0;
 
   constructor(handlers: SettingsHandlers) {
     this.handlers = handlers;
@@ -186,6 +187,19 @@ export class SettingsUI {
       { capture: true, signal },
     );
 
+    // While the 350 ms guard is active, ignore every pointer event inside the confirm.
+    const blockGuardedPointer = (e: Event) => {
+      if (this.resetConfirm.hidden) return;
+      if (performance.now() - this.resetOpenedAt < 350) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+      }
+    };
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'click']) {
+      this.resetConfirm.addEventListener(type, blockGuardedPointer, { capture: true, signal });
+    }
+
     this.btnReset.addEventListener(
       'click',
       (e) => {
@@ -219,6 +233,7 @@ export class SettingsUI {
       'click',
       (e) => {
         e.preventDefault();
+        if (!this.canConfirmReset(e)) return;
         this.closeResetConfirm();
         this.btnReset.focus();
       },
@@ -282,6 +297,12 @@ export class SettingsUI {
     this.resetOpenedAt = performance.now();
     this.resetConfirm.hidden = false;
     this.btnReset.hidden = true;
+    this.resetConfirm.classList.add('is-guarded');
+    window.clearTimeout(this.resetGuardTimer);
+    this.resetGuardTimer = window.setTimeout(() => {
+      this.resetGuardTimer = 0;
+      this.resetConfirm.classList.remove('is-guarded');
+    }, 350);
     this.status.textContent = '';
     this.resetTitle.focus();
     // Bring the two reset choices fully into view inside the scrolling settings body.
@@ -289,6 +310,9 @@ export class SettingsUI {
   }
 
   closeResetConfirm(): void {
+    window.clearTimeout(this.resetGuardTimer);
+    this.resetGuardTimer = 0;
+    this.resetConfirm.classList.remove('is-guarded');
     this.resetConfirm.hidden = true;
     this.btnReset.hidden = false;
   }

@@ -177,7 +177,7 @@ export class GameEngine {
   ghostPasses = 0;
   private ghostTouched = new Set<number>();
   private ghostMechTouched = new Set<number>();
-  /** Combo presentation count, reset on an unshielded hit or 5 s idle. */
+  /** Combo presentation count, reset on an unshielded hit or 4 s idle. */
   combo = 0;
   lastNearMissTime = -99;
   private lastComboTime = -99;
@@ -415,15 +415,24 @@ export class GameEngine {
       this.trailSamples.unshift({ x: p.x, y: p.y });
       if (this.trailSamples.length > 24) this.trailSamples.length = 24;
       const count = Math.min(COMBO.maxTrailNodes, this.combo);
-      this.comboTrail.length = 0;
       for (let i = 0; i < count; i++) {
         const alpha =
           count <= 1
             ? COMBO.trailAlphaNear
             : COMBO.trailAlphaNear - (COMBO.trailAlphaNear - COMBO.trailAlphaFar) * (i / (count - 1));
-        const sample = this.trailSamples[Math.min(this.trailSamples.length - 1, (i + 1) * 2)] ?? { x: p.x, y: p.y };
-        this.comboTrail.push({ x: sample.x, y: sample.y, alpha });
+        const sample = this.trailSamples[Math.min(this.trailSamples.length - 1, (i + 1) * 2)];
+        const x = sample ? sample.x : p.x;
+        const y = sample ? sample.y : p.y;
+        const node = this.comboTrail[i];
+        if (node) {
+          node.x = x;
+          node.y = y;
+          node.alpha = alpha;
+        } else {
+          this.comboTrail.push({ x, y, alpha });
+        }
       }
+      this.comboTrail.length = count;
     }
   }
 
@@ -704,7 +713,7 @@ export class GameEngine {
       this.protectLock -= dt;
       if (this.protectLock < 0) this.protectLock = 0;
     }
-    // The combo resets after 5 s without a star, near miss, pickup, shield block or bomb.
+    // The combo resets after 4 s without a star, near miss, pickup, shield block or bomb.
     const comboRef = Math.max(this.lastComboTime, this.lastNearMissTime);
     if (this.combo > 0 && this.time - comboRef > COMBO.idleSeconds) this.combo = 0;
 
@@ -2299,7 +2308,7 @@ export class GameEngine {
     this.trailSamples.length = 0;
     const go = FEEL.gameover;
     const pink = '255,62,165';
-    // Pink ring + 16 shards at the hit. Reduce Motion keeps a static ring only.
+    // Pink ring + 16 shards at the hit (all finish inside 400 ms). Reduce Motion keeps a static ring only.
     this.juiceRing('gameover', p.x, p.y, go.ringR0, go.ringR1, go.ringMs, 6, pink, go.rmRingMs);
     if (!this.reducedMotion) {
       this.particles.emit({
@@ -2308,8 +2317,8 @@ export class GameEngine {
         y: p.y,
         speedMin: 90,
         speedMax: 460,
-        lifeMin: 0.3,
-        lifeMax: 0.7,
+        lifeMin: 0.18,
+        lifeMax: 0.34,
         sizeMin: 3,
         sizeMax: 8,
         colors: [pink, '255,107,129', '255,211,77'],
@@ -2351,8 +2360,8 @@ export class GameEngine {
       y,
       speedMin: 120,
       speedMax: 420,
-      lifeMin: 0.28,
-      lifeMax: 0.42,
+      lifeMin: 0.2,
+      lifeMax: 0.34,
       sizeMin: 3,
       sizeMax: 7,
       colors: ['88,166,255', '165,243,252', '53,242,255'],
