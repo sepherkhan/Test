@@ -17,6 +17,10 @@ const FONT =
 
 /** Sprite resolution in pixels per world unit. */
 const PX = 2;
+/** Upper bound for the sprite cache. The oldest sprite is evicted first. */
+const MAX_SPRITES = 48;
+/** Upper bound for the floating-text font cache. */
+const MAX_FONTS = 64;
 const OBSTACLE_PAD = 22;
 const PICKUP_PAD = 26;
 const PICKUP_SPRITE_R = 27;
@@ -58,6 +62,8 @@ export class Renderer {
   private dpr = 1;
   private scale = 1;
   private sprites = new Map<string, HTMLCanvasElement>();
+  /** Font strings keyed by rounded pixel size, so no string is built per frame. */
+  private readonly fonts = new Map<string, string>();
   private stars: Star[] = [];
   private gridPhase = 0;
   private clock = 0;
@@ -165,6 +171,7 @@ export class Renderer {
 
   destroy(): void {
     this.sprites.clear();
+    this.fonts.clear();
     this.stars.length = 0;
   }
 
@@ -334,7 +341,24 @@ export class Renderer {
       draw(c);
     }
     this.sprites.set(key, canvas);
+    // Bound the cache: evict the oldest sprite when it grows past the cap.
+    if (this.sprites.size > MAX_SPRITES) {
+      const oldest = this.sprites.keys().next().value;
+      if (oldest !== undefined) this.sprites.delete(oldest);
+    }
     return canvas;
+  }
+
+  /** Cached font string for a floating-text size. */
+  private fontFor(size: number): string {
+    const key = (Math.round(size * 10) / 10).toFixed(1);
+    let font = this.fonts.get(key);
+    if (!font) {
+      font = `900 ${key}px ${FONT}`;
+      if (this.fonts.size >= MAX_FONTS) this.fonts.clear();
+      this.fonts.set(key, font);
+    }
+    return font;
   }
 
   private obstacleSprite(o: Obstacle): HTMLCanvasElement {
@@ -596,7 +620,7 @@ export class Renderer {
       const pop = 1 + 0.22 * Math.max(0, 1 - elapsed / 0.22);
       ctx.globalAlpha = alpha;
       ctx.fillStyle = `rgb(${f.rgb})`;
-      ctx.font = `900 ${(f.size * pop).toFixed(1)}px ${FONT}`;
+      ctx.font = this.fontFor(f.size * pop);
       ctx.fillText(f.text, f.x, f.y);
     }
     ctx.restore();

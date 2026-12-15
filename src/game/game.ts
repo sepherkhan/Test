@@ -56,6 +56,9 @@ export interface DebugState {
   mercyTime: number;
   recentNearMisses: number;
   dailyKey: string;
+  particles: number;
+  shake: number;
+  flash: number;
 }
 
 export class Game {
@@ -79,6 +82,11 @@ export class Game {
   private themeId: string = getTheme(null).id;
   private lastSparks = 0;
   private lastBreakdown: SparksBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
+  /** True once the live score has passed the stored best in this run. */
+  private bestPassed = false;
+  /** Short READY / GO cue: seconds left and its stage (0 = READY, 1 = GO, 2 = done). */
+  private cueTimer = 0;
+  private cueStage = 2;
 
   private displayScore = 0;
   private deathTimer = 0;
@@ -472,10 +480,33 @@ export class Game {
       if (this.goFlash <= 0) this.ui.setCountdown(null);
     }
 
+    // READY (450 ms) then GO! (450 ms). The simulation runs the whole time.
+    if (this.cueTimer > 0) {
+      this.cueTimer -= dt;
+      if (this.cueStage === 0 && this.cueTimer <= 0.45) {
+        this.cueStage = 1;
+        this.ui.setCountdown('GO!');
+      }
+      if (this.cueTimer <= 0) {
+        this.cueTimer = 0;
+        this.cueStage = 2;
+        this.ui.setCountdown(null);
+      }
+    }
+
     const control = this.input.getState();
     this.engine.update(dt, control);
     if (control.axis !== 0) this.input.setTargetX(this.engine.player.x);
     this.updatePadFade();
+
+    // BEST chip: pulse once when the live score first passes the stored best.
+    if (this.best > 0 && this.engine.score > this.best) {
+      if (!this.bestPassed) {
+        this.bestPassed = true;
+        this.ui.pulseHudBest();
+      }
+      this.ui.setHudBest(Math.floor(this.engine.score));
+    }
 
     if (this.engine.mode === 'dying') {
       this.deathTimer -= dt;
@@ -512,12 +543,32 @@ export class Game {
     this.goFlash = 0;
     this.lastSparks = 0;
     this.lastBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
+    this.bestPassed = false;
     this.ui.setPadsDimmed(false);
     this.ui.setEdgeGlow(0);
-    this.ui.setCountdown(null);
+    this.ui.setHudBest(this.best);
     this.ui.updateHud(0, 0, 0);
+    // Short READY / GO cue. It never blocks play: the run starts on the first frame.
+    if (this.reducedMotion) {
+      this.cueTimer = 0;
+      this.cueStage = 2;
+      this.ui.setCountdown(null);
+    } else {
+      this.cueTimer = 0.9;
+      this.cueStage = 0;
+      this.ui.setCountdown('READY');
+    }
+    this.showHintIfNeeded();
     this.input.reset(this.engine.player.x);
     this.input.setEnabled(true);
+  }
+
+  /** First run only: a short fading drag hint near the orb. */
+  private showHintIfNeeded(): void {
+    if (this.reducedMotion) return;
+    if (readBool(STORAGE_KEYS.hintShown, false)) return;
+    writeBool(STORAGE_KEYS.hintShown, true);
+    this.ui.showDragHint();
   }
 
   private pause(silent = false): void {
@@ -525,6 +576,7 @@ export class Game {
     this.screen = 'paused';
     this.input.setEnabled(false);
     this.input.releaseAll();
+    this.ui.setPauseStats(this.engine.score, this.engine.time, this.best);
     this.ui.setState('paused');
     if (!silent) this.audio.play('click');
   }
@@ -548,7 +600,8 @@ export class Game {
 
   private finishRun(): void {
     const score = Math.floor(this.engine.score);
-    const isRecord = score > this.best;
+    const previousBest = this.best;
+    const isRecord = score > previousBest;
     if (isRecord) {
       this.best = score;
       writeNumber(STORAGE_KEYS.best, score);
@@ -583,7 +636,15 @@ export class Game {
     this.input.reset(this.engine.player.x);
     this.ui.setPadsDimmed(false);
     this.ui.setBest(this.best);
-    this.ui.showGameOver({ score, best: this.best, time: this.engine.time, isRecord, sparks: earned, breakdown });
+    this.ui.showGameOver({
+      score,
+      best: this.best,
+      time: this.engine.time,
+      isRecord,
+      sparks: earned,
+      breakdown,
+      overBest: isRecord ? score - previousBest : 0,
+    });
     this.ui.setState('gameover');
     if (isRecord) {
       this.ui.confetti();
@@ -679,6 +740,12 @@ export class Game {
     }
   }
 
+  /** Debug only (?debug): force the current run score, used by automated checks. */
+  debugSetScore(value: number): void {
+    if (!Number.isFinite(value)) return;
+    this.engine.score = Math.max(0, value);
+  }
+
   /** Read-only snapshot used by automated checks (available with ?debug in the URL). */
   debugState(): DebugState {
     const e = this.engine;
@@ -716,6 +783,9 @@ export class Game {
       mercyTime: e.mercyTime,
       recentNearMisses: e.recentNearMissCount,
       dailyKey: readString(STORAGE_KEYS.daily, ''),
+      particles: e.particles.items.length,
+      shake: e.shake,
+      flash: e.flash,
     };
   }
 }

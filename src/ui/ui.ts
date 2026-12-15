@@ -49,6 +49,7 @@ export class UI {
   private readonly feverGlow: HTMLElement;
 
   private readonly hudScore: HTMLElement;
+  private readonly hudBest: HTMLElement;
   private readonly hudTime: HTMLElement;
   private readonly shieldPill: HTMLElement;
   private readonly shieldTime: HTMLElement;
@@ -66,9 +67,17 @@ export class UI {
   private readonly finalSparks: HTMLElement;
   private readonly finalSparksDetail: HTMLElement;
   private readonly finalBalance: HTMLElement;
+  private readonly recordOver: HTMLElement;
+  private readonly pauseScore: HTMLElement;
+  private readonly pauseTime: HTMLElement;
+  private readonly pauseBest: HTMLElement;
+  private readonly dragHint: HTMLElement;
   private readonly btnSound: HTMLButtonElement;
+  private readonly btnSoundHud: HTMLButtonElement;
+  private readonly btnSoundPause: HTMLButtonElement;
 
   private hudScoreText = '';
+  private hudBestText = '';
   private hudTimeText = '';
   private shieldText = '';
   private shieldOn = false;
@@ -82,6 +91,8 @@ export class UI {
   private confettiTimer = 0;
   private bumpUntil = 0;
   private padsDimmed = false;
+  private hintTimer = 0;
+  private bestPulseTimer = 0;
   private readonly reducedMotion: boolean;
 
   constructor(handlers: UIHandlers) {
@@ -100,6 +111,7 @@ export class UI {
     this.feverGlow = byId('fever-glow');
 
     this.hudScore = byId('hud-score');
+    this.hudBest = byId('hud-best');
     this.hudTime = byId('hud-time');
     this.shieldPill = byId('shield-pill');
     this.shieldTime = byId('shield-time');
@@ -117,7 +129,14 @@ export class UI {
     this.finalSparks = byId('final-sparks');
     this.finalSparksDetail = byId('final-sparks-detail');
     this.finalBalance = byId('final-balance');
+    this.recordOver = byId('record-over');
+    this.pauseScore = byId('pause-score');
+    this.pauseTime = byId('pause-time');
+    this.pauseBest = byId('pause-best');
+    this.dragHint = byId('drag-hint');
     this.btnSound = byId<HTMLButtonElement>('btn-sound');
+    this.btnSoundHud = byId<HTMLButtonElement>('btn-sound-hud');
+    this.btnSoundPause = byId<HTMLButtonElement>('btn-sound-pause');
 
     this.bind();
   }
@@ -147,12 +166,16 @@ export class UI {
     wire('btn-restart', () => this.handlers.onRestart());
     wire('btn-menu', () => this.handlers.onMenu());
     wire('btn-sound', () => this.handlers.onSoundToggle());
+    wire('btn-sound-hud', () => this.handlers.onSoundToggle());
+    wire('btn-sound-pause', () => this.handlers.onSoundToggle());
   }
 
   destroy(): void {
     this.abort.abort();
     cancelAnimationFrame(this.counterRaf);
     window.clearTimeout(this.confettiTimer);
+    window.clearTimeout(this.hintTimer);
+    window.clearTimeout(this.bestPulseTimer);
   }
 
   /** Show exactly one screen (or none, during gameplay). */
@@ -192,11 +215,51 @@ export class UI {
     this.app.classList.toggle('pads-dim', value);
   }
 
+  /** All sound toggles (menu, HUD, pause card) share one state. */
   setSound(on: boolean): void {
-    this.btnSound.setAttribute('aria-pressed', String(on));
     const label = on ? 'Mute sound' : 'Turn sound on';
-    this.btnSound.setAttribute('aria-label', label);
-    this.btnSound.title = label;
+    for (const btn of [this.btnSound, this.btnSoundHud, this.btnSoundPause]) {
+      btn.setAttribute('aria-pressed', String(on));
+      btn.setAttribute('aria-label', label);
+      btn.title = label;
+    }
+    this.btnSoundPause.textContent = on ? 'SOUND ON' : 'SOUND OFF';
+  }
+
+  /** Small BEST chip under the HUD score. */
+  setHudBest(best: number): void {
+    const text = `BEST ${formatScore(best)}`;
+    if (text === this.hudBestText) return;
+    this.hudBestText = text;
+    this.hudBest.textContent = text;
+  }
+
+  /** One 200 ms pulse when the live score first passes the stored best. */
+  pulseHudBest(): void {
+    if (this.reducedMotion) return;
+    const el = this.hudBest;
+    el.classList.remove('is-pulse');
+    void el.offsetWidth;
+    el.classList.add('is-pulse');
+    window.clearTimeout(this.bestPulseTimer);
+    this.bestPulseTimer = window.setTimeout(() => el.classList.remove('is-pulse'), 240);
+  }
+
+  /** Pause card summary: score, run time and best. */
+  setPauseStats(score: number, time: number, best: number): void {
+    this.pauseScore.textContent = formatScore(score);
+    this.pauseTime.textContent = formatTime(time);
+    this.pauseBest.textContent = formatScore(best);
+  }
+
+  /** First-run drag hint near the orb: about 2 s, then it fades away. */
+  showDragHint(): void {
+    const el = this.dragHint;
+    el.classList.remove('is-on');
+    void el.offsetWidth;
+    el.classList.add('is-on');
+    window.clearTimeout(this.hintTimer);
+    this.hintTimer = window.setTimeout(() => el.classList.remove('is-on'), 2100);
   }
 
   /** Refresh the in-game HUD. Writes to the DOM only when a value actually changed. */
@@ -299,6 +362,8 @@ export class UI {
     this.finalBest.textContent = formatScore(result.best);
     this.finalTime.textContent = formatTime(result.time);
     this.finalSparks.textContent = `+${formatScore(result.sparks)} sparks`;
+    this.recordOver.textContent =
+      result.isRecord && result.overBest > 0 ? `+${formatScore(result.overBest)} over your best` : '';
     const b = result.breakdown;
     this.finalSparksDetail.textContent =
       result.sparks > 0
@@ -330,6 +395,7 @@ export class UI {
     this.finalScore.textContent = '0';
     this.finalSparks.textContent = '+0 sparks';
     this.finalSparksDetail.textContent = '';
+    this.recordOver.textContent = '';
   }
 
   /** Confetti burst of 40 coloured pieces for a new record (each piece under 400 ms). */

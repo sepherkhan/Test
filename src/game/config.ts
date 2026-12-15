@@ -142,4 +142,6 @@ export const STORAGE_KEYS = {
   theme: 'neonDodge.theme',
   /** Local date (YYYY-MM-DD) of the last run that paid the daily bonus. */
   daily: 'neonDodge.daily',
+  /** True once the first-run drag hint has been shown. */
+  hintShown: 'neonDodge.hintShown',
 } as const;

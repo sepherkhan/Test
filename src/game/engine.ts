@@ -22,6 +22,9 @@ export interface WorldLayout {
   bottomOffset: number;
 }
 
+/** Hard cap on floating labels, so a busy run cannot grow the list without limit. */
+const MAX_FLOATERS = 24;
+
 const GOLD = ['255,197,61', '255,214,102', '255,243,196'];
 const CONFETTI_COLORS = ['255,107,129', '255,197,61', '125,211,252', '192,132,252', '255,255,255', '244,114,182'];
 const NEAR_MISS_COLORS = ['255,255,255', '224,242,254', '191,219,254'];
@@ -345,16 +348,7 @@ export class GameEngine {
   private milestoneFx(value: number): void {
     const cx = this.world.width / 2;
     const cy = this.world.height * 0.4;
-    this.floaters.push({
-      x: cx,
-      y: cy,
-      vy: -12,
-      text: `${value}!`,
-      life: JUICE.milestoneTextLife,
-      maxLife: JUICE.milestoneTextLife,
-      size: JUICE.milestoneTextSize,
-      rgb: '255,243,196',
-    });
+    this.addFloater(cx, cy, `${value}!`, JUICE.milestoneTextSize, '255,243,196', JUICE.milestoneTextLife, -12);
     if (this.reducedMotion) return;
     this.particles.emit({
       count: JUICE.milestoneParticles,
@@ -806,6 +800,8 @@ export class GameEngine {
     // Keep labels fully on screen even when an event happens near an edge.
     const margin = size * 2.4;
     const fx = clamp(x, margin, Math.max(margin, this.world.width - margin));
+    // Drop the oldest label when the list is full.
+    if (this.floaters.length >= MAX_FLOATERS) this.floaters.shift();
     this.floaters.push({ x: fx, y, vy, text, life, maxLife: life, size, rgb });
   }
 

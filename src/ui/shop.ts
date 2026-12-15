@@ -4,6 +4,7 @@
  */
 
 import { SHIELD } from '../game/config';
+import { clamp } from '../game/math';
 import { drawOrbArt, drawShieldArt, getSkin, isSkinId, SKINS, type SkinDef } from '../game/skins';
 import { THEMES } from '../game/themes';
 
@@ -71,6 +72,8 @@ export class ShopUI {
   private time = 0.9;
   private lastNow = 0;
   private raf = 0;
+  /** Seconds since the last swatch redraw (the small tiles run at about 30 fps). */
+  private swatchAccum = 0;
 
   constructor(handlers: ShopHandlers) {
     this.handlers = handlers;
@@ -134,7 +137,10 @@ export class ShopUI {
       btn.type = 'button';
       btn.className = 'skin-tile';
       btn.dataset.skin = skin.id;
+      btn.id = `skin-tile-${skin.id}`;
       btn.setAttribute('role', 'option');
+      // Roving tabindex: only the previewed tile is in the tab order.
+      btn.tabIndex = -1;
       btn.addEventListener(
         'click',
         () => {
@@ -145,6 +151,7 @@ export class ShopUI {
         },
         { signal },
       );
+      btn.addEventListener('keydown', (e) => this.onTileKey(e, skin.id), { signal });
 
       const art = document.createElement('span');
       art.className = 'skin-tile__art';
@@ -183,7 +190,23 @@ export class ShopUI {
       btn.className = 'theme-tile';
       btn.dataset.themeId = theme.id;
       btn.setAttribute('role', 'radio');
+      btn.tabIndex = -1;
       btn.addEventListener('click', () => this.handlers.onTheme(theme.id), { signal });
+      btn.addEventListener(
+        'keydown',
+        (e) => {
+          if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') {
+            return;
+          }
+          e.preventDefault();
+          const dir = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : -1;
+          const index = THEMES.findIndex((t) => t.id === theme.id);
+          const next = THEMES[(index + dir + THEMES.length) % THEMES.length];
+          this.handlers.onTheme(next.id);
+          this.themeButtons.get(next.id)?.focus();
+        },
+        { signal },
+      );
 
       const swatch = document.createElement('span');
       swatch.className = 'theme-tile__swatch';
@@ -214,24 +237,71 @@ export class ShopUI {
       );
     }
 
-    this.actionBtn.addEventListener(
-      'click',
-      () => {
-        const skin = getSkin(this.previewId);
-        if (this.state.owned.has(skin.id)) {
-          if (skin.id !== this.state.selected) this.handlers.onEquip(skin.id);
-        } else if (this.state.coins >= skin.price) {
-          this.handlers.onBuy(skin.id);
-        }
-      },
-      { signal },
-    );
+    this.actionBtn.addEventListener('click', () => this.activate(this.previewId), { signal });
 
     const redraw = () => {
       if (this.visible && this.reducedMotion) this.draw();
     };
     window.addEventListener('resize', redraw, { signal });
     window.addEventListener('orientationchange', redraw, { signal });
+  }
+
+  /** Arrow keys move across the grid; Enter or Space equips or buys the previewed skin. */
+  private onTileKey(e: KeyboardEvent, id: string): void {
+    const index = SKINS.findIndex((s) => s.id === id);
+    if (index < 0) return;
+    const cols = 5;
+    let next = -1;
+    switch (e.key) {
+      case 'ArrowRight':
+        next = index + 1;
+        break;
+      case 'ArrowLeft':
+        next = index - 1;
+        break;
+      case 'ArrowDown':
+        next = index + cols;
+        break;
+      case 'ArrowUp':
+        next = index - cols;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = SKINS.length - 1;
+        break;
+      case 'Enter':
+      case ' ':
+        e.preventDefault();
+        this.activate(id);
+        return;
+      default:
+        return;
+    }
+    e.preventDefault();
+    this.focusTile(clamp(next, 0, SKINS.length - 1));
+  }
+
+  /** Move the roving tabindex and preview to a tile, then focus it. */
+  private focusTile(index: number): void {
+    const skin = SKINS[index];
+    if (!skin) return;
+    this.previewId = skin.id;
+    this.handlers.onPreview(skin.id);
+    this.sync();
+    if (this.visible && this.reducedMotion) this.draw();
+    this.tiles.get(skin.id)?.button.focus();
+  }
+
+  /** Equip an owned skin, or buy a locked one when the balance covers it. */
+  private activate(id: string): void {
+    const skin = getSkin(id);
+    if (this.state.owned.has(skin.id)) {
+      if (skin.id !== this.state.selected) this.handlers.onEquip(skin.id);
+    } else if (this.state.coins >= skin.price) {
+      this.handlers.onBuy(skin.id);
+    }
   }
 
   // ------------------------------------------------------------------------
@@ -258,6 +328,7 @@ export class ShopUI {
           ? `${skin.name}${selected ? ', equipped' : ', owned'}`
           : `${skin.name}, ${skin.price} sparks`,
       );
+      refs.button.tabIndex = skin.id === preview.id ? 0 : -1;
       refs.price.classList.toggle('is-owned', owned);
       refs.price.textContent = owned ? (selected ? 'EQUIPPED' : 'OWNED') : String(skin.price);
       const shortfall = Math.max(0, Math.ceil(skin.price) - state.coins);
@@ -265,6 +336,7 @@ export class ShopUI {
       refs.more.classList.toggle('is-hidden', owned || shortfall <= 0);
     }
 
+    this.grid.setAttribute('aria-activedescendant', `skin-tile-${preview.id}`);
     this.previewName.textContent = preview.name;
     this.previewBlurb.textContent = preview.blurb;
 
@@ -299,6 +371,7 @@ export class ShopUI {
       const active = theme.id === state.theme;
       btn.classList.toggle('is-selected', active);
       btn.setAttribute('aria-checked', String(active));
+      btn.tabIndex = active ? 0 : -1;
     }
   }
 
@@ -312,7 +385,13 @@ export class ShopUI {
     const dt = this.lastNow === 0 ? 0 : Math.min(Math.max(0, (now - this.lastNow) / 1000), 0.05);
     this.lastNow = now;
     this.time += dt;
-    this.draw();
+    // The large preview runs at full rate; the small swatches at about 30 fps.
+    this.drawPreview();
+    this.swatchAccum += dt;
+    if (this.swatchAccum >= 1 / 30) {
+      this.swatchAccum = 0;
+      this.drawSwatches();
+    }
     this.raf = requestAnimationFrame(this.tick);
   };
 

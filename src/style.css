@@ -251,6 +251,26 @@ svg {
   transition: opacity 0.22s ease;
 }
 
+.hud__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+/* HUD and pause sound toggles share the menu toggle's two icons. */
+.sound-toggle .sound-off {
+  display: none;
+}
+
+.sound-toggle[aria-pressed='false'] .sound-on {
+  display: none;
+}
+
+.sound-toggle[aria-pressed='false'] .sound-off {
+  display: block;
+}
+
 .hud__bar {
   position: relative;
   display: flex;
@@ -300,6 +320,31 @@ svg {
   35% {
     transform: scale(1.18);
     color: var(--gold-hi);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.hud__best {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: rgba(255, 236, 179, 0.82);
+  font-variant-numeric: tabular-nums;
+  transform-origin: left center;
+}
+
+.hud__best.is-pulse {
+  animation: best-pulse 0.2s ease-out;
+}
+
+@keyframes best-pulse {
+  0% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
   }
   100% {
     transform: scale(1);
@@ -604,6 +649,71 @@ svg {
 /* --------------------------------------------------------------------------
    Countdown
    -------------------------------------------------------------------------- */
+
+.drag-hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 26%);
+  z-index: 18;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transform: translate(-50%, 0);
+  opacity: 0;
+  pointer-events: none;
+  color: rgba(224, 242, 254, 0.9);
+}
+
+.drag-hint.is-on {
+  animation: hint-fade 2s ease both;
+}
+
+.drag-hint__finger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(125, 211, 252, 0.45);
+  background: rgba(8, 13, 34, 0.55);
+  box-shadow: 0 0 22px -6px rgba(34, 211, 238, 0.8);
+}
+
+.drag-hint__finger svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: var(--cyan-hi);
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.drag-hint__label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  text-shadow: 0 0 12px rgba(34, 211, 238, 0.6);
+}
+
+@keyframes hint-fade {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 
 .countdown {
   position: absolute;
@@ -1327,6 +1437,19 @@ svg {
   display: inline-flex;
 }
 
+.record-over {
+  margin: -2px 0 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--gold-hi);
+  font-variant-numeric: tabular-nums;
+}
+
+.record-over:empty {
+  display: none;
+}
+
 @keyframes badge-bounce {
   0%,
   100% {
@@ -1384,6 +1507,11 @@ svg {
   gap: 10px;
   width: 100%;
   margin-top: 2px;
+}
+
+.pause-stats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 4px;
 }
 
 .stat {

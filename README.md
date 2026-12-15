@@ -14,8 +14,22 @@ assets, no real money.
   Enter / Space to start or restart.
 - Score rises while you survive. Gold **stars** add +250 points. Gold **shield** tokens give
   7.5 seconds of protection that smashes hazards on contact (+25 points each).
+- A short **READY / GO!** cue plays on Start and Play Again. It lasts 900 ms and never blocks
+  play: the run starts on the first frame and the first hazard timing is unchanged.
+- On the very first run a small **DRAG TO STEER** hint fades in near the orb for about 2 s. It is
+  stored under `neonDodge.hintShown` and never shows again. Reduced motion skips it.
 - Your best score, sound setting, sparks, owned skins, selected skin and theme are stored in
   `localStorage`.
+
+## HUD and pause
+
+- The HUD shows the score, a small **BEST** chip under it, the run timer, a sound toggle and
+  Pause. The BEST chip pulses once (200 ms, scale 1.0 → 1.12 → 1.0) when the live score first
+  passes the stored best, then keeps showing the new best.
+- The sound toggle appears on the menu, in the HUD and on the pause card. All three share one
+  state and one `aria-pressed` value. The HUD buttons sit in the top bar, so they never take a
+  tap from the play area.
+- The pause card shows the score, run time and best above its buttons.
 
 ## Precision and forgiveness
 
@@ -61,7 +75,10 @@ end screen. Ten orb skins:
 | Star | 400 | White-gold orb with a sparkling trail |
 
 Tap a skin tile to preview it (animated swatch plus a large live preview showing its shield ring
-tint). A locked tile shows its price and a shortfall line such as **120 more**; the **BUY · price**
+tint). With a keyboard, the grid is a listbox with a roving tabindex and `aria-activedescendant`:
+arrow keys move across the tiles, Home/End jump to the ends, and Enter or Space equips an owned
+skin or buys a locked one. The theme row is a radiogroup: left/right (or up/down) moves between
+themes and selects them. Touch behaviour is unchanged. A locked tile shows its price and a shortfall line such as **120 more**; the **BUY · price**
 button is disabled and greyed when you do not have enough sparks. Buying deducts the price and
 saves the owned list (`neonDodge.skins`) and selection (`neonDodge.skin`). Each skin changes the
 core colour, glow, trail/particles and shield ring tint only; hazards, pickups and interface
@@ -128,6 +145,14 @@ src/ui/ui.ts            DOM screens, HUD, counters, countdown, glows, confetti
 src/ui/shop.ts          shop overlay: animated skin tiles, live preview, buy/equip, themes
 ```
 
-Add `?debug` to the URL to expose a read-only `window.__neonDodge.debugState()` snapshot
-(score, level, sparks, owned/selected skins, theme, fever time, grace/mercy timers, the last sparks
-breakdown and run counters).
+Add `?debug` to the URL to expose `window.__neonDodge.debugState()` (score, level, sparks,
+owned/selected skins, theme, fever time, grace/mercy timers, the last sparks breakdown, run
+counters, particle count, shake and flash) and `window.__neonDodge.debugSetScore(n)` to force a
+score for automated checks.
+
+## Performance guards
+
+- Floating labels are capped at 24; the oldest is dropped when a new one arrives.
+- Floating-text font strings are cached per rounded size, so no string is built per frame.
+- The renderer's sprite cache is capped at 48 entries and evicts the oldest sprite.
+- Shop swatches redraw at about 30 fps; the large preview stays at full rate.

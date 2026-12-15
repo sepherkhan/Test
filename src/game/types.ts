@@ -114,4 +114,6 @@ export interface RunResult {
   /** Sparks earned during this run (already capped). */
   sparks: number;
   breakdown: SparksBreakdown;
+  /** How far this run beat the stored best (0 when it did not). */
+  overBest: number;
 }
