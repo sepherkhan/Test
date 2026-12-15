@@ -1,16 +1,20 @@
 /**
  * Game controller: owns the screen state machine, the animation loop, input wiring,
- * audio, persistence and the UI. Simulation lives in GameEngine, drawing in Renderer.
+ * audio, persistence (best score, sound, sparks, skins, theme) and the UI.
+ * Simulation lives in GameEngine, drawing in Renderer.
  */
 
+import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
 import { AudioEngine } from './audio';
-import { PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
+import { JUICE, PLAYER, SHOP, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { GameEngine } from './engine';
 import { InputController } from './input';
 import { clamp, smoothFactor } from './math';
 import { Renderer } from './renderer';
-import { readBool, readNumber, writeBool, writeNumber } from './storage';
+import { getSkin, isSkinId, SKINS } from './skins';
+import { readBool, readList, readNumber, readString, writeBool, writeList, writeNumber, writeString } from './storage';
+import { getTheme, isThemeId } from './themes';
 import type { GameEvent, GameScreen } from './types';
 
 const COUNTDOWN_STEP = TUNING.resumeCountdown / 3;
@@ -34,6 +38,19 @@ export interface DebugState {
   bottomOffset: number;
   obstacles: Array<{ id: number; x: number; y: number; w: number; h: number; kind: string; vx: number; vy: number }>;
   pickups: Array<{ id: number; x: number; y: number; kind: string }>;
+  // Upgrade state (shop + juice).
+  coins: number;
+  ownedSkins: string[];
+  selectedSkin: string;
+  previewSkin: string;
+  theme: string;
+  feverTime: number;
+  nextMilestone: number;
+  smashes: number;
+  nearMisses: number;
+  milestones: number;
+  fevers: number;
+  lastSparks: number;
 }
 
 export class Game {
@@ -42,6 +59,7 @@ export class Game {
   private readonly engine: GameEngine;
   private readonly renderer: Renderer;
   private readonly ui: UI;
+  private readonly shop: ShopUI;
   private readonly input: InputController;
   private readonly audio = new AudioEngine();
   private readonly abort = new AbortController();
@@ -49,6 +67,12 @@ export class Game {
   private best = 0;
   private soundOn = true;
   private reducedMotion = false;
+
+  private coins = 0;
+  private owned: Set<string> = new Set<string>([SKINS[0].id]);
+  private selectedSkinId: string = SKINS[0].id;
+  private themeId: string = getTheme(null).id;
+  private lastSparks = 0;
 
   private displayScore = 0;
   private deathTimer = 0;
@@ -61,6 +85,9 @@ export class Game {
   private lastNow = 0;
   private destroyed = false;
   private layoutQueued = false;
+
+  private readonly safeProbe: HTMLElement;
+  private observer: ResizeObserver | null = null;
 
   constructor() {
     const app = document.getElementById('app');
@@ -84,7 +111,7 @@ export class Game {
     this.showTouchPadsIfNeeded();
 
     this.input = new InputController(canvas, leftBtn, rightBtn, {
-      onPauseToggle: () => this.togglePause(),
+      onPauseToggle: () => this.handlePauseKey(),
       onConfirm: () => this.confirm(),
       onGesture: () => this.audio.unlock(),
       onTouchDetected: () => this.enableTouchPads(),
@@ -97,6 +124,15 @@ export class Game {
       onRestart: () => this.startRun(),
       onMenu: () => this.goToMenu(),
       onSoundToggle: () => this.toggleSound(),
+      onShop: () => this.openShop(),
+    });
+
+    this.shop = new ShopUI({
+      onClose: () => this.closeShop(),
+      onPreview: (skinId) => this.previewSkin(skinId),
+      onBuy: (skinId) => this.buySkin(skinId),
+      onEquip: (skinId) => this.equipSkin(skinId),
+      onTheme: (themeId) => this.selectTheme(themeId),
     });
 
     this.best = Math.max(0, Math.floor(readNumber(STORAGE_KEYS.best, 0)));
@@ -105,13 +141,16 @@ export class Game {
     this.ui.setSound(this.soundOn);
     this.ui.setBest(this.best);
 
+    this.loadShopState();
+    this.applyTheme();
+    this.applySkin();
+    this.ui.setCoins(this.coins);
+
     this.layout();
     this.screen = 'menu';
     this.ui.setState('menu');
     this.attachEvents();
   }
-
-  private readonly safeProbe: HTMLElement;
 
   // ------------------------------------------------------------------------
   // Lifecycle
@@ -132,10 +171,9 @@ export class Game {
     this.observer?.disconnect();
     this.input.destroy();
     this.ui.destroy();
+    this.shop.destroy();
     this.renderer.destroy();
   }
-
-  private observer: ResizeObserver | null = null;
 
   private attachEvents(): void {
     const { signal } = this.abort;
@@ -194,6 +232,137 @@ export class Game {
     if (typeof motionQuery.addEventListener === 'function') {
       motionQuery.addEventListener('change', onMotionChange, { signal });
     }
+  }
+
+  // ------------------------------------------------------------------------
+  // Persistence: sparks, skins, theme
+  // ------------------------------------------------------------------------
+
+  private loadShopState(): void {
+    const rawCoins = readNumber(STORAGE_KEYS.coins, 0);
+    this.coins = Number.isFinite(rawCoins) ? Math.max(0, Math.floor(rawCoins)) : 0;
+
+    const owned = new Set<string>();
+    for (const skin of SKINS) {
+      if (skin.price <= 0) owned.add(skin.id);
+    }
+    if (owned.size === 0) owned.add(SKINS[0].id);
+    for (const id of readList(STORAGE_KEYS.skins)) {
+      if (isSkinId(id)) owned.add(id);
+    }
+    this.owned = owned;
+
+    const savedSkin = readString(STORAGE_KEYS.skin, '');
+    this.selectedSkinId = isSkinId(savedSkin) && owned.has(savedSkin) ? savedSkin : SKINS[0].id;
+
+    this.themeId = getTheme(readString(STORAGE_KEYS.theme, '')).id;
+  }
+
+  private persistShop(): void {
+    writeNumber(STORAGE_KEYS.coins, this.coins);
+    writeList(STORAGE_KEYS.skins, Array.from(this.owned).filter(isSkinId));
+    writeString(STORAGE_KEYS.skin, this.selectedSkinId);
+    writeString(STORAGE_KEYS.theme, this.themeId);
+  }
+
+  private applySkin(): void {
+    const skin = getSkin(this.selectedSkinId);
+    this.engine.setSkin(skin);
+    this.renderer.setSkin(skin);
+  }
+
+  private applyTheme(): void {
+    const theme = getTheme(this.themeId);
+    this.app.dataset.theme = theme.id;
+    this.renderer.setTheme(theme);
+  }
+
+  private shopState(): ShopState {
+    return {
+      coins: this.coins,
+      owned: this.owned,
+      selected: this.selectedSkinId,
+      theme: this.themeId,
+    };
+  }
+
+  // ------------------------------------------------------------------------
+  // Shop actions
+  // ------------------------------------------------------------------------
+
+  private openShop(): void {
+    if (this.screen !== 'menu') return;
+    this.audio.play('click');
+    this.screen = 'shop';
+    this.ui.setState('shop');
+    this.renderer.setSkin(getSkin(this.selectedSkinId));
+    this.shop.openWith(this.shopState());
+  }
+
+  private closeShop(): void {
+    if (this.screen !== 'shop') return;
+    this.shop.close();
+    this.screen = 'menu';
+    this.renderer.setSkin(getSkin(this.selectedSkinId));
+    this.ui.setState('menu');
+    this.audio.play('click');
+  }
+
+  /** Tap a tile: show the skin in the shop preview and on the menu orb behind it. */
+  private previewSkin(id: string): void {
+    if (this.screen !== 'shop' || !isSkinId(id)) return;
+    this.renderer.setSkin(getSkin(id));
+    this.audio.play('click');
+  }
+
+  /** Buy a locked skin with sparks. Validates id, price and balance. */
+  private buySkin(id: string): void {
+    if (this.screen !== 'shop' || !isSkinId(id)) return;
+    const skin = getSkin(id);
+    if (this.owned.has(skin.id)) {
+      this.equipSkin(skin.id);
+      return;
+    }
+    const price = Math.max(0, Math.floor(skin.price));
+    const balance = Number.isFinite(this.coins) ? Math.max(0, Math.floor(this.coins)) : 0;
+    if (balance < price) {
+      // Not enough sparks: never deduct, just refresh the shop.
+      this.coins = balance;
+      this.shop.update(this.shopState());
+      return;
+    }
+    this.coins = Math.max(0, balance - price);
+    this.owned.add(skin.id);
+    this.selectedSkinId = skin.id;
+    this.persistShop();
+    this.applySkin();
+    this.ui.setCoins(this.coins);
+    this.audio.play('bonus');
+    this.shop.update(this.shopState());
+  }
+
+  /** Equip an owned skin. */
+  private equipSkin(id: string): void {
+    if (this.screen !== 'shop' || !isSkinId(id) || !this.owned.has(id)) return;
+    if (this.selectedSkinId !== id) {
+      this.selectedSkinId = id;
+      this.persistShop();
+      this.applySkin();
+      this.audio.play('click');
+    }
+    this.shop.update(this.shopState());
+  }
+
+  /** Pick a free background theme; applies at once and persists. */
+  private selectTheme(id: string): void {
+    if (this.screen !== 'shop' || !isThemeId(id)) return;
+    if (this.themeId !== id) {
+      this.themeId = id;
+      writeString(STORAGE_KEYS.theme, id);
+      this.applyTheme();
+      this.audio.play('click');
+    }
+    this.shop.update(this.shopState());
   }
 
   // ------------------------------------------------------------------------
@@ -267,7 +436,7 @@ export class Game {
     // Clamp long frames (tab switches, hitches) so the simulation never jumps.
     if (dt > 0.05) dt = 0.05;
     this.update(dt);
-    this.renderer.render(dt, this.screen, this.engine);
+    this.renderer.render(dt, this.screen === 'shop' ? 'menu' : this.screen, this.engine);
   };
 
   private update(dt: number): void {
@@ -311,11 +480,16 @@ export class Game {
     this.displayScore += (score - this.displayScore) * smoothFactor(14, dt);
     if (Math.abs(score - this.displayScore) < 0.5) this.displayScore = score;
     this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime);
+    this.ui.updateFever(this.engine.feverTime, JUICE.feverDuration);
   }
 
   // ------------------------------------------------------------------------
   // State transitions
   // ------------------------------------------------------------------------
+
+  private edgeGlowForLevel(level: number): number {
+    return clamp(JUICE.edgeGlowPerLevel * Math.max(0, level - 1), 0, JUICE.edgeGlowMax);
+  }
 
   private startRun(): void {
     this.audio.play('start');
@@ -329,6 +503,8 @@ export class Game {
     this.readyTimer = 0;
     this.readyIndex = -1;
     this.goFlash = 0;
+    this.lastSparks = 0;
+    this.ui.setEdgeGlow(0);
     this.ui.setCountdown(null);
     this.ui.updateHud(0, 0, 0);
     this.input.reset(this.engine.player.x);
@@ -354,6 +530,8 @@ export class Game {
     this.readyIndex = -1;
     this.goFlash = 0;
     this.lastNow = performance.now();
+    this.ui.setEdgeGlow(this.edgeGlowForLevel(this.engine.level));
+    this.ui.updateFever(this.engine.feverTime, JUICE.feverDuration);
     this.audio.play('click');
   }
 
@@ -364,12 +542,25 @@ export class Game {
       this.best = score;
       writeNumber(STORAGE_KEYS.best, score);
     }
+
+    // Sparks: +1 per 100 score, +2 per shield-smashed hazard, +5 for a new best.
+    const earned =
+      Math.floor(score / 100) * SHOP.sparksPer100Score +
+      this.engine.smashes * SHOP.sparksPerSmash +
+      (isRecord ? SHOP.sparksPerRecord : 0);
+    this.lastSparks = earned;
+    if (earned > 0) {
+      this.coins = Math.max(0, Math.floor(this.coins + earned));
+      writeNumber(STORAGE_KEYS.coins, this.coins);
+      this.ui.setCoins(this.coins);
+    }
+
     this.screen = 'gameover';
     this.input.setEnabled(false);
     this.input.releaseAll();
     this.input.reset(this.engine.player.x);
     this.ui.setBest(this.best);
-    this.ui.showGameOver({ score, best: this.best, time: this.engine.time, isRecord });
+    this.ui.showGameOver({ score, best: this.best, time: this.engine.time, isRecord, sparks: earned });
     this.ui.setState('gameover');
     if (isRecord) {
       this.ui.confetti();
@@ -385,6 +576,11 @@ export class Game {
     this.ui.setBest(this.best);
     this.ui.setState('menu');
     this.audio.play('click');
+  }
+
+  private handlePauseKey(): void {
+    if (this.screen === 'shop') this.closeShop();
+    else this.togglePause();
   }
 
   private togglePause(): void {
@@ -417,17 +613,31 @@ export class Game {
         break;
       case 'smash':
         this.audio.play('smash');
+        this.ui.bumpScore();
         break;
       case 'shield-end':
         this.audio.play('shield-end');
         break;
       case 'levelup':
         this.audio.play('levelup');
+        this.ui.setEdgeGlow(this.edgeGlowForLevel(event.level));
+        break;
+      case 'milestone':
+        this.audio.play('milestone');
+        this.ui.bumpScore();
+        break;
+      case 'near-miss':
+        this.ui.bumpScore();
+        break;
+      case 'fever':
+        this.audio.play('fever');
+        this.ui.feverBurst();
         break;
       case 'death':
         this.audio.play('death');
         this.deathTimer = TUNING.deathDuration;
         this.ui.setCountdown(null);
+        this.ui.setEdgeGlow(0);
         break;
     }
   }
@@ -452,6 +662,19 @@ export class Game {
       bottomOffset: this.bottomOffset,
       obstacles: e.obstacles.map((o) => ({ id: o.id, x: o.x, y: o.y, w: o.w, h: o.h, kind: o.kind, vx: o.vx, vy: o.vy })),
       pickups: e.pickups.map((q) => ({ id: q.id, x: q.x, y: q.y, kind: q.kind })),
+      coins: this.coins,
+      ownedSkins: Array.from(this.owned),
+      selectedSkin: this.selectedSkinId,
+      previewSkin: this.renderer.currentSkinId(),
+      theme: this.themeId,
+      feverTime: e.feverTime,
+      nextMilestone: e.nextMilestone,
+      smashes: e.smashes,
+      nearMisses: e.nearMisses,
+      milestones: e.milestones,
+      fevers: e.fevers,
+      lastSparks: this.lastSparks,
     };
   }
 }
+

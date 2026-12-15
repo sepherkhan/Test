@@ -1,6 +1,6 @@
 /** Shared types for NEON DODGE. */
 
-export type GameScreen = 'menu' | 'playing' | 'paused' | 'gameover';
+export type GameScreen = 'menu' | 'playing' | 'paused' | 'gameover' | 'shop';
 
 export type ObstacleKind = 'block' | 'pillar' | 'slab' | 'drifter';
 
@@ -16,6 +16,8 @@ export interface Obstacle {
   vy: number;
   /** Free-running phase for subtle visual variation. */
   phase: number;
+  /** Set once the hazard has passed the player, so each near miss counts only once. */
+  nearMissed?: boolean;
 }
 
 export type PickupKind = 'shield' | 'bonus';
@@ -30,7 +32,7 @@ export interface Pickup {
   phase: number;
 }
 
-export type ParticleShape = 'dot' | 'spark' | 'shard' | 'ring';
+export type ParticleShape = 'dot' | 'spark' | 'shard' | 'ring' | 'confetti' | 'sparkle';
 
 export interface Particle {
   shape: ParticleShape;
@@ -91,6 +93,9 @@ export type GameEvent =
   | { type: 'smash' }
   | { type: 'shield-end' }
   | { type: 'levelup'; level: number }
+  | { type: 'milestone'; value: number }
+  | { type: 'near-miss' }
+  | { type: 'fever' }
   | { type: 'death' };
 
 export interface RunResult {
@@ -98,4 +103,6 @@ export interface RunResult {
   best: number;
   time: number;
   isRecord: boolean;
+  /** Sparks earned during this run (score, smashes and new-best bonus). */
+  sparks: number;
 }

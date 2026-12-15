@@ -1,0 +1,360 @@
+/**
+ * Skins shop overlay: animated swatch tiles, a large live preview, the
+ * BUY / EQUIP action and the background theme picker. DOM plus small canvases.
+ */
+
+import { SHIELD } from '../game/config';
+import { drawOrbArt, drawShieldArt, getSkin, isSkinId, SKINS, type SkinDef } from '../game/skins';
+import { THEMES } from '../game/themes';
+
+export interface ShopState {
+  coins: number;
+  owned: ReadonlySet<string>;
+  selected: string;
+  theme: string;
+}
+
+export interface ShopHandlers {
+  onClose: () => void;
+  onPreview: (skinId: string) => void;
+  onBuy: (skinId: string) => void;
+  onEquip: (skinId: string) => void;
+  onTheme: (themeId: string) => void;
+}
+
+interface Swatch {
+  canvas: HTMLCanvasElement;
+  ctx: CanvasRenderingContext2D | null;
+  skin: SkinDef;
+  phase: number;
+}
+
+interface TileRefs {
+  button: HTMLButtonElement;
+  price: HTMLElement;
+}
+
+function byId<T extends HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`NEON DODGE: missing element #${id}`);
+  return el as T;
+}
+
+const INITIAL_STATE: ShopState = {
+  coins: 0,
+  owned: new Set<string>([SKINS[0].id]),
+  selected: SKINS[0].id,
+  theme: THEMES[0].id,
+};
+
+export class ShopUI {
+  private readonly abort = new AbortController();
+  private readonly handlers: ShopHandlers;
+  private readonly grid: HTMLElement;
+  private readonly themeGrid: HTMLElement;
+  private readonly previewCanvas: HTMLCanvasElement;
+  private readonly previewCtx: CanvasRenderingContext2D | null;
+  private readonly previewName: HTMLElement;
+  private readonly previewBlurb: HTMLElement;
+  private readonly previewNeed: HTMLElement;
+  private readonly actionBtn: HTMLButtonElement;
+  private readonly tiles = new Map<string, TileRefs>();
+  private readonly themeButtons = new Map<string, HTMLButtonElement>();
+  private readonly swatches: Swatch[] = [];
+  private readonly reducedMotion: boolean;
+
+  private state: ShopState = INITIAL_STATE;
+  private previewId: string = SKINS[0].id;
+  private visible = false;
+  private time = 0.9;
+  private lastNow = 0;
+  private raf = 0;
+
+  constructor(handlers: ShopHandlers) {
+    this.handlers = handlers;
+    this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.grid = byId('shop-grid');
+    this.themeGrid = byId('theme-grid');
+    this.previewCanvas = byId<HTMLCanvasElement>('shop-preview');
+    this.previewCtx = this.previewCanvas.getContext('2d');
+    this.previewName = byId('shop-skin-name');
+    this.previewBlurb = byId('shop-skin-blurb');
+    this.previewNeed = byId('shop-skin-need');
+    this.actionBtn = byId<HTMLButtonElement>('btn-shop-action');
+
+    this.buildTiles();
+    this.buildThemes();
+    this.bind();
+  }
+
+  /** Open the shop on the given state; preview starts on the equipped skin. */
+  openWith(state: ShopState): void {
+    this.state = state;
+    this.previewId = state.selected;
+    this.sync();
+    this.visible = true;
+    this.lastNow = 0;
+    if (this.reducedMotion) {
+      this.draw();
+    } else if (this.raf === 0) {
+      this.raf = requestAnimationFrame(this.tick);
+    }
+  }
+
+  close(): void {
+    this.visible = false;
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+
+  /** Refresh tile states, preview info and the action button after a purchase or selection. */
+  update(state: ShopState): void {
+    this.state = state;
+    if (!isSkinId(this.previewId)) this.previewId = state.selected;
+    this.sync();
+    if (this.visible && this.reducedMotion) this.draw();
+  }
+
+  destroy(): void {
+    this.abort.abort();
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+
+  // ------------------------------------------------------------------------
+  // Build
+  // ------------------------------------------------------------------------
+
+  private buildTiles(): void {
+    const { signal } = this.abort;
+    for (const skin of SKINS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'skin-tile';
+      btn.dataset.skin = skin.id;
+      btn.setAttribute('role', 'option');
+      btn.addEventListener(
+        'click',
+        () => {
+          this.previewId = skin.id;
+          this.handlers.onPreview(skin.id);
+          this.sync();
+          if (this.visible && this.reducedMotion) this.draw();
+        },
+        { signal },
+      );
+
+      const art = document.createElement('span');
+      art.className = 'skin-tile__art';
+      const canvas = document.createElement('canvas');
+      canvas.className = 'skin-tile__canvas';
+      canvas.setAttribute('aria-hidden', 'true');
+      art.appendChild(canvas);
+
+      const name = document.createElement('span');
+      name.className = 'skin-tile__name';
+      name.textContent = skin.name;
+
+      const price = document.createElement('span');
+      price.className = 'skin-tile__price';
+
+      btn.append(art, name, price);
+      this.grid.appendChild(btn);
+      this.tiles.set(skin.id, { button: btn, price });
+      this.swatches.push({
+        canvas,
+        ctx: canvas.getContext('2d'),
+        skin,
+        phase: this.swatches.length * 0.7,
+      });
+    }
+  }
+
+  private buildThemes(): void {
+    const { signal } = this.abort;
+    for (const theme of THEMES) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'theme-tile';
+      btn.dataset.themeId = theme.id;
+      btn.setAttribute('role', 'radio');
+      btn.addEventListener('click', () => this.handlers.onTheme(theme.id), { signal });
+
+      const swatch = document.createElement('span');
+      swatch.className = 'theme-tile__swatch';
+      swatch.setAttribute('aria-hidden', 'true');
+
+      const name = document.createElement('span');
+      name.className = 'theme-tile__name';
+      name.textContent = theme.name;
+
+      btn.append(swatch, name);
+      this.themeGrid.appendChild(btn);
+      this.themeButtons.set(theme.id, btn);
+    }
+  }
+
+  private bind(): void {
+    const { signal } = this.abort;
+    for (const id of ['btn-shop-close', 'btn-shop-back']) {
+      const btn = byId<HTMLButtonElement>(id);
+      btn.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          btn.blur();
+          this.handlers.onClose();
+        },
+        { signal },
+      );
+    }
+
+    this.actionBtn.addEventListener(
+      'click',
+      () => {
+        const skin = getSkin(this.previewId);
+        if (this.state.owned.has(skin.id)) {
+          if (skin.id !== this.state.selected) this.handlers.onEquip(skin.id);
+        } else if (this.state.coins >= skin.price) {
+          this.handlers.onBuy(skin.id);
+        }
+      },
+      { signal },
+    );
+
+    const redraw = () => {
+      if (this.visible && this.reducedMotion) this.draw();
+    };
+    window.addEventListener('resize', redraw, { signal });
+    window.addEventListener('orientationchange', redraw, { signal });
+  }
+
+  // ------------------------------------------------------------------------
+  // State -> DOM
+  // ------------------------------------------------------------------------
+
+  private sync(): void {
+    const state = this.state;
+    const preview = getSkin(this.previewId);
+
+    for (const skin of SKINS) {
+      const refs = this.tiles.get(skin.id);
+      if (!refs) continue;
+      const owned = state.owned.has(skin.id);
+      const selected = state.selected === skin.id;
+      refs.button.classList.toggle('is-owned', owned);
+      refs.button.classList.toggle('is-selected', selected);
+      refs.button.classList.toggle('is-preview', skin.id === preview.id);
+      refs.button.dataset.locked = String(!owned);
+      refs.button.setAttribute('aria-selected', String(selected));
+      refs.button.setAttribute(
+        'aria-label',
+        owned
+          ? `${skin.name}${selected ? ', equipped' : ', owned'}`
+          : `${skin.name}, ${skin.price} sparks`,
+      );
+      refs.price.classList.toggle('is-owned', owned);
+      refs.price.textContent = owned ? (selected ? 'EQUIPPED' : 'OWNED') : String(skin.price);
+    }
+
+    this.previewName.textContent = preview.name;
+    this.previewBlurb.textContent = preview.blurb;
+
+    const owned = state.owned.has(preview.id);
+    const selected = state.selected === preview.id;
+    const price = Math.max(0, Math.floor(preview.price));
+    const short = !owned && state.coins < price;
+
+    this.actionBtn.dataset.skin = preview.id;
+    if (selected) {
+      this.actionBtn.className = 'btn btn--ghost shop-action is-equipped';
+      this.actionBtn.textContent = 'EQUIPPED';
+      this.actionBtn.disabled = true;
+    } else if (owned) {
+      this.actionBtn.className = 'btn btn--primary shop-action';
+      this.actionBtn.textContent = 'EQUIP';
+      this.actionBtn.disabled = false;
+    } else if (short) {
+      this.actionBtn.className = 'btn btn--primary shop-action is-short';
+      this.actionBtn.textContent = `BUY · ${price}`;
+      this.actionBtn.disabled = true;
+    } else {
+      this.actionBtn.className = 'btn btn--primary shop-action';
+      this.actionBtn.textContent = `BUY · ${price}`;
+      this.actionBtn.disabled = false;
+    }
+    this.previewNeed.textContent = short ? `Need ${price - state.coins} more sparks` : '';
+
+    for (const theme of THEMES) {
+      const btn = this.themeButtons.get(theme.id);
+      if (!btn) continue;
+      const active = theme.id === state.theme;
+      btn.classList.toggle('is-selected', active);
+      btn.setAttribute('aria-checked', String(active));
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // Canvas drawing (only while the shop is open)
+  // ------------------------------------------------------------------------
+
+  private readonly tick = (now: number): void => {
+    this.raf = 0;
+    if (!this.visible) return;
+    const dt = this.lastNow === 0 ? 0 : Math.min(Math.max(0, (now - this.lastNow) / 1000), 0.05);
+    this.lastNow = now;
+    this.time += dt;
+    this.draw();
+    this.raf = requestAnimationFrame(this.tick);
+  };
+
+  private draw(): void {
+    this.drawPreview();
+    this.drawSwatches();
+  }
+
+  private prepare(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D): { w: number; h: number } | null {
+    const cw = canvas.clientWidth;
+    const ch = canvas.clientHeight;
+    if (cw <= 0 || ch <= 0) return null;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const pw = Math.round(cw * dpr);
+    const ph = Math.round(ch * dpr);
+    if (canvas.width !== pw || canvas.height !== ph) {
+      canvas.width = pw;
+      canvas.height = ph;
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, cw, ch);
+    return { w: cw, h: ch };
+  }
+
+  private drawPreview(): void {
+    const ctx = this.previewCtx;
+    if (!ctx) return;
+    const size = this.prepare(this.previewCanvas, ctx);
+    if (!size) return;
+    const skin = getSkin(this.previewId);
+    const r = Math.min(size.w, size.h) * 0.2;
+    ctx.save();
+    ctx.translate(size.w / 2, size.h / 2);
+    drawOrbArt(ctx, skin, this.time, r, 0.5 * Math.sin(this.time * 1.4), 0);
+    // Show the skin's shield ring tint around the preview orb.
+    drawShieldArt(ctx, skin, SHIELD.duration, this.time, r, true);
+    ctx.restore();
+  }
+
+  private drawSwatches(): void {
+    for (const sw of this.swatches) {
+      const ctx = sw.ctx;
+      if (!ctx) continue;
+      const size = this.prepare(sw.canvas, ctx);
+      if (!size) continue;
+      const r = Math.min(size.w, size.h) * 0.19;
+      ctx.save();
+      ctx.translate(size.w / 2, size.h / 2);
+      drawOrbArt(ctx, sw.skin, this.time + sw.phase, r, 0.55 * Math.sin(this.time * 0.9 + sw.phase), 0);
+      ctx.restore();
+    }
+  }
+}

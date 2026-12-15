@@ -3,8 +3,10 @@
  * particles and floating text. Sprites are pre-rendered and cached for speed on iPad.
  */
 
-import { PLAYER, SHIELD, WORLD_HEIGHT } from './config';
+import { PLAYER, WORLD_HEIGHT } from './config';
 import { clamp, rand, TAU } from './math';
+import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
+import { getTheme, type ThemeDef } from './themes';
 import type { GameEngine } from './engine';
 import type { Obstacle, ObstacleKind, PickupKind, PlayerView } from './types';
 
@@ -48,8 +50,6 @@ const GHOSTS: GhostDef[] = [
   { fx: 0.93, speed: 50, w: 64, h: 38, kind: 'drifter', phase: 0.2, sway: 18 },
 ];
 
-const STAR_COLORS = ['214,228,255', '168,231,255', '204,190,255', '255,255,255', '148,197,255'];
-
 export class Renderer {
   worldW = 750;
 
@@ -63,6 +63,8 @@ export class Renderer {
   private clock = 0;
   private speedNow = 0.35;
   private reducedMotion = false;
+  private skin: SkinDef = getSkin(null);
+  private theme: ThemeDef = getTheme(null);
 
   constructor(canvas: HTMLCanvasElement, reducedMotion = false) {
     this.canvas = canvas;
@@ -74,6 +76,27 @@ export class Renderer {
 
   setReducedMotion(value: boolean): void {
     this.reducedMotion = value;
+  }
+
+  /** Change the orb look (also used by the shop preview to show a skin on the menu hero). */
+  setSkin(skin: SkinDef): void {
+    this.skin = skin;
+  }
+
+  /** Id of the skin currently drawn for the player orb. */
+  currentSkinId(): string {
+    return this.skin.id;
+  }
+
+  /** Change the backdrop theme: grid colours and star tint only. */
+  setTheme(theme: ThemeDef): void {
+    if (theme.id === this.theme.id) return;
+    this.theme = theme;
+    this.initStars();
+  }
+
+  currentThemeId(): string {
+    return this.theme.id;
   }
 
   resize(cssW: number, cssH: number, dpr: number): void {
@@ -159,7 +182,8 @@ export class Renderer {
 
   private makeStar(y: number, randomY: boolean): Star {
     const z = rand(0.22, 1);
-    const rgb = STAR_COLORS[Math.floor(Math.random() * STAR_COLORS.length)];
+    const palette = this.theme.stars;
+    const rgb = palette[Math.floor(Math.random() * palette.length)];
     return {
       x: rand(0, this.worldW),
       y: randomY ? y : -rand(4, 24),
@@ -190,14 +214,15 @@ export class Renderer {
     const H = WORLD_HEIGHT;
     const horizon = H * 0.2;
     const vpx = W / 2;
+    const grid = this.theme.grid;
 
-    // Perspective floor grid.
+    // Perspective floor grid, tinted by the theme.
     ctx.save();
     const grad = ctx.createLinearGradient(0, horizon, 0, H);
-    grad.addColorStop(0, 'rgba(124,92,255,0)');
-    grad.addColorStop(0.22, 'rgba(124,92,255,0.2)');
-    grad.addColorStop(0.6, 'rgba(99,102,241,0.2)');
-    grad.addColorStop(1, 'rgba(56,189,248,0.32)');
+    grad.addColorStop(0, `rgba(${grid[0]},0)`);
+    grad.addColorStop(0.22, `rgba(${grid[0]},0.2)`);
+    grad.addColorStop(0.6, `rgba(${grid[1]},0.2)`);
+    grad.addColorStop(1, `rgba(${grid[2]},0.32)`);
     ctx.strokeStyle = grad;
     ctx.lineWidth = 1.1;
 
@@ -241,7 +266,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  /** Ambient decorative scene behind the main menu. */
+  /** Ambient decorative scene behind the main menu (and the shop, which previews the orb here). */
   private drawAttract(ctx: CanvasRenderingContext2D): void {
     const W = this.worldW;
     const H = WORLD_HEIGHT;
@@ -280,7 +305,7 @@ export class Renderer {
     ctx.drawImage(ps, -(pr + PICKUP_PAD), -(pr + PICKUP_PAD), (pr + PICKUP_PAD) * 2, (pr + PICKUP_PAD) * 2);
     ctx.restore();
 
-    // Idle hero orb near the bottom.
+    // Idle hero orb near the bottom, drawn with the active (or previewed) skin.
     const hero: PlayerView = {
       x: W / 2 + Math.sin(t * 0.7) * 6,
       y: H * 0.85 + Math.sin(t * 2.1) * 7,
@@ -538,143 +563,17 @@ export class Renderer {
   private drawPlayer(ctx: CanvasRenderingContext2D, p: PlayerView, time: number): void {
     if (!p.alive) return;
     const r = p.radius * (1 + 0.28 * p.pulse);
-    const tilt = p.tilt;
-
     ctx.save();
     ctx.translate(p.x, p.y);
-
-    // Cyan bloom.
-    ctx.globalCompositeOperation = 'lighter';
-    const glowR = r * (3.5 + 0.35 * Math.sin(time * 5.2));
-    const glow = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, glowR);
-    glow.addColorStop(0, 'rgba(56,189,248,0.5)');
-    glow.addColorStop(0.4, 'rgba(34,211,238,0.2)');
-    glow.addColorStop(1, 'rgba(34,211,238,0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(0, 0, glowR, 0, TAU);
-    ctx.fill();
-    ctx.globalCompositeOperation = 'source-over';
-
-    // Orbiting energy arcs.
-    ctx.lineCap = 'round';
-    const ringR = r * 1.34;
-    for (let i = 0; i < 3; i++) {
-      const a0 = time * 1.7 + i * (TAU / 3);
-      ctx.strokeStyle = i === 0 ? 'rgba(165,243,252,0.85)' : 'rgba(96,165,250,0.55)';
-      ctx.lineWidth = i === 0 ? 2.6 : 2;
-      ctx.beginPath();
-      ctx.arc(0, 0, ringR + i * 0.6, a0, a0 + 0.72);
-      ctx.stroke();
-    }
-
-    // Body.
-    const body = ctx.createRadialGradient(
-      -r * 0.3 - tilt * r * 0.14,
-      -r * 0.36,
-      r * 0.08,
-      0,
-      0,
-      r * 1.08,
-    );
-    body.addColorStop(0, '#f4feff');
-    body.addColorStop(0.26, '#8df2ff');
-    body.addColorStop(0.55, '#22c1e8');
-    body.addColorStop(0.82, '#1d6fe0');
-    body.addColorStop(1, '#3730a3');
-    ctx.fillStyle = body;
-    ctx.beginPath();
-    ctx.arc(0, 0, r, 0, TAU);
-    ctx.fill();
-
-    // Hot core, biased toward the direction of travel.
-    const coreX = tilt * r * 0.14;
-    const core = ctx.createRadialGradient(coreX, 0, 0, coreX, 0, r * 0.64);
-    core.addColorStop(0, 'rgba(255,255,255,0.95)');
-    core.addColorStop(0.5, 'rgba(214,250,255,0.45)');
-    core.addColorStop(1, 'rgba(214,250,255,0)');
-    ctx.fillStyle = core;
-    ctx.beginPath();
-    ctx.arc(coreX, 0, r * 0.64, 0, TAU);
-    ctx.fill();
-
-    // Rim.
-    ctx.lineWidth = 2.2;
-    ctx.strokeStyle = 'rgba(207,250,254,0.9)';
-    ctx.beginPath();
-    ctx.arc(0, 0, r - 1.1, 0, TAU);
-    ctx.stroke();
-
-    // Specular arc.
-    ctx.lineWidth = 2.4;
-    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
-    ctx.beginPath();
-    ctx.arc(tilt * r * 0.1, 0, r - 4.4, -2.4, 0.5);
-    ctx.stroke();
-
+    drawOrbArt(ctx, this.skin, time, r, p.tilt, p.pulse);
     ctx.restore();
   }
 
   private drawShield(ctx: CanvasRenderingContext2D, p: PlayerView, remaining: number, time: number): void {
-    const baseR = p.radius * (1 + 0.28 * p.pulse) * SHIELD.radiusScale;
-    const expiring = remaining < SHIELD.expireWarn;
-    const blink = expiring ? 0.5 + 0.5 * Math.sin(time * 26) : 1;
-    const pulse = 1 + 0.035 * Math.sin(time * 6.5);
-    const R = baseR * pulse;
-
+    const baseR = p.radius * (1 + 0.28 * p.pulse);
     ctx.save();
     ctx.translate(p.x, p.y);
-
-    // Golden bubble.
-    ctx.globalCompositeOperation = 'lighter';
-    const bubble = ctx.createRadialGradient(0, 0, R * 0.3, 0, 0, R * 1.28);
-    bubble.addColorStop(0, `rgba(255,197,61,${(0.05 * blink).toFixed(3)})`);
-    bubble.addColorStop(0.7, `rgba(255,197,61,${(0.11 * blink).toFixed(3)})`);
-    bubble.addColorStop(0.92, `rgba(255,220,120,${(0.34 * blink).toFixed(3)})`);
-    bubble.addColorStop(1, 'rgba(255,197,61,0)');
-    ctx.fillStyle = bubble;
-    ctx.beginPath();
-    ctx.arc(0, 0, R * 1.28, 0, TAU);
-    ctx.fill();
-    ctx.globalCompositeOperation = 'source-over';
-
-    // Rotating hexagon energy shield.
-    ctx.rotate(time * 0.7);
-    ctx.globalAlpha = blink;
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = 'rgba(255,197,61,0.32)';
-    ctx.lineWidth = 8.5;
-    hexPath(ctx, R, 6, 0);
-    ctx.stroke();
-
-    const lg = ctx.createLinearGradient(-R, -R, R, R);
-    lg.addColorStop(0, '#fff8dc');
-    lg.addColorStop(0.5, '#ffc53d');
-    lg.addColorStop(1, '#ff9f1c');
-    ctx.strokeStyle = lg;
-    ctx.lineWidth = 3.1;
-    hexPath(ctx, R, 6, 0);
-    ctx.stroke();
-
-    // Counter-rotating dashed inner ring.
-    ctx.rotate(-time * 1.9);
-    ctx.setLineDash([R * 0.3, R * 0.26]);
-    ctx.strokeStyle = 'rgba(255,236,179,0.75)';
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.arc(0, 0, R * 0.84, 0, TAU);
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Orbiting sparks.
-    ctx.rotate(time * 2.3);
-    ctx.fillStyle = '#fff3c4';
-    for (let i = 0; i < 3; i++) {
-      const a = (i * TAU) / 3;
-      ctx.beginPath();
-      ctx.arc(Math.cos(a) * R, Math.sin(a) * R, 3.4, 0, TAU);
-      ctx.fill();
-    }
+    drawShieldArt(ctx, this.skin, remaining, time, baseR, this.reducedMotion);
     ctx.restore();
   }
 

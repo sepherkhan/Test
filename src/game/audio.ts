@@ -13,6 +13,8 @@ export type SoundName =
   | 'shield-end'
   | 'smash'
   | 'levelup'
+  | 'milestone'
+  | 'fever'
   | 'death'
   | 'record';
 
@@ -128,6 +130,16 @@ export class AudioEngine {
         case 'levelup':
           this.tone({ f: 783.99, f2: 1174.7, type: 'triangle', d: 0.16, v: 0.085 });
           this.tone({ f: 1174.7, type: 'sine', d: 0.22, v: 0.05, delay: 0.09 });
+          break;
+        case 'milestone':
+          // Short, quiet, bright chime.
+          this.tone({ f: 1046.5, type: 'sine', d: 0.15, v: 0.065 });
+          this.tone({ f: 1567.98, type: 'triangle', d: 0.18, v: 0.05, delay: 0.055 });
+          this.tone({ f: 2093, type: 'sine', d: 0.2, v: 0.03, delay: 0.11 });
+          break;
+        case 'fever':
+          this.tone({ f: 660, f2: 1320, type: 'triangle', d: 0.16, v: 0.075 });
+          this.tone({ f: 990, f2: 1980, type: 'sine', d: 0.2, v: 0.04, delay: 0.07 });
           break;
         case 'death':
           this.noise({ d: 0.6, v: 0.26, f: 2400, f2: 110, q: 0.6 });

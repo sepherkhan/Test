@@ -20,6 +20,8 @@ export const PLAYER = {
 
 export const SHIELD = {
   duration: 7.5,
+  /** Longest possible shield when boosted by fever (1.5x). */
+  maxDuration: 11.25,
   radiusScale: 1.9,
   /** Seconds left when the shield starts to blink. */
   expireWarn: 1.6,
@@ -69,7 +71,44 @@ export const TUNING = {
   maxParticles: 460,
 } as const;
 
+/** Shop economy: sparks earned per run. No real money — sparks come only from playing. */
+export const SHOP = {
+  sparksPer100Score: 1,
+  sparksPerSmash: 2,
+  sparksPerRecord: 5,
+} as const;
+
+/** Juice tuning. Every timed effect stays at or under 400 ms, except the milestone text and the fever glow. */
+export const JUICE = {
+  milestoneEvery: 500,
+  milestoneTextSize: 84,
+  milestoneTextLife: 1.05,
+  /** Horizontal gap between hitboxes (world units) that counts as a near miss. */
+  nearMissGapMin: 25,
+  nearMissGapMax: 45,
+  nearMissBonus: 2,
+  nearMissSparks: 7,
+  /** Seconds between two pickups that start a fever. */
+  feverWindow: 6,
+  /** Seconds that pickups stay boosted after a fever starts. */
+  feverDuration: 8,
+  feverMultiplier: 1.5,
+  feverGlowSeconds: 0.8,
+  confettiCount: 24,
+  confettiLifeMin: 0.28,
+  confettiLifeMax: 0.4,
+  smashConfettiCount: 24,
+  smashConfettiLifeMin: 0.26,
+  smashConfettiLifeMax: 0.4,
+  edgeGlowPerLevel: 0.07,
+  edgeGlowMax: 0.45,
+} as const;
+
 export const STORAGE_KEYS = {
   best: 'neondodge.best.v1',
   sound: 'neondodge.sound.v1',
+  coins: 'neonDodge.coins',
+  skins: 'neonDodge.skins',
+  skin: 'neonDodge.skin',
+  theme: 'neonDodge.theme',
 } as const;

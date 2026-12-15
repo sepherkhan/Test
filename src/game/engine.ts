@@ -3,10 +3,11 @@
  * No DOM access and no rendering here — the engine only mutates its own state.
  */
 
-import { PICKUP, PLAYER, SCORING, SHIELD, TUNING, WORLD_HEIGHT } from './config';
+import { JUICE, PICKUP, PLAYER, SCORING, SHIELD, TUNING, WORLD_HEIGHT } from './config';
 import { circleHitsRect, clamp, rand, smoothFactor, TAU } from './math';
 import { ParticleSystem } from './particles';
 import { Spawner, intervalFor, levelFor, speedFor } from './spawner';
+import { getSkin, type SkinDef } from './skins';
 import type { ControlState, Floater, GameEvent, Obstacle, Pickup, PickupKind, PlayerView } from './types';
 
 export interface EngineOptions {
@@ -21,8 +22,9 @@ export interface WorldLayout {
   bottomOffset: number;
 }
 
-const CYAN = ['34,211,238', '56,189,248', '125,211,252'];
 const GOLD = ['255,197,61', '255,214,102', '255,243,196'];
+const CONFETTI_COLORS = ['255,107,129', '255,197,61', '125,211,252', '192,132,252', '255,255,255', '244,114,182'];
+const NEAR_MISS_COLORS = ['255,255,255', '224,242,254', '191,219,254'];
 
 export class GameEngine {
   readonly particles = new ParticleSystem();
@@ -47,9 +49,18 @@ export class GameEngine {
   shieldTime = 0;
   mode: 'running' | 'dying' = 'running';
 
+  /** Run counters used for sparks and the debug snapshot. */
+  smashes = 0;
+  nearMisses = 0;
+  milestones = 0;
+  fevers = 0;
+  nextMilestone: number = JUICE.milestoneEvery;
+  /** Seconds of boosted pickups left (0 = no fever). */
+  feverTime = 0;
+
   /** Screen shake magnitude in world units. */
   shake = 0;
-  /** Flash strength 0..1 and its colour as "r, g, b". */
+  /** Flash strength 0..1 and its colour as "r, g, b". Kept very subtle. */
   flash = 0;
   flashRgb = '255,45,85';
 
@@ -61,6 +72,8 @@ export class GameEngine {
   private shieldTimer = 0;
   private trailTimer = 0;
   private nextPickupId = 1;
+  private lastPickupTime = -1;
+  private skin: SkinDef = getSkin(null);
   private onEvent: (event: GameEvent) => void;
   private reducedMotion = false;
 
@@ -71,6 +84,11 @@ export class GameEngine {
 
   setReducedMotion(value: boolean): void {
     this.reducedMotion = value;
+  }
+
+  /** Change the orb look (colours of trail, death burst and spawn flourish). */
+  setSkin(skin: SkinDef): void {
+    this.skin = skin;
   }
 
   /** Start a fresh run in the given layout. */
@@ -95,6 +113,14 @@ export class GameEngine {
     this.playerVx = 0;
     this.nextPickupId = 1;
 
+    this.smashes = 0;
+    this.nearMisses = 0;
+    this.milestones = 0;
+    this.fevers = 0;
+    this.nextMilestone = JUICE.milestoneEvery;
+    this.feverTime = 0;
+    this.lastPickupTime = -1;
+
     this.spawnTimer = TUNING.firstSpawnDelay;
     this.bonusTimer = TUNING.firstBonusDelay;
     this.shieldTimer = TUNING.firstShieldDelay;
@@ -108,19 +134,20 @@ export class GameEngine {
     p.pulse = 0;
     p.alive = true;
 
-    // Spawn flourish.
-    this.particles.ring(p.x, p.y, p.radius * 0.8, 260, 0.5, 7, '125,211,252');
+    // Spawn flourish in the skin's trail colours.
+    const trail = this.skin.trail;
+    this.particles.ring(p.x, p.y, p.radius * 0.8, 300, 0.36, 7, trail[1]);
     this.particles.emit({
       count: 18,
       x: p.x,
       y: p.y,
       speedMin: 70,
       speedMax: 280,
-      lifeMin: 0.25,
-      lifeMax: 0.55,
+      lifeMin: 0.2,
+      lifeMax: 0.38,
       sizeMin: 2,
       sizeMax: 4.5,
-      colors: CYAN,
+      colors: trail,
       drag: 2.6,
     });
   }
@@ -146,7 +173,7 @@ export class GameEngine {
     this.updateFloaters(dt);
     this.shake *= Math.exp(-9 * dt);
     if (this.shake < 0.05) this.shake = 0;
-    this.flash = Math.max(0, this.flash - dt * 3.2);
+    this.flash = Math.max(0, this.flash - dt * 4.2);
     const p = this.player;
     p.pulse *= Math.exp(-7 * dt);
     if (p.pulse < 0.005) p.pulse = 0;
@@ -165,6 +192,12 @@ export class GameEngine {
     const H = this.world.height;
     this.time += dt;
 
+    // Fever countdown (pickup boost).
+    if (this.feverTime > 0) {
+      this.feverTime -= dt;
+      if (this.feverTime < 0) this.feverTime = 0;
+    }
+
     // Difficulty level.
     const nextLevel = levelFor(this.time);
     if (nextLevel !== this.level) {
@@ -175,6 +208,7 @@ export class GameEngine {
 
     // Continuous survival score.
     this.score += (SCORING.baseRate + SCORING.ratePerLevel * (this.level - 1)) * dt;
+    this.checkMilestones();
 
     // Shield countdown.
     if (this.shieldTime > 0) {
@@ -252,6 +286,103 @@ export class GameEngine {
     this.movePickups(dt);
     this.cull();
     this.collide();
+    if (this.player.alive) this.checkNearMisses();
+  }
+
+  /** Add score and fire a milestone for every 500-point mark that was crossed. */
+  private addScore(points: number): void {
+    this.score += points;
+    this.checkMilestones();
+  }
+
+  private checkMilestones(): void {
+    while (this.score >= this.nextMilestone) {
+      const value = this.nextMilestone;
+      this.nextMilestone += JUICE.milestoneEvery;
+      this.milestones++;
+      this.milestoneFx(value);
+      this.onEvent({ type: 'milestone', value });
+    }
+  }
+
+  /** "500!" burst text near the centre plus two short ring pulses. The game keeps running. */
+  private milestoneFx(value: number): void {
+    const cx = this.world.width / 2;
+    const cy = this.world.height * 0.4;
+    // Milestone text is the one effect allowed to last longer than 400 ms.
+    this.floaters.push({
+      x: cx,
+      y: cy,
+      vy: -12,
+      text: `${value}!`,
+      life: JUICE.milestoneTextLife,
+      maxLife: JUICE.milestoneTextLife,
+      size: JUICE.milestoneTextSize,
+      rgb: '255,243,196',
+    });
+    // Ring pulses, both short. No screen flash.
+    this.particles.ring(cx, cy, 30, 520, 0.38, 8, '255,214,102');
+    this.particles.ring(cx, cy, 10, 360, 0.3, 5, '255,255,255');
+  }
+
+  /** Award a near miss when a hazard slips past with a 25-45 unit gap to the player's hitbox. */
+  private checkNearMisses(): void {
+    const p = this.player;
+    const hitR = p.radius * PLAYER.hitScale;
+    for (const o of this.obstacles) {
+      if (o.nearMissed) continue;
+      // Wait until the hazard's top edge has passed the bottom of the player's hitbox.
+      if (o.y - o.h / 2 < p.y + hitR) continue;
+      o.nearMissed = true;
+      const left = o.x - o.w / 2;
+      const right = o.x + o.w / 2;
+      let gap = 0;
+      if (p.x + hitR < left) gap = left - (p.x + hitR);
+      else if (p.x - hitR > right) gap = p.x - hitR - right;
+      if (gap < JUICE.nearMissGapMin || gap > JUICE.nearMissGapMax) continue;
+
+      this.nearMisses++;
+      this.particles.emit({
+        count: JUICE.nearMissSparks,
+        x: clamp(p.x, left, right),
+        y: p.y + 3,
+        speedMin: 30,
+        speedMax: 150,
+        lifeMin: 0.14,
+        lifeMax: 0.28,
+        sizeMin: 1.6,
+        sizeMax: 3.2,
+        colors: NEAR_MISS_COLORS,
+        shape: 'spark',
+        angle: Math.PI / 2,
+        spread: 2.6,
+        drag: 3.2,
+        gravity: 70,
+        alpha: 0.95,
+      });
+      this.addScore(JUICE.nearMissBonus);
+      this.onEvent({ type: 'near-miss' });
+    }
+  }
+
+  /** Second pickup within the fever window starts a short fever that boosts pickups. */
+  private registerPickup(): void {
+    const t = this.time;
+    if (this.feverTime <= 0 && this.lastPickupTime >= 0 && t - this.lastPickupTime <= JUICE.feverWindow) {
+      this.feverTime = JUICE.feverDuration;
+      this.fevers++;
+      this.addFloater(
+        this.world.width / 2,
+        this.world.height * 0.52,
+        'FEVER x1.5',
+        42,
+        '255,150,214',
+        0.38,
+        -18,
+      );
+      this.onEvent({ type: 'fever' });
+    }
+    this.lastPickupTime = t;
   }
 
   private moveObstacles(dt: number): void {
@@ -301,7 +432,8 @@ export class GameEngine {
       if (!circleHitsRect(p.x, p.y, hitR, o.x - o.w / 2, o.y - o.h / 2, o.w, o.h)) continue;
       if (this.shieldTime > 0) {
         this.obstacles.splice(i, 1);
-        this.score += SCORING.smashPoints;
+        this.smashes++;
+        this.addScore(SCORING.smashPoints);
         this.smashFx(o);
         this.onEvent({ type: 'smash' });
       } else {
@@ -318,17 +450,25 @@ export class GameEngine {
       if (dx * dx + dy * dy > reach * reach) continue;
       this.pickups.splice(i, 1);
       p.pulse = 1;
+      const boosted = this.feverTime > 0;
       if (q.kind === 'shield') {
-        this.shieldTime = SHIELD.duration;
-        this.addFloater(q.x, q.y - 14, 'SHIELD', 34, '255,214,102', 1.0, -46);
+        const duration = boosted
+          ? Math.min(SHIELD.maxDuration, SHIELD.duration * JUICE.feverMultiplier)
+          : SHIELD.duration;
+        this.shieldTime = duration;
+        this.addFloater(q.x, q.y - 14, boosted ? 'SHIELD x1.5' : 'SHIELD', 34, '255,214,102', 1.0, -46);
         this.pickupFx(q.x, q.y, true);
         this.onEvent({ type: 'pickup', kind: 'shield' });
       } else {
-        this.score += SCORING.bonusPoints;
-        this.addFloater(q.x, q.y - 14, `+${SCORING.bonusPoints}`, 40, '255,224,130', 1.05, -54);
+        const points = boosted
+          ? Math.round(SCORING.bonusPoints * JUICE.feverMultiplier)
+          : SCORING.bonusPoints;
+        this.addScore(points);
+        this.addFloater(q.x, q.y - 14, `+${points}`, 40, boosted ? '255,170,220' : '255,224,130', 1.05, -54);
         this.pickupFx(q.x, q.y, false);
         this.onEvent({ type: 'pickup', kind: 'bonus' });
       }
+      this.registerPickup();
     }
   }
 
@@ -368,10 +508,12 @@ export class GameEngine {
     p.alive = false;
     this.mode = 'dying';
     this.shieldTime = 0;
+    this.feverTime = 0;
     this.shake = this.reducedMotion ? 6 : 24;
     this.flash = 0.9;
     this.flashRgb = '255,45,85';
 
+    const trail = this.skin.trail;
     this.particles.emit({
       count: 48,
       x: p.x,
@@ -382,7 +524,7 @@ export class GameEngine {
       lifeMax: 1.05,
       sizeMin: 2.5,
       sizeMax: 8,
-      colors: ['165,243,252', '34,211,238', '59,130,246', '255,255,255'],
+      colors: [...trail, '255,255,255'],
       drag: 2.4,
       gravity: 150,
     });
@@ -396,7 +538,7 @@ export class GameEngine {
       lifeMax: 0.95,
       sizeMin: 5,
       sizeMax: 12,
-      colors: ['103,232,249', '147,197,253', '224,242,254'],
+      colors: [...trail],
       shape: 'shard',
       drag: 1.6,
       gravity: 280,
@@ -416,7 +558,7 @@ export class GameEngine {
       drag: 2.2,
       gravity: 190,
     });
-    this.particles.ring(p.x, p.y, 16, 420, 0.55, 10, '165,243,252');
+    this.particles.ring(p.x, p.y, 16, 420, 0.55, 10, trail[0]);
     this.particles.ring(p.x, p.y, 8, 260, 0.75, 6, '255,45,85');
 
     // Impact sparks at the contact point.
@@ -442,8 +584,6 @@ export class GameEngine {
 
   private smashFx(o: Obstacle): void {
     this.shake = Math.max(this.shake, this.reducedMotion ? 3 : 9);
-    this.flash = Math.max(this.flash, 0.2);
-    this.flashRgb = '255,197,61';
     const count = clamp(Math.round((o.w + o.h) / 20), 12, 28);
     this.particles.emit({
       count,
@@ -451,8 +591,8 @@ export class GameEngine {
       y: o.y,
       speedMin: 70,
       speedMax: 430,
-      lifeMin: 0.3,
-      lifeMax: 0.8,
+      lifeMin: 0.24,
+      lifeMax: 0.38,
       sizeMin: 2,
       sizeMax: 6.5,
       colors: ['255,45,85', '255,107,129', '255,197,61', '255,255,255'],
@@ -466,8 +606,8 @@ export class GameEngine {
       y: o.y,
       speedMin: 130,
       speedMax: 380,
-      lifeMin: 0.3,
-      lifeMax: 0.62,
+      lifeMin: 0.22,
+      lifeMax: 0.38,
       sizeMin: 4,
       sizeMax: 8,
       colors: ['255,107,129', '255,197,61'],
@@ -476,13 +616,35 @@ export class GameEngine {
       gravity: 230,
       rotSpeed: 9,
     });
-    this.particles.ring(o.x, o.y, Math.max(o.w, o.h) * 0.32, 320, 0.42, 7, '255,197,61');
+    // Confetti pop: about 24 coloured pieces, each under 400 ms.
+    this.particles.emit({
+      count: JUICE.smashConfettiCount,
+      x: o.x,
+      y: o.y,
+      speedMin: 90,
+      speedMax: 340,
+      lifeMin: JUICE.smashConfettiLifeMin,
+      lifeMax: JUICE.smashConfettiLifeMax,
+      sizeMin: 4.5,
+      sizeMax: 7.5,
+      colors: CONFETTI_COLORS,
+      shape: 'confetti',
+      angle: -Math.PI / 2,
+      spread: Math.PI,
+      drag: 2,
+      gravity: 210,
+      biasY: -40,
+      rotSpeed: 13,
+      alpha: 0.95,
+    });
+    this.particles.ring(o.x, o.y, Math.max(o.w, o.h) * 0.32, 340, 0.36, 7, '255,197,61');
     this.addFloater(o.x, o.y - 10, `+${SCORING.smashPoints}`, 26, '255,214,102', 0.72, -34);
   }
 
   private pickupFx(x: number, y: number, shield: boolean): void {
     this.shake = Math.max(this.shake, this.reducedMotion ? 1.5 : 4);
-    this.flash = Math.max(this.flash, shield ? 0.22 : 0.14);
+    // A very soft gold tint, well under the 3-per-second flash limit.
+    this.flash = Math.max(this.flash, shield ? 0.12 : 0.08);
     this.flashRgb = '255,197,61';
     this.particles.emit({
       count: shield ? 30 : 22,
@@ -490,8 +652,8 @@ export class GameEngine {
       y,
       speedMin: 80,
       speedMax: shield ? 420 : 350,
-      lifeMin: 0.3,
-      lifeMax: 0.8,
+      lifeMin: 0.22,
+      lifeMax: 0.38,
       sizeMin: 2,
       sizeMax: 5.5,
       colors: GOLD,
@@ -504,16 +666,16 @@ export class GameEngine {
       y,
       speedMin: 100,
       speedMax: 320,
-      lifeMin: 0.3,
-      lifeMax: 0.55,
+      lifeMin: 0.16,
+      lifeMax: 0.3,
       sizeMin: 2,
       sizeMax: 4,
       colors: ['255,243,196', '255,255,255'],
       shape: 'spark',
       drag: 2.8,
     });
-    this.particles.ring(x, y, 14, shield ? 360 : 280, shield ? 0.55 : 0.45, 8, '255,214,102');
-    if (shield) this.particles.ring(x, y, 8, 200, 0.6, 5, '165,243,252');
+    this.particles.ring(x, y, 14, shield ? 420 : 320, shield ? 0.36 : 0.3, 8, '255,214,102');
+    if (shield) this.particles.ring(x, y, 8, 200, 0.36, 5, '165,243,252');
   }
 
   private shieldExpiredFx(): void {
@@ -524,33 +686,36 @@ export class GameEngine {
       y: p.y,
       speedMin: 60,
       speedMax: 240,
-      lifeMin: 0.25,
-      lifeMax: 0.55,
+      lifeMin: 0.18,
+      lifeMax: 0.34,
       sizeMin: 2,
       sizeMax: 4.5,
       colors: GOLD,
       drag: 2.6,
       offset: p.radius * 1.6,
     });
-    this.particles.ring(p.x, p.y, p.radius * SHIELD.radiusScale, 160, 0.35, 5, '255,214,102');
+    this.particles.ring(p.x, p.y, p.radius * SHIELD.radiusScale, 160, 0.3, 5, '255,214,102');
   }
 
   private emitTrail(): void {
     const p = this.player;
     const r = p.radius;
+    const star = this.skin.style === 'star';
+    const sparkle = star && Math.random() < 0.55;
     this.particles.emit({
       count: 1,
       x: p.x + rand(-r * 0.45, r * 0.45),
       y: p.y + rand(-r * 0.2, r * 0.55),
       speedMin: 6,
       speedMax: 34,
-      lifeMin: 0.28,
-      lifeMax: 0.5,
-      sizeMin: 2.2,
-      sizeMax: 4.8,
-      colors: CYAN,
+      lifeMin: 0.26,
+      lifeMax: 0.38,
+      sizeMin: sparkle ? 2.8 : 2.2,
+      sizeMax: sparkle ? 4.6 : 4.8,
+      colors: sparkle ? ['255,255,255', '255,243,196'] : this.skin.trail,
+      shape: sparkle ? 'sparkle' : 'dot',
       drag: 2.2,
-      alpha: 0.7,
+      alpha: sparkle ? 0.9 : 0.7,
       biasY: 62,
       biasX: -this.playerVx * 0.07,
     });

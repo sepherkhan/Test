@@ -65,7 +65,7 @@ export class ParticleSystem {
         gravity: opts.gravity ?? 0,
         alpha: opts.alpha ?? 1,
         rot: rand(0, TAU),
-        vr: shape === 'shard' ? rand(-1, 1) * (opts.rotSpeed ?? 6) : 0,
+        vr: shape === 'shard' || shape === 'confetti' ? rand(-1, 1) * (opts.rotSpeed ?? 6) : shape === 'sparkle' ? rand(-1, 1) * 2 : 0,
         width: 0,
         rgb,
         fill: `rgb(${rgb})`,
@@ -158,6 +158,32 @@ export class ParticleSystem {
           ctx.beginPath();
           ctx.arc(p.x, p.y, Math.max(0.5, p.size), 0, TAU);
           ctx.stroke();
+          break;
+        }
+        case 'confetti': {
+          ctx.fillStyle = p.fill;
+          const s = p.size * (0.55 + 0.45 * k);
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillRect(-s * 0.5, -s * 0.32, s, s * 0.64);
+          ctx.restore();
+          break;
+        }
+        case 'sparkle': {
+          ctx.fillStyle = p.fill;
+          const s = Math.max(0.6, p.size * (0.4 + 0.6 * k));
+          ctx.beginPath();
+          for (let i = 0; i < 8; i++) {
+            const rr = i % 2 === 0 ? s : s * 0.32;
+            const a = p.rot + (i * Math.PI) / 4;
+            const px = p.x + Math.cos(a) * rr;
+            const py = p.y + Math.sin(a) * rr;
+            if (i === 0) ctx.moveTo(px, py);
+            else ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.fill();
           break;
         }
       }

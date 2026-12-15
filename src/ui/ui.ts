@@ -1,4 +1,4 @@
-/** DOM user interface: screens, HUD, animated numbers, countdown and confetti. */
+/** DOM user interface: screens, HUD, animated numbers, countdown, glows and confetti. */
 
 import { SHIELD } from '../game/config';
 import { clamp } from '../game/math';
@@ -11,6 +11,7 @@ export interface UIHandlers {
   onRestart: () => void;
   onMenu: () => void;
   onSoundToggle: () => void;
+  onShop: () => void;
 }
 
 const CONFETTI_COLORS = ['#22d3ee', '#3b82f6', '#8b5cf6', '#f472b6', '#ffc53d', '#fff3c4', '#ff2d55'];
@@ -40,20 +41,29 @@ export class UI {
   private readonly screenMenu: HTMLElement;
   private readonly screenPause: HTMLElement;
   private readonly screenOver: HTMLElement;
+  private readonly screenShop: HTMLElement;
   private readonly overCard: HTMLElement;
   private readonly confettiBox: HTMLElement;
   private readonly countdown: HTMLElement;
+  private readonly edgeGlow: HTMLElement;
+  private readonly feverGlow: HTMLElement;
 
   private readonly hudScore: HTMLElement;
   private readonly hudTime: HTMLElement;
   private readonly shieldPill: HTMLElement;
   private readonly shieldTime: HTMLElement;
   private readonly shieldBar: HTMLElement;
+  private readonly feverPill: HTMLElement;
+  private readonly feverTime: HTMLElement;
+  private readonly feverBar: HTMLElement;
 
   private readonly menuBest: HTMLElement;
+  private readonly menuCoins: HTMLElement;
+  private readonly shopCoins: HTMLElement;
   private readonly finalScore: HTMLElement;
   private readonly finalBest: HTMLElement;
   private readonly finalTime: HTMLElement;
+  private readonly finalSparks: HTMLElement;
   private readonly btnSound: HTMLButtonElement;
 
   private hudScoreText = '';
@@ -61,6 +71,10 @@ export class UI {
   private shieldText = '';
   private shieldOn = false;
   private pillExpiring = false;
+  private feverText = '';
+  private feverOn = false;
+  private coinsText = '';
+  private edgeValue = -1;
   private countdownText: string | null = null;
   private counterRaf = 0;
   private confettiTimer = 0;
@@ -74,20 +88,29 @@ export class UI {
     this.screenMenu = byId('screen-menu');
     this.screenPause = byId('screen-pause');
     this.screenOver = byId('screen-over');
+    this.screenShop = byId('screen-shop');
     this.overCard = byId('over-card');
     this.confettiBox = byId('confetti');
     this.countdown = byId('countdown');
+    this.edgeGlow = byId('edge-glow');
+    this.feverGlow = byId('fever-glow');
 
     this.hudScore = byId('hud-score');
     this.hudTime = byId('hud-time');
     this.shieldPill = byId('shield-pill');
     this.shieldTime = byId('shield-time');
     this.shieldBar = byId('shield-bar');
+    this.feverPill = byId('fever-pill');
+    this.feverTime = byId('fever-time');
+    this.feverBar = byId('fever-bar');
 
     this.menuBest = byId('menu-best');
+    this.menuCoins = byId('menu-coins');
+    this.shopCoins = byId('shop-coins');
     this.finalScore = byId('final-score');
     this.finalBest = byId('final-best');
     this.finalTime = byId('final-time');
+    this.finalSparks = byId('final-sparks');
     this.btnSound = byId<HTMLButtonElement>('btn-sound');
 
     this.bind();
@@ -110,6 +133,7 @@ export class UI {
     };
 
     wire('btn-start', () => this.handlers.onStart());
+    wire('btn-shop', () => this.handlers.onShop());
     wire('btn-pause', () => this.handlers.onPause());
     wire('btn-resume', () => this.handlers.onResume());
     wire('btn-restart-pause', () => this.handlers.onRestart());
@@ -131,11 +155,26 @@ export class UI {
     this.screenMenu.classList.toggle('show', state === 'menu');
     this.screenPause.classList.toggle('show', state === 'paused');
     this.screenOver.classList.toggle('show', state === 'gameover');
-    if (state !== 'playing') this.setCountdown(null);
+    this.screenShop.classList.toggle('show', state === 'shop');
+    if (state !== 'playing') {
+      this.setCountdown(null);
+      this.setEdgeGlow(0);
+      this.updateFever(0, 1);
+    }
   }
 
   setBest(best: number): void {
     this.menuBest.textContent = formatScore(best);
+  }
+
+  /** Update the spark balance on the start screen and in the shop. */
+  setCoins(coins: number): void {
+    const safe = Number.isFinite(coins) ? Math.max(0, Math.floor(coins)) : 0;
+    const text = formatScore(safe);
+    if (text === this.coinsText) return;
+    this.coinsText = text;
+    this.menuCoins.textContent = text;
+    this.shopCoins.textContent = text;
   }
 
   setSound(on: boolean): void {
@@ -164,7 +203,7 @@ export class UI {
       this.shieldPill.classList.toggle('is-on', active);
     }
     if (active) {
-      const label = `${Math.min(shieldTime, SHIELD.duration).toFixed(1)}s`;
+      const label = `${Math.min(shieldTime, SHIELD.maxDuration).toFixed(1)}s`;
       if (label !== this.shieldText) {
         this.shieldText = label;
         this.shieldTime.textContent = label;
@@ -181,11 +220,44 @@ export class UI {
     }
   }
 
-  /** Little scale "bump" on the HUD score (used when a bonus is collected). */
+  /** Fever status pill: visible while the pickup boost is running. */
+  updateFever(feverTime: number, duration: number): void {
+    const active = feverTime > 0;
+    if (active !== this.feverOn) {
+      this.feverOn = active;
+      this.feverPill.classList.toggle('is-on', active);
+    }
+    if (!active) return;
+    const label = `${Math.min(feverTime, duration).toFixed(1)}s`;
+    if (label !== this.feverText) {
+      this.feverText = label;
+      this.feverTime.textContent = label;
+    }
+    this.feverBar.style.transform = `scaleX(${clamp(feverTime / Math.max(0.001, duration), 0, 1).toFixed(3)})`;
+  }
+
+  /** Short pink border glow when a fever starts (0.8 s, single gentle fade). */
+  feverBurst(): void {
+    const el = this.feverGlow;
+    el.classList.remove('is-on');
+    // Force a reflow so the animation restarts if fevers ever chain closely.
+    void el.offsetWidth;
+    el.classList.add('is-on');
+  }
+
+  /** Soft edge glow that grows slightly with the difficulty level. 0 hides it. */
+  setEdgeGlow(value: number): void {
+    const v = clamp(Number.isFinite(value) ? value : 0, 0, 1);
+    if (Math.abs(v - this.edgeValue) < 0.004) return;
+    this.edgeValue = v;
+    this.edgeGlow.style.opacity = v.toFixed(3);
+  }
+
+  /** Little scale \"bump\" on the HUD score (bonus, smash, near miss, milestone). */
   bumpScore(): void {
     const el = this.hudScore;
     el.classList.remove('is-bump');
-    // Force a reflow so the animation restarts even on rapid pickups.
+    // Force a reflow so the animation restarts even on rapid events.
     void el.offsetWidth;
     el.classList.add('is-bump');
   }
@@ -214,6 +286,7 @@ export class UI {
     this.overCard.classList.toggle('is-record', result.isRecord);
     this.finalBest.textContent = formatScore(result.best);
     this.finalTime.textContent = formatTime(result.time);
+    this.finalSparks.textContent = `+${formatScore(result.sparks)}`;
 
     if (this.reducedMotion) {
       this.finalScore.textContent = formatScore(result.score);
@@ -236,31 +309,33 @@ export class UI {
     this.clearConfetti();
     this.overCard.classList.remove('is-record');
     this.finalScore.textContent = '0';
+    this.finalSparks.textContent = '+0';
   }
 
-  /** Gold confetti shower for a new record. */
+  /** Confetti burst of about 24 coloured pieces for a new record (each piece under 400 ms). */
   confetti(): void {
     this.clearConfetti();
     if (this.reducedMotion) return;
     const frag = document.createDocumentFragment();
-    const count = 34;
+    const count = 24;
     for (let i = 0; i < count; i++) {
       const piece = document.createElement('i');
       const color = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
       const w = 5 + Math.random() * 6;
-      piece.style.setProperty('--x', `${(Math.random() * 100).toFixed(1)}%`);
+      const angle = (i / count) * Math.PI * 2 + Math.random() * 0.6;
+      const dist = 110 + Math.random() * 150;
       piece.style.setProperty('--w', `${w.toFixed(1)}px`);
-      piece.style.setProperty('--h', `${(w * (1.2 + Math.random() * 1.4)).toFixed(1)}px`);
+      piece.style.setProperty('--h', `${(w * (0.6 + Math.random() * 0.9)).toFixed(1)}px`);
       piece.style.setProperty('--c', color);
-      piece.style.setProperty('--dx', `${(Math.random() * 2 - 1) * 16}vw`);
-      piece.style.setProperty('--r', `${Math.round((Math.random() * 2 - 1) * 900)}deg`);
-      piece.style.setProperty('--d', `${(Math.random() * 0.7).toFixed(2)}s`);
-      piece.style.setProperty('--t', `${(1.9 + Math.random() * 1.5).toFixed(2)}s`);
-      if (Math.random() < 0.3) piece.style.borderRadius = '50%';
+      piece.style.setProperty('--dx', `${(Math.cos(angle) * dist).toFixed(1)}px`);
+      piece.style.setProperty('--dy', `${(Math.sin(angle) * dist * 0.85).toFixed(1)}px`);
+      piece.style.setProperty('--rot', `${Math.round((Math.random() * 2 - 1) * 520)}deg`);
+      piece.style.setProperty('--t', `${(0.28 + Math.random() * 0.1).toFixed(2)}s`);
+      if (i % 3 === 0) piece.style.borderRadius = '50%';
       frag.appendChild(piece);
     }
     this.confettiBox.appendChild(frag);
-    this.confettiTimer = window.setTimeout(() => this.clearConfetti(), 4600);
+    this.confettiTimer = window.setTimeout(() => this.clearConfetti(), 620);
   }
 
   private clearConfetti(): void {

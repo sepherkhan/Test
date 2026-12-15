@@ -14,14 +14,18 @@
     <meta name="apple-mobile-web-app-title" content="Neon Dodge" />
     <meta
       name="description"
-      content="NEON DODGE - a neon arcade survival game. Dodge the red blocks, grab the gold, survive the grid."
+      content="NEON DODGE - a neon arcade survival game. Dodge the red blocks, grab the gold, unlock orb skins, survive the grid."
     />
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <title>NEON DODGE</title>
   </head>
   <body>
-    <div id="app" data-state="menu">
+    <div id="app" data-state="menu" data-theme="midnight">
       <canvas id="game" aria-label="Neon Dodge playfield"></canvas>
+
+      <!-- Soft overlays: level edge glow and fever border glow -->
+      <div id="edge-glow" class="edge-glow" aria-hidden="true"></div>
+      <div id="fever-glow" class="fever-glow" aria-hidden="true"></div>
 
       <!-- Gameplay HUD -->
       <div id="hud" class="hud">
@@ -38,11 +42,19 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4" /><rect x="13.5" y="5" width="4" height="14" rx="1.4" /></svg>
           </button>
         </div>
-        <div id="shield-pill" class="shield-pill" aria-live="off">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 19.5 5.6v5.9c0 4.6-3 7.9-7.5 9.7-4.5-1.8-7.5-5.1-7.5-9.7V5.6L12 2.8Z" /></svg>
-          <span class="shield-pill__label">SHIELD</span>
-          <span id="shield-time" class="shield-pill__time">7.5s</span>
-          <span class="shield-pill__bar"><i id="shield-bar"></i></span>
+        <div class="hud__pills">
+          <div id="shield-pill" class="shield-pill" aria-live="off">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.8 19.5 5.6v5.9c0 4.6-3 7.9-7.5 9.7-4.5-1.8-7.5-5.1-7.5-9.7V5.6L12 2.8Z" /></svg>
+            <span class="shield-pill__label">SHIELD</span>
+            <span id="shield-time" class="shield-pill__time">7.5s</span>
+            <span class="shield-pill__bar"><i id="shield-bar"></i></span>
+          </div>
+          <div id="fever-pill" class="fever-pill" aria-live="off">
+            <span class="fever-pill__label">FEVER</span>
+            <span class="fever-pill__x">1.5×</span>
+            <span id="fever-time" class="fever-pill__time">8.0s</span>
+            <span class="fever-pill__bar"><i id="fever-bar"></i></span>
+          </div>
         </div>
       </div>
 
@@ -80,16 +92,29 @@
           </h1>
           <p class="tagline" style="--i: 2">Outrun the grid. Chase the gold.</p>
 
-          <div class="best-chip" style="--i: 3">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9L12 2.6Z" /></svg>
-            <span class="best-chip__label">BEST</span>
-            <b id="menu-best" class="best-chip__value">0</b>
+          <div class="menu-chips" style="--i: 3">
+            <div class="best-chip">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9L12 2.6Z" /></svg>
+              <span class="best-chip__label">BEST</span>
+              <b id="menu-best" class="best-chip__value">0</b>
+            </div>
+            <div class="coin-chip" aria-label="Sparks">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4c.8 5.2 2.9 7.3 8.1 8.1-5.2.8-7.3 2.9-8.1 8.1-.8-5.2-2.9-7.3-8.1-8.1 5.2-.8 7.3-2.9 8.1-8.1Z" /></svg>
+              <span class="coin-chip__label">SPARKS</span>
+              <b id="menu-coins" class="coin-chip__value">0</b>
+            </div>
           </div>
 
-          <button id="btn-start" class="btn btn--primary btn--xl" type="button" style="--i: 4">
-            <span>START GAME</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19.2 12 7 4.8Z" /></svg>
-          </button>
+          <div class="menu-actions" style="--i: 4">
+            <button id="btn-start" class="btn btn--primary btn--xl" type="button">
+              <span>START GAME</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.8v14.4L19.2 12 7 4.8Z" /></svg>
+            </button>
+            <button id="btn-shop" class="btn btn--ghost btn--lg menu-shop" type="button">
+              <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.4h14l-1.1 10a1.8 1.8 0 0 1-1.8 1.6H7.9A1.8 1.8 0 0 1 6.1 18.4L5 8.4Z" /><path d="M8.6 8.4V7.2a3.4 3.4 0 0 1 6.8 0v1.2" /></svg>
+              <span>SHOP</span>
+            </button>
+          </div>
 
           <ul class="howto" style="--i: 5">
             <li>
@@ -114,6 +139,56 @@
               <small>Shields block hits. Stars add points.</small>
             </li>
           </ul>
+        </div>
+      </section>
+
+      <!-- Skins shop -->
+      <section id="screen-shop" class="screen screen--overlay screen--shop" aria-label="Skins shop">
+        <div class="card card--shop">
+          <div class="shop-head">
+            <div class="shop-head__titles">
+              <p class="eyebrow">CUSTOMIZE</p>
+              <h2 class="shop-title">SHOP</h2>
+            </div>
+            <div class="shop-head__right">
+              <div class="shop-coins" aria-label="Sparks">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4c.8 5.2 2.9 7.3 8.1 8.1-5.2.8-7.3 2.9-8.1 8.1-.8-5.2-2.9-7.3-8.1-8.1 5.2-.8 7.3-2.9 8.1-8.1Z" /></svg>
+                <span class="shop-coins__label">SPARKS</span>
+                <b id="shop-coins" class="shop-coins__value">0</b>
+              </div>
+              <button id="btn-shop-close" class="icon-btn shop-close" type="button" aria-label="Close shop">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="shop-body">
+            <div class="shop-grid-wrap">
+              <div id="shop-grid" class="shop-grid" role="listbox" aria-label="Orb skins"></div>
+            </div>
+            <div class="shop-side">
+              <div class="shop-preview"><canvas id="shop-preview" aria-hidden="true"></canvas></div>
+              <div class="shop-info">
+                <b id="shop-skin-name" class="shop-preview__name">Classic Cyan</b>
+                <small id="shop-skin-blurb" class="shop-preview__blurb">The original cyan classic.</small>
+                <small id="shop-skin-need" class="shop-preview__need"></small>
+              </div>
+              <button id="btn-shop-action" class="btn btn--primary shop-action" type="button">EQUIPPED</button>
+            </div>
+          </div>
+
+          <div class="shop-themes">
+            <span class="shop-themes__label">THEME</span>
+            <div id="theme-grid" class="theme-grid" role="radiogroup" aria-label="Background themes"></div>
+          </div>
+
+          <div class="card__actions shop-actions">
+            <button id="btn-shop-back" class="btn btn--text btn--back" type="button">
+              <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>
+              <span>BACK TO MENU</span>
+            </button>
+            <span class="shop-hint">Earn sparks: +1 per 100 score · +2 per smash · +5 per new best</span>
+          </div>
         </div>
       </section>
 
@@ -154,6 +229,11 @@
               <span>TIME SURVIVED</span>
               <b id="final-time" class="stat__time">0:00</b>
             </div>
+          </div>
+          <div class="sparks-earned">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.4c.8 5.2 2.9 7.3 8.1 8.1-5.2.8-7.3 2.9-8.1 8.1-.8-5.2-2.9-7.3-8.1-8.1 5.2-.8 7.3-2.9 8.1-8.1Z" /></svg>
+            <span>SPARKS EARNED</span>
+            <b id="final-sparks">+0</b>
           </div>
           <div class="card__actions">
             <button id="btn-restart" class="btn btn--primary btn--xl" type="button">
