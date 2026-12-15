@@ -100,6 +100,23 @@ export interface WorldLayout {
 /** Hard cap on floating labels, so a busy run cannot grow the list without limit. */
 const MAX_FLOATERS = 24;
 
+/** Fallback Infinite seed counter when Web Crypto is unavailable (no clock, no Math.random). */
+let infiniteSeedFallback = 1;
+
+/** Pick a new local Infinite run seed without Math.random or a clock. */
+function pickInfiniteSeed(): number {
+  try {
+    const buf = new Uint32Array(1);
+    globalThis.crypto.getRandomValues(buf);
+    return buf[0] >>> 0;
+  } catch {
+    const seed = infiniteSeedFallback >>> 0;
+    infiniteSeedFallback = (infiniteSeedFallback + 1) >>> 0;
+    if (infiniteSeedFallback === 0) infiniteSeedFallback = 1;
+    return seed;
+  }
+}
+
 const GOLD = ['255,197,61', '255,214,102', '255,243,196'];
 const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double', 'freeze'];
 const POWER_COLORS: Record<PowerKind, string> = {
@@ -594,7 +611,7 @@ export class GameEngine {
     if (campaignLevel) {
       this.infiniteSchedule = null;
     } else {
-      const picked = this.forcedInfiniteSeed !== null ? this.forcedInfiniteSeed : Math.floor(Math.random() * 0x100000000);
+      const picked = this.forcedInfiniteSeed !== null ? this.forcedInfiniteSeed : pickInfiniteSeed();
       this.infiniteSeed = Number.isFinite(picked) ? Math.floor(picked) >>> 0 : 0;
       this.infiniteSchedule = buildInfiniteSchedule(this.infiniteSeed);
     }

@@ -614,6 +614,45 @@ touch the save, best score, sparks, daily bonus, leaderboard, campaign or achiev
   Resume / Give up. A second touch or palm never steers, and a second touch on Pause is ignored.
   Backgrounding the tab also pauses a live duel.
 
+## Duel and Quick Match power-ups, mechanics and display
+
+**QUICK MATCH** and **DUEL A FRIEND** share one seeded runtime (`src/game/quickRun.ts`).
+
+- **Power-ups:** all seven kinds (Slow-Mo, Ghost, Magnet, Double Points, Freeze, Aegis, Bomb).
+  Tokens spawn from the match seed at 4 s, then every 10 s (30 tokens over the 300 s cap) at
+  seeded x positions in `[68, 932]`; they fall at 180 units/s and collect at reach 74. Each
+  player has its own collection mask and effect timers, so one player collecting a token never
+  removes it from the rival's field. Slow, Freeze, Ghost, Aegis and Bomb change only the
+  collecting player's field. Slow, Ghost and Freeze never overlap (2 s lock after one ends).
+  Magnet pulls the next token in its 6 s window; Double Points doubles survival score; Aegis
+  gives a 7.5 s shield plus one extra charge; Bomb clears local hazards and pays no points.
+  The score stays under the existing Worker cap; no Worker or leaderboard change.
+- **Mechanics:** a seeded 19-code timeline starts its first warning at 8.5 s. Every code
+  appears once in teaching order (`SG PR WG MG BN FS CO ST LS SP CG DG HM DR DS CC FN MF SZ`),
+  then rotates in seeded full-pool bags; DEEP REDLINE (240 s and later) keeps mixing with a
+  0.9 s gap to the 300 s cap. Warnings are at least 0.6 s (0.7-1.5 s per code), active waves
+  cost 1-5 hazards, gaps are at least 230 (220 for double gaps; the CG decoy gap closes by
+  design while its 280 fixed gap stays open), and hazards are capped at 7. Stage waves, Slow,
+  Freeze and Bomb are local to each field.
+- **Simulation:** `stepDuel` is a pure 60 Hz fixed-step sim; both clients build the same
+  power-up schedule and mechanic timeline from the 16-bit match seed. No `Math.random` or
+  clock is used in the sim, schedules or seed choice: duel and Infinite seeds use Web Crypto
+  (`getRandomValues`) with a deterministic counter fallback, and the Quick Match seed comes
+  from the server handshake. Catch-up uses `resyncQuickRun`, so no token, warning or stage wave
+  is skipped; the round cap is exactly 18000 steps / 300.00 s (`centis = 30000`).
+- **On-screen display:** the Duel and Quick Match HUD shows effect pills with icon, name,
+  countdown and shrinking bar, an `x2` chip while Double Points is on, a shield chip with
+  timer and `+N` charge, and a mechanic tag (warning or active) with banner text and progress
+  bar. Quick Match shows the `x2` and shield chips in its HUD top row. A token the rival took
+  still shows as a dim ghost on your field. The solo HUD power pills now carry the same icons
+  and timers.
+- **Infinite display:** at DEEP REDLINE the solo HUD shows a small strip with the current phase
+  name (`FULL MIX`, `PRESSURE`, `TIGHTEN`, `CROSS CURRENT`, `OVERCLOCK`, `TWIN STREAMS` or
+  `GAUNTLET SURGE`) and the active mechanic name; the power-pill row moves down to make room.
+  All 19 codes rotate in seeded 30 s phases, and every 5 or 6 phases after 540 s a scripted
+  3-wave `GAUNTLET SURGE` runs.
+- **Reduce Motion:** warning and surge CSS animations stop; pills and tags fade in place.
+
 ## Reduce Motion and accessibility
 
 - Follows the system `prefers-reduced-motion` setting by default, with an explicit ON/OFF override
