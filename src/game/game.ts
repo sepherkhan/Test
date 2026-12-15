@@ -349,6 +349,7 @@ export class Game {
       onReduceMotion: (on) => this.changeReduceMotion(on),
       onHaptics: (on) => this.changeHaptics(on),
       onReset: (full) => this.resetProgress(full),
+      onDataChanged: () => this.refreshAfterDevAction(),
     });
     this.achievementsUI = new AchievementsUI(() => this.closeAchievements());
     this.username = normalizeUsername(readString(STORAGE_KEYS.username, '')) ?? '';
@@ -614,6 +615,15 @@ export class Game {
     this.settingsUI.showResetDone(full);
     this.settingsUI.setView(this.settingsView());
     this.audio.play('click');
+  }
+
+  /** DEV panel: a cheat or backup import wrote storage directly, so merge it into live state. */
+  private refreshAfterDevAction(): void {
+    if (this.save.syncFromStorage()) this.applySave(this.save.current, false, false);
+    this.onCampaignStorageChange();
+    // Level-only rewards from a restored campaign can grant skins into the save.
+    this.applySave(this.save.current, false, false);
+    this.settingsUI.setView(this.settingsView());
   }
 
   /** Storage event from another tab: merge in memory, then refresh the interface. */
