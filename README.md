@@ -1,7 +1,7 @@
 # NEON DODGE
 
 A fast, polished neon arcade survival game for iPad, iPhone, mobile and desktop. Dodge the red
-neon blocks, grab the gold power-ups, earn Sparks, unlock orb skins and survive as long as you can.
+neon blocks, grab the gold power-ups, earn Sparks, unlock character skins and survive as long as you can.
 Built with Vite + TypeScript on one HTML canvas. A small Cloudflare Worker + D1 backend runs the
 shared leaderboard and live 1v1 **QUICK MATCH**. There are no accounts, no ads, no third-party
 trackers and no real-money purchases.
@@ -11,8 +11,9 @@ trackers and no real-money purchases.
 - **INFINITE** — the endless arcade run. The hazard curve rises through WARM UP, HEAT, SURGE,
   OVERDRIVE, MELTDOWN and REDLINE, then **DEEP REDLINE** from 240 s with new mechanics and a score
   multiplier up to x5.0.
-- **CAMPAIGN** — **60 levels** with new hazards, six scripted gauntlets with bosses at L40/L50/L60
-  and level-locked cosmetics. Level 1 is open; clearing level N opens level N+1. Each level has
+- **CAMPAIGN** — **60 levels** with new hazards, six scripted gauntlets with bosses at L40/L50/L60,
+  and a tuned L31-60 difficulty curve (capped speed, fair reaction time, lasers that stop at the
+  middle of the field). Level 1 is open; clearing level N opens level N+1. Each level has
   3 stars (clear, Silver, Gold) and a saved best score.
 - **QUICK MATCH** — live 1v1 against a random player. Same seed, same start, 5-minute race with
   progress updates and a rematch flow. Needs the Worker backend.
@@ -21,19 +22,26 @@ trackers and no real-money purchases.
 
 ## Game features
 
-- **Skins and loot boxes**: orb skins in the shop plus a 306-skin box collection. Loot boxes open
-  with **Sparks**, a free soft currency earned only by playing (1 per 18 score, 3 per smash,
-  10 per new best, 5 daily, max 150 per run). Duplicates refund Sparks and the odds are shown in
-  the game. There is no paid currency.
-- **Sparks and themes**: buy orb skins, pick a background theme, collect box skins and view tiers
-  in COLLECTION.
+- **Skins and crates**: five themed crates of 10 character skins each (SPACESHIP, ANIMAL, ALIEN,
+  CAR, CHRISTMAS) — 50 skins in total. Opening costs **50 SPARKS** for one or **500 SPARKS** for
+  ten, with fixed odds 49.9% / 30% / 15% / 5% / 0.1% shown in the ODDS panel. **Sparks** are a free
+  soft currency earned only by playing (1 per 18 score, 3 per smash, 10 per new best, 5 daily,
+  max 150 per run). Duplicates refund Sparks. There is no paid currency. Retired legacy skin ids
+  in old saves are dropped quietly on load while progress and settings are kept.
+- **Collection and themes**: preview and equip the 50 crate characters, filter by crate or OWNED
+  ONLY, and pick a background theme.
 - **16 achievements**, daily bonus, power-ups (shield, slow-mo, ghost, magnet, double points,
-  freeze, bomb) and combo/fever scoring.
-- **Settings**: sound and volume, ball speed, controls (drag, pads, keys), left-handed pads,
-  screen shake, reduce motion, haptics, local blocked players, privacy/terms links and
-  reset progress (KEEP or FULL).
+  aegis, bomb), combo/fever scoring, and a soft music loop with a sound cue set.
+- **First-run onboarding**: a short tap-to-start cover and three tutorial beats on level 1, skipped
+  with one tap and remembered once complete.
+- **Settings**: sound, music and volume, ball speed (50-150%), controls (drag, pads, keys),
+  left-handed pads, screen shake, reduce motion, haptics, local blocked players, privacy/terms
+  links and reset progress (KEEP or FULL).
 - **Leaderboard**: shared top 20 with ALL TIME / TODAY tabs, own rank line and nickname. Falls
   back to a local top 50 when offline.
+- **Offline PWA**: the production build generates `sw.js` that precaches the whole versioned
+  build (hashed assets, pages, icons and splash images) and deletes the previous cache on
+  activate, so a new deploy never serves stale files. `/api/*` is never cached.
 - **Backup code**: export the save as a text code and import it on another device. Also in the
   hidden DEV panel.
 - **Hidden DEV panel**: tap the version line in Settings 7 times. It holds the cheat codes
