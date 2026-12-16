@@ -43,9 +43,11 @@ test('service worker precaches exactly the build files and changes version with 
     const precacheMatch = sw.match(/const PRECACHE = (\[[\s\S]*?\]);/);
     assert.ok(precacheMatch, 'sw.js has a PRECACHE array');
     const precache = JSON.parse(precacheMatch[1]);
-    const expected = files.filter((file) => file !== SW_FILENAME);
+    const expected = files.filter((file) => file !== SW_FILENAME && !file.startsWith('splash/'));
 
-    assert.deepEqual(precache, expected, 'cache list matches every built file except sw.js');
+    assert.deepEqual(precache, expected, 'cache list matches every built file except sw.js and launch images');
+    assert.ok(files.some((file) => file.startsWith('splash/')), 'iOS launch images are built');
+    assert.ok(precache.every((file) => !file.startsWith('splash/')), 'iOS launch images stay out of the web precache');
     for (const file of precache) {
       const info = await stat(path.join(outDir, file));
       assert.ok(info.isFile());

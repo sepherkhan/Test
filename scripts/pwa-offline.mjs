@@ -2,8 +2,10 @@
  * Build-time service worker generator for NEON DODGE.
  *
  * The built site is a single versioned cache:
- * - `PRECACHE` is every file in `dist/` (everything except `sw.js`), plus the
- *   required legal pages privacy.html and terms.html.
+ * - `PRECACHE` is every file in `dist/` except `sw.js` and the iOS launch
+ *   images under `splash/`, plus the required legal pages privacy.html and
+ *   terms.html. iOS fetches launch images itself, so the web game does not
+ *   precache them.
  * - `VERSION` is a SHA-256 hash of that file list and file contents, so any
  *   changed HTML, JS, CSS, icon or manifest produces a new cache name.
  * - `sw.js` itself is generated after the files are written, so tests can check
@@ -22,6 +24,8 @@ export const SW_TEMPLATE_PATH = path.resolve(
 );
 /** Legal pages must always be in the precache list. */
 export const REQUIRED_PRECACHE_FILES = ['privacy.html', 'terms.html'];
+/** iOS-only launch images stay in dist but never enter the web precache. */
+export const EXCLUDED_PRECACHE_PREFIXES = ['splash/'];
 /** Bumped to v2: the new worker also serves cached legal pages and waits for update taps. */
 export const SW_CACHE_SEED = 'neon-dodge-precache-v2\n';
 
@@ -30,7 +34,7 @@ export function withRequiredPrecache(files) {
   return Array.from(new Set([...files, ...REQUIRED_PRECACHE_FILES])).sort();
 }
 
-/** Every file under outDir except sw.js, sorted as POSIX relative paths. */
+/** Every file under outDir except sw.js and launch images, sorted as POSIX relative paths. */
 export function listPrecacheFiles(outDir) {
   const files = [];
   const walk = (dir, prefix) => {
@@ -40,7 +44,7 @@ export function listPrecacheFiles(outDir) {
       const rel = prefix ? `${prefix}/${entry}` : entry;
       const info = statSync(full);
       if (info.isDirectory()) walk(full, rel);
-      else if (rel !== SW_FILENAME) files.push(rel);
+      else if (rel !== SW_FILENAME && !EXCLUDED_PRECACHE_PREFIXES.some((skip) => rel.startsWith(skip))) files.push(rel);
     }
   };
   if (!existsSync(outDir)) return files;
