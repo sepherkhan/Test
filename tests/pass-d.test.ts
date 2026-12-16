@@ -204,14 +204,10 @@ describe('Pass D: laser stops at the middle', () => {
 describe('Pass D: ball speed slider and save clamp', () => {
   beforeEach(() => window.localStorage.clear());
 
-  it('uses 50% to 150% with default 100% in HTML, save and input clamp', () => {
+  it('keeps the 50% to 150% save clamp and the default 100%', () => {
     expect(BALL_SPEED_MIN).toBe(50);
     expect(BALL_SPEED_MAX).toBe(150);
     expect(BALL_SPEED_DEFAULT).toBe(100);
-
-    const html = read('index.html');
-    expect(html).toMatch(/id="set-ball-speed"[^>]*min="50"[^>]*max="150"/);
-    expect(html).toContain('id="set-ball-speed-value"');
 
     expect(sanitizeSave({ ballSpeed: 1 }).ballSpeed).toBe(50);
     expect(sanitizeSave({ ballSpeed: 999 }).ballSpeed).toBe(150);

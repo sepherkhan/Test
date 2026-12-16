@@ -4,6 +4,7 @@ import './pwa.css';
 import './polish.css';
 import './firstRun.css';
 import './share.css';
+import './settings.css';
 import { Game } from './game/game';
 import { DEBUG_URL_HOOKS_ENABLED } from './config/flags';
 import { registerServiceWorker } from './pwa/registerServiceWorker';

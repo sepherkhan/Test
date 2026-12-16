@@ -5,3 +5,4 @@
 
 export const PRIVACY_POLICY_URL = '/privacy.html';
 export const TERMS_URL = '/terms.html';
+export const SUPPORT_URL = '/support.html';

@@ -700,214 +700,420 @@
 
       <!-- Settings -->
       <section id="screen-settings" class="screen screen--overlay screen--settings" aria-label="Settings">
-        <div class="card card--settings">
-          <div class="settings-head">
-            <div class="settings-head__titles">
-              <p class="eyebrow">OPTIONS</p>
-              <h2 class="card__title card__title--cyan settings-title">SETTINGS</h2>
+        <div class="card card--settings set-card">
+          <div class="set-head">
+            <div class="set-head__titles">
+              <h2 class="set-title" data-i18n="set.title">Settings</h2>
             </div>
-            <button id="btn-settings-close" class="icon-btn panel-close settings-close" type="button" aria-label="Close settings">
+            <button id="btn-settings-close" class="set-close" type="button" aria-label="Close settings" data-i18n-aria="common.close">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
             </button>
           </div>
-          <div class="settings-body">
-            <section class="settings-group" aria-label="Language">
-              <p class="settings-group__title">DISPLAY</p>
-              <div class="settings-row settings-row--stack">
-                <div class="settings-row__label">
-                  <b>LANGUAGE</b>
-                  <small>Choose the language for every screen.</small>
-                </div>
-                <div class="seg seg--language" role="radiogroup" aria-label="Language">
-                  <label class="seg__opt" data-no-i18n>
-                    <input type="radio" name="app-language" id="set-lang-en" value="en" checked />
-                    <span>English</span>
-                  </label>
-                  <label class="seg__opt" data-no-i18n>
-                    <input type="radio" name="app-language" id="set-lang-zh" value="zh" />
-                    <span>中文 (Simplified)</span>
-                  </label>
-                </div>
-              </div>
-            </section>
 
-            <section class="settings-group" aria-label="Sound">
-              <p class="settings-group__title">SOUND</p>
-              <div class="settings-row">
-                <div class="settings-row__label">
-                  <b>SOUND EFFECTS</b>
-                  <small id="settings-sound-state">ON</small>
-                </div>
-                <label class="switch">
-                  <input id="set-sound" type="checkbox" aria-label="Sound effects" checked />
-                  <span class="switch__track" aria-hidden="true"></span>
-                </label>
-              </div>
-              <div class="settings-row">
-                <div class="settings-row__label">
-                  <b>MUSIC</b>
-                  <small id="settings-music-state">ON</small>
-                </div>
-                <label class="switch">
-                  <input id="set-music" type="checkbox" aria-label="Background music" checked />
-                  <span class="switch__track" aria-hidden="true"></span>
-                </label>
-              </div>
-              <div class="settings-row settings-row--slider">
-                <label class="settings-row__label" for="set-volume">
-                  <b>VOLUME</b>
-                </label>
-                <div class="settings-slider">
-                  <input id="set-volume" type="range" min="0" max="100" step="1" value="100" aria-label="Sound volume" />
-                  <output id="set-volume-value" for="set-volume">100</output>
-                </div>
-              </div>
-            </section>
-
-            <section class="settings-group" aria-label="Ball speed">
-              <div class="settings-row settings-row--slider">
-                <label class="settings-row__label" for="set-ball-speed">
-                  <b>BALL SPEED</b>
-                  <small>50% to 150%. Move speed only. Hazards stay the same.</small>
-                </label>
-                <div class="settings-slider">
-                  <input id="set-ball-speed" type="range" min="50" max="150" step="1" value="100" aria-label="Ball speed percent" />
-                  <output id="set-ball-speed-value" for="set-ball-speed">100%</output>
-                </div>
-              </div>
-            </section>
-
-            <section class="settings-group" aria-label="Controls">
-              <div class="settings-row settings-row--stack">
-                <div class="settings-row__label">
-                  <b>CONTROLS</b>
-                </div>
-                <div class="seg" role="radiogroup" aria-label="Control scheme">
-                  <label class="seg__opt">
-                    <input type="radio" name="controls-mode" id="set-controls-drag" value="drag" checked />
-                    <span>DRAG</span>
-                  </label>
-                  <label class="seg__opt">
-                    <input type="radio" name="controls-mode" id="set-controls-pads" value="pads" />
-                    <span>PADS</span>
-                  </label>
-                  <label class="seg__opt">
-                    <input type="radio" name="controls-mode" id="set-controls-keys" value="keys" />
-                    <span>KEYS</span>
-                  </label>
-                </div>
-                <small id="settings-controls-hint" class="settings-hint">Drag anywhere. Pads also show on touch; keyboard always works.</small>
-              </div>
-              <div class="settings-row">
-                <div class="settings-row__label">
-                  <b>LEFT-HANDED PADS</b>
-                  <small>Swap the side of the two touch pads.</small>
-                </div>
-                <label class="switch">
-                  <input id="set-left-handed" type="checkbox" aria-label="Left-handed touch pads" />
-                  <span class="switch__track" aria-hidden="true"></span>
-                </label>
-              </div>
-            </section>
-
-            <section class="settings-group" aria-label="Motion and feedback">
-              <div class="settings-row settings-row--stack">
-                <div class="settings-row__label">
-                  <b>SCREEN SHAKE</b>
-                </div>
-                <div class="seg" role="radiogroup" aria-label="Screen shake">
-                  <label class="seg__opt">
-                    <input type="radio" name="shake-mode" id="set-shake-off" value="off" />
-                    <span>OFF</span>
-                  </label>
-                  <label class="seg__opt">
-                    <input type="radio" name="shake-mode" id="set-shake-low" value="low" />
-                    <span>LOW</span>
-                  </label>
-                  <label class="seg__opt">
-                    <input type="radio" name="shake-mode" id="set-shake-full" value="full" checked />
-                    <span>FULL</span>
-                  </label>
-                </div>
-              </div>
-              <div class="settings-row">
-                <div class="settings-row__label">
-                  <b>REDUCE MOTION</b>
-                  <small id="settings-motion-hint">Follows your device setting.</small>
-                </div>
-                <label class="switch">
-                  <input id="set-reduce-motion" type="checkbox" aria-label="Reduce motion" aria-describedby="settings-motion-hint" />
-                  <span class="switch__track" aria-hidden="true"></span>
-                </label>
-              </div>
-              <div class="settings-row">
-                <div class="settings-row__label">
-                  <b>HAPTICS</b>
-                  <small id="settings-haptics-hint">Small vibrations on hits.</small>
-                </div>
-                <label class="switch">
-                  <input id="set-haptics" type="checkbox" aria-label="Haptics" aria-describedby="settings-haptics-hint" checked />
-                  <span class="switch__track" aria-hidden="true"></span>
-                </label>
-              </div>
-            </section>
-
-            <section class="settings-group" aria-label="Privacy, terms and blocked players">
-              <div class="settings-row settings-row--stack">
-                <div class="settings-row__label">
-                  <b>PRIVACY &amp; TERMS</b>
-                  <small>What the game stores and the rules for play.</small>
-                </div>
-                <div class="settings-links">
-                  <a id="link-privacy" class="btn btn--ghost btn--sm settings-link" href="./privacy.html" target="_blank" rel="noopener">PRIVACY POLICY</a>
-                  <a id="link-terms" class="btn btn--ghost btn--sm settings-link" href="./terms.html" target="_blank" rel="noopener">TERMS &amp; CHILDREN</a>
-                </div>
-              </div>
-            </section>
-
-            <section class="settings-group" aria-label="Name and blocked names">
-              <button id="btn-settings-change-name" class="settings-row settings-name-row" type="button">
-                <span class="settings-row__label">
-                  <b>Change name</b>
-                  <small lang="zh-CN">修改昵称</small>
-                </span>
-                <span class="settings-row__chevron" aria-hidden="true">›</span>
-              </button>
-              <button id="btn-blocked-names" class="settings-row settings-name-row" type="button">
-                <span class="settings-row__label">
-                  <b>Blocked names</b>
-                  <small lang="zh-CN">已屏蔽昵称</small>
-                </span>
-                <span class="settings-row__chevron" aria-hidden="true">›</span>
-              </button>
-            </section>
-
-            <section class="settings-group settings-group--danger" aria-label="Reset progress">
-              <div class="settings-row settings-row--stack">
-                <div class="settings-row__label">
-                  <b>RESET PROGRESS</b>
-                  <small>KEEP keeps sparks and bought skins. FULL also erases themes and local scores. Settings stay.</small>
-                </div>
-                <button id="btn-reset-progress" class="btn btn--ghost btn--lg settings-reset-btn" type="button">RESET PROGRESS</button>
-                <div id="reset-confirm" class="reset-confirm" hidden>
-                  <p class="reset-confirm__title" tabindex="-1" id="reset-confirm-title">RESET ALL PROGRESS?</p>
-                  <div id="reset-confirm-body" class="reset-confirm__body">
-                    <p><b>KEEP</b> keeps sparks and bought skins. Clears levels, stars, best score, leaderboard name, achievements, level-reward cosmetics and themes. Local scores under the cleared name are removed.</p>
-                    <p><b>FULL</b> erases sparks, bought skins, level-reward cosmetics, themes and all local scores. Also clears levels, stars, best score, leaderboard name and achievements.</p>
-                    <p>Settings always stay.</p>
+          <div id="set-body" class="set-body">
+            <!-- G1 Language -->
+            <section class="set-group" data-group="language" aria-labelledby="set-g-lang">
+              <h3 class="set-group__title" id="set-g-lang" data-i18n="set.group.lang">Language</h3>
+              <div class="set-group__rows">
+                <div class="set-row-group">
+                  <div class="set-row" id="set-lang-row" data-adaptive>
+                    <div class="set-row__text">
+                      <span class="set-row__label" id="set-lang-label" data-i18n="set.lang">Language</span>
+                      <span class="set-row__desc" data-i18n="set.lang.desc">Choose the language for this page.</span>
+                    </div>
+                    <button id="set-lang-btn" class="set-row__go" type="button" aria-labelledby="set-lang-label set-lang-value" aria-expanded="false">
+                      <span class="set-value" id="set-lang-value">English</span>
+                      <span class="set-chevron" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+                      </span>
+                    </button>
                   </div>
-                  <div class="reset-confirm__actions">
-                    <button id="btn-reset-keep" class="btn btn--ghost btn--lg" type="button">RESET · KEEP SPARKS &amp; SKINS</button>
-                    <button id="btn-reset-full" class="btn btn--ghost btn--lg reset-full-btn" type="button">FULL RESET · ERASES ALL</button>
-                    <button id="btn-reset-cancel" class="btn btn--text" type="button">CANCEL</button>
+                  <div id="set-lang-panel" class="set-subpanel" hidden>
+                    <div class="set-options" role="group" aria-label="Language" data-i18n-aria="set.lang">
+                      <button id="set-lang-en" class="set-option is-selected" type="button" aria-pressed="true">
+                        <span data-i18n="set.lang.en">English</span>
+                      </button>
+                      <button id="set-lang-zh" class="set-option" type="button" aria-pressed="false">
+                        <span data-i18n="set.lang.zh">简体中文</span>
+                      </button>
+                    </div>
+                    <div class="set-subpanel__actions">
+                      <button id="set-lang-cancel" class="btn btn--text set-text-btn" type="button" data-i18n="common.cancel">Cancel</button>
+                    </div>
                   </div>
                 </div>
-                <p id="settings-status" class="settings-status" role="status" aria-live="polite"></p>
               </div>
             </section>
 
-            <!-- DEV panel: hidden until the version number is tapped 7 times. -->
-            <section id="dev-panel" class="settings-group dev-panel" aria-label="DEV panel" hidden>
+            <!-- G2 Sound -->
+            <section class="set-group" data-group="sound" aria-labelledby="set-g-sound">
+              <h3 class="set-group__title" id="set-g-sound" data-i18n="set.group.sound">Sound</h3>
+              <div class="set-group__rows">
+                <div class="set-row-group">
+                  <div class="set-row" data-adaptive>
+                    <div class="set-row__text">
+                      <label class="set-row__label" for="set-sound" data-i18n="set.soundEffects">Sound effects</label>
+                      <span class="set-row__desc" data-i18n="set.soundEffects.desc">Hits, pickups and buttons.</span>
+                      <span class="set-row__state" id="settings-sound-state">On</span>
+                    </div>
+                    <div class="set-row__control">
+                      <label class="set-switch">
+                        <input id="set-sound" type="checkbox" checked aria-label="Sound effects" data-i18n-aria="set.soundEffects" />
+                        <span class="set-switch__track" aria-hidden="true"></span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+                <div class="set-row-group">
+                  <div class="set-row" data-adaptive>
+                    <div class="set-row__text">
+                      <label class="set-row__label" for="set-music" data-i18n="set.music">Music</label>
+                      <span class="set-row__desc" data-i18n="set.music.desc">Quiet background loops.</span>
+                      <span class="set-row__state" id="settings-music-state">On</span>
+                    </div>
+                    <div class="set-row__control">
+                      <label class="set-switch">
+                        <input id="set-music" type="checkbox" checked aria-label="Music" data-i18n-aria="set.music" />
+                        <span class="set-switch__track" aria-hidden="true"></span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+                <div class="set-row-group">
+                  <div class="set-row set-row--slider" data-adaptive>
+                    <div class="set-row__text">
+                      <label class="set-row__label" for="set-volume" data-i18n="set.volume">Volume</label>
+                      <span class="set-row__desc" data-i18n="set.volume.desc">0 to 100. Default 70.</span>
+                    </div>
+                    <div class="set-row__control set-slider">
+                      <input id="set-volume" type="range" min="0" max="100" step="1" value="70" aria-label="Volume" data-i18n-aria="set.volume" />
+                      <output id="set-volume-value" for="set-volume">70</output>
+                    </div>
+                  </div>
+                </div>
+                <div class="set-row-group">
+                  <div class="set-row" data-adaptive>
+                    <div class="set-row__text">
+                      <label class="set-row__label" for="set-mute" data-i18n="set.mute">Mute</label>
+                      <span class="set-row__desc" data-i18n="set.mute.desc">Silences sound and music. Your volume stays.</span>
+                    </div>
+                    <div class="set-row__control">
+                      <label class="set-switch">
+                        <input id="set-mute" type="checkbox" aria-label="Mute" data-i18n-aria="set.mute" />
+                        <span class="set-switch__track" aria-hidden="true"></span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- G3 Calm play -->
+            <section class="set-group" data-group="calm" aria-labelledby="set-g-calm">
+              <h3 class="set-group__title" id="set-g-calm" data-i18n="set.group.calm">Calm play</h3>
+              <div class="set-group__rows">
+                <div class="set-row-group">
+                  <div class="set-row" data-adaptive>
+                    <div class="set-row__text">
+                      <label class="set-row__label" for="set-calm-play" data-i18n="calm.play">Calm play</label>
+                      <span class="set-row__desc" data-i18n="calm.play.desc">Turns on softer effects, no moving background and steady field.</span>
+                    </div>
+                    <div class="set-row__control">
+                      <label class="set-switch">
+                        <input id="set-calm-play" type="checkbox" aria-label="Calm play" data-i18n-aria="calm.play" />
+                        <span class="set-switch__track" aria-hidden="true"></span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+                <div class="set-row-group">
+                  <div class="set-row" data-adaptive>
+                    <div class="set-row__text">
+                      <label class="set-row__label" for="set-calm-softer" data-i18n="calm.softer">Softer effects</label>
+                      <span class="set-row__desc" data-i18n="calm.softer.desc">Cuts flashes, particles and bright bursts.</span>
+                    </div>
+                    <div class="set-row__control">
+                      <label class="set-switch">
+                        <input id="set-calm-softer" type="checkbox" aria-label="Softer effects" data-i18n-aria="calm.softer" />
+                        <span class="set-switch__track" aria-hidden="true"></span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+                <div class="set-row-group">
+                  <div class="set-row" data-adaptive>
+                    <div class="set-row__text">
+                      <label class="set-row__label" for="set-calm-nobg" data-i18n="calm.noMovingBackground">No moving background</label>
+                      <span class="set-row__desc" data-i18n="calm.noMovingBackground.desc">Stops the grid, stars and colour drift.</span>
+                    </div>
+                    <div class="set-row__control">
+                      <label class="set-switch">
+                        <input id="set-calm-nobg" type="checkbox" aria-label="No moving background" data-i18n-aria="calm.noMovingBackground" />
+                        <span class="set-switch__track" aria-hidden="true"></span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+                <div class="set-row-group">
+                  <div class="set-row" data-adaptive>
+                    <div class="set-row__text">
+                      <label class="set-row__label" for="set-calm-steady" data-i18n="calm.steadyField">Steady field</label>
+                      <span class="set-row__desc" data-i18n="calm.steadyField.desc">Stops screen shake and field movement.</span>
+                    </div>
+                    <div class="set-row__control">
+                      <label class="set-switch">
+                        <input id="set-calm-steady" type="checkbox" aria-label="Steady field" data-i18n-aria="calm.steadyField" />
+                        <span class="set-switch__track" aria-hidden="true"></span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <p id="settings-rm-note" class="set-group__note set-rm-note" hidden data-i18n="calm.rm_note">Reduce Motion is on in your device settings. Motion stays calm, even when Calm play is off.</p>
+            </section>
+
+            <!-- G4 Names and leaderboard -->
+            <section class="set-group" data-group="names" aria-labelledby="set-g-names">
+              <h3 class="set-group__title" id="set-g-names" data-i18n="set.group.names">Names and leaderboard</h3>
+              <div class="set-group__rows">
+                <div class="set-row-group">
+                  <div class="set-row" data-adaptive>
+                    <div class="set-row__text">
+                      <span class="set-row__label" id="set-name-label" data-i18n="set.changeName">Change name</span>
+                    </div>
+                    <button id="set-name-btn" class="set-row__go" type="button" aria-labelledby="set-name-label set-name-value" aria-expanded="false">
+                      <span class="set-value" id="set-name-value">No name yet</span>
+                      <span class="set-chevron" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+                      </span>
+                    </button>
+                  </div>
+                  <div id="set-name-panel" class="set-subpanel" hidden>
+                    <form id="set-name-form" class="set-form" novalidate>
+                      <label class="set-field-label" for="set-name-input" data-i18n="set.name.label">Leaderboard name</label>
+                      <input id="set-name-input" class="set-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter name" data-i18n-ph="set.name.placeholder" aria-label="Leaderboard name" data-i18n-aria="set.name.label" />
+                      <p id="set-name-public" class="set-field-note" data-i18n="set.name.public">Shown on the leaderboard and Quick Match.</p>
+                      <p id="set-name-error" class="set-field-error" role="status" hidden></p>
+                      <div class="set-subpanel__actions">
+                        <button id="set-name-cancel" class="btn btn--ghost btn--sm" type="button" data-i18n="common.cancel">Cancel</button>
+                        <button id="btn-set-name-save" class="btn btn--primary btn--sm" type="submit" data-i18n="set.name.use">Use name</button>
+                      </div>
+                    </form>
+                  </div>
+                </div>
+                <div class="set-row-group">
+                  <div class="set-row" data-adaptive>
+                    <div class="set-row__text">
+                      <span class="set-row__label" id="set-blocked-label" data-i18n="set.blocked">Blocked names</span>
+                      <span class="set-row__desc" data-i18n="set.blocked.desc">Names hidden from the leaderboard and Quick Match.</span>
+                    </div>
+                    <button id="set-blocked-btn" class="set-row__go" type="button" aria-labelledby="set-blocked-label set-blocked-value" aria-expanded="false">
+                      <span class="set-value set-value--count" id="set-blocked-value">0</span>
+                      <span class="set-chevron" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+                      </span>
+                    </button>
+                  </div>
+                  <div id="set-blocked-panel" class="set-subpanel" hidden>
+                    <p id="set-blocked-empty" class="set-field-note" data-i18n="set.blocked.empty">No blocked names.</p>
+                    <ul id="set-blocked-list" class="set-blocked" aria-label="Blocked names" data-i18n-aria="set.blocked"></ul>
+                    <div class="set-subpanel__actions">
+                      <button id="set-blocked-close" class="btn btn--ghost btn--sm" type="button" data-i18n="common.close">Close</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- G5 Backup -->
+            <section class="set-group" data-group="backup" aria-labelledby="set-g-backup">
+              <h3 class="set-group__title" id="set-g-backup" data-i18n="set.group.backup">Backup</h3>
+              <div class="set-group__rows">
+                <div class="set-row-group">
+                  <div class="set-row" data-adaptive>
+                    <div class="set-row__text">
+                      <span class="set-row__label" id="set-export-label" data-i18n="set.export">Export backup code</span>
+                      <span class="set-row__desc" data-i18n="set.export.desc">Copy a code that saves your progress.</span>
+                    </div>
+                    <button id="set-export-btn" class="set-row__go" type="button" aria-labelledby="set-export-label" aria-expanded="false">
+                      <span class="set-chevron" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+                      </span>
+                    </button>
+                  </div>
+                  <div id="set-export-panel" class="set-subpanel" hidden>
+                    <label class="set-field-label" for="set-export-code" data-i18n="set.backup.codeLabel">Backup code</label>
+                    <textarea id="set-export-code" class="set-textarea" readonly rows="4" spellcheck="false" aria-label="Backup code" data-i18n-aria="set.backup.codeLabel"></textarea>
+                    <div class="set-subpanel__actions">
+                      <button id="btn-set-export-copy" class="btn btn--primary btn--sm" type="button" data-i18n="set.backup.copy">Copy code</button>
+                      <button id="btn-set-export-close" class="btn btn--ghost btn--sm" type="button" data-i18n="common.close">Close</button>
+                    </div>
+                    <p id="set-export-status" class="set-status" role="status" aria-live="polite"></p>
+                  </div>
+                </div>
+                <div class="set-row-group">
+                  <div class="set-row" data-adaptive>
+                    <div class="set-row__text">
+                      <span class="set-row__label" id="set-import-label" data-i18n="set.import">Import backup code</span>
+                      <span class="set-row__desc" data-i18n="set.import.desc">Paste a code to bring your progress back.</span>
+                    </div>
+                    <button id="set-import-btn" class="set-row__go" type="button" aria-labelledby="set-import-label" aria-expanded="false">
+                      <span class="set-chevron" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+                      </span>
+                    </button>
+                  </div>
+                  <div id="set-import-panel" class="set-subpanel" hidden>
+                    <label class="set-field-label" for="set-import-code" data-i18n="set.backup.importLabel">Paste backup code</label>
+                    <textarea id="set-import-code" class="set-textarea" rows="4" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste backup code here" data-i18n-ph="set.backup.placeholder" aria-label="Paste backup code" data-i18n-aria="set.backup.importLabel"></textarea>
+                    <div class="set-subpanel__actions">
+                      <button id="btn-set-import" class="btn btn--primary btn--sm" type="button" data-i18n="set.backup.importButton">Import</button>
+                      <button id="btn-set-import-close" class="btn btn--ghost btn--sm" type="button" data-i18n="common.close">Close</button>
+                    </div>
+                    <p id="set-import-status" class="set-status" role="status" aria-live="polite"></p>
+                  </div>
+                </div>
+              </div>
+              <p class="set-group__note" data-i18n="set.backup.note">A Home Screen app keeps its own save. A save in the browser stays in the browser.</p>
+            </section>
+
+            <!-- G6 Legal -->
+            <section class="set-group" data-group="legal" aria-labelledby="set-g-legal">
+              <h3 class="set-group__title" id="set-g-legal" data-i18n="set.group.legal">Legal</h3>
+              <div class="set-group__rows">
+                <div class="set-row-group">
+                  <a class="set-row set-row--link" id="link-terms" href="/terms.html" target="_blank" rel="noopener">
+                    <span class="set-row__text">
+                      <span class="set-row__label" data-i18n="set.terms">Terms of Use</span>
+                    </span>
+                    <span class="set-row__control set-link-control" aria-hidden="true">
+                      <span class="set-chevron">
+                        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+                      </span>
+                    </span>
+                  </a>
+                </div>
+                <div class="set-row-group">
+                  <a class="set-row set-row--link" id="link-privacy" href="/privacy.html" target="_blank" rel="noopener">
+                    <span class="set-row__text">
+                      <span class="set-row__label" data-i18n="set.privacy">Privacy Policy</span>
+                    </span>
+                    <span class="set-row__control set-link-control" aria-hidden="true">
+                      <span class="set-chevron">
+                        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+                      </span>
+                    </span>
+                  </a>
+                </div>
+                <div class="set-row-group">
+                  <a class="set-row set-row--link" id="link-support" href="/support.html" target="_blank" rel="noopener">
+                    <span class="set-row__text">
+                      <span class="set-row__label" data-i18n="set.support">Support</span>
+                    </span>
+                    <span class="set-row__control set-link-control" aria-hidden="true">
+                      <span class="set-chevron">
+                        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+                      </span>
+                    </span>
+                  </a>
+                </div>
+              </div>
+            </section>
+
+            <!-- G7 About -->
+            <section class="set-group" data-group="about" aria-labelledby="set-g-about">
+              <h3 class="set-group__title" id="set-g-about" data-i18n="set.group.about">About</h3>
+              <div class="set-group__rows">
+                <div class="set-row-group">
+                  <div class="set-row set-row--static" id="set-version-row">
+                    <div class="set-row__text">
+                      <span class="set-row__label" id="btn-settings-version" data-i18n="set.version">Version 1.0.0 (1)</span>
+                      <span id="settings-build" class="set-row__desc" hidden></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- G8 Danger zone: alone at the bottom after a 48 px gap -->
+            <section class="set-group set-group--danger" data-group="danger" aria-labelledby="set-g-danger">
+              <h3 class="set-group__title" id="set-g-danger" data-i18n="set.group.danger">Danger zone</h3>
+              <div class="set-group__rows">
+                <div class="set-row-group" id="set-reset-group">
+                  <div class="set-row" id="set-reset-row" data-adaptive>
+                    <div class="set-row__text">
+                      <span class="set-row__label" id="set-reset-label" data-i18n="set.reset">Reset progress</span>
+                      <span class="set-row__desc" data-i18n="set.reset.desc">Clears progress but keeps SPARKS, skins, backup code and settings.</span>
+                    </div>
+                    <button id="btn-reset-progress" class="set-row__go set-row__go--danger" type="button" aria-labelledby="set-reset-label" aria-expanded="false">
+                      <span class="set-chevron" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+                      </span>
+                    </button>
+                  </div>
+                  <div id="reset-step-1" class="set-reset-panel" hidden>
+                    <h4 class="set-reset__title" data-i18n="set.reset.step1.title">Reset progress?</h4>
+                    <p class="set-reset__body" data-i18n="set.reset.step1.body">This takes two steps. Nothing is deleted yet.</p>
+                    <div class="set-reset__lists">
+                      <div class="set-reset__list set-reset__list--danger">
+                        <p class="set-reset__list-title" data-i18n="set.reset.delete.title">Deleted</p>
+                        <ul>
+                          <li data-i18n="set.reset.delete.1">Campaign levels, stars and clear rewards</li>
+                          <li data-i18n="set.reset.delete.2">Best score, leaderboard name and local scores</li>
+                          <li data-i18n="set.reset.delete.3">Achievements, badges, daily history and streaks</li>
+                        </ul>
+                      </div>
+                      <div class="set-reset__list set-reset__list--keep">
+                        <p class="set-reset__list-title" data-i18n="set.reset.keep.title">Kept</p>
+                        <ul>
+                          <li data-i18n="set.reset.keep.1">SPARKS</li>
+                          <li data-i18n="set.reset.keep.2">Earned and paid skins</li>
+                          <li data-i18n="set.reset.keep.3">Backup code</li>
+                          <li data-i18n="set.reset.keep.4">All settings</li>
+                        </ul>
+                      </div>
+                    </div>
+                    <div class="set-subpanel__actions">
+                      <button id="btn-reset-cancel-1" class="btn btn--ghost btn--sm" type="button" data-i18n="common.cancel">Cancel</button>
+                      <button id="btn-reset-continue" class="btn btn--primary btn--sm" type="button" data-i18n="common.continue">Continue</button>
+                    </div>
+                  </div>
+                  <div id="reset-step-2" class="set-reset-panel" hidden>
+                    <h4 class="set-reset__title" data-i18n="set.reset.step2.title">Confirm reset progress?</h4>
+                    <p class="set-reset__body" data-i18n="set.reset.step2.body">This cannot be undone. Tap Reset progress to delete your progress.</p>
+                    <div class="set-reset__lists">
+                      <div class="set-reset__list set-reset__list--danger">
+                        <p class="set-reset__list-title" data-i18n="set.reset.delete.title">Deleted</p>
+                        <ul>
+                          <li data-i18n="set.reset.delete.1">Campaign levels, stars and clear rewards</li>
+                          <li data-i18n="set.reset.delete.2">Best score, leaderboard name and local scores</li>
+                          <li data-i18n="set.reset.delete.3">Achievements, badges, daily history and streaks</li>
+                        </ul>
+                      </div>
+                      <div class="set-reset__list set-reset__list--keep">
+                        <p class="set-reset__list-title" data-i18n="set.reset.keep.title">Kept</p>
+                        <ul>
+                          <li data-i18n="set.reset.keep.1">SPARKS</li>
+                          <li data-i18n="set.reset.keep.2">Earned and paid skins</li>
+                          <li data-i18n="set.reset.keep.3">Backup code</li>
+                          <li data-i18n="set.reset.keep.4">All settings</li>
+                        </ul>
+                      </div>
+                    </div>
+                    <div class="set-subpanel__actions">
+                      <button id="btn-reset-cancel-2" class="btn btn--ghost btn--sm" type="button" data-i18n="common.cancel">Cancel</button>
+                      <button id="btn-reset-confirm" class="btn btn--ghost btn--sm set-danger-btn" type="button" data-i18n="set.reset">Reset progress</button>
+                    </div>
+                  </div>
+                  <p id="settings-status" class="set-status" role="status" aria-live="polite"></p>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- DEV panel: hidden until the version line is tapped 7 times (DEV_TOOLS_ENABLED). -->
+          <div id="dev-panel" class="set-dev" role="dialog" aria-modal="true" aria-label="DEV panel" hidden>
+            <div class="set-dev__sheet">
               <div class="dev-head">
                 <div class="settings-row__label">
                   <b>DEV PANEL</b>
@@ -915,74 +1121,34 @@
                 </div>
                 <button id="btn-dev-close" class="btn btn--ghost btn--sm dev-btn" type="button">HIDE</button>
               </div>
-
               <div class="dev-block" aria-label="Cheat code">
                 <label class="dev-label" for="dev-cheat-input"><b>CHEAT CODE</b></label>
                 <div class="dev-row">
-                  <input
-                    id="dev-cheat-input"
-                    class="dev-input"
-                    type="text"
-                    maxlength="120"
-                    autocomplete="off"
-                    autocapitalize="characters"
-                    autocorrect="off"
-                    spellcheck="false"
-                    placeholder="Enter code"
-                    aria-label="Cheat code"
-                  />
+                  <input id="dev-cheat-input" class="dev-input" type="text" maxlength="120" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Enter code" aria-label="Cheat code" />
                   <button id="btn-dev-apply" class="btn btn--primary btn--sm dev-btn" type="button">APPLY</button>
                 </div>
                 <p id="dev-cheat-msg" class="dev-msg" role="status" aria-live="polite"></p>
                 <ul id="dev-code-list" class="dev-code-list" aria-label="Available cheat codes"></ul>
               </div>
-
               <div class="dev-block" aria-label="Backup and restore">
                 <b class="dev-label">BACKUP CODE</b>
                 <p class="settings-hint">Export your save as a code. Paste a code to restore it.</p>
                 <button id="btn-dev-export" class="btn btn--ghost btn--sm dev-btn" type="button">EXPORT CODE</button>
                 <div id="dev-export-wrap" class="dev-export" hidden>
                   <label class="dev-label" for="dev-export-code"><b>EXPORTED CODE</b></label>
-                  <textarea
-                    id="dev-export-code"
-                    class="dev-textarea"
-                    readonly
-                    rows="3"
-                    spellcheck="false"
-                    aria-label="Exported backup code"
-                  ></textarea>
+                  <textarea id="dev-export-code" class="dev-textarea" readonly rows="3" spellcheck="false" aria-label="Exported backup code"></textarea>
                   <div class="dev-row">
                     <button id="btn-dev-copy" class="btn btn--primary btn--sm dev-btn" type="button">COPY CODE</button>
                   </div>
                   <p id="dev-copy-msg" class="dev-msg" role="status" aria-live="polite"></p>
                 </div>
                 <label class="dev-label" for="dev-import-input"><b>IMPORT CODE</b></label>
-                <textarea
-                  id="dev-import-input"
-                  class="dev-textarea"
-                  rows="3"
-                  autocomplete="off"
-                  autocapitalize="off"
-                  autocorrect="off"
-                  spellcheck="false"
-                  placeholder="Paste backup code here"
-                  aria-label="Backup code to import"
-                ></textarea>
+                <textarea id="dev-import-input" class="dev-textarea" rows="3" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Paste backup code here" aria-label="Backup code to import"></textarea>
                 <div class="dev-row">
                   <button id="btn-dev-import" class="btn btn--ghost btn--sm dev-btn" type="button">IMPORT CODE</button>
                 </div>
                 <p id="dev-import-msg" class="dev-msg" role="status" aria-live="polite"></p>
               </div>
-            </section>
-          </div>
-          <div class="card__actions settings-actions">
-            <button id="btn-settings-back" class="btn btn--ghost btn--lg" type="button">BACK</button>
-            <div class="settings-meta">
-              <button id="btn-settings-version" class="settings-version" type="button" aria-label="Version">v1.0.0</button>
-              <p id="settings-build" class="settings-build">
-                <span id="settings-build-en">Build …</span>
-                <span id="settings-build-zh" lang="zh-CN">版本 …</span>
-              </p>
             </div>
           </div>
         </div>

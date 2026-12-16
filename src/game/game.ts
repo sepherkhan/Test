@@ -4,7 +4,7 @@
  * Simulation lives in GameEngine, drawing in Renderer.
  */
 
-import { haptic as fireHaptic, hapticsAvailable } from '../haptics';
+import { haptic as fireHaptic } from '../haptics';
 import { getLang, initLang, reloadLang, setLang, type Locale } from '../i18n';
 import { AchievementsUI } from '../ui/achievements';
 import { BadgesUI } from '../ui/badges';
@@ -95,7 +95,6 @@ import {
   markTutorialDone,
   readControlMode,
   readTutorialBeat,
-  saveControlMode,
   saveStoredName,
   saveTutorialBeat,
   type ControlMode,
@@ -115,15 +114,7 @@ import { CRATE_SKINS, COLLECTION_SOURCE_COUNTS, COLLECTION_SKINS, crateSkins, ge
 import { CRATES, isCrateId } from './crates';
 import { SharePreviewUI } from '../share/sharePreview';
 import { DUPLICATE_REFUND, LOOT_COST, LOOT_ODDS, LOOT_TEN_COST, type LootOpenResult } from './loot';
-import {
-  dateKey,
-  isSaveStorageKey,
-  SaveStore,
-  type ControlsMode,
-  type RunCommitResult,
-  type SaveState,
-  type ShakeMode,
-} from './save';
+import { dateKey, isSaveStorageKey, SaveStore, type RunCommitResult, type SaveState } from './save';
 import { infiniteMultiplierFor, intervalFor, levelInfo, speedFor } from './spawner';
 import { readBool, readString, writeBool, writeString } from './storage';
 import { TapGuard } from './tapGuard';
@@ -712,20 +703,14 @@ export class Game {
       onSound: (on) => this.changeSound(on),
       onMusic: (on) => this.changeMusic(on),
       onVolume: (value) => this.changeVolume(value),
-      onBallSpeed: (value) => this.changeBallSpeed(value),
-      onControls: (mode) => this.changeControls(mode),
-      onLeftHanded: (on) => this.changeLeftHanded(on),
-      onShake: (mode) => this.changeShake(mode),
-      onReduceMotion: (on) => this.changeReduceMotion(on),
-      onHaptics: (on) => this.changeHaptics(on),
-      onLang: (lang) => this.changeLanguage(lang),
-      onReset: (full) => this.resetProgress(full),
+      onMute: (on) => this.changeMute(on),
+      onLang: (lang) => this.changeLang(lang),
+      onCalmPlay: (on) => this.changeCalmPlay(on),
+      onCalmSofter: (on) => this.changeCalmPart('softer', on),
+      onCalmNoBg: (on) => this.changeCalmPart('nobg', on),
+      onCalmSteady: (on) => this.changeCalmPart('steady', on),
+      onName: (raw) => this.saveNameFromSettings(raw),      onReset: (full) => this.resetProgress(full),
       onDataChanged: () => this.refreshAfterDevAction(),
-      onChangeName: () => this.openNameDialog(),
-      onBlockedChanged: () => {
-        this.boardUI.refreshBlocked();
-        this.quickUI.refreshOpponentLabels();
-      },
     });
     this.achievementsUI = new AchievementsUI(() => this.closeAchievements());
     this.badgesUI = new BadgesUI(() => this.closeBadges());
@@ -1006,9 +991,7 @@ export class Game {
 
     const onMotionChange = (event: MediaQueryListEvent) => {
       this.systemReducedMotion = event.matches;
-      // Only follow the system when the player has not picked an explicit setting.
-      if (this.save.current.reduceMotion === null) this.applySettings();
-      else this.settingsUI.setView(this.settingsView());
+      this.applySettings();
     };
     if (typeof this.motionQuery.addEventListener === 'function') {
       this.motionQuery.addEventListener('change', onMotionChange, { signal });
@@ -1027,9 +1010,6 @@ export class Game {
     this.owned = new Set<string>(state.owned);
     this.selectedSkinId = isSkinId(state.skin) && this.owned.has(state.skin) ? state.skin : SKINS[0].id;
     this.themeId = this.themeAllowed(state.theme) ? getTheme(state.theme).id : getTheme(null).id;
-    this.soundOn = state.sound;
-    this.audio.setEnabled(this.soundOn);
-    this.ui.setSound(this.soundOn);
     this.applySettings();
     this.ui.setBest(this.best);
     this.ui.setCoins(this.coins);
@@ -1071,29 +1051,44 @@ export class Game {
     this.ui.setSaveWarning(issue);
   }
 
-  /** Apply every saved preference live: audio, input, shake, motion, haptics and layout flags. */
+  /** Apply every saved preference live: audio, input, calm play, motion, haptics and layout flags. */
   private applySettings(): void {
     const state = this.save.current;
+    const audible = state.sound && !state.mute;
+    this.soundOn = audible;
+    this.audio.setEnabled(audible);
+    this.ui.setSound(audible);
+    this.audio.setMusicEnabled(state.music && !state.mute);
     this.audio.setVolume(state.volume);
-    this.audio.setMusicEnabled(state.music);
     this.input.setSpeedScale(state.ballSpeed / 100);
     this.input.setControlsMode(state.controls);
     this.app.dataset.controls = state.controls;
     this.app.classList.toggle('left-handed', state.leftHanded);
-    this.renderer.setShakeMode(state.shake);
     this.hapticsOn = state.haptics;
-    this.reducedMotion = state.reduceMotion === null ? this.systemReducedMotion : state.reduceMotion;
+    // OS Reduce Motion always keeps motion calm. Calm play adds the same full calm mode,
+    // and each calm row can be turned on by itself.
+    const baseReduced = state.reduceMotion === true || this.systemReducedMotion;
+    const calmMaster = state.calmPlay;
+    const softer = calmMaster || state.calmSofter || this.systemReducedMotion;
+    const noBg = calmMaster || state.calmNoBg || this.systemReducedMotion;
+    const steady = calmMaster || state.calmSteady || this.systemReducedMotion;
+    this.reducedMotion = baseReduced || calmMaster;
+    this.renderer.setShakeMode(steady ? 'off' : state.shake);
+    this.engine.setSofterEffects(softer);
+    this.renderer.setSofterEffects(softer);
+    this.renderer.setNoMovingBackground(noBg);
     this.audio.setReducedMotion(this.reducedMotion);
     this.engine.setReducedMotion(this.reducedMotion);
     this.renderer.setReducedMotion(this.reducedMotion);
     this.ui.setReducedMotion(this.reducedMotion);
     this.lootUI.setReducedMotion(this.reducedMotion);
     this.collectionUI.setReducedMotion(this.reducedMotion);
+    this.app.dataset.lang = state.lang;
+    this.app.dataset.calmPlay = String(calmMaster);
+    this.app.dataset.softerEffects = String(softer);
+    this.app.dataset.noMovingBackground = String(noBg);
+    this.app.dataset.steadyField = String(steady);
     this.settingsUI.setView(this.settingsView());
-  }
-
-  private hapticsSupported(): boolean {
-    return hapticsAvailable();
   }
 
   private settingsView(): SettingsView {
@@ -1102,16 +1097,14 @@ export class Game {
       sound: state.sound,
       music: state.music,
       volume: state.volume,
-      ballSpeed: state.ballSpeed,
-      controls: state.controls,
-      leftHanded: state.leftHanded,
-      shake: state.shake,
-      reduceMotion: state.reduceMotion === null ? this.systemReducedMotion : state.reduceMotion,
-      reduceMotionAuto: state.reduceMotion === null,
-      haptics: state.haptics,
-      hapticsSupported: this.hapticsSupported(),
-      lang: getLang(),
-    };
+      mute: state.mute,
+      lang: state.lang,
+      calmPlay: state.calmPlay,
+      calmSofter: state.calmSofter,
+      calmNoBg: state.calmNoBg,
+      calmSteady: state.calmSteady,
+      systemReducedMotion: this.systemReducedMotion,
+      name: this.username,    };
   }
 
   /** Language switch: persists in nd.lang and applies everywhere with no reload. */
@@ -1153,40 +1146,51 @@ export class Game {
     this.applySave(this.save.current);
   }
 
-  private changeBallSpeed(value: number): void {
-    this.save.setBallSpeed(value);
+  private changeMute(on: boolean): void {
+    this.save.setMute(on);
     this.applySave(this.save.current);
   }
 
-  private changeControls(mode: ControlsMode): void {
-    this.save.setControls(mode);
-    this.applySave(this.save.current);
-    this.controlMode = mode === 'keys' ? 'keys' : 'touch';
-    saveControlMode(this.controlMode);
-    this.ui.setControlMode(this.controlMode);
-    this.audio.play('click');
+  private changeLang(lang: 'en' | 'zh'): void {
+    this.save.setLang(lang);
+    this.changeLanguage(lang);
+    this.applySave(this.save.current, false, false);
+    this.settingsUI.setView(this.settingsView());
   }
 
-  private changeLeftHanded(on: boolean): void {
-    this.save.setLeftHanded(on);
-    this.applySave(this.save.current);
+  /** Calm play master: turning it on or off sets the three calm parts together. */
+  private changeCalmPlay(on: boolean): void {
+    this.save.setCalmPlay(on);
+    this.save.setCalmSofter(on);
+    this.save.setCalmNoBg(on);
+    this.save.setCalmSteady(on);
+    this.applySave(this.save.current, false, false);
   }
 
-  private changeShake(mode: ShakeMode): void {
-    this.save.setShake(mode);
-    this.applySave(this.save.current);
-    this.audio.play('click');
+  /** A calm part changed: the master stays on only while all three parts are on. */
+  private changeCalmPart(part: 'softer' | 'nobg' | 'steady', on: boolean): void {
+    if (part === 'softer') this.save.setCalmSofter(on);
+    else if (part === 'nobg') this.save.setCalmNoBg(on);
+    else this.save.setCalmSteady(on);
+    const state = this.save.current;
+    const allOn = state.calmSofter && state.calmNoBg && state.calmSteady;
+    if (state.calmPlay !== allOn) this.save.setCalmPlay(allOn);
+    this.applySave(this.save.current, false, false);
   }
 
-  private changeReduceMotion(on: boolean): void {
-    this.save.setReduceMotion(on);
-    this.applySave(this.save.current);
-  }
-
-  private changeHaptics(on: boolean): void {
-    this.save.setHaptics(on);
-    this.applySave(this.save.current);
-    if (on) this.haptic(10);
+  /** Change name from Settings. Returns an error key, or '' on success. */
+  private saveNameFromSettings(raw: string): string {
+    const result = validateName(raw);
+    if (!result.ok) {
+      if (result.code === 'empty') return 'empty';
+      if (result.code === 'too_long') return 'long';
+      if (result.code === 'bad_char') return 'chars';
+      return 'blocked';
+    }
+    this.setUsername(result.cleaned);
+    this.boardSnapshot = null;
+    this.applySave(this.save.current, false, false);    this.audio.play('click');
+    return '';
   }
 
   /** Two-step reset: clears campaign, best, leaderboard name, achievements and the local rows for that name. Preferences stay. */
@@ -3185,7 +3189,12 @@ export class Game {
   }
 
   private toggleSound(): void {
-    this.save.setSound(!this.soundOn);
+    if (this.save.current.mute) {
+      this.save.setMute(false);
+      this.save.setSound(true);
+    } else {
+      this.save.setSound(!this.soundOn);
+    }
     this.applySave(this.save.current);
     this.audio.play('click');
   }
