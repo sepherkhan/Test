@@ -359,4 +359,6 @@ export const STORAGE_KEYS = {
   campaignUnreadable: 'neonDodge.campaign.unreadable',
   /** Player language choice (outside the save shape). */
   lang: 'nd.lang',
+  /** Level-select scroll place: saved offset plus current level id. */
+  lvScroll: 'nd.lvScroll',
 } as const;

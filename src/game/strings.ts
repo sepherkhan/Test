@@ -572,6 +572,27 @@ const ZH_CALM_STRINGS: Readonly<Record<string, string>> = {
   'board.tab.today': '今日',
 };
 
+const EN_LEVEL_SELECT_STRINGS: Readonly<Record<string, string>> = {
+  'lv.group.range': 'Levels {a}-{b}',
+  'lv.best': 'Best {n}',
+  'lv.nextstar.short': '{n} more',
+  'lv.current': 'Next level',
+  'lv.locked': 'Locked',
+  'lv.allclear': 'All levels cleared',
+  'lv.boss': 'Boss',
+};
+
+const ZH_LEVEL_SELECT_STRINGS: Readonly<Record<string, string>> = {
+  'lv.group.range': '第 {a}-{b} 关',
+  'lv.best': '最佳 {n}',
+  'lv.nextstar.short': '差 {n} 分',
+  'lv.current': '下一关',
+  'lv.locked': '未解锁',
+  'lv.allclear': '全部关卡已通关',
+  'lv.boss': '首领',
+};
+
+
 const EN_REVIVE_STRINGS: Readonly<Record<string, string>> = {
   'revive.title': 'REVIVE',
   'revive.cost': '250 SPARKS to continue',
@@ -893,8 +914,8 @@ const ZH_SETTINGS_STRINGS: Readonly<Record<string, string>> = {
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS }),
 });
 
 export const SKIN_IDS_WITH_STRINGS: readonly string[] = Object.keys(EN_SKIN_NAMES);

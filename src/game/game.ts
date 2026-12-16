@@ -256,6 +256,7 @@ export interface DebugState {
   };
   // Campaign state.
   campaign: CampaignState;
+  levelSelect: Record<string, unknown>;
   campaignStored: CampaignState;
   campaignSummary: CampaignSummary;
   nextLevel: number | null;
@@ -645,12 +646,12 @@ export class Game {
       onSeason: (from) => this.openSeason(from),
       onLevelPick: (level) => this.pickLevel(level),
       onIntroPlay: () => this.startCampaignLevel(this.pendingLevel),
-      onIntroBack: () => this.openLevels(),
+      onIntroBack: () => this.openLevels('restore'),
       onClearNext: () => this.nextFromClear(),
       onClearReplay: () => this.replayLevel(),
-      onClearLevels: () => this.openLevels(),
+      onClearLevels: () => this.openLevels('run'),
       onFailRetry: () => this.replayLevel(),
-      onFailLevels: () => this.openLevels(),
+      onFailLevels: () => this.openLevels('run'),
       onRevive: (where) => this.startRevive(where),
       onReviveCancel: () => this.cancelRevive('cancel'),
     });
@@ -956,6 +957,7 @@ export class Game {
       () => {
         this.audio.setMusicPaused(document.hidden);
         if (document.hidden) {
+          if (this.screen === 'levels') this.ui.saveLevelScroll();
           if (this.reviveFlow.isCountingDown) this.cancelRevive('hide');
           if (this.onboardingActive) {
             this.tutorialSuspended = true;
@@ -991,6 +993,7 @@ export class Game {
     window.addEventListener(
       'pagehide',
       (event) => {
+        if (this.screen === 'levels') this.ui.saveLevelScroll();
         if (this.reviveFlow.isCountingDown) this.cancelRevive('hide');
         if (!event.persisted) this.destroy();
       },
@@ -2360,7 +2363,7 @@ export class Game {
     this.openLevels();
   }
 
-  private openLevels(): void {
+  private openLevels(mode: 'restore' | 'run' = 'restore'): void {
     if (this.screen === 'playing' || this.screen === 'paused') return;
     this.setFieldMode(false);
     this.activeLevel = null;
@@ -2369,8 +2372,8 @@ export class Game {
     this.screen = 'levels';
     this.ui.setCampaignHud(false);
     this.ui.hideBanner();
-    this.ui.renderLevels(this.campaignStore.current);
     this.ui.setState('levels');
+    this.ui.enterLevels(mode, this.campaignStore.current);
   }
 
   private pickLevel(level: number): void {
@@ -2382,6 +2385,7 @@ export class Game {
       this.ui.showLevelsToast(`${COPY.lockedTitle} — ${COPY.lockedBody(id - 1)}`);
       return;
     }
+    this.ui.saveLevelScroll();
     this.audio.play('click');
     this.openIntro(id);
   }
@@ -2655,6 +2659,7 @@ export class Game {
   }
 
   private startCampaignLevel(level: number, tutorial = false, quietStart = false, instant = false): void {
+    if (this.screen === 'levels') this.ui.saveLevelScroll();
     const def = getLevel(level);
     if (!tutorial) this.closeOnboardingView();
     this.runEndedAt = 0;
@@ -3222,6 +3227,7 @@ export class Game {
   }
 
   private goToMenu(): void {
+    if (this.screen === 'levels') this.ui.saveLevelScroll();
     if (this.reviveFlow.isCountingDown) this.cancelRevive('menu');
     this.resetReviveState();
     this.closeOnboardingView();
@@ -3260,8 +3266,8 @@ export class Game {
     } else if (this.screen === 'season') this.closeSeason();
     else if (this.screen === 'daily') this.closeDailyHub();
     else if (this.screen === 'levels') this.goToMenu();
-    else if (this.screen === 'intro') this.openLevels();
-    else if (this.screen === 'clear' || this.screen === 'fail') this.openLevels();
+    else if (this.screen === 'intro') this.openLevels('restore');
+    else if (this.screen === 'clear' || this.screen === 'fail') this.openLevels('run');
     else if (this.screen === 'duel-run') this.pauseDuel();
     else if (this.screen === 'duel-paused') this.resumeDuel();
     else if (this.isDuelScreen()) this.duelToMenu();
@@ -5510,6 +5516,7 @@ export class Game {
         sources: { ...COLLECTION_SOURCE_COUNTS, total: COLLECTION_SKINS.length },
       },
       campaign: this.campaignStore.current,
+      levelSelect: this.ui.levelSelectDebug(),
       campaignStored: this.campaignStore.readStored(),
       campaignSummary: summarizeCampaign(this.campaignStore.current),
       nextLevel: nextLevelFor(clearedLevelSet(this.campaignStore.current), this.campaignStore.current.lateUnlocked === true),

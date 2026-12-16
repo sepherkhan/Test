@@ -14661,3 +14661,549 @@ svg {
   }
 }
 
+/* --------------------------------------------------------------------------
+   LEVEL SELECT FOR 70 LEVELS (feature/level-select-70)
+   Chapters of 10, 3 columns on phone, 5 on iPad, pegs, boss marks and scroll.
+   -------------------------------------------------------------------------- */
+
+.screen--levels {
+  z-index: 37;
+  align-items: stretch;
+  justify-content: center;
+  padding: 0;
+}
+
+.screen--levels .card--levels {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  gap: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+}
+
+.screen--levels.show .card--levels {
+  animation: none !important;
+}
+
+.screen--levels .levels-head {
+  flex: 0 0 auto;
+  padding: calc(var(--safe-top) + 6px) 16px 0;
+  min-height: 54px;
+  align-items: center;
+}
+
+.screen--levels .levels-head__titles {
+  gap: 8px;
+  align-items: baseline;
+}
+
+.screen--levels .levels-head .eyebrow {
+  margin: 0;
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 0.12em;
+  text-indent: 0;
+}
+
+.screen--levels .levels-title {
+  font-size: clamp(24px, 4vmin, 30px);
+  line-height: 1.05;
+}
+
+.screen--levels .levels-summary {
+  flex: 0 0 auto;
+  margin: 2px 0 0;
+  padding: 0 16px;
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+}
+
+.screen--levels .levels-scroll {
+  position: relative;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: none;
+  padding: 8px 16px calc(20px + var(--safe-bottom));
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.screen--levels .levels-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.screen--levels .levels-chapters {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+.screen--levels .lv-chapter {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.screen--levels .lv-chapter__header {
+  display: block;
+  width: 100%;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 4px solid #2B2456;
+  box-sizing: border-box;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 32px;
+  letter-spacing: 0;
+  color: #A9A3C9;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.screen--levels .lv-chapter__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: 10px;
+  row-gap: 10px;
+  justify-content: start;
+  align-items: start;
+  width: 100%;
+}
+
+.screen--levels .level-tile {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 104px;
+  min-height: 104px;
+  max-height: 104px;
+  margin: 0;
+  padding: 0;
+  border-radius: 14px;
+  border: 1px solid #2B2456;
+  background: #1F1A42;
+  color: #F4F1FF;
+  text-align: left;
+  box-shadow: none;
+  overflow: hidden;
+  touch-action: none;
+  transition: none !important;
+}
+
+.screen--levels .level-tile:active {
+  transform: none;
+}
+
+.screen--levels .level-tile:focus-visible {
+  outline: 2px solid #9be8ff;
+  outline-offset: 2px;
+}
+
+.screen--levels .level-tile.is-current,
+.screen--levels .level-tile.is-open {
+  border: 1px solid #2B2456;
+  background: #1F1A42;
+  box-shadow: none;
+}
+
+.screen--levels .level-tile.is-current .level-tile__num {
+  color: #F4F1FF;
+}
+
+.screen--levels .level-tile.is-cleared,
+.screen--levels .level-tile.is-cleared.is-current {
+  border: 2px solid #35F2FF;
+  background: #1F1A42;
+  box-shadow: none;
+}
+
+.screen--levels .level-tile.is-cleared .level-tile__num,
+.screen--levels .level-tile.is-cleared.is-current .level-tile__num {
+  color: #F4F1FF;
+}
+
+.screen--levels .level-tile.is-locked {
+  border: 1px solid #2B2456;
+  background: #14102E;
+  opacity: 1;
+}
+
+.screen--levels .level-tile__num {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: block;
+  margin: 0;
+  padding: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  color: #F4F1FF;
+  font-variant-numeric: tabular-nums;
+}
+
+.screen--levels .level-tile.is-boss:not(.is-locked) .level-tile__num {
+  left: 26px;
+}
+
+.screen--levels .level-tile.is-locked .level-tile__num {
+  color: rgba(169, 163, 201, 0.6);
+}
+
+.screen--levels .level-tile__lock {
+  position: absolute;
+  top: 11px;
+  right: 10px;
+  width: 14px;
+  height: 14px;
+  color: #A9A3C9;
+}
+
+.screen--levels .level-tile__name {
+  position: absolute;
+  top: 36px;
+  left: 10px;
+  right: 10px;
+  display: block;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0;
+  color: #A9A3C9;
+}
+
+.screen--levels .level-tile__body {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+}
+
+.screen--levels .level-tile__stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 12px;
+  margin: 0;
+  padding: 0;
+  line-height: 1;
+  color: #2B2456;
+}
+
+.screen--levels .level-tile__star {
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+  color: inherit;
+}
+
+.screen--levels .level-tile__star-svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
+
+.screen--levels .level-tile__star path {
+  fill: transparent;
+  stroke: #2B2456;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.screen--levels .level-tile__star.is-on path {
+  fill: #FFD36B;
+  stroke: #FFD36B;
+}
+
+.screen--levels .level-tile__best {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0;
+  color: #F4F1FF;
+  font-variant-numeric: tabular-nums;
+}
+
+.screen--levels .level-tile__next {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0;
+  color: #A9A3C9;
+  font-variant-numeric: tabular-nums;
+}
+
+.screen--levels .level-tile__boss-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #FF3EA5;
+  border-radius: 14px 14px 0 0;
+  z-index: 1;
+}
+
+.screen--levels .level-tile__boss-burst {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  color: #FF3EA5;
+  z-index: 1;
+}
+
+.screen--levels .level-tile__boss-burst-svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
+
+.screen--levels .level-tile__pegs {
+  position: absolute;
+  top: 11px;
+  right: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 12px;
+  z-index: 1;
+}
+
+.screen--levels .lv-peg {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 10px;
+  height: 12px;
+  flex: 0 0 10px;
+}
+
+.screen--levels .lv-peg svg {
+  display: block;
+  width: 10px;
+  height: 10px;
+}
+
+.screen--levels .lv-peg--current {
+  color: #35F2FF;
+}
+
+.screen--levels .lv-peg--unlocked {
+  color: #35F2FF;
+}
+
+.screen--levels .lv-peg--cleared {
+  color: #FFD36B;
+}
+
+.screen--levels .levels-allclear {
+  margin: 20px 0 4px;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0;
+  color: #A9A3C9;
+  text-align: center;
+}
+
+.screen--levels .levels-allclear[hidden] {
+  display: none;
+}
+
+.screen--levels .levels-toast {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--safe-bottom) + 14px);
+  z-index: 3;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(7, 11, 30, 0.92);
+  border: 1px solid rgba(255, 90, 110, 0.4);
+  font-size: 11px;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  text-align: center;
+  pointer-events: none;
+}
+
+.screen--levels .levels-toast:empty {
+  display: none;
+}
+
+.intro-boss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 62, 165, 0.7);
+  background: rgba(255, 62, 165, 0.12);
+  color: #FF3EA5;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+}
+
+.intro-boss[hidden] {
+  display: none;
+}
+
+@media (min-width: 600px) {
+  .screen--levels .levels-head {
+    padding: calc(var(--safe-top) + 8px) 24px 0;
+    min-height: 60px;
+  }
+
+  .screen--levels .levels-summary {
+    padding: 0 24px;
+    font-size: 11px;
+  }
+
+  .screen--levels .levels-scroll {
+    padding: 12px 24px calc(24px + var(--safe-bottom));
+  }
+
+  .screen--levels .levels-chapters {
+    gap: 24px;
+  }
+
+  .screen--levels .lv-chapter {
+    gap: 12px;
+  }
+
+  .screen--levels .lv-chapter__grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    column-gap: 12px;
+    row-gap: 12px;
+  }
+
+  .screen--levels .level-tile {
+    width: 100%;
+    max-width: 128px;
+    border-radius: 16px;
+  }
+
+  .screen--levels .level-tile.is-cleared,
+  .screen--levels .level-tile.is-cleared.is-current {
+    border-width: 2px;
+  }
+
+  .screen--levels .level-tile__num {
+    top: 12px;
+    left: 12px;
+    font-size: 22px;
+  }
+
+  .screen--levels .level-tile.is-boss:not(.is-locked) .level-tile__num {
+    left: 28px;
+  }
+
+  .screen--levels .level-tile__lock {
+    top: 13px;
+    right: 12px;
+  }
+
+  .screen--levels .level-tile__name {
+    top: 40px;
+    left: 12px;
+    right: 12px;
+    font-size: 13px;
+  }
+
+  .screen--levels .level-tile__body {
+    left: 12px;
+    right: 12px;
+    top: 62px;
+  }
+
+  .screen--levels .level-tile__best {
+    font-size: 11px;
+  }
+
+  .screen--levels .level-tile__next {
+    font-size: 10px;
+  }
+
+  .screen--levels .level-tile__boss-bar {
+    border-radius: 16px 16px 0 0;
+  }
+
+  .screen--levels .level-tile__boss-burst {
+    top: 12px;
+    left: 12px;
+  }
+
+  .screen--levels .level-tile__pegs {
+    top: 13px;
+    right: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen--levels.show .card--levels,
+  .screen--levels .level-tile {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+#app[data-reduce-motion='true'] .screen--levels .level-tile {
+  animation: none !important;
+  transition: none !important;
+}
