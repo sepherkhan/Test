@@ -42,6 +42,10 @@ export interface LootViewState {
   balance: number;
   owned: ReadonlySet<string>;
   reduceMotion: boolean;
+  /** Calm Play master: crate opening is a 100 ms fade to the result, no spin burst. */
+  calm?: boolean;
+  /** Softer effects: reveal uses a 100 ms fade. */
+  softerFx?: boolean;
   crate: CrateId;
 }
 
@@ -214,7 +218,7 @@ export class LootUI {
     }
   >();
 
-  private state: LootViewState = { balance: 0, owned: new Set<string>(), reduceMotion: false, crate: 'spaceship' };
+  private state: LootViewState = { balance: 0, owned: new Set<string>(), reduceMotion: false, calm: false, softerFx: false, crate: 'spaceship' };
   private readonly openGuard = new TapGuard();
   private readonly timers = new Set<number>();
   private confirmCallback: (() => void) | null = null;
@@ -602,8 +606,11 @@ export class LootUI {
       balance: result.ok ? result.balanceAfter : state.balance,
       owned: result.ok ? new Set(result.ownedAfter) : state.owned,
       reduceMotion: state.reduceMotion,
+      calm: state.calm,
+      softerFx: state.softerFx,
       crate: state.crate,
     };
+    this.screen.classList.remove('is-calm-open');
     this.balance.textContent = formatNumber(this.state.balance);
     this.renderCratePicker();
 
@@ -618,6 +625,19 @@ export class LootUI {
     this.currentCrate = state.crate;
 
     const secretResult = result.results.find((item) => item.tier === 'secret') ?? null;
+    if (state.calm) {
+      // Calm Play: 100 ms fade straight to the result, no spin burst or wheel ticks.
+      this.screen.classList.add('is-calm-open');
+      if (secretResult) {
+        if (this.currentCount === 10) this.showSecretReveal(secretResult, 10, 'summary');
+        else this.showSecretReveal(secretResult, 1, 'reveal');
+      } else if (this.currentCount === 10) {
+        this.showSummary();
+      } else {
+        this.showReveal(result.results[0]);
+      }
+      return;
+    }
     if (state.reduceMotion) {
       // A real Secret win shows as today. Non-secret spins get a short, simple glide
       // that settles next to the Secret tile before the result appears.

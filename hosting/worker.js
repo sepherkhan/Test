@@ -43,7 +43,8 @@ const SCHEMA_STATEMENTS = [
     created_at INTEGER NOT NULL,
     day TEXT NOT NULL,
     verified INTEGER NOT NULL DEFAULT 0,
-    run_id TEXT
+    run_id TEXT,
+    steady INTEGER NOT NULL DEFAULT 0
   )`,
   `CREATE INDEX IF NOT EXISTS idx_scores_rank ON scores (score DESC, created_at ASC)`,
   `CREATE INDEX IF NOT EXISTS idx_scores_day_rank ON scores (day, score DESC, created_at ASC)`,
@@ -191,6 +192,9 @@ function ensureSchema(env) {
       if (!columns.has('run_id')) {
         await db.prepare('ALTER TABLE scores ADD COLUMN run_id TEXT').run();
       }
+      if (!columns.has('steady')) {
+        await db.prepare('ALTER TABLE scores ADD COLUMN steady INTEGER NOT NULL DEFAULT 0').run();
+      }
       if (addedVerified) {
         await db.prepare("UPDATE scores SET verified = 1 WHERE name NOT LIKE 'QATMP%'").run();
       }
@@ -200,6 +204,7 @@ function ensureSchema(env) {
         'CREATE UNIQUE INDEX IF NOT EXISTS idx_scores_run_id ON scores (run_id) WHERE run_id IS NOT NULL',
         'CREATE INDEX IF NOT EXISTS idx_scores_verified_rank ON scores (verified, score DESC, created_at ASC)',
         'CREATE INDEX IF NOT EXISTS idx_scores_verified_day_rank ON scores (verified, day, score DESC, created_at ASC)',
+        'CREATE INDEX IF NOT EXISTS idx_scores_verified_steady_rank ON scores (verified, steady, score DESC, created_at ASC)',
         'CREATE INDEX IF NOT EXISTS idx_runs_started ON runs (started_at)',
       ];
       for (const sql of upgrades) await db.prepare(sql).run();
@@ -213,11 +218,16 @@ function ensureSchema(env) {
 
 async function readBoard(db, period, now) {
   const today = period === 'today';
-  const where = today ? 'WHERE verified = 1 AND day = ?' : 'WHERE verified = 1';
+  const steady = period === 'steady';
+  const where = today
+    ? 'WHERE verified = 1 AND day = ?'
+    : steady
+      ? 'WHERE verified = 1 AND steady = 1'
+      : 'WHERE verified = 1';
   const args = today ? [utcDay(now)] : [];
   const rowsResult = await db
     .prepare(
-      `SELECT id, name, score, mode, created_at FROM scores ${where} ` +
+      `SELECT id, name, score, mode, created_at, steady FROM scores ${where} ` +
         'ORDER BY score DESC, created_at ASC, id ASC LIMIT ?',
     )
     .bind(...args, TOP_ROWS)
@@ -230,6 +240,7 @@ async function readBoard(db, period, now) {
     score: Number(row.score),
     mode: String(row.mode),
     when: Number(row.created_at),
+    steady: Number(row.steady ?? 0) === 1,
   }));
   const total = Number(countRow?.total ?? 0);
   return { rows, total: Number.isFinite(total) ? total : rows.length };
@@ -283,7 +294,7 @@ async function handleGet(request, env) {
   const url = new URL(request.url);
   const rawPeriod = url.searchParams.get('period');
   const period = rawPeriod === null || rawPeriod === '' ? 'all' : rawPeriod;
-  if (period !== 'all' && period !== 'today') {
+  if (period !== 'all' && period !== 'today' && period !== 'steady') {
     return json({ ok: false, error: 'invalid_period' }, 400);
   }
   await ensureSchema(env);
@@ -292,22 +303,35 @@ async function handleGet(request, env) {
   return json(board);
 }
 
-async function scoreResponse(db, name, score, now, id, verified) {
+async function scoreResponse(db, name, score, now, id, verified, steady = false) {
   let rank = 0;
   if (verified && id > 0) {
-    const better = await db
-      .prepare(
-        'SELECT COUNT(*) AS n FROM scores WHERE verified = 1 AND id <> ? AND ' +
-          '(score > ? OR (score = ? AND (created_at < ? OR (created_at = ? AND id < ?))))',
-      )
-      .bind(id, score, score, now, now, id)
-      .first();
+    const better = steady
+      ? await db
+          .prepare(
+            'SELECT COUNT(*) AS n FROM scores WHERE verified = 1 AND steady = 1 AND id <> ? AND ' +
+              '(score > ? OR (score = ? AND (created_at < ? OR (created_at = ? AND id < ?))))',
+          )
+          .bind(id, score, score, now, now, id)
+          .first()
+      : await db
+          .prepare(
+            'SELECT COUNT(*) AS n FROM scores WHERE verified = 1 AND id <> ? AND ' +
+              '(score > ? OR (score = ? AND (created_at < ? OR (created_at = ? AND id < ?))))',
+          )
+          .bind(id, score, score, now, now, id)
+          .first();
     rank = 1 + Number(better?.n ?? 0);
   }
-  const bestRow = await db
-    .prepare('SELECT MAX(score) AS best FROM scores WHERE verified = 1 AND name = ? COLLATE NOCASE')
-    .bind(name)
-    .first();
+  const bestRow = steady
+    ? await db
+        .prepare('SELECT MAX(score) AS best FROM scores WHERE verified = 1 AND steady = 1 AND name = ? COLLATE NOCASE')
+        .bind(name)
+        .first()
+    : await db
+        .prepare('SELECT MAX(score) AS best FROM scores WHERE verified = 1 AND name = ? COLLATE NOCASE')
+        .bind(name)
+        .first();
   const best = Math.max(Number(bestRow?.best ?? 0), score);
   const board = await readBoard(db, 'all', now);
   return json({ ok: true, rank, best, rows: board.rows, total: board.total });
@@ -332,7 +356,8 @@ async function handlePost(request, env) {
     if (check.field === 'name') return json({ ok: false, error: 'invalid_name', code: check.code }, 400);
     return json({ ok: false, error: check.code ?? `invalid_${check.field}` }, 400);
   }
-  const { name, score, mode, durationMs } = check.value;
+  const { name, score, mode, durationMs, steady } = check.value;
+  const steadyFlag = steady ? 1 : 0;
 
   const rawRunId =
     body.runId !== undefined
@@ -382,29 +407,29 @@ async function handlePost(request, env) {
       db.prepare('UPDATE runs SET used = 1 WHERE id = ? AND used = 0').bind(runId),
       db
         .prepare(
-          'INSERT INTO scores (name, score, mode, created_at, day, verified, run_id) ' +
-            'SELECT ?, ?, ?, ?, ?, 1, ? ' +
+          'INSERT INTO scores (name, score, mode, created_at, day, verified, run_id, steady) ' +
+            'SELECT ?, ?, ?, ?, ?, 1, ?, ? ' +
             'WHERE EXISTS (SELECT 1 FROM runs WHERE id = ? AND used = 1) ' +
             'AND NOT EXISTS (SELECT 1 FROM scores WHERE run_id = ?)',
         )
-        .bind(name, score, mode, now, day, runId, runId, runId),
+        .bind(name, score, mode, now, day, runId, steadyFlag, runId, runId),
     ]);
     const consumed = Number(batch?.[0]?.meta?.changes ?? 0);
     const inserted = Number(batch?.[1]?.meta?.changes ?? 0);
     if (consumed === 0 || inserted === 0) return json({ ok: false, error: 'run_used' }, 409);
     const insertedMeta = batch?.[1]?.meta ?? {};
     const id = Number(insertedMeta.last_row_id ?? insertedMeta.lastRowId ?? 0);
-    return scoreResponse(db, name, score, now, id, true);
+    return scoreResponse(db, name, score, now, id, true, steady);
   }
 
   // Backward compatibility for a cached client without a run id: accept the
   // score, but keep it unverified and out of the public top 20.
   const inserted = await db
-    .prepare('INSERT INTO scores (name, score, mode, created_at, day, verified) VALUES (?, ?, ?, ?, ?, 0)')
-    .bind(name, score, mode, now, day)
+    .prepare('INSERT INTO scores (name, score, mode, created_at, day, verified, steady) VALUES (?, ?, ?, ?, ?, 0, ?)')
+    .bind(name, score, mode, now, day, steadyFlag)
     .run();
   const id = Number(inserted?.meta?.last_row_id ?? inserted?.meta?.lastRowId ?? 0);
-  return scoreResponse(db, name, score, now, id, false);
+  return scoreResponse(db, name, score, now, id, false, steady);
 }
 
 function newRunId() {

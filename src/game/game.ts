@@ -202,7 +202,7 @@ export interface DebugState {
   boardOpen: boolean;
   boardFilter: BoardFilter;
   boardSource: BoardSource | 'none';
-  boardRows: Array<{ rank: number; username: string; score: number; level: number }>;
+  boardRows: Array<{ rank: number; username: string; score: number; level: number; steady: boolean }>;
   boardPool: number;
   boardMe: { rank: number; score: number; next: { rank: number; gap: number } | null } | null;
   boardHasRemote: boolean;
@@ -287,6 +287,16 @@ export interface DebugState {
   onLevelClearHook: boolean;
   reducedMotion: boolean;
   systemReducedMotion: boolean;
+  calmPlay: boolean;
+  softerFx: boolean;
+  stillBg: boolean;
+  stillBgEffective: boolean;
+  steadyField: boolean;
+  mute: boolean;
+  runSteady: boolean;
+  run: { steady: boolean };
+  holdSlow: boolean;
+
   shakeScale: number;
   moveSpeed: number;
   audioVolume: number;
@@ -394,6 +404,12 @@ export class Game {
   private soundOn = true;
   private reducedMotion = false;
   private systemReducedMotion = false;
+  private calmPlay = false;
+  private softerFx = false;
+  private stillBg = false;
+  private steadyField = false;
+  private mute = false;
+  private runSteady = false;
   private readonly motionQuery: MediaQueryList;
   private hapticsOn = true;
   private settingsReturn: 'menu' | 'paused' | 'gameover' = 'menu';
@@ -440,7 +456,7 @@ export class Game {
   private boardSnapshot: BoardSnapshot | null = null;
   /** One submit per run: set on the first submit attempt for the current run. */
   private runSubmitted = false;
-  private lastRun: { score: number; level: number; durationMs: number } | null = null;
+  private lastRun: { score: number; level: number; durationMs: number; steady?: boolean } | null = null;
   private overRankText = '';
   private rivalLine: RetentionLine | null = null;
   private lastSubmitOutcome: SubmitOutcome | null = null;
@@ -612,6 +628,7 @@ export class Game {
       onResume: () => this.resume(),
       onRestart: () => this.restartFromCard(),
       onMenu: () => this.goToMenu(),
+      onQuit: () => this.quitFromPause(),
       onSoundToggle: () => this.toggleSound(),
       onShop: () => this.openShop(),
       onBoard: (from) => this.openBoard(from),
@@ -709,7 +726,8 @@ export class Game {
       onCalmSofter: (on) => this.changeCalmPart('softer', on),
       onCalmNoBg: (on) => this.changeCalmPart('nobg', on),
       onCalmSteady: (on) => this.changeCalmPart('steady', on),
-      onName: (raw) => this.saveNameFromSettings(raw),      onReset: (full) => this.resetProgress(full),
+      onName: (raw) => this.saveNameFromSettings(raw),
+      onReset: (full) => this.resetProgress(full),
       onDataChanged: () => this.refreshAfterDevAction(),
     });
     this.achievementsUI = new AchievementsUI(() => this.closeAchievements());
@@ -1069,8 +1087,13 @@ export class Game {
     // and each calm row can be turned on by itself.
     const baseReduced = state.reduceMotion === true || this.systemReducedMotion;
     const calmMaster = state.calmPlay;
-    const softer = calmMaster || state.calmSofter || this.systemReducedMotion;
-    const noBg = calmMaster || state.calmNoBg || this.systemReducedMotion;
+    this.calmPlay = calmMaster;
+    this.softerFx = state.softerFx;
+    this.stillBg = state.stillBg;
+    this.steadyField = state.steadyField;
+    this.mute = state.mute;
+    const softer = calmMaster || state.calmSofter || state.softerFx || this.systemReducedMotion;
+    const noBg = calmMaster || state.calmNoBg || state.stillBg || this.systemReducedMotion;
     const steady = calmMaster || state.calmSteady || this.systemReducedMotion;
     this.reducedMotion = baseReduced || calmMaster;
     this.renderer.setShakeMode(steady ? 'off' : state.shake);
@@ -1078,9 +1101,17 @@ export class Game {
     this.renderer.setSofterEffects(softer);
     this.renderer.setNoMovingBackground(noBg);
     this.audio.setReducedMotion(this.reducedMotion);
+    this.audio.setMuted(this.mute);
+    // Reduce Motion never changes audio. Calm Play master selects the calm sound forms.
+    this.audio.setCalm(this.calmPlay);
     this.engine.setReducedMotion(this.reducedMotion);
+    const effectiveSofter = this.calmPlay || this.softerFx || state.calmSofter || this.systemReducedMotion || softer;
+    const effectiveStill = this.reducedMotion || this.calmPlay || this.stillBg || state.calmNoBg || noBg;
+    this.engine.setCalm(this.calmPlay, effectiveSofter);
     this.renderer.setReducedMotion(this.reducedMotion);
+    this.renderer.setCalm(this.calmPlay, effectiveSofter, effectiveStill);
     this.ui.setReducedMotion(this.reducedMotion);
+    this.ui.setCalm(this.calmPlay, effectiveSofter);
     this.lootUI.setReducedMotion(this.reducedMotion);
     this.collectionUI.setReducedMotion(this.reducedMotion);
     this.app.dataset.lang = state.lang;
@@ -1088,6 +1119,10 @@ export class Game {
     this.app.dataset.softerEffects = String(softer);
     this.app.dataset.noMovingBackground = String(noBg);
     this.app.dataset.steadyField = String(steady);
+    this.app.dataset.calm = String(this.calmPlay);
+    this.app.dataset.softer = String(effectiveSofter);
+    this.app.dataset.stillBg = String(effectiveStill);
+    this.app.dataset.mute = String(this.mute);
     this.settingsUI.setView(this.settingsView());
   }
 
@@ -1104,7 +1139,8 @@ export class Game {
       calmNoBg: state.calmNoBg,
       calmSteady: state.calmSteady,
       systemReducedMotion: this.systemReducedMotion,
-      name: this.username,    };
+      name: this.username,
+    };
   }
 
   /** Language switch: persists in nd.lang and applies everywhere with no reload. */
@@ -1164,14 +1200,24 @@ export class Game {
     this.save.setCalmSofter(on);
     this.save.setCalmNoBg(on);
     this.save.setCalmSteady(on);
+    this.save.setSofterFx(on);
+    this.save.setStillBg(on);
+    this.save.setSteadyField(on);
     this.applySave(this.save.current, false, false);
   }
 
   /** A calm part changed: the master stays on only while all three parts are on. */
   private changeCalmPart(part: 'softer' | 'nobg' | 'steady', on: boolean): void {
-    if (part === 'softer') this.save.setCalmSofter(on);
-    else if (part === 'nobg') this.save.setCalmNoBg(on);
-    else this.save.setCalmSteady(on);
+    if (part === 'softer') {
+      this.save.setCalmSofter(on);
+      this.save.setSofterFx(on);
+    } else if (part === 'nobg') {
+      this.save.setCalmNoBg(on);
+      this.save.setStillBg(on);
+    } else {
+      this.save.setCalmSteady(on);
+      this.save.setSteadyField(on);
+    }
     const state = this.save.current;
     const allOn = state.calmSofter && state.calmNoBg && state.calmSteady;
     if (state.calmPlay !== allOn) this.save.setCalmPlay(allOn);
@@ -1189,7 +1235,8 @@ export class Game {
     }
     this.setUsername(result.cleaned);
     this.boardSnapshot = null;
-    this.applySave(this.save.current, false, false);    this.audio.play('click');
+    this.applySave(this.save.current, false, false);
+    this.audio.play('click');
     return '';
   }
 
@@ -1468,12 +1515,16 @@ export class Game {
     balance: number;
     owned: ReadonlySet<string>;
     reduceMotion: boolean;
+    calm?: boolean;
+    softerFx?: boolean;
     crate: CrateId;
   } {
     return {
       balance: this.coins,
       owned: this.owned,
       reduceMotion: this.reducedMotion,
+      calm: this.calmPlay,
+      softerFx: this.calmPlay || this.softerFx,
       crate: this.lootCrate,
     };
   }
@@ -2032,6 +2083,7 @@ export class Game {
     this.screen = 'playing';
     this.ui.setState('playing');
 
+    this.runSteady = false;
     this.engine.reset({ width: this.renderer.worldW, height: WORLD_HEIGHT, bottomOffset: this.bottomOffset });
     this.displayScore = 0;
     this.deathTimer = 0;
@@ -2618,7 +2670,8 @@ export class Game {
     this.screen = 'playing';
     this.ui.setState('playing');
 
-    this.engine.reset({ width: 1000, height: 1000, bottomOffset: 150 }, def);
+    this.runSteady = this.save.current.steadyField;
+    this.engine.reset({ width: 1000, height: 1000, bottomOffset: 150 }, def, this.runSteady);
     this.displayScore = 0;
     this.deathTimer = 0;
     this.readyTimer = 0;
@@ -2720,6 +2773,16 @@ export class Game {
     this.reportBadgeAwards(award.newly);
     this.applySave(this.save.current);
     const sparkChime = sparkChimeApplies(sparksBefore, this.coins, 'earn');
+    if (this.runSteady) {
+      this.save.recordSteadyCampaignBest(score);
+      this.applySave(this.save.current);
+    }
+    const campaignDurationMs = Math.max(0, Math.round(this.engine.time * 1000));
+    if (this.runSteady) {
+      this.lastRun = { score, level: def.id, durationMs: campaignDurationMs, steady: true };
+      this.runSubmitted = false;
+      if (this.username) void this.submitRun(score, def.id, campaignDurationMs, true);
+    }
     this.applyCampaignRewards();
     this.screen = 'clear';
     this.input.setEnabled(false);
@@ -2779,6 +2842,16 @@ export class Game {
     this.reportBadgeAwards(award.newly);
     this.applySave(this.save.current);
     const sparkChime = sparkChimeApplies(sparksBefore, this.coins, 'earn');
+    if (this.runSteady) {
+      this.save.recordSteadyCampaignBest(score);
+      this.applySave(this.save.current);
+    }
+    const campaignDurationMs = Math.max(0, Math.round(this.engine.time * 1000));
+    if (this.runSteady) {
+      this.lastRun = { score, level: def.id, durationMs: campaignDurationMs, steady: true };
+      this.runSubmitted = false;
+      if (this.username) void this.submitRun(score, def.id, campaignDurationMs, true);
+    }
     this.screen = 'fail';
     this.input.setEnabled(false);
     this.input.releaseAll();
@@ -2831,6 +2904,27 @@ export class Game {
   }
 
   /** One tap from the same frame: no 3-2-1 and no queued simulation catch-up. */
+  /** Pause panel QUIT: one tap leaves the run and returns to the level screen. Never auto-restarts. */
+  private quitFromPause(): void {
+    if (this.screen !== 'paused') return;
+    this.engine.cancelFreeze();
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+    this.input.reset(this.engine.player.x);
+    this.ui.cancelSequences();
+    this.ui.setCampaignHud(false);
+    this.ui.hideBanner();
+    this.ui.setCountdown(null);
+    this.ui.setEdgeGlow(0);
+    this.ui.setPadsDimmed(false);
+    this.audio.stopAll();
+    this.activeLevel = null;
+    this.runSteady = false;
+    this.setFieldMode(false);
+    this.screen = 'menu';
+    this.openLevels();
+  }
+
   private resume(): void {
     if (this.screen !== 'paused') return;
     this.screen = 'playing';
@@ -2981,7 +3075,7 @@ export class Game {
     if (!this.usernameExplicit) {
       this.ui.showNamePrompt(this.usernameRaw || this.username);
     } else if (!this.runSubmitted) {
-      void this.submitRun(result.score, this.engine.level, Math.max(0, Math.round(this.engine.time * 1000)));
+      void this.submitRun(result.score, this.engine.level, Math.max(0, Math.round(this.engine.time * 1000)), this.lastRun?.steady === true);
     }
   }
 
@@ -3468,7 +3562,7 @@ export class Game {
     this.ui.hideNamePrompt();
     this.audio.play('bonus');
     if (this.lastRun && !this.runSubmitted) {
-      void this.submitRun(this.lastRun.score, this.lastRun.level, this.lastRun.durationMs);
+      void this.submitRun(this.lastRun.score, this.lastRun.level, this.lastRun.durationMs, this.lastRun.steady === true);
     }
     return '';
   }
@@ -3503,7 +3597,7 @@ export class Game {
 
   private setBoardFilter(filter: BoardFilter): void {
     if (this.screen !== 'leaderboard') return;
-    if (filter !== 'all' && filter !== 'today') return;
+    if (filter !== 'all' && filter !== 'today' && filter !== 'steady') return;
     this.boardFilter = filter;
     void this.refreshBoard();
   }
@@ -3533,7 +3627,7 @@ export class Game {
   }
 
   /** One submit per run. Never throws; a failed remote write falls back to the local board. */
-  private async submitRun(score: number, level: number, durationMs: number): Promise<void> {
+  private async submitRun(score: number, level: number, durationMs: number, steady = false): Promise<void> {
     if (this.runSubmitted) return;
     this.runSubmitted = true;
     const name = this.username;
@@ -3551,7 +3645,15 @@ export class Game {
     }
     let outcome: SubmitOutcome;
     try {
-      outcome = await this.board.submit({ username: name, score, level, createdAt: Date.now(), durationMs, runId });
+      outcome = await this.board.submit({
+        username: name,
+        score,
+        level,
+        createdAt: Date.now(),
+        durationMs,
+        runId,
+        ...(steady ? { steady: true, mode: 'campaign' as const } : {}),
+      });
     } catch {
       outcome = { ok: false };
     }
@@ -5333,7 +5435,7 @@ export class Game {
       boardFilter: this.boardFilter,
       boardSource: this.boardSnapshot ? this.boardSnapshot.source : 'none',
       boardRows: this.boardSnapshot
-        ? this.boardSnapshot.rows.map((r, i) => ({ rank: i + 1, username: r.username, score: r.score, level: r.level }))
+        ? this.boardSnapshot.rows.map((r, i) => ({ rank: i + 1, username: r.username, score: r.score, level: r.level, steady: r.steady === true }))
         : [],
       boardPool: this.boardSnapshot ? this.boardSnapshot.poolSize : 0,
       boardMe:
@@ -5423,6 +5525,15 @@ export class Game {
       onLevelClearHook: typeof this.onLevelClear === 'function',
       reducedMotion: this.reducedMotion,
       systemReducedMotion: this.systemReducedMotion,
+      calmPlay: this.calmPlay,
+      softerFx: this.softerFx,
+      stillBg: this.stillBg,
+      stillBgEffective: this.reducedMotion || this.calmPlay || this.stillBg,
+      steadyField: this.steadyField,
+      mute: this.mute,
+      runSteady: this.runSteady,
+      run: { steady: this.runSteady },
+      holdSlow: this.input.holdSlow,
       shakeScale: this.renderer.shakeScale,
       moveSpeed: PLAYER.padSpeed * (this.save.current.ballSpeed / 100),
       audioVolume: this.audio.getVolume(),

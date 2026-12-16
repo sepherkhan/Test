@@ -87,6 +87,16 @@ export const BALL_SPEED_MAX = 150;
 export const BALL_SPEED_DEFAULT = 100;
 export const VOLUME_DEFAULT = 70;
 
+/** Public plain-key mirror names required by the Calm Play brief. */
+export const CALM_MIRROR_KEYS = Object.freeze({
+  calmPlay: 'nd.calmPlay',
+  softerFx: 'nd.softerFx',
+  stillBg: 'nd.stillBg',
+  steadyField: 'nd.steadyField',
+  volume: 'nd.volume',
+  mute: 'nd.mute',
+} as const);
+
 export type ControlsMode = 'drag' | 'pads' | 'keys';
 export type ShakeMode = 'off' | 'low' | 'full';
 export type SettingsLang = 'en' | 'zh';
@@ -97,6 +107,8 @@ export const SHAKE_MODES: readonly ShakeMode[] = ['off', 'low', 'full'];
 export interface SaveState {
   v: number;
   best: number;
+  /** Separate local best for campaign runs with Steady field on. */
+  bestSteady: number;
   sparks: number;
   /** Time (ms) the current balance was written. Newest wins when two tabs merge. */
   sparksAt: number;
@@ -149,6 +161,13 @@ export interface SaveState {
   calmNoBgAt: number;
   calmSteady: boolean;
   calmSteadyAt: number;
+  /** Calm Play fields and mirrors (default OFF). */
+  softerFx: boolean;
+  softerFxAt: number;
+  stillBg: boolean;
+  stillBgAt: number;
+  steadyField: boolean;
+  steadyFieldAt: number;
   /** PASS C: premium opens since the last epic+ result (0..9). Missing in old saves = 0. */
   premiumPity: number;
   premiumPityAt: number;
@@ -182,6 +201,8 @@ export interface RunProgressOptions {
   campaign?: CampaignState | null;
   ticketRun?: boolean;
   now?: number;
+  /** Calm Play steady field run: keeps bestSteady separate from best. */
+  steady?: boolean;
   score?: number;
   flawless?: boolean;
   grantSkinIds?: readonly string[];
@@ -285,6 +306,25 @@ function readRaw(key: string): { ok: boolean; value: string | null } {
 }
 
 /** True when a raw save still lists retired skin ids (old box/shop/level/event skins) that must be cleaned. */
+/** True when a readable save predates the Calm Play fields and needs a migration write. */
+function saveNeedsCalmMigration(raw: string | null): boolean {
+  if (!raw) return false;
+  try {
+    const obj = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!obj || typeof obj !== 'object') return false;
+    return (
+      typeof obj.calmPlay !== 'boolean' ||
+      typeof obj.softerFx !== 'boolean' ||
+      typeof obj.stillBg !== 'boolean' ||
+      typeof obj.steadyField !== 'boolean' ||
+      typeof obj.volume !== 'number' ||
+      typeof obj.mute !== 'boolean'
+    );
+  } catch {
+    return false;
+  }
+}
+
 function saveNeedsSkinCleanup(raw: string | null): boolean {
   if (!raw) return false;
   try {
@@ -360,6 +400,7 @@ export function defaultSave(): SaveState {
   return {
     v: SAVE_VERSION,
     best: 0,
+    bestSteady: 0,
     sparks: 0,
     sparksAt: 0,
     owned,
@@ -400,6 +441,12 @@ export function defaultSave(): SaveState {
     calmNoBgAt: 0,
     calmSteady: false,
     calmSteadyAt: 0,
+    softerFx: false,
+    softerFxAt: 0,
+    stillBg: false,
+    stillBgAt: 0,
+    steadyField: false,
+    steadyFieldAt: 0,
     premiumPity: 0,
     premiumPityAt: 0,
     onboarded: false,
@@ -443,6 +490,7 @@ export function sanitizeSave(raw: unknown): SaveState {
   return {
     v: SAVE_VERSION,
     best: clampInt(r.best, 0, MAX_SAVE_BALANCE, 0),
+    bestSteady: clampInt(r.bestSteady, 0, MAX_SAVE_BALANCE, 0),
     sparks: clampInt(r.sparks, 0, MAX_SAVE_BALANCE, 0),
     sparksAt: stamp(r.sparksAt),
     owned: Array.from(owned).filter(isSkinId),
@@ -489,6 +537,12 @@ export function sanitizeSave(raw: unknown): SaveState {
     calmNoBgAt: stamp(r.calmNoBgAt),
     calmSteady: typeof r.calmSteady === 'boolean' ? r.calmSteady : base.calmSteady,
     calmSteadyAt: stamp(r.calmSteadyAt),
+    softerFx: typeof r.softerFx === 'boolean' ? r.softerFx : base.softerFx,
+    softerFxAt: stamp(r.softerFxAt),
+    stillBg: typeof r.stillBg === 'boolean' ? r.stillBg : base.stillBg,
+    stillBgAt: stamp(r.stillBgAt),
+    steadyField: typeof r.steadyField === 'boolean' ? r.steadyField : base.steadyField,
+    steadyFieldAt: stamp(r.steadyFieldAt),
     premiumPity: clampInt(r.premiumPity, 0, 9, 0),
     premiumPityAt: stamp(r.premiumPityAt),
     onboarded: hasOnboarded ? (r.onboarded as boolean) : true,
@@ -530,6 +584,9 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   const calmSofterSrc = b.calmSofterAt > a.calmSofterAt ? b : a;
   const calmNoBgSrc = b.calmNoBgAt > a.calmNoBgAt ? b : a;
   const calmSteadySrc = b.calmSteadyAt > a.calmSteadyAt ? b : a;
+  const softerFxSrc = b.softerFxAt > a.softerFxAt ? b : a;
+  const stillBgSrc = b.stillBgAt > a.stillBgAt ? b : a;
+  const steadyFieldSrc = b.steadyFieldAt > a.steadyFieldAt ? b : a;
   const premiumPitySrc = b.premiumPityAt > a.premiumPityAt ? b : b.premiumPityAt === a.premiumPityAt ? b : a;
 
   const daily = a.daily.slice();
@@ -542,6 +599,7 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   return {
     v: SAVE_VERSION,
     best: Math.max(a.best, b.best),
+    bestSteady: Math.max(a.bestSteady, b.bestSteady),
     sparks: sparksSrc.sparks,
     sparksAt: sparksSrc.sparksAt,
     owned: Array.from(owned).filter(isSkinId),
@@ -582,6 +640,12 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     calmNoBgAt: calmNoBgSrc.calmNoBgAt,
     calmSteady: calmSteadySrc.calmSteady,
     calmSteadyAt: calmSteadySrc.calmSteadyAt,
+    softerFx: softerFxSrc.softerFx,
+    softerFxAt: softerFxSrc.softerFxAt,
+    stillBg: stillBgSrc.stillBg,
+    stillBgAt: stillBgSrc.stillBgAt,
+    steadyField: steadyFieldSrc.steadyField,
+    steadyFieldAt: steadyFieldSrc.steadyFieldAt,
     premiumPity: Math.max(0, Math.min(9, premiumPitySrc.premiumPity)),
     premiumPityAt: premiumPitySrc.premiumPityAt,
     // Onboarding completion is one-way: a stale tab never brings the tutorial back.
@@ -600,6 +664,7 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
 export function sameSave(a: SaveState, b: SaveState): boolean {
   if (
     a.best !== b.best ||
+    a.bestSteady !== b.bestSteady ||
     a.sparks !== b.sparks ||
     a.sparksAt !== b.sparksAt ||
     a.skin !== b.skin ||
@@ -634,6 +699,12 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.calmSofterAt !== b.calmSofterAt ||
     a.calmNoBg !== b.calmNoBg ||
     a.calmNoBgAt !== b.calmNoBgAt ||
+    a.softerFx !== b.softerFx ||
+    a.softerFxAt !== b.softerFxAt ||
+    a.stillBg !== b.stillBg ||
+    a.stillBgAt !== b.stillBgAt ||
+    a.steadyField !== b.steadyField ||
+    a.steadyFieldAt !== b.steadyFieldAt ||
     a.calmSteady !== b.calmSteady ||
     a.calmSteadyAt !== b.calmSteadyAt ||
     a.premiumPity !== b.premiumPity ||
@@ -688,6 +759,7 @@ export class SaveStore {
     const mainBroken = mainPresent && main === null;
     const backupBroken = backupPresent && backup === null;
     const needsSkinCleanup = saveNeedsSkinCleanup(mainRaw) || saveNeedsSkinCleanup(backupRaw);
+    const needsCalmMigration = saveNeedsCalmMigration(mainRaw) || saveNeedsCalmMigration(backupRaw);
 
     // Keep the raw text of an unreadable save under its own key before anything else.
     const mainRawKept = mainBroken ? this.preserveRaw(mainRaw as string) : true;
@@ -730,8 +802,11 @@ export class SaveStore {
     // Main save is readable. Migrate legacy keys, seed or repair the backup slot,
     // and quietly clean retired skin ids out of both slots.
     this.state = this.readStored();
-    if (hadLegacy || backup === null || needsSkinCleanup) this.persist(this.state);
-    else this.persistBestMirror(this.state.best);
+    if (hadLegacy || backup === null || needsSkinCleanup || needsCalmMigration) this.persist(this.state);
+    else {
+      this.persistBestMirror(this.state.best);
+      this.persistCalmMirrors(this.state);
+    }
   }
 
   /**
@@ -941,6 +1016,52 @@ export class SaveStore {
       if (backup) out = mergeSaves(backup, out);
     }
 
+    // Calm Play plain-key mirrors (nd.*): only fill fields that the stored save object
+    // does not have yet, so complete saves ignore the mirrors and never move timestamps.
+    const boolKey = (raw: string | null): boolean | null => {
+      if (raw === null) return null;
+      const v = raw.trim().toLowerCase();
+      if (v === 'true' || v === '1' || v === 'on') return true;
+      if (v === 'false' || v === '0' || v === 'off') return false;
+      return null;
+    };
+    const sourceRaw = main ? safeGet(STORAGE_KEYS.save) : parseSaveRaw(safeGet(STORAGE_KEYS.saveBackup)) ? safeGet(STORAGE_KEYS.saveBackup) : null;
+    let sourceObj: Record<string, unknown> | null = null;
+    try {
+      const parsed: unknown = sourceRaw ? JSON.parse(sourceRaw) : null;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) sourceObj = parsed as Record<string, unknown>;
+    } catch {
+      sourceObj = null;
+    }
+    const missingNd = (key: string): boolean => !sourceObj || !Object.prototype.hasOwnProperty.call(sourceObj, key);
+    if (missingNd('calmPlay')) {
+      const v = boolKey(safeGet(CALM_MIRROR_KEYS.calmPlay));
+      if (v !== null) out.calmPlay = v;
+    }
+    if (missingNd('softerFx')) {
+      const v = boolKey(safeGet(CALM_MIRROR_KEYS.softerFx));
+      if (v !== null) out.softerFx = v;
+    }
+    if (missingNd('stillBg')) {
+      const v = boolKey(safeGet(CALM_MIRROR_KEYS.stillBg));
+      if (v !== null) out.stillBg = v;
+    }
+    if (missingNd('steadyField')) {
+      const v = boolKey(safeGet(CALM_MIRROR_KEYS.steadyField));
+      if (v !== null) out.steadyField = v;
+    }
+    if (missingNd('mute')) {
+      const v = boolKey(safeGet(CALM_MIRROR_KEYS.mute));
+      if (v !== null) out.mute = v;
+    }
+    if (missingNd('volume')) {
+      const rawV = safeGet(CALM_MIRROR_KEYS.volume);
+      if (rawV !== null && rawV.trim() !== '') {
+        const v = Number(rawV);
+        if (Number.isFinite(v)) out.volume = clampInt(v, 0, 100, VOLUME_DEFAULT);
+      }
+    }
+
     // New best key (neonDodge.best) is a plain mirror of the best score.
     const mirror = readNumberish(STORAGE_KEYS.best);
     if (Number.isFinite(mirror)) out.best = Math.max(out.best, clampInt(mirror, 0, MAX_SAVE_BALANCE, 0));
@@ -973,6 +1094,20 @@ export class SaveStore {
     }
   }
 
+  /** Write the six nd.* plain mirrors. Never throws. */
+  private persistCalmMirrors(state: SaveState): void {
+    try {
+      window.localStorage.setItem(CALM_MIRROR_KEYS.calmPlay, String(state.calmPlay));
+      window.localStorage.setItem(CALM_MIRROR_KEYS.softerFx, String(state.softerFx));
+      window.localStorage.setItem(CALM_MIRROR_KEYS.stillBg, String(state.stillBg));
+      window.localStorage.setItem(CALM_MIRROR_KEYS.steadyField, String(state.steadyField));
+      window.localStorage.setItem(CALM_MIRROR_KEYS.volume, String(state.volume));
+      window.localStorage.setItem(CALM_MIRROR_KEYS.mute, String(state.mute));
+    } catch {
+      /* Storage full or blocked: the save object still holds the values. */
+    }
+  }
+
   private persist(state: SaveState): SaveState {
     this.state = state;
     // A load failure must never be replaced by defaults (or any new in-memory state).
@@ -996,6 +1131,7 @@ export class SaveStore {
         /* The previous backup is still usable. */
       }
       this.persistBestMirror(state.best);
+      this.persistCalmMirrors(state);
       for (const key of LEGACY_KEYS) {
         try {
           window.localStorage.removeItem(key);
@@ -1025,6 +1161,15 @@ export class SaveStore {
     if (patch.sound !== undefined && patch.soundAt === undefined) patch.soundAt = nextStamp(stored.soundAt);
     if (patch.music !== undefined && patch.musicAt === undefined) patch.musicAt = nextStamp(stored.musicAt);
     if (patch.volume !== undefined && patch.volumeAt === undefined) patch.volumeAt = nextStamp(stored.volumeAt);
+    if (patch.lang !== undefined && patch.langAt === undefined) patch.langAt = nextStamp(stored.langAt);
+    if (patch.mute !== undefined && patch.muteAt === undefined) patch.muteAt = nextStamp(stored.muteAt);
+    if (patch.calmPlay !== undefined && patch.calmPlayAt === undefined) patch.calmPlayAt = nextStamp(stored.calmPlayAt);
+    if (patch.calmSofter !== undefined && patch.calmSofterAt === undefined) patch.calmSofterAt = nextStamp(stored.calmSofterAt);
+    if (patch.calmNoBg !== undefined && patch.calmNoBgAt === undefined) patch.calmNoBgAt = nextStamp(stored.calmNoBgAt);
+    if (patch.calmSteady !== undefined && patch.calmSteadyAt === undefined) patch.calmSteadyAt = nextStamp(stored.calmSteadyAt);
+    if (patch.softerFx !== undefined && patch.softerFxAt === undefined) patch.softerFxAt = nextStamp(stored.softerFxAt);
+    if (patch.stillBg !== undefined && patch.stillBgAt === undefined) patch.stillBgAt = nextStamp(stored.stillBgAt);
+    if (patch.steadyField !== undefined && patch.steadyFieldAt === undefined) patch.steadyFieldAt = nextStamp(stored.steadyFieldAt);
     if (patch.ballSpeed !== undefined && patch.ballSpeedAt === undefined) patch.ballSpeedAt = nextStamp(stored.ballSpeedAt);
     if (patch.controls !== undefined && patch.controlsAt === undefined) patch.controlsAt = nextStamp(stored.controlsAt);
     if (patch.leftHanded !== undefined && patch.leftHandedAt === undefined) patch.leftHandedAt = nextStamp(stored.leftHandedAt);
@@ -1061,7 +1206,20 @@ export class SaveStore {
    * Compared against the merged best from storage, so a stale tab never takes
    * a false record bonus.
    */
-  private runOptions(options: RunProgressOptions | number | undefined): RunProgressOptions {
+  /** Update the separate Steady field local best without touching best or SPARKS. */
+  recordSteadyCampaignBest(scoreRaw: number): number {
+    const score = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
+    const s = this.base();
+    if (score > s.bestSteady) {
+      s.bestSteady = score;
+      s.updatedAt = nextStamp(s.updatedAt);
+      this.persist(s);
+    }
+    return s.bestSteady;
+  }
+
+  private runOptions(options: RunProgressOptions | number | boolean | undefined): RunProgressOptions {
+    if (typeof options === 'boolean') return { steady: options };
     return typeof options === 'number' ? { now: options } : (options ?? {});
   }
 
@@ -1069,15 +1227,16 @@ export class SaveStore {
     scoreRaw: number,
     smashesRaw: number,
     today: string,
-    optionsInput?: RunProgressOptions | number,
+    optionsInput?: RunProgressOptions | number | boolean,
   ): RunCommitResult {
     const options = this.runOptions(optionsInput);
+    const steady = options.steady === true;
     const now = options.now ?? Date.now();
     const date = isDateKey(today) ? today : dateKey(new Date(now));
     const score = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
     const smashes = clampInt(smashesRaw, 0, 1_000_000, 0);
     const s = this.base();
-    const previousBest = s.best;
+    const previousBest = steady ? s.bestSteady : s.best;
     const isRecord = score > previousBest;
 
     const breakdown: SparksBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
@@ -1096,7 +1255,10 @@ export class SaveStore {
 
     // Season Track: this real run adds its real score to the current season once.
     this.addSeasonScore(s, score, now);
-    if (isRecord) s.best = score;
+    if (isRecord) {
+      if (steady) s.bestSteady = score;
+      else s.best = score;
+    }
     s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + earned);
     s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + earned);
     s.stats.bestScore = Math.max(s.stats.bestScore, score);
@@ -1114,7 +1276,7 @@ export class SaveStore {
     this.persist(s);
     return {
       score,
-      best: s.best,
+      best: steady ? s.bestSteady : s.best,
       isRecord,
       overBest: isRecord ? score - previousBest : 0,
       sparks: earned,
@@ -1134,9 +1296,10 @@ export class SaveStore {
     scoreRaw: number,
     smashesRaw: number,
     today: string,
-    optionsInput?: RunProgressOptions | number,
+    optionsInput?: RunProgressOptions | number | boolean,
   ): RunCommitResult {
     const options = this.runOptions(optionsInput);
+    const steady = options.steady === true;
     const now = options.now ?? Date.now();
     const date = isDateKey(today) ? today : dateKey(new Date(now));
     const score = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
@@ -1145,7 +1308,7 @@ export class SaveStore {
     const originalBest = previous.isRecord
       ? Math.max(0, previous.best - previous.overBest)
       : previous.best;
-    const currentBest = Math.max(s.best, previous.best);
+    const currentBest = Math.max(steady ? s.bestSteady : s.best, previous.best);
     const isRecord = previous.isRecord || score > currentBest;
     const priorPaid = clampInt(previous.sparks, 0, SHOP.sparksCap, 0);
     const breakdown: SparksBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
@@ -1168,8 +1331,11 @@ export class SaveStore {
     }
 
     const extra = Math.max(0, total - priorPaid);
-    const bestChanged = score > s.best;
-    if (bestChanged) s.best = score;
+    const bestChanged = score > (steady ? s.bestSteady : s.best);
+    if (bestChanged) {
+      if (steady) s.bestSteady = score;
+      else s.best = score;
+    }
     let changed = extra > 0 || bestChanged;
     if (extra > 0) {
       s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + extra);
@@ -1200,7 +1366,7 @@ export class SaveStore {
 
     return {
       score,
-      best: s.best,
+      best: steady ? s.bestSteady : s.best,
       isRecord,
       overBest: isRecord ? Math.max(0, score - originalBest) : 0,
       sparks: total,
@@ -1912,6 +2078,30 @@ export class SaveStore {
     this.persist(s);
   }
 
+  setSofterFx(on: boolean): void {
+    const s = this.base();
+    s.softerFx = Boolean(on);
+    s.softerFxAt = nextStamp(s.softerFxAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setStillBg(on: boolean): void {
+    const s = this.base();
+    s.stillBg = Boolean(on);
+    s.stillBgAt = nextStamp(s.stillBgAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setSteadyField(on: boolean): void {
+    const s = this.base();
+    s.steadyField = Boolean(on);
+    s.steadyFieldAt = nextStamp(s.steadyFieldAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
   /** Mark the first-run onboarding as complete (also called when skipped). One-way. */
   setOnboarded(): SaveState {
     const s = this.base();
@@ -1967,6 +2157,12 @@ export class SaveStore {
       calmNoBgAt: cur.calmNoBgAt,
       calmSteady: cur.calmSteady,
       calmSteadyAt: cur.calmSteadyAt,
+      softerFx: cur.softerFx,
+      softerFxAt: cur.softerFxAt,
+      stillBg: cur.stillBg,
+      stillBgAt: cur.stillBgAt,
+      steadyField: cur.steadyField,
+      steadyFieldAt: cur.steadyFieldAt,
       // Resetting progress never brings the first-run onboarding back.
       onboarded: true,
       onboardedAt: nextStamp(cur.onboardedAt),

@@ -287,5 +287,6 @@ export function validateSubmission(input) {
   const durationMs = validateDuration(raw.durationMs);
   if (durationMs === null) return { ok: false, field: 'duration' };
   if (score > maxLeaderboardScoreAt(durationMs)) return { ok: false, field: 'score', code: 'score_too_high' };
-  return { ok: true, value: { name, score, mode, durationMs } };
+  const steady = raw.steady === true;
+  return { ok: true, value: { name, score, mode, durationMs, steady } };
 }

@@ -92,7 +92,8 @@ describe('backup code', () => {
 
     expect(code.startsWith(`${BACKUP_CODE_VERSION}.`)).toBe(true);
     expect(codepoints(code), 'code uses only copy/type-safe characters').toBe(true);
-    expect(code.length).toBeLessThan(2000);
+    // Calm Play adds save fields; keep the share code compact (< 1800 chars).
+    expect(code.length).toBeLessThan(1800);
 
     // Simulate another device with empty storage.
     storage.clear();

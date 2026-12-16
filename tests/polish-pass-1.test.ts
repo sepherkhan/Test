@@ -400,7 +400,7 @@ describe('P3 pause', () => {
     click('btn-pause');
     expect(g.debugState().screen).toBe('paused');
     click('btn-menu-pause');
-    expect(g.debugState().screen).toBe('menu');
+    expect(g.debugState().screen).toBe('levels');
     expect(writes.length).toBe(writesBefore);
   });
 });

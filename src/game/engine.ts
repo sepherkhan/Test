@@ -254,6 +254,9 @@ export class GameEngine {
   runMode: 'infinite' | 'campaign' = 'infinite';
   /** Active campaign level definition (null in Infinite). */
   campaign: LevelDef | null = null;
+  /** Steady field: campaign speed stays at the level's start speed. */
+  steady = false;
+  private slowHold = false;
   readonly mechs = new MechSystem();
   /** Last banner text (LASER INCOMING, FAN INCOMING, ...). */
   banner = '';
@@ -368,6 +371,10 @@ export class GameEngine {
   private onEvent: (event: GameEvent) => void;
   private reducedMotion = false;
   private softerEffects = false;
+  private calm = false;
+  private softer = false;
+  /** Hit feedback under Calm Play: 1px border tint for 120 ms, static. */
+  hitTint = 0;
 
   constructor(options: EngineOptions = {}) {
     this.onEvent = options.onEvent ?? (() => undefined);
@@ -392,11 +399,38 @@ export class GameEngine {
   /** Calm play: cut particle density and bright bursts. */
   setSofterEffects(value: boolean): void {
     this.softerEffects = Boolean(value);
+    this.softer = Boolean(value);
+  }
+
+  /** Calm Play master and Softer effects. Calm hard-gates bursts, pulses, shake and flash. */
+  setCalm(calm: boolean, softer = false): void {
+    this.calm = Boolean(calm);
+    this.softer = Boolean(softer);
+    this.softerEffects = Boolean(calm || softer);
+    this.particles.setCalm(this.calm);
+    if (this.calm) {
+      this.freezeTime = 0;
+      this.glows.length = 0;
+      this.comboTrail.length = 0;
+      this.trailSamples.length = 0;
+      this.shake = 0;
+      this.shakeTotal = 0;
+      this.shakeLeft = 0;
+      this.flash = 0;
+    }
+  }
+
+  get calmActive(): boolean {
+    return this.calm;
+  }
+
+  get softerActive(): boolean {
+    return this.softer;
   }
 
   /** Pause the simulation for a short moment. Ignored with Reduce Motion. */
   freeze(ms: number): void {
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     const seconds = Math.min(60, Math.max(0, ms)) / 1000;
     if (seconds > this.freezeTime) {
       this.freezeTime = seconds;
@@ -411,7 +445,7 @@ export class GameEngine {
 
   /** Timed screen shake. Ignored with Reduce Motion (and scaled by the shake setting in the renderer). */
   shakeWith(amount: number, ms: number): void {
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     this.shakePeak = amount;
     this.shake = amount;
     this.shakeLeft = ms / 1000;
@@ -427,7 +461,7 @@ export class GameEngine {
 
   /** One-shot glow: ease in, then ease out, capped at 0.18 and never pulsing. */
   private addGlow(kind: 'local' | 'screen', x: number, y: number, rgb: string, peakRaw: number, upMs: number, downMs: number): void {
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     let write = 0;
     for (let i = 0; i < this.glowTimes.length; i++) {
       if (this.fxClock - this.glowTimes[i] <= 1) this.glowTimes[write++] = this.glowTimes[i];
@@ -465,7 +499,7 @@ export class GameEngine {
   private addStarPop(x: number, y: number, text: string): void {
     const id = y - FEEL.starPopStartAbove;
     const life = FEEL.starPopMs / 1000;
-    const rise = this.reducedMotion ? 0 : FEEL.starPopRise;
+    const rise = this.reducedMotion || this.calm ? 0 : FEEL.starPopRise;
     if (this.starPops.length >= FEEL.starPopCap) this.starPops.shift();
     this.starPops.push({
       x,
@@ -502,10 +536,18 @@ export class GameEngine {
     rgb: string,
     rmMs = ms,
   ): void {
-    const isStatic = this.reducedMotion;
+    const isStatic = this.reducedMotion || this.calm;
+    if (this.calm && !this.reducedMotion) {
+      // Calm Play: one static 6 px ring, 150 ms, no growth. Softer effects drops it to 40% opacity.
+      const life = 0.15;
+      const alpha = this.softer ? 0.4 : 1;
+      this.particles.ring(x, y, r1, 0, life, 6, rgb, alpha);
+      this.lastRing = { kind, r0, r1, life, width: 6, rgb, static: true };
+      return;
+    }
     const life = (isStatic ? rmMs : ms) / 1000;
-    if (isStatic) this.particles.ring(x, y, r1, 0, life, width, rgb);
-    else this.particles.ring(x, y, r0, (r1 - r0) / life, life, width, rgb);
+    if (isStatic) this.particles.ring(x, y, r1, 0, life, width, rgb, this.softer ? 0.4 : 1);
+    else this.particles.ring(x, y, r0, (r1 - r0) / life, life, width, rgb, this.softer ? 0.4 : 1);
     this.lastRing = { kind, r0, r1, life, width, rgb, static: isStatic };
   }
 
@@ -536,12 +578,13 @@ export class GameEngine {
       if (this.shake < 0.05) this.shake = 0;
     }
     this.flash = Math.max(0, this.flash - dt * 4.2);
+    if (this.hitTint > 0) this.hitTint = Math.max(0, this.hitTint - dt);
     const p = this.player;
     p.pulse *= Math.exp(-7 * dt);
     if (p.pulse < 0.005) p.pulse = 0;
 
     // Orb trail: 0-6 nodes, newest at 0.22 opacity down to 0.06. Never with Reduce Motion.
-    if (this.reducedMotion || this.combo <= 0) {
+    if (this.reducedMotion || this.calm || this.combo <= 0) {
       this.comboTrail.length = 0;
       this.resetTrailSamples();
     } else {
@@ -638,13 +681,15 @@ export class GameEngine {
   }
 
   /** Start a fresh run in the given layout (campaignLevel = null starts Infinite). */
-  reset(layout: WorldLayout, campaignLevel: LevelDef | null = null): void {
+  reset(layout: WorldLayout, campaignLevel: LevelDef | null = null, steady = false): void {
     this.world.width = layout.width;
     this.world.height = layout.height;
     this.bottomOffset = layout.bottomOffset;
 
     this.runMode = campaignLevel ? 'campaign' : 'infinite';
     this.campaign = campaignLevel;
+    this.steady = Boolean(campaignLevel && steady);
+    this.slowHold = false;
     this.mechs.reset(layout.width);
     this.banner = '';
     this.streamQueue = [];
@@ -721,6 +766,7 @@ export class GameEngine {
     this.invulnerable = false;
     this.shake = 0;
     this.flash = 0;
+    this.hitTint = 0;
     this.playerVx = 0;
     this.nextPickupId = 1;
 
@@ -759,8 +805,8 @@ export class GameEngine {
     p.pulse = 0;
     p.alive = true;
 
-    // Spawn flourish in the skin's trail colours (skipped with reduced motion).
-    if (this.reducedMotion) return;
+    // Spawn flourish in the skin's trail colours (skipped with reduced motion or Calm Play).
+    if (this.reducedMotion || this.calm) return;
     const trail = this.skin.trail;
     this.particles.ring(p.x, p.y, p.radius * 0.8, 300, 0.36, 7, trail[1]);
     this.particles.emit({
@@ -851,6 +897,7 @@ export class GameEngine {
 
     const W = this.world.width;
     const H = this.world.height;
+    this.slowHold = Boolean(control.holdSlow);
     this.time += dt;
 
     // Campaign: score per full second alive, then win on the target time.
@@ -1079,7 +1126,7 @@ export class GameEngine {
       JUICE.levelFlash,
       -10,
     );
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     this.particles.ring(p.x, p.y, p.radius * 0.9, 260, JUICE.levelFlash, 6, '167,139,250');
   }
 
@@ -1208,7 +1255,7 @@ export class GameEngine {
     const cx = this.world.width / 2;
     const cy = this.world.height * 0.4;
     this.addFloater(cx, cy, `${value}!`, JUICE.milestoneTextSize, '255,243,196', JUICE.milestoneTextLife, -12);
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     this.particles.emit({
       count: JUICE.milestoneParticles,
       x: cx,
@@ -1522,7 +1569,7 @@ export class GameEngine {
           const lead = e.code === 'SZ' ? e.warn ?? MECH.zone.warn : 0;
           if (rel >= e.t - lead) {
             g.fired[i] = true;
-            this.fireGauntletEntry(e, g.def.speed, L);
+            this.fireGauntletEntry(e, this.steady ? L.speed : g.def.speed, L);
             if (e.wave > g.wave) {
               g.wave = e.wave;
               this.onEvent({ type: 'gauntlet', wave: g.wave });
@@ -2269,10 +2316,11 @@ export class GameEngine {
     const W = this.world.width;
     const pad = 8;
     // Slow-Mo: hazards fall at 60% speed, including the ones already on screen.
-    const slow = this.powers.slow > 0 ? POWER.slowFactor : 1;
+    // Playfield long press is hold-to-slow only; Steady field ignores Speed Zone boosts.
+    const slow = (this.powers.slow > 0 ? POWER.slowFactor : 1) * (this.slowHold ? 0.6 : 1);
     for (const o of this.obstacles) {
-      // Campaign Speed Zones: free hazards inside fall at 1.35x.
-      const zone = this.campaign ? this.mechs.speedFactor(o) : 1;
+      // Campaign Speed Zones: free hazards inside fall at 1.35x. Steady field keeps start speed.
+      const zone = this.campaign && !this.steady ? this.mechs.speedFactor(o) : 1;
       o.y += o.vy * dt * slow * zone;
       o.phase += dt;
       if (o.vx !== 0) {
@@ -2488,7 +2536,7 @@ export class GameEngine {
       if (points > 0) this.addScore(points * this.scoreMultiplier());
       this.bumpCombo();
       // Pickup cue for the bomb token (non-RM ring/sparks + 30 ms freeze), then the smash.
-      if (!this.reducedMotion) this.powerPickupFx(p.x, p.y, 'bomb');
+      if (!this.reducedMotion && !this.calm) this.powerPickupFx(p.x, p.y, 'bomb');
       this.bombFx(p.x, p.y);
       this.onEvent({ type: 'bomb', cleared, points });
       return;
@@ -2520,7 +2568,7 @@ export class GameEngine {
     const rgb = POWER_COLORS[kind];
     this.lastIcon = { kind };
     this.juiceRing('power', x, y, pr.r0, pr.r1, pr.ms, pr.width, rgb, pr.rmMs);
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     this.particles.emit({
       count: FEEL.powerSparks,
       x,
@@ -2546,7 +2594,7 @@ export class GameEngine {
     this.lastIcon = { kind: 'bomb' };
     // Reduce Motion: one 260 ms static ring and the sound only.
     this.juiceRing('bomb', x, y, b.r0, b.r1, b.ms, b.width, b.rgb, b.rmMs);
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     this.particles.emit({
       count: FEEL.bombSparks,
       x,
@@ -2621,6 +2669,7 @@ export class GameEngine {
     const pink = '255,62,165';
     // Pink ring + 16 shards at the hit (all finish inside 400 ms). Reduce Motion keeps a static ring only.
     this.juiceRing('gameover', p.x, p.y, go.ringR0, go.ringR1, go.ringMs, 6, pink, go.rmRingMs);
+    if (this.calm) this.hitTint = 0.12;
     if (!this.reducedMotion) {
       this.particles.emit({
         count: go.shards,
@@ -2684,6 +2733,7 @@ export class GameEngine {
       );
     }
     this.juiceRing('shield-hit', x, y, sh.r0, sh.r1, sh.ms, sh.width, sh.rgb, sh.rmMs);
+    if (this.calm) this.hitTint = 0.12;
     if (this.reducedMotion) return;
     this.particles.emit({
       count: FEEL.shieldShards,
@@ -2712,7 +2762,7 @@ export class GameEngine {
   private starPickupFx(x: number, y: number): void {
     const st = FEEL.star;
     this.juiceRing('star', x, y, st.r0, st.r1, st.ms, st.width, st.rgb, st.rmMs);
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     this.particles.emit({
       count: FEEL.starSparks,
       x,
@@ -2732,7 +2782,7 @@ export class GameEngine {
   }
 
   private pickupFx(x: number, y: number, shield: boolean): void {
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     this.shake = Math.max(this.shake, 4);
     this.particles.emit({
       count: shield ? 30 : 22,
@@ -2787,7 +2837,7 @@ export class GameEngine {
   }
 
   private emitTrail(): void {
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     const p = this.player;
     const r = p.radius;
     const star = this.skin.style === 'star';

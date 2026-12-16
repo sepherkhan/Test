@@ -41,6 +41,8 @@ export class ParticleSystem {
   private readonly fills = new Map<string, string>();
   /** Emission budget multiplier, 1 normally and lower during heavy gauntlet phases. */
   private budget = 1;
+  /** Calm Play: no particle bursts; static rings still draw. */
+  private calm = false;
 
   get density(): number {
     return this.budget;
@@ -53,6 +55,15 @@ export class ParticleSystem {
     this.budget = next;
     const limit = Math.max(1, Math.round(TUNING.maxParticles * next));
     if (this.items.length > limit) this.dropOldest(this.items.length - limit);
+  }
+
+  setCalm(value: boolean): void {
+    this.calm = Boolean(value);
+    if (this.calm) this.items.length = 0;
+  }
+
+  get isCalm(): boolean {
+    return this.calm;
   }
 
   clear(): void {
@@ -85,6 +96,7 @@ export class ParticleSystem {
   }
 
   emit(opts: BurstOptions): void {
+    if (this.calm) return;
     const shape = opts.shape ?? 'dot';
     const spread = opts.spread ?? TAU;
     const hasAngle = opts.angle !== undefined && opts.angle !== null;
@@ -121,7 +133,7 @@ export class ParticleSystem {
     }
   }
 
-  ring(x: number, y: number, startRadius: number, grow: number, life: number, width: number, rgb: string): void {
+  ring(x: number, y: number, startRadius: number, grow: number, life: number, width: number, rgb: string, alpha = 1): void {
     const p = this.acquire();
     p.shape = 'ring';
     p.x = x;
@@ -134,7 +146,7 @@ export class ParticleSystem {
     p.grow = grow;
     p.drag = 0;
     p.gravity = 0;
-    p.alpha = 1;
+    p.alpha = alpha;
     p.rot = 0;
     p.vr = 0;
     p.width = width;

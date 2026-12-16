@@ -11346,6 +11346,575 @@ svg {
   }
 }
 
+
+/* --------------------------------------------------------------------------
+   CALM PLAY (feature/calm-play)
+   Settings > Calm play, Volume/Mute, fixed pause button, calm/softer/still
+   hooks, static Steady field tag and RM instant cuts.
+   -------------------------------------------------------------------------- */
+
+/* Settings: Calm play section, right after Sound. */
+.calm-section-title,
+#settings-calm .settings-group__title {
+  margin: 0 0 6px;
+  font-size: 15px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #A9A3C9;
+  text-transform: none;
+}
+
+.calm-rm-note {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: #A9A3C9;
+}
+
+.calm-rm-note[hidden],
+.calm-steady-note[hidden] {
+  display: none !important;
+}
+
+.calm-steady-note {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.3;
+  font-weight: 600;
+  color: #A9A3C9;
+}
+
+.settings-row--calm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: 40px auto;
+  align-items: stretch;
+  height: 72px;
+  min-height: 72px;
+  max-height: 72px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.settings-row--calm .settings-row__label {
+  display: contents;
+}
+
+/* Row 1 holds title + state beside the toggle; row 2 is a full-width two-line
+   description below the toggle, so nothing overlaps at 343 px. */
+.settings-row--calm > .settings-row__label > b {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: start;
+}
+
+.settings-row--calm > .settings-row__label > .settings-row__state {
+  grid-column: 1;
+  grid-row: 1;
+  align-self: end;
+}
+
+.settings-row--calm > .settings-row__label > .calm-desc {
+  grid-column: 1 / 3;
+  grid-row: 2;
+  align-self: start;
+}
+
+.settings-row--calm > .settings-row__label > .calm-steady-note {
+  grid-column: 1 / 3;
+  grid-row: 3;
+}
+
+.settings-row--calm > .switch--calm {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: center;
+  justify-self: end;
+}
+
+.settings-row--calm .settings-row__label b {
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 800;
+  letter-spacing: 0;
+  color: #F4F1FF;
+}
+
+.settings-row--calm .settings-row__state {
+  font-size: 12px;
+  line-height: 1.15;
+  font-weight: 700;
+  color: #A9A3C9;
+}
+
+.settings-row--calm .calm-desc {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.22;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: #A9A3C9;
+}
+
+.settings-row--calm-master {
+  grid-template-rows: 44px auto;
+  height: 76px;
+  min-height: 76px;
+  max-height: 76px;
+}
+
+.settings-row--calm-master .settings-row__label b {
+  font-size: 16px;
+  color: #F4F1FF;
+}
+
+.settings-row--sub {
+  padding-left: 16px;
+}
+
+.settings-row--calm-steady {
+  grid-template-rows: 40px auto auto;
+  height: auto;
+  max-height: none;
+  min-height: 72px;
+  padding-bottom: 2px;
+  overflow: visible;
+}
+
+/* Phone: keep the exact 343 px layout readable. The Chinese helper span is
+   still in the DOM and STORAGE/strings table; visually the English copy leads
+   so 16 px labels stay on one line and descriptions keep two lines. */
+@media (max-width: 640px) {
+  .screen--settings {
+    padding-left: calc(var(--safe-left) + 12px);
+    padding-right: calc(var(--safe-right) + 12px);
+  }
+  .card--settings {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+  .settings-group--calm {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .settings-row--calm {
+    padding-left: 0;
+    padding-right: 0;
+    column-gap: 4px;
+  }
+  .settings-row--calm .settings-row__label b [lang='zh-CN'],
+  .settings-row--calm .calm-desc [lang='zh-CN'],
+  .settings-row--calm .calm-steady-note [lang='zh-CN'] {
+    display: none;
+  }
+  .switch--calm {
+    width: 52px;
+    flex-basis: 52px;
+    justify-self: end;
+  }
+}
+
+@media (min-width: 700px) {
+  .settings-row--calm {
+    grid-template-rows: 48px auto;
+    height: 80px;
+    min-height: 80px;
+    max-height: 80px;
+  }
+  .settings-row--calm-master {
+    grid-template-rows: 52px auto;
+    height: 84px;
+    min-height: 84px;
+    max-height: 84px;
+  }
+  .settings-row--calm-steady {
+    grid-template-rows: 48px auto auto;
+    height: auto;
+    max-height: none;
+    min-height: 80px;
+  }
+}
+
+/* Calm toggles: 52 x 32 visual track with a 44 px hit area. */
+.switch--calm {
+  width: 64px;
+  height: 44px;
+  flex: 0 0 64px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.switch--calm .switch__track {
+  width: 52px;
+  height: 32px;
+}
+
+.switch--calm .switch__track::after {
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+}
+
+.switch--calm input:checked + .switch__track::after {
+  transform: translateX(20px);
+}
+
+/* Sound: Volume slider row and Mute row, both 56 px. */
+.settings-row--volume,
+.settings-row--mute {
+  height: 56px;
+  min-height: 56px;
+  max-height: 56px;
+  padding-top: 0;
+  padding-bottom: 0;
+  align-items: center;
+}
+
+/* Keep the Volume row on one line at 343 px (the legacy <=640 px rule stacked it). */
+.settings-row--volume {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  padding-left: var(--s1);
+  padding-right: var(--s1);
+  overflow: hidden;
+}
+
+.settings-row--volume .settings-slider {
+  width: 162px;
+  max-width: 56%;
+  gap: 6px;
+}
+
+.settings-row--volume .settings-slider output {
+  min-width: 34px;
+  padding: 2px 4px;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.settings-row--volume .settings-row__label b {
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.settings-row--mute .settings-row__state,
+#settings-mute-state {
+  font-size: 12px;
+  line-height: 1.25;
+  color: #A9A3C9;
+}
+
+.settings-slider input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 44px;
+  background: transparent;
+  accent-color: #35F2FF;
+}
+
+.settings-slider input[type='range']::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #35F2FF 0 var(--fill, 70%), #2B2456 var(--fill, 70%) 100%);
+}
+
+.settings-slider input[type='range']::-moz-range-track {
+  height: 4px;
+  border-radius: 999px;
+  background: #2B2456;
+}
+
+.settings-slider input[type='range']::-moz-range-progress {
+  height: 4px;
+  border-radius: 999px;
+  background: #35F2FF;
+}
+
+.settings-slider input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin-top: -10px;
+  border: 0;
+  border-radius: 50%;
+  background: #35F2FF;
+}
+
+.settings-slider input[type='range']::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: #35F2FF;
+}
+
+.settings-slider.is-muted {
+  opacity: 0.42;
+  filter: grayscale(0.65);
+}
+
+/* Pause button: fixed top-right, 48 x 48 hit, static 18 px icon. */
+#btn-pause {
+  position: fixed;
+  top: calc(var(--safe-top) + 12px);
+  right: calc(var(--safe-right) + 12px);
+  z-index: 70;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid #2B2456;
+  background: #171233;
+  box-shadow: none;
+  pointer-events: auto;
+  touch-action: manipulation;
+  transition: none;
+}
+
+#btn-pause svg {
+  width: 18px;
+  height: 18px;
+  fill: #F4F1FF;
+  stroke: none;
+  filter: none;
+  transition: none;
+  animation: none;
+}
+
+#btn-pause:active {
+  transform: none;
+}
+
+@media (min-width: 700px) {
+  #btn-pause {
+    top: calc(var(--safe-top) + 16px);
+    right: calc(var(--safe-right) + 16px);
+  }
+}
+
+/* Leaderboard: Steady tag next to the name and third filter tab. */
+.board-row__name {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.board-row__steady {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  max-width: 100%;
+  margin-left: 0;
+  padding: 1px 3px;
+  border-radius: 5px;
+  border: 1px solid #2B2456;
+  background: rgba(53, 242, 255, 0.08);
+  font-size: 9px;
+  line-height: 1.1;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: #35F2FF;
+  text-shadow: none;
+  box-shadow: none;
+}
+
+.board-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.board-tab {
+  min-width: 0;
+  padding-left: 4px;
+  padding-right: 4px;
+  white-space: normal;
+  line-height: 1.15;
+}
+
+#board-tab-steady {
+  font-size: 11px;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 420px) {
+  .board-cols,
+  .board-row {
+    grid-template-columns: 20px minmax(0, 1fr) 40px 48px auto;
+    gap: 3px;
+  }
+  .board-cols {
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
+  .board-row {
+    padding: 6px 4px;
+  }
+  .board-row__level {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10px;
+  }
+  .board-row__action {
+    min-height: 26px;
+    padding: 2px 3px;
+    border-width: 1px;
+    font-size: 8px;
+    letter-spacing: 0;
+  }
+}
+
+/* Calm Play master: no shake/flash/pulses/full-screen overlay motion. */
+#app[data-calm='true'] {
+  --calm-fade: 160ms;
+}
+
+#app[data-calm='true'] .screen,
+#app[data-calm='true'] .screen.show {
+  transition: opacity 160ms linear !important;
+  transform: none !important;
+}
+
+#app[data-calm='true'] .screen.show .card,
+#app[data-calm='true'] .screen.show .menu > *,
+#app[data-calm='true'] .screen.show .howto li,
+#app[data-calm='true'] .card--clear.is-seq .clear-star.is-on,
+#app[data-calm='true'] .card--over.is-seq,
+#app[data-calm='true'] .screen.show .card--over.is-seq,
+#app[data-calm='true'] .hud__value.is-bump,
+#app[data-calm='true'] .record-badge,
+#app[data-calm='true'] .record-badge svg,
+#app[data-calm='true'] .clear-reward.is-pop,
+#app[data-calm='true'] .shield-pill.is-expiring,
+#app[data-calm='true'] .fx-bit,
+#app[data-calm='true'] .fx-shard,
+#app[data-calm='true'] .btn--primary::after,
+#app[data-calm='true'] .edge-glow {
+  animation: none !important;
+}
+
+#app[data-calm='true'] .btn--primary::after {
+  display: none !important;
+}
+
+#app[data-calm='true'] .screen--overlay {
+  background: rgba(1, 2, 10, 0.4) !important;
+}
+
+#app[data-calm='true'] .seq-dim {
+  background: rgba(1, 2, 10, 0.4) !important;
+}
+
+#app[data-calm='true'] .fx-ring {
+  animation-duration: 150ms !important;
+}
+
+#app[data-calm='true'] .edge-glow {
+  opacity: 0 !important;
+}
+
+/* Softer effects: static colour NEW marks/menu highlights, no glow. */
+#app[data-softer='true'] .hud-newbest,
+#app[data-softer='true'] .record-badge,
+#app[data-softer='true'] .menu .btn--primary,
+#app[data-softer='true'] .menu .btn--primary::after,
+#app[data-softer='true'] .mode-card,
+#app[data-softer='true'] .mode-card::before,
+#app[data-softer='true'] .board-tab.is-active,
+#app[data-softer='true'] .loot-wheel__glow,
+#app[data-softer='true'] .loot-wheel__pulse,
+#app[data-softer='true'] .level-tile.is-current .level-tile__tag {
+  animation: none !important;
+  filter: none !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+
+#app[data-softer='true'] .mode-card::before,
+#app[data-softer='true'] .menu .btn--primary::after {
+  display: none !important;
+}
+
+/* Crate opening (Calm) and crate reveal (Softer): 100 ms fade, no spin burst. */
+#screen-loot.is-calm-open .loot-wheel,
+#screen-loot.is-calm-open .loot-wheels,
+#screen-loot.is-calm-open .loot-wheel__glow,
+#screen-loot.is-calm-open .loot-wheel__particle,
+#screen-loot.is-calm-open .loot-wheel__pulse {
+  animation: none !important;
+  transition: none !important;
+}
+
+#screen-loot.is-calm-open .loot-reveal-card,
+#screen-loot.is-calm-open .loot-summary-card,
+#app[data-softer='true'] .loot-reveal-card,
+#app[data-softer='true'] .loot-summary-card {
+  animation: calm-fade-in 100ms linear both !important;
+  transition: opacity 100ms linear !important;
+}
+
+@keyframes calm-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* No moving background: one static gradient, no animated pattern. */
+#app[data-still-bg='true'] {
+  background: linear-gradient(180deg, #071021 0%, #0a1630 55%, #060b1c 100%) !important;
+}
+
+#app[data-still-bg='true']::before,
+#app[data-still-bg='true']::after {
+  animation: none !important;
+  transform: none !important;
+  opacity: 0.28 !important;
+}
+
+#app[data-calm='true'] .loot-reveal-card,
+#app[data-calm='true'] .loot-summary-card {
+  animation: calm-fade-in 100ms linear both !important;
+}
+
+/* Reduce Motion always wins: instant cuts, no fades, no motion, same sizes. */
+#app[data-reduce-motion='true'] .screen,
+#app[data-reduce-motion='true'] .screen.show,
+#app[data-reduce-motion='true'] .screen.show .card,
+#app[data-reduce-motion='true'] .screen.show .menu > *,
+#app[data-reduce-motion='true'] .screen.show .howto li,
+#app[data-reduce-motion='true'] .loot-reveal-card,
+#app[data-reduce-motion='true'] .loot-summary-card,
+#app[data-reduce-motion='true'] .switch__track,
+#app[data-reduce-motion='true'] .switch__track::after,
+#app[data-reduce-motion='true'] #btn-pause,
+#app[data-reduce-motion='true'] #btn-pause svg,
+#app[data-reduce-motion='true'] .loot-wheel,
+#app[data-reduce-motion='true'] .loot-wheel__reel,
+#app[data-reduce-motion='true'] .loot-wheel__art,
+#app[data-reduce-motion='true'] .loot-wheel__meta,
+#app[data-reduce-motion='true'] .loot-wheel__near {
+  transition: none !important;
+  animation: none !important;
+}
+
+#app[data-reduce-motion='true'] .seq-dim {
+  transition: none !important;
+}
+
 /* --------------------------------------------------------------------------
    DAILY HUB (feature/daily-hub)
    Six bottom menu buttons: 3 columns on phones and narrow tablets (same height

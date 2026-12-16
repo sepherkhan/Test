@@ -4,7 +4,7 @@
  */
 
 import { MUSIC, musicBar, musicGainTarget, type MusicMode, type MusicNote } from './music';
-import { CUE_GATE, CUE_TONES, SPARK_CHIME, CueGate, type CueTone, type SoundName } from './cues';
+import { CALM_CUE_TONES, CALM_SOUND_SPEC, CUE_GATE, CUE_TONES, SPARK_CHIME, CueGate, UI_CLICK_PEAK, type CueTone, type SoundName } from './cues';
 
 export type { SoundName } from './cues';
 
@@ -37,6 +37,10 @@ export interface AudioDebugStats {
   minRetriggerMs: number;
   soundEnabled: boolean;
   reducedMotion: boolean;
+  muted: boolean;
+  calm: boolean;
+  calmSoundMaxPeak: number;
+  volume: number;
   played: number;
   blockedRetrigger: number;
   blockedRate: number;
@@ -65,6 +69,9 @@ export class AudioEngine {
   private enabled = true;
   /** Player volume 0..1, applied on top of the master volume. */
   private volume = 1;
+  private muted = false;
+  private calm = false;
+  private calmVoicesThisPlay = 0;
   private broken = false;
   private activeSources = new Set<AudioScheduledSourceNode>();
   // Background music state: separate from the SFX switch and volume.
@@ -95,11 +102,32 @@ export class AudioEngine {
   };
 
   private targetGain(): number {
-    return this.enabled ? MASTER_VOLUME * this.volume : 0;
+    return this.enabled && !this.muted ? MASTER_VOLUME * this.volume : 0;
   }
 
   private targetMusicGain(): number {
-    return musicGainTarget(this.musicEnabled, this.musicPaused, this.musicDucking, this.volume);
+    const gain = musicGainTarget(this.musicEnabled, this.musicPaused, this.musicDucking, this.volume);
+    return this.muted ? 0.0001 : gain;
+  }
+
+  /** Mute all sound (SFX and music) without changing the saved volume. */
+  setMuted(muted: boolean): void {
+    this.muted = Boolean(muted);
+    this.applyGain();
+    this.applyMusicGain();
+  }
+
+  isMuted(): boolean {
+    return this.muted;
+  }
+
+  /** Calm Play sound forms and caps. Reduce Motion never changes audio. */
+  setCalm(calm: boolean): void {
+    this.calm = Boolean(calm);
+  }
+
+  isCalm(): boolean {
+    return this.calm;
   }
 
   /** Sound effects switch. It does not change the separate music switch. */
@@ -157,7 +185,7 @@ export class AudioEngine {
 
   /** Set the player volume 0..100 (percent). Applied live and persisted by the save layer. */
   setVolume(percentRaw: number): void {
-    const pct = Number.isFinite(percentRaw) ? Math.max(0, Math.min(100, percentRaw)) : 100;
+    const pct = Number.isFinite(percentRaw) ? Math.max(0, Math.min(100, percentRaw)) : 70;
     this.volume = pct / 100;
     this.applyGain();
     this.applyMusicGain();
@@ -263,6 +291,10 @@ export class AudioEngine {
       limiterRatio: 20,
       limiterKnee: 0,
       masterVolume: MASTER_VOLUME,
+      muted: this.muted,
+      calm: this.calm,
+      calmSoundMaxPeak: this.calm ? UI_CLICK_PEAK : Math.max(UI_CLICK_PEAK, 0.26),
+      volume: this.getVolume(),
       maxOneshotsPerSecond: MAX_ONESHOTS_PER_SECOND,
       minRetriggerMs: MIN_RETRIGGER_MS,
       soundEnabled: this.enabled,
@@ -331,13 +363,27 @@ export class AudioEngine {
       }
       this.sparkChimeUntil = now + SPARK_CHIME.maxDurationMs;
     }
+    if (this.calm && name === 'wheel-tick') return;
     if (!this.admit(name)) return;
+    this.calmVoicesThisPlay = 0;
     this.unlock();
     if (!this.ctx || !this.master) return;
     if (this.ctx.state === 'suspended') {
       void this.ctx.resume().catch(() => undefined);
     }
     try {
+      const calmSound = this.calm;
+      if (calmSound) {
+        const calmSpec = (CALM_CUE_TONES as Partial<Record<SoundName, readonly CueTone[]>>)[name];
+        if (calmSpec) {
+          for (const tone of calmSpec) this.tone(tone, true);
+          return;
+        }
+        if (name.startsWith('wheel-land-')) {
+          for (const tone of CALM_CUE_TONES['wheel-land-common']) this.tone(tone, true);
+          return;
+        }
+      }
       // Polished cue list: warm, slow-attack recipes shared with crate hooks.
       const spec = (CUE_TONES as Partial<Record<SoundName, readonly CueTone[]>>)[name];
       if (spec) {
@@ -631,7 +677,7 @@ export class AudioEngine {
     }
   }
 
-  private tone(opts: ToneOptions): void {
+  private tone(opts: ToneOptions, exactCalm = false): void {
     const ctx = this.ctx;
     const master = this.master;
     if (!ctx || !master) return;
@@ -643,9 +689,16 @@ export class AudioEngine {
     if (opts.f2 !== undefined) {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, Math.min(MAX_CUE_HZ, opts.f2)), t0 + opts.d);
     }
-    const attack = Math.min(Math.max(opts.attack ?? MIN_ATTACK_SECONDS, MIN_ATTACK_SECONDS), opts.d * 0.5);
+    const calmCaps = (this.calm) && !exactCalm;
+    if (calmCaps) {
+      if (this.calmVoicesThisPlay >= 1) return;
+      this.calmVoicesThisPlay += 1;
+    }
+    const peak = calmCaps ? Math.min(opts.v, UI_CLICK_PEAK) : opts.v;
+    const minAttack = calmCaps ? CALM_SOUND_SPEC.minAttackSeconds : MIN_ATTACK_SECONDS;
+    const attack = Math.min(Math.max(opts.attack ?? minAttack, minAttack), opts.d * 0.5);
     gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, opts.v), t0 + attack);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + opts.d);
     osc.connect(gain);
     gain.connect(master);
@@ -665,6 +718,7 @@ export class AudioEngine {
     const ctx = this.ctx;
     const master = this.master;
     if (!ctx || !master) return;
+    if (this.calm) return;
     const t0 = ctx.currentTime + (opts.delay ?? 0);
     const frames = Math.max(1, Math.floor(ctx.sampleRate * opts.d));
     const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
@@ -680,8 +734,11 @@ export class AudioEngine {
       filter.frequency.exponentialRampToValueAtTime(Math.max(40, opts.f2), t0 + opts.d);
     }
     const gain = ctx.createGain();
+    const calmCaps = this.calm;
+    const peak = calmCaps ? Math.min(opts.v, UI_CLICK_PEAK) : opts.v;
+    const attack = calmCaps ? CALM_SOUND_SPEC.minAttackSeconds : 0.012;
     gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, opts.v), t0 + 0.012);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + Math.min(attack, opts.d * 0.5));
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + opts.d);
     src.connect(filter);
     filter.connect(gain);

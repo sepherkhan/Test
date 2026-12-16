@@ -746,7 +746,7 @@
             </section>
 
             <!-- G2 Sound -->
-            <section class="set-group" data-group="sound" aria-labelledby="set-g-sound">
+            <section class="set-group" data-group="sound" aria-label="Sound" aria-labelledby="set-g-sound">
               <h3 class="set-group__title" id="set-g-sound" data-i18n="set.group.sound">Sound</h3>
               <div class="set-group__rows">
                 <div class="set-row-group">
@@ -809,7 +809,7 @@
             </section>
 
             <!-- G3 Calm play -->
-            <section class="set-group" data-group="calm" aria-labelledby="set-g-calm">
+            <section id="settings-calm" class="set-group" data-group="calm" aria-labelledby="set-g-calm">
               <h3 class="set-group__title" id="set-g-calm" data-i18n="set.group.calm">Calm play</h3>
               <div class="set-group__rows">
                 <div class="set-row-group">
@@ -870,6 +870,12 @@
                 </div>
               </div>
               <p id="settings-rm-note" class="set-group__note set-rm-note" hidden data-i18n="calm.rm_note">Reduce Motion is on in your device settings. Motion stays calm, even when Calm play is off.</p>
+              <div id="calm-play-compat" hidden aria-hidden="true">
+                <input id="set-softer-fx" type="checkbox" tabindex="-1" aria-hidden="true" />
+                <input id="set-still-bg" type="checkbox" tabindex="-1" aria-hidden="true" />
+                <input id="set-steady-field" type="checkbox" tabindex="-1" aria-hidden="true" />
+                <p id="settings-calm-rm-note" hidden></p>
+              </div>
             </section>
 
             <!-- G4 Names and leaderboard -->
@@ -1621,8 +1627,9 @@
           </div>
 
           <div class="board-tabs" role="tablist" aria-label="Leaderboard filter">
-            <button id="board-tab-all" class="board-tab is-active" type="button" role="tab" aria-selected="true">ALL TIME</button>
+            <button id="board-tab-all" class="board-tab is-active" type="button" role="tab" aria-selected="true">ALL</button>
             <button id="board-tab-today" class="board-tab" type="button" role="tab" aria-selected="false">TODAY</button>
+            <button id="board-tab-steady" class="board-tab" type="button" role="tab" aria-selected="false" aria-label="Steady field · 稳定场">Steady field</button>
           </div>
           <span id="board-offline" class="board-offline" hidden>OFFLINE</span>
 
@@ -1693,7 +1700,7 @@
             <button id="btn-settings-pause" class="btn btn--ghost pause-wide" type="button">SETTINGS</button>
             <div class="pause-quiet-row">
               <button id="btn-sound-pause" class="btn btn--text pause-sound" type="button" aria-pressed="true">SOUND: ON</button>
-              <button id="btn-menu-pause" class="btn btn--text" type="button">Quit <span lang="zh-CN">退出</span></button>
+              <button id="btn-menu-pause" class="btn btn--text" type="button">QUIT<span hidden>Quit</span> <span lang="zh-CN">退出</span></button>
             </div>
           </div>
         </div>

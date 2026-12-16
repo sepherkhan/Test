@@ -29,7 +29,7 @@ import { readNumber, writeNumber } from './storage';
 export { normalizeUsername, usernameError };
 export type { BoardMode };
 
-export type BoardFilter = 'all' | 'today';
+export type BoardFilter = 'all' | 'today' | 'steady';
 export type BoardSource = 'remote' | 'local';
 
 export interface BoardRow {
@@ -43,6 +43,8 @@ export interface BoardRow {
   mode?: BoardMode;
   /** Server-provided rank (remote rows only). */
   rank?: number;
+  /** True for a Steady field run. */
+  steady?: boolean;
 }
 
 export interface BoardMe {
@@ -157,7 +159,13 @@ export function buildSnapshot(
   const dayStart = new Date();
   dayStart.setHours(0, 0, 0, 0);
   const dayMs = dayStart.getTime();
-  const rows = sortRows(pool.filter((r) => filter === 'all' || r.createdAt >= dayMs));
+  const rows = sortRows(
+    pool.filter((r) => {
+      if (filter === 'all') return true;
+      if (filter === 'steady') return r.steady === true;
+      return r.createdAt >= dayMs;
+    }),
+  );
   const name = foldName(myName.trim());
   const mine = name ? rows.find((r) => foldName(r.username) === name) : undefined;
   let me: BoardMe | null = null;
@@ -209,7 +217,9 @@ class LocalBoardStore {
         const name = safeDisplayName(r.username);
         const created = typeof r.createdAt === 'number' && Number.isFinite(r.createdAt) ? r.createdAt : 0;
         const id = typeof r.id === 'string' && r.id.length > 0 ? r.id : `l${created}`;
-        out.push({ id, username: name, score: clampScore(r.score), level: clampLevel(r.level), createdAt: created });
+        const steady = r.steady === true || r.steady === 1;
+        const mode = (PUBLIC_MODES as readonly string[]).includes(String(r.mode ?? '')) ? (r.mode as BoardMode) : undefined;
+        out.push({ id, username: name, score: clampScore(r.score), level: clampLevel(r.level), createdAt: created, ...(steady ? { steady: true, mode: 'campaign' as const } : {}), ...(mode ? { mode } : {}) });
       }
     } catch {
       out = [];
@@ -262,6 +272,7 @@ interface ApiRow {
   score?: unknown;
   mode?: unknown;
   when?: unknown;
+  steady?: unknown;
 }
 
 interface ApiBoard {
@@ -351,6 +362,7 @@ class ApiProvider {
         createdAt: when,
         mode: r.mode as BoardMode,
         rank,
+        steady: r.steady === true || r.steady === 1 || r.steady === '1' || r.steady === 'true',
       });
     }
     const total =
@@ -361,7 +373,7 @@ class ApiProvider {
   }
 
   async fetchBoard(filter: BoardFilter): Promise<ApiBoard> {
-    const period = filter === 'today' ? 'today' : 'all';
+    const period = filter === 'today' ? 'today' : filter === 'steady' ? 'steady' : 'all';
     const res = await this.request(`${this.endpoint()}?period=${period}`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
@@ -376,6 +388,7 @@ class ApiProvider {
     mode: BoardMode;
     durationMs: number;
     runId?: string;
+    steady?: boolean;
   }): Promise<ApiSubmitResult> {
     const body: Record<string, unknown> = {
       name: payload.name,
@@ -384,6 +397,7 @@ class ApiProvider {
       durationMs: payload.durationMs,
     };
     if (payload.runId) body.runId = payload.runId;
+    if (payload.steady === true) body.steady = true;
     const res = await this.request(this.endpoint(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -576,6 +590,8 @@ export class LeaderboardService {
     durationMs?: number;
     /** Server run ticket. Used once; omitted when missing or already consumed. */
     runId?: string;
+    /** Steady field campaign run. */
+    steady?: boolean;
   }): Promise<SubmitOutcome> {
     const nameResult = validateName(input.username);
     if (!nameResult.ok) return { ok: false, reason: 'invalid' };
@@ -598,12 +614,14 @@ export class LeaderboardService {
       typeof input.durationMs === 'number' && Number.isFinite(input.durationMs)
         ? Math.max(0, Math.round(input.durationMs))
         : 0;
+    const steady = input.steady === true;
     const localEntry: BoardRow = {
       id: `l${createdAt}-${Math.random().toString(36).slice(2, 8)}`,
       username: name,
       score,
       level,
       createdAt,
+      ...(steady ? { steady: true, mode: 'campaign' as const } : {}),
     };
     const rawRunId = typeof input.runId === 'string' ? input.runId.trim() : '';
     const runId =
@@ -612,7 +630,7 @@ export class LeaderboardService {
 
     if (this.api && this.online) {
       try {
-        const result = await this.api.insert({ name, score, mode, durationMs, ...(runId ? { runId } : {}) });
+        const result = await this.api.insert({ name, score, mode, durationMs, ...(runId ? { runId } : {}), ...(steady ? { steady: true } : {}) });
         this.local.add(localEntry);
         const rank = result.rank > 0 ? result.rank : undefined;
         const entry: BoardRow = { ...localEntry, mode, rank };
