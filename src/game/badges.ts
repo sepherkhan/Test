@@ -15,10 +15,22 @@
 
 import { getLevel, LEVELS_TABLE, MAX_LEVEL } from './levels';
 import { CRATE_LOOT_CATALOGUES, STARTER_SKIN_ID } from './skins';
-import type { CampaignState } from './campaignSave';
+import { summarizeCampaign, type CampaignState } from './campaignSave';
 import type { SaveState } from './save';
+import { t } from './strings';
 
-export type BadgeGroupId = 'progress' | 'collection' | 'play' | 'online';
+export type BadgeGroupId = 'progress' | 'collection' | 'play' | 'online' | 'crates' | 'campaign' | 'daily' | 'score' | 'fun';
+
+/** Fixed group colours for the five wave-2 groups. */
+export const BADGE_GROUP_COLORS: Readonly<Record<'crates' | 'campaign' | 'daily' | 'score' | 'fun', string>> = Object.freeze({
+  crates: '#FFD36B',
+  campaign: '#35F2FF',
+  daily: '#38E07B',
+  score: '#FF3EA5',
+  fun: '#8A5CFF',
+});
+/** Groups whose rules can be proven from existing save and campaign data for one-time backfill. */
+export const BACKFILL_GROUPS: readonly BadgeGroupId[] = ['crates', 'campaign', 'score'];
 
 export type BadgeId =
   | 'first_run'
@@ -41,7 +53,30 @@ export type BadgeId =
   | 'runs_100'
   | 'first_online'
   | 'wins_10'
-  | 'sparks_10k';
+  | 'sparks_10k'
+  | 'ach_col_25'
+  | 'ach_col_50'
+  | 'ach_col_75'
+  | 'ach_col_100'
+  | 'ach_col_120'
+  | 'ach_camp_20'
+  | 'ach_camp_40'
+  | 'ach_camp_60'
+  | 'ach_stars_90'
+  | 'ach_stars_180'
+  | 'ach_daily_1'
+  | 'ach_daily_7'
+  | 'ach_daily_30'
+  | 'ach_streak_30'
+  | 'ach_score_1k'
+  | 'ach_score_5k'
+  | 'ach_score_10k'
+  | 'ach_score_25k'
+  | 'ach_clean_10'
+  | 'ach_revive_10'
+  | 'ach_quick_10'
+  | 'ach_inf_300'
+  | 'ach_ticket_5';
 
 export type BadgeShape =
   | 'flag'
@@ -61,6 +96,8 @@ export interface BadgeGroup {
   id: BadgeGroupId;
   label: string;
   labelZh: string;
+  /** Wave-2 group colour used by the group icon and its badge tiles. */
+  color?: string;
 }
 
 export interface BadgeDef {
@@ -74,6 +111,8 @@ export interface BadgeDef {
   shape: BadgeShape;
   /** Two colors for the code-drawn icon: [shape, background]. */
   colors: readonly [string, string];
+  /** SPARKS paid once when this badge is earned. Old wave-1 badges pay 0. */
+  reward?: number;
 }
 
 export const BADGE_GROUPS: readonly BadgeGroup[] = [
@@ -81,7 +120,26 @@ export const BADGE_GROUPS: readonly BadgeGroup[] = [
   { id: 'collection', label: 'COLLECTION', labelZh: '收藏' },
   { id: 'play', label: 'PLAY', labelZh: '游玩' },
   { id: 'online', label: 'ONLINE & SPARKS', labelZh: '对战与 SPARKS' },
+  { id: 'crates', label: 'Crate Collector', labelZh: '收集里程碑', color: BADGE_GROUP_COLORS.crates },
+  { id: 'campaign', label: 'Campaign and Stars', labelZh: '战役与星星', color: BADGE_GROUP_COLORS.campaign },
+  { id: 'daily', label: 'Daily Habit', labelZh: '每日习惯', color: BADGE_GROUP_COLORS.daily },
+  { id: 'score', label: 'Score', labelZh: '分数', color: BADGE_GROUP_COLORS.score },
+  { id: 'fun', label: 'Skill and Fun', labelZh: '技巧与乐趣', color: BADGE_GROUP_COLORS.fun },
 ];
+
+function achBadge(id: BadgeId, group: BadgeGroupId, shape: BadgeShape, color: string, bg: string, reward: number): BadgeDef {
+  return {
+    id,
+    group,
+    name: t(`badge.${id}.name`),
+    nameZh: t(`badge.${id}.name`, 'zh'),
+    rule: t(`badge.${id}.rule`),
+    ruleZh: t(`badge.${id}.rule`, 'zh'),
+    shape,
+    colors: [color, bg],
+    reward,
+  };
+}
 
 export const BADGES: readonly BadgeDef[] = [
   // Progress: 8
@@ -301,7 +359,43 @@ export const BADGES: readonly BadgeDef[] = [
     shape: 'star',
     colors: ['#fde047', '#a16207'],
   },
+
+  // Wave 2: Crate Collector (5)
+  achBadge('ach_col_25', 'crates', 'box', '#FFD36B', '#3a2606', 20),
+  achBadge('ach_col_50', 'crates', 'box', '#FFD36B', '#3a2606', 30),
+  achBadge('ach_col_75', 'crates', 'gem', '#FFD36B', '#3a2606', 40),
+  achBadge('ach_col_100', 'crates', 'orb', '#FFD36B', '#3a2606', 60),
+  achBadge('ach_col_120', 'crates', 'sparkle', '#FFD36B', '#3a2606', 100),
+
+  // Wave 2: Campaign and Stars (5)
+  achBadge('ach_camp_20', 'campaign', 'flag', '#35F2FF', '#063a42', 20),
+  achBadge('ach_camp_40', 'campaign', 'step', '#35F2FF', '#063a42', 30),
+  achBadge('ach_camp_60', 'campaign', 'crown', '#35F2FF', '#063a42', 60),
+  achBadge('ach_stars_90', 'campaign', 'star', '#35F2FF', '#063a42', 30),
+  achBadge('ach_stars_180', 'campaign', 'sparkle', '#35F2FF', '#063a42', 100),
+
+  // Wave 2: Daily Habit (4)
+  achBadge('ach_daily_1', 'daily', 'flag', '#38E07B', '#06381d', 20),
+  achBadge('ach_daily_7', 'daily', 'flame', '#38E07B', '#06381d', 30),
+  achBadge('ach_daily_30', 'daily', 'star', '#38E07B', '#06381d', 50),
+  achBadge('ach_streak_30', 'daily', 'bolt', '#38E07B', '#06381d', 80),
+
+  // Wave 2: Score (4)
+  achBadge('ach_score_1k', 'score', 'star', '#FF3EA5', '#3c0721', 20),
+  achBadge('ach_score_5k', 'score', 'bolt', '#FF3EA5', '#3c0721', 30),
+  achBadge('ach_score_10k', 'score', 'trophy', '#FF3EA5', '#3c0721', 50),
+  achBadge('ach_score_25k', 'score', 'crown', '#FF3EA5', '#3c0721', 80),
+
+  // Wave 2: Skill and Fun (5)
+  achBadge('ach_clean_10', 'fun', 'trophy', '#8A5CFF', '#1e1147', 40),
+  achBadge('ach_revive_10', 'fun', 'flame', '#8A5CFF', '#1e1147', 30),
+  achBadge('ach_quick_10', 'fun', 'duel', '#8A5CFF', '#1e1147', 40),
+  achBadge('ach_inf_300', 'fun', 'bolt', '#8A5CFF', '#1e1147', 40),
+  achBadge('ach_ticket_5', 'fun', 'gem', '#8A5CFF', '#1e1147', 30),
 ];
+
+/** Total SPARKS paid by all wave-2 badges (1,030). */
+export const BADGE_REWARD_TOTAL = BADGES.reduce((sum, badge) => sum + (badge.reward ?? 0), 0);
 
 export const BADGE_IDS: readonly BadgeId[] = BADGES.map((badge) => badge.id);
 
@@ -339,10 +433,68 @@ export interface SaveStats {
   wins: number;
   /** Lifetime SPARKS earned from play (not counting starting balance or crate refunds). */
   sparksEarned: number;
+  /** Highest score across all modes. */
+  bestScore: number;
+  /** Number of different days with at least one Daily Hub claim. */
+  dailyDaysClaimed: number;
+  /** YYYY-MM-DD of the last day that counted a Daily Hub claim, or ''. */
+  lastDailyClaimDay: string;
+  /** Best Daily Hub daily streak, seeded from daily.streak at migration. */
+  streakBest: number;
+  /** Campaign levels cleared with 0 hits. */
+  flawlessClears: number;
+  /** Revives bought and completed. */
+  revivesUsed: number;
+  /** Quick Match wins (mirrors the existing wins field). */
+  quickWins: number;
+  /** Best Infinite survival time in whole seconds. */
+  infiniteBestTime: number;
+  /** Run-ticket runs that reached the result screen. */
+  ticketRuns: number;
 }
 
 export function emptyStats(): SaveStats {
-  return { runs: 0, streak: 0, bestStreak: 0, lastPlayDate: '', matches: 0, wins: 0, sparksEarned: 0 };
+  return {
+    runs: 0,
+    streak: 0,
+    bestStreak: 0,
+    lastPlayDate: '',
+    matches: 0,
+    wins: 0,
+    sparksEarned: 0,
+    bestScore: 0,
+    dailyDaysClaimed: 0,
+    lastDailyClaimDay: '',
+    streakBest: 0,
+    flawlessClears: 0,
+    revivesUsed: 0,
+    quickWins: 0,
+    infiniteBestTime: 0,
+    ticketRuns: 0,
+  };
+}
+
+export type BadgePaidMap = Record<string, true>;
+
+/** Validate the append-only paid map: known badge ids with a true value only. */
+export function sanitizeBadgePaid(raw: unknown): BadgePaidMap {
+  const out: BadgePaidMap = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (value === true && isBadgeId(id)) out[id] = true;
+  }
+  return out;
+}
+
+/** Union of paid maps (append-only). */
+export function mergeBadgePaid(a: BadgePaidMap, b: BadgePaidMap): BadgePaidMap {
+  return { ...a, ...b };
+}
+
+export function sameBadgePaid(a: BadgePaidMap, b: BadgePaidMap): boolean {
+  const ak = Object.keys(a);
+  const bk = Object.keys(b);
+  return ak.length === bk.length && ak.every((id) => b[id] === true);
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -385,7 +537,7 @@ function dateFromStamp(at: number): string {
   return `${d.getFullYear()}-${month}-${day}`;
 }
 
-function sortBadges(list: readonly BadgeRecord[]): BadgeRecord[] {
+export function sortBadges(list: readonly BadgeRecord[]): BadgeRecord[] {
   return list.slice().sort((a, b) => (BADGE_ORDER.get(a.id) ?? 0) - (BADGE_ORDER.get(b.id) ?? 0));
 }
 
@@ -407,20 +559,32 @@ export function sanitizeBadges(raw: unknown): BadgeRecord[] {
   return sortBadges(Array.from(byId.values()));
 }
 
-/** Validate stored lifetime counters. Missing fields become 0. */
-export function sanitizeStats(raw: unknown): SaveStats {
+/** Validate stored lifetime counters. Missing fields become 0 (or '' for dates). */
+export function sanitizeStats(raw: unknown, dailyStreak = 0): SaveStats {
   const base = emptyStats();
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...base, streakBest: toCount(dailyStreak) };
+  }
   const r = raw as Record<string, unknown>;
   const matches = toCount(r.matches);
+  const wins = Math.min(matches, toCount(r.wins));
   return {
     runs: toCount(r.runs),
     streak: toCount(r.streak),
     bestStreak: Math.max(toCount(r.bestStreak), toCount(r.streak)),
     lastPlayDate: isDateText(r.lastPlayDate) ? r.lastPlayDate : '',
     matches,
-    wins: Math.min(matches, toCount(r.wins)),
+    wins,
     sparksEarned: toCount(r.sparksEarned),
+    bestScore: toCount(r.bestScore),
+    dailyDaysClaimed: toCount(r.dailyDaysClaimed),
+    lastDailyClaimDay: isDateText(r.lastDailyClaimDay) ? r.lastDailyClaimDay : '',
+    streakBest: Math.max(toCount(r.streakBest), toCount(dailyStreak)),
+    flawlessClears: toCount(r.flawlessClears),
+    revivesUsed: toCount(r.revivesUsed),
+    quickWins: Math.max(wins, toCount(r.quickWins)),
+    infiniteBestTime: toCount(r.infiniteBestTime),
+    ticketRuns: toCount(r.ticketRuns),
   };
 }
 
@@ -447,6 +611,15 @@ export function mergeStats(a: SaveStats, b: SaveStats): SaveStats {
     matches,
     wins: Math.min(matches, Math.max(a.wins, b.wins)),
     sparksEarned: Math.max(a.sparksEarned, b.sparksEarned),
+    bestScore: Math.max(a.bestScore, b.bestScore),
+    dailyDaysClaimed: Math.max(a.dailyDaysClaimed, b.dailyDaysClaimed),
+    lastDailyClaimDay: a.lastDailyClaimDay >= b.lastDailyClaimDay ? a.lastDailyClaimDay : b.lastDailyClaimDay,
+    streakBest: Math.max(a.streakBest, b.streakBest),
+    flawlessClears: Math.max(a.flawlessClears, b.flawlessClears),
+    revivesUsed: Math.max(a.revivesUsed, b.revivesUsed),
+    quickWins: Math.min(matches, Math.max(a.quickWins, b.quickWins, a.wins, b.wins)),
+    infiniteBestTime: Math.max(a.infiniteBestTime, b.infiniteBestTime),
+    ticketRuns: Math.max(a.ticketRuns, b.ticketRuns),
   };
 }
 
@@ -466,7 +639,16 @@ export function sameStats(a: SaveStats, b: SaveStats): boolean {
     a.lastPlayDate === b.lastPlayDate &&
     a.matches === b.matches &&
     a.wins === b.wins &&
-    a.sparksEarned === b.sparksEarned
+    a.sparksEarned === b.sparksEarned &&
+    a.bestScore === b.bestScore &&
+    a.dailyDaysClaimed === b.dailyDaysClaimed &&
+    a.lastDailyClaimDay === b.lastDailyClaimDay &&
+    a.streakBest === b.streakBest &&
+    a.flawlessClears === b.flawlessClears &&
+    a.revivesUsed === b.revivesUsed &&
+    a.quickWins === b.quickWins &&
+    a.infiniteBestTime === b.infiniteBestTime &&
+    a.ticketRuns === b.ticketRuns
   );
 }
 
@@ -530,7 +712,56 @@ function levelCleared(campaign: CampaignState | null, level: number): boolean {
 export function badgeProgress(id: BadgeId, save: SaveState, campaign: CampaignState | null): BadgeProgress | null {
   const stats = save.stats;
   const owned = new Set(save.owned);
+  const ownedCount = Math.min(120, owned.size);
+  const campaignSummary = campaign ? summarizeCampaign(campaign) : { cleared: 0, stars: 0 };
+  const quickWins = Math.max(stats.wins, stats.quickWins);
   switch (id) {
+    case 'ach_col_25':
+      return { value: Math.min(ownedCount, 25), target: 25 };
+    case 'ach_col_50':
+      return { value: Math.min(ownedCount, 50), target: 50 };
+    case 'ach_col_75':
+      return { value: Math.min(ownedCount, 75), target: 75 };
+    case 'ach_col_100':
+      return { value: Math.min(ownedCount, 100), target: 100 };
+    case 'ach_col_120':
+      return { value: Math.min(ownedCount, 120), target: 120 };
+    case 'ach_camp_20':
+      return { value: Math.min(campaignSummary.cleared, 20), target: 20 };
+    case 'ach_camp_40':
+      return { value: Math.min(campaignSummary.cleared, 40), target: 40 };
+    case 'ach_camp_60':
+      return { value: Math.min(campaignSummary.cleared, 60), target: 60 };
+    case 'ach_stars_90':
+      return { value: Math.min(campaignSummary.stars, 90), target: 90 };
+    case 'ach_stars_180':
+      return { value: Math.min(campaignSummary.stars, 180), target: 180 };
+    case 'ach_daily_1':
+      return { value: Math.min(stats.dailyDaysClaimed, 1), target: 1 };
+    case 'ach_daily_7':
+      return { value: Math.min(stats.dailyDaysClaimed, 7), target: 7 };
+    case 'ach_daily_30':
+      return { value: Math.min(stats.dailyDaysClaimed, 30), target: 30 };
+    case 'ach_streak_30':
+      return { value: Math.min(stats.streakBest, 30), target: 30 };
+    case 'ach_score_1k':
+      return { value: Math.min(stats.bestScore, 1000), target: 1000 };
+    case 'ach_score_5k':
+      return { value: Math.min(stats.bestScore, 5000), target: 5000 };
+    case 'ach_score_10k':
+      return { value: Math.min(stats.bestScore, 10000), target: 10000 };
+    case 'ach_score_25k':
+      return { value: Math.min(stats.bestScore, 25000), target: 25000 };
+    case 'ach_clean_10':
+      return { value: Math.min(stats.flawlessClears, 10), target: 10 };
+    case 'ach_revive_10':
+      return { value: Math.min(stats.revivesUsed, 10), target: 10 };
+    case 'ach_quick_10':
+      return { value: Math.min(quickWins, 10), target: 10 };
+    case 'ach_inf_300':
+      return { value: Math.min(stats.infiniteBestTime, 300), target: 300 };
+    case 'ach_ticket_5':
+      return { value: Math.min(stats.ticketRuns, 5), target: 5 };
     case 'boss_clears': {
       const bosses = bossLevelIds();
       return { value: bosses.filter((level) => levelCleared(campaign, level)).length, target: Math.max(1, bosses.length) };
@@ -579,7 +810,56 @@ export function badgeProgress(id: BadgeId, save: SaveState, campaign: CampaignSt
 /** True when the badge rule is met right now by the save (and campaign, for level rules). */
 export function badgeRuleMet(id: BadgeId, save: SaveState, campaign: CampaignState | null): boolean {
   const owned = new Set(save.owned);
+  const ownedCount = Math.min(120, owned.size);
+  const campaignSummary = campaign ? summarizeCampaign(campaign) : { cleared: 0, stars: 0 };
+  const quickWins = Math.max(save.stats.wins, save.stats.quickWins);
   switch (id) {
+    case 'ach_col_25':
+      return ownedCount >= 25;
+    case 'ach_col_50':
+      return ownedCount >= 50;
+    case 'ach_col_75':
+      return ownedCount >= 75;
+    case 'ach_col_100':
+      return ownedCount >= 100;
+    case 'ach_col_120':
+      return ownedCount >= 120;
+    case 'ach_camp_20':
+      return campaignSummary.cleared >= 20;
+    case 'ach_camp_40':
+      return campaignSummary.cleared >= 40;
+    case 'ach_camp_60':
+      return campaignSummary.cleared >= 60;
+    case 'ach_stars_90':
+      return campaignSummary.stars >= 90;
+    case 'ach_stars_180':
+      return campaignSummary.stars >= 180;
+    case 'ach_daily_1':
+      return save.stats.dailyDaysClaimed >= 1;
+    case 'ach_daily_7':
+      return save.stats.dailyDaysClaimed >= 7;
+    case 'ach_daily_30':
+      return save.stats.dailyDaysClaimed >= 30;
+    case 'ach_streak_30':
+      return save.stats.streakBest >= 30;
+    case 'ach_score_1k':
+      return save.stats.bestScore >= 1000;
+    case 'ach_score_5k':
+      return save.stats.bestScore >= 5000;
+    case 'ach_score_10k':
+      return save.stats.bestScore >= 10000;
+    case 'ach_score_25k':
+      return save.stats.bestScore >= 25000;
+    case 'ach_clean_10':
+      return save.stats.flawlessClears >= 10;
+    case 'ach_revive_10':
+      return save.stats.revivesUsed >= 10;
+    case 'ach_quick_10':
+      return quickWins >= 10;
+    case 'ach_inf_300':
+      return save.stats.infiniteBestTime >= 300;
+    case 'ach_ticket_5':
+      return save.stats.ticketRuns >= 5;
     case 'first_run':
       return save.stats.runs >= 1;
     case 'level_10':
@@ -640,15 +920,24 @@ export function earnedBadgeIds(save: SaveState, campaign: CampaignState | null):
  * Add every badge whose rule is met and that is not in the save yet.
  * Mutates `save.badges` and returns the newly added ids.
  */
-export function newlyEarnedBadges(save: SaveState, campaign: CampaignState | null, today: string, now: number): BadgeId[] {
+export function newlyEarnedBadges(
+  save: SaveState,
+  campaign: CampaignState | null,
+  today: string,
+  now: number,
+  includeWave2 = true,
+): BadgeId[] {
   const have = new Set<string>(save.badges.map((b) => b.id));
+  if (!save.badgePaid) save.badgePaid = {};
   const added: BadgeId[] = [];
   const safeNow = Number.isFinite(now) && now > 0 ? Math.trunc(now) : Date.now();
   const safeDate = isDateText(today) ? today : dateFromStamp(safeNow);
   for (const def of BADGES) {
-    if (have.has(def.id)) continue;
+    if (!includeWave2 && def.id.startsWith('ach_')) continue;
+    if (have.has(def.id) || save.badgePaid[def.id]) continue;
     if (!badgeRuleMet(def.id, save, campaign)) continue;
     save.badges.push({ id: def.id, at: safeNow, date: safeDate });
+    save.badgePaid[def.id] = true;
     have.add(def.id);
     added.push(def.id);
   }
@@ -713,5 +1002,5 @@ export function backfillBadges(save: SaveState, campaign: CampaignState | null, 
   }
 
   save.badgeMigration = 1;
-  return newlyEarnedBadges(save, campaign, today, now);
+  return newlyEarnedBadges(save, campaign, today, now, false);
 }

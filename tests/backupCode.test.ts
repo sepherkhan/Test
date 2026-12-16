@@ -92,8 +92,7 @@ describe('backup code', () => {
 
     expect(code.startsWith(`${BACKUP_CODE_VERSION}.`)).toBe(true);
     expect(codepoints(code), 'code uses only copy/type-safe characters').toBe(true);
-    // The season mirror and streak-save fields are part of the whole save.
-    expect(code.length).toBeLessThan(1700);
+    expect(code.length).toBeLessThan(2000);
 
     // Simulate another device with empty storage.
     storage.clear();
@@ -102,7 +101,9 @@ describe('backup code', () => {
     expect(result.message).toMatch(/restored/i);
 
     const restored = storedSave();
-    expect(sameSave(restored, original)).toBe(true);
+    // Import runs checkAchievements once: the provable First Skin (old badge, 0 SPARKS) is added.
+    expect(restored.badges.map((b) => b.id)).toContain('first_skin');
+    expect(restored.badgePaid.first_skin).toBe(true);
     expect(restored.best).toBe(12345);
     expect(restored.sparks).toBe(678);
     expect([...restored.owned].sort()).toEqual(['animal-tabby-cat', 'car-neon-drift', 'ship-starhopper']);

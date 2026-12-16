@@ -55,16 +55,23 @@ import type { SparksBreakdown } from './types';
 import type { CampaignState } from './campaignSave';
 import {
   backfillBadges,
+  BADGES,
+  BACKFILL_GROUPS,
+  badgeRuleMet,
   emptyStats,
   mergeBadgeLists,
+  mergeBadgePaid,
   mergeStats,
-  newlyEarnedBadges,
   previousDateKey,
+  sameBadgePaid,
   sameBadges,
   sameStats,
+  sanitizeBadgePaid,
   sanitizeBadges,
   sanitizeStats,
+  sortBadges,
   type BadgeId,
+  type BadgePaidMap,
   type BadgeRecord,
   type SaveStats,
 } from './badges';
@@ -133,11 +140,34 @@ export interface SaveState {
   onboardedAt: number;
   /** Earned badges, one record per id (missing in saves made before the badges wall). */
   badges: BadgeRecord[];
+  /** Append-only paid guard: true once this badge has paid (or was already old). */
+  badgePaid: BadgePaidMap;
   /** Lifetime counters for badge rules (missing in old saves). */
   stats: SaveStats;
   /** 1 once the one-time badge backfill has run on this save. */
   badgeMigration: number;
+  /** 1 once the one-time wave-2 (ach_*) backfill has run on this save. */
+  badgeAchBackfill: number;
   updatedAt: number;
+}
+
+export interface BadgeAwardResult {
+  /** Badge ids earned in this event, in fixed BADGES order. */
+  newly: BadgeId[];
+  /** SPARKS paid by those badges in this event. */
+  sparks: number;
+  changed: boolean;
+}
+
+export interface RunProgressOptions {
+  /** Infinite run duration in seconds, used for stats.infiniteBestTime. */
+  durationSeconds?: number;
+  campaign?: CampaignState | null;
+  ticketRun?: boolean;
+  now?: number;
+  score?: number;
+  flawless?: boolean;
+  grantSkinIds?: readonly string[];
 }
 
 export interface RunCommitResult {
@@ -147,6 +177,10 @@ export interface RunCommitResult {
   overBest: number;
   sparks: number;
   breakdown: SparksBreakdown;
+  /** Badge ids earned at this commit. */
+  newly?: BadgeId[];
+  /** SPARKS paid by those badges (separate from run SPARKS). */
+  badgeSparks?: number;
 }
 
 export interface SeasonSyncResult {
@@ -160,6 +194,11 @@ export interface SeasonClaimResult {
   tiers: number[];
   reset: boolean;
 }
+
+export type DailyClaimStoreOutcome = DailyClaimOutcome & {
+  newly?: BadgeId[];
+  badgeSparks?: number;
+};
 
 const LEGACY_KEYS: readonly string[] = [
   STORAGE_KEYS.bestLegacy,
@@ -322,8 +361,10 @@ export function defaultSave(): SaveState {
     onboarded: false,
     onboardedAt: 0,
     badges: [],
+    badgePaid: {},
     stats: emptyStats(),
     badgeMigration: 0,
+    badgeAchBackfill: 0,
     updatedAt: 0,
   };
 }
@@ -347,6 +388,12 @@ export function sanitizeSave(raw: unknown): SaveState {
   }
   while (daily.length > DAILY_KEEP) daily.shift();
 
+  const dailyHub = sanitizeDailyHub(r.dailyHub);
+  const badges = sanitizeBadges(r.badges);
+  // Old earned badges are marked paid at migration with no SPARKS, so they can never pay later.
+  const badgePaid = sanitizeBadgePaid(r.badgePaid);
+  for (const record of badges) badgePaid[record.id] = true;
+
   // Older saves predate onboarding: treat them as returning players so they are never blocked.
   const hasOnboarded = typeof r.onboarded === 'boolean';
   return {
@@ -360,7 +407,7 @@ export function sanitizeSave(raw: unknown): SaveState {
     theme,
     themeAt: stamp(r.themeAt),
     daily,
-    dailyHub: sanitizeDailyHub(r.dailyHub),
+    dailyHub,
     season: sanitizeSeason(r.season),
     sound: typeof r.sound === 'boolean' ? r.sound : true,
     soundAt: stamp(r.soundAt),
@@ -390,9 +437,11 @@ export function sanitizeSave(raw: unknown): SaveState {
     premiumPityAt: stamp(r.premiumPityAt),
     onboarded: hasOnboarded ? (r.onboarded as boolean) : true,
     onboardedAt: hasOnboarded ? stamp(r.onboardedAt) : 1,
-    badges: sanitizeBadges(r.badges),
-    stats: sanitizeStats(r.stats),
+    badges,
+    badgePaid,
+    stats: sanitizeStats(r.stats, dailyHub.streak),
     badgeMigration: r.badgeMigration === 1 ? 1 : 0,
+    badgeAchBackfill: r.badgeAchBackfill === 1 ? 1 : 0,
     updatedAt: stamp(r.updatedAt),
   };
 }
@@ -424,6 +473,9 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   const daily = a.daily.slice();
   for (const d of b.daily) if (!daily.includes(d)) daily.push(d);
   while (daily.length > DAILY_KEEP) daily.shift();
+  const badges = mergeBadgeLists(a.badges, b.badges);
+  const badgePaid = mergeBadgePaid(a.badgePaid ?? {}, b.badgePaid ?? {});
+  for (const record of badges) badgePaid[record.id] = true;
 
   return {
     v: SAVE_VERSION,
@@ -461,9 +513,11 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     // Onboarding completion is one-way: a stale tab never brings the tutorial back.
     onboarded: a.onboarded || b.onboarded,
     onboardedAt: Math.max(a.onboardedAt, b.onboardedAt),
-    badges: mergeBadgeLists(a.badges, b.badges),
+    badges,
+    badgePaid,
     stats: mergeStats(a.stats, b.stats),
     badgeMigration: Math.max(a.badgeMigration, b.badgeMigration),
+    badgeAchBackfill: Math.max(a.badgeAchBackfill ?? 0, b.badgeAchBackfill ?? 0),
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };
 }
@@ -501,7 +555,9 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.onboarded !== b.onboarded ||
     a.onboardedAt !== b.onboardedAt ||
     a.badgeMigration !== b.badgeMigration ||
+    (a.badgeAchBackfill ?? 0) !== (b.badgeAchBackfill ?? 0) ||
     !sameBadges(a.badges, b.badges) ||
+    !sameBadgePaid(a.badgePaid, b.badgePaid) ||
     !sameStats(a.stats, b.stats) ||
     !sameSeason(a.season, b.season) ||
     a.updatedAt !== b.updatedAt ||
@@ -930,7 +986,19 @@ export class SaveStore {
    * Compared against the merged best from storage, so a stale tab never takes
    * a false record bonus.
    */
-  commitRun(scoreRaw: number, smashesRaw: number, today: string): RunCommitResult {
+  private runOptions(options: RunProgressOptions | number | undefined): RunProgressOptions {
+    return typeof options === 'number' ? { durationSeconds: options } : (options ?? {});
+  }
+
+  commitRun(
+    scoreRaw: number,
+    smashesRaw: number,
+    today: string,
+    optionsInput?: RunProgressOptions | number,
+  ): RunCommitResult {
+    const options = this.runOptions(optionsInput);
+    const now = options.now ?? Date.now();
+    const date = isDateKey(today) ? today : dateKey(new Date(now));
     const score = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
     const smashes = clampInt(smashesRaw, 0, 1_000_000, 0);
     const s = this.base();
@@ -954,6 +1022,16 @@ export class SaveStore {
     if (isRecord) s.best = score;
     s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + earned);
     s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + earned);
+    s.stats.bestScore = Math.max(s.stats.bestScore, score);
+    if (options.durationSeconds !== undefined && Number.isFinite(options.durationSeconds)) {
+      s.stats.infiniteBestTime = Math.max(
+        s.stats.infiniteBestTime,
+        clampInt(options.durationSeconds, 0, MAX_SAVE_BALANCE, 0),
+      );
+    }
+    if (options.ticketRun) s.stats.ticketRuns = Math.min(1_000_000_000, s.stats.ticketRuns + 1);
+    this.bumpRunStats(s, date);
+    const award = this.applyAchievementRules(s, options.campaign ?? null, date, now, false);
     s.sparksAt = nextStamp(s.sparksAt);
     // Mirror the real run score into this season's season score (max, never a sum).
     const seasonMirror = mirrorSeasonScoreState(s.season, score, Date.now());
@@ -970,6 +1048,8 @@ export class SaveStore {
       overBest: isRecord ? score - previousBest : 0,
       sparks: earned,
       breakdown,
+      newly: award.newly,
+      badgeSparks: award.sparks,
     };
   }
 
@@ -983,7 +1063,11 @@ export class SaveStore {
     scoreRaw: number,
     smashesRaw: number,
     today: string,
+    optionsInput?: RunProgressOptions | number,
   ): RunCommitResult {
+    const options = this.runOptions(optionsInput);
+    const now = options.now ?? Date.now();
+    const date = isDateKey(today) ? today : dateKey(new Date(now));
     const score = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
     const smashes = clampInt(smashesRaw, 0, 1_000_000, 0);
     const s = this.base();
@@ -1015,6 +1099,7 @@ export class SaveStore {
     const extra = Math.max(0, total - priorPaid);
     const bestChanged = score > s.best;
     if (bestChanged) s.best = score;
+    let changed = extra > 0 || bestChanged;
     if (extra > 0) {
       s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + extra);
       s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + extra);
@@ -1024,8 +1109,22 @@ export class SaveStore {
     if (seasonMirror.changed) {
       s.season = seasonMirror.season;
       if (seasonMirror.reset) this.markSeasonResetPending();
+      changed = true;
     }
-    if (extra > 0 || bestChanged || seasonMirror.changed) {
+    if (score > s.stats.bestScore) {
+      s.stats.bestScore = score;
+      changed = true;
+    }
+    if (options.durationSeconds !== undefined && Number.isFinite(options.durationSeconds)) {
+      const seconds = clampInt(options.durationSeconds, 0, MAX_SAVE_BALANCE, 0);
+      if (seconds > s.stats.infiniteBestTime) {
+        s.stats.infiniteBestTime = seconds;
+        changed = true;
+      }
+    }
+    const award = this.applyAchievementRules(s, options.campaign ?? null, date, now, false);
+    if (award.dirty) changed = true;
+    if (changed) {
       s.updatedAt = nextStamp(s.updatedAt);
       this.persist(s);
     } else {
@@ -1039,6 +1138,8 @@ export class SaveStore {
       overBest: isRecord ? Math.max(0, score - originalBest) : 0,
       sparks: total,
       breakdown,
+      newly: award.newly,
+      badgeSparks: award.sparks,
     };
   }
 
@@ -1062,6 +1163,7 @@ export class SaveStore {
     if (!s.owned.includes(id)) s.owned.push(id);
     s.skin = id;
     s.skinAt = nextStamp(s.skinAt);
+    this.applyAchievementRules(s, null, dateKey(), Date.now(), false);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
     return true;
@@ -1072,7 +1174,7 @@ export class SaveStore {
    * One read-merge-write: the cost is charged once, every result is applied in
    * order, and duplicate refunds are added back.
    */
-  openCrateBox(crateId: CrateId, count: 1 | 10, seed: number): LootOpenResult {
+  openCrateBox(crateId: CrateId, count: 1 | 10, seed: number, hubToday?: string): LootOpenResult {
     if (!isCrateId(crateId)) return { ok: false, reason: 'insufficient' };
     const s = this.base();
     const result = resolveLootOpen({
@@ -1089,9 +1191,11 @@ export class SaveStore {
     s.sparks = result.balanceAfter;
     s.sparksAt = nextStamp(s.sparksAt);
     s.owned = result.ownedAfter.filter(isSkinId);
+    if (hubToday) markDailyActivity(s, 'crate', hubToday);
+    const award = this.applyAchievementRules(s, null, dateKey(), Date.now(), false);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
-    return result;
+    return { ...result, balanceAfter: s.sparks, newly: award.newly, badgeSparks: award.sparks };
   }
 
   /** Default crate path kept for older callers: opens the SPACESHIP crate. */
@@ -1117,6 +1221,7 @@ export class SaveStore {
       this.state = s;
       return false;
     }
+    this.applyAchievementRules(s, null, dateKey(), Date.now(), false);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
     return true;
@@ -1158,17 +1263,35 @@ export class SaveStore {
 
   /** Grant a level-only skin reward (read-merge-write, never equips it). */
   grantSkin(id: string): boolean {
-    if (!isSkinId(id)) return false;
+    return this.grantSkins([id]).changed;
+  }
+
+  /** Batch-grant owned skins and run one achievement check with a single save. */
+  grantSkins(
+    ids: readonly string[],
+    campaign: CampaignState | null = null,
+    today: string = dateKey(),
+    now: number = Date.now(),
+    checkAchievements = true,
+  ): BadgeAwardResult {
     const s = this.base();
-    if (s.owned.includes(id)) {
-      this.state = s;
-      return false;
+    let added = false;
+    for (const id of ids) {
+      if (!isSkinId(id) || s.owned.includes(id)) continue;
+      s.owned.push(id);
+      added = true;
     }
-    s.owned.push(id);
+    if (!added) {
+      this.state = s;
+      return { newly: [], sparks: 0, changed: false };
+    }
     s.owned = s.owned.filter(isSkinId);
+    const award = checkAchievements
+      ? this.applyAchievementRules(s, campaign, today, now, false)
+      : { newly: [] as BadgeId[], sparks: 0, dirty: false };
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
-    return true;
+    return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
   /**
@@ -1180,8 +1303,12 @@ export class SaveStore {
     today: string,
     seed: number,
     now: number = Date.now(),
-    weekKey?: string,
-  ): DailyClaimOutcome {
+    weekKeyOrCampaign?: string | CampaignState | null,
+    campaignArg: CampaignState | null = null,
+  ): DailyClaimStoreOutcome {
+    const weekKey = typeof weekKeyOrCampaign === 'string' ? weekKeyOrCampaign : undefined;
+    const campaign =
+      typeof weekKeyOrCampaign === 'string' ? campaignArg : (weekKeyOrCampaign ?? null);
     const s = this.base();
     // Rollover runs at the start of every claim, before any claim check or payout.
     const key = weekKey && isHubDateKey(weekKey) ? weekKey : mondayWeekKeyAt(now);
@@ -1200,10 +1327,16 @@ export class SaveStore {
     if (id !== 'free_box' && outcome.sparks > 0) {
       s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + outcome.sparks);
     }
+    if (isDateKey(today) && s.stats.lastDailyClaimDay !== today) {
+      s.stats.dailyDaysClaimed = Math.min(1_000_000_000, s.stats.dailyDaysClaimed + 1);
+      s.stats.lastDailyClaimDay = today;
+    }
+    s.stats.streakBest = Math.max(s.stats.streakBest, s.dailyHub.streak);
+    const award = this.applyAchievementRules(s, campaign, today, now, false);
     s.sparksAt = nextStamp(s.sparksAt);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
-    return outcome;
+    return { ...outcome, newly: award.newly, badgeSparks: award.sparks };
   }
 
   /** Record today's Daily Hub activity (level clear, crate open or Quick Match). */
@@ -1264,22 +1397,179 @@ export class SaveStore {
     return s.sparks;
   }
 
-  /** One finished run of any mode: bump the run count and the day streak. No SPARKS change. */
-  noteRun(today: string): void {
+  /**
+   * One finished run of any mode: bump the run count and day streak, then run one badge
+   * check and persist stats, badges, badgePaid and SPARKS in a single save.
+   */
+  noteRun(
+    today: string,
+    campaign: CampaignState | null = null,
+    now: number = Date.now(),
+    options: { score?: number; ticketRun?: boolean } = {},
+  ): BadgeAwardResult {
     const s = this.base();
-    this.bumpRunStats(s, today);
+    const date = isDateKey(today) ? today : dateKey(new Date(now));
+    this.bumpRunStats(s, date);
+    if (options.ticketRun) s.stats.ticketRuns = Math.min(1_000_000_000, s.stats.ticketRuns + 1);
+    if (options.score !== undefined && Number.isFinite(options.score)) {
+      s.stats.bestScore = Math.max(s.stats.bestScore, clampInt(options.score, 0, MAX_SAVE_BALANCE, 0));
+    }
+    const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
+    return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
   /** One finished 1v1 match (Quick Match or Duel challenge): counts as a run and a match. */
-  noteMatch(win: boolean, today: string): void {
+  noteMatch(
+    win: boolean,
+    today: string,
+    campaign: CampaignState | null = null,
+    now: number = Date.now(),
+    options: { score?: number; ticketRun?: boolean; hubToday?: string } = {},
+  ): BadgeAwardResult {
     const s = this.base();
-    this.bumpRunStats(s, today);
+    const date = isDateKey(today) ? today : dateKey(new Date(now));
+    this.bumpRunStats(s, date);
     s.stats.matches = Math.min(1_000_000_000, s.stats.matches + 1);
     if (win) s.stats.wins = Math.min(s.stats.matches, s.stats.wins + 1);
+    s.stats.quickWins = Math.max(s.stats.quickWins, s.stats.wins);
+    if (options.score !== undefined && Number.isFinite(options.score)) {
+      s.stats.bestScore = Math.max(s.stats.bestScore, clampInt(options.score, 0, MAX_SAVE_BALANCE, 0));
+    }
+    if (options.ticketRun) s.stats.ticketRuns = Math.min(1_000_000_000, s.stats.ticketRuns + 1);
+    if (options.hubToday) markDailyActivity(s, 'quick', options.hubToday);
+    const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
+    return { newly: award.newly, sparks: award.sparks, changed: true };
+  }
+
+  /** One bought-and-used revive: increments revivesUsed and checks badges once. */
+  noteReviveUsed(
+    campaign: CampaignState | null = null,
+    today: string = dateKey(),
+    now: number = Date.now(),
+  ): BadgeAwardResult {
+    const s = this.base();
+    const date = isDateKey(today) ? today : dateKey(new Date(now));
+    s.stats.revivesUsed = Math.min(1_000_000_000, s.stats.revivesUsed + 1);
+    const award = this.applyAchievementRules(s, campaign, date, now, false);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return { newly: award.newly, sparks: award.sparks, changed: true };
+  }
+
+  /** Best Infinite survival time in whole seconds; max only, and no save when it does not grow. */
+  noteInfiniteTime(
+    secondsRaw: number,
+    campaign: CampaignState | null = null,
+    today: string = dateKey(),
+    now: number = Date.now(),
+  ): BadgeAwardResult {
+    const s = this.base();
+    const seconds = clampInt(secondsRaw, 0, MAX_SAVE_BALANCE, 0);
+    if (seconds <= s.stats.infiniteBestTime) {
+      this.state = s;
+      return { newly: [], sparks: 0, changed: false };
+    }
+    const date = isDateKey(today) ? today : dateKey(new Date(now));
+    s.stats.infiniteBestTime = seconds;
+    const award = this.applyAchievementRules(s, campaign, date, now, false);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return { newly: award.newly, sparks: award.sparks, changed: true };
+  }
+
+  /** One run-ticket run that reached its result screen. */
+  noteTicketRun(
+    campaign: CampaignState | null = null,
+    today: string = dateKey(),
+    now: number = Date.now(),
+  ): BadgeAwardResult {
+    const s = this.base();
+    const date = isDateKey(today) ? today : dateKey(new Date(now));
+    s.stats.ticketRuns = Math.min(1_000_000_000, s.stats.ticketRuns + 1);
+    const award = this.applyAchievementRules(s, campaign, date, now, false);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return { newly: award.newly, sparks: award.sparks, changed: true };
+  }
+
+  /** Campaign clear: one save for daily mark, rewards, run stats, best score and badges. */
+  completeCampaignClear(
+    campaign: CampaignState | null,
+    options: {
+      shards?: number;
+      dailyShards?: number;
+      score?: number;
+      flawless?: boolean;
+      hubToday?: string;
+      countRun?: boolean;
+      grantSkinIds?: readonly string[];
+      ticketRun?: boolean;
+      today?: string;
+      now?: number;
+    } = {},
+  ): BadgeAwardResult {
+    const now = options.now ?? Date.now();
+    const date = isDateKey(options.today) ? options.today : dateKey(new Date(now));
+    const s = this.base();
+    const paid = clampInt((options.shards ?? 0) + (options.dailyShards ?? 0), 0, MAX_SAVE_BALANCE, 0);
+    if (paid > 0) {
+      s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + paid);
+      s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + paid);
+      s.sparksAt = nextStamp(s.sparksAt);
+    }
+    if (options.hubToday) markDailyActivity(s, 'level', options.hubToday);
+    if (options.countRun !== false) this.bumpRunStats(s, date);
+    if (options.ticketRun) s.stats.ticketRuns = Math.min(1_000_000_000, s.stats.ticketRuns + 1);
+    if (options.score !== undefined && Number.isFinite(options.score)) {
+      s.stats.bestScore = Math.max(s.stats.bestScore, clampInt(options.score, 0, MAX_SAVE_BALANCE, 0));
+    }
+    if (options.flawless) s.stats.flawlessClears = Math.min(1_000_000_000, s.stats.flawlessClears + 1);
+    if (options.grantSkinIds) {
+      for (const id of options.grantSkinIds) {
+        if (isSkinId(id) && !s.owned.includes(id)) s.owned.push(id);
+      }
+      s.owned = s.owned.filter(isSkinId);
+    }
+    const award = this.applyAchievementRules(s, campaign, date, now, false);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return { newly: award.newly, sparks: award.sparks, changed: true };
+  }
+
+  /** Campaign fail: one save for fail stats, daily shards and badges. */
+  completeCampaignFail(
+    campaign: CampaignState | null,
+    options: {
+      dailyShards?: number;
+      score?: number;
+      countRun?: boolean;
+      ticketRun?: boolean;
+      today?: string;
+      now?: number;
+    } = {},
+  ): BadgeAwardResult {
+    const now = options.now ?? Date.now();
+    const date = isDateKey(options.today) ? options.today : dateKey(new Date(now));
+    const s = this.base();
+    const daily = clampInt(options.dailyShards ?? 0, 0, MAX_SAVE_BALANCE, 0);
+    if (daily > 0) {
+      s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + daily);
+      s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + daily);
+      s.sparksAt = nextStamp(s.sparksAt);
+    }
+    if (options.countRun !== false) this.bumpRunStats(s, date);
+    if (options.ticketRun) s.stats.ticketRuns = Math.min(1_000_000_000, s.stats.ticketRuns + 1);
+    if (options.score !== undefined && Number.isFinite(options.score)) {
+      s.stats.bestScore = Math.max(s.stats.bestScore, clampInt(options.score, 0, MAX_SAVE_BALANCE, 0));
+    }
+    const award = this.applyAchievementRules(s, campaign, date, now, false);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
   private bumpRunStats(s: SaveState, today: string): void {
@@ -1295,32 +1585,129 @@ export class SaveStore {
   }
 
   /**
-   * Badges: run the one-time backfill on old saves, then award every badge whose rule is
-   * met now. Badges pay no SPARKS. Safe to call any number of times (idempotent).
+   * Fixed-order achievement engine. Existing earned badges are treated as paid with no
+   * SPARKS. A badge pays only when its rule is true, it is not earned and badgePaid is not
+   * set; badge, badgePaid and reward SPARKS are all applied to the same save object.
+   */
+  private applyAchievementRules(
+    s: SaveState,
+    campaign: CampaignState | null,
+    today: string,
+    now: number,
+    provableOnly: boolean,
+  ): { newly: BadgeId[]; sparks: number; dirty: boolean } {
+    if (!s.badgePaid) s.badgePaid = {};
+    let dirty = false;
+    for (const record of s.badges) {
+      if (!s.badgePaid[record.id]) {
+        s.badgePaid[record.id] = true;
+        dirty = true;
+      }
+    }
+    const have = new Set<string>(s.badges.map((b) => b.id));
+    const safeNow = Number.isFinite(now) && now > 0 ? Math.trunc(now) : Date.now();
+    const date = isDateKey(today) ? today : dateKey(new Date(safeNow));
+    const newly: BadgeId[] = [];
+    let sparks = 0;
+    for (const def of BADGES) {
+      if (provableOnly && (!def.id.startsWith('ach_') || !BACKFILL_GROUPS.includes(def.group))) continue;
+      if (have.has(def.id) || s.badgePaid[def.id]) continue;
+      if (!badgeRuleMet(def.id, s, campaign)) continue;
+      s.badges.push({ id: def.id, at: safeNow, date });
+      s.badgePaid[def.id] = true;
+      have.add(def.id);
+      newly.push(def.id);
+      sparks += def.reward ?? 0;
+      dirty = true;
+    }
+    if (newly.length > 0) s.badges = sortBadges(s.badges);
+    if (sparks > 0) {
+      s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + sparks);
+      s.sparksAt = nextStamp(s.sparksAt);
+    }
+    return { newly, sparks, dirty };
+  }
+
+  /**
+   * Check every badge in fixed order and pay the ones whose rule became true. One save
+   * writes badges, badgePaid and SPARKS together. No rule met means no write.
+   */
+  checkAchievements(
+    campaign: CampaignState | null = null,
+    today: string = dateKey(),
+    now: number = Date.now(),
+  ): BadgeAwardResult {
+    const s = this.base();
+    const date = isDateKey(today) ? today : dateKey(new Date(now));
+    const award = this.applyAchievementRules(s, campaign, date, now, false);
+    if (!award.dirty) {
+      this.state = s;
+      return { newly: [], sparks: 0, changed: false };
+    }
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return { newly: award.newly, sparks: award.sparks, changed: true };
+  }
+
+  /**
+   * Badge load hook: one-time old-save badge backfill plus the one-time wave-2 backfill from
+   * provable data (owned skins, cleared levels, star sum, bestScore) only. Other wave-2
+   * stats start at 0. Rewards are guarded by badgePaid in the same save.
    */
   syncBadges(
     campaign: CampaignState | null,
     today: string,
     now: number = Date.now(),
-  ): { newly: BadgeId[]; changed: boolean } {
+  ): { newly: BadgeId[]; sparks?: number; changed: boolean } {
     const s = this.base();
     const date = isDateKey(today) ? today : dateKey(new Date(now));
-    let newly: BadgeId[] = [];
+    // A successful DEV code sets a guard key: later loads never backfill badges from
+    // cheated data, and DEV codes themselves never call checkAchievements or pay SPARKS.
+    let devGuarded = false;
+    try {
+      devGuarded = window.localStorage.getItem('neonDodge.devGuard') === '1';
+    } catch {
+      devGuarded = false;
+    }
+    if (devGuarded) {
+      s.badgeMigration = 1;
+      s.badgeAchBackfill = 1;
+      this.state = s;
+      return { newly: [], changed: false };
+    }
+    const newly: BadgeId[] = [];
+    let sparks = 0;
     let changed = false;
     if (s.badgeMigration < 1) {
-      newly = backfillBadges(s, campaign, date, now);
+      const oldNew = backfillBadges(s, campaign, date, now);
+      s.badgeMigration = 1;
+      newly.push(...oldNew);
       changed = true;
-    } else {
-      newly = newlyEarnedBadges(s, campaign, date, now);
-      if (newly.length > 0) changed = true;
     }
+    // Wave-2 backfill: once on the first load after the update, only from provable
+    // data (owned skins, cleared levels, star sum, bestScore). Other stats stay at 0.
+    if ((s.badgeAchBackfill ?? 0) < 1) {
+      const allAch = BADGES.filter((def) => def.id.startsWith('ach_')).every((def) =>
+        s.badges.some((record) => record.id === def.id),
+      );
+      if (!allAch) {
+        const prov = this.applyAchievementRules(s, campaign, date, now, true);
+        newly.push(...prov.newly);
+        sparks += prov.sparks;
+      }
+      s.badgeAchBackfill = 1;
+      changed = true;
+    }
+    // Later loads never auto-award from stored data; only real events or checkAchievements() do.
     if (!changed) {
       this.state = s;
       return { newly: [], changed: false };
     }
+    if (!s.badgePaid) s.badgePaid = {};
+    for (const record of s.badges) s.badgePaid[record.id] = true;
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
-    return { newly, changed: true };
+    return sparks > 0 ? { newly, sparks, changed: true } : { newly, changed: true };
   }
 
   /** Turn sound effects on or off. Music has its own switch. */
@@ -1452,6 +1839,7 @@ export class SaveStore {
     };
     this.clearSeasonResetNotice();
     if (full) {
+      // Full reset clears SPARKS, badges, badgePaid and stats together, never a partial reset.
       s.sparks = 0;
       s.sparksAt = nextStamp(cur.sparksAt);
       s.owned = def.owned.slice();
@@ -1460,8 +1848,13 @@ export class SaveStore {
       s.theme = def.theme;
       s.themeAt = nextStamp(cur.themeAt);
     } else {
+      // KEEP reset keeps SPARKS, owned skins, badges AND the append-only badgePaid guard.
       s.sparks = cur.sparks;
       s.sparksAt = cur.sparksAt;
+      s.badges = cur.badges.map((record) => ({ ...record }));
+      s.badgePaid = { ...cur.badgePaid };
+      s.badgeMigration = 1;
+      s.badgeAchBackfill = 1;
       const keep = new Set<string>(def.owned);
       for (const id of cur.owned) {
         const sk = ALL_SKINS.find((x) => x.id === id);

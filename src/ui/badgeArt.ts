@@ -4,7 +4,7 @@
  * with a muted slate palette so the wall stays calm and readable.
  */
 
-import type { BadgeDef, BadgeShape } from '../game/badges';
+import type { BadgeDef, BadgeGroupId, BadgeShape } from '../game/badges';
 
 /** Muted two-color pair for locked badges: [shape, background]. */
 export const LOCKED_BADGE_COLORS: readonly [string, string] = ['#4f5d80', '#1a2236'];
@@ -89,4 +89,46 @@ export function badgeIconSvg(shape: BadgeShape, colors: readonly [string, string
 /** SVG markup for one badge definition. */
 export function iconSvgForBadge(def: BadgeDef, earned: boolean): string {
   return badgeIconSvg(def.shape, def.colors, earned);
+}
+
+/** Fallback colours for the four wave-1 groups; wave-2 groups use their fixed group colour. */
+const GROUP_ICON_COLORS: Readonly<Record<BadgeGroupId, string>> = Object.freeze({
+  progress: '#38bdf8',
+  collection: '#fde047',
+  play: '#38E07B',
+  online: '#FF3EA5',
+  crates: '#FFD36B',
+  campaign: '#35F2FF',
+  daily: '#38E07B',
+  score: '#FF3EA5',
+  fun: '#8A5CFF',
+});
+
+const GROUP_ICON_SHAPES: Readonly<Record<BadgeGroupId, BadgeShape>> = Object.freeze({
+  progress: 'flag',
+  collection: 'gem',
+  play: 'star',
+  online: 'duel',
+  crates: 'box',
+  campaign: 'crown',
+  daily: 'flame',
+  score: 'trophy',
+  fun: 'bolt',
+});
+
+/**
+ * One code-drawn static 48 px group icon in its group colour. No image files, no
+ * animation and no pulse; the mark is plain SVG so it stays crisp at every size.
+ */
+export function groupIconSvg(groupId: BadgeGroupId, color?: string): string {
+  const fg = color || GROUP_ICON_COLORS[groupId] || '#7dd3fc';
+  const bg = '#0b1226';
+  const shape = GROUP_ICON_SHAPES[groupId] ?? 'star';
+  return (
+    `<svg viewBox="0 0 48 48" width="48" height="48" aria-hidden="true" focusable="false" data-group-icon="${groupId}">` +
+    `<circle cx="24" cy="24" r="22" fill="${bg}"/>` +
+    `<circle cx="24" cy="24" r="20.8" fill="none" stroke="${fg}" stroke-width="2" opacity="0.75"/>` +
+    `<g transform="translate(9.6 9.6) scale(1.2)">${glyph(shape, fg, bg)}</g>` +
+    `</svg>`
+  );
 }

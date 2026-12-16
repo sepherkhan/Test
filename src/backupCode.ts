@@ -20,7 +20,7 @@ import {
   sanitizeCampaign,
   type CampaignState,
 } from './game/campaignSave';
-import { SAVE_VERSION, SaveStore, sanitizeSave, sameSave, type SaveState } from './game/save';
+import { SAVE_VERSION, dateKey, SaveStore, sanitizeSave, sameSave, type SaveState } from './game/save';
 import { LANG_KEY } from './i18n';
 
 /** Prefix of the current backup code format. */
@@ -185,10 +185,13 @@ export function importSaveCode(raw: string): ImportSaveCodeResult {
   try {
     const store = new SaveStore();
     const stored = store.readStored();
+    // mergeWrite unions current and imported badgePaid; imported earned badges are already
+    // marked paid with 0 SPARKS by sanitizeSave.
     const merged = store.mergeWrite(restorePatch(imported, stored));
     // Read back to confirm the normal save path actually wrote to storage.
     const after = store.readStored();
     if (!sameSave(merged, after)) return failure('Could not write the save on this device.');
+    let campaignState = new CampaignStore().current;
     if (importedCampaign) {
       const campaignStore = new CampaignStore();
       const mergedCampaign = campaignStore.mergeWrite(importedCampaign);
@@ -196,6 +199,7 @@ export function importSaveCode(raw: string): ImportSaveCodeResult {
       if (!sameCampaign(mergedCampaign, campaignAfter)) {
         return failure('Could not restore the campaign on this device.');
       }
+      campaignState = mergedCampaign;
     }
     if (importedLang) {
       try {
@@ -204,6 +208,9 @@ export function importSaveCode(raw: string): ImportSaveCodeResult {
         /* Language is still applied from storage when available. */
       }
     }
+    // Run one achievement check after the import. Paid/imported badges never pay again, so
+    // importing the same code twice adds 0 SPARKS the second time.
+    store.checkAchievements(campaignState, dateKey(), Date.now());
   } catch {
     return failure('Could not restore the save on this device.');
   }

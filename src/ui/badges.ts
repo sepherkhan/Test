@@ -17,7 +17,7 @@ import {
 } from '../game/badges';
 import type { CampaignState } from '../game/campaignSave';
 import type { SaveState } from '../game/save';
-import { iconSvgForBadge } from './badgeArt';
+import { groupIconSvg, iconSvgForBadge } from './badgeArt';
 
 /** UI chrome text in English and simplified Chinese. */
 export const BADGES_TEXT = {
@@ -42,7 +42,12 @@ function byId<T extends HTMLElement>(id: string): T {
 }
 
 function progressText(def: BadgeDef, value: number, target: number): string {
-  const unit = def.id === 'streak_3' || def.id === 'streak_7' || def.id === 'streak_30' ? ' days' : '';
+  const unit =
+    def.id === 'streak_3' || def.id === 'streak_7' || def.id === 'streak_30' || def.id === 'ach_streak_30' || def.id === 'ach_daily_1' || def.id === 'ach_daily_7' || def.id === 'ach_daily_30'
+      ? ' days'
+      : def.id === 'ach_inf_300'
+        ? ' s'
+        : '';
   return `${value} / ${target}${unit}`;
 }
 
@@ -154,7 +159,7 @@ export class BadgesUI {
     this.lastSave = save;
     this.lastCampaign = campaign;
     this.earnedMap = new Map(save.badges.map((record) => [record.id, record]));
-    this.count.textContent = `${this.earnedMap.size}/${BADGES.length}`;
+    this.count.textContent = `${this.earnedMap.size} / ${BADGES.length}`;
     const frag = document.createDocumentFragment();
     for (const group of BADGE_GROUPS) {
       const defs = BADGES.filter((badge) => badge.group === group.id);
@@ -177,6 +182,12 @@ export class BadgesUI {
     const earned = defs.filter((def) => this.earnedMap.has(def.id)).length;
     const head = document.createElement('div');
     head.className = 'badges-group__head';
+    const headMain = document.createElement('div');
+    headMain.className = 'badges-group__head-main';
+    const groupIcon = document.createElement('span');
+    groupIcon.className = 'badges-group__icon';
+    groupIcon.setAttribute('aria-hidden', 'true');
+    groupIcon.innerHTML = groupIconSvg(group.id, group.color);
     const title = document.createElement('h3');
     title.className = 'badges-group__title';
     const en = document.createElement('span');
@@ -186,10 +197,11 @@ export class BadgesUI {
     zh.lang = 'zh-CN';
     zh.textContent = group.labelZh;
     title.append(en, zh);
+    headMain.append(groupIcon, title);
     const tally = document.createElement('b');
     tally.className = 'badges-group__count';
     tally.textContent = `${earned}/${defs.length}`;
-    head.append(title, tally);
+    head.append(headMain, tally);
 
     const grid = document.createElement('div');
     grid.className = 'badges-grid';
@@ -265,6 +277,7 @@ export class BadgesUI {
     if (!save) return;
     const group = BADGE_GROUPS.find((g) => g.id === def.group) ?? BADGE_GROUPS[0];
     const record = this.earnedMap.get(id);
+    void group;
     const earned = Boolean(record);
 
     this.detailIcon.innerHTML = iconSvgForBadge(def, earned);
