@@ -97,6 +97,9 @@
     <title>NEON DODGE</title>
   </head>
   <body>
+    <div id="splash" class="splash" role="presentation" aria-hidden="true">
+      <span class="splash__wordmark">NEON DODGE</span>
+    </div>
     <div id="app" data-state="menu" data-theme="midnight">
       <canvas id="game" aria-label="Neon Dodge playfield"></canvas>
 
@@ -246,6 +249,8 @@
           </svg>
         </button>
 
+        <button id="btn-lang" class="lang-btn" type="button" aria-label="Language switch">EN / 中文</button>
+
         <div class="menu">
           <p class="eyebrow" style="--i: 0">ARCADE SURVIVAL</p>
           <h1 class="logo" style="--i: 1">
@@ -281,6 +286,9 @@
               <span class="spark-gain" data-spark-gain aria-live="polite"></span>
             </div>
           </div>
+
+          <button id="btn-home-play" class="btn btn--primary home-play" type="button" style="--i: 4">Play</button>
+          <p id="home-control-line" class="home-control-line" style="--i: 4"></p>
 
           <div class="campaign-progress" style="--i: 4" aria-label="Campaign progress">
             <div class="campaign-progress__head">
@@ -633,6 +641,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
           </button>
           <p class="eyebrow">LEVEL CLEAR</p>
+          <p id="clear-first-tag" class="clear-first-tag" hidden>First clear</p>
           <h2 id="clear-level" class="card__title card__title--cyan clear-level">LEVEL 1 · FIRST LIGHT</h2>
           <div id="clear-stars" class="clear-stars" aria-label="Stars earned">
             <span class="clear-star">★</span><span class="clear-star">★</span><span class="clear-star">★</span>
@@ -1453,7 +1462,9 @@
             <p id="board-rival" class="retention-line board-rival" hidden></p>
             <div class="board-who">
               <span id="board-username" class="board-who__name">NO NAME YET</span>
+              <p id="board-name-public" class="name-public">Your name and score show on the public leaderboard.</p>
             </div>
+
           </div>
         </div>
       </section>
@@ -1461,11 +1472,37 @@
       <!-- Pause screen -->
       <section id="screen-pause" class="screen screen--overlay screen--pause" aria-label="Paused">
         <div class="card pause-card">
-          <h2 class="card__title card__title--cyan pause-title">Paused <span lang="zh-CN">已暂停</span></h2>
-          <div class="pause-rows">
+          <button id="btn-pause-close" class="icon-btn panel-close card-close pause-control" type="button" aria-label="Resume game">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
+          <h2 class="card__title card__title--cyan pause-title">PAUSED</h2>
+          <p class="card__sub">Your run is safe.</p>
+          <p id="pause-control-line" class="pause-control-line"></p>
+          <div class="stats pause-stats">
+            <div class="stat">
+              <span>SCORE</span>
+              <b id="pause-score">0</b>
+            </div>
+            <div class="stat">
+              <span>TIME</span>
+              <b id="pause-time">0:00</b>
+            </div>
+            <div class="stat">
+              <span>BEST</span>
+              <b id="pause-best">0</b>
+            </div>
+          </div>
+          <div class="card__actions pause-actions">
             <button id="btn-resume" class="btn btn--primary pause-row-btn pause-row-btn--gold" type="button">Resume <span lang="zh-CN">继续</span></button>
-            <button id="btn-restart-pause" class="btn btn--ghost pause-row-btn" type="button">Restart <span lang="zh-CN">重试</span></button>
-            <button id="btn-menu-pause" class="btn btn--ghost pause-row-btn" type="button">Quit <span lang="zh-CN">退出</span></button>
+            <div class="pause-row">
+              <button id="btn-restart-pause" class="btn btn--ghost pause-row-btn" type="button">Restart <span lang="zh-CN">重试</span></button>
+              <button id="btn-shop-pause" class="btn btn--ghost pause-sound" type="button">SHOP</button>
+            </div>
+            <button id="btn-settings-pause" class="btn btn--ghost pause-wide" type="button">SETTINGS</button>
+            <div class="pause-quiet-row">
+              <button id="btn-sound-pause" class="btn btn--text pause-sound" type="button" aria-pressed="true">SOUND: ON</button>
+              <button id="btn-menu-pause" class="btn btn--text" type="button">Quit <span lang="zh-CN">退出</span></button>
+            </div>
           </div>
         </div>
       </section>
@@ -1517,6 +1554,7 @@
             <p id="over-rival" class="retention-line over-rival" hidden></p>
             <form id="over-name" class="name-form" hidden novalidate>
               <label class="name-form__label" for="over-name-input">SAVE YOUR SCORE</label>
+              <p id="over-name-public" class="name-public">Your name and score show on the public leaderboard.</p>
               <div class="name-form__row">
                 <input id="over-name-input" class="name-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter name" aria-label="Leaderboard username" />
                 <button id="over-name-save" class="btn btn--ghost btn--sm" type="submit">SAVE</button>
@@ -1567,29 +1605,15 @@
       <!-- Celebration layer: rings, confetti and shards above overlay screens (pointer-events none). -->
       <div id="fx-layer" class="fx-layer" aria-hidden="true"></div>
 
-      <!-- First-run onboarding: welcome cover and three short tutorial beats -->
-      <section id="onboarding" class="onboarding" aria-label="Welcome to Neon Dodge" data-phase="closed" hidden>
-        <button id="btn-onboarding-start" class="onboarding__cover" type="button">
-          <span class="onboarding__eyebrow">FIRST TIME HERE?</span>
-          <span class="onboarding__logo">NEON DODGE</span>
-          <span class="onboarding__lead">Learn to play in 10 seconds.</span>
-          <span class="onboarding__start">TAP TO START</span>
-          <span class="onboarding__sub">Move. Dodge. Collect.</span>
-        </button>
+      <!-- First-run tutorial: three beats inside level 1, bottom panel + Skip -->
+      <section id="onboarding" class="onboarding" aria-label="How to play" data-phase="closed" hidden>
         <div id="onboarding-tutorial" class="onboarding__tutorial" hidden>
-          <div class="onboarding__card">
-            <div class="onboarding__head">
-              <span class="onboarding__eyebrow">LEVEL 1</span>
-              <span id="onboarding-step" class="onboarding__step">1 / 3</span>
-            </div>
-            <div id="onboarding-dots" class="onboarding__dots" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div id="onboarding-panel" class="onboarding__panel" role="status">
+            <span id="onboarding-glyph" class="onboarding__glyph" aria-hidden="true"></span>
             <p id="onboarding-line" class="onboarding__line" aria-live="polite"></p>
-            <div class="onboarding__actions">
-              <button id="btn-onboarding-next" class="btn btn--primary onboarding__next" type="button">NEXT</button>
-            </div>
           </div>
         </div>
-        <button id="btn-onboarding-skip" class="onboarding__skip" type="button">SKIP</button>
+        <button id="btn-onboarding-skip" class="onboarding__skip" type="button">Skip</button>
       </section>
 
       <!-- UGC names: rename dialog, report/block sheet, report confirm, blocked list, status line. -->
@@ -1640,6 +1664,35 @@
 
       <div id="safe-probe" aria-hidden="true"></div>
     </div>
+    <script>
+      (function () {
+        var splash = document.getElementById('splash');
+        var app = document.getElementById('app');
+        if (!splash) return;
+        var reduce = false;
+        try {
+          reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        } catch (e) {}
+        if (!reduce) {
+          try {
+            var raw = window.localStorage.getItem('neonDodge.save');
+            if (raw) {
+              var saved = JSON.parse(raw);
+              if (saved && saved.reduceMotion === true) reduce = true;
+            }
+          } catch (e) {}
+        }
+        if (reduce) splash.classList.add('splash--rm');
+        window.setTimeout(function () {
+          splash.classList.add('is-done');
+          splash.setAttribute('aria-hidden', 'true');
+          if (app) {
+            app.classList.add('is-ready');
+            app.dataset.ready = 'true';
+          }
+        }, 400);
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

@@ -27,6 +27,7 @@ export interface InputHandlers {
 /** Keys are stored lower-case so Caps Lock and Shift never break steering. */
 const LEFT_KEYS = new Set(['arrowleft', 'a']);
 const RIGHT_KEYS = new Set(['arrowright', 'd']);
+const SLOW_KEYS = new Set(['arrowdown', 's']);
 /** Pad dead zone in milliseconds: the time a pad needs to travel PLAYER.padDeadZone units. */
 const PAD_DEAD_ZONE_MS = (PLAYER.padDeadZone / PLAYER.padSpeed) * 1000;
 
@@ -46,6 +47,11 @@ export class InputController {
 
   private targetX: number | null = null;
   private keys = new Set<string>();
+  private pointerHeldSince = 0;
+  private slowKeyHeldSince = 0;
+  private padHeldSince = 0;
+  private tapTargetX: number | null = null;
+  private tapAxis: -1 | 0 | 1 = 0;
 
   // Settings: control scheme and input-speed scale. Keyboard steering always works.
   private controlsMode: ControlsMode = 'drag';
@@ -150,6 +156,8 @@ export class InputController {
   /** Forget any in-progress drag and place the steering target at x. */
   reset(x: number): void {
     this.clearPointer();
+    this.tapTargetX = null;
+    this.tapAxis = 0;
     this.targetX = clamp(x, this.minX, this.maxX);
   }
 
@@ -159,28 +167,63 @@ export class InputController {
     this.padPointers.clear();
     this.padDir = 0;
     this.padHeldUntil = 0;
+    this.slowKeyHeldSince = 0;
+    this.padHeldSince = 0;
+    this.tapTargetX = null;
+    this.tapAxis = 0;
     this.leftBtn.classList.remove('is-held');
     this.rightBtn.classList.remove('is-held');
     this.clearPointer();
+  }
+
+  /** True while the player holds a slow input: Down / S, a canvas hold or a pad hold. */
+  isSlowHeld(): boolean {
+    if (this.dragPointer !== null) return true;
+    if (this.padPointers.size > 0) return true;
+    return this.keys.has('arrowdown') || this.keys.has('s');
+  }
+
+  /** How long the current slow input has been held, in milliseconds. */
+  getHoldMs(): number {
+    const now = performance.now();
+    let ms = 0;
+    if (this.dragPointer !== null && this.pointerHeldSince > 0) ms = Math.max(ms, now - this.pointerHeldSince);
+    if (this.padPointers.size > 0 && this.padHeldSince > 0) ms = Math.max(ms, now - this.padHeldSince);
+    if ((this.keys.has('arrowdown') || this.keys.has('s')) && this.slowKeyHeldSince > 0) {
+      ms = Math.max(ms, now - this.slowKeyHeldSince);
+    }
+    return ms;
   }
 
   getState(): ControlState {
     const now = performance.now();
     const snap = this.snapPending;
     this.snapPending = false;
+    const slow = this.isSlowHeld();
+    const speedScale = this.speedScale * (slow ? 0.5 : 1);
 
     // A field drag always wins over the pads (DRAG mode only).
     if (this.dragPointer !== null && this.controlsMode === 'drag') {
-      return { axis: 0, dragTargetX: this.targetX, snap, speedScale: this.speedScale };
+      return { axis: 0, dragTargetX: this.targetX, snap, speedScale };
+    }
+
+    // Quick tap latched between frames: move to the tap point once.
+    if (this.tapTargetX !== null && this.controlsMode === 'drag') {
+      const tapTarget = this.tapTargetX;
+      this.tapTargetX = null;
+      this.targetX = tapTarget;
+      return { axis: 0, dragTargetX: tapTarget, snap: true, speedScale };
     }
 
     let axis = 0;
     const left = this.keys.has('arrowleft') || this.keys.has('a');
     const right = this.keys.has('arrowright') || this.keys.has('d');
     if (left !== right) axis = left ? -1 : 1;
+    if (axis === 0 && this.tapAxis !== 0) axis = this.tapAxis;
+    if (axis !== 0 && this.tapAxis !== 0) this.tapAxis = 0;
 
     if (this.controlsMode === 'keys') {
-      return { axis, dragTargetX: null, snap: false, speedScale: this.speedScale };
+      return { axis, dragTargetX: null, snap: false, speedScale };
     }
 
     if (this.padPointers.size > 0) {
@@ -197,7 +240,7 @@ export class InputController {
       }
     }
 
-    return { axis, dragTargetX: null, snap: false, speedScale: this.speedScale };
+    return { axis, dragTargetX: null, snap: false, speedScale };
   }
 
   destroy(): void {
@@ -213,6 +256,7 @@ export class InputController {
     this.targetX = null;
     this.snapPending = false;
     this.grabUntil = 0;
+    this.pointerHeldSince = 0;
   }
 
   /** Map clientX to field units and store it as the drag target. */
@@ -244,6 +288,15 @@ export class InputController {
         if (LEFT_KEYS.has(key) || RIGHT_KEYS.has(key)) {
           e.preventDefault();
           if (e.repeat) return;
+          this.keys.add(key);
+          this.tapAxis = LEFT_KEYS.has(key) ? -1 : 1;
+          this.handlers.onGesture();
+          return;
+        }
+        if (SLOW_KEYS.has(key)) {
+          e.preventDefault();
+          if (e.repeat) return;
+          if (!this.keys.has(key)) this.slowKeyHeldSince = performance.now();
           this.keys.add(key);
           this.handlers.onGesture();
           return;
@@ -297,6 +350,7 @@ export class InputController {
         if (localY < this.dragBandTop || localY > this.dragBandBottom) return;
         e.preventDefault();
         this.dragPointer = e.pointerId;
+        this.pointerHeldSince = performance.now();
         this.dragRectLeft = rect.left;
         this.dragRectWidth = Math.max(1, rect.width);
         this.lastPointerX = e.clientX;
@@ -334,7 +388,12 @@ export class InputController {
 
     const endDrag = (e: PointerEvent) => {
       if (e.pointerId !== this.dragPointer) return;
+      // A very quick tap can go down and up between two frames: latch its target
+      // for one frame so "Tap to turn" always moves the orb.
+      const pendingSnap = this.snapPending;
+      const tappedX = this.targetX;
       this.clearPointer();
+      if (pendingSnap && tappedX !== null) this.tapTargetX = tappedX;
     };
     this.canvas.addEventListener('pointerup', endDrag, { signal });
     this.canvas.addEventListener('pointercancel', endDrag, { signal });
@@ -356,6 +415,7 @@ export class InputController {
           this.padPointers.set(e.pointerId, dir);
           this.padPressedAt = performance.now();
           this.padHeldUntil = 0;
+          this.padHeldSince = performance.now();
           btn.classList.add('is-held');
           try {
             btn.setPointerCapture(e.pointerId);

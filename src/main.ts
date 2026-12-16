@@ -2,6 +2,7 @@ import './style.css';
 import './onboarding.css';
 import './pwa.css';
 import './polish.css';
+import './firstRun.css';
 import './share.css';
 import { Game } from './game/game';
 import { DEBUG_URL_HOOKS_ENABLED } from './config/flags';

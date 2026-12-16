@@ -81,9 +81,10 @@ test('every fixed UI element uses the safe-area variables', () => {
     }
   }
 
-  assert.match(rule(onboardingCss, '.onboarding__cover'), /var\(--safe-top\)/);
   assert.match(rule(onboardingCss, '.onboarding__tutorial'), /var\(--safe-top\)/);
+  assert.match(rule(onboardingCss, '.onboarding__tutorial'), /var\(--safe-bottom\)/);
   assert.match(rule(onboardingCss, '.onboarding__skip'), /var\(--safe-top\)/);
+  assert.match(rule(onboardingCss, '.onboarding__skip'), /var\(--safe-right\)/);
   assert.match(rule(shareCss, '#share-card'), /var\(--safe-top\)/);
 });
 

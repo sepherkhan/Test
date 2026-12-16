@@ -500,6 +500,34 @@ const ZH_LOOT_STRINGS: Readonly<Record<string, string>> = {
   'loot.nearMiss': '就差一点！',
 };
 
+const EN_FIRST_RUN_STRINGS: Readonly<Record<string, string>> = {
+  'home.play': 'Play',
+  'first.name.default': 'Player',
+  'name.public': 'Your name and score show on the public leaderboard.',
+  'tut.skip': 'Skip',
+  'tut.turn': 'Tap to turn.',
+  'tut.slow': 'Hold to slow down.',
+  'tut.dodge': 'Dodge the hazards.',
+  'ctrl.line.touch': 'Tap to turn. Hold to slow down.',
+  'ctrl.line.keys': 'Arrow keys to steer. Hold Down to slow.',
+  'first.clear.tag': 'First clear',
+  'first.clear.next': 'Next level',
+};
+
+const ZH_FIRST_RUN_STRINGS: Readonly<Record<string, string>> = {
+  'home.play': '开始',
+  'first.name.default': '玩家',
+  'name.public': '昵称和分数会显示在公开排行榜上。',
+  'tut.skip': '跳过',
+  'tut.turn': '点击转向。',
+  'tut.slow': '按住减速。',
+  'tut.dodge': '躲开障碍。',
+  'ctrl.line.touch': '点击转向，按住减速。',
+  'ctrl.line.keys': '方向键转向，按住下键减速。',
+  'first.clear.tag': '首次通关',
+  'first.clear.next': '下一关',
+};
+
 const EN_REVIVE_STRINGS: Readonly<Record<string, string>> = {
   'revive.title': 'REVIVE',
   'revive.cost': '250 SPARKS to continue',
@@ -615,8 +643,8 @@ const ZH_BADGE_STRINGS: Readonly<Record<string, string>> = {
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...UI_EN }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...UI_ZH }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS }),
 });
 
 export const SKIN_IDS_WITH_STRINGS: readonly string[] = Object.keys(EN_SKIN_NAMES);

@@ -78,7 +78,28 @@ import {
   writeSeenIntro,
 } from './meta';
 import { isStandaloneMode } from '../pwa/installHint';
-import { ONBOARDING_LEVEL, shouldShowOnboarding } from './onboarding';
+import {
+  FIRST_RUN_KEYS,
+  ONBOARDING_LEVEL,
+  RUN_END_TAP_GUARD_MS,
+  TUTORIAL_BEATS,
+  TUTORIAL_HOLD_MS,
+  defaultName,
+  detectControlMode,
+  hasSeenIntro,
+  initFirstRunKeys,
+  isDefaultName,
+  isTutorialActive,
+  isTutorialDone,
+  markTutorialActive,
+  markTutorialDone,
+  readControlMode,
+  readTutorialBeat,
+  saveControlMode,
+  saveStoredName,
+  saveTutorialBeat,
+  type ControlMode,
+} from './firstRun';
 import { Renderer } from './renderer';
 import { PerfProbe } from './perfProbe';
 import { clearUnlockLine, rivalLine, sparkChimeApplies, type RetentionLine } from './retention';
@@ -353,6 +374,13 @@ export class Game {
   private readonly ui: UI;
   private readonly onboardingUI: OnboardingUI;
   private onboardingActive = false;
+  private controlMode: ControlMode = 'touch';
+  private usernameExplicit = false;
+  private tutorialBeat = 0;
+  private tutorialHold = 0;
+  private tutorialBeatStartX = 0;
+  private tutorialSuspended = false;
+  private runEndedAt = 0;
   private readonly shop: ShopUI;
   private readonly board = createLeaderboard();
   private readonly boardUI: BoardUI;
@@ -589,6 +617,8 @@ export class Game {
       onInstallAdd: () => this.installAdd(),
       onInstallLater: () => this.installLater(),
       onStart: () => this.startRun(),
+      onHomePlay: () => this.startHomePlay(),
+      onLangToggle: () => this.toggleLanguage(),
       onPause: () => this.pause(),
       onResume: () => this.resume(),
       onRestart: () => this.restartFromCard(),
@@ -619,8 +649,6 @@ export class Game {
     });
 
     this.onboardingUI = new OnboardingUI({
-      onStart: () => this.startOnboardingTutorial(),
-      onComplete: () => this.finishOnboarding(),
       onSkip: () => this.skipOnboarding(),
     });
 
@@ -753,9 +781,7 @@ export class Game {
       onGiveUp: () => this.giveUpDuel(),
     });
     this.usernameRaw = readString(STORAGE_KEYS.username, '');
-    const loadedName = validateName(this.usernameRaw);
-    this.username = loadedName.ok ? loadedName.cleaned : '';
-    this.boardUI.setUsername(this.username, this.usernameRaw);
+    this.initFirstRunState();
     this.setNameRequiredBanner(consumeInvalidNamePrompt(this.usernameRaw));
     const requiredBtn = document.getElementById('btn-name-required');
     requiredBtn?.addEventListener('click', (event) => {
@@ -787,13 +813,14 @@ export class Game {
     const showLaunch = this.launchPending && !deepDuel;
     if (showLaunch) this.screen = 'launch';
     this.ui.setState(this.screen);
+    this.ui.setControlMode(this.controlMode);
     this.attachEvents();
     this.handleDuelBootRoute();
     if (showLaunch && this.screen === 'launch') {
       return;
     }
+    this.resumeTutorialIfNeeded();
     this.maybeShowInstallBanner();
-    this.maybeShowOnboarding();
   }
 
   /** First launch Start: remember it, save, and open the menu even when storage fails. */
@@ -926,15 +953,36 @@ export class Game {
         this.audio.setMusicPaused(document.hidden);
         if (document.hidden) {
           if (this.reviveFlow.isCountingDown) this.cancelRevive('hide');
-          if (this.screen === 'duel-run') this.pauseDuel(true);
+          if (this.onboardingActive) {
+            this.tutorialSuspended = true;
+            this.input.releaseAll();
+            this.input.setEnabled(false);
+          } else if (this.screen === 'duel-run') this.pauseDuel(true);
           else this.pause(true);
         } else {
           this.lastNow = 0;
           this.onAppVisible();
+          if (this.onboardingActive && this.tutorialSuspended) {
+            this.tutorialSuspended = false;
+            this.input.reset(this.engine.player.x);
+            this.input.setEnabled(true);
+          }
         }
       },
       { signal },
     );
+
+    // Run-end screens ignore taps for 300 ms (death/finish tap cannot skip or restart).
+    const guardRunEndTap = (event: Event): void => {
+      if (this.screen !== 'gameover' && this.screen !== 'clear' && this.screen !== 'fail') return;
+      // P2 keeps a 150 ms guard on over/fail; first clear keeps the full 300 ms first-run guard.
+      const guardMs = this.screen === 'clear' ? RUN_END_TAP_GUARD_MS : Math.min(RUN_END_TAP_GUARD_MS, 150);
+      if (performance.now() - this.runEndedAt >= guardMs) return;
+      event.preventDefault();
+      event.stopPropagation();
+    };
+    document.addEventListener('pointerdown', guardRunEndTap, { capture: true, signal });
+    document.addEventListener('click', guardRunEndTap, { capture: true, signal });
 
     window.addEventListener(
       'pagehide',
@@ -1111,6 +1159,9 @@ export class Game {
   private changeControls(mode: ControlsMode): void {
     this.save.setControls(mode);
     this.applySave(this.save.current);
+    this.controlMode = mode === 'keys' ? 'keys' : 'touch';
+    saveControlMode(this.controlMode);
+    this.ui.setControlMode(this.controlMode);
     this.audio.play('click');
   }
 
@@ -1204,15 +1255,24 @@ export class Game {
       this.applyCampaignRewards();
       // A reset or import can clear or restore the leaderboard name.
       const storedRaw = readString(STORAGE_KEYS.username, '');
-      const storedResult = validateName(storedRaw);
-      const storedName = storedResult.ok ? storedResult.cleaned : '';
+      const storedResult = storedRaw ? validateName(storedRaw) : null;
+      const storedName = storedResult?.ok ? storedResult.cleaned : '';
       const prevRaw = this.usernameRaw;
       this.usernameRaw = storedRaw;
-      if (storedName !== this.username || storedRaw !== prevRaw) {
-        this.username = storedName;
-        this.boardUI.setUsername(storedName, storedRaw);
+      if (storedResult && !storedResult.ok) {
+        this.username = '';
+        this.usernameExplicit = false;
+        this.boardUI.setUsername('', storedRaw);
+      } else {
+        const nextName = storedName || defaultName(getLang());
+        this.username = nextName;
+        this.usernameExplicit = storedName !== '';
+        this.usernameRaw = storedName;
+        saveStoredName(nextName);
+        this.boardUI.setUsername(nextName, storedName || nextName);
+        this.setNameRequiredBanner(false);
       }
-      if (storedName || storedRaw === '') this.setNameRequiredBanner(false);
+      if (storedRaw !== prevRaw) this.boardUI.refreshCopy();
       this.boardSnapshot = null;
       this.save.syncBadges(this.campaignStore.current, this.todayKey());
       this.applySave(this.save.current, false, false);
@@ -1817,7 +1877,7 @@ export class Game {
   private update(dt: number): void {
     if (this.screen !== 'playing') return;
     if (this.onboardingActive) {
-      this.updateTutorialOrb(dt);
+      this.updateTutorial(dt);
       this.ui.setCountdown(null);
       return;
     }
@@ -1950,6 +2010,7 @@ export class Game {
 
   private startRun(instant = false): void {
     this.closeOnboardingView();
+    this.runEndedAt = 0;
     if (this.isDuelScreen()) this.endDuelSession(true);
     this.setFieldMode(false);
     this.activeLevel = null;
@@ -2016,30 +2077,134 @@ export class Game {
   // First-run onboarding
   // ------------------------------------------------------------------------
 
-  /** Fresh saves only: show the whole-screen welcome cover on the menu. */
-  private maybeShowOnboarding(): void {
-    if (this.onboardingUI.isOpen || this.screen !== 'menu') return;
-    if (window.location.hash.startsWith('#d/')) return;
-    if (!shouldShowOnboarding(this.save.current)) return;
-    this.onboardingUI.openCover();
-    this.app.dataset.onboarding = 'cover';
-    this.input.setEnabled(false);
+  /** Load nd.* first-run state: default name, auto control mode, saved beat. */
+  private initFirstRunState(): void {
+    const lang = getLang();
+    if (typeof document !== 'undefined') document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    const done = isTutorialDone(this.save.current);
+    const storedLegacyRaw = this.usernameRaw;
+    const legacyResult = storedLegacyRaw ? validateName(storedLegacyRaw) : null;
+    const storedLegacy = legacyResult?.ok ? legacyResult.cleaned : '';
+    const storedNdRaw = readString(FIRST_RUN_KEYS.name, '');
+    const ndResult = storedNdRaw ? validateName(storedNdRaw) : null;
+    const storedNd = ndResult?.ok ? ndResult.cleaned : '';
+    if (legacyResult && !legacyResult.ok) {
+      // UGC: keep an invalid saved name untouched for the rename banner/dialog.
+      this.username = '';
+      this.usernameExplicit = false;
+      this.usernameRaw = storedLegacyRaw;
+    } else if (storedLegacy) {
+      this.username = storedLegacy;
+      this.usernameExplicit = !isDefaultName(storedLegacy);
+      this.usernameRaw = storedLegacyRaw;
+    } else if (storedNd) {
+      this.username = storedNd;
+      this.usernameExplicit = !isDefaultName(storedNd);
+      this.usernameRaw = this.usernameExplicit ? storedNd : '';
+    } else {
+      this.username = defaultName(lang);
+      this.usernameExplicit = false;
+      this.usernameRaw = '';
+    }
+    if (!this.usernameExplicit && this.username) this.username = defaultName(lang);
+    const storedMode = readControlMode();
+    this.controlMode = storedMode ?? (done && this.save.current.controls === 'keys' ? 'keys' : detectControlMode());
+    // Fresh save: make the selected auto control mode the live controls mode.
+    if (!done && this.save.current.onboarded === false) {
+      if (this.controlMode === 'keys' && this.save.current.controls !== 'keys') this.save.setControls('keys');
+      if (this.controlMode === 'touch' && this.save.current.controls === 'keys') this.save.setControls('drag');
+    }
+    initFirstRunKeys(this.save.current, this.controlMode, this.username || defaultName(lang));
+    // P1 launch card owns nd.seenIntro until Start; do not mark the tutorial as seen on boot.
+    const deepDuel = typeof window !== 'undefined' && window.location.hash.startsWith('#d/');
+    if (this.launchPending && !deepDuel) {
+      try {
+        window.localStorage.removeItem(FIRST_RUN_KEYS.seenIntro);
+      } catch {
+        /* Storage blocked: the in-memory launch card still shows once. */
+      }
+    }
+    this.tutorialBeat = done ? 0 : readTutorialBeat();
+    this.boardUI.setUsername(this.username, this.usernameRaw || this.username);
+    this.boardUI.refreshCopy();
+    this.ui.setControlMode(this.controlMode);
   }
 
-  /** Cover tapped: load level 1 behind the tutorial and show beat 1. */
-  private startOnboardingTutorial(): void {
-    if (this.onboardingUI.currentPhase !== 'cover') return;
-    this.startCampaignLevel(ONBOARDING_LEVEL, true);
+  /** Reload mid-tutorial: resume the saved beat behind the splash. Fresh saves stay on Home. */
+  private resumeTutorialIfNeeded(): void {
+    if (window.location.hash.startsWith('#d/')) return;
+    if (isTutorialDone(this.save.current)) return;
+    if (!hasSeenIntro()) return;
+    if (!isTutorialActive() && readTutorialBeat() === 0) return;
+    if (this.screen !== 'menu') return;
+    this.startTutorial(this.tutorialBeat, true);
+  }
+
+  /** Home Play: fresh saves enter the tutorial; returning saves skip straight to level 1. */
+  private startHomePlay(): void {
+    if (this.screen !== 'menu') return;
+    this.audio.play('click');
+    if (isTutorialDone(this.save.current)) {
+      this.startCampaignLevel(ONBOARDING_LEVEL);
+      return;
+    }
+    this.startTutorial(readTutorialBeat(), false);
+  }
+
+  /** Load level 1 behind the tutorial and show the saved beat. No cover, no intro card. */
+  private startTutorial(beat = 0, quiet = false): void {
+    this.startCampaignLevel(ONBOARDING_LEVEL, true, quiet);
     this.onboardingActive = true;
-    this.onboardingUI.openTutorial(0);
-    this.app.dataset.onboarding = 'tutorial';
+    this.tutorialSuspended = false;
+    this.tutorialBeat = Math.max(0, Math.min(TUTORIAL_BEATS.length - 1, Math.trunc(beat)));
+    this.tutorialHold = 0;
+    this.tutorialBeatStartX = this.engine.player.x;
     this.input.reset(this.engine.player.x);
     this.input.setEnabled(true);
+    saveTutorialBeat(this.tutorialBeat);
+    markTutorialActive();
+    this.onboardingUI.openTutorial(this.tutorialBeat);
+    this.app.dataset.onboarding = 'tutorial';
+    this.app.dataset.tutorialBeat = String(this.tutorialBeat);
+  }
+
+  /** Tutorial frame: hazards and timer stay frozen; only the orb moves. */
+  private updateTutorial(dt: number): void {
+    if (!this.onboardingActive) return;
+    const control = this.input.getState();
+    this.updateTutorialOrb(dt, control);
+    const beat = TUTORIAL_BEATS[this.tutorialBeat];
+    const p = this.engine.player;
+    if (beat.id === 'turn') {
+      // First tap or arrow key turns the orb and advances from beat 1 to beat 2.
+      if (Math.abs(p.x - this.tutorialBeatStartX) > 20 || control.axis !== 0) this.advanceTutorial();
+    } else if (beat.id === 'slow') {
+      // Quick taps never advance beat 2: the player must hold for the slow beat.
+      if (this.input.isSlowHeld()) this.tutorialHold += dt;
+      else this.tutorialHold = 0;
+      if (this.tutorialHold * 1000 >= TUTORIAL_HOLD_MS) this.advanceTutorial();
+    } else {
+      // Frozen hazards: one more turn/dodge movement completes the tutorial.
+      if (Math.abs(p.x - this.tutorialBeatStartX) > 40 || control.axis !== 0) this.finishOnboarding();
+    }
+  }
+
+  private advanceTutorial(): void {
+    if (!this.onboardingActive) return;
+    if (this.tutorialBeat >= TUTORIAL_BEATS.length - 1) {
+      this.finishOnboarding();
+      return;
+    }
+    this.tutorialBeat++;
+    this.tutorialHold = 0;
+    this.tutorialBeatStartX = this.engine.player.x;
+    saveTutorialBeat(this.tutorialBeat);
+    this.onboardingUI.setBeat(this.tutorialBeat);
+    this.app.dataset.tutorialBeat = String(this.tutorialBeat);
   }
 
   /** Gentle orb movement during the tutorial: no hazards, no score, no timer. */
-  private updateTutorialOrb(dt: number): void {
-    const control = this.input.getState();
+  private updateTutorialOrb(dt: number, control = this.input.getState()): void {
     const p = this.engine.player;
     const worldW = this.fieldFixed ? 1000 : this.renderer.worldW;
     const minX = p.radius + PLAYER.sidePadding;
@@ -2062,12 +2227,14 @@ export class Game {
     p.tilt = clamp(p.vx / 950, -1, 1);
   }
 
-  /** Tutorial done (PLAY on the last beat): remember it and start level 1. */
+  /** Tutorial done: remember it and start the live level 1 run at time 0. */
   private finishOnboarding(): void {
     if (!this.onboardingActive) return;
     this.onboardingActive = false;
+    this.tutorialSuspended = false;
     this.onboardingUI.close();
     delete this.app.dataset.onboarding;
+    delete this.app.dataset.tutorialBeat;
     this.markOnboardingDone();
     // The tutorial held level 1 at time 0: start the real run with a calm READY cue.
     if (this.reducedMotion) {
@@ -2079,24 +2246,20 @@ export class Game {
       this.cueStage = 0;
       this.ui.setCountdown('READY');
     }
+    this.engine.grantMercy();
     this.input.reset(this.engine.player.x);
     this.input.setEnabled(true);
+    this.audio.play('start');
   }
 
-  /** One SKIP tap skips every remaining beat and starts level 1. */
+  /** One Skip tap on the 44 px target skips the remaining beats and starts level 1. */
   private skipOnboarding(): void {
-    const phase = this.onboardingUI.currentPhase;
-    if (phase === 'closed') return;
-    if (phase === 'cover') {
-      this.closeOnboardingView();
-      this.markOnboardingDone();
-      this.startCampaignLevel(ONBOARDING_LEVEL, false, true);
-      return;
-    }
+    if (!this.onboardingActive) return;
     this.finishOnboarding();
   }
 
   private markOnboardingDone(): void {
+    markTutorialDone();
     this.save.setOnboarded();
     this.applySave(this.save.current);
     // The tutorial replaces the old first-run drag hint.
@@ -2105,8 +2268,24 @@ export class Game {
 
   private closeOnboardingView(): void {
     this.onboardingActive = false;
+    this.tutorialSuspended = false;
     this.onboardingUI.close();
     delete this.app.dataset.onboarding;
+    delete this.app.dataset.tutorialBeat;
+  }
+
+  /** EN / 中文 switch on Home. Default untyped names follow the active language. */
+  private toggleLanguage(): void {
+    const next = getLang() === 'en' ? 'zh' : 'en';
+    setLang(next);
+    if (!this.usernameExplicit && isDefaultName(this.username)) {
+      this.username = defaultName(next);
+      saveStoredName(this.username);
+      this.boardUI.setUsername(this.username);
+    }
+    this.ui.setControlMode(this.controlMode);
+    this.boardUI.refreshCopy();
+    this.audio.play('click');
   }
 
   private openCampaign(): void {
@@ -2427,6 +2606,7 @@ export class Game {
   private startCampaignLevel(level: number, tutorial = false, quietStart = false, instant = false): void {
     const def = getLevel(level);
     if (!tutorial) this.closeOnboardingView();
+    this.runEndedAt = 0;
     this.pendingLevel = def.id;
     this.activeLevel = def;
     this.setFieldMode(true);
@@ -2495,10 +2675,17 @@ export class Game {
   }
 
   private nextFromClear(): void {
+    if (this.screen !== 'clear') return;
     const id = this.activeLevel?.id ?? this.pendingLevel;
     if (id >= MAX_LEVEL) return;
+    const firstRunClear = id === 1 && Boolean(this.lastOutcome?.firstClear);
     this.audio.stopAll();
     this.audio.play('click');
+    if (firstRunClear) {
+      // First clear: one button opens level 2 directly.
+      this.startCampaignLevel(id + 1);
+      return;
+    }
     this.openIntro(id + 1);
   }
 
@@ -2545,6 +2732,7 @@ export class Game {
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(0);
     const nextDef = def.id < MAX_LEVEL ? getLevel(def.id + 1) : null;
+    const firstRunClear = def.id === 1 && outcome.firstClear;
     this.ui.showClear(def, outcome, nextDef);
     showNearWinLine('clear-near', {
       level: def.id,
@@ -2555,13 +2743,14 @@ export class Game {
     });
     setRetentionLine(document.getElementById('clear-crate-unlock'), clearUnlockLine(def.id, outcome.firstClear));
     this.ui.setState('clear');
+    this.runEndedAt = performance.now();
     this.ui.setBest(this.best);
     this.refreshCampaignUI();
     this.evaluateClearAchievements(def, outcome);
     this.audio.stopAll();
     this.audio.play(outcome.stars >= 3 ? 'clear3' : 'clear');
     if (sparkChime) this.audio.play('spark-chime');
-    this.ui.playClearSequence(outcome.stars);
+    if (!firstRunClear) this.ui.playClearSequence(outcome.stars);
     if (typeof this.onLevelClear === 'function') {
       try {
         this.onLevelClear(def.id, outcome.stars);
@@ -2609,6 +2798,7 @@ export class Game {
     setRetentionLine(document.getElementById('clear-crate-unlock'), null);
     this.ui.setState('fail');
     this.resultGuardUntil = performance.now() + 150;
+    this.runEndedAt = performance.now();
     this.offerRevive('fail', 'campaign', score, Boolean(def.gauntlet));
     this.refreshCampaignUI();
     this.audio.stopAll();
@@ -2625,13 +2815,14 @@ export class Game {
   }
 
   private pause(silent = false): void {
-    if (this.onboardingActive) return;
     if (this.screen !== 'playing' || this.engine.mode === 'dying') return;
     this.engine.cancelFreeze();
     this.screen = 'paused';
     this.input.setEnabled(false);
     this.input.releaseAll();
     this.lastNow = 0;
+    if (this.onboardingActive) this.tutorialSuspended = true;
+    this.ui.setPauseStats(this.engine.score, this.engine.time, this.activeLevel ? this.campaignBest : this.best);
     this.ui.setState('paused');
     if (!silent) this.audio.play('click');
   }
@@ -2641,6 +2832,14 @@ export class Game {
     if (this.screen !== 'paused') return;
     this.screen = 'playing';
     this.ui.setState('playing');
+    if (this.onboardingActive) {
+      this.tutorialSuspended = false;
+      this.input.reset(this.engine.player.x);
+      this.input.setEnabled(true);
+      this.lastNow = performance.now();
+      this.audio.play('click');
+      return;
+    }
     this.input.reset(this.engine.player.x);
     this.input.setEnabled(true);
     this.readyTimer = 0;
@@ -2733,11 +2932,12 @@ export class Game {
     this.maybePlaySparkChime(sparksBefore);
     this.noteRunFinished();
 
-    // Leaderboard: one submit per run, started at death. Without a name the card asks inline.
+    // Leaderboard: one submit per run, started at death. First submit with an untyped
+    // default name shows the inline name field (with its public line) before sending.
     const durationMs = Math.max(0, Math.round(this.engine.time * 1000));
     this.lastRun = { score, level, durationMs };
     this.runSubmitted = false;
-    if (this.username) void this.submitRun(score, level, durationMs);
+    if (this.username && this.usernameExplicit) void this.submitRun(score, level, durationMs);
   }
 
   private finishRun(): void {
@@ -2765,6 +2965,7 @@ export class Game {
     });
     this.ui.setState('gameover');
     this.resultGuardUntil = performance.now() + 150;
+    this.runEndedAt = performance.now();
     if (result.sparks > 0) this.ui.showSparksGain(result.sparks);
     this.offerRevive('over', 'infinite', finalScore, false);
     // A rank computed during the death animation is shown now; a later one updates the card.
@@ -2774,8 +2975,8 @@ export class Game {
       this.audio.play('new-best');
     }
 
-    if (!this.username) {
-      this.ui.showNamePrompt();
+    if (!this.usernameExplicit) {
+      this.ui.showNamePrompt(this.usernameRaw || this.username);
     } else if (!this.runSubmitted) {
       void this.submitRun(result.score, this.engine.level, Math.max(0, Math.round(this.engine.time * 1000)));
     }
@@ -2954,7 +3155,6 @@ export class Game {
   }
 
   private handlePauseKey(): void {
-    if (this.onboardingActive) return;
     if (this.screen === 'shop') this.closeShop();
     else if (this.screen === 'leaderboard') this.closeBoard();
     else if (this.screen === 'settings') this.closeSettings();
@@ -2980,7 +3180,8 @@ export class Game {
 
   private confirm(): void {
     if (this.onboardingUI.isOpen) return;
-    if (this.screen === 'menu' || this.screen === 'gameover') this.startRun();
+    if (this.screen === 'menu' && !isTutorialDone(this.save.current)) this.startHomePlay();
+    else if (this.screen === 'menu' || this.screen === 'gameover') this.startRun();
     else if (this.screen === 'paused') this.resume();
     else if (this.screen === 'intro') this.startCampaignLevel(this.pendingLevel);
   }
@@ -3206,9 +3407,23 @@ export class Game {
   private setUsername(name: string): void {
     const result = validateName(name);
     const clean = result.ok ? result.cleaned : '';
+    if (!name || !clean) {
+      // UGC clear/reset path: the leaderboard name is cleared.
+      this.username = '';
+      this.usernameRaw = '';
+      this.usernameExplicit = false;
+      writeString(STORAGE_KEYS.username, '');
+      saveStoredName(defaultName(getLang()));
+      this.boardUI.setUsername('', '');
+      this.setNameRequiredBanner(false);
+      return;
+    }
+    // First-run default names are valid but stay non-explicit so the UI follows nd.lang.
     this.username = clean;
     this.usernameRaw = clean;
+    this.usernameExplicit = !isDefaultName(clean);
     writeString(STORAGE_KEYS.username, clean);
+    saveStoredName(clean);
     this.boardUI.setUsername(clean, clean);
     this.setNameRequiredBanner(false);
   }

@@ -55,7 +55,10 @@ export function fmt(template: string, vars?: Readonly<Record<string, string | nu
 function readStored(): Locale {
   try {
     const raw = window.localStorage.getItem(LANG_KEY);
-    return raw === 'zh' ? 'zh' : 'en';
+    if (raw === 'zh') return 'zh';
+    if (raw === 'en') return 'en';
+    const query = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('lang') : null;
+    return query === 'zh' ? 'zh' : 'en';
   } catch {
     return DEFAULT_LANG;
   }
@@ -96,6 +99,13 @@ export function setLang(lang: Locale): void {
       listener(next);
     } catch {
       /* Listener failure must not break the switch. */
+    }
+  }
+  if (typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent('nd-langchange', { detail: next }));
+    } catch {
+      /* Event dispatch failure must not break the switch. */
     }
   }
 }

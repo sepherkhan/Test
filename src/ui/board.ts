@@ -10,6 +10,8 @@ import { isBlockedName } from '../moderation';
 import type { NameActionTarget } from './nameActions';
 import { createRowMenuButton } from './nameActions';
 import { setRetentionLine } from './retention';
+import { getLang } from '../game/firstRun';
+import { t } from '../game/strings';
 
 export interface BoardHandlers {
   onClose: () => void;
@@ -50,6 +52,7 @@ export class BoardUI {
   private readonly usernameLine: HTMLElement;
   private readonly tabAll: HTMLButtonElement;
   private readonly tabToday: HTMLButtonElement;
+  private readonly namePublic: HTMLElement | null;
 
   private name = '';
   private lastSnap: BoardSnapshot | null = null;
@@ -75,7 +78,10 @@ export class BoardUI {
     this.usernameLine = byId('board-username');
     this.tabAll = byId<HTMLButtonElement>('board-tab-all');
     this.tabToday = byId<HTMLButtonElement>('board-tab-today');
+    this.namePublic = document.getElementById('board-name-public');
     this.bind();
+    this.refreshCopy();
+    window.addEventListener('nd-langchange', () => this.refreshCopy(), { signal: this.abort.signal });
   }
 
   private bind(): void {
@@ -143,6 +149,10 @@ export class BoardUI {
   /** Bilingual rival line under the board footer; null hides it. */
   setRival(line: RetentionLine | null): void {
     setRetentionLine(this.rivalLineEl, line);
+  }
+
+  refreshCopy(): void {
+    if (this.namePublic) this.namePublic.textContent = t('name.public', getLang());
   }
 
   setUsername(name: string, displayName = name): void {

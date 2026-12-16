@@ -1,13 +1,13 @@
 /* ==========================================================================
-   First-run onboarding: calm welcome cover and three short tutorial beats.
-   Designed for 343 px phones and iPad, with large readable text.
+   First-run tutorial: bottom panel inside level 1 and fixed Skip target.
+   Calm by design: static glyph, no pulse, no strobing, reduced-motion cuts in.
    ========================================================================== */
 
 #onboarding {
   position: fixed;
   inset: 0;
   z-index: 90;
-  color: var(--text);
+  color: #f4f1ff;
   font-family: var(--font);
   pointer-events: none;
 }
@@ -17,217 +17,167 @@
   display: none !important;
 }
 
-/* Whole-screen cover: the whole surface is one big "tap to start" button. */
-.onboarding__cover {
-  pointer-events: auto;
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  border: 0;
-  border-radius: 0;
-  padding: calc(var(--safe-top) + 28px) 24px calc(var(--safe-bottom) + 28px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  text-align: center;
-  color: var(--text);
-  background:
-    radial-gradient(90% 70% at 50% 28%, rgba(34, 211, 238, 0.13) 0%, rgba(6, 10, 30, 0) 62%),
-    radial-gradient(80% 60% at 50% 100%, rgba(139, 92, 246, 0.12) 0%, rgba(1, 2, 10, 0) 70%),
-    #03040e;
-  -webkit-appearance: none;
-  appearance: none;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.onboarding__eyebrow {
-  font-size: clamp(12px, 3.2vw, 14px);
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--cyan);
-}
-
-.onboarding__logo {
-  font-size: clamp(36px, 12vw, 64px);
-  font-weight: 900;
-  line-height: 1.05;
-  letter-spacing: 0.04em;
-  color: #f4f8ff;
-  text-shadow: 0 0 22px rgba(34, 211, 238, 0.28);
-}
-
-.onboarding__lead {
-  max-width: 24ch;
-  font-size: clamp(16px, 4.5vw, 20px);
-  line-height: 1.4;
-  color: var(--muted);
-}
-
-.onboarding__start {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 60px;
-  margin-top: 14px;
-  padding: 14px 30px;
-  border: 2px solid rgba(34, 211, 238, 0.75);
-  border-radius: var(--r-pill);
-  background: rgba(34, 211, 238, 0.12);
-  color: #f4f8ff;
-  font-size: clamp(20px, 5.6vw, 25px);
-  font-weight: 900;
-  letter-spacing: 0.06em;
-}
-
-.onboarding__sub {
-  font-size: clamp(14px, 4vw, 17px);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--dim);
-}
-
-/* Tutorial card: sits at the top so the orb and the field stay clear below it. */
 .onboarding__tutorial {
   pointer-events: none;
   position: absolute;
   inset: 0;
-  padding: calc(var(--safe-top) + 72px) 14px calc(var(--safe-bottom) + 16px);
+  padding: calc(var(--safe-top) + 72px) 16px calc(var(--safe-bottom) + 40px);
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: center;
 }
 
-.onboarding__card {
-  pointer-events: auto;
-  width: 100%;
-  max-width: 500px;
-  padding: 18px;
-  border: 1px solid rgba(130, 165, 255, 0.28);
-  border-radius: 20px;
-  background: rgba(6, 10, 30, 0.93);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.38);
-}
-
-.onboarding__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.onboarding__step {
-  font-size: clamp(12px, 3.4vw, 14px);
+.onboarding__panel {
+  pointer-events: none;
+  width: 311px;
+  max-width: 100%;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: rgba(23, 18, 51, 0.8);
+  color: #f4f1ff;
+  font-size: 18px;
+  font-size: 1.125rem;
+  line-height: 1.35;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  color: var(--muted);
-}
-
-.onboarding__dots {
+  text-align: center;
   display: flex;
-  gap: 6px;
-  margin-top: 12px;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  animation: onboarding-panel-in 160ms ease-out both;
 }
 
-.onboarding__dots i {
-  width: 26px;
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(147, 163, 200, 0.28);
+@keyframes onboarding-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
-.onboarding__dots i.is-on {
-  background: var(--cyan);
+.onboarding__glyph {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  min-width: 28px;
+  min-height: 28px;
+  color: #35f2ff;
+  flex: 0 0 28px;
+}
+
+.onboarding__glyph svg {
+  width: 28px;
+  height: 28px;
+  display: block;
+  color: #35f2ff;
 }
 
 .onboarding__line {
-  margin: 14px 0 18px;
-  min-height: 2.8em;
-  font-size: clamp(19px, 5.4vw, 24px);
-  font-weight: 700;
-  line-height: 1.4;
-  color: #f4f8ff;
-}
-
-.onboarding__actions {
-  display: flex;
-}
-
-.onboarding__next {
+  margin: 0;
   width: 100%;
-  min-height: 56px;
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
+  max-width: 100%;
+  min-width: 0;
+  color: #f4f1ff;
+  font-size: inherit;
+  line-height: 1.35;
+  font-weight: 700;
+  text-align: center;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
+/* Skip sits top-right, directly left of the pause button. 44 x 44 hit target. */
 .onboarding__skip {
   pointer-events: auto;
   position: absolute;
-  top: calc(var(--safe-top) + 14px);
-  right: max(14px, var(--safe-right));
-  min-width: 72px;
-  min-height: 48px;
-  padding: 0 16px;
+  top: calc(var(--safe-top) + var(--s3));
+  right: calc(var(--safe-right) + var(--s3) + 48px + var(--s2));
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border: 1px solid rgba(147, 163, 200, 0.42);
-  border-radius: var(--r-pill);
-  background: rgba(6, 10, 30, 0.9);
-  color: var(--text);
-  font-size: 16px;
+  border-radius: 12px;
+  background: rgba(10, 16, 42, 0.82);
+  color: #f4f1ff;
+  font-size: 15px;
+  font-size: 0.9375rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  overflow: visible;
+  touch-action: none;
+  z-index: 2;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
-/* Keep the level 1 field visible during the tutorial, without HUD clutter. */
-#app[data-onboarding='tutorial'] .hud,
-#app[data-onboarding='tutorial'] .level-chip,
+.onboarding__skip:focus-visible {
+  outline: 2px solid #35f2ff;
+  outline-offset: 2px;
+}
+
+/* Keep the level 1 field visible during the tutorial, without timer/score clutter. */
+#app[data-onboarding='tutorial'] .hud__score,
+#app[data-onboarding='tutorial'] .hud__timer,
+#app[data-onboarding='tutorial'] .hud__pills,
+#app[data-onboarding='tutorial'] .campaign-hud,
 #app[data-onboarding='tutorial'] .touch-controls,
 #app[data-onboarding='tutorial'] .campaign-banner,
 #app[data-onboarding='tutorial'] .drag-hint,
-#app[data-onboarding='tutorial'] .achievement-toasts {
+#app[data-onboarding='tutorial'] .level-chip,
+#app[data-onboarding='tutorial'] .achievement-toasts,
+#app[data-onboarding='tutorial'] #btn-sound-hud {
   opacity: 0 !important;
+  visibility: hidden !important;
   pointer-events: none !important;
 }
 
-#app[data-onboarding='cover'] .screen,
-#app[data-onboarding='cover'] .hud,
-#app[data-onboarding='cover'] .level-chip,
-#app[data-onboarding='cover'] .touch-controls {
-  visibility: hidden;
-}
-
+/* Large text to 200%: the panel wraps and grows upward; Skip stays 44 px. */
 @media (max-height: 520px) {
   .onboarding__tutorial {
     padding-top: calc(var(--safe-top) + 62px);
   }
-  .onboarding__card {
-    padding: 14px;
-  }
-  .onboarding__line {
-    margin: 10px 0 12px;
-    min-height: 2.6em;
+  .onboarding__panel {
+    padding: 10px 14px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .onboarding__cover,
-  .onboarding__card,
-  .onboarding__next,
+  .onboarding__tutorial,
+  .onboarding__panel,
+  .onboarding__glyph,
   .onboarding__skip {
     transition: none !important;
     animation: none !important;
   }
+  .onboarding__panel {
+    opacity: 1;
+    transform: none;
+  }
 }
 
-#app[data-reduce-motion='true'] .onboarding__cover,
-#app[data-reduce-motion='true'] .onboarding__card,
-#app[data-reduce-motion='true'] .onboarding__next,
+#app[data-reduce-motion='true'] .onboarding__tutorial,
+#app[data-reduce-motion='true'] .onboarding__panel,
+#app[data-reduce-motion='true'] .onboarding__glyph,
 #app[data-reduce-motion='true'] .onboarding__skip {
   transition: none !important;
   animation: none !important;
+}
+
+#app[data-reduce-motion='true'] .onboarding__panel {
+  opacity: 1;
+  transform: none;
 }

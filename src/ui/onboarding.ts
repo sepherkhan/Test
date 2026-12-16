@@ -1,17 +1,20 @@
 /**
- * First-run onboarding overlay: a friendly cover and three tutorial beats.
- * Calm by design: no flashing, no timers and no sounds of its own.
+ * First-run tutorial overlay: three calm beats inside level 1.
+ * The bottom panel has one static glyph and one line. Skip is a fixed 44 x 44
+ * target at the top-right, left of the pause button, and moves above the panel
+ * if large text makes them overlap.
  */
 
-import { ONBOARDING_BEATS, ONBOARDING_COPY, type OnboardingPhase } from '../game/onboarding';
-import { tr, uiText } from '../i18n';
+import {
+  TUTORIAL_BEATS,
+  tutorialLine,
+  getLang,
+  type OnboardingPhase,
+} from '../game/firstRun';
+import { t } from '../game/strings';
 
 export interface OnboardingHandlers {
-  /** The player tapped the cover. */
-  onStart: () => void;
-  /** The player pressed PLAY on the last beat. */
-  onComplete: () => void;
-  /** The player pressed SKIP once, at any point. */
+  /** The player pressed Skip once, at any point. */
   onSkip: () => void;
 }
 
@@ -21,60 +24,41 @@ function byId<T extends HTMLElement>(id: string): T {
   return el as T;
 }
 
+const GLYPHS: Readonly<Record<string, string>> = {
+  turn: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M8 8l-4 4 4 4M16 8l4 4-4 4"/></svg>',
+  slow: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v14M8 14l4 4 4-4M5 21h14"/></svg>',
+  dodge:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 22 20H2L12 3Z"/><path d="M12 9v5M12 17h.01"/></svg>',
+};
+
 export class OnboardingUI {
   private readonly handlers: OnboardingHandlers;
   private readonly abort = new AbortController();
   private readonly root: HTMLElement;
-  private readonly cover: HTMLButtonElement;
   private readonly tutorial: HTMLElement;
+  private readonly panel: HTMLElement;
+  private readonly glyph: HTMLElement;
   private readonly line: HTMLElement;
-  private readonly step: HTMLElement;
-  private readonly dots: HTMLElement[];
-  private readonly nextBtn: HTMLButtonElement;
   private readonly skipBtn: HTMLButtonElement;
   private phase: OnboardingPhase = 'closed';
   private beatIndex = 0;
+  private resizeObserver: ResizeObserver | null = null;
 
   constructor(handlers: OnboardingHandlers) {
     this.handlers = handlers;
     this.root = byId('onboarding');
-    this.cover = byId<HTMLButtonElement>('btn-onboarding-start');
     this.tutorial = byId('onboarding-tutorial');
+    this.panel = byId('onboarding-panel');
+    this.glyph = byId('onboarding-glyph');
     this.line = byId('onboarding-line');
-    this.step = byId('onboarding-step');
-    this.dots = Array.from(byId('onboarding-dots').querySelectorAll<HTMLElement>('i'));
-    this.nextBtn = byId<HTMLButtonElement>('btn-onboarding-next');
     this.skipBtn = byId<HTMLButtonElement>('btn-onboarding-skip');
     const { signal } = this.abort;
 
-    this.cover.addEventListener(
-      'click',
-      (e) => {
-        e.preventDefault();
-        if (this.phase !== 'cover') return;
-        this.cover.blur();
-        this.handlers.onStart();
-      },
-      { signal },
-    );
-    this.nextBtn.addEventListener(
-      'click',
-      (e) => {
-        e.preventDefault();
-        if (this.phase !== 'tutorial') return;
-        this.nextBtn.blur();
-        if (this.beatIndex >= ONBOARDING_BEATS.length - 1) {
-          this.handlers.onComplete();
-          return;
-        }
-        this.renderBeat(this.beatIndex + 1);
-      },
-      { signal },
-    );
     this.skipBtn.addEventListener(
       'click',
       (e) => {
         e.preventDefault();
+        e.stopPropagation();
         if (this.phase === 'closed') return;
         this.skipBtn.blur();
         this.handlers.onSkip();
@@ -82,24 +66,18 @@ export class OnboardingUI {
       { signal },
     );
 
-    this.cover.textContent = '';
-    const eyebrow = document.createElement('span');
-    eyebrow.className = 'onboarding__eyebrow';
-    eyebrow.textContent = ONBOARDING_COPY.eyebrow;
-    const title = document.createElement('span');
-    title.className = 'onboarding__logo';
-    title.textContent = ONBOARDING_COPY.title;
-    const lead = document.createElement('span');
-    lead.className = 'onboarding__lead';
-    lead.textContent = ONBOARDING_COPY.lead;
-    const start = document.createElement('span');
-    start.className = 'onboarding__start';
-    start.textContent = ONBOARDING_COPY.start;
-    const sub = document.createElement('span');
-    sub.className = 'onboarding__sub';
-    sub.textContent = ONBOARDING_COPY.sub;
-    this.cover.append(eyebrow, title, lead, start, sub);
-    this.skipBtn.textContent = ONBOARDING_COPY.skip;
+    const updateCopy = (): void => this.refreshText();
+    window.addEventListener('nd-langchange', updateCopy, { signal });
+    window.addEventListener('resize', () => this.positionSkip(), { signal });
+    window.addEventListener('orientationchange', () => this.positionSkip(), { signal });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', () => this.positionSkip(), { signal });
+    }
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => this.positionSkip());
+      this.resizeObserver.observe(this.panel);
+    }
+    this.refreshText();
   }
 
   /** Re-render visible copy in the current language while the overlay stays open. */
@@ -117,20 +95,7 @@ export class OnboardingUI {
   }
 
   get isOpen(): boolean {
-    return this.phase !== 'closed';
-  }
-
-  /** Whole-screen friendly welcome cover. */
-  openCover(): void {
-    this.phase = 'cover';
-    this.beatIndex = 0;
-    this.root.hidden = false;
-    this.root.dataset.phase = 'cover';
-    delete this.root.dataset.beat;
-    this.cover.hidden = false;
-    this.tutorial.hidden = true;
-    this.skipBtn.hidden = false;
-    this.renderBeat(0);
+    return this.phase === 'tutorial';
   }
 
   /** Show the tutorial over the level 1 playfield at a given beat. */
@@ -138,9 +103,15 @@ export class OnboardingUI {
     this.phase = 'tutorial';
     this.root.hidden = false;
     this.root.dataset.phase = 'tutorial';
-    this.cover.hidden = true;
     this.tutorial.hidden = false;
     this.skipBtn.hidden = false;
+    this.renderBeat(beat);
+    window.requestAnimationFrame(() => this.positionSkip());
+  }
+
+  /** Change the active beat and keep saved progress in sync through Game. */
+  setBeat(beat: number): void {
+    if (this.phase !== 'tutorial') return;
     this.renderBeat(beat);
   }
 
@@ -151,32 +122,50 @@ export class OnboardingUI {
     delete this.root.dataset.beat;
     this.tutorial.hidden = true;
     this.skipBtn.hidden = true;
+    this.skipBtn.style.top = '';
   }
 
   destroy(): void {
     this.abort.abort();
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = null;
+  }
+
+  /** Refresh the line and Skip label for the active language. */
+  refreshText(): void {
+    const lang = getLang();
+    const skip = t('tut.skip', lang);
+    this.skipBtn.textContent = skip;
+    this.skipBtn.setAttribute('aria-label', skip);
+    if (this.phase === 'tutorial') {
+      const safe = Math.max(0, Math.min(TUTORIAL_BEATS.length - 1, this.beatIndex));
+      this.line.textContent = tutorialLine(safe, lang);
+      window.requestAnimationFrame(() => this.positionSkip());
+    }
   }
 
   private renderBeat(index: number): void {
-    const max = ONBOARDING_BEATS.length - 1;
+    const max = TUTORIAL_BEATS.length - 1;
     const safe = Math.max(0, Math.min(max, Math.trunc(index)));
     this.beatIndex = safe;
-    const beat = ONBOARDING_BEATS[safe];
-    this.line.textContent = tr(`onboarding.beat.${beat.id}`);
-    this.step.textContent = `${safe + 1} / ${ONBOARDING_BEATS.length}`;
-    this.nextBtn.textContent = tr(safe === max ? 'onboarding.copy.play' : 'onboarding.copy.next');
-    this.nextBtn.setAttribute('aria-label', uiText(safe === max ? 'onboarding.startAria' : 'onboarding.nextAria'));
-    this.dots.forEach((dot, i) => {
-      dot.classList.toggle('is-on', i <= safe);
-      dot.classList.toggle('is-current', i === safe);
-    });
-    if (this.phase === 'tutorial') this.root.dataset.beat = String(safe);
-    // The first beat names the section for screen readers.
-    this.root.setAttribute(
-      'aria-label',
-      this.phase === 'cover'
-        ? tr('onboarding.welcome')
-        : uiText('onboarding.stepAria', { n: safe + 1, total: ONBOARDING_BEATS.length }),
-    );
+    const beat = TUTORIAL_BEATS[safe];
+    const lang = getLang();
+    this.line.textContent = tutorialLine(safe, lang);
+    this.glyph.innerHTML = GLYPHS[beat.glyph] ?? GLYPHS.turn;
+    this.root.dataset.beat = String(safe);
+    this.root.setAttribute('aria-label', `How to play, step ${safe + 1} of ${TUTORIAL_BEATS.length}`);
+    window.requestAnimationFrame(() => this.positionSkip());
+  }
+
+  /** Keep Skip at 44 px and move it above the panel if large text overlaps them. */
+  private positionSkip(): void {
+    if (this.phase === 'closed' || this.root.hidden) return;
+    this.skipBtn.style.top = '';
+    const panelRect = this.panel.getBoundingClientRect();
+    const skipRect = this.skipBtn.getBoundingClientRect();
+    if (skipRect.bottom + 8 > panelRect.top) {
+      const top = Math.max(8, panelRect.top - skipRect.height - 8);
+      this.skipBtn.style.top = `${Math.round(top)}px`;
+    }
   }
 }

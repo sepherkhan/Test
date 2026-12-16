@@ -12,6 +12,7 @@ import type { RetentionLine } from '../game/retention';
 import { t } from '../game/strings';
 import { setUpdatePromptScreen } from '../pwa/updatePrompt';
 import { setRetentionLine } from './retention';
+import { controlLine, getLang, type ControlMode } from '../game/firstRun';
 
 const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
 const POWER_DURATIONS: Record<PowerSlot, number> = {
@@ -34,6 +35,8 @@ export interface UIHandlers {
   onInstallAdd: () => void;
   onInstallLater: () => void;
   onStart: () => void;
+  onHomePlay: () => void;
+  onLangToggle: () => void;
   onPause: () => void;
   onResume: () => void;
   onRestart: () => void;
@@ -178,12 +181,27 @@ export class UI {
   private readonly dragHint: HTMLElement;
   private readonly btnSound: HTMLButtonElement;
   private readonly btnSoundHud: HTMLButtonElement;
+  private readonly btnSoundPause: HTMLButtonElement;
+  private readonly pauseScore: HTMLElement;
+  private readonly pauseTime: HTMLElement;
+  private readonly pauseBest: HTMLElement;
   private sparksGainTimer = 0;
 
   // Campaign elements.
   private readonly screenLevels: HTMLElement;
   private readonly screenIntro: HTMLElement;
   private readonly screenClear: HTMLElement;
+  private readonly btnHomePlay: HTMLButtonElement;
+  private readonly btnLang: HTMLButtonElement;
+  private readonly homeControlLine: HTMLElement;
+  private readonly pauseControlLine: HTMLElement;
+  private readonly overNamePublic: HTMLElement;
+  private readonly clearFirstTag: HTMLElement;
+  private readonly clearCloseBtn: HTMLElement;
+  private readonly btnClearReplay: HTMLButtonElement;
+  private readonly btnClearShare: HTMLButtonElement;
+  private readonly btnClearLevels: HTMLButtonElement;
+  private controlMode: ControlMode = 'touch';
   private readonly screenFail: HTMLElement;
   private readonly screenSettings: HTMLElement;
   private readonly screenAchievements: HTMLElement;
@@ -340,14 +358,28 @@ export class UI {
     this.finalSparksDetail = byId('final-sparks-detail');
     this.finalBalance = byId('final-balance');
     this.recordOver = byId('record-over');
+    this.pauseScore = byId('pause-score');
+    this.pauseTime = byId('pause-time');
+    this.pauseBest = byId('pause-best');
     this.dragHint = byId('drag-hint');
     this.btnSound = byId<HTMLButtonElement>('btn-sound');
     this.btnSoundHud = byId<HTMLButtonElement>('btn-sound-hud');
+    this.btnSoundPause = byId<HTMLButtonElement>('btn-sound-pause');
 
     this.screenLevels = byId('screen-levels');
     this.screenIntro = byId('screen-intro');
     this.screenClear = byId('screen-clear');
     this.clearCard = this.screenClear.querySelector('.card') as HTMLElement;
+    this.btnHomePlay = byId<HTMLButtonElement>('btn-home-play');
+    this.btnLang = byId<HTMLButtonElement>('btn-lang');
+    this.homeControlLine = byId('home-control-line');
+    this.pauseControlLine = byId('pause-control-line');
+    this.overNamePublic = byId('over-name-public');
+    this.clearFirstTag = byId('clear-first-tag');
+    this.clearCloseBtn = byId('btn-clear-close');
+    this.btnClearReplay = byId<HTMLButtonElement>('btn-clear-replay');
+    this.btnClearShare = byId<HTMLButtonElement>('btn-clear-share');
+    this.btnClearLevels = byId<HTMLButtonElement>('btn-clear-levels');
     this.screenFail = byId('screen-fail');
     this.screenSettings = byId('screen-settings');
     this.screenAchievements = byId('screen-achievements');
@@ -400,6 +432,26 @@ export class UI {
 
     this.setupReviveLabels();
     this.bind();
+    this.refreshFirstRunCopy();
+    window.addEventListener('nd-langchange', () => this.refreshFirstRunCopy(), { signal: this.abort.signal });
+  }
+
+  /** Text and control hint for first-run Home, pause and name fields. */
+  setControlMode(mode: ControlMode): void {
+    this.controlMode = mode === 'keys' ? 'keys' : 'touch';
+    this.refreshFirstRunCopy();
+  }
+
+  refreshFirstRunCopy(): void {
+    const lang = getLang();
+    this.btnHomePlay.textContent = t('home.play', lang);
+    this.homeControlLine.textContent = controlLine(this.controlMode, lang);
+    this.pauseControlLine.textContent = controlLine(this.controlMode, lang);
+    this.overNamePublic.textContent = t('name.public', lang);
+    this.clearFirstTag.textContent = t('first.clear.tag', lang);
+    const zh = lang === 'zh';
+    this.btnLang.textContent = zh ? '中文 / EN' : 'EN / 中文';
+    this.btnLang.setAttribute('aria-label', zh ? '切换语言' : 'Language switch');
   }
 
   private bind(): void {
@@ -422,12 +474,18 @@ export class UI {
     wire('btn-install-add', () => this.handlers.onInstallAdd());
     wire('btn-install-later', () => this.handlers.onInstallLater());
     wire('btn-start', () => this.handlers.onStart());
+    wire('btn-home-play', () => this.handlers.onHomePlay());
+    wire('btn-lang', () => this.handlers.onLangToggle());
     wire('btn-shop', () => this.handlers.onShop());
     wire('btn-shop-over', () => this.handlers.onShop());
+    wire('btn-shop-pause', () => this.handlers.onShop());
     wire('btn-pause', () => this.handlers.onPause());
     wire('btn-resume', () => this.handlers.onResume());
+    wire('btn-pause-close', () => this.handlers.onResume());
     wire('btn-restart-pause', () => this.handlers.onRestart());
     wire('btn-menu-pause', () => this.handlers.onMenu());
+    wire('btn-settings-pause', () => this.handlers.onSettings());
+    wire('btn-sound-pause', () => this.handlers.onSoundToggle());
     wire('btn-restart', () => this.handlers.onRestart());
     wire('btn-menu', () => this.handlers.onMenu());
     wire('btn-fail-retry', () => this.handlers.onFailRetry());
@@ -750,14 +808,22 @@ export class UI {
     this.app.classList.toggle('pads-dim', value);
   }
 
-  /** Menu and HUD sound toggles share one state. */
+  /** Menu, HUD and pause sound toggles share one state. */
   setSound(on: boolean): void {
     const label = on ? 'Mute sound' : 'Turn sound on';
-    for (const btn of [this.btnSound, this.btnSoundHud]) {
+    for (const btn of [this.btnSound, this.btnSoundHud, this.btnSoundPause]) {
       btn.setAttribute('aria-pressed', String(on));
       btn.setAttribute('aria-label', label);
       btn.title = label;
     }
+    this.btnSoundPause.textContent = on ? 'SOUND: ON' : 'SOUND: OFF';
+  }
+
+  /** Pause card summary: score, run time and best. */
+  setPauseStats(score: number, time: number, best: number): void {
+    this.pauseScore.textContent = formatScore(score);
+    this.pauseTime.textContent = formatTime(time);
+    this.pauseBest.textContent = formatScore(best);
   }
 
   /** Small BEST chip under the HUD score. */
@@ -1139,9 +1205,14 @@ export class UI {
     this.introBest.textContent = `BEST ${formatScore(best)}`;
   }
 
-  /** Fill the 3-star clear card. */
+  /** Fill the clear card. The first clear of level 1 is one reward, one Next level button. */
   showClear(def: LevelDef, outcome: ClearOutcome, nextDef: LevelDef | null): void {
     this.cancelSequences();
+    const lang = getLang();
+    const firstRunClear = def.id === 1 && outcome.firstClear;
+    this.screenClear.classList.toggle('is-first-clear', firstRunClear);
+    this.clearFirstTag.hidden = !firstRunClear;
+    this.clearFirstTag.textContent = t('first.clear.tag', lang);
     this.clearLevel.textContent = `LEVEL ${def.id} · ${def.name}`;
     for (let i = 0; i < this.clearStars.length; i++) {
       this.clearStars[i].classList.toggle('is-on', i < outcome.stars);
@@ -1159,8 +1230,19 @@ export class UI {
       outcome.dailyShards > 0 ? ` (includes daily +${outcome.dailyShards})` : ''
     }${total === 0 ? ' · NO NEW STARS' : ''}`;
     this.btnClearNext.hidden = !nextDef;
-    this.btnClearNext.textContent = 'NEXT LEVEL';
-    if (outcome.rewardNew) this.audioCue();
+    this.btnClearNext.textContent = firstRunClear ? t('first.clear.next', lang) : 'NEXT LEVEL';
+    this.clearCloseBtn.hidden = firstRunClear;
+    this.btnClearReplay.hidden = firstRunClear;
+    this.btnClearShare.hidden = firstRunClear;
+    this.btnClearLevels.hidden = firstRunClear;
+    if (firstRunClear) {
+      this.clearReward.textContent = '';
+      this.clearUnlock.textContent = '';
+      this.clearScore.textContent = '';
+      this.clearShards.textContent = `+${formatScore(total)} SPARKS`;
+      this.clearStars.forEach((star) => star.classList.remove('is-on'));
+    }
+    if (!firstRunClear && outcome.rewardNew) this.audioCue();
   }
 
   private audioCue(): void {
@@ -1345,13 +1427,14 @@ export class UI {
     setRetentionLine(this.overRival, null);
   }
 
-  /** Inline name prompt on the game-over card (first run without a saved name). */
-  showNamePrompt(): void {
+  /** Inline name prompt on the game-over card (first score submit with an untyped name). */
+  showNamePrompt(prefill = ''): void {
     this.overRank.hidden = true;
     this.overRank.textContent = '';
     setRetentionLine(this.overRival, null);
     this.overNameError.textContent = '';
-    this.overNameInput.value = '';
+    this.overNamePublic.textContent = t('name.public', getLang());
+    this.overNameInput.value = prefill;
     this.overNameForm.hidden = false;
   }
 
