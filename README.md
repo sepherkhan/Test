@@ -46,8 +46,8 @@ trackers and no real-money purchases.
   hidden DEV panel.
 - **Hidden DEV panel**: tap the version line in Settings 7 times. It holds the cheat codes
   `UNLOCKALL`, `SPARKS<number>`, `ALLSKINS`, `STARS25`, `RESETPROGRESS` and backup
-  export/import. The panel is controlled by `DEV_TOOLS_ENABLED` in `src/config/flags.ts` and is
-  OFF for production / App Store builds; set it to `true` only for local testing.
+  export/import. The panel is controlled by `DEV_TOOLS_ENABLED` in `src/config/flags.ts` and stays
+  ON for testing; set it to `false` before App Store shipping.
 
 ## Controls
 
@@ -63,8 +63,7 @@ trackers and no real-money purchases.
 - Stored on the device: save data (best score, Sparks, skins, themes, campaign progress,
   achievements, settings, nickname), a random Quick Match player ID and the local block list.
 - Sent to the server only when you use the shared leaderboard, Quick Match or REPORT: nickname,
-  score, mode, duration (time played), run ID (run ticket), match data, report data and the IP
-  address used for rate limiting.
+  score, mode, time played, match data, report data and the IP address used for rate limiting.
 - **REPORT** and **BLOCK** buttons appear on leaderboard rows and on Quick Match opponent
   screens. Blocked names are hidden on the leaderboard and replaced with BLOCKED PLAYER in
   Quick Match. Manage the block list in Settings.
@@ -127,8 +126,7 @@ wording, age rating and what to remove before shipping.
 ## Dev hooks and flags
 
 - `src/config/flags.ts`:
-  - `DEV_TOOLS_ENABLED = false` keeps the hidden DEV panel, cheats and backup code out of the
-    production / App Store build (set it to `true` only for local testing).
+  - `DEV_TOOLS_ENABLED = true` keeps the hidden DEV panel, cheats and backup code (RIGBY testing).
   - `DEBUG_URL_HOOKS_ENABLED = import.meta.env.DEV` keeps `?debug` / `window.__neonDodge` in
     development only. Production builds do not expose the debug URL hook.
 - Debug methods on `Game` exist for tests, but are unreachable in production.
