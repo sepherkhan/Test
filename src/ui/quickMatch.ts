@@ -77,6 +77,12 @@ export class QuickMatchUI {
 
   private readonly searchElapsed: HTMLElement;
   private readonly searchAgain: HTMLElement;
+  private readonly searchWait: HTMLElement;
+  private readonly searchLoadingLine: HTMLElement;
+  private readonly searchSlowLine: HTMLElement;
+  private readonly searchSlowRetry: HTMLButtonElement;
+  private waitShowTimer = 0;
+  private waitSlowTimer = 0;
   private readonly readyYou: HTMLElement;
   private readonly readyRival: HTMLElement;
   private readonly readyStatus: HTMLElement;
@@ -123,6 +129,10 @@ export class QuickMatchUI {
 
     this.searchElapsed = byId('quick-search-elapsed');
     this.searchAgain = byId('quick-search-again');
+    this.searchWait = byId('quick-search-wait');
+    this.searchLoadingLine = byId('quick-loading-line');
+    this.searchSlowLine = byId('quick-slow-line');
+    this.searchSlowRetry = byId<HTMLButtonElement>('btn-quick-slow-retry');
     this.readyYou = byId('quick-ready-you');
     this.readyRival = byId('quick-ready-rival');
     this.readyStatus = byId('quick-ready-status');
@@ -170,6 +180,7 @@ export class QuickMatchUI {
     wire('btn-quick-rematch', () => this.handlers.onRematch());
     wire('btn-quick-menu', () => this.handlers.onResultMenu());
     wire('btn-quick-menu-wait', () => this.handlers.onRematchMenu());
+    wire('btn-quick-slow-retry', () => this.handlers.onRetry());
     this.bindModeration(this.btnReportReady, this.btnBlockReady);
     this.bindModeration(this.btnReport, this.btnBlock);
   }
@@ -247,7 +258,25 @@ export class QuickMatchUI {
   }
 
   destroy(): void {
+    this.cancelWaitTimers();
     this.abort.abort();
+  }
+
+  /** Cancel both slow-network timers (answer, error, close or Cancel). */
+  cancelWaitTimers(): void {
+    if (this.waitShowTimer) {
+      window.clearTimeout(this.waitShowTimer);
+      this.waitShowTimer = 0;
+    }
+    if (this.waitSlowTimer) {
+      window.clearTimeout(this.waitSlowTimer);
+      this.waitSlowTimer = 0;
+    }
+    this.searchWait.hidden = true;
+    this.searchWait.classList.remove('is-slow');
+    this.searchLoadingLine.hidden = false;
+    this.searchSlowLine.hidden = true;
+    this.searchSlowRetry.hidden = true;
   }
 
   sharesScreen(el: HTMLElement): boolean {
@@ -304,6 +333,7 @@ export class QuickMatchUI {
     this.setCountdown(null);
     this.hidePanels();
     this.hideActions();
+    this.cancelWaitTimers();
     if (opts.timedOut) {
       this.panelOffline.hidden = false;
       this.actionsOffline.hidden = false;
@@ -312,6 +342,37 @@ export class QuickMatchUI {
       this.actionsSearch.hidden = false;
       this.searchAgain.hidden = !opts.lookingAgain;
       this.searchElapsed.textContent = formatQuickTime(opts.elapsedMs);
+      const showAfter = Math.max(0, 300 - opts.elapsedMs);
+      const slowAfter = Math.max(0, 8000 - opts.elapsedMs);
+      const revealWait = () => {
+        this.searchWait.hidden = false;
+        this.searchWait.classList.remove('is-slow');
+        this.searchLoadingLine.hidden = false;
+        this.searchSlowLine.hidden = true;
+        this.searchSlowRetry.hidden = true;
+      };
+      const revealSlow = () => {
+        this.searchWait.hidden = false;
+        this.searchWait.classList.add('is-slow');
+        this.searchLoadingLine.hidden = true;
+        this.searchSlowLine.hidden = false;
+        this.searchSlowRetry.hidden = false;
+      };
+      if (opts.elapsedMs >= 8000) {
+        revealSlow();
+      } else {
+        if (opts.elapsedMs >= 300) revealWait();
+        else {
+          this.waitShowTimer = window.setTimeout(() => {
+            this.waitShowTimer = 0;
+            if (this.view === 'searching' && !this.panelSearch.hidden) revealWait();
+          }, showAfter);
+        }
+        this.waitSlowTimer = window.setTimeout(() => {
+          this.waitSlowTimer = 0;
+          if (this.view === 'searching' && !this.panelSearch.hidden) revealSlow();
+        }, slowAfter);
+      }
     }
   }
 
@@ -322,6 +383,7 @@ export class QuickMatchUI {
   }
 
   showReady(match: QuickMatchJson, youReady: boolean): void {
+    this.cancelWaitTimers();
     this.setView('ready');
     this.hidePanels();
     this.hideActions();
@@ -340,6 +402,7 @@ export class QuickMatchUI {
   }
 
   showRacing(): void {
+    this.cancelWaitTimers();
     this.setView('racing');
     this.hidePanels();
     this.hideActions();
@@ -347,6 +410,7 @@ export class QuickMatchUI {
   }
 
   showWaiting(score: number): void {
+    this.cancelWaitTimers();
     this.setView('waiting_rival');
     this.setCountdown(null);
     this.hidePanels();
@@ -357,6 +421,7 @@ export class QuickMatchUI {
   }
 
   showResult(info: QuickResultView): void {
+    this.cancelWaitTimers();
     this.setView(info.rematchWaiting ? 'rematch_wait' : 'result');
     this.setCountdown(null);
     this.hidePanels();
@@ -414,6 +479,10 @@ export class QuickMatchUI {
       barRival: this.barRival.style.transform,
       countdown: this.countdownLabel,
       searchElapsed: this.searchElapsed.textContent ?? '',
+      searchWaitVisible: vis(this.searchWait),
+      searchLoadingVisible: vis(this.searchLoadingLine),
+      searchSlowVisible: vis(this.searchSlowLine),
+      searchSlowRetryVisible: vis(this.searchSlowRetry),
       lookingAgain: vis(this.searchAgain),
       readyYou: this.readyYou.textContent ?? '',
       readyRival: this.readyRival.textContent ?? '',

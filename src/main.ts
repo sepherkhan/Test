@@ -1,16 +1,15 @@
 import './style.css';
 import './onboarding.css';
 import './pwa.css';
+import './polish.css';
 import './share.css';
 import { Game } from './game/game';
 import { DEBUG_URL_HOOKS_ENABLED } from './config/flags';
-import { initInstallHint } from './pwa/installHint';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
 
 const game = new Game();
 game.start();
 
-initInstallHint();
 registerServiceWorker();
 
 // Development-only debug handle for automated checks: index.html?debug

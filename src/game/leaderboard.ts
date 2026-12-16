@@ -58,6 +58,8 @@ export interface BoardSnapshot {
   /** Remote total rows for the filter, or local filtered rows before top-20 trim. */
   poolSize: number;
   me: BoardMe | null;
+  /** True when the remote board was requested and failed; rows are only the local fallback. */
+  failed?: boolean;
 }
 
 export interface SubmitOutcome {
@@ -76,7 +78,7 @@ export const BOARD = {
   localLimit: 50,
   /** Client-side guard between submits (the server also limits per IP). */
   rateLimitMs: 20_000,
-  timeoutMs: 2_500,
+  timeoutMs: 10_000,
   maxScore: SCORE_MAX,
   maxLevel: 6,
 } as const;
@@ -484,27 +486,37 @@ export class LeaderboardService {
 
   private async pool(
     filter: BoardFilter,
-  ): Promise<{ rows: BoardRow[]; total: number; source: BoardSource }> {
-    if (this.api && this.online) {
-      try {
-        const result = await this.api.fetchBoard(filter);
-        return { rows: result.rows, total: result.total, source: 'remote' };
-      } catch {
-        /* Timeout, offline drop or bad payload: fall back to the local board. */
+  ): Promise<{ rows: BoardRow[]; total: number; source: BoardSource; failed: boolean }> {
+    if (this.api) {
+      if (this.online) {
+        try {
+          const result = await this.api.fetchBoard(filter);
+          return { rows: result.rows, total: result.total, source: 'remote', failed: false };
+        } catch {
+          /* Timeout, offline drop or bad payload: fall back to the local board. */
+        }
       }
+      const rows = this.local.read();
+      return { rows, total: rows.length, source: 'local', failed: true };
     }
     const rows = this.local.read();
-    return { rows, total: rows.length, source: 'local' };
+    return { rows, total: rows.length, source: 'local', failed: false };
   }
 
   /** Rows for the board screen. Never rejects. */
   async board(filter: BoardFilter, myName: string): Promise<BoardSnapshot> {
     try {
-      const { rows, total, source } = await this.pool(filter);
-      if (source === 'remote') return buildRemoteSnapshot(rows, total, filter, myName);
-      return buildSnapshot(rows, filter, source, myName);
+      const { rows, total, source, failed } = await this.pool(filter);
+      const snap =
+        source === 'remote'
+          ? buildRemoteSnapshot(rows, total, filter, myName)
+          : buildSnapshot(rows, filter, source, myName);
+      if (failed) snap.failed = true;
+      return snap;
     } catch {
-      return buildSnapshot(this.local.read(), filter, 'local', myName);
+      const snap = buildSnapshot(this.local.read(), filter, 'local', myName);
+      if (this.api) snap.failed = true;
+      return snap;
     }
   }
 
