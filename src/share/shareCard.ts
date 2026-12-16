@@ -10,6 +10,7 @@
  */
 
 import { drawOrbArt, getSkin, type SkinDef } from '../game/skins';
+import { safeDisplayName, stripBadChars } from '../../hosting/leaderboard-rules.js';
 import { SHARE_SITE, SHARE_TITLE } from './shareConfig';
 import { formatShareScore, shareT, type ShareLocale } from './shareStrings';
 
@@ -59,7 +60,6 @@ export interface ShareCardImage {
 
 const TAU = Math.PI * 2;
 const SCORE_MAX = 1_000_000;
-const USERNAME_MAX = 12;
 const FONT =
   '"Avenir Next", "Avenir", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
 
@@ -69,9 +69,8 @@ function clamp(value: number, min: number, max: number): number {
 
 export function cleanShareUsername(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  const cleaned = raw.replace(/[\u0000-\u001f\u007f]/g, '').trim();
-  if (!cleaned) return '';
-  return Array.from(cleaned).slice(0, USERNAME_MAX).join('').trim();
+  if (!stripBadChars(raw)) return '';
+  return safeDisplayName(raw);
 }
 
 /** Normalize arbitrary data and resolve the skin (missing/unknown ids fall back). */

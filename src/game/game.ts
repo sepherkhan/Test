@@ -17,8 +17,16 @@ import { LootUI } from '../ui/loot';
 import { CollectionUI } from '../ui/collection';
 import { QuickApiError, QuickClient, QuickPoller, type QuickMatchJson, type QuickResponse } from '../net/quickClient';
 import { initialQuickState, quickReducer, type QuickState } from '../ui/quickState';
-import { QUICK } from '../../hosting/leaderboard-rules.js';
+import { QUICK, validateName } from '../../hosting/leaderboard-rules.js';
 import { OnboardingUI } from '../ui/onboarding';
+import { NameActions } from '../ui/nameActions';
+import { NameDialog } from '../ui/nameDialog';
+import {
+  clearNamePromptMark,
+  consumeInvalidNamePrompt,
+  ugcText,
+  validationErrorKey,
+} from '../ugcNames';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
@@ -54,9 +62,7 @@ import { GameEngine, type EngineJuiceSnapshot } from './engine';
 import { InputController } from './input';
 import {
   createLeaderboard,
-  normalizeUsername,
   rankLine,
-  usernameError,
   type BoardFilter,
   type BoardSnapshot,
   type BoardSource,
@@ -402,7 +408,12 @@ export class Game {
   private bottomOffset: number = PLAYER.restOffset;
 
   // Leaderboard state.
+  /** Effective valid name used for submits and highlights ('' while invalid). */
   private username = '';
+  /** Raw saved nickname; invalid old names stay stored and are only shown as Player. */
+  private usernameRaw = '';
+  private readonly nameActions: NameActions;
+  private readonly nameDialog: NameDialog;
   private boardFilter: BoardFilter = 'all';
   private boardReturn: 'menu' | 'gameover' = 'menu';
   private boardSeq = 0;
@@ -649,13 +660,24 @@ export class Game {
     wireShare('btn-shop-share', () => this.openShareFromPreview(this.shop.previewSkinId));
     wireShare('btn-collection-share', () => this.openShareFromPreview(this.collectionUI.detailSkinId));
 
+    this.nameActions = new NameActions({
+      ownName: () => this.username,
+      onBlocked: () => {
+        this.boardUI.refreshBlocked();
+        this.quickUI.refreshOpponentLabels();
+      },
+    });
+    this.nameDialog = new NameDialog({
+      onSave: (name) => this.saveRenamedName(name),
+    });
     this.boardUI = new BoardUI({
       onClose: () => this.closeBoard(),
       onFilter: (filter) => this.setBoardFilter(filter),
-      onName: (name) => this.saveBoardName(name),
       onRetry: () => {
         if (this.screen === 'leaderboard') void this.refreshBoard();
       },
+      onMenu: (target) => this.nameActions.openMenu(target),
+      onRename: () => this.openNameDialog(),
     });
 
     this.settingsUI = new SettingsUI({
@@ -672,6 +694,11 @@ export class Game {
       onLang: (lang) => this.changeLanguage(lang),
       onReset: (full) => this.resetProgress(full),
       onDataChanged: () => this.refreshAfterDevAction(),
+      onChangeName: () => this.openNameDialog(),
+      onBlockedChanged: () => {
+        this.boardUI.refreshBlocked();
+        this.quickUI.refreshOpponentLabels();
+      },
     });
     this.achievementsUI = new AchievementsUI(() => this.closeAchievements());
     this.badgesUI = new BadgesUI(() => this.closeBadges());
@@ -695,6 +722,7 @@ export class Game {
       onRematch: () => this.quickOnRematch(),
       onResultMenu: () => this.quickResultMenu(),
       onRematchMenu: () => this.quickResultMenu(),
+      onMenu: (target) => this.nameActions.openMenu(target),
     });
     this.quickClient = new QuickClient();
     this.quickPoller = new QuickPoller({
@@ -724,8 +752,16 @@ export class Game {
       onResume: () => this.resumeDuel(),
       onGiveUp: () => this.giveUpDuel(),
     });
-    this.username = normalizeUsername(readString(STORAGE_KEYS.username, '')) ?? '';
-    this.boardUI.setUsername(this.username);
+    this.usernameRaw = readString(STORAGE_KEYS.username, '');
+    const loadedName = validateName(this.usernameRaw);
+    this.username = loadedName.ok ? loadedName.cleaned : '';
+    this.boardUI.setUsername(this.username, this.usernameRaw);
+    this.setNameRequiredBanner(consumeInvalidNamePrompt(this.usernameRaw));
+    const requiredBtn = document.getElementById('btn-name-required');
+    requiredBtn?.addEventListener('click', (event) => {
+      event.preventDefault();
+      this.openNameDialog();
+    });
 
     // One versioned save object (migrates the old individual keys on first load).
     this.suppressSparksGain = true;
@@ -1167,11 +1203,16 @@ export class Game {
       // Level-only rewards from a restored or cheated campaign can grant skins into the save.
       this.applyCampaignRewards();
       // A reset or import can clear or restore the leaderboard name.
-      const storedName = normalizeUsername(readString(STORAGE_KEYS.username, '')) ?? '';
-      if (storedName !== this.username) {
+      const storedRaw = readString(STORAGE_KEYS.username, '');
+      const storedResult = validateName(storedRaw);
+      const storedName = storedResult.ok ? storedResult.cleaned : '';
+      const prevRaw = this.usernameRaw;
+      this.usernameRaw = storedRaw;
+      if (storedName !== this.username || storedRaw !== prevRaw) {
         this.username = storedName;
-        this.boardUI.setUsername(storedName);
+        this.boardUI.setUsername(storedName, storedRaw);
       }
+      if (storedName || storedRaw === '') this.setNameRequiredBanner(false);
       this.boardSnapshot = null;
       this.save.syncBadges(this.campaignStore.current, this.todayKey());
       this.applySave(this.save.current, false, false);
@@ -1527,7 +1568,7 @@ export class Game {
       skinId: getSkin(skinId).id,
       score,
       level,
-      username: this.username || undefined,
+      username: this.usernameRaw || undefined,
       locale: getLang(),
     });
   }
@@ -3163,18 +3204,45 @@ export class Game {
   // ------------------------------------------------------------------------
 
   private setUsername(name: string): void {
-    this.username = name;
-    writeString(STORAGE_KEYS.username, name);
-    this.boardUI.setUsername(name);
+    const result = validateName(name);
+    const clean = result.ok ? result.cleaned : '';
+    this.username = clean;
+    this.usernameRaw = clean;
+    writeString(STORAGE_KEYS.username, clean);
+    this.boardUI.setUsername(clean, clean);
+    this.setNameRequiredBanner(false);
+  }
+
+  private setNameRequiredBanner(show: boolean): void {
+    const banner = document.getElementById('name-required');
+    if (banner) banner.hidden = !show;
+  }
+
+  /** Open the shared static rename dialog with the raw saved name. */
+  private openNameDialog(): void {
+    this.nameDialog.open(this.usernameRaw);
+  }
+
+  /** Save a validated new name locally; old leaderboard rows keep their old name. */
+  private saveRenamedName(name: string): void {
+    const result = validateName(name);
+    if (!result.ok) return;
+    this.setUsername(result.cleaned);
+    clearNamePromptMark();
+    this.ui.hideNamePrompt();
+    this.audio.play('click');
+    if (this.screen === 'leaderboard') void this.refreshBoard();
   }
 
   /** Save the name typed on the game-over card. Returns an error message, or '' on success. */
   private saveNameFromOver(raw: string): string {
-    const error = usernameError(raw);
-    if (error) return error;
-    const clean = normalizeUsername(raw);
-    if (!clean) return 'Pick another name.';
-    this.setUsername(clean);
+    const result = validateName(raw);
+    if (!result.ok) {
+      const key = validationErrorKey(result.code);
+      return key ? ugcText(key, 'both') : 'Please choose another name.';
+    }
+    this.setUsername(result.cleaned);
+    clearNamePromptMark();
     this.ui.hideNamePrompt();
     this.audio.play('bonus');
     if (this.lastRun && !this.runSubmitted) {
@@ -3189,15 +3257,6 @@ export class Game {
     this.audio.play('click');
   }
 
-  /** Change the name from the leaderboard screen. */
-  private saveBoardName(name: string): void {
-    const clean = normalizeUsername(name);
-    if (!clean) return;
-    this.setUsername(clean);
-    this.audio.play('click');
-    void this.refreshBoard();
-  }
-
   private openBoard(from: 'menu' | 'gameover'): void {
     if (this.screen !== 'menu' && this.screen !== 'gameover') return;
     this.audio.play('click');
@@ -3206,7 +3265,7 @@ export class Game {
     this.boardFilter = 'all';
     this.boardSnapshot = null;
     this.ui.setState('leaderboard');
-    this.boardUI.open(this.boardFilter, this.username);
+    this.boardUI.open(this.boardFilter, this.username, this.usernameRaw || this.username);
     this.boardUI.setRival(this.rivalLine);
     void this.refreshBoard();
   }
@@ -4695,13 +4754,11 @@ export class Game {
   /** Debug only (?debug): set or clear the stored username. */
   debugSetUsername(name: string | null): void {
     if (name === null) {
-      this.username = '';
-      writeString(STORAGE_KEYS.username, '');
-      this.boardUI.setUsername('');
+      this.setUsername('');
       return;
     }
-    const clean = normalizeUsername(name);
-    if (clean) this.setUsername(clean);
+    const result = validateName(name);
+    if (result.ok) this.setUsername(result.cleaned);
   }
 
   /** Debug only (?debug): clear the local board, the rate limit and the leaderboard state. */

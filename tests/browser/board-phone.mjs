@@ -72,7 +72,7 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
 
 const NOW = Date.UTC(2026, 11, 16, 10, 0, 0);
-const LONG_EN = 'MAXIMILIAN_ALEXANDRIA_99';
+const LONG_EN = 'MAXIMILIAN_ALEXANDRIA_99_THE_THIRD_THE_SECOND';
 const LONG_ZH = '超级无敌霹雳雷霆闪电小笼包';
 const SEED = {
   v: 1, best: 12345, sparks: 5000, sparksAt: NOW, owned: ['ship-starhopper'], skin: 'ship-starhopper', skinAt: NOW,
@@ -166,18 +166,19 @@ try {
       const rows = [...document.querySelectorAll('#board-list .board-row')].map((row, i) => {
         const name = row.querySelector('.board-row__name');
         const nt = row.querySelector('.board-row__name-text');
-        const actions = row.querySelector('.board-row__actions');
+        const menu = row.querySelector('.row-menu-btn');
         const rr = row.getBoundingClientRect();
-        const ar = actions?.getBoundingClientRect();
+        const mr = menu?.getBoundingClientRect();
         const cs = getComputedStyle(nt);
         return {
           i, mine: row.classList.contains('is-me'), text: nt.textContent,
           nameW: name.getBoundingClientRect().width, nameTextW: nt.getBoundingClientRect().width,
           nameScrollW: nt.scrollWidth, nameClientW: nt.clientWidth, textOverflow: cs.textOverflow, whiteSpace: cs.whiteSpace,
           row: R(row), rowScrollX: row.scrollWidth - row.clientWidth,
-          actions: actions ? R(actions) : null,
-          actionsInsideCard: actions ? ar.left >= cr.left - 0.5 && ar.right <= cr.right + 0.5 && ar.top >= rr.top - 0.5 && ar.bottom <= rr.bottom + 0.5 : null,
-          buttons: actions ? [...actions.querySelectorAll('button')].map((b) => ({ text: b.textContent.trim(), rect: R(b), visible: b.getBoundingClientRect().width > 0 && b.getBoundingClientRect().height > 0 })) : [],
+          menu: menu ? R(menu) : null,
+          menuInsideCard: menu ? mr.left >= cr.left - 0.5 && mr.right <= cr.right + 0.5 && mr.top >= rr.top - 0.5 && mr.bottom <= rr.bottom + 0.5 : null,
+          menuVisible: menu ? mr.width >= 43 && mr.height >= 43 : false,
+          menuLabel: menu ? menu.getAttribute('aria-label') : '',
           rowInsideCardX: rr.left >= cr.left - 0.5 && rr.right <= cr.right + 0.5,
         };
       });
@@ -208,12 +209,11 @@ try {
         ok(r.textOverflow === 'ellipsis' && r.whiteSpace === 'nowrap', `${scope}: row ${r.i} overflowing name ellipsizes`);
       }
       if (r.mine) {
-        ok(r.actions === null, `${scope}: own row has no report/block actions`);
+        ok(r.menu === null, `${scope}: own row has no name menu`);
       } else {
-        ok(r.actions && r.actions.w > 0, `${scope}: row ${r.i} actions exist`);
-        ok(r.actionsInsideCard === true, `${scope}: row ${r.i} actions stay inside card and row`);
-        ok(r.buttons.some((b) => b.text === 'REPORT' && b.visible) && r.buttons.some((b) => b.text === 'BLOCK' && b.visible), `${scope}: row ${r.i} REPORT/BLOCK visible`);
-        for (const b of r.buttons) ok(b.rect.x >= m.card.x - 0.5 && b.rect.right <= m.card.right + 0.5, `${scope}: row ${r.i} ${b.text} inside card`);
+        ok(r.menu && r.menu.w >= 43 && r.menu.h >= 43 && r.menuVisible, `${scope}: row ${r.i} 44 px name menu exists`);
+        ok(r.menuInsideCard === true, `${scope}: row ${r.i} name menu stays inside card and row`);
+        ok(r.menuLabel.startsWith('Name options for '), `${scope}: row ${r.i} name menu is labelled`);
       }
     }
     ok(m.rows.some((r) => r.text === LONG_EN && r.nameScrollW > r.nameClientW), `${scope}: 24+ char name is present and ellipsizes`);
@@ -266,14 +266,23 @@ try {
       return json(route, 200, { ok: true });
     });
     await page.waitForFunction((n) => document.querySelectorAll('#board-list .board-row').length === n, ROWS.length);
-    await page.locator('#board-list .board-row').nth(0).locator('.board-row__action', { hasText: 'REPORT' }).click();
-    await page.waitForFunction(() => document.querySelector('#board-list .board-row .board-row__action')?.textContent === 'SENT', { timeout: 4000 });
-    ok(reports.length === 1 && JSON.parse(reports[0]).name === 'Adong' && JSON.parse(reports[0]).source === 'leaderboard', 'REPORT posts name and source');
+    await page.locator('#board-list .board-row').nth(0).locator('.row-menu-btn').click();
+    await page.locator('#name-menu').waitFor({ state: 'visible' });
+    ok(await page.locator('#btn-name-menu-report').isVisible() && await page.locator('#btn-name-menu-block').isVisible(), 'name menu shows REPORT and BLOCK');
+    await page.locator('#btn-name-menu-report').click();
+    await page.locator('#report-confirm').waitFor({ state: 'visible' });
+    await page.locator('#btn-report-confirm').click();
+    await page.waitForFunction(() => !document.getElementById('ugc-status')?.hidden, { timeout: 4000 });
+    const reportBody = reports.length === 1 ? JSON.parse(reports[0]) : {};
+    ok(reports.length === 1 && reportBody.name === 'Adong' && reportBody.mode === 'infinite' && /^\d{4}-\d{2}-\d{2}$/.test(reportBody.day), 'REPORT posts name, mode and day');
+    ok((await page.locator('#ugc-status').textContent()).includes('Report sent. Thanks.'), 'REPORT shows the sent status');
     const before = await page.locator('#board-list .board-row').count();
-    await page.locator('#board-list .board-row').nth(1).locator('.board-row__action', { hasText: 'BLOCK' }).click();
-    await page.waitForTimeout(200);
+    await page.locator('#board-list .board-row').nth(1).locator('.row-menu-btn').click();
+    await page.locator('#name-menu').waitFor({ state: 'visible' });
+    await page.locator('#btn-name-menu-block').click();
+    await page.waitForFunction((n) => document.querySelectorAll('#board-list .board-row').length === n - 1, before, { timeout: 4000 });
     ok((await page.locator('#board-list .board-row').count()) === before - 1, 'BLOCK hides the row');
-    ok((await page.locator('#board-me').textContent()).includes('BLOCKED'), 'BLOCK shows the notice');
+    ok((await page.locator('#ugc-status').textContent()).includes('Blocked. You will not see this player.'), 'BLOCK shows the blocked status');
     console.log('PASS report/block behavior');
     await context.close();
   }

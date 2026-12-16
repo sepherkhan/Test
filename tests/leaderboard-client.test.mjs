@@ -184,19 +184,19 @@ test('POST submits {name, score, mode, durationMs} and uses the returned rank/ne
       best: 6500,
       rows: [
         { rank: 1, name: 'ACE', score: 9000, mode: 'infinite', when: 1700000000000 },
-        { rank: 2, name: '小笼包-1', score: 6000, mode: 'infinite', when: 1700000001000 },
+        { rank: 2, name: '小笼包_1', score: 6000, mode: 'infinite', when: 1700000001000 },
       ],
       total: 3,
     });
   };
   const service = new mod.LeaderboardService('');
-  const outcome = await service.submit({ username: ' 小笼包-1 ', score: 6000, level: 4, durationMs: 90_000 });
+  const outcome = await service.submit({ username: ' 小笼包_1 ', score: 6000, level: 4, durationMs: 90_000 });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, '/api/scores');
   assert.equal(calls[0].method, 'POST');
   assert.match(calls[0].headers['Content-Type'], /application\/json/);
   assert.deepEqual(JSON.parse(calls[0].body), {
-    name: '小笼包-1',
+    name: '小笼包_1',
     score: 6000,
     mode: 'infinite',
     durationMs: 90_000,
@@ -207,12 +207,12 @@ test('POST submits {name, score, mode, durationMs} and uses the returned rank/ne
   assert.equal(outcome.rank, 2);
   assert.equal(outcome.best, 6500);
   assert.deepEqual(outcome.next, { rank: 1, gap: 3000 });
-  assert.equal(outcome.entry.username, '小笼包-1');
+  assert.equal(outcome.entry.username, '小笼包_1');
   assert.equal(outcome.entry.mode, 'infinite');
   // A local mirror is still kept for the offline fallback.
   const local = JSON.parse(storage.getItem('neonDodge.leaderboard'));
   assert.equal(local.length, 1);
-  assert.equal(local[0].username, '小笼包-1');
+  assert.equal(local[0].username, '小笼包_1');
 });
 
 test('POST rejection falls back to local silently; invalid name sends nothing', async () => {

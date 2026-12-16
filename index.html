@@ -254,6 +254,10 @@
           </h1>
           <p class="tagline" style="--i: 2">DODGE. SURVIVE. REPEAT.</p>
           <p id="save-warning" class="save-warning" role="alert" hidden></p>
+          <div id="name-required" class="name-required" role="status" hidden>
+            <p class="name-required__text"><span>Choose a new name.</span> <span lang="zh-CN">请重新设置昵称。</span></p>
+            <button id="btn-name-required" class="btn btn--ghost btn--sm name-required__btn" type="button"><span>Change name</span> <span lang="zh-CN">修改昵称</span></button>
+          </div>
 
           <aside id="install-banner" class="install-banner" aria-label="Add to Home Screen · 添加到主屏幕" hidden>
             <p class="install-banner__text">Add to Home Screen for full screen play.<span lang="zh-CN">添加到主屏幕，全屏游玩。</span></p>
@@ -516,11 +520,7 @@
           <div id="quick-panel-ready" class="quick-panel" hidden>
             <p class="eyebrow">QUICK MATCH</p>
             <h2 class="quick-heading">PLAYER FOUND</h2>
-            <p class="quick-names"><b id="quick-ready-you">YOU</b> <span>VS</span> <b id="quick-ready-rival">RIVAL</b></p>
-            <div class="quick-mod">
-              <button id="btn-quick-report-ready" class="btn btn--ghost quick-btn quick-btn--small" type="button">REPORT</button>
-              <button id="btn-quick-block-ready" class="btn btn--ghost quick-btn quick-btn--small" type="button">BLOCK</button>
-            </div>
+            <p class="quick-names"><b id="quick-ready-you">YOU</b> <span>VS</span> <span class="quick-rival-wrap"><b id="quick-ready-rival">RIVAL</b><button id="btn-quick-ready-menu" class="row-menu-btn quick-ready-menu" type="button" aria-label="Name options"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><circle cx="3" cy="9" r="1.6" fill="#A9A3C9" /><circle cx="9" cy="9" r="1.6" fill="#A9A3C9" /><circle cx="15" cy="9" r="1.6" fill="#A9A3C9" /></svg></button></span></p>
             <p id="quick-ready-status" class="quick-body">GET READY</p>
           </div>
 
@@ -534,7 +534,18 @@
           <div id="quick-panel-result" class="quick-panel" hidden>
             <p class="eyebrow">QUICK MATCH</p>
             <h2 id="quick-result-title" class="quick-heading">WIN</h2>
-            <p id="quick-result-line" class="quick-result-line">YOU 0 · RIVAL 0</p>
+            <div id="quick-result-rows" class="quick-result-rows">
+              <div class="quick-result-row quick-result-row--you">
+                <span class="quick-result-row__who">YOU</span>
+                <b id="quick-result-you-score" class="quick-result-row__score">0</b>
+              </div>
+              <div id="quick-result-opp-row" class="quick-result-row quick-result-row--opp" data-quick-opponent>
+                <span class="quick-result-row__who"><span id="quick-result-opp-name">RIVAL</span></span>
+                <b id="quick-result-opp-score" class="quick-result-row__score">0</b>
+                <button id="btn-quick-opp-menu" class="row-menu-btn" type="button" aria-label="Name options"><svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><circle cx="3" cy="9" r="1.6" fill="#A9A3C9" /><circle cx="9" cy="9" r="1.6" fill="#A9A3C9" /><circle cx="15" cy="9" r="1.6" fill="#A9A3C9" /></svg></button>
+              </div>
+            </div>
+            <p id="quick-result-line" class="quick-result-line" hidden></p>
             <p id="quick-result-note" class="quick-result-note" hidden></p>
           </div>
 
@@ -839,13 +850,23 @@
                   <a id="link-terms" class="btn btn--ghost btn--sm settings-link" href="./terms.html" target="_blank" rel="noopener">TERMS &amp; CHILDREN</a>
                 </div>
               </div>
-              <div class="settings-row settings-row--stack">
-                <div class="settings-row__label">
-                  <b>BLOCKED PLAYERS</b>
-                  <small id="settings-blocked-hint">No blocked players.</small>
-                </div>
-                <ul id="blocked-list" class="blocked-list" aria-label="Blocked players"></ul>
-              </div>
+            </section>
+
+            <section class="settings-group" aria-label="Name and blocked names">
+              <button id="btn-settings-change-name" class="settings-row settings-name-row" type="button">
+                <span class="settings-row__label">
+                  <b>Change name</b>
+                  <small lang="zh-CN">修改昵称</small>
+                </span>
+                <span class="settings-row__chevron" aria-hidden="true">›</span>
+              </button>
+              <button id="btn-blocked-names" class="settings-row settings-name-row" type="button">
+                <span class="settings-row__label">
+                  <b>Blocked names</b>
+                  <small lang="zh-CN">已屏蔽昵称</small>
+                </span>
+                <span class="settings-row__chevron" aria-hidden="true">›</span>
+              </button>
             </section>
 
             <section class="settings-group settings-group--danger" aria-label="Reset progress">
@@ -1390,9 +1411,12 @@
               <p class="eyebrow">TOP SCORES</p>
               <h2 class="board-title">LEADERBOARD</h2>
             </div>
-            <button id="btn-board-close" class="icon-btn panel-close" type="button" aria-label="Close leaderboard">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
-            </button>
+            <div class="board-head__right">
+              <button id="btn-board-rename" class="board-rename-btn" type="button"><span>Change name</span><span lang="zh-CN">修改昵称</span></button>
+              <button id="btn-board-close" class="icon-btn panel-close board-close" type="button" aria-label="Close leaderboard">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+              </button>
+            </div>
           </div>
 
           <div class="board-tabs" role="tablist" aria-label="Leaderboard filter">
@@ -1402,7 +1426,7 @@
           <span id="board-offline" class="board-offline" hidden>OFFLINE</span>
 
           <div class="board-cols" aria-hidden="true">
-            <span>#</span><span>PLAYER</span><span>LEVEL</span><span>SCORE</span>
+            <span>#</span><span>PLAYER</span><span>SCORE</span><span></span>
           </div>
           <div class="board-list-wrap">
             <ol id="board-list" class="board-list" aria-label="Top scores"></ol>
@@ -1429,17 +1453,7 @@
             <p id="board-rival" class="retention-line board-rival" hidden></p>
             <div class="board-who">
               <span id="board-username" class="board-who__name">NO NAME YET</span>
-              <button id="btn-board-name" class="link-btn" type="button">SET NAME</button>
             </div>
-            <form id="board-name-form" class="name-form name-form--board" hidden novalidate>
-              <label class="name-form__label" for="board-name-input">CHANGE NAME</label>
-              <div class="name-form__row">
-                <input id="board-name-input" class="name-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter name" aria-label="Leaderboard username" />
-                <button id="board-name-save" class="btn btn--primary btn--sm" type="submit">SAVE</button>
-              </div>
-              <p id="board-name-error" class="name-form__error" role="status"></p>
-              <button id="board-name-cancel" class="link-btn" type="button">CANCEL</button>
-            </form>
           </div>
         </div>
       </section>
@@ -1577,6 +1591,52 @@
         </div>
         <button id="btn-onboarding-skip" class="onboarding__skip" type="button">SKIP</button>
       </section>
+
+      <!-- UGC names: rename dialog, report/block sheet, report confirm, blocked list, status line. -->
+      <div id="name-dialog" class="ugc-overlay" hidden>
+        <div class="name-dialog" role="dialog" aria-modal="true" aria-labelledby="name-dialog-title">
+          <h2 id="name-dialog-title" class="name-dialog__title"><span>Change name</span><span lang="zh-CN">修改昵称</span></h2>
+          <input id="name-dialog-input" class="name-input name-dialog__input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Player" aria-label="Change name / 修改昵称" />
+          <p id="name-dialog-hint" class="name-dialog__hint"><span>Shown on the leaderboard. 12 characters max.</span><span lang="zh-CN">昵称会显示在排行榜上，最多 12 个字符。</span></p>
+          <p id="name-dialog-preview" class="name-dialog__preview" aria-live="polite"></p>
+          <p id="name-dialog-error" class="name-dialog__error" role="status"></p>
+          <p id="name-dialog-used" class="name-dialog__used" hidden><span>You can change your name again next week.</span><span lang="zh-CN">下周可以再次修改昵称。</span></p>
+          <div class="name-dialog__actions">
+            <button id="btn-name-save" class="btn btn--primary name-dialog__save" type="button"><span>Save</span><span lang="zh-CN">保存</span></button>
+            <button id="btn-name-cancel" class="btn btn--ghost name-dialog__cancel" type="button"><span>Cancel</span><span lang="zh-CN">取消</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="name-menu" class="ugc-overlay ugc-overlay--bottom" hidden>
+        <div class="name-sheet" role="dialog" aria-modal="true" aria-labelledby="name-menu-title">
+          <h2 id="name-menu-title" class="name-sheet__title"><span>Name options</span><span lang="zh-CN">昵称选项</span></h2>
+          <button id="btn-name-menu-report" class="name-sheet__row" type="button"><span>Report</span><span lang="zh-CN">举报</span></button>
+          <button id="btn-name-menu-block" class="name-sheet__row" type="button"><span>Block</span><span lang="zh-CN">屏蔽</span></button>
+          <button id="btn-name-menu-cancel" class="name-sheet__row name-sheet__cancel" type="button"><span>Cancel</span><span lang="zh-CN">取消</span></button>
+        </div>
+      </div>
+
+      <div id="report-confirm" class="ugc-overlay" hidden>
+        <div class="report-confirm" role="alertdialog" aria-modal="true" aria-labelledby="report-confirm-text">
+          <p id="report-confirm-text" class="report-confirm__text"><span>Report this name? We will review it.</span><span lang="zh-CN">举报这个昵称？我们会进行审核。</span></p>
+          <div class="report-confirm__actions">
+            <button id="btn-report-confirm" class="btn btn--primary" type="button"><span>Report</span><span lang="zh-CN">举报</span></button>
+            <button id="btn-report-cancel" class="btn btn--ghost" type="button"><span>Cancel</span><span lang="zh-CN">取消</span></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="blocked-dialog" class="ugc-overlay" hidden>
+        <div class="blocked-dialog" role="dialog" aria-modal="true" aria-labelledby="blocked-dialog-title">
+          <h2 id="blocked-dialog-title" class="blocked-dialog__title"><span>Blocked names</span><span lang="zh-CN">已屏蔽昵称</span></h2>
+          <p id="blocked-empty" class="blocked-empty"><span>No blocked names.</span><span lang="zh-CN">没有已屏蔽的昵称。</span></p>
+          <ul id="blocked-list" class="blocked-list" aria-label="Blocked names"></ul>
+          <button id="btn-blocked-close" class="btn btn--ghost blocked-dialog__close" type="button"><span>Cancel</span><span lang="zh-CN">取消</span></button>
+        </div>
+      </div>
+
+      <p id="ugc-status" class="ugc-status" role="status" hidden></p>
 
       <div id="safe-probe" aria-hidden="true"></div>
     </div>

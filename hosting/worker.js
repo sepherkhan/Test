@@ -8,12 +8,18 @@
  */
 
 import {
+  DEFAULT_NAME,
+  NAME_MAX,
+  NAME_MIN,
   QUICK,
   SERVER_RATE_LIMIT_MS,
+  countCodePoints,
   maxScoreAt,
   normalizeMatchId,
   normalizePlayerId,
-  normalizeUsername,
+  safeDisplayName,
+  stripBadChars,
+  validateName,
   validateSubmission,
 } from './leaderboard-rules.js';
 
@@ -100,6 +106,7 @@ const SCHEMA_STATEMENTS = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_reports_created ON reports (created_at)`,
   `CREATE TABLE IF NOT EXISTS report_rate_limits (ip TEXT PRIMARY KEY, last_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS leaderboard_reports (name TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (name, day))`,
   `CREATE TABLE IF NOT EXISTS runs (
     id TEXT PRIMARY KEY,
     name TEXT,
@@ -219,7 +226,7 @@ async function readBoard(db, period, now) {
   const results = Array.isArray(rowsResult?.results) ? rowsResult.results : [];
   const rows = results.slice(0, TOP_ROWS).map((row, index) => ({
     rank: index + 1,
-    name: String(row.name),
+    name: safeDisplayName(row.name),
     score: Number(row.score),
     mode: String(row.mode),
     when: Number(row.created_at),
@@ -321,7 +328,10 @@ async function handlePost(request, env) {
     return json({ ok: false, error: 'bad_json' }, 400);
   }
   const check = validateSubmission(body);
-  if (!check.ok) return json({ ok: false, error: check.code ?? `invalid_${check.field}` }, 400);
+  if (!check.ok) {
+    if (check.field === 'name') return json({ ok: false, error: 'invalid_name', code: check.code }, 400);
+    return json({ ok: false, error: check.code ?? `invalid_${check.field}` }, 400);
+  }
   const { name, score, mode, durationMs } = check.value;
 
   const rawRunId =
@@ -426,8 +436,9 @@ async function handleRunStart(request, env) {
   }
   let name = null;
   if (body.name !== undefined && body.name !== null) {
-    name = normalizeUsername(body.name);
-    if (!name) return json({ ok: false, error: 'invalid_name' }, 400);
+    const nameResult = validateName(body.name);
+    if (!nameResult.ok) return json({ ok: false, error: 'invalid_name', code: nameResult.code }, 400);
+    name = nameResult.cleaned;
   }
   const now = Date.now();
   const ip = clientIp(request);
@@ -457,6 +468,41 @@ async function handleScores(request, env) {
 // REPORTS (name moderation)
 // ---------------------------------------------------------------------------
 
+/** New leaderboard name report: stores name, day and count only. No IP is stored. */
+async function recordLeaderboardReport(body, env) {
+  const name = stripBadChars(body.name);
+  const length = countCodePoints(name);
+  if (length < NAME_MIN || length > NAME_MAX) {
+    return json({ ok: false, error: 'invalid_name', code: length === 0 ? 'empty' : 'too_long' }, 400);
+  }
+  const rawMode = typeof body.mode === 'string' ? body.mode.trim() : '';
+  const mode = /^[A-Za-z0-9_]{1,16}$/.test(rawMode) ? rawMode.toLowerCase() : 'infinite';
+  const rawDay = typeof body.day === 'string' ? body.day.trim() : '';
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(rawDay) ? rawDay : utcDay(Date.now());
+  void mode;
+  await ensureSchema(env);
+  const db = env.DB;
+  await db
+    .prepare(
+      'INSERT INTO leaderboard_reports (name, day, count) VALUES (?, ?, 1) ' +
+        'ON CONFLICT(name, day) DO UPDATE SET count = count + 1',
+    )
+    .bind(name, day)
+    .run();
+  return json({ ok: true });
+}
+
+async function handleLeaderboardReport(request, env) {
+  if (!env || !env.DB) return json({ ok: false, error: 'storage_unavailable' }, 503);
+  if (request.method !== 'POST') {
+    return json({ ok: false, error: 'method_not_allowed' }, 405, { allow: 'POST' });
+  }
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return json({ ok: false, error: parsed.error.error }, parsed.error.status);
+  const body = parsed.body;
+  return recordLeaderboardReport(body, env);
+}
+
 async function handleReport(request, env) {
   if (!env || !env.DB) return json({ ok: false, error: 'storage_unavailable' }, 503);
   if (request.method !== 'POST') {
@@ -465,6 +511,7 @@ async function handleReport(request, env) {
   const parsed = await readQuickBody(request);
   if (parsed.error) return json({ ok: false, error: parsed.error.error }, parsed.error.status);
   const body = parsed.body;
+  if (body.mode !== undefined || body.day !== undefined) return recordLeaderboardReport(body, env);
   const rawName = typeof body.name === 'string' ? body.name.trim() : '';
   const nameLength = Array.from(rawName).length;
   if (nameLength < 1 || nameLength > 24 || /[\u0000-\u001f\u007f]/.test(rawName)) {
@@ -584,7 +631,7 @@ function matchJson(row, resultRows, playerId) {
     const r = byPlayer.get(pid) ?? null;
     return {
       side: which,
-      name: which === 'a' ? row.name_a : row.name_b,
+      name: safeDisplayName(which === 'a' ? row.name_a : row.name_b),
       score: Number(r?.score ?? 0),
       tMs: Number(r?.t_ms ?? 0),
       final: Number(r?.final ?? 0),
@@ -740,7 +787,8 @@ async function handleQuickJoin(request, env) {
   const body = parsed.body;
   const playerId = normalizePlayerId(body.playerId);
   if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
-  const name = normalizeUsername(body.name) ?? 'PLAYER';
+  const nameResult = validateName(body.name);
+  const name = nameResult.ok ? nameResult.cleaned : DEFAULT_NAME;
   await ensureSchema(env);
   const db = env.DB;
   const now = Date.now();
@@ -1396,6 +1444,13 @@ export default {
     if (url.pathname === '/api/report' || url.pathname === '/api/report/') {
       try {
         return respond(await handleReport(request, env));
+      } catch {
+        return respond(json({ ok: false, error: 'server_error' }, 500));
+      }
+    }
+    if (url.pathname === '/api/leaderboard/report' || url.pathname === '/api/leaderboard/report/') {
+      try {
+        return respond(await handleLeaderboardReport(request, env));
       } catch {
         return respond(json({ ok: false, error: 'server_error' }, 500));
       }

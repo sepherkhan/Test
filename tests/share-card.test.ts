@@ -280,12 +280,13 @@ describe('share card renderer', () => {
 
     ctx.fillTexts.length = 0;
     const named = renderShareCard(
-      { skinId: 'ship-starhopper', score: 42, level: 2, username: '  NEON_ACE  ' },
+      { skinId: 'ship-starhopper', score: 42, level: 2, username: '  ACE_PILOT  ' },
       'story',
     );
-    expect(named.username).toBe('NEON_ACE');
-    expect(ctx.fillTexts.map((entry) => entry.text)).toContain('NEON_ACE');
-    expect(cleanShareUsername('ABCDEFGHIJKLMNOP')).toBe('ABCDEFGHIJKL');
+    expect(named.username).toBe('ACE_PILOT');
+    expect(ctx.fillTexts.map((entry) => entry.text)).toContain('ACE_PILOT');
+    expect(cleanShareUsername('ABCDEFGHIJKLMNOP')).toBe('Player');
+    expect(cleanShareUsername('fuck')).toBe('Player');
     expect(cleanShareUsername('bad\u0000name')).toBe('badname');
   });
 

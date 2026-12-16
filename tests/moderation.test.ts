@@ -16,13 +16,13 @@ describe('local block list', () => {
   it('blocks, matches case-insensitively and persists', () => {
     expect(readBlockedNames()).toEqual([]);
     expect(isBlockedName('Rude_1')).toBe(false);
-    expect(blockName(' Rude_1 ')).toEqual(['rude_1']);
-    expect(blockKey('RUDE_1')).toBe('rude_1');
+    expect(blockName(' Rude_1 ')).toEqual(['rudei']);
+    expect(blockKey('RUDE_1')).toBe('rudei');
     expect(isBlockedName('rude_1')).toBe(true);
-    expect(readBlockedNames()).toEqual(['rude_1']);
-    expect(JSON.parse(window.localStorage.getItem(BLOCKED_NAMES_KEY) ?? '[]')).toEqual(['rude_1']);
+    expect(readBlockedNames()).toEqual(['rudei']);
+    expect(JSON.parse(window.localStorage.getItem(BLOCKED_NAMES_KEY) ?? '[]')).toEqual(['rudei']);
     // Blocking twice does not duplicate.
-    expect(blockName('RUDE_1')).toEqual(['rude_1']);
+    expect(blockName('RUDE_1')).toEqual(['rudei']);
   });
 
   it('hides blocked players from leaderboard rows', () => {

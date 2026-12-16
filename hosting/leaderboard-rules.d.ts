@@ -1,7 +1,24 @@
 export type BoardMode = 'infinite' | 'campaign' | 'duel';
 
 export const NAME_MAX: number;
+export const NAME_MIN: number;
+export const DEFAULT_NAME: string;
+export const LEET: Readonly<Record<string, string>>;
+export const RESERVED: readonly string[];
+export const BLOCKED: readonly string[];
 export const SCORE_MAX: number;
+export type NameCode = 'ok' | 'empty' | 'too_long' | 'bad_char' | 'blocked';
+export interface NameValidation {
+  ok: boolean;
+  cleaned: string;
+  code: NameCode;
+}
+export function stripBadChars(raw: unknown): string;
+export function countCodePoints(s: unknown): number;
+export function foldName(s: unknown): string;
+export function validateName(raw: unknown): NameValidation;
+export function isValidName(raw: unknown): boolean;
+export function safeDisplayName(raw: unknown): string;
 export const SERVER_RATE_LIMIT_MS: number;
 export const LEADERBOARD_MAX_SCORE_PER_SEC: number;
 export const LEADERBOARD_SCORE_BUFFER: number;

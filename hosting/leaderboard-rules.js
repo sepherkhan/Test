@@ -4,6 +4,8 @@
  */
 
 export const NAME_MAX = 12;
+export const NAME_MIN = 1;
+export const DEFAULT_NAME = 'Player';
 export const SCORE_MAX = 1_000_000;
 export const SERVER_RATE_LIMIT_MS = 3_000;
 
@@ -89,70 +91,146 @@ export const PUBLIC_MODES = ['infinite', 'campaign', 'duel'];
 
 const USERNAME_RE = /^[\p{L}\p{N}_-]+$/u;
 
-/** Tiny word list. Compared against whole underscore/hyphen-separated tokens only. */
-const BLOCKED_WORDS = [
-  'arse',
-  'ass',
-  'asshole',
-  'bastard',
-  'bitch',
-  'bollocks',
-  'cock',
-  'cunt',
-  'dick',
-  'fag',
-  'faggot',
-  'fuck',
-  'fucker',
-  'fucking',
-  'nigga',
-  'nigger',
-  'penis',
-  'piss',
-  'prick',
-  'pussy',
-  'rape',
-  'shit',
-  'slut',
-  'tit',
-  'tits',
-  'twat',
-  'vagina',
-  'wank',
-  'whore',
-];
-
-const LEET = {
+export const LEET = Object.freeze({
   '0': 'o',
   '1': 'i',
   '3': 'e',
   '4': 'a',
   '5': 's',
   '7': 't',
+  '8': 'b',
   '@': 'a',
   '$': 's',
   '!': 'i',
-};
+});
 
-function unleet(text) {
-  let out = '';
-  for (const ch of text) out += LEET[ch] ?? ch;
-  return out;
+export const RESERVED = Object.freeze([
+  'admin',
+  'administrator',
+  'system',
+  'staff',
+  'neon',
+  'dev',
+  'developer',
+  'mod',
+  'moderator',
+  'support',
+  'help',
+  'official',
+  'rigby',
+  'rigbyplayz',
+  'owner',
+  'root',
+  'null',
+  'undefined',
+  'player',
+  'anonymous',
+  'ghost',
+  'bot',
+  '官方',
+  '管理员',
+  '管理',
+  '系统',
+  '客服',
+  '开发者',
+  '工作人员',
+]);
+
+export const BLOCKED = Object.freeze([
+  'fuck',
+  'shit',
+  'bitch',
+  'cunt',
+  'dick',
+  'cock',
+  'pussy',
+  'asshole',
+  'slut',
+  'whore',
+  'nigger',
+  'faggot',
+  'retard',
+  'rape',
+  'nazi',
+  'porn',
+  'sex',
+  'hitler',
+  '傻逼',
+  '煞笔',
+  '操你',
+  '草泥马',
+  '妈的',
+  '婊子',
+  '贱人',
+  '去死',
+  '色情',
+  '裸聊',
+]);
+
+/** Strip non-strings, normalize NFKC, drop controls and zero-width chars, trim spaces. */
+export function stripBadChars(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .normalize('NFKC')
+    .replace(/[\u0000-\u001F\u007F\u200B-\u200F\u2060\uFEFF]/g, '')
+    .trim();
 }
 
-/** True when a name contains a blocked word as a whole token (or the whole name). */
-export function isBlockedName(name) {
-  const lower = String(name).toLowerCase();
-  const tokens = lower.split(/[_-]/).filter(Boolean);
-  for (const token of tokens) {
-    const raw = token.replace(/[^a-z]/g, '');
-    const plain = unleet(token).replace(/[^a-z]/g, '');
-    if (BLOCKED_WORDS.includes(raw) || BLOCKED_WORDS.includes(plain)) return true;
+/** Count Unicode code points (each CJK character counts as 1). */
+export function countCodePoints(s) {
+  return Array.from(typeof s === 'string' ? s : '').length;
+}
+
+/** Lower-case, un-leet, remove underscores and collapse repeated characters to 2. */
+export function foldName(s) {
+  if (typeof s !== 'string') return '';
+  let out = '';
+  for (const ch of s.toLowerCase()) out += LEET[ch] ?? ch;
+  out = out.replace(/_/g, '');
+  return out.replace(/(.)\1+/gu, '$1$1');
+}
+
+function hitsList(list, text) {
+  if (!text) return false;
+  for (const word of list) {
+    if (word && text.includes(word)) return true;
   }
-  const whole = lower.replace(/[_-]/g, '');
-  const wholeRaw = whole.replace(/[^a-z]/g, '');
-  const wholeLeet = unleet(whole).replace(/[^a-z]/g, '');
-  return BLOCKED_WORDS.includes(wholeRaw) || BLOCKED_WORDS.includes(wholeLeet);
+  return false;
+}
+
+/** Validate a leaderboard name with the shared App Store safe-name rule. */
+export function validateName(raw) {
+  const cleaned = stripBadChars(raw);
+  if (cleaned === '') return { ok: false, cleaned, code: 'empty' };
+  if (countCodePoints(cleaned) > NAME_MAX) return { ok: false, cleaned, code: 'too_long' };
+  if (!/^[A-Za-z0-9_\u4E00-\u9FFF]+$/.test(cleaned)) return { ok: false, cleaned, code: 'bad_char' };
+  // The neutral default name stays valid even though its folded form is reserved.
+  if (cleaned === DEFAULT_NAME) return { ok: true, cleaned, code: 'ok' };
+  const folded = foldName(cleaned);
+  const flattened = folded.replace(/(.)\1+/gu, '$1');
+  if (hitsList(BLOCKED, folded) || hitsList(RESERVED, folded) || hitsList(BLOCKED, flattened) || hitsList(RESERVED, flattened)) {
+    return { ok: false, cleaned, code: 'blocked' };
+  }
+  return { ok: true, cleaned, code: 'ok' };
+}
+
+/** True when validateName accepts the input. */
+export function isValidName(raw) {
+  return validateName(raw).ok;
+}
+
+/** Name safe to draw: valid cleaned name or the neutral default. */
+export function safeDisplayName(raw) {
+  const result = validateName(raw);
+  return result.ok ? result.cleaned : DEFAULT_NAME;
+}
+
+/** Legacy helper: true when a name contains a blocked word after folding. */
+export function isBlockedName(name) {
+  const lower = String(name ?? '').toLowerCase().replace(/[-_\s]/g, '');
+  const folded = foldName(lower);
+  const flattened = folded.replace(/(.)\1+/gu, '$1');
+  return hitsList(BLOCKED, folded) || hitsList(BLOCKED, flattened);
 }
 
 /** Trim and validate a username. Returns the clean name or null. */
@@ -199,8 +277,9 @@ export function validateSubmission(input) {
     return { ok: false, field: 'body' };
   }
   const raw = /** @type {Record<string, unknown>} */ (input);
-  const name = normalizeUsername(raw.name);
-  if (!name) return { ok: false, field: 'name' };
+  const nameResult = validateName(raw.name);
+  if (!nameResult.ok) return { ok: false, field: 'name', code: nameResult.code };
+  const name = nameResult.cleaned;
   const score = validateScore(raw.score);
   if (score === null) return { ok: false, field: 'score' };
   const mode = validateMode(raw.mode);

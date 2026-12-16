@@ -12,7 +12,9 @@ import { PRIVACY_POLICY_URL, TERMS_URL } from '../config/appLinks';
 import { DEV_TOOLS_ENABLED } from '../config/flags';
 import type { ControlsMode, ShakeMode } from '../game/save';
 import type { Locale } from '../game/strings';
+import { safeDisplayName } from '../../hosting/leaderboard-rules.js';
 import { readBlockedNames, unblockName } from '../moderation';
+import { renderBilingual } from './ugcStatus';
 
 export interface SettingsView {
   sound: boolean;
@@ -47,6 +49,10 @@ export interface SettingsHandlers {
   onReset: (full: boolean) => void;
   /** A DEV cheat or a backup import changed saved data in storage; refresh live state. */
   onDataChanged: () => void;
+  /** Open the shared Change name dialog. */
+  onChangeName: () => void;
+  /** Local block list changed; refresh any visible name rows at once. */
+  onBlockedChanged?: () => void;
 }
 
 interface CheatListEntry {
@@ -175,8 +181,12 @@ export class SettingsUI {
   private readonly devImportMsg: HTMLElement;
   private readonly linkPrivacy: HTMLAnchorElement;
   private readonly linkTerms: HTMLAnchorElement;
+  private readonly btnChangeName: HTMLButtonElement;
+  private readonly btnBlockedNames: HTMLButtonElement;
+  private readonly blockedDialog: HTMLElement;
   private readonly blockedList: HTMLElement;
-  private readonly blockedHint: HTMLElement;
+  private readonly blockedEmpty: HTMLElement;
+  private readonly btnBlockedClose: HTMLButtonElement;
   private versionTaps = 0;
 
   /** Confirm-input guard: time the confirm opened and the latest pointerdown before it. */
@@ -240,8 +250,12 @@ export class SettingsUI {
     this.devImportMsg = byId('dev-import-msg');
     this.linkPrivacy = byId<HTMLAnchorElement>('link-privacy');
     this.linkTerms = byId<HTMLAnchorElement>('link-terms');
+    this.btnChangeName = byId<HTMLButtonElement>('btn-settings-change-name');
+    this.btnBlockedNames = byId<HTMLButtonElement>('btn-blocked-names');
+    this.blockedDialog = byId('blocked-dialog');
     this.blockedList = byId('blocked-list');
-    this.blockedHint = byId('settings-blocked-hint');
+    this.blockedEmpty = byId('blocked-empty');
+    this.btnBlockedClose = byId<HTMLButtonElement>('btn-blocked-close');
 
     this.btnVersion.textContent = `v${APP_VERSION}`;
     this.btnVersion.setAttribute('aria-label', `Version ${APP_VERSION}`);
@@ -320,6 +334,40 @@ export class SettingsUI {
       { signal },
     );
     this.inputHaptics.addEventListener('change', () => this.handlers.onHaptics(this.inputHaptics.checked), { signal });
+    this.btnChangeName.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        this.btnChangeName.blur();
+        this.handlers.onChangeName();
+      },
+      { signal },
+    );
+    this.btnBlockedNames.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        this.btnBlockedNames.blur();
+        this.renderBlocked();
+        this.blockedDialog.hidden = false;
+      },
+      { signal },
+    );
+    this.btnBlockedClose.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        this.blockedDialog.hidden = true;
+      },
+      { signal },
+    );
+    this.blockedDialog.addEventListener(
+      'click',
+      (e) => {
+        if (e.target === this.blockedDialog) this.blockedDialog.hidden = true;
+      },
+      { signal },
+    );
 
     // Hidden entry: 7 taps on the version number open the DEV panel.
     this.btnVersion.addEventListener('click', () => this.tapVersion(), { signal });
@@ -465,6 +513,7 @@ export class SettingsUI {
   /** Fresh open: hide any previous confirm/status/DEV panel and show current values. */
   open(view: SettingsView): void {
     this.closeResetConfirm();
+    this.blockedDialog.hidden = true;
     this.status.textContent = '';
     this.resetDev();
     this.setView(view);
@@ -546,29 +595,28 @@ export class SettingsUI {
     else delete el.dataset.state;
   }
 
-  /** Local block list with an UNBLOCK button per name. */
+  /** Local block list (folded keys) with one bilingual UNBLOCK button per name. */
   private renderBlocked(): void {
     const names = readBlockedNames();
     this.blockedList.replaceChildren();
-    this.blockedHint.textContent = names.length
-      ? 'Blocked names are hidden from the leaderboard and Quick Match.'
-      : 'No blocked players. Use BLOCK on a leaderboard row or Quick Match result.';
+    this.blockedEmpty.hidden = names.length > 0;
     for (const name of names) {
       const li = document.createElement('li');
       li.className = 'blocked-item';
       const label = document.createElement('span');
       label.className = 'blocked-item__name';
-      label.textContent = name;
+      label.textContent = safeDisplayName(name);
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn btn--ghost btn--sm blocked-item__btn';
-      btn.textContent = 'UNBLOCK';
+      renderBilingual(btn, 'board.blocked.unblock');
       btn.addEventListener(
         'click',
         (e) => {
           e.preventDefault();
           unblockName(name);
           this.renderBlocked();
+          this.handlers.onBlockedChanged?.();
         },
         { signal: this.abort.signal },
       );

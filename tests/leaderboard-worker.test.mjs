@@ -139,7 +139,7 @@ before(async () => {
 });
 
 beforeEach(() => {
-  for (const table of ['runs', 'scores', 'rate_limits', 'reports', 'report_rate_limits']) {
+  for (const table of ['runs', 'scores', 'rate_limits', 'reports', 'report_rate_limits', 'leaderboard_reports']) {
     env.DB.db.exec(`DELETE FROM ${table}`);
   }
   env.assetsCalls.length = 0;
@@ -183,9 +183,9 @@ test('shared validation rules: score and mode ranges', () => {
   assert.equal(validateMode('test'), null);
   assert.equal(validateMode('bogus'), null);
   assert.equal(validateMode(1), null);
-  assert.deepEqual(validateSubmission({ name: ' 小笼包-1 ', score: 123, mode: 'infinite', durationMs: 10_000 }), {
+  assert.deepEqual(validateSubmission({ name: ' 小笼包_1 ', score: 123, mode: 'infinite', durationMs: 10_000 }), {
     ok: true,
-    value: { name: '小笼包-1', score: 123, mode: 'infinite', durationMs: 10_000 },
+    value: { name: '小笼包_1', score: 123, mode: 'infinite', durationMs: 10_000 },
   });
   assert.deepEqual(validateSubmission({ name: 'x', score: 1.5, mode: 'infinite' }), {
     ok: false,
@@ -215,17 +215,17 @@ test('leaderboard anti-cheat rules: score is capped by duration played', () => {
   assert.equal(validateSubmission({ name: 'ACE', score: 0, mode: 'infinite', durationMs: 0 }).ok, true);
 
   // 1,000,000 in 5 s is impossible.
-  assert.deepEqual(validateSubmission({ name: 'BOT', score: 1_000_000, mode: 'infinite', durationMs: 5_000 }), {
+  assert.deepEqual(validateSubmission({ name: 'ZED', score: 1_000_000, mode: 'infinite', durationMs: 5_000 }), {
     ok: false,
     field: 'score',
     code: 'score_too_high',
   });
   // Missing or malformed duration is rejected.
-  assert.deepEqual(validateSubmission({ name: 'BOT', score: 100, mode: 'infinite' }), {
+  assert.deepEqual(validateSubmission({ name: 'ZED', score: 100, mode: 'infinite' }), {
     ok: false,
     field: 'duration',
   });
-  assert.deepEqual(validateSubmission({ name: 'BOT', score: 100, mode: 'infinite', durationMs: '1000' }), {
+  assert.deepEqual(validateSubmission({ name: 'ZED', score: 100, mode: 'infinite', durationMs: '1000' }), {
     ok: false,
     field: 'duration',
   });
@@ -248,7 +248,7 @@ test('POST /api/scores: validates and inserts a Chinese name, returns only allow
   const before = Date.now();
   const res = await worker.fetch(
     postBody(
-      { name: '  小笼包-01  ', score: 6000, mode: 'infinite', durationMs: 120_000, runId: run.runId, extra: 'ignored' },
+      { name: '  小笼包_01  ', score: 6000, mode: 'infinite', durationMs: 120_000, runId: run.runId, extra: 'ignored' },
       '203.0.113.10',
     ),
     env,
@@ -264,7 +264,7 @@ test('POST /api/scores: validates and inserts a Chinese name, returns only allow
   assert.deepEqual(Object.keys(body.rows[0]).sort(), ['mode', 'name', 'rank', 'score', 'when']);
   assert.deepEqual(body.rows[0], {
     rank: 1,
-    name: '小笼包-01',
+    name: '小笼包_01',
     score: 6000,
     mode: 'infinite',
     when: body.rows[0].when,
@@ -273,7 +273,7 @@ test('POST /api/scores: validates and inserts a Chinese name, returns only allow
   assert.ok(body.rows[0].when >= before && body.rows[0].when <= Date.now());
 
   const stored = env.DB.db.prepare('SELECT * FROM scores').get();
-  assert.equal(stored.name, '小笼包-01');
+  assert.equal(stored.name, '小笼包_01');
   assert.equal(stored.score, 6000);
   assert.equal(stored.mode, 'infinite');
   assert.equal(stored.verified, 1);
@@ -328,13 +328,13 @@ test('GET top 20 ordering: score desc, ties older first; today uses UTC day', as
 
 test('POST validation rejects bad names, scores, modes and malformed bodies', async () => {
   const cases = [
-    [{ name: '', score: 10, mode: 'infinite' }, 'invalid_name'],
-    [{ name: '   ', score: 10, mode: 'infinite' }, 'invalid_name'],
-    [{ name: 'too_long_12345', score: 10, mode: 'infinite' }, 'invalid_name'],
-    [{ name: 'bad name', score: 10, mode: 'infinite' }, 'invalid_name'],
-    [{ name: '<script>', score: 10, mode: 'infinite' }, 'invalid_name'],
-    [{ name: 'fuck', score: 10, mode: 'infinite' }, 'invalid_name'],
-    [{ name: 123, score: 10, mode: 'infinite' }, 'invalid_name'],
+    [{ name: '', score: 10, mode: 'infinite' }, 'invalid_name', 'empty'],
+    [{ name: '   ', score: 10, mode: 'infinite' }, 'invalid_name', 'empty'],
+    [{ name: 'too_long_12345', score: 10, mode: 'infinite' }, 'invalid_name', 'too_long'],
+    [{ name: 'bad name', score: 10, mode: 'infinite' }, 'invalid_name', 'bad_char'],
+    [{ name: '<script>', score: 10, mode: 'infinite' }, 'invalid_name', 'bad_char'],
+    [{ name: 'fuck', score: 10, mode: 'infinite' }, 'invalid_name', 'blocked'],
+    [{ name: 123, score: 10, mode: 'infinite' }, 'invalid_name', 'empty'],
     [{ name: 'GOOD', score: 1.5, mode: 'infinite' }, 'invalid_score'],
     [{ name: 'GOOD', score: -1, mode: 'infinite' }, 'invalid_score'],
     [{ name: 'GOOD', score: 1_000_001, mode: 'infinite' }, 'invalid_score'],
@@ -344,10 +344,10 @@ test('POST validation rejects bad names, scores, modes and malformed bodies', as
     [{ name: 'GOOD', score: 10 }, 'invalid_mode'],
   ];
   let ip = 1;
-  for (const [body, error] of cases) {
+  for (const [body, error, code] of cases) {
     const res = await worker.fetch(postBody(body, `198.51.100.${ip++}`), env);
     assert.equal(res.status, 400, JSON.stringify(body));
-    assert.deepEqual(await jsonBody(res), { ok: false, error });
+    assert.deepEqual(await jsonBody(res), code ? { ok: false, error, code } : { ok: false, error });
   }
   const badJson = await worker.fetch(postBody('{not json', '198.51.100.200'), env);
   assert.equal(badJson.status, 400);
@@ -387,7 +387,7 @@ test('POST rate limit: one insert per IP per 3 seconds', async () => {
 test('POST anti-cheat: impossible scores are rejected with score_too_high, honest scores pass', async () => {
   // Bot: 1,000,000 after 5 s.
   const bot = await worker.fetch(
-    postBody({ name: 'BOT', score: 1_000_000, mode: 'infinite', durationMs: 5_000 }, '198.51.100.40'),
+    postBody({ name: 'ZED', score: 1_000_000, mode: 'infinite', durationMs: 5_000 }, '198.51.100.40'),
     env,
   );
   assert.equal(bot.status, 400);
@@ -395,11 +395,11 @@ test('POST anti-cheat: impossible scores are rejected with score_too_high, hones
   assert.equal(countRows(), 0);
 
   // Missing and malformed duration.
-  const missing = await worker.fetch(postBody({ name: 'BOT', score: 500, mode: 'infinite' }, '198.51.100.41'), env);
+  const missing = await worker.fetch(postBody({ name: 'ZED', score: 500, mode: 'infinite' }, '198.51.100.41'), env);
   assert.equal(missing.status, 400);
   assert.deepEqual(await jsonBody(missing), { ok: false, error: 'invalid_duration' });
   const negative = await worker.fetch(
-    postBody({ name: 'BOT', score: 500, mode: 'infinite', durationMs: -5 }, '198.51.100.42'),
+    postBody({ name: 'ZED', score: 500, mode: 'infinite', durationMs: -5 }, '198.51.100.42'),
     env,
   );
   assert.equal(negative.status, 400);
@@ -894,3 +894,64 @@ test('Worker ensureSchema upgrades an old local D1 schema and removes QATMP rows
   assert.equal(row.used, 0);
   assert.equal(Number(db.prepare("SELECT COUNT(*) AS n FROM scores WHERE name LIKE 'QATMP%'").get().n), 0);
 });
+
+test('UGC names: old invalid rows read as Player and submit errors include a code', async () => {
+  await ensureSchemaTestReady();
+  const now = Date.now();
+  const day = new Date(now).toISOString().slice(0, 10);
+  insertRow({ name: 'fuck', score: 100, createdAt: now - 3000, day });
+  insertRow({ name: 'Old-Name', score: 90, createdAt: now - 2000, day });
+  insertRow({ name: 'ALICE', score: 80, createdAt: now - 1000, day });
+
+  const res = await worker.fetch(req('/api/scores?period=all'), env);
+  assert.equal(res.status, 200);
+  const body = await jsonBody(res);
+  assert.equal(body.total, 3);
+  assert.deepEqual(body.rows.map((r) => r.name), ['Player', 'Player', 'ALICE']);
+  assert.ok(!JSON.stringify(body).includes('fuck'));
+  assert.ok(!JSON.stringify(body).includes('Old-Name'));
+
+  const blocked = await worker.fetch(
+    postBody({ name: 'f_u_c_k', score: 10, mode: 'infinite', durationMs: 10_000 }, '198.51.100.210'),
+    env,
+  );
+  assert.equal(blocked.status, 400);
+  assert.deepEqual(await jsonBody(blocked), { ok: false, error: 'invalid_name', code: 'blocked' });
+});
+
+test('UGC report endpoint stores name, day and count only, with no IP and no rate limit', async () => {
+  const report = (body, path = '/api/report', ip = '203.0.113.150') =>
+    worker.fetch(
+      req(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+        body: JSON.stringify(body),
+      }),
+      env,
+    );
+
+  const first = await report({ name: 'ACE', mode: 'quick', day: '2026-12-16' });
+  assert.equal(first.status, 200);
+  assert.deepEqual(await jsonBody(first), { ok: true });
+  const second = await report({ name: 'ACE', mode: 'quick', day: '2026-12-16' });
+  assert.equal(second.status, 200);
+  assert.deepEqual(await jsonBody(second), { ok: true });
+  const alias = await report({ name: 'BOB', mode: 'infinite', day: '2026-12-16' }, '/api/leaderboard/report');
+  assert.equal(alias.status, 200);
+  assert.deepEqual(await jsonBody(alias), { ok: true });
+
+  const row = env.DB.db.prepare("SELECT name, day, count FROM leaderboard_reports WHERE name = 'ACE'").get();
+  assert.deepEqual({ ...row }, { name: 'ACE', day: '2026-12-16', count: 2 });
+  const columns = env.DB.db.prepare('PRAGMA table_info(leaderboard_reports)').all().map((c) => c.name);
+  assert.deepEqual(columns.sort(), ['count', 'day', 'name']);
+  assert.equal(Number(env.DB.db.prepare("SELECT COUNT(*) AS n FROM reports WHERE name = 'ACE'").get().n), 0);
+
+  const bad = await report({ name: '', mode: 'quick', day: '2026-12-16' });
+  assert.equal(bad.status, 400);
+  assert.deepEqual(await jsonBody(bad), { ok: false, error: 'invalid_name', code: 'empty' });
+});
+
+async function ensureSchemaTestReady() {
+  // The leaderboard schema is created by the first worker request and by reports.
+  await worker.fetch(req('/api/scores?period=all'), env);
+}
