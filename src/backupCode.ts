@@ -20,7 +20,7 @@ import {
   sanitizeCampaign,
   type CampaignState,
 } from './game/campaignSave';
-import { SAVE_VERSION, SaveStore, sanitizeSave, sameSave, type SaveState } from './game/save';
+import { SAVE_VERSION, SaveStore, defaultSave, sanitizeSave, sameSave, type SaveState } from './game/save';
 
 /** Prefix of the current backup code format. */
 export const BACKUP_CODE_VERSION = 'ND1';
@@ -45,6 +45,12 @@ type StampKey =
   | 'shakeAt'
   | 'reduceMotionAt'
   | 'hapticsAt'
+  | 'langAt'
+  | 'muteAt'
+  | 'calmPlayAt'
+  | 'calmSofterAt'
+  | 'calmNoBgAt'
+  | 'calmSteadyAt'
   | 'onboardedAt';
 
 function failure(message: string): ImportSaveCodeResult {
@@ -113,8 +119,16 @@ function looksLikeCampaign(value: unknown): value is Record<string, unknown> {
 export function encodeSaveCode(): string {
   const store = new SaveStore();
   const state = sanitizeSave(store.current);
+  const defaults = defaultSave() as unknown as Record<string, unknown>;
+  const compact: Record<string, unknown> = {};
+  // Keep the keys looksLikeSave() requires, plus every value that differs from defaults.
+  // `onboarded` is always kept: a missing `onboarded` is treated as an old returning save (true).
+  const required = new Set(['v', 'best', 'sparks', 'owned', 'skin', 'theme', 'sound', 'onboarded']);
+  for (const [key, value] of Object.entries(state as unknown as Record<string, unknown>)) {
+    if (required.has(key) || JSON.stringify(value) !== JSON.stringify(defaults[key])) compact[key] = value;
+  }
   const campaign = sanitizeCampaign(new CampaignStore().current);
-  const payload = encodeBase64Url(JSON.stringify({ ...state, campaign }));
+  const payload = encodeBase64Url(JSON.stringify({ ...compact, campaign }));
   return `${BACKUP_CODE_VERSION}.${checksumOf(payload)}.${payload}`;
 }
 
@@ -223,6 +237,12 @@ function restorePatch(imported: SaveState, stored: SaveState): Partial<SaveState
     imported.reduceMotion === stored.reduceMotion,
   );
   force('hapticsAt', imported.hapticsAt, stored.hapticsAt, imported.haptics === stored.haptics);
+  force('langAt', imported.langAt, stored.langAt, imported.lang === stored.lang);
+  force('muteAt', imported.muteAt, stored.muteAt, imported.mute === stored.mute);
+  force('calmPlayAt', imported.calmPlayAt, stored.calmPlayAt, imported.calmPlay === stored.calmPlay);
+  force('calmSofterAt', imported.calmSofterAt, stored.calmSofterAt, imported.calmSofter === stored.calmSofter);
+  force('calmNoBgAt', imported.calmNoBgAt, stored.calmNoBgAt, imported.calmNoBg === stored.calmNoBg);
+  force('calmSteadyAt', imported.calmSteadyAt, stored.calmSteadyAt, imported.calmSteady === stored.calmSteady);
   force('onboardedAt', imported.onboardedAt, stored.onboardedAt, imported.onboarded === stored.onboarded);
 
   return patch;

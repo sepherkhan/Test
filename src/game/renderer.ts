@@ -87,6 +87,8 @@ export class Renderer {
   private clock = 0;
   private speedNow = 0.35;
   private reducedMotion = false;
+  private noMovingBackground = false;
+  private softerEffects = false;
   private shakeMode: 'off' | 'low' | 'full' = 'full';
   private skin: SkinDef = getSkin(null);
   private theme: ThemeDef = getTheme(null);
@@ -105,6 +107,20 @@ export class Renderer {
 
   setReducedMotion(value: boolean): void {
     this.reducedMotion = value;
+  }
+
+  /** Calm play: draw the grid, stars and colour drift without movement. */
+  setNoMovingBackground(value: boolean): void {
+    this.noMovingBackground = Boolean(value);
+    if (this.noMovingBackground) {
+      this.speedNow = 0;
+      this.gridPhase = 0;
+    }
+  }
+
+  /** Calm play: lower the brightness of decorative background effects. */
+  setSofterEffects(value: boolean): void {
+    this.softerEffects = Boolean(value);
   }
 
   /** Screen-shake setting: OFF = 0, LOW = 0.4x, FULL = 1x. Reduce Motion always gives 0. */
@@ -193,10 +209,12 @@ export class Renderer {
     else if (mode === 'paused') targetSpeed = 0.05;
     else if (mode === 'gameover') targetSpeed = 0.22;
 
-    this.speedNow += (targetSpeed - this.speedNow) * (1 - Math.exp(-3.2 * dt));
     this.clock += dt;
-    this.gridPhase = (this.gridPhase + dt * this.speedNow * 0.36) % 10000;
-    this.updateStars(dt);
+    if (!this.noMovingBackground) {
+      this.speedNow += (targetSpeed - this.speedNow) * (1 - Math.exp(-3.2 * dt));
+      this.gridPhase = (this.gridPhase + dt * this.speedNow * 0.36) % 10000;
+      this.updateStars(dt);
+    }
 
     ctx.setTransform(
       this.dpr * this.scale,
@@ -261,10 +279,12 @@ export class Renderer {
     const prevWorldW = this.worldW;
     this.worldW = W;
     const targetSpeed = clamp(0.55 + view.time * 0.05, 0.55, 2.4);
-    this.speedNow += (targetSpeed - this.speedNow) * (1 - Math.exp(-3.2 * dt));
     this.clock += dt;
-    this.gridPhase = (this.gridPhase + dt * this.speedNow * 0.36) % 10000;
-    this.updateStars(dt);
+    if (!this.noMovingBackground) {
+      this.speedNow += (targetSpeed - this.speedNow) * (1 - Math.exp(-3.2 * dt));
+      this.gridPhase = (this.gridPhase + dt * this.speedNow * 0.36) % 10000;
+      this.updateStars(dt);
+    }
 
     ctx.setTransform(this.dpr * scale, 0, 0, this.dpr * scale, this.dpr * fx, this.dpr * fy);
     ctx.save();
@@ -346,7 +366,9 @@ export class Renderer {
 
     // Slow hue drift inside the theme colours. Quantised to 20 steps and cached, so the
     // gradient and its colour strings are not rebuilt every frame.
-    const drift = Math.round((0.5 + 0.5 * Math.sin(this.clock * 0.05)) * 20) / 20;
+    const bgTime = this.noMovingBackground ? 0 : this.clock;
+    const soft = this.softerEffects ? 0.55 : 1;
+    const drift = Math.round((0.5 + 0.5 * Math.sin(bgTime * 0.05)) * 20) / 20;
     const gradKey = `${this.theme.id}:${drift.toFixed(2)}`;
     let grad = this.bgGradients.get(gradKey);
     if (!grad) {
@@ -384,7 +406,7 @@ export class Renderer {
       if (y < horizon + 3) continue;
       const t = (y - horizon) / (H - horizon);
       const half = W * t;
-      ctx.globalAlpha = clamp(u * 2.2, 0, 1) * 0.9;
+      ctx.globalAlpha = clamp(u * 2.2, 0, 1) * 0.9 * soft;
       ctx.beginPath();
       ctx.moveTo(vpx - half, y);
       ctx.lineTo(vpx + half, y);
@@ -396,8 +418,8 @@ export class Renderer {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const s of this.stars) {
-      const tw = 0.55 + 0.45 * Math.sin(this.clock * s.twinkle + s.phase);
-      ctx.globalAlpha = s.alpha * tw;
+      const tw = 0.55 + 0.45 * Math.sin(bgTime * s.twinkle + s.phase);
+      ctx.globalAlpha = s.alpha * tw * soft;
       ctx.fillStyle = s.fill;
       const size = s.size * (0.8 + 0.35 * tw);
       const streak = s.z * this.speedNow * 3.4;

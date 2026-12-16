@@ -63,10 +63,12 @@ export const DAILY_KEEP = 14;
 export const BALL_SPEED_MIN = 50;
 export const BALL_SPEED_MAX = 150;
 export const BALL_SPEED_DEFAULT = 100;
-export const VOLUME_DEFAULT = 100;
+export const VOLUME_DEFAULT = 70;
 
 export type ControlsMode = 'drag' | 'pads' | 'keys';
 export type ShakeMode = 'off' | 'low' | 'full';
+export type SettingsLang = 'en' | 'zh';
+export const SETTINGS_LANGS: readonly SettingsLang[] = ['en', 'zh'];
 export const CONTROLS_MODES: readonly ControlsMode[] = ['drag', 'pads', 'keys'];
 export const SHAKE_MODES: readonly ShakeMode[] = ['off', 'low', 'full'];
 
@@ -108,6 +110,21 @@ export interface SaveState {
   reduceMotionAt: number;
   haptics: boolean;
   hapticsAt: number;
+  /** Settings page language (English or Simplified Chinese). */
+  lang: SettingsLang;
+  langAt: number;
+  /** Mute silences effects and music without changing their switches or the volume. */
+  mute: boolean;
+  muteAt: number;
+  /** Calm play master and its three parts. */
+  calmPlay: boolean;
+  calmPlayAt: number;
+  calmSofter: boolean;
+  calmSofterAt: number;
+  calmNoBg: boolean;
+  calmNoBgAt: number;
+  calmSteady: boolean;
+  calmSteadyAt: number;
   /** PASS C: premium opens since the last epic+ result (0..9). Missing in old saves = 0. */
   premiumPity: number;
   premiumPityAt: number;
@@ -287,6 +304,18 @@ export function defaultSave(): SaveState {
     reduceMotionAt: 0,
     haptics: true,
     hapticsAt: 0,
+    lang: 'en',
+    langAt: 0,
+    mute: false,
+    muteAt: 0,
+    calmPlay: false,
+    calmPlayAt: 0,
+    calmSofter: false,
+    calmSofterAt: 0,
+    calmNoBg: false,
+    calmNoBgAt: 0,
+    calmSteady: false,
+    calmSteadyAt: 0,
     premiumPity: 0,
     premiumPityAt: 0,
     onboarded: false,
@@ -355,6 +384,18 @@ export function sanitizeSave(raw: unknown): SaveState {
     reduceMotionAt: stamp(r.reduceMotionAt),
     haptics: typeof r.haptics === 'boolean' ? r.haptics : base.haptics,
     hapticsAt: stamp(r.hapticsAt),
+    lang: typeof r.lang === 'string' && (SETTINGS_LANGS as readonly string[]).includes(r.lang) ? (r.lang as SettingsLang) : base.lang,
+    langAt: stamp(r.langAt),
+    mute: typeof r.mute === 'boolean' ? r.mute : base.mute,
+    muteAt: stamp(r.muteAt),
+    calmPlay: typeof r.calmPlay === 'boolean' ? r.calmPlay : base.calmPlay,
+    calmPlayAt: stamp(r.calmPlayAt),
+    calmSofter: typeof r.calmSofter === 'boolean' ? r.calmSofter : base.calmSofter,
+    calmSofterAt: stamp(r.calmSofterAt),
+    calmNoBg: typeof r.calmNoBg === 'boolean' ? r.calmNoBg : base.calmNoBg,
+    calmNoBgAt: stamp(r.calmNoBgAt),
+    calmSteady: typeof r.calmSteady === 'boolean' ? r.calmSteady : base.calmSteady,
+    calmSteadyAt: stamp(r.calmSteadyAt),
     premiumPity: clampInt(r.premiumPity, 0, 9, 0),
     premiumPityAt: stamp(r.premiumPityAt),
     onboarded: hasOnboarded ? (r.onboarded as boolean) : true,
@@ -388,6 +429,12 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   const shakeSrc = b.shakeAt > a.shakeAt ? b : a;
   const reduceMotionSrc = b.reduceMotionAt > a.reduceMotionAt ? b : a;
   const hapticsSrc = b.hapticsAt > a.hapticsAt ? b : a;
+  const langSrc = b.langAt > a.langAt ? b : a;
+  const muteSrc = b.muteAt > a.muteAt ? b : a;
+  const calmPlaySrc = b.calmPlayAt > a.calmPlayAt ? b : a;
+  const calmSofterSrc = b.calmSofterAt > a.calmSofterAt ? b : a;
+  const calmNoBgSrc = b.calmNoBgAt > a.calmNoBgAt ? b : a;
+  const calmSteadySrc = b.calmSteadyAt > a.calmSteadyAt ? b : a;
   const premiumPitySrc = b.premiumPityAt > a.premiumPityAt ? b : b.premiumPityAt === a.premiumPityAt ? b : a;
 
   const daily = a.daily.slice();
@@ -424,6 +471,18 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     reduceMotionAt: reduceMotionSrc.reduceMotionAt,
     haptics: hapticsSrc.haptics,
     hapticsAt: hapticsSrc.hapticsAt,
+    lang: langSrc.lang,
+    langAt: langSrc.langAt,
+    mute: muteSrc.mute,
+    muteAt: muteSrc.muteAt,
+    calmPlay: calmPlaySrc.calmPlay,
+    calmPlayAt: calmPlaySrc.calmPlayAt,
+    calmSofter: calmSofterSrc.calmSofter,
+    calmSofterAt: calmSofterSrc.calmSofterAt,
+    calmNoBg: calmNoBgSrc.calmNoBg,
+    calmNoBgAt: calmNoBgSrc.calmNoBgAt,
+    calmSteady: calmSteadySrc.calmSteady,
+    calmSteadyAt: calmSteadySrc.calmSteadyAt,
     premiumPity: Math.max(0, Math.min(9, premiumPitySrc.premiumPity)),
     premiumPityAt: premiumPitySrc.premiumPityAt,
     // Onboarding completion is one-way: a stale tab never brings the tutorial back.
@@ -464,6 +523,18 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.reduceMotionAt !== b.reduceMotionAt ||
     a.haptics !== b.haptics ||
     a.hapticsAt !== b.hapticsAt ||
+    a.lang !== b.lang ||
+    a.langAt !== b.langAt ||
+    a.mute !== b.mute ||
+    a.muteAt !== b.muteAt ||
+    a.calmPlay !== b.calmPlay ||
+    a.calmPlayAt !== b.calmPlayAt ||
+    a.calmSofter !== b.calmSofter ||
+    a.calmSofterAt !== b.calmSofterAt ||
+    a.calmNoBg !== b.calmNoBg ||
+    a.calmNoBgAt !== b.calmNoBgAt ||
+    a.calmSteady !== b.calmSteady ||
+    a.calmSteadyAt !== b.calmSteadyAt ||
     a.premiumPity !== b.premiumPity ||
     a.premiumPityAt !== b.premiumPityAt ||
     a.onboarded !== b.onboarded ||
@@ -1207,6 +1278,56 @@ export class SaveStore {
     this.persist(s);
   }
 
+  /** Settings page language. Unknown values keep the current language. */
+  setLang(lang: SettingsLang): void {
+    if (!(SETTINGS_LANGS as readonly string[]).includes(lang)) return;
+    const s = this.base();
+    s.lang = lang;
+    s.langAt = nextStamp(s.langAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setMute(on: boolean): void {
+    const s = this.base();
+    s.mute = Boolean(on);
+    s.muteAt = nextStamp(s.muteAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setCalmPlay(on: boolean): void {
+    const s = this.base();
+    s.calmPlay = Boolean(on);
+    s.calmPlayAt = nextStamp(s.calmPlayAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setCalmSofter(on: boolean): void {
+    const s = this.base();
+    s.calmSofter = Boolean(on);
+    s.calmSofterAt = nextStamp(s.calmSofterAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setCalmNoBg(on: boolean): void {
+    const s = this.base();
+    s.calmNoBg = Boolean(on);
+    s.calmNoBgAt = nextStamp(s.calmNoBgAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setCalmSteady(on: boolean): void {
+    const s = this.base();
+    s.calmSteady = Boolean(on);
+    s.calmSteadyAt = nextStamp(s.calmSteadyAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
   /** Mark the first-run onboarding as complete (also called when skipped). One-way. */
   setOnboarded(): SaveState {
     const s = this.base();
@@ -1250,6 +1371,18 @@ export class SaveStore {
       reduceMotionAt: cur.reduceMotionAt,
       haptics: cur.haptics,
       hapticsAt: cur.hapticsAt,
+      lang: cur.lang,
+      langAt: cur.langAt,
+      mute: cur.mute,
+      muteAt: cur.muteAt,
+      calmPlay: cur.calmPlay,
+      calmPlayAt: cur.calmPlayAt,
+      calmSofter: cur.calmSofter,
+      calmSofterAt: cur.calmSofterAt,
+      calmNoBg: cur.calmNoBg,
+      calmNoBgAt: cur.calmNoBgAt,
+      calmSteady: cur.calmSteady,
+      calmSteadyAt: cur.calmSteadyAt,
       // Resetting progress never brings the first-run onboarding back.
       onboarded: true,
       onboardedAt: nextStamp(cur.onboardedAt),

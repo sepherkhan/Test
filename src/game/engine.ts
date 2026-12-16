@@ -286,6 +286,7 @@ export class GameEngine {
   private skin: SkinDef = getSkin(null);
   private onEvent: (event: GameEvent) => void;
   private reducedMotion = false;
+  private softerEffects = false;
 
   constructor(options: EngineOptions = {}) {
     this.onEvent = options.onEvent ?? (() => undefined);
@@ -300,6 +301,11 @@ export class GameEngine {
       this.comboTrail.length = 0;
       this.trailSamples.length = 0;
     }
+  }
+
+  /** Calm play: cut particle density and bright bursts. */
+  setSofterEffects(value: boolean): void {
+    this.softerEffects = Boolean(value);
   }
 
   /** Pause the simulation for a short moment. Ignored with Reduce Motion. */
@@ -341,7 +347,7 @@ export class GameEngine {
       if (this.glowTimes.length >= FEEL.maxScreenGlowsPerSecond) return;
       this.glowTimes.push(this.fxClock);
     }
-    const peak = Math.min(FEEL.maxScreenGlow, Math.max(0, peakRaw));
+    const peak = Math.min(FEEL.maxScreenGlow, Math.max(0, peakRaw)) * (this.softerEffects ? 0.5 : 1);
     if (this.glows.length >= 8) this.glows.shift();
     this.glows.push({ kind, x, y, rgb, peak, up: upMs / 1000, down: downMs / 1000, age: 0 });
     this.lastGlow = { kind, peak, upMs, downMs, rgb };
@@ -422,7 +428,7 @@ export class GameEngine {
     this.fxClock += dt;
     // Keep the QA particle budget trim in gauntlet phases.
     const gauntletPhase = Boolean(this.gauntletRun && this.gauntletRun.active && !this.gauntletRun.done);
-    this.particles.setDensity(gauntletPhase ? 0.7 : 1);
+    this.particles.setDensity(this.softerEffects ? 0.35 : gauntletPhase ? 0.7 : 1);
     this.particles.update(dt);
     this.updateFloaters(dt);
     this.updateStarPops(dt);
