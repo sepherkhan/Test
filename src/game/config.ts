@@ -134,7 +134,8 @@ export const POWER = {
   lockSeconds: 2,
   /** Seconds left when a pill starts to blink. */
   warnSeconds: 1.5,
-  weights: { slow: 20, ghost: 14, magnet: 24, double: 30, aegis: 6, bomb: 6 },
+  // Six kinds only; the removed ice power's 9 points are spread into the rest.
+  weights: { slow: 19, ghost: 14, magnet: 24, double: 30, aegis: 6, bomb: 7 },
 } as const;
 
 export const TUNING = {

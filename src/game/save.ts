@@ -32,8 +32,8 @@ export const MAX_SAVE_BALANCE = 1_000_000_000;
 /** How many recent paid dates the daily bonus remembers. */
 export const DAILY_KEEP = 14;
 /** Player-facing settings ranges. Ball speed is a percent of the default input speed. */
-export const BALL_SPEED_MIN = 60;
-export const BALL_SPEED_MAX = 140;
+export const BALL_SPEED_MIN = 50;
+export const BALL_SPEED_MAX = 150;
 export const BALL_SPEED_DEFAULT = 100;
 export const VOLUME_DEFAULT = 100;
 
@@ -58,10 +58,13 @@ export interface SaveState {
   daily: string[];
   sound: boolean;
   soundAt: number;
+  /** Background music switch (separate from sound effects). */
+  music: boolean;
+  musicAt: number;
   /** Sound volume 0..100. */
   volume: number;
   volumeAt: number;
-  /** Ball left-right move speed as a percent of the default (60..140). Input feel only. */
+  /** Ball left-right move speed as a percent of the default (50..150). Input feel only. */
   ballSpeed: number;
   ballSpeedAt: number;
   controls: ControlsMode;
@@ -228,6 +231,8 @@ export function defaultSave(): SaveState {
     daily: [],
     sound: true,
     soundAt: 0,
+    music: true,
+    musicAt: 0,
     volume: VOLUME_DEFAULT,
     volumeAt: 0,
     ballSpeed: BALL_SPEED_DEFAULT,
@@ -280,6 +285,8 @@ export function sanitizeSave(raw: unknown): SaveState {
     daily,
     sound: typeof r.sound === 'boolean' ? r.sound : true,
     soundAt: stamp(r.soundAt),
+    music: typeof r.music === 'boolean' ? r.music : true,
+    musicAt: stamp(r.musicAt),
     volume: clampInt(r.volume, 0, 100, base.volume),
     volumeAt: stamp(r.volumeAt),
     ballSpeed: clampInt(r.ballSpeed, BALL_SPEED_MIN, BALL_SPEED_MAX, base.ballSpeed),
@@ -320,6 +327,7 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   const skinSrc = b.skinAt > a.skinAt ? b : a;
   const themeSrc = b.themeAt > a.themeAt ? b : a;
   const soundSrc = b.soundAt > a.soundAt ? b : a;
+  const musicSrc = b.musicAt > a.musicAt ? b : a;
   const volumeSrc = b.volumeAt > a.volumeAt ? b : a;
   const ballSpeedSrc = b.ballSpeedAt > a.ballSpeedAt ? b : a;
   const controlsSrc = b.controlsAt > a.controlsAt ? b : a;
@@ -346,6 +354,8 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     daily,
     sound: soundSrc.sound,
     soundAt: soundSrc.soundAt,
+    music: musicSrc.music,
+    musicAt: musicSrc.musicAt,
     volume: volumeSrc.volume,
     volumeAt: volumeSrc.volumeAt,
     ballSpeed: ballSpeedSrc.ballSpeed,
@@ -378,6 +388,8 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.themeAt !== b.themeAt ||
     a.sound !== b.sound ||
     a.soundAt !== b.soundAt ||
+    a.music !== b.music ||
+    a.musicAt !== b.musicAt ||
     a.volume !== b.volume ||
     a.volumeAt !== b.volumeAt ||
     a.ballSpeed !== b.ballSpeed ||
@@ -641,6 +653,7 @@ export class SaveStore {
     if (patch.skin !== undefined && patch.skinAt === undefined) patch.skinAt = nextStamp(stored.skinAt);
     if (patch.theme !== undefined && patch.themeAt === undefined) patch.themeAt = nextStamp(stored.themeAt);
     if (patch.sound !== undefined && patch.soundAt === undefined) patch.soundAt = nextStamp(stored.soundAt);
+    if (patch.music !== undefined && patch.musicAt === undefined) patch.musicAt = nextStamp(stored.musicAt);
     if (patch.volume !== undefined && patch.volumeAt === undefined) patch.volumeAt = nextStamp(stored.volumeAt);
     if (patch.ballSpeed !== undefined && patch.ballSpeedAt === undefined) patch.ballSpeedAt = nextStamp(stored.ballSpeedAt);
     if (patch.controls !== undefined && patch.controlsAt === undefined) patch.controlsAt = nextStamp(stored.controlsAt);
@@ -857,11 +870,20 @@ export class SaveStore {
     return s.sparks;
   }
 
-  /** Turn sound on or off. */
+  /** Turn sound effects on or off. Music has its own switch. */
   setSound(on: boolean): void {
     const s = this.base();
     s.sound = on;
     s.soundAt = nextStamp(s.soundAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  /** Turn background music on or off (default on). */
+  setMusic(on: boolean): void {
+    const s = this.base();
+    s.music = Boolean(on);
+    s.musicAt = nextStamp(s.musicAt);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
   }
@@ -939,6 +961,8 @@ export class SaveStore {
       // Preferences always survive a reset.
       sound: cur.sound,
       soundAt: cur.soundAt,
+      music: cur.music,
+      musicAt: cur.musicAt,
       volume: cur.volume,
       volumeAt: cur.volumeAt,
       ballSpeed: cur.ballSpeed,

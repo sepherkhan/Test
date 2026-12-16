@@ -574,11 +574,21 @@
             <section class="settings-group" aria-label="Sound">
               <div class="settings-row">
                 <div class="settings-row__label">
-                  <b>SOUND</b>
+                  <b>SOUND EFFECTS</b>
                   <small id="settings-sound-state">ON</small>
                 </div>
                 <label class="switch">
-                  <input id="set-sound" type="checkbox" aria-label="Sound" checked />
+                  <input id="set-sound" type="checkbox" aria-label="Sound effects" checked />
+                  <span class="switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+              <div class="settings-row">
+                <div class="settings-row__label">
+                  <b>MUSIC</b>
+                  <small id="settings-music-state">ON</small>
+                </div>
+                <label class="switch">
+                  <input id="set-music" type="checkbox" aria-label="Background music" checked />
                   <span class="switch__track" aria-hidden="true"></span>
                 </label>
               </div>
@@ -597,10 +607,10 @@
               <div class="settings-row settings-row--slider">
                 <label class="settings-row__label" for="set-ball-speed">
                   <b>BALL SPEED</b>
-                  <small>Move speed only. Hazards stay the same.</small>
+                  <small>50% to 150%. Move speed only. Hazards stay the same.</small>
                 </label>
                 <div class="settings-slider">
-                  <input id="set-ball-speed" type="range" min="60" max="140" step="1" value="100" aria-label="Ball speed percent" />
+                  <input id="set-ball-speed" type="range" min="50" max="150" step="1" value="100" aria-label="Ball speed percent" />
                   <output id="set-ball-speed-value" for="set-ball-speed">100%</output>
                 </div>
               </div>

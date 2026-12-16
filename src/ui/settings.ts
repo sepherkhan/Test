@@ -1,5 +1,5 @@
 /**
- * Settings screen: sound + volume, ball speed, controls + handedness, screen shake,
+ * Settings screen: sound effects + volume, music, ball speed, controls + handedness, screen shake,
  * reduce motion, haptics, the two-step reset-progress flow and the hidden DEV panel
  * (cheat codes, backup export and import) opened by tapping the version number 7 times.
  */
@@ -14,6 +14,7 @@ import { readBlockedNames, unblockName } from '../moderation';
 
 export interface SettingsView {
   sound: boolean;
+  music: boolean;
   volume: number;
   ballSpeed: number;
   controls: ControlsMode;
@@ -30,6 +31,7 @@ export interface SettingsView {
 export interface SettingsHandlers {
   onBack: () => void;
   onSound: (on: boolean) => void;
+  onMusic: (on: boolean) => void;
   onVolume: (value: number) => void;
   onBallSpeed: (value: number) => void;
   onControls: (mode: ControlsMode) => void;
@@ -124,6 +126,8 @@ export class SettingsUI {
 
   private readonly inputSound: HTMLInputElement;
   private readonly soundState: HTMLElement;
+  private readonly inputMusic: HTMLInputElement;
+  private readonly musicState: HTMLElement;
   private readonly inputVolume: HTMLInputElement;
   private readonly outputVolume: HTMLOutputElement;
   private readonly inputBallSpeed: HTMLInputElement;
@@ -176,6 +180,8 @@ export class SettingsUI {
     this.handlers = handlers;
     this.inputSound = byId<HTMLInputElement>('set-sound');
     this.soundState = byId('settings-sound-state');
+    this.inputMusic = byId<HTMLInputElement>('set-music');
+    this.musicState = byId('settings-music-state');
     this.inputVolume = byId<HTMLInputElement>('set-volume');
     this.outputVolume = byId<HTMLOutputElement>('set-volume-value');
     this.inputBallSpeed = byId<HTMLInputElement>('set-ball-speed');
@@ -257,6 +263,7 @@ export class SettingsUI {
     );
 
     this.inputSound.addEventListener('change', () => this.handlers.onSound(this.inputSound.checked), { signal });
+    this.inputMusic.addEventListener('change', () => this.handlers.onMusic(this.inputMusic.checked), { signal });
     this.inputVolume.addEventListener(
       'input',
       () => {
@@ -447,10 +454,13 @@ export class SettingsUI {
   setView(view: SettingsView): void {
     this.inputSound.checked = view.sound;
     this.soundState.textContent = view.sound ? 'ON' : 'OFF';
+    this.inputMusic.checked = view.music;
+    this.musicState.textContent = view.music ? 'ON' : 'OFF';
     this.inputVolume.value = String(view.volume);
     this.outputVolume.textContent = String(view.volume);
     this.inputBallSpeed.value = String(view.ballSpeed);
     this.outputBallSpeed.textContent = `${view.ballSpeed}%`;
+    this.inputBallSpeed.setAttribute('aria-valuetext', `${view.ballSpeed}%`);
     for (const mode of Object.keys(this.controlInputs) as ControlsMode[]) {
       this.controlInputs[mode].checked = view.controls === mode;
     }

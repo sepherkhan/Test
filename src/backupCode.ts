@@ -29,6 +29,7 @@ type StampKey =
   | 'skinAt'
   | 'themeAt'
   | 'soundAt'
+  | 'musicAt'
   | 'volumeAt'
   | 'ballSpeedAt'
   | 'controlsAt'
@@ -177,6 +178,7 @@ function restorePatch(imported: SaveState, stored: SaveState): Partial<SaveState
   force('skinAt', imported.skinAt, stored.skinAt, imported.skin === stored.skin);
   force('themeAt', imported.themeAt, stored.themeAt, imported.theme === stored.theme);
   force('soundAt', imported.soundAt, stored.soundAt, imported.sound === stored.sound);
+  force('musicAt', imported.musicAt, stored.musicAt, imported.music === stored.music);
   force('volumeAt', imported.volumeAt, stored.volumeAt, imported.volume === stored.volume);
   force('ballSpeedAt', imported.ballSpeedAt, stored.ballSpeedAt, imported.ballSpeed === stored.ballSpeed);
   force('controlsAt', imported.controlsAt, stored.controlsAt, imported.controls === stored.controls);

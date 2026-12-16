@@ -124,9 +124,28 @@ export function spawnIntervalFor(level: number): number {
   return Math.max(0.46, Math.round(1.1 * Math.pow(0.968, level - 1) * 1000) / 1000);
 }
 
-/** round5(320 x 1.04^(L-1)). */
+/**
+ * Hazard fall speed. L1-30 keep the original round5(320 x 1.04^(L-1)) curve.
+ * L31-60 ease from 1000 to the 1400 cap with a smooth concave curve, so late
+ * levels stay hard but fair. No level goes above 1400 units/s.
+ */
+export const LEVEL_SPEED_CAP = 1400;
+/** Nominal travel distance used to report reaction time (spawn to orb). */
+export const REACTION_DISTANCE = 850;
+/** Reaction floor for a Speed Zone hazard (base 1400 x 1.35 = 1890 units/s). */
+export const MIN_REACTION_SECONDS = 0.42;
+
 export function speedFormulaFor(level: number): number {
-  return Math.round((320 * Math.pow(1.04, level - 1)) / 5) * 5;
+  const L = Math.max(1, Math.round(level));
+  if (L <= 30) return Math.round((320 * Math.pow(1.04, L - 1)) / 5) * 5;
+  const t = Math.min(1, (L - 30) / 30);
+  const raw = 1000 + (LEVEL_SPEED_CAP - 1000) * (1 - Math.pow(1 - t, 4));
+  return Math.min(LEVEL_SPEED_CAP, Math.round(raw / 5) * 5);
+}
+
+/** Seconds from hazard appearance to the orb at the level speed (850 / speed). */
+export function reactionTimeFor(level: number): number {
+  return REACTION_DISTANCE / getLevel(level).speed;
 }
 
 /** Star-goal curve: the share of a perfect run rises from 0.80 at L1 to 0.88 at L60. */
@@ -325,7 +344,7 @@ const gauntlet50: GauntletDef = {
 const gauntlet60: GauntletDef = {
   window: 24,
   calm: 5,
-  speed: 1450,
+  speed: 1400,
   boss: 'OVERLORD',
   start: (target) => target - 24 - 5,
   entries: [

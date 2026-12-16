@@ -808,7 +808,7 @@ export class GameEngine {
       // Keys and pads steer at 900 units/s; the settings slider scales input speed only.
       const speedScale =
         typeof control.speedScale === 'number' && Number.isFinite(control.speedScale)
-          ? clamp(control.speedScale, 0.6, 1.4)
+          ? clamp(control.speedScale, 0.5, 1.5)
           : 1;
       p.x += control.axis * PLAYER.padSpeed * speedScale * dt;
     }
