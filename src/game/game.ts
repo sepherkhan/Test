@@ -6,6 +6,7 @@
 
 import { haptic as fireHaptic, hapticsAvailable } from '../haptics';
 import { AchievementsUI } from '../ui/achievements';
+import { BadgesUI } from '../ui/badges';
 import { BoardUI } from '../ui/board';
 import { DuelUI } from '../ui/duel';
 import { QuickMatchUI } from '../ui/quickMatch';
@@ -20,6 +21,7 @@ import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
+import { BADGES } from './badges';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import {
   DUEL_TARGET_MAX,
@@ -325,6 +327,7 @@ export class Game {
   private readonly boardUI: BoardUI;
   private readonly settingsUI: SettingsUI;
   private readonly achievementsUI: AchievementsUI;
+  private readonly badgesUI: BadgesUI;
   private readonly duelUI: DuelUI;
   private readonly quickUI: QuickMatchUI;
   private readonly quickClient: QuickClient;
@@ -517,6 +520,7 @@ export class Game {
       onLevels: () => this.levelButton(),
       onSettings: () => this.openSettings(),
       onAchievements: () => this.openAchievements(),
+      onBadges: () => this.openBadges(),
       onLevelPick: (level) => this.pickLevel(level),
       onIntroPlay: () => this.startCampaignLevel(this.pendingLevel),
       onIntroBack: () => this.openLevels(),
@@ -578,6 +582,7 @@ export class Game {
       onDataChanged: () => this.refreshAfterDevAction(),
     });
     this.achievementsUI = new AchievementsUI(() => this.closeAchievements());
+    this.badgesUI = new BadgesUI(() => this.closeBadges());
     this.quickUI = new QuickMatchUI({
       onCancel: () => this.quickOnCancel(),
       onBot: () => this.quickStartBotRun(),
@@ -623,6 +628,9 @@ export class Game {
     // One versioned save object (migrates the old individual keys on first load).
     this.applySave(this.save.current, true);
     this.applyCampaignRewards();
+    // Badges: backfill once from what an old save proves, then award what is due now.
+    this.save.syncBadges(this.campaignStore.current, this.todayKey());
+    this.applySave(this.save.current, true, false);
     this.refreshCampaignUI();
 
     this.layout();
@@ -662,6 +670,7 @@ export class Game {
     this.boardUI.destroy();
     this.settingsUI.destroy();
     this.achievementsUI.destroy();
+    this.badgesUI.destroy();
     window.clearTimeout(this.duelLockTimer);
     window.clearTimeout(this.quickResultRetryTimer);
     this.quickPoller.stop();
@@ -780,6 +789,8 @@ export class Game {
       if (this.screen === 'loot') this.lootUI.update(this.lootViewState());
       if (this.screen === 'collection') this.collectionUI.update(this.collectionViewState());
     }
+    this.ui.setBadges(state.badges.length, BADGES.length);
+    if (this.screen === 'badges') this.badgesUI.render(state, this.campaignStore.current);
     // Reaching 500 sparks through a local spark change unlocks Spark Saver. Storage merges and
     // cosmetic-only reward grants skip this, so a mirrored save never credits or toasts twice.
     if (allowShardCheck) this.checkShardSaver();
@@ -903,6 +914,9 @@ export class Game {
     } finally {
       this.suppressShardCheck = false;
     }
+    // Badges follow the reset: cleared, then only what the kept save still proves is restored.
+    this.save.syncBadges(this.campaignStore.current, this.todayKey());
+    this.applySave(this.save.current, false, false);
     // Leaderboard name is always cleared.
     this.setUsername('');
     this.ui.clearGameOver();
@@ -946,6 +960,7 @@ export class Game {
       this.boardUI.setUsername(storedName);
     }
     this.boardSnapshot = null;
+    this.save.syncBadges(this.campaignStore.current, this.todayKey());
     this.applySave(this.save.current, false, false);
     this.refreshCampaignUI();
     if (this.screen === 'levels') this.ui.renderLevels(this.campaignStore.current);
@@ -1832,6 +1847,41 @@ export class Game {
     this.audio.play('click');
   }
 
+  private openBadges(): void {
+    if (this.screen !== 'menu') return;
+    this.audio.play('click');
+    this.save.syncBadges(this.campaignStore.current, this.todayKey());
+    this.applySave(this.save.current, false, false);
+    this.badgesUI.render(this.save.current, this.campaignStore.current);
+    this.screen = 'badges';
+    this.ui.setState('badges');
+  }
+
+  private closeBadges(): void {
+    if (this.screen !== 'badges') return;
+    this.badgesUI.closeDetail();
+    this.screen = 'menu';
+    this.ui.setState('menu');
+    this.audio.play('click');
+  }
+
+  /** Count one finished run and award any badges it unlocked. Badges pay no SPARKS. */
+  private noteRunFinished(): void {
+    this.save.noteRun(this.todayKey());
+    this.refreshBadges();
+  }
+
+  /** Count one finished 1v1 match (also a finished run) and award any badges it unlocked. */
+  private noteMatchFinished(win: boolean): void {
+    this.save.noteMatch(win, this.todayKey());
+    this.refreshBadges();
+  }
+
+  private refreshBadges(): void {
+    this.save.syncBadges(this.campaignStore.current, this.todayKey());
+    this.applySave(this.save.current, false, false);
+  }
+
   private startCampaignLevel(level: number, tutorial = false, quietStart = false): void {
     const def = getLevel(level);
     if (!tutorial) this.closeOnboardingView();
@@ -1934,6 +1984,7 @@ export class Game {
     this.ui.setState('clear');
     this.ui.setBest(this.best);
     this.refreshCampaignUI();
+    this.noteRunFinished();
     this.evaluateClearAchievements(def, outcome);
     this.audio.stopAll();
     this.audio.play(outcome.stars >= 3 ? 'clear3' : 'clear');
@@ -1968,6 +2019,7 @@ export class Game {
     this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards);
     this.ui.setState('fail');
     this.refreshCampaignUI();
+    this.noteRunFinished();
     this.audio.stopAll();
     this.audio.play('fail');
   }
@@ -2027,6 +2079,7 @@ export class Game {
     this.overRankText = '';
     this.ui.setOverRank('');
     this.applySave(this.save.current);
+    this.noteRunFinished();
 
     // Leaderboard: one submit per run, started at death. Without a name the card asks inline.
     const durationMs = Math.max(0, Math.round(this.engine.time * 1000));
@@ -2115,7 +2168,9 @@ export class Game {
     else if (this.screen === 'leaderboard') this.closeBoard();
     else if (this.screen === 'settings') this.closeSettings();
     else if (this.screen === 'achievements') this.closeAchievements();
-    else if (this.screen === 'levels') this.goToMenu();
+    else if (this.screen === 'badges') {
+      if (!this.badgesUI.closeDetail()) this.closeBadges();
+    } else if (this.screen === 'levels') this.goToMenu();
     else if (this.screen === 'intro') this.openLevels();
     else if (this.screen === 'clear' || this.screen === 'fail') this.openLevels();
     else if (this.screen === 'duel-run') this.pauseDuel();
@@ -2791,6 +2846,12 @@ export class Game {
         this.audio.play('click');
       }
     }
+    const duelOutcome = this.duelLastOutcome;
+    if (role !== 'setter' && (duelOutcome === 'win' || duelOutcome === 'loss' || duelOutcome === 'draw')) {
+      this.noteMatchFinished(duelOutcome === 'win');
+    } else {
+      this.noteRunFinished();
+    }
     // 0.4 s input lock on the action bar after a run ends.
     this.duelActionLockUntil = performance.now() + DUEL.inputLockMs;
     this.duelUI.setActionLock(true);
@@ -3078,6 +3139,10 @@ export class Game {
     const nextId = next.match?.matchId ?? null;
     const viewChanged = next.view !== prev.view || force;
     const matchChanged = nextId !== prevId;
+    // A new race clears the result key, so every finished 1v1 match is counted once.
+    if (viewChanged && (next.view === 'ready' || next.view === 'racing' || next.view === 'bot_race')) {
+      this.quickResultSoundKey = '';
+    }
 
     if (next.view === 'searching') {
       if (next.timedOut) this.quickPoller.stop();
@@ -3167,6 +3232,7 @@ export class Game {
           : `bot:${next.bot?.seed ?? 0}:${next.outcome ?? ''}:${next.localScore}:${next.bot?.botFinalScore ?? 0}`;
         if (key !== this.quickResultSoundKey) {
           this.quickResultSoundKey = key;
+          this.noteMatchFinished(next.outcome === 'win');
           if (next.outcome === 'win') this.audio.play('win');
           else if (next.outcome === 'lose') this.audio.play('fail');
           else this.audio.play('click');

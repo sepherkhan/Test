@@ -250,6 +250,13 @@
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.4h14l-1.1 10a1.8 1.8 0 0 1-1.8 1.6H7.9A1.8 1.8 0 0 1 6.1 18.4L5 8.4Z" /><path d="M8.6 8.4V7.2a3.4 3.4 0 0 1 6.8 0v1.2" /></svg>
               <span>SHOP</span>
             </button>
+            <button id="btn-badges" class="btn btn--ghost btn--lg menu-shop menu-shop--wide menu-shop--badges" type="button" aria-label="Badges · 徽章">
+              <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4 14.6 8.7l5.8.8-4.2 4.1 1 5.8L12 16.7 6.8 19.4l1-5.8L3.6 9.5l5.8-.8L12 3.4Z" /></svg>
+              <span class="menu-badges-text">
+                <span class="menu-badges-label">BADGES <span class="menu-badges-zh" lang="zh-CN">徽章</span></span>
+                <b id="menu-badges-count" class="menu-badges-count">0/21</b>
+              </span>
+            </button>
             <button id="btn-board" class="btn btn--ghost btn--lg menu-shop" type="button">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" /></svg>
               <span>LEADERBOARD</span>
@@ -835,6 +842,54 @@
           </div>
           <div class="card__actions ach-actions">
             <button id="btn-achievements-back" class="btn btn--ghost btn--lg" type="button">BACK</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Badges wall -->
+      <section id="screen-badges" class="screen screen--overlay screen--badges" aria-label="Badges · 徽章">
+        <div class="card card--badges">
+          <div class="badges-head">
+            <div class="badges-head__titles">
+              <p class="eyebrow">MILESTONES</p>
+              <h2 class="card__title card__title--cyan badges-title">BADGES</h2>
+              <p class="badges-subtitle" lang="zh-CN">徽章墙</p>
+            </div>
+            <div class="badges-head__right">
+              <div class="badges-count" aria-label="Badges earned · 已获得徽章">
+                <b id="badges-count">0/21</b>
+                <span>EARNED</span>
+                <span lang="zh-CN">已获得</span>
+              </div>
+              <button id="btn-badges-close" class="icon-btn panel-close" type="button" aria-label="Close badges · 关闭徽章墙">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+              </button>
+            </div>
+          </div>
+          <div id="badges-scroll" class="badges-scroll" aria-label="Badge wall · 徽章墙"></div>
+          <div class="card__actions badges-actions">
+            <button id="btn-badges-back" class="btn btn--ghost btn--lg" type="button">BACK · 返回</button>
+          </div>
+        </div>
+        <div id="badge-detail" class="badge-detail" role="dialog" aria-modal="true" aria-labelledby="badge-detail-name" hidden>
+          <div class="badge-detail__card">
+            <button id="btn-badge-detail-close" class="icon-btn badge-detail__close" type="button" aria-label="Close badge details · 关闭徽章详情">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+            <div id="badge-detail-icon" class="badge-detail__icon" aria-hidden="true"></div>
+            <p id="badge-detail-group" class="badge-detail__group"></p>
+            <h3 id="badge-detail-name" class="badge-detail__name"></h3>
+            <p id="badge-detail-name-zh" class="badge-detail__name-zh" lang="zh-CN"></p>
+            <p id="badge-detail-rule" class="badge-detail__rule"></p>
+            <p id="badge-detail-rule-zh" class="badge-detail__rule-zh" lang="zh-CN"></p>
+            <div id="badge-detail-progress" class="badge-detail__progress" hidden>
+              <div class="badge-detail__progress-head">
+                <span id="badge-detail-progress-label"></span>
+                <b id="badge-detail-progress-text"></b>
+              </div>
+              <div class="badge-detail__track" aria-hidden="true"><i id="badge-detail-fill"></i></div>
+            </div>
+            <p id="badge-detail-state" class="badge-detail__state"></p>
           </div>
         </div>
       </section>

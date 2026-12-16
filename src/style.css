@@ -10303,3 +10303,527 @@ svg {
 .board-row__action[hidden] {
   display: none !important;
 }
+
+/* --------------------------------------------------------------------------
+   Badges wall (calm profile wall: no flashing, no keyframes, no transitions)
+   -------------------------------------------------------------------------- */
+
+/* Home entry: sixth bottom menu button. On phones it keeps the existing 3-column,
+   2-row grid, so the menu height does not grow. */
+.menu-bottom .btn.menu-shop--badges {
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 var(--s1);
+}
+
+.menu-bottom .btn.menu-shop--badges svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+  fill: var(--gold);
+  stroke: var(--gold);
+  filter: none;
+}
+
+.menu-badges-text {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+  line-height: 1.1;
+}
+
+.menu-badges-label {
+  font-size: var(--fs-label);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: inherit;
+  white-space: nowrap;
+}
+
+.menu-badges-zh {
+  letter-spacing: 0.02em;
+  color: #cfe0ff;
+}
+
+.menu-badges-count {
+  font-size: var(--fs-label);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--cyan-hi);
+}
+
+@media (min-width: 641px) and (max-width: 759px) {
+  .menu-bottom {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 760px) {
+  .menu-bottom {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+
+  .menu-bottom .btn.menu-shop {
+    gap: 3px;
+    padding: 0 2px;
+    letter-spacing: 0.01em;
+  }
+
+  .menu-bottom .btn.menu-shop svg {
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+  }
+}
+
+.screen--badges {
+  z-index: 39;
+}
+
+.card--badges {
+  width: min(100%, 860px);
+  align-items: stretch;
+  text-align: left;
+  gap: var(--s3);
+  max-height: 100%;
+  overflow: hidden;
+  padding-bottom: var(--s3);
+}
+
+.badges-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s3);
+  flex: 0 0 auto;
+}
+
+.badges-head__titles {
+  min-width: 0;
+}
+
+.badges-head .eyebrow {
+  margin: 0 0 2px;
+}
+
+.badges-title {
+  margin: 0;
+}
+
+.badges-subtitle {
+  margin: 2px 0 0;
+  font-size: var(--fs-meta);
+  line-height: 1.4;
+  font-weight: 700;
+  color: #cfe0ff;
+}
+
+.badges-head__right {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  flex: 0 0 auto;
+}
+
+.badges-count {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: rgba(10, 16, 42, 0.66);
+}
+
+.badges-count b {
+  font-size: var(--fs-num);
+  line-height: var(--lh-tight);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan-hi);
+}
+
+.badges-count span {
+  font-size: var(--fs-label);
+  line-height: var(--lh-label);
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+
+.badges-scroll {
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: 2px 4px 2px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(125, 211, 252, 0.4) transparent;
+}
+
+.badges-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.badges-group__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+}
+
+.badges-group__title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #cfe0ff;
+}
+
+.badges-group__zh {
+  font-size: var(--fs-label);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.badges-group__count {
+  font-size: var(--fs-label);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.badges-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s2);
+  align-items: stretch;
+}
+
+.badge-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px 8px 9px;
+  border-radius: var(--r-md);
+  border: 1px dashed rgba(147, 168, 216, 0.3);
+  background: rgba(8, 13, 34, 0.55);
+  color: #cfe0ff;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.badge-tile:active {
+  opacity: 0.86;
+}
+
+.badge-tile.is-earned {
+  border-style: solid;
+  border-color: rgba(125, 211, 252, 0.46);
+  background: linear-gradient(180deg, rgba(16, 44, 74, 0.7), rgba(8, 16, 40, 0.78));
+}
+
+.badge-tile__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 2px;
+}
+
+.badge-tile__icon svg {
+  width: 38px;
+  height: 38px;
+  display: block;
+}
+
+.badge-tile.is-locked .badge-tile__icon {
+  opacity: 0.78;
+}
+
+.badge-tile__name {
+  font-size: var(--fs-meta);
+  line-height: 1.25;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #f2f7ff;
+  overflow-wrap: anywhere;
+}
+
+.badge-tile.is-locked .badge-tile__name {
+  color: #c6d4f0;
+}
+
+.badge-tile__name-zh {
+  font-size: var(--fs-label);
+  line-height: 1.35;
+  font-weight: 700;
+  color: #b6c6e8;
+}
+
+.badge-tile__rule,
+.badge-tile__rule-zh {
+  font-size: 10px;
+  line-height: 1.4;
+  color: #b6c6e8;
+  overflow-wrap: anywhere;
+}
+
+.badge-tile__rule-zh {
+  color: var(--muted);
+}
+
+.badge-tile.is-earned .badge-tile__rule {
+  color: #d8e8ff;
+}
+
+.badge-tile__bar {
+  display: block;
+  width: 100%;
+  height: 4px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: rgba(125, 211, 252, 0.16);
+  overflow: hidden;
+}
+
+.badge-tile__bar i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--cyan-hi);
+}
+
+.badge-tile__progress {
+  font-size: var(--fs-label);
+  line-height: 1.35;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.badge-tile.is-earned .badge-tile__progress {
+  color: #9befff;
+}
+
+.badges-actions {
+  margin-top: 0;
+  flex: 0 0 auto;
+}
+
+.badges-actions .btn {
+  width: 100%;
+  min-height: 56px !important;
+}
+
+/* Detail popup: static card over a dim backdrop, no motion. */
+.badge-detail {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  background: rgba(1, 2, 10, 0.74);
+}
+
+.badge-detail[hidden] {
+  display: none !important;
+}
+
+.badge-detail__card {
+  position: relative;
+  width: min(100%, 380px);
+  max-height: 100%;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 18px 18px;
+  border-radius: var(--r-md);
+  border: 1px solid rgba(125, 211, 252, 0.34);
+  background: linear-gradient(180deg, rgba(14, 24, 54, 0.98), rgba(6, 10, 28, 0.98));
+  text-align: center;
+}
+
+.badge-detail__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+.badge-detail__icon {
+  display: inline-flex;
+  width: 72px;
+  height: 72px;
+  margin-top: 4px;
+}
+
+.badge-detail__icon svg {
+  width: 72px;
+  height: 72px;
+  display: block;
+}
+
+.badge-detail__group {
+  margin: 4px 0 0;
+  font-size: var(--fs-label);
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--muted);
+}
+
+.badge-detail__name {
+  margin: 0;
+  font-size: var(--fs-num);
+  line-height: 1.2;
+  font-weight: 900;
+  color: #f2f7ff;
+  overflow-wrap: anywhere;
+}
+
+.badge-detail__name-zh {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.4;
+  font-weight: 800;
+  color: #cfe0ff;
+}
+
+.badge-detail__rule,
+.badge-detail__rule-zh {
+  margin: 0;
+  font-size: var(--fs-body);
+  line-height: 1.45;
+  color: #d8e8ff;
+  overflow-wrap: anywhere;
+}
+
+.badge-detail__rule-zh {
+  margin-top: -4px;
+  color: #b6c6e8;
+}
+
+.badge-detail__progress {
+  width: 100%;
+  margin-top: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.badge-detail__progress[hidden] {
+  display: none !important;
+}
+
+.badge-detail__progress-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2);
+  font-size: var(--fs-label);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.badge-detail__progress-head b {
+  font-size: var(--fs-meta);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: #f2f7ff;
+}
+
+.badge-detail__track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(125, 211, 252, 0.16);
+  overflow: hidden;
+}
+
+.badge-detail__track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--cyan-hi);
+}
+
+.badge-detail__state {
+  margin: 6px 0 0;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.badge-detail__state[data-state='earned'] {
+  color: #9befff;
+}
+
+@media (min-width: 640px) {
+  .badges-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .card--badges {
+    padding: 20px 16px 16px;
+  }
+
+  .badges-count {
+    padding: var(--s2) var(--s3);
+  }
+}
+
+@media (max-height: 640px) {
+  .badge-tile__icon,
+  .badge-tile__icon svg {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+/* Reduce Motion: the wall is static; also switch off any inherited transition. */
+#app[data-reduce-motion='true'] .badge-tile,
+#app[data-reduce-motion='true'] .card--badges {
+  transition: none !important;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge-tile,
+  .card--badges {
+    transition: none !important;
+    animation: none !important;
+  }
+}

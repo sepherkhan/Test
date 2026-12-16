@@ -718,7 +718,7 @@ export class SettingsUI {
     this.closeResetConfirm();
     this.status.textContent = full
       ? 'Full reset complete. All progress and cosmetics cleared. Settings kept.'
-      : 'Progress reset. Campaign, name, achievements and level-reward cosmetics cleared; sparks and bought skins kept. Settings kept.';
+      : 'Progress reset. Campaign, name, achievements and badge progress cleared; sparks and bought skins kept. Settings kept.';
   }
 
   /** Accessible focus target when the confirm opens. */
