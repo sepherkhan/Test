@@ -9,6 +9,8 @@ import {
   getBadge,
   sanitizeStats,
   sameBadges,
+  WAVE3_BADGE_IDS,
+  WAVE3_REWARD_TOTAL,
   type BadgeId,
 } from '../src/game/badges';
 import { CampaignStore, type CampaignState } from '../src/game/campaignSave';
@@ -214,7 +216,7 @@ describe('T2 every rule boundary earns once', () => {
 
 // T3
 describe('T3 backfill example', () => {
-  it('pays exactly 7 badges and 210 SPARKS once, then 0 on reload', () => {
+  it('pays exactly 9 badges (7 wave 2 + 2 wave 3) and 270 SPARKS once, then 0 on reload', () => {
     const levels: CampaignState['levels'] = {};
     for (let i = 1; i <= 60; i++) {
       const stars = i <= 36 ? 3 : 2; // 36*3 + 24*2 = 156
@@ -249,10 +251,13 @@ describe('T3 backfill example', () => {
       'ach_stars_90',
       'ach_score_1k',
       'ach_score_5k',
+      // Wave 3 backfill from stored counters only: 156 campaign stars (>=15), 40 owned skins (>=30).
+      'ach_star15',
+      'ach_skins30',
     ]);
-    expect(res.sparks).toBe(210);
-    expect(save.current.sparks).toBe(710);
-    expect(save.current.badges).toHaveLength(8);
+    expect(res.sparks).toBe(270);
+    expect(save.current.sparks).toBe(770);
+    expect(save.current.badges).toHaveLength(10);
     for (const id of res.newly) expect(save.current.badgePaid[id]).toBe(true);
     // Non-provable wave-2 badges stay locked and at 0.
     for (const id of ['ach_daily_1', 'ach_streak_30', 'ach_clean_10', 'ach_revive_10', 'ach_quick_10', 'ach_inf_300', 'ach_ticket_5']) {
@@ -269,14 +274,14 @@ describe('T3 backfill example', () => {
     });
 
     expect(save.syncBadges(campaign.current, TODAY, NOW + 1)).toEqual({ newly: [], changed: false });
-    expect(save.current.sparks).toBe(710);
+    expect(save.current.sparks).toBe(770);
 
     // Reload: no second payout.
     const reloaded = new SaveStore();
     const reloadedCampaign = new CampaignStore();
-    expect(reloaded.current.sparks).toBe(710);
+    expect(reloaded.current.sparks).toBe(770);
     expect(reloaded.syncBadges(reloadedCampaign.current, TODAY, NOW + 2)).toEqual({ newly: [], changed: false });
-    expect(reloaded.current.sparks).toBe(710);
+    expect(reloaded.current.sparks).toBe(770);
   });
 });
 
@@ -316,11 +321,14 @@ describe('T4 old save stats and idempotent migration', () => {
     expect(save.current.badgeMigration).toBe(0);
     expect(save.current.badgeAchBackfill).toBe(0);
 
-    // Backfill never pays the seeded streak: only provable data, never daily/streak.
+    // Wave-2 backfill never pays the seeded streak (ach_streak_30 stays locked). Wave 3
+    // reads the stored streakBest counter (30) itself and pays ach_streak7 + ach_streak28 once.
     const res = save.syncBadges(null, TODAY, NOW);
-    expect(res.sparks ?? 0).toBe(0);
-    expect(save.current.sparks).toBe(88);
+    expect(res.newly).toEqual(['ach_streak7', 'ach_streak28']);
+    expect(res.sparks).toBe(120);
+    expect(save.current.sparks).toBe(208);
     expect(save.current.badges.map((b) => b.id)).not.toContain('ach_streak_30');
+    expect(save.current.badgeWave3Backfill).toBe(1);
 
     // Migration is idempotent across sanitize, storage and reload.
     const again = sanitizeSave(save.current);
@@ -332,7 +340,7 @@ describe('T4 old save stats and idempotent migration', () => {
     expect(reloaded.current.stats).toEqual(save.current.stats);
     expect(reloaded.syncBadges(null, TODAY, NOW + 1)).toEqual({ newly: [], changed: false });
     expect(window.localStorage.getItem(STORAGE_KEYS.save)).toBe(raw);
-    expect(reloaded.current.sparks).toBe(88);
+    expect(reloaded.current.sparks).toBe(208);
     expect(sanitizeStats(undefined, 30).streakBest).toBe(30);
   });
 
@@ -627,14 +635,18 @@ describe('T9 one save per event with SPARKS delta equal to event badges', () => 
 
 // T10
 describe('T10 catalogue totals and EN/ZH parity', () => {
-  it('has 23 unique ach_ ids, 1030 total SPARKS and full EN/ZH strings for all 44 badges', () => {
-    const wave2 = BADGES.filter((b) => b.id.startsWith('ach_'));
+  it('has 23 wave-2 ids (1030 SPARKS), 21 wave-3 ids (1115 SPARKS), 2145 total and full EN/ZH strings for all 65 badges', () => {
+    const wave2 = BADGES.filter((b) => b.id.startsWith('ach_') && !WAVE3_BADGE_IDS.includes(b.id));
+    const wave3 = BADGES.filter((b) => WAVE3_BADGE_IDS.includes(b.id));
     expect(wave2).toHaveLength(23);
-    expect(new Set(wave2.map((b) => b.id)).size).toBe(23);
+    expect(wave3).toHaveLength(21);
+    expect(new Set(BADGES.map((b) => b.id)).size).toBe(65);
     expect(wave2.reduce((sum, b) => sum + (b.reward ?? 0), 0)).toBe(1030);
-    expect(BADGE_REWARD_TOTAL).toBe(1030);
-    expect(BADGES).toHaveLength(44);
-    for (const def of wave2) {
+    expect(wave3.reduce((sum, b) => sum + (b.reward ?? 0), 0)).toBe(1115);
+    expect(WAVE3_REWARD_TOTAL).toBe(1115);
+    expect(BADGE_REWARD_TOTAL).toBe(2145);
+    expect(BADGES).toHaveLength(65);
+    for (const def of [...wave2, ...wave3]) {
       for (const suffix of ['name', 'rule']) {
         const key = `badge.${def.id}.${suffix}`;
         const en = t(key);
@@ -660,6 +672,8 @@ describe('T11-T12 merge, sameSave and reset guard integrity', () => {
     expect(sameSave(a, { ...a, badgePaid: { ach_col_25: true } })).toBe(false);
     expect(sameSave(a, { ...a, stats: { ...a.stats, bestScore: 1 } })).toBe(false);
     expect(sameSave(a, { ...a, stats: { ...a.stats, ticketRuns: 1 } })).toBe(false);
+    expect(sameSave(a, { ...a, stats: { ...a.stats, hazardsDodged: 1 } })).toBe(false);
+    expect(sameSave(a, { ...a, badgeWave3Backfill: 0 })).toBe(false);
     expect(sameBadges(a.badges, b.badges)).toBe(true);
   });
 

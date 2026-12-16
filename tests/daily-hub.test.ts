@@ -249,9 +249,10 @@ describe('Daily SPARKS streak', () => {
       expect(out.ok).toBe(true);
       paid.push(out.sparks);
       balance += out.sparks;
-      // Different-day claims: day 1 earns ach_daily_1 (20), day 7 earns ach_daily_7 (30).
+      // Different-day claims: day 1 earns ach_daily_1 (20), day 7 earns ach_daily_7 (30)
+      // and wave-3 ach_streak7 (40, stored streak counter reaches 7).
       if (i === 0) balance += 20;
-      if (i === 6) balance += 30;
+      if (i === 6) balance += 30 + 40;
       expect(store.current.sparks).toBe(balance);
       expect(out.streak).toBe(Math.min(i + 1, 7));
       const after = dailyHubView(store.current.dailyHub, day);
@@ -260,8 +261,8 @@ describe('Daily SPARKS streak', () => {
       expect(after.sparks.amount).toBe(out.sparks);
     }
     expect(paid).toEqual([10, 20, 30, 40, 50, 60, 80, 80, 80]);
-    // Streak schedule plus ach_daily_1 (20) and ach_daily_7 (30) badge SPARKS.
-    expect(balance).toBe(500);
+    // Streak schedule plus ach_daily_1 (20), ach_daily_7 (30) and wave-3 ach_streak7 (40) badge SPARKS.
+    expect(balance).toBe(540);
     expect(store.current.dailyHub.streak).toBe(7);
     expect(store.current.dailyHub.lastStreakDate).toBe(days[days.length - 1]);
   });
@@ -474,9 +475,10 @@ describe('daily challenge and quests', () => {
     expect(store.dailyClaim('quest_bonus', D, 1, 1401)).toMatchObject({ ok: false, reason: 'already' });
     expect(dailyHubView(store.current.dailyHub, D).bonus).toEqual({ unlocked: true, claimed: true });
 
-    // 20 + 35 + 55 + 150 plus the duplicate-free free box (0 SPARKS unless duplicate).
+    // 20 + 35 + 55 + 150 plus the duplicate-free free box (0 SPARKS unless duplicate),
+    // plus First Daily (20) and wave-3 Full Day (30: all 3 quests claimed on one day).
     const refund = fb.freeBox?.duplicate ? fb.sparks : 0;
-    expect(store.current.sparks).toBe(20 + 35 + 55 + 150 + refund + 20); // plus First Daily badge
+    expect(store.current.sparks).toBe(20 + 35 + 55 + 150 + refund + 20 + 30);
 
     // Every claim has a clear id, its UTC+8 date key and a timestamp.
     const ids = store.current.dailyHub.claims.map((c) => c.id);
@@ -529,8 +531,9 @@ describe('daily challenge and quests', () => {
     expect(freeBox.ok).toBe(true);
     expect(freeBox.freeBox?.duplicate).toBe(true);
     expect(freeBox.sparks).toBeGreaterThan(0);
-    // Daily claim pays First Daily (+20) and the all-skins collection badges (+250) in one event.
-    expect(store.current.sparks).toBe(freeBox.sparks + 20 + 250);
+    // Daily claim pays First Daily (+20), the all-skins wave-2 collection badges (+250)
+    // and the wave-3 skin badges (+40 +60; no wave-3 badge for 100 skins because wave-2 owns that rule).
+    expect(store.current.sparks).toBe(freeBox.sparks + 20 + 250 + 40 + 60);
     expect(store.current.stats.sparksEarned).toBe(before);
   });
 });

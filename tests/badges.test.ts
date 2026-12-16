@@ -78,6 +78,7 @@ function writeOldSave(overrides: Record<string, unknown>): void {
   delete old.stats;
   delete old.badgeMigration;
   delete old.badgeAchBackfill;
+  delete old.badgeWave3Backfill;
   window.localStorage.setItem(STORAGE_KEYS.save, JSON.stringify({ ...old, ...overrides }));
 }
 
@@ -86,14 +87,14 @@ beforeEach(() => {
 });
 
 describe('badge catalogue', () => {
-  it('has 44 unique badges in nine groups; wave 2 appends 23 badges in fixed order', () => {
-    expect(BADGES).toHaveLength(44);
+  it('has 65 unique badges in nine groups; wave 2 appends 23 badges and wave 3 appends 21 in fixed order', () => {
+    expect(BADGES).toHaveLength(65);
     expect(BADGE_GROUPS.map((g) => g.id)).toEqual([
       'progress', 'collection', 'play', 'online',
       'crates', 'campaign', 'daily', 'score', 'fun',
     ]);
-    expect(new Set(BADGE_IDS).size).toBe(44);
-    const wave2 = BADGES.slice(21);
+    expect(new Set(BADGE_IDS).size).toBe(65);
+    const wave2 = BADGES.slice(21, 44);
     expect(wave2).toHaveLength(23);
     expect(wave2.map((b) => b.id)).toEqual([
       'ach_col_25', 'ach_col_50', 'ach_col_75', 'ach_col_100', 'ach_col_120',
@@ -103,9 +104,22 @@ describe('badge catalogue', () => {
       'ach_clean_10', 'ach_revive_10', 'ach_quick_10', 'ach_inf_300', 'ach_ticket_5',
     ]);
     expect(new Set(wave2.map((b) => b.id)).size).toBe(23);
+    const wave3 = BADGES.slice(44);
+    expect(wave3).toHaveLength(21);
+    expect(wave3.map((b) => b.id)).toEqual([
+      'ach_glow800', 'ach_run3min', 'ach_star15', 'ach_combo50', 'ach_revive1', 'ach_crate5',
+      'ach_questall', 'ach_streak7', 'ach_duel5', 'ach_lvl65', 'ach_skins30', 'ach_season5',
+      'ach_week100', 'ach_lvl70', 'ach_skins60', 'ach_glow10000', 'ach_streak28', 'ach_run10min',
+      'ach_star210', 'ach_lvl100', 'ach_allquest30',
+    ]);
+    expect(new Set(wave3.map((b) => b.id)).size).toBe(21);
+    // Wave-3 spec item 18 ach_skins100 is dropped: wave-2 ach_col_100 has the same rule.
+    expect(BADGES.some((b) => (b.id as string) === 'ach_skins100')).toBe(false);
+    expect(getBadge('ach_col_100')?.reward).toBe(60);
     for (const def of BADGES.slice(0, 21)) expect(def.reward ?? 0).toBe(0);
     expect(wave2.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(1030);
-    expect(BADGE_REWARD_TOTAL).toBe(1030);
+    expect(wave3.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(1115);
+    expect(BADGE_REWARD_TOTAL).toBe(2145);
     for (const group of BADGE_GROUPS) {
       expect(BADGES.filter((b) => b.group === group.id).length).toBeGreaterThan(0);
       expect(group.label.length).toBeGreaterThan(0);
@@ -131,6 +145,24 @@ describe('badge catalogue', () => {
       // rule max 40 EN chars / 16 ZH chars.
       expect(def.name.replace(/\s/g, '').length).toBeLessThanOrEqual(12);
       expect(def.nameZh.length).toBeLessThanOrEqual(8);
+      expect(def.rule.length).toBeLessThanOrEqual(40);
+      expect(def.ruleZh.length).toBeLessThanOrEqual(16);
+      expect(def.name).toBe(t(`badge.${def.id}.name`));
+      expect(def.rule).toBe(t(`badge.${def.id}.rule`));
+      expect(def.nameZh).toBe(t(`badge.${def.id}.name`, 'zh'));
+      expect(def.ruleZh).toBe(t(`badge.${def.id}.rule`, 'zh'));
+      expect(def.name).not.toContain('badge.');
+      expect(def.rule).not.toContain('badge.');
+    }
+    for (const def of wave3) {
+      const group = BADGE_GROUPS.find((g) => g.id === def.group)!;
+      expect(def.colors[0]).toBe(group.color);
+      expect(isBadgeId(def.id)).toBe(true);
+      expect(getBadge(def.id)).toBe(def);
+      expect(def.reward).toBeGreaterThan(0);
+      // Wave-3 spec limits: name EN <= 16 chars, ZH <= 6 chars; rule <= 40 EN / 16 ZH chars.
+      expect(def.name.length).toBeLessThanOrEqual(16);
+      expect(def.nameZh.length).toBeLessThanOrEqual(6);
       expect(def.rule.length).toBeLessThanOrEqual(40);
       expect(def.ruleZh.length).toBeLessThanOrEqual(16);
       expect(def.name).toBe(t(`badge.${def.id}.name`));

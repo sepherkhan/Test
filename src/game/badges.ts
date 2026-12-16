@@ -16,6 +16,7 @@
 import { getLevel, LEVELS_TABLE, MAX_LEVEL } from './levels';
 import { CRATE_LOOT_CATALOGUES, STARTER_SKIN_ID } from './skins';
 import { summarizeCampaign, type CampaignState } from './campaignSave';
+import { DAILY_HUB_QUEST_IDS } from './daily';
 import type { SaveState } from './save';
 import { t } from './strings';
 
@@ -76,7 +77,28 @@ export type BadgeId =
   | 'ach_revive_10'
   | 'ach_quick_10'
   | 'ach_inf_300'
-  | 'ach_ticket_5';
+  | 'ach_ticket_5'
+  | 'ach_glow800'
+  | 'ach_run3min'
+  | 'ach_star15'
+  | 'ach_combo50'
+  | 'ach_revive1'
+  | 'ach_crate5'
+  | 'ach_questall'
+  | 'ach_streak7'
+  | 'ach_duel5'
+  | 'ach_lvl65'
+  | 'ach_skins30'
+  | 'ach_season5'
+  | 'ach_week100'
+  | 'ach_lvl70'
+  | 'ach_skins60'
+  | 'ach_glow10000'
+  | 'ach_streak28'
+  | 'ach_run10min'
+  | 'ach_star210'
+  | 'ach_lvl100'
+  | 'ach_allquest30';
 
 export type BadgeShape =
   | 'flag'
@@ -113,6 +135,8 @@ export interface BadgeDef {
   colors: readonly [string, string];
   /** SPARKS paid once when this badge is earned. Old wave-1 badges pay 0. */
   reward?: number;
+  /** Wave-3 max-value counter: the progress line reads "Best {n}". */
+  progressBest?: boolean;
 }
 
 export const BADGE_GROUPS: readonly BadgeGroup[] = [
@@ -139,6 +163,21 @@ function achBadge(id: BadgeId, group: BadgeGroupId, shape: BadgeShape, color: st
     colors: [color, bg],
     reward,
   };
+}
+
+/** Wave-3 badge: same paid fields as wave 2, plus the optional "Best {n}" progress style. */
+function wave3Badge(
+  id: BadgeId,
+  group: BadgeGroupId,
+  shape: BadgeShape,
+  color: string,
+  bg: string,
+  reward: number,
+  progressBest = false,
+): BadgeDef {
+  const def = achBadge(id, group, shape, color, bg, reward);
+  if (progressBest) def.progressBest = true;
+  return def;
 }
 
 export const BADGES: readonly BadgeDef[] = [
@@ -392,10 +431,66 @@ export const BADGES: readonly BadgeDef[] = [
   achBadge('ach_quick_10', 'fun', 'duel', '#8A5CFF', '#1e1147', 40),
   achBadge('ach_inf_300', 'fun', 'bolt', '#8A5CFF', '#1e1147', 40),
   achBadge('ach_ticket_5', 'fun', 'gem', '#8A5CFF', '#1e1147', 30),
+
+  // Wave 3 (21 shipped badges, 1,115 SPARKS), mixed into the thematic groups above.
+  // Spec item 18 ach_skins100 (Hundred Skins, own 100 skins) is dropped: live wave-2
+  // ach_col_100 has the same rule (own 100 skins), so one action must not pay twice.
+  wave3Badge('ach_glow800', 'score', 'sparkle', '#FF3EA5', '#3c0721', 20),
+  wave3Badge('ach_run3min', 'score', 'star', '#FF3EA5', '#3c0721', 20, true),
+  wave3Badge('ach_star15', 'campaign', 'star', '#35F2FF', '#063a42', 20, true),
+  wave3Badge('ach_combo50', 'score', 'bolt', '#FF3EA5', '#3c0721', 20, true),
+  wave3Badge('ach_revive1', 'fun', 'flame', '#8A5CFF', '#1e1147', 15),
+  wave3Badge('ach_crate5', 'crates', 'box', '#FFD36B', '#3a2606', 20),
+  wave3Badge('ach_questall', 'daily', 'flag', '#38E07B', '#06381d', 30),
+  wave3Badge('ach_streak7', 'daily', 'flame', '#38E07B', '#06381d', 40, true),
+  wave3Badge('ach_duel5', 'fun', 'duel', '#8A5CFF', '#1e1147', 30),
+  wave3Badge('ach_lvl65', 'campaign', 'step', '#35F2FF', '#063a42', 40, true),
+  wave3Badge('ach_skins30', 'crates', 'orb', '#FFD36B', '#3a2606', 40, true),
+  wave3Badge('ach_season5', 'daily', 'sparkle', '#38E07B', '#06381d', 50, true),
+  wave3Badge('ach_week100', 'fun', 'trophy', '#8A5CFF', '#1e1147', 50, true),
+  wave3Badge('ach_lvl70', 'campaign', 'crown', '#35F2FF', '#063a42', 60, true),
+  wave3Badge('ach_skins60', 'crates', 'gem', '#FFD36B', '#3a2606', 60, true),
+  wave3Badge('ach_glow10000', 'score', 'sparkle', '#FF3EA5', '#3c0721', 80),
+  wave3Badge('ach_streak28', 'daily', 'flame', '#38E07B', '#06381d', 80, true),
+  wave3Badge('ach_run10min', 'score', 'trophy', '#FF3EA5', '#3c0721', 100, true),
+  wave3Badge('ach_star210', 'campaign', 'sparkle', '#35F2FF', '#063a42', 120, true),
+  wave3Badge('ach_lvl100', 'campaign', 'trophy', '#35F2FF', '#063a42', 120, true),
+  wave3Badge('ach_allquest30', 'daily', 'star', '#38E07B', '#06381d', 100),
 ];
 
-/** Total SPARKS paid by all wave-2 badges (1,030). */
+/** Wave-3 badge ids in fixed catalogue order (spec ach_skins100 dropped as a wave-2 duplicate). */
+export const WAVE3_BADGE_IDS: readonly BadgeId[] = [
+  'ach_glow800',
+  'ach_run3min',
+  'ach_star15',
+  'ach_combo50',
+  'ach_revive1',
+  'ach_crate5',
+  'ach_questall',
+  'ach_streak7',
+  'ach_duel5',
+  'ach_lvl65',
+  'ach_skins30',
+  'ach_season5',
+  'ach_week100',
+  'ach_lvl70',
+  'ach_skins60',
+  'ach_glow10000',
+  'ach_streak28',
+  'ach_run10min',
+  'ach_star210',
+  'ach_lvl100',
+  'ach_allquest30',
+];
+
+/** Total SPARKS paid by all rewarding badges (wave 2: 1,030 + wave 3: 1,115). */
 export const BADGE_REWARD_TOTAL = BADGES.reduce((sum, badge) => sum + (badge.reward ?? 0), 0);
+
+/** Total SPARKS paid by the shipped wave-3 badges (1,115; 1,195 minus the dropped 80 SPARKS duplicate). */
+export const WAVE3_REWARD_TOTAL = BADGES.filter((badge) => WAVE3_BADGE_IDS.includes(badge.id)).reduce(
+  (sum, badge) => sum + (badge.reward ?? 0),
+  0,
+);
 
 export const BADGE_IDS: readonly BadgeId[] = BADGES.map((badge) => badge.id);
 
@@ -451,6 +546,22 @@ export interface SaveStats {
   infiniteBestTime: number;
   /** Run-ticket runs that reached the result screen. */
   ticketRuns: number;
+  /** Wave 3: lifetime hazards dodged while running (never in pause, menus or duels). */
+  hazardsDodged: number;
+  /** Wave 3: best combo reached in one run. */
+  bestCombo: number;
+  /** Wave 3: paid crates opened (1x adds 1, 10x adds 10; no free box). */
+  cratesOpened: number;
+  /** Wave 3: duels that ended normally with both players (no disconnects). */
+  duelsFinished: number;
+  /** Wave 3: best season points in any season (tier 5 = 300 points). */
+  seasonBestPoints: number;
+  /** Wave 3: best (lowest) weekly board rank from a real server result; 0 = none. */
+  weeklyBestRank: number;
+  /** Wave 3: highest campaign level cleared with a verified run ticket. */
+  ticketBestLevel: number;
+  /** Wave 3: best Infinite run time at run end in a verified run-ticket run. */
+  ticketInfiniteBestTime: number;
 }
 
 export function emptyStats(): SaveStats {
@@ -471,6 +582,14 @@ export function emptyStats(): SaveStats {
     quickWins: 0,
     infiniteBestTime: 0,
     ticketRuns: 0,
+    hazardsDodged: 0,
+    bestCombo: 0,
+    cratesOpened: 0,
+    duelsFinished: 0,
+    seasonBestPoints: 0,
+    weeklyBestRank: 0,
+    ticketBestLevel: 0,
+    ticketInfiniteBestTime: 0,
   };
 }
 
@@ -585,6 +704,14 @@ export function sanitizeStats(raw: unknown, dailyStreak = 0): SaveStats {
     quickWins: Math.max(wins, toCount(r.quickWins)),
     infiniteBestTime: toCount(r.infiniteBestTime),
     ticketRuns: toCount(r.ticketRuns),
+    hazardsDodged: toCount(r.hazardsDodged),
+    bestCombo: toCount(r.bestCombo),
+    cratesOpened: toCount(r.cratesOpened),
+    duelsFinished: toCount(r.duelsFinished),
+    seasonBestPoints: toCount(r.seasonBestPoints),
+    weeklyBestRank: toCount(r.weeklyBestRank),
+    ticketBestLevel: toCount(r.ticketBestLevel),
+    ticketInfiniteBestTime: toCount(r.ticketInfiniteBestTime),
   };
 }
 
@@ -620,7 +747,21 @@ export function mergeStats(a: SaveStats, b: SaveStats): SaveStats {
     quickWins: Math.min(matches, Math.max(a.quickWins, b.quickWins, a.wins, b.wins)),
     infiniteBestTime: Math.max(a.infiniteBestTime, b.infiniteBestTime),
     ticketRuns: Math.max(a.ticketRuns, b.ticketRuns),
+    hazardsDodged: Math.max(a.hazardsDodged, b.hazardsDodged),
+    bestCombo: Math.max(a.bestCombo, b.bestCombo),
+    cratesOpened: Math.max(a.cratesOpened, b.cratesOpened),
+    duelsFinished: Math.max(a.duelsFinished, b.duelsFinished),
+    seasonBestPoints: Math.max(a.seasonBestPoints, b.seasonBestPoints),
+    weeklyBestRank: bestWeeklyRank(a.weeklyBestRank, b.weeklyBestRank),
+    ticketBestLevel: Math.max(a.ticketBestLevel, b.ticketBestLevel),
+    ticketInfiniteBestTime: Math.max(a.ticketInfiniteBestTime, b.ticketInfiniteBestTime),
   };
+}
+
+/** Lower is better for a board rank; 0 means no rank yet. */
+function bestWeeklyRank(a: number, b: number): number {
+  if (a > 0 && b > 0) return Math.min(a, b);
+  return a > 0 ? a : b;
 }
 
 export function sameBadges(a: readonly BadgeRecord[], b: readonly BadgeRecord[]): boolean {
@@ -648,7 +789,15 @@ export function sameStats(a: SaveStats, b: SaveStats): boolean {
     a.revivesUsed === b.revivesUsed &&
     a.quickWins === b.quickWins &&
     a.infiniteBestTime === b.infiniteBestTime &&
-    a.ticketRuns === b.ticketRuns
+    a.ticketRuns === b.ticketRuns &&
+    a.hazardsDodged === b.hazardsDodged &&
+    a.bestCombo === b.bestCombo &&
+    a.cratesOpened === b.cratesOpened &&
+    a.duelsFinished === b.duelsFinished &&
+    a.seasonBestPoints === b.seasonBestPoints &&
+    a.weeklyBestRank === b.weeklyBestRank &&
+    a.ticketBestLevel === b.ticketBestLevel &&
+    a.ticketInfiniteBestTime === b.ticketInfiniteBestTime
   );
 }
 
@@ -659,6 +808,8 @@ export function sameStats(a: SaveStats, b: SaveStats): boolean {
 export interface BadgeProgress {
   value: number;
   target: number;
+  /** Short progress line for wave-3 counters ("Best {n}" / "{n}"). */
+  label?: string;
 }
 
 /** Levels whose gauntlet names a boss (currently L40, L50 and L60). Read from the level table. */
@@ -703,6 +854,53 @@ function secretInfo(owned: ReadonlySet<string>): { total: number; owned: number 
 
 function levelCleared(campaign: CampaignState | null, level: number): boolean {
   return campaign?.levels[String(level)]?.cleared === true;
+}
+
+/** Unique days where all 3 daily quests were claimed (stored Daily Hub claims only). */
+export function allQuestDays(save: Pick<SaveState, 'dailyHub'>): number {
+  const claims = save.dailyHub?.claims;
+  if (!Array.isArray(claims) || claims.length === 0) return 0;
+  const quests = new Set<string>(DAILY_HUB_QUEST_IDS);
+  const byDate = new Map<string, Set<string>>();
+  for (const claim of claims) {
+    if (!quests.has(claim.id)) continue;
+    let set = byDate.get(claim.date);
+    if (!set) {
+      set = new Set<string>();
+      byDate.set(claim.date, set);
+    }
+    set.add(claim.id);
+  }
+  let days = 0;
+  for (const set of byDate.values()) if (set.size === quests.size) days++;
+  return days;
+}
+
+/**
+ * Wave-3 campaign stars: sum of best stars per cleared/stars level, 3 per level,
+ * capped at 210 (70 levels x 3). Reads any valid level key 1..100 so the
+ * 70-level table and a test campaign both count; never exceeds 210.
+ */
+export function wave3CampaignStars(campaign: CampaignState | null): number {
+  if (!campaign || !campaign.levels) return 0;
+  let stars = 0;
+  for (const [key, prog] of Object.entries(campaign.levels)) {
+    const level = Number(key);
+    if (!Number.isInteger(level) || level < 1 || level > 100) continue;
+    const s = Number(prog?.stars ?? 0);
+    if (!Number.isFinite(s) || s <= 0) continue;
+    stars += Math.min(3, Math.floor(s));
+  }
+  return Math.min(210, stars);
+}
+
+/** Short wave-3 progress line: "Best {n}" for max counters, "{n}" for counts. */
+function w3Progress(id: BadgeId, value: number, target: number, unit = ''): BadgeProgress {
+  const v = Math.max(0, Math.min(target, Math.floor(value)));
+  const def = BADGE_INDEX.get(id);
+  const text = `${v} / ${target}${unit}`;
+  const template = def?.progressBest ? t('ach.prog.best') : t('ach.prog');
+  return { value: v, target, label: template.replace('{n}', text) };
 }
 
 /**
@@ -762,6 +960,53 @@ export function badgeProgress(id: BadgeId, save: SaveState, campaign: CampaignSt
       return { value: Math.min(stats.infiniteBestTime, 300), target: 300 };
     case 'ach_ticket_5':
       return { value: Math.min(stats.ticketRuns, 5), target: 5 };
+    case 'ach_glow800':
+      return w3Progress('ach_glow800', stats.hazardsDodged, 800);
+    case 'ach_glow10000':
+      return w3Progress('ach_glow10000', stats.hazardsDodged, 10000);
+    case 'ach_run3min':
+      return w3Progress('ach_run3min', stats.infiniteBestTime, 180, ' s');
+    case 'ach_run10min':
+      return w3Progress('ach_run10min', stats.ticketInfiniteBestTime, 600, ' s');
+    case 'ach_star15':
+      return w3Progress('ach_star15', wave3CampaignStars(campaign), 15);
+    case 'ach_star210':
+      return w3Progress('ach_star210', wave3CampaignStars(campaign), 210);
+    case 'ach_combo50':
+      return w3Progress('ach_combo50', stats.bestCombo, 50);
+    case 'ach_revive1':
+      return w3Progress('ach_revive1', stats.revivesUsed, 1);
+    case 'ach_crate5':
+      return w3Progress('ach_crate5', stats.cratesOpened, 5);
+    case 'ach_questall':
+      return w3Progress('ach_questall', allQuestDays(save), 1);
+    case 'ach_allquest30':
+      return w3Progress('ach_allquest30', allQuestDays(save), 30, ' days');
+    case 'ach_streak7':
+      return w3Progress('ach_streak7', stats.streakBest, 7, ' days');
+    case 'ach_streak28':
+      return w3Progress('ach_streak28', stats.streakBest, 28, ' days');
+    case 'ach_duel5':
+      return w3Progress('ach_duel5', stats.duelsFinished, 5);
+    case 'ach_lvl65':
+      return w3Progress('ach_lvl65', stats.ticketBestLevel, 65);
+    case 'ach_lvl70':
+      return w3Progress('ach_lvl70', stats.ticketBestLevel, 70);
+    case 'ach_lvl100':
+      return w3Progress('ach_lvl100', stats.ticketBestLevel, 100);
+    case 'ach_skins30':
+      return w3Progress('ach_skins30', owned.size, 30);
+    case 'ach_skins60':
+      return w3Progress('ach_skins60', owned.size, 60);
+    case 'ach_season5':
+      return w3Progress('ach_season5', stats.seasonBestPoints, 300);
+    case 'ach_week100': {
+      const rank = stats.weeklyBestRank;
+      const value = rank >= 1 ? Math.max(0, Math.min(100, 101 - rank)) : 0;
+      const template = rank >= 1 ? t('ach.prog.best') : t('ach.prog');
+      const text = rank >= 1 ? `#${rank}` : '0 / 100';
+      return { value, target: 100, label: template.replace('{n}', text) };
+    }
     case 'boss_clears': {
       const bosses = bossLevelIds();
       return { value: bosses.filter((level) => levelCleared(campaign, level)).length, target: Math.max(1, bosses.length) };
@@ -860,6 +1105,48 @@ export function badgeRuleMet(id: BadgeId, save: SaveState, campaign: CampaignSta
       return save.stats.infiniteBestTime >= 300;
     case 'ach_ticket_5':
       return save.stats.ticketRuns >= 5;
+    case 'ach_glow800':
+      return save.stats.hazardsDodged >= 800;
+    case 'ach_glow10000':
+      return save.stats.hazardsDodged >= 10000;
+    case 'ach_run3min':
+      return save.stats.infiniteBestTime >= 180;
+    case 'ach_run10min':
+      return save.stats.ticketInfiniteBestTime >= 600;
+    case 'ach_star15':
+      return wave3CampaignStars(campaign) >= 15;
+    case 'ach_star210':
+      return wave3CampaignStars(campaign) >= 210;
+    case 'ach_combo50':
+      return save.stats.bestCombo >= 50;
+    case 'ach_revive1':
+      return save.stats.revivesUsed >= 1;
+    case 'ach_crate5':
+      return save.stats.cratesOpened >= 5;
+    case 'ach_questall':
+      return allQuestDays(save) >= 1;
+    case 'ach_allquest30':
+      return allQuestDays(save) >= 30;
+    case 'ach_streak7':
+      return save.stats.streakBest >= 7;
+    case 'ach_streak28':
+      return save.stats.streakBest >= 28;
+    case 'ach_duel5':
+      return save.stats.duelsFinished >= 5;
+    case 'ach_lvl65':
+      return save.stats.ticketBestLevel >= 65;
+    case 'ach_lvl70':
+      return save.stats.ticketBestLevel >= 70;
+    case 'ach_lvl100':
+      return save.stats.ticketBestLevel >= 100;
+    case 'ach_skins30':
+      return owned.size >= 30;
+    case 'ach_skins60':
+      return owned.size >= 60;
+    case 'ach_season5':
+      return save.stats.seasonBestPoints >= 300;
+    case 'ach_week100':
+      return save.stats.weeklyBestRank >= 1 && save.stats.weeklyBestRank <= 100;
     case 'first_run':
       return save.stats.runs >= 1;
     case 'level_10':

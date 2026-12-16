@@ -178,7 +178,8 @@ test('openCrateBox(10) is one atomic read-merge-write for the selected crate and
     assert.equal(result.spent, 500);
     assert.equal(result.results.length, 10);
     assert.equal(saveWrites, 1, '10x open must persist exactly once');
-    assert.equal(result.balanceAfter, 1000 - 500 + result.refund);
+    // 10 paid opens also unlock wave-3 Five Boxes (+20 SPARKS) on the same save.
+    assert.equal(result.balanceAfter, 1000 - 500 + result.refund + 20);
     assert.equal(store.current.sparks, result.balanceAfter);
     const stored = JSON.parse(storage.getItem('neonDodge.save'));
     assert.equal(stored.sparks, result.balanceAfter);

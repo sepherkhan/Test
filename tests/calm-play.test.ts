@@ -69,6 +69,18 @@ const OLD_SAVE = {
   updatedAt: 1765800000000,
 };
 
+const EXPECTED_STATS = {
+  ...OLD_SAVE.stats,
+  hazardsDodged: 0,
+  bestCombo: 0,
+  cratesOpened: 0,
+  duelsFinished: 0,
+  seasonBestPoints: 0,
+  weeklyBestRank: 0,
+  ticketBestLevel: 0,
+  ticketInfiniteBestTime: 0,
+};
+
 function seedSave(overrides: Record<string, unknown> = {}) {
   const save = { ...OLD_SAVE, ...overrides };
   window.localStorage.setItem('neonDodge.save', JSON.stringify(save));
@@ -90,7 +102,7 @@ describe('calm play: save defaults, migration and repeat load', () => {
     expect(s.mute).toBe(false);
     expect(s.bestSteady).toBe(0);
     expect(s.sparks).toBe(345);
-    expect(s.stats).toEqual(OLD_SAVE.stats);
+    expect(s.stats).toEqual(EXPECTED_STATS);
     const stored1 = window.localStorage.getItem('neonDodge.save');
 
     const second = new SaveStore();
@@ -101,7 +113,7 @@ describe('calm play: save defaults, migration and repeat load', () => {
     expect(second.current.mute).toBe(false);
     expect(window.localStorage.getItem('neonDodge.save')).toBe(stored1);
     expect(second.current.sparks).toBe(345);
-    expect(second.current.stats).toEqual(OLD_SAVE.stats);
+    expect(second.current.stats).toEqual(EXPECTED_STATS);
   });
 
   it('a brand-new save uses volume 70 and all calm switches off', () => {
