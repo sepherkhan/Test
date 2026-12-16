@@ -4,6 +4,10 @@
  */
 
 export const RISKY_TAP_GUARD_MS = 45;
+/** Real double taps about 45 ms apart can land a few ms later from event/timer jitter. */
+export const TAP_GUARD_TOLERANCE_MS = 15;
+/** Default guard window: the 45 ms target plus timing tolerance. */
+export const DEFAULT_TAP_GUARD_MS = RISKY_TAP_GUARD_MS + TAP_GUARD_TOLERANCE_MS;
 
 function defaultNow(): number {
   return typeof performance !== 'undefined' && typeof performance.now === 'function'
@@ -16,7 +20,7 @@ export class TapGuard {
   private readonly windowMs: number;
   private readonly now: () => number;
 
-  constructor(windowMs: number = RISKY_TAP_GUARD_MS, now: () => number = defaultNow) {
+  constructor(windowMs: number = DEFAULT_TAP_GUARD_MS, now: () => number = defaultNow) {
     this.windowMs = windowMs;
     this.now = now;
   }
