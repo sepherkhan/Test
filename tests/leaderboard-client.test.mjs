@@ -262,6 +262,130 @@ test('client submit guards: duplicate payload and 20 s rate limit', async () => 
   assert.equal(calls, 2);
 });
 
+test('run ticket: start is called once, id stays in memory and is sent with one score only', async () => {
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url, method: init.method || 'GET', headers: init.headers, body: init.body });
+    if (url === '/api/runs/start') {
+      return jsonResponse({ ok: true, runId: 'run_0123456789abcdef0123456789abcdef', id: 'run_0123456789abcdef0123456789abcdef', seed: 42 });
+    }
+    return jsonResponse({
+      ok: true,
+      rank: 2,
+      best: 6500,
+      rows: [
+        { rank: 1, name: 'ACE', score: 9000, mode: 'infinite', when: 1700000000000 },
+        { rank: 2, name: 'TESTER', score: 6000, mode: 'infinite', when: 1700000001000 },
+      ],
+      total: 2,
+    });
+  };
+  const service = new mod.LeaderboardService('');
+  const ticket = await service.startRunTicket();
+  assert.equal(ticket, 'run_0123456789abcdef0123456789abcdef');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/api/runs/start');
+  assert.equal(calls[0].method, 'POST');
+  assert.equal(calls[0].body, '{}');
+  assert.deepEqual(storage.dump(), {});
+
+  const taken = service.takeRunTicket();
+  assert.equal(taken, ticket);
+  assert.equal(service.takeRunTicket(), undefined);
+
+  const outcome = await service.submit({ username: 'TESTER', score: 6000, level: 2, durationMs: 60_000, runId: taken });
+  assert.equal(outcome.ok, true);
+  assert.equal(outcome.source, 'remote');
+  assert.equal(outcome.rank, 2);
+  assert.equal(outcome.best, 6500);
+  assert.deepEqual(outcome.next, { rank: 1, gap: 3000 });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, '/api/scores');
+  assert.equal(calls[1].method, 'POST');
+  assert.deepEqual(JSON.parse(calls[1].body), {
+    name: 'TESTER',
+    score: 6000,
+    mode: 'infinite',
+    durationMs: 60_000,
+    runId: 'run_0123456789abcdef0123456789abcdef',
+  });
+
+  // The same run id is never sent a second time.
+  service.resetRateLimit();
+  const second = await service.submit({
+    username: 'TESTER',
+    score: 7000,
+    level: 3,
+    createdAt: Date.now() + 10,
+    durationMs: 60_000,
+    runId: ticket,
+  });
+  assert.equal(second.ok, true);
+  assert.equal(calls.length, 3);
+  assert.equal(JSON.parse(calls[2].body).runId, undefined);
+  assert.equal(JSON.stringify(storage.dump()).includes('run_0123456789abcdef0123456789abcdef'), false);
+});
+
+test('run ticket: failed, slow or offline start never blocks submission and never retries', async () => {
+  let startCalls = 0;
+  const posts = [];
+  globalThis.fetch = async (url, init = {}) => {
+    if (url === '/api/runs/start') {
+      startCalls++;
+      return jsonResponse({ ok: false, error: 'rate_limited' }, 429);
+    }
+    posts.push(JSON.parse(init.body || '{}'));
+    return jsonResponse({ ok: true, rank: 1, best: 1000, rows: [], total: 1 });
+  };
+  const service = new mod.LeaderboardService('');
+  assert.equal(await service.startRunTicket(), null);
+  assert.equal(startCalls, 1);
+  assert.equal(service.takeRunTicket(), undefined);
+  const outcome = await service.submit({ username: 'TESTER', score: 1000, level: 1, durationMs: 10_000 });
+  assert.equal(outcome.ok, true);
+  assert.equal(startCalls, 1);
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].runId, undefined);
+
+  // Start request is slow: the score still posts without waiting for it.
+  let finishStart;
+  startCalls = 0;
+  globalThis.fetch = async (url, init = {}) => {
+    if (url === '/api/runs/start') {
+      startCalls++;
+      return new Promise((resolve) => {
+        finishStart = () => resolve(jsonResponse({ ok: true, runId: 'run_late', seed: 1 }));
+      });
+    }
+    posts.push(JSON.parse(init.body || '{}'));
+    return jsonResponse({ ok: true, rank: 1, best: 1000, rows: [], total: 1 });
+  };
+  const slowService = new mod.LeaderboardService('');
+  const pending = slowService.startRunTicket();
+  assert.equal(startCalls, 1);
+  assert.equal(slowService.takeRunTicket(), undefined);
+  slowService.resetRateLimit();
+  const slowOutcome = await slowService.submit({ username: 'TESTER', score: 1000, level: 1, durationMs: 10_000 });
+  assert.equal(slowOutcome.ok, true);
+  assert.equal(posts.length, 2);
+  assert.equal(posts[1].runId, undefined);
+  finishStart();
+  await pending;
+  assert.equal(slowService.takeRunTicket(), undefined);
+  assert.equal(startCalls, 1);
+
+  // Offline never calls the start endpoint.
+  startCalls = 0;
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { onLine: false },
+    configurable: true,
+    writable: true,
+  });
+  const offline = new mod.LeaderboardService('');
+  assert.equal(await offline.startRunTicket(), null);
+  assert.equal(startCalls, 0);
+});
+
 test('board fallback filters local Today rows and ranks own local row', async () => {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0).getTime();

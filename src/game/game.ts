@@ -1730,6 +1730,7 @@ export class Game {
     this.lastRun = null;
     this.overRankText = '';
     this.lastSubmitOutcome = null;
+    void this.board.startRunTicket();
     this.ui.setPadsDimmed(false);
     this.ui.setEdgeGlow(0);
     this.ui.setHudBest(this.best);
@@ -2081,6 +2082,7 @@ export class Game {
     this.overRankText = '';
     this.lastSubmitOutcome = null;
     this.lastOutcome = null;
+    if (!tutorial) void this.board.startRunTicket();
     this.boardSeq++;
     this.ui.setPadsDimmed(false);
     this.ui.setEdgeGlow(0);
@@ -2313,6 +2315,7 @@ export class Game {
     if (this.isDuelScreen()) this.endDuelSession(true);
     if (this.screen === 'quick') this.endQuickSession();
     this.boardSeq++;
+    this.board.clearRunTicket();
     this.setFieldMode(false);
     this.activeLevel = null;
     this.engine.cancelFreeze();
@@ -2648,10 +2651,11 @@ export class Game {
     this.runSubmitted = true;
     const name = this.username;
     if (!name) return;
+    const runId = this.board.takeRunTicket();
     const seq = this.boardSeq;
     let outcome: SubmitOutcome;
     try {
-      outcome = await this.board.submit({ username: name, score, level, createdAt: Date.now(), durationMs });
+      outcome = await this.board.submit({ username: name, score, level, createdAt: Date.now(), durationMs, runId });
     } catch {
       outcome = { ok: false };
     }
@@ -2833,6 +2837,7 @@ export class Game {
     this.duelRole = role;
     this.duelTargetCs = role === 'chaser' ? targetCs : null;
     this.duelSim = createDuelState(this.duelSeed);
+    void this.board.startRunTicket();
     this.duelAccumulator = 0;
     this.duelCountdownLeftMs = DUEL.countdownSteps * DUEL.countdownStepMs;
     this.duelCountdownIndex = 0;
@@ -3382,6 +3387,7 @@ export class Game {
       }
       this.quickCountdownIndex = -1;
       if (viewChanged || matchChanged) {
+        void this.board.startRunTicket();
         this.quickProgressAt = this.quickClient.clock.estNow();
         this.input.reset(this.quickRun ? this.quickRun.sim.player.x : DUEL.worldW / 2);
       }
@@ -3912,6 +3918,7 @@ export class Game {
     const survival = 8000 + (((seed * 2654435761) >>> 0) % 12000);
     this.quickBotSurvivalMs = survival;
     const botFinalScore = quickScoreForTime(survival);
+    void this.board.startRunTicket();
     this.quickRun = createQuickRun(seed);
     const now = this.quickClient.clock.estNow();
     this.applyQuickState(
@@ -4028,6 +4035,7 @@ export class Game {
   debugResetBoard(): void {
     this.board.clearLocal();
     this.board.resetRateLimit();
+    this.board.clearRunTicket();
     this.boardSnapshot = null;
     this.lastSubmitOutcome = null;
     this.overRankText = '';

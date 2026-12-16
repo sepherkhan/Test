@@ -278,6 +278,32 @@ class ApiProvider {
     return `${base}/api/scores`;
   }
 
+  private startEndpoint(): string {
+    const base = this.baseUrl.replace(/\/+$/, '');
+    return `${base}/api/runs/start`;
+  }
+
+  /** Request one run ticket. Returns null on any failure; callers never wait for it. */
+  async startRun(): Promise<string | null> {
+    try {
+      const res = await this.request(this.startEndpoint(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: '{}',
+      });
+      if (!res.ok) return null;
+      const data: unknown = await res.json();
+      if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+      const raw = data as Record<string, unknown>;
+      if (raw.ok === false) return null;
+      const value = typeof raw.runId === 'string' ? raw.runId : typeof raw.id === 'string' ? raw.id : '';
+      const id = value.trim();
+      return id.length > 0 && id.length <= 128 ? id : null;
+    } catch {
+      return null;
+    }
+  }
+
   private async request(url: string, init: RequestInit): Promise<Response> {
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), this.timeoutMs);
@@ -341,11 +367,19 @@ class ApiProvider {
     score: number;
     mode: BoardMode;
     durationMs: number;
+    runId?: string;
   }): Promise<ApiSubmitResult> {
+    const body: Record<string, unknown> = {
+      name: payload.name,
+      score: payload.score,
+      mode: payload.mode,
+      durationMs: payload.durationMs,
+    };
+    if (payload.runId) body.runId = payload.runId;
     const res = await this.request(this.endpoint(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(`leaderboard POST ${res.status}`);
     const data: unknown = await res.json();
@@ -374,6 +408,9 @@ export class LeaderboardService {
   private api: ApiProvider | null;
   private lastSubmitAt = 0;
   private lastSubmitKey = '';
+  private runTicket: string | null = null;
+  private runSeq = 0;
+  private readonly usedRunIds = new Set<string>();
 
   constructor(baseUrl = '') {
     this.api = new ApiProvider(baseUrl, BOARD.timeoutMs);
@@ -392,6 +429,35 @@ export class LeaderboardService {
   /** Point the API client at another base URL at runtime (debugging / tests). null turns it off. */
   setApiBase(baseUrl: string | null): void {
     this.api = baseUrl === null ? null : new ApiProvider(baseUrl.trim(), BOARD.timeoutMs);
+  }
+
+  /** Request one run ticket for the current run. Never blocks the run and never retries. */
+  startRunTicket(): Promise<string | null> {
+    const seq = ++this.runSeq;
+    this.runTicket = null;
+    if (!this.api || !this.online) return Promise.resolve(null);
+    const api = this.api;
+    return api
+      .startRun()
+      .then((id) => {
+        if (seq === this.runSeq && id) this.runTicket = id;
+        return id;
+      })
+      .catch(() => null);
+  }
+
+  /** Take the current run ticket once. Returns undefined when start failed, is slow or already used. */
+  takeRunTicket(): string | undefined {
+    const id = this.runTicket;
+    this.runTicket = null;
+    this.runSeq++;
+    return id ?? undefined;
+  }
+
+  /** Drop any ticket for the current run (leaving the run, reload, debug reset). */
+  clearRunTicket(): void {
+    this.runSeq++;
+    this.runTicket = null;
   }
 
   /** Milliseconds until another submit is allowed (0 when ready). */
@@ -473,6 +539,8 @@ export class LeaderboardService {
     createdAt?: number;
     /** Time played in milliseconds. The server caps score by this value. */
     durationMs?: number;
+    /** Server run ticket. Used once; omitted when missing or already consumed. */
+    runId?: string;
   }): Promise<SubmitOutcome> {
     const name = normalizeUsername(input.username);
     if (!name) return { ok: false, reason: 'invalid' };
@@ -501,10 +569,14 @@ export class LeaderboardService {
       level,
       createdAt,
     };
+    const rawRunId = typeof input.runId === 'string' ? input.runId.trim() : '';
+    const runId =
+      rawRunId.length > 0 && rawRunId.length <= 128 && !this.usedRunIds.has(rawRunId) ? rawRunId : undefined;
+    if (runId) this.usedRunIds.add(runId);
 
     if (this.api && this.online) {
       try {
-        const result = await this.api.insert({ name, score, mode, durationMs });
+        const result = await this.api.insert({ name, score, mode, durationMs, ...(runId ? { runId } : {}) });
         this.local.add(localEntry);
         const rank = result.rank > 0 ? result.rank : undefined;
         const entry: BoardRow = { ...localEntry, mode, rank };
