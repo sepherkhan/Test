@@ -12,6 +12,8 @@ import {
   NAME_MAX,
   RUN_CAP,
   SCORE_MAX,
+  WEEK_EPOCH_MS,
+  WEEK_MS,
   isBlockedName,
   maxLeaderboardScoreAt,
   normalizeUsername,
@@ -20,6 +22,7 @@ import {
   validateMode,
   validateScore,
   validateSubmission,
+  weekWindow,
 } from '../hosting/leaderboard-rules.js';
 
 class FakeStatement {
@@ -238,7 +241,11 @@ test('GET /api/scores: empty board and strict JSON headers', async () => {
   assert.equal(res.headers.get('cache-control'), 'no-store');
   assert.deepEqual(await jsonBody(res), { rows: [], total: 0 });
 
-  const bad = await worker.fetch(req('/api/scores?period=week'), env);
+  const week = await worker.fetch(req('/api/scores?period=week'), env);
+  assert.equal(week.status, 200);
+  assert.deepEqual(await jsonBody(week), { rows: [], total: 0 });
+
+  const bad = await worker.fetch(req('/api/scores?period=month'), env);
   assert.equal(bad.status, 400);
   assert.deepEqual(await jsonBody(bad), { ok: false, error: 'invalid_period' });
 });
@@ -893,4 +900,126 @@ test('Worker ensureSchema upgrades an old local D1 schema and removes QATMP rows
   const row = db.prepare('SELECT * FROM runs WHERE id = ?').get(run.runId);
   assert.equal(row.used, 0);
   assert.equal(Number(db.prepare("SELECT COUNT(*) AS n FROM scores WHERE name LIKE 'QATMP%'").get().n), 0);
+});
+
+test('weekly board windows start Monday 00:00 UTC+8 from 2026-01-05', () => {
+  assert.equal(new Date(WEEK_EPOCH_MS).toISOString(), '2026-01-04T16:00:00.000Z');
+  assert.equal(WEEK_MS, 7 * 24 * 60 * 60 * 1000);
+  assert.equal(weekWindow(WEEK_EPOCH_MS - 1), null);
+  assert.equal(weekWindow(NaN), null);
+  assert.equal(weekWindow(undefined), null);
+  assert.deepEqual(weekWindow(WEEK_EPOCH_MS), {
+    start: WEEK_EPOCH_MS,
+    end: WEEK_EPOCH_MS + WEEK_MS,
+  });
+  // Sunday 23:59:59.999 UTC+8 is still in the first week.
+  const sundayEnd = Date.parse('2026-01-11T23:59:59.999+08:00');
+  assert.equal(weekWindow(sundayEnd).start, WEEK_EPOCH_MS);
+  // Monday 00:00 UTC+8 starts the next week.
+  assert.equal(weekWindow(Date.parse('2026-01-12T00:00:00+08:00')).start, Date.parse('2026-01-12T00:00:00+08:00'));
+  // Wednesday 2026-12-16 in UTC+8 belongs to the week starting Monday 2026-12-14.
+  assert.equal(
+    weekWindow(Date.parse('2026-12-16T00:00:00+08:00')).start,
+    Date.parse('2026-12-14T00:00:00+08:00'),
+  );
+});
+
+test('GET period=week: one verified best row per player, real total, window edges and own rank row', async () => {
+  const win = weekWindow(Date.now());
+  assert.ok(win);
+  const day = new Date(win.start).toISOString().slice(0, 10);
+  // ACE's best row is 9000; the lower rows and lowercase duplicate must not list again.
+  insertRow({ name: 'ACE', score: 5000, createdAt: win.start + 1000, day });
+  insertRow({ name: 'ACE', score: 9000, createdAt: win.start + 2000, day });
+  insertRow({ name: 'ACE', score: 3000, createdAt: win.start + 3000, day });
+  insertRow({ name: 'ace', score: 100, createdAt: win.start + 4000, day });
+  insertRow({ name: 'BETA', score: 8000, createdAt: win.start + 500, day });
+  insertRow({ name: 'MODE', score: 8000, mode: 'campaign', createdAt: win.start + 100, day });
+  // Never list rows outside the week or unverified rows.
+  insertRow({ name: 'GAMMA', score: 7000, createdAt: win.start + 600, day, verified: 0 });
+  insertRow({ name: 'LASTWEEK', score: 99999, createdAt: win.start - 1, day });
+  insertRow({ name: 'NEXTWEEK', score: 99999, createdAt: win.end, day });
+
+  const plain = await jsonBody(await worker.fetch(req('/api/scores?period=week'), env));
+  assert.deepEqual(Object.keys(plain).sort(), ['rows', 'total']);
+  assert.equal(plain.total, 3);
+  assert.deepEqual(plain.rows.map((r) => r.name), ['ACE', 'MODE', 'BETA']);
+  assert.deepEqual(plain.rows.map((r) => r.rank), [1, 2, 3]);
+  assert.deepEqual(plain.rows.map((r) => r.score), [9000, 8000, 8000]);
+  assert.equal(plain.rows[0].when, win.start + 2000);
+  assert.equal(plain.rows[0].mode, 'infinite');
+  assert.equal(plain.rows[1].mode, 'campaign');
+  for (const row of plain.rows) {
+    assert.deepEqual(Object.keys(row).sort(), ['mode', 'name', 'rank', 'score', 'when']);
+  }
+  assert.ok(!plain.rows.some((r) => ['GAMMA', 'LASTWEEK', 'NEXTWEEK', 'ace'].includes(r.name)));
+
+  const mine = await jsonBody(await worker.fetch(req('/api/scores?period=week&name=ace'), env));
+  assert.equal(mine.total, 3);
+  assert.equal(mine.rows.length, 3);
+  assert.deepEqual(mine.me, {
+    rank: 1,
+    name: 'ACE',
+    score: 9000,
+    mode: 'infinite',
+    when: win.start + 2000,
+  });
+
+  const beta = await jsonBody(await worker.fetch(req('/api/scores?period=week&name=beta'), env));
+  assert.equal(beta.me.rank, 3);
+  assert.equal(beta.me.score, 8000);
+
+  const ghost = await jsonBody(await worker.fetch(req('/api/scores?period=week&name=GHOST'), env));
+  assert.equal(ghost.me, null);
+  assert.equal(ghost.total, 3);
+
+  const badName = await jsonBody(await worker.fetch(req('/api/scores?period=week&name=bad!name'), env));
+  assert.equal(badName.me, null);
+  assert.equal(badName.total, 3);
+});
+
+test('GET period=week lists at most 20 real rows, no filler, and returns a real rank row outside top 20', async () => {
+  const win = weekWindow(Date.now());
+  assert.ok(win);
+  const day = new Date(win.start).toISOString().slice(0, 10);
+  for (let i = 0; i < 21; i++) {
+    insertRow({ name: `P${i}`, score: 100 + i, createdAt: win.start + 1000 + i, day });
+  }
+  insertRow({ name: 'LOW', score: 50, createdAt: win.start + 500, day });
+
+  const board = await jsonBody(await worker.fetch(req('/api/scores?period=week'), env));
+  assert.equal(board.total, 22);
+  assert.equal(board.rows.length, 20);
+  assert.deepEqual(board.rows.map((r) => r.rank), Array.from({ length: 20 }, (_, i) => i + 1));
+  assert.ok(!board.rows.some((r) => r.name === 'LOW'));
+  assert.ok(!board.rows.some((r) => r.name === '' || r.score === 0));
+
+  const low = await jsonBody(await worker.fetch(req('/api/scores?period=week&name=LOW'), env));
+  assert.equal(low.rows.length, 20);
+  assert.equal(low.total, 22);
+  assert.equal(low.me.rank, 22);
+  assert.equal(low.me.name, 'LOW');
+  assert.equal(low.me.score, 50);
+  assert.equal(low.me.when, win.start + 500);
+});
+
+test('weekly board is empty before the first week and ignores unverified legacy scores', async () => {
+  const realNow = Date.now;
+  const early = Date.UTC(2026, 0, 4, 15, 59, 59, 999);
+  Date.now = () => early;
+  try {
+    insertRow({ name: 'EARLY', score: 500, mode: 'infinite', createdAt: Date.UTC(2026, 0, 4, 15, 0, 0), day: '2026-01-04' });
+    const board = await jsonBody(await worker.fetch(req('/api/scores?period=week&name=EARLY'), env));
+    assert.deepEqual(board, { rows: [], total: 0, me: null });
+    const plain = await jsonBody(await worker.fetch(req('/api/scores?period=week'), env));
+    assert.deepEqual(plain, { rows: [], total: 0 });
+  } finally {
+    Date.now = realNow;
+  }
+
+  const win = weekWindow(Date.now());
+  assert.ok(win);
+  insertRow({ name: 'LEGACY', score: 9999, createdAt: win.start + 100, day: '2026-12-16', verified: 0 });
+  const after = await jsonBody(await worker.fetch(req('/api/scores?period=week'), env));
+  assert.deepEqual(after, { rows: [], total: 0 });
 });

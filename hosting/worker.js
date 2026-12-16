@@ -15,6 +15,7 @@ import {
   normalizePlayerId,
   normalizeUsername,
   validateSubmission,
+  weekWindow,
 } from './leaderboard-rules.js';
 
 const MAX_BODY_BYTES = 2_048;
@@ -228,6 +229,73 @@ async function readBoard(db, period, now) {
   return { rows, total: Number.isFinite(total) ? total : rows.length };
 }
 
+/** One verified best row per player for the current week (UTC+8 Monday start). */
+const WEEK_BEST_CTE =
+  'WITH best AS (' +
+  'SELECT s.id AS id, s.name AS name, s.score AS score, s.mode AS mode, s.created_at AS created_at ' +
+  'FROM scores s ' +
+  'WHERE s.verified = 1 AND s.created_at >= ? AND s.created_at < ? ' +
+  'AND NOT EXISTS (SELECT 1 FROM scores b ' +
+  'WHERE b.verified = 1 AND b.created_at >= ? AND b.created_at < ? ' +
+  'AND lower(b.name) = lower(s.name) ' +
+  'AND (b.score > s.score OR (b.score = s.score AND ' +
+  '(b.created_at < s.created_at OR (b.created_at = s.created_at AND b.id < s.id))))) ' +
+  ')';
+
+/** Weekly board: top 20 verified player bests, real total, and the player's real rank row. */
+async function readWeekBoard(db, now, nameParam, hasNameParam) {
+  const win = weekWindow(now);
+  if (!win) {
+    const empty = { rows: [], total: 0 };
+    return hasNameParam ? { ...empty, me: null } : empty;
+  }
+  const args = [win.start, win.end, win.start, win.end];
+  const rowsResult = await db
+    .prepare(
+      `${WEEK_BEST_CTE} SELECT name, score, mode, created_at FROM best ` +
+        'ORDER BY score DESC, created_at ASC, id ASC LIMIT ?',
+    )
+    .bind(...args, TOP_ROWS)
+    .all();
+  const countRow = await db.prepare(`${WEEK_BEST_CTE} SELECT COUNT(*) AS total FROM best`).bind(...args).first();
+  const results = Array.isArray(rowsResult?.results) ? rowsResult.results : [];
+  const rows = results.slice(0, TOP_ROWS).map((row, index) => ({
+    rank: index + 1,
+    name: String(row.name),
+    score: Number(row.score),
+    mode: String(row.mode),
+    when: Number(row.created_at),
+  }));
+  const total = Number(countRow?.total ?? 0);
+  const out = { rows, total: Number.isFinite(total) ? total : rows.length };
+  if (!hasNameParam) return out;
+  const clean = normalizeUsername(nameParam);
+  if (!clean) return { ...out, me: null };
+  const mine = await db
+    .prepare(
+      `${WEEK_BEST_CTE} SELECT id, name, score, mode, created_at FROM best ` +
+        'WHERE lower(name) = lower(?) ORDER BY score DESC, created_at ASC, id ASC LIMIT 1',
+    )
+    .bind(...args, clean)
+    .first();
+  if (!mine) return { ...out, me: null };
+  const score = Number(mine.score);
+  const createdAt = Number(mine.created_at);
+  const id = Number(mine.id);
+  const better = await db
+    .prepare(
+      `${WEEK_BEST_CTE} SELECT COUNT(*) AS n FROM best WHERE score > ? OR ` +
+        '(score = ? AND (created_at < ? OR (created_at = ? AND id < ?)))',
+    )
+    .bind(...args, score, score, createdAt, createdAt, id)
+    .first();
+  const rank = 1 + Number(better?.n ?? 0);
+  return {
+    ...out,
+    me: { rank, name: String(mine.name), score, mode: String(mine.mode), when: createdAt },
+  };
+}
+
 function clientIp(request) {
   const cf = request.headers.get('cf-connecting-ip');
   if (cf) return cf.trim();
@@ -276,12 +344,17 @@ async function handleGet(request, env) {
   const url = new URL(request.url);
   const rawPeriod = url.searchParams.get('period');
   const period = rawPeriod === null || rawPeriod === '' ? 'all' : rawPeriod;
-  if (period !== 'all' && period !== 'today') {
+  if (period !== 'all' && period !== 'today' && period !== 'week') {
     return json({ ok: false, error: 'invalid_period' }, 400);
   }
   await ensureSchema(env);
   const db = env.DB;
-  const board = await readBoard(db, period, Date.now());
+  const now = Date.now();
+  if (period === 'week') {
+    const board = await readWeekBoard(db, now, url.searchParams.get('name'), url.searchParams.has('name'));
+    return json(board);
+  }
+  const board = await readBoard(db, period, now);
   return json(board);
 }
 

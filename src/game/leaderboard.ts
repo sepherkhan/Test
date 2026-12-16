@@ -14,19 +14,24 @@ import {
   NAME_MAX,
   PUBLIC_MODES,
   SCORE_MAX,
+  WEEK_EPOCH_MS,
+  WEEK_MS,
   normalizeUsername,
   usernameError,
   validateScore,
+  weekWindow,
   type BoardMode,
 } from '../../hosting/leaderboard-rules.js';
 import { resolveApiBase } from '../config/api';
 import { STORAGE_KEYS } from './config';
 import { readNumber, writeNumber } from './storage';
 
-export { normalizeUsername, usernameError };
+export { normalizeUsername, usernameError, weekWindow, WEEK_EPOCH_MS, WEEK_MS };
 export type { BoardMode };
 
-export type BoardFilter = 'all' | 'today';
+export type BoardFilter = 'week' | 'today' | 'all';
+/** The board opens on the current week by default. */
+export const DEFAULT_BOARD_FILTER: BoardFilter = 'week';
 export type BoardSource = 'remote' | 'local';
 
 export interface BoardRow {
@@ -48,6 +53,10 @@ export interface BoardMe {
   rank: number;
   /** Next rank to climb to and how many points it takes (1 to pass it). */
   next: { rank: number; gap: number } | null;
+  /** Mode of the player's best row when the server provides it. */
+  mode?: BoardMode;
+  /** Milliseconds since the epoch of the player's best row. */
+  createdAt?: number;
 }
 
 export interface BoardSnapshot {
@@ -149,36 +158,76 @@ export function buildSnapshot(
   const dayStart = new Date();
   dayStart.setHours(0, 0, 0, 0);
   const dayMs = dayStart.getTime();
-  const rows = sortRows(pool.filter((r) => filter === 'all' || r.createdAt >= dayMs));
+  const week = filter === 'week' ? weekWindow(Date.now()) : null;
+  let rows = sortRows(
+    pool.filter((r) => {
+      if (filter === 'all') return true;
+      if (filter === 'today') return r.createdAt >= dayMs;
+      return week !== null && r.createdAt >= week.start && r.createdAt < week.end;
+    }),
+  );
+  if (filter === 'week') {
+    // One best row per player, matching the server's weekly board.
+    const seen = new Set<string>();
+    rows = rows.filter((r) => {
+      const key = r.username.toLowerCase();
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
   const name = myName.trim().toLowerCase();
   const mine = name ? rows.find((r) => r.username.toLowerCase() === name) : undefined;
   let me: BoardMe | null = null;
   if (mine) {
     const info = rankFor(rows, mine.score);
-    me = { name: mine.username, score: mine.score, rank: info.rank, next: info.next };
+    me = {
+      name: mine.username,
+      score: mine.score,
+      rank: info.rank,
+      next: info.next,
+      createdAt: mine.createdAt,
+      ...(mine.mode ? { mode: mine.mode } : {}),
+    };
   }
   return { filter, source, rows: rows.slice(0, BOARD.topRows), poolSize: rows.length, me };
 }
 
-/** Build a remote snapshot from the API's already-sorted top 20 and total count. */
+/** Build a remote snapshot from the API's already-sorted top 20, total and optional own row. */
 function buildRemoteSnapshot(
   rows: BoardRow[],
   total: number,
   filter: BoardFilter,
   myName: string,
+  remoteMe?: { username: string; score: number; rank: number; createdAt: number; mode?: BoardMode } | null,
 ): BoardSnapshot {
   const name = myName.trim().toLowerCase();
-  const index = name ? rows.findIndex((r) => r.username.toLowerCase() === name) : -1;
   let me: BoardMe | null = null;
-  if (index >= 0) {
-    const mine = rows[index];
-    const rank = mine.rank ?? index + 1;
-    me = {
-      name: mine.username,
-      score: mine.score,
-      rank,
-      next: nextRankFromRows(rows, rank, mine.score),
-    };
+  if (remoteMe !== undefined) {
+    if (remoteMe) {
+      me = {
+        name: remoteMe.username,
+        score: remoteMe.score,
+        rank: remoteMe.rank,
+        next: nextRankFromRows(rows, remoteMe.rank, remoteMe.score),
+        createdAt: remoteMe.createdAt,
+        ...(remoteMe.mode ? { mode: remoteMe.mode } : {}),
+      };
+    }
+  } else {
+    const index = name ? rows.findIndex((r) => r.username.toLowerCase() === name) : -1;
+    if (index >= 0) {
+      const mine = rows[index];
+      const rank = mine.rank ?? index + 1;
+      me = {
+        name: mine.username,
+        score: mine.score,
+        rank,
+        next: nextRankFromRows(rows, rank, mine.score),
+        createdAt: mine.createdAt,
+        ...(mine.mode ? { mode: mine.mode } : {}),
+      };
+    }
   }
   return { filter, source: 'remote', rows: rows.slice(0, BOARD.topRows), poolSize: total, me };
 }
@@ -257,9 +306,19 @@ interface ApiRow {
   when?: unknown;
 }
 
+interface ApiMeRow {
+  username: string;
+  score: number;
+  rank: number;
+  createdAt: number;
+  mode?: BoardMode;
+}
+
 interface ApiBoard {
   rows: BoardRow[];
   total: number;
+  /** Present only when the server returns the player's own weekly row. */
+  me?: ApiMeRow | null;
 }
 
 interface ApiSubmitResult extends ApiBoard {
@@ -349,12 +408,36 @@ class ApiProvider {
       typeof raw.total === 'number' && Number.isFinite(raw.total) && raw.total >= 0
         ? Math.trunc(raw.total)
         : rows.length;
-    return { rows, total };
+    const me = this.parseMe(raw.me);
+    return { rows, total, ...(me !== undefined ? { me } : {}) };
   }
 
-  async fetchBoard(filter: BoardFilter): Promise<ApiBoard> {
-    const period = filter === 'today' ? 'today' : 'all';
-    const res = await this.request(`${this.endpoint()}?period=${period}`, {
+  /** Map the player's own weekly row; undefined means the API did not send one. */
+  private parseMe(data: unknown): ApiMeRow | null | undefined {
+    if (data === undefined) return undefined;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    const r = data as Record<string, unknown>;
+    const username = normalizeUsername(r.name);
+    if (!username) return null;
+    const score = validateScore(r.score);
+    if (score === null) return null;
+    const rank =
+      typeof r.rank === 'number' && Number.isFinite(r.rank) && r.rank > 0 ? Math.trunc(r.rank) : 0;
+    if (rank <= 0) return null;
+    const when = typeof r.when === 'number' && Number.isFinite(r.when) ? Math.trunc(r.when) : 0;
+    const mode =
+      typeof r.mode === 'string' && (PUBLIC_MODES as readonly string[]).includes(r.mode)
+        ? (r.mode as BoardMode)
+        : undefined;
+    return { username, score, rank, createdAt: when, ...(mode ? { mode } : {}) };
+  }
+
+  async fetchBoard(filter: BoardFilter, myName = ''): Promise<ApiBoard> {
+    const period = filter === 'week' ? 'week' : filter === 'today' ? 'today' : 'all';
+    const params = new URLSearchParams({ period });
+    const cleanName = filter === 'week' ? normalizeUsername(myName) : null;
+    if (cleanName) params.set('name', cleanName);
+    const res = await this.request(`${this.endpoint()}?${params.toString()}`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
     });
@@ -484,11 +567,12 @@ export class LeaderboardService {
 
   private async pool(
     filter: BoardFilter,
-  ): Promise<{ rows: BoardRow[]; total: number; source: BoardSource }> {
+    myName = '',
+  ): Promise<{ rows: BoardRow[]; total: number; source: BoardSource; me?: ApiMeRow | null }> {
     if (this.api && this.online) {
       try {
-        const result = await this.api.fetchBoard(filter);
-        return { rows: result.rows, total: result.total, source: 'remote' };
+        const result = await this.api.fetchBoard(filter, myName);
+        return { rows: result.rows, total: result.total, source: 'remote', me: result.me };
       } catch {
         /* Timeout, offline drop or bad payload: fall back to the local board. */
       }
@@ -500,8 +584,8 @@ export class LeaderboardService {
   /** Rows for the board screen. Never rejects. */
   async board(filter: BoardFilter, myName: string): Promise<BoardSnapshot> {
     try {
-      const { rows, total, source } = await this.pool(filter);
-      if (source === 'remote') return buildRemoteSnapshot(rows, total, filter, myName);
+      const { rows, total, source, me } = await this.pool(filter, myName);
+      if (source === 'remote') return buildRemoteSnapshot(rows, total, filter, myName, me);
       return buildSnapshot(rows, filter, source, myName);
     } catch {
       return buildSnapshot(this.local.read(), filter, 'local', myName);

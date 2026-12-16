@@ -10398,6 +10398,11 @@ svg {
   opacity: 0.6;
 }
 
+/* Weekly own-row shown below the top 20 with its real rank. */
+.board-row.board-row--me-extra {
+  margin-top: var(--s2);
+}
+
 .settings-links {
   display: flex;
   flex-wrap: wrap;

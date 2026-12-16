@@ -10,6 +10,7 @@ import {
   type BoardRow,
   type BoardSnapshot,
 } from '../game/leaderboard';
+import { t } from '../game/strings';
 import { blockName, isBlockedName, reportPlayer } from '../moderation';
 
 export interface BoardHandlers {
@@ -28,6 +29,12 @@ function formatScore(value: number): string {
   return Math.floor(value).toLocaleString('en-US');
 }
 
+function fmt(template: string, vars: Readonly<Record<string, string | number>>): string {
+  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match,
+  );
+}
+
 function modeLabel(mode: string): string {
   if (mode === 'campaign') return 'CAM';
   if (mode === 'duel') return 'DUEL';
@@ -43,6 +50,7 @@ export class BoardUI {
   private readonly offlineTag: HTMLElement;
   private readonly meLine: HTMLElement;
   private readonly usernameLine: HTMLElement;
+  private readonly tabWeek: HTMLButtonElement;
   private readonly tabAll: HTMLButtonElement;
   private readonly tabToday: HTMLButtonElement;
   private readonly colMode: HTMLElement | null;
@@ -62,8 +70,12 @@ export class BoardUI {
     this.offlineTag = byId('board-offline');
     this.meLine = byId('board-me');
     this.usernameLine = byId('board-username');
+    this.tabWeek = byId<HTMLButtonElement>('board-tab-week');
     this.tabAll = byId<HTMLButtonElement>('board-tab-all');
     this.tabToday = byId<HTMLButtonElement>('board-tab-today');
+    this.tabWeek.textContent = t('board.tab.week');
+    this.tabToday.textContent = t('board.tab.today');
+    this.tabAll.textContent = t('board.tab.all');
     this.colMode = document.querySelector<HTMLElement>('.board-cols span:nth-child(3)');
     this.nameForm = byId<HTMLFormElement>('board-name-form');
     this.nameInput = byId<HTMLInputElement>('board-name-input');
@@ -86,6 +98,10 @@ export class BoardUI {
     };
 
     click(byId('btn-board-close'), () => this.handlers.onClose());
+    click(this.tabWeek, () => {
+      this.setFilter('week');
+      this.handlers.onFilter('week');
+    });
     click(this.tabAll, () => {
       this.setFilter('all');
       this.handlers.onFilter('all');
@@ -141,11 +157,15 @@ export class BoardUI {
   }
 
   setFilter(filter: BoardFilter): void {
+    const week = filter === 'week';
+    const today = filter === 'today';
     const all = filter === 'all';
+    this.tabWeek.classList.toggle('is-active', week);
+    this.tabToday.classList.toggle('is-active', today);
     this.tabAll.classList.toggle('is-active', all);
-    this.tabToday.classList.toggle('is-active', !all);
+    this.tabWeek.setAttribute('aria-selected', String(week));
+    this.tabToday.setAttribute('aria-selected', String(today));
     this.tabAll.setAttribute('aria-selected', String(all));
-    this.tabToday.setAttribute('aria-selected', String(!all));
   }
 
   setLoading(on: boolean): void {
@@ -153,7 +173,7 @@ export class BoardUI {
     this.list.classList.toggle('is-loading', on);
     if (on) {
       this.empty.hidden = true;
-      this.meLine.textContent = 'LOADING…';
+      this.meLine.textContent = t('board.loading');
     }
   }
 
@@ -161,28 +181,52 @@ export class BoardUI {
   render(snap: BoardSnapshot): void {
     this.lastSnap = snap;
     this.setFilter(snap.filter);
+    this.empty.textContent = snap.filter === 'week' ? t('board.empty.week') : t('board.empty');
     this.offlineTag.hidden = snap.source !== 'local';
     if (this.colMode) this.colMode.textContent = snap.source === 'remote' ? 'MODE' : 'LEVEL';
 
     const mineKey = this.name.trim().toLowerCase();
     const visibleRows = snap.rows.filter((row) => !isBlockedName(row.username));
     const frag = document.createDocumentFragment();
+    let ownVisible = false;
     visibleRows.forEach((row, i) => {
       const rank = row.rank ?? i + 1;
-      frag.appendChild(this.buildRow(row, rank, mineKey.length > 0 && row.username.toLowerCase() === mineKey));
+      const mine = mineKey.length > 0 && row.username.toLowerCase() === mineKey;
+      if (mine) ownVisible = true;
+      frag.appendChild(this.buildRow(row, rank, mine));
     });
+    // Outside the top 20: add the player's real weekly row, never a filler row.
+    if (snap.me && !ownVisible) {
+      const meRow: BoardRow = {
+        id: `me-${snap.me.rank}`,
+        username: snap.me.name,
+        score: snap.me.score,
+        level: 1,
+        createdAt: snap.me.createdAt ?? 0,
+        ...(snap.me.mode ? { mode: snap.me.mode } : {}),
+        rank: snap.me.rank,
+      };
+      const li = this.buildRow(meRow, snap.me.rank, true);
+      li.classList.add('board-row--me-extra');
+      frag.appendChild(li);
+    }
     this.list.replaceChildren(frag);
-    this.empty.hidden = visibleRows.length > 0;
+    this.empty.hidden = visibleRows.length > 0 || snap.me !== null;
 
     let base = '';
     if (snap.me) {
-      base = `YOUR BEST · RANK ${snap.me.rank} · ${formatScore(snap.me.score)} PTS · ${snap.me.name}`;
+      base = fmt(t('board.me.best'), {
+        rank: snap.me.rank,
+        score: formatScore(snap.me.score),
+        name: snap.me.name,
+      });
     } else if (mineKey.length > 0) {
-      if (snap.filter === 'today') base = 'NO RUN FROM YOU TODAY YET';
-      else if (snap.source === 'remote') base = 'NOT IN THE TOP 20 YET · PLAY TO GET A RANK';
-      else base = 'NOT ON THE BOARD YET · PLAY TO GET A RANK';
+      if (snap.filter === 'week') base = t('board.me.week');
+      else if (snap.filter === 'today') base = t('board.me.today');
+      else if (snap.source === 'remote') base = t('board.me.remote');
+      else base = t('board.me.local');
     } else {
-      base = 'SET A NAME ON THE GAME-OVER CARD TO JOIN THE BOARD';
+      base = t('board.me.noname');
     }
     this.meLine.textContent = this.notice ? `${this.notice} · ${base}` : base;
     this.notice = '';

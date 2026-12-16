@@ -356,6 +356,36 @@ const ZH_LOOT_STRINGS: Readonly<Record<string, string>> = {
   'loot.nearMiss': '就差一点！',
 };
 
+const EN_BOARD_STRINGS: Readonly<Record<string, string>> = {
+  'board.tab.week': 'THIS WEEK',
+  'board.tab.today': 'TODAY',
+  'board.tab.all': 'ALL TIME',
+  'board.loading': 'LOADING…',
+  'board.empty': 'No scores yet. Be the first on the board.',
+  'board.empty.week': 'No scores yet this week. Be the first on the board.',
+  'board.me.best': 'YOUR BEST · RANK {rank} · {score} PTS · {name}',
+  'board.me.week': 'NO RUN FROM YOU THIS WEEK YET',
+  'board.me.today': 'NO RUN FROM YOU TODAY YET',
+  'board.me.remote': 'NOT IN THE TOP 20 YET · PLAY TO GET A RANK',
+  'board.me.local': 'NOT ON THE BOARD YET · PLAY TO GET A RANK',
+  'board.me.noname': 'SET A NAME ON THE GAME-OVER CARD TO JOIN THE BOARD',
+};
+
+const ZH_BOARD_STRINGS: Readonly<Record<string, string>> = {
+  'board.tab.week': '本周',
+  'board.tab.today': '今天',
+  'board.tab.all': '总榜',
+  'board.loading': '加载中…',
+  'board.empty': '还没有成绩，快来成为第一个上榜的玩家。',
+  'board.empty.week': '本周还没有成绩，快来成为第一个上榜的玩家。',
+  'board.me.best': '你的最佳 · 第 {rank} 名 · {score} 分 · {name}',
+  'board.me.week': '你本周还没有成绩',
+  'board.me.today': '你今天还没有成绩',
+  'board.me.remote': '还没进入前 20 名 · 玩一局来获得排名',
+  'board.me.local': '还没有上榜 · 玩一局来获得排名',
+  'board.me.noname': '在结算界面设置名字即可上榜',
+};
+
 const EN_REVIVE_STRINGS: Readonly<Record<string, string>> = {
   'revive.title': 'REVIVE',
   'revive.cost': '250 SPARKS to continue',
@@ -373,8 +403,8 @@ const ZH_REVIVE_STRINGS: Readonly<Record<string, string>> = {
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_REVIVE_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_REVIVE_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_BOARD_STRINGS, ...EN_REVIVE_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_REVIVE_STRINGS }),
 });
 
 export const SKIN_IDS_WITH_STRINGS: readonly string[] = Object.keys(EN_SKIN_NAMES);
