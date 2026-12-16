@@ -1024,6 +1024,7 @@
               <div id="loot-crate-roster" class="loot-crate-roster" aria-label="Crate characters"></div>
             </div>
             <p id="loot-lead" class="loot-lead">ONE OPEN 50 SPARKS · TEN OPEN 500 SPARKS · SPACESHIP CRATE</p>
+            <p id="loot-odds-line" class="loot-odds-line" role="note"></p>
             <div class="loot-actions">
               <button id="btn-loot-open-one" class="btn btn--primary loot-btn" type="button">OPEN · 50</button>
               <button id="btn-loot-open-ten" class="btn btn--primary loot-btn loot-btn--ten" type="button">OPEN 10 · 500</button>
@@ -1056,6 +1057,7 @@
               <h3 id="loot-reveal-name" class="loot-reveal__name">SKIN</h3>
               <p id="loot-reveal-note" class="loot-reveal__note"></p>
               <p id="loot-reveal-near" class="loot-reveal__near" hidden>So close! <span lang="zh-CN">就差一点！</span></p>
+              <p id="loot-reveal-odds" class="loot-reveal__odds" role="note"></p>
             </div>
             <div id="loot-reveal-actions" class="loot-reveal__actions">
               <button id="btn-loot-again-one" class="btn btn--primary" type="button">OPEN AGAIN · 50</button>
@@ -1076,6 +1078,7 @@
             <p class="eyebrow">10x OPEN</p>
             <h3 class="loot-summary__title">YOUR SKINS</h3>
             <p class="loot-summary__line"><span id="loot-summary-spent">SPENT 500</span><span id="loot-summary-refund">DUPLICATES +0</span></p>
+            <p id="loot-summary-odds" class="loot-summary__odds" role="note"></p>
             <div id="loot-summary-grid" class="loot-summary-grid"></div>
             <div class="loot-summary__actions">
               <button id="btn-loot-summary-again" class="btn btn--primary" type="button">OPEN 10 AGAIN · 500</button>
@@ -1087,8 +1090,8 @@
           <div id="loot-view-odds" class="loot-view loot-view--odds" hidden>
             <div class="loot-odds__head">
               <div>
-                <p class="eyebrow">REAL ODDS</p>
-                <h3 class="loot-summary__title">PER OPEN</h3>
+                <p id="loot-odds-eyebrow" class="eyebrow">REAL ODDS / 真实概率</p>
+                <h3 id="loot-odds-title" class="loot-summary__title">ODDS PER OPEN / 每次开启概率</h3>
               </div>
               <button id="btn-loot-odds-close" class="icon-btn panel-close" type="button" aria-label="Close odds">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
@@ -1097,7 +1100,7 @@
             <p id="loot-odds-crate" class="loot-odds__sub">SPACESHIP CRATE · SAME ODDS IN EVERY CRATE</p>
             <div id="loot-odds-body" class="loot-odds-body"></div>
             <p id="loot-odds-refunds" class="loot-odds__note">DUPLICATE REFUNDS: COMMON +10 · RARE +25 · EPIC +60 · LEGENDARY +150 · SECRET +2,000 SPARKS</p>
-            <p class="loot-odds__note">Odds are fixed. Every open uses one roll out of 1,000,000. Secret is the top tier.</p>
+            <p id="loot-odds-note" class="loot-odds__note">Odds are fixed. Every open uses one roll out of 1,000,000. Secret is the top tier.</p>
           </div>
         </div>
       </section>

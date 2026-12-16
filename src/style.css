@@ -8443,6 +8443,23 @@ svg {
   color: var(--muted);
 }
 
+.loot-odds-line,
+.loot-reveal__odds,
+.loot-summary__odds {
+  margin: 0;
+  text-align: center;
+  font-size: 10px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.loot-odds-line span,
+.loot-reveal__odds span,
+.loot-summary__odds span {
+  display: block;
+}
+
 .loot-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

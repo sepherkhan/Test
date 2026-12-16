@@ -350,10 +350,22 @@ function buildLocale(skinNames: Readonly<Record<string, string>>, crateNames: Re
 
 const EN_LOOT_STRINGS: Readonly<Record<string, string>> = {
   'loot.nearMiss': 'So close!',
+  'loot.odds.perOpen': 'ODDS PER OPEN',
+  'loot.odds.real': 'REAL ODDS',
+  'loot.odds.same': 'SAME ODDS IN EVERY CRATE',
+  'loot.odds.duplicates': 'DUPLICATE REFUNDS',
+  'loot.odds.duplicate': 'DUPLICATE',
+  'loot.odds.note': 'Odds are fixed. Every open uses one roll out of 1,000,000. Secret is the top tier.',
 };
 
 const ZH_LOOT_STRINGS: Readonly<Record<string, string>> = {
   'loot.nearMiss': '就差一点！',
+  'loot.odds.perOpen': '每次开启概率',
+  'loot.odds.real': '真实概率',
+  'loot.odds.same': '所有宝箱概率相同',
+  'loot.odds.duplicates': '重复返还',
+  'loot.odds.duplicate': '重复',
+  'loot.odds.note': '概率固定。每次开启使用 1,000,000 中的一次抽取。秘密为最高等级。',
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({

@@ -73,6 +73,14 @@ const TIER_LABEL: Record<LootTier, string> = {
   secret: 'SECRET',
 };
 
+const TIER_LABEL_ZH: Record<LootTier, string> = {
+  common: '普通',
+  rare: '稀有',
+  epic: '史诗',
+  legendary: '传说',
+  secret: '秘密',
+};
+
 /** Simple code-drawn badge glyphs (no image files). */
 const CRATE_ICONS: Record<CrateId, string> = {
   spaceship: '<path d="M12 3c3 2 4.5 5 4.5 9l2.5 3-3 .4-1.8 2.6h-4.4L8 15.4 5 15l2.5-3C7.5 8 9 5 12 3Z"/><circle cx="12" cy="9" r="1.6"/>',
@@ -107,6 +115,13 @@ function formatPercent(weight: number): string {
   const pct = weight / 10_000;
   if (Number.isInteger(pct)) return `${pct}%`;
   return `${pct.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}%`;
+}
+
+/** One compact odds line, built from the live LOOT_ODDS table so it never drifts. */
+function oddsLine(locale: 'en' | 'zh'): string {
+  const labels = locale === 'zh' ? TIER_LABEL_ZH : TIER_LABEL;
+  const parts = LOOT_TIERS.map((tier) => `${labels[tier]} ${formatPercent(LOOT_ODDS[tier])}`);
+  return `${t('loot.odds.perOpen', locale)}: ${parts.join(' · ')}`;
 }
 
 function paletteFor(skin: SkinDef): readonly string[] {
@@ -156,6 +171,9 @@ export class LootUI {
   private readonly crateCount: HTMLElement;
   private readonly crateRoster: HTMLElement;
   private readonly lead: HTMLElement;
+  private readonly oddsLine: HTMLElement;
+  private readonly revealOdds: HTMLElement;
+  private readonly summaryOdds: HTMLElement;
   private readonly openOneBtn: HTMLButtonElement;
   private readonly openTenBtn: HTMLButtonElement;
 
@@ -178,9 +196,12 @@ export class LootUI {
   private readonly summaryRefund: HTMLElement;
   private readonly summarySpent: HTMLElement;
 
+  private readonly oddsEyebrow: HTMLElement;
+  private readonly oddsTitle: HTMLElement;
   private readonly oddsCrate: HTMLElement;
   private readonly oddsBody: HTMLElement;
   private readonly oddsRefunds: HTMLElement;
+  private readonly oddsNote: HTMLElement;
 
   private readonly crateCards = new Map<
     CrateId,
@@ -231,6 +252,9 @@ export class LootUI {
     this.crateCount = byId('loot-crate-count');
     this.crateRoster = byId('loot-crate-roster');
     this.lead = byId('loot-lead');
+    this.oddsLine = byId('loot-odds-line');
+    this.revealOdds = byId('loot-reveal-odds');
+    this.summaryOdds = byId('loot-summary-odds');
     this.openOneBtn = byId<HTMLButtonElement>('btn-loot-open-one');
     this.openTenBtn = byId<HTMLButtonElement>('btn-loot-open-ten');
 
@@ -253,9 +277,16 @@ export class LootUI {
     this.summaryRefund = byId('loot-summary-refund');
     this.summarySpent = byId('loot-summary-spent');
 
+    this.oddsEyebrow = byId('loot-odds-eyebrow');
+    this.oddsTitle = byId('loot-odds-title');
     this.oddsCrate = byId('loot-odds-crate');
     this.oddsBody = byId('loot-odds-body');
     this.oddsRefunds = byId('loot-odds-refunds');
+    this.oddsNote = byId('loot-odds-note');
+
+    this.fillOddsLine(this.oddsLine);
+    this.fillOddsLine(this.revealOdds);
+    this.fillOddsLine(this.summaryOdds);
 
     byId('btn-loot-close').addEventListener('click', () => this.handlers.onClose());
     this.openOneBtn.addEventListener('click', () => this.openSelected(1));
@@ -640,17 +671,30 @@ export class LootUI {
     this.renderOdds();
   }
 
+  /** Show the live per-open odds in English and Simplified Chinese. */
+  private fillOddsLine(el: HTMLElement): void {
+    const en = document.createElement('span');
+    en.lang = 'en';
+    en.textContent = oddsLine('en');
+    const zh = document.createElement('span');
+    zh.lang = 'zh-CN';
+    zh.textContent = oddsLine('zh');
+    el.replaceChildren(en, zh);
+  }
+
   private renderOdds(): void {
     const crate = getCrate(this.state.crate);
-    this.oddsCrate.textContent = `${crate.name} CRATE · SAME ODDS IN EVERY CRATE`;
+    this.oddsEyebrow.textContent = `${t('loot.odds.real', 'en')} / ${t('loot.odds.real', 'zh')}`;
+    this.oddsTitle.textContent = `${t('loot.odds.perOpen', 'en')} / ${t('loot.odds.perOpen', 'zh')}`;
+    this.oddsCrate.textContent = `${crate.name} CRATE · ${t('loot.odds.same', 'en')} / ${t(`crate.${crate.id}.name`, 'zh')} · ${t('loot.odds.same', 'zh')}`;
     this.oddsBody.replaceChildren();
     for (const tier of LOOT_TIERS) {
       const weight = LOOT_ODDS[tier];
       const cells = [
-        tierLabel(tier),
+        `${tierLabel(tier)} / ${TIER_LABEL_ZH[tier]}`,
         formatPercent(weight),
         `1 in ${formatNumber(1_000_000 / weight)}`,
-        `DUPLICATE +${formatNumber(DUPLICATE_REFUND[tier])}`,
+        `+${formatNumber(DUPLICATE_REFUND[tier])}`,
       ];
       const row = document.createElement('div');
       row.className = 'loot-odds-row';
@@ -662,7 +706,13 @@ export class LootUI {
       }
       this.oddsBody.append(row);
     }
-    this.oddsRefunds.textContent = `DUPLICATE REFUNDS: COMMON +${DUPLICATE_REFUND.common} · RARE +${DUPLICATE_REFUND.rare} · EPIC +${DUPLICATE_REFUND.epic} · LEGENDARY +${DUPLICATE_REFUND.legendary} · SECRET +${formatNumber(DUPLICATE_REFUND.secret)} SPARKS`;
+    const refunds = (locale: 'en' | 'zh'): string => {
+      const labels = locale === 'zh' ? TIER_LABEL_ZH : TIER_LABEL;
+      const values = LOOT_TIERS.map((tier) => `${labels[tier]} +${formatNumber(DUPLICATE_REFUND[tier])}`);
+      return `${t('loot.odds.duplicates', locale)}: ${values.join(' · ')} SPARKS`;
+    };
+    this.oddsRefunds.textContent = `${refunds('en')} / ${refunds('zh')}`;
+    this.oddsNote.textContent = `${t('loot.odds.note', 'en')} / ${t('loot.odds.note', 'zh')}`;
   }
 
   // ---------------------------------------------------------------------
