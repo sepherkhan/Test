@@ -20,6 +20,21 @@ const PRECACHE = __NEON_DODGE_SW_PRECACHE__;
 const SCOPE_URL = new URL(self.registration.scope);
 const PRECACHE_URLS = PRECACHE.map((file) => new URL(file, SCOPE_URL).href);
 
+/**
+ * Hosts with pretty URLs redirect /index.html -> / and /privacy.html -> /privacy.
+ * Precache follows those redirects, so cached copies carry `redirected = true`.
+ * A navigation cannot be answered with a redirected Response (the browser fails
+ * it with a network error), so hand back a fresh non-redirected copy.
+ */
+function unredirect(response) {
+  if (!response || !response.redirected) return response;
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -57,10 +72,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE_NAME);
-        const page = await cache.match(request, { ignoreSearch: true });
+        const page = unredirect(await cache.match(request, { ignoreSearch: true }));
         if (page) return page;
         // Any SPA route falls back to the cached game shell.
-        const shell = await cache.match(new URL('index.html', SCOPE_URL).href);
+        const shell = unredirect(await cache.match(new URL('index.html', SCOPE_URL).href));
         return shell || fetch(request);
       })(),
     );
@@ -70,7 +85,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
-      const cached = await cache.match(request, { ignoreSearch: true });
+      const cached = unredirect(await cache.match(request, { ignoreSearch: true }));
       if (cached) return cached;
       // Not part of this version: use the network, never add it to the cache.
       return fetch(request);

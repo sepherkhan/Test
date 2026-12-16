@@ -171,3 +171,16 @@ test('fetch serves cached pages and assets, never intercepts /api or cross-origi
   assert.equal(await unknown.text(), 'network');
   assert.equal(worker.calls.put, 0);
 });
+
+test('cached redirected HTML is served as a non-redirected response for navigations', async () => {
+  const worker = makeWorker();
+  await worker.runLifecycle('install');
+  const redirected = new Response('cached-redirect', { status: 200, headers: { 'content-type': 'text/html' } });
+  Object.defineProperty(redirected, 'redirected', { value: true });
+  worker.cachesMap.get('neon-dodge-precache-abc123').set(`${SCOPE}index.html`, redirected);
+
+  const response = await worker.fetchEvent({ url: `${SCOPE}?debug`, mode: 'navigate' });
+  assert.equal(response.redirected, false);
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), 'cached-redirect');
+});
