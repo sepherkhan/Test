@@ -138,7 +138,8 @@ function memoryStorage(initial = {}) {
 }
 
 const PICKLEBALL = ['pickleball'];
-const WAVE4 = ['garden', 'weather', 'toybox', 'school', 'camping', 'cinema', 'ninja', 'clinic', 'detective'];
+const WAVE4 = ['garden', 'weather', 'toybox', 'school'];
+const WAVE5 = ['camping', 'cinema', 'ninja', 'clinic', 'detective'];
 const ALL_CRATES = [
   'spaceship',
   'animal',
@@ -154,6 +155,7 @@ const ALL_CRATES = [
   'dinosaur',
   ...PICKLEBALL,
   ...WAVE4,
+  ...WAVE5,
 ];
 
 const EXPECTED = {
@@ -189,7 +191,7 @@ test('pickleball: name gate passes 10 new names against live 120 and catches col
     name: row.name,
     zhName: stringsMod.STRINGS.zh[`skin.${row.id}.name`],
   });
-  const live = rows.filter((row) => !PICKLEBALL.includes(row.crate) && !WAVE4.includes(row.crate)).map(toGate);
+  const live = rows.filter((row) => !PICKLEBALL.includes(row.crate) && !WAVE4.includes(row.crate) && !WAVE5.includes(row.crate)).map(toGate);
   const added = rows.filter((row) => PICKLEBALL.includes(row.crate)).map(toGate);
   const report = gateMod.checkCrateWave3Names(live, added, { requireLiveCount: 120, requireAddedCount: 10 });
   assert.equal(report.ok, true, report.violations.join('\n'));

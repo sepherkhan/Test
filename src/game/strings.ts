@@ -570,11 +570,11 @@ const EN_CRATE_DESCS: Readonly<Record<string, string>> = {
   weather: 'Sky friends. One storm.',
   toybox: 'Toy friends. One king.',
   school: 'School pals. One star.',
-  camping: 'Camp pals. One ranger.',
-  cinema: 'Film friends. One Oscar.',
-  ninja: 'Shadow pals. One master.',
-  clinic: 'Care pals. One doctor.',
-  detective: 'Case pals. One sleuth.',
+  camping: 'Camp pals. One bigfoot.',
+  cinema: 'Movie pals. One king.',
+  ninja: 'Ninja pals. One master.',
+  clinic: 'Clinic pals. One cure.',
+  detective: 'Case pals. One mind.',
 };
 
 const ZH_CRATE_DESCS: Readonly<Record<string, string>> = {
@@ -595,11 +595,11 @@ const ZH_CRATE_DESCS: Readonly<Record<string, string>> = {
   weather: '天空朋友，藏着一场雷暴。',
   toybox: '玩具朋友，藏着一位国王。',
   school: '校园朋友，藏着一位优等生。',
-  camping: '露营朋友，藏着一位护林员。',
-  cinema: '电影朋友，藏着一座金像奖。',
-  ninja: '忍者朋友，藏着一位大师。',
-  clinic: '医护朋友，藏着一位主治医生。',
-  detective: '侦探朋友，藏着一位神探。',
+  camping: '露营朋友，藏着大脚怪。',
+  cinema: '电影朋友，藏着银幕国王。',
+  ninja: '忍者朋友，藏着一位宗师。',
+  clinic: '诊所朋友，藏着奇迹药水。',
+  detective: '侦探朋友，藏着一位大师。',
 };
 
 function buildLocale(skinNames: Readonly<Record<string, string>>, crateNames: Readonly<Record<string, string>>, crateDescs: Readonly<Record<string, string>>): Record<string, string> {

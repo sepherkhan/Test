@@ -140,10 +140,11 @@ function memoryStorage(initial = {}) {
 
 const WAVE3 = ['ocean', 'dinosaur'];
 const PICKLEBALL = ['pickleball'];
-const WAVE4 = ['garden', 'weather', 'toybox', 'school', 'camping', 'cinema', 'ninja', 'clinic', 'detective'];
+const WAVE4 = ['garden', 'weather', 'toybox', 'school'];
+const WAVE5 = ['camping', 'cinema', 'ninja', 'clinic', 'detective'];
 const WAVE3_LIVE = ['spaceship', 'animal', 'alien', 'car', 'christmas', 'sports', 'food', 'music', 'fantasy', 'robot'];
 const LIVE_12 = WAVE3_LIVE;
-const ALL_CRATES = [...LIVE_12, ...WAVE3, ...PICKLEBALL, ...WAVE4];
+const ALL_CRATES = [...LIVE_12, ...WAVE3, ...PICKLEBALL, ...WAVE4, ...WAVE5];
 
 const EXPECTED_NAMES = {
   ocean_bubbleray: ['Bubble Ray', '泡泡鳐鱼'],
@@ -264,7 +265,7 @@ test('wave 3: costs 50/500 and odds are identical across all 22 crates', () => {
   for (const crate of ALL_CRATES) {
     const catalogue = skinsMod.CRATE_LOOT_CATALOGUES[crate];
     assert.equal(catalogue.length, 10, `${crate} catalogue has 10 skins`);
-    const expectedTiers = WAVE4.includes(crate)
+    const expectedTiers = WAVE4.includes(crate) || WAVE5.includes(crate)
       ? ['common', 'common', 'common', 'common', 'epic', 'rare', 'rare', 'uncommon', 'uncommon', 'uncommon']
       : ['common', 'common', 'common', 'epic', 'epic', 'legendary', 'legendary', 'rare', 'rare', 'secret'];
     assert.deepEqual(catalogue.map((entry) => entry.tier).sort(), expectedTiers);

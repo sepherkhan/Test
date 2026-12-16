@@ -44,6 +44,10 @@ export interface GateOptions {
   requireLiveCount?: number;
   /** When set, the added list must have exactly this many skins (20). */
   requireAddedCount?: number;
+  /** Maximum EN name length in characters. Defaults to 14. */
+  maxEnLength?: number;
+  /** Maximum ZH name length in characters. Defaults to 14 (wave 4 uses 6). */
+  maxZhLength?: number;
 }
 
 export function checkCrateWave3Names(
@@ -52,6 +56,8 @@ export function checkCrateWave3Names(
   options: GateOptions = {},
 ): GateReport {
   const violations: string[] = [];
+  const maxEnLength = options.maxEnLength ?? WAVE3_MAX_NAME_LENGTH;
+  const maxZhLength = options.maxZhLength ?? WAVE3_MAX_NAME_LENGTH;
   if (options.requireLiveCount !== undefined && live.length !== options.requireLiveCount) {
     violations.push(`live skin count is ${live.length}, expected ${options.requireLiveCount}`);
   }
@@ -88,11 +94,11 @@ export function checkCrateWave3Names(
 
     if (!en) violations.push(`empty EN name for ${id}`);
     if (!zh) violations.push(`empty ZH name for ${id}`);
-    if (Array.from(rawEn).length > WAVE3_MAX_NAME_LENGTH) {
-      violations.push(`EN name over ${WAVE3_MAX_NAME_LENGTH} chars (${Array.from(rawEn).length}): ${rawEn}`);
+    if (Array.from(rawEn).length > maxEnLength) {
+      violations.push(`EN name over ${maxEnLength} chars (${Array.from(rawEn).length}): ${rawEn}`);
     }
-    if (Array.from(rawZh).length > WAVE3_MAX_NAME_LENGTH) {
-      violations.push(`ZH name over ${WAVE3_MAX_NAME_LENGTH} chars (${Array.from(rawZh).length}): ${rawZh}`);
+    if (Array.from(rawZh).length > maxZhLength) {
+      violations.push(`ZH name over ${maxZhLength} chars (${Array.from(rawZh).length}): ${rawZh}`);
     }
 
     if (liveEn.has(en)) violations.push(`EN collision with live: "${rawEn}" matches ${liveEn.get(en)} (${en})`);

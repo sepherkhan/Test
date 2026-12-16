@@ -108,8 +108,9 @@ function memoryStorage(initial = {}) {
 const WAVE2 = ['sports', 'food', 'music', 'fantasy', 'robot'];
 const WAVE3 = ['ocean', 'dinosaur'];
 const PICKLEBALL = ['pickleball'];
-const WAVE4 = ['garden', 'weather', 'toybox', 'school', 'camping', 'cinema', 'ninja', 'clinic', 'detective'];
-const ALL_CRATES = ['spaceship', 'animal', 'alien', 'car', 'christmas', ...WAVE2, ...WAVE3, ...PICKLEBALL, ...WAVE4];
+const WAVE4 = ['garden', 'weather', 'toybox', 'school'];
+const WAVE5 = ['camping', 'cinema', 'ninja', 'clinic', 'detective'];
+const ALL_CRATES = ['spaceship', 'animal', 'alien', 'car', 'christmas', ...WAVE2, ...WAVE3, ...PICKLEBALL, ...WAVE4, ...WAVE5];
 const WAVE2_PREFIX = { sports: 'sport_', food: 'food_', music: 'music_', fantasy: 'fantasy_', robot: 'robot_' };
 
 test('wave 2: 5 new crates after the live 5, 10 skins each, exact tier shape and ids', () => {
@@ -120,7 +121,7 @@ test('wave 2: 5 new crates after the live 5, 10 skins each, exact tier shape and
     assert.equal(rows.length, 10, `${crate} has 10 skins`);
     const counts = { common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 0, secret: 0 };
     for (const row of rows) counts[row.tier]++;
-    if (WAVE4.includes(crate)) {
+    if (WAVE4.includes(crate) || WAVE5.includes(crate)) {
       assert.deepEqual(counts, { common: 4, uncommon: 3, rare: 2, epic: 1, legendary: 0, secret: 0 }, `${crate} tier shape`);
       assert.equal(rows.find((row) => row.id === cratesMod.CRATE_SECRET_IDS[crate]).tier, 'epic');
     } else {
@@ -226,7 +227,7 @@ test('wave 2: opening a new crate isolates drops and progress; ALLSKINS covers 2
   for (const skin of skinsMod.crateSkins('sports')) {
     if (store.current.owned.includes(skin.id)) assert.ok(['sports'].includes(skin.crate));
   }
-  for (const other of ['spaceship', 'animal', 'alien', 'car', 'christmas', 'food', 'music', 'fantasy', 'robot', ...WAVE3, ...PICKLEBALL, ...WAVE4]) {
+  for (const other of ['spaceship', 'animal', 'alien', 'car', 'christmas', 'food', 'music', 'fantasy', 'robot', ...WAVE3, ...PICKLEBALL, ...WAVE4, ...WAVE5]) {
     const owned = skinsMod.crateSkins(other).filter((skin) => skin.id !== skinsMod.STARTER_SKIN_ID && store.current.owned.includes(skin.id));
     assert.equal(owned.length, 0, `${other} crate untouched`);
   }
@@ -265,7 +266,7 @@ test('wave 2: old save migration gives new crates 0 / 10 with no free SPARKS/ski
   assert.equal(first.current.skin, 'alien-xeno-queen');
   assert.deepEqual(first.current.daily, ['2026-12-14']);
   assert.deepEqual(first.current.owned.slice().sort(), ['alien-xeno-queen', 'ship-starhopper']);
-  for (const crate of [...WAVE2, ...WAVE3, ...PICKLEBALL, ...WAVE4]) {
+  for (const crate of [...WAVE2, ...WAVE3, ...PICKLEBALL, ...WAVE4, ...WAVE5]) {
     const owned = skinsMod.crateSkins(crate).filter((skin) => first.current.owned.includes(skin.id));
     assert.equal(owned.length, 0, `${crate} starts at 0 / 10`);
     assert.equal(skinsMod.CRATE_SECRET_IDS[crate] && first.current.owned.includes(skinsMod.CRATE_SECRET_IDS[crate]), false);

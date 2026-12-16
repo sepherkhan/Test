@@ -62,19 +62,9 @@ export interface CrateSkinRow {
 export const CRATE_WAVE1_IDS: readonly CrateId[] = ['spaceship', 'animal', 'alien', 'car', 'christmas'];
 export const CRATE_WAVE2_IDS: readonly CrateId[] = ['sports', 'food', 'music', 'fantasy', 'robot'];
 export const CRATE_WAVE3_IDS: readonly CrateId[] = ['ocean', 'dinosaur'];
-export const CRATE_WAVE4_IDS: readonly CrateId[] = [
-  'pickleball',
-  'garden',
-  'weather',
-  'toybox',
-  'school',
-  'camping',
-  'cinema',
-  'ninja',
-  'clinic',
-  'detective',
-];
-export const SHOP_NEW_WAVE_IDS: readonly CrateId[] = CRATE_WAVE4_IDS;
+export const CRATE_WAVE4_IDS: readonly CrateId[] = ['pickleball', 'garden', 'weather', 'toybox', 'school'];
+export const CRATE_WAVE5_IDS: readonly CrateId[] = ['camping', 'cinema', 'ninja', 'clinic', 'detective'];
+export const SHOP_NEW_WAVE_IDS: readonly CrateId[] = [...CRATE_WAVE4_IDS, ...CRATE_WAVE5_IDS];
 
 export const CRATES: readonly CrateDef[] = [
   {
@@ -250,52 +240,52 @@ export const CRATES: readonly CrateDef[] = [
   {
     id: 'camping',
     name: 'CAMPING',
-    desc: 'Camp pals. One ranger.',
-    tagline: 'Camp pals. One ranger.',
-    color: '#86C665',
-    border: '#E8F8DF',
-    ink: '#1B3518',
-    glow: '134,198,101',
+    desc: 'Camp pals. One bigfoot.',
+    tagline: 'Camp pals. One bigfoot.',
+    color: '#FF7A1A',
+    border: '#FFE4CC',
+    ink: '#3A1A08',
+    glow: '255,122,26',
   },
   {
     id: 'cinema',
     name: 'CINEMA',
-    desc: 'Film friends. One Oscar.',
-    tagline: 'Film friends. One Oscar.',
-    color: '#F26B9A',
-    border: '#FFE1EC',
-    ink: '#3B1224',
-    glow: '242,107,154',
+    desc: 'Movie pals. One king.',
+    tagline: 'Movie pals. One king.',
+    color: '#E6396B',
+    border: '#FFDCE6',
+    ink: '#3A0F1E',
+    glow: '230,57,107',
   },
   {
     id: 'ninja',
     name: 'NINJA',
-    desc: 'Shadow pals. One master.',
-    tagline: 'Shadow pals. One master.',
-    color: '#8B7CF6',
-    border: '#E7E3FF',
-    ink: '#1B1647',
-    glow: '139,124,246',
+    desc: 'Ninja pals. One master.',
+    tagline: 'Ninja pals. One master.',
+    color: '#7A5CFF',
+    border: '#E4DDFF',
+    ink: '#1B1638',
+    glow: '122,92,255',
   },
   {
     id: 'clinic',
     name: 'CLINIC',
-    desc: 'Care pals. One doctor.',
-    tagline: 'Care pals. One doctor.',
-    color: '#39C7C2',
-    border: '#D9FAF8',
-    ink: '#0E3331',
-    glow: '57,199,194',
+    desc: 'Clinic pals. One cure.',
+    tagline: 'Clinic pals. One cure.',
+    color: '#4FD6C8',
+    border: '#D9FFFB',
+    ink: '#0E3533',
+    glow: '79,214,200',
   },
   {
     id: 'detective',
     name: 'DETECTIVE',
-    desc: 'Case pals. One sleuth.',
-    tagline: 'Case pals. One sleuth.',
-    color: '#E2B34A',
-    border: '#FFF1C7',
+    desc: 'Case pals. One mind.',
+    tagline: 'Case pals. One mind.',
+    color: '#FFC107',
+    border: '#FFF0C2',
     ink: '#3A2A08',
-    glow: '226,179,74',
+    glow: '255,193,7',
   },
 ];
 

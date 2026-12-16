@@ -138,7 +138,8 @@ function memoryStorage(initial = {}) {
 }
 
 const WAVE4 = ['garden', 'weather', 'toybox', 'school'];
-const NEW9 = ['garden', 'weather', 'toybox', 'school', 'camping', 'cinema', 'ninja', 'clinic', 'detective'];
+const WAVE5 = ['camping', 'cinema', 'ninja', 'clinic', 'detective'];
+const NEW9 = [...WAVE4, ...WAVE5];
 const LIVE_12 = ['spaceship', 'animal', 'alien', 'car', 'christmas', 'sports', 'food', 'music', 'fantasy', 'robot', 'ocean', 'dinosaur'];
 const ALL_CRATES = [...LIVE_12, 'pickleball', ...NEW9];
 
@@ -200,9 +201,10 @@ const EXPECTED_NAMES = {
 };
 
 test('wave 4: GARDEN, WEATHER, TOYBOX, SCHOOL follow DINOSAUR with 10 skins and 4/3/2/1 tiers', () => {
-  assert.deepEqual(cratesMod.CRATE_WAVE4_IDS, ['pickleball', ...NEW9]);
+  assert.deepEqual(cratesMod.CRATE_WAVE4_IDS, ['pickleball', ...WAVE4]);
   assert.deepEqual(cratesMod.CRATES.map((crate) => crate.id), ALL_CRATES);
-  assert.deepEqual(cratesMod.CRATES.slice(-9).map((crate) => crate.id), NEW9);
+  assert.deepEqual(cratesMod.CRATES.slice(-5).map((crate) => crate.id), WAVE5);
+  assert.deepEqual(cratesMod.CRATES.slice(-10, -5).map((crate) => crate.id), ['pickleball', ...WAVE4]);
   assert.deepEqual(cratesMod.CRATES.slice(10, 12).map((crate) => crate.id), ['ocean', 'dinosaur']);
   assert.equal(cratesMod.CRATES.length, 22);
 

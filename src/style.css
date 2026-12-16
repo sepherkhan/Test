@@ -11038,6 +11038,11 @@ svg {
 .collection-tile[data-crate='weather'] .collection-tile__source { color: #b8f0ff; border-color: rgba(184, 240, 255, 0.55); }
 .collection-tile[data-crate='toybox'] .collection-tile__source { color: #ffb13c; border-color: rgba(255, 177, 60, 0.55); }
 .collection-tile[data-crate='school'] .collection-tile__source { color: #6c8cff; border-color: rgba(108, 140, 255, 0.55); }
+.collection-tile[data-crate='camping'] .collection-tile__source { color: #ff7a1a; border-color: rgba(255, 122, 26, 0.55); }
+.collection-tile[data-crate='cinema'] .collection-tile__source { color: #e6396b; border-color: rgba(230, 57, 107, 0.55); }
+.collection-tile[data-crate='ninja'] .collection-tile__source { color: #7a5cff; border-color: rgba(122, 92, 255, 0.55); }
+.collection-tile[data-crate='clinic'] .collection-tile__source { color: #4fd6c8; border-color: rgba(79, 214, 200, 0.55); }
+.collection-tile[data-crate='detective'] .collection-tile__source { color: #ffc107; border-color: rgba(255, 193, 7, 0.55); }
 
 .collection-detail__source[data-source='crate'][data-crate='sports'] { color: #38e07b; }
 .collection-detail__source[data-source='crate'][data-crate='food'] { color: #ff9f43; }
@@ -11049,6 +11054,11 @@ svg {
 .collection-detail__source[data-source='crate'][data-crate='weather'] { color: #b8f0ff; }
 .collection-detail__source[data-source='crate'][data-crate='toybox'] { color: #ffb13c; }
 .collection-detail__source[data-source='crate'][data-crate='school'] { color: #6c8cff; }
+.collection-detail__source[data-source='crate'][data-crate='camping'] { color: #ff7a1a; }
+.collection-detail__source[data-source='crate'][data-crate='cinema'] { color: #e6396b; }
+.collection-detail__source[data-source='crate'][data-crate='ninja'] { color: #7a5cff; }
+.collection-detail__source[data-source='crate'][data-crate='clinic'] { color: #4fd6c8; }
+.collection-detail__source[data-source='crate'][data-crate='detective'] { color: #ffc107; }
 
 /* 343 px shop: stack without overlap, scroll the card if needed. */
 @media (max-width: 640px) {

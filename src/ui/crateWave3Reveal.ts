@@ -1,6 +1,6 @@
 /**
  * CRATE Secret reveal cues: Giant Kraken (OCEAN), T-Rex King (DINOSAUR) and the
- * four Wave 4 Epic seals (GARDEN, WEATHER, TOYBOX, SCHOOL).
+ * Wave 4 Epic seals (GARDEN, WEATHER, TOYBOX, SCHOOL) and the live fifth-wave seals.
  *
  * Draws onto the reveal canvas with requestAnimationFrame while the Secret
  * reveal is open. The card, art and name stay at full opacity in normal motion

@@ -1295,7 +1295,6 @@ export class LootUI {
     this.viewReveal.classList.add('is-secret-complete');
     this.revealActions.hidden = false;
     this.revealName.style.transition = '';
-    this.revealName.style.transitionDelay = '';
     this.revealName.style.opacity = '';
     stopWave3Reveal();
     if (reason === 'skip') cue('secret_skip');

@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const tempDir = await mkdtemp(path.join(tmpdir(), 'neon-wave3-gate-'));
+const tempDir = await mkdtemp(path.join(tmpdir(), 'neon-wave4-gate-'));
 try {
   const load = async (name, entry) => {
     const outfile = path.join(tempDir, `${name}.mjs`);
@@ -81,6 +81,9 @@ try {
     }
     if (JSON.stringify(counts) !== JSON.stringify({ common: 4, uncommon: 3, rare: 2, epic: 1 })) {
       extra.push(`${crate.id} tier shape is ${JSON.stringify(counts)}, expected 4/3/2/1`);
+    }
+    if (skins.some((row) => row.tier === 'legendary' || row.tier === 'secret')) {
+      extra.push(`${crate.id} must not add legendary or secret skins`);
     }
     const seal = skins.find((row) => row.id === crates.CRATE_SECRET_IDS[crate.id]);
     if (!seal || seal.tier !== 'epic') extra.push(`${crate.id} must map its seal to its single Epic skin`);

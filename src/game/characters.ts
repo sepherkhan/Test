@@ -1757,10 +1757,9 @@ export function drawCharacterArt(
   // Extra secret sparkle glint in front (static under Reduce Motion).
   if (spec.tier === 'secret') {
     const glint = reduced ? 0.4 : (t * 0.5) % 1;
-    const special = wave3 || wave4;
-    const gx = special ? r * 0.46 : r * 0.58;
-    const gy = special ? -r * 0.66 : -r * 0.78;
-    const gs = special ? r * 0.1 : r * 0.14;
+    const gx = wave3 ? r * 0.46 : r * 0.58;
+    const gy = wave3 ? -r * 0.66 : -r * 0.78;
+    const gs = wave3 ? r * 0.1 : r * 0.14;
     sparkle(ctx, gx, gy, gs, rgba('#ffffff', 0.7 + 0.3 * Math.sin(glint * Math.PI)));
   }
   ctx.restore();
