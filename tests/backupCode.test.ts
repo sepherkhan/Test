@@ -92,7 +92,8 @@ describe('backup code', () => {
 
     expect(code.startsWith(`${BACKUP_CODE_VERSION}.`)).toBe(true);
     expect(codepoints(code), 'code uses only copy/type-safe characters').toBe(true);
-    expect(code.length).toBeLessThan(1600);
+    // The season mirror and streak-save fields are part of the whole save.
+    expect(code.length).toBeLessThan(1700);
 
     // Simulate another device with empty storage.
     storage.clear();

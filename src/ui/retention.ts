@@ -4,6 +4,7 @@
  */
 
 import type { CampaignState } from '../game/campaignSave';
+import { homeStreakLine } from '../game/daily';
 import { nearStar3Line, nextUnlockLine, type RetentionLine } from '../game/retention';
 
 /** Fill one bilingual line element, or hide it when there is no line. */
@@ -34,4 +35,9 @@ export function showNearStar3Line(elementId: 'clear-near' | 'fail-near', level: 
 export function updateHomeNextUnlock(state: CampaignState, sparks: number): void {
   const line = nextUnlockLine({ levels: state.levels, achievements: state.achievements, sparks });
   setRetentionLine(document.getElementById('menu-next-unlock'), line);
+}
+
+/** Home streak line under the Daily button. */
+export function updateHomeStreak(streak: number): void {
+  setRetentionLine(document.getElementById('menu-streak'), homeStreakLine(streak));
 }

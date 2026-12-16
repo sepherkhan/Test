@@ -329,6 +329,8 @@ export const STORAGE_KEYS = {
   saveBackup: 'neonDodge.save.backup',
   /** Raw text of an unreadable save, kept before anything can overwrite it. */
   saveUnreadable: 'neonDodge.save.unreadable',
+  /** Pending one-time "New season. Track reset." notice on Daily Hub. */
+  seasonReset: 'neonDodge.seasonReset',
   /** Plain number mirror of the best score (the same value lives inside the save). */
   best: 'neonDodge.best',
   /** Old individual keys: read once for migration, then removed. */

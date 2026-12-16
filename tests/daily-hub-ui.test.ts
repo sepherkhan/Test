@@ -248,7 +248,7 @@ describe('Daily Hub screen', () => {
     expect(document.querySelectorAll('#daily-list .daily-flag')).toHaveLength(1);
     expect(button('sparks').disabled).toBe(false);
     expect(row('sparks').textContent).toContain('Streak 1 day');
-    expect(row('sparks').textContent).toContain('+10 SPARKS');
+    expect(row('sparks').textContent).toContain('+20 SPARKS');
     expect(button('challenge').dataset.dailyAction).toBe('go');
     expect(button('challenge').disabled).toBe(false);
     expect(button('quest_level').disabled).toBe(true);
@@ -259,8 +259,8 @@ describe('Daily Hub screen', () => {
     const before = save.current.sparks;
     const paid = save.dailyClaim('sparks', DAY2, 1, 2000);
     expect(paid.ok).toBe(true);
-    expect(paid.sparks).toBe(10);
-    expect(save.current.sparks).toBe(before + 10);
+    expect(paid.sparks).toBe(20);
+    expect(save.current.sparks).toBe(before + 20);
     ui.render(save.current.dailyHub, DAY2);
     expect(button('sparks').disabled).toBe(true);
   });

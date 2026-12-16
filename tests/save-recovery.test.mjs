@@ -95,7 +95,21 @@ function m1SaveFixture() {
 
 /** Daily Hub starts empty on older saves: no claims, no streak, no activity, no SPARKS paid. */
 function emptyDailyHubFixture() {
-  return { claims: [], streak: 0, lastStreakDate: '', activity: { level: '', crate: '', quick: '' } };
+  return {
+    claims: [],
+    streak: 0,
+    lastStreakDate: '',
+    activity: { level: '', crate: '', quick: '' },
+    date: '',
+    saveWeek: '',
+    graceUsed: false,
+  };
+}
+
+function currentSeasonFixture() {
+  const start = Date.UTC(2026, 0, 4, 16, 0, 0);
+  const id = Math.floor((Date.now() - start) / (28 * 86_400_000));
+  return { id, pts: 0, claimed: [false, false, false, false, false, false], newSeen: false };
 }
 
 function m1CampaignFixture() {
@@ -135,6 +149,7 @@ test('M1 save shape loads with every field after pass A and seeds the backup', (
     stats: { runs: 0, streak: 0, bestStreak: 0, lastPlayDate: '', matches: 0, wins: 0, sparksEarned: 0 },
     badgeMigration: 0,
     dailyHub: emptyDailyHubFixture(),
+    season: currentSeasonFixture(),
   };
   assert.deepEqual(store.current, expected);
   assert.equal(store.storageIssue, 'none');
@@ -176,6 +191,7 @@ test('a corrupted main save keeps its raw text and loads from the backup (both s
     stats: { runs: 0, streak: 0, bestStreak: 0, lastPlayDate: '', matches: 0, wins: 0, sparksEarned: 0 },
     badgeMigration: 0,
     dailyHub: emptyDailyHubFixture(),
+    season: currentSeasonFixture(),
   });
   assert.equal(campaign.recovered, true);
   assert.deepEqual(campaign.current.levels, goodCampaign.levels);
