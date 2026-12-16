@@ -1,5 +1,5 @@
 /**
- * Skin catalogue: 120 themed crate characters (12 crates x 10).
+ * Skin catalogue: 130 themed crate characters (13 crates x 10).
  * Old box, shop, event and level skins are retired and no longer exist in the
  * game. Drawing uses the layered character art in `characters.ts`.
  */
@@ -145,7 +145,7 @@ function mixHex(a: string, b: string, t: number): string {
   return `#${to(ca.r, cb.r)}${to(ca.g, cb.g)}${to(ca.b, cb.b)}`;
 }
 
-/** 120 themed crate characters (12 crates x 10). Only these drop from crates. */
+/** 130 themed crate characters (13 crates x 10). Only these drop from crates. */
 export const CRATE_SKINS: readonly SkinDef[] = CRATE_SKIN_ROWS.map((row, i) => {
   const [light, main, accent] = row.palette;
   const ink = row.ink ?? row.palette[3] ?? '#14102e';
@@ -190,13 +190,13 @@ export const CRATE_SKINS: readonly SkinDef[] = CRATE_SKIN_ROWS.map((row, i) => {
 /** The starter character is always owned and equipped on a fresh save. */
 export const STARTER_SKIN_ID = CRATE_SKINS[0].id;
 
-/** All skins in the game (120 crate characters). */
+/** All skins in the game (130 crate characters). */
 export const ALL_SKINS: readonly SkinDef[] = CRATE_SKINS;
 
-/** Shop grid shows the same 120 crate characters (to preview and equip owned ones). */
+/** Shop grid shows the same 130 crate characters (to preview and equip owned ones). */
 export const SKINS: readonly SkinDef[] = CRATE_SKINS;
 
-/** Every skin shown in the collection grid (120 skins). */
+/** Every skin shown in the collection grid (130 skins). */
 export const COLLECTION_SKINS: readonly SkinDef[] = ALL_SKINS;
 
 /** Counts of skins by source for the collection header and tests. */
@@ -218,6 +218,7 @@ export const CRATE_LOOT_CATALOGUES: Readonly<Record<CrateId, readonly { id: stri
   robot: [],
   ocean: [],
   dinosaur: [],
+  pickleball: [],
 } as Record<CrateId, readonly { id: string; tier: CrateTier }[]>;
 for (const skin of CRATE_SKINS) {
   if (!skin.crate || !skin.character) continue;
@@ -288,7 +289,7 @@ export function drawOrbArt(
     });
     return;
   }
-  // Defensive fallback: a simple cyan orb. Never reached by the 120 crate skins.
+  // Defensive fallback: a simple cyan orb. Never reached by the 130 crate skins.
   ctx.save();
   ctx.fillStyle = '#22c1e8';
   ctx.beginPath();

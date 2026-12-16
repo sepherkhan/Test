@@ -10815,12 +10815,14 @@ svg {
 .collection-tile[data-crate='music'] .collection-tile__source { color: #b98cff; border-color: rgba(185, 140, 255, 0.5); }
 .collection-tile[data-crate='fantasy'] .collection-tile__source { color: #2ec4b6; border-color: rgba(46, 196, 182, 0.5); }
 .collection-tile[data-crate='robot'] .collection-tile__source { color: #9fc0e0; border-color: rgba(159, 192, 224, 0.5); }
+.collection-tile[data-crate='pickleball'] .collection-tile__source { color: #9be22d; border-color: rgba(155, 226, 45, 0.5); }
 
 .collection-detail__source[data-source='crate'][data-crate='sports'] { color: #38e07b; }
 .collection-detail__source[data-source='crate'][data-crate='food'] { color: #ff9f43; }
 .collection-detail__source[data-source='crate'][data-crate='music'] { color: #b98cff; }
 .collection-detail__source[data-source='crate'][data-crate='fantasy'] { color: #2ec4b6; }
 .collection-detail__source[data-source='crate'][data-crate='robot'] { color: #9fc0e0; }
+.collection-detail__source[data-source='crate'][data-crate='pickleball'] { color: #9be22d; }
 
 /* 343 px shop: stack without overlap, scroll the card if needed. */
 @media (max-width: 640px) {

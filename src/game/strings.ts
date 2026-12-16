@@ -144,6 +144,17 @@ const EN_SKIN_NAMES: Readonly<Record<string, string>> = {
   'dino_sailspino': 'Sail Spino',
   'dino_prismhorn': 'Prism Horn',
   'dino_trexking': 'T-Rex King',
+
+  'pickleball_paddle': 'Paddle Pal',
+  'pickleball_dinkdot': 'Dink Dot',
+  'pickleball_netnewbie': 'Net Newbie',
+  'pickleball_kitchenkeeper': 'Kitchen Keeper',
+  'pickleball_servestar': 'Serve Star',
+  'pickleball_rallyduo': 'Rally Duo',
+  'pickleball_smashslice': 'Smash Slice',
+  'pickleball_courtcrown': 'Court Crown',
+  'pickleball_picklepower': 'Pickle Power',
+  'pickleball_dinklegend': 'Dink Legend',
 };
 
 const ZH_SKIN_NAMES: Readonly<Record<string, string>> = {
@@ -278,6 +289,17 @@ const ZH_SKIN_NAMES: Readonly<Record<string, string>> = {
   'dino_sailspino': '帆背棘龙',
   'dino_prismhorn': '水晶角龙',
   'dino_trexking': '霸王龙国王',
+
+  'pickleball_paddle': '球拍伙伴',
+  'pickleball_dinkdot': '轻击圆点',
+  'pickleball_netnewbie': '球网新手',
+  'pickleball_kitchenkeeper': '厨房守卫',
+  'pickleball_servestar': '发球星星',
+  'pickleball_rallyduo': '对打双拍',
+  'pickleball_smashslice': '扣杀切片',
+  'pickleball_courtcrown': '球场王冠',
+  'pickleball_picklepower': '酸瓜能量',
+  'pickleball_dinklegend': '轻击传奇',
 };
 
 const EN_CRATE_NAMES: Readonly<Record<string, string>> = {
@@ -293,6 +315,7 @@ const EN_CRATE_NAMES: Readonly<Record<string, string>> = {
   robot: 'ROBOT',
   ocean: 'OCEAN',
   dinosaur: 'DINOSAUR',
+  pickleball: 'PICKLEBALL',
 };
 
 const ZH_CRATE_NAMES: Readonly<Record<string, string>> = {
@@ -308,6 +331,7 @@ const ZH_CRATE_NAMES: Readonly<Record<string, string>> = {
   robot: '机器人',
   ocean: '海洋宝箱',
   dinosaur: '恐龙宝箱',
+  pickleball: '匹克球宝箱',
 };
 
 const EN_CRATE_DESCS: Readonly<Record<string, string>> = {
@@ -323,6 +347,7 @@ const EN_CRATE_DESCS: Readonly<Record<string, string>> = {
   robot: 'Ten robots drawn in code. Quiet gears, bright eyes.',
   ocean: 'Sea friends. One secret.',
   dinosaur: 'Dino friends. One king.',
+  pickleball: 'Pickleball pals. One dink legend.',
 };
 
 const ZH_CRATE_DESCS: Readonly<Record<string, string>> = {
@@ -338,6 +363,7 @@ const ZH_CRATE_DESCS: Readonly<Record<string, string>> = {
   robot: '十个机器人，安静齿轮，明亮眼睛。',
   ocean: '海洋朋友，藏着一个秘密。',
   dinosaur: '恐龙朋友，藏着一位国王。',
+  pickleball: '匹克球伙伴，藏着轻击传奇。',
 };
 
 function buildLocale(skinNames: Readonly<Record<string, string>>, crateNames: Readonly<Record<string, string>>, crateDescs: Readonly<Record<string, string>>): Record<string, string> {

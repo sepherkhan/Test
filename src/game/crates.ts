@@ -18,7 +18,8 @@ export type CrateId =
   | 'fantasy'
   | 'robot'
   | 'ocean'
-  | 'dinosaur';
+  | 'dinosaur'
+  | 'pickleball';
 export type CrateTier = 'common' | 'rare' | 'epic' | 'legendary' | 'secret';
 
 export interface CrateDef {
@@ -52,6 +53,7 @@ export interface CrateSkinRow {
 export const CRATE_WAVE1_IDS: readonly CrateId[] = ['spaceship', 'animal', 'alien', 'car', 'christmas'];
 export const CRATE_WAVE2_IDS: readonly CrateId[] = ['sports', 'food', 'music', 'fantasy', 'robot'];
 export const CRATE_WAVE3_IDS: readonly CrateId[] = ['ocean', 'dinosaur'];
+export const CRATE_WAVE4_IDS: readonly CrateId[] = ['pickleball'];
 
 export const CRATES: readonly CrateDef[] = [
   {
@@ -173,6 +175,16 @@ export const CRATES: readonly CrateDef[] = [
     border: '#FFF0D0',
     ink: '#23331A',
     glow: '110,155,47',
+  },
+  {
+    id: 'pickleball',
+    name: 'PICKLEBALL',
+    desc: 'Pickleball pals. One dink legend.',
+    tagline: 'Pickleball pals. One dink legend.',
+    color: '#9BE22D',
+    border: '#F2FFD0',
+    ink: '#1E2A0A',
+    glow: '155,226,45',
   },
 ];
 
@@ -320,6 +332,18 @@ export const CRATE_SKIN_ROWS: readonly CrateSkinRow[] = [
   { id: 'dino_sailspino', name: 'Sail Spino', crate: 'dinosaur', tier: 'legendary', form: 'sailspino', palette: ['#4FA8E8', '#2A6FB8', '#FF7A6B', '#FFE27A'], ink: '#10243B', effects: ['sail-sway', 'dots-glow', 'droplet-trail'] },
   { id: 'dino_prismhorn', name: 'Prism Horn', crate: 'dinosaur', tier: 'legendary', form: 'prismhorn', palette: ['#D8C7FF', '#9A7BE0', '#7FFFE0', '#FFE37A'], ink: '#20173A', effects: ['frill-open', 'crystal-glow', 'sparkle-trail'] },
   { id: 'dino_trexking', name: 'T-Rex King', crate: 'dinosaur', tier: 'secret', form: 'trexking', palette: ['#FF6B4A', '#C8392E', '#FFD24A', '#FFF1D6'], ink: '#2A1412', effects: ['crown-glow', 'gold-rings', 'crown-sparks', 'amber-halo'] },
+
+  /* ------------------------------ PICKLEBALL ----------------------------- */
+  { id: 'pickleball_paddle', name: 'Paddle Pal', crate: 'pickleball', tier: 'common', form: 'paddle', palette: ['#B7F23A', '#5E9C1C', '#E9FF9A', '#1E88E5', '#FF7A1A'], ink: '#1E2A0A', effects: ['face-rock', 'ball-bob', 'lime-motes'] },
+  { id: 'pickleball_dinkdot', name: 'Dink Dot', crate: 'pickleball', tier: 'common', form: 'dinkdot', palette: ['#FFE14D', '#D19A16', '#FFF6B8', '#1FA38A', '#FFB000'], ink: '#2A2008', effects: ['body-sway', 'hole-blink', 'yellow-dots'] },
+  { id: 'pickleball_netnewbie', name: 'Net Newbie', crate: 'pickleball', tier: 'common', form: 'netnewbie', palette: ['#6ED6FF', '#2C7FB8', '#C9F2FF', '#FF7A1A', '#4FB7FF'], ink: '#112A3B', effects: ['net-sway', 'eye-blink', 'net-puffs'] },
+  { id: 'pickleball_kitchenkeeper', name: 'Kitchen Keeper', crate: 'pickleball', tier: 'rare', form: 'kitchenkeeper', palette: ['#FF8A3D', '#B84914', '#FFC28F', '#2A9DFF', '#FFB000'], ink: '#32180A', effects: ['rise-settle', 'line-widen', 'orange-dashes'] },
+  { id: 'pickleball_servestar', name: 'Serve Star', crate: 'pickleball', tier: 'rare', form: 'servestar', palette: ['#FFD24A', '#C58B00', '#FFF3B0', '#2F8FFF', '#FFD24A'], ink: '#2A2008', effects: ['star-turn', 'ball-arc', 'gold-star-bits'] },
+  { id: 'pickleball_rallyduo', name: 'Rally Duo', crate: 'pickleball', tier: 'epic', form: 'rallyduo', palette: ['#2F8FFF', '#164C9E', '#A6D4FF', '#FF5CA8', '#2F8FFF'], ink: '#101F3D', effects: ['paddle-tap', 'blue-pink-dots', 'crossed-tap'] },
+  { id: 'pickleball_smashslice', name: 'Smash Slice', crate: 'pickleball', tier: 'epic', form: 'smashslice', palette: ['#7ED957', '#3A8F2A', '#D8FFB0', '#FF5C7A', '#FF8A3D'], ink: '#16300F', effects: ['slice-tilt', 'seed-blink', 'green-arcs'] },
+  { id: 'pickleball_courtcrown', name: 'Court Crown', crate: 'pickleball', tier: 'legendary', form: 'courtcrown', palette: ['#FFD24A', '#B88600', '#FFF4B8', '#2F8FFF', '#FFD24A'], ink: '#2A2008', effects: ['crown-float', 'ball-settle', 'blue-streaks'] },
+  { id: 'pickleball_picklepower', name: 'Pickle Power', crate: 'pickleball', tier: 'legendary', form: 'picklepower', palette: ['#58D68D', '#1E7A45', '#B8F5CF', '#FF8A3D', '#9BE22D'], ink: '#10321E', effects: ['squash-return', 'lime-pips', 'soft-arms'] },
+  { id: 'pickleball_dinklegend', name: 'Dink Legend', crate: 'pickleball', tier: 'secret', form: 'dinklegend', palette: ['#FFD24A', '#B88600', '#FFF6C2', '#9BE22D', '#FFD24A'], ink: '#2A2008', effects: ['paddle-float', 'halo-glow', 'ball-orbit', 'gold-motes', 'gold-ring'] },
 ];
 
 export const CRATE_IDS: readonly CrateId[] = CRATES.map((crate) => crate.id);
@@ -361,4 +385,5 @@ export const CRATE_SECRET_IDS: Readonly<Record<CrateId, string>> = {
   robot: 'robot_core',
   ocean: 'ocean_kraken',
   dinosaur: 'dino_trexking',
+  pickleball: 'pickleball_dinklegend',
 };

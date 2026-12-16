@@ -87,6 +87,7 @@ const CRATE_ICONS: Record<CrateId, string> = {
   robot: '<circle cx="12" cy="12" r="5.5"/><path d="M12 4v2.5M12 17.5V20M4 12h2.5M17.5 12H20M6.5 6.5 8 8M16 16l1.5 1.5M17.5 6.5 16 8M8 16l-1.5 1.5"/>',
   ocean: '<path d="M5.5 15.5c1.6-4 4.2-6 7-4.6 1.8 1 2 3.4.4 4.4-1.5.9-3.3-.2-3-1.9" stroke="#ffffff"/><circle cx="17.5" cy="7" r="1.6" fill="#ffffff" stroke="none"/><circle cx="8" cy="8" r="1" fill="#ffffff" stroke="none"/>',
   dinosaur: '<path d="M12 4.2c3.4 0 5.8 3.2 5.8 7.2S15.4 19.6 12 19.6 6.2 15.4 6.2 11.4 8.6 4.2 12 4.2Z" stroke="#ffffff"/><circle cx="10" cy="9" r="1.1" fill="#ffffff" stroke="none"/><circle cx="14.2" cy="11.5" r="1.1" fill="#ffffff" stroke="none"/><circle cx="10.6" cy="14.5" r="1.1" fill="#ffffff" stroke="none"/><path d="M15.8 5.2c1.6-1.6 3.4-1.8 4-1.4-.2.9-.8 2.5-2.6 3.2" stroke="#ffffff"/>',
+  pickleball: '<g stroke-width="1.5"><path d="M12.6 3.2c2.6.5 4.4 2.8 4.1 5.4-.2 1.9-1.8 3.4-3.8 3.5l-1.6 4.4-2.8-.9 1.4-4.4C8 10.3 7.7 8.2 8.9 6.4c.9-1.4 2.3-3 3.7-3.2Z" transform="rotate(28 11 11)"/><circle cx="16.7" cy="16.7" r="3.2"/><circle cx="15.6" cy="15.6" r=".5" fill="currentColor" stroke="none"/><circle cx="17.9" cy="16.2" r=".5" fill="currentColor" stroke="none"/><circle cx="16.5" cy="18.1" r=".5" fill="currentColor" stroke="none"/></g>',
 };
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -1135,6 +1136,7 @@ export class LootUI {
     this.viewReveal.classList.add('is-secret-complete');
     this.revealActions.hidden = false;
     this.revealName.style.transition = '';
+    this.revealName.style.transitionDelay = '';
     this.revealName.style.opacity = '';
     stopWave3Reveal();
     if (reason === 'skip') cue('secret_skip');
