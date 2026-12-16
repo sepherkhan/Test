@@ -986,7 +986,7 @@ export class UI {
     for (const def of LEVELS_TABLE) {
       const prog = state.levels[String(def.id)];
       const isCleared = cleared.has(def.id);
-      const open = isLevelOpen(def.id, cleared);
+      const open = isLevelOpen(def.id, cleared, state.lateUnlocked === true);
       const isCurrent = current !== null && def.id === current && open && !isCleared;
       const stars = Math.max(0, Math.min(3, prog?.stars ?? 0));
       const best = prog?.best ?? 0;
@@ -999,7 +999,7 @@ export class UI {
       btn.setAttribute('role', 'listitem');
       btn.setAttribute(
         'aria-label',
-        `Level ${def.id}, ${def.name}, ${!open ? 'locked' : isCleared ? `cleared, ${stars} stars, best ${formatScore(best)}` : 'next level'}`,
+        `Level ${def.id}, ${def.name}, ${!open ? 'locked' : isCleared ? `cleared, ${stars} stars, best ${formatScore(best)}` : 'next level'}${def.star3Time !== undefined ? `, 3-star time ${def.star3Time.toFixed(1)} seconds` : ''}`,
       );
 
       const top = document.createElement('span');
@@ -1038,9 +1038,10 @@ export class UI {
       stateLine.className = 'level-tile__state';
       // A best saved on a failed attempt is shown on the tile, so the fail card never
       // shows a BEST that the level select does not also show.
-      if (isCleared || best > 0) stateLine.textContent = `BEST ${formatScore(best)}`;
-      else if (!open) stateLine.textContent = `CLEAR LEVEL ${def.id - 1}`;
-      else stateLine.textContent = `SURVIVE ${def.target} s`;
+      if (isCleared || best > 0) {
+        stateLine.textContent = `BEST ${formatScore(best)}${def.star3Time !== undefined ? ` · ★★★ ${def.star3Time.toFixed(1)} s` : ''}`;
+      } else if (!open) stateLine.textContent = `CLEAR LEVEL ${def.id - 1}`;
+      else stateLine.textContent = `SURVIVE ${def.target} s${def.star3Time !== undefined ? ` · ★★★ ${def.star3Time.toFixed(1)} s` : ''}`;
 
       btn.append(top, name, starRow, stateLine);
       frag.appendChild(btn);
@@ -1072,7 +1073,9 @@ export class UI {
     this.introGauntlet.textContent = def.gauntlet?.boss
       ? 'ENDS WITH A BOSS · LONG TELEGRAPHS'
       : 'ENDS WITH A GAUNTLET · 3 WAVES';
-    this.introStars.textContent = `1 CLEAR · 2 ${formatScore(def.silver)} · 3 ${formatScore(def.gold)}`;
+    this.introStars.textContent = `1 CLEAR · 2 ${formatScore(def.silver)} · 3 ${formatScore(def.gold)}${
+      def.star3Time !== undefined ? ` · ★★★ ${def.star3Time.toFixed(1)} s` : ''
+    }`;
     this.introBest.textContent = `BEST ${formatScore(best)}`;
   }
 

@@ -55,21 +55,55 @@ export function surgeP(time: number): number {
   return ramp * warm;
 }
 
-/** Hazard fall speed in world units per second. */
+/** Infinite energy index E(t) = 6 + floor(t / 30) for all t. */
+export const INFINITE_ENERGY_START = 6;
+export const INFINITE_ENERGY_STEP_SECONDS = 30;
+export function infiniteEnergyFor(time: number): number {
+  return INFINITE_ENERGY_START + Math.floor(time / INFINITE_ENERGY_STEP_SECONDS);
+}
+
+/** Old speed curve: 600 + 14 x (E - 1), capped at 1400. E=6 starts at 670. */
+export const INFINITE_BASE_SPEED = 600;
+export const INFINITE_SPEED_PER_ENERGY = 14;
+export const INFINITE_SPEED_CAP = 1400;
+
+/** Hazard fall speed in world units per second. E=59 (t=1590 s with E=6+floor) hits 1400. */
 export function speedFor(time: number): number {
-  if (time < DIFFICULTY.rampSeconds) {
-    return DIFFICULTY.speedStart + DIFFICULTY.speedGain * surgeP(time);
-  }
-  if (time < DIFFICULTY.rampSeconds + DIFFICULTY.surgeSeconds) {
-    const w = clamp((time - DIFFICULTY.rampSeconds) / DIFFICULTY.surgeSeconds, 0, 1);
-    return DIFFICULTY.speedSurge + DIFFICULTY.speedSurgeGain * w;
-  }
-  if (time < DIFFICULTY.deepStart) return DIFFICULTY.speedCap;
-  // DEEP REDLINE: v = min(1400, 1040 + 0.40(t - 240)).
+  const energy = infiniteEnergyFor(time);
   return Math.min(
-    DIFFICULTY.deepSpeedCap,
-    DIFFICULTY.speedCap + DIFFICULTY.deepSpeedGain * (time - DIFFICULTY.deepStart),
+    INFINITE_SPEED_CAP,
+    INFINITE_BASE_SPEED + INFINITE_SPEED_PER_ENERGY * (energy - 1),
   );
+}
+
+/** Infinite opening spawn schedule. */
+export const INFINITE_OPENING_START = 1.0;
+export const INFINITE_OPENING_END = 30;
+export const INFINITE_HANDOVER_CAP = 0.85;
+export const INFINITE_OPENING_PHASES: ReadonlyArray<{ from: number; to: number; interval: number }> = [
+  { from: 0, to: 5, interval: 1.2 },
+  { from: 5, to: 10, interval: 1.1 },
+  { from: 10, to: 15, interval: 1.0 },
+  { from: 15, to: 20, interval: 0.95 },
+  { from: 20, to: 25, interval: 0.9 },
+  { from: 25, to: 30, interval: 0.85 },
+];
+
+/** Spawn interval of the opening clock for a spawn at time t (0 <= t < 30). */
+export function openingIntervalAt(time: number): number {
+  const phase = INFINITE_OPENING_PHASES.find((p) => time >= p.from && time < p.to);
+  return phase ? phase.interval : INFINITE_OPENING_PHASES[INFINITE_OPENING_PHASES.length - 1].interval;
+}
+
+/** The 30 opening spawn times: first at 1.00 s, then the phase intervals. */
+export function infiniteOpeningSpawnTimes(): number[] {
+  const times: number[] = [];
+  let t = INFINITE_OPENING_START;
+  while (t < INFINITE_OPENING_END - 1e-9) {
+    times.push(Math.round(t * 1000) / 1000);
+    t += openingIntervalAt(t);
+  }
+  return times;
 }
 
 /** Seconds between spawn groups. */
@@ -377,10 +411,12 @@ export class Spawner {
     if (rightSpace >= minDist) gc2 = rand(gc1 + minDist, W - EDGE - gap / 2);
     else if (leftSpace >= minDist) gc2 = rand(EDGE + gap / 2, gc1 - minDist);
     else return null;
+    const first = Math.min(gc1, gc2);
+    const second = Math.max(gc1, gc2);
     const segments: Array<[number, number]> = [
-      [0, gc1 - gap / 2],
-      [gc1 + gap / 2, gc2 - gap / 2],
-      [gc2 + gap / 2, W],
+      [0, first - gap / 2],
+      [first + gap / 2, second - gap / 2],
+      [second + gap / 2, W],
     ];
     segments.sort((a, b) => a[0] - b[0]);
     const list: Draft[] = [];

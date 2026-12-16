@@ -7,6 +7,7 @@ import { COMBO, DIFFICULTY, FEEL, JUICE, PICKUP, PLAYER, POWER, SCORING, SHIELD,
 import {
   CAMPAIGN_SCORING,
   FIELD_WIDTH,
+  LATE_LEVEL_START,
   type GauntletDef,
   type GauntletSpawn,
   type LevelCode,
@@ -17,12 +18,16 @@ import { circleHitsRect, clamp, rand, smoothFactor, TAU } from './math';
 import { MECH, MechSystem } from './mechanics';
 import { ParticleSystem } from './particles';
 import {
+  INFINITE_HANDOVER_CAP,
+  INFINITE_OPENING_END,
+  INFINITE_OPENING_START,
   Spawner,
   deepMechanicActive,
   deepTierFor,
   infiniteMultiplierFor,
   levelFor,
   levelInfo,
+  openingIntervalAt,
   speedFor,
 } from './spawner';
 import { getSkin, type SkinDef } from './skins';
@@ -44,6 +49,39 @@ import type {
 } from './types';
 
 type BoxTrailWord = NonNullable<SkinDef['box']>['trail'];
+
+export interface SpawnLogEntry {
+  time: number;
+  kind: 'OPENING' | 'LATE' | 'EXTRA';
+  type: 'SOLO' | 'PAIR' | 'LASER' | 'WALL';
+  level?: number;
+  lanes?: number[];
+  freeLane?: number;
+  freeLanes?: number[];
+  side?: 'left' | 'right';
+  safeLane?: number;
+}
+
+/** Three campaign lanes shared by the late-level set and the Infinite opening. */
+export const OPENING_LANES = [80, 500, 920] as const;
+export const LATE_LANES = [140, 500, 860] as const;
+
+/** Ordered SOLO / PAIR / LASER cycle per late level. */
+const LATE_CYCLES: Readonly<Record<number, readonly ('S' | 'P' | 'L')[]>> = {
+  61: ['S', 'S', 'S', 'S', 'S', 'S', 'L', 'P', 'S', 'L'],
+  62: ['P', 'L', 'S', 'P', 'L', 'S', 'S', 'S', 'S', 'S'],
+  63: ['S', 'S', 'L', 'S', 'S', 'L', 'S', 'S', 'L', 'S'],
+  64: ['S', 'S', 'L', 'S', 'S', 'L', 'S', 'P', 'S', 'L'],
+  65: ['S', 'S', 'L', 'S', 'S', 'L', 'S', 'P', 'S', 'L'],
+  66: ['S', 'S', 'L', 'P', 'S', 'L', 'P', 'S', 'L', 'S'],
+  67: ['S', 'S', 'L', 'P', 'S', 'L', 'P', 'S', 'L', 'S'],
+  68: ['L', 'S', 'S', 'S', 'L', 'P', 'S', 'L', 'S', 'L'],
+  69: ['L', 'S', 'S', 'S', 'L', 'P', 'S', 'L', 'S', 'L'],
+  70: [
+    'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S',
+    'L', 'P', 'L', 'L', 'P', 'L', 'L', 'P', 'L', 'L', 'L', 'L', 'L',
+  ],
+};
 
 /** Trail words map to the existing particle shapes. Counts stay small and capped. */
 const BOX_TRAIL_FX: Record<
@@ -148,13 +186,38 @@ const CODE_WEIGHTS: Record<LevelCode, number> = {
   MG: 9, BN: 8, LS: 5, SP: 8, GT: 0, CG: 8, HM: 6, FN: 4, MF: 5, SZ: 4,
 };
 
-function weightedCode(codes: readonly LevelCode[]): LevelCode {
+function weightedCode(codes: readonly LevelCode[], L?: LevelDef): LevelCode {
+  const weights = codes.map((c) => CODE_WEIGHTS[c] ?? 1);
+  const applyShare = (code: LevelCode, share: number | undefined) => {
+    if (share === undefined || share <= 0 || share >= 1) return;
+    const idx = codes.indexOf(code);
+    if (idx < 0 || codes.length < 2) return;
+    const others = weights.reduce((sum, w, i) => (i === idx ? sum : sum + w), 0);
+    if (others > 0) weights[idx] = (share / (1 - share)) * others;
+  };
+  // Difficulty-audit levels (L58 laser 35%, L60 laser 45% / pair 8%).
+  const shareEntries: Array<[LevelCode, number]> = [];
+  if (L?.laserShare !== undefined && L.laserShare > 0 && L.laserShare < 1) shareEntries.push(['LS', L.laserShare]);
+  if (L?.pairShare !== undefined && L.pairShare > 0 && L.pairShare < 1) shareEntries.push(['PR', L.pairShare]);
+  const present = shareEntries.filter(([code]) => codes.includes(code));
+  if (present.length === 2) {
+    const totalShare = present[0][1] + present[1][1];
+    const rest = 1 - totalShare;
+    if (rest > 0) {
+      const idxs = new Set(present.map(([code]) => codes.indexOf(code)));
+      const others = weights.reduce((sum, w, i) => (idxs.has(i) ? sum : sum + w), 0);
+      for (const [code, share] of present) weights[codes.indexOf(code)] = (share / rest) * others;
+    }
+  } else {
+    applyShare('LS', L?.laserShare);
+    applyShare('PR', L?.pairShare);
+  }
   let total = 0;
-  for (const c of codes) total += CODE_WEIGHTS[c] ?? 1;
+  for (const w of weights) total += w;
   let roll = Math.random() * total;
-  for (const c of codes) {
-    roll -= CODE_WEIGHTS[c] ?? 1;
-    if (roll <= 0) return c;
+  for (let i = 0; i < codes.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return codes[i];
   }
   return codes[codes.length - 1];
 }
@@ -194,6 +257,8 @@ export class GameEngine {
   readonly mechs = new MechSystem();
   /** Last banner text (LASER INCOMING, FAN INCOMING, ...). */
   banner = '';
+  /** Spawns recorded for the deterministic bot and free-span audits. */
+  readonly spawnLog: SpawnLogEntry[] = [];
 
   /** Run counters used for sparks and the debug snapshot. */
   smashes = 0;
@@ -264,6 +329,20 @@ export class GameEngine {
   private deepTier = -1;
   private deepMechTimer = 6;
   private nextObstacleId = 1_000_000;
+  private infiniteOpening = true;
+  private openingSpawns = 0;
+  private openingNextAt = INFINITE_OPENING_START;
+  private lateCursor = 0;
+  private lateLaneFreeAt = [-99, -99, -99];
+  private lateLaneBlockedAt = [-99, -99, -99];
+  private lateLaneShieldUntil = [-99, -99, -99];
+  private lateLastPairFree = 0;
+  private lateLasersSincePair = 0;
+  private lateLaserSide: 'left' | 'right' = 'right';
+  private lateLaserAt = -99;
+  private lateOuterCursor = 0;
+  private lateStairCursor = 0;
+  private lateExtraWall = false;
 
   /** Screen shake magnitude in world units. */
   shake = 0;
@@ -560,6 +639,21 @@ export class GameEngine {
     this.deepTier = -1;
     this.deepMechTimer = 6;
     this.nextObstacleId = 1_000_000;
+    this.spawnLog.length = 0;
+    this.infiniteOpening = campaignLevel === null;
+    this.openingSpawns = 0;
+    this.openingNextAt = INFINITE_OPENING_START;
+    this.lateCursor = 0;
+    this.lateLaneFreeAt = [-99, -99, -99];
+    this.lateLaneBlockedAt = [-99, -99, -99];
+    this.lateLaneShieldUntil = [-99, -99, -99];
+    this.lateLastPairFree = 0;
+    this.lateLasersSincePair = 0;
+    this.lateLaserSide = 'right';
+    this.lateLaserAt = -99;
+    this.lateOuterCursor = 0;
+    this.lateStairCursor = 0;
+    this.lateExtraWall = false;
     this.gauntletRun = null;
     if (campaignLevel?.gauntlet) {
       const def = campaignLevel.gauntlet;
@@ -631,7 +725,7 @@ export class GameEngine {
     this.powerTimer = campaignLevel ? CAMPAIGN_SCORING.tokenFirst : POWER.firstDelay;
     this.nextPowerId = 1;
 
-    this.spawnTimer = campaignLevel ? (campaignLevel.opening ? 1.5 : 0.8) : TUNING.firstSpawnDelay;
+    this.spawnTimer = campaignLevel ? (campaignLevel.opening ? 1.5 : 0.8) : INFINITE_OPENING_START;
     this.bonusTimer = campaignLevel ? CAMPAIGN_SCORING.starInterval : TUNING.firstBonusDelay;
     this.shieldTimer = TUNING.firstShieldDelay;
     this.trailTimer = 0;
@@ -860,8 +954,26 @@ export class GameEngine {
     if (this.campaign) {
       this.updateCampaignSpawns(dt, W);
     } else {
-      this.spawnTimer -= dt;
-      if (this.spawnTimer <= 0) {
+      if (this.infiniteOpening) {
+        if (this.time >= INFINITE_OPENING_END) {
+          // Handover at 30 s: E becomes 7. Keep the existing spawner and carry the
+          // remaining opening timer across, capped at 0.85 s (no burst, no long gap).
+          this.infiniteOpening = false;
+          this.spawnTimer = Math.max(
+            0.0001,
+            Math.min(INFINITE_HANDOVER_CAP, this.openingNextAt - this.time) - dt,
+          );
+        } else if (this.openingSpawns < 30 && this.time + 1e-9 >= this.openingNextAt) {
+          const scheduledAt = this.openingNextAt;
+          this.spawnOpeningGroup(W);
+          this.openingSpawns++;
+          this.openingNextAt = scheduledAt + openingIntervalAt(scheduledAt);
+          this.spawnTimer = Math.max(0.0001, this.openingNextAt - this.time);
+        }
+      } else {
+        this.spawnTimer -= dt;
+      }
+      if (!this.infiniteOpening && this.spawnTimer <= 0) {
         const speed = speedFor(this.time);
         const result = this.spawner.next({
           width: W,
@@ -1408,6 +1520,13 @@ export class GameEngine {
       return;
     }
 
+    // Levels 61-70: fixed three-lane gates with SOLO / PAIR / LASER mix.
+    if (L.id >= LATE_LEVEL_START) {
+      this.updateLateCampaignSpawns(dt, W);
+      this.updateCampaignPickups(dt, true);
+      return;
+    }
+
     // Level 1 opening: first 10 s one SG every 1.4 s, centred x 350-650 (first one at 1.5 s).
     if (L.opening && this.time < 10) {
       this.spawnTimer -= dt;
@@ -1682,7 +1801,7 @@ export class GameEngine {
     const codes = this.candidateCodes(L);
     if (codes.length === 0) return false;
     for (let attempt = 0; attempt < 6; attempt++) {
-      const code = weightedCode(codes);
+      const code = weightedCode(codes, L);
       if (this.spawnCode(L, code)) return true;
     }
     if (codes.includes('SG') && this.availableRoom() >= 1) {
@@ -1868,6 +1987,195 @@ export class GameEngine {
   }
 
   /** DEEP REDLINE: new mechanics join Infinite after 240 s, in spec order. */
+  /** Infinite opening pattern: gentle outer singles first, then tight gates and pickets. */
+  private spawnOpeningGroup(W: number): void {
+    const t = this.time;
+    const speed = speedFor(t);
+    const lanes = [W * 0.08, W * 0.5, W * 0.92] as const;
+    const i = this.openingSpawns;
+    if (i < 19) {
+      const lane = i % 2 === 0 ? 0 : 2;
+      this.addLaneBlock(lanes[lane], speed, Math.min(220, W * 0.22), 44);
+      this.spawnLog.push({ time: t, kind: 'OPENING', type: 'SOLO', lanes: [lane], freeLane: 1 });
+      return;
+    }
+    // 11-spawn cycle: narrow pair gate (one lane free), left picket, right picket,
+    // mirror gate, right picket, left picket. Every lane stays >= 1.2 s apart and
+    // every spawn leaves one lane clear for the full .80 s window either side.
+    const cycle: ReadonlyArray<['P' | 'S', number]> = [
+      ['P', 0],
+      ['S', 0],
+      ['S', 2],
+      ['P', 2],
+      ['S', 2],
+      ['S', 0],
+      ['P', 0],
+      ['S', 0],
+      ['S', 2],
+      ['P', 2],
+      ['S', 2],
+    ];
+    const [kind, lane] = cycle[i - 19];
+    if (kind === 'P') {
+      const blocked = [0, 1, 2].filter((l) => l !== lane);
+      this.mechs.spawnWall('WG', [{ centre: lanes[lane], width: 50 }], speed);
+      this.spawnLog.push({ time: t, kind: 'OPENING', type: 'PAIR', lanes: blocked, freeLane: lane });
+    } else {
+      this.addLaneBlock(lanes[lane], speed, 40, 44);
+      this.spawnLog.push({
+        time: t,
+        kind: 'OPENING',
+        type: 'SOLO',
+        lanes: [lane],
+        freeLane: lane === 0 ? 2 : 0,
+      });
+    }
+  }
+
+  private addLaneBlock(x: number, speed: number, w: number, h = 44): void {
+    this.obstacles.push({
+      id: this.nextObstacleId++,
+      kind: 'block',
+      x,
+      y: -h / 2 - 24,
+      w,
+      h,
+      vx: 0,
+      vy: speed,
+      phase: rand(0, TAU),
+      free: true,
+    });
+  }
+
+  private updateLateCampaignSpawns(dt: number, _W: number): void {
+    const L = this.campaign;
+    if (!L) return;
+    if (L.id === 70 && !this.lateExtraWall && this.time >= 45) {
+      this.lateExtraWall = true;
+      this.mechs.spawnWall('WG', [{ centre: LATE_LANES[1], width: 360 }], L.speed);
+      this.lateLaneBlockedAt[0] = 45;
+      this.lateLaneBlockedAt[2] = 45;
+      this.lateLaneFreeAt[0] = 45 + 1.22;
+      this.lateLaneFreeAt[2] = 45 + 1.22;
+      this.lateLaneShieldUntil[1] = 45 + 0.82;
+      this.spawnLog.push({ time: this.time, kind: 'EXTRA', type: 'WALL', level: 70, freeLane: 1 });
+    }
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0) {
+      const ok = this.spawnLateGroup(L);
+      this.spawnTimer = ok ? L.interval : 0.02;
+    }
+  }
+
+  private spawnLateGroup(L: LevelDef): boolean {
+    const cycle = LATE_CYCLES[L.id];
+    if (!cycle) return false;
+    const t = this.time;
+    const speed = L.speed;
+    const lanes = LATE_LANES;
+    let type = cycle[this.lateCursor % cycle.length];
+    // Twin Gates: no laser in the first 6 s (delay the slot to keep the 7/1/2 mix exact).
+    if (L.id === 61 && t < 6 + 1e-6 && type === 'L') return false;
+    // L70 extra wall at 45 s covers the two outer lanes. Keep that gate's lanes
+    // lane-spacing safe and keep laser safe lanes clear around the wall.
+    const extraGuard = L.id === 70 && t > 45 - 1.22 && t < 45 + 1.22;
+    const extraFreeGuard = L.id === 70 && t > 45 - 0.82 && t < 45 + 0.82;
+    const laneReady = (lane: number) =>
+      this.lateLaneFreeAt[lane] <= t + 1e-6 &&
+      this.lateLaneShieldUntil[lane] <= t + 1e-6 &&
+      !(extraGuard && (lane === 0 || lane === 2)) &&
+      !(extraFreeGuard && lane === 1);
+    const laneClearPast = (lane: number) => this.lateLaneBlockedAt[lane] <= t - 0.82;
+    const commitLane = (lane: number) => {
+      this.lateLaneBlockedAt[lane] = t;
+      this.lateLaneFreeAt[lane] = t + 1.22;
+    };
+
+    if (type === 'S') {
+      let pref = this.lateStairCursor % 3;
+      if (L.id === 63 || L.id === 69) {
+        pref = this.lateStairCursor % 3;
+      } else if (L.id === 65) {
+        pref = this.lateOuterCursor % 2 === 0 ? 0 : 2;
+      } else {
+        pref = (this.lateCursor + 1) % 3;
+      }
+      if (!laneReady(pref)) return false;
+      const blocked = pref;
+      const openLanes = [0, 1, 2].filter((lane) => lane !== blocked);
+      const free = openLanes.find(laneClearPast);
+      if (free === undefined) return false;
+      if (L.id === 63 || L.id === 69) this.lateStairCursor = (blocked + 1) % 3;
+      else if (L.id === 65) this.lateOuterCursor++;
+      this.lateCursor++;
+      if (L.id === 61) {
+        const gaps = openLanes.map((lane) => ({ centre: lanes[lane], width: 300 }));
+        this.mechs.spawnWall('DG', gaps, speed);
+        commitLane(blocked);
+        this.lateLaneShieldUntil[free] = t + 0.82;
+        this.spawnLog.push({ time: t, kind: 'LATE', level: L.id, type: 'SOLO', lanes: [blocked], freeLanes: [free] });
+      } else {
+        this.addLaneBlock(lanes[blocked], speed, 180, 44);
+        commitLane(blocked);
+        this.lateLaneShieldUntil[free] = t + 0.82;
+        this.spawnLog.push({
+          time: t,
+          kind: 'LATE',
+          level: L.id,
+          type: 'SOLO',
+          lanes: [blocked],
+          freeLanes: [free],
+        });
+      }
+      return true;
+    }
+
+    if (type === 'P') {
+      let preferredFree = 1;
+      if (L.id === 62) {
+        preferredFree = (this.lateLastPairFree + this.lateLasersSincePair) % 3;
+      } else if (L.id === 66) {
+        preferredFree = this.lateLastPairFree;
+      } else if (L.id === 67) {
+        preferredFree = this.lateLastPairFree === 0 ? 2 : 0;
+      } else if (L.id === 65) {
+        preferredFree = 1;
+      } else {
+        preferredFree = this.lateLastPairFree;
+      }
+      const free = preferredFree;
+      const blocked = [0, 1, 2].filter((lane) => lane !== free);
+      if (!blocked.every(laneReady) || !laneClearPast(free)) return false;
+      this.lateCursor++;
+      for (const lane of blocked) {
+        this.addLaneBlock(lanes[lane], speed, 220, 44);
+        commitLane(lane);
+      }
+      this.lateLaneShieldUntil[free] = t + 0.82;
+      this.lateLastPairFree = free;
+      if (L.id === 62) this.lateLasersSincePair = 0;
+      this.spawnLog.push({ time: t, kind: 'LATE', level: L.id, type: 'PAIR', lanes: blocked, freeLane: free });
+      return true;
+    }
+
+    // LASER
+    if (L.id === 70 && Math.abs(t - 45) < 0.82) return false;
+    let side: 'left' | 'right' = this.lateLaserSide === 'left' ? 'right' : 'left';
+    if (t - this.lateLaserAt < 1.45) side = this.lateLaserSide;
+    // Keep the lane on the far side of the sweep clear for .80 s before spawn.
+    const safeLane = side === 'left' ? 2 : 0;
+    if (!laneClearPast(safeLane)) return false;
+    // Overlapping opposite-side beams would cover the whole field. Keep close beams on one side.
+    this.lateCursor++;
+    this.mechs.spawnLS(side, { warn: MECH.laser.warn, sweep: MECH.laser.crossing });
+    this.lateLaserSide = side;
+    this.lateLaserAt = t;
+    this.lateLaneShieldUntil[safeLane] = t + 0.82;
+    if (L.id === 62) this.lateLasersSincePair++;
+    this.spawnLog.push({ time: t, kind: 'LATE', level: L.id, type: 'LASER', side, safeLane });
+    return true;
+  }
+
   private updateDeepMechanics(dt: number, W: number): void {
     if (this.time < DIFFICULTY.deepStart) return;
     this.deepMechTimer -= dt;

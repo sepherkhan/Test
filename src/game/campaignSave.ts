@@ -45,6 +45,8 @@ export interface CampaignState {
   achievements: Record<string, AchievementRecord>;
   /** Dates (YYYY-MM-DD) that already paid the daily +25 campaign bonus. */
   daily: string[];
+  /** True after L60 is cleared in this version; old saves stay intact with L61-70 locked. */
+  lateUnlocked?: boolean;
 }
 
 export interface CampaignSummary {
@@ -156,9 +158,13 @@ export function sanitizeCampaign(raw: unknown): CampaignState {
       const id = Number(key);
       if (!Number.isInteger(id) || id < 1 || id > MAX_LEVEL) continue;
       const prog = sanitizeLevelProgress(value);
-      if (prog) base.levels[String(id)] = prog;
+      if (prog) {
+        base.levels[String(id)] = prog;
+        if (id > 60) base.lateUnlocked = true;
+      }
     }
   }
+  if (r.lateUnlocked === true) base.lateUnlocked = true;
 
   if (Array.isArray(r.unlockedCosmetics)) {
     for (const item of r.unlockedCosmetics) {
@@ -209,6 +215,7 @@ export function mergeCampaign(a: CampaignState, b: CampaignState): CampaignState
       best: Math.max(pa.best, pb.best),
     };
   }
+  if (a.lateUnlocked === true || b.lateUnlocked === true) out.lateUnlocked = true;
   const seen = new Set<string>();
   for (const item of [...a.unlockedCosmetics, ...b.unlockedCosmetics]) {
     if (!seen.has(item)) {
@@ -249,6 +256,7 @@ export function mergeCampaign(a: CampaignState, b: CampaignState): CampaignState
 }
 
 export function sameCampaign(a: CampaignState, b: CampaignState): boolean {
+  if ((a.lateUnlocked === true) !== (b.lateUnlocked === true)) return false;
   const keys = new Set<string>([...Object.keys(a.levels), ...Object.keys(b.levels)]);
   for (const key of keys) {
     const la = a.levels[key];
@@ -495,6 +503,9 @@ export class CampaignStore {
     const best = Math.max(prev.best, score);
     const bestStars = Math.max(prev.stars, stars);
     s.levels[key] = { cleared: true, stars: bestStars, best };
+    // Clearing L60 in the new version opens the new 61-70 set. Old saves keep their
+    // stars and stay locked until L60 is cleared again.
+    if (id >= 60) s.lateUnlocked = true;
 
     const newStars = Math.max(0, bestStars - previousStars);
     let shards = 0;

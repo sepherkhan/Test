@@ -1069,7 +1069,7 @@ export class Game {
   private refreshCampaignUI(): void {
     const state = this.campaignStore.current;
     const summary = summarizeCampaign(state);
-    const next = nextLevelFor(clearedLevelSet(state));
+    const next = nextLevelFor(clearedLevelSet(state), state.lateUnlocked === true);
     this.ui.setCampaignSummary(summary, next);
     updateHomeNextUnlock(state, this.coins);
     if (this.screen === 'levels') this.ui.renderLevels(state);
@@ -1906,7 +1906,7 @@ export class Game {
     if (this.screen !== 'levels') return;
     const id = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
     const cleared = clearedLevelSet(this.campaignStore.current);
-    if (!isLevelOpen(id, cleared)) {
+    if (!isLevelOpen(id, cleared, this.campaignStore.current.lateUnlocked === true)) {
       this.audio.play('click');
       this.ui.showLevelsToast(`${COPY.lockedTitle} — ${COPY.lockedBody(id - 1)}`);
       return;
@@ -2071,7 +2071,7 @@ export class Game {
     if (this.screen !== 'daily') return;
     const today = this.todayHubKey();
     if (this.save.current.dailyHub.claims.some((claim) => claim.id === 'challenge' && claim.date === today)) return;
-    const next = nextLevelFor(clearedLevelSet(this.campaignStore.current));
+    const next = nextLevelFor(clearedLevelSet(this.campaignStore.current), this.campaignStore.current.lateUnlocked === true);
     const level = next ?? MAX_LEVEL;
     this.clearDailyBoundary();
     this.audio.play('click');
@@ -4636,7 +4636,7 @@ export class Game {
       campaign: this.campaignStore.current,
       campaignStored: this.campaignStore.readStored(),
       campaignSummary: summarizeCampaign(this.campaignStore.current),
-      nextLevel: nextLevelFor(clearedLevelSet(this.campaignStore.current)),
+      nextLevel: nextLevelFor(clearedLevelSet(this.campaignStore.current), this.campaignStore.current.lateUnlocked === true),
       activeLevel: this.activeLevel ? this.activeLevel.id : 0,
       fixedField: this.fieldFixed,
       fieldRect: this.renderer.fieldRect,
