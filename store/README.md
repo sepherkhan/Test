@@ -1,0 +1,69 @@
+# NEON DODGE — App Store package
+
+This folder has the App Store deliverables that are ready to use:
+
+- `listing.md` — name, subtitle, description, keywords and privacy summary.
+- `screenshots/` — real-game captures for 6.5-inch iPhone (1242 × 2688) and 13-inch iPad (2048 × 2732).
+- App icon source: `public/icons/icon-1024.png`, plus `icon-180.png`, `icon-167.png`, `icon-152.png` and `icon-120.png`.
+- Launch art: `public/splash/apple-splash-*.png`, with `apple-touch-startup-image` media queries in `index.html`.
+- Native copies: `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` and `ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732*.png`.
+
+The owner must do the following on their own Apple account and Mac. Building, signing and uploading need Xcode and a paid Apple Developer Program account.
+
+## 1. Prepare the legal pages and release build
+
+1. Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `public/privacy.html` and `public/terms.html`, then deploy the updated pages.
+2. In `src/config/flags.ts`, set `DEV_TOOLS_ENABLED = false` for the release. This hides the cheat codes and backup tools.
+3. On a Mac with Xcode 16 or newer and Node.js 24 or newer, run:
+
+   ```bash
+   npm ci
+   npm run cap:sync
+   npm run cap:open
+   ```
+
+4. In Xcode, select the **App** target → **Signing & Capabilities**. Enable **Automatically manage signing**, choose the RIGBY PLAYZ team, and confirm the bundle identifier is `com.rigbyplayz.neondodge`. Set the version and build number.
+
+## 2. Create the app on the owner's Apple account
+
+1. Sign in at [App Store Connect](https://appstoreconnect.apple.com/) with the owner's Apple ID. Accept the Apple Developer Program and App Store Connect agreements.
+2. Open **Apps → + → New App**. Choose iOS, name `NEON DODGE`, primary language English, bundle ID `com.rigbyplayz.neondodge`, and an SKU such as `NEONDODGE001`.
+3. Open **App Information**:
+   - Subtitle: `Neon arcade survival game`
+   - Primary category: Games → Arcade
+   - Age rating: complete Apple's questionnaire. The game has no ads, no chat, no purchases and no realistic violence. Use 9+ if you mark flashing lights or mild cartoon/fantasy action.
+   - Content rights: the app does not contain third-party content.
+   - Privacy Policy URL: `https://neon-dodge-2xp8rz.freebuff.site/privacy.html`
+   - Terms URL: `https://neon-dodge-2xp8rz.freebuff.site/terms.html`
+4. Open **Pricing and Availability**: choose Free. There are no in-app purchases and no subscriptions.
+5. Open **App Privacy** and answer truthfully:
+   - No accounts, no ads, no analytics, no third-party trackers and no data sold.
+   - Do not mark any data as used to track the user.
+   - Declare the optional online data described in `listing.md` and `public/privacy.html`: nickname, score, mode, time played, match data, reports and IP address for rate limiting.
+6. Add the privacy policy URL and a support URL or support contact. Use the same contact details that replace `{{CONTACT_EMAIL}}` in the legal pages.
+
+## 3. Upload the build
+
+1. In Xcode, connect a real iPhone and iPad and press **Run** (⌘R) to test the release build.
+2. Select **Any iOS Device (arm64)** and choose **Product → Archive**.
+3. In Organizer, select the archive → **Distribute App → App Store Connect → Upload**. Keep the default options and upload.
+4. In App Store Connect, open the app → **TestFlight**. Add the processed build to an internal group and test it on a real iPhone and iPad.
+
+## 4. Fill the version page
+
+1. Copy the name, subtitle, description, keywords and privacy summary from `store/listing.md`.
+2. Upload the screenshots from `store/screenshots/`:
+   - iPhone 6.5-inch: `iphone-6.5-home.png`, `iphone-6.5-crates.png`, `iphone-6.5-near-miss.png`, `iphone-6.5-daily.png`.
+   - iPad 13-inch: `ipad-13-home.png`, `ipad-13-crates.png`, `ipad-13-near-miss.png`, `ipad-13-daily.png`.
+3. In **App Review Information**, write:
+   - No login or demo account is needed.
+   - The game works offline.
+   - Quick Match uses a random player ID stored on the device.
+   - REPORT and BLOCK keep the shared board moderated.
+   - Loot boxes use only free SPARKS. There are no real-money purchases.
+4. Attach the build, save the version, and submit it for review.
+
+## 5. Regenerate assets when the game changes
+
+- Icons and launch images: `npm run icons`. This rewrites `public/icons/`, `public/apple-touch-icon.png` and `public/splash/`. Copy the 1024 icon to `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`, and copy `public/splash/apple-splash-2732x2732.png` to the three files in `ios/App/App/Assets.xcassets/Splash.imageset/`.
+- Store screenshots: `npm run store:screenshots`. It needs Playwright once: `npm install` and `npx playwright install chromium`. The script starts the Vite dev server on port 4191, seeds one fixed save (name, best score, three crates), and writes the eight PNGs to `store/screenshots/`.

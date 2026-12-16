@@ -136,6 +136,17 @@ function iconPixel(px, py, width, height) {
     blend(out, 0, [0x35, 0x8c, 0xff], clamp(a, 0, 1) * 0.1);
   }
 
+  // Neon trail behind the orb: a short tapered curve, readable at 40 px.
+  for (let i = 0; i < 8; i++) {
+    const t = i / 7;
+    const tx = 13 + (32 - 13) * t;
+    const ty = 57 + (41 - 57) * t - Math.sin(t * Math.PI) * 4.5;
+    const tr = 1.1 + 3.4 * t;
+    const ta = 0.1 + 0.26 * t;
+    blend(out, 0, [0x35, 0xf2, 0xff], coverage(circleSd(x, y, tx, ty, tr + 2.2), unit) * ta * 0.35);
+    blend(out, 0, [0x67, 0xe8, 0xf9], coverage(circleSd(x, y, tx, ty, tr), unit) * ta);
+  }
+
   // Orb outer glow.
   const glow = coverage(circleSd(x, y, 32, 41, 19), unit);
   blend(out, 0, [0x22, 0xd3, 0xee], glow * 0.18);
@@ -188,7 +199,7 @@ function iconPixel(px, py, width, height) {
 function splashPixel(px, py, width, height) {
   // Background gradient + faint grid, then the icon art centered at 38% height.
   const out = [0, 0, 0];
-  const t = clamp(Math.hypot((px - width / 2) / width, (py - height * 0.36) / height) * 1.4, 0, 1);
+  const t = clamp(Math.hypot((px - width / 2) / width, (py - height * 0.5) / height) * 1.4, 0, 1);
   const top = hex(0x13205a);
   const bottom = hex(0x03040e);
   out[0] = mix(top[0], bottom[0], t);
@@ -202,17 +213,18 @@ function splashPixel(px, py, width, height) {
 
   const size = Math.min(width, height) * 0.42;
   const left = (width - size) / 2;
-  const topY = height * 0.38 - size / 2;
-  if (px >= left && px < left + size && py >= topY && py < topY + size) {
+  const topY = (height - size) / 2;
+  const tileSd = roundRectSd(px, py, width / 2, height / 2, size / 2, size / 2, size * 0.22);
+  const tileA = coverage(tileSd, 1);
+  if (tileA > 0) {
     const [r, g, b] = iconPixel(px - left, py - topY, size, size);
-    const a = clamp((size * 0.5 - Math.hypot(px - width / 2, py - (topY + size / 2))) / (size * 0.12), 0, 1);
-    // Soft square centered on the orb so the icon edges blend into the splash.
-    const edge = Math.min(px - left, left + size - px, py - topY, topY + size - py) / (size * 0.09);
-    const blendA = clamp(Math.min(edge, a) + 0.25, 0, 1);
-    out[0] = mix(out[0], r, blendA);
-    out[1] = mix(out[1], g, blendA);
-    out[2] = mix(out[2], b, blendA);
+    out[0] = mix(out[0], r, tileA);
+    out[1] = mix(out[1], g, tileA);
+    out[2] = mix(out[2], b, tileA);
   }
+  // Soft glow and a thin edge make the centred icon read as one calm tile.
+  blend(out, 0, [0x22, 0xd3, 0xee], coverage(tileSd - size * 0.05, 1) * 0.12);
+  blend(out, 0, [0x67, 0xe8, 0xf9], coverage(Math.abs(tileSd) - 1.2, 1) * 0.22);
   return out;
 }
 
@@ -235,9 +247,27 @@ function writeSplash(relPath, width, height) {
 writeIcon('icons/icon-1024.png', 1024);
 writeIcon('icons/icon-512.png', 512);
 writeIcon('icons/icon-192.png', 192);
+writeIcon('icons/icon-180.png', 180);
+writeIcon('icons/icon-167.png', 167);
+writeIcon('icons/icon-152.png', 152);
+writeIcon('icons/icon-120.png', 120);
 writeIcon('apple-touch-icon.png', 180);
+
+// iPhone portrait launch images.
+writeSplash('splash/apple-splash-750x1334.png', 750, 1334);
+writeSplash('splash/apple-splash-828x1792.png', 828, 1792);
+writeSplash('splash/apple-splash-1125x2436.png', 1125, 2436);
 writeSplash('splash/apple-splash-1170x2532.png', 1170, 2532);
+writeSplash('splash/apple-splash-1242x2688.png', 1242, 2688);
+writeSplash('splash/apple-splash-1284x2778.png', 1284, 2778);
 writeSplash('splash/apple-splash-1290x2796.png', 1290, 2796);
+
+// iPad portrait launch images.
+writeSplash('splash/apple-splash-1536x2048.png', 1536, 2048);
+writeSplash('splash/apple-splash-1620x2160.png', 1620, 2160);
+writeSplash('splash/apple-splash-1640x2360.png', 1640, 2360);
+writeSplash('splash/apple-splash-1668x2388.png', 1668, 2388);
 writeSplash('splash/apple-splash-2048x2732.png', 2048, 2732);
+
 // Square 2732x2732 launch image for the native Capacitor iOS asset catalog.
 writeSplash('splash/apple-splash-2732x2732.png', 2732, 2732);
