@@ -181,6 +181,7 @@ export class LootUI {
   private readonly wheels: HTMLElement;
   private readonly singleWheel: HTMLElement;
   private readonly skip: HTMLButtonElement;
+  private readonly closeBtn: HTMLButtonElement;
   private readonly spinLabel: HTMLElement;
   private readonly nearMissLine: HTMLElement;
 
@@ -257,6 +258,7 @@ export class LootUI {
     this.wheels = byId('loot-wheels');
     this.singleWheel = byId('loot-single-wheel');
     this.skip = byId<HTMLButtonElement>('btn-loot-skip');
+    this.closeBtn = byId<HTMLButtonElement>('btn-loot-close');
     this.spinLabel = byId('loot-spin-label');
     this.nearMissLine = byId('loot-near-miss');
 
@@ -277,7 +279,7 @@ export class LootUI {
     this.oddsBody = byId('loot-odds-body');
     this.oddsRefunds = byId('loot-odds-refunds');
 
-    byId('btn-loot-close').addEventListener('click', () => this.handlers.onClose());
+    this.closeBtn.addEventListener('click', () => this.handlers.onClose());
     this.openOneBtn.addEventListener('click', () => this.openSelected(1));
     this.openTenBtn.addEventListener('click', () => this.openSelected(10));
     byId('btn-loot-odds').addEventListener('click', () => this.showOdds());
@@ -561,6 +563,9 @@ export class LootUI {
     this.singleWheel.replaceChildren();
     this.nearMissLine.hidden = true;
     this.revealNear.hidden = true;
+    this.skip.hidden = true;
+    this.closeBtn.hidden = false;
+    this.screen.querySelector('.card--loot')?.classList.remove('is-skipping');
     this.screen.classList.remove('show');
   }
 
@@ -645,7 +650,10 @@ export class LootUI {
     this.viewTen.hidden = name !== 'ten';
     this.viewSummary.hidden = name !== 'summary';
     this.viewOdds.hidden = name !== 'odds';
-    this.skip.hidden = name !== 'spin';
+    const showSkip = name === 'spin' || (name === 'reveal' && this.secretPending !== null);
+    this.skip.hidden = !showSkip;
+    this.closeBtn.hidden = showSkip;
+    this.screen.querySelector('.card--loot')?.classList.toggle('is-skipping', showSkip);
     if (name !== 'spin') this.nearMissLine.hidden = true;
     this.confirm.hidden = true;
     this.status.hidden = true;
@@ -733,7 +741,6 @@ export class LootUI {
     this.later(() => {
       this.skipAction = () => this.finishWheelsNow();
       if (single) {
-        this.skipAction = null;
         if (results[0].tier === 'secret') {
           this.showSecretReveal(results[0], 1, 'reveal');
           return;
@@ -868,7 +875,7 @@ export class LootUI {
 
   private revealNext(results: LootResult[], index: number): void {
     if (index >= results.length) {
-      this.skipAction = null;
+      this.skipAction = () => this.finishWheelsNow();
       this.spinLabel.textContent = '10 / 10 REVEALED';
       const secret = results.find((item) => item.tier === 'secret');
       this.later(() => {
@@ -993,8 +1000,10 @@ export class LootUI {
     this.skipAction = null;
     const results = this.currentResult.results;
     if (this.wheelSingle) {
-      if (results[0].tier === 'secret') this.showSecretReveal(results[0], 1, 'reveal');
-      else {
+      if (results[0].tier === 'secret') {
+        this.showSecretReveal(results[0], 1, 'reveal');
+        this.finishSecretReveal('skip');
+      } else {
         this.settleSingleWheel(results[0]);
         this.showReveal(results[0]);
       }
@@ -1004,8 +1013,10 @@ export class LootUI {
     playCrateCue(this.cueSink(), { type: 'ten-open-land' });
     this.wheelRevealed = results.length;
     const secret = results.find((item) => item.tier === 'secret');
-    if (secret) this.showSecretReveal(secret, 10, 'summary');
-    else this.showSummary();
+    if (secret) {
+      this.showSecretReveal(secret, 10, 'summary');
+      this.finishSecretReveal('skip');
+    } else this.showSummary();
   }
 
   private showSummary(): void {
@@ -1013,6 +1024,9 @@ export class LootUI {
     if (!result) return;
     this.clearTimers();
     this.secretPending = null;
+    this.skip.hidden = true;
+    this.closeBtn.hidden = false;
+    this.screen.querySelector('.card--loot')?.classList.remove('is-skipping');
     this.nearMissLine.hidden = true;
     this.revealNear.hidden = true;
     this.revealCard.classList.remove('is-secret');
@@ -1067,6 +1081,7 @@ export class LootUI {
     this.clearTimers();
     this.secretPending = { result, count, after };
     this.showView('reveal');
+    this.skipAction = () => this.finishSecretReveal('skip');
     this.revealCard.classList.add('is-secret');
     this.viewReveal.classList.add('is-secret-pending');
     this.viewReveal.classList.remove('is-secret-complete');
@@ -1145,8 +1160,11 @@ export class LootUI {
     const pending = this.secretPending;
     if (!pending) return;
     this.secretPending = null;
+    this.skipAction = null;
     for (const id of this.timers) window.clearTimeout(id);
     this.timers.clear();
+    this.skip.hidden = true;
+    this.closeBtn.hidden = false;
     const cue = (name: 'secret_close' | 'secret_skip'): void => {
       playCrateCue(this.cueSink(), { type: name });
     };
@@ -1231,6 +1249,11 @@ export class LootUI {
       duplicate.className = 'loot-card__duplicate';
       duplicate.textContent = `DUPLICATE +${formatNumber(result.refund)}`;
       card.append(duplicate);
+    } else {
+      const fresh = document.createElement('small');
+      fresh.className = 'loot-card__new';
+      fresh.textContent = 'NEW';
+      card.append(fresh);
     }
     return card;
   }
@@ -1269,6 +1292,7 @@ export class LootUI {
       needSparks: this.state.balance < LOOT_COST,
       secretTiming: { ...SECRET_REVEAL_TIMING },
       secretPending: Boolean(this.secretPending),
+      skipVisible: !this.skip.hidden,
       nearMiss: {
         ...WHEEL_NEAR_MISS,
         lineShown: !this.nearMissLine.hidden,

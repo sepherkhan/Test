@@ -12,7 +12,7 @@ export const QUICK_PLAYER_KEY = 'neonDodge.playerId';
 export const QUICK_POLL_SEARCH_MS = 750;
 export const QUICK_POLL_MATCH_MS = 500;
 export const QUICK_POLL_MAX_BACKOFF_MS = 5_000;
-export const QUICK_REQUEST_TIMEOUT_MS = 5_000;
+export const QUICK_REQUEST_TIMEOUT_MS = 10_000;
 
 export interface QuickPlayerJson {
   side: 'a' | 'b';

@@ -237,11 +237,19 @@ try {
         return {
           vw: innerWidth, vh: innerHeight, docSW: document.documentElement.scrollWidth, card: R(document.querySelector('#screen-board .card')),
           emptyHidden: document.getElementById('board-empty').hidden, loadingHidden: document.getElementById('board-loading').hidden,
+          errorHidden: document.getElementById('board-error').hidden,
+          errorText: document.getElementById('board-error').textContent.replace(/\s+/g, ' '),
           offlineHidden: document.getElementById('board-offline').hidden, offlineVisible: !!document.getElementById('board-offline').offsetParent,
         };
       });
-      ok(m.emptyHidden === false && m.loadingHidden === true, `${vp.name} ${mode}: empty message shown, loading hidden`);
-      ok(mode === 'empty' ? m.offlineHidden === true : m.offlineHidden === false && m.offlineVisible, `${vp.name} ${mode}: offline indicator state correct`);
+      if (mode === 'empty') {
+        ok(m.emptyHidden === false && m.loadingHidden === true && m.errorHidden === true, `${vp.name} empty: empty message shown, loading and error hidden`);
+        ok(m.offlineHidden === true, `${vp.name} empty: offline indicator hidden`);
+      } else {
+        ok(m.errorHidden === false && m.emptyHidden === true && m.loadingHidden === true, `${vp.name} error: error card shown, empty and loading hidden`);
+        ok(m.errorText.includes('Check your connection and try again.') && m.errorText.includes('请检查网络后重试。'), `${vp.name} error: bilingual error copy shown`);
+        ok(m.offlineHidden === true, `${vp.name} error: offline indicator hidden`);
+      }
       ok(m.docSW <= vp.width + 1 && m.card.x >= -0.5 && m.card.right <= vp.width + 0.5 && m.card.y >= -0.5 && m.card.bottom <= vp.height + 0.5, `${vp.name} ${mode}: layout fits viewport`);
       console.log(`PASS ${vp.name} ${mode}: empty=${!m.emptyHidden} offline=${!m.offlineHidden} docSW=${m.docSW}`);
       await context.close();

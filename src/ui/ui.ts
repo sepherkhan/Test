@@ -30,6 +30,9 @@ const POWER_HINTS: Record<PowerKind, string> = {
 };
 
 export interface UIHandlers {
+  onLaunchStart: () => void;
+  onInstallAdd: () => void;
+  onInstallLater: () => void;
   onStart: () => void;
   onPause: () => void;
   onResume: () => void;
@@ -119,7 +122,10 @@ export class UI {
   private readonly handlers: UIHandlers;
 
   private readonly app: HTMLElement;
+  private readonly screenLaunch: HTMLElement;
   private readonly screenMenu: HTMLElement;
+  private readonly installBanner: HTMLElement;
+  private readonly installBannerLine: HTMLElement;
   private readonly screenPause: HTMLElement;
   private readonly screenOver: HTMLElement;
   private readonly screenShop: HTMLElement;
@@ -160,6 +166,7 @@ export class UI {
 
   private readonly menuBest: HTMLElement;
   private readonly menuCoins: HTMLElement;
+  private readonly dailyCoins: HTMLElement;
   private readonly shopCoins: HTMLElement;
   private readonly finalScore: HTMLElement;
   private readonly finalBest: HTMLElement;
@@ -168,13 +175,10 @@ export class UI {
   private readonly finalSparksDetail: HTMLElement;
   private readonly finalBalance: HTMLElement;
   private readonly recordOver: HTMLElement;
-  private readonly pauseScore: HTMLElement;
-  private readonly pauseTime: HTMLElement;
-  private readonly pauseBest: HTMLElement;
   private readonly dragHint: HTMLElement;
   private readonly btnSound: HTMLButtonElement;
   private readonly btnSoundHud: HTMLButtonElement;
-  private readonly btnSoundPause: HTMLButtonElement;
+  private sparksGainTimer = 0;
 
   // Campaign elements.
   private readonly screenLevels: HTMLElement;
@@ -278,7 +282,10 @@ export class UI {
 
     this.app = byId('app');
     this.app.dataset.reduceMotion = String(this.reducedMotion);
+    this.screenLaunch = byId('screen-launch');
     this.screenMenu = byId('screen-menu');
+    this.installBanner = byId('install-banner');
+    this.installBannerLine = byId('install-banner-line');
     this.screenPause = byId('screen-pause');
     this.screenOver = byId('screen-over');
     this.screenShop = byId('screen-shop');
@@ -323,6 +330,7 @@ export class UI {
 
     this.menuBest = byId('menu-best');
     this.menuCoins = byId('menu-coins');
+    this.dailyCoins = byId('daily-coins');
     this.saveWarning = byId('save-warning');
     this.shopCoins = byId('shop-coins');
     this.finalScore = byId('final-score');
@@ -332,13 +340,9 @@ export class UI {
     this.finalSparksDetail = byId('final-sparks-detail');
     this.finalBalance = byId('final-balance');
     this.recordOver = byId('record-over');
-    this.pauseScore = byId('pause-score');
-    this.pauseTime = byId('pause-time');
-    this.pauseBest = byId('pause-best');
     this.dragHint = byId('drag-hint');
     this.btnSound = byId<HTMLButtonElement>('btn-sound');
     this.btnSoundHud = byId<HTMLButtonElement>('btn-sound-hud');
-    this.btnSoundPause = byId<HTMLButtonElement>('btn-sound-pause');
 
     this.screenLevels = byId('screen-levels');
     this.screenIntro = byId('screen-intro');
@@ -414,9 +418,11 @@ export class UI {
       );
     };
 
+    wire('btn-launch-start', () => this.handlers.onLaunchStart());
+    wire('btn-install-add', () => this.handlers.onInstallAdd());
+    wire('btn-install-later', () => this.handlers.onInstallLater());
     wire('btn-start', () => this.handlers.onStart());
     wire('btn-shop', () => this.handlers.onShop());
-    wire('btn-shop-pause', () => this.handlers.onShop());
     wire('btn-shop-over', () => this.handlers.onShop());
     wire('btn-pause', () => this.handlers.onPause());
     wire('btn-resume', () => this.handlers.onResume());
@@ -424,9 +430,10 @@ export class UI {
     wire('btn-menu-pause', () => this.handlers.onMenu());
     wire('btn-restart', () => this.handlers.onRestart());
     wire('btn-menu', () => this.handlers.onMenu());
+    wire('btn-fail-retry', () => this.handlers.onFailRetry());
+    wire('btn-fail-levels', () => this.handlers.onFailLevels());
     wire('btn-sound', () => this.handlers.onSoundToggle());
     wire('btn-sound-hud', () => this.handlers.onSoundToggle());
-    wire('btn-sound-pause', () => this.handlers.onSoundToggle());
     wire('btn-board', () => this.handlers.onBoard('menu'));
     wire('btn-over-board', () => this.handlers.onBoard('gameover'));
 
@@ -436,7 +443,6 @@ export class UI {
     wire('btn-quick', () => this.handlers.onQuick());
     wire('btn-levels', () => this.handlers.onLevels());
     wire('btn-settings', () => this.handlers.onSettings());
-    wire('btn-settings-pause', () => this.handlers.onSettings());
     wire('btn-settings-over', () => this.handlers.onSettings());
     wire('btn-achievements', () => this.handlers.onAchievements());
     wire('btn-badges', () => this.handlers.onBadges());
@@ -449,14 +455,11 @@ export class UI {
     wire('btn-clear-replay', () => this.handlers.onClearReplay());
     wire('btn-clear-levels', () => this.handlers.onClearLevels());
     wire('btn-clear-close', () => this.handlers.onClearLevels());
-    wire('btn-fail-retry', () => this.handlers.onFailRetry());
-    wire('btn-fail-levels', () => this.handlers.onFailLevels());
     wire('btn-fail-close', () => this.handlers.onFailLevels());
     wire('btn-revive-over', () => this.handlers.onRevive('over'));
     wire('btn-revive-fail', () => this.handlers.onRevive('fail'));
     wire('btn-revive-cancel-over', () => this.handlers.onReviveCancel('over'));
     wire('btn-revive-cancel-fail', () => this.handlers.onReviveCancel('fail'));
-    wire('btn-pause-close', () => this.handlers.onResume());
     wire('btn-over-close', () => this.handlers.onMenu());
     this.levelGrid.addEventListener(
       'click',
@@ -504,6 +507,7 @@ export class UI {
     window.clearTimeout(this.confettiTimer);
     window.clearTimeout(this.hintTimer);
     window.clearTimeout(this.bestPulseTimer);
+    window.clearTimeout(this.sparksGainTimer);
     window.clearTimeout(this.comboTimer);
     window.clearTimeout(this.powerHintTimer);
     window.clearTimeout(this.powerPopTimer);
@@ -626,6 +630,7 @@ export class UI {
     // Leaving a celebration screen ends its sequence cleanly (no timers or FX left behind).
     if (state !== 'clear' && state !== 'gameover') this.cancelSequences();
     this.app.dataset.state = state;
+    this.screenLaunch.classList.toggle('show', state === 'launch');
     this.screenMenu.classList.toggle('show', state === 'menu');
     this.screenPause.classList.toggle('show', state === 'paused');
     this.screenOver.classList.toggle('show', state === 'gameover');
@@ -692,8 +697,50 @@ export class UI {
     if (text === this.coinsText) return;
     this.coinsText = text;
     this.menuCoins.textContent = text;
+    this.dailyCoins.textContent = text;
     this.shopCoins.textContent = text;
     this.finalBalance.textContent = text;
+  }
+
+  /** Static +N SPARKS line beside every visible balance for 1.6 s. */
+  showSparksGain(amount: number): void {
+    const safe = Math.max(0, Math.floor(Number.isFinite(amount) ? amount : 0));
+    if (safe <= 0) return;
+    const n = formatScore(safe);
+    const els = Array.from(document.querySelectorAll<HTMLElement>('[data-spark-gain]'));
+    for (const el of els) {
+      el.innerHTML = `<span class="spark-gain__en">+${n} SPARKS</span> <span class="spark-gain__zh" lang="zh-CN">+${n} 火花</span>`;
+      el.classList.add('is-on');
+    }
+    window.clearTimeout(this.sparksGainTimer);
+    this.sparksGainTimer = window.setTimeout(() => {
+      this.sparksGainTimer = 0;
+      this.clearSparksGain();
+    }, 1600);
+  }
+
+  clearSparksGain(): void {
+    window.clearTimeout(this.sparksGainTimer);
+    this.sparksGainTimer = 0;
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-spark-gain]'))) {
+      el.classList.remove('is-on');
+      el.textContent = '';
+    }
+  }
+
+  /** One-time home install banner. */
+  showInstallBanner(): void {
+    this.installBanner.hidden = false;
+    this.installBannerLine.hidden = true;
+  }
+
+  showInstallBannerLine(): void {
+    this.installBanner.hidden = false;
+    this.installBannerLine.hidden = false;
+  }
+
+  hideInstallBanner(): void {
+    this.installBanner.hidden = true;
   }
 
   /** Fade the steering pads out while a finger drags close to the orb. */
@@ -703,15 +750,14 @@ export class UI {
     this.app.classList.toggle('pads-dim', value);
   }
 
-  /** All sound toggles (menu, HUD, pause card) share one state. */
+  /** Menu and HUD sound toggles share one state. */
   setSound(on: boolean): void {
     const label = on ? 'Mute sound' : 'Turn sound on';
-    for (const btn of [this.btnSound, this.btnSoundHud, this.btnSoundPause]) {
+    for (const btn of [this.btnSound, this.btnSoundHud]) {
       btn.setAttribute('aria-pressed', String(on));
       btn.setAttribute('aria-label', label);
       btn.title = label;
     }
-    this.btnSoundPause.textContent = on ? 'SOUND: ON' : 'SOUND: OFF';
   }
 
   /** Small BEST chip under the HUD score. */
@@ -731,13 +777,6 @@ export class UI {
     el.classList.add('is-pulse');
     window.clearTimeout(this.bestPulseTimer);
     this.bestPulseTimer = window.setTimeout(() => el.classList.remove('is-pulse'), 240);
-  }
-
-  /** Pause card summary: score, run time and best. */
-  setPauseStats(score: number, time: number, best: number): void {
-    this.pauseScore.textContent = formatScore(score);
-    this.pauseTime.textContent = formatTime(time);
-    this.pauseBest.textContent = formatScore(best);
   }
 
   /** First-run drag hint near the orb: about 2 s, then it fades away. */

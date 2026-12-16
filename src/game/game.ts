@@ -63,6 +63,15 @@ import {
   type SubmitOutcome,
 } from './leaderboard';
 import { clamp, smoothFactor } from './math';
+import {
+  countSession,
+  ensureInstallHint,
+  hasOldSave,
+  readSeenIntro,
+  writeInstallHint,
+  writeSeenIntro,
+} from './meta';
+import { isStandaloneMode } from '../pwa/installHint';
 import { ONBOARDING_LEVEL, shouldShowOnboarding } from './onboarding';
 import { Renderer } from './renderer';
 import { PerfProbe } from './perfProbe';
@@ -406,8 +415,18 @@ export class Game {
   private lastSubmitOutcome: SubmitOutcome | null = null;
 
   // Save and run commit.
-  private readonly save = new SaveStore();
-  private readonly campaignStore = new CampaignStore();
+  private readonly save: SaveStore;
+  private readonly campaignStore: CampaignStore;
+  /** First-launch card and install hint metadata. */
+  private launchPending = false;
+  private sessionCount = 0;
+  private installHintState = 0;
+  /** Suppress the +SPARKS line for resets, DEV cheats and external merges. */
+  private suppressSparksGain = false;
+  /** Hard suppression also mutes achievement rewards scheduled during load/reset/DEV. */
+  private hardSuppressSparksGain = false;
+  /** Result-screen buttons ignore taps for the first 150 ms. */
+  private resultGuardUntil = 0;
   private readonly lootTapGuard = new TapGuard();
   private readonly buyTapGuard = new TapGuard();
   private readonly equipTapGuard = new TapGuard();
@@ -499,6 +518,7 @@ export class Game {
     band: { x: 0, y: 0, w: 1000, h: 1000 },
   };
   private quickJoining = false;
+  private quickJoinSeq = 0;
   private quickCountdownIndex = -1;
   private quickGoLeft = 0;
   private quickProgressAt = 0;
@@ -518,6 +538,12 @@ export class Game {
   constructor() {
     // Apply the saved language before any screen text is written.
     initLang();
+    const hadOldSave = hasOldSave();
+    this.save = new SaveStore();
+    this.campaignStore = new CampaignStore();
+    this.sessionCount = countSession();
+    this.installHintState = ensureInstallHint();
+    this.launchPending = !readSeenIntro(hadOldSave);
     const app = document.getElementById('app');
     const canvas = document.getElementById('game') as HTMLCanvasElement | null;
     const leftBtn = document.getElementById('btn-left') as HTMLButtonElement | null;
@@ -548,6 +574,9 @@ export class Game {
     });
 
     this.ui = new UI({
+      onLaunchStart: () => this.finishLaunch(),
+      onInstallAdd: () => this.installAdd(),
+      onInstallLater: () => this.installLater(),
       onStart: () => this.startRun(),
       onPause: () => this.pause(),
       onResume: () => this.resume(),
@@ -624,6 +653,9 @@ export class Game {
       onClose: () => this.closeBoard(),
       onFilter: (filter) => this.setBoardFilter(filter),
       onName: (name) => this.saveBoardName(name),
+      onRetry: () => {
+        if (this.screen === 'leaderboard') void this.refreshBoard();
+      },
     });
 
     this.settingsUI = new SettingsUI({
@@ -696,20 +728,75 @@ export class Game {
     this.boardUI.setUsername(this.username);
 
     // One versioned save object (migrates the old individual keys on first load).
-    this.applySave(this.save.current, true);
-    this.applyCampaignRewards();
-    // Badges: one-time old-save + provable wave-2 backfill. No SPARKS at migration for old badges.
-    const badgeLoad = this.save.syncBadges(this.campaignStore.current, this.todayKey());
-    this.applySave(this.save.current, true, false);
+    this.suppressSparksGain = true;
+    this.hardSuppressSparksGain = true;
+    let badgeLoad;
+    try {
+      this.applySave(this.save.current, true);
+      this.applyCampaignRewards();
+      // Badges: one-time old-save + provable wave-2 backfill. No SPARKS at migration for old badges.
+      badgeLoad = this.save.syncBadges(this.campaignStore.current, this.todayKey());
+      this.applySave(this.save.current, true, false);
+    } finally {
+      this.suppressSparksGain = false;
+      this.hardSuppressSparksGain = false;
+    }
     this.reportBadgeAwards(badgeLoad.newly);
+    this.ui.clearSparksGain();
     this.refreshCampaignUI();
 
     this.layout();
     this.screen = 'menu';
-    this.ui.setState('menu');
+    const deepDuel = typeof window !== 'undefined' && window.location.hash.startsWith('#d/');
+    const showLaunch = this.launchPending && !deepDuel;
+    if (showLaunch) this.screen = 'launch';
+    this.ui.setState(this.screen);
     this.attachEvents();
     this.handleDuelBootRoute();
+    if (showLaunch && this.screen === 'launch') {
+      return;
+    }
+    this.maybeShowInstallBanner();
     this.maybeShowOnboarding();
+  }
+
+  /** First launch Start: remember it, save, and open the menu even when storage fails. */
+  private finishLaunch(): void {
+    if (this.screen !== 'launch') return;
+    writeSeenIntro();
+    try {
+      this.save.setOnboarded();
+      this.applySave(this.save.current);
+    } catch {
+      /* A blocked save must never keep the player on the launch card. */
+    }
+    this.screen = 'menu';
+    this.ui.setState('menu');
+    this.maybeShowInstallBanner();
+  }
+
+  /** P6: one-time home banner after the second launch, never in standalone mode. */
+  private maybeShowInstallBanner(): void {
+    if (this.screen !== 'menu') return;
+    if (this.sessionCount < 2) return;
+    if (this.installHintState !== 0) return;
+    if (isStandaloneMode()) return;
+    this.ui.showInstallBanner();
+  }
+
+  private installAdd(): void {
+    if (this.screen !== 'menu') return;
+    const next = this.installHintState === 0 ? 1 : this.installHintState;
+    this.installHintState = next;
+    writeInstallHint(next);
+    this.ui.showInstallBannerLine();
+  }
+
+  private installLater(): void {
+    if (this.screen !== 'menu') return;
+    this.installHintState = 2;
+    writeInstallHint(2);
+    this.ui.hideInstallBanner();
   }
 
   // ------------------------------------------------------------------------
@@ -849,6 +936,7 @@ export class Game {
 
   /** Copy the save into memory and refresh every place that shows it. */
   private applySave(state: SaveState, initial = false, allowShardCheck = true): void {
+    const previousCoins = this.coins;
     this.best = state.best;
     this.coins = state.sparks;
     this.owned = new Set<string>(state.owned);
@@ -877,6 +965,10 @@ export class Game {
     updateHomeNextUnlock(this.campaignStore.current, this.coins);
     updateHomeStreak(state.dailyHub.streak);
     this.updateSaveWarning();
+    if (!initial && !this.suppressSparksGain) {
+      const gain = state.sparks - previousCoins;
+      if (gain > 0) this.ui.showSparksGain(gain);
+    }
   }
 
   /** Play the soft SPARKS chime only after a real save with a positive earned delta. */
@@ -1014,12 +1106,19 @@ export class Game {
     // KEEP leaves 500+ sparks in place, so keep Spark Saver claimed to stop a reload re-award.
     this.campaignStore.reset({ keepShardSaver: !full });
     this.suppressShardCheck = true;
+    this.suppressSparksGain = true;
+    this.hardSuppressSparksGain = true;
     try {
       this.applySave(this.save.resetProgress(full));
+      // Badges follow the reset: cleared, then only what the kept save still proves is restored.
+      this.save.syncBadges(this.campaignStore.current, this.todayKey());
+      this.applySave(this.save.current, false, false);
     } finally {
       this.suppressShardCheck = false;
+      this.suppressSparksGain = false;
+      this.hardSuppressSparksGain = false;
     }
-    this.applySave(this.save.current, false, false);
+    this.ui.clearSparksGain();
     // Leaderboard name is always cleared.
     this.setUsername('');
     this.ui.clearGameOver();
@@ -1060,18 +1159,27 @@ export class Game {
     reloadLang();
     this.shareUI.setLocale(getLang());
     this.onboardingUI.refreshLanguage();
-    this.save.reloadFromStorage();
-    this.campaignStore.reloadFromStorage();
-    // Level-only rewards from a restored or cheated campaign can grant skins into the save.
-    this.applyCampaignRewards();
-    // A reset or import can clear or restore the leaderboard name.
-    const storedName = normalizeUsername(readString(STORAGE_KEYS.username, '')) ?? '';
-    if (storedName !== this.username) {
-      this.username = storedName;
-      this.boardUI.setUsername(storedName);
+    this.suppressSparksGain = true;
+    this.hardSuppressSparksGain = true;
+    try {
+      this.save.reloadFromStorage();
+      this.campaignStore.reloadFromStorage();
+      // Level-only rewards from a restored or cheated campaign can grant skins into the save.
+      this.applyCampaignRewards();
+      // A reset or import can clear or restore the leaderboard name.
+      const storedName = normalizeUsername(readString(STORAGE_KEYS.username, '')) ?? '';
+      if (storedName !== this.username) {
+        this.username = storedName;
+        this.boardUI.setUsername(storedName);
+      }
+      this.boardSnapshot = null;
+      this.save.syncBadges(this.campaignStore.current, this.todayKey());
+      this.applySave(this.save.current, false, false);
+    } finally {
+      this.suppressSparksGain = false;
+      this.hardSuppressSparksGain = false;
     }
-    this.boardSnapshot = null;
-    this.applySave(this.save.current, false, false);
+    this.ui.clearSparksGain();
     this.refreshCampaignUI();
     if (this.screen === 'levels') this.ui.renderLevels(this.campaignStore.current);
     this.achievementsUI.render(this.campaignStore.current);
@@ -1084,7 +1192,14 @@ export class Game {
   private onStorageChange(): void {
     const changed = this.save.syncFromStorage();
     if (!changed) return;
-    this.applySave(this.save.current, false, true);
+    this.suppressSparksGain = true;
+    this.hardSuppressSparksGain = true;
+    try {
+      this.applySave(this.save.current, false, true);
+    } finally {
+      this.suppressSparksGain = false;
+      this.hardSuppressSparksGain = false;
+    }
     if (this.screen === 'playing') {
       this.ui.setHudBest(this.best);
       if (this.engine.score > this.best) this.bestPassed = true;
@@ -1784,14 +1899,15 @@ export class Game {
   }
 
   private restartFromCard(): void {
+    if (this.screen === 'gameover' && performance.now() < this.resultGuardUntil) return;
     if (this.screen === 'paused' && this.activeLevel) {
-      this.startCampaignLevel(this.activeLevel.id);
+      this.startCampaignLevel(this.activeLevel.id, false, false, true);
       return;
     }
-    this.startRun();
+    this.startRun(true);
   }
 
-  private startRun(): void {
+  private startRun(instant = false): void {
     this.closeOnboardingView();
     if (this.isDuelScreen()) this.endDuelSession(true);
     this.setFieldMode(false);
@@ -1802,7 +1918,7 @@ export class Game {
     this.ui.setCampaignHud(false);
     this.ui.hideBanner();
     this.audio.stopAll();
-    this.audio.play('start');
+    if (!instant) this.audio.play('start');
     this.ui.clearGameOver();
     this.screen = 'playing';
     this.ui.setState('playing');
@@ -1841,7 +1957,7 @@ export class Game {
     this.ui.setHudBest(this.best);
     this.ui.updateHud(0, 0, 0);
     // Short READY / GO cue. It never blocks play: the run starts on the first frame.
-    if (this.reducedMotion) {
+    if (instant || this.reducedMotion) {
       this.cueTimer = 0;
       this.cueStage = 2;
       this.ui.setCountdown(null);
@@ -2267,7 +2383,7 @@ export class Game {
     this.startCampaignLevel(level);
   }
 
-  private startCampaignLevel(level: number, tutorial = false, quietStart = false): void {
+  private startCampaignLevel(level: number, tutorial = false, quietStart = false, instant = false): void {
     const def = getLevel(level);
     if (!tutorial) this.closeOnboardingView();
     this.pendingLevel = def.id;
@@ -2318,11 +2434,7 @@ export class Game {
     this.ui.updateCampaignHud(0, def.target, def.gauntlet ? 0 : null);
     this.ui.hideBanner();
     this.ui.updateHud(0, 0, 0, `${def.target} s`);
-    if (tutorial) {
-      this.cueTimer = 0;
-      this.cueStage = 2;
-      this.ui.setCountdown(null);
-    } else if (this.reducedMotion) {
+    if (tutorial || instant || this.reducedMotion) {
       this.cueTimer = 0;
       this.cueStage = 2;
       this.ui.setCountdown(null);
@@ -2336,8 +2448,9 @@ export class Game {
   }
 
   private replayLevel(): void {
+    if (this.screen === 'fail' && performance.now() < this.resultGuardUntil) return;
     const id = this.activeLevel?.id ?? this.pendingLevel;
-    this.startCampaignLevel(id);
+    this.startCampaignLevel(id, false, false, true);
   }
 
   private nextFromClear(): void {
@@ -2454,6 +2567,7 @@ export class Game {
     });
     setRetentionLine(document.getElementById('clear-crate-unlock'), null);
     this.ui.setState('fail');
+    this.resultGuardUntil = performance.now() + 150;
     this.offerRevive('fail', 'campaign', score, Boolean(def.gauntlet));
     this.refreshCampaignUI();
     this.audio.stopAll();
@@ -2476,21 +2590,25 @@ export class Game {
     this.screen = 'paused';
     this.input.setEnabled(false);
     this.input.releaseAll();
-    this.ui.setPauseStats(this.engine.score, this.engine.time, this.activeLevel ? this.campaignBest : this.best);
+    this.lastNow = 0;
     this.ui.setState('paused');
     if (!silent) this.audio.play('click');
   }
 
+  /** One tap from the same frame: no 3-2-1 and no queued simulation catch-up. */
   private resume(): void {
     if (this.screen !== 'paused') return;
     this.screen = 'playing';
     this.ui.setState('playing');
     this.input.reset(this.engine.player.x);
     this.input.setEnabled(true);
-    this.readyTimer = TUNING.resumeCountdown;
+    this.readyTimer = 0;
     this.readyIndex = -1;
     this.goFlash = 0;
-    // Mercy on resume: the first 0.25 s after GO cannot be fatal.
+    this.cueTimer = 0;
+    this.cueStage = 2;
+    this.ui.setCountdown(null);
+    // Mercy on resume: the first 0.25 s cannot be fatal.
     this.engine.grantMercy();
     this.lastNow = performance.now();
     this.ui.setEdgeGlow(this.activeLevel ? 0 : this.edgeGlowForLevel(this.engine.level));
@@ -2530,7 +2648,12 @@ export class Game {
         this.ui.setOverRival(null);
         this.boardUI.setRival(null);
         this.reportBadgeAwards(result.newly);
-        this.applySave(this.save.current);
+        this.suppressSparksGain = true;
+        try {
+          this.applySave(this.save.current);
+        } finally {
+          this.suppressSparksGain = false;
+        }
         this.maybePlaySparkChime(sparksBefore);
         this.lastRun = {
           score: result.score,
@@ -2560,8 +2683,14 @@ export class Game {
     this.ui.setOverRival(null);
     this.boardUI.setRival(null);
     this.reportBadgeAwards(result.newly);
-    this.applySave(this.save.current);
+    this.suppressSparksGain = true;
+    try {
+      this.applySave(this.save.current);
+    } finally {
+      this.suppressSparksGain = false;
+    }
     this.maybePlaySparkChime(sparksBefore);
+    this.noteRunFinished();
 
     // Leaderboard: one submit per run, started at death. Without a name the card asks inline.
     const durationMs = Math.max(0, Math.round(this.engine.time * 1000));
@@ -2594,6 +2723,8 @@ export class Game {
       overBest: result.overBest,
     });
     this.ui.setState('gameover');
+    this.resultGuardUntil = performance.now() + 150;
+    if (result.sparks > 0) this.ui.showSparksGain(result.sparks);
     this.offerRevive('over', 'infinite', finalScore, false);
     // A rank computed during the death animation is shown now; a later one updates the card.
     if (this.overRankText) this.ui.setOverRank(this.overRankText);
@@ -2758,6 +2889,7 @@ export class Game {
     this.closeOnboardingView();
     if (this.isDuelScreen()) this.endDuelSession(true);
     if (this.screen === 'quick') this.endQuickSession();
+    this.quickUI.cancelWaitTimers();
     this.boardSeq++;
     this.board.clearRunTicket();
     this.setFieldMode(false);
@@ -2824,14 +2956,14 @@ export class Game {
    * racing on the same unlock credit and toast only the winning write.
    */
   private unlockAchievements(ids: AchievementId[]): void {
-    const pending: Array<{ id: AchievementId; def: AchievementDef; claim: string }> = [];
+    const pending: Array<{ id: AchievementId; def: AchievementDef; claim: string; hardSuppress: boolean }> = [];
     const date = this.todayKey();
     const now = Date.now();
     for (const id of ids) {
       const def = getAchievement(id);
       if (!def) continue;
       const claim = this.campaignStore.unlockAchievement(id, date, now);
-      if (claim) pending.push({ id, def, claim });
+      if (claim) pending.push({ id, def, claim, hardSuppress: this.hardSuppressSparksGain });
     }
     if (pending.length === 0) return;
     const timer = window.setTimeout(() => {
@@ -2842,7 +2974,9 @@ export class Game {
   }
 
   /** Read the save back after the settle delay, then pay/toast only claims still stored as winner. */
-  private finalizeAchievementClaims(pending: Array<{ id: AchievementId; def: AchievementDef; claim: string }>): void {
+  private finalizeAchievementClaims(
+    pending: Array<{ id: AchievementId; def: AchievementDef; claim: string; hardSuppress: boolean }>,
+  ): void {
     let paid = 0;
     const unlocked: AchievementDef[] = [];
     for (const item of pending) {
@@ -2856,15 +2990,28 @@ export class Game {
       return;
     }
     const sparksBefore = this.coins;
-    this.save.earnSparks(paid);
-    for (const def of unlocked) this.ui.showAchievementToast(def);
-    // A clear/fail card already plays its own clear/fail cue right away; match the old behaviour
-    // where the unlock cue was stopped by that card cue, not replayed after the settle delay.
-    if (this.screen !== 'clear' && this.screen !== 'fail') {
-      this.audio.play('unlock');
-      this.haptic(12);
+    const hardSuppress = pending.some((item) => item.hardSuppress);
+    const wasSuppressed = this.suppressSparksGain;
+    if (hardSuppress) {
+      this.suppressSparksGain = true;
+      this.hardSuppressSparksGain = true;
     }
-    this.applySave(this.save.current);
+    try {
+      this.save.earnSparks(paid);
+      for (const def of unlocked) this.ui.showAchievementToast(def);
+      // A clear/fail card already plays its own clear/fail cue right away; match the old behaviour
+      // where the unlock cue was stopped by that card cue, not replayed after the settle delay.
+      if (this.screen !== 'clear' && this.screen !== 'fail') {
+        this.audio.play('unlock');
+        this.haptic(12);
+      }
+      this.applySave(this.save.current);
+    } finally {
+      if (hardSuppress) {
+        this.suppressSparksGain = wasSuppressed;
+        this.hardSuppressSparksGain = false;
+      }
+    }
     this.maybePlaySparkChime(sparksBefore);
     if (this.screen === 'achievements') this.achievementsUI.render(this.campaignStore.current);
   }
@@ -3092,9 +3239,16 @@ export class Game {
       snap = null;
     }
     if (seq !== this.boardSeq || this.screen !== 'leaderboard') return;
+    if (!snap || snap.failed) {
+      this.boardUI.setLoading(false);
+      this.boardSnapshot = snap && !snap.failed ? snap : null;
+      const best = Math.max(this.best, snap?.me?.score ?? 0);
+      this.boardUI.showError(best > 0 ? best : null);
+      return;
+    }
     this.boardUI.setLoading(false);
     this.boardSnapshot = snap;
-    if (snap) this.boardUI.render(snap);
+    this.boardUI.render(snap);
   }
 
   /** One submit per run. Never throws; a failed remote write falls back to the local board. */
@@ -3720,6 +3874,7 @@ export class Game {
   }
 
   private endQuickSession(): void {
+    this.quickJoinSeq++;
     this.quickPoller.stop();
     window.clearTimeout(this.quickResultRetryTimer);
     this.quickResultRetryTimer = 0;
@@ -3764,18 +3919,20 @@ export class Game {
     this.quickGoLeft = 0;
     this.quickBotStarted = false;
     this.quickJoining = true;
+    this.quickPoller.stop();
     this.input.setEnabled(false);
     this.input.releaseAll();
     const now = this.quickClient.clock.estNow();
     const next = quickReducer(this.quickState, { type: 'start_search', now, lookingAgain });
     this.applyQuickState(next, true);
-    void this.joinQuick();
+    void this.joinQuick(++this.quickJoinSeq);
   }
 
-  private async joinQuick(): Promise<void> {
+  private async joinQuick(seq: number): Promise<void> {
     const name = this.username || 'PLAYER';
     try {
       const res = await this.quickClient.join(name);
+      if (seq !== this.quickJoinSeq) return;
       this.quickJoining = false;
       if (this.screen !== 'quick') return;
       this.handleQuickResponse(res);
@@ -3783,6 +3940,7 @@ export class Game {
         this.quickPoller.configure('searching', null, false);
       }
     } catch {
+      if (seq !== this.quickJoinSeq) return;
       this.quickJoining = false;
       if (this.screen !== 'quick') return;
       this.quickPoller.stop();
@@ -4317,6 +4475,8 @@ export class Game {
   private quickOnCancel(): void {
     if (this.screen !== 'quick' || this.quickState.view !== 'searching') return;
     this.audio.play('click');
+    this.quickUI.cancelWaitTimers();
+    this.quickJoinSeq++;
     this.quickPoller.stop();
     this.quickJoining = false;
     const seq = this.quickTimedOutCancelSeq;
@@ -4336,7 +4496,7 @@ export class Game {
   }
 
   private quickRetrySearch(): void {
-    if (this.screen !== 'quick' || this.quickState.view !== 'searching' || !this.quickState.timedOut) return;
+    if (this.screen !== 'quick' || this.quickState.view !== 'searching') return;
     this.audio.play('click');
     this.startQuickSearch(false);
   }
@@ -4574,7 +4734,14 @@ export class Game {
   /** Debug only (?debug): write a (possibly stale) save snapshot through read-merge-write. */
   debugMergeSave(patch: Partial<SaveState>): SaveState {
     const next = this.save.mergeWrite(patch);
-    this.applySave(this.save.current);
+    this.suppressSparksGain = true;
+    this.hardSuppressSparksGain = true;
+    try {
+      this.applySave(this.save.current);
+    } finally {
+      this.suppressSparksGain = false;
+      this.hardSuppressSparksGain = false;
+    }
     return next;
   }
 

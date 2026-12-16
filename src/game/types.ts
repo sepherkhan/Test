@@ -1,6 +1,7 @@
 /** Shared types for NEON DODGE. */
 
 export type GameScreen =
+  | 'launch'
   | 'menu'
   | 'playing'
   | 'paused'

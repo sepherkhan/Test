@@ -18,7 +18,11 @@ export interface BoardHandlers {
   onClose: () => void;
   onFilter: (filter: BoardFilter) => void;
   onName: (name: string) => void;
+  onRetry: () => void;
 }
+
+const LOAD_SHOW_MS = 300;
+const LOAD_SLOW_MS = 8000;
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -42,6 +46,12 @@ export class BoardUI {
   private readonly list: HTMLElement;
   private readonly empty: HTMLElement;
   private readonly loading: HTMLElement;
+  private readonly loadingLine: HTMLElement;
+  private readonly slowLine: HTMLElement;
+  private readonly slowRetry: HTMLButtonElement;
+  private readonly error: HTMLElement;
+  private readonly bestRow: HTMLElement;
+  private readonly bestScore: HTMLElement;
   private readonly offlineTag: HTMLElement;
   private readonly meLine: HTMLElement;
   private readonly rivalLineEl: HTMLElement;
@@ -56,12 +66,21 @@ export class BoardUI {
   private name = '';
   private lastSnap: BoardSnapshot | null = null;
   private notice = '';
+  private loadingActive = false;
+  private loadShowTimer = 0;
+  private loadSlowTimer = 0;
 
   constructor(handlers: BoardHandlers) {
     this.handlers = handlers;
     this.list = byId('board-list');
     this.empty = byId('board-empty');
     this.loading = byId('board-loading');
+    this.loadingLine = byId('board-loading-line');
+    this.slowLine = byId('board-slow-line');
+    this.slowRetry = byId<HTMLButtonElement>('btn-board-slow-retry');
+    this.error = byId('board-error');
+    this.bestRow = byId('board-best-row');
+    this.bestScore = byId('board-best-score');
     this.offlineTag = byId('board-offline');
     this.meLine = byId('board-me');
     this.rivalLineEl = byId('board-rival');
@@ -98,6 +117,8 @@ export class BoardUI {
       this.setFilter('today');
       this.handlers.onFilter('today');
     });
+    click(this.slowRetry, () => this.handlers.onRetry());
+    click(byId('btn-board-retry'), () => this.handlers.onRetry());
     click(byId('btn-board-name'), () => this.openNameForm());
     click(byId('board-name-cancel'), () => this.closeNameForm());
     this.nameForm.addEventListener(
@@ -118,6 +139,7 @@ export class BoardUI {
   }
 
   destroy(): void {
+    this.clearLoadTimers();
     this.abort.abort();
   }
 
@@ -127,6 +149,11 @@ export class BoardUI {
     this.closeNameForm();
     this.setUsername(name);
     this.offlineTag.hidden = true;
+    this.clearLoadTimers();
+    this.loadingActive = false;
+    this.loading.hidden = true;
+    this.error.hidden = true;
+    this.list.hidden = false;
     this.list.replaceChildren();
     this.empty.hidden = true;
     this.meLine.textContent = '';
@@ -136,6 +163,14 @@ export class BoardUI {
 
   close(): void {
     this.closeNameForm();
+    this.clearLoadTimers();
+    this.loadingActive = false;
+    this.loading.hidden = true;
+    this.loading.classList.remove('is-slow');
+    this.loadingLine.hidden = false;
+    this.slowLine.hidden = true;
+    this.slowRetry.hidden = true;
+    this.error.hidden = true;
   }
 
   /** Bilingual rival line under the board footer; null hides it. */
@@ -157,17 +192,80 @@ export class BoardUI {
     this.tabToday.setAttribute('aria-selected', String(!all));
   }
 
-  setLoading(on: boolean): void {
-    this.loading.hidden = !on;
-    this.list.classList.toggle('is-loading', on);
-    if (on) {
-      this.empty.hidden = true;
-      this.meLine.textContent = 'LOADING…';
+  private clearLoadTimers(): void {
+    if (this.loadShowTimer) {
+      window.clearTimeout(this.loadShowTimer);
+      this.loadShowTimer = 0;
     }
+    if (this.loadSlowTimer) {
+      window.clearTimeout(this.loadSlowTimer);
+      this.loadSlowTimer = 0;
+    }
+  }
+
+  setLoading(on: boolean): void {
+    this.clearLoadTimers();
+    this.loadingActive = on;
+    this.loading.hidden = true;
+    this.loading.classList.remove('is-slow');
+    this.loadingLine.hidden = false;
+    this.slowLine.hidden = true;
+    this.slowRetry.hidden = true;
+    if (!on) {
+      this.error.hidden = true;
+      this.list.hidden = false;
+      this.list.classList.remove('is-loading');
+      return;
+    }
+    this.list.classList.remove('is-loading');
+    this.list.hidden = true;
+    this.empty.hidden = true;
+    this.error.hidden = true;
+    this.offlineTag.hidden = true;
+    this.meLine.textContent = '';
+    this.loadShowTimer = window.setTimeout(() => {
+      this.loadShowTimer = 0;
+      if (!this.loadingActive) return;
+      this.loading.hidden = false;
+      this.loadingLine.hidden = false;
+      this.slowLine.hidden = true;
+      this.slowRetry.hidden = true;
+    }, LOAD_SHOW_MS);
+    this.loadSlowTimer = window.setTimeout(() => {
+      this.loadSlowTimer = 0;
+      if (!this.loadingActive) return;
+      this.loading.hidden = false;
+      this.loading.classList.add('is-slow');
+      this.loadingLine.hidden = true;
+      this.slowLine.hidden = false;
+      this.slowRetry.hidden = false;
+    }, LOAD_SLOW_MS);
+  }
+
+  /** Static error card with the local best row (only when a local best exists). */
+  showError(bestScore: number | null): void {
+    this.clearLoadTimers();
+    this.loadingActive = false;
+    this.loading.hidden = true;
+    this.empty.hidden = true;
+    this.offlineTag.hidden = true;
+    this.list.hidden = true;
+    this.list.replaceChildren();
+    this.meLine.textContent = '';
+    this.error.hidden = false;
+    const hasBest = bestScore !== null && Number.isFinite(bestScore) && bestScore > 0;
+    this.bestRow.hidden = !hasBest;
+    this.bestScore.textContent = hasBest ? formatScore(bestScore as number) : '';
   }
 
   /** Render one board snapshot: rows, highlight, own rank and offline tag. */
   render(snap: BoardSnapshot): void {
+    this.clearLoadTimers();
+    this.loadingActive = false;
+    this.loading.hidden = true;
+    this.error.hidden = true;
+    this.list.hidden = false;
+    this.list.classList.remove('is-loading');
     this.lastSnap = snap;
     this.setFilter(snap.filter);
     this.offlineTag.hidden = snap.source !== 'local';
