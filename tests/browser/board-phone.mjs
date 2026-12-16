@@ -106,7 +106,9 @@ const NAMES = { 0: LONG_EN, 1: '小笼包-01', 2: 'LiveQA616', 3: LONG_ZH, 4: '�
 const VIEWPORTS = [
   { name: '343x640', width: 343, height: 640, isMobile: true, hasTouch: true },
   { name: '343x720', width: 343, height: 720, isMobile: true, hasTouch: true },
+  { name: '360x720', width: 360, height: 720, isMobile: true, hasTouch: true },
   { name: '390x844', width: 390, height: 844, isMobile: true, hasTouch: true },
+  { name: '414x844', width: 414, height: 844, isMobile: true, hasTouch: true },
   { name: '740x1024', width: 740, height: 1024, isMobile: false, hasTouch: true },
 ];
 
@@ -152,7 +154,15 @@ try {
       const R = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; };
       const card = document.querySelector('#screen-board .card');
       const list = document.getElementById('board-list');
+      const title = document.querySelector('#screen-board .board-title');
+      const close = document.getElementById('btn-board-close');
       const cr = card.getBoundingClientRect();
+      const tr = title.getBoundingClientRect();
+      const br = close.getBoundingClientRect();
+      const titleCloseOverlapW = Math.max(0, Math.min(tr.right, br.right) - Math.max(tr.left, br.left));
+      const titleCloseOverlapH = Math.max(0, Math.min(tr.bottom, br.bottom) - Math.max(tr.top, br.top));
+      const titleCloseIntersect = titleCloseOverlapW > 0.5 && titleCloseOverlapH > 0.5;
+      const insideCard = (r) => r.left >= cr.left - 0.5 && r.right <= cr.right + 0.5 && r.top >= cr.top - 0.5 && r.bottom <= cr.bottom + 0.5;
       const rows = [...document.querySelectorAll('#board-list .board-row')].map((row, i) => {
         const name = row.querySelector('.board-row__name');
         const nt = row.querySelector('.board-row__name-text');
@@ -173,12 +183,20 @@ try {
       });
       return {
         vw: innerWidth, vh: innerHeight, docSW: document.documentElement.scrollWidth,
-        card: R(card), list: R(list), listScrollX: list.scrollWidth - list.clientWidth, listClientH: list.clientHeight, rows,
+        card: R(card), list: R(list), listScrollX: list.scrollWidth - list.clientWidth, listClientH: list.clientHeight,
+        header: {
+          title: R(title), titleText: title.textContent.trim(), titleScrollW: title.scrollWidth, titleClientW: title.clientWidth,
+          close: R(close), titleCloseIntersect, titleInsideCard: insideCard(tr), closeInsideCard: insideCard(br),
+        },
+        rows,
       };
     });
     const scope = `${vp.name}`;
     ok(m.docSW <= vp.width + 1, `${scope}: document has no horizontal overflow`);
     ok(m.card.x >= -0.5 && m.card.right <= vp.width + 0.5 && m.card.y >= -0.5 && m.card.bottom <= vp.height + 0.5, `${scope}: board card fits viewport`);
+    ok(m.header.titleText === 'LEADERBOARD' && m.header.titleScrollW <= m.header.titleClientW + 1, `${scope}: board title shows its full word`);
+    ok(!m.header.titleCloseIntersect, `${scope}: board title and close button do not intersect`);
+    ok(m.header.titleInsideCard && m.header.closeInsideCard, `${scope}: board title and close button stay inside card`);
     ok(m.listScrollX <= 1, `${scope}: board list has no horizontal scroll (${m.listScrollX}px)`);
     for (const r of m.rows) {
       ok(r.nameW > 0, `${scope}: row ${r.i} name column width ${r.nameW} > 0`);
@@ -200,7 +218,7 @@ try {
     }
     ok(m.rows.some((r) => r.text === LONG_EN && r.nameScrollW > r.nameClientW), `${scope}: 24+ char name is present and ellipsizes`);
     ok(m.rows.some((r) => r.text === '小笼包-01' && r.nameTextW > 0), `${scope}: Chinese name is readable`);
-    console.log(`PASS ${scope}: nameW=${m.rows.map((r) => r.nameW.toFixed(1)).join(',')} listX=${m.listScrollX} rowX=${m.rows.map((r) => r.rowScrollX).join(',')}`);
+    console.log(`PASS ${scope}: nameW=${m.rows.map((r) => r.nameW.toFixed(1)).join(',')} listX=${m.listScrollX} rowX=${m.rows.map((r) => r.rowScrollX).join(',')} titleRight=${m.header.title.right} closeLeft=${m.header.close.x}`);
     await context.close();
   }
 
