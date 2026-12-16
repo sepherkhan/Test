@@ -243,8 +243,10 @@ export function isSoftNote(note: MusicNote): boolean {
   );
 }
 
-/** Music bus target gain with ducking and the Music switch applied. */
-export function musicGainTarget(musicEnabled: boolean, paused: boolean, ducked = false): number {
+/** Music bus target gain with ducking, the Music switch and the player volume applied. */
+export function musicGainTarget(musicEnabled: boolean, paused: boolean, ducked = false, volume = 1): number {
+  const level = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 1;
+  if (level <= 0) return 0;
   if (!musicEnabled || paused) return 0.0001;
-  return MUSIC.busLevel * (ducked ? MUSIC.duckLevel : 1);
+  return MUSIC.busLevel * (ducked ? MUSIC.duckLevel : 1) * level;
 }

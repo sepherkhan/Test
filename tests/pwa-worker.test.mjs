@@ -6,10 +6,10 @@ import { renderServiceWorker } from '../scripts/pwa-offline.mjs';
 const SCOPE = 'https://neon.test/';
 
 /** Run the generated service worker source against small in-memory browser mocks. */
-function loadWorker(source) {
+function loadWorker(source, options = {}) {
   const listeners = new Map();
   const cachesMap = new Map(); // cache name -> Map(url -> Response)
-  const calls = { addAll: [], put: 0, fetched: [], skipped: false, claimed: false };
+  const calls = { addAll: [], put: 0, fetched: [], skipped: false, skipCount: 0, claimed: false };
 
   const cacheFor = (name) => ({
     async addAll(requests) {
@@ -53,13 +53,14 @@ function loadWorker(source) {
   }
 
   const self = {
-    registration: { scope: SCOPE },
+    registration: { scope: SCOPE, active: options.active ?? null },
     location: { origin: 'https://neon.test' },
     addEventListener(type, handler) {
       listeners.set(type, handler);
     },
     async skipWaiting() {
       calls.skipped = true;
+      calls.skipCount++;
     },
     clients: {
       async claim() {
@@ -103,11 +104,18 @@ function loadWorker(source) {
   return { listeners, cachesMap, calls, runLifecycle, fetchEvent };
 }
 
-const PRECACHE = ['index.html', 'assets/app.js', 'icons/icon-1024.png', 'manifest.webmanifest'];
+const PRECACHE = [
+  'assets/app.js',
+  'icons/icon-1024.png',
+  'index.html',
+  'manifest.webmanifest',
+  'privacy.html',
+  'terms.html',
+];
 
-function makeWorker() {
+function makeWorker(options) {
   const source = renderServiceWorker({ version: 'abc123', precache: PRECACHE });
-  return { source, ...loadWorker(source) };
+  return { source, ...loadWorker(source, options) };
 }
 
 test('service worker install precaches the whole build in one versioned cache', async () => {
@@ -121,6 +129,43 @@ test('service worker install precaches the whole build in one versioned cache', 
     PRECACHE.map((file) => `${SCOPE}${file}`),
   );
   assert.equal(worker.calls.skipped, true);
+});
+
+test('service worker update waits until the page asks it to skip waiting', async () => {
+  const worker = makeWorker({ active: {} });
+  await worker.runLifecycle('install');
+  assert.equal(worker.calls.skipCount, 0, 'an update must not activate on its own');
+
+  let waitPromise;
+  const message = worker.listeners.get('message');
+  assert.ok(message, 'message listener is registered');
+  message({ data: { type: 'SKIP_WAITING' }, waitUntil: (promise) => (waitPromise = promise) });
+  await waitPromise;
+  assert.equal(worker.calls.skipCount, 1);
+});
+
+test('legal pages are served offline for .html and clean URLs from the precache', async () => {
+  const worker = makeWorker();
+  await worker.runLifecycle('install');
+  for (const [urlPath, cachedFile] of [
+    ['privacy.html', 'privacy.html'],
+    ['privacy', 'privacy.html'],
+    ['terms.html', 'terms.html'],
+    ['terms', 'terms.html'],
+  ]) {
+    const response = await worker.fetchEvent({ url: `${SCOPE}${urlPath}`, mode: 'navigate' });
+    assert.equal(await response.text(), `cached:${SCOPE}${cachedFile}`, urlPath);
+  }
+  assert.deepEqual(worker.calls.fetched, [], 'cached legal pages need no network');
+});
+
+test('renderServiceWorker always adds legal pages to the precache list', () => {
+  const source = renderServiceWorker({ version: 'legal', precache: ['index.html'] });
+  const match = source.match(/const PRECACHE = (\[[\s\S]*?\]);/);
+  assert.ok(match);
+  const precache = JSON.parse(match[1]);
+  assert.ok(precache.includes('privacy.html'));
+  assert.ok(precache.includes('terms.html'));
 });
 
 test('activation removes old NEON DODGE caches and keeps only the current version', async () => {

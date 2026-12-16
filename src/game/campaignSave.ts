@@ -644,9 +644,17 @@ export class CampaignStore {
     this.state = merged;
   }
 
-  /** Debug/helper: wipe the campaign save in memory and storage (levels, stars, rewards, achievements, daily). */
-  reset(): CampaignState {
+  /**
+   * Debug/helper: wipe the campaign save in memory and storage (levels, stars, rewards,
+   * achievements, daily). KEEP resets pass keepShardSaver so the one-time Spark Saver
+   * claim survives while its 500+ SPARKS balance is kept and cannot pay again.
+   */
+  reset(options: { keepShardSaver?: boolean } = {}): CampaignState {
     const fresh = emptyCampaign();
+    if (options.keepShardSaver) {
+      const shardSaver = this.base().achievements.shard_saver;
+      if (shardSaver) fresh.achievements.shard_saver = { ...shardSaver };
+    }
     this.loadFailed = false;
     this.blocked = false;
     this.recoveredFromBackup = false;

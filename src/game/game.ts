@@ -85,6 +85,7 @@ import {
 } from './save';
 import { infiniteMultiplierFor, intervalFor, levelInfo, speedFor } from './spawner';
 import { readBool, readString, writeBool, writeString } from './storage';
+import { TapGuard } from './tapGuard';
 import { getTheme, isThemeId } from './themes';
 import {
   CampaignStore,
@@ -393,6 +394,9 @@ export class Game {
   // Save and run commit.
   private readonly save = new SaveStore();
   private readonly campaignStore = new CampaignStore();
+  private readonly lootTapGuard = new TapGuard();
+  private readonly buyTapGuard = new TapGuard();
+  private readonly equipTapGuard = new TapGuard();
   private shopReturn: 'menu' | 'paused' | 'gameover' = 'menu';
   private readonly lootUI: LootUI;
   private readonly collectionUI: CollectionUI;
@@ -942,7 +946,8 @@ export class Game {
   /** Two-step reset: clears campaign, best, leaderboard name, achievements and the local rows for that name. Preferences stay. */
   private resetProgress(full: boolean): void {
     const clearedName = this.username;
-    this.campaignStore.reset();
+    // KEEP leaves 500+ sparks in place, so keep Spark Saver claimed to stop a reload re-award.
+    this.campaignStore.reset({ keepShardSaver: !full });
     this.suppressShardCheck = true;
     try {
       this.applySave(this.save.resetProgress(full));
@@ -1125,12 +1130,14 @@ export class Game {
   /** Crate characters are unlocked from crates only; shop taps only equip an owned skin. */
   private buySkin(id: string): void {
     if (this.screen !== 'shop' || !isSkinId(id)) return;
+    if (!this.buyTapGuard.allow()) return;
     if (this.owned.has(id)) this.equipSkin(id);
   }
 
   /** Equip an owned skin. */
   private equipSkin(id: string): void {
     if (this.screen !== 'shop' || !isSkinId(id) || !this.owned.has(id)) return;
+    if (!this.equipTapGuard.allow()) return;
     const changed = this.save.equipSkin(id);
     this.applySave(this.save.current);
     if (changed) this.audio.play('equip');
@@ -1273,6 +1280,7 @@ export class Game {
   private openLootBox(crate: CrateId, count: 1 | 10): void {
     if (this.screen !== 'loot') return;
     if (!isCrateId(crate)) return;
+    if (!this.lootTapGuard.allow()) return;
     this.lootCrate = crate;
     const cost = count === 10 ? LOOT_TEN_COST : LOOT_COST;
     if (this.coins < cost) {
