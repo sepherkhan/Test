@@ -19,6 +19,7 @@ import {
   type LootTier,
 } from '../game/loot';
 import { CRATES, getCrate, type CrateId } from '../game/crates';
+import { playCrateCue, wheelTierFor, type SoundName } from '../game/cues';
 import { crateSkins, drawOrbArt, getSkin, type SkinDef } from '../game/skins';
 
 export interface LootUIHandlers {
@@ -26,7 +27,7 @@ export interface LootUIHandlers {
   onOpen: (count: 1 | 10, crate: CrateId) => void;
   onCrate: (crate: CrateId) => void;
   onCollection: () => void;
-  onSound: (name: 'tick' | 'unlock' | 'bonus' | 'record' | 'click') => void;
+  onSound: (name: SoundName) => void;
 }
 
 export interface LootViewState {
@@ -487,6 +488,10 @@ export class LootUI {
     const spinMs = single ? WHEEL_1_SPIN_MS : WHEEL_10_SPIN_MS;
     this.skipAction = () => this.finishWheelsNow();
 
+    // Sound-polish crate hook: one tick for a single wheel, a soft start chord for 10 wheels.
+    playCrateCue(this.cueSink(), { type: single ? 'wheel-tick' : 'ten-open-start' });
+    this.spinTicks(spinMs - 180);
+
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         for (const wheel of this.wheelEls) wheel.classList.add('is-spinning');
@@ -500,6 +505,7 @@ export class LootUI {
         this.showReveal(results[0]);
         return;
       }
+      playCrateCue(this.cueSink(), { type: 'ten-open-land' });
       this.revealNext(results, 0);
     }, spinMs);
   }
@@ -639,6 +645,7 @@ export class LootUI {
       if (results[i].tier === 'secret') wheel.classList.add('is-secret');
       this.drawWheelArt(wheel, results[i]);
     }
+    playCrateCue(this.cueSink(), { type: 'ten-open-land' });
     this.wheelRevealed = results.length;
     this.showSummary();
   }
@@ -740,7 +747,23 @@ export class LootUI {
     return card;
   }
 
+  private cueSink(): { play: (name: SoundName) => void } {
+    return { play: (name) => this.handlers.onSound(name) };
+  }
+
+  /** Soft ticks while the wheels spin; the cue gate keeps the gap at 70 ms or more. */
+  private spinTicks(remainingMs: number): void {
+    if (remainingMs <= 0) return;
+    this.later(() => {
+      playCrateCue(this.cueSink(), { type: 'wheel-tick' });
+      this.spinTicks(remainingMs - 150);
+    }, 150);
+  }
+
   private playResultSound(result: LootResult): void {
+    // Wheel landing cue by tier; a secret gets the longer secret swell.
+    if (result.tier === 'secret') playCrateCue(this.cueSink(), { type: 'secret-swell' });
+    else playCrateCue(this.cueSink(), { type: 'wheel-land', tier: wheelTierFor(result.tier) });
     if (result.tier === 'secret' || result.tier === 'legendary') this.handlers.onSound('record');
     else if (result.duplicate) this.handlers.onSound('bonus');
     else this.handlers.onSound('unlock');

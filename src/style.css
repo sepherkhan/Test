@@ -4284,6 +4284,16 @@ svg {
   border-color: rgba(255, 90, 110, 0.3);
 }
 
+.settings-group__title {
+  margin: 0 0 2px;
+  font-size: 10px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: 0.18em;
+  color: var(--muted);
+  text-transform: uppercase;
+}
+
 .settings-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

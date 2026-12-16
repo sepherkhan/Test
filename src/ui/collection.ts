@@ -17,11 +17,12 @@ import {
   type SkinDef,
 } from '../game/skins';
 import { CRATES, getCrate } from '../game/crates';
+import type { SoundName } from '../game/cues';
 
 export interface CollectionUIHandlers {
   onClose: () => void;
   onEquip: (skinId: string) => void;
-  onSound: (name: 'click' | 'unlock') => void;
+  onSound: (name: SoundName) => void;
   onOdds?: (crate?: CrateId) => void;
 }
 
@@ -420,7 +421,7 @@ export class CollectionUI {
       this.syncControls();
       this.applyFilters();
       this.renderTileState();
-      this.handlers.onSound('click');
+      this.handlers.onSound('owned-filter');
     });
 
     this.sortSelect.addEventListener('change', () => {
