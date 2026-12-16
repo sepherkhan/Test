@@ -146,4 +146,6 @@ cron cleanup/prune, Quick Match worker and client, save/backup/cheat codes, loot
 
 See [HOSTING.md](HOSTING.md). The live site is
 https://neon-dodge-2xp8rz.freebuff.site and deploys from `hosting/manifest.json` (worker entry
-`worker.js`, shared rules `leaderboard-rules.js`, assets `../dist`, cron trigger).
+`worker.js`, shared rules `leaderboard-rules.js`, assets `../dist`). The cron trigger is
+attached separately in the Cloudflare dashboard because the manifest cannot declare it; see
+[docs/APP-STORE.md](docs/APP-STORE.md#worker-cron-trigger-cloudflare-dashboard).
