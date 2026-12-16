@@ -14,8 +14,11 @@ import {
   NAME_MAX,
   PUBLIC_MODES,
   SCORE_MAX,
+  foldName,
   normalizeUsername,
+  safeDisplayName,
   usernameError,
+  validateName,
   validateScore,
   type BoardMode,
 } from '../../hosting/leaderboard-rules.js';
@@ -150,8 +153,8 @@ export function buildSnapshot(
   dayStart.setHours(0, 0, 0, 0);
   const dayMs = dayStart.getTime();
   const rows = sortRows(pool.filter((r) => filter === 'all' || r.createdAt >= dayMs));
-  const name = myName.trim().toLowerCase();
-  const mine = name ? rows.find((r) => r.username.toLowerCase() === name) : undefined;
+  const name = foldName(myName.trim());
+  const mine = name ? rows.find((r) => foldName(r.username) === name) : undefined;
   let me: BoardMe | null = null;
   if (mine) {
     const info = rankFor(rows, mine.score);
@@ -167,8 +170,8 @@ function buildRemoteSnapshot(
   filter: BoardFilter,
   myName: string,
 ): BoardSnapshot {
-  const name = myName.trim().toLowerCase();
-  const index = name ? rows.findIndex((r) => r.username.toLowerCase() === name) : -1;
+  const name = foldName(myName.trim());
+  const index = name ? rows.findIndex((r) => foldName(r.username) === name) : -1;
   let me: BoardMe | null = null;
   if (index >= 0) {
     const mine = rows[index];
@@ -198,8 +201,7 @@ class LocalBoardStore {
       for (const item of parsed) {
         if (!item || typeof item !== 'object') continue;
         const r = item as Record<string, unknown>;
-        const name = normalizeUsername(r.username);
-        if (!name) continue;
+        const name = safeDisplayName(r.username);
         const created = typeof r.createdAt === 'number' && Number.isFinite(r.createdAt) ? r.createdAt : 0;
         const id = typeof r.id === 'string' && r.id.length > 0 ? r.id : `l${created}`;
         out.push({ id, username: name, score: clampScore(r.score), level: clampLevel(r.level), createdAt: created });
@@ -221,12 +223,12 @@ class LocalBoardStore {
     }
   }
 
-  /** Remove every local row with this player name (case-insensitive). */
+  /** Remove every local row with this player name (folded compare). */
   removeByName(nameRaw: string): boolean {
-    const target = nameRaw.trim().toLowerCase();
+    const target = foldName(nameRaw.trim());
     if (!target) return false;
     const rows = this.read();
-    const kept = rows.filter((r) => r.username.toLowerCase() !== target);
+    const kept = rows.filter((r) => foldName(r.username) !== target);
     if (kept.length === rows.length) return false;
     try {
       window.localStorage.setItem(STORAGE_KEYS.leaderboard, JSON.stringify(kept));
@@ -327,8 +329,7 @@ class ApiProvider {
       index++;
       if (!item || typeof item !== 'object') continue;
       const r = item as ApiRow;
-      const name = normalizeUsername(r.name);
-      if (!name) continue;
+      const name = safeDisplayName(r.name);
       if (typeof r.mode !== 'string' || !(PUBLIC_MODES as readonly string[]).includes(r.mode)) continue;
       const score = validateScore(r.score);
       if (score === null) continue;
@@ -542,14 +543,15 @@ export class LeaderboardService {
     /** Server run ticket. Used once; omitted when missing or already consumed. */
     runId?: string;
   }): Promise<SubmitOutcome> {
-    const name = normalizeUsername(input.username);
-    if (!name) return { ok: false, reason: 'invalid' };
+    const nameResult = validateName(input.username);
+    if (!nameResult.ok) return { ok: false, reason: 'invalid' };
+    const name = nameResult.cleaned;
     const score = clampScore(input.score);
     const level = clampLevel(input.level);
     const now = Date.now();
     const createdAt =
       typeof input.createdAt === 'number' && Number.isFinite(input.createdAt) ? input.createdAt : now;
-    const key = `${name.toLowerCase()}|${score}|${level}|${createdAt}`;
+    const key = `${foldName(name)}|${score}|${level}|${createdAt}`;
     if (key === this.lastSubmitKey) return { ok: false, reason: 'duplicate' };
     if (this.rateRemainingMs(now) > 0) return { ok: false, reason: 'rate' };
     this.lastSubmitAt = now;
