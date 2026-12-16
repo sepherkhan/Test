@@ -6,6 +6,7 @@
 
 import { version as APP_VERSION } from '../../package.json';
 import { encodeSaveCode, importSaveCode } from '../backupCode';
+import { buildLineEn, buildLineZh, getBuildId } from '../pwa/buildId';
 import { applyCheatCode, CHEAT_CODES } from '../cheats';
 import { PRIVACY_POLICY_URL, TERMS_URL } from '../config/appLinks';
 import { DEV_TOOLS_ENABLED } from '../config/flags';
@@ -151,6 +152,8 @@ export class SettingsUI {
 
   // Hidden DEV panel.
   private readonly btnVersion: HTMLButtonElement;
+  private readonly buildLineEn: HTMLElement;
+  private readonly buildLineZh: HTMLElement;
   private readonly devPanel: HTMLElement;
   private readonly btnDevClose: HTMLButtonElement;
   private readonly devCheatInput: HTMLInputElement;
@@ -212,6 +215,8 @@ export class SettingsUI {
     this.btnClose = byId<HTMLButtonElement>('btn-settings-close');
 
     this.btnVersion = byId<HTMLButtonElement>('btn-settings-version');
+    this.buildLineEn = byId('settings-build-en');
+    this.buildLineZh = byId('settings-build-zh');
     this.devPanel = byId('dev-panel');
     this.btnDevClose = byId<HTMLButtonElement>('btn-dev-close');
     this.devCheatInput = byId<HTMLInputElement>('dev-cheat-input');
@@ -233,6 +238,9 @@ export class SettingsUI {
 
     this.btnVersion.textContent = `v${APP_VERSION}`;
     this.btnVersion.setAttribute('aria-label', `Version ${APP_VERSION}`);
+    const buildId = getBuildId();
+    this.buildLineEn.textContent = buildLineEn(buildId);
+    this.buildLineZh.textContent = buildLineZh(buildId);
     this.linkPrivacy.href = PRIVACY_POLICY_URL;
     this.linkTerms.href = TERMS_URL;
     if (!DEV_TOOLS_ENABLED) this.devPanel.hidden = true;

@@ -333,6 +333,10 @@
               <span>SETTINGS</span>
             </button>
           </div>
+          <button id="sw-update" class="menu-update" type="button" hidden>
+            <span class="menu-update__line">Update ready. Tap to restart.</span>
+            <span class="menu-update__line menu-update__line--zh" lang="zh-CN">更新已就绪，点击重启。</span>
+          </button>
         </div>
       </section>
 
@@ -890,7 +894,13 @@
           </div>
           <div class="card__actions settings-actions">
             <button id="btn-settings-back" class="btn btn--ghost btn--lg" type="button">BACK</button>
-            <button id="btn-settings-version" class="settings-version" type="button" aria-label="Version">v1.0.0</button>
+            <div class="settings-meta">
+              <button id="btn-settings-version" class="settings-version" type="button" aria-label="Version">v1.0.0</button>
+              <p id="settings-build" class="settings-build">
+                <span id="settings-build-en">Build …</span>
+                <span id="settings-build-zh" lang="zh-CN">版本 …</span>
+              </p>
+            </div>
           </div>
         </div>
       </section>

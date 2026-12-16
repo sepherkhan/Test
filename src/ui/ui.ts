@@ -8,6 +8,7 @@ import type { CampaignState, CampaignSummary, ClearOutcome } from '../game/campa
 import { CAMPAIGN_SCORING, getLevel, isLevelOpen, LEVELS_TABLE, MAX_LEVEL, type LevelDef } from '../game/levels';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
 import { t } from '../game/strings';
+import { setUpdatePromptScreen } from '../pwa/updatePrompt';
 
 const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
 const POWER_DURATIONS: Record<PowerSlot, number> = {
@@ -603,6 +604,7 @@ export class UI {
   /** Show exactly one screen (or none, during gameplay). */
   setState(state: GameScreen): void {
     this.currentState = state;
+    setUpdatePromptScreen(state);
     // Leaving a celebration screen ends its sequence cleanly (no timers or FX left behind).
     if (state !== 'clear' && state !== 'gameover') this.cancelSequences();
     this.app.dataset.state = state;
