@@ -1,5 +1,6 @@
 /**
- * CRATE WAVE 3 Secret reveal cues: Giant Kraken (OCEAN) and T-Rex King (DINOSAUR).
+ * CRATE Secret reveal cues: Giant Kraken (OCEAN), T-Rex King (DINOSAUR) and the
+ * four Wave 4 Epic seals (GARDEN, WEATHER, TOYBOX, SCHOOL).
  *
  * Draws onto the reveal canvas with requestAnimationFrame while the Secret
  * reveal is open. The card, art and name stay at full opacity in normal motion
@@ -8,6 +9,7 @@
  */
 
 import { drawWave3SecretReveal, isWave3SecretSkinId } from '../game/charactersWave3';
+import { drawWave4SecretReveal, isWave4SecretSkinId } from '../game/charactersWave4';
 
 let frame = 0;
 let activeName: HTMLElement | null = null;
@@ -35,7 +37,9 @@ export function startWave3Reveal(
   nameEl: HTMLElement | null,
   reducedMotion: boolean,
 ): boolean {
-  if (!isWave3SecretSkinId(skinId)) return false;
+  const wave3 = isWave3SecretSkinId(skinId);
+  const wave4 = isWave4SecretSkinId(skinId);
+  if (!wave3 && !wave4) return false;
   if (frame) {
     cancelAnimationFrame(frame);
     frame = 0;
@@ -58,12 +62,13 @@ export function startWave3Reveal(
     ctx.clearRect(0, 0, size, size);
     ctx.save();
     ctx.translate(size / 2, size / 2);
-    drawWave3SecretReveal(ctx, skinId, tileRadius, elapsed, reducedMotion);
+    if (wave4) drawWave4SecretReveal(ctx, skinId, tileRadius, elapsed, reducedMotion);
+    else drawWave3SecretReveal(ctx, skinId, tileRadius, elapsed, reducedMotion);
     ctx.restore();
   };
 
   if (nameEl) {
-    // Use the shared reveal CSS for all 12 crates: normal motion shows the
+    // Use the shared reveal CSS for all 16 crates: normal motion shows the
     // name at full brightness at once, and Reduce Motion uses one 0.3 s fade.
     nameEl.style.transition = '';
     nameEl.style.opacity = '';

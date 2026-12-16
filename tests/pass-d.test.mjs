@@ -91,8 +91,8 @@ test('FREEZE power-up is gone from power config while micro freeze juice stays',
   assert.ok(FEEL.bombFreezeMs > 0);
 });
 
-test('all 120 crate characters draw cleanly at 48 px icon size and big preview size', () => {
-  assert.equal(skinsMod.CRATE_SKINS.length, 120);
+test('all 160 crate characters draw cleanly at 48 px icon size and big preview size', () => {
+  assert.equal(skinsMod.CRATE_SKINS.length, 160);
   for (const skin of skinsMod.CRATE_SKINS) {
     for (const radius of [12, 24, 64, 160]) {
       for (const reducedMotion of [false, true]) {
@@ -140,7 +140,7 @@ test('secret characters draw extra effect layers and particles', () => {
 test('shop and UI no longer expose the premium crate, old box pool or FREEZE power pill', async () => {
   const html = await readFile(path.resolve('index.html'), 'utf8');
   assert.equal(/power-freeze|FULL FREEZE|OPEN PREMIUM|PREMIUM CRATE/i.test(html), false);
-  assert.ok(html.includes('10 THEMED CRATES'));
+  assert.ok(html.includes('16 THEMED CRATES'));
   assert.ok(html.includes('OPEN 10 = 500 SPARKS'));
   assert.ok(html.includes('12 crates') === false);
   const lootUi = await readFile(path.resolve('src/ui/loot.ts'), 'utf8');

@@ -23,6 +23,7 @@ import {
 import { CRATES, getCrate, type CrateDef, type CrateId } from '../game/crates';
 import { crateCardStatus, featuredCrateFor, FEATURED_TEXT, SECRET_LEFT_TEXT } from '../game/retention';
 import { playCrateCue, wheelTierFor, type SoundName } from '../game/cues';
+import { CRATE_SECRET_IDS } from '../game/crates';
 import { crateSkins, drawOrbArt, getSkin, type SkinDef } from '../game/skins';
 import { TapGuard } from '../game/tapGuard';
 import { t } from '../game/strings';
@@ -44,6 +45,8 @@ export interface LootViewState {
   crate: CrateId;
 }
 
+type DisplayTier = LootTier | 'uncommon';
+
 type LootSuccess = Extract<LootOpenResult, { ok: true }>;
 type ViewName = 'open' | 'spin' | 'reveal' | 'ten' | 'summary' | 'odds';
 
@@ -57,16 +60,18 @@ const REVEAL_STEP_MS = 380;
 const AFTER_REVEAL_MS = 700;
 const NEAR_MISS_HOLD_MS = 180;
 
-const TIER_COLOR: Record<LootTier, string> = {
+const TIER_COLOR: Record<DisplayTier, string> = {
   common: '#94a3b8',
+  uncommon: '#4ade80',
   rare: '#38bdf8',
   epic: '#c084fc',
   legendary: '#ffd166',
   secret: '#ff5cf4',
 };
 
-const TIER_LABEL: Record<LootTier, string> = {
+const TIER_LABEL: Record<DisplayTier, string> = {
   common: 'COMMON',
+  uncommon: 'UNCOMMON',
   rare: 'RARE',
   epic: 'EPIC',
   legendary: 'LEGENDARY',
@@ -87,6 +92,10 @@ const CRATE_ICONS: Record<CrateId, string> = {
   robot: '<circle cx="12" cy="12" r="5.5"/><path d="M12 4v2.5M12 17.5V20M4 12h2.5M17.5 12H20M6.5 6.5 8 8M16 16l1.5 1.5M17.5 6.5 16 8M8 16l-1.5 1.5"/>',
   ocean: '<path d="M5.5 15.5c1.6-4 4.2-6 7-4.6 1.8 1 2 3.4.4 4.4-1.5.9-3.3-.2-3-1.9" stroke="#ffffff"/><circle cx="17.5" cy="7" r="1.6" fill="#ffffff" stroke="none"/><circle cx="8" cy="8" r="1" fill="#ffffff" stroke="none"/>',
   dinosaur: '<path d="M12 4.2c3.4 0 5.8 3.2 5.8 7.2S15.4 19.6 12 19.6 6.2 15.4 6.2 11.4 8.6 4.2 12 4.2Z" stroke="#ffffff"/><circle cx="10" cy="9" r="1.1" fill="#ffffff" stroke="none"/><circle cx="14.2" cy="11.5" r="1.1" fill="#ffffff" stroke="none"/><circle cx="10.6" cy="14.5" r="1.1" fill="#ffffff" stroke="none"/><path d="M15.8 5.2c1.6-1.6 3.4-1.8 4-1.4-.2.9-.8 2.5-2.6 3.2" stroke="#ffffff"/>',
+  garden: '<path d="M12 19V9"/><path d="M12 12c-4 0-6-2.2-6-5 3.8 0 6 2.2 6 5Z"/><path d="M12 10c3.8 0 6-2.2 6-5-3.2 0-5.4 1.6-6 5Z"/><path d="M8.5 19h7"/>',
+  weather: '<path d="M7 16.5h10a3.5 3.5 0 0 0 .4-7 5.2 5.2 0 0 0-10-1A4 4 0 0 0 7 16.5Z"/><path d="m12 11-1.6 3h3L11.6 18"/>',
+  toybox: '<rect x="4.5" y="9" width="15" height="10" rx="2"/><path d="M4.5 13h15"/><path d="M8 9V6.5M8 9c0-1.7 8-1.7 8 0V9"/><circle cx="12" cy="15" r="1.2"/>',
+  school: '<path d="m12 4 9 4.5-9 4.5-9-4.5L12 4Z"/><path d="M7 10.8V16c2.8 2.4 7.2 2.4 10 0v-5.2"/><path d="M21 8.5v5"/>',
 };
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -99,8 +108,17 @@ function formatNumber(value: number): string {
   return Math.max(0, Math.floor(value)).toLocaleString('en-US');
 }
 
-function tierLabel(tier: LootTier): string {
-  return TIER_LABEL[tier] ?? tier.toUpperCase();
+function tierLabel(tier: DisplayTier | string): string {
+  return TIER_LABEL[tier as DisplayTier] ?? tier.toUpperCase();
+}
+
+function sealFor(crateId: CrateId): SkinDef | null {
+  const pool = crateSkins(crateId);
+  return pool.find((skin) => skin.id === CRATE_SECRET_IDS[crateId]) ?? pool.find((skin) => skin.character?.tier === 'secret') ?? null;
+}
+
+function sealWord(skin: SkinDef | null): string {
+  return skin?.character?.tier === 'secret' ? 'Secret' : 'Seal';
 }
 
 function formatPercent(weight: number): string {
@@ -403,9 +421,9 @@ export class LootUI {
   private renderCratePicker(): void {
     const crate = getCrate(this.state.crate);
     const skins = crateSkins(crate.id);
-    const orderedSkins = [...skins.filter((skin) => skin.character?.tier !== 'secret'), ...skins.filter((skin) => skin.character?.tier === 'secret')];
+    const secret = sealFor(crate.id);
+    const orderedSkins = [...skins.filter((skin) => skin.id !== secret?.id), ...(secret ? [secret] : [])];
     const owned = skins.filter((skin) => this.state.owned.has(skin.id)).length;
-    const secret = skins.find((skin) => skin.character?.tier === 'secret');
     const canOpenOne = this.state.balance >= LOOT_COST;
     const canOpenTen = this.state.balance >= LOOT_TEN_COST;
     const featuredId = featuredCrateFor().crate.id;
@@ -414,8 +432,8 @@ export class LootUI {
       const refs = this.crateCards.get(c.id);
       if (!refs) continue;
       const list = crateSkins(c.id);
-      const nonSecret = list.filter((skin) => skin.character?.tier !== 'secret');
-      const secretSkin = list.find((skin) => skin.character?.tier === 'secret');
+      const secretSkin = sealFor(c.id);
+      const nonSecret = list.filter((skin) => skin.id !== secretSkin?.id);
       const found = list.filter((skin) => this.state.owned.has(skin.id)).length;
       const status = crateCardStatus(c.id, this.state.owned);
       const active = c.id === this.state.crate;
@@ -447,15 +465,16 @@ export class LootUI {
         seal.classList.toggle('is-gold', hasSecret);
         seal.classList.toggle('is-near-secret', status.nearSecret);
         seal.dataset.secret = secretSkin?.id ?? '';
-        seal.setAttribute('title', secretSkin ? `Secret: ${secretSkin.name}` : 'Secret');
+        const sealTitle = sealWord(secretSkin);
+        seal.setAttribute('title', secretSkin ? `${sealTitle}: ${secretSkin.name}` : sealTitle);
       }
-      refs.pips.setAttribute('aria-label', `${found} / ${list.length} found · Secret ${secretSkin && this.state.owned.has(secretSkin.id) ? 'owned' : 'not owned'}`);
+      refs.pips.setAttribute('aria-label', `${found} / ${list.length} found · ${sealWord(secretSkin)} ${secretSkin && this.state.owned.has(secretSkin.id) ? 'owned' : 'not owned'}`);
     }
 
     this.crateName.textContent = `${crate.name} CRATE`;
     this.crateName.style.color = crate.color;
     this.crateTagline.textContent = crate.desc.toUpperCase();
-    this.crateCount.textContent = `${owned} / ${skins.length} FOUND · SECRET: ${secret?.name ?? '???'}`;
+    this.crateCount.textContent = `${owned} / ${skins.length} FOUND · ${sealWord(secret).toUpperCase()}: ${secret?.name ?? '???'}`;
     this.lead.textContent = `ONE OPEN 50 SPARKS · TEN OPEN 500 SPARKS · ${crate.name} CRATE`;
     this.screen.style.setProperty('--crate-accent', crate.color);
 
@@ -740,7 +759,7 @@ export class LootUI {
     const skin = getSkin(result.skinId);
     const crateId = skin.crate ?? this.currentCrate;
     const cratePool = crateSkins(crateId);
-    const secretSkin = cratePool.find((entry) => entry.character?.tier === 'secret') ?? null;
+    const secretSkin = sealFor(crateId);
     const frameHeight = single ? WHEEL_NEAR_MISS.singleFrameHeight : WHEEL_NEAR_MISS.tenFrameHeight;
     const plan = planWheelLanding(result.tier, frameHeight, { single, reducedMotion: reduced });
     const wheel = document.createElement('div');
@@ -765,7 +784,7 @@ export class LootUI {
     reel.className = 'loot-wheel__reel';
     reel.style.setProperty('--cell-h', `${plan.cellHeight}px`);
 
-    const pool = cratePool.filter((entry) => entry.character?.tier !== 'secret');
+    const pool = cratePool.filter((entry) => entry.id !== secretSkin?.id);
     const fillPool = pool.length > 0 ? pool : cratePool;
     const startSkin = (index * 37 + 11) % Math.max(1, fillPool.length);
     for (let cell = 0; cell < plan.cells; cell++) {

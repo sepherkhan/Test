@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * CRATE WAVE 3 build gate: runs before tsc/vite build (npm prebuild).
- * Checks the 20 new OCEAN and DINOSAUR names and ids against the live 100
- * names and ids, plus crate names, descriptions and name lengths.
+ * CRATE WAVE 4 build gate: runs before tsc/vite build (npm prebuild).
+ * Checks the 40 new GARDEN, WEATHER, TOYBOX and SCHOOL names and ids against
+ * the live 120 names and ids, plus crate names, descriptions and name lengths.
  */
 
 import { build } from 'esbuild';
@@ -30,31 +30,32 @@ try {
   const strings = await load('strings', 'src/game/strings.ts');
   const gate = await load('gate', 'src/game/cratesWave3Gate.ts');
 
-  const WAVE3 = ['ocean', 'dinosaur'];
+  const WAVE4 = ['garden', 'weather', 'toybox', 'school'];
   const crateIds = crates.CRATES.map((crate) => crate.id);
-  const liveCrates = crates.CRATES.filter((crate) => !WAVE3.includes(crate.id));
-  const newCrates = crates.CRATES.filter((crate) => WAVE3.includes(crate.id));
+  const liveCrates = crates.CRATES.filter((crate) => !WAVE4.includes(crate.id));
+  const newCrates = crates.CRATES.filter((crate) => WAVE4.includes(crate.id));
   const rows = crates.CRATE_SKIN_ROWS;
   const toGateSkin = (row) => ({
     id: row.id,
     name: row.name,
     zhName: strings.STRINGS.zh[`skin.${row.id}.name`] ?? '',
   });
-  const live = rows.filter((row) => !WAVE3.includes(row.crate)).map(toGateSkin);
-  const added = rows.filter((row) => WAVE3.includes(row.crate)).map(toGateSkin);
+  const live = rows.filter((row) => !WAVE4.includes(row.crate)).map(toGateSkin);
+  const added = rows.filter((row) => WAVE4.includes(row.crate)).map(toGateSkin);
 
   const report = gate.assertCrateWave3Names(live, added, {
-    requireLiveCount: 100,
-    requireAddedCount: 20,
+    requireLiveCount: 120,
+    requireAddedCount: 40,
   });
 
   const extra = [];
-  if (liveCrates.length !== 10) extra.push(`live crate count is ${liveCrates.length}, expected 10`);
-  if (JSON.stringify(crateIds.slice(-2)) !== JSON.stringify(WAVE3)) {
-    extra.push(`picker order must end with ocean, dinosaur; got ${crateIds.join(', ')}`);
+  const expectedTail = ['ocean', 'dinosaur', ...WAVE4];
+  if (liveCrates.length !== 12) extra.push(`live crate count is ${liveCrates.length}, expected 12`);
+  if (JSON.stringify(crateIds.slice(-expectedTail.length)) !== JSON.stringify(expectedTail)) {
+    extra.push(`picker order must end with ${expectedTail.join(', ')}; got ${crateIds.join(', ')}`);
   }
-  if (JSON.stringify(newCrates.map((crate) => crate.id)) !== JSON.stringify(WAVE3)) {
-    extra.push(`wave 3 crates are ${newCrates.map((crate) => crate.id).join(', ')}, expected ocean, dinosaur`);
+  if (JSON.stringify(newCrates.map((crate) => crate.id)) !== JSON.stringify(WAVE4)) {
+    extra.push(`wave 4 crates are ${newCrates.map((crate) => crate.id).join(', ')}, expected ${WAVE4.join(', ')}`);
   }
   for (const crate of newCrates) {
     for (const suffix of ['name', 'desc']) {
@@ -71,12 +72,24 @@ try {
     const skins = rows.filter((row) => row.crate === crate.id);
     if (skins.length !== 10) extra.push(`${crate.id} has ${skins.length} skins, expected 10`);
   }
+  for (const crate of newCrates) {
+    const skins = rows.filter((row) => row.crate === crate.id);
+    const counts = { common: 0, uncommon: 0, rare: 0, epic: 0 };
+    for (const row of skins) {
+      if (row.tier in counts) counts[row.tier]++;
+    }
+    if (JSON.stringify(counts) !== JSON.stringify({ common: 4, uncommon: 3, rare: 2, epic: 1 })) {
+      extra.push(`${crate.id} tier shape is ${JSON.stringify(counts)}, expected 4/3/2/1`);
+    }
+    const seal = skins.find((row) => row.id === crates.CRATE_SECRET_IDS[crate.id]);
+    if (!seal || seal.tier !== 'epic') extra.push(`${crate.id} must map its seal to its single Epic skin`);
+  }
   if (extra.length > 0) {
-    throw new Error(`CRATE WAVE 3 crate/string gate failed:\n- ${extra.join('\n- ')}`);
+    throw new Error(`CRATE WAVE 4 crate/string gate failed:\n- ${extra.join('\n- ')}`);
   }
 
   console.log(
-    `CRATE WAVE 3 name gate OK: ${report.checkedNew} new names/ids checked against ${report.checkedLive} live (100 live, 120 total).`,
+    `CRATE WAVE 4 name gate OK: ${report.checkedNew} new names/ids checked against ${report.checkedLive} live (120 live, 160 total).`,
   );
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));

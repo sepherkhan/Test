@@ -8,7 +8,7 @@
  */
 
 import { getAchievement, type AchievementId } from './achievements';
-import { CRATES, CRATE_SKIN_ROWS, type CrateDef, type CrateId } from './crates';
+import { CRATES, CRATE_SECRET_IDS, CRATE_SKIN_ROWS, type CrateDef, type CrateId } from './crates';
 import { LOOT_COST } from './loot';
 import { goldFor, silverFor, MAX_LEVEL } from './levels';
 
@@ -229,7 +229,8 @@ export interface CrateCardStatus {
 /** Owned counts for one crate card, from the real crate roster. */
 export function crateCardStatus(crateId: CrateId, owned: ReadonlySet<string>): CrateCardStatus {
   const rows = CRATE_SKIN_ROWS.filter((row) => row.crate === crateId);
-  const secret = rows.find((row) => row.tier === 'secret');
+  const sealId = CRATE_SECRET_IDS[crateId];
+  const secret = rows.find((row) => row.id === sealId) ?? rows.find((row) => row.tier === 'secret');
   const count = rows.filter((row) => owned.has(row.id)).length;
   const secretOwned = Boolean(secret && owned.has(secret.id));
   const nearSecret = rows.length > 0 && count === rows.length - 1 && !secretOwned;

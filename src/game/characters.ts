@@ -12,6 +12,7 @@
 import type { CrateId, CrateTier } from './crates';
 import { drawWave2Character } from './charactersWave2';
 import { drawWave3Character } from './charactersWave3';
+import { drawWave4Character, isWave4Category } from './charactersWave4';
 
 export interface CharacterSpec {
   category: CrateId;
@@ -1698,7 +1699,8 @@ export function drawCharacterArt(
   }
 
   const wave3 = spec.category === 'ocean' || spec.category === 'dinosaur';
-  if (!wave3) {
+  const wave4 = isWave4Category(spec.category);
+  if (!wave3 && !wave4) {
     drawAura(ctx, spec, r, t, reduced);
     drawParticles(ctx, spec, r, t, reduced, phase);
   }
@@ -1716,6 +1718,10 @@ export function drawCharacterArt(
   else if (spec.category === 'christmas') drawChristmas(ctx, spec.form, p, r, t, reduced);
   else if (wave3) {
     drawWave3Character(ctx, spec.category, spec.form, p, spec.ink ?? p[3] ?? INK, r, t, reduced, phase, {
+      runTime: options.runTime,
+    });
+  } else if (isWave4Category(spec.category)) {
+    drawWave4Character(ctx, spec.category, spec.form, p, spec.ink ?? p[3] ?? INK, r, t, reduced, phase, {
       runTime: options.runTime,
     });
   } else drawWave2Character(ctx, spec.category, spec.form, p, spec.ink ?? p[3] ?? INK, r, t, reduced, phase);
