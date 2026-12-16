@@ -11,6 +11,16 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <style>
+      /* iOS 26 home-screen app: WebKit shortens the layout viewport by the top
+         safe-area inset. Use the full visual height only in the installed app. */
+      @media (display-mode: standalone), (display-mode: fullscreen) {
+        html,
+        body {
+          height: 100vh;
+        }
+      }
+    </style>
     <meta name="apple-mobile-web-app-title" content="Neon Dodge" />
     <meta name="application-name" content="Neon Dodge" />
     <meta
