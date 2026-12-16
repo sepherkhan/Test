@@ -36,7 +36,7 @@ import { AudioEngine, type AudioDebugStats } from './audio';
 import { BADGES, getBadge } from './badges';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { hubDateKey, mondayWeekKey, mondayWeekKeyAt, type DailyHubClaimId } from './daily';
-import { parseServerSeasonScore, seasonDaysLeft, seasonIndex } from './season';
+import { seasonInfo } from './season';
 import {
   DUEL_TARGET_MAX,
   DUEL_TARGET_MIN,
@@ -389,6 +389,7 @@ export class Game {
   private readonly badgesUI: BadgesUI;
   private readonly dailyUI: DailyUI;
   private readonly seasonUI: SeasonUI;
+  private seasonReturn: 'menu' | 'daily' = 'menu';
   private readonly duelUI: DuelUI;
   private readonly quickUI: QuickMatchUI;
   private readonly quickClient: QuickClient;
@@ -506,9 +507,6 @@ export class Game {
   private ticketArmSeq = 0;
   /** Debug only: overrides the date key used for the daily bonus. */
   private todayOverride: string | null = null;
-  /** True while the one-time season reset line is visible in the current Daily Hub visit. */
-  private dailyResetLine = false;
-
   private raf = 0;
   private lastNow = 0;
   private destroyed = false;
@@ -636,6 +634,7 @@ export class Game {
       onAchievements: () => this.openAchievements(),
       onBadges: () => this.openBadges(),
       onDaily: () => this.openDailyHub(),
+      onSeason: (from) => this.openSeason(from),
       onLevelPick: (level) => this.pickLevel(level),
       onIntroPlay: () => this.startCampaignLevel(this.pendingLevel),
       onIntroBack: () => this.openLevels(),
@@ -734,11 +733,10 @@ export class Game {
       onClaim: (id) => this.claimDaily(id),
       onGo: () => this.startDailyChallenge(),
       onBack: () => this.closeDailyHub(),
-      onSeason: () => this.openSeason(),
     });
     this.seasonUI = new SeasonUI({
-      onClose: () => this.closeSeason(),
-      onClaim: () => this.claimSeason(),
+      onClaim: (tier) => this.claimSeasonTier(tier),
+      onBack: () => this.closeSeason(),
     });
     this.quickUI = new QuickMatchUI({
       onCancel: () => this.quickOnCancel(),
@@ -794,6 +792,8 @@ export class Game {
     this.hardSuppressSparksGain = true;
     let badgeLoad;
     try {
+      // Season Track: initialize old saves and auto-claim a finished season once, on first open.
+      this.save.openSeason(Date.now());
       this.applySave(this.save.current, true);
       this.applyCampaignRewards();
       // Badges: one-time old-save + provable wave-2 backfill. No SPARKS at migration for old badges.
@@ -805,6 +805,7 @@ export class Game {
     }
     this.reportBadgeAwards(badgeLoad.newly);
     this.ui.clearSparksGain();
+
     this.refreshCampaignUI();
 
     this.layout();
@@ -1040,6 +1041,7 @@ export class Game {
       if (this.screen === 'loot') this.lootUI.update(this.lootViewState());
       if (this.screen === 'collection') this.collectionUI.update(this.collectionViewState());
       if (this.screen === 'daily') this.refreshDailyHub();
+      if (this.screen === 'season') this.refreshSeason();
     }
     this.ui.setBadges(state.badges.length, BADGES.length);
     if (this.screen === 'badges') this.badgesUI.render(state, this.campaignStore.current);
@@ -1250,6 +1252,7 @@ export class Game {
     this.hardSuppressSparksGain = true;
     try {
       this.save.reloadFromStorage();
+      this.save.openSeason(Date.now());
       this.campaignStore.reloadFromStorage();
       // Level-only rewards from a restored or cheated campaign can grant skins into the save.
       this.applyCampaignRewards();
@@ -2403,21 +2406,11 @@ export class Game {
     return mondayWeekKeyAt(Date.now());
   }
 
-  /** Consume the pending one-time season reset notice; true means show the Daily Hub line now. */
-  private consumeSeasonResetNotice(): boolean {
-    if (!this.save.hasSeasonResetNotice()) return false;
-    this.save.markSeasonResetSeen();
-    return true;
-  }
-
   /** App became visible: rollover, season recompute and redraw, with no timers. */
   private onAppVisible(): void {
     const rolled = this.save.dailyRollover(this.todayHubKey(), Date.now(), this.dailyWeekKey());
-    const synced = this.save.syncSeason(Date.now());
-    if (this.screen === 'daily' && this.save.hasSeasonResetNotice() && !this.dailyResetLine) {
-      this.dailyResetLine = this.consumeSeasonResetNotice();
-    }
-    if (rolled.changed || synced.changed) this.applySave(this.save.current, false, false);
+    const seasonOpened = this.save.openSeason(Date.now());
+    if (rolled.changed || seasonOpened.changed) this.applySave(this.save.current, false, false);
     if (this.screen === 'daily') this.refreshDailyHub();
     else if (this.screen === 'season') this.refreshSeason();
     else if (this.screen === 'menu') updateHomeStreak(this.save.current.dailyHub.streak);
@@ -2426,15 +2419,12 @@ export class Game {
   private refreshDailyHub(): void {
     if (this.screen !== 'daily') return;
     this.dailyUI.render(this.save.current.dailyHub, this.todayHubKey(), this.dailyWeekKey());
-    this.dailyUI.setSeasonRow(seasonDaysLeft(Date.now()), this.dailyResetLine);
   }
 
   private openDailyHub(): void {
     if (this.screen !== 'menu') return;
     this.audio.play('click');
     this.save.dailyRollover(this.todayHubKey(), Date.now(), this.dailyWeekKey());
-    this.save.syncSeason(Date.now());
-    this.dailyResetLine = this.consumeSeasonResetNotice();
     this.screen = 'daily';
     this.ui.setState('daily');
     this.dailyUI.clearStatus();
@@ -2446,54 +2436,58 @@ export class Game {
   private closeDailyHub(): void {
     if (this.screen !== 'daily') return;
     this.dailyUI.clearStatus();
-    this.dailyResetLine = false;
-    this.dailyUI.setSeasonRow(seasonDaysLeft(Date.now()), false);
     this.screen = 'menu';
     this.ui.setState('menu');
     updateHomeStreak(this.save.current.dailyHub.streak);
     this.audio.play('click');
   }
 
-  // ------------------------------------------------------------------------
-  // Season track panel (opened from Daily Hub, no timers)
-  // ------------------------------------------------------------------------
+  // Season Track (UTC+8 28-day seasons; opened from Home or the Daily Hub; never a popup)
 
-  private refreshSeason(): void {
-    if (this.screen !== 'season') return;
-    this.seasonUI.render(this.save.current.season);
-  }
-
-  private openSeason(): void {
-    if (this.screen !== 'daily') return;
+  private openSeason(from: 'menu' | 'daily'): void {
+    if (this.screen !== 'menu' && this.screen !== 'daily') return;
+    if (from === 'daily' && this.screen !== 'daily') return;
     this.audio.play('click');
-    // Recompute the season at panel open. A forward-season reset keeps the pending notice
-    // for Daily Hub so the reset line is still shown once on the way back.
-    this.save.syncSeason(Date.now());
-    this.dailyResetLine = false;
-    this.applySave(this.save.current, false, false);
-    this.seasonUI.clearStatus();
+    this.seasonReturn = from;
+    if (from === 'daily') {
+      this.dailyUI.clearStatus();
+    }
+    const res = this.save.openSeason(Date.now());
+    if (res.changed) this.applySave(this.save.current);
     this.screen = 'season';
     this.ui.setState('season');
+    this.seasonUI.clearStatus();
+    this.seasonUI.clearFocus();
+
     this.refreshSeason();
   }
 
   private closeSeason(): void {
     if (this.screen !== 'season') return;
     this.seasonUI.clearStatus();
-    this.screen = 'daily';
-    this.ui.setState('daily');
     this.audio.play('click');
-    if (this.save.hasSeasonResetNotice()) this.dailyResetLine = this.consumeSeasonResetNotice();
-    this.refreshDailyHub();
+    if (this.seasonReturn === 'daily') {
+      this.screen = 'daily';
+      this.ui.setState('daily');
+      this.refreshDailyHub();
+      } else {
+      this.screen = 'menu';
+      this.ui.setState('menu');
+    }
   }
 
-  private claimSeason(): void {
+  private refreshSeason(): void {
     if (this.screen !== 'season') return;
-    const outcome = this.save.claimSeasonRewards(Date.now());
-    this.applySave(this.save.current, false, false);
-    this.refreshSeason();
-    this.seasonUI.announce(outcome);
+    this.seasonUI.render(this.save.current.season, Date.now());
+  }
+
+  /** Claim one reached season tier. SaveStore's claimed[] guard makes a second tap pay 0. */
+  private claimSeasonTier(tier: number): void {
+    if (this.screen !== 'season') return;
+    const outcome = this.save.claimSeasonTier(tier, Date.now());
+    this.applySave(this.save.current);
     this.audio.play(outcome.ok ? 'bonus' : 'click');
+    this.seasonUI.announce(outcome);
   }
 
   /** Show earned-badge toasts and play the existing unlock chime once per save event. */
@@ -2541,7 +2535,7 @@ export class Game {
   }
 
   /** Count one finished run and award any badges it unlocked. */
-  private noteRunFinished(options: { score?: number; ticketRun?: boolean } = {}): void {
+  private noteRunFinished(options: { score?: number; ticketRun?: boolean; seasonScore?: number } = {}): void {
     if (this.runNoted) return;
     this.runNoted = true;
     const award = this.save.noteRun(this.todayKey(), this.campaignStore.current, Date.now(), options);
@@ -2552,10 +2546,11 @@ export class Game {
   /** Count one finished 1v1 match (also a finished run) and award any badges it unlocked. */
   private noteMatchFinished(
     win: boolean,
-    options: { score?: number; ticketRun?: boolean; hubToday?: string } = {},
+    options: { score?: number; ticketRun?: boolean; hubToday?: string; seasonScore?: number } = {},
   ): void {
     const award = this.save.noteMatch(win, this.todayKey(), this.campaignStore.current, Date.now(), options);
     this.reportBadgeAwards(award.newly);
+
     this.refreshBadges();
   }
 
@@ -2746,6 +2741,8 @@ export class Game {
     this.runEndedAt = performance.now();
     this.ui.setBest(this.best);
     this.refreshCampaignUI();
+    this.noteRunFinished({ seasonScore: score });
+
     this.evaluateClearAchievements(def, outcome);
     this.audio.stopAll();
     this.audio.play(outcome.stars >= 3 ? 'clear3' : 'clear');
@@ -2801,6 +2798,8 @@ export class Game {
     this.runEndedAt = performance.now();
     this.offerRevive('fail', 'campaign', score, Boolean(def.gauntlet));
     this.refreshCampaignUI();
+    this.noteRunFinished({ seasonScore: score });
+
     this.audio.stopAll();
     this.audio.play('fail');
     if (sparkChime) this.audio.play('spark-chime');
@@ -3127,7 +3126,6 @@ export class Game {
   private goToMenu(): void {
     if (this.reviveFlow.isCountingDown) this.cancelRevive('menu');
     this.resetReviveState();
-    this.dailyResetLine = false;
     this.closeOnboardingView();
     if (this.isDuelScreen()) this.endDuelSession(true);
     if (this.screen === 'quick') this.endQuickSession();
@@ -3549,14 +3547,6 @@ export class Game {
       outcome = { ok: false };
     }
     this.lastSubmitOutcome = { ...outcome };
-    // Server current-season score: mirror max(local, server) when the server names this season.
-    if (outcome.ok) {
-      const serverSeason = parseServerSeasonScore(outcome, seasonIndex(Date.now()));
-      if (serverSeason) {
-        const mirrored = this.save.mirrorSeasonScore(serverSeason.score, Date.now());
-        if (mirrored.changed) this.applySave(this.save.current, false, false);
-      }
-    }
     // Rival line: previous and new remote snapshots only; local/offline failure shows nothing.
     let rival: RetentionLine | null = null;
     if (outcome.ok && outcome.source === 'remote') {
@@ -3940,10 +3930,13 @@ export class Game {
     }
     const duelOutcome = this.duelLastOutcome;
     const duelTicket = this.consumeTicketRun();
+    // Duel adds real-play season points at 1 point per 0.1 s of survival time.
+    const duelSeasonPoints = Math.max(0, Math.floor(myCs / 10));
     if (role !== 'setter' && (duelOutcome === 'win' || duelOutcome === 'loss' || duelOutcome === 'draw')) {
-      this.noteMatchFinished(duelOutcome === 'win', { score: myCs, ticketRun: duelTicket });
+      this.noteMatchFinished(duelOutcome === 'win', { score: myCs, ticketRun: duelTicket, seasonScore: duelSeasonPoints });
     } else {
-      this.noteRunFinished({ score: myCs, ticketRun: duelTicket });
+      this.noteRunFinished({ score: myCs, ticketRun: duelTicket, seasonScore: duelSeasonPoints });
+
     }
     // 0.4 s input lock on the action bar after a run ends.
     this.duelActionLockUntil = performance.now() + DUEL.inputLockMs;
@@ -4332,12 +4325,14 @@ export class Game {
           this.quickResultSoundKey = key;
           const quickScore = next.match ? next.match.you.score : next.localScore;
           // One save: match/run stats, Quick wins, best score, ticket count, Daily Hub quick
-          // activity and badge checks together.
+          // activity, season points and badge checks together.
           this.noteMatchFinished(next.outcome === 'win', {
             score: quickScore,
             ticketRun: this.consumeTicketRun(),
             hubToday: this.todayHubKey(),
+            seasonScore: Math.max(0, Math.floor(quickScore)),
           });
+
           if (next.outcome === 'win') this.audio.play('win');
           else if (next.outcome === 'lose') this.audio.play('fail');
           else this.audio.play('click');
@@ -5353,9 +5348,9 @@ export class Game {
           }
         : null,
       overRank: this.overRankText,
-      seasonIndex: seasonIndex(Date.now()),
-      seasonDaysLeft: seasonDaysLeft(Date.now()),
-      seasonResetNotice: this.save.hasSeasonResetNotice(),
+      seasonIndex: seasonInfo(Date.now()).index,
+      seasonDaysLeft: seasonInfo(Date.now()).daysLeft,
+      seasonResetNotice: false,
       save: this.save.current,
       saveStored: this.save.readStored(),
       saveHealth: {

@@ -15,7 +15,6 @@ import {
   type DailyHubState,
   type DailyHubView,
 } from '../game/daily';
-import { SEASON_TEXT, seasonDaysText } from '../game/season';
 import { getSkin } from '../game/skins';
 import { dailyFlagSvg, dailyIconSvg } from './dailyArt';
 
@@ -23,7 +22,6 @@ export interface DailyUIHandlers {
   onClaim: (id: DailyHubClaimId) => void;
   onGo: () => void;
   onBack: () => void;
-  onSeason?: () => void;
 }
 
 interface RowButton {
@@ -292,18 +290,6 @@ export class DailyUI {
         { signal },
       );
     }
-    const seasonBtn = document.getElementById('btn-season-track');
-    if (seasonBtn) {
-      seasonBtn.addEventListener(
-        'click',
-        (e) => {
-          e.preventDefault();
-          seasonBtn.blur();
-          this.handlers.onSeason?.();
-        },
-        { signal },
-      );
-    }
 
     this.list.addEventListener(
       'click',
@@ -351,31 +337,6 @@ export class DailyUI {
     this.list.replaceChildren(frag);
     this.restoreFocus();
     return view;
-  }
-
-  /** One 72 px season row under the Daily Hub header, plus the one-time reset line. */
-  setSeasonRow(daysLeft: number, showReset: boolean): void {
-    const days = seasonDaysText(daysLeft);
-    const en = document.getElementById('daily-season-text');
-    const zh = document.getElementById('daily-season-text-zh');
-    if (en) en.textContent = days.en;
-    if (zh) zh.textContent = days.zh;
-    const reset = document.getElementById('daily-season-reset');
-    if (!reset) return;
-    if (!showReset) {
-      reset.hidden = true;
-      reset.replaceChildren();
-      return;
-    }
-    const resetEn = document.createElement('span');
-    resetEn.className = 'daily-season-reset__en';
-    resetEn.textContent = SEASON_TEXT.reset.en;
-    const resetZh = document.createElement('span');
-    resetZh.className = 'daily-season-reset__zh';
-    resetZh.lang = 'zh-CN';
-    resetZh.textContent = SEASON_TEXT.reset.zh;
-    reset.replaceChildren(resetEn, resetZh);
-    reset.hidden = false;
   }
 
   /** Screen-reader announcement after one claim attempt. */

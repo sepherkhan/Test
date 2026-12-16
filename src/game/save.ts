@@ -41,14 +41,14 @@ import {
   type DailyRolloverResult,
 } from './daily';
 import {
-  claimableSeasonRewards,
-  emptySeason,
-  freshSeason,
+  SEASON_TIERS,
+  addSeasonPoints,
+  emptySeasonState,
   mergeSeason,
-  mirrorSeasonScore as mirrorSeasonScoreState,
-  reconcileSeason,
-  sanitizeSeason,
+  openSeasonState,
   sameSeason,
+  sanitizeSeason,
+  type SeasonOpenResult,
   type SeasonState,
 } from './season';
 import type { SparksBreakdown } from './types';
@@ -183,16 +183,31 @@ export interface RunCommitResult {
   badgeSparks?: number;
 }
 
-export interface SeasonSyncResult {
+export interface SeasonOpenOutcome {
+  season: SeasonState;
+  rolled: boolean;
+  initialized: boolean;
+  paid: number;
+  paidSeason: number;
   changed: boolean;
-  reset: boolean;
 }
 
 export interface SeasonClaimResult {
   ok: boolean;
+  tier: number;
   sparks: number;
-  tiers: number[];
-  reset: boolean;
+  reason?: 'already' | 'not_ready' | 'invalid';
+  balance: number;
+  rolloverPaid: number;
+  rolled: boolean;
+}
+
+export interface SeasonPlayOutcome {
+  added: number;
+  points: number;
+  best: number;
+  rolloverPaid: number;
+  rolled: boolean;
 }
 
 export type DailyClaimStoreOutcome = DailyClaimOutcome & {
@@ -337,7 +352,7 @@ export function defaultSave(): SaveState {
     themeAt: 0,
     daily: [],
     dailyHub: emptyDailyHub(),
-    season: emptySeason(),
+    season: emptySeasonState(),
     sound: true,
     soundAt: 0,
     music: true,
@@ -612,7 +627,6 @@ export class SaveStore {
         // Fall back to the backup and repair the main slot from it.
         this.state = this.readStored();
         this.recoveredFromBackup = true;
-        this.migrateSeasonOnLoad();
         this.persist(this.state);
       } else {
         // Never write defaults over an unreadable save: keep the raw text and play in memory.
@@ -628,7 +642,6 @@ export class SaveStore {
         // Main slot missing but the backup is good: restore it.
         this.state = this.readStored();
         this.recoveredFromBackup = true;
-        this.migrateSeasonOnLoad();
         this.persist(this.state);
         return;
       }
@@ -638,15 +651,7 @@ export class SaveStore {
         this.loadFailed = true;
         return;
       }
-      // Fresh device: start in the current season with no reset line. A legacy
-      // migration is an old save and follows the old-save season reset path.
       this.state = this.readStored();
-      if (!hadLegacy) {
-        this.state.season = freshSeason(Date.now());
-        this.clearSeasonResetNotice();
-      } else {
-        this.migrateSeasonOnLoad();
-      }
       this.persist(this.state);
       return;
     }
@@ -654,116 +659,115 @@ export class SaveStore {
     // Main save is readable. Migrate legacy keys, seed or repair the backup slot,
     // and quietly clean retired skin ids out of both slots.
     this.state = this.readStored();
-    const seasonReset = this.migrateSeasonOnLoad();
-    if (hadLegacy || backup === null || needsSkinCleanup || seasonReset) this.persist(this.state);
+    if (hadLegacy || backup === null || needsSkinCleanup) this.persist(this.state);
     else this.persistBestMirror(this.state.best);
   }
 
-  /** Forward-season reset on load: points to 0, all unclaimed, pending Daily Hub notice. */
-  private migrateSeasonOnLoad(): boolean {
-    const rec = reconcileSeason(this.state.season, Date.now());
-    if (!rec.reset) return false;
-    this.state.season = rec.season;
-    this.markSeasonResetPending();
-    return true;
-  }
-
-  private markSeasonResetPending(): void {
-    try {
-      window.localStorage.setItem(STORAGE_KEYS.seasonReset, '1');
-    } catch {
-      /* Storage blocked: the notice is best effort. */
-    }
-  }
-
-  private clearSeasonResetNotice(): void {
-    try {
-      window.localStorage.removeItem(STORAGE_KEYS.seasonReset);
-    } catch {
-      /* Ignore. */
-    }
-  }
-
-  /** True while the one-time "New season. Track reset." line has not been shown. */
-  hasSeasonResetNotice(): boolean {
-    return safeGet(STORAGE_KEYS.seasonReset) === '1';
-  }
-
-  /** Mark the reset line as shown: clear the pending flag and set season.newSeen true. */
-  markSeasonResetSeen(): void {
-    this.clearSeasonResetNotice();
+  /**
+   * Open the Season Track for one timestamp: initialize old/no-season saves,
+   * auto-claim a finished season's reached tiers once, reset the season state.
+   * Read-merge-write keeps a double open, reload or second tab from paying twice.
+   */
+  openSeason(now: number = Date.now()): SeasonOpenOutcome {
     const s = this.base();
-    if (s.season.newSeen) {
+    const opened = this.applySeasonOpen(s, now);
+    if (opened.changed) {
+      s.updatedAt = nextStamp(s.updatedAt);
+      this.persist(s);
+    } else {
       this.state = s;
-      return;
     }
-    s.season = { ...s.season, newSeen: true };
-    s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    return {
+      season: s.season,
+      rolled: opened.rolled,
+      initialized: opened.initialized,
+      paid: opened.paid,
+      paidSeason: opened.paidSeason,
+      changed: opened.changed,
+    };
   }
 
-  /** Recompute the season at a screen open/visibility/claim boundary. Never pays SPARKS. */
-  syncSeason(now: number = Date.now()): SeasonSyncResult {
+  /** Add season points from real play to the current season (with rollover first). */
+  addSeasonPlay(pointsRaw: number, now: number = Date.now()): SeasonPlayOutcome {
     const s = this.base();
-    const rec = reconcileSeason(s.season, now);
-    if (!rec.reset) {
+    const play = this.addSeasonScore(s, pointsRaw, now);
+    if (play.changed) {
+      s.updatedAt = nextStamp(s.updatedAt);
+      this.persist(s);
+    } else {
       this.state = s;
-      return { changed: false, reset: false };
     }
-    s.season = rec.season;
-    s.updatedAt = nextStamp(s.updatedAt);
-    this.markSeasonResetPending();
-    this.persist(s);
-    return { changed: true, reset: true };
+    return {
+      added: play.added,
+      points: s.season.points,
+      best: s.season.best,
+      rolloverPaid: play.paid,
+      rolled: play.rolled,
+    };
   }
 
-  /** Mirror a real season score (max, never sum). Called from run scoring and server reconcile only. */
-  mirrorSeasonScore(scoreRaw: number, now: number = Date.now()): SeasonSyncResult {
-    const score = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
+  /**
+   * Claim one reached season tier (read-merge-write). The claimed[] array is the
+   * guard: a second tap, reload or second tab returns `already` and pays 0 SPARKS.
+   */
+  claimSeasonTier(tierRaw: number, now: number = Date.now()): SeasonClaimResult {
     const s = this.base();
-    const mirrored = mirrorSeasonScoreState(s.season, score, now);
-    if (!mirrored.changed) {
+    const opened = this.applySeasonOpen(s, now);
+    const tier = SEASON_TIERS.find((item) => item.points === tierRaw);
+    let result: SeasonClaimResult;
+    if (!tier) {
+      result = { ok: false, tier: 0, sparks: 0, reason: 'invalid', balance: s.sparks, rolloverPaid: opened.paid, rolled: opened.rolled };
+    } else if (s.season.claimed.includes(tier.points)) {
+      result = { ok: false, tier: tier.points, sparks: 0, reason: 'already', balance: s.sparks, rolloverPaid: opened.paid, rolled: opened.rolled };
+    } else if (s.season.points < tier.points) {
+      result = { ok: false, tier: tier.points, sparks: 0, reason: 'not_ready', balance: s.sparks, rolloverPaid: opened.paid, rolled: opened.rolled };
+    } else {
+      s.season = {
+        ...s.season,
+        claimed: [...s.season.claimed, tier.points].sort((a, b) => a - b),
+      };
+      s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + tier.sparks);
+      s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + tier.sparks);
+      s.sparksAt = nextStamp(s.sparksAt);
+      result = { ok: true, tier: tier.points, sparks: tier.sparks, balance: s.sparks, rolloverPaid: opened.paid, rolled: opened.rolled };
+    }
+    if (opened.changed || result.ok) {
+      s.updatedAt = nextStamp(s.updatedAt);
+      this.persist(s);
+    } else {
       this.state = s;
-      return { changed: false, reset: false };
     }
-    s.season = mirrored.season;
-    if (mirrored.reset) this.markSeasonResetPending();
-    s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
-    return { changed: true, reset: mirrored.reset };
+    result.balance = s.sparks;
+    return result;
   }
 
-  /** Claim every reached unclaimed tier in one tap and one save. Never pays twice. */
-  claimSeasonRewards(now: number = Date.now()): SeasonClaimResult {
-    const s = this.base();
-    const rec = reconcileSeason(s.season, now);
-    let reset = false;
-    if (rec.reset) {
-      s.season = rec.season;
-      reset = true;
-      this.markSeasonResetPending();
+  /** Apply a rollover/open to a merged save copy and pay any auto-claimed SPARKS once. */
+  private applySeasonOpen(s: SaveState, now: number): SeasonOpenResult {
+    const opened = openSeasonState(s.season, now);
+    s.season = opened.season;
+    if (opened.paid > 0) {
+      s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + opened.paid);
+      s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + opened.paid);
+      s.sparksAt = nextStamp(s.sparksAt);
     }
-    const calc = claimableSeasonRewards(s.season.pts, s.season.claimed);
-    if (calc.tiers.length === 0) {
-      if (reset) {
-        s.updatedAt = nextStamp(s.updatedAt);
-        this.persist(s);
-      } else {
-        this.state = s;
-      }
-      return { ok: false, sparks: 0, tiers: [], reset };
-    }
-    const claimed = s.season.claimed.slice();
-    for (const i of calc.tiers) claimed[i] = true;
-    s.season = { ...s.season, claimed };
-    const before = s.sparks;
-    s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + calc.sparks);
-    const added = Math.max(0, s.sparks - before);
-    if (added > 0) s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + added);
-    s.sparksAt = nextStamp(s.sparksAt);
-    s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
-    return { ok: true, sparks: added, tiers: calc.tiers, reset };
+    return opened;
+  }
+
+  /** Normalize the season for now, then add real-play points to it. */
+  private addSeasonScore(
+    s: SaveState,
+    scoreRaw: number,
+    now: number,
+    bestRaw: number = scoreRaw,
+  ): SeasonOpenResult & { added: number } {
+    const opened = this.applySeasonOpen(s, now);
+    const points = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
+    const bestCandidate = clampInt(bestRaw, 0, MAX_SAVE_BALANCE, points);
+    let next = addSeasonPoints(s.season, points);
+    if (bestCandidate > next.best) next = { ...next, best: bestCandidate };
+    const changedPlay = !sameSeason(next, s.season);
+    if (changedPlay) s.season = next;
+    return { ...opened, added: points, changed: opened.changed || changedPlay };
   }
 
   /** Streak rollover at a screen open, app-visible wake or claim start. No SPARKS move. */
@@ -987,7 +991,7 @@ export class SaveStore {
    * a false record bonus.
    */
   private runOptions(options: RunProgressOptions | number | undefined): RunProgressOptions {
-    return typeof options === 'number' ? { durationSeconds: options } : (options ?? {});
+    return typeof options === 'number' ? { now: options } : (options ?? {});
   }
 
   commitRun(
@@ -1019,6 +1023,8 @@ export class SaveStore {
       earned = Math.min(SHOP.sparksCap, breakdown.score + breakdown.smash + breakdown.best + breakdown.daily);
     }
 
+    // Season Track: this real run adds its real score to the current season once.
+    this.addSeasonScore(s, score, now);
     if (isRecord) s.best = score;
     s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + earned);
     s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + earned);
@@ -1033,12 +1039,6 @@ export class SaveStore {
     this.bumpRunStats(s, date);
     const award = this.applyAchievementRules(s, options.campaign ?? null, date, now, false);
     s.sparksAt = nextStamp(s.sparksAt);
-    // Mirror the real run score into this season's season score (max, never a sum).
-    const seasonMirror = mirrorSeasonScoreState(s.season, score, Date.now());
-    if (seasonMirror.changed) {
-      s.season = seasonMirror.season;
-      if (seasonMirror.reset) this.markSeasonResetPending();
-    }
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
     return {
@@ -1105,12 +1105,8 @@ export class SaveStore {
       s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + extra);
       s.sparksAt = nextStamp(s.sparksAt);
     }
-    const seasonMirror = mirrorSeasonScoreState(s.season, score, Date.now());
-    if (seasonMirror.changed) {
-      s.season = seasonMirror.season;
-      if (seasonMirror.reset) this.markSeasonResetPending();
-      changed = true;
-    }
+    const seasonPlay = this.addSeasonScore(s, Math.max(0, score - previous.score), now, score);
+    if (seasonPlay.changed) changed = true;
     if (score > s.stats.bestScore) {
       s.stats.bestScore = score;
       changed = true;
@@ -1403,13 +1399,17 @@ export class SaveStore {
    */
   noteRun(
     today: string,
-    campaign: CampaignState | null = null,
+    campaignOrSeasonScore: CampaignState | number | null = null,
     now: number = Date.now(),
-    options: { score?: number; ticketRun?: boolean } = {},
+    options: { score?: number; ticketRun?: boolean; seasonScore?: number } = {},
   ): BadgeAwardResult {
     const s = this.base();
     const date = isDateKey(today) ? today : dateKey(new Date(now));
+    const campaign = typeof campaignOrSeasonScore === 'number' ? null : campaignOrSeasonScore;
+    const seasonScore =
+      typeof campaignOrSeasonScore === 'number' ? campaignOrSeasonScore : (options.seasonScore ?? 0);
     this.bumpRunStats(s, date);
+    if (seasonScore > 0) this.addSeasonScore(s, seasonScore, now);
     if (options.ticketRun) s.stats.ticketRuns = Math.min(1_000_000_000, s.stats.ticketRuns + 1);
     if (options.score !== undefined && Number.isFinite(options.score)) {
       s.stats.bestScore = Math.max(s.stats.bestScore, clampInt(options.score, 0, MAX_SAVE_BALANCE, 0));
@@ -1424,15 +1424,19 @@ export class SaveStore {
   noteMatch(
     win: boolean,
     today: string,
-    campaign: CampaignState | null = null,
+    campaignOrSeasonScore: CampaignState | number | null = null,
     now: number = Date.now(),
-    options: { score?: number; ticketRun?: boolean; hubToday?: string } = {},
+    options: { score?: number; ticketRun?: boolean; hubToday?: string; seasonScore?: number } = {},
   ): BadgeAwardResult {
     const s = this.base();
     const date = isDateKey(today) ? today : dateKey(new Date(now));
+    const campaign = typeof campaignOrSeasonScore === 'number' ? null : campaignOrSeasonScore;
+    const seasonScore =
+      typeof campaignOrSeasonScore === 'number' ? campaignOrSeasonScore : (options.seasonScore ?? 0);
     this.bumpRunStats(s, date);
     s.stats.matches = Math.min(1_000_000_000, s.stats.matches + 1);
     if (win) s.stats.wins = Math.min(s.stats.matches, s.stats.wins + 1);
+    if (seasonScore > 0) this.addSeasonScore(s, seasonScore, now);
     s.stats.quickWins = Math.max(s.stats.quickWins, s.stats.wins);
     if (options.score !== undefined && Number.isFinite(options.score)) {
       s.stats.bestScore = Math.max(s.stats.bestScore, clampInt(options.score, 0, MAX_SAVE_BALANCE, 0));
@@ -1834,10 +1838,8 @@ export class SaveStore {
       onboarded: true,
       onboardedAt: nextStamp(cur.onboardedAt),
       best: 0,
-      season: freshSeason(Date.now()),
       updatedAt: nextStamp(cur.updatedAt),
     };
-    this.clearSeasonResetNotice();
     if (full) {
       // Full reset clears SPARKS, badges, badgePaid and stats together, never a partial reset.
       s.sparks = 0;

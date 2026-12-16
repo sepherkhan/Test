@@ -56,6 +56,7 @@ export interface UIHandlers {
   onAchievements: () => void;
   onBadges: () => void;
   onDaily: () => void;
+  onSeason: (from: 'menu' | 'daily') => void;
   onLevelPick: (level: number) => void;
   onIntroPlay: () => void;
   onIntroBack: () => void;
@@ -505,6 +506,8 @@ export class UI {
     wire('btn-achievements', () => this.handlers.onAchievements());
     wire('btn-badges', () => this.handlers.onBadges());
     wire('btn-daily', () => this.handlers.onDaily());
+    wire('btn-season', () => this.handlers.onSeason('menu'));
+    wire('btn-season-hub', () => this.handlers.onSeason('daily'));
     wire('btn-levels-close', () => this.handlers.onLevels());
     wire('btn-intro-play', () => this.handlers.onIntroPlay());
     wire('btn-intro-back', () => this.handlers.onIntroBack());

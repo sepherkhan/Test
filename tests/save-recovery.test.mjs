@@ -106,11 +106,6 @@ function emptyDailyHubFixture() {
   };
 }
 
-function currentSeasonFixture() {
-  const start = Date.UTC(2026, 0, 4, 16, 0, 0);
-  const id = Math.floor((Date.now() - start) / (28 * 86_400_000));
-  return { id, pts: 0, claimed: [false, false, false, false, false, false], newSeen: false };
-}
 
 function m1CampaignFixture() {
   const now = 1765800000000;
@@ -168,7 +163,8 @@ test('M1 save shape loads with every field after pass A and seeds the backup', (
     badgeMigration: 0,
     badgeAchBackfill: 0,
     dailyHub: emptyDailyHubFixture(),
-    season: currentSeasonFixture(),
+    season: { id: 0, points: 0, best: 0, claimed: [], rollover: null },
+
   };
   assert.deepEqual(store.current, expected);
   assert.equal(store.storageIssue, 'none');
@@ -229,7 +225,8 @@ test('a corrupted main save keeps its raw text and loads from the backup (both s
     badgeMigration: 0,
     badgeAchBackfill: 0,
     dailyHub: emptyDailyHubFixture(),
-    season: currentSeasonFixture(),
+    season: { id: 0, points: 0, best: 0, claimed: [], rollover: null },
+
   });
   assert.equal(campaign.recovered, true);
   assert.deepEqual(campaign.current.levels, goodCampaign.levels);
