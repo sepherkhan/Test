@@ -97,6 +97,11 @@ const CRATE_ICONS: Record<CrateId, string> = {
   weather: '<path d="M7 16.5h10a3.5 3.5 0 0 0 .4-7 5.2 5.2 0 0 0-10-1A4 4 0 0 0 7 16.5Z"/><path d="m12 11-1.6 3h3L11.6 18"/>',
   toybox: '<rect x="4.5" y="9" width="15" height="10" rx="2"/><path d="M4.5 13h15"/><path d="M8 9V6.5M8 9c0-1.7 8-1.7 8 0V9"/><circle cx="12" cy="15" r="1.2"/>',
   school: '<path d="m12 4 9 4.5-9 4.5-9-4.5L12 4Z"/><path d="M7 10.8V16c2.8 2.4 7.2 2.4 10 0v-5.2"/><path d="M21 8.5v5"/>',
+  camping: '<path d="M12 4 3.5 20h17L12 4Z"/><path d="m12 11 2.8 5.5H9.2L12 11Z"/><path d="M12 4v3"/>',
+  cinema: '<rect x="4" y="7" width="16" height="12" rx="2"/><path d="M4 11h16M8 7v4M12 7v4M16 7v4"/><path d="M9 15h6"/>',
+  ninja: '<path d="M12 3.5c2.8 1 4.2 2.4 4.2 5.1 0 2.3-1.3 4.1-3.2 5l1.1 4.8-4.2 3-4.2-3 1.1-4.8C4.9 12.7 3.6 10.9 3.6 8.6c0-2.7 1.4-4.1 4.2-5.1 1.3-.4 2.9-.4 4.2 0Z" transform="rotate(-18 12 12)"/><path d="M8.2 8.7h1.4M13 8.7h1.4"/>',
+  clinic: '<circle cx="12" cy="12" r="8.2"/><path d="M12 8v8M8 12h8"/>',
+  detective: '<circle cx="10.5" cy="10.5" r="5.5"/><path d="m14.6 14.6 4.4 4.4"/><circle cx="10.5" cy="10.5" r="1.1" fill="currentColor" stroke="none"/>',
 };
 
 function byId<T extends HTMLElement>(id: string): T {

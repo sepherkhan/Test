@@ -13,6 +13,7 @@ import type { CrateId, CrateTier } from './crates';
 import { drawWave2Character } from './charactersWave2';
 import { drawWave3Character } from './charactersWave3';
 import { drawWave4Character, isWave4Category } from './charactersWave4';
+import { drawWave5Character, isWave5Category } from './charactersWave5';
 
 export interface CharacterSpec {
   category: CrateId;
@@ -1700,7 +1701,8 @@ export function drawCharacterArt(
 
   const wave3 = spec.category === 'ocean' || spec.category === 'dinosaur';
   const wave4 = spec.category === 'pickleball' || isWave4Category(spec.category);
-  if (!wave3 && !wave4) {
+  const wave5 = isWave5Category(spec.category);
+  if (!wave3 && !wave4 && !wave5) {
     drawAura(ctx, spec, r, t, reduced);
     drawParticles(ctx, spec, r, t, reduced, phase);
   }
@@ -1722,6 +1724,10 @@ export function drawCharacterArt(
     });
   } else if (isWave4Category(spec.category) || spec.category === 'pickleball') {
     drawWave4Character(ctx, spec.category, spec.form, p, spec.ink ?? p[4] ?? p[3] ?? INK, r, t, reduced, phase, {
+      runTime: options.runTime,
+    });
+  } else if (isWave5Category(spec.category)) {
+    drawWave5Character(ctx, spec.category, spec.form, p, spec.ink ?? p[3] ?? INK, r, t, reduced, phase, {
       runTime: options.runTime,
     });
   } else drawWave2Character(ctx, spec.category, spec.form, p, spec.ink ?? p[3] ?? INK, r, t, reduced, phase);

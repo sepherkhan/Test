@@ -10,6 +10,7 @@
 
 import { drawWave3SecretReveal, isWave3SecretSkinId } from '../game/charactersWave3';
 import { drawWave4SecretReveal, isWave4SecretSkinId } from '../game/charactersWave4';
+import { drawWave5SecretReveal, isWave5SecretSkinId } from '../game/charactersWave5';
 
 let frame = 0;
 let activeName: HTMLElement | null = null;
@@ -40,7 +41,8 @@ export function startWave3Reveal(
 ): boolean {
   const wave3 = isWave3SecretSkinId(skinId);
   const wave4 = isWave4SecretSkinId(skinId);
-  if (!wave3 && !wave4) return false;
+  const wave5 = isWave5SecretSkinId(skinId);
+  if (!wave3 && !wave4 && !wave5) return false;
   if (frame) {
     cancelAnimationFrame(frame);
     frame = 0;
@@ -63,7 +65,8 @@ export function startWave3Reveal(
     ctx.clearRect(0, 0, size, size);
     ctx.save();
     ctx.translate(size / 2, size / 2);
-    if (wave4) drawWave4SecretReveal(ctx, skinId, tileRadius, elapsed, reducedMotion);
+    if (wave5) drawWave5SecretReveal(ctx, skinId, tileRadius, elapsed, reducedMotion);
+    else if (wave4) drawWave4SecretReveal(ctx, skinId, tileRadius, elapsed, reducedMotion);
     else drawWave3SecretReveal(ctx, skinId, tileRadius, elapsed, reducedMotion);
     ctx.restore();
   };
@@ -75,7 +78,7 @@ export function startWave3Reveal(
     nameEl.style.transitionDelay = '';
     nameEl.style.opacity = '';
     // Dink Legend: the name fades in at 0.3 s in normal motion.
-    if (wave4 && !reducedMotion) {
+    if ((wave4 || wave5) && !reducedMotion) {
       nameEl.style.transition = 'opacity 0.35s ease-out';
       nameEl.style.transitionDelay = '0.3s';
       nameEl.style.opacity = '0';

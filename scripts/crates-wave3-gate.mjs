@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
  * CRATE build gate: runs before tsc/vite build (npm prebuild).
- * Checks the 50 new PICKLEBALL, GARDEN, WEATHER, TOYBOX and SCHOOL names and
- * ids against the live 120 names and ids, plus crate names, descriptions and
- * name lengths.
+ * Checks the 50 new CAMPING, CINEMA, NINJA, CLINIC and DETECTIVE names and
+ * ids against the live 170 names and ids, plus crate names, descriptions and
+ * name lengths (EN <= 14, ZH <= 6).
  */
 
 import { build } from 'esbuild';
@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const tempDir = await mkdtemp(path.join(tmpdir(), 'neon-wave3-gate-'));
+const tempDir = await mkdtemp(path.join(tmpdir(), 'neon-wave4-gate-'));
 try {
   const load = async (name, entry) => {
     const outfile = path.join(tempDir, `${name}.mjs`);
@@ -31,8 +31,8 @@ try {
   const strings = await load('strings', 'src/game/strings.ts');
   const gate = await load('gate', 'src/game/cratesWave3Gate.ts');
 
-  const WAVE4 = ['garden', 'weather', 'toybox', 'school'];
-  const NEW_CRATES = ['pickleball', ...WAVE4];
+  const WAVE4 = ['pickleball', 'garden', 'weather', 'toybox', 'school'];
+  const NEW_CRATES = ['camping', 'cinema', 'ninja', 'clinic', 'detective'];
   const crateIds = crates.CRATES.map((crate) => crate.id);
   const liveCrates = crates.CRATES.filter((crate) => !NEW_CRATES.includes(crate.id));
   const newCrates = crates.CRATES.filter((crate) => NEW_CRATES.includes(crate.id));
@@ -46,13 +46,15 @@ try {
   const added = rows.filter((row) => NEW_CRATES.includes(row.crate)).map(toGateSkin);
 
   const report = gate.assertCrateWave3Names(live, added, {
-    requireLiveCount: 120,
+    requireLiveCount: 170,
     requireAddedCount: 50,
+    maxEnLength: 14,
+    maxZhLength: 6,
   });
 
   const extra = [];
-  if (liveCrates.length !== 12) extra.push(`live crate count is ${liveCrates.length}, expected 12`);
-  const expectedTail = ['ocean', 'dinosaur', ...NEW_CRATES];
+  if (liveCrates.length !== 17) extra.push(`live crate count is ${liveCrates.length}, expected 17`);
+  const expectedTail = ['ocean', 'dinosaur', ...WAVE4, ...NEW_CRATES];
   if (JSON.stringify(crateIds.slice(-expectedTail.length)) !== JSON.stringify(expectedTail)) {
     extra.push(`picker order must end with ${expectedTail.join(', ')}; got ${crateIds.join(', ')}`);
   }
@@ -74,7 +76,7 @@ try {
     const skins = rows.filter((row) => row.crate === crate.id);
     if (skins.length !== 10) extra.push(`${crate.id} has ${skins.length} skins, expected 10`);
   }
-  for (const crate of newCrates.filter((entry) => WAVE4.includes(entry.id))) {
+  for (const crate of newCrates) {
     const skins = rows.filter((row) => row.crate === crate.id);
     const counts = { common: 0, uncommon: 0, rare: 0, epic: 0 };
     for (const row of skins) {
@@ -82,6 +84,9 @@ try {
     }
     if (JSON.stringify(counts) !== JSON.stringify({ common: 4, uncommon: 3, rare: 2, epic: 1 })) {
       extra.push(`${crate.id} tier shape is ${JSON.stringify(counts)}, expected 4/3/2/1`);
+    }
+    if (skins.some((row) => row.tier === 'legendary' || row.tier === 'secret')) {
+      extra.push(`${crate.id} must not add legendary or secret skins`);
     }
     const seal = skins.find((row) => row.id === crates.CRATE_SECRET_IDS[crate.id]);
     if (!seal || seal.tier !== 'epic') extra.push(`${crate.id} must map its seal to its single Epic skin`);
@@ -95,7 +100,7 @@ try {
   }
 
   console.log(
-    `CRATE name gate OK: ${report.checkedNew} new names/ids checked against ${report.checkedLive} live (120 live, 170 total).`,
+    `CRATE name gate OK: ${report.checkedNew} new names/ids checked against ${report.checkedLive} live (170 live, ${report.checkedLive + report.checkedNew} total).`,
   );
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));

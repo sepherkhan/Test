@@ -23,7 +23,12 @@ export type CrateId =
   | 'garden'
   | 'weather'
   | 'toybox'
-  | 'school';
+  | 'school'
+  | 'camping'
+  | 'cinema'
+  | 'ninja'
+  | 'clinic'
+  | 'detective';
 export type CrateTier = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'secret';
 
 export interface CrateDef {
@@ -58,6 +63,7 @@ export const CRATE_WAVE1_IDS: readonly CrateId[] = ['spaceship', 'animal', 'alie
 export const CRATE_WAVE2_IDS: readonly CrateId[] = ['sports', 'food', 'music', 'fantasy', 'robot'];
 export const CRATE_WAVE3_IDS: readonly CrateId[] = ['ocean', 'dinosaur'];
 export const CRATE_WAVE4_IDS: readonly CrateId[] = ['pickleball', 'garden', 'weather', 'toybox', 'school'];
+export const CRATE_WAVE5_IDS: readonly CrateId[] = ['camping', 'cinema', 'ninja', 'clinic', 'detective'];
 
 export const CRATES: readonly CrateDef[] = [
   {
@@ -229,6 +235,56 @@ export const CRATES: readonly CrateDef[] = [
     border: '#E4EBFF',
     ink: '#1A2550',
     glow: '108,140,255',
+  },
+  {
+    id: 'camping',
+    name: 'CAMPING',
+    desc: 'Camp pals. One bigfoot.',
+    tagline: 'Camp pals. One bigfoot.',
+    color: '#FF7A1A',
+    border: '#FFE4CC',
+    ink: '#3A1A08',
+    glow: '255,122,26',
+  },
+  {
+    id: 'cinema',
+    name: 'CINEMA',
+    desc: 'Movie pals. One king.',
+    tagline: 'Movie pals. One king.',
+    color: '#E6396B',
+    border: '#FFDCE6',
+    ink: '#3A0F1E',
+    glow: '230,57,107',
+  },
+  {
+    id: 'ninja',
+    name: 'NINJA',
+    desc: 'Ninja pals. One master.',
+    tagline: 'Ninja pals. One master.',
+    color: '#7A5CFF',
+    border: '#E4DDFF',
+    ink: '#1B1638',
+    glow: '122,92,255',
+  },
+  {
+    id: 'clinic',
+    name: 'CLINIC',
+    desc: 'Clinic pals. One cure.',
+    tagline: 'Clinic pals. One cure.',
+    color: '#4FD6C8',
+    border: '#D9FFFB',
+    ink: '#0E3533',
+    glow: '79,214,200',
+  },
+  {
+    id: 'detective',
+    name: 'DETECTIVE',
+    desc: 'Case pals. One mind.',
+    tagline: 'Case pals. One mind.',
+    color: '#FFC107',
+    border: '#FFF0C2',
+    ink: '#3A2A08',
+    glow: '255,193,7',
   },
 ];
 
@@ -436,6 +492,66 @@ export const CRATE_SKIN_ROWS: readonly CrateSkinRow[] = [
   { id: 'school_science', name: 'Science Kid', crate: 'school', tier: 'rare', form: 'science', palette: ['#8FD9E8', '#3A8FA8', '#F0FCFF', '#FFD24A'], ink: '#143440', effects: ['bubble-rise', 'flask-glint'] },
   { id: 'school_bell', name: 'School Bell', crate: 'school', tier: 'rare', form: 'bell', palette: ['#FFD24A', '#D99A1E', '#FFF4C2', '#E85D5D'], ink: '#3A2608', effects: ['bell-sway', 'star-glint'] },
   { id: 'school_honor', name: 'Honor Student', crate: 'school', tier: 'epic', form: 'honor', palette: ['#6C8CFF', '#3A4FB8', '#F0F3FF', '#FFD24A'], ink: '#16204A', effects: ['halo', 'sparkle', 'seal'] },
+
+  /* -------------------------------- CAMPING ------------------------------ */
+  { id: 'camping_tent_tot', name: 'Tent Tot', crate: 'camping', tier: 'common', form: 'tent', palette: ['#FFE0B8', '#FF7A1A', '#FFF6E8', '#2F6B3A'], ink: '#3A1A08', effects: ['tent-sway', 'eye-blink', 'warm-motes'] },
+  { id: 'camping_campfire_pop', name: 'Campfire Pop', crate: 'camping', tier: 'common', form: 'campfire', palette: ['#FFE28A', '#FF7A1A', '#E63946', '#4A2210'], ink: '#3A1408', effects: ['flame-flicker', 'log-glow', 'ember-dots'] },
+  { id: 'camping_mallow_mate', name: 'Mallow Mate', crate: 'camping', tier: 'common', form: 'mallow', palette: ['#FFF3D6', '#F2B36B', '#FFFFFF', '#FF7A1A'], ink: '#3A2410', effects: ['mallow-bob', 'toast-blink', 'soft-motes'] },
+  { id: 'camping_glow_lamp', name: 'Glow Lamp', crate: 'camping', tier: 'common', form: 'lamp', palette: ['#FFE28A', '#FFB13C', '#FFF8E8', '#2E5A4A'], ink: '#3A2408', effects: ['lamp-sway', 'glow-pulse', 'light-dots'] },
+  { id: 'camping_compass_pip', name: 'Compass Pip', crate: 'camping', tier: 'uncommon', form: 'compass', palette: ['#FFD36B', '#FF7A1A', '#F4FBFF', '#1F4E5F'], ink: '#14323A', effects: ['needle-turn', 'dial-bob', 'warm-motes'] },
+  { id: 'camping_boot_bud', name: 'Boot Bud', crate: 'camping', tier: 'uncommon', form: 'boot', palette: ['#E9B06B', '#8A5430', '#FFF0D6', '#FF7A1A'], ink: '#321A0C', effects: ['boot-bob', 'lace-sway', 'dust-dots'] },
+  { id: 'camping_sleepy_bag', name: 'Sleepy Bag', crate: 'camping', tier: 'uncommon', form: 'sleepbag', palette: ['#FFD9A8', '#D46B2E', '#FFF4E2', '#3E5C76'], ink: '#34190A', effects: ['bag-breathe', 'eye-sleep', 'dream-dots'] },
+  { id: 'camping_ranger_hat', name: 'Ranger Hat', crate: 'camping', tier: 'rare', form: 'rangerhat', palette: ['#FFE0B8', '#8A5A2B', '#FFD36B', '#2F6B3A'], ink: '#2E1A0C', effects: ['brim-sway', 'badge-glint', 'trail-dots'] },
+  { id: 'camping_star_scope', name: 'Star Scope', crate: 'camping', tier: 'rare', form: 'starscope', palette: ['#FFE6B0', '#C47A2C', '#D9F7FF', '#FFD24A'], ink: '#2A2010', effects: ['tube-tilt', 'star-twinkle', 'sky-dots'] },
+  { id: 'camping_bigfoot_pal', name: 'Bigfoot Pal', crate: 'camping', tier: 'epic', form: 'bigfoot', palette: ['#FF7A1A', '#B85A12', '#F4E8D6', '#4A2C18'], ink: '#2E1808', effects: ['fur-bob', 'seal-glow', 'pine-dots', 'amber-ring'] },
+
+  /* -------------------------------- CINEMA ------------------------------- */
+  { id: 'cinema_ticket_tot', name: 'Ticket Tot', crate: 'cinema', tier: 'common', form: 'ticket', palette: ['#FFD9A8', '#E6396B', '#FFF6E8', '#3A1F2E'], ink: '#3A0F1E', effects: ['ticket-sway', 'eye-blink', 'pink-motes'] },
+  { id: 'cinema_popcorn_puff', name: 'Popcorn Puff', crate: 'cinema', tier: 'common', form: 'popcorn', palette: ['#FFF3C4', '#FFE28A', '#E6396B', '#FFF8EC'], ink: '#3A2810', effects: ['puff-bob', 'stripe-dots', 'butter-motes'] },
+  { id: 'cinema_clapper_kid', name: 'Clapper Kid', crate: 'cinema', tier: 'common', form: 'clapper', palette: ['#F2F2F2', '#2B2433', '#E6396B', '#FFF6E8'], ink: '#221A2E', effects: ['clap-tilt', 'stripe-shift', 'soft-motes'] },
+  { id: 'cinema_glasses_giggle', name: 'Glasses Giggle', crate: 'cinema', tier: 'common', form: 'glasses', palette: ['#FFE0E8', '#E6396B', '#FFF8FC', '#5B2B4A'], ink: '#3A0F1E', effects: ['lens-bob', 'eye-blink', 'pink-motes'] },
+  { id: 'cinema_reel_wheel', name: 'Reel Wheel', crate: 'cinema', tier: 'uncommon', form: 'reel', palette: ['#FFDCE5', '#E6396B', '#2B2433', '#FFF6E8'], ink: '#2A1420', effects: ['reel-turn', 'hole-blink', 'pink-motes'] },
+  { id: 'cinema_screen_star', name: 'Screen Star', crate: 'cinema', tier: 'uncommon', form: 'screenstar', palette: ['#FFF0B8', '#E6396B', '#FFF8EC', '#FFD24A'], ink: '#3A0F1E', effects: ['star-pulse', 'screen-glow', 'gold-dots'] },
+  { id: 'cinema_cammy_cam', name: 'Cammy Cam', crate: 'cinema', tier: 'uncommon', form: 'camera', palette: ['#E6ECF5', '#3E4C66', '#E6396B', '#FFF6E8'], ink: '#1E2838', effects: ['lens-turn', 'cam-bob', 'pink-motes'] },
+  { id: 'cinema_projector_pal', name: 'Projector Pal', crate: 'cinema', tier: 'rare', form: 'projector', palette: ['#FFE0B8', '#C45A2E', '#FFF6D6', '#E6396B'], ink: '#3A1E10', effects: ['lens-glow', 'reel-bob', 'beam-dots'] },
+  { id: 'cinema_director_hat', name: 'Director Hat', crate: 'cinema', tier: 'rare', form: 'directorhat', palette: ['#F2E6D8', '#5A3E2E', '#E6396B', '#FFF6E8'], ink: '#2E1E16', effects: ['brim-tilt', 'badge-glint', 'pink-motes'] },
+  { id: 'cinema_screen_king', name: 'Screen King', crate: 'cinema', tier: 'epic', form: 'screenking', palette: ['#FFD24A', '#E6396B', '#FFF8EC', '#2B2433'], ink: '#3A0F1E', effects: ['crown-float', 'seal-glow', 'gold-dots', 'rose-ring'] },
+
+  /* --------------------------------- NINJA ------------------------------- */
+  { id: 'ninja_little_ninja', name: 'Little Ninja', crate: 'ninja', tier: 'common', form: 'littleninja', palette: ['#E9E4FF', '#7A5CFF', '#FFF6E8', '#2A234A'], ink: '#1B1638', effects: ['ninja-bob', 'band-sway', 'violet-motes'] },
+  { id: 'ninja_shuri_star', name: 'Shuri Star', crate: 'ninja', tier: 'common', form: 'shuriken', palette: ['#D9D2FF', '#7A5CFF', '#FFF3C4', '#2A234A'], ink: '#1B1638', effects: ['star-spin', 'eye-blink', 'violet-motes'] },
+  { id: 'ninja_scroll_puff', name: 'Scroll Puff', crate: 'ninja', tier: 'common', form: 'scroll', palette: ['#FFF0D6', '#D9A05B', '#7A5CFF', '#3A2A1A'], ink: '#2E1E10', effects: ['scroll-rock', 'eye-blink', 'violet-motes'] },
+  { id: 'ninja_smoke_puff', name: 'Smoke Puff', crate: 'ninja', tier: 'common', form: 'smokepuff', palette: ['#E6E1F5', '#A99BD9', '#FFFFFF', '#7A5CFF'], ink: '#241E42', effects: ['smoke-drift', 'eye-blink', 'soft-motes'] },
+  { id: 'ninja_dojo_drum', name: 'Dojo Drum', crate: 'ninja', tier: 'uncommon', form: 'drum', palette: ['#C45A3A', '#7A2E1E', '#FFE0B8', '#7A5CFF'], ink: '#2A140C', effects: ['drum-bob', 'stick-tap', 'violet-motes'] },
+  { id: 'ninja_mask_mate', name: 'Mask Mate', crate: 'ninja', tier: 'uncommon', form: 'mask', palette: ['#E6E1FF', '#7A5CFF', '#FFF6E8', '#2A234A'], ink: '#1B1638', effects: ['mask-tilt', 'eye-blink', 'violet-motes'] },
+  { id: 'ninja_bamboo_bend', name: 'Bamboo Bend', crate: 'ninja', tier: 'uncommon', form: 'bamboo', palette: ['#BFE8A8', '#4E9B5A', '#7A5CFF', '#2E5A3A'], ink: '#1E3A26', effects: ['stalk-bend', 'leaf-sway', 'green-motes'] },
+  { id: 'ninja_paper_crane', name: 'Paper Crane', crate: 'ninja', tier: 'rare', form: 'crane', palette: ['#FFF6E8', '#7A5CFF', '#E6E1FF', '#3A2F5A'], ink: '#241E42', effects: ['wing-flap', 'crane-bob', 'violet-motes'] },
+  { id: 'ninja_shadow_clone', name: 'Shadow Clone', crate: 'ninja', tier: 'rare', form: 'shadowclone', palette: ['#3A335C', '#1B1638', '#7A5CFF', '#FFE37A'], ink: '#0E0A20', effects: ['clone-sway', 'eye-glow', 'violet-dots'] },
+  { id: 'ninja_grandmaster', name: 'Grandmaster', crate: 'ninja', tier: 'epic', form: 'grandmaster', palette: ['#E6E1FF', '#7A5CFF', '#FFD24A', '#1B1638'], ink: '#120E2A', effects: ['band-float', 'seal-glow', 'gold-dots', 'violet-ring'] },
+
+  /* --------------------------------- CLINIC ------------------------------ */
+  { id: 'clinic_doc_dot', name: 'Doc Dot', crate: 'clinic', tier: 'common', form: 'docdot', palette: ['#E6FFFB', '#4FD6C8', '#FFF6E8', '#2A5A5A'], ink: '#0E3533', effects: ['doc-bob', 'mirror-glint', 'mint-motes'] },
+  { id: 'clinic_nurse_nice', name: 'Nurse Nice', crate: 'clinic', tier: 'common', form: 'nursenice', palette: ['#FFF6F6', '#FFE0E8', '#4FD6C8', '#C4424E'], ink: '#3A1A20', effects: ['cap-bob', 'cross-pulse', 'mint-motes'] },
+  { id: 'clinic_pill_pal', name: 'Pill Pal', crate: 'clinic', tier: 'common', form: 'pill', palette: ['#FFFFFF', '#4FD6C8', '#FFE28A', '#2A4A5A'], ink: '#123A3A', effects: ['pill-rock', 'eye-blink', 'mint-motes'] },
+  { id: 'clinic_bandage_bud', name: 'Bandage Bud', crate: 'clinic', tier: 'common', form: 'bandage', palette: ['#FFF0D6', '#E9B06B', '#4FD6C8', '#3A2A1A'], ink: '#2E2010', effects: ['strip-sway', 'eye-blink', 'mint-motes'] },
+  { id: 'clinic_heart_beat', name: 'Heart Beat', crate: 'clinic', tier: 'uncommon', form: 'heartbeat', palette: ['#FFD9E0', '#E84A6B', '#4FD6C8', '#3A1A24'], ink: '#3A1420', effects: ['pulse-line', 'heart-bob', 'mint-motes'] },
+  { id: 'clinic_tooth_smile', name: 'Tooth Smile', crate: 'clinic', tier: 'uncommon', form: 'tooth', palette: ['#FFFFFF', '#E6FFFB', '#4FD6C8', '#2A4A5A'], ink: '#143A3A', effects: ['smile-bob', 'sparkle-glint', 'mint-motes'] },
+  { id: 'clinic_stetho_pal', name: 'Stetho Pal', crate: 'clinic', tier: 'uncommon', form: 'stetho', palette: ['#D9F7FF', '#4FD6C8', '#3A4A5A', '#FFF6E8'], ink: '#12323A', effects: ['tube-sway', 'tip-pulse', 'mint-motes'] },
+  { id: 'clinic_xray_kid', name: 'X-Ray Kid', crate: 'clinic', tier: 'rare', form: 'xray', palette: ['#D9FBFF', '#4FD6C8', '#2B3A4A', '#FFFFFF'], ink: '#102E3A', effects: ['frame-glow', 'xray-sway', 'mint-motes'] },
+  { id: 'clinic_microbe_max', name: 'Microbe Max', crate: 'clinic', tier: 'rare', form: 'microbe', palette: ['#D9F7D0', '#4FD6C8', '#FFD36B', '#2A4A3A'], ink: '#143A2E', effects: ['germ-wobble', 'dot-pulse', 'mint-motes'] },
+  { id: 'clinic_miracle_cure', name: 'Miracle Cure', crate: 'clinic', tier: 'epic', form: 'cure', palette: ['#E6FFFB', '#4FD6C8', '#FFD24A', '#2A4A5A'], ink: '#0E3533', effects: ['drop-float', 'seal-glow', 'gold-dots', 'mint-ring'] },
+
+  /* ------------------------------- DETECTIVE ----------------------------- */
+  { id: 'detective_detective_dot', name: 'Detective Dot', crate: 'detective', tier: 'common', form: 'detectivedot', palette: ['#FFE6A8', '#FFC107', '#4A4A5A', '#FFF6E8'], ink: '#3A2A08', effects: ['cap-bob', 'eye-blink', 'gold-motes'] },
+  { id: 'detective_magni_pal', name: 'Magni Pal', crate: 'detective', tier: 'common', form: 'magnifier', palette: ['#FFF0C2', '#FFC107', '#7FD9E8', '#3A2A08'], ink: '#3A2A08', effects: ['lens-bob', 'glint-sweep', 'gold-motes'] },
+  { id: 'detective_footprint_pal', name: 'Footprint Pal', crate: 'detective', tier: 'common', form: 'footprint', palette: ['#FFE6A8', '#C48A1E', '#4FD6C8', '#3A2A08'], ink: '#3A2A08', effects: ['print-bob', 'eye-blink', 'gold-motes'] },
+  { id: 'detective_keyhole_kid', name: 'Keyhole Kid', crate: 'detective', tier: 'common', form: 'keyhole', palette: ['#FFE08A', '#FFC107', '#3A335C', '#FFF6E8'], ink: '#3A2A08', effects: ['key-sway', 'eye-glow', 'gold-motes'] },
+  { id: 'detective_clue_note', name: 'Clue Note', crate: 'detective', tier: 'uncommon', form: 'cluenote', palette: ['#FFF6D6', '#FFC107', '#E6396B', '#3A2A08'], ink: '#3A2A08', effects: ['note-flutter', 'pin-glint', 'gold-motes'] },
+  { id: 'detective_lock_pal', name: 'Lock Pal', crate: 'detective', tier: 'uncommon', form: 'lock', palette: ['#FFE08A', '#FFC107', '#4A4A5A', '#FFF6E8'], ink: '#2E2A1A', effects: ['dial-turn', 'eye-blink', 'gold-motes'] },
+  { id: 'detective_shadow_spy', name: 'Shadow Spy', crate: 'detective', tier: 'uncommon', form: 'shadowspy', palette: ['#4A445C', '#2B2438', '#FFC107', '#FFF6E8'], ink: '#1E1A28', effects: ['hat-sway', 'eye-blink', 'gold-motes'] },
+  { id: 'detective_safe_pal', name: 'Safe Pal', crate: 'detective', tier: 'rare', form: 'safe', palette: ['#D9D9E0', '#6B6B7A', '#FFC107', '#2B2438'], ink: '#24222E', effects: ['dial-turn', 'lock-bob', 'gold-motes'] },
+  { id: 'detective_clue_board', name: 'Clue Board', crate: 'detective', tier: 'rare', form: 'clueboard', palette: ['#E9C98A', '#8A5A2B', '#FFC107', '#E6396B'], ink: '#2E2010', effects: ['board-tilt', 'line-pulse', 'gold-motes'] },
+  { id: 'detective_mastermind', name: 'Mastermind', crate: 'detective', tier: 'epic', form: 'mastermind', palette: ['#FFE08A', '#FFC107', '#7A5CFF', '#2A2438'], ink: '#2A2008', effects: ['hat-float', 'seal-glow', 'gold-dots', 'violet-ring'] },
 ];
 
 export const CRATE_IDS: readonly CrateId[] = CRATES.map((crate) => crate.id);
@@ -486,4 +602,9 @@ export const CRATE_SECRET_IDS: Readonly<Record<CrateId, string>> = {
   weather: 'weather_thunder',
   toybox: 'toybox_king',
   school: 'school_honor',
+  camping: 'camping_bigfoot_pal',
+  cinema: 'cinema_screen_king',
+  ninja: 'ninja_grandmaster',
+  clinic: 'clinic_miracle_cure',
+  detective: 'detective_mastermind',
 };
