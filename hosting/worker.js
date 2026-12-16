@@ -1325,6 +1325,7 @@ async function runQuickCron(db, now) {
   const scoreCutoff = now - SCORE_MAX_AGE_MS;
   const oldScores = await db.prepare('DELETE FROM scores WHERE created_at < ?').bind(scoreCutoff).run();
   summary.scoresDeleted = Number(oldScores?.meta?.changes ?? 0);
+  await db.prepare('DELETE FROM runs WHERE started_at < ?').bind(scoreCutoff).run();
 
   const cutoff = now - MATCH_MAX_AGE_MS;
   await db
