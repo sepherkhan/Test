@@ -236,6 +236,7 @@ export interface DebugState {
     crates: Array<{ id: string; name: string; owned: number; total: number; secret: string }>;
     lastSpent: number;
     lastRefund: number;
+    lastBadgeSparks: number;
     lastResults: Array<{ skinId: string; crate: string | null; tier: string; duplicate: boolean; refund: number }>;
   };
   collection: {
@@ -5537,6 +5538,7 @@ export class Game {
         })),
         lastSpent: this.lastLoot?.ok ? this.lastLoot.spent : 0,
         lastRefund: this.lastLoot?.ok ? this.lastLoot.refund : 0,
+        lastBadgeSparks: this.lastLoot?.ok ? (this.lastLoot.badgeSparks ?? 0) : 0,
         lastResults: this.lastLoot?.ok
           ? this.lastLoot.results.map((item) => ({
               skinId: item.skinId,
