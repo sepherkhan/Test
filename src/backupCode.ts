@@ -1,17 +1,25 @@
 /**
  * Backup code export/import for the main NEON DODGE save (`neonDodge.save`).
  *
- * Export turns the complete current save, in the existing versioned save
- * object shape, into one copyable text code:
+ * Export turns the complete current save, plus the campaign store, into one
+ * copyable text code:
  *
- *   ND1.<8-hex checksum>.<base64url JSON of the save>
+ *   ND1.<8-hex checksum>.<base64url JSON of the save + campaign>
  *
  * Import checks the version, checksum and save shape, then applies the save
  * through the normal `SaveStore` read-merge-write path so `neonDodge.save`
- * and its `neonDodge.best` mirror stay in sync. A bad, cut-off or tampered
- * code changes nothing.
+ * and its `neonDodge.best` mirror stay in sync, and restores the campaign
+ * through the normal `CampaignStore` read-merge-write path. Old ND1 codes
+ * without a campaign still import. A bad, cut-off or tampered code changes
+ * nothing.
  */
 
+import {
+  CampaignStore,
+  sameCampaign,
+  sanitizeCampaign,
+  type CampaignState,
+} from './game/campaignSave';
 import { SAVE_VERSION, SaveStore, sanitizeSave, sameSave, type SaveState } from './game/save';
 
 /** Prefix of the current backup code format. */
@@ -75,7 +83,7 @@ function decodeBase64Url(payload: string): string | null {
 }
 
 /** True when the decoded value has the required fields of the existing save object. */
-function looksLikeSave(value: unknown): value is SaveState {
+function looksLikeSave(value: unknown): value is SaveState & { campaign?: unknown } {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const r = value as Record<string, unknown>;
   return (
@@ -91,14 +99,22 @@ function looksLikeSave(value: unknown): value is SaveState {
   );
 }
 
+/** True when the backup payload carries a campaign object shape. */
+function looksLikeCampaign(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const r = value as Record<string, unknown>;
+  return 'levels' in r || 'unlockedCosmetics' in r || 'achievements' in r || 'daily' in r;
+}
+
 /**
- * Encode the whole current save as one compact text code.
+ * Encode the whole current save and campaign as one compact text code.
  * The code is prefix + checksum + base64url JSON, safe to copy and paste.
  */
 export function encodeSaveCode(): string {
   const store = new SaveStore();
   const state = sanitizeSave(store.current);
-  const payload = encodeBase64Url(JSON.stringify(state));
+  const campaign = sanitizeCampaign(new CampaignStore().current);
+  const payload = encodeBase64Url(JSON.stringify({ ...state, campaign }));
   return `${BACKUP_CODE_VERSION}.${checksumOf(payload)}.${payload}`;
 }
 
@@ -145,6 +161,13 @@ export function importSaveCode(raw: string): ImportSaveCodeResult {
   if (!looksLikeSave(parsed)) {
     return failure('That backup code does not contain a valid NEON DODGE save.');
   }
+  let importedCampaign: CampaignState | null = null;
+  if (parsed.campaign !== undefined) {
+    if (!looksLikeCampaign(parsed.campaign)) {
+      return failure('That backup code does not contain a valid NEON DODGE save.');
+    }
+    importedCampaign = sanitizeCampaign(parsed.campaign);
+  }
 
   const imported = sanitizeSave(parsed);
   try {
@@ -154,6 +177,14 @@ export function importSaveCode(raw: string): ImportSaveCodeResult {
     // Read back to confirm the normal save path actually wrote to storage.
     const after = store.readStored();
     if (!sameSave(merged, after)) return failure('Could not write the save on this device.');
+    if (importedCampaign) {
+      const campaignStore = new CampaignStore();
+      const mergedCampaign = campaignStore.mergeWrite(importedCampaign);
+      const campaignAfter = campaignStore.readStored();
+      if (!sameCampaign(mergedCampaign, campaignAfter)) {
+        return failure('Could not restore the campaign on this device.');
+      }
+    }
   } catch {
     return failure('Could not restore the save on this device.');
   }

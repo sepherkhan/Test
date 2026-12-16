@@ -7,6 +7,7 @@ import { SHIELD } from '../game/config';
 import { clamp } from '../game/math';
 import { themeRewardKey } from '../game/levels';
 import { drawOrbArt, drawShieldArt, getSkin, isSkinId, type SkinDef, SKINS } from '../game/skins';
+import { TapGuard } from '../game/tapGuard';
 import { THEMES, type ThemeDef } from '../game/themes';
 
 export interface ShopState {
@@ -83,6 +84,7 @@ export class ShopUI {
   private readonly tiles = new Map<string, TileRefs>();
   private readonly themeButtons = new Map<string, ThemeRefs>();
   private readonly swatches: Swatch[] = [];
+  private readonly actionGuard = new TapGuard();
   private readonly reducedMotion: boolean;
 
   private state: ShopState = INITIAL_STATE;
@@ -344,6 +346,7 @@ export class ShopUI {
 
   /** Equip an owned crate character. Locked characters can only be won from crates. */
   private activate(id: string): void {
+    if (!this.actionGuard.allow()) return;
     const skin = getSkin(id);
     if (skin.source === 'crate') {
       if (this.state.owned.has(skin.id) && skin.id !== this.state.selected) this.handlers.onEquip(skin.id);

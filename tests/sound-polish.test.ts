@@ -39,9 +39,16 @@ const read = (...parts: string[]): string => readFileSync(path.join(ROOT, ...par
 
 class FakeParam {
   value = 0;
-  setValueAtTime(): void {}
-  exponentialRampToValueAtTime(): void {}
-  setTargetAtTime(): void {}
+  lastTarget: number | null = null;
+  setValueAtTime(value: number): void {
+    this.lastTarget = value;
+  }
+  exponentialRampToValueAtTime(value: number): void {
+    this.lastTarget = value;
+  }
+  setTargetAtTime(value: number): void {
+    this.lastTarget = value;
+  }
 }
 
 class FakeNode {
@@ -93,6 +100,7 @@ class FakeAudioContext {
   sampleRate = 48000;
   state = 'running';
   destination = new FakeNode();
+  gains: FakeGain[] = [];
   oscillators: FakeOscillator[] = [];
   noiseSources: FakeSource[] = [];
 
@@ -101,7 +109,9 @@ class FakeAudioContext {
   }
 
   createGain(): FakeGain {
-    return new FakeGain();
+    const gain = new FakeGain();
+    this.gains.push(gain);
+    return gain;
   }
   createOscillator(): FakeOscillator {
     const osc = new FakeOscillator();
@@ -218,6 +228,32 @@ describe('sound polish: two aligned music loops', () => {
     expect(MUSIC.crossfadeSeconds).toBeGreaterThan(0);
   });
 
+  it('volume 0 silences music and SFX gain targets fully and applies live', () => {
+    expect(musicGainTarget(true, false, false, 0)).toBe(0);
+    expect(musicGainTarget(true, false, true, 0)).toBe(0);
+    expect(musicGainTarget(true, false, false, 0.5)).toBeCloseTo(MUSIC.busLevel * 0.5, 8);
+    expect(musicGainTarget(true, false, true, 0.5)).toBeCloseTo(MUSIC.busLevel * MUSIC.duckLevel * 0.5, 8);
+
+    installFakeAudio();
+    try {
+      const audio = new AudioEngine();
+      audio.unlock();
+      const ctx = FakeAudioContext.last;
+      expect(ctx).not.toBeNull();
+      if (!ctx) return;
+      expect(ctx.gains.length).toBeGreaterThanOrEqual(2);
+      audio.setVolume(0);
+      expect(ctx.gains[0].gain.lastTarget, 'SFX master gain is 0').toBe(0);
+      expect(ctx.gains[1].gain.lastTarget, 'music bus gain is 0').toBe(0);
+      audio.setVolume(100);
+      expect(ctx.gains[0].gain.lastTarget).toBeGreaterThan(0);
+      expect(ctx.gains[1].gain.lastTarget).toBeGreaterThan(0);
+      audio.destroy();
+    } finally {
+      restoreFakeAudio();
+    }
+  });
+
   it('changing music mode keeps the bar clock instead of restarting the loop', () => {
     installFakeAudio();
     try {
@@ -326,6 +362,14 @@ describe('sound polish: cue list, scheduling and coalescing', () => {
     expect(gate.admit('click', 0)).toBe('ok');
     expect(gate.admit('click', 44)).toBe('retrigger');
     expect(gate.admit('click', 45)).toBe('ok');
+
+    // The guard checks the latest same-cue time, not an older entry in the window.
+    const latest = new CueGate();
+    expect(latest.admit('click', 2000)).toBe('ok');
+    expect(latest.admit('click', 2045)).toBe('ok');
+    expect(latest.admit('click', 2046)).toBe('retrigger');
+    expect(latest.admit('click', 2091)).toBe('ok');
+
     const fresh = new CueGate();
     for (let i = 0; i < CUE_GATE.maxOneshotsPerSecond; i++) {
       expect(fresh.admit(`cue-${i}`, 500)).toBe('ok');
@@ -442,6 +486,19 @@ describe('sound polish: separate toggles and Reduce Motion', () => {
     save.setMusic(true);
     expect(new SaveStore().current).toMatchObject({ sound: true, music: true });
     expect(save.resetProgress(true)).toMatchObject({ sound: true, music: true });
+  });
+
+  it('persists volume 0 while keeping the Sound and Music switches enabled', () => {
+    window.localStorage.clear();
+    const save = new SaveStore();
+    save.setVolume(0);
+    expect(save.current.volume).toBe(0);
+
+    const reloaded = new SaveStore().current;
+    expect(reloaded.volume).toBe(0);
+    expect(reloaded.sound).toBe(true);
+    expect(reloaded.music).toBe(true);
+    expect(sanitizeSave({ volume: 0 }).volume).toBe(0);
   });
 
   it('Sound Effects OFF silences cues only; Music OFF silences music only', () => {

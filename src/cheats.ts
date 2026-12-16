@@ -147,9 +147,10 @@ const CHEAT_DEFS: readonly CheatDef[] = [
     description: 'Normal reset. Keeps SPARKS and bought skins.',
     re: /^RESETPROGRESS$/,
     apply: (_m, { save, campaign }) => {
-      // The normal (KEEP) reset path from Settings: campaign, stars, best score, achievements
-      // and name are cleared; sparks, bought skins and every setting stay.
-      campaign.reset();
+      // The normal (KEEP) reset path from Settings: campaign, stars, best score, other
+      // achievements and name are cleared; sparks, bought skins and every setting stay.
+      // Spark Saver stays claimed while sparks >= 500 so a reload cannot pay it again.
+      campaign.reset({ keepShardSaver: true });
       save.resetProgress(false);
       clearLocalIdentity();
       return 'Progress reset. Campaign, best score and name cleared; SPARKS and bought skins kept.';

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { BACKUP_CODE_VERSION, encodeSaveCode, importSaveCode } from '../src/backupCode';
+import { CampaignStore, sameCampaign } from '../src/game/campaignSave';
 import { STORAGE_KEYS } from '../src/game/config';
 import { SaveStore, sanitizeSave, sameSave, type SaveState } from '../src/game/save';
 
@@ -120,6 +121,54 @@ describe('backup code', () => {
     expect(restored.v).toBe(1);
   });
 
+  it('round-trip restores campaign levels, stars, unlocks and achievements on a fresh device', () => {
+    seedSave();
+    const campaign = new CampaignStore();
+    campaign.setLevel(1, { cleared: true, stars: 3, best: 1234 });
+    campaign.setLevel(5, { cleared: true, stars: 2, best: 4321 });
+    campaign.mergeWrite({ unlockedCosmetics: ['theme:neonvoid', 'skin:volt'], daily: ['2026-12-14'] });
+    campaign.unlockAchievement('first_light', '2026-12-14', 1765756800000);
+    campaign.unlockAchievement('shard_saver', '2026-12-14', 1765756900000);
+    const original = campaign.current;
+
+    const code = encodeSaveCode();
+    expect(codepoints(code)).toBe(true);
+
+    // Simulate another device with empty save and campaign storage.
+    storage.clear();
+    const result = importSaveCode(code);
+    expect(result.ok).toBe(true);
+
+    const restored = new CampaignStore().readStored();
+    expect(restored).toEqual(original);
+    expect(restored.levels['1']).toEqual({ cleared: true, stars: 3, best: 1234 });
+    expect(restored.levels['5']).toEqual({ cleared: true, stars: 2, best: 4321 });
+    expect(restored.unlockedCosmetics).toEqual(expect.arrayContaining(['theme:neonvoid', 'skin:volt']));
+    expect(restored.achievements.shard_saver?.at).toBe(1765756900000);
+    expect(restored.daily).toEqual(original.daily);
+    expect(sameCampaign(restored, original)).toBe(true);
+  });
+
+  it('imports old ND1 codes without a campaign field and keeps the local campaign', () => {
+    const campaign = new CampaignStore();
+    campaign.setLevel(2, { cleared: true, stars: 1, best: 900 });
+    const legacy = makeCode(
+      JSON.stringify({
+        v: 1,
+        best: 4321,
+        sparks: 99,
+        owned: ['ship-starhopper'],
+        skin: 'ship-starhopper',
+        theme: 'midnight',
+        sound: true,
+      }),
+    );
+    const result = importSaveCode(legacy);
+    expect(result.ok).toBe(true);
+    expect(storedSave().best).toBe(4321);
+    expect(new CampaignStore().readStored().levels['2']).toEqual({ cleared: true, stars: 1, best: 900 });
+  });
+
   it('import restores the backup over a reset save and updates the best mirror slot', () => {
     const original = seedSave();
     const code = encodeSaveCode();
@@ -201,6 +250,21 @@ describe('backup code', () => {
       [makeCode(JSON.stringify({ v: 1, best: 10 })), /valid neon dodge save/i],
       [makeCode(JSON.stringify({ v: 99, best: 1, sparks: 1, owned: [], skin: 'ship-starhopper', theme: 'midnight', sound: true })), /valid neon dodge save/i],
       [makeCode(JSON.stringify({ v: 1, best: 1, sparks: 1, owned: [], skin: 'ship-starhopper', theme: 'midnight', sound: true }), 'ND2'), /not supported/i],
+      [
+        makeCode(
+          JSON.stringify({
+            v: 1,
+            best: 1,
+            sparks: 1,
+            owned: [],
+            skin: 'ship-starhopper',
+            theme: 'midnight',
+            sound: true,
+            campaign: [],
+          }),
+        ),
+        /valid neon dodge save/i,
+      ],
     ];
 
     for (const [input, pattern] of badInputs) {

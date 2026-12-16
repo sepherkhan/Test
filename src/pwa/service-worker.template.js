@@ -3,10 +3,12 @@
  * Generated into dist/sw.js by scripts/pwa-offline.mjs at build time.
  * Do not edit dist/sw.js by hand.
  *
- * One versioned cache holds the whole build. A new build changes VERSION, so
- * the new worker installs a complete new cache before it activates. If any
- * file fails to cache, install fails and the old worker stays in control.
- * On activate, every old NEON DODGE cache is deleted.
+ * One versioned cache holds the whole build, including the legal pages.
+ * A new build changes VERSION, so the new worker installs a complete new cache
+ * before it activates. If any file fails to cache, install fails and the old
+ * worker stays in control. The first install activates at once; an update waits
+ * until the page asks it to switch with SKIP_WAITING. On activate, every old
+ * NEON DODGE cache is deleted.
  *
  * /api/* is never intercepted or cached: the game's existing offline state
  * (local leaderboard + Quick Match offline panel) handles network errors.
@@ -19,6 +21,21 @@ const PRECACHE = __NEON_DODGE_SW_PRECACHE__;
 
 const SCOPE_URL = new URL(self.registration.scope);
 const PRECACHE_URLS = PRECACHE.map((file) => new URL(file, SCOPE_URL).href);
+
+// Legal pages are cached under their .html files and also served for clean URLs.
+const LEGAL_PAGES = {
+  privacy: 'privacy.html',
+  'privacy.html': 'privacy.html',
+  terms: 'terms.html',
+  'terms.html': 'terms.html',
+};
+
+function legalFileFor(pathname) {
+  const scopePath = SCOPE_URL.pathname.endsWith('/') ? SCOPE_URL.pathname : `${SCOPE_URL.pathname}/`;
+  const rel = pathname.startsWith(scopePath) ? pathname.slice(scopePath.length) : pathname.replace(/^\/+/, '');
+  const key = rel.replace(/\/+$/, '');
+  return Object.prototype.hasOwnProperty.call(LEGAL_PAGES, key) ? LEGAL_PAGES[key] : null;
+}
 
 /**
  * Hosts with pretty URLs redirect /index.html -> / and /privacy.html -> /privacy.
@@ -42,9 +59,21 @@ self.addEventListener('install', (event) => {
       // All-or-nothing: a failed precache rejects install, so the old worker
       // and its complete old cache stay active. No half-cached mix.
       await cache.addAll(PRECACHE_URLS.map((url) => new Request(url, { cache: 'reload' })));
-      await self.skipWaiting();
+      // First install: no old worker, so activate now for offline use. Updates keep
+      // the old worker active until the page asks to switch after a refresh tap.
+      if (!self.registration.active) await self.skipWaiting();
     })(),
   );
+});
+
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  const type = typeof data === 'string' ? data : data && typeof data === 'object' ? data.type : '';
+  if (type !== 'SKIP_WAITING') return;
+  const switched = self.skipWaiting();
+  if (switched && typeof switched.then === 'function' && typeof event.waitUntil === 'function') {
+    event.waitUntil(switched);
+  }
 });
 
 self.addEventListener('activate', (event) => {
@@ -74,6 +103,13 @@ self.addEventListener('fetch', (event) => {
         const cache = await caches.open(CACHE_NAME);
         const page = unredirect(await cache.match(request, { ignoreSearch: true }));
         if (page) return page;
+        // Serve cached legal pages for /privacy, /terms and their .html URLs offline.
+        const legalFile = legalFileFor(url.pathname);
+        if (legalFile) {
+          const legal = unredirect(await cache.match(new URL(legalFile, SCOPE_URL).href));
+          if (legal) return legal;
+          return fetch(request);
+        }
         // Any SPA route falls back to the cached game shell.
         const shell = unredirect(await cache.match(new URL('index.html', SCOPE_URL).href));
         return shell || fetch(request);

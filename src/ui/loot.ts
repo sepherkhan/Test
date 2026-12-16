@@ -21,6 +21,7 @@ import {
 import { CRATES, getCrate, type CrateDef, type CrateId } from '../game/crates';
 import { playCrateCue, wheelTierFor, type SoundName } from '../game/cues';
 import { crateSkins, drawOrbArt, getSkin, type SkinDef } from '../game/skins';
+import { TapGuard } from '../game/tapGuard';
 
 export interface LootUIHandlers {
   onClose: () => void;
@@ -178,6 +179,7 @@ export class LootUI {
   private readonly crateCards = new Map<CrateId, { card: HTMLElement; open: HTMLButtonElement; pips: HTMLElement; progress: HTMLElement }>();
 
   private state: LootViewState = { balance: 0, owned: new Set<string>(), reduceMotion: false, crate: 'spaceship' };
+  private readonly openGuard = new TapGuard();
   private readonly timers = new Set<number>();
   private confirmCallback: (() => void) | null = null;
   private currentResult: LootSuccess | null = null;
@@ -273,6 +275,7 @@ export class LootUI {
   }
 
   private openSelected(count: 1 | 10): void {
+    if (!this.openGuard.allow()) return;
     if (this.state.balance < (count === 10 ? LOOT_TEN_COST : LOOT_COST)) return;
     this.handlers.onOpen(count, this.state.crate);
   }
@@ -324,6 +327,7 @@ export class LootUI {
       open.addEventListener('click', (event) => {
         event.stopPropagation();
         this.selectCrate(crate.id);
+        if (!this.openGuard.allow()) return;
         if (this.state.balance < LOOT_COST) return;
         this.handlers.onOpen(1, crate.id);
       });

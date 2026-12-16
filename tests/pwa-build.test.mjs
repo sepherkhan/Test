@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -55,12 +56,26 @@ test('service worker precaches exactly the build files and changes version with 
     assert.ok(precache.includes('icons/icon-1024.png'));
     assert.ok(precache.includes('apple-touch-icon.png'));
     assert.ok(precache.includes('manifest.webmanifest'));
+    assert.ok(precache.includes('privacy.html'), 'privacy.html is in the precache list');
+    assert.ok(precache.includes('terms.html'), 'terms.html is in the precache list');
 
     const version1 = sw.match(/const VERSION = '([0-9a-f]+)';/)?.[1];
     assert.ok(version1 && version1.length >= 8, 'sw.js has a content version');
+
+    // The cache version changed from the old v1 seed even if file contents are identical.
+    const oldHash = createHash('sha256');
+    oldHash.update('neon-dodge-precache-v1\n');
+    for (const file of precache) {
+      oldHash.update(file);
+      oldHash.update('\0');
+      oldHash.update(await readFile(path.join(outDir, file)));
+      oldHash.update('\0');
+    }
+    assert.notEqual(version1, oldHash.digest('hex').slice(0, 16), 'SW cache version is bumped');
     assert.match(sw, /neon-dodge-precache-\$\{VERSION\}/);
     assert.match(sw, /cache\.addAll\(/);
     assert.match(sw, /self\.skipWaiting\(\)/);
+    assert.match(sw, /SKIP_WAITING/);
     assert.match(sw, /self\.clients\.claim\(\)/);
     assert.match(sw, /key\.startsWith\(CACHE_PREFIX\) && key !== CACHE_NAME/);
     const fetchHandler = sw.slice(sw.indexOf("self.addEventListener('fetch'"));

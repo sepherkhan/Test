@@ -98,7 +98,7 @@ export class AudioEngine {
   }
 
   private targetMusicGain(): number {
-    return musicGainTarget(this.musicEnabled, this.musicPaused, this.musicDucking);
+    return musicGainTarget(this.musicEnabled, this.musicPaused, this.musicDucking, this.volume);
   }
 
   /** Sound effects switch. It does not change the separate music switch. */
@@ -159,6 +159,7 @@ export class AudioEngine {
     const pct = Number.isFinite(percentRaw) ? Math.max(0, Math.min(100, percentRaw)) : 100;
     this.volume = pct / 100;
     this.applyGain();
+    this.applyMusicGain();
   }
 
   getVolume(): number {
@@ -168,7 +169,9 @@ export class AudioEngine {
   private applyGain(): void {
     if (this.ctx && this.master) {
       try {
-        this.master.gain.setTargetAtTime(this.targetGain(), this.ctx.currentTime, 0.02);
+        const target = this.targetGain();
+        if (target <= 0) this.master.gain.setValueAtTime(0, this.ctx.currentTime);
+        else this.master.gain.setTargetAtTime(target, this.ctx.currentTime, 0.02);
       } catch {
         /* Ignore. */
       }
@@ -527,7 +530,9 @@ export class AudioEngine {
   private applyMusicGain(): void {
     if (this.ctx && this.musicGain) {
       try {
-        this.musicGain.gain.setTargetAtTime(this.targetMusicGain(), this.ctx.currentTime, 0.06);
+        const target = this.targetMusicGain();
+        if (target <= 0) this.musicGain.gain.setValueAtTime(0, this.ctx.currentTime);
+        else this.musicGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.06);
       } catch {
         /* Ignore. */
       }

@@ -257,7 +257,7 @@ export class CueGate {
       const last = this.lastWhere((r) => r.name.startsWith('wheel-land-'));
       if (last && nowMs - last.at < CUE_GATE.wheelLandCoalesceMs) return 'coalesced';
     }
-    const same = this.recent.find((r) => r.name === name);
+    const same = this.lastWhere((r) => r.name === name);
     if (same && nowMs - same.at < CUE_GATE.minRetriggerMs) return 'retrigger';
     if (this.recent.length >= CUE_GATE.maxOneshotsPerSecond) return 'rate';
     this.recent.push({ name, at: nowMs });
