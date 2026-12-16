@@ -304,9 +304,25 @@ const ZH_LOOT_STRINGS: Readonly<Record<string, string>> = {
   'loot.nearMiss': '就差一点！',
 };
 
+const EN_REVIVE_STRINGS: Readonly<Record<string, string>> = {
+  'revive.title': 'REVIVE',
+  'revive.cost': '250 SPARKS to continue',
+  'revive.short': 'Not enough SPARKS',
+  'revive.reviving': 'Reviving...',
+  'revive.cancel': 'CANCEL',
+};
+
+const ZH_REVIVE_STRINGS: Readonly<Record<string, string>> = {
+  'revive.title': '复活',
+  'revive.cost': '继续需要 250 SPARKS',
+  'revive.short': 'SPARKS 不足',
+  'revive.reviving': '正在复活...',
+  'revive.cancel': '取消',
+};
+
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_REVIVE_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_REVIVE_STRINGS }),
 });
 
 export const SKIN_IDS_WITH_STRINGS: readonly string[] = Object.keys(EN_SKIN_NAMES);

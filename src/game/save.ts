@@ -977,6 +977,36 @@ export class SaveStore {
     return s.sparks;
   }
 
+  /** Spend SPARKS once (for example a revive). Returns false when the balance is short. */
+  spendSparks(amountRaw: number): boolean {
+    const amount = clampInt(amountRaw, 0, MAX_SAVE_BALANCE, 0);
+    const s = this.base();
+    if (amount <= 0 || s.sparks < amount) {
+      this.state = s;
+      return false;
+    }
+    s.sparks -= amount;
+    s.sparksAt = nextStamp(s.sparksAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return true;
+  }
+
+  /** Refund SPARKS without counting them as lifetime earned (revive cancel / page hide). */
+  refundSparks(amountRaw: number): number {
+    const amount = clampInt(amountRaw, 0, MAX_SAVE_BALANCE, 0);
+    const s = this.base();
+    if (amount <= 0) {
+      this.state = s;
+      return s.sparks;
+    }
+    s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + amount);
+    s.sparksAt = nextStamp(s.sparksAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return s.sparks;
+  }
+
   /** One finished run of any mode: bump the run count and the day streak. No SPARKS change. */
   noteRun(today: string): void {
     const s = this.base();

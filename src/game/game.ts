@@ -86,6 +86,8 @@ import {
 import { infiniteMultiplierFor, intervalFor, levelInfo, speedFor } from './spawner';
 import { readBool, readString, writeBool, writeString } from './storage';
 import { TapGuard } from './tapGuard';
+import { canOfferRevive, ReviveFlow, REVIVE_COST } from './revive';
+import { t } from './strings';
 import { getTheme, isThemeId } from './themes';
 import {
   CampaignStore,
@@ -186,6 +188,7 @@ export interface DebugState {
   };
   runCommitted: boolean;
   runResult: RunCommitResult | null;
+  revive: { phase: string; used: boolean; where: 'over' | 'fail' | null };
   today: string;
   shopReturn: string;
   loot: {
@@ -397,6 +400,10 @@ export class Game {
   private readonly lootTapGuard = new TapGuard();
   private readonly buyTapGuard = new TapGuard();
   private readonly equipTapGuard = new TapGuard();
+  private readonly reviveTapGuard = new TapGuard();
+  private readonly reviveFlow = new ReviveFlow();
+  private reviveWhere: 'over' | 'fail' | null = null;
+  private reviveRaf = 0;
   private shopReturn: 'menu' | 'paused' | 'gameover' = 'menu';
   private readonly lootUI: LootUI;
   private readonly collectionUI: CollectionUI;
@@ -416,6 +423,8 @@ export class Game {
   /** True once the current run's best, sparks, daily and submit are committed (at death). */
   private runCommitted = false;
   private runResult: RunCommitResult | null = null;
+  /** One run-count/badge note per run, even after a revive. */
+  private runNoted = false;
   /** Debug only: overrides the date key used for the daily bonus. */
   private todayOverride: string | null = null;
   /** Daily Hub: one quiet wake-up at the next UTC+8 midnight while the screen is open. */
@@ -542,6 +551,8 @@ export class Game {
       onClearLevels: () => this.openLevels(),
       onFailRetry: () => this.replayLevel(),
       onFailLevels: () => this.openLevels(),
+      onRevive: (where) => this.startRevive(where),
+      onReviveCancel: () => this.cancelRevive('cancel'),
     });
 
     this.onboardingUI = new OnboardingUI({
@@ -683,8 +694,11 @@ export class Game {
 
   destroy(): void {
     if (this.destroyed) return;
+    if (this.reviveFlow.isCountingDown) this.cancelRevive('hide');
     this.destroyed = true;
     cancelAnimationFrame(this.raf);
+    if (this.reviveRaf) cancelAnimationFrame(this.reviveRaf);
+    this.reviveRaf = 0;
     this.raf = 0;
     this.abort.abort();
     for (const timer of this.achievementTimers) window.clearTimeout(timer);
@@ -759,6 +773,7 @@ export class Game {
       () => {
         this.audio.setMusicPaused(document.hidden);
         if (document.hidden) {
+          if (this.reviveFlow.isCountingDown) this.cancelRevive('hide');
           if (this.screen === 'duel-run') this.pauseDuel(true);
           else this.pause(true);
         } else {
@@ -775,6 +790,7 @@ export class Game {
     window.addEventListener(
       'pagehide',
       (event) => {
+        if (this.reviveFlow.isCountingDown) this.cancelRevive('hide');
         if (!event.persisted) this.destroy();
       },
       { signal },
@@ -1735,6 +1751,8 @@ export class Game {
     this.runCommitted = false;
     this.runResult = null;
     this.runSubmitted = false;
+    this.runNoted = false;
+    this.resetReviveState();
     this.lastRun = null;
     this.overRankText = '';
     this.lastSubmitOutcome = null;
@@ -2012,6 +2030,8 @@ export class Game {
 
   /** Count one finished run and award any badges it unlocked. Badges pay no SPARKS. */
   private noteRunFinished(): void {
+    if (this.runNoted) return;
+    this.runNoted = true;
     this.save.noteRun(this.todayKey());
     this.refreshBadges();
   }
@@ -2085,6 +2105,8 @@ export class Game {
     this.runCommitted = false;
     this.runResult = null;
     this.runSubmitted = false;
+    this.runNoted = false;
+    this.resetReviveState();
     this.lastRun = null;
     this.overRankText = '';
     this.lastSubmitOutcome = null;
@@ -2194,6 +2216,7 @@ export class Game {
     this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards);
     showNearStar3Line('fail-near', def.id, score);
     this.ui.setState('fail');
+    this.offerRevive('fail', 'campaign', score, Boolean(def.gauntlet));
     this.refreshCampaignUI();
     this.noteRunFinished();
     this.audio.stopAll();
@@ -2276,17 +2299,19 @@ export class Game {
     this.input.reset(this.engine.player.x);
     this.ui.setPadsDimmed(false);
     this.ui.setBest(this.best);
+    const finalScore = Math.max(0, Math.floor(this.engine.score));
     this.ui.showGameOver({
-      score: result.score,
+      score: finalScore,
       best: result.best,
       time: this.engine.time,
-      isRecord: result.isRecord,
       level: this.engine.level,
+      isRecord: result.isRecord,
       sparks: result.sparks,
       breakdown: result.breakdown,
       overBest: result.overBest,
     });
     this.ui.setState('gameover');
+    this.offerRevive('over', 'infinite', finalScore, false);
     // A rank computed during the death animation is shown now; a later one updates the card.
     if (this.overRankText) this.ui.setOverRank(this.overRankText);
     this.ui.playGameOverSequence(result.isRecord);
@@ -2299,6 +2324,126 @@ export class Game {
     } else if (!this.runSubmitted) {
       void this.submitRun(result.score, this.engine.level, Math.max(0, Math.round(this.engine.time * 1000)));
     }
+  }
+
+  /** Show one revive offer on the card when the run and balance allow it. */
+  private offerRevive(where: 'over' | 'fail', mode: 'infinite' | 'campaign', score: number, gauntlet: boolean): void {
+    this.ui.hideRevive('over');
+    this.ui.hideRevive('fail');
+    this.reviveWhere = null;
+    const eligible = canOfferRevive({
+      mode,
+      balance: this.coins,
+      used: this.reviveFlow.usedThisRun,
+      score,
+      gauntlet,
+    });
+    this.reviveFlow.offer(eligible);
+    if (!eligible) return;
+    this.reviveWhere = where;
+    this.ui.showReviveOffer(where);
+  }
+
+  /** Charge once, then run the calm 3 s countdown. */
+  private startRevive(where: 'over' | 'fail'): void {
+    if (this.reviveWhere !== where) return;
+    if (!this.reviveTapGuard.allow()) return;
+    const started = this.reviveFlow.begin(performance.now(), () => this.save.spendSparks(REVIVE_COST));
+    if (!started) {
+      this.ui.showReviveStatus(where, `${t('revive.short')} / ${t('revive.short', 'zh')}`);
+      return;
+    }
+    this.applySave(this.save.current);
+    this.ui.showReviveCountdown(where, 3, 1, this.reducedMotion);
+    this.audio.play('revive-tick');
+    this.reviveRaf = requestAnimationFrame(this.tickRevive);
+  }
+
+  private readonly tickRevive = (now: number): void => {
+    const where = this.reviveWhere;
+    if (!where) return;
+    const state = this.reviveFlow.update(now);
+    if (state.success) {
+      this.finishRevive();
+      return;
+    }
+    this.ui.showReviveCountdown(where, state.secondsLeft, state.progress, this.reducedMotion);
+    if (state.tick) this.audio.play('revive-tick');
+    this.reviveRaf = requestAnimationFrame(this.tickRevive);
+  };
+
+  /** Countdown finished: resume the same run from the death point. */
+  private finishRevive(): void {
+    const where = this.reviveWhere;
+    this.reviveWhere = null;
+    if (this.reviveRaf) cancelAnimationFrame(this.reviveRaf);
+    this.reviveRaf = 0;
+    if (where) this.ui.hideRevive(where);
+    if (!this.engine.revive()) {
+      this.save.refundSparks(REVIVE_COST);
+      this.applySave(this.save.current);
+      if (where) this.ui.showReviveStatus(where, `${t('revive.short')} / ${t('revive.short', 'zh')}`);
+      return;
+    }
+    this.audio.play('revive-success');
+    this.screen = 'playing';
+    this.ui.setState('playing');
+    this.ui.setPadsDimmed(false);
+    this.ui.setHudNewBest(false);
+    this.ui.setCombo(0);
+    this.ui.setCountdown(null);
+    this.ui.setEdgeGlow(this.activeLevel ? 0 : this.edgeGlowForLevel(this.engine.level));
+    this.ui.setHudBest(this.activeLevel ? this.campaignBest : this.best);
+    this.ui.setPowers(this.engine.powers);
+    if (this.activeLevel) {
+      this.ui.setCampaignHud(true, this.activeLevel);
+      this.ui.updateCampaignHud(this.engine.time, this.activeLevel.target, this.activeLevel.gauntlet ? 0 : null);
+    } else {
+      this.ui.setCampaignHud(false);
+    }
+    this.ui.updateHud(
+      this.engine.score,
+      this.engine.time,
+      this.engine.shieldTime,
+      this.activeLevel ? `${Math.max(0, Math.ceil(this.activeLevel.target - this.engine.time))} s` : null,
+      this.engine.shieldCharges,
+    );
+    this.input.reset(this.engine.player.x);
+    this.input.setEnabled(true);
+    this.readyTimer = 0;
+    this.readyIndex = -1;
+    this.goFlash = 0;
+    this.cueTimer = 0;
+    this.cueStage = 2;
+    this.deathTimer = 0;
+    this.lastNow = performance.now();
+    this.audio.setMusicMode('run');
+  }
+
+  /** Cancel or page hide: refund exactly once and end the run. */
+  private cancelRevive(reason: 'cancel' | 'hide' | 'menu'): void {
+    if (!this.reviveFlow.isCountingDown) return;
+    const where = this.reviveWhere;
+    const refunded = this.reviveFlow.cancel(() => this.save.refundSparks(REVIVE_COST));
+    if (refunded) {
+      this.applySave(this.save.current);
+      if (reason === 'cancel') this.audio.play('click');
+    }
+    if (this.reviveRaf) cancelAnimationFrame(this.reviveRaf);
+    this.reviveRaf = 0;
+    if (where) this.ui.hideRevive(where);
+    this.reviveWhere = null;
+  }
+
+  /** New run / menu: clear the one-per-run flag and any old countdown. */
+  private resetReviveState(): void {
+    if (this.reviveRaf) cancelAnimationFrame(this.reviveRaf);
+    this.reviveRaf = 0;
+    this.reviveFlow.reset();
+    this.reviveWhere = null;
+    this.reviveTapGuard.reset();
+    this.ui.hideRevive('over');
+    this.ui.hideRevive('fail');
   }
 
   /** Local date as YYYY-MM-DD, used for the daily bonus. */
@@ -2316,6 +2461,8 @@ export class Game {
   }
 
   private goToMenu(): void {
+    if (this.reviveFlow.isCountingDown) this.cancelRevive('menu');
+    this.resetReviveState();
     this.clearDailyBoundary();
     this.closeOnboardingView();
     if (this.isDuelScreen()) this.endDuelSession(true);
@@ -4408,6 +4555,7 @@ export class Game {
       },
       runCommitted: this.runCommitted,
       runResult: this.runResult,
+      revive: { phase: this.reviveFlow.currentPhase, used: this.reviveFlow.usedThisRun, where: this.reviveWhere },
       today: this.todayKey(),
       shopReturn: this.shopReturn,
       loot: {

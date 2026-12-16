@@ -673,6 +673,32 @@ export class GameEngine {
     this.mercyTime = Math.max(this.mercyTime, PLAYER.mercy);
   }
 
+  /**
+   * Resume the same run from the death point after a paid revive. Score, time,
+   * level and campaign progress stay. Nearby hazards are removed and mercy is
+   * granted so the first frame after the countdown is safe.
+   */
+  revive(): boolean {
+    if (this.mode !== 'dying') return false;
+    this.mode = 'running';
+    this.player.alive = true;
+    this.grantMercy();
+    this.freezeTime = 0;
+    this.shake = 0;
+    this.shakeLeft = 0;
+    this.shakeTotal = 0;
+    this.shakePeak = 0;
+    this.flash = 0;
+    const p = this.player;
+    for (let i = this.obstacles.length - 1; i >= 0; i--) {
+      const o = this.obstacles[i];
+      if (Math.abs(o.x - p.x) < o.w / 2 + p.radius + 90 && Math.abs(o.y - p.y) < o.h / 2 + p.radius + 140) {
+        this.obstacles.splice(i, 1);
+      }
+    }
+    return true;
+  }
+
   /** Update the playfield after a resize or rotation, keeping everything on screen. */
   resize(width: number, height: number, bottomOffset: number): void {
     const oldWidth = this.world.width;
