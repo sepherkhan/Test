@@ -18,6 +18,7 @@ import { OnboardingUI } from '../ui/onboarding';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
+import { showNearStar3Line, updateHomeNextUnlock } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
@@ -784,6 +785,7 @@ export class Game {
     // Reaching 500 sparks through a local spark change unlocks Spark Saver. Storage merges and
     // cosmetic-only reward grants skip this, so a mirrored save never credits or toasts twice.
     if (allowShardCheck) this.checkShardSaver();
+    updateHomeNextUnlock(this.campaignStore.current, this.coins);
     this.updateSaveWarning();
   }
 
@@ -996,6 +998,7 @@ export class Game {
     const summary = summarizeCampaign(state);
     const next = nextLevelFor(clearedLevelSet(state));
     this.ui.setCampaignSummary(summary, next);
+    updateHomeNextUnlock(state, this.coins);
     if (this.screen === 'levels') this.ui.renderLevels(state);
     if (this.screen === 'shop') this.shop.update(this.shopState());
     this.updateSaveWarning();
@@ -1932,6 +1935,7 @@ export class Game {
     this.ui.setEdgeGlow(0);
     const nextDef = def.id < MAX_LEVEL ? getLevel(def.id + 1) : null;
     this.ui.showClear(def, outcome, nextDef);
+    showNearStar3Line('clear-near', def.id, score);
     this.ui.setState('clear');
     this.ui.setBest(this.best);
     this.refreshCampaignUI();
@@ -1967,6 +1971,7 @@ export class Game {
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(0);
     this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards);
+    showNearStar3Line('fail-near', def.id, score);
     this.ui.setState('fail');
     this.refreshCampaignUI();
     this.audio.stopAll();
