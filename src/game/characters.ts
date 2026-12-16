@@ -59,6 +59,46 @@ function mix(a: string, b: string, t: number): string {
 const WHITE = '#ffffff';
 const INK = '#111827';
 
+/** Aura gradients cached per context, skin and exact radius (same coordinates as before). */
+const auraGradients = new WeakMap<CanvasRenderingContext2D, WeakMap<CharacterSpec, Map<number, CanvasGradient>>>();
+
+function auraGradient(ctx: CanvasRenderingContext2D, spec: CharacterSpec, r: number): CanvasGradient {
+  let bySpec = auraGradients.get(ctx);
+  if (!bySpec) {
+    bySpec = new WeakMap();
+    auraGradients.set(ctx, bySpec);
+  }
+  let byR = bySpec.get(spec);
+  if (!byR) {
+    byR = new Map();
+    bySpec.set(spec, byR);
+  }
+  let g = byR.get(r);
+  if (!g) {
+    const secret = spec.tier === 'secret';
+    const legendary = spec.tier === 'legendary';
+    const p = spec.palette;
+    const glowR = r * (secret ? 1.9 : legendary ? 1.55 : 1.32);
+    g = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, glowR);
+    if (secret) {
+      g.addColorStop(0, rgba('#ff5cf4', 0.42));
+      g.addColorStop(0.36, rgba('#22d3ee', 0.24));
+      g.addColorStop(0.68, rgba('#fde047', 0.12));
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+    } else if (legendary) {
+      g.addColorStop(0, rgba(p[2], 0.42));
+      g.addColorStop(0.45, rgba(p[2], 0.17));
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+    } else {
+      g.addColorStop(0, rgba(p[2], 0.25));
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+    }
+    if (byR.size >= 64) byR.clear();
+    byR.set(r, g);
+  }
+  return g;
+}
+
 /* ------------------------------------------------------------------ */
 /* Shape helpers                                                       */
 /* ------------------------------------------------------------------ */
@@ -215,20 +255,7 @@ function drawAura(ctx: CanvasRenderingContext2D, spec: CharacterSpec, r: number,
   const secret = spec.tier === 'secret';
   const legendary = spec.tier === 'legendary';
   const glowR = r * (secret ? 1.9 : legendary ? 1.55 : 1.32);
-  const g = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, glowR);
-  if (secret) {
-    g.addColorStop(0, rgba('#ff5cf4', 0.42));
-    g.addColorStop(0.36, rgba('#22d3ee', 0.24));
-    g.addColorStop(0.68, rgba('#fde047', 0.12));
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-  } else if (legendary) {
-    g.addColorStop(0, rgba(p[2], 0.42));
-    g.addColorStop(0.45, rgba(p[2], 0.17));
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-  } else {
-    g.addColorStop(0, rgba(p[2], 0.25));
-    g.addColorStop(1, 'rgba(0,0,0,0)');
-  }
+  const g = auraGradient(ctx, spec, r);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
   ctx.fillStyle = g;

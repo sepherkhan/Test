@@ -102,6 +102,7 @@ const POWER_COLORS: Record<PowerKind, string> = {
   aegis: '45,226,166',
   bomb: '255,90,54',
 };
+const POWER_ENTRIES = Object.entries(POWER.weights) as Array<[PowerKind, number]>;
 
 export interface EngineJuiceSnapshot {
   freezeMs: number;
@@ -133,11 +134,10 @@ export interface EngineJuiceSnapshot {
 
 /** Weighted pick for the next power token. */
 function pickPowerKind(): PowerKind {
-  const entries = Object.entries(POWER.weights) as Array<[PowerKind, number]>;
   let total = 0;
-  for (const [, weight] of entries) total += weight;
+  for (const [, weight] of POWER_ENTRIES) total += weight;
   let roll = Math.random() * total;
-  for (const [kind, weight] of entries) {
+  for (const [kind, weight] of POWER_ENTRIES) {
     roll -= weight;
     if (roll <= 0) return kind;
   }
@@ -221,7 +221,9 @@ export class GameEngine {
   combo = 0;
   lastNearMissTime = -99;
   private lastComboTime = -99;
-  private trailSamples: { x: number; y: number }[] = [];
+  private readonly trailSamples: { x: number; y: number }[] = Array.from({ length: 24 }, () => ({ x: 0, y: 0 }));
+  private trailHead = 0;
+  private trailCount = 0;
   /** Remaining simulation-only freeze in seconds (max 60 ms). */
   freezeTime = 0;
   private shakeLeft = 0;
@@ -298,8 +300,13 @@ export class GameEngine {
       this.freezeTime = 0;
       this.glows.length = 0;
       this.comboTrail.length = 0;
-      this.trailSamples.length = 0;
+      this.resetTrailSamples();
     }
+  }
+
+  private resetTrailSamples(): void {
+    this.trailHead = 0;
+    this.trailCount = 0;
   }
 
   /** Pause the simulation for a short moment. Ignored with Reduce Motion. */
@@ -336,7 +343,11 @@ export class GameEngine {
   /** One-shot glow: ease in, then ease out, capped at 0.18 and never pulsing. */
   private addGlow(kind: 'local' | 'screen', x: number, y: number, rgb: string, peakRaw: number, upMs: number, downMs: number): void {
     if (this.reducedMotion) return;
-    this.glowTimes = this.glowTimes.filter((t) => this.fxClock - t <= 1);
+    let write = 0;
+    for (let i = 0; i < this.glowTimes.length; i++) {
+      if (this.fxClock - this.glowTimes[i] <= 1) this.glowTimes[write++] = this.glowTimes[i];
+    }
+    this.glowTimes.length = write;
     if (kind === 'screen') {
       if (this.glowTimes.length >= FEEL.maxScreenGlowsPerSecond) return;
       this.glowTimes.push(this.fxClock);
@@ -447,17 +458,21 @@ export class GameEngine {
     // Orb trail: 0-6 nodes, newest at 0.22 opacity down to 0.06. Never with Reduce Motion.
     if (this.reducedMotion || this.combo <= 0) {
       this.comboTrail.length = 0;
-      this.trailSamples.length = 0;
+      this.resetTrailSamples();
     } else {
-      this.trailSamples.unshift({ x: p.x, y: p.y });
-      if (this.trailSamples.length > 24) this.trailSamples.length = 24;
+      this.trailHead = (this.trailHead + 1) % 24;
+      const newest = this.trailSamples[this.trailHead];
+      newest.x = p.x;
+      newest.y = p.y;
+      if (this.trailCount < 24) this.trailCount++;
       const count = Math.min(COMBO.maxTrailNodes, this.combo);
       for (let i = 0; i < count; i++) {
         const alpha =
           count <= 1
             ? COMBO.trailAlphaNear
             : COMBO.trailAlphaNear - (COMBO.trailAlphaNear - COMBO.trailAlphaFar) * (i / (count - 1));
-        const sample = this.trailSamples[Math.min(this.trailSamples.length - 1, (i + 1) * 2)];
+        const sampleIndex = Math.min(this.trailCount - 1, (i + 1) * 2);
+        const sample = this.trailSamples[(this.trailHead - sampleIndex + 24) % 24];
         const x = sample ? sample.x : p.x;
         const y = sample ? sample.y : p.y;
         const node = this.comboTrail[i];
@@ -529,7 +544,7 @@ export class GameEngine {
     this.combo = Math.max(0, Math.min(999, Math.floor(value)));
     this.lastComboTime = this.time;
     this.lastNearMissTime = this.time;
-    this.trailSamples.length = 0;
+    this.resetTrailSamples();
   }
 
   /** Change the orb look (colours of trail, death burst and spawn flourish). */
@@ -581,7 +596,7 @@ export class GameEngine {
     this.starPops.length = 0;
     this.glows.length = 0;
     this.comboTrail.length = 0;
-    this.trailSamples.length = 0;
+    this.resetTrailSamples();
     this.particles.clear();
     this.freezeTime = 0;
     this.shakeLeft = 0;
@@ -2287,7 +2302,7 @@ export class GameEngine {
     this.protectLock = 0;
     this.combo = 0;
     this.comboTrail.length = 0;
-    this.trailSamples.length = 0;
+    this.resetTrailSamples();
     const go = FEEL.gameover;
     const pink = '255,62,165';
     // Pink ring + 16 shards at the hit (all finish inside 400 ms). Reduce Motion keeps a static ring only.

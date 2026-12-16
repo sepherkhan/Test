@@ -62,6 +62,7 @@ import {
 import { clamp, smoothFactor } from './math';
 import { ONBOARDING_LEVEL, shouldShowOnboarding } from './onboarding';
 import { Renderer } from './renderer';
+import { PerfProbe } from './perfProbe';
 import {
   createQuickRun,
   quickRunScore,
@@ -344,6 +345,7 @@ export class Game {
   private readonly input: InputController;
   private readonly audio = new AudioEngine();
   private readonly abort = new AbortController();
+  private readonly perf = new PerfProbe();
 
   private best = 0;
   private soundOn = true;
@@ -1543,6 +1545,7 @@ export class Game {
 
   private readonly frame = (now: number): void => {
     if (this.destroyed) return;
+    const frameStart = this.perf.enabled ? performance.now() : 0;
     const inRun =
       this.screen === 'playing' ||
       this.screen === 'paused' ||
@@ -1559,18 +1562,24 @@ export class Game {
     if (this.isDuelScreen()) {
       this.updateDuel(Math.min(rawDt, 0.25));
       this.renderDuelFrame(dt);
+      this.perf.endFrame(rawDt, performance.now() - frameStart, this.engine);
       return;
     }
     if (this.isQuickScreen()) {
       this.updateQuick(Math.min(rawDt, 0.25));
       this.renderQuickFrame(dt);
+      this.perf.endFrame(rawDt, performance.now() - frameStart, this.engine);
       return;
     }
     // Loot and collection are DOM overlays; skip the canvas render underneath them.
-    if (this.screen === 'loot' || this.screen === 'collection') return;
+    if (this.screen === 'loot' || this.screen === 'collection') {
+      this.perf.endFrame(rawDt, performance.now() - frameStart, this.engine);
+      return;
+    }
     this.update(dt);
     const mode = this.screen === 'playing' ? 'playing' : this.screen === 'paused' ? 'paused' : 'menu';
     this.renderer.render(dt, mode, this.engine);
+    this.perf.endFrame(rawDt, performance.now() - frameStart, this.engine);
   };
 
   private renderDuelFrame(dt: number): void {
@@ -4166,6 +4175,26 @@ export class Game {
   /** Debug only: clear transient particles and FX logs. */
   debugClearFx(): void {
     this.engine.debugClearFx();
+  }
+
+  /** Debug only (?debug): frame-time, draw-call and live-effect snapshot since the last reset. */
+  debugPerf(): ReturnType<PerfProbe['snapshot']> {
+    return this.perf.snapshot();
+  }
+
+  /** Debug only (?debug): restart the frame probe window. */
+  debugPerfReset(): void {
+    this.perf.reset();
+  }
+
+  /** Debug only (?debug): stop the loop and draw one deterministic still frame. */
+  debugFreeze(clock = 0): void {
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = 0;
+    this.lastNow = 0;
+    this.renderer.debugResetVisual(clock);
+    const mode = this.screen === 'playing' ? 'playing' : this.screen === 'paused' ? 'paused' : 'menu';
+    this.renderer.render(0, mode, this.engine);
   }
 
   /** Debug only: set the combo presentation count. */
