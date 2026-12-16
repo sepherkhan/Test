@@ -73,11 +73,14 @@ trackers and no real-money purchases.
 
 ## Anti-cheat and server rules
 
-- `POST /api/scores` requires `{ name, score, mode, durationMs }`. The server caps score by time
-  played (same approach as Quick Match: `900 pts/s + 500` slack, 6 h max duration), rejects
-  impossible or malformed input with clear error codes (`invalid_name`, `invalid_score`,
-  `invalid_mode`, `invalid_duration`, `score_too_high`) and rate-limits submissions per IP
-  (one per 3 s). Honest runs pass.
+- `POST /api/runs/start` creates one run ticket (id + seed, rate-limited per IP) for a verified
+  score. `POST /api/scores` accepts `{ name, score, mode, durationMs, runId }`; the server caps
+  score by time played (same approach as Quick Match: `900 pts/s + 500` slack, 6 h max
+  duration), rejects impossible or malformed input with clear error codes (`invalid_name`,
+  `invalid_score`, `invalid_mode`, `invalid_duration`, `score_too_high`, `unknown_run`,
+  `run_used`, `too_fast`) and rate-limits submissions per IP (one per 3 s). One run ticket can
+  submit one score ever. A cached client without a run id is accepted for now with
+  `verified = 0` and kept out of the top 20. Honest runs pass.
 - Quick Match validates score against elapsed time, match state and deadlines, with the shared
   `maxScoreAt` rule.
 - `POST /api/report` records a name report `{ name, reason?, source? }`, rate-limited to one per

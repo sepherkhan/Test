@@ -6,6 +6,7 @@ export const SERVER_RATE_LIMIT_MS: number;
 export const LEADERBOARD_MAX_SCORE_PER_SEC: number;
 export const LEADERBOARD_SCORE_BUFFER: number;
 export const LEADERBOARD_MAX_DURATION_MS: number;
+export const RUN_CAP: number;
 export function maxLeaderboardScoreAt(durationMs: number): number;
 export function validateDuration(raw: unknown): number | null;
 export const MAX_SCORE_PER_SEC: number;

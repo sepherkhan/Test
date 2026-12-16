@@ -2,6 +2,7 @@
  * Cloudflare Worker entry for NEON DODGE.
  *
  * - GET/POST /api/scores: shared leaderboard backed by D1 (env.DB).
+ * - POST /api/runs/start: creates one run ticket for a verified score.
  * - Everything else: serves the static Vite build (dist/) through env.ASSETS
  *   and adds cache headers. Hashed assets are immutable; the HTML shell revalidates.
  */
@@ -19,6 +20,9 @@ import {
 const MAX_BODY_BYTES = 2_048;
 const TOP_ROWS = 20;
 const REPORT_RATE_LIMIT_MS = 10_000;
+const RUN_TICKET_SLACK_MS = 5_000;
+const RUN_TICKET_SIM_VERSION = 1;
+const RUN_ID_MAX_LENGTH = 128;
 const SCORE_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
 const MATCH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const REPORT_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
@@ -31,7 +35,9 @@ const SCHEMA_STATEMENTS = [
     score INTEGER NOT NULL CHECK (score >= 0 AND score <= 1000000),
     mode TEXT NOT NULL,
     created_at INTEGER NOT NULL,
-    day TEXT NOT NULL
+    day TEXT NOT NULL,
+    verified INTEGER NOT NULL DEFAULT 0,
+    run_id TEXT
   )`,
   `CREATE INDEX IF NOT EXISTS idx_scores_rank ON scores (score DESC, created_at ASC)`,
   `CREATE INDEX IF NOT EXISTS idx_scores_day_rank ON scores (day, score DESC, created_at ASC)`,
@@ -94,6 +100,14 @@ const SCHEMA_STATEMENTS = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_reports_created ON reports (created_at)`,
   `CREATE TABLE IF NOT EXISTS report_rate_limits (ip TEXT PRIMARY KEY, last_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS runs (
+    id TEXT PRIMARY KEY,
+    name TEXT,
+    started_at INTEGER,
+    seed INTEGER,
+    sim_version INTEGER,
+    used INTEGER DEFAULT 0
+  )`,
 ];
 
 let schemaReady = null;
@@ -151,9 +165,37 @@ function ensureSchema(env) {
   if (!env || !env.DB) return Promise.reject(new Error('storage_unavailable'));
   if (!schemaReady) {
     schemaReady = (async () => {
-      const statements = SCHEMA_STATEMENTS.map((sql) => env.DB.prepare(sql));
-      if (typeof env.DB.batch === 'function') await env.DB.batch(statements);
+      const db = env.DB;
+      const statements = SCHEMA_STATEMENTS.map((sql) => db.prepare(sql));
+      if (typeof db.batch === 'function') await db.batch(statements);
       else for (const stmt of statements) await stmt.run();
+
+      // Existing D1 databases predate run tickets: add the columns once, keep
+      // real legacy scores visible, and delete the old QA junk rows.
+      const tableInfo = await db.prepare('PRAGMA table_info(scores)').all();
+      const columns = new Set(
+        (Array.isArray(tableInfo?.results) ? tableInfo.results : []).map((row) => String(row?.name ?? '')),
+      );
+      let addedVerified = false;
+      if (!columns.has('verified')) {
+        await db.prepare('ALTER TABLE scores ADD COLUMN verified INTEGER NOT NULL DEFAULT 0').run();
+        addedVerified = true;
+      }
+      if (!columns.has('run_id')) {
+        await db.prepare('ALTER TABLE scores ADD COLUMN run_id TEXT').run();
+      }
+      if (addedVerified) {
+        await db.prepare("UPDATE scores SET verified = 1 WHERE name NOT LIKE 'QATMP%'").run();
+      }
+      await db.prepare("DELETE FROM scores WHERE name LIKE 'QATMP%'").run();
+
+      const upgrades = [
+        'CREATE UNIQUE INDEX IF NOT EXISTS idx_scores_run_id ON scores (run_id) WHERE run_id IS NOT NULL',
+        'CREATE INDEX IF NOT EXISTS idx_scores_verified_rank ON scores (verified, score DESC, created_at ASC)',
+        'CREATE INDEX IF NOT EXISTS idx_scores_verified_day_rank ON scores (verified, day, score DESC, created_at ASC)',
+        'CREATE INDEX IF NOT EXISTS idx_runs_started ON runs (started_at)',
+      ];
+      for (const sql of upgrades) await db.prepare(sql).run();
     })().catch((err) => {
       schemaReady = null;
       throw err;
@@ -164,7 +206,7 @@ function ensureSchema(env) {
 
 async function readBoard(db, period, now) {
   const today = period === 'today';
-  const where = today ? 'WHERE day = ?' : '';
+  const where = today ? 'WHERE verified = 1 AND day = ?' : 'WHERE verified = 1';
   const args = today ? [utcDay(now)] : [];
   const rowsResult = await db
     .prepare(
@@ -243,6 +285,27 @@ async function handleGet(request, env) {
   return json(board);
 }
 
+async function scoreResponse(db, name, score, now, id, verified) {
+  let rank = 0;
+  if (verified && id > 0) {
+    const better = await db
+      .prepare(
+        'SELECT COUNT(*) AS n FROM scores WHERE verified = 1 AND id <> ? AND ' +
+          '(score > ? OR (score = ? AND (created_at < ? OR (created_at = ? AND id < ?))))',
+      )
+      .bind(id, score, score, now, now, id)
+      .first();
+    rank = 1 + Number(better?.n ?? 0);
+  }
+  const bestRow = await db
+    .prepare('SELECT MAX(score) AS best FROM scores WHERE verified = 1 AND name = ? COLLATE NOCASE')
+    .bind(name)
+    .first();
+  const best = Math.max(Number(bestRow?.best ?? 0), score);
+  const board = await readBoard(db, 'all', now);
+  return json({ ok: true, rank, best, rows: board.rows, total: board.total });
+}
+
 async function handlePost(request, env) {
   let text;
   try {
@@ -259,47 +322,128 @@ async function handlePost(request, env) {
   }
   const check = validateSubmission(body);
   if (!check.ok) return json({ ok: false, error: check.code ?? `invalid_${check.field}` }, 400);
-  const { name, score, mode } = check.value;
+  const { name, score, mode, durationMs } = check.value;
+
+  const rawRunId =
+    body.runId !== undefined
+      ? body.runId
+      : body.run_id !== undefined
+        ? body.run_id
+        : body.id !== undefined
+          ? body.id
+          : body.run;
+  let runId = null;
+  if (rawRunId !== undefined && rawRunId !== null) {
+    if (typeof rawRunId !== 'string') return json({ ok: false, error: 'unknown_run' }, 400);
+    const clean = rawRunId.trim();
+    if (clean.length === 0 || clean.length > RUN_ID_MAX_LENGTH) {
+      return json({ ok: false, error: 'unknown_run' }, 400);
+    }
+    runId = clean;
+  }
 
   const now = Date.now();
   const ip = clientIp(request);
 
   await ensureSchema(env);
   const db = env.DB;
+
+  let run = null;
+  if (runId) {
+    run = await db.prepare('SELECT * FROM runs WHERE id = ?').bind(runId).first();
+    if (!run) return json({ ok: false, error: 'unknown_run' }, 400);
+    if (Number(run.used) === 1) return json({ ok: false, error: 'run_used' }, 409);
+    const elapsed = now - Number(run.started_at ?? now);
+    if (elapsed < durationMs - RUN_TICKET_SLACK_MS) {
+      return json({ ok: false, error: 'too_fast' }, 400);
+    }
+  }
+
   const waitSeconds = await reserveRate(db, ip, now);
   if (waitSeconds > 0) {
     return json({ ok: false, error: 'rate_limited' }, 429, { 'retry-after': String(waitSeconds) });
   }
 
   const day = utcDay(now);
-  const inserted = await db
-    .prepare('INSERT INTO scores (name, score, mode, created_at, day) VALUES (?, ?, ?, ?, ?)')
-    .bind(name, score, mode, now, day)
-    .run();
-
-  const meta = inserted?.meta ?? {};
-  const id = Number(meta.last_row_id ?? meta.lastRowId ?? 0);
-
-  let rank = 1;
-  if (id > 0) {
-    const better = await db
-      .prepare(
-        'SELECT COUNT(*) AS n FROM scores WHERE id <> ? AND ' +
-          '(score > ? OR (score = ? AND (created_at < ? OR (created_at = ? AND id < ?))))',
-      )
-      .bind(id, score, score, now, now, id)
-      .first();
-    rank = 1 + Number(better?.n ?? 0);
+  if (runId) {
+    // One batch is one D1 transaction: consume the ticket and insert the score
+    // together, so two submits with the same run id can never both score.
+    const batch = await db.batch([
+      db.prepare('UPDATE runs SET used = 1 WHERE id = ? AND used = 0').bind(runId),
+      db
+        .prepare(
+          'INSERT INTO scores (name, score, mode, created_at, day, verified, run_id) ' +
+            'SELECT ?, ?, ?, ?, ?, 1, ? ' +
+            'WHERE EXISTS (SELECT 1 FROM runs WHERE id = ? AND used = 1) ' +
+            'AND NOT EXISTS (SELECT 1 FROM scores WHERE run_id = ?)',
+        )
+        .bind(name, score, mode, now, day, runId, runId, runId),
+    ]);
+    const consumed = Number(batch?.[0]?.meta?.changes ?? 0);
+    const inserted = Number(batch?.[1]?.meta?.changes ?? 0);
+    if (consumed === 0 || inserted === 0) return json({ ok: false, error: 'run_used' }, 409);
+    const insertedMeta = batch?.[1]?.meta ?? {};
+    const id = Number(insertedMeta.last_row_id ?? insertedMeta.lastRowId ?? 0);
+    return scoreResponse(db, name, score, now, id, true);
   }
 
-  const bestRow = await db
-    .prepare('SELECT MAX(score) AS best FROM scores WHERE name = ? COLLATE NOCASE')
-    .bind(name)
-    .first();
-  const best = Math.max(Number(bestRow?.best ?? 0), score);
-  const board = await readBoard(db, 'all', now);
+  // Backward compatibility for a cached client without a run id: accept the
+  // score, but keep it unverified and out of the public top 20.
+  const inserted = await db
+    .prepare('INSERT INTO scores (name, score, mode, created_at, day, verified) VALUES (?, ?, ?, ?, ?, 0)')
+    .bind(name, score, mode, now, day)
+    .run();
+  const id = Number(inserted?.meta?.last_row_id ?? inserted?.meta?.lastRowId ?? 0);
+  return scoreResponse(db, name, score, now, id, false);
+}
 
-  return json({ ok: true, rank, best, rows: board.rows, total: board.total });
+function newRunId() {
+  return `run_${randomHex(randomBytes(16))}`;
+}
+
+async function handleRunStart(request, env) {
+  if (!env || !env.DB) return json({ ok: false, error: 'storage_unavailable' }, 503);
+  if (request.method !== 'POST') {
+    return json({ ok: false, error: 'method_not_allowed' }, 405, { allow: 'POST' });
+  }
+  let text;
+  try {
+    text = await request.text();
+  } catch {
+    return json({ ok: false, error: 'bad_body' }, 400);
+  }
+  if (text.length > MAX_BODY_BYTES) return json({ ok: false, error: 'body_too_large' }, 413);
+  let body = {};
+  if (text.trim() !== '') {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return json({ ok: false, error: 'bad_json' }, 400);
+    }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return json({ ok: false, error: 'invalid_body' }, 400);
+    }
+  }
+  let name = null;
+  if (body.name !== undefined && body.name !== null) {
+    name = normalizeUsername(body.name);
+    if (!name) return json({ ok: false, error: 'invalid_name' }, 400);
+  }
+  const now = Date.now();
+  const ip = clientIp(request);
+  await ensureSchema(env);
+  const db = env.DB;
+  const waitSeconds = await reserveRate(db, `runs:${ip}`, now);
+  if (waitSeconds > 0) {
+    return json({ ok: false, error: 'rate_limited' }, 429, { 'retry-after': String(waitSeconds) });
+  }
+  const runId = newRunId();
+  const seed = newSeed();
+  await db
+    .prepare('INSERT INTO runs (id, name, started_at, seed, sim_version, used) VALUES (?, ?, ?, ?, ?, 0)')
+    .bind(runId, name, now, seed, RUN_TICKET_SIM_VERSION)
+    .run();
+  return json({ ok: true, runId, id: runId, seed });
 }
 
 async function handleScores(request, env) {
@@ -1238,6 +1382,13 @@ export default {
     if (url.pathname === '/api/scores' || url.pathname === '/api/scores/') {
       try {
         return respond(await handleScores(request, env));
+      } catch {
+        return respond(json({ ok: false, error: 'server_error' }, 500));
+      }
+    }
+    if (url.pathname === '/api/runs/start' || url.pathname === '/api/runs/start/') {
+      try {
+        return respond(await handleRunStart(request, env));
       } catch {
         return respond(json({ ok: false, error: 'server_error' }, 500));
       }
