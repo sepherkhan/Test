@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * CRATE WAVE 4 build gate: runs before tsc/vite build (npm prebuild).
- * Checks the 40 new GARDEN, WEATHER, TOYBOX and SCHOOL names and ids against
- * the live 120 names and ids, plus crate names, descriptions and name lengths.
+ * Checks the 90 new GARDEN..DETECTIVE names and ids against the live 120 names
+ * and ids, plus crate names, descriptions and name lengths.
  */
 
 import { build } from 'esbuild';
@@ -30,7 +30,7 @@ try {
   const strings = await load('strings', 'src/game/strings.ts');
   const gate = await load('gate', 'src/game/cratesWave3Gate.ts');
 
-  const WAVE4 = ['garden', 'weather', 'toybox', 'school'];
+  const WAVE4 = ['garden', 'weather', 'toybox', 'school', 'camping', 'cinema', 'ninja', 'clinic', 'detective'];
   const crateIds = crates.CRATES.map((crate) => crate.id);
   const liveCrates = crates.CRATES.filter((crate) => !WAVE4.includes(crate.id));
   const newCrates = crates.CRATES.filter((crate) => WAVE4.includes(crate.id));
@@ -45,7 +45,7 @@ try {
 
   const report = gate.assertCrateWave3Names(live, added, {
     requireLiveCount: 120,
-    requireAddedCount: 40,
+    requireAddedCount: 90,
   });
 
   const extra = [];
@@ -89,7 +89,7 @@ try {
   }
 
   console.log(
-    `CRATE WAVE 4 name gate OK: ${report.checkedNew} new names/ids checked against ${report.checkedLive} live (120 live, 160 total).`,
+    `CRATE WAVE 4 name gate OK: ${report.checkedNew} new names/ids checked against ${report.checkedLive} live (120 live, 210 total).`,
   );
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));

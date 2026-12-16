@@ -71,7 +71,7 @@ import {
   type QuickRun,
 } from './quickRun';
 import { CRATE_SKINS, COLLECTION_SOURCE_COUNTS, COLLECTION_SKINS, crateSkins, getSkin, isSkinId, SKINS, type CrateId } from './skins';
-import { CRATES, isCrateId } from './crates';
+import { CRATES, CRATE_SECRET_IDS, isCrateId } from './crates';
 import { SharePreviewUI } from '../share/sharePreview';
 import { DUPLICATE_REFUND, LOOT_COST, LOOT_ODDS, LOOT_TEN_COST, type LootOpenResult } from './loot';
 import {
@@ -1112,22 +1112,18 @@ export class Game {
   // Shop actions
   // ------------------------------------------------------------------------
 
-  /** Open the shop from the menu, the pause card or the game-over card; it returns to that card. */
+  /** Open the crate shop from the menu, the pause card or the game-over card; it returns to that card. */
   private openShop(): void {
     if (this.screen !== 'menu' && this.screen !== 'paused' && this.screen !== 'gameover') return;
     this.audio.play('click');
     this.shopReturn = this.screen;
-    this.screen = 'shop';
-    this.ui.setState('shop');
-    this.renderer.setSkin(getSkin(this.selectedSkinId));
-    this.shop.setBackLabel(
-      this.shopReturn === 'menu'
-        ? 'BACK TO MENU'
-        : this.shopReturn === 'paused'
-          ? 'BACK TO PAUSE'
-          : 'BACK TO GAME OVER',
-    );
-    this.shop.openWith(this.shopState());
+    this.enterCrateShop();
+  }
+
+  private enterCrateShop(): void {
+    this.screen = 'loot';
+    this.ui.setState('loot');
+    this.lootUI.open(this.lootViewState());
   }
 
   private closeShop(): void {
@@ -1193,12 +1189,14 @@ export class Game {
     owned: ReadonlySet<string>;
     reduceMotion: boolean;
     crate: CrateId;
+    newSeen: Readonly<Record<string, boolean>>;
   } {
     return {
       balance: this.coins,
       owned: this.owned,
       reduceMotion: this.reducedMotion,
       crate: this.lootCrate,
+      newSeen: this.save.current.newSeen,
     };
   }
 
@@ -1241,20 +1239,23 @@ export class Game {
   }
 
   private openLoot(): void {
-    if (this.screen !== 'shop') return;
-    this.audio.play('click');
-    this.shop.close();
-    this.screen = 'loot';
-    this.ui.setState('loot');
-    this.lootUI.open(this.lootViewState());
+    if (this.screen === 'shop') {
+      this.audio.play('click');
+      this.shop.close();
+    } else if (this.screen === 'menu' || this.screen === 'paused' || this.screen === 'gameover') {
+      this.shopReturn = this.screen;
+      this.audio.play('click');
+    } else {
+      return;
+    }
+    this.enterCrateShop();
   }
 
   private closeLoot(): void {
     if (this.screen !== 'loot') return;
     this.lootUI.close();
-    this.screen = 'shop';
-    this.ui.setState('shop');
-    this.shop.openWith(this.shopState());
+    this.screen = this.shopReturn;
+    this.ui.setState(this.shopReturn);
     this.audio.play('click');
   }
 
@@ -1304,11 +1305,6 @@ export class Game {
     const cost = count === 10 ? LOOT_TEN_COST : LOOT_COST;
     if (this.coins < cost) {
       this.lootUI.showInsufficient(cost);
-      return;
-    }
-    const after = this.coins - cost;
-    if (after < 100) {
-      this.lootUI.confirmOpen(count, after, () => this.performLootOpen(crate, count), crate);
       return;
     }
     this.performLootOpen(crate, count);
@@ -2526,6 +2522,7 @@ export class Game {
   private handlePauseKey(): void {
     if (this.onboardingActive) return;
     if (this.screen === 'shop') this.closeShop();
+    else if (this.screen === 'loot') this.closeLoot();
     else if (this.screen === 'leaderboard') this.closeBoard();
     else if (this.screen === 'settings') this.closeSettings();
     else if (this.screen === 'achievements') this.closeAchievements();
@@ -4615,7 +4612,7 @@ export class Game {
           name: crate.name,
           owned: crateSkins(crate.id).reduce((count, skin) => count + (this.owned.has(skin.id) ? 1 : 0), 0),
           total: crateSkins(crate.id).length,
-          secret: crateSkins(crate.id).find((skin) => skin.character?.tier === 'secret')?.name ?? '',
+          secret: getSkin(CRATE_SECRET_IDS[crate.id]).name,
         })),
         lastSpent: this.lastLoot?.ok ? this.lastLoot.spent : 0,
         lastRefund: this.lastLoot?.ok ? this.lastLoot.refund : 0,

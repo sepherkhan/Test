@@ -62,19 +62,19 @@ function seedSave(sparks, owned = []) {
   };
 }
 
-test('CRATE crates: 16 themed crates x 10 character skins with exact tier shape', () => {
+test('CRATE crates: 21 themed crates x 10 character skins with exact tier shape', () => {
   const crates = skinsMod.CRATE_SKINS;
-  assert.equal(crates.length, 160);
-  assert.deepEqual(skinsMod.COLLECTION_SOURCE_COUNTS, { crate: 160 });
-  assert.equal(skinsMod.ALL_SKINS.length, 160);
-  assert.equal(skinsMod.COLLECTION_SKINS.length, 160);
-  assert.equal(skinsMod.SKINS.length, 160);
-  assert.equal(new Set(skinsMod.ALL_SKINS.map((s) => s.id)).size, 160, 'all 160 crate skin ids are unique');
-  assert.equal(new Set(crates.map((s) => s.id)).size, 160);
-  assert.equal(new Set(crates.map((s) => s.name)).size, 160);
+  assert.equal(crates.length, 210);
+  assert.deepEqual(skinsMod.COLLECTION_SOURCE_COUNTS, { crate: 210 });
+  assert.equal(skinsMod.ALL_SKINS.length, 210);
+  assert.equal(skinsMod.COLLECTION_SKINS.length, 210);
+  assert.equal(skinsMod.SKINS.length, 210);
+  assert.equal(new Set(skinsMod.ALL_SKINS.map((s) => s.id)).size, 210, 'all 210 crate skin ids are unique');
+  assert.equal(new Set(crates.map((s) => s.id)).size, 210);
+  assert.equal(new Set(crates.map((s) => s.name)).size, 210);
 
   const liveCrates = ['spaceship', 'animal', 'alien', 'car', 'christmas', 'sports', 'food', 'music', 'fantasy', 'robot', 'ocean', 'dinosaur'];
-  const wave4Crates = ['garden', 'weather', 'toybox', 'school'];
+  const wave4Crates = ['garden', 'weather', 'toybox', 'school', 'camping', 'cinema', 'ninja', 'clinic', 'detective'];
   const allCrates = [...liveCrates, ...wave4Crates];
   const globalCounts = { common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 0, secret: 0 };
   for (const crate of allCrates) {
@@ -116,7 +116,7 @@ test('CRATE crates: 16 themed crates x 10 character skins with exact tier shape'
     assert.ok(catalogue.some((e) => e.id === skinsMod.CRATE_SECRET_IDS[crate]));
     assert.ok(catalogue.every((e) => skins.some((s) => s.id === e.id)));
   }
-  assert.deepEqual(globalCounts, { common: 52, uncommon: 12, rare: 32, epic: 28, legendary: 24, secret: 12 });
+  assert.deepEqual(globalCounts, { common: 72, uncommon: 27, rare: 42, epic: 33, legendary: 24, secret: 12 });
   assert.equal(skinsMod.getSkin('xmas-santa').name, 'SANTA');
   assert.equal(skinsMod.getSkin('xmas-santa').character.tier, 'secret');
   assert.equal(skinsMod.getSkin('ship-void-star').character.tier, 'secret');

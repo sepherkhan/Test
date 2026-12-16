@@ -138,8 +138,9 @@ function memoryStorage(initial = {}) {
 }
 
 const WAVE4 = ['garden', 'weather', 'toybox', 'school'];
+const NEW9 = ['garden', 'weather', 'toybox', 'school', 'camping', 'cinema', 'ninja', 'clinic', 'detective'];
 const LIVE_12 = ['spaceship', 'animal', 'alien', 'car', 'christmas', 'sports', 'food', 'music', 'fantasy', 'robot', 'ocean', 'dinosaur'];
-const ALL_CRATES = [...LIVE_12, ...WAVE4];
+const ALL_CRATES = [...LIVE_12, ...NEW9];
 
 const EXPECTED_TIERS = {
   garden: ['common', 'common', 'common', 'common', 'uncommon', 'uncommon', 'uncommon', 'rare', 'rare', 'epic'],
@@ -199,11 +200,11 @@ const EXPECTED_NAMES = {
 };
 
 test('wave 4: GARDEN, WEATHER, TOYBOX, SCHOOL follow DINOSAUR with 10 skins and 4/3/2/1 tiers', () => {
-  assert.deepEqual(cratesMod.CRATE_WAVE4_IDS, WAVE4);
+  assert.deepEqual(cratesMod.CRATE_WAVE4_IDS, NEW9);
   assert.deepEqual(cratesMod.CRATES.map((crate) => crate.id), ALL_CRATES);
-  assert.deepEqual(cratesMod.CRATES.slice(-4).map((crate) => crate.id), WAVE4);
+  assert.deepEqual(cratesMod.CRATES.slice(-9).map((crate) => crate.id), NEW9);
   assert.deepEqual(cratesMod.CRATES.slice(10, 12).map((crate) => crate.id), ['ocean', 'dinosaur']);
-  assert.equal(cratesMod.CRATES.length, 16);
+  assert.equal(cratesMod.CRATES.length, 21);
 
   const prefixes = { garden: 'garden_', weather: 'weather_', toybox: 'toybox_', school: 'school_' };
   for (const crate of WAVE4) {
@@ -230,13 +231,13 @@ test('wave 4: GARDEN, WEATHER, TOYBOX, SCHOOL follow DINOSAUR with 10 skins and 
     assert.equal(rows.filter((row) => row.tier === 'secret').length, 0);
     assert.equal(rows.filter((row) => row.tier === 'legendary').length, 0);
   }
-  assert.equal(Object.keys(cratesMod.CRATE_SECRET_IDS).length, 16);
-  assert.equal(new Set(Object.values(cratesMod.CRATE_SECRET_IDS)).size, 16);
-  assert.equal(skinsMod.ALL_SKINS.length, 160);
-  assert.equal(skinsMod.CRATE_SKINS.length, 160);
-  assert.equal(skinsMod.COLLECTION_SKINS.length, 160);
-  assert.equal(new Set(skinsMod.ALL_SKINS.map((skin) => skin.id)).size, 160);
-  assert.equal(new Set(skinsMod.ALL_SKINS.map((skin) => skin.name)).size, 160);
+  assert.equal(Object.keys(cratesMod.CRATE_SECRET_IDS).length, 21);
+  assert.equal(new Set(Object.values(cratesMod.CRATE_SECRET_IDS)).size, 21);
+  assert.equal(skinsMod.ALL_SKINS.length, 210);
+  assert.equal(skinsMod.CRATE_SKINS.length, 210);
+  assert.equal(skinsMod.COLLECTION_SKINS.length, 210);
+  assert.equal(new Set(skinsMod.ALL_SKINS.map((skin) => skin.id)).size, 210);
+  assert.equal(new Set(skinsMod.ALL_SKINS.map((skin) => skin.name)).size, 210);
   assert.equal(skinsMod.CRATE_LOOT_CATALOGUES.garden.length, 10);
   assert.equal(skinsMod.CRATE_LOOT_CATALOGUES.weather.length, 10);
   assert.equal(skinsMod.CRATE_LOOT_CATALOGUES.toybox.length, 10);
@@ -269,24 +270,24 @@ test('wave 4: EN and zh names, crate strings and colours match the new crates', 
   assert.equal(Object.keys(EXPECTED_NAMES).length, 40);
 });
 
-test('wave 4: gate passes 120 live vs 40 new and still catches duplicates and long names', () => {
+test('wave 4: gate passes 120 live vs 90 new and still catches duplicates and long names', () => {
   const rows = cratesMod.CRATE_SKIN_ROWS;
   const live = rows.filter((row) => LIVE_12.includes(row.crate)).map((row) => ({
     id: row.id,
     name: row.name,
     zhName: stringsMod.STRINGS.zh[`skin.${row.id}.name`],
   }));
-  const added = rows.filter((row) => WAVE4.includes(row.crate)).map((row) => ({
+  const added = rows.filter((row) => NEW9.includes(row.crate)).map((row) => ({
     id: row.id,
     name: row.name,
     zhName: stringsMod.STRINGS.zh[`skin.${row.id}.name`],
   }));
   assert.equal(live.length, 120);
-  assert.equal(added.length, 40);
-  const report = gateMod.checkCrateWave3Names(live, added, { requireLiveCount: 120, requireAddedCount: 40 });
+  assert.equal(added.length, 90);
+  const report = gateMod.checkCrateWave3Names(live, added, { requireLiveCount: 120, requireAddedCount: 90 });
   assert.equal(report.ok, true, report.violations.join('\n'));
   assert.equal(report.checkedLive, 120);
-  assert.equal(report.checkedNew, 40);
+  assert.equal(report.checkedNew, 90);
 
   const cloneEn = { ...added[0], id: 'garden_cloneen', name: live[0].name, zhName: '克隆测试' };
   const cloneZh = { ...added[1], id: 'garden_clonezh', name: 'Fresh Test Name', zhName: live[0].zhName };
@@ -369,24 +370,24 @@ test('wave 4: old saves keep every owned skin, new crates start at 0/10, save ke
   }
 });
 
-test('wave 4: DEV ALLSKINS grants all 160 skins including the 40 new ones', () => {
+test('wave 4: DEV ALLSKINS grants all 210 skins including the 90 new ones', () => {
   const storage = memoryStorage();
   globalThis.window = { localStorage: storage };
   storage.setItem('neonDodge.save', JSON.stringify({ ...saveMod.defaultSave(), sparks: 60, sparksAt: 100, updatedAt: 100 }));
   const result = cheatsMod.applyCheatCode('ALLSKINS');
   assert.equal(result.ok, true);
-  assert.match(result.message, /160/);
+  assert.match(result.message, /210/);
   const store = new saveMod.SaveStore();
-  assert.equal(store.current.owned.length, 160);
-  assert.equal(store.current.owned.filter((id) => skinsMod.isSkinId(id)).length, 160);
+  assert.equal(store.current.owned.length, 210);
+  assert.equal(store.current.owned.filter((id) => skinsMod.isSkinId(id)).length, 210);
   for (const crate of WAVE4) {
     for (const skin of skinsMod.crateSkins(crate)) assert.ok(store.current.owned.includes(skin.id), `${skin.id} granted`);
   }
   const info = cheatsMod.CHEAT_CODES.find((entry) => entry.code === 'ALLSKINS');
-  assert.match(info.description, /160/);
+  assert.match(info.description, /210/);
 });
 
-test('wave 4: all 160 skins draw cleanly, animate normal and freeze under Reduce Motion', () => {
+test('wave 4: all 210 skins draw cleanly, animate normal and freeze under Reduce Motion', () => {
   for (const skin of skinsMod.ALL_SKINS) {
     for (const radius of [12, 24, 64]) {
       for (const reducedMotion of [false, true]) {
@@ -463,7 +464,7 @@ test('wave 4: Epic seal reveal cues animate normal and stay static under Reduce 
   for (const skinId of wave4Mod.WAVE4_SEAL_SKIN_IDS) {
     assert.equal(wave4Mod.isWave4SecretSkinId(skinId), true);
     assert.equal(wave4Mod.isWave4SecretSkinId('ocean_kraken'), false);
-    assert.deepEqual(wave4Mod.WAVE4_SEAL_SKIN_IDS.slice().sort(), ['garden_gnome', 'school_honor', 'toybox_king', 'weather_thunder']);
+    assert.deepEqual(wave4Mod.WAVE4_SEAL_SKIN_IDS.slice().sort(), ['camping_ranger', 'cinema_oscar', 'clinic_doctor', 'detective_sleuth', 'garden_gnome', 'ninja_master', 'school_honor', 'toybox_king', 'weather_thunder']);
 
     const a = mockContext();
     const b = mockContext();
@@ -498,16 +499,16 @@ test('wave 4: Epic seal reveal cues animate normal and stay static under Reduce 
   }
 });
 
-test('wave 4: crate list markup and page copy include all 16 crates', async () => {
+test('wave 4: crate list markup and page copy include all 21 crates', async () => {
   const html = await readFile('index.html', 'utf8');
-  assert.ok(html.includes('16 THEMED CRATES · 160 CHARACTERS'));
-  assert.ok(html.includes('0 / 160 CRATE SKINS OWNED'));
-  assert.ok(html.includes('0 / 160 OWNED'));
+  assert.ok(html.includes('21 THEMED CRATES · 210 CHARACTERS'));
+  assert.ok(html.includes('0 / 210 CRATE SKINS OWNED'));
+  assert.ok(html.includes('0 / 210 OWNED'));
   assert.ok(html.includes('data-tier="uncommon"'));
-  for (const crate of WAVE4) {
+  for (const crate of NEW9) {
     assert.ok(html.includes(`data-crate="${crate}"`), `${crate} collection filter`);
     assert.ok(html.includes(`data-crate="${crate}">${crate.toUpperCase()}`), `${crate} filter label`);
   }
   const lootUi = await readFile('src/ui/loot.ts', 'utf8');
-  for (const crate of WAVE4) assert.ok(lootUi.includes(`${crate}:`), `${crate} icon entry`);
+  assert.equal(lootUi.includes('CRATE_ICONS'), false, 'grid tiles use no icon art');
 });

@@ -99,10 +99,10 @@ export class ShopUI {
   constructor(handlers: ShopHandlers) {
     this.handlers = handlers;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.grid = byId('shop-grid');
+    this.grid = byId('shop-skin-grid');
     this.gridWrap = this.grid.parentElement as HTMLElement;
     this.themeGrid = byId('theme-grid');
-    this.previewCanvas = byId<HTMLCanvasElement>('shop-preview');
+    this.previewCanvas = byId<HTMLCanvasElement>('shop-skin-preview');
     this.previewCtx = this.previewCanvas.getContext('2d');
     this.previewName = byId('shop-skin-name');
     this.previewBlurb = byId('shop-skin-blurb');

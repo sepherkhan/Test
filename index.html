@@ -1020,9 +1020,9 @@
           <div id="shop-loot-entry" class="shop-loot-entry">
             <div class="shop-loot-entry__copy">
               <p class="eyebrow">LOOT BOX</p>
-              <b class="shop-loot-entry__title">16 THEMED CRATES · 160 CHARACTERS</b>
+              <b class="shop-loot-entry__title">21 THEMED CRATES · 210 CHARACTERS</b>
               <small class="shop-loot-entry__line">50 SPARKS PER OPEN · OPEN 10 = 500 SPARKS · DUPLICATES REFUND</small>
-              <small id="shop-loot-count" class="shop-loot-entry__count">0 / 160 CRATE SKINS OWNED</small>
+              <small id="shop-loot-count" class="shop-loot-entry__count">0 / 210 CRATE SKINS OWNED</small>
             </div>
             <div class="shop-loot-entry__actions">
               <button id="btn-shop-loot" class="btn btn--ghost shop-loot-entry__open" type="button">OPEN CRATES</button>
@@ -1032,10 +1032,10 @@
 
           <div class="shop-body">
             <div class="shop-grid-wrap">
-              <div id="shop-grid" class="shop-grid" role="listbox" aria-label="Orb skins"></div>
+              <div id="shop-skin-grid" class="shop-grid" role="listbox" aria-label="Orb skins"></div>
             </div>
             <div class="shop-side">
-              <div class="shop-preview"><canvas id="shop-preview" aria-hidden="true"></canvas></div>
+              <div class="shop-preview"><canvas id="shop-skin-preview" aria-hidden="true"></canvas></div>
               <div class="shop-info">
                 <b id="shop-skin-name" class="shop-preview__name">STARHOPPER</b>
                 <small id="shop-skin-blurb" class="shop-preview__blurb">COMMON SPACESHIP crate character.</small>
@@ -1064,42 +1064,67 @@
       <!-- Loot box -->
       <section id="screen-loot" class="screen screen--overlay screen--loot" aria-label="Loot box">
         <div class="card card--loot">
-          <div class="loot-head">
+          <div class="loot-head shop-topbar">
             <div class="loot-head__titles">
-              <p class="eyebrow">LOOT BOX</p>
-              <h2 class="loot-title">OPEN A BOX</h2>
+              <p class="eyebrow">CRATES</p>
+              <h2 class="loot-title shop-topbar__title">SHOP</h2>
             </div>
             <div class="loot-head__right">
               <div class="loot-balance" aria-label="Sparks">
                 <span>SPARKS</span>
                 <b id="loot-balance">0</b>
               </div>
-              <button id="btn-loot-close" class="icon-btn panel-close" type="button" aria-label="Close loot box">
+              <button id="btn-loot-close" class="icon-btn panel-close" type="button" aria-label="Close shop">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
               </button>
             </div>
           </div>
 
-          <div id="loot-view-open" class="loot-view loot-view--open">
-            <div id="loot-crate-tabs" class="loot-crate-picker" aria-label="Choose a crate"></div>
-            <p id="loot-need-sparks" class="loot-need-sparks" role="status" hidden>Need 50 SPARKS</p>
-            <div class="loot-crate-panel">
-              <div class="loot-crate-panel__head">
-                <p id="loot-crate-name" class="loot-crate-name">SPACESHIP CRATE</p>
-                <p id="loot-crate-tagline" class="loot-crate-tagline">ROCKETS, SAUCERS AND STAR CRUISERS</p>
-                <p id="loot-crate-count" class="loot-crate-count">0 / 10 FOUND · SECRET: VOID STAR</p>
+          <div id="loot-view-open" class="loot-view loot-view--open shop-view">
+            <div id="shop-filters" class="shop-filters" role="group" aria-label="Filter crates">
+              <button class="shop-filter is-selected" type="button" data-filter="all" data-zh="全部" aria-pressed="true">All</button>
+              <button class="shop-filter" type="button" data-filter="owned" data-zh="已有" aria-pressed="false">Owned</button>
+              <button class="shop-filter" type="button" data-filter="not-owned" data-zh="未拥有" aria-pressed="false">Not owned</button>
+              <button class="shop-filter" type="button" data-filter="new" data-zh="新" aria-pressed="false">New</button>
+            </div>
+            <div id="shop-grid-scroll" class="shop-grid-scroll">
+              <div id="shop-grid" class="shop-grid" role="list"></div>
+              <p id="shop-empty" class="shop-empty" data-zh="这里没有盲盒。" hidden>No crates here.</p>
+            </div>
+            <div id="shop-sheet-backdrop" class="shop-sheet-backdrop" hidden></div>
+            <div id="shop-sheet" class="shop-sheet" role="dialog" aria-modal="true" aria-labelledby="shop-sheet-title" hidden>
+              <div class="shop-sheet__head">
+                <h3 id="shop-sheet-title" class="shop-sheet__title">CRATE</h3>
+                <button id="btn-shop-sheet-close" class="shop-sheet__close" type="button" aria-label="Close crate">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+                </button>
               </div>
-              <div id="loot-crate-roster" class="loot-crate-roster" aria-label="Crate characters"></div>
+              <div id="shop-skin-area" class="shop-skin-area">
+                <div id="shop-chip-grid" class="shop-chip-grid" aria-label="Crate skins"></div>
+                <div id="shop-preview" class="shop-preview" hidden>
+                  <canvas id="shop-preview-icon" class="shop-preview__icon" width="168" height="168" aria-hidden="true"></canvas>
+                  <b id="shop-preview-name" class="shop-preview__name">SKIN</b>
+                  <small id="shop-preview-rarity" class="shop-preview__rarity">COMMON</small>
+                  <button id="btn-shop-preview-close" class="shop-preview__close" type="button" aria-label="Close preview">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+                  </button>
+                </div>
+              </div>
+              <div id="shop-odds-panel" class="shop-odds">
+                <b class="shop-odds__title" data-zh="概率">ODDS</b>
+                <div id="shop-odds-body" class="shop-odds__body"></div>
+                <p id="shop-odds-secret" class="shop-odds__secret"></p>
+              </div>
+              <p id="shop-balance" class="shop-balance">SPARKS 0</p>
+              <p id="shop-confirm-line" class="shop-confirm-line" data-zh="点击开启即扣除 SPARKS。">Tap Open to spend SPARKS now.</p>
+              <div class="shop-open-row">
+                <button id="btn-loot-open-one" class="shop-open-btn shop-open-btn--one" type="button" data-zh="开启 1 次 · 50">OPEN 1 · 50</button>
+                <button id="btn-loot-open-ten" class="shop-open-btn shop-open-btn--ten" type="button" data-zh="开启 10 次 · 500">OPEN 10 · 500</button>
+              </div>
             </div>
-            <p id="loot-lead" class="loot-lead">ONE OPEN 50 SPARKS · TEN OPEN 500 SPARKS · SPACESHIP CRATE</p>
-            <div class="loot-actions">
-              <button id="btn-loot-open-one" class="btn btn--primary loot-btn" type="button">OPEN · 50</button>
-              <button id="btn-loot-open-ten" class="btn btn--primary loot-btn loot-btn--ten" type="button">OPEN 10 · 500</button>
-              <button id="btn-loot-odds" class="btn btn--ghost loot-btn loot-btn--small" type="button">ODDS</button>
-              <button id="btn-loot-collection" class="btn btn--ghost loot-btn loot-btn--small" type="button">COLLECTION</button>
-            </div>
-            <p id="loot-status" class="loot-status" role="status" aria-live="polite"></p>
           </div>
+
+          <p id="loot-status" class="loot-status" role="status" aria-live="polite" hidden></p>
 
           <div id="loot-confirm" class="loot-confirm" hidden>
             <p class="eyebrow">CHECK BALANCE</p>
@@ -1177,7 +1202,7 @@
             <div class="collection-head__titles">
               <p class="eyebrow">COLLECTION</p>
               <h2 class="collection-title">ALL SKINS</h2>
-              <small id="collection-count" class="collection-count">0 / 160 OWNED</small>
+              <small id="collection-count" class="collection-count">0 / 210 OWNED</small>
             </div>
             <div class="collection-head__right">
               <div class="loot-balance" aria-label="Sparks">
@@ -1220,6 +1245,11 @@
               <button class="collection-filter" type="button" data-crate="weather">WEATHER</button>
               <button class="collection-filter" type="button" data-crate="toybox">TOYBOX</button>
               <button class="collection-filter" type="button" data-crate="school">SCHOOL</button>
+              <button class="collection-filter" type="button" data-crate="camping">CAMPING</button>
+              <button class="collection-filter" type="button" data-crate="cinema">CINEMA</button>
+              <button class="collection-filter" type="button" data-crate="ninja">NINJA</button>
+              <button class="collection-filter" type="button" data-crate="clinic">CLINIC</button>
+              <button class="collection-filter" type="button" data-crate="detective">DETECTIVE</button>
             </div>
             <label class="collection-sort" for="collection-sort">SORT
               <select id="collection-sort" class="collection-sort__select">

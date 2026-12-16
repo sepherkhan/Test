@@ -139,7 +139,7 @@ function memoryStorage(initial = {}) {
 }
 
 const WAVE3 = ['ocean', 'dinosaur'];
-const WAVE4 = ['garden', 'weather', 'toybox', 'school'];
+const WAVE4 = ['garden', 'weather', 'toybox', 'school', 'camping', 'cinema', 'ninja', 'clinic', 'detective'];
 const LIVE_12 = ['spaceship', 'animal', 'alien', 'car', 'christmas', 'sports', 'food', 'music', 'fantasy', 'robot'];
 const ALL_CRATES = [...LIVE_12, ...WAVE3, ...WAVE4];
 
@@ -210,12 +210,12 @@ test('wave 3: name and duplicate gate passes live 100 vs new 20 and catches coll
 test('wave 3: OCEAN is picker 11, DINOSAUR is picker 12, ids, tiers, names and secrets match', () => {
   assert.deepEqual(cratesMod.CRATES.map((crate) => crate.id), ALL_CRATES);
   assert.deepEqual(cratesMod.CRATE_WAVE3_IDS, WAVE3);
-  assert.equal(cratesMod.CRATES.length, 16);
+  assert.equal(cratesMod.CRATES.length, 21);
   assert.equal(cratesMod.CRATES[10].id, 'ocean');
   assert.equal(cratesMod.CRATES[11].id, 'dinosaur');
   assert.deepEqual(cratesMod.CRATE_SECRET_IDS.ocean, 'ocean_kraken');
   assert.deepEqual(cratesMod.CRATE_SECRET_IDS.dinosaur, 'dino_trexking');
-  assert.equal(Object.keys(cratesMod.CRATE_SECRET_IDS).length, 16);
+  assert.equal(Object.keys(cratesMod.CRATE_SECRET_IDS).length, 21);
 
   for (const crate of WAVE3) {
     const rows = cratesMod.skinsInCrate(crate);
@@ -253,7 +253,7 @@ test('wave 3: crate strings in EN and zh match the spec', () => {
   assert.equal(cratesMod.getCrate('dinosaur').glow, '110,155,47');
 });
 
-test('wave 3: costs 50/500 and odds are identical across all 16 crates', () => {
+test('wave 3: costs 50/500 and odds are identical across all 21 crates', () => {
   assert.equal(lootMod.LOOT_COST, 50);
   assert.equal(lootMod.LOOT_TEN_COST, 500);
   assert.deepEqual(lootMod.LOOT_ODDS, { common: 499000, rare: 300000, epic: 150000, legendary: 50000, secret: 1000 });
@@ -302,25 +302,25 @@ test('wave 3: old saves get both crates at 0/10 with no free SPARKS and migratio
   }
 });
 
-test('wave 3: DEV ALLSKINS owns all 160 skins and 16 seals', () => {
+test('wave 3: DEV ALLSKINS owns all 210 skins and 16 seals', () => {
   const storage = memoryStorage();
   globalThis.window = { localStorage: storage };
   storage.setItem('neonDodge.save', JSON.stringify({ ...saveMod.defaultSave(), sparks: 60, sparksAt: 100, updatedAt: 100 }));
   const result = cheatsMod.applyCheatCode('ALLSKINS');
   assert.equal(result.ok, true);
-  assert.match(result.message, /160/);
+  assert.match(result.message, /210/);
   const store = new saveMod.SaveStore();
-  assert.equal(store.current.owned.length, 160);
-  assert.equal(store.current.owned.filter((id) => skinsMod.isSkinId(id)).length, 160);
+  assert.equal(store.current.owned.length, 210);
+  assert.equal(store.current.owned.filter((id) => skinsMod.isSkinId(id)).length, 210);
   const secretIds = Object.values(skinsMod.CRATE_SECRET_IDS);
-  assert.equal(secretIds.length, 16);
+  assert.equal(secretIds.length, 21);
   for (const id of secretIds) assert.ok(store.current.owned.includes(id), `${id} owned by ALLSKINS`);
   assert.equal(store.current.sparks, 60, 'ALLSKINS does not add SPARKS');
   const info = cheatsMod.CHEAT_CODES.find((entry) => entry.code === 'ALLSKINS');
-  assert.match(info.description, /160/);
+  assert.match(info.description, /210/);
 });
 
-test('wave 3: all 160 skins draw at 48 px and big sizes, normal and Reduce Motion, no images', () => {
+test('wave 3: all 210 skins draw at 48 px and big sizes, normal and Reduce Motion, no images', () => {
   for (const skin of skinsMod.ALL_SKINS) {
     for (const radius of [12, 24, 64]) {
       for (const reducedMotion of [false, true]) {

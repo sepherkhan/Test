@@ -21,10 +21,9 @@ import {
   type LootTier,
 } from '../game/loot';
 import { CRATES, getCrate, type CrateDef, type CrateId } from '../game/crates';
-import { crateCardStatus, featuredCrateFor, FEATURED_TEXT, SECRET_LEFT_TEXT } from '../game/retention';
 import { playCrateCue, wheelTierFor, type SoundName } from '../game/cues';
 import { CRATE_SECRET_IDS } from '../game/crates';
-import { crateSkins, drawOrbArt, getSkin, type SkinDef } from '../game/skins';
+import { crateSkins, drawOrbArt, getSkin, isSkinId, type SkinDef } from '../game/skins';
 import { TapGuard } from '../game/tapGuard';
 import { t } from '../game/strings';
 import { startWave3Reveal, stopWave3Reveal } from './crateWave3Reveal';
@@ -43,6 +42,7 @@ export interface LootViewState {
   owned: ReadonlySet<string>;
   reduceMotion: boolean;
   crate: CrateId;
+  newSeen?: Readonly<Record<string, boolean>>;
 }
 
 type DisplayTier = LootTier | 'uncommon';
@@ -78,25 +78,27 @@ const TIER_LABEL: Record<DisplayTier, string> = {
   secret: 'SECRET',
 };
 
-/** Simple code-drawn badge glyphs (no image files). */
-const CRATE_ICONS: Record<CrateId, string> = {
-  spaceship: '<path d="M12 3c3 2 4.5 5 4.5 9l2.5 3-3 .4-1.8 2.6h-4.4L8 15.4 5 15l2.5-3C7.5 8 9 5 12 3Z"/><circle cx="12" cy="9" r="1.6"/>',
-  animal: '<circle cx="12" cy="12" r="7"/><circle cx="7.5" cy="7" r="2"/><circle cx="16.5" cy="7" r="2"/><circle cx="12" cy="12.5" r="1.2"/>',
-  alien: '<ellipse cx="12" cy="10" rx="6.5" ry="5"/><path d="M9 9.5 7.5 14M15 9.5 16.5 14"/><circle cx="10" cy="9" r="1"/><circle cx="14" cy="9" r="1"/>',
-  car: '<path d="M4 14 6 9h9l3 3h2v3H4Z"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/>',
-  christmas: '<path d="M5 9h14v10H5Z"/><path d="M12 9v10M5 13h14"/><path d="M8 9c0-4 8-4 8 0"/>',
-  sports: '<circle cx="12" cy="12" r="7"/><path d="M5.5 9c2 2 3 3.2 3 6M18.5 9c-2 2-3 3.2-3 6"/>',
-  food: '<path d="M5 10h14a7 7 0 0 1-14 0Z"/><path d="M7 10c1-4 9-4 10 0"/>',
-  music: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M17 5v5"/>',
-  fantasy: '<path d="m12 3 2.4 5.4 5.6.6-4.2 3.9 1.2 5.6L12 15.8 7 18.5l1.2-5.6L4 9l5.6-.6Z"/>',
-  robot: '<circle cx="12" cy="12" r="5.5"/><path d="M12 4v2.5M12 17.5V20M4 12h2.5M17.5 12H20M6.5 6.5 8 8M16 16l1.5 1.5M17.5 6.5 16 8M8 16l-1.5 1.5"/>',
-  ocean: '<path d="M5.5 15.5c1.6-4 4.2-6 7-4.6 1.8 1 2 3.4.4 4.4-1.5.9-3.3-.2-3-1.9" stroke="#ffffff"/><circle cx="17.5" cy="7" r="1.6" fill="#ffffff" stroke="none"/><circle cx="8" cy="8" r="1" fill="#ffffff" stroke="none"/>',
-  dinosaur: '<path d="M12 4.2c3.4 0 5.8 3.2 5.8 7.2S15.4 19.6 12 19.6 6.2 15.4 6.2 11.4 8.6 4.2 12 4.2Z" stroke="#ffffff"/><circle cx="10" cy="9" r="1.1" fill="#ffffff" stroke="none"/><circle cx="14.2" cy="11.5" r="1.1" fill="#ffffff" stroke="none"/><circle cx="10.6" cy="14.5" r="1.1" fill="#ffffff" stroke="none"/><path d="M15.8 5.2c1.6-1.6 3.4-1.8 4-1.4-.2.9-.8 2.5-2.6 3.2" stroke="#ffffff"/>',
-  garden: '<path d="M12 19V9"/><path d="M12 12c-4 0-6-2.2-6-5 3.8 0 6 2.2 6 5Z"/><path d="M12 10c3.8 0 6-2.2 6-5-3.2 0-5.4 1.6-6 5Z"/><path d="M8.5 19h7"/>',
-  weather: '<path d="M7 16.5h10a3.5 3.5 0 0 0 .4-7 5.2 5.2 0 0 0-10-1A4 4 0 0 0 7 16.5Z"/><path d="m12 11-1.6 3h3L11.6 18"/>',
-  toybox: '<rect x="4.5" y="9" width="15" height="10" rx="2"/><path d="M4.5 13h15"/><path d="M8 9V6.5M8 9c0-1.7 8-1.7 8 0V9"/><circle cx="12" cy="15" r="1.2"/>',
-  school: '<path d="m12 4 9 4.5-9 4.5-9-4.5L12 4Z"/><path d="M7 10.8V16c2.8 2.4 7.2 2.4 10 0v-5.2"/><path d="M21 8.5v5"/>',
-};
+
+/** Shrink a crate name on one line until it fits (min 11 phone / 13 iPad). */
+function fitTileName(el: HTMLElement, text: string, width: number, base: number, min: number): void {
+  let size = base;
+  el.style.fontSize = `${size}px`;
+  try {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      while (size > min) {
+        ctx.font = `700 ${size}px Avenir, "Segoe UI", Arial, sans-serif`;
+        const measured = ctx.measureText(text).width;
+        if (!Number.isFinite(measured) || measured <= width) break;
+        size -= 0.5;
+      }
+      el.style.fontSize = `${Math.max(min, size)}px`;
+    }
+  } catch {
+    /* Keep base size when measurement is unavailable. */
+  }
+}
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -117,10 +119,6 @@ function sealFor(crateId: CrateId): SkinDef | null {
   return pool.find((skin) => skin.id === CRATE_SECRET_IDS[crateId]) ?? pool.find((skin) => skin.character?.tier === 'secret') ?? null;
 }
 
-function sealWord(skin: SkinDef | null): string {
-  return skin?.character?.tier === 'secret' ? 'Secret' : 'Seal';
-}
-
 function formatPercent(weight: number): string {
   const pct = weight / 10_000;
   if (Number.isInteger(pct)) return `${pct}%`;
@@ -129,21 +127,6 @@ function formatPercent(weight: number): string {
 
 function paletteFor(skin: SkinDef): readonly string[] {
   return skin.character?.palette ?? skin.box?.palette ?? skin.body;
-}
-
-function canvasFor(skin: SkinDef, time: number, radius: number, reducedMotion: boolean): HTMLCanvasElement {
-  const size = 96;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d');
-  if (ctx) {
-    ctx.save();
-    ctx.translate(size / 2, size / 2);
-    drawOrbArt(ctx, skin, time, skin.character ? radius * 1.7 : radius, 0, 0, { reducedMotion });
-    ctx.restore();
-  }
-  return canvas;
 }
 
 function isIPhone(): boolean {
@@ -166,16 +149,27 @@ export class LootUI {
   private readonly confirm: HTMLElement;
   private readonly confirmText: HTMLElement;
   private readonly status: HTMLElement;
-  private readonly needSparks: HTMLElement;
 
-  private readonly crateTabs: HTMLElement;
-  private readonly crateName: HTMLElement;
-  private readonly crateTagline: HTMLElement;
-  private readonly crateCount: HTMLElement;
-  private readonly crateRoster: HTMLElement;
-  private readonly lead: HTMLElement;
-  private readonly openOneBtn: HTMLButtonElement;
-  private readonly openTenBtn: HTMLButtonElement;
+  private readonly shopBalanceLine: HTMLElement;
+  private readonly shopConfirmLine: HTMLElement;
+  private readonly shopGridScroll: HTMLElement;
+  private readonly shopGrid: HTMLElement;
+  private readonly shopEmpty: HTMLElement;
+  private readonly shopBackdrop: HTMLElement;
+  private readonly shopSheet: HTMLElement;
+  private readonly shopSheetTitle: HTMLElement;
+  private readonly shopSheetClose: HTMLButtonElement;
+  private readonly shopChipGrid: HTMLElement;
+  private readonly shopPreview: HTMLElement;
+  private readonly shopPreviewIcon: HTMLCanvasElement;
+  private readonly shopPreviewName: HTMLElement;
+  private readonly shopPreviewRarity: HTMLElement;
+  private readonly shopPreviewClose: HTMLButtonElement;
+  private readonly shopOddsBody: HTMLElement;
+  private readonly shopOddsSecret: HTMLElement;
+  private readonly shopOpenOneBtn: HTMLButtonElement;
+  private readonly shopOpenTenBtn: HTMLButtonElement;
+  private readonly shopFilterBtns: HTMLButtonElement[];
 
   private readonly wheels: HTMLElement;
   private readonly singleWheel: HTMLElement;
@@ -200,25 +194,23 @@ export class LootUI {
   private readonly oddsBody: HTMLElement;
   private readonly oddsRefunds: HTMLElement;
 
-  private readonly crateCards = new Map<
-    CrateId,
-    {
-      card: HTMLElement;
-      open: HTMLButtonElement;
-      pips: HTMLElement;
-      progress: HTMLElement;
-      featured: HTMLElement;
-      secretLeft: HTMLElement;
-    }
-  >();
-
-  private state: LootViewState = { balance: 0, owned: new Set<string>(), reduceMotion: false, crate: 'spaceship' };
+  private state: LootViewState = {
+    balance: 0,
+    owned: new Set<string>(),
+    reduceMotion: false,
+    crate: 'spaceship',
+    newSeen: {},
+  };
   private readonly openGuard = new TapGuard();
   private readonly timers = new Set<number>();
   private confirmCallback: (() => void) | null = null;
   private currentResult: LootSuccess | null = null;
   private currentCount: 1 | 10 = 1;
   private currentCrate: CrateId = 'spaceship';
+
+  private filter: 'all' | 'owned' | 'not-owned' | 'new' = 'all';
+  private sheetCrate: CrateId | null = null;
+  private previewSkinId: string | null = null;
 
   private skipAction: (() => void) | null = null;
   private settleCleanup: (() => void) | null = null;
@@ -242,16 +234,27 @@ export class LootUI {
     this.confirm = byId('loot-confirm');
     this.confirmText = byId('loot-confirm-text');
     this.status = byId('loot-status');
-    this.needSparks = byId('loot-need-sparks');
 
-    this.crateTabs = byId('loot-crate-tabs');
-    this.crateName = byId('loot-crate-name');
-    this.crateTagline = byId('loot-crate-tagline');
-    this.crateCount = byId('loot-crate-count');
-    this.crateRoster = byId('loot-crate-roster');
-    this.lead = byId('loot-lead');
-    this.openOneBtn = byId<HTMLButtonElement>('btn-loot-open-one');
-    this.openTenBtn = byId<HTMLButtonElement>('btn-loot-open-ten');
+    this.shopBalanceLine = byId('shop-balance');
+    this.shopConfirmLine = byId('shop-confirm-line');
+    this.shopGridScroll = byId('shop-grid-scroll');
+    this.shopGrid = byId('shop-grid');
+    this.shopEmpty = byId('shop-empty');
+    this.shopBackdrop = byId('shop-sheet-backdrop');
+    this.shopSheet = byId('shop-sheet');
+    this.shopSheetTitle = byId('shop-sheet-title');
+    this.shopSheetClose = byId<HTMLButtonElement>('btn-shop-sheet-close');
+    this.shopChipGrid = byId('shop-chip-grid');
+    this.shopPreview = byId('shop-preview');
+    this.shopPreviewIcon = byId<HTMLCanvasElement>('shop-preview-icon');
+    this.shopPreviewName = byId('shop-preview-name');
+    this.shopPreviewRarity = byId('shop-preview-rarity');
+    this.shopPreviewClose = byId<HTMLButtonElement>('btn-shop-preview-close');
+    this.shopOddsBody = byId('shop-odds-body');
+    this.shopOddsSecret = byId('shop-odds-secret');
+    this.shopOpenOneBtn = byId<HTMLButtonElement>('btn-loot-open-one');
+    this.shopOpenTenBtn = byId<HTMLButtonElement>('btn-loot-open-ten');
+    this.shopFilterBtns = Array.from(document.querySelectorAll<HTMLButtonElement>('#shop-filters .shop-filter'));
 
     this.wheels = byId('loot-wheels');
     this.singleWheel = byId('loot-single-wheel');
@@ -277,17 +280,24 @@ export class LootUI {
     this.oddsRefunds = byId('loot-odds-refunds');
 
     byId('btn-loot-close').addEventListener('click', () => this.handlers.onClose());
-    this.openOneBtn.addEventListener('click', () => this.openSelected(1));
-    this.openTenBtn.addEventListener('click', () => this.openSelected(10));
-    byId('btn-loot-odds').addEventListener('click', () => this.showOdds());
-    byId('btn-loot-collection').addEventListener('click', () => this.handlers.onCollection());
+    this.shopOpenOneBtn.addEventListener('click', () => this.openFromSheet(1));
+    this.shopOpenTenBtn.addEventListener('click', () => this.openFromSheet(10));
+    this.shopSheetClose.addEventListener('click', () => this.closeSheet());
+    this.shopPreviewClose.addEventListener('click', () => this.showChips());
+    this.shopBackdrop.addEventListener('click', () => this.closeSheet());
+    this.shopSheet.addEventListener('click', (event) => event.stopPropagation());
+    for (const btn of this.shopFilterBtns) {
+      btn.addEventListener('click', () =>
+        this.setFilter(btn.dataset.filter as 'all' | 'owned' | 'not-owned' | 'new'),
+      );
+    }
     byId('btn-loot-reveal-collection').addEventListener('click', () => this.handlers.onCollection());
     byId('btn-loot-summary-collection').addEventListener('click', () => this.handlers.onCollection());
     byId('btn-loot-again-one').addEventListener('click', () => this.openSelected(1));
     byId('btn-loot-again-ten').addEventListener('click', () => this.openSelected(10));
     byId('btn-loot-summary-again').addEventListener('click', () => this.openSelected(10));
-    byId('btn-loot-reveal-done').addEventListener('click', () => this.handlers.onClose());
-    byId('btn-loot-summary-done').addEventListener('click', () => this.handlers.onClose());
+    byId('btn-loot-reveal-done').addEventListener('click', () => this.returnToShop());
+    byId('btn-loot-summary-done').addEventListener('click', () => this.returnToShop());
     byId('btn-loot-skip').addEventListener('click', () => this.skipAction?.());
     byId('btn-loot-odds-close').addEventListener('click', () => this.showView('open'));
     byId('btn-loot-confirm').addEventListener('click', () => {
@@ -307,8 +317,6 @@ export class LootUI {
       if (target?.closest('button')) return;
       this.finishSecretReveal('skip');
     });
-
-    this.buildCrateCards();
   }
 
   private openSelected(count: 1 | 10): void {
@@ -317,205 +325,282 @@ export class LootUI {
     this.handlers.onOpen(count, this.state.crate);
   }
 
-  private buildCrateCards(): void {
-    const fragment = document.createDocumentFragment();
-    for (const crate of CRATES) {
-      const card = document.createElement('article');
-      card.className = 'loot-crate-card';
-      card.dataset.lootCrate = crate.id;
-      card.style.setProperty('--crate-accent', crate.color);
-      card.style.setProperty('--crate-border', crate.border);
-      card.tabIndex = 0;
-      card.setAttribute('role', 'button');
-      card.setAttribute('aria-label', `${crate.name} crate`);
+  // ---------------------------------------------------------------------
+  // Crate shop grid, filters, sheet and inline preview
+  // ---------------------------------------------------------------------
 
-      const featured = document.createElement('span');
-      featured.className = 'loot-crate-card__featured';
-      featured.hidden = true;
-      const featuredEn = document.createElement('b');
-      featuredEn.textContent = FEATURED_TEXT.en;
-      const featuredZh = document.createElement('span');
-      featuredZh.lang = 'zh-CN';
-      featuredZh.textContent = FEATURED_TEXT.zh;
-      featured.append(featuredEn, featuredZh);
-
-      const badge = document.createElement('span');
-      badge.className = 'loot-crate-card__badge';
-      badge.setAttribute('aria-hidden', 'true');
-      badge.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${CRATE_ICONS[crate.id]}</svg>`;
-
-      const name = document.createElement('b');
-      name.className = 'loot-crate-card__name';
-      name.textContent = crate.name;
-
-      const desc = document.createElement('p');
-      desc.className = 'loot-crate-card__desc';
-      desc.textContent = crate.desc;
-
-      const pips = document.createElement('span');
-      pips.className = 'loot-crate-card__pips';
-      pips.setAttribute('aria-label', `0 / 10 found`);
-      for (let i = 0; i < 10; i++) {
-        const pip = document.createElement('i');
-        if (i === 9) pip.className = 'loot-pip loot-pip--seal';
-        else pip.className = 'loot-pip';
-        pips.appendChild(pip);
-      }
-
-      const progress = document.createElement('span');
-      progress.className = 'loot-crate-card__progress';
-      progress.textContent = '0/10';
-
-      const secretLeft = document.createElement('span');
-      secretLeft.className = 'loot-crate-card__secret-left';
-      secretLeft.hidden = true;
-      const secretLeftEn = document.createElement('b');
-      secretLeftEn.textContent = SECRET_LEFT_TEXT.en;
-      const secretLeftZh = document.createElement('span');
-      secretLeftZh.lang = 'zh-CN';
-      secretLeftZh.textContent = SECRET_LEFT_TEXT.zh;
-      secretLeft.append(secretLeftEn, secretLeftZh);
-
-      const open = document.createElement('button');
-      open.type = 'button';
-      open.className = 'btn btn--primary loot-crate-card__open';
-      open.dataset.crateOpen = crate.id;
-      open.textContent = 'OPEN · 50';
-      open.addEventListener('click', (event) => {
-        event.stopPropagation();
-        this.selectCrate(crate.id);
-        if (!this.openGuard.allow()) return;
-        if (this.state.balance < LOOT_COST) return;
-        this.handlers.onOpen(1, crate.id);
-      });
-
-      const row = document.createElement('div');
-      row.className = 'loot-crate-card__row';
-      row.append(progress, open);
-
-      card.append(featured, badge, name, desc, pips, secretLeft, row);
-      card.addEventListener('click', () => {
-        this.selectCrate(crate.id);
-      });
-      card.addEventListener('keydown', (event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          this.selectCrate(crate.id);
-        }
-      });
-      this.crateCards.set(crate.id, { card, open, pips, progress, featured, secretLeft });
-      fragment.appendChild(card);
-    }
-    this.crateTabs.replaceChildren(fragment);
+  private crateOwned(crateId: CrateId): number {
+    return crateSkins(crateId).filter((skin) => this.state.owned.has(skin.id)).length;
   }
 
-  private selectCrate(crate: CrateId): void {
-    if (this.state.crate === crate) return;
-    this.state = { ...this.state, crate };
-    this.handlers.onCrate(crate);
-    this.handlers.onSound('click');
-    this.renderCratePicker();
-    if (!this.viewOdds.hidden) this.renderOdds();
+  private hasNewMark(crateId: CrateId): boolean {
+    return !this.state.newSeen?.[crateId];
   }
 
-  private renderCratePicker(): void {
-    const crate = getCrate(this.state.crate);
-    const skins = crateSkins(crate.id);
-    const secret = sealFor(crate.id);
-    const orderedSkins = [...skins.filter((skin) => skin.id !== secret?.id), ...(secret ? [secret] : [])];
-    const owned = skins.filter((skin) => this.state.owned.has(skin.id)).length;
-    const canOpenOne = this.state.balance >= LOOT_COST;
-    const canOpenTen = this.state.balance >= LOOT_TEN_COST;
-    const featuredId = featuredCrateFor().crate.id;
+  private matchesFilter(crate: CrateDef): boolean {
+    const owned = this.crateOwned(crate.id);
+    if (this.filter === 'owned') return owned > 0;
+    if (this.filter === 'not-owned') return owned === 0;
+    if (this.filter === 'new') return this.hasNewMark(crate.id);
+    return true;
+  }
 
-    for (const c of CRATES) {
-      const refs = this.crateCards.get(c.id);
-      if (!refs) continue;
-      const list = crateSkins(c.id);
-      const secretSkin = sealFor(c.id);
-      const nonSecret = list.filter((skin) => skin.id !== secretSkin?.id);
-      const found = list.filter((skin) => this.state.owned.has(skin.id)).length;
-      const status = crateCardStatus(c.id, this.state.owned);
-      const active = c.id === this.state.crate;
-      const featured = c.id === featuredId;
-      refs.card.classList.toggle('is-active', active);
-      refs.card.classList.toggle('is-featured', featured);
-      refs.card.classList.toggle('is-near-secret', status.nearSecret);
-      refs.card.setAttribute('aria-pressed', active ? 'true' : 'false');
-      refs.card.setAttribute(
-        'aria-label',
-        `${crate.name} crate${featured ? ` (${FEATURED_TEXT.en} today)` : ''}, ${status.progress} owned`,
-      );
-      refs.featured.hidden = !featured;
-      refs.secretLeft.hidden = !status.nearSecret;
-      refs.open.disabled = !canOpenOne;
-      refs.open.setAttribute('aria-disabled', String(!canOpenOne));
-      refs.progress.textContent = status.progress;
-      const pips = Array.from(refs.pips.querySelectorAll<HTMLElement>('.loot-pip'));
-      nonSecret.forEach((skin, index) => {
-        const pip = pips[index];
-        if (!pip) return;
-        pip.classList.toggle('is-on', this.state.owned.has(skin.id));
-        pip.dataset.skin = skin.id;
-      });
-      const seal = pips[9];
-      if (seal) {
-        const hasSecret = Boolean(secretSkin && this.state.owned.has(secretSkin.id));
-        seal.classList.toggle('is-on', hasSecret);
-        seal.classList.toggle('is-gold', hasSecret);
-        seal.classList.toggle('is-near-secret', status.nearSecret);
-        seal.dataset.secret = secretSkin?.id ?? '';
-        const sealTitle = sealWord(secretSkin);
-        seal.setAttribute('title', secretSkin ? `${sealTitle}: ${secretSkin.name}` : sealTitle);
-      }
-      refs.pips.setAttribute('aria-label', `${found} / ${list.length} found · ${sealWord(secretSkin)} ${secretSkin && this.state.owned.has(secretSkin.id) ? 'owned' : 'not owned'}`);
+  private setFilter(filter: 'all' | 'owned' | 'not-owned' | 'new'): void {
+    if (!['all', 'owned', 'not-owned', 'new'].includes(filter)) return;
+    this.filter = filter;
+    for (const btn of this.shopFilterBtns) {
+      const on = btn.dataset.filter === filter;
+      btn.classList.toggle('is-selected', on);
+      btn.setAttribute('aria-pressed', String(on));
     }
+    this.renderShopGrid();
+    this.shopGridScroll.scrollTop = 0;
+  }
 
-    this.crateName.textContent = `${crate.name} CRATE`;
-    this.crateName.style.color = crate.color;
-    this.crateTagline.textContent = crate.desc.toUpperCase();
-    this.crateCount.textContent = `${owned} / ${skins.length} FOUND · ${sealWord(secret).toUpperCase()}: ${secret?.name ?? '???'}`;
-    this.lead.textContent = `ONE OPEN 50 SPARKS · TEN OPEN 500 SPARKS · ${crate.name} CRATE`;
-    this.screen.style.setProperty('--crate-accent', crate.color);
+  private renderShopGrid(): void {
+    const oldScroll = this.shopGridScroll.scrollTop;
+    const split = Math.max(0, CRATES.length - 9);
+    const newest = CRATES.slice(split);
+    const live = CRATES.slice(0, split);
+    const fragment = document.createDocumentFragment();
+    let shown = 0;
+    const addGroup = (title: string, crates: readonly CrateDef[]): void => {
+      const visible = crates.filter((crate) => this.matchesFilter(crate));
+      if (visible.length === 0) return;
+      const head = document.createElement('div');
+      head.className = 'shop-group-header';
+      head.setAttribute('role', 'presentation');
+      head.textContent = title;
+      head.dataset.zh = title === 'NEW THIS WAVE' ? '本波新箱' : '其他盲盒';
+      fragment.appendChild(head);
+      for (const crate of visible) {
+        fragment.appendChild(this.makeCrateTile(crate));
+        shown++;
+      }
+    };
+    addGroup('NEW THIS WAVE', newest);
+    addGroup('LIVE CRATES', live);
+    this.shopGrid.replaceChildren(fragment);
+    this.shopGrid.hidden = shown === 0;
+    this.shopEmpty.hidden = shown !== 0;
+    this.shopGridScroll.scrollTop = oldScroll;
+  }
 
-    this.openOneBtn.disabled = !canOpenOne;
-    this.openTenBtn.disabled = !canOpenTen;
-    this.openOneBtn.setAttribute('aria-disabled', String(!canOpenOne));
-    this.openTenBtn.setAttribute('aria-disabled', String(!canOpenTen));
-    this.needSparks.textContent = canOpenOne ? '' : 'Need 50 SPARKS';
-    this.needSparks.hidden = canOpenOne;
+  private makeCrateTile(crate: CrateDef): HTMLButtonElement {
+    const owned = this.crateOwned(crate.id);
+    const total = crateSkins(crate.id).length;
+    const tile = document.createElement('button');
+    tile.type = 'button';
+    tile.className = 'shop-tile';
+    tile.dataset.crate = crate.id;
+    tile.setAttribute('role', 'listitem');
+    tile.setAttribute('aria-label', `${crate.name}, ${owned}/${total} owned`);
+    tile.style.setProperty('--crate-color', crate.color);
+
+    const band = document.createElement('span');
+    band.className = 'shop-tile__band';
+    band.setAttribute('aria-hidden', 'true');
+
+    const name = document.createElement('span');
+    name.className = 'shop-tile__name';
+    name.textContent = crate.name;
+
+    const ownedEl = document.createElement('span');
+    ownedEl.className = `shop-tile__owned${owned === 0 ? ' is-zero' : ''}`;
+    ownedEl.textContent = `${owned}/${total}`;
+
+    const divider = document.createElement('span');
+    divider.className = 'shop-tile__divider';
+    divider.setAttribute('aria-hidden', 'true');
+
+    const price = document.createElement('span');
+    price.className = 'shop-tile__price';
+    const dot = document.createElement('i');
+    dot.className = 'shop-tile__spark';
+    dot.setAttribute('aria-hidden', 'true');
+    const priceText = document.createElement('span');
+    priceText.textContent = String(LOOT_COST);
+    price.append(dot, priceText);
+
+    const isNew = this.hasNewMark(crate.id);
+    const pill = document.createElement('span');
+    pill.className = 'shop-tile__new';
+    pill.textContent = 'NEW';
+    pill.dataset.zh = '新';
+    pill.hidden = !isNew;
+
+    tile.append(band, name, ownedEl, divider, price, pill);
+    tile.addEventListener('click', () => this.openSheet(crate.id));
+    // Auto-shrink one-line name to tile width - 12 (101/128 tile, 11/13 min).
+    window.requestAnimationFrame(() => {
+      const width = tile.clientWidth || (window.innerWidth >= 600 ? 128 : 101);
+      fitTileName(name, crate.name, width - 12, window.innerWidth >= 600 ? 16 : 14, window.innerWidth >= 600 ? 13 : 11);
+    });
+    return tile;
+  }
+
+  private orderedCrateSkins(crateId: CrateId): SkinDef[] {
+    const list = crateSkins(crateId);
+    const seal = sealFor(crateId);
+    return [...list.filter((skin) => skin.id !== seal?.id), ...(seal ? [seal] : [])];
+  }
+
+  private renderShopOdds(): void {
+    this.shopOddsBody.replaceChildren();
+    const rows: Array<{ label: string; zh: string; tier: LootTier }> = [
+      { label: 'Common', zh: '普通', tier: 'common' },
+      { label: 'Uncommon', zh: '精良', tier: 'rare' },
+      { label: 'Rare', zh: '稀有', tier: 'epic' },
+      { label: 'Epic', zh: '史诗', tier: 'legendary' },
+    ];
+    for (const row of rows) {
+      const weight = LOOT_ODDS[row.tier];
+      const el = document.createElement('div');
+      el.className = 'shop-odds-row';
+      el.dataset.tier = row.tier;
+      el.title = `${row.label} ${row.zh}`;
+      const label = document.createElement('span');
+      label.textContent = row.label;
+      label.dataset.zh = row.zh;
+      const value = document.createElement('span');
+      value.textContent = formatPercent(weight);
+      el.append(label, value);
+      this.shopOddsBody.appendChild(el);
+    }
+    this.shopOddsSecret.innerHTML = `<span>Secret</span><b>${formatPercent(LOOT_ODDS.secret)}</b>`;
+  }
+
+  private renderSheet(): void {
+    const crateId = this.sheetCrate;
+    if (!crateId) return;
+    const crate = getCrate(crateId);
+    this.shopSheet.style.setProperty('--sheet-crate-color', crate.color);
+    this.shopSheet.style.setProperty('--crate-color', crate.color);
+    this.shopSheetTitle.textContent = crate.name;
+    this.shopSheetTitle.dataset.zh = t(`crate.${crateId}.name`, 'zh');
+    this.renderShopOdds();
 
     const fragment = document.createDocumentFragment();
-    for (const skin of orderedSkins) {
-      const tier = skin.character?.tier ?? 'common';
-      const card = document.createElement('div');
-      card.className = `loot-roster-card loot-roster-card--${tier}`;
-      card.dataset.skin = skin.id;
-      card.dataset.tier = tier;
-      card.style.setProperty('--tier-color', TIER_COLOR[tier]);
-
-      const art = canvasFor(skin, 0.4, 14, true);
-      art.className = 'loot-roster-card__art';
-      art.setAttribute('aria-hidden', 'true');
-
-      const name = document.createElement('b');
-      name.className = 'loot-roster-card__name';
-      name.textContent = skin.name;
-
-      const tag = document.createElement('small');
-      tag.className = 'loot-roster-card__tier';
-      tag.textContent = tierLabel(tier);
-
-      card.append(art, name, tag);
-      if (this.state.owned.has(skin.id)) {
-        const ownedTag = document.createElement('span');
-        ownedTag.className = 'loot-roster-card__owned';
-        ownedTag.textContent = 'OWNED';
-        card.append(ownedTag);
+    for (const skin of this.orderedCrateSkins(crateId)) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'shop-chip';
+      chip.dataset.skin = skin.id;
+      chip.setAttribute('aria-label', skin.name);
+      const canvas = document.createElement('canvas');
+      canvas.width = 120;
+      canvas.height = 120;
+      canvas.setAttribute('aria-hidden', 'true');
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.save();
+        ctx.translate(60, 60);
+        drawOrbArt(ctx, skin, 0.4, 30, 0, 0, { reducedMotion: true });
+        ctx.restore();
       }
-      fragment.appendChild(card);
+      chip.appendChild(canvas);
+      chip.addEventListener('click', () => this.showPreview(skin.id));
+      fragment.appendChild(chip);
     }
-    this.crateRoster.replaceChildren(fragment);
+    this.shopChipGrid.replaceChildren(fragment);
+    this.showChips();
+    this.shopConfirmLine.classList.remove('is-error');
+    this.shopConfirmLine.textContent = 'Tap Open to spend SPARKS now.';
+    this.shopConfirmLine.dataset.zh = '点击开启即扣除 SPARKS。';
+    this.updateSheetState();
+  }
+
+  private updateSheetState(): void {
+    const balance = this.state.balance;
+    this.balance.textContent = formatNumber(balance);
+    this.shopBalanceLine.textContent = `SPARKS ${formatNumber(balance)}`;
+    this.shopOpenOneBtn.classList.toggle('is-short', balance < LOOT_COST);
+    this.shopOpenTenBtn.classList.toggle('is-short', balance < LOOT_TEN_COST);
+    if (this.previewSkinId) {
+      const skin = getSkin(this.previewSkinId);
+      const tier = (skin.character?.tier ?? 'common') as DisplayTier;
+      this.shopPreviewRarity.style.setProperty('--tier-color', TIER_COLOR[tier]);
+    }
+  }
+
+  private openSheet(crateId: CrateId): void {
+    if (!CRATES.some((crate) => crate.id === crateId)) return;
+    this.sheetCrate = crateId;
+    this.previewSkinId = null;
+    this.state = { ...this.state, crate: crateId };
+    this.handlers.onCrate(crateId);
+    this.renderSheet();
+    this.shopBackdrop.hidden = false;
+    this.shopSheet.hidden = false;
+    this.shopGridScroll.classList.add('is-locked');
+  }
+
+  private closeSheet(): void {
+    this.sheetCrate = null;
+    this.previewSkinId = null;
+    this.shopSheet.hidden = true;
+    this.shopBackdrop.hidden = true;
+    this.shopPreview.hidden = true;
+    this.shopChipGrid.hidden = false;
+    this.shopGridScroll.classList.remove('is-locked');
+    this.shopConfirmLine.classList.remove('is-error');
+    this.shopConfirmLine.textContent = 'Tap Open to spend SPARKS now.';
+    this.shopConfirmLine.dataset.zh = '点击开启即扣除 SPARKS。';
+  }
+
+  private showChips(): void {
+    this.previewSkinId = null;
+    this.shopPreview.hidden = true;
+    this.shopChipGrid.hidden = false;
+  }
+
+  private showPreview(skinId: string): void {
+    if (!isSkinId(skinId)) return;
+    const skin = getSkin(skinId);
+    const tier = (skin.character?.tier ?? 'common') as DisplayTier;
+    this.previewSkinId = skinId;
+    this.shopChipGrid.hidden = true;
+    this.shopPreview.hidden = false;
+    this.shopPreviewName.textContent = skin.name;
+    this.shopPreviewName.dataset.zh = t(`skin.${skin.id}.name`, 'zh');
+    this.shopPreviewRarity.textContent = tierLabel(tier);
+    this.shopPreviewRarity.dataset.zh = ({ common: '普通', uncommon: '精良', rare: '稀有', epic: '史诗' } as Record<string, string>)[tier] ?? tierLabel(tier);
+    this.shopPreviewRarity.style.setProperty('--tier-color', TIER_COLOR[tier]);
+    const ctx = this.shopPreviewIcon.getContext('2d');
+    if (ctx) {
+      ctx.save();
+      ctx.clearRect(0, 0, this.shopPreviewIcon.width, this.shopPreviewIcon.height);
+      ctx.translate(this.shopPreviewIcon.width / 2, this.shopPreviewIcon.height / 2);
+      drawOrbArt(ctx, skin, 0.4, 56, 0, 0, { reducedMotion: true });
+      ctx.restore();
+    }
+  }
+
+  private openFromSheet(count: 1 | 10): void {
+    const crateId = this.sheetCrate;
+    if (!crateId) return;
+    const cost = count === 10 ? LOOT_TEN_COST : LOOT_COST;
+    if (this.state.balance < cost) {
+      const short = cost - this.state.balance;
+      this.shopConfirmLine.classList.add('is-error');
+      this.shopConfirmLine.textContent = `Not enough SPARKS. Need ${formatNumber(short)} more.`;
+      this.shopConfirmLine.dataset.zh = `SPARKS 不足，还差 ${formatNumber(short)}。`;
+      (count === 10 ? this.shopOpenTenBtn : this.shopOpenOneBtn).classList.add('is-short');
+      return;
+    }
+    if (!this.openGuard.allow()) return;
+    this.clearTimers();
+    this.secretPending = null;
+    this.closeSheet();
+    this.handlers.onOpen(count, crateId);
+  }
+
+  private returnToShop(): void {
+    this.clearTimers();
+    this.currentResult = null;
+    this.showView('open');
+    this.closeSheet();
+    this.updateSheetState();
   }
 
   /** Show the opening screen and reset every transient view. */
@@ -526,7 +611,7 @@ export class LootUI {
     this.viewReveal.removeAttribute('data-secret-stage');
     this.revealCard.classList.remove('is-secret');
     this.revealActions.hidden = false;
-    this.state = { ...state };
+    this.state = { ...state, newSeen: state.newSeen ?? {} };
     if (!CRATES.some((crate) => crate.id === this.state.crate)) this.state.crate = 'spaceship';
     this.currentResult = null;
     this.currentCount = 1;
@@ -542,8 +627,17 @@ export class LootUI {
     this.revealNear.hidden = true;
     this.tenGrid.replaceChildren();
     this.summaryGrid.replaceChildren();
+    this.filter = 'all';
+    for (const btn of this.shopFilterBtns) {
+      const on = btn.dataset.filter === 'all';
+      btn.classList.toggle('is-selected', on);
+      btn.setAttribute('aria-pressed', String(on));
+    }
+    this.closeSheet();
+    this.renderShopGrid();
+    this.shopGridScroll.scrollTop = 0;
+    this.updateSheetState();
     this.balance.textContent = formatNumber(state.balance);
-    this.renderCratePicker();
     this.screen.classList.add('show');
     this.showView('open');
   }
@@ -556,6 +650,7 @@ export class LootUI {
     this.currentResult = null;
     this.confirm.hidden = true;
     this.status.hidden = true;
+    this.closeSheet();
     this.wheels.replaceChildren();
     this.singleWheel.replaceChildren();
     this.nearMissLine.hidden = true;
@@ -564,11 +659,10 @@ export class LootUI {
   }
 
   update(state: LootViewState): void {
-    this.state = { ...state };
+    this.state = { ...state, newSeen: state.newSeen ?? {} };
     if (!CRATES.some((crate) => crate.id === this.state.crate)) this.state.crate = 'spaceship';
-    this.balance.textContent = formatNumber(state.balance);
-    this.renderCratePicker();
-    if (!this.viewOdds.hidden) this.renderOdds();
+    this.renderShopGrid();
+    this.updateSheetState();
   }
 
   setReducedMotion(value: boolean): void {
@@ -597,9 +691,12 @@ export class LootUI {
       owned: result.ok ? new Set(result.ownedAfter) : state.owned,
       reduceMotion: state.reduceMotion,
       crate: state.crate,
+      newSeen: state.newSeen ?? this.state.newSeen ?? {},
     };
+    this.closeSheet();
     this.balance.textContent = formatNumber(this.state.balance);
-    this.renderCratePicker();
+    this.shopBalanceLine.textContent = `SPARKS ${formatNumber(this.state.balance)}`;
+    this.renderShopGrid();
 
     if (!result.ok) {
       this.currentResult = null;
@@ -613,8 +710,6 @@ export class LootUI {
 
     const secretResult = result.results.find((item) => item.tier === 'secret') ?? null;
     if (state.reduceMotion) {
-      // A real Secret win shows as today. Non-secret spins get a short, simple glide
-      // that settles next to the Secret tile before the result appears.
       if (secretResult) {
         if (this.currentCount === 10) this.showSecretReveal(secretResult, 10, 'summary');
         else this.showSecretReveal(secretResult, 1, 'reveal');
@@ -631,6 +726,12 @@ export class LootUI {
     this.showView('open');
     this.status.textContent = `NOT ENOUGH SPARKS · NEED ${formatNumber(cost)}`;
     this.status.hidden = false;
+    if (this.sheetCrate) {
+      const short = Math.max(0, cost - this.state.balance);
+      this.shopConfirmLine.classList.add('is-error');
+      this.shopConfirmLine.textContent = `Not enough SPARKS. Need ${formatNumber(short)} more.`;
+      this.shopConfirmLine.dataset.zh = `SPARKS 不足，还差 ${formatNumber(short)}。`;
+    }
   }
 
   // ---------------------------------------------------------------------
@@ -1258,6 +1359,10 @@ export class LootUI {
   debugInfo(): Record<string, unknown> {
     return {
       crate: this.state.crate,
+      filter: this.filter,
+      sheetCrate: this.sheetCrate,
+      previewSkin: this.previewSkinId,
+      newSeen: { ...(this.state.newSeen ?? {}) },
       crates: CRATES.map((crate: CrateDef) => ({
         id: crate.id,
         name: crate.name,

@@ -14,11 +14,40 @@ const TAU = Math.PI * 2;
 const WHITE = '#ffffff';
 const deg = (d: number): number => (d * Math.PI) / 180;
 
-export type Wave4Category = 'garden' | 'weather' | 'toybox' | 'school';
+export type Wave4Category =
+  | 'garden'
+  | 'weather'
+  | 'toybox'
+  | 'school'
+  | 'camping'
+  | 'cinema'
+  | 'ninja'
+  | 'clinic'
+  | 'detective';
 
-export const WAVE4_CATEGORIES: readonly Wave4Category[] = ['garden', 'weather', 'toybox', 'school'];
+export const WAVE4_CATEGORIES: readonly Wave4Category[] = [
+  'garden',
+  'weather',
+  'toybox',
+  'school',
+  'camping',
+  'cinema',
+  'ninja',
+  'clinic',
+  'detective',
+];
 
-export const WAVE4_SEAL_SKIN_IDS: readonly string[] = ['garden_gnome', 'weather_thunder', 'toybox_king', 'school_honor'];
+export const WAVE4_SEAL_SKIN_IDS: readonly string[] = [
+  'garden_gnome',
+  'weather_thunder',
+  'toybox_king',
+  'school_honor',
+  'camping_ranger',
+  'cinema_oscar',
+  'ninja_master',
+  'clinic_doctor',
+  'detective_sleuth',
+];
 
 export interface Wave4DrawOptions {
   /** Run time in seconds. Defined during play; undefined on tiles and icons. */
@@ -1097,9 +1126,9 @@ export function drawWave4Character(
   if (!reduced && typeof options.runTime === 'number') {
     drawRun(ctx, category, form, p, r, options.runTime);
   }
-  if (category === 'garden') drawGarden(ctx, form, p, ink, r, time, reduced, phase);
-  else if (category === 'weather') drawWeather(ctx, form, p, ink, r, time, reduced, phase);
-  else if (category === 'toybox') drawToybox(ctx, form, p, ink, r, time, reduced, phase);
+  if (category === 'garden' || category === 'camping') drawGarden(ctx, form, p, ink, r, time, reduced, phase);
+  else if (category === 'weather' || category === 'clinic') drawWeather(ctx, form, p, ink, r, time, reduced, phase);
+  else if (category === 'toybox' || category === 'cinema') drawToybox(ctx, form, p, ink, r, time, reduced, phase);
   else drawSchool(ctx, form, p, ink, r, time, reduced, phase);
 }
 
@@ -1112,6 +1141,11 @@ const SEAL_ART: Readonly<Record<string, { category: Wave4Category; form: string;
   weather_thunder: { category: 'weather', form: 'thunderking', palette: ['#B8F0FF', '#4A6FD9', '#F4FBFF', '#FFD24A'], ink: '#12284A' },
   toybox_king: { category: 'toybox', form: 'toyking', palette: ['#FFB13C', '#D96A1E', '#FFF3D6', '#6C8CFF'], ink: '#3A2008' },
   school_honor: { category: 'school', form: 'honor', palette: ['#6C8CFF', '#3A4FB8', '#F0F3FF', '#FFD24A'], ink: '#16204A' },
+  camping_ranger: { category: 'garden', form: 'gnome', palette: ['#86C665', '#3E7C3A', '#F4FFF0', '#FFB45A'], ink: '#1B3518' },
+  cinema_oscar: { category: 'toybox', form: 'toyking', palette: ['#FFD24A', '#D99A1E', '#FFF6D6', '#F26B9A'], ink: '#3A2608' },
+  ninja_master: { category: 'school', form: 'honor', palette: ['#8B7CF6', '#3E32A8', '#F0EEFF', '#FFD24A'], ink: '#1B1647' },
+  clinic_doctor: { category: 'weather', form: 'thunderking', palette: ['#39C7C2', '#1E8A88', '#F4FFFE', '#FFD24A'], ink: '#0E3331' },
+  detective_sleuth: { category: 'school', form: 'honor', palette: ['#E2B34A', '#9A7420', '#FFF6D9', '#8B7CF6'], ink: '#3A2A08' },
 };
 
 export function drawWave4SecretReveal(
