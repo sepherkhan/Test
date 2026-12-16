@@ -36,7 +36,8 @@ type StampKey =
   | 'leftHandedAt'
   | 'shakeAt'
   | 'reduceMotionAt'
-  | 'hapticsAt';
+  | 'hapticsAt'
+  | 'onboardedAt';
 
 function failure(message: string): ImportSaveCodeResult {
   return { ok: false, message };
@@ -191,6 +192,7 @@ function restorePatch(imported: SaveState, stored: SaveState): Partial<SaveState
     imported.reduceMotion === stored.reduceMotion,
   );
   force('hapticsAt', imported.hapticsAt, stored.hapticsAt, imported.haptics === stored.haptics);
+  force('onboardedAt', imported.onboardedAt, stored.onboardedAt, imported.onboarded === stored.onboarded);
 
   return patch;
 }

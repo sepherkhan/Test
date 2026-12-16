@@ -81,6 +81,9 @@ export interface SaveState {
   /** PASS C: premium opens since the last epic+ result (0..9). Missing in old saves = 0. */
   premiumPity: number;
   premiumPityAt: number;
+  /** True once the first-run onboarding was completed or skipped. */
+  onboarded: boolean;
+  onboardedAt: number;
   updatedAt: number;
 }
 
@@ -249,6 +252,8 @@ export function defaultSave(): SaveState {
     hapticsAt: 0,
     premiumPity: 0,
     premiumPityAt: 0,
+    onboarded: false,
+    onboardedAt: 0,
     updatedAt: 0,
   };
 }
@@ -272,6 +277,8 @@ export function sanitizeSave(raw: unknown): SaveState {
   }
   while (daily.length > DAILY_KEEP) daily.shift();
 
+  // Older saves predate onboarding: treat them as returning players so they are never blocked.
+  const hasOnboarded = typeof r.onboarded === 'boolean';
   return {
     v: SAVE_VERSION,
     best: clampInt(r.best, 0, MAX_SAVE_BALANCE, 0),
@@ -309,6 +316,8 @@ export function sanitizeSave(raw: unknown): SaveState {
     hapticsAt: stamp(r.hapticsAt),
     premiumPity: clampInt(r.premiumPity, 0, 9, 0),
     premiumPityAt: stamp(r.premiumPityAt),
+    onboarded: hasOnboarded ? (r.onboarded as boolean) : true,
+    onboardedAt: hasOnboarded ? stamp(r.onboardedAt) : 1,
     updatedAt: stamp(r.updatedAt),
   };
 }
@@ -372,6 +381,9 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     hapticsAt: hapticsSrc.hapticsAt,
     premiumPity: Math.max(0, Math.min(9, premiumPitySrc.premiumPity)),
     premiumPityAt: premiumPitySrc.premiumPityAt,
+    // Onboarding completion is one-way: a stale tab never brings the tutorial back.
+    onboarded: a.onboarded || b.onboarded,
+    onboardedAt: Math.max(a.onboardedAt, b.onboardedAt),
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };
 }
@@ -406,6 +418,8 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.hapticsAt !== b.hapticsAt ||
     a.premiumPity !== b.premiumPity ||
     a.premiumPityAt !== b.premiumPityAt ||
+    a.onboarded !== b.onboarded ||
+    a.onboardedAt !== b.onboardedAt ||
     a.updatedAt !== b.updatedAt ||
     a.daily.length !== b.daily.length
   ) {
@@ -558,7 +572,12 @@ export class SaveStore {
       legacy.soundAt = 1;
       anyLegacy = true;
     }
-    if (anyLegacy) out = mergeSaves(out, legacy);
+    if (anyLegacy) {
+      // A migrated old save belongs to a returning player.
+      legacy.onboarded = true;
+      legacy.onboardedAt = 1;
+      out = mergeSaves(out, legacy);
+    }
 
     // Current versioned save object first so it wins timestamp ties against the defaults and
     // the legacy layer (a hand-written save without timestamps is still read). The backup is
@@ -662,6 +681,7 @@ export class SaveStore {
     if (patch.reduceMotion !== undefined && patch.reduceMotionAt === undefined) patch.reduceMotionAt = nextStamp(stored.reduceMotionAt);
     if (patch.haptics !== undefined && patch.hapticsAt === undefined) patch.hapticsAt = nextStamp(stored.hapticsAt);
     if (patch.premiumPity !== undefined && patch.premiumPityAt === undefined) patch.premiumPityAt = nextStamp(stored.premiumPityAt);
+    if (patch.onboarded !== undefined && patch.onboardedAt === undefined) patch.onboardedAt = nextStamp(stored.onboardedAt);
     const merged = mergeSaves(stored, sanitizeSave({ ...defaultSave(), ...patch }));
     return this.persist(merged);
   }
@@ -947,6 +967,19 @@ export class SaveStore {
     this.persist(s);
   }
 
+  /** Mark the first-run onboarding as complete (also called when skipped). One-way. */
+  setOnboarded(): SaveState {
+    const s = this.base();
+    if (s.onboarded && s.onboardedAt > 0) {
+      this.state = s;
+      return s;
+    }
+    s.onboarded = true;
+    s.onboardedAt = nextStamp(s.onboardedAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    return this.persist(s);
+  }
+
   /**
    * Reset progress. Both paths clear the best score, sparks daily history and keep every
    * preference setting. `full` also wipes sparks, bought cosmetics, the selected skin/theme
@@ -977,6 +1010,9 @@ export class SaveStore {
       reduceMotionAt: cur.reduceMotionAt,
       haptics: cur.haptics,
       hapticsAt: cur.hapticsAt,
+      // Resetting progress never brings the first-run onboarding back.
+      onboarded: true,
+      onboardedAt: nextStamp(cur.onboardedAt),
       best: 0,
       updatedAt: nextStamp(cur.updatedAt),
     };
