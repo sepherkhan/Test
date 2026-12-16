@@ -10398,6 +10398,78 @@ svg {
   opacity: 0.6;
 }
 
+/* Phone leaderboard: keep rank, name, mode and score on line one; REPORT/BLOCK
+   sit inside the card on line two so the name column never collapses. */
+@media (max-width: 640px) {
+  .board-cols,
+  .board-row {
+    grid-template-columns: 16px minmax(0, 1fr) 32px 60px;
+    column-gap: 3px;
+    row-gap: 4px;
+  }
+
+  .board-cols {
+    padding: 0 14px;
+  }
+
+  .board-row {
+    grid-template-areas:
+      'rank name level score'
+      'rank actions actions actions';
+    align-items: center;
+    padding: 6px var(--s2);
+  }
+
+  .board-row.is-me {
+    grid-template-areas: 'rank name level score';
+  }
+
+  .board-row__rank {
+    grid-area: rank;
+    align-self: center;
+  }
+
+  .board-row__name {
+    grid-area: name;
+    gap: 3px;
+    min-width: 0;
+    font-size: 13px;
+  }
+
+  .board-row__name-text {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .board-row__you {
+    padding: 0 3px;
+    font-size: 9px;
+    letter-spacing: 0.08em;
+  }
+
+  .board-row__level {
+    grid-area: level;
+  }
+
+  .board-row__score {
+    grid-area: score;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .board-row__actions {
+    grid-area: actions;
+    justify-self: end;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .board-row__action {
+    min-height: 30px;
+    padding: 3px 10px;
+  }
+}
+
 .settings-links {
   display: flex;
   flex-wrap: wrap;
