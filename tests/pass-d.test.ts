@@ -59,7 +59,7 @@ describe('Pass D: level 31-60 tuning', () => {
       const def = getLevel(L);
       expect(def.speed).toBe(speedFormulaFor(L));
       expect(def.speed).toBeLessThanOrEqual(LEVEL_SPEED_CAP);
-      expect(def.interval).toBe(0.46);
+      expect(def.interval).toBe(L === 60 ? 0.55 : 0.46);
       speeds.push(def.speed);
     }
     expect(LEVEL_SPEED_CAP).toBe(1400);

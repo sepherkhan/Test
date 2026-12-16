@@ -72,7 +72,8 @@ test('3-star share rises linearly from 0.80 at L1 to 0.88 at L60', () => {
   assert.ok(Math.abs(levels.starShareFor(60) - 0.88) < 1e-9);
   assert.ok(Math.abs(levels.starShareFor(30) - (0.8 + (0.08 * 29) / 59)) < 1e-9);
   assert.ok(Math.abs(levels.starShareFor(0) - 0.8) < 1e-9);
-  assert.ok(Math.abs(levels.starShareFor(90) - 0.88) < 1e-9);
+  // New levels 61-70 use the fixed 0.87 star-3 share.
+  for (let L = 61; L <= 70; L++) assert.ok(Math.abs(levels.starShareFor(L) - 0.87) < 1e-9);
   for (let L = 2; L <= 60; L++) assert.ok(levels.starShareFor(L) > levels.starShareFor(L - 1));
 });
 

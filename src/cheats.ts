@@ -98,7 +98,7 @@ const CHEAT_DEFS: readonly CheatDef[] = [
       for (let i = 1; i <= MAX_LEVEL; i++) {
         levels[String(i)] = { cleared: true, stars: 3, best: goldFor(i) };
       }
-      campaign.mergeWrite({ levels });
+      campaign.mergeWrite({ levels, lateUnlocked: true });
       return `UNLOCKALL applied. All ${MAX_LEVEL} levels unlocked.`;
     },
   },

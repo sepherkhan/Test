@@ -62,6 +62,21 @@ export type GauntletSpawn =
   | { t: number; wave: 1 | 2 | 3; code: 'SZ'; x: number; width: number; duration: number; warn?: number }
   | { t: number; wave: 1 | 2 | 3; code: 'HM'; speedScale: number; maxLateral: number; lockY: number };
 
+export interface HazardMix {
+  /** Spawn counts per cycle: SOLO, PAIR and LASER. */
+  solo: number;
+  pair: number;
+  laser: number;
+  /** Cycle length in spawns. */
+  per: number;
+}
+
+export interface HazardMixShare {
+  solo: number;
+  pair: number;
+  laser: number;
+}
+
 export interface LevelDef {
   id: number;
   name: string;
@@ -97,10 +112,28 @@ export interface LevelDef {
   wallGap: number;
   /** True for the first level (1.5 s grace and the 1.4 s opening). */
   opening: boolean;
+  /** Late-level pattern name (levels 61-70). */
+  pattern?: string;
+  /** Exact SOLO / PAIR / LASER mix for levels 61-70. */
+  mix?: HazardMix;
+  /** Same mix expressed as shares that sum to 1. */
+  mixShare?: HazardMixShare;
+  /** Star-3 fraction (levels 61-70 use 0.87). */
+  star3Share?: number;
+  /** Star-3 time goal in seconds (target x 0.87, rounded to 0.1 s). */
+  star3Time?: number;
+  /** Optional laser share override for difficulty-audit levels. */
+  laserShare?: number;
+  /** Optional pair share override for difficulty-audit levels. */
+  pairShare?: number;
+  /** Optional minimum seconds between laser sweeps. */
+  laserMinGap?: number;
 }
 
-export const MAX_LEVEL = 60;
+export const MAX_LEVEL = 70;
 export const MAX_STARS = MAX_LEVEL * 3;
+export const LATE_LEVEL_START = 61;
+export const LATE_STAR3_SHARE = 0.87;
 export const FIELD_WIDTH = 1000;
 export const FIELD_HEIGHT = 1000;
 
@@ -119,9 +152,13 @@ export function multiplierForLevel(level: number): number {
   return Math.round((1 + 0.05 * (level - 1)) * 100) / 100;
 }
 
-/** s(L) = max(0.46, round3(1.10 x 0.968^(L-1))). */
+/** s(L): existing curve for L1-60; L61-70 use the final per-level table values from the
+ *  0.540 - 0.0044 x (L - 61) family: .540 .536 .532 .528 .524 .520 .516 .512 .508 .500. */
+export const LATE_INTERVALS: readonly number[] = [0.54, 0.536, 0.532, 0.528, 0.524, 0.52, 0.516, 0.512, 0.508, 0.5];
 export function spawnIntervalFor(level: number): number {
-  return Math.max(0.46, Math.round(1.1 * Math.pow(0.968, level - 1) * 1000) / 1000);
+  const L = Math.max(1, Math.round(level));
+  if (L >= LATE_LEVEL_START) return LATE_INTERVALS[Math.min(LATE_INTERVALS.length - 1, L - LATE_LEVEL_START)];
+  return Math.max(0.46, Math.round(1.1 * Math.pow(0.968, L - 1) * 1000) / 1000);
 }
 
 /**
@@ -170,10 +207,16 @@ export function perfectRunFor(level: number): number {
   return 100 * targetFor(level) + goldStarsInPerfectRun(level) * goldValueFor(level);
 }
 
-/** Share of P(L) for 3 stars: linear from 0.80 at L1 to 0.88 at L60. */
+/** Share of P(L) for 3 stars: linear from 0.80 at L1 to 0.88 at L60; 0.87 for L61-70. */
 export function starShareFor(level: number): number {
+  if (level >= LATE_LEVEL_START) return LATE_STAR3_SHARE;
   const t = Math.max(0, Math.min(1, (level - 1) / (STAR_GOAL_MAX_LEVEL - 1)));
   return STAR_GOAL_SHARE_START + (STAR_GOAL_SHARE_END - STAR_GOAL_SHARE_START) * t;
+}
+
+/** Star-3 time goal in seconds: round1(0.87 x T(L)) for levels 61-70. */
+export function star3TimeFor(level: number): number {
+  return Math.round(targetFor(level) * LATE_STAR3_SHARE * 10) / 10;
 }
 
 /** 3-star goal: round(P(L) x share(L)). */
@@ -217,6 +260,11 @@ interface Row {
   /** v from the design table (rounded values as printed). Levels 31-60 use the formula. */
   v?: number;
   s?: number;
+  pattern?: string;
+  mix?: HazardMix;
+  laserShare?: number;
+  pairShare?: number;
+  laserMinGap?: number;
   allowed: readonly LevelCode[];
   twist: string;
   intro: LevelIntro | null;
@@ -752,15 +800,17 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'LAST LAP', allowed: R_FULL,
-    twist: 'Full pool; every tool',
+    twist: 'Full pool; every tool; laser share 35%',
     intro: null, solo: null, gauntlet: null,
     tip: 'You know every tool now. Keep your moves small.', wallGap: 280,
+    laserShare: 0.35,
   },
   {
     name: 'FINAL PUSH', allowed: R_FULL,
-    twist: 'Full pool; one level to go',
+    twist: 'Full pool; one level to go; laser gap 1.60 s',
     intro: null, solo: null, gauntlet: null,
     tip: 'One level to go. Stay calm and follow the warnings.', wallGap: 280,
+    laserMinGap: 1.6,
   },
   {
     name: 'OVERLORD', allowed: R_BOSS,
@@ -768,6 +818,80 @@ const ROWS: readonly Row[] = [
     intro: { title: 'BOSS: OVERLORD', line: 'Three waves. Long warnings. Every tool in one run.' },
     solo: null, gauntlet: gauntlet60,
     tip: 'Long warnings, then a fast gap. Read, move, repeat.', wallGap: 280,
+    s: 0.55,
+    laserShare: 0.45,
+    pairShare: 0.08,
+  },
+  // Levels 61-70: fixed 3-lane gate set. SOLO / PAIR / LASER mix per 10 spawns.
+  {
+    name: 'TWIN GATES', v: 1400, s: 0.54, allowed: P('SG', 'PR', 'LS'),
+    pattern: 'TWIN GATES', mix: { solo: 7, pair: 1, laser: 2, per: 10 },
+    twist: 'Twin Gates: two static gaps, no laser in the first 6 s; mix 7/1/2',
+    intro: { title: 'NEW: PAIR HAZARD', line: 'Two lanes block at once. One lane always stays open.' },
+    solo: null, gauntlet: null, tip: 'Use the twin gaps. Pick the open lane early.', wallGap: 280,
+  },
+  {
+    name: 'LANE SWAP', v: 1400, s: 0.536, allowed: P('SG', 'PR', 'LS'),
+    pattern: 'LANE SWAP', mix: { solo: 6, pair: 2, laser: 2, per: 10 },
+    twist: 'Lane Swap: the pair shifts one lane after each laser; mix 6/2/2',
+    intro: null, solo: null, gauntlet: null,
+    tip: 'After each laser, the pair moves one lane. Follow the open lane.', wallGap: 280,
+  },
+  {
+    name: 'STAIRCASE', v: 1400, s: 0.532, allowed: P('SG', 'LS'),
+    pattern: 'STAIRCASE', mix: { solo: 7, pair: 0, laser: 3, per: 10 },
+    twist: 'Staircase: staggered singles across 3 lanes; mix 7/0/3',
+    intro: null, solo: null, gauntlet: null,
+    tip: 'The singles step across the lanes. Move one lane at a time.', wallGap: 280,
+  },
+  {
+    name: 'CROSS SWEEP', v: 1400, s: 0.528, allowed: P('SG', 'PR', 'LS'),
+    pattern: 'CROSS SWEEP', mix: { solo: 6, pair: 1, laser: 3, per: 10 },
+    twist: 'Cross Sweep: two lasers from opposite sides 1.8 s apart; mix 6/1/3',
+    intro: null, solo: null, gauntlet: null,
+    tip: 'Two sweeps come from opposite sides. Cross behind the first beam.', wallGap: 280,
+  },
+  {
+    name: 'NARROW HALL', v: 1400, s: 0.524, allowed: P('SG', 'PR', 'LS'),
+    pattern: 'NARROW HALL', mix: { solo: 6, pair: 1, laser: 3, per: 10 },
+    twist: 'Narrow Hall: 2-lane corridor alternating side; mix 6/1/3',
+    intro: null, solo: null, gauntlet: null,
+    tip: 'The two-lane hall shifts left and right. Step across early.', wallGap: 280,
+  },
+  {
+    name: 'ECHO', v: 1400, s: 0.52, allowed: P('SG', 'PR', 'LS'),
+    pattern: 'ECHO', mix: { solo: 5, pair: 2, laser: 3, per: 10 },
+    twist: 'Echo: the pair repeats the same lane after 1.2 s; mix 5/2/3',
+    intro: null, solo: null, gauntlet: null,
+    tip: 'The same pair comes back 1.2 s later. Hold your open lane.', wallGap: 280,
+  },
+  {
+    name: 'SWITCHBACK', v: 1400, s: 0.516, allowed: P('SG', 'PR', 'LS'),
+    pattern: 'SWITCHBACK', mix: { solo: 5, pair: 2, laser: 3, per: 10 },
+    twist: 'Switchback: pairs alternate left and right with a 0.9 s hold; mix 5/2/3',
+    intro: null, solo: null, gauntlet: null,
+    tip: 'Pairs switch sides. Hold the open lane, then cross.', wallGap: 280,
+  },
+  {
+    name: 'GATE WARDEN', v: 1400, s: 0.512, allowed: P('SG', 'PR', 'LS'),
+    pattern: 'GATE WARDEN', mix: { solo: 5, pair: 1, laser: 4, per: 10 },
+    twist: 'Gatekeeper: every 5th spawn is a laser plus a pair; mix 5/1/4',
+    intro: null, solo: null, gauntlet: null,
+    tip: 'Every fifth spawn adds a laser. Keep the side lane ready.', wallGap: 280,
+  },
+  {
+    name: 'WEAVE', v: 1400, s: 0.508, allowed: P('SG', 'PR', 'LS'),
+    pattern: 'WEAVE', mix: { solo: 5, pair: 1, laser: 4, per: 10 },
+    twist: 'Weave: single wave across lanes, min gap 0.70 s; mix 5/1/4',
+    intro: null, solo: null, gauntlet: null,
+    tip: 'The singles weave across all lanes. Do not chase them.', wallGap: 280,
+  },
+  {
+    name: 'FINAL GATE', v: 1400, s: 0.5, allowed: P('SG', 'PR', 'LS'),
+    pattern: 'FINAL GATE', mix: { solo: 12, pair: 3, laser: 10, per: 25 },
+    twist: 'Final Gate: all three types, one extra wall at t = 45 s; mix 48% / 12% / 40%',
+    intro: { title: 'FINAL GATE', line: 'All three hazard types. One extra wall at 45 s.' },
+    solo: null, gauntlet: null, tip: 'Read the mix. One extra wall arrives at 45 s.', wallGap: 280,
   },
 ];
 
@@ -797,6 +921,22 @@ function buildLevel(id: number): LevelDef {
     mgGap: row.mgGap ?? mgGapFor(id),
     wallGap: row.wallGap ?? 280,
     opening: id === 1,
+    ...(row.pattern ? { pattern: row.pattern } : {}),
+    ...(row.mix
+      ? {
+          mix: row.mix,
+          mixShare: {
+            solo: row.mix.solo / row.mix.per,
+            pair: row.mix.pair / row.mix.per,
+            laser: row.mix.laser / row.mix.per,
+          },
+          star3Share: LATE_STAR3_SHARE,
+          star3Time: star3TimeFor(id),
+        }
+      : {}),
+    ...(row.laserShare !== undefined ? { laserShare: row.laserShare } : {}),
+    ...(row.pairShare !== undefined ? { pairShare: row.pairShare } : {}),
+    ...(row.laserMinGap !== undefined ? { laserMinGap: row.laserMinGap } : {}),
   };
 }
 
@@ -869,14 +1009,32 @@ export const COPY = {
   lockedBody: (level: number) => `Clear Level ${level} to open this level.`,
 } as const;
 
-/** Which level must be cleared to open a level: Level 1 is open, clearing L opens L+1. */
-export function isLevelOpen(id: number, cleared: ReadonlySet<number>): boolean {
+/** Which level must be cleared to open a level: Level 1 is open, clearing L opens L+1.
+ *  Levels 61-70 need the new-version L60 clear flag so old 60-level saves keep
+ *  every star but start the new set locked. */
+export function isLevelOpen(id: number, cleared: ReadonlySet<number>, lateUnlocked?: boolean): boolean {
   if (id <= 1) return true;
+  if (id >= LATE_LEVEL_START) {
+    let hasLate = lateUnlocked;
+    if (hasLate === undefined) {
+      hasLate = false;
+      for (const n of cleared) if (n >= LATE_LEVEL_START) { hasLate = true; break; }
+    }
+    if (!hasLate) return false;
+  }
   return cleared.has(id - 1);
 }
 
-/** First level that is not cleared yet (1..60), or null when all 60 levels are cleared. */
-export function nextLevelFor(cleared: ReadonlySet<number>): number | null {
-  for (let i = 1; i <= MAX_LEVEL; i++) if (!cleared.has(i)) return i;
+/** First level that is not cleared yet (1..70), or null when all open levels are cleared. */
+export function nextLevelFor(cleared: ReadonlySet<number>, lateUnlocked?: boolean): number | null {
+  let hasLate = lateUnlocked;
+  if (hasLate === undefined) {
+    hasLate = false;
+    for (const n of cleared) if (n >= LATE_LEVEL_START) { hasLate = true; break; }
+  }
+  for (let i = 1; i <= MAX_LEVEL; i++) {
+    if (i >= LATE_LEVEL_START && !hasLate) return null;
+    if (!cleared.has(i)) return i;
+  }
   return null;
 }

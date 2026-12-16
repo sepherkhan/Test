@@ -22,7 +22,7 @@ const STATIC_PAIRS: readonly Pair[] = [
   ['INFINITE', '无限模式'],
   ['Play until you get hit.', '一直玩到被撞到为止。'],
   ['Gets faster the longer you last.', '坚持越久，速度越快。'],
-  ['60 levels. New hazards as you go.', '60 个关卡，一路解锁新障碍。'],
+  ['70 levels. New hazards as you go.', '70 个关卡，一路解锁新障碍。'],
   ['LEVEL 1 · FIRST LIGHT', '关卡 1 · 第一缕光'],
   ['LIVE 1v1', '实时 1v1'],
   ['QUICK MATCH', '快速匹配'],
@@ -798,6 +798,16 @@ const LEVEL_EN: Record<string, string> = {
   '60|tip': 'Long warnings, then a fast gap. Read, move, repeat.',
   '60|intro|title': 'BOSS: OVERLORD',
   '60|intro|line': 'Three waves. Long warnings. Every tool in one run.',
+  '61|name': 'TWIN GATES',
+  '62|name': 'LANE SWAP',
+  '63|name': 'STAIRCASE',
+  '64|name': 'CROSS SWEEP',
+  '65|name': 'NARROW HALL',
+  '66|name': 'ECHO',
+  '67|name': 'SWITCHBACK',
+  '68|name': 'GATE WARDEN',
+  '69|name': 'WEAVE',
+  '70|name': 'FINAL GATE',
 };
 
 const LEVEL_ZH: Record<string, string> = {
@@ -1042,6 +1052,16 @@ const LEVEL_ZH: Record<string, string> = {
   '60|tip': '长预警之后是快速缺口。看清、移动、重复。',
   '60|intro|title': '首领：霸主',
   '60|intro|line': '三波障碍，长预警，所有工具一次用上。',
+  '61|name': '双闸',
+  '62|name': '换道',
+  '63|name': '阶梯',
+  '64|name': '交叉扫射',
+  '65|name': '窄廊',
+  '66|name': '回声',
+  '67|name': '折返',
+  '68|name': '守闸人',
+  '69|name': '穿梭',
+  '70|name': '终闸',
 };
 
 /** Shared keys used by extra components (tiers, crates, hints). */
