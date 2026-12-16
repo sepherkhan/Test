@@ -823,7 +823,7 @@ export class LootUI {
     if (plan.nearMiss) {
       const near = document.createElement('span');
       near.className = 'loot-wheel__near';
-      near.textContent = single ? `${t('loot.nearMiss', 'en')} · ${t('loot.nearMiss', 'zh')}` : t('loot.nearMiss', 'en');
+      near.textContent = t('loot.nearMiss', 'en');
       meta.appendChild(near);
     }
 

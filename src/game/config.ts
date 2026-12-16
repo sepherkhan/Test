@@ -355,4 +355,6 @@ export const STORAGE_KEYS = {
   campaignBackup: 'neonDodge.campaign.backup',
   /** Raw text of an unreadable campaign save. */
   campaignUnreadable: 'neonDodge.campaign.unreadable',
+  /** Player language choice (outside the save shape). */
+  lang: 'nd.lang',
 } as const;

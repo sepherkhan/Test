@@ -10,6 +10,7 @@ import { applyCheatCode, CHEAT_CODES } from '../cheats';
 import { PRIVACY_POLICY_URL, TERMS_URL } from '../config/appLinks';
 import { DEV_TOOLS_ENABLED } from '../config/flags';
 import type { ControlsMode, ShakeMode } from '../game/save';
+import type { Locale } from '../game/strings';
 import { readBlockedNames, unblockName } from '../moderation';
 
 export interface SettingsView {
@@ -26,6 +27,7 @@ export interface SettingsView {
   reduceMotionAuto: boolean;
   haptics: boolean;
   hapticsSupported: boolean;
+  lang: Locale;
 }
 
 export interface SettingsHandlers {
@@ -39,6 +41,7 @@ export interface SettingsHandlers {
   onShake: (mode: ShakeMode) => void;
   onReduceMotion: (on: boolean) => void;
   onHaptics: (on: boolean) => void;
+  onLang: (lang: Locale) => void;
   /** Two-step reset: false = keep bought cosmetics, true = full reset. */
   onReset: (full: boolean) => void;
   /** A DEV cheat or a backup import changed saved data in storage; refresh live state. */
@@ -124,6 +127,8 @@ export class SettingsUI {
   private readonly abort = new AbortController();
   private readonly handlers: SettingsHandlers;
 
+  private readonly langEn: HTMLInputElement;
+  private readonly langZh: HTMLInputElement;
   private readonly inputSound: HTMLInputElement;
   private readonly soundState: HTMLElement;
   private readonly inputMusic: HTMLInputElement;
@@ -178,6 +183,8 @@ export class SettingsUI {
 
   constructor(handlers: SettingsHandlers) {
     this.handlers = handlers;
+    this.langEn = byId<HTMLInputElement>('set-lang-en');
+    this.langZh = byId<HTMLInputElement>('set-lang-zh');
     this.inputSound = byId<HTMLInputElement>('set-sound');
     this.soundState = byId('settings-sound-state');
     this.inputMusic = byId<HTMLInputElement>('set-music');
@@ -262,6 +269,12 @@ export class SettingsUI {
       { signal },
     );
 
+    this.langEn.addEventListener('change', () => {
+      if (this.langEn.checked) this.handlers.onLang('en');
+    }, { signal });
+    this.langZh.addEventListener('change', () => {
+      if (this.langZh.checked) this.handlers.onLang('zh');
+    }, { signal });
     this.inputSound.addEventListener('change', () => this.handlers.onSound(this.inputSound.checked), { signal });
     this.inputMusic.addEventListener('change', () => this.handlers.onMusic(this.inputMusic.checked), { signal });
     this.inputVolume.addEventListener(
@@ -452,6 +465,8 @@ export class SettingsUI {
 
   /** Update every control from the saved state (no events fire). */
   setView(view: SettingsView): void {
+    this.langEn.checked = view.lang === 'en';
+    this.langZh.checked = view.lang === 'zh';
     this.inputSound.checked = view.sound;
     this.soundState.textContent = view.sound ? 'ON' : 'OFF';
     this.inputMusic.checked = view.music;

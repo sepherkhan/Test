@@ -93,6 +93,28 @@
   color: #b8c8e6;
 }
 
+/* Show only the active language in PWA notices. */
+html:not([lang^='zh']) .install-hint__zh,
+html:not([lang^='zh']) .install-hint__line--zh,
+html:not([lang^='zh']) .sw-update__zh,
+html:not([lang^='zh']) .sw-update__line--zh {
+  display: none !important;
+}
+
+html[lang^='zh'] .install-hint__en,
+html[lang^='zh'] .install-hint__line--en,
+html[lang^='zh'] .sw-update__en,
+html[lang^='zh'] .sw-update__line--en {
+  display: none !important;
+}
+
+html[lang^='zh'] .install-hint__copy,
+html[lang^='zh'] .sw-update__copy,
+html[lang^='zh'] .sw-update__btn {
+  line-height: 1.5;
+  letter-spacing: 0;
+}
+
 .install-hint__close {
   flex: 0 0 auto;
   display: inline-flex;

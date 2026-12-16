@@ -198,6 +198,17 @@ export class SharePreviewUI {
     }
   }
 
+  /** Follow the app language while the preview is open, including the card image. */
+  setLocale(locale: ShareLocale): void {
+    if (!this.isOpen || this.locale === locale) return;
+    this.locale = locale;
+    this.images.clear();
+    this.currentImage = null;
+    this.currentFile = null;
+    this.applyStrings();
+    this.renderCurrent();
+  }
+
   close(): void {
     if (!this.isOpen) return;
     this.isOpen = false;

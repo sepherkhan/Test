@@ -106,9 +106,9 @@ export function initInstallHint(options: InitInstallHintOptions = {}): void {
       <svg viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4M6 12v6a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2v-6" /></svg>
     </span>
     <span class="install-hint__copy">
-      <b class="install-hint__title">Add to Home Screen · 添加到主屏幕</b>
-      <span class="install-hint__line">Tap Share, then Add to Home Screen.</span>
-      <span class="install-hint__line install-hint__line--zh">点“分享”，再点“添加到主屏幕”。</span>
+      <b class="install-hint__title"><span class="install-hint__en">Add to Home Screen</span> · <span class="install-hint__zh" lang="zh-CN">添加到主屏幕</span></b>
+      <span class="install-hint__line install-hint__line--en">Tap Share, then Add to Home Screen.</span>
+      <span class="install-hint__line install-hint__line--zh" lang="zh-CN">点“分享”，再点“添加到主屏幕”。</span>
     </span>
     <button id="install-hint-close" class="install-hint__close" type="button" aria-label="Dismiss · 关闭">
       <span aria-hidden="true">×</span>

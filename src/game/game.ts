@@ -5,6 +5,7 @@
  */
 
 import { haptic as fireHaptic, hapticsAvailable } from '../haptics';
+import { getLang, initLang, reloadLang, setLang, type Locale } from '../i18n';
 import { AchievementsUI } from '../ui/achievements';
 import { BadgesUI } from '../ui/badges';
 import { DailyUI } from '../ui/daily';
@@ -486,6 +487,8 @@ export class Game {
   private observer: ResizeObserver | null = null;
 
   constructor() {
+    // Apply the saved language before any screen text is written.
+    initLang();
     const app = document.getElementById('app');
     const canvas = document.getElementById('game') as HTMLCanvasElement | null;
     const leftBtn = document.getElementById('btn-left') as HTMLButtonElement | null;
@@ -603,6 +606,7 @@ export class Game {
       onShake: (mode) => this.changeShake(mode),
       onReduceMotion: (on) => this.changeReduceMotion(on),
       onHaptics: (on) => this.changeHaptics(on),
+      onLang: (lang) => this.changeLanguage(lang),
       onReset: (full) => this.resetProgress(full),
       onDataChanged: () => this.refreshAfterDevAction(),
     });
@@ -882,7 +886,22 @@ export class Game {
       reduceMotionAuto: state.reduceMotion === null,
       haptics: state.haptics,
       hapticsSupported: this.hapticsSupported(),
+      lang: getLang(),
     };
+  }
+
+  /** Language switch: persists in nd.lang and applies everywhere with no reload. */
+  private changeLanguage(lang: Locale): void {
+    setLang(lang);
+    this.settingsUI.setView(this.settingsView());
+    this.shareUI.setLocale(getLang());
+    if (this.screen === 'levels') this.ui.renderLevels(this.campaignStore.current);
+    if (this.screen === 'daily') this.refreshDailyHub();
+    if (this.screen === 'badges') this.badgesUI.render(this.save.current, this.campaignStore.current);
+    if (this.screen === 'achievements') this.achievementsUI.render(this.campaignStore.current);
+    if (this.screen === 'shop') this.shop.update(this.shopState());
+    if (this.screen === 'collection') this.collectionUI.update(this.collectionViewState());
+    this.onboardingUI.refreshLanguage();
   }
 
   /** Best-effort haptic tap; ignored when haptics are off or no plugin exists. */
@@ -990,6 +1009,10 @@ export class Game {
    * state. Reload instead of merging: a reset must not bring old memory values back.
    */
   private refreshAfterDevAction(): void {
+    // A backup import can carry a different language choice in nd.lang.
+    reloadLang();
+    this.shareUI.setLocale(getLang());
+    this.onboardingUI.refreshLanguage();
     this.save.reloadFromStorage();
     this.campaignStore.reloadFromStorage();
     // Level-only rewards from a restored or cheated campaign can grant skins into the save.
@@ -1008,6 +1031,7 @@ export class Game {
     this.achievementsUI.render(this.campaignStore.current);
     this.refreshDailyHub();
     this.settingsUI.setView(this.settingsView());
+    this.onboardingUI.refreshLanguage();
   }
 
   /** Storage event from another tab: merge in memory, then refresh the interface. */
@@ -1341,6 +1365,7 @@ export class Game {
       score,
       level,
       username: this.username || undefined,
+      locale: getLang(),
     });
   }
 

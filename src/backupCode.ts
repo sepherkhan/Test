@@ -21,6 +21,7 @@ import {
   type CampaignState,
 } from './game/campaignSave';
 import { SAVE_VERSION, SaveStore, sanitizeSave, sameSave, type SaveState } from './game/save';
+import { LANG_KEY } from './i18n';
 
 /** Prefix of the current backup code format. */
 export const BACKUP_CODE_VERSION = 'ND1';
@@ -99,6 +100,16 @@ function looksLikeSave(value: unknown): value is SaveState & { campaign?: unknow
   );
 }
 
+/** Read the language choice stored outside the save shape. */
+function storedLanguage(): 'en' | 'zh' {
+  try {
+    const raw = typeof window !== 'undefined' ? window.localStorage.getItem(LANG_KEY) : null;
+    return raw === 'zh' ? 'zh' : 'en';
+  } catch {
+    return 'en';
+  }
+}
+
 /** True when the backup payload carries a campaign object shape. */
 function looksLikeCampaign(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -114,7 +125,7 @@ export function encodeSaveCode(): string {
   const store = new SaveStore();
   const state = sanitizeSave(store.current);
   const campaign = sanitizeCampaign(new CampaignStore().current);
-  const payload = encodeBase64Url(JSON.stringify({ ...state, campaign }));
+  const payload = encodeBase64Url(JSON.stringify({ ...state, campaign, lang: storedLanguage() }));
   return `${BACKUP_CODE_VERSION}.${checksumOf(payload)}.${payload}`;
 }
 
@@ -161,6 +172,7 @@ export function importSaveCode(raw: string): ImportSaveCodeResult {
   if (!looksLikeSave(parsed)) {
     return failure('That backup code does not contain a valid NEON DODGE save.');
   }
+  const importedLang = (parsed as { lang?: unknown }).lang === 'zh' ? 'zh' : (parsed as { lang?: unknown }).lang === 'en' ? 'en' : null;
   let importedCampaign: CampaignState | null = null;
   if (parsed.campaign !== undefined) {
     if (!looksLikeCampaign(parsed.campaign)) {
@@ -183,6 +195,13 @@ export function importSaveCode(raw: string): ImportSaveCodeResult {
       const campaignAfter = campaignStore.readStored();
       if (!sameCampaign(mergedCampaign, campaignAfter)) {
         return failure('Could not restore the campaign on this device.');
+      }
+    }
+    if (importedLang) {
+      try {
+        window.localStorage.setItem(LANG_KEY, importedLang);
+      } catch {
+        /* Language is still applied from storage when available. */
       }
     }
   } catch {
