@@ -46,6 +46,7 @@ export interface UIHandlers {
   onAchievements: () => void;
   onBadges: () => void;
   onDaily: () => void;
+  onSeason: (from: 'menu' | 'daily') => void;
   onLevelPick: (level: number) => void;
   onIntroPlay: () => void;
   onIntroBack: () => void;
@@ -181,6 +182,7 @@ export class UI {
   private readonly screenBadges: HTMLElement;
   private readonly menuBadgesCount: HTMLElement;
   private readonly screenDaily: HTMLElement;
+  private readonly screenSeason: HTMLElement;
   private readonly screenDuel: HTMLElement;
   private readonly screenQuick: HTMLElement;
   private readonly achToasts: HTMLElement;
@@ -343,6 +345,7 @@ export class UI {
     this.screenBadges = byId('screen-badges');
     this.menuBadgesCount = byId('menu-badges-count');
     this.screenDaily = byId('screen-daily');
+    this.screenSeason = byId('screen-season');
     this.screenDuel = byId('screen-duel');
     this.screenQuick = byId('screen-quick');
     this.achToasts = byId('achievement-toasts');
@@ -433,6 +436,8 @@ export class UI {
     wire('btn-achievements', () => this.handlers.onAchievements());
     wire('btn-badges', () => this.handlers.onBadges());
     wire('btn-daily', () => this.handlers.onDaily());
+    wire('btn-season', () => this.handlers.onSeason('menu'));
+    wire('btn-season-hub', () => this.handlers.onSeason('daily'));
     wire('btn-levels-close', () => this.handlers.onLevels());
     wire('btn-intro-play', () => this.handlers.onIntroPlay());
     wire('btn-intro-back', () => this.handlers.onIntroBack());
@@ -621,6 +626,7 @@ export class UI {
     this.screenAchievements.classList.toggle('show', state === 'achievements');
     this.screenBadges.classList.toggle('show', state === 'badges');
     this.screenDaily.classList.toggle('show', state === 'daily');
+    this.screenSeason.classList.toggle('show', state === 'season');
     this.screenDuel.classList.toggle('show', state.startsWith('duel'));
     this.screenQuick.classList.toggle('show', state === 'quick');
     if (state !== 'levels') this.levelsToast.textContent = '';

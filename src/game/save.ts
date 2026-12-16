@@ -36,6 +36,17 @@ import {
   type DailyHubKind,
   type DailyHubState,
 } from './daily';
+import {
+  SEASON_TIERS,
+  addSeasonPoints,
+  emptySeasonState,
+  mergeSeason,
+  openSeasonState,
+  sameSeason,
+  sanitizeSeason,
+  type SeasonOpenResult,
+  type SeasonState,
+} from './season';
 import type { SparksBreakdown } from './types';
 import type { CampaignState } from './campaignSave';
 import {
@@ -86,6 +97,8 @@ export interface SaveState {
   daily: string[];
   /** Daily Hub claims (ids + UTC+8 date + timestamp), streak and today's activity flags. */
   dailyHub: DailyHubState;
+  /** Season Track state (id 0 on old saves until the first open). */
+  season: SeasonState;
   sound: boolean;
   soundAt: number;
   /** Background music switch (separate from sound effects). */
@@ -130,6 +143,33 @@ export interface RunCommitResult {
   overBest: number;
   sparks: number;
   breakdown: SparksBreakdown;
+}
+
+export interface SeasonOpenOutcome {
+  season: SeasonState;
+  rolled: boolean;
+  initialized: boolean;
+  paid: number;
+  paidSeason: number;
+  changed: boolean;
+}
+
+export interface SeasonClaimResult {
+  ok: boolean;
+  tier: number;
+  sparks: number;
+  reason?: 'already' | 'not_ready' | 'invalid';
+  balance: number;
+  rolloverPaid: number;
+  rolled: boolean;
+}
+
+export interface SeasonPlayOutcome {
+  added: number;
+  points: number;
+  best: number;
+  rolloverPaid: number;
+  rolled: boolean;
 }
 
 const LEGACY_KEYS: readonly string[] = [
@@ -269,6 +309,7 @@ export function defaultSave(): SaveState {
     themeAt: 0,
     daily: [],
     dailyHub: emptyDailyHub(),
+    season: emptySeasonState(),
     sound: true,
     soundAt: 0,
     music: true,
@@ -331,6 +372,7 @@ export function sanitizeSave(raw: unknown): SaveState {
     themeAt: stamp(r.themeAt),
     daily,
     dailyHub: sanitizeDailyHub(r.dailyHub),
+    season: sanitizeSeason(r.season),
     sound: typeof r.sound === 'boolean' ? r.sound : true,
     soundAt: stamp(r.soundAt),
     music: typeof r.music === 'boolean' ? r.music : true,
@@ -406,6 +448,7 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     themeAt: themeSrc.themeAt,
     daily,
     dailyHub: mergeDailyHub(a.dailyHub, b.dailyHub),
+    season: mergeSeason(a.season, b.season),
     sound: soundSrc.sound,
     soundAt: soundSrc.soundAt,
     music: musicSrc.music,
@@ -471,6 +514,7 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.badgeMigration !== b.badgeMigration ||
     !sameBadges(a.badges, b.badges) ||
     !sameStats(a.stats, b.stats) ||
+    !sameSeason(a.season, b.season) ||
     a.updatedAt !== b.updatedAt ||
     a.daily.length !== b.daily.length
   ) {
@@ -758,11 +802,119 @@ export class SaveStore {
   }
 
   /**
+   * Open the Season Track for one timestamp: initialize old/no-season saves,
+   * auto-claim a finished season's reached tiers once, reset the season state.
+   * Read-merge-write keeps a double open, reload or second tab from paying twice.
+   */
+  openSeason(now: number = Date.now()): SeasonOpenOutcome {
+    const s = this.base();
+    const opened = this.applySeasonOpen(s, now);
+    if (opened.changed) {
+      s.updatedAt = nextStamp(s.updatedAt);
+      this.persist(s);
+    } else {
+      this.state = s;
+    }
+    return {
+      season: s.season,
+      rolled: opened.rolled,
+      initialized: opened.initialized,
+      paid: opened.paid,
+      paidSeason: opened.paidSeason,
+      changed: opened.changed,
+    };
+  }
+
+  /** Add season points from real play to the current season (with rollover first). */
+  addSeasonPlay(pointsRaw: number, now: number = Date.now()): SeasonPlayOutcome {
+    const s = this.base();
+    const play = this.addSeasonScore(s, pointsRaw, now);
+    if (play.changed) {
+      s.updatedAt = nextStamp(s.updatedAt);
+      this.persist(s);
+    } else {
+      this.state = s;
+    }
+    return {
+      added: play.added,
+      points: s.season.points,
+      best: s.season.best,
+      rolloverPaid: play.paid,
+      rolled: play.rolled,
+    };
+  }
+
+  /**
+   * Claim one reached season tier (read-merge-write). The claimed[] array is the
+   * guard: a second tap, reload or second tab returns `already` and pays 0 SPARKS.
+   */
+  claimSeasonTier(tierRaw: number, now: number = Date.now()): SeasonClaimResult {
+    const s = this.base();
+    const opened = this.applySeasonOpen(s, now);
+    const tier = SEASON_TIERS.find((item) => item.points === tierRaw);
+    let result: SeasonClaimResult;
+    if (!tier) {
+      result = { ok: false, tier: 0, sparks: 0, reason: 'invalid', balance: s.sparks, rolloverPaid: opened.paid, rolled: opened.rolled };
+    } else if (s.season.claimed.includes(tier.points)) {
+      result = { ok: false, tier: tier.points, sparks: 0, reason: 'already', balance: s.sparks, rolloverPaid: opened.paid, rolled: opened.rolled };
+    } else if (s.season.points < tier.points) {
+      result = { ok: false, tier: tier.points, sparks: 0, reason: 'not_ready', balance: s.sparks, rolloverPaid: opened.paid, rolled: opened.rolled };
+    } else {
+      s.season = {
+        ...s.season,
+        claimed: [...s.season.claimed, tier.points].sort((a, b) => a - b),
+      };
+      s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + tier.sparks);
+      s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + tier.sparks);
+      s.sparksAt = nextStamp(s.sparksAt);
+      result = { ok: true, tier: tier.points, sparks: tier.sparks, balance: s.sparks, rolloverPaid: opened.paid, rolled: opened.rolled };
+    }
+    if (opened.changed || result.ok) {
+      s.updatedAt = nextStamp(s.updatedAt);
+      this.persist(s);
+    } else {
+      this.state = s;
+    }
+    result.balance = s.sparks;
+    return result;
+  }
+
+  /** Apply a rollover/open to a merged save copy and pay any auto-claimed SPARKS once. */
+  private applySeasonOpen(s: SaveState, now: number): SeasonOpenResult {
+    const opened = openSeasonState(s.season, now);
+    s.season = opened.season;
+    if (opened.paid > 0) {
+      s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + opened.paid);
+      s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + opened.paid);
+      s.sparksAt = nextStamp(s.sparksAt);
+    }
+    return opened;
+  }
+
+  /** Normalize the season for now, then add real-play points to it. */
+  private addSeasonScore(
+    s: SaveState,
+    scoreRaw: number,
+    now: number,
+    bestRaw: number = scoreRaw,
+  ): SeasonOpenResult & { added: number } {
+    const opened = this.applySeasonOpen(s, now);
+    const points = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
+    const bestCandidate = clampInt(bestRaw, 0, MAX_SAVE_BALANCE, points);
+    let next = addSeasonPoints(s.season, points);
+    if (bestCandidate > next.best) next = { ...next, best: bestCandidate };
+    const changedPlay = !sameSeason(next, s.season);
+    if (changedPlay) s.season = next;
+    return { ...opened, added: points, changed: opened.changed || changedPlay };
+  }
+
+  /**
    * Commit a finished run: best, sparks, the daily bonus and its breakdown.
+   * The real run score also adds season points exactly once.
    * Compared against the merged best from storage, so a stale tab never takes
    * a false record bonus.
    */
-  commitRun(scoreRaw: number, smashesRaw: number, today: string): RunCommitResult {
+  commitRun(scoreRaw: number, smashesRaw: number, today: string, now: number = Date.now()): RunCommitResult {
     const score = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
     const smashes = clampInt(smashesRaw, 0, 1_000_000, 0);
     const s = this.base();
@@ -783,6 +935,8 @@ export class SaveStore {
       earned = Math.min(SHOP.sparksCap, breakdown.score + breakdown.smash + breakdown.best + breakdown.daily);
     }
 
+    // Season Track: this real run adds its real score to the current season once.
+    this.addSeasonScore(s, score, now);
     if (isRecord) s.best = score;
     s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + earned);
     s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + earned);
@@ -809,6 +963,7 @@ export class SaveStore {
     scoreRaw: number,
     smashesRaw: number,
     today: string,
+    now: number = Date.now(),
   ): RunCommitResult {
     const score = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
     const smashes = clampInt(smashesRaw, 0, 1_000_000, 0);
@@ -846,7 +1001,10 @@ export class SaveStore {
       s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + extra);
       s.sparksAt = nextStamp(s.sparksAt);
     }
-    if (extra > 0 || bestChanged) {
+    // A revived run only adds the extra score beyond its first-death commit;
+    // its single-play season best uses the full revived run score.
+    const seasonPlay = this.addSeasonScore(s, Math.max(0, score - previous.score), now, score);
+    if (extra > 0 || bestChanged || seasonPlay.changed) {
       s.updatedAt = nextStamp(s.updatedAt);
       this.persist(s);
     } else {
@@ -1071,20 +1229,26 @@ export class SaveStore {
     return s.sparks;
   }
 
-  /** One finished run of any mode: bump the run count and the day streak. No SPARKS change. */
-  noteRun(today: string): void {
+  /**
+   * One finished run of any mode: bump the run count and the day streak.
+   * A real campaign clear/fail passes its real score as season points; other
+   * callers pass 0 (Infinite already added its score in commitRun).
+   */
+  noteRun(today: string, seasonScore = 0, now: number = Date.now()): void {
     const s = this.base();
     this.bumpRunStats(s, today);
+    this.addSeasonScore(s, seasonScore, now);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
   }
 
   /** One finished 1v1 match (Quick Match or Duel challenge): counts as a run and a match. */
-  noteMatch(win: boolean, today: string): void {
+  noteMatch(win: boolean, today: string, seasonScore = 0, now: number = Date.now()): void {
     const s = this.base();
     this.bumpRunStats(s, today);
     s.stats.matches = Math.min(1_000_000_000, s.stats.matches + 1);
     if (win) s.stats.wins = Math.min(s.stats.matches, s.stats.wins + 1);
+    this.addSeasonScore(s, seasonScore, now);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
   }

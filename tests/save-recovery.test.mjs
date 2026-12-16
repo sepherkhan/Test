@@ -135,6 +135,7 @@ test('M1 save shape loads with every field after pass A and seeds the backup', (
     stats: { runs: 0, streak: 0, bestStreak: 0, lastPlayDate: '', matches: 0, wins: 0, sparksEarned: 0 },
     badgeMigration: 0,
     dailyHub: emptyDailyHubFixture(),
+    season: { id: 0, points: 0, best: 0, claimed: [], rollover: null },
   };
   assert.deepEqual(store.current, expected);
   assert.equal(store.storageIssue, 'none');
@@ -176,6 +177,7 @@ test('a corrupted main save keeps its raw text and loads from the backup (both s
     stats: { runs: 0, streak: 0, bestStreak: 0, lastPlayDate: '', matches: 0, wins: 0, sparksEarned: 0 },
     badgeMigration: 0,
     dailyHub: emptyDailyHubFixture(),
+    season: { id: 0, points: 0, best: 0, claimed: [], rollover: null },
   });
   assert.equal(campaign.recovered, true);
   assert.deepEqual(campaign.current.levels, goodCampaign.levels);

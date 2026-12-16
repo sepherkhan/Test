@@ -305,6 +305,10 @@
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.8v2.4m0 13.6v2.4M2.8 12h2.4m13.6 0h2.4M5.5 5.5l1.7 1.7m9.6 9.6 1.7 1.7m0-13-1.7 1.7m-9.6 9.6-1.7 1.7" /></svg>
               <span>DAILY</span>
             </button>
+            <button id="btn-season" class="btn btn--ghost btn--lg menu-shop menu-shop--season" type="button" aria-label="Season · 赛季">
+              <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6z" /><path d="M9 8h6M9 12h6M9 16h4" /></svg>
+              <span>SEASON <span class="menu-season-zh" lang="zh-CN">赛季</span></span>
+            </button>
             <button id="btn-levels" class="btn btn--ghost btn--lg menu-shop" type="button">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /><path d="M8 5v2m4 3v2m4 3v2" /></svg>
               <span>LEVELS</span>
@@ -986,6 +990,16 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
             </button>
           </div>
+          <button id="btn-season-hub" class="season-entry" type="button" aria-label="Season · 赛季">
+            <span class="season-entry__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6z" /><path d="M9 8h6M9 12h6M9 16h4" /></svg>
+            </span>
+            <span class="season-entry__body">
+              <span class="season-entry__label">SEASON <span lang="zh-CN">赛季</span></span>
+              <span class="season-entry__line">Points from real play. <span lang="zh-CN">真实游玩获得积分。</span></span>
+            </span>
+            <span class="season-entry__chev" aria-hidden="true">›</span>
+          </button>
           <p id="daily-status" class="daily-sr" role="status" aria-live="polite"></p>
           <div id="daily-scroll" class="daily-scroll">
             <ul id="daily-list" class="daily-list" aria-label="Daily rewards · 每日奖励"></ul>
@@ -993,6 +1007,63 @@
           <p class="daily-foot">New items tomorrow. No rush. <span lang="zh-CN">明天更新，不用着急。</span></p>
           <div class="card__actions daily-actions">
             <button id="btn-daily-back" class="btn btn--ghost btn--lg" type="button">BACK · 返回</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Season Track -->
+      <section id="screen-season" class="screen screen--overlay screen--season" aria-label="Season Track · 赛季进度">
+        <div class="card card--season">
+          <div class="season-head">
+            <div class="season-head__titles">
+              <p class="eyebrow">SEASON TRACK · 赛季进度</p>
+              <h2 class="card__title card__title--cyan season-title">
+                <span id="season-name-en">Season 1</span>
+                <span id="season-name-zh" class="season-title-zh" lang="zh-CN">第 1 赛季</span>
+              </h2>
+            </div>
+            <button id="btn-season-close" class="icon-btn panel-close" type="button" aria-label="Close Season Track · 关闭赛季进度">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
+          <p id="season-status" class="season-sr" role="status" aria-live="polite"></p>
+          <div id="season-scroll" class="season-scroll">
+            <div class="season-summary">
+              <p class="season-day">
+                <span id="season-day-en">Day 1 of 28 · Ends 2026-02-02 (UTC+8) · 28 days left</span>
+                <span id="season-day-zh" lang="zh-CN">第 1 天 / 共 28 天 · 结束日期 2026-02-02（UTC+8）· 剩余 28 天</span>
+              </p>
+              <div class="season-meta">
+                <b id="season-points-en" class="season-points">Season points: 0</b>
+                <span id="season-points-zh" class="season-points-zh" lang="zh-CN">赛季积分：0</span>
+              </div>
+              <p class="season-best">
+                <span id="season-best-en">Best this season: 0 pts</span>
+                <span id="season-best-zh" lang="zh-CN">本赛季最佳：0 分</span>
+              </p>
+              <div id="season-rollover" class="season-rollover" hidden>
+                <span id="season-rollover-en"></span>
+                <span id="season-rollover-zh" lang="zh-CN"></span>
+              </div>
+              <div id="season-bar" class="season-bar" role="progressbar" aria-label="Season points · 赛季积分" aria-valuemin="0" aria-valuemax="1600" aria-valuenow="0">
+                <i id="season-bar-fill" class="season-bar__fill"></i>
+                <span class="season-bar__mark" data-points="50" style="--at: 3.125%" aria-hidden="true"></span>
+                <span class="season-bar__mark" data-points="150" style="--at: 9.375%" aria-hidden="true"></span>
+                <span class="season-bar__mark" data-points="300" style="--at: 18.75%" aria-hidden="true"></span>
+                <span class="season-bar__mark" data-points="600" style="--at: 37.5%" aria-hidden="true"></span>
+                <span class="season-bar__mark" data-points="1000" style="--at: 62.5%" aria-hidden="true"></span>
+                <span class="season-bar__mark" data-points="1600" style="--at: 100%" aria-hidden="true"></span>
+              </div>
+              <p class="season-next">
+                <span id="season-next-en">Next tier: 50 more points for +40 SPARKS</span>
+                <span id="season-next-zh" lang="zh-CN">下一档：还差 50 分，可领 +40 火花</span>
+              </p>
+            </div>
+            <ul id="season-list" class="season-list" aria-label="Season tiers · 赛季档位"></ul>
+          </div>
+          <p class="season-foot">Up to 900 SPARKS per season. <span lang="zh-CN">每赛季最多 900 火花。</span></p>
+          <div class="card__actions season-actions">
+            <button id="btn-season-back" class="btn btn--ghost btn--lg" type="button">BACK · 返回</button>
           </div>
         </div>
       </section>

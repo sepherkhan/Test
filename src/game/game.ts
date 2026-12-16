@@ -8,6 +8,7 @@ import { haptic as fireHaptic, hapticsAvailable } from '../haptics';
 import { AchievementsUI } from '../ui/achievements';
 import { BadgesUI } from '../ui/badges';
 import { DailyUI } from '../ui/daily';
+import { SeasonUI } from '../ui/season';
 import { BoardUI } from '../ui/board';
 import { DuelUI } from '../ui/duel';
 import { QuickMatchUI } from '../ui/quickMatch';
@@ -337,6 +338,8 @@ export class Game {
   private readonly achievementsUI: AchievementsUI;
   private readonly badgesUI: BadgesUI;
   private readonly dailyUI: DailyUI;
+  private readonly seasonUI: SeasonUI;
+  private seasonReturn: 'menu' | 'daily' = 'menu';
   private readonly duelUI: DuelUI;
   private readonly quickUI: QuickMatchUI;
   private readonly quickClient: QuickClient;
@@ -546,6 +549,7 @@ export class Game {
       onAchievements: () => this.openAchievements(),
       onBadges: () => this.openBadges(),
       onDaily: () => this.openDailyHub(),
+      onSeason: (from) => this.openSeason(from),
       onLevelPick: (level) => this.pickLevel(level),
       onIntroPlay: () => this.startCampaignLevel(this.pendingLevel),
       onIntroBack: () => this.openLevels(),
@@ -627,6 +631,10 @@ export class Game {
       onGo: () => this.startDailyChallenge(),
       onBack: () => this.closeDailyHub(),
     });
+    this.seasonUI = new SeasonUI({
+      onClaim: (tier) => this.claimSeasonTier(tier),
+      onBack: () => this.closeSeason(),
+    });
     this.quickUI = new QuickMatchUI({
       onCancel: () => this.quickOnCancel(),
       onBot: () => this.quickStartBotRun(),
@@ -670,6 +678,8 @@ export class Game {
     this.boardUI.setUsername(this.username);
 
     // One versioned save object (migrates the old individual keys on first load).
+    // Season Track: initialize old saves and auto-claim a finished season once, on first open.
+    this.save.openSeason(Date.now());
     this.applySave(this.save.current, true);
     this.applyCampaignRewards();
     // Badges: backfill once from what an old save proves, then award what is due now.
@@ -721,6 +731,7 @@ export class Game {
     window.clearTimeout(this.dailyBoundaryTimer);
     this.dailyBoundaryTimer = 0;
     this.dailyUI.destroy();
+    this.seasonUI.destroy();
     window.clearTimeout(this.duelLockTimer);
     window.clearTimeout(this.quickResultRetryTimer);
     this.quickPoller.stop();
@@ -845,6 +856,7 @@ export class Game {
       if (this.screen === 'loot') this.lootUI.update(this.lootViewState());
       if (this.screen === 'collection') this.collectionUI.update(this.collectionViewState());
       if (this.screen === 'daily') this.refreshDailyHub();
+      if (this.screen === 'season') this.refreshSeason();
     }
     this.ui.setBadges(state.badges.length, BADGES.length);
     if (this.screen === 'badges') this.badgesUI.render(state, this.campaignStore.current);
@@ -1010,6 +1022,7 @@ export class Game {
    */
   private refreshAfterDevAction(): void {
     this.save.reloadFromStorage();
+    this.save.openSeason(Date.now());
     this.campaignStore.reloadFromStorage();
     // Level-only rewards from a restored or cheated campaign can grant skins into the save.
     this.applyCampaignRewards();
@@ -2032,17 +2045,66 @@ export class Game {
     this.audio.play('click');
   }
 
+  // Season Track (UTC+8 28-day seasons; opened from Home or the Daily Hub; never a popup)
+
+  private openSeason(from: 'menu' | 'daily'): void {
+    if (this.screen !== 'menu' && this.screen !== 'daily') return;
+    if (from === 'daily' && this.screen !== 'daily') return;
+    this.audio.play('click');
+    this.seasonReturn = from;
+    if (from === 'daily') {
+      this.clearDailyBoundary();
+      this.dailyUI.clearStatus();
+    }
+    const res = this.save.openSeason(Date.now());
+    if (res.changed) this.applySave(this.save.current);
+    this.screen = 'season';
+    this.ui.setState('season');
+    this.seasonUI.clearStatus();
+    this.seasonUI.clearFocus();
+    this.refreshSeason();
+  }
+
+  private closeSeason(): void {
+    if (this.screen !== 'season') return;
+    this.seasonUI.clearStatus();
+    this.audio.play('click');
+    if (this.seasonReturn === 'daily') {
+      this.screen = 'daily';
+      this.ui.setState('daily');
+      this.refreshDailyHub();
+      this.scheduleDailyBoundary();
+    } else {
+      this.screen = 'menu';
+      this.ui.setState('menu');
+    }
+  }
+
+  private refreshSeason(): void {
+    if (this.screen !== 'season') return;
+    this.seasonUI.render(this.save.current.season, Date.now());
+  }
+
+  /** Claim one reached season tier. SaveStore's claimed[] guard makes a second tap pay 0. */
+  private claimSeasonTier(tier: number): void {
+    if (this.screen !== 'season') return;
+    const outcome = this.save.claimSeasonTier(tier, Date.now());
+    this.applySave(this.save.current);
+    this.audio.play(outcome.ok ? 'bonus' : 'click');
+    this.seasonUI.announce(outcome);
+  }
+
   /** Count one finished run and award any badges it unlocked. Badges pay no SPARKS. */
-  private noteRunFinished(): void {
+  private noteRunFinished(seasonScore = 0): void {
     if (this.runNoted) return;
     this.runNoted = true;
-    this.save.noteRun(this.todayKey());
+    this.save.noteRun(this.todayKey(), seasonScore, Date.now());
     this.refreshBadges();
   }
 
   /** Count one finished 1v1 match (also a finished run) and award any badges it unlocked. */
-  private noteMatchFinished(win: boolean): void {
-    this.save.noteMatch(win, this.todayKey());
+  private noteMatchFinished(win: boolean, seasonScore = 0): void {
+    this.save.noteMatch(win, this.todayKey(), seasonScore, Date.now());
     this.refreshBadges();
   }
 
@@ -2186,7 +2248,7 @@ export class Game {
     this.ui.setState('clear');
     this.ui.setBest(this.best);
     this.refreshCampaignUI();
-    this.noteRunFinished();
+    this.noteRunFinished(score);
     this.evaluateClearAchievements(def, outcome);
     this.audio.stopAll();
     this.audio.play(outcome.stars >= 3 ? 'clear3' : 'clear');
@@ -2223,7 +2285,7 @@ export class Game {
     this.ui.setState('fail');
     this.offerRevive('fail', 'campaign', score, Boolean(def.gauntlet));
     this.refreshCampaignUI();
-    this.noteRunFinished();
+    this.noteRunFinished(score);
     this.audio.stopAll();
     this.audio.play('fail');
   }
@@ -2532,6 +2594,7 @@ export class Game {
     else if (this.screen === 'badges') {
       if (!this.badgesUI.closeDetail()) this.closeBadges();
     } else if (this.screen === 'daily') this.closeDailyHub();
+    else if (this.screen === 'season') this.closeSeason();
     else if (this.screen === 'levels') this.goToMenu();
     else if (this.screen === 'intro') this.openLevels();
     else if (this.screen === 'clear' || this.screen === 'fail') this.openLevels();
@@ -3211,10 +3274,12 @@ export class Game {
       }
     }
     const duelOutcome = this.duelLastOutcome;
+    // Duel adds real-play season points at 1 point per 0.1 s of survival time.
+    const duelSeasonPoints = Math.max(0, Math.floor(myCs / 10));
     if (role !== 'setter' && (duelOutcome === 'win' || duelOutcome === 'loss' || duelOutcome === 'draw')) {
-      this.noteMatchFinished(duelOutcome === 'win');
+      this.noteMatchFinished(duelOutcome === 'win', duelSeasonPoints);
     } else {
-      this.noteRunFinished();
+      this.noteRunFinished(duelSeasonPoints);
     }
     // 0.4 s input lock on the action bar after a run ends.
     this.duelActionLockUntil = performance.now() + DUEL.inputLockMs;
@@ -3597,7 +3662,8 @@ export class Game {
           : `bot:${next.bot?.seed ?? 0}:${next.outcome ?? ''}:${next.localScore}:${next.bot?.botFinalScore ?? 0}`;
         if (key !== this.quickResultSoundKey) {
           this.quickResultSoundKey = key;
-          this.noteMatchFinished(next.outcome === 'win');
+          const quickSeasonScore = next.match ? next.match.you.score : next.localScore;
+          this.noteMatchFinished(next.outcome === 'win', Math.max(0, Math.floor(quickSeasonScore)));
           // Daily Hub: finishing a Quick Match (live or bot) counts for the quick quest today.
           this.save.dailyMark('quick', this.todayHubKey());
           this.applySave(this.save.current, false, false);
