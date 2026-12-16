@@ -35,6 +35,10 @@ export interface BurstOptions {
 
 export class ParticleSystem {
   readonly items: Particle[] = [];
+  /** Reused particle records so bursts do not allocate a new object per particle. */
+  private readonly pool: Particle[] = [];
+  /** Cached `rgb(...)` fill strings keyed by the colour triplet. */
+  private readonly fills = new Map<string, string>();
   /** Emission budget multiplier, 1 normally and lower during heavy gauntlet phases. */
   private budget = 1;
 
@@ -48,11 +52,36 @@ export class ParticleSystem {
     if (next === this.budget) return;
     this.budget = next;
     const limit = Math.max(1, Math.round(TUNING.maxParticles * next));
-    if (this.items.length > limit) this.items.splice(0, this.items.length - limit);
+    if (this.items.length > limit) this.dropOldest(this.items.length - limit);
   }
 
   clear(): void {
+    for (const p of this.items) this.release(p);
     this.items.length = 0;
+  }
+
+  private fillFor(rgb: string): string {
+    let fill = this.fills.get(rgb);
+    if (!fill) {
+      fill = `rgb(${rgb})`;
+      this.fills.set(rgb, fill);
+    }
+    return fill;
+  }
+
+  private acquire(): Particle {
+    return this.pool.pop() ?? ({} as Particle);
+  }
+
+  private release(p: Particle): void {
+    if (this.pool.length < 512) this.pool.push(p);
+  }
+
+  private dropOldest(count: number): void {
+    if (count <= 0) return;
+    for (let i = 0; i < count; i++) this.release(this.items[i]);
+    this.items.copyWithin(0, count);
+    this.items.length -= count;
   }
 
   emit(opts: BurstOptions): void {
@@ -68,48 +97,50 @@ export class ParticleSystem {
       const offset = opts.offset ? rand(0, opts.offset) : 0;
       const rgb = pick(opts.colors);
       const life = rand(opts.lifeMin, opts.lifeMax);
-      this.push({
-        shape,
-        x: opts.x + Math.cos(a) * offset,
-        y: opts.y + Math.sin(a) * offset,
-        vx: Math.cos(a) * speed + (opts.biasX ?? 0),
-        vy: Math.sin(a) * speed + (opts.biasY ?? 0),
-        life,
-        maxLife: life,
-        size: rand(opts.sizeMin, opts.sizeMax),
-        grow: opts.grow ?? 0,
-        drag: opts.drag ?? 2.2,
-        gravity: opts.gravity ?? 0,
-        alpha: opts.alpha ?? 1,
-        rot: rand(0, TAU),
-        vr: shape === 'shard' || shape === 'confetti' ? rand(-1, 1) * (opts.rotSpeed ?? 6) : shape === 'sparkle' ? rand(-1, 1) * 2 : 0,
-        width: 0,
-        rgb,
-        fill: `rgb(${rgb})`,
-      });
+      const cosA = Math.cos(a);
+      const sinA = Math.sin(a);
+      const p = this.acquire();
+      p.shape = shape;
+      p.x = opts.x + cosA * offset;
+      p.y = opts.y + sinA * offset;
+      p.vx = cosA * speed + (opts.biasX ?? 0);
+      p.vy = sinA * speed + (opts.biasY ?? 0);
+      p.life = life;
+      p.maxLife = life;
+      p.size = rand(opts.sizeMin, opts.sizeMax);
+      p.grow = opts.grow ?? 0;
+      p.drag = opts.drag ?? 2.2;
+      p.gravity = opts.gravity ?? 0;
+      p.alpha = opts.alpha ?? 1;
+      p.rot = rand(0, TAU);
+      p.vr = shape === 'shard' || shape === 'confetti' ? rand(-1, 1) * (opts.rotSpeed ?? 6) : shape === 'sparkle' ? rand(-1, 1) * 2 : 0;
+      p.width = 0;
+      p.rgb = rgb;
+      p.fill = this.fillFor(rgb);
+      this.push(p);
     }
   }
 
   ring(x: number, y: number, startRadius: number, grow: number, life: number, width: number, rgb: string): void {
-    this.push({
-      shape: 'ring',
-      x,
-      y,
-      vx: 0,
-      vy: 0,
-      life,
-      maxLife: life,
-      size: startRadius,
-      grow,
-      drag: 0,
-      gravity: 0,
-      alpha: 1,
-      rot: 0,
-      vr: 0,
-      width,
-      rgb,
-      fill: `rgb(${rgb})`,
-    });
+    const p = this.acquire();
+    p.shape = 'ring';
+    p.x = x;
+    p.y = y;
+    p.vx = 0;
+    p.vy = 0;
+    p.life = life;
+    p.maxLife = life;
+    p.size = startRadius;
+    p.grow = grow;
+    p.drag = 0;
+    p.gravity = 0;
+    p.alpha = 1;
+    p.rot = 0;
+    p.vr = 0;
+    p.width = width;
+    p.rgb = rgb;
+    p.fill = this.fillFor(rgb);
+    this.push(p);
   }
 
   update(dt: number): void {
@@ -118,6 +149,7 @@ export class ParticleSystem {
       const p = items[i];
       p.life -= dt;
       if (p.life <= 0) {
+        this.release(p);
         items[i] = items[items.length - 1];
         items.pop();
         continue;
@@ -212,7 +244,7 @@ export class ParticleSystem {
     const limit = Math.max(1, Math.round(TUNING.maxParticles * this.budget));
     if (this.items.length >= limit) {
       // Recycle the oldest particle(s) to keep the frame cost bounded.
-      this.items.splice(0, this.items.length - limit + 1);
+      this.dropOldest(this.items.length - limit + 1);
     }
     this.items.push(p);
   }

@@ -4,8 +4,8 @@
  */
 
 import { PLAYER, POWER, WORLD_HEIGHT } from './config';
-import { clamp, rand, TAU } from './math';
-import { fanArms, MECH, splitterRects, wallSegments } from './mechanics';
+import { clamp, lerp, rand, TAU } from './math';
+import { MECH, wallSegments } from './mechanics';
 import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
 import { getTheme, type ThemeDef } from './themes';
 import type { GameEngine } from './engine';
@@ -26,6 +26,15 @@ const MAX_FONTS = 64;
 const OBSTACLE_PAD = 22;
 const PICKUP_PAD = 26;
 const PICKUP_SPRITE_R = 27;
+const EMPTY_DASH: number[] = [];
+const DASH_7_5: number[] = [7, 5];
+const DASH_6_6: number[] = [6, 6];
+const DASH_9_7: number[] = [9, 7];
+const DASH_6_8: number[] = [6, 8];
+const DASH_8_7: number[] = [8, 7];
+const DASH_12_9: number[] = [12, 9];
+const DASH_14_10: number[] = [14, 10];
+const DASH_10_8: number[] = [10, 8];
 
 /** Power token colours as "r, g, b". */
 const POWER_RGB: Record<PowerKind, string> = {
@@ -78,11 +87,36 @@ export class Renderer {
   private spritePx = 2;
   /** Offscreen-cached radial halos keyed by colour/stops, so no gradient is built per frame. */
   private readonly halos = new Map<string, HTMLCanvasElement>();
-  /** Cached background grid gradients keyed by theme and quantised drift. */
-  private readonly bgGradients = new Map<string, CanvasGradient>();
+  /** Cached background grid gradients keyed by theme and quantised drift step (0..20). */
+  private readonly bgGradients = new Map<string, Array<CanvasGradient | undefined>>();
   /** Font strings keyed by rounded pixel size, so no string is built per frame. */
   private readonly fonts = new Map<string, string>();
   private stars: Star[] = [];
+  private readonly pickupHalos: Array<HTMLCanvasElement | undefined> = [];
+  private readonly powerHalos = new Map<string, HTMLCanvasElement>();
+  private readonly glowHalos = new Map<string, HTMLCanvasElement>();
+  private readonly rgbFills = new Map<string, string>();
+  private readonly slabSprites = new Map<number, HTMLCanvasElement>();
+  private obstacleSpriteCache = new WeakMap<object, { w: number; h: number; kind: string; warm: number; sprite: HTMLCanvasElement }>();
+  private mirrorGhostCache = new WeakMap<object, { from: readonly number[]; width: number; segs: ReturnType<typeof wallSegments> }>();
+  private readonly slabStub: Obstacle = { id: 0, kind: 'slab', x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0, phase: 0 };
+  private readonly blockStub: Obstacle = { id: 0, kind: 'block', x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0, phase: 0 };
+  private readonly pillarStub: Obstacle = { id: 0, kind: 'pillar', x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0, phase: 0 };
+  private readonly attractGhostStubs: Obstacle[] = GHOSTS.map((g) => ({
+    id: 0,
+    kind: g.kind,
+    x: 0,
+    y: 0,
+    w: g.w,
+    h: g.h,
+    vx: 0,
+    vy: 0,
+    phase: 0,
+  }));
+  private readonly attractHero: PlayerView = { x: 0, y: 0, radius: PLAYER.radius * 1.25, vx: 0, tilt: 0, pulse: 0, alive: true };
+  private laserBeamGrad: CanvasGradient | null = null;
+  private fanArmGrad: CanvasGradient | null = null;
+  private readonly zoneGrads = new Map<number, CanvasGradient>();
   private gridPhase = 0;
   private clock = 0;
   private speedNow = 0.35;
@@ -173,6 +207,9 @@ export class Renderer {
       this.fieldY = 0;
     }
     this.sprites.clear();
+    this.slabSprites.clear();
+    this.obstacleSpriteCache = new WeakMap();
+    this.mirrorGhostCache = new WeakMap();
     this.spritePx = clamp(this.dpr * this.scale, 1, 2);
     this.initStars();
   }
@@ -288,11 +325,45 @@ export class Renderer {
     ctx.strokeRect(fx + 0.5, fy + 0.5, W * scale - 1, H * scale - 1);
   }
 
+  /** Debug only (?debug): reset animated backdrop state for a deterministic still frame. */
+  debugResetVisual(clock: number): void {
+    this.clock = clock;
+    this.gridPhase = 0;
+    this.speedNow = 0.35;
+    const count = clamp(Math.round((this.worldW * WORLD_HEIGHT) / 8800), 70, 130);
+    const palette = this.theme.stars;
+    this.stars = [];
+    for (let i = 0; i < count; i++) {
+      const z = 0.22 + (((i * 37) % 100) / 100) * 0.78;
+      const rgb = palette[i % palette.length];
+      this.stars.push({
+        x: (((i * 97) % 1000) / 1000) * this.worldW,
+        y: (((i * 53) % 1000) / 1000) * (WORLD_HEIGHT + 24),
+        z,
+        size: 0.9 + z * 2.1,
+        phase: (i * 1.7) % TAU,
+        twinkle: 0.6 + (((i * 13) % 100) / 100) * 2,
+        alpha: 0.3 + (((i * 29) % 100) / 100) * 0.55,
+        fill: `rgb(${rgb})`,
+      });
+    }
+  }
+
   destroy(): void {
     this.sprites.clear();
     this.halos.clear();
     this.bgGradients.clear();
     this.fonts.clear();
+    this.slabSprites.clear();
+    this.pickupHalos.length = 0;
+    this.powerHalos.clear();
+    this.glowHalos.clear();
+    this.rgbFills.clear();
+    this.zoneGrads.clear();
+    this.obstacleSpriteCache = new WeakMap();
+    this.mirrorGhostCache = new WeakMap();
+    this.laserBeamGrad = null;
+    this.fanArmGrad = null;
     this.stars.length = 0;
   }
 
@@ -346,10 +417,20 @@ export class Renderer {
 
     // Slow hue drift inside the theme colours. Quantised to 20 steps and cached, so the
     // gradient and its colour strings are not rebuilt every frame.
-    const drift = Math.round((0.5 + 0.5 * Math.sin(this.clock * 0.05)) * 20) / 20;
-    const gradKey = `${this.theme.id}:${drift.toFixed(2)}`;
-    let grad = this.bgGradients.get(gradKey);
+    const driftStep = Math.round((0.5 + 0.5 * Math.sin(this.clock * 0.05)) * 20);
+    let grads = this.bgGradients.get(this.theme.id);
+    if (!grads) {
+      grads = new Array<CanvasGradient | undefined>(21);
+      this.bgGradients.set(this.theme.id, grads);
+    }
+    let grad = grads[driftStep];
     if (!grad) {
+      if (this.bgGradients.size >= 48) {
+        this.bgGradients.clear();
+        grads = new Array<CanvasGradient | undefined>(21);
+        this.bgGradients.set(this.theme.id, grads);
+      }
+      const drift = driftStep / 20;
       const gridA = mixRgb(grid[0], grid[1], drift);
       const gridB = mixRgb(grid[1], grid[2], drift);
       grad = ctx.createLinearGradient(0, horizon, 0, H);
@@ -357,8 +438,7 @@ export class Renderer {
       grad.addColorStop(0.22, `rgba(${gridA},0.2)`);
       grad.addColorStop(0.6, `rgba(${gridB},0.2)`);
       grad.addColorStop(1, `rgba(${gridB},0.32)`);
-      if (this.bgGradients.size >= 48) this.bgGradients.clear();
-      this.bgGradients.set(gradKey, grad);
+      grads[driftStep] = grad;
     }
 
     // Perspective floor grid, tinted by the theme.
@@ -413,14 +493,19 @@ export class Renderer {
     const t = this.clock;
 
     // Ghost hazards drifting down.
-    for (const g of GHOSTS) {
+    ctx.save();
+    ctx.globalAlpha = 0.3;
+    for (let i = 0; i < GHOSTS.length; i++) {
+      const g = GHOSTS[i];
       const w = clamp(g.w * (W / 750), g.w * 0.8, g.w * 1.35);
       const span = H + 300;
       const y = ((g.phase * span + t * g.speed * 1.6) % span) - 150;
       const x = clamp(g.fx * W + Math.sin(t * 0.45 + g.phase * 9) * g.sway, w / 2 + 10, W - w / 2 - 10);
-      const o: Obstacle = { id: 0, kind: g.kind, x, y, w, h: g.h, vx: 0, vy: 0, phase: 0 };
-      ctx.save();
-      ctx.globalAlpha = 0.3;
+      const o = this.attractGhostStubs[i];
+      o.x = x;
+      o.y = y;
+      o.w = w;
+      o.h = g.h;
       const sprite = this.obstacleSprite(o);
       ctx.drawImage(
         sprite,
@@ -429,8 +514,8 @@ export class Renderer {
         o.w + OBSTACLE_PAD * 2,
         o.h + OBSTACLE_PAD * 2,
       );
-      ctx.restore();
     }
+    ctx.restore();
 
     // A gold pickup hint.
     const span = H + 260;
@@ -446,15 +531,9 @@ export class Renderer {
     ctx.restore();
 
     // Idle hero orb near the bottom, drawn with the active (or previewed) skin.
-    const hero: PlayerView = {
-      x: W / 2 + Math.sin(t * 0.7) * 6,
-      y: H * 0.85 + Math.sin(t * 2.1) * 7,
-      radius: PLAYER.radius * 1.25,
-      vx: 0,
-      tilt: 0,
-      pulse: 0,
-      alive: true,
-    };
+    const hero = this.attractHero;
+    hero.x = W / 2 + Math.sin(t * 0.7) * 6;
+    hero.y = H * 0.85 + Math.sin(t * 2.1) * 7;
     this.drawPlayer(ctx, hero, t, t, false);
   }
 
@@ -508,6 +587,58 @@ export class Renderer {
     return canvas;
   }
 
+  /** Cached `rgb(...)` fill string for a colour triplet. */
+  private rgbFill(rgb: string): string {
+    let fill = this.rgbFills.get(rgb);
+    if (!fill) {
+      fill = `rgb(${rgb})`;
+      this.rgbFills.set(rgb, fill);
+    }
+    return fill;
+  }
+
+  /** Cached pickup halo for a quantised pulse step (0..20). */
+  private pickupHalo(pQ: number): HTMLCanvasElement {
+    const idx = Math.round(pQ * 20);
+    let halo = this.pickupHalos[idx];
+    if (!halo) {
+      halo = this.radialHalo(`pickup:${idx}`, 96, 0.3 / (2.4 + pQ * 0.5), [
+        [0, 0.3 + 0.18 * pQ, '255,197,61'],
+        [0.5, 0.12, '255,170,30'],
+        [1, 0, '255,170,30'],
+      ]);
+      this.pickupHalos[idx] = halo;
+    }
+    return halo;
+  }
+
+  /** Cached power-token halo per token kind. */
+  private powerHalo(kind: PowerKind, rgb: string): HTMLCanvasElement {
+    let halo = this.powerHalos.get(kind);
+    if (!halo) {
+      halo = this.radialHalo(`power:${rgb}`, 96, 0.3 / 2.1, [
+        [0, 0.5, rgb],
+        [0.55, 0.16, rgb],
+        [1, 0, rgb],
+      ]);
+      this.powerHalos.set(kind, halo);
+    }
+    return halo;
+  }
+
+  /** Cached one-shot glow halo per colour. */
+  private glowHalo(rgb: string): HTMLCanvasElement {
+    let halo = this.glowHalos.get(rgb);
+    if (!halo) {
+      halo = this.radialHalo(`glow:${rgb}`, 128, 8 / 180, [
+        [0, 1, rgb],
+        [1, 0, rgb],
+      ]);
+      this.glowHalos.set(rgb, halo);
+    }
+    return halo;
+  }
+
   /** Cached font string for a floating-text size. */
   private fontFor(size: number): string {
     const key = (Math.round(size * 10) / 10).toFixed(1);
@@ -525,8 +656,12 @@ export class Renderer {
     const h = Math.max(16, Math.round(o.h));
     // Hazards turn slightly warmer as the level rises.
     const warmStep = clamp(Math.round(level) - 1, 0, 5);
+    const cached = this.obstacleSpriteCache.get(o);
+    if (cached && cached.w === w && cached.h === h && cached.kind === o.kind && cached.warm === warmStep) {
+      return cached.sprite;
+    }
     const key = `o:${o.kind}:${w}:${h}:${warmStep}`;
-    return this.makeSprite(key, w + OBSTACLE_PAD * 2, h + OBSTACLE_PAD * 2, (c) => {
+    const sprite = this.makeSprite(key, w + OBSTACLE_PAD * 2, h + OBSTACLE_PAD * 2, (c) => {
       c.translate(OBSTACLE_PAD, OBSTACLE_PAD);
       const radius = o.kind === 'slab' ? 7 : o.kind === 'drifter' ? 16 : o.kind === 'pillar' ? 12 : 10;
       const isDrifter = o.kind === 'drifter';
@@ -606,6 +741,8 @@ export class Renderer {
         c.restore();
       }
     });
+    this.obstacleSpriteCache.set(o, { w, h, kind: o.kind, warm: warmStep, sprite });
+    return sprite;
   }
 
   /** Power tokens: one clear shape and colour per effect. */
@@ -621,11 +758,7 @@ export class Renderer {
       // Halo (offscreen-cached radial sprite, same colours). It matches the collect glow.
       ctx.globalCompositeOperation = 'lighter';
       const haloR = r * POWER.haloScale;
-      const halo = this.radialHalo(`power:${rgb}`, 96, 0.3 / 2.1, [
-        [0, 0.5, rgb],
-        [0.55, 0.16, rgb],
-        [1, 0, rgb],
-      ]);
+      const halo = this.powerHalo(t.kind, rgb);
       ctx.drawImage(halo, -haloR, -haloR, haloR * 2, haloR * 2);
       ctx.globalCompositeOperation = 'source-over';
 
@@ -637,7 +770,7 @@ export class Renderer {
       ctx.beginPath();
       ctx.arc(0, 0, r * 1.4, 0, TAU);
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(EMPTY_DASH);
 
       // Dark disc so the shape reads on any backdrop.
       ctx.fillStyle = 'rgba(6,10,24,0.82)';
@@ -648,8 +781,8 @@ export class Renderer {
       ctx.lineWidth = 2.4;
       ctx.stroke();
 
-      ctx.strokeStyle = `rgb(${rgb})`;
-      ctx.fillStyle = `rgb(${rgb})`;
+      ctx.strokeStyle = this.rgbFill(rgb);
+      ctx.fillStyle = this.rgbFill(rgb);
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       switch (t.kind) {
@@ -701,7 +834,7 @@ export class Renderer {
         }
         case 'double': {
           // Orange x2 badge.
-          ctx.font = `900 ${(r * 0.86).toFixed(1)}px ${FONT}`;
+          ctx.font = this.fontFor(r * 0.86);
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('x2', 0, r * 0.04);
@@ -733,7 +866,7 @@ export class Renderer {
           ctx.beginPath();
           ctx.arc(0, 0, r * 0.34, 0, TAU);
           ctx.fill();
-          ctx.strokeStyle = `rgb(${rgb})`;
+          ctx.strokeStyle = this.rgbFill(rgb);
           ctx.lineWidth = 3.4;
           ctx.beginPath();
           ctx.arc(0, 0, r * 0.56, 0, TAU);
@@ -853,10 +986,17 @@ export class Renderer {
   // ------------------------------------------------------------------------
 
   private slabSprite(w: number, h: number, level: number): HTMLCanvasElement {
-    return this.obstacleSprite(
-      { id: 0, kind: 'slab', x: 0, y: 0, w, h, vx: 0, vy: 0, phase: 0 },
-      level,
-    );
+    const ww = Math.max(8, Math.round(w));
+    const hh = Math.max(8, Math.round(h));
+    const warm = clamp(Math.round(level) - 1, 0, 5);
+    const key = ww * 1_000_000 + hh * 8 + warm;
+    const cached = this.slabSprites.get(key);
+    if (cached) return cached;
+    this.slabStub.w = ww;
+    this.slabStub.h = hh;
+    const sprite = this.obstacleSprite(this.slabStub, level);
+    this.slabSprites.set(key, sprite);
+    return sprite;
   }
 
   private drawWallRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, level: number): void {
@@ -905,22 +1045,23 @@ export class Renderer {
       }
       // Gap markers.
       ctx.save();
-      for (const g of w.gaps) {
+      for (let gi = 0; gi < w.gaps.length; gi++) {
+        const g = w.gaps[gi];
         const alpha = clamp(1 - w.y / 1200, 0.25, 1);
         const half = g.width / 2;
-        const closing = w.kind === 'CG' && w.closeIndex === w.gaps.indexOf(g);
+        const closing = w.kind === 'CG' && w.closeIndex === gi;
         ctx.globalAlpha = alpha;
         if (g.width > 2) {
           ctx.strokeStyle = closing ? 'rgba(255,196,80,0.95)' : 'rgba(120,240,255,0.9)';
           ctx.lineWidth = 2.4;
-          ctx.setLineDash(closing || w.kind === 'ST' ? [7, 5] : []);
+          ctx.setLineDash(closing || w.kind === 'ST' ? DASH_7_5 : EMPTY_DASH);
           ctx.beginPath();
           ctx.moveTo(g.centre - half, top + 2);
           ctx.lineTo(g.centre - half, top + w.h - 2);
           ctx.moveTo(g.centre + half, top + 2);
           ctx.lineTo(g.centre + half, top + w.h - 2);
           ctx.stroke();
-          ctx.setLineDash([]);
+          ctx.setLineDash(EMPTY_DASH);
         }
         // Entry chevrons pointing at the safe gap.
         if (g.width > 8) {
@@ -943,7 +1084,7 @@ export class Renderer {
             ctx.arc(cx, w.y, ringR, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - k));
             ctx.stroke();
             ctx.fillStyle = 'rgba(255,196,80,0.95)';
-            ctx.font = `900 13px ${FONT}`;
+            ctx.font = this.fontFor(13);
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText('CLOSING', cx, w.y);
@@ -951,9 +1092,9 @@ export class Renderer {
             ctx.globalAlpha = 0.7;
             ctx.strokeStyle = 'rgba(255,180,60,0.7)';
             ctx.lineWidth = 2;
-            ctx.setLineDash([6, 6]);
+            ctx.setLineDash(DASH_6_6);
             ctx.strokeRect(cx - close.width / 2, top, close.width, w.h);
-            ctx.setLineDash([]);
+            ctx.setLineDash(EMPTY_DASH);
           }
         }
       }
@@ -963,11 +1104,19 @@ export class Renderer {
         ctx.globalAlpha = 0.45 + 0.15 * Math.sin(t * 5);
         ctx.strokeStyle = 'rgba(120,240,255,0.95)';
         ctx.lineWidth = 2.4;
-        ctx.setLineDash([9, 7]);
-        const finalGaps = w.flipFrom.map((c) => ({ centre: W - c, width: w.gaps[0]?.width ?? 240 }));
-        const ghostSegs = wallSegments({ gaps: finalGaps }, W);
+        ctx.setLineDash(DASH_9_7);
+        const gapWidth = w.gaps[0]?.width ?? 240;
+        const cachedGhost = this.mirrorGhostCache.get(w);
+        let ghostSegs: ReturnType<typeof wallSegments>;
+        if (cachedGhost && cachedGhost.from === w.flipFrom && cachedGhost.width === gapWidth) {
+          ghostSegs = cachedGhost.segs;
+        } else {
+          const finalGaps = w.flipFrom.map((c) => ({ centre: W - c, width: gapWidth }));
+          ghostSegs = wallSegments({ gaps: finalGaps }, W);
+          this.mirrorGhostCache.set(w, { from: w.flipFrom, width: gapWidth, segs: ghostSegs });
+        }
         for (const seg of ghostSegs) ctx.strokeRect(seg.x, ghostY - w.h / 2, seg.w, w.h);
-        ctx.setLineDash([]);
+        ctx.setLineDash(EMPTY_DASH);
         // Two curved arrows from the sides.
         for (const side of [0, 1]) {
           const dir = side === 0 ? 1 : -1;
@@ -994,19 +1143,21 @@ export class Renderer {
       ctx.save();
       ctx.strokeStyle = 'rgba(255,120,90,0.28)';
       ctx.lineWidth = 2;
-      ctx.setLineDash([6, 8]);
+      ctx.setLineDash(DASH_6_8);
       ctx.beginPath();
       ctx.moveTo(b.x, top + b.h);
       ctx.lineTo(b.x, MECH.bouncer.bottom);
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(EMPTY_DASH);
       ctx.strokeStyle = 'rgba(255,150,80,0.6)';
       ctx.beginPath();
       ctx.moveTo(b.x - b.w * 0.7, MECH.bouncer.bottom + 6);
       ctx.lineTo(b.x + b.w * 0.7, MECH.bouncer.bottom + 6);
       ctx.stroke();
       ctx.restore();
-      const sprite = this.obstacleSprite({ id: 0, kind: 'block', x: 0, y: 0, w: b.w, h: b.h, vx: 0, vy: 0, phase: 0 }, engine.level);
+      this.blockStub.w = b.w;
+      this.blockStub.h = b.h;
+      const sprite = this.obstacleSprite(this.blockStub, engine.level);
       ctx.drawImage(sprite, b.x - b.w / 2 - OBSTACLE_PAD, top - OBSTACLE_PAD, b.w + OBSTACLE_PAD * 2, b.h + OBSTACLE_PAD * 2);
       // Up arrow while it is rising.
       if (b.state === 'rise' || b.state === 'pause1') {
@@ -1033,18 +1184,22 @@ export class Renderer {
         ctx.globalAlpha = 0.55;
         ctx.strokeStyle = 'rgba(120,240,255,0.9)'; // cyan outline
         ctx.lineWidth = 2;
-        ctx.setLineDash([7, 5]);
+        ctx.setLineDash(DASH_7_5);
         const ghostW = MECH.splitter.childW;
         ctx.strokeRect(s.x - MECH.splitter.childOffset - ghostW / 2, top, ghostW, s.h);
         ctx.strokeRect(s.x + MECH.splitter.childOffset - ghostW / 2, top, ghostW, s.h);
-        ctx.setLineDash([]);
+        ctx.setLineDash(EMPTY_DASH);
         ctx.globalAlpha = 0.95;
         this.chevronDown(ctx, s.x, top - 16, 9, 'rgba(120,240,255,0.95)');
         ctx.restore();
       }
-      for (const seg of splitterRects(s)) {
-        if (seg.w < 1) continue;
-        this.drawWallRect(ctx, seg.x, top, seg.w, s.h, engine.level);
+      const k = clamp(s.splitT, 0, 1);
+      const eased = 1 - Math.pow(1 - k, 2);
+      const offset = MECH.splitter.childOffset * eased;
+      const segW = lerp(MECH.splitter.w, MECH.splitter.childW, eased);
+      if (segW >= 1) {
+        this.drawWallRect(ctx, s.x - offset - segW / 2, top, segW, s.h, engine.level);
+        this.drawWallRect(ctx, s.x + offset - segW / 2, top, segW, s.h, engine.level);
       }
     }
   }
@@ -1058,12 +1213,12 @@ export class Renderer {
       if (!h.locked) {
         ctx.strokeStyle = 'rgba(255,190,80,0.55)';
         ctx.lineWidth = 2.2;
-        ctx.setLineDash([8, 7]);
+        ctx.setLineDash(DASH_8_7);
         ctx.beginPath();
         ctx.moveTo(h.x, h.y + h.h / 2);
         ctx.lineTo(p.x, p.y);
         ctx.stroke();
-        ctx.setLineDash([]);
+        ctx.setLineDash(EMPTY_DASH);
       }
       // One-pulse lock ring when it locks x.
       if (h.locked) {
@@ -1085,7 +1240,9 @@ export class Renderer {
         ctx.stroke();
       }
       ctx.restore();
-      const sprite = this.obstacleSprite({ id: 0, kind: 'pillar', x: 0, y: 0, w: h.w, h: h.h, vx: 0, vy: 0, phase: 0 }, engine.level);
+      this.pillarStub.w = h.w;
+      this.pillarStub.h = h.h;
+      const sprite = this.obstacleSprite(this.pillarStub, engine.level);
       ctx.drawImage(sprite, h.x - h.w / 2 - OBSTACLE_PAD, top - OBSTACLE_PAD, h.w + OBSTACLE_PAD * 2, h.h + OBSTACLE_PAD * 2);
     }
   }
@@ -1103,9 +1260,9 @@ export class Renderer {
         ctx.fillRect(colX, 0, MECH.laser.width, WORLD_HEIGHT);
         ctx.strokeStyle = 'rgba(255,200,80,0.95)';
         ctx.lineWidth = 2.6;
-        ctx.setLineDash([12, 9]);
+        ctx.setLineDash(DASH_12_9);
         ctx.strokeRect(colX + 2, 0, MECH.laser.width - 4, WORLD_HEIGHT);
-        ctx.setLineDash([]);
+        ctx.setLineDash(EMPTY_DASH);
         // Countdown bar.
         const barX = l.side === 'left' ? colX + MECH.laser.width + 16 : colX - 30;
         ctx.fillStyle = 'rgba(255,255,255,0.14)';
@@ -1130,21 +1287,27 @@ export class Renderer {
         }
         ctx.globalAlpha = 0.95;
         ctx.fillStyle = 'rgba(255,214,102,0.95)';
-        ctx.font = `900 20px ${FONT}`;
+        ctx.font = this.fontFor(20);
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText('LASER', colX + MECH.laser.width / 2, 170);
       } else {
         // Active beam.
         ctx.globalCompositeOperation = 'lighter';
-        const grad = ctx.createLinearGradient(l.x - half, 0, l.x + half, 0);
-        grad.addColorStop(0, 'rgba(255,140,30,0)');
-        grad.addColorStop(0.22, 'rgba(255,170,50,0.55)');
-        grad.addColorStop(0.5, 'rgba(255,245,210,0.95)');
-        grad.addColorStop(0.78, 'rgba(255,170,50,0.55)');
-        grad.addColorStop(1, 'rgba(255,140,30,0)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(l.x - half, 0, MECH.laser.width, WORLD_HEIGHT);
+        if (!this.laserBeamGrad) {
+          const grad = ctx.createLinearGradient(0, 0, MECH.laser.width, 0);
+          grad.addColorStop(0, 'rgba(255,140,30,0)');
+          grad.addColorStop(0.22, 'rgba(255,170,50,0.55)');
+          grad.addColorStop(0.5, 'rgba(255,245,210,0.95)');
+          grad.addColorStop(0.78, 'rgba(255,170,50,0.55)');
+          grad.addColorStop(1, 'rgba(255,140,30,0)');
+          this.laserBeamGrad = grad;
+        }
+        ctx.save();
+        ctx.translate(l.x - half, 0);
+        ctx.fillStyle = this.laserBeamGrad;
+        ctx.fillRect(0, 0, MECH.laser.width, WORLD_HEIGHT);
+        ctx.restore();
         ctx.fillStyle = 'rgba(255,255,255,0.92)';
         ctx.fillRect(l.x - 8, 0, 16, WORLD_HEIGHT);
         ctx.globalCompositeOperation = 'source-over';
@@ -1165,11 +1328,11 @@ export class Renderer {
       const warnArc = 0.5 + 0.3 * Math.sin(this.clock * 7);
       ctx.strokeStyle = active ? 'rgba(255,170,60,0.7)' : `rgba(255,190,80,${warnArc.toFixed(3)})`;
       ctx.lineWidth = 3;
-      ctx.setLineDash([14, 10]);
+      ctx.setLineDash(DASH_14_10);
       ctx.beginPath();
       ctx.arc(f.x, f.y, 340, Math.PI, TAU);
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(EMPTY_DASH);
       // Steady ring at the hub.
       ctx.strokeStyle = 'rgba(255,220,140,0.9)';
       ctx.lineWidth = 3;
@@ -1181,15 +1344,16 @@ export class Renderer {
         ctx.globalAlpha = 0.5 + 0.2 * Math.sin(this.clock * 6);
         ctx.strokeStyle = 'rgba(255,200,100,0.9)';
         ctx.lineWidth = 2;
-        ctx.setLineDash([9, 7]);
-        for (const arm of fanArms({ x: f.x, y: f.y, angle: 0 })) {
+        ctx.setLineDash(DASH_9_7);
+        for (let i = 0; i < 3; i++) {
+          const a = (i * TAU) / 3;
           ctx.save();
-          ctx.translate(arm.ax, arm.ay);
-          ctx.rotate(arm.angle);
+          ctx.translate(f.x, f.y);
+          ctx.rotate(a);
           ctx.strokeRect(0, -MECH.fan.armW / 2, MECH.fan.armLen, MECH.fan.armW);
           ctx.restore();
         }
-        ctx.setLineDash([]);
+        ctx.setLineDash(EMPTY_DASH);
         // Warn countdown ring.
         const k = clamp(f.t / Math.max(0.001, f.warnDur), 0, 1);
         ctx.strokeStyle = 'rgba(255,255,255,0.9)';
@@ -1200,14 +1364,18 @@ export class Renderer {
       } else {
         // Spinning arms.
         ctx.globalAlpha = 0.95;
-        for (const arm of fanArms(f)) {
-          ctx.save();
-          ctx.translate(arm.ax, arm.ay);
-          ctx.rotate(arm.angle);
+        if (!this.fanArmGrad) {
           const grad = ctx.createLinearGradient(0, 0, MECH.fan.armLen, 0);
           grad.addColorStop(0, 'rgba(255,220,140,0.95)');
           grad.addColorStop(1, 'rgba(255,90,60,0.95)');
-          ctx.fillStyle = grad;
+          this.fanArmGrad = grad;
+        }
+        for (let i = 0; i < 3; i++) {
+          const a = f.angle + (i * TAU) / 3;
+          ctx.save();
+          ctx.translate(f.x, f.y);
+          ctx.rotate(a);
+          ctx.fillStyle = this.fanArmGrad;
           roundRectPath(ctx, 10, -MECH.fan.armW / 2, MECH.fan.armLen - 10, MECH.fan.armW, 12);
           ctx.fill();
           ctx.strokeStyle = 'rgba(255,240,200,0.85)';
@@ -1233,24 +1401,41 @@ export class Renderer {
       const left = z.x - z.width / 2;
       ctx.save();
       const alpha = active ? 0.16 : 0.08 + 0.04 * Math.sin(this.clock * 7);
-      const grad = ctx.createLinearGradient(left, 0, left + z.width, 0);
-      grad.addColorStop(0, 'rgba(255,170,40,0)');
-      grad.addColorStop(0.25, `rgba(255,170,40,${alpha + 0.12})`);
-      grad.addColorStop(0.75, `rgba(255,170,40,${alpha + 0.12})`);
-      grad.addColorStop(1, 'rgba(255,170,40,0)');
-      ctx.fillStyle = grad;
-      ctx.fillRect(left, 0, z.width, WORLD_HEIGHT);
+      if (active) {
+        let grad = this.zoneGrads.get(z.width);
+        if (!grad) {
+          grad = ctx.createLinearGradient(0, 0, z.width, 0);
+          grad.addColorStop(0, 'rgba(255,170,40,0)');
+          grad.addColorStop(0.25, 'rgba(255,170,40,0.28)');
+          grad.addColorStop(0.75, 'rgba(255,170,40,0.28)');
+          grad.addColorStop(1, 'rgba(255,170,40,0)');
+          this.zoneGrads.set(z.width, grad);
+        }
+        ctx.save();
+        ctx.translate(left, 0);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, z.width, WORLD_HEIGHT);
+        ctx.restore();
+      } else {
+        const grad = ctx.createLinearGradient(left, 0, left + z.width, 0);
+        grad.addColorStop(0, 'rgba(255,170,40,0)');
+        grad.addColorStop(0.25, `rgba(255,170,40,${alpha + 0.12})`);
+        grad.addColorStop(0.75, `rgba(255,170,40,${alpha + 0.12})`);
+        grad.addColorStop(1, 'rgba(255,170,40,0)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(left, 0, z.width, WORLD_HEIGHT);
+      }
       // Steady border.
       ctx.strokeStyle = active ? 'rgba(255,200,80,0.95)' : 'rgba(255,200,80,0.75)';
       ctx.lineWidth = 3;
-      ctx.setLineDash(active ? [] : [10, 8]);
+      ctx.setLineDash(active ? EMPTY_DASH : DASH_10_8);
       ctx.beginPath();
       ctx.moveTo(left, 0);
       ctx.lineTo(left, WORLD_HEIGHT);
       ctx.moveTo(left + z.width, 0);
       ctx.lineTo(left + z.width, WORLD_HEIGHT);
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(EMPTY_DASH);
       // Amber chevrons moving up the lane.
       const shift = (this.clock * (active ? 150 : 60)) % 90;
       ctx.globalAlpha = active ? 0.85 : 0.55;
@@ -1265,7 +1450,7 @@ export class Renderer {
         const k = clamp(z.t / Math.max(0.001, z.warnDur), 0, 1);
         ctx.globalAlpha = 0.95;
         ctx.fillStyle = 'rgba(255,220,140,0.95)';
-        ctx.font = `900 18px ${FONT}`;
+        ctx.font = this.fontFor(18);
         ctx.textAlign = 'center';
         ctx.fillText('SPEED +35%', z.x, 130);
         ctx.strokeStyle = 'rgba(255,255,255,0.9)';
@@ -1290,11 +1475,7 @@ export class Renderer {
       ctx.globalCompositeOperation = 'lighter';
       const haloR = r * (2.4 + pulse * 0.5);
       const pQ = Math.round(pulse * 20) / 20;
-      const halo = this.radialHalo(`pickup:${pQ.toFixed(2)}`, 96, 0.3 / (2.4 + pQ * 0.5), [
-        [0, 0.3 + 0.18 * pQ, '255,197,61'],
-        [0.5, 0.12, '255,170,30'],
-        [1, 0, '255,170,30'],
-      ]);
+      const halo = this.pickupHalo(pQ);
       ctx.drawImage(halo, -haloR, -haloR, haloR * 2, haloR * 2);
       ctx.globalCompositeOperation = 'source-over';
 
@@ -1306,7 +1487,7 @@ export class Renderer {
       ctx.beginPath();
       ctx.arc(0, 0, r * 1.48, 0, TAU);
       ctx.stroke();
-      ctx.setLineDash([]);
+      ctx.setLineDash(EMPTY_DASH);
 
       const sprite = this.pickupSprite(q.kind);
       if (q.kind === 'bonus') ctx.rotate(Math.sin(q.phase + this.clock * 2.4) * 0.3);
@@ -1349,10 +1530,10 @@ export class Renderer {
     if (this.reducedMotion || engine.comboTrail.length === 0) return;
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = 'rgb(53,242,255)';
     for (let i = engine.comboTrail.length - 1; i >= 0; i--) {
       const n = engine.comboTrail[i];
       ctx.globalAlpha = n.alpha;
-      ctx.fillStyle = 'rgb(53,242,255)';
       ctx.beginPath();
       ctx.arc(n.x, n.y, Math.max(4, 11 - i * 1.1), 0, TAU);
       ctx.fill();
@@ -1379,10 +1560,7 @@ export class Renderer {
         ctx.fillRect(0, 0, this.worldW, WORLD_HEIGHT);
       } else {
         const radius = 180;
-        const halo = this.radialHalo(`glow:${g.rgb}`, 128, 8 / radius, [
-          [0, 1, g.rgb],
-          [1, 0, g.rgb],
-        ]);
+        const halo = this.glowHalo(g.rgb);
         const prevAlpha = ctx.globalAlpha;
         ctx.globalAlpha = opacity;
         ctx.drawImage(halo, g.x - radius, g.y - radius, radius * 2, radius * 2);
@@ -1407,7 +1585,7 @@ export class Renderer {
       const alpha = appear * fade;
       if (alpha <= 0.004) continue;
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = `rgb(${s.rgb})`;
+      ctx.fillStyle = this.rgbFill(s.rgb);
       ctx.font = this.fontFor(s.size);
       ctx.fillText(s.text, s.x, s.y);
     }
@@ -1429,7 +1607,7 @@ export class Renderer {
       if (alpha <= 0.004) continue;
       const pop = 1 + 0.22 * Math.max(0, 1 - elapsed / 0.22);
       ctx.globalAlpha = alpha;
-      ctx.fillStyle = `rgb(${f.rgb})`;
+      ctx.fillStyle = this.rgbFill(f.rgb);
       ctx.font = this.fontFor(f.size * pop);
       ctx.fillText(f.text, f.x, f.y);
     }
