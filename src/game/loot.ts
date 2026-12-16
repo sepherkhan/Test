@@ -124,6 +124,10 @@ export type LootOpenResult =
       balanceAfter: number;
       ownedAfter: string[];
       results: LootResult[];
+      /** Badge ids earned by this crate open (wave 2 collector milestones). */
+      newly?: string[];
+      /** SPARKS paid by those badges. */
+      badgeSparks?: number;
     }
   | { ok: false; reason: 'insufficient' };
 

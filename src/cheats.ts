@@ -216,6 +216,13 @@ export function applyCheatCode(raw: string): CheatResult {
       const save = new SaveStore();
       const campaign = new CampaignStore();
       const message = def.apply(match, { save, campaign });
+      // DEV codes never call checkAchievements and never pay badges. A separate guard key
+      // stops a later normal load from backfilling badges out of cheated data.
+      try {
+        window.localStorage.setItem('neonDodge.devGuard', '1');
+      } catch {
+        /* Storage blocked: the code still applied in memory. */
+      }
       playCue(save, 'bonus');
       return { ok: true, message };
     } catch {

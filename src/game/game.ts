@@ -23,7 +23,7 @@ import { UI } from '../ui/ui';
 import { showNearStar3Line, updateHomeNextUnlock } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
-import { BADGES } from './badges';
+import { BADGES, getBadge } from './badges';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { hubDateKey, msToNextHubDay, type DailyHubClaimId } from './daily';
 import {
@@ -428,6 +428,13 @@ export class Game {
   private reviveFinalCommitted = false;
   /** One run-count/badge note per run, even after a revive. */
   private runNoted = false;
+  /** True once the current campaign run took a hit (shield smash or death); 0-hit clears only. */
+  private runTookHit = false;
+  /** Next live Infinite survival-time stat checkpoint (every 30 s alive). */
+  private infiniteTimeNext = 30;
+  /** True while a run started with board.startRunTicket() is waiting for its result screen. */
+  private ticketRunPending = false;
+  private ticketArmSeq = 0;
   /** Debug only: overrides the date key used for the daily bonus. */
   private todayOverride: string | null = null;
   /** Daily Hub: one quiet wake-up at the next UTC+8 midnight while the screen is open. */
@@ -672,9 +679,10 @@ export class Game {
     // One versioned save object (migrates the old individual keys on first load).
     this.applySave(this.save.current, true);
     this.applyCampaignRewards();
-    // Badges: backfill once from what an old save proves, then award what is due now.
-    this.save.syncBadges(this.campaignStore.current, this.todayKey());
+    // Badges: one-time old-save + provable wave-2 backfill. No SPARKS at migration for old badges.
+    const badgeLoad = this.save.syncBadges(this.campaignStore.current, this.todayKey());
     this.applySave(this.save.current, true, false);
+    this.reportBadgeAwards(badgeLoad.newly);
     this.refreshCampaignUI();
 
     this.layout();
@@ -973,8 +981,6 @@ export class Game {
     } finally {
       this.suppressShardCheck = false;
     }
-    // Badges follow the reset: cleared, then only what the kept save still proves is restored.
-    this.save.syncBadges(this.campaignStore.current, this.todayKey());
     this.applySave(this.save.current, false, false);
     // Leaderboard name is always cleared.
     this.setUsername('');
@@ -1020,7 +1026,6 @@ export class Game {
       this.boardUI.setUsername(storedName);
     }
     this.boardSnapshot = null;
-    this.save.syncBadges(this.campaignStore.current, this.todayKey());
     this.applySave(this.save.current, false, false);
     this.refreshCampaignUI();
     if (this.screen === 'levels') this.ui.renderLevels(this.campaignStore.current);
@@ -1048,21 +1053,23 @@ export class Game {
     if (changed && this.screen === 'levels') this.ui.renderLevels(this.campaignStore.current);
   }
 
-  /** Copy granted level-only skins into the main save's owned list (read-merge-write). */
+  /** Copy granted level-only skins into the main save's owned list (one batch, no badge payout). */
   private applyCampaignRewards(): boolean {
-    let changed = false;
     const state = this.campaignStore.current;
+    const ids: string[] = [];
     for (const key of state.unlockedCosmetics) {
       if (!key.startsWith('skin:')) continue;
       const id = key.slice(5);
       if (!isSkinId(id)) continue;
       if (this.save.current.owned.includes(id)) continue;
-      if (this.save.grantSkin(id)) changed = true;
+      ids.push(id);
     }
-    if (changed) {
-      this.applySave(this.save.current, false, false);
-    }
-    return changed;
+    if (ids.length === 0) return false;
+    // Grants from campaign storage sync / DEV panel never run achievement checks or pay SPARKS;
+    // real campaign clears pass their grants into completeCampaignClear (single save).
+    const res = this.save.grantSkins(ids, state, this.todayKey(), Date.now(), false);
+    if (res.changed) this.applySave(this.save.current, false, false);
+    return res.changed;
   }
 
   /** Menu progress bar, level select, campaign HUD off and shop gating. */
@@ -1316,10 +1323,10 @@ export class Game {
 
   private performLootOpen(crate: CrateId, count: 1 | 10): void {
     if (this.screen !== 'loot') return;
-    const result = this.save.openCrateBox(crate, count, this.lootSeed());
-    if (result.ok) this.save.dailyMark('crate', this.todayHubKey());
+    const result = this.save.openCrateBox(crate, count, this.lootSeed(), this.todayHubKey());
+    if (result.ok) this.reportBadgeAwards(result.newly);
     this.applySave(this.save.current);
-    // A milestone achievement can add SPARKS right after the spend; show the real balance.
+    // A milestone badge can add SPARKS right after the spend; show the real balance.
     const shown =
       result.ok && this.coins !== result.balanceAfter ? { ...result, balanceAfter: this.coins } : result;
     this.lastLoot = shown;
@@ -1647,6 +1654,16 @@ export class Game {
     this.engine.update(dt, control);
     // A campaign win switches to the clear card inside the event handler.
     if (this.screen !== 'playing') return;
+    // Infinite survival time stat checkpoint every 30 s alive (never paused, never on quit).
+    if (!this.activeLevel && this.engine.mode !== 'dying' && this.engine.time >= this.infiniteTimeNext) {
+      const seconds = Math.floor(this.engine.time);
+      const award = this.save.noteInfiniteTime(seconds, this.campaignStore.current, this.todayKey());
+      if (award.changed) {
+        this.reportBadgeAwards(award.newly);
+        this.applySave(this.save.current, false, false);
+      }
+      this.infiniteTimeNext = Math.floor(this.engine.time / 30) * 30 + 30;
+    }
     this.ui.setCombo(this.engine.combo);
     if (control.axis !== 0) this.input.setTargetX(this.engine.player.x);
     this.updatePadFade();
@@ -1755,11 +1772,13 @@ export class Game {
     this.runResult = null;
     this.runSubmitted = false;
     this.runNoted = false;
+    this.runTookHit = false;
+    this.infiniteTimeNext = 30;
     this.resetReviveState();
     this.lastRun = null;
     this.overRankText = '';
     this.lastSubmitOutcome = null;
-    void this.board.startRunTicket();
+    this.armRunTicket();
     this.ui.setPadsDimmed(false);
     this.ui.setEdgeGlow(0);
     this.ui.setHudBest(this.best);
@@ -1963,8 +1982,6 @@ export class Game {
   private openBadges(): void {
     if (this.screen !== 'menu') return;
     this.audio.play('click');
-    this.save.syncBadges(this.campaignStore.current, this.todayKey());
-    this.applySave(this.save.current, false, false);
     this.badgesUI.render(this.save.current, this.campaignStore.current);
     this.screen = 'badges';
     this.ui.setState('badges');
@@ -2032,35 +2049,90 @@ export class Game {
     this.audio.play('click');
   }
 
-  /** Count one finished run and award any badges it unlocked. Badges pay no SPARKS. */
-  private noteRunFinished(): void {
+  /** Show earned-badge toasts and play the existing unlock chime once per save event. */
+  private reportBadgeAwards(newly: readonly string[] | undefined): void {
+    if (!newly || newly.length === 0) return;
+    let any = false;
+    for (const raw of newly) {
+      const def = getBadge(raw);
+      if (!def) continue;
+      const reward = def.reward ?? 0;
+      if (reward <= 0) continue;
+      this.ui.showBadgeToast(def, reward);
+      any = true;
+    }
+    if (any) {
+      this.audio.play('unlock');
+      this.haptic(12);
+    }
+  }
+
+  /** Request one board run ticket and remember that this run may count as a ticket run. */
+  private armRunTicket(): void {
+    this.ticketRunPending = true;
+    const seq = ++this.ticketArmSeq;
+    void this.board
+      .startRunTicket()
+      .then((id) => {
+        if (seq === this.ticketArmSeq && !id) this.ticketRunPending = false;
+      })
+      .catch(() => {
+        if (seq === this.ticketArmSeq) this.ticketRunPending = false;
+      });
+  }
+
+  /** Consume the ticket-run flag once, when the run reaches its result screen. */
+  private consumeTicketRun(): boolean {
+    const had = this.ticketRunPending;
+    this.ticketRunPending = false;
+    return had;
+  }
+
+  private clearTicketRun(): void {
+    this.ticketRunPending = false;
+    this.ticketArmSeq++;
+  }
+
+  /** Count one finished run and award any badges it unlocked. */
+  private noteRunFinished(options: { score?: number; ticketRun?: boolean } = {}): void {
     if (this.runNoted) return;
     this.runNoted = true;
-    this.save.noteRun(this.todayKey());
+    const award = this.save.noteRun(this.todayKey(), this.campaignStore.current, Date.now(), options);
+    this.reportBadgeAwards(award.newly);
     this.refreshBadges();
   }
 
   /** Count one finished 1v1 match (also a finished run) and award any badges it unlocked. */
-  private noteMatchFinished(win: boolean): void {
-    this.save.noteMatch(win, this.todayKey());
+  private noteMatchFinished(
+    win: boolean,
+    options: { score?: number; ticketRun?: boolean; hubToday?: string } = {},
+  ): void {
+    const award = this.save.noteMatch(win, this.todayKey(), this.campaignStore.current, Date.now(), options);
+    this.reportBadgeAwards(award.newly);
     this.refreshBadges();
   }
 
   private refreshBadges(): void {
-    this.save.syncBadges(this.campaignStore.current, this.todayKey());
     this.applySave(this.save.current, false, false);
   }
 
   /** Claim one Daily Hub row. The save store makes this idempotent per id and UTC+8 day. */
   private claimDaily(id: DailyHubClaimId): void {
     if (this.screen !== 'daily') return;
-    const outcome = this.save.dailyClaim(id, this.todayHubKey(), this.lootSeed(), Date.now());
+    const outcome = this.save.dailyClaim(
+      id,
+      this.todayHubKey(),
+      this.lootSeed(),
+      Date.now(),
+      this.campaignStore.current,
+    );
     if (!outcome.ok) {
       this.audio.play('click');
       this.refreshDailyHub();
       this.dailyUI.announce(outcome);
       return;
     }
+    this.reportBadgeAwards(outcome.newly);
     this.applySave(this.save.current);
     this.audio.play(outcome.id === 'free_box' && outcome.freeBox && !outcome.freeBox.duplicate ? 'equip' : 'bonus');
     this.dailyUI.announce(outcome);
@@ -2110,12 +2182,15 @@ export class Game {
     this.runResult = null;
     this.runSubmitted = false;
     this.runNoted = false;
+    this.runTookHit = false;
+    this.infiniteTimeNext = 30;
     this.resetReviveState();
     this.lastRun = null;
     this.overRankText = '';
     this.lastSubmitOutcome = null;
     this.lastOutcome = null;
-    if (!tutorial) void this.board.startRunTicket();
+    if (tutorial) this.clearTicketRun();
+    else this.armRunTicket();
     this.boardSeq++;
     this.ui.setPadsDimmed(false);
     this.ui.setEdgeGlow(0);
@@ -2165,12 +2240,27 @@ export class Game {
     const stars = starsForScore(def.id, score);
     const outcome = this.campaignStore.recordClear(def.id, score, stars, this.todayKey());
     this.lastOutcome = outcome;
-    // Daily Hub: any campaign clear counts for the Daily Challenge and the level quest today.
-    this.save.dailyMark('level', this.todayHubKey());
-    const paid = outcome.shards + outcome.dailyShards;
-    if (paid > 0) this.save.earnSparks(paid);
+    // One save: Daily Hub level activity, rewards, run stats, best score, flawless clear,
+    // campaign skin grants and badge checks all land together.
+    const flawless = !this.runTookHit && this.engine.smashes === 0 && !this.reviveFlow.usedThisRun;
+    const grantSkinIds = this.campaignStore.current.unlockedCosmetics
+      .filter((key) => key.startsWith('skin:'))
+      .map((key) => key.slice(5));
+    const countRun = !this.runNoted;
+    this.runNoted = true;
+    const award = this.save.completeCampaignClear(this.campaignStore.current, {
+      shards: outcome.shards,
+      dailyShards: outcome.dailyShards,
+      score,
+      flawless,
+      hubToday: this.todayHubKey(),
+      countRun,
+      grantSkinIds,
+      ticketRun: this.consumeTicketRun(),
+      today: this.todayKey(),
+    });
+    this.reportBadgeAwards(award.newly);
     this.applySave(this.save.current);
-    this.applyCampaignRewards();
     this.screen = 'clear';
     this.input.setEnabled(false);
     this.input.releaseAll();
@@ -2186,7 +2276,6 @@ export class Game {
     this.ui.setState('clear');
     this.ui.setBest(this.best);
     this.refreshCampaignUI();
-    this.noteRunFinished();
     this.evaluateClearAchievements(def, outcome);
     this.audio.stopAll();
     this.audio.play(outcome.stars >= 3 ? 'clear3' : 'clear');
@@ -2205,10 +2294,17 @@ export class Game {
     this.engine.cancelFreeze();
     const score = Math.max(0, Math.floor(this.engine.score));
     const outcome = this.campaignStore.recordFail(def.id, score, this.todayKey());
-    if (outcome.dailyShards > 0) {
-      this.save.earnSparks(outcome.dailyShards);
-      this.applySave(this.save.current);
-    }
+    const countRun = !this.runNoted;
+    this.runNoted = true;
+    const award = this.save.completeCampaignFail(this.campaignStore.current, {
+      dailyShards: outcome.dailyShards,
+      score,
+      countRun,
+      ticketRun: this.consumeTicketRun(),
+      today: this.todayKey(),
+    });
+    this.reportBadgeAwards(award.newly);
+    this.applySave(this.save.current);
     this.screen = 'fail';
     this.input.setEnabled(false);
     this.input.releaseAll();
@@ -2223,7 +2319,6 @@ export class Game {
     this.ui.setState('fail');
     this.offerRevive('fail', 'campaign', score, Boolean(def.gauntlet));
     this.refreshCampaignUI();
-    this.noteRunFinished();
     this.audio.stopAll();
     this.audio.play('fail');
   }
@@ -2284,6 +2379,7 @@ export class Game {
           score,
           this.engine.smashes,
           this.todayKey(),
+          { durationSeconds: this.engine.time, campaign: this.campaignStore.current, now: Date.now() },
         );
         this.runResult = result;
         this.reviveFinalCommitted = true;
@@ -2291,6 +2387,7 @@ export class Game {
         this.lastBreakdown = result.breakdown;
         this.overRankText = '';
         this.ui.setOverRank('');
+        this.reportBadgeAwards(result.newly);
         this.applySave(this.save.current);
         this.lastRun = {
           score: result.score,
@@ -2301,15 +2398,22 @@ export class Game {
       return;
     }
     this.runCommitted = true;
+    this.runNoted = true;
     // Read-merge-write against storage, so a stale tab never takes a false record bonus.
-    const result = this.save.commitRun(score, this.engine.smashes, this.todayKey());
+    // One save: run stats, best score, Infinite time, ticket count and badge checks.
+    const result = this.save.commitRun(score, this.engine.smashes, this.todayKey(), {
+      durationSeconds: this.engine.time,
+      campaign: this.campaignStore.current,
+      ticketRun: this.consumeTicketRun(),
+      now: Date.now(),
+    });
     this.runResult = result;
     this.lastSparks = result.sparks;
     this.lastBreakdown = result.breakdown;
     this.overRankText = '';
     this.ui.setOverRank('');
+    this.reportBadgeAwards(result.newly);
     this.applySave(this.save.current);
-    this.noteRunFinished();
 
     // Leaderboard: one submit per run, started at death. Without a name the card asks inline.
     const durationMs = Math.max(0, Math.round(this.engine.time * 1000));
@@ -2418,6 +2522,10 @@ export class Game {
       if (where) this.ui.showReviveStatus(where, `${t('revive.short')} / ${t('revive.short', 'zh')}`);
       return;
     }
+    // A revive was bought and is now used: count it and check badges in one save.
+    const reviveAward = this.save.noteReviveUsed(this.campaignStore.current, this.todayKey(), Date.now());
+    this.reportBadgeAwards(reviveAward.newly);
+    this.applySave(this.save.current, false, false);
     this.audio.play('revive-success');
     this.screen = 'playing';
     this.ui.setState('playing');
@@ -2514,6 +2622,7 @@ export class Game {
     this.screen = 'menu';
     this.input.setEnabled(false);
     this.input.releaseAll();
+    this.clearTicketRun();
     this.ui.clearGameOver();
     this.ui.setCampaignHud(false);
     this.ui.hideBanner();
@@ -2672,6 +2781,8 @@ export class Game {
         }
         break;
       case 'smash':
+        // A shield smash counts as a hit; a campaign clear with 0 hits needs none.
+        this.runTookHit = true;
         this.audio.play('shield-hit');
         this.ui.bumpScore();
         this.haptic(6);
@@ -2727,6 +2838,7 @@ export class Game {
         this.audio.play('fever');
         break;
       case 'death':
+        this.runTookHit = true;
         this.audio.play('death');
         this.haptic(24);
         this.deathTimer = TUNING.deathDuration;
@@ -3025,7 +3137,8 @@ export class Game {
     this.duelRole = role;
     this.duelTargetCs = role === 'chaser' ? targetCs : null;
     this.duelSim = createDuelState(this.duelSeed);
-    void this.board.startRunTicket();
+    this.runNoted = false;
+    this.armRunTicket();
     this.duelAccumulator = 0;
     this.duelCountdownLeftMs = DUEL.countdownSteps * DUEL.countdownStepMs;
     this.duelCountdownIndex = 0;
@@ -3211,10 +3324,11 @@ export class Game {
       }
     }
     const duelOutcome = this.duelLastOutcome;
+    const duelTicket = this.consumeTicketRun();
     if (role !== 'setter' && (duelOutcome === 'win' || duelOutcome === 'loss' || duelOutcome === 'draw')) {
-      this.noteMatchFinished(duelOutcome === 'win');
+      this.noteMatchFinished(duelOutcome === 'win', { score: myCs, ticketRun: duelTicket });
     } else {
-      this.noteRunFinished();
+      this.noteRunFinished({ score: myCs, ticketRun: duelTicket });
     }
     // 0.4 s input lock on the action bar after a run ends.
     this.duelActionLockUntil = performance.now() + DUEL.inputLockMs;
@@ -3575,7 +3689,7 @@ export class Game {
       }
       this.quickCountdownIndex = -1;
       if (viewChanged || matchChanged) {
-        void this.board.startRunTicket();
+        this.armRunTicket();
         this.quickProgressAt = this.quickClient.clock.estNow();
         this.input.reset(this.quickRun ? this.quickRun.sim.player.x : DUEL.worldW / 2);
       }
@@ -3597,10 +3711,14 @@ export class Game {
           : `bot:${next.bot?.seed ?? 0}:${next.outcome ?? ''}:${next.localScore}:${next.bot?.botFinalScore ?? 0}`;
         if (key !== this.quickResultSoundKey) {
           this.quickResultSoundKey = key;
-          this.noteMatchFinished(next.outcome === 'win');
-          // Daily Hub: finishing a Quick Match (live or bot) counts for the quick quest today.
-          this.save.dailyMark('quick', this.todayHubKey());
-          this.applySave(this.save.current, false, false);
+          const quickScore = next.match ? next.match.you.score : next.localScore;
+          // One save: match/run stats, Quick wins, best score, ticket count, Daily Hub quick
+          // activity and badge checks together.
+          this.noteMatchFinished(next.outcome === 'win', {
+            score: quickScore,
+            ticketRun: this.consumeTicketRun(),
+            hubToday: this.todayHubKey(),
+          });
           if (next.outcome === 'win') this.audio.play('win');
           else if (next.outcome === 'lose') this.audio.play('fail');
           else this.audio.play('click');

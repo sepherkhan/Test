@@ -11648,9 +11648,33 @@ svg {
 
 .badges-group__head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--s2);
+}
+
+.badges-group__head-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* One static code-drawn 48 px group icon in the group colour (no pulse, no image files). */
+.badges-group__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  flex: 0 0 48px;
+}
+
+.badges-group__icon svg {
+  display: block;
+  width: 48px;
+  height: 48px;
 }
 
 .badges-group__title {

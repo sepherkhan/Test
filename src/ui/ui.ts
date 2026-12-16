@@ -4,6 +4,7 @@ import { FEEL, JUICE, POWER, SHIELD, STORAGE_KEYS, comboTier } from '../game/con
 import { clamp } from '../game/math';
 import { readString, writeString } from '../game/storage';
 import type { AchievementDef } from '../game/achievements';
+import type { BadgeDef } from '../game/badges';
 import type { CampaignState, CampaignSummary, ClearOutcome } from '../game/campaignSave';
 import { CAMPAIGN_SCORING, getLevel, isLevelOpen, LEVELS_TABLE, MAX_LEVEL, type LevelDef } from '../game/levels';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
@@ -185,7 +186,7 @@ export class UI {
   private readonly screenQuick: HTMLElement;
   private readonly achToasts: HTMLElement;
   private readonly achToastTimers = new Set<number>();
-  private readonly achToastQueue: AchievementDef[] = [];
+  private readonly achToastQueue: Array<{ id: string; name: string; shards: number }> = [];
   private currentState: GameScreen = 'menu';
   private readonly levelGrid: HTMLElement;
   private readonly levelsSummary: HTMLElement;
@@ -524,7 +525,18 @@ export class UI {
    */
   showAchievementToast(def: AchievementDef): void {
     if (this.hasAchievementToast(def.id)) return;
-    this.achToastQueue.push(def);
+    this.achToastQueue.push({ id: def.id, name: def.name, shards: def.shards });
+    if (this.currentState === 'menu' || this.currentState === 'playing') this.flushAchievementToasts();
+  }
+
+  /**
+   * Queue a wave-2 badge toast. Reuses the existing earned toast and its single static
+   * "+n SPARKS" line. The game plays the existing unlock chime once per save event.
+   */
+  showBadgeToast(def: BadgeDef, reward: number = def.reward ?? 0): void {
+    const id = `badge:${def.id}`;
+    if (this.hasAchievementToast(id)) return;
+    this.achToastQueue.push({ id, name: def.name, shards: Math.max(0, Math.floor(reward)) });
     if (this.currentState === 'menu' || this.currentState === 'playing') this.flushAchievementToasts();
   }
 
@@ -553,10 +565,10 @@ export class UI {
     this.app.classList.toggle('has-ach-toasts', this.achToasts.children.length > 0);
   }
 
-  private renderAchievementToast(def: AchievementDef): void {
+  private renderAchievementToast(item: { id: string; name: string; shards: number }): void {
     const el = document.createElement('div');
     el.className = 'ach-toast';
-    el.dataset.ach = def.id;
+    el.dataset.ach = item.id;
     el.setAttribute('role', 'status');
 
     const badge = document.createElement('span');
@@ -574,10 +586,10 @@ export class UI {
     line.className = 'ach-toast__line';
     const name = document.createElement('b');
     name.className = 'ach-toast__name';
-    name.textContent = def.name;
+    name.textContent = item.name;
     const shards = document.createElement('span');
     shards.className = 'ach-toast__shards';
-    shards.textContent = `+${def.shards} SPARKS`;
+    shards.textContent = `+${item.shards} SPARKS`;
     line.append(name, shards);
     body.append(eyebrow, line);
     el.append(badge, body);
@@ -644,7 +656,7 @@ export class UI {
 
   /** Badges earned / total on the home badge chip. */
   setBadges(earned: number, total: number): void {
-    const text = `${Math.max(0, Math.floor(earned))}/${Math.max(0, Math.floor(total))}`;
+    const text = `${Math.max(0, Math.floor(earned))} / ${Math.max(0, Math.floor(total))}`;
     if (text === this.badgesText) return;
     this.badgesText = text;
     this.menuBadgesCount.textContent = text;
