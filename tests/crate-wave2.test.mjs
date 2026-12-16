@@ -214,7 +214,10 @@ test('wave 2: opening a new crate isolates drops and progress; ALLSKINS covers 1
   const store = new saveMod.SaveStore();
   const result = store.openCrateBox('sports', 10, 42);
   assert.equal(result.ok, true);
-  assert.equal(result.balanceAfter, 700 + result.refund);
+  // 10 paid opens also unlock wave-3 Five Boxes (+20 SPARKS) on the same save.
+  assert.equal(result.balanceAfter, 700 + result.refund + 20);
+  assert.equal(result.badgeSparks, 20);
+  assert.ok(result.newly.includes('ach_crate5'));
   assert.equal(store.current.sparks, result.balanceAfter);
   for (const skin of skinsMod.crateSkins('sports')) {
     if (store.current.owned.includes(skin.id)) assert.ok(['sports'].includes(skin.crate));

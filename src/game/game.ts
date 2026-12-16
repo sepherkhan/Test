@@ -435,6 +435,10 @@ export class Game {
   /** True while a run started with board.startRunTicket() is waiting for its result screen. */
   private ticketRunPending = false;
   private ticketArmSeq = 0;
+  /** Wave 3: hazards dodged already sent to the save in this run (so commits send a delta). */
+  private runDodgesReported = 0;
+  /** Wave 3: this run used a run ticket at any point (survives a revive). */
+  private runTicketUsed = false;
   /** Debug only: overrides the date key used for the daily bonus. */
   private todayOverride: string | null = null;
   /** Daily Hub: one quiet wake-up at the next UTC+8 midnight while the screen is open. */
@@ -2085,12 +2089,22 @@ export class Game {
   private consumeTicketRun(): boolean {
     const had = this.ticketRunPending;
     this.ticketRunPending = false;
+    if (had) this.runTicketUsed = true;
     return had;
   }
 
   private clearTicketRun(): void {
     this.ticketRunPending = false;
+    this.runTicketUsed = false;
     this.ticketArmSeq++;
+  }
+
+  /** Wave 3: run counter payload for a save commit; each dodged hazard is sent once. */
+  private runProgressPayload(): { dodges: number; maxCombo: number } {
+    const total = Math.max(0, Math.floor(this.engine.hazardsDodged));
+    const delta = Math.max(0, total - this.runDodgesReported);
+    this.runDodgesReported += delta;
+    return { dodges: delta, maxCombo: Math.max(0, Math.floor(this.engine.maxCombo)) };
   }
 
   /** Count one finished run and award any badges it unlocked. */
@@ -2105,7 +2119,7 @@ export class Game {
   /** Count one finished 1v1 match (also a finished run) and award any badges it unlocked. */
   private noteMatchFinished(
     win: boolean,
-    options: { score?: number; ticketRun?: boolean; hubToday?: string } = {},
+    options: { score?: number; ticketRun?: boolean; hubToday?: string; duel?: boolean } = {},
   ): void {
     const award = this.save.noteMatch(win, this.todayKey(), this.campaignStore.current, Date.now(), options);
     this.reportBadgeAwards(award.newly);
@@ -2248,6 +2262,7 @@ export class Game {
       .map((key) => key.slice(5));
     const countRun = !this.runNoted;
     this.runNoted = true;
+    const ticketRun = this.consumeTicketRun();
     const award = this.save.completeCampaignClear(this.campaignStore.current, {
       shards: outcome.shards,
       dailyShards: outcome.dailyShards,
@@ -2256,7 +2271,10 @@ export class Game {
       hubToday: this.todayHubKey(),
       countRun,
       grantSkinIds,
-      ticketRun: this.consumeTicketRun(),
+      ticketRun,
+      ticketVerified: this.runTicketUsed,
+      level: def.id,
+      ...this.runProgressPayload(),
       today: this.todayKey(),
     });
     this.reportBadgeAwards(award.newly);
@@ -2301,6 +2319,7 @@ export class Game {
       score,
       countRun,
       ticketRun: this.consumeTicketRun(),
+      ...this.runProgressPayload(),
       today: this.todayKey(),
     });
     this.reportBadgeAwards(award.newly);
@@ -2379,7 +2398,13 @@ export class Game {
           score,
           this.engine.smashes,
           this.todayKey(),
-          { durationSeconds: this.engine.time, campaign: this.campaignStore.current, now: Date.now() },
+          {
+            durationSeconds: this.engine.time,
+            campaign: this.campaignStore.current,
+            ticketRun: this.runTicketUsed,
+            ...this.runProgressPayload(),
+            now: Date.now(),
+          },
         );
         this.runResult = result;
         this.reviveFinalCommitted = true;
@@ -2401,10 +2426,12 @@ export class Game {
     this.runNoted = true;
     // Read-merge-write against storage, so a stale tab never takes a false record bonus.
     // One save: run stats, best score, Infinite time, ticket count and badge checks.
+    const ticketRun = this.consumeTicketRun();
     const result = this.save.commitRun(score, this.engine.smashes, this.todayKey(), {
       durationSeconds: this.engine.time,
       campaign: this.campaignStore.current,
-      ticketRun: this.consumeTicketRun(),
+      ticketRun,
+      ...this.runProgressPayload(),
       now: Date.now(),
     });
     this.runResult = result;
@@ -2584,6 +2611,8 @@ export class Game {
     this.reviveWhere = null;
     this.revivePreviousResult = null;
     this.reviveFinalCommitted = false;
+    this.runDodgesReported = 0;
+    this.runTicketUsed = false;
     this.reviveTapGuard.reset();
     this.ui.hideRevive('over');
     this.ui.hideRevive('fail');
@@ -3326,7 +3355,8 @@ export class Game {
     const duelOutcome = this.duelLastOutcome;
     const duelTicket = this.consumeTicketRun();
     if (role !== 'setter' && (duelOutcome === 'win' || duelOutcome === 'loss' || duelOutcome === 'draw')) {
-      this.noteMatchFinished(duelOutcome === 'win', { score: myCs, ticketRun: duelTicket });
+      // Wave 3: a link duel that reached a normal win/loss/draw result counts as a finished duel.
+      this.noteMatchFinished(duelOutcome === 'win', { score: myCs, ticketRun: duelTicket, duel: true });
     } else {
       this.noteRunFinished({ score: myCs, ticketRun: duelTicket });
     }
@@ -3714,10 +3744,19 @@ export class Game {
           const quickScore = next.match ? next.match.you.score : next.localScore;
           // One save: match/run stats, Quick wins, best score, ticket count, Daily Hub quick
           // activity and badge checks together.
+          // Wave 3: an online Quick Match counts as a finished duel only when both players
+          // finished inside the match; bot races, abandons and deadlines do not count.
+          const finishedDuel =
+            next.match !== null &&
+            next.match.status === 'finished' &&
+            next.match.reason === 'finished' &&
+            next.match.you.finished === 1 &&
+            next.match.opponent.finished === 1;
           this.noteMatchFinished(next.outcome === 'win', {
             score: quickScore,
             ticketRun: this.consumeTicketRun(),
             hubToday: this.todayHubKey(),
+            duel: finishedDuel,
           });
           if (next.outcome === 'win') this.audio.play('win');
           else if (next.outcome === 'lose') this.audio.play('fail');

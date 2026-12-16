@@ -219,6 +219,10 @@ export class GameEngine {
   private ghostMechTouched = new Set<number>();
   /** Combo presentation count, reset on an unshielded hit or 4 s idle. */
   combo = 0;
+  /** Wave 3: hazards that passed the bottom while the orb was alive and running. */
+  hazardsDodged = 0;
+  /** Wave 3: highest combo reached in this run. */
+  maxCombo = 0;
   lastNearMissTime = -99;
   private lastComboTime = -99;
   private trailSamples: { x: number; y: number }[] = [];
@@ -330,6 +334,7 @@ export class GameEngine {
   /** +1 combo for a star, near miss, pickup, shield block or bomb. */
   private bumpCombo(): void {
     this.combo++;
+    if (this.combo > this.maxCombo) this.maxCombo = this.combo;
     this.lastComboTime = this.time;
   }
 
@@ -625,6 +630,8 @@ export class GameEngine {
     this.ghostMechTouched.clear();
     this.protectLock = 0;
     this.combo = 0;
+    this.maxCombo = 0;
+    this.hazardsDodged = 0;
     this.lastNearMissTime = -99;
     this.lastComboTime = -99;
     this.powerTokens.length = 0;
@@ -1989,7 +1996,12 @@ export class GameEngine {
     const H = this.world.height;
     for (let i = this.obstacles.length - 1; i >= 0; i--) {
       const o = this.obstacles[i];
-      if (o.y - o.h / 2 > H + 70) this.obstacles.splice(i, 1);
+      if (o.y - o.h / 2 > H + 70) {
+        // Wave 3: a hazard cleanly past the bottom while the run is live counts as dodged.
+        // Never counts while dying, paused, in menus or in a duel (those do not step here).
+        if (this.mode === 'running' && this.player.alive) this.hazardsDodged++;
+        this.obstacles.splice(i, 1);
+      }
     }
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       if (this.pickups[i].y - this.pickups[i].radius > H + 50) this.pickups.splice(i, 1);

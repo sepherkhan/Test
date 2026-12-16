@@ -41,7 +41,8 @@ function byId<T extends HTMLElement>(id: string): T {
   return el as T;
 }
 
-function progressText(def: BadgeDef, value: number, target: number): string {
+function progressText(def: BadgeDef, value: number, target: number, label?: string): string {
+  if (label) return label;
   const unit =
     def.id === 'streak_3' || def.id === 'streak_7' || def.id === 'streak_30' || def.id === 'ach_streak_30' || def.id === 'ach_daily_1' || def.id === 'ach_daily_7' || def.id === 'ach_daily_30'
       ? ' days'
@@ -262,7 +263,7 @@ export class BadgesUI {
       bar.appendChild(fill);
       const text = document.createElement('span');
       text.className = 'badge-tile__progress';
-      text.textContent = progressText(def, progress.value, progress.target);
+      text.textContent = progressText(def, progress.value, progress.target, progress.label);
       tile.append(bar, text);
     }
 
@@ -294,7 +295,12 @@ export class BadgesUI {
       this.detailProgress.hidden = false;
       this.detailProgressLabel.textContent = `${BADGES_TEXT.progress} · ${BADGES_TEXT.progressZh}`;
       this.detailFill.style.width = `${pct}%`;
-      this.detailProgressText.textContent = progressText(def, Math.min(progress.value, progress.target), progress.target);
+      this.detailProgressText.textContent = progressText(
+        def,
+        Math.min(progress.value, progress.target),
+        progress.target,
+        progress.label,
+      );
     } else {
       this.detailProgress.hidden = true;
       this.detailFill.style.width = '0%';
