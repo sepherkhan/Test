@@ -10209,6 +10209,8 @@ svg {
 #app[data-reduce-motion='true'] .loot-wheel--secret.is-revealed .loot-wheel__glow {
   animation: none;
   opacity: 0.7;
+}
+
 /* ---------- App Store hardening: row actions, blocked list, policy links ---------- */
 .board-cols,
 .board-row {
