@@ -21,6 +21,7 @@ import {
   type LootTier,
 } from '../game/loot';
 import { CRATES, getCrate, type CrateDef, type CrateId } from '../game/crates';
+import { crateCardStatus, featuredCrateFor, FEATURED_TEXT, SECRET_LEFT_TEXT } from '../game/retention';
 import { playCrateCue, wheelTierFor, type SoundName } from '../game/cues';
 import { crateSkins, drawOrbArt, getSkin, type SkinDef } from '../game/skins';
 import { t } from '../game/strings';
@@ -177,7 +178,17 @@ export class LootUI {
   private readonly oddsBody: HTMLElement;
   private readonly oddsRefunds: HTMLElement;
 
-  private readonly crateCards = new Map<CrateId, { card: HTMLElement; open: HTMLButtonElement; pips: HTMLElement; progress: HTMLElement }>();
+  private readonly crateCards = new Map<
+    CrateId,
+    {
+      card: HTMLElement;
+      open: HTMLButtonElement;
+      pips: HTMLElement;
+      progress: HTMLElement;
+      featured: HTMLElement;
+      secretLeft: HTMLElement;
+    }
+  >();
 
   private state: LootViewState = { balance: 0, owned: new Set<string>(), reduceMotion: false, crate: 'spaceship' };
   private readonly timers = new Set<number>();
@@ -293,6 +304,16 @@ export class LootUI {
       card.setAttribute('role', 'button');
       card.setAttribute('aria-label', `${crate.name} crate`);
 
+      const featured = document.createElement('span');
+      featured.className = 'loot-crate-card__featured';
+      featured.hidden = true;
+      const featuredEn = document.createElement('b');
+      featuredEn.textContent = FEATURED_TEXT.en;
+      const featuredZh = document.createElement('span');
+      featuredZh.lang = 'zh-CN';
+      featuredZh.textContent = FEATURED_TEXT.zh;
+      featured.append(featuredEn, featuredZh);
+
       const badge = document.createElement('span');
       badge.className = 'loot-crate-card__badge';
       badge.setAttribute('aria-hidden', 'true');
@@ -318,7 +339,17 @@ export class LootUI {
 
       const progress = document.createElement('span');
       progress.className = 'loot-crate-card__progress';
-      progress.textContent = '0 / 10';
+      progress.textContent = '0/10';
+
+      const secretLeft = document.createElement('span');
+      secretLeft.className = 'loot-crate-card__secret-left';
+      secretLeft.hidden = true;
+      const secretLeftEn = document.createElement('b');
+      secretLeftEn.textContent = SECRET_LEFT_TEXT.en;
+      const secretLeftZh = document.createElement('span');
+      secretLeftZh.lang = 'zh-CN';
+      secretLeftZh.textContent = SECRET_LEFT_TEXT.zh;
+      secretLeft.append(secretLeftEn, secretLeftZh);
 
       const open = document.createElement('button');
       open.type = 'button';
@@ -336,7 +367,7 @@ export class LootUI {
       row.className = 'loot-crate-card__row';
       row.append(progress, open);
 
-      card.append(badge, name, desc, pips, row);
+      card.append(featured, badge, name, desc, pips, secretLeft, row);
       card.addEventListener('click', () => {
         this.selectCrate(crate.id);
       });
@@ -346,7 +377,7 @@ export class LootUI {
           this.selectCrate(crate.id);
         }
       });
-      this.crateCards.set(crate.id, { card, open, pips, progress });
+      this.crateCards.set(crate.id, { card, open, pips, progress, featured, secretLeft });
       fragment.appendChild(card);
     }
     this.crateTabs.replaceChildren(fragment);
@@ -369,6 +400,7 @@ export class LootUI {
     const secret = skins.find((skin) => skin.character?.tier === 'secret');
     const canOpenOne = this.state.balance >= LOOT_COST;
     const canOpenTen = this.state.balance >= LOOT_TEN_COST;
+    const featuredId = featuredCrateFor().crate.id;
 
     for (const c of CRATES) {
       const refs = this.crateCards.get(c.id);
@@ -377,12 +409,22 @@ export class LootUI {
       const nonSecret = list.filter((skin) => skin.character?.tier !== 'secret');
       const secretSkin = list.find((skin) => skin.character?.tier === 'secret');
       const found = list.filter((skin) => this.state.owned.has(skin.id)).length;
+      const status = crateCardStatus(c.id, this.state.owned);
       const active = c.id === this.state.crate;
+      const featured = c.id === featuredId;
       refs.card.classList.toggle('is-active', active);
+      refs.card.classList.toggle('is-featured', featured);
+      refs.card.classList.toggle('is-near-secret', status.nearSecret);
       refs.card.setAttribute('aria-pressed', active ? 'true' : 'false');
+      refs.card.setAttribute(
+        'aria-label',
+        `${crate.name} crate${featured ? ` (${FEATURED_TEXT.en} today)` : ''}, ${status.progress} owned`,
+      );
+      refs.featured.hidden = !featured;
+      refs.secretLeft.hidden = !status.nearSecret;
       refs.open.disabled = !canOpenOne;
       refs.open.setAttribute('aria-disabled', String(!canOpenOne));
-      refs.progress.textContent = `${found} / ${list.length}`;
+      refs.progress.textContent = status.progress;
       const pips = Array.from(refs.pips.querySelectorAll<HTMLElement>('.loot-pip'));
       nonSecret.forEach((skin, index) => {
         const pip = pips[index];
@@ -395,6 +437,7 @@ export class LootUI {
         const hasSecret = Boolean(secretSkin && this.state.owned.has(secretSkin.id));
         seal.classList.toggle('is-on', hasSecret);
         seal.classList.toggle('is-gold', hasSecret);
+        seal.classList.toggle('is-near-secret', status.nearSecret);
         seal.dataset.secret = secretSkin?.id ?? '';
         seal.setAttribute('title', secretSkin ? `Secret: ${secretSkin.name}` : 'Secret');
       }
