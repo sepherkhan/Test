@@ -41,6 +41,7 @@ export const NEW_CUES = [
   'revive-tick',
   'revive-success',
   'new-best',
+  'spark-chime',
 ] as const;
 
 export type NewCueName = (typeof NEW_CUES)[number];
@@ -88,6 +89,16 @@ export interface CueTone {
   delay?: number;
   attack?: number;
 }
+
+/** Soft two-note SPARKS chime: 523 Hz then 659 Hz, 180 ms each, 60 ms overlap, 40% of UI click gain. */
+export const SPARK_CHIME = Object.freeze({
+  hz: [523, 659] as const,
+  durationMs: 180,
+  overlapMs: 60,
+  maxDurationMs: 420,
+  clickGain: 0.1,
+  peakGain: 0.04,
+});
 
 /** Safety limits for every new cue recipe. */
 export const CUE_SAFETY = Object.freeze({
@@ -206,6 +217,10 @@ export const CUE_TONES: Readonly<Record<NewCueName, readonly CueTone[]>> = Objec
     { f: 440, type: 'triangle', d: 0.34, v: 0.055, attack: 0.03 },
     { f: 523.25, type: 'triangle', d: 0.34, v: 0.048, attack: 0.032, delay: 0.1 },
     { f: 659.25, type: 'sine', d: 0.36, v: 0.04, attack: 0.035, delay: 0.2 },
+  ],
+  'spark-chime': [
+    { f: SPARK_CHIME.hz[0], type: 'sine', d: 0.18, v: SPARK_CHIME.peakGain, attack: 0.012 },
+    { f: SPARK_CHIME.hz[1], type: 'sine', d: 0.18, v: SPARK_CHIME.peakGain, attack: 0.012, delay: 0.12 },
   ],
 });
 

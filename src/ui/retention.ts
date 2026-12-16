@@ -4,7 +4,13 @@
  */
 
 import type { CampaignState } from '../game/campaignSave';
-import { nearStar3Line, nextUnlockLine, type RetentionLine } from '../game/retention';
+import {
+  nearStar3Line,
+  nearWinLine,
+  nextUnlockLine,
+  type NearWinInput,
+  type RetentionLine,
+} from '../game/retention';
 
 /** Fill one bilingual line element, or hide it when there is no line. */
 export function setRetentionLine(el: HTMLElement | null, line: RetentionLine | null): void {
@@ -28,6 +34,11 @@ export function setRetentionLine(el: HTMLElement | null, line: RetentionLine | n
 /** Near-win line on a campaign end card ("clear-near" or "fail-near"). */
 export function showNearStar3Line(elementId: 'clear-near' | 'fail-near', level: number, score: number): void {
   setRetentionLine(document.getElementById(elementId), nearStar3Line(level, score));
+}
+
+/** Near-win line for 1 and 2 star goals, including the 3-star margin for 2-star clears. */
+export function showNearWinLine(elementId: 'clear-near' | 'fail-near', input: NearWinInput): void {
+  setRetentionLine(document.getElementById(elementId), nearWinLine(input));
 }
 
 /** Home next-unlock line from the current campaign save and spark balance. */
