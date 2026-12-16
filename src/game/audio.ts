@@ -4,7 +4,7 @@
  */
 
 import { MUSIC, musicBar, musicGainTarget, type MusicMode, type MusicNote } from './music';
-import { CUE_GATE, CUE_TONES, CueGate, type CueTone, type SoundName } from './cues';
+import { CUE_GATE, CUE_TONES, SPARK_CHIME, CueGate, type CueTone, type SoundName } from './cues';
 
 export type { SoundName } from './cues';
 
@@ -83,6 +83,7 @@ export class AudioEngine {
   private musicDucking = false;
   private musicDuckTimer: number | null = null;
   private reducedMotion = false;
+  private sparkChimeUntil = 0;
   private readonly gate = new CueGate();
   private stats = {
     played: 0,
@@ -286,6 +287,7 @@ export class AudioEngine {
   /** Debug only: clear the rate-limit window and counters. */
   debugResetStats(): void {
     this.gate.reset();
+    this.sparkChimeUntil = 0;
     this.stats = { played: 0, blockedRetrigger: 0, blockedRate: 0, blockedCoalesced: 0, cancelledSequences: 0, lastCue: '' };
   }
 
@@ -321,6 +323,14 @@ export class AudioEngine {
 
   play(name: SoundName): void {
     if (!this.enabled) return;
+    if (name === 'spark-chime') {
+      const now = performance.now();
+      if (now < this.sparkChimeUntil) {
+        this.stats.blockedRetrigger++;
+        return;
+      }
+      this.sparkChimeUntil = now + SPARK_CHIME.maxDurationMs;
+    }
     if (!this.admit(name)) return;
     this.unlock();
     if (!this.ctx || !this.master) return;

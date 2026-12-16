@@ -10,7 +10,9 @@ import {
   type BoardRow,
   type BoardSnapshot,
 } from '../game/leaderboard';
+import type { RetentionLine } from '../game/retention';
 import { blockName, isBlockedName, reportPlayer } from '../moderation';
+import { setRetentionLine } from './retention';
 
 export interface BoardHandlers {
   onClose: () => void;
@@ -42,6 +44,7 @@ export class BoardUI {
   private readonly loading: HTMLElement;
   private readonly offlineTag: HTMLElement;
   private readonly meLine: HTMLElement;
+  private readonly rivalLineEl: HTMLElement;
   private readonly usernameLine: HTMLElement;
   private readonly tabAll: HTMLButtonElement;
   private readonly tabToday: HTMLButtonElement;
@@ -61,6 +64,7 @@ export class BoardUI {
     this.loading = byId('board-loading');
     this.offlineTag = byId('board-offline');
     this.meLine = byId('board-me');
+    this.rivalLineEl = byId('board-rival');
     this.usernameLine = byId('board-username');
     this.tabAll = byId<HTMLButtonElement>('board-tab-all');
     this.tabToday = byId<HTMLButtonElement>('board-tab-today');
@@ -132,6 +136,11 @@ export class BoardUI {
 
   close(): void {
     this.closeNameForm();
+  }
+
+  /** Bilingual rival line under the board footer; null hides it. */
+  setRival(line: RetentionLine | null): void {
+    setRetentionLine(this.rivalLineEl, line);
   }
 
   setUsername(name: string): void {

@@ -18,6 +18,8 @@ import {
 } from '../game/skins';
 import { CRATES, getCrate } from '../game/crates';
 import type { SoundName } from '../game/cues';
+import { collectionLeft, collectionTotalLeftLine, crateLeftLine } from '../game/retention';
+import { setRetentionLine } from './retention';
 
 export interface CollectionUIHandlers {
   onClose: () => void;
@@ -137,6 +139,7 @@ export class CollectionUI {
   private readonly handlers: CollectionUIHandlers;
   private readonly balance: HTMLElement;
   private readonly count: HTMLElement;
+  private readonly left: HTMLElement;
   private readonly filters: HTMLElement;
   private readonly crateFilters: HTMLElement;
   private readonly ownedToggle: HTMLButtonElement;
@@ -190,6 +193,7 @@ export class CollectionUI {
     this.handlers = handlers;
     this.balance = byId('collection-balance');
     this.count = byId('collection-count');
+    this.left = byId('collection-left');
     this.filters = byId('collection-filters');
     this.crateFilters = byId('collection-crate-filters');
     this.ownedToggle = byId<HTMLButtonElement>('collection-owned-toggle');
@@ -212,6 +216,12 @@ export class CollectionUI {
     this.detailClose = byId<HTMLButtonElement>('btn-collection-detail-close');
     this.burst = byId('collection-detail-burst');
 
+    for (const button of Array.from(this.crateFilters.querySelectorAll<HTMLButtonElement>('[data-crate]'))) {
+      const left = document.createElement('span');
+      left.className = 'retention-line collection-filter__left';
+      left.hidden = true;
+      button.appendChild(left);
+    }
     for (const item of this.items) this.itemById.set(item.skin.id, item);
     this.buildTiles();
     this.bind();
@@ -231,6 +241,7 @@ export class CollectionUI {
     this.detail.classList.remove('is-open');
     this.clearBurst();
     this.syncControls();
+    this.updateLeft();
     this.applyFilters();
     this.renderTileState();
     this.updateBalance();
@@ -248,6 +259,7 @@ export class CollectionUI {
 
   update(state: CollectionViewState): void {
     this.state = state;
+    this.updateLeft();
     this.applyFilters();
     this.renderTileState();
     this.updateBalance();
@@ -584,6 +596,23 @@ export class CollectionUI {
   private updateBalance(): void {
     if (typeof this.state.balance === 'number') {
       this.balance.textContent = formatNumber(this.state.balance);
+    }
+  }
+
+  /** Static "left to finish" counts, refreshed when the collection opens or changes. */
+  private updateLeft(): void {
+    const counts = collectionLeft(this.state.owned);
+    setRetentionLine(this.left, collectionTotalLeftLine(counts.left));
+    for (const button of Array.from(this.crateFilters.querySelectorAll<HTMLButtonElement>('[data-crate]'))) {
+      const id = button.dataset.crate;
+      const left = button.querySelector<HTMLElement>('.collection-filter__left');
+      if (!left) continue;
+      if (!id || id === 'all') {
+        setRetentionLine(left, null);
+        continue;
+      }
+      const crate = counts.crates.find((entry) => entry.id === id);
+      setRetentionLine(left, crate ? crateLeftLine(crate.left) : null);
     }
   }
 

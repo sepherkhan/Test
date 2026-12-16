@@ -176,6 +176,11 @@ export const CRATES: readonly CrateDef[] = [
   },
 ];
 
+/** Live crate unlock table: the starter crate is free, then one new crate every 5 levels. */
+export const CRATE_UNLOCK_LEVELS: Readonly<Record<CrateId, number>> = Object.freeze(
+  Object.fromEntries(CRATES.map((crate, index) => [crate.id, index === 0 ? 0 : index * 5])) as Record<CrateId, number>,
+);
+
 export const CRATE_SKIN_ROWS: readonly CrateSkinRow[] = [
   /* ------------------------------ SPACESHIP ------------------------------ */
   { id: 'ship-starhopper', name: 'STARHOPPER', crate: 'spaceship', tier: 'common', form: 'rocket', palette: ['#f8fbff', '#8fb8ff', '#38bdf8', '#172554'] },

@@ -7,7 +7,9 @@ import type { AchievementDef } from '../game/achievements';
 import type { CampaignState, CampaignSummary, ClearOutcome } from '../game/campaignSave';
 import { CAMPAIGN_SCORING, getLevel, isLevelOpen, LEVELS_TABLE, MAX_LEVEL, type LevelDef } from '../game/levels';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
+import type { RetentionLine } from '../game/retention';
 import { t } from '../game/strings';
+import { setRetentionLine } from './retention';
 
 const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
 const POWER_DURATIONS: Record<PowerSlot, number> = {
@@ -148,6 +150,7 @@ export class UI {
   private readonly clearCard: HTMLElement;
   private readonly finalLevel: HTMLElement;
   private readonly overRank: HTMLElement;
+  private readonly overRival: HTMLElement;
   private readonly overNameForm: HTMLFormElement;
   private readonly overNameInput: HTMLInputElement;
   private readonly overNameError: HTMLElement;
@@ -304,6 +307,7 @@ export class UI {
     this.fxLayer = byId('fx-layer');
     this.finalLevel = byId('final-level');
     this.overRank = byId('over-rank');
+    this.overRival = byId('over-rival');
     this.overNameForm = byId<HTMLFormElement>('over-name');
     this.overNameInput = byId<HTMLInputElement>('over-name-input');
     this.overNameError = byId('over-name-error');
@@ -1279,12 +1283,14 @@ export class UI {
     this.hideNamePrompt();
     this.overRank.textContent = '';
     this.overRank.hidden = true;
+    setRetentionLine(this.overRival, null);
   }
 
   /** Inline name prompt on the game-over card (first run without a saved name). */
   showNamePrompt(): void {
     this.overRank.hidden = true;
     this.overRank.textContent = '';
+    setRetentionLine(this.overRival, null);
     this.overNameError.textContent = '';
     this.overNameInput.value = '';
     this.overNameForm.hidden = false;
@@ -1299,6 +1305,11 @@ export class UI {
   setOverRank(text: string): void {
     this.overRank.textContent = text;
     this.overRank.hidden = text.length === 0;
+  }
+
+  /** Bilingual rival line under the result rank; null hides it. */
+  setOverRival(line: RetentionLine | null): void {
+    setRetentionLine(this.overRival, line);
   }
 
   /** Cancel any running celebration cleanly: timers, classes and overlay nodes. */

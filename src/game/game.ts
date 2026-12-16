@@ -21,7 +21,7 @@ import { OnboardingUI } from '../ui/onboarding';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
-import { showNearStar3Line, updateHomeNextUnlock } from '../ui/retention';
+import { setRetentionLine, showNearWinLine, updateHomeNextUnlock } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
 import { BADGES } from './badges';
@@ -63,6 +63,7 @@ import {
 import { clamp, smoothFactor } from './math';
 import { ONBOARDING_LEVEL, shouldShowOnboarding } from './onboarding';
 import { Renderer } from './renderer';
+import { clearUnlockLine, rivalLine, sparkChimeApplies, type RetentionLine } from './retention';
 import {
   createQuickRun,
   quickRunScore,
@@ -393,6 +394,7 @@ export class Game {
   private runSubmitted = false;
   private lastRun: { score: number; level: number; durationMs: number } | null = null;
   private overRankText = '';
+  private rivalLine: RetentionLine | null = null;
   private lastSubmitOutcome: SubmitOutcome | null = null;
 
   // Save and run commit.
@@ -859,6 +861,13 @@ export class Game {
     this.updateSaveWarning();
   }
 
+  /** Play the soft SPARKS chime only after a real save with a positive earned delta. */
+  private maybePlaySparkChime(previousBalance: number): boolean {
+    if (!sparkChimeApplies(previousBalance, this.coins, 'earn')) return false;
+    this.audio.play('spark-chime');
+    return true;
+  }
+
   /** Show a notice when progress cannot be saved on this device or the old save was unreadable. */
   private updateSaveWarning(): void {
     const issues = [this.save.storageIssue, this.campaignStore.storageIssue];
@@ -998,6 +1007,9 @@ export class Game {
     // Leaderboard name is always cleared.
     this.setUsername('');
     this.ui.clearGameOver();
+    this.rivalLine = null;
+    this.ui.setOverRival(null);
+    this.boardUI.setRival(null);
     if (full) {
       this.board.clearLocal();
       this.board.resetRateLimit();
@@ -1783,6 +1795,9 @@ export class Game {
     this.resetReviveState();
     this.lastRun = null;
     this.overRankText = '';
+    this.rivalLine = null;
+    this.ui.setOverRival(null);
+    this.boardUI.setRival(null);
     this.lastSubmitOutcome = null;
     void this.board.startRunTicket();
     this.ui.setPadsDimmed(false);
@@ -2079,6 +2094,7 @@ export class Game {
   /** Claim one Daily Hub row. The save store makes this idempotent per id and UTC+8 day. */
   private claimDaily(id: DailyHubClaimId): void {
     if (this.screen !== 'daily') return;
+    const sparksBefore = this.coins;
     const outcome = this.save.dailyClaim(id, this.todayHubKey(), this.lootSeed(), Date.now());
     if (!outcome.ok) {
       this.audio.play('click');
@@ -2087,6 +2103,7 @@ export class Game {
       return;
     }
     this.applySave(this.save.current);
+    this.maybePlaySparkChime(sparksBefore);
     this.audio.play(outcome.id === 'free_box' && outcome.freeBox && !outcome.freeBox.duplicate ? 'equip' : 'bonus');
     this.dailyUI.announce(outcome);
   }
@@ -2192,9 +2209,11 @@ export class Game {
     this.lastOutcome = outcome;
     // Daily Hub: any campaign clear counts for the Daily Challenge and the level quest today.
     this.save.dailyMark('level', this.todayHubKey());
+    const sparksBefore = this.coins;
     const paid = outcome.shards + outcome.dailyShards;
     if (paid > 0) this.save.earnSparks(paid);
     this.applySave(this.save.current);
+    const sparkChime = sparkChimeApplies(sparksBefore, this.coins, 'earn');
     this.applyCampaignRewards();
     this.screen = 'clear';
     this.input.setEnabled(false);
@@ -2207,7 +2226,14 @@ export class Game {
     this.ui.setEdgeGlow(0);
     const nextDef = def.id < MAX_LEVEL ? getLevel(def.id + 1) : null;
     this.ui.showClear(def, outcome, nextDef);
-    showNearStar3Line('clear-near', def.id, score);
+    showNearWinLine('clear-near', {
+      level: def.id,
+      stars: outcome.stars,
+      score,
+      time: def.target,
+      target: def.target,
+    });
+    setRetentionLine(document.getElementById('clear-crate-unlock'), clearUnlockLine(def.id, outcome.firstClear));
     this.ui.setState('clear');
     this.ui.setBest(this.best);
     this.refreshCampaignUI();
@@ -2215,6 +2241,7 @@ export class Game {
     this.evaluateClearAchievements(def, outcome);
     this.audio.stopAll();
     this.audio.play(outcome.stars >= 3 ? 'clear3' : 'clear');
+    if (sparkChime) this.audio.play('spark-chime');
     this.ui.playClearSequence(outcome.stars);
     if (typeof this.onLevelClear === 'function') {
       try {
@@ -2230,10 +2257,12 @@ export class Game {
     this.engine.cancelFreeze();
     const score = Math.max(0, Math.floor(this.engine.score));
     const outcome = this.campaignStore.recordFail(def.id, score, this.todayKey());
+    const sparksBefore = this.coins;
     if (outcome.dailyShards > 0) {
       this.save.earnSparks(outcome.dailyShards);
       this.applySave(this.save.current);
     }
+    const sparkChime = sparkChimeApplies(sparksBefore, this.coins, 'earn');
     this.screen = 'fail';
     this.input.setEnabled(false);
     this.input.releaseAll();
@@ -2244,13 +2273,21 @@ export class Game {
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(0);
     this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards);
-    showNearStar3Line('fail-near', def.id, score);
+    showNearWinLine('fail-near', {
+      level: def.id,
+      stars: 0,
+      score,
+      time: this.engine.time,
+      target: def.target,
+    });
+    setRetentionLine(document.getElementById('clear-crate-unlock'), null);
     this.ui.setState('fail');
     this.offerRevive('fail', 'campaign', score, Boolean(def.gauntlet));
     this.refreshCampaignUI();
     this.noteRunFinished();
     this.audio.stopAll();
     this.audio.play('fail');
+    if (sparkChime) this.audio.play('spark-chime');
   }
 
   /** First run only: a short fading drag hint near the orb. */
@@ -2304,6 +2341,7 @@ export class Game {
         this.revivePreviousResult &&
         !this.reviveFinalCommitted
       ) {
+        const sparksBefore = this.coins;
         const result = this.save.commitRevivedRun(
           this.revivePreviousResult,
           score,
@@ -2316,7 +2354,11 @@ export class Game {
         this.lastBreakdown = result.breakdown;
         this.overRankText = '';
         this.ui.setOverRank('');
+        this.rivalLine = null;
+        this.ui.setOverRival(null);
+        this.boardUI.setRival(null);
         this.applySave(this.save.current);
+        this.maybePlaySparkChime(sparksBefore);
         this.lastRun = {
           score: result.score,
           level,
@@ -2327,13 +2369,18 @@ export class Game {
     }
     this.runCommitted = true;
     // Read-merge-write against storage, so a stale tab never takes a false record bonus.
+    const sparksBefore = this.coins;
     const result = this.save.commitRun(score, this.engine.smashes, this.todayKey());
     this.runResult = result;
     this.lastSparks = result.sparks;
     this.lastBreakdown = result.breakdown;
     this.overRankText = '';
     this.ui.setOverRank('');
+    this.rivalLine = null;
+    this.ui.setOverRival(null);
+    this.boardUI.setRival(null);
     this.applySave(this.save.current);
+    this.maybePlaySparkChime(sparksBefore);
     this.noteRunFinished();
 
     // Leaderboard: one submit per run, started at death. Without a name the card asks inline.
@@ -2622,6 +2669,7 @@ export class Game {
       if (this.screen === 'achievements') this.achievementsUI.render(this.campaignStore.current);
       return;
     }
+    const sparksBefore = this.coins;
     this.save.earnSparks(paid);
     for (const def of unlocked) this.ui.showAchievementToast(def);
     // A clear/fail card already plays its own clear/fail cue right away; match the old behaviour
@@ -2631,6 +2679,7 @@ export class Game {
       this.haptic(12);
     }
     this.applySave(this.save.current);
+    this.maybePlaySparkChime(sparksBefore);
     if (this.screen === 'achievements') this.achievementsUI.render(this.campaignStore.current);
   }
 
@@ -2822,6 +2871,7 @@ export class Game {
     this.boardSnapshot = null;
     this.ui.setState('leaderboard');
     this.boardUI.open(this.boardFilter, this.username);
+    this.boardUI.setRival(this.rivalLine);
     void this.refreshBoard();
   }
 
@@ -2866,6 +2916,15 @@ export class Game {
     if (!name) return;
     const runId = this.board.takeRunTicket();
     const seq = this.boardSeq;
+    // Previous all-time snapshot, captured before this score is submitted.
+    let previousSnap: BoardSnapshot | null = null;
+    if (this.board.online) {
+      try {
+        previousSnap = await this.board.board('all', name);
+      } catch {
+        previousSnap = null;
+      }
+    }
     let outcome: SubmitOutcome;
     try {
       outcome = await this.board.submit({ username: name, score, level, createdAt: Date.now(), durationMs, runId });
@@ -2873,6 +2932,24 @@ export class Game {
       outcome = { ok: false };
     }
     this.lastSubmitOutcome = { ...outcome };
+    // Rival line: previous and new remote snapshots only; local/offline failure shows nothing.
+    let rival: RetentionLine | null = null;
+    if (outcome.ok && outcome.source === 'remote') {
+      let nextSnap: BoardSnapshot | null = null;
+      try {
+        nextSnap = await this.board.board('all', name);
+      } catch {
+        nextSnap = null;
+      }
+      rival = rivalLine(previousSnap, nextSnap);
+    } else {
+      rival = rivalLine(previousSnap, null, true);
+    }
+    if (seq === this.boardSeq) {
+      this.rivalLine = rival;
+      this.ui.setOverRival(rival);
+      this.boardUI.setRival(rival);
+    }
     // Rank line: the POST returns the fresh all-time rank; local fallback uses the local pool.
     let text = '';
     if (outcome.ok && typeof outcome.rank === 'number' && outcome.rank > 0) {
@@ -4252,9 +4329,12 @@ export class Game {
     this.boardSnapshot = null;
     this.lastSubmitOutcome = null;
     this.overRankText = '';
+    this.rivalLine = null;
     this.runSubmitted = false;
     this.lastRun = null;
     this.ui.setOverRank('');
+    this.ui.setOverRival(null);
+    this.boardUI.setRival(null);
   }
 
   /** Debug only (?debug): point the board API at another base URL (null turns it off). */

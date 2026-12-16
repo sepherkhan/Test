@@ -12276,6 +12276,94 @@ svg {
   letter-spacing: 0.02em;
 }
 
+.clear-crate-unlock,
+.over-rival,
+.board-rival {
+  font-size: 10px;
+}
+
+.clear-crate-unlock .retention-line__en,
+.over-rival .retention-line__en,
+.board-rival .retention-line__en {
+  color: #ffe08a;
+  letter-spacing: 0.06em;
+}
+
+.clear-crate-unlock .retention-line__zh,
+.over-rival .retention-line__zh,
+.board-rival .retention-line__zh {
+  font-size: 9px;
+  color: #cbd5e1;
+  letter-spacing: 0.02em;
+}
+
+.collection-left {
+  align-items: flex-start;
+  text-align: left;
+  margin-top: 2px;
+  font-size: 10px;
+}
+
+.collection-left .retention-line__en {
+  color: #bae6fd;
+  letter-spacing: 0.04em;
+}
+
+.collection-left .retention-line__zh {
+  font-size: 9px;
+  color: #cbd5e1;
+  letter-spacing: 0;
+}
+
+.collection-filter {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1.1;
+}
+
+.collection-filter__left {
+  gap: 0;
+  font-size: 7.5px;
+  letter-spacing: 0;
+  line-height: 1.1;
+  color: #bae6fd;
+}
+
+.collection-filter__left .retention-line__en,
+.collection-filter__left .retention-line__zh {
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1.1;
+}
+
+.collection-filter__left .retention-line__zh {
+  color: #cbd5e1;
+}
+
+#app[data-reduce-motion='true'] .clear-crate-unlock,
+#app[data-reduce-motion='true'] .over-rival,
+#app[data-reduce-motion='true'] .board-rival,
+#app[data-reduce-motion='true'] .collection-left,
+#app[data-reduce-motion='true'] .collection-filter__left {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clear-crate-unlock,
+  .over-rival,
+  .board-rival,
+  .collection-left,
+  .collection-filter__left {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* Crate picker: FEATURED tag, x/10 progress, 1 Secret left + soft gold glow. */
 .loot-crate-card {
   position: relative;
