@@ -26,6 +26,7 @@ import { playCrateCue, wheelTierFor, type SoundName } from '../game/cues';
 import { crateSkins, drawOrbArt, getSkin, type SkinDef } from '../game/skins';
 import { TapGuard } from '../game/tapGuard';
 import { t } from '../game/strings';
+import { startWave3Reveal, stopWave3Reveal } from './crateWave3Reveal';
 
 export interface LootUIHandlers {
   onClose: () => void;
@@ -84,6 +85,8 @@ const CRATE_ICONS: Record<CrateId, string> = {
   music: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M17 5v5"/>',
   fantasy: '<path d="m12 3 2.4 5.4 5.6.6-4.2 3.9 1.2 5.6L12 15.8 7 18.5l1.2-5.6L4 9l5.6-.6Z"/>',
   robot: '<circle cx="12" cy="12" r="5.5"/><path d="M12 4v2.5M12 17.5V20M4 12h2.5M17.5 12H20M6.5 6.5 8 8M16 16l1.5 1.5M17.5 6.5 16 8M8 16l-1.5 1.5"/>',
+  ocean: '<path d="M5.5 15.5c1.6-4 4.2-6 7-4.6 1.8 1 2 3.4.4 4.4-1.5.9-3.3-.2-3-1.9" stroke="#ffffff"/><circle cx="17.5" cy="7" r="1.6" fill="#ffffff" stroke="none"/><circle cx="8" cy="8" r="1" fill="#ffffff" stroke="none"/>',
+  dinosaur: '<path d="M12 4.2c3.4 0 5.8 3.2 5.8 7.2S15.4 19.6 12 19.6 6.2 15.4 6.2 11.4 8.6 4.2 12 4.2Z" stroke="#ffffff"/><circle cx="10" cy="9" r="1.1" fill="#ffffff" stroke="none"/><circle cx="14.2" cy="11.5" r="1.1" fill="#ffffff" stroke="none"/><circle cx="10.6" cy="14.5" r="1.1" fill="#ffffff" stroke="none"/><path d="M15.8 5.2c1.6-1.6 3.4-1.8 4-1.4-.2.9-.8 2.5-2.6 3.2" stroke="#ffffff"/>',
 };
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -1065,6 +1068,9 @@ export class LootUI {
     this.viewReveal.classList.remove('is-secret-pending');
     this.viewReveal.classList.add('is-secret-complete');
     this.revealActions.hidden = false;
+    this.revealName.style.transition = '';
+    this.revealName.style.opacity = '';
+    stopWave3Reveal();
     if (reason === 'skip') cue('secret_skip');
     else cue('secret_close');
     if (pending.after === 'summary') {
@@ -1075,6 +1081,10 @@ export class LootUI {
   }
 
   private drawReveal(skinId: string): void {
+    if (this.secretPending && startWave3Reveal(this.revealCanvas, skinId, this.revealName, this.state.reduceMotion)) {
+      return;
+    }
+    stopWave3Reveal();
     const ctx = this.revealCanvas.getContext('2d');
     if (!ctx) return;
     const box = this.revealCanvas.getBoundingClientRect();
@@ -1204,5 +1214,6 @@ export class LootUI {
     for (const id of this.timers) window.clearTimeout(id);
     this.timers.clear();
     this.skipAction = null;
+    stopWave3Reveal();
   }
 }

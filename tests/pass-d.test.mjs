@@ -91,8 +91,8 @@ test('FREEZE power-up is gone from power config while micro freeze juice stays',
   assert.ok(FEEL.bombFreezeMs > 0);
 });
 
-test('all 100 crate characters draw cleanly at 48 px icon size and big preview size', () => {
-  assert.equal(skinsMod.CRATE_SKINS.length, 100);
+test('all 120 crate characters draw cleanly at 48 px icon size and big preview size', () => {
+  assert.equal(skinsMod.CRATE_SKINS.length, 120);
   for (const skin of skinsMod.CRATE_SKINS) {
     for (const radius of [12, 24, 64, 160]) {
       for (const reducedMotion of [false, true]) {

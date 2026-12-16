@@ -11,6 +11,7 @@
 
 import type { CrateId, CrateTier } from './crates';
 import { drawWave2Character } from './charactersWave2';
+import { drawWave3Character } from './charactersWave3';
 
 export interface CharacterSpec {
   category: CrateId;
@@ -27,6 +28,8 @@ export interface CharacterArtOptions {
   reducedMotion?: boolean;
   tilt?: number;
   pulse?: number;
+  /** Seconds since the run started (drives Wave 3 run effects behind the body). */
+  runTime?: number;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1694,8 +1697,11 @@ export function drawCharacterArt(
     ctx.scale(k, k);
   }
 
-  drawAura(ctx, spec, r, t, reduced);
-  drawParticles(ctx, spec, r, t, reduced, phase);
+  const wave3 = spec.category === 'ocean' || spec.category === 'dinosaur';
+  if (!wave3) {
+    drawAura(ctx, spec, r, t, reduced);
+    drawParticles(ctx, spec, r, t, reduced, phase);
+  }
 
   // Subtle whole-character idle bob and sway, frozen for Reduce Motion.
   const bob = reduced ? 0 : Math.sin(t * 2 + phase) * r * 0.035;
@@ -1708,13 +1714,20 @@ export function drawCharacterArt(
   else if (spec.category === 'alien') drawAlien(ctx, spec.form, p, r, t, reduced);
   else if (spec.category === 'car') drawCar(ctx, spec.form, p, r, t, reduced);
   else if (spec.category === 'christmas') drawChristmas(ctx, spec.form, p, r, t, reduced);
-  else drawWave2Character(ctx, spec.category, spec.form, p, spec.ink ?? p[3] ?? INK, r, t, reduced, phase);
+  else if (wave3) {
+    drawWave3Character(ctx, spec.category, spec.form, p, spec.ink ?? p[3] ?? INK, r, t, reduced, phase, {
+      runTime: options.runTime,
+    });
+  } else drawWave2Character(ctx, spec.category, spec.form, p, spec.ink ?? p[3] ?? INK, r, t, reduced, phase);
   ctx.restore();
 
   // Extra secret sparkle glint in front (static under Reduce Motion).
   if (spec.tier === 'secret') {
     const glint = reduced ? 0.4 : (t * 0.5) % 1;
-    sparkle(ctx, r * 0.58, -r * 0.78, r * 0.14, rgba('#ffffff', 0.7 + 0.3 * Math.sin(glint * Math.PI)));
+    const gx = wave3 ? r * 0.46 : r * 0.58;
+    const gy = wave3 ? -r * 0.66 : -r * 0.78;
+    const gs = wave3 ? r * 0.1 : r * 0.14;
+    sparkle(ctx, gx, gy, gs, rgba('#ffffff', 0.7 + 0.3 * Math.sin(glint * Math.PI)));
   }
   ctx.restore();
 }

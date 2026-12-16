@@ -122,6 +122,28 @@ const EN_SKIN_NAMES: Readonly<Record<string, string>> = {
   'robot_mech': 'Mech Pilot',
   'robot_titan': 'Giant Bot',
   'robot_core': 'Omega Core',
+
+  'ocean_bubbleray': 'Bubble Ray',
+  'ocean_coralcrab': 'Coral Crab',
+  'ocean_tidepony': 'Tide Pony',
+  'ocean_reefturtle': 'Reef Turtle',
+  'ocean_lanternfish': 'Lantern Fish',
+  'ocean_coralguardian': 'Coral Guardian',
+  'ocean_pearlbloom': 'Pearl Bloom',
+  'ocean_stormeel': 'Storm Eel',
+  'ocean_icebergtitan': 'Iceberg Titan',
+  'ocean_kraken': 'Giant Kraken',
+
+  'dino_hatchling': 'Egg Hatchling',
+  'dino_leafstego': 'Leaf Stego',
+  'dino_trihorn': 'Trihorn Tot',
+  'dino_swiftclaw': 'Swift Claw',
+  'dino_skypterry': 'Sky Pterry',
+  'dino_mossback': 'Mossback',
+  'dino_magmashell': 'Magma Shell',
+  'dino_sailspino': 'Sail Spino',
+  'dino_prismhorn': 'Prism Horn',
+  'dino_trexking': 'T-Rex King',
 };
 
 const ZH_SKIN_NAMES: Readonly<Record<string, string>> = {
@@ -234,6 +256,28 @@ const ZH_SKIN_NAMES: Readonly<Record<string, string>> = {
   'robot_mech': '机甲手',
   'robot_titan': '巨型机',
   'robot_core': '终极核心',
+
+  'ocean_bubbleray': '泡泡鳐鱼',
+  'ocean_coralcrab': '珊瑚螃蟹',
+  'ocean_tidepony': '潮汐海马',
+  'ocean_reefturtle': '礁石海龟',
+  'ocean_lanternfish': '提灯鱼',
+  'ocean_coralguardian': '珊瑚守卫',
+  'ocean_pearlbloom': '珍珠巨蚌',
+  'ocean_stormeel': '雷电海鳗',
+  'ocean_icebergtitan': '冰山巨人',
+  'ocean_kraken': '巨型海妖',
+
+  'dino_hatchling': '破壳小恐龙',
+  'dino_leafstego': '树叶剑龙',
+  'dino_trihorn': '三角龙宝宝',
+  'dino_swiftclaw': '迅捷迅猛龙',
+  'dino_skypterry': '天空翼龙',
+  'dino_mossback': '苔藓巨龙',
+  'dino_magmashell': '熔岩甲龙',
+  'dino_sailspino': '帆背棘龙',
+  'dino_prismhorn': '水晶角龙',
+  'dino_trexking': '霸王龙国王',
 };
 
 const EN_CRATE_NAMES: Readonly<Record<string, string>> = {
@@ -247,6 +291,8 @@ const EN_CRATE_NAMES: Readonly<Record<string, string>> = {
   music: 'MUSIC',
   fantasy: 'FANTASY',
   robot: 'ROBOT',
+  ocean: 'OCEAN',
+  dinosaur: 'DINOSAUR',
 };
 
 const ZH_CRATE_NAMES: Readonly<Record<string, string>> = {
@@ -260,6 +306,8 @@ const ZH_CRATE_NAMES: Readonly<Record<string, string>> = {
   music: '音乐',
   fantasy: '奇幻宝箱',
   robot: '机器人',
+  ocean: '海洋宝箱',
+  dinosaur: '恐龙宝箱',
 };
 
 const EN_CRATE_DESCS: Readonly<Record<string, string>> = {
@@ -273,6 +321,8 @@ const EN_CRATE_DESCS: Readonly<Record<string, string>> = {
   music: 'Ten music makers drawn in code. Soft beat, bright sound.',
   fantasy: 'Ten storybook characters drawn in code, with one fairy queen hidden inside.',
   robot: 'Ten robots drawn in code. Quiet gears, bright eyes.',
+  ocean: 'Sea friends. One secret.',
+  dinosaur: 'Dino friends. One king.',
 };
 
 const ZH_CRATE_DESCS: Readonly<Record<string, string>> = {
@@ -286,6 +336,8 @@ const ZH_CRATE_DESCS: Readonly<Record<string, string>> = {
   music: '十个音乐角色，柔和节拍，明亮音色。',
   fantasy: '十个用代码画出的童话角色，其中藏着一位精灵女王。',
   robot: '十个机器人，安静齿轮，明亮眼睛。',
+  ocean: '海洋朋友，藏着一个秘密。',
+  dinosaur: '恐龙朋友，藏着一位国王。',
 };
 
 function buildLocale(skinNames: Readonly<Record<string, string>>, crateNames: Readonly<Record<string, string>>, crateDescs: Readonly<Record<string, string>>): Record<string, string> {

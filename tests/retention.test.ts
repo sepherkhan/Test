@@ -210,10 +210,10 @@ describe('featured crate of the day in UTC+8', () => {
     );
   });
 
-  it('is deterministic by date and cycles through all 10 crates in 10 days', () => {
+  it('is deterministic by date and cycles through all 12 crates in 12 days', () => {
     const start = Date.UTC(2026, 0, 1, 4, 0, 0);
     const seen = new Set<string>();
-    for (let d = 0; d < 10; d++) {
+    for (let d = 0; d < CRATES.length; d++) {
       const ms = start + d * 24 * 60 * 60 * 1000;
       const first = featuredCrateFor(ms);
       const second = featuredCrateFor(ms + 5 * 60 * 60 * 1000); // same UTC+8 day
@@ -221,9 +221,9 @@ describe('featured crate of the day in UTC+8', () => {
       expect(featuredCrateForKey(first.dateKey).id).toBe(first.crate.id);
       seen.add(first.crate.id);
     }
-    expect(seen.size).toBe(10);
-    // Ten days later the rotation comes back to the same crate.
-    expect(featuredCrateFor(start).crate.id).toBe(featuredCrateFor(start + 10 * 24 * 60 * 60 * 1000 + 3600_000).crate.id);
+    expect(seen.size).toBe(CRATES.length);
+    // Twelve days later the rotation comes back to the same crate.
+    expect(featuredCrateFor(start).crate.id).toBe(featuredCrateFor(start + CRATES.length * 24 * 60 * 60 * 1000 + 3600_000).crate.id);
   });
 
   it('has calm EN and zh labels and no discount or odds change', () => {
