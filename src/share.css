@@ -95,8 +95,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(env(safe-area-inset-top, 0px) + 12px) 12px
-    calc(env(safe-area-inset-bottom, 0px) + 12px);
+  padding: calc(var(--safe-top) + 12px) 12px
+    calc(var(--safe-bottom) + 12px);
   background: rgba(2, 4, 14, 0.88);
   color: var(--text);
   font-family: var(--font);

@@ -48,6 +48,12 @@
   --h-btn: 48px;
   --h-primary: 56px;
 
+  /* Safe areas: one source for the notch and the home indicator. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
   --font: 'Avenir Next', 'Avenir', 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI',
     Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
@@ -251,7 +257,7 @@ svg {
   inset: 0;
   visibility: hidden;
   pointer-events: none;
-  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 }
 
 /* --------------------------------------------------------------------------
@@ -266,9 +272,9 @@ svg {
   opacity: 0;
   visibility: hidden;
   transition: opacity 0.22s ease, visibility 0s linear 0.22s;
-  padding-top: calc(env(safe-area-inset-top, 0) + var(--s3));
-  padding-left: calc(env(safe-area-inset-left, 0) + var(--s3));
-  padding-right: calc(env(safe-area-inset-right, 0) + var(--s3));
+  padding-top: calc(var(--safe-top) + var(--s3));
+  padding-left: calc(var(--safe-left) + var(--s3));
+  padding-right: calc(var(--safe-right) + var(--s3));
 }
 
 #app[data-state='playing'] .hud {
@@ -442,7 +448,7 @@ svg {
 .hud__pills {
   position: absolute;
   left: 50%;
-  top: calc(env(safe-area-inset-top, 0px) + 64px);
+  top: calc(var(--safe-top) + 64px);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -620,13 +626,13 @@ svg {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+  bottom: calc(var(--safe-bottom) + 10px);
   z-index: 15;
   display: none;
   align-items: flex-end;
   justify-content: space-between;
-  padding-left: calc(env(safe-area-inset-left, 0) + var(--s4));
-  padding-right: calc(env(safe-area-inset-right, 0) + var(--s4));
+  padding-left: calc(var(--safe-left) + var(--s4));
+  padding-right: calc(var(--safe-right) + var(--s4));
   pointer-events: none;
 }
 
@@ -695,7 +701,7 @@ svg {
 .drag-hint {
   position: absolute;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 26%);
+  bottom: calc(var(--safe-bottom) + 26%);
   z-index: 18;
   display: flex;
   flex-direction: column;
@@ -760,8 +766,8 @@ svg {
 /* Level and speed chip (bottom-left). */
 .level-chip {
   position: absolute;
-  left: calc(env(safe-area-inset-left, 0px) + 12px);
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  left: calc(var(--safe-left) + 12px);
+  bottom: calc(var(--safe-bottom) + 12px);
   z-index: 21;
   display: flex;
   flex-direction: column;
@@ -783,7 +789,7 @@ svg {
 }
 
 .has-touch .level-chip {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 92px);
+  bottom: calc(var(--safe-bottom) + 92px);
 }
 
 .level-chip__line {
@@ -887,7 +893,7 @@ svg {
 .combo-chip {
   position: absolute;
   left: 50%;
-  top: calc(env(safe-area-inset-top, 0px) + 90px);
+  top: calc(var(--safe-top) + 90px);
   z-index: 25;
   transform: translate(-50%, -6px);
   padding: var(--s1) var(--s3);
@@ -912,7 +918,7 @@ svg {
 .power-hint {
   position: absolute;
   left: 50%;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 30%);
+  bottom: calc(var(--safe-bottom) + 30%);
   transform: translate(-50%, 6px);
   z-index: 22;
   max-width: min(86vw, 420px);
@@ -991,10 +997,10 @@ svg {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-top: calc(env(safe-area-inset-top, 0) + var(--s4));
-  padding-right: calc(env(safe-area-inset-right, 0) + var(--s5));
-  padding-bottom: calc(env(safe-area-inset-bottom, 0) + var(--s4));
-  padding-left: calc(env(safe-area-inset-left, 0) + var(--s5));
+  padding-top: calc(var(--safe-top) + var(--s4));
+  padding-right: calc(var(--safe-right) + var(--s5));
+  padding-bottom: calc(var(--safe-bottom) + var(--s4));
+  padding-left: calc(var(--safe-left) + var(--s5));
   opacity: 0;
   visibility: hidden;
   overflow: hidden;
@@ -1025,8 +1031,8 @@ svg {
 
 .sound-btn {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + 14px);
-  right: calc(env(safe-area-inset-right, 0px) + 14px);
+  top: calc(var(--safe-top) + 14px);
+  right: calc(var(--safe-right) + 14px);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -2950,7 +2956,7 @@ svg {
   }
 
   .hud__pills {
-    top: calc(env(safe-area-inset-top, 0px) + 56px);
+    top: calc(var(--safe-top) + 56px);
   }
 
   .pad-btn {
@@ -3361,7 +3367,7 @@ svg {
 .campaign-hud {
   position: absolute;
   left: 50%;
-  top: calc(env(safe-area-inset-top, 0px) + 82px);
+  top: calc(var(--safe-top) + 82px);
   transform: translateX(-50%);
   display: flex;
   flex-direction: column;
@@ -4045,7 +4051,7 @@ svg {
   }
 
   .campaign-hud {
-    top: calc(env(safe-area-inset-top, 0px) + 70px);
+    top: calc(var(--safe-top) + 70px);
   }
 
   .level-tile {
@@ -5127,7 +5133,7 @@ svg {
 .achievement-toasts {
   position: absolute;
   left: 50%;
-  top: calc(env(safe-area-inset-top, 0px) + 152px);
+  top: calc(var(--safe-top) + 152px);
   z-index: 80;
   transform: translateX(-50%);
   display: flex;
@@ -5139,13 +5145,13 @@ svg {
 }
 
 #app[data-state='menu'] .achievement-toasts {
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  top: calc(var(--safe-top) + 8px);
 }
 
 /* Landscape menu starts high; reserve the toast band so held toasts never cover the logo. */
 @media (min-aspect-ratio: 1/1) {
   #app[data-state='menu'].has-ach-toasts .screen--menu {
-    padding-top: calc(env(safe-area-inset-top, 0px) + 184px);
+    padding-top: calc(var(--safe-top) + 184px);
   }
 }
 
@@ -5949,9 +5955,9 @@ svg {
 
 /* ---------- HUD: wrapping status pills below the score bar ---------- */
 .hud {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
-  padding-left: calc(env(safe-area-inset-left, 0px) + 12px);
-  padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
+  padding-top: calc(var(--safe-top) + 8px);
+  padding-left: calc(var(--safe-left) + 12px);
+  padding-right: calc(var(--safe-right) + 12px);
 }
 
 .hud__bar {
@@ -5994,7 +6000,7 @@ svg {
 
 .hud__pills {
   left: 50%;
-  top: calc(env(safe-area-inset-top, 0px) + 84px);
+  top: calc(var(--safe-top) + 84px);
   transform: translateX(-50%);
   display: flex;
   flex-direction: row;
@@ -6007,7 +6013,7 @@ svg {
 }
 
 #app.is-campaign .hud__pills {
-  top: calc(env(safe-area-inset-top, 0px) + 128px);
+  top: calc(var(--safe-top) + 128px);
 }
 
 .shield-pill,
@@ -6124,7 +6130,7 @@ svg {
 }
 
 .has-touch .level-chip {
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 112px);
+  bottom: calc(var(--safe-bottom) + 112px);
 }
 
 /* Gameplay touch pads stay at least 88 px square. */
@@ -6135,13 +6141,13 @@ svg {
 }
 
 .touch-controls {
-  padding-left: calc(env(safe-area-inset-left, 0px) + 16px);
-  padding-right: calc(env(safe-area-inset-right, 0px) + 16px);
+  padding-left: calc(var(--safe-left) + 16px);
+  padding-right: calc(var(--safe-right) + 16px);
 }
 
 /* Campaign in-play strip sits under the HUD bar; pills go below it. */
 .campaign-hud {
-  top: calc(env(safe-area-inset-top, 0px) + 84px);
+  top: calc(var(--safe-top) + 84px);
   gap: var(--s1);
   padding: var(--s1) var(--s3);
   border-radius: var(--r-sm);
@@ -6173,18 +6179,18 @@ svg {
 }
 
 .achievement-toasts {
-  top: calc(env(safe-area-inset-top, 0px) + 224px);
+  top: calc(var(--safe-top) + 224px);
   gap: var(--s2);
 }
 
 #app[data-state='menu'] .achievement-toasts {
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  top: calc(var(--safe-top) + 8px);
 }
 
 /* Landscape menu starts high; reserve the toast band so held toasts never cover the logo. */
 @media (min-aspect-ratio: 1/1) {
   #app[data-state='menu'].has-ach-toasts .screen--menu {
-    padding-top: calc(env(safe-area-inset-top, 0px) + 184px);
+    padding-top: calc(var(--safe-top) + 184px);
   }
 }
 
@@ -7394,14 +7400,14 @@ svg {
   right: 0;
   z-index: 5;
   box-sizing: border-box;
-  height: calc(var(--duel-hud-h) + env(safe-area-inset-top, 0px));
+  height: calc(var(--duel-hud-h) + var(--safe-top));
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-right: calc(env(safe-area-inset-right, 0px) + 14px);
-  padding-left: calc(env(safe-area-inset-left, 0px) + 18px);
+  padding-top: var(--safe-top);
+  padding-right: calc(var(--safe-right) + 14px);
+  padding-left: calc(var(--safe-left) + 18px);
   border-bottom: 1px solid rgba(125, 211, 252, 0.18);
   background: linear-gradient(180deg, rgba(5, 9, 26, 0.94), rgba(5, 9, 26, 0.78));
   pointer-events: auto;
@@ -7508,8 +7514,8 @@ svg {
 
 .duel-playfield {
   position: absolute;
-  top: calc(var(--duel-hud-h) + env(safe-area-inset-top, 0px));
-  bottom: calc(var(--duel-action-h) + env(safe-area-inset-bottom, 0px));
+  top: calc(var(--duel-hud-h) + var(--safe-top));
+  bottom: calc(var(--duel-action-h) + var(--safe-bottom));
   left: 0;
   right: 0;
   z-index: 1;
@@ -7724,14 +7730,14 @@ svg {
   bottom: 0;
   z-index: 6;
   box-sizing: border-box;
-  height: calc(var(--duel-action-h) + env(safe-area-inset-bottom, 0px));
+  height: calc(var(--duel-action-h) + var(--safe-bottom));
   display: flex;
   align-items: center;
   justify-content: center;
   padding-top: 0;
-  padding-right: calc(env(safe-area-inset-right, 0px) + 14px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  padding-left: calc(env(safe-area-inset-left, 0px) + 14px);
+  padding-right: calc(var(--safe-right) + 14px);
+  padding-bottom: var(--safe-bottom);
+  padding-left: calc(var(--safe-left) + 14px);
   border-top: 1px solid rgba(125, 211, 252, 0.18);
   background: linear-gradient(0deg, rgba(5, 9, 26, 0.95), rgba(5, 9, 26, 0.8));
   pointer-events: auto;
@@ -8019,12 +8025,12 @@ svg {
   right: 0;
   z-index: 5;
   box-sizing: border-box;
-  height: calc(var(--quick-hud-h) + env(safe-area-inset-top, 0px));
+  height: calc(var(--quick-hud-h) + var(--safe-top));
   display: flex;
   align-items: center;
-  padding-top: env(safe-area-inset-top, 0px);
-  padding-right: calc(env(safe-area-inset-right, 0px) + 14px);
-  padding-left: calc(env(safe-area-inset-left, 0px) + 16px);
+  padding-top: var(--safe-top);
+  padding-right: calc(var(--safe-right) + 14px);
+  padding-left: calc(var(--safe-left) + 16px);
   border-bottom: 1px solid rgba(244, 114, 182, 0.22);
   background: linear-gradient(180deg, rgba(5, 9, 26, 0.95), rgba(5, 9, 26, 0.8));
   pointer-events: auto;
@@ -8122,8 +8128,8 @@ svg {
 
 .quick-playfield {
   position: absolute;
-  top: calc(var(--quick-hud-h) + env(safe-area-inset-top, 0px));
-  bottom: calc(var(--quick-action-h) + env(safe-area-inset-bottom, 0px));
+  top: calc(var(--quick-hud-h) + var(--safe-top));
+  bottom: calc(var(--quick-action-h) + var(--safe-bottom));
   left: 0;
   right: 0;
   z-index: 1;
@@ -8289,13 +8295,13 @@ svg {
   bottom: 0;
   z-index: 6;
   box-sizing: border-box;
-  height: calc(var(--quick-action-h) + env(safe-area-inset-bottom, 0px));
+  height: calc(var(--quick-action-h) + var(--safe-bottom));
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  padding-left: calc(env(safe-area-inset-left, 0px) + 12px);
+  padding-right: calc(var(--safe-right) + 12px);
+  padding-bottom: var(--safe-bottom);
+  padding-left: calc(var(--safe-left) + 12px);
   border-top: 1px solid rgba(244, 114, 182, 0.2);
   background: linear-gradient(0deg, rgba(5, 9, 26, 0.96), rgba(5, 9, 26, 0.82));
   pointer-events: auto;
@@ -10464,6 +10470,7 @@ svg {
   width: 100%;
   max-width: 752px;
   margin: 0 auto;
+  padding-bottom: var(--safe-bottom);
   text-align: left;
 }
 
@@ -10674,8 +10681,8 @@ svg {
 @media (max-width: 640px) {
   .screen--loot,
   .screen--collection {
-    padding-left: calc(env(safe-area-inset-left, 0px) + 12px);
-    padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
+    padding-left: calc(var(--safe-left) + 12px);
+    padding-right: calc(var(--safe-right) + 12px);
   }
 
   .card--loot,
@@ -10702,7 +10709,7 @@ svg {
 
   .loot-crate-picker {
     gap: 12px;
-    padding: 0;
+    padding: 0 0 var(--safe-bottom);
   }
 
   .loot-crate-roster {
@@ -10818,8 +10825,8 @@ svg {
 /* 343 px shop: stack without overlap, scroll the card if needed. */
 @media (max-width: 640px) {
   .screen--shop {
-    padding-left: calc(env(safe-area-inset-left, 0px) + 12px);
-    padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
+    padding-left: calc(var(--safe-left) + 12px);
+    padding-right: calc(var(--safe-right) + 12px);
   }
 
   .card--shop {
@@ -11444,10 +11451,10 @@ svg {
 /* Reduce Motion: the Daily Hub has nothing moving, and its screen rule is instant. */
 @media (max-width: 640px) {
   .screen--daily {
-    padding-top: calc(env(safe-area-inset-top, 0px) + 10px);
-    padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
-    padding-left: calc(env(safe-area-inset-left, 0px) + 12px);
+    padding-top: calc(var(--safe-top) + 10px);
+    padding-right: calc(var(--safe-right) + 12px);
+    padding-bottom: calc(var(--safe-bottom) + 10px);
+    padding-left: calc(var(--safe-left) + 12px);
   }
 }
 
@@ -12251,10 +12258,10 @@ svg {
 
 @media (max-width: 640px) {
   .screen--menu {
-    padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
-    padding-right: calc(env(safe-area-inset-right, 0px) + 10px);
-    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
-    padding-left: calc(env(safe-area-inset-left, 0px) + 10px);
+    padding-top: calc(var(--safe-top) + 8px);
+    padding-right: calc(var(--safe-right) + 10px);
+    padding-bottom: calc(var(--safe-bottom) + 8px);
+    padding-left: calc(var(--safe-left) + 10px);
   }
 
   .screen--menu .menu {
