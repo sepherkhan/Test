@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { applyCheatCode, CHEAT_CODES, CHEAT_SPARKS_CAP } from '../src/cheats';
 import { CampaignStore, clearedLevelSet } from '../src/game/campaignSave';
 import { STORAGE_KEYS } from '../src/game/config';
-import { goldFor, isLevelOpen, MAX_LEVEL, nextLevelFor, silverFor, skinRewardKey } from '../src/game/levels';
+import { goldFor, isLevelOpen, MAX_LEVEL, nextLevelFor, silverFor } from '../src/game/levels';
 import { SaveStore } from '../src/game/save';
 import { ALL_SKINS } from '../src/game/skins';
 
@@ -30,8 +30,8 @@ function seedProgress(): void {
     shake: 'low',
     theme: 'teal',
   });
-  save.grantSkin('ember');
-  save.equipSkin('ember');
+  save.grantSkin('animal-tabby-cat');
+  save.equipSkin('animal-tabby-cat');
 
   const campaign = new CampaignStore();
   campaign.setLevel(1, { cleared: true, stars: 2, best: 1200 });
@@ -163,11 +163,6 @@ describe('ALLSKINS', () => {
     const expected = ALL_SKINS.map((skin) => skin.id).sort();
     expect(save.owned.slice().sort()).toEqual(expected);
     for (const skin of ALL_SKINS) expect(save.owned).toContain(skin.id);
-
-    const campaign = readCampaign();
-    for (const skin of ALL_SKINS) {
-      expect(campaign.unlockedCosmetics).toContain(skinRewardKey(skin.id));
-    }
   });
 
   it('persists all owned skins after a reload', () => {
@@ -261,10 +256,10 @@ describe('RESETPROGRESS', () => {
     expect(save.best).toBe(0);
     expect(save.daily).toEqual([]);
     expect(save.sparks).toBe(before.sparks);
-    expect(save.owned).toContain('classic');
-    expect(save.owned).toContain('ember');
-    expect(save.owned).not.toContain('volt');
-    expect(save.skin).toBe('ember');
+    expect(save.owned).toContain('ship-starhopper');
+    expect(save.owned).toContain('animal-tabby-cat');
+    expect(save.owned).not.toContain('car-neon-drift');
+    expect(save.skin).toBe('animal-tabby-cat');
     expect(save.sound).toBe(false);
     expect(save.volume).toBe(35);
     expect(save.ballSpeed).toBe(125);

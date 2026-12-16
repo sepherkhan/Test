@@ -29,8 +29,8 @@ describe('cheat codes with the save backup slot and backup code', () => {
       controls: 'pads',
       theme: 'teal',
     });
-    save.grantSkin('ember');
-    save.equipSkin('ember');
+    save.grantSkin('animal-tabby-cat');
+    save.equipSkin('animal-tabby-cat');
 
     expect(applyCheatCode('SPARKS9876').ok).toBe(true);
     expect(applyCheatCode('ALLSKINS').ok).toBe(true);
@@ -46,7 +46,7 @@ describe('cheat codes with the save backup slot and backup code', () => {
     expect(sameSave(after, before)).toBe(true);
     expect(after.sparks).toBe(before.sparks);
     expect(after.owned).toHaveLength(ALL_SKINS.length);
-    expect(after.skin).toBe('ember');
+    expect(after.skin).toBe('animal-tabby-cat');
     expect(after.sound).toBe(false);
     expect(after.volume).toBe(65);
     expect(after.ballSpeed).toBe(110);

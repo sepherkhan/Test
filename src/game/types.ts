@@ -51,10 +51,10 @@ export interface Obstacle {
 export type PickupKind = 'shield' | 'bonus';
 
 /** The seven power-up tokens. */
-export type PowerKind = 'slow' | 'ghost' | 'magnet' | 'double' | 'freeze' | 'aegis' | 'bomb';
+export type PowerKind = 'slow' | 'ghost' | 'magnet' | 'double' | 'aegis' | 'bomb';
 
 /** Timed power slots. Bomb and Aegis are instant and never take a slot. */
-export type PowerSlot = 'slow' | 'ghost' | 'magnet' | 'double' | 'freeze';
+export type PowerSlot = 'slow' | 'ghost' | 'magnet' | 'double';
 
 export interface PowerToken {
   id: number;

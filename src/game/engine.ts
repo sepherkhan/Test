@@ -93,13 +93,12 @@ export interface WorldLayout {
 const MAX_FLOATERS = 24;
 
 const GOLD = ['255,197,61', '255,214,102', '255,243,196'];
-const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double', 'freeze'];
+const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
 const POWER_COLORS: Record<PowerKind, string> = {
   slow: '139,233,255',
   ghost: '184,136,255',
   magnet: '255,159,67',
   double: '168,255,96',
-  freeze: '223,247,255',
   aegis: '45,226,166',
   bomb: '255,90,54',
 };
@@ -209,7 +208,7 @@ export class GameEngine {
   /** Invulnerability left at run start and after resume. */
   mercyTime = 0;
   /** Active power-up timers in seconds (0 = off). Bomb and Aegis are instant and never stored. */
-  powers: Record<PowerSlot, number> = { slow: 0, ghost: 0, magnet: 0, double: 0, freeze: 0 };
+  powers: Record<PowerSlot, number> = { slow: 0, ghost: 0, magnet: 0, double: 0 };
   /** Seconds before the other protective power may start. */
   protectLock = 0;
   /** Hazards passed through during the current Ghost activation (one count per hazard). */
@@ -617,7 +616,7 @@ export class GameEngine {
     this.graceTime = 0;
     this.mercyTime = PLAYER.mercy;
     this.nearMissTimes = [];
-    this.powers = { slow: 0, ghost: 0, magnet: 0, double: 0, freeze: 0 };
+    this.powers = { slow: 0, ghost: 0, magnet: 0, double: 0 };
     this.ghostPasses = 0;
     this.ghostTouched.clear();
     this.ghostMechTouched.clear();
@@ -740,7 +739,7 @@ export class GameEngine {
       this.powers[kind] -= dt;
       if (this.powers[kind] <= 0) {
         this.powers[kind] = 0;
-        if (kind === 'slow' || kind === 'ghost' || kind === 'freeze') this.protectLock = POWER.lockSeconds;
+        if (kind === 'slow' || kind === 'ghost') this.protectLock = POWER.lockSeconds;
         this.onEvent({ type: 'power-end', kind });
       }
     }
@@ -879,18 +878,14 @@ export class GameEngine {
       this.updateDeepMechanics(dt, W);
     }
 
-    // FREEZE stops every hazard, mechanic timer and laser in place. Pickups and the orb still move.
-    const frozen = this.powers.freeze > 0;
-    if (!frozen) {
-      this.mechs.update(dt, {
-        playerX: p.x,
-        playerY: p.y,
-        slow: this.powers.slow > 0 ? POWER.slowFactor : 1,
-        onBanner: (text) => this.emitBanner(text),
-        reducedMotion: this.reducedMotion,
-      });
-      this.moveObstacles(dt);
-    }
+    this.mechs.update(dt, {
+      playerX: p.x,
+      playerY: p.y,
+      slow: this.powers.slow > 0 ? POWER.slowFactor : 1,
+      onBanner: (text) => this.emitBanner(text),
+      reducedMotion: this.reducedMotion,
+    });
+    this.moveObstacles(dt);
     this.movePickups(dt);
     this.cull();
     this.collide();
@@ -2079,7 +2074,7 @@ export class GameEngine {
       const dx = t.x - p.x;
       const dy = t.y - p.y;
       if (dx * dx + dy * dy > POWER.reach * POWER.reach) continue;
-      if ((t.kind === 'slow' || t.kind === 'ghost' || t.kind === 'freeze') && this.protectLock > 0) continue;
+      if ((t.kind === 'slow' || t.kind === 'ghost') && this.protectLock > 0) continue;
       this.powerTokens.splice(i, 1);
       this.applyPower(t.kind);
     }
@@ -2139,9 +2134,7 @@ export class GameEngine {
           ? POWER.ghostDuration
           : kind === 'magnet'
             ? POWER.magnetDuration
-            : kind === 'freeze'
-              ? POWER.freezeDuration
-              : POWER.doubleDuration;
+            : POWER.doubleDuration;
     // A new Ghost token starts a fresh "one Ghost" count; refreshing during Ghost keeps it.
     if (kind === 'ghost' && this.powers.ghost <= 0) {
       this.ghostPasses = 0;
@@ -2253,7 +2246,7 @@ export class GameEngine {
     this.feverTime = 0;
     this.graceTime = 0;
     this.mercyTime = 0;
-    this.powers = { slow: 0, ghost: 0, magnet: 0, double: 0, freeze: 0 };
+    this.powers = { slow: 0, ghost: 0, magnet: 0, double: 0 };
     this.protectLock = 0;
     this.combo = 0;
     this.comboTrail.length = 0;

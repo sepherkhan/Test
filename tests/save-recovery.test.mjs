@@ -65,8 +65,8 @@ function m1SaveFixture() {
     best: 42420,
     sparks: 9876,
     sparksAt: now,
-    owned: ['classic', 'ember', 'volt', 'box-pixa'],
-    skin: 'box-pixa',
+    owned: ['ship-starhopper', 'animal-tabby-cat', 'car-neon-drift', 'ship-void-star'],
+    skin: 'ship-void-star',
     skinAt: now,
     theme: 'neonvoid',
     themeAt: now,
@@ -87,6 +87,8 @@ function m1SaveFixture() {
     reduceMotionAt: now,
     haptics: false,
     hapticsAt: now,
+    premiumPity: 0,
+    premiumPityAt: 0,
     updatedAt: now,
   };
 }
@@ -157,7 +159,7 @@ test('a corrupted main save keeps its raw text and loads from the backup (both s
   const reloaded = new saveMod.SaveStore();
   const reloadedCampaign = new campaignMod.CampaignStore();
   assert.equal(reloaded.current.sparks, good.sparks);
-  assert.equal(reloaded.current.skin, 'box-pixa');
+  assert.equal(reloaded.current.skin, 'ship-void-star');
   assert.equal(reloaded.current.best, good.best);
   assert.equal(reloadedCampaign.current.levels['30'].stars, 1);
 });
@@ -205,22 +207,22 @@ test('two tabs, a stale tab and a hidden tab do not wipe the main tab progress',
   globalThis.window = { localStorage: storage };
   const mainTab = new saveMod.SaveStore();
   mainTab.earnSparks(350);
-  mainTab.grantSkin('ember');
-  mainTab.equipSkin('ember');
+  mainTab.grantSkin('animal-tabby-cat');
+  mainTab.equipSkin('animal-tabby-cat');
   // A stale tab opened before any progress: its in-memory save is still defaults.
   const staleTab = new saveMod.SaveStore();
   // Main tab earns more and equips a skin in the meantime.
   mainTab.earnSparks(250);
-  mainTab.grantSkin('volt');
+  mainTab.grantSkin('car-neon-drift');
   const storedBefore = JSON.parse(storage.getItem('neonDodge.save'));
   assert.equal(storedBefore.sparks, 600);
-  assert.ok(storedBefore.owned.includes('ember') && storedBefore.owned.includes('volt'));
+  assert.ok(storedBefore.owned.includes('animal-tabby-cat') && storedBefore.owned.includes('car-neon-drift'));
   // The hidden/stale tab changes a setting: read-merge-write must keep main tab data.
   staleTab.setSound(false);
   const storedAfterStale = JSON.parse(storage.getItem('neonDodge.save'));
   assert.equal(storedAfterStale.sparks, 600, 'stale tab keeps the merged balance');
-  assert.ok(storedAfterStale.owned.includes('ember') && storedAfterStale.owned.includes('volt'), 'stale tab keeps owned skins');
-  assert.equal(storedAfterStale.skin, 'ember', 'stale tab keeps the equipped skin');
+  assert.ok(storedAfterStale.owned.includes('animal-tabby-cat') && storedAfterStale.owned.includes('car-neon-drift'), 'stale tab keeps owned skins');
+  assert.equal(storedAfterStale.skin, 'animal-tabby-cat', 'stale tab keeps the equipped skin');
   assert.equal(storedAfterStale.sound, false, 'stale tab setting is saved');
   // A storage event refresh in the main tab takes the setting and keeps its progress.
   assert.equal(mainTab.syncFromStorage(), true);
@@ -235,8 +237,8 @@ test('two tabs, a stale tab and a hidden tab do not wipe the main tab progress',
   mainTab.setVolume(55);
   const merged = JSON.parse(storage.getItem('neonDodge.save'));
   assert.equal(merged.sparks, 640);
-  assert.equal(merged.skin, 'ember');
-  assert.ok(merged.owned.includes('volt'));
+  assert.equal(merged.skin, 'animal-tabby-cat');
+  assert.ok(merged.owned.includes('car-neon-drift'));
   assert.equal(merged.volume, 55);
   // Campaign store: two tabs and a stale tab never wipe stars.
   const campA = new campaignMod.CampaignStore();
@@ -284,7 +286,7 @@ test('blocked storage never writes defaults over a good save, and writes recover
   const reload = new saveMod.SaveStore();
   const reloadCampaign = new campaignMod.CampaignStore();
   assert.equal(reload.current.sparks, good.sparks);
-  assert.equal(reload.current.skin, 'box-pixa');
+  assert.equal(reload.current.skin, 'ship-void-star');
   assert.equal(reloadCampaign.current.levels['15'].stars, 2);
 
   // Write-only failure (private mode style): reads work, writes throw, no overwrite happens.
@@ -298,7 +300,7 @@ test('blocked storage never writes defaults over a good save, and writes recover
   assert.equal(JSON.parse(storage.getItem('neonDodge.save')).sparks, good.sparks, 'stored save is the last good copy');
   const reloadAgain = new saveMod.SaveStore();
   assert.equal(reloadAgain.current.sparks, good.sparks);
-  assert.equal(reloadAgain.current.skin, 'box-pixa');
+  assert.equal(reloadAgain.current.skin, 'ship-void-star');
 });
 
 test('explicit reset clears the backup so old progress cannot come back', () => {

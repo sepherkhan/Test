@@ -20,7 +20,8 @@
  */
 
 import { SHOP, STORAGE_KEYS } from './config';
-import { ALL_SKINS, BOX_LOOT_CATALOGUE, isSkinId, isStarterSkin, SKINS } from './skins';
+import { ALL_SKINS, CRATE_LOOT_CATALOGUES, getSkin, isSkinId, STARTER_SKIN_ID, type CrateId } from './skins';
+import { isCrateId } from './crates';
 import { resolveLootOpen, type LootOpenResult } from './loot';
 import { getTheme, isThemeId } from './themes';
 import type { SparksBreakdown } from './types';
@@ -74,6 +75,9 @@ export interface SaveState {
   reduceMotionAt: number;
   haptics: boolean;
   hapticsAt: number;
+  /** PASS C: premium opens since the last epic+ result (0..9). Missing in old saves = 0. */
+  premiumPity: number;
+  premiumPityAt: number;
   updatedAt: number;
 }
 
@@ -138,6 +142,20 @@ function readRaw(key: string): { ok: boolean; value: string | null } {
   }
 }
 
+/** True when a raw save still lists retired skin ids (old box/shop/level/event skins) that must be cleaned. */
+function saveNeedsSkinCleanup(raw: string | null): boolean {
+  if (!raw) return false;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+    const r = parsed as Record<string, unknown>;
+    if (Array.isArray(r.owned) && r.owned.some((id) => typeof id === 'string' && !isSkinId(id))) return true;
+    return typeof r.skin === 'string' && !isSkinId(r.skin);
+  } catch {
+    return false;
+  }
+}
+
 /** True when a parsed value has the shape of a save object (not an empty or foreign object). */
 function looksLikeSave(value: unknown): value is Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -195,15 +213,15 @@ function stamp(value: unknown): number {
 }
 
 export function defaultSave(): SaveState {
-  // Only starter skins are free from the start; level-only rewards come from campaign clears.
-  const owned = SKINS.filter(isStarterSkin).map((s) => s.id);
+  // The first crate character is the always-owned starter skin.
+  const owned = [STARTER_SKIN_ID];
   return {
     v: SAVE_VERSION,
     best: 0,
     sparks: 0,
     sparksAt: 0,
-    owned: owned.length > 0 ? owned : [SKINS[0].id],
-    skin: SKINS[0].id,
+    owned,
+    skin: STARTER_SKIN_ID,
     skinAt: 0,
     theme: getTheme(null).id,
     themeAt: 0,
@@ -224,6 +242,8 @@ export function defaultSave(): SaveState {
     reduceMotionAt: 0,
     haptics: true,
     hapticsAt: 0,
+    premiumPity: 0,
+    premiumPityAt: 0,
     updatedAt: 0,
   };
 }
@@ -280,6 +300,8 @@ export function sanitizeSave(raw: unknown): SaveState {
     reduceMotionAt: stamp(r.reduceMotionAt),
     haptics: typeof r.haptics === 'boolean' ? r.haptics : base.haptics,
     hapticsAt: stamp(r.hapticsAt),
+    premiumPity: clampInt(r.premiumPity, 0, 9, 0),
+    premiumPityAt: stamp(r.premiumPityAt),
     updatedAt: stamp(r.updatedAt),
   };
 }
@@ -292,7 +314,7 @@ function nextStamp(prev: number): number {
 /** Merge two saves: highest best, newest balance, union of skins, newest picks. */
 export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   const owned = new Set<string>([...a.owned, ...b.owned]);
-  for (const s of SKINS) if (isStarterSkin(s)) owned.add(s.id);
+  owned.add(STARTER_SKIN_ID);
 
   const sparksSrc = b.sparksAt > a.sparksAt ? b : a;
   const skinSrc = b.skinAt > a.skinAt ? b : a;
@@ -305,6 +327,7 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   const shakeSrc = b.shakeAt > a.shakeAt ? b : a;
   const reduceMotionSrc = b.reduceMotionAt > a.reduceMotionAt ? b : a;
   const hapticsSrc = b.hapticsAt > a.hapticsAt ? b : a;
+  const premiumPitySrc = b.premiumPityAt > a.premiumPityAt ? b : b.premiumPityAt === a.premiumPityAt ? b : a;
 
   const daily = a.daily.slice();
   for (const d of b.daily) if (!daily.includes(d)) daily.push(d);
@@ -316,7 +339,7 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     sparks: sparksSrc.sparks,
     sparksAt: sparksSrc.sparksAt,
     owned: Array.from(owned).filter(isSkinId),
-    skin: owned.has(skinSrc.skin) ? skinSrc.skin : SKINS[0].id,
+    skin: owned.has(skinSrc.skin) ? skinSrc.skin : STARTER_SKIN_ID,
     skinAt: skinSrc.skinAt,
     theme: themeSrc.theme,
     themeAt: themeSrc.themeAt,
@@ -337,6 +360,8 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     reduceMotionAt: reduceMotionSrc.reduceMotionAt,
     haptics: hapticsSrc.haptics,
     hapticsAt: hapticsSrc.hapticsAt,
+    premiumPity: Math.max(0, Math.min(9, premiumPitySrc.premiumPity)),
+    premiumPityAt: premiumPitySrc.premiumPityAt,
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };
 }
@@ -367,6 +392,8 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.reduceMotionAt !== b.reduceMotionAt ||
     a.haptics !== b.haptics ||
     a.hapticsAt !== b.hapticsAt ||
+    a.premiumPity !== b.premiumPity ||
+    a.premiumPityAt !== b.premiumPityAt ||
     a.updatedAt !== b.updatedAt ||
     a.daily.length !== b.daily.length
   ) {
@@ -407,6 +434,7 @@ export class SaveStore {
     const backupPresent = backupRaw !== null && backupRaw !== '';
     const mainBroken = mainPresent && main === null;
     const backupBroken = backupPresent && backup === null;
+    const needsSkinCleanup = saveNeedsSkinCleanup(mainRaw) || saveNeedsSkinCleanup(backupRaw);
 
     // Keep the raw text of an unreadable save under its own key before anything else.
     const mainRawKept = mainBroken ? this.preserveRaw(mainRaw as string) : true;
@@ -447,9 +475,10 @@ export class SaveStore {
       return;
     }
 
-    // Main save is readable. Migrate legacy keys, seed or repair the backup slot.
+    // Main save is readable. Migrate legacy keys, seed or repair the backup slot,
+    // and quietly clean retired skin ids out of both slots.
     this.state = this.readStored();
-    if (hadLegacy || backup === null) this.persist(this.state);
+    if (hadLegacy || backup === null || needsSkinCleanup) this.persist(this.state);
     else this.persistBestMirror(this.state.best);
   }
 
@@ -619,6 +648,7 @@ export class SaveStore {
     if (patch.shake !== undefined && patch.shakeAt === undefined) patch.shakeAt = nextStamp(stored.shakeAt);
     if (patch.reduceMotion !== undefined && patch.reduceMotionAt === undefined) patch.reduceMotionAt = nextStamp(stored.reduceMotionAt);
     if (patch.haptics !== undefined && patch.hapticsAt === undefined) patch.hapticsAt = nextStamp(stored.hapticsAt);
+    if (patch.premiumPity !== undefined && patch.premiumPityAt === undefined) patch.premiumPityAt = nextStamp(stored.premiumPityAt);
     const merged = mergeSaves(stored, sanitizeSave({ ...defaultSave(), ...patch }));
     return this.persist(merged);
   }
@@ -686,6 +716,8 @@ export class SaveStore {
   /** Buy a locked skin: merge first, then subtract the price from the merged balance. */
   buySkin(id: string, priceRaw: number): boolean {
     if (!isSkinId(id)) return false;
+    // Crate characters are won from crates only; they can never be bought with SPARKS.
+    if (getSkin(id).source === 'crate') return false;
     const price = clampInt(priceRaw, 0, MAX_SAVE_BALANCE, 0);
     const s = this.base();
     if (s.owned.includes(id)) {
@@ -707,17 +739,19 @@ export class SaveStore {
   }
 
   /**
-   * Open one loot box or a 10x batch. One read-merge-write: the cost is charged
-   * once, every result is applied in order, and duplicate refunds are added back.
+   * Open one crate (1x or 10x) from the selected themed crate.
+   * One read-merge-write: the cost is charged once, every result is applied in
+   * order, and duplicate refunds are added back.
    */
-  openLootBox(count: 1 | 10, seed: number): LootOpenResult {
+  openCrateBox(crateId: CrateId, count: 1 | 10, seed: number): LootOpenResult {
+    if (!isCrateId(crateId)) return { ok: false, reason: 'insufficient' };
     const s = this.base();
     const result = resolveLootOpen({
       balance: s.sparks,
       owned: s.owned,
       count,
       seed,
-      catalogue: BOX_LOOT_CATALOGUE,
+      catalogue: CRATE_LOOT_CATALOGUES[crateId],
     });
     if (!result.ok) {
       this.state = s;
@@ -729,6 +763,34 @@ export class SaveStore {
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
     return result;
+  }
+
+  /** Default crate path kept for older callers: opens the SPACESHIP crate. */
+  openLootBox(count: 1 | 10, seed: number): LootOpenResult {
+    return this.openCrateBox('spaceship', count, seed);
+  }
+
+  /** Add an already-unlocked skin (for example a level reward) to the save and equip it. */
+  ownAndEquipSkin(id: string): boolean {
+    if (!isSkinId(id)) return false;
+    const s = this.base();
+    let changed = false;
+    if (!s.owned.includes(id)) {
+      s.owned.push(id);
+      changed = true;
+    }
+    if (s.skin !== id) {
+      s.skin = id;
+      s.skinAt = nextStamp(s.skinAt);
+      changed = true;
+    }
+    if (!changed) {
+      this.state = s;
+      return false;
+    }
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return true;
   }
 
   /** Equip an owned skin. */
@@ -908,7 +970,7 @@ export class SaveStore {
       const keep = new Set<string>(def.owned);
       for (const id of cur.owned) {
         const sk = ALL_SKINS.find((x) => x.id === id);
-        if (sk && !sk.levelOnly) keep.add(id);
+        if (sk) keep.add(id);
       }
       s.owned = Array.from(keep).filter(isSkinId);
       s.skin = s.owned.includes(cur.skin) ? cur.skin : def.skin;

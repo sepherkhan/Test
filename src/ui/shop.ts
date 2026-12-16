@@ -5,7 +5,7 @@
 
 import { SHIELD } from '../game/config';
 import { clamp } from '../game/math';
-import { skinRewardKey, themeRewardKey } from '../game/levels';
+import { themeRewardKey } from '../game/levels';
 import { drawOrbArt, drawShieldArt, getSkin, isSkinId, type SkinDef, SKINS } from '../game/skins';
 import { THEMES, type ThemeDef } from '../game/themes';
 
@@ -45,14 +45,6 @@ interface TileRefs {
 interface ThemeRefs {
   button: HTMLButtonElement;
   need: HTMLElement;
-}
-
-/** A shop skin is open once the level before its unlock level is cleared, or once granted (level-only). */
-function skinIsOpen(skin: SkinDef, state: ShopState): boolean {
-  if (state.owned.has(skin.id)) return true;
-  if (skin.levelOnly) return state.unlockedCosmetics.has(skinRewardKey(skin.id));
-  if (skin.unlockLevel <= 1) return true;
-  return state.cleared.has(skin.unlockLevel);
 }
 
 function themeIsOpen(theme: ThemeDef, state: ShopState): boolean {
@@ -350,14 +342,11 @@ export class ShopUI {
     this.tiles.get(skin.id)?.button.focus();
   }
 
-  /** Equip an owned skin, or buy an open one when the balance covers it. Level-locked tiles do nothing. */
+  /** Equip an owned crate character. Locked characters can only be won from crates. */
   private activate(id: string): void {
     const skin = getSkin(id);
-    if (!skinIsOpen(skin, this.state)) return;
-    if (this.state.owned.has(skin.id)) {
-      if (skin.id !== this.state.selected) this.handlers.onEquip(skin.id);
-    } else if (this.state.coins >= skin.price) {
-      this.handlers.onBuy(skin.id);
+    if (skin.source === 'crate') {
+      if (this.state.owned.has(skin.id) && skin.id !== this.state.selected) this.handlers.onEquip(skin.id);
     }
   }
 
@@ -373,38 +362,23 @@ export class ShopUI {
       const refs = this.tiles.get(skin.id);
       if (!refs) continue;
       const owned = state.owned.has(skin.id);
-      const open = skinIsOpen(skin, state);
       const selected = state.selected === skin.id;
       refs.button.classList.toggle('is-owned', owned);
       refs.button.classList.toggle('is-selected', selected);
       refs.button.classList.toggle('is-preview', skin.id === preview.id);
       refs.button.dataset.locked = String(!owned);
-      refs.button.dataset.levelLocked = String(!open);
-      refs.button.dataset.levelOnly = String(skin.levelOnly === true);
+      refs.button.dataset.levelLocked = 'false';
+      refs.button.dataset.levelOnly = 'false';
       refs.button.setAttribute('aria-selected', String(selected));
       refs.button.setAttribute(
         'aria-label',
-        owned
-          ? `${skin.name}${selected ? ', equipped' : ', owned'}`
-          : !open
-            ? `${skin.name}, locked until level ${skin.unlockLevel} is cleared`
-            : `${skin.name}, ${skin.price} sparks`,
+        owned ? `${skin.name}${selected ? ', equipped' : ', owned'}` : `${skin.name}, locked. Open crates to unlock.`,
       );
       refs.button.tabIndex = skin.id === preview.id ? 0 : -1;
       refs.price.classList.toggle('is-owned', owned);
-      if (!open) {
-        refs.price.textContent = `CLEAR LEVEL ${skin.unlockLevel}`;
-      } else if (owned) {
-        refs.price.textContent = selected ? 'EQUIPPED' : 'OWNED';
-      } else if (skin.levelOnly) {
-        refs.price.textContent = 'LEVEL REWARD';
-      } else {
-        refs.price.textContent = String(skin.price);
-      }
-      const shortfall = Math.max(0, Math.ceil(skin.price) - state.coins);
-      const showMore = open && !owned && !skin.levelOnly && shortfall > 0;
-      refs.more.textContent = showMore ? `${shortfall} more` : '';
-      refs.more.classList.toggle('is-hidden', !showMore);
+      refs.price.textContent = owned ? (selected ? 'EQUIPPED' : 'OWNED') : 'CRATE SKIN';
+      refs.more.textContent = '';
+      refs.more.classList.add('is-hidden');
     }
 
     this.grid.setAttribute('aria-activedescendant', `skin-tile-${preview.id}`);
@@ -412,17 +386,10 @@ export class ShopUI {
     this.previewBlurb.textContent = preview.blurb;
 
     const owned = state.owned.has(preview.id);
-    const open = skinIsOpen(preview, state);
     const selected = state.selected === preview.id;
-    const price = Math.max(0, Math.floor(preview.price));
-    const short = open && !owned && state.coins < price;
 
     this.actionBtn.dataset.skin = preview.id;
-    if (!open) {
-      this.actionBtn.className = 'btn btn--ghost shop-action is-locked';
-      this.actionBtn.textContent = `CLEAR LEVEL ${preview.unlockLevel}`;
-      this.actionBtn.disabled = true;
-    } else if (selected) {
+    if (selected) {
       this.actionBtn.className = 'btn btn--ghost shop-action is-equipped';
       this.actionBtn.textContent = 'EQUIPPED';
       this.actionBtn.disabled = true;
@@ -430,26 +397,12 @@ export class ShopUI {
       this.actionBtn.className = 'btn btn--primary shop-action';
       this.actionBtn.textContent = 'EQUIP';
       this.actionBtn.disabled = false;
-    } else if (preview.levelOnly) {
-      this.actionBtn.className = 'btn btn--primary shop-action is-short';
-      this.actionBtn.textContent = 'LEVEL REWARD';
-      this.actionBtn.disabled = true;
-    } else if (short) {
-      this.actionBtn.className = 'btn btn--primary shop-action is-short';
-      this.actionBtn.textContent = `BUY · ${price}`;
-      this.actionBtn.disabled = true;
     } else {
-      this.actionBtn.className = 'btn btn--primary shop-action';
-      this.actionBtn.textContent = `BUY · ${price}`;
-      this.actionBtn.disabled = false;
+      this.actionBtn.className = 'btn btn--ghost shop-action is-locked';
+      this.actionBtn.textContent = 'FROM CRATES';
+      this.actionBtn.disabled = true;
     }
-    this.previewNeed.textContent = !open
-      ? `Clear Level ${preview.unlockLevel} to unlock`
-      : short
-        ? `Need ${price - state.coins} more sparks`
-        : preview.levelOnly && !owned
-          ? `Free reward for clearing Level ${preview.unlockLevel}`
-          : '';
+    this.previewNeed.textContent = owned ? '' : 'Open crates to unlock this character.';
 
     for (const theme of THEMES) {
       const refs = this.themeButtons.get(theme.id);

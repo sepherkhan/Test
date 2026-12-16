@@ -62,8 +62,9 @@ import {
   stepQuickRun,
   type QuickRun,
 } from './quickRun';
-import { BOX_SKINS, getSkin, isSkinId, SKINS, warmBoxGlowSprites, type SkinDef } from './skins';
-import { LOOT_COST, LOOT_ODDS, LOOT_TEN_COST, type LootOpenResult } from './loot';
+import { CRATE_SKINS, COLLECTION_SOURCE_COUNTS, COLLECTION_SKINS, crateSkins, getSkin, isSkinId, SKINS, type CrateId } from './skins';
+import { CRATES, isCrateId } from './crates';
+import { DUPLICATE_REFUND, LOOT_COST, LOOT_ODDS, LOOT_TEN_COST, type LootOpenResult } from './loot';
 import {
   dateKey,
   isSaveStorageKey,
@@ -92,7 +93,6 @@ import {
   LEVELS_TABLE,
   MAX_LEVEL,
   nextLevelFor,
-  skinRewardKey,
   starsForScore,
   themeRewardKey,
   type LevelDef,
@@ -179,12 +179,34 @@ export interface DebugState {
   shopReturn: string;
   loot: {
     odds: Record<string, number>;
+    refunds: Record<string, number>;
+    cost: number;
+    tenCost: number;
     balance: number;
     owned: number;
     total: number;
+    crate: string;
+    lastCrate: string | null;
+    crates: Array<{ id: string; name: string; owned: number; total: number; secret: string }>;
     lastSpent: number;
     lastRefund: number;
-    lastResults: Array<{ skinId: string; tier: string; duplicate: boolean; refund: number }>;
+    lastResults: Array<{ skinId: string; crate: string | null; tier: string; duplicate: boolean; refund: number }>;
+  };
+  collection: {
+    tiles: number;
+    drawnTiles: number;
+    drawCalls: number;
+    liveAnimated: number;
+    visibleTiles: number;
+    scrollPaused: boolean;
+    reduceMotion: boolean;
+    tier: string;
+    ownedOnly: boolean;
+    sort: string;
+    visibleCount: number;
+    detailOpen: boolean;
+    detailAnimated: boolean;
+    sources: Record<string, number>;
   };
   // Campaign state.
   campaign: CampaignState;
@@ -362,6 +384,8 @@ export class Game {
   private readonly collectionUI: CollectionUI;
   private collectionReturn: 'shop' | 'loot' = 'shop';
   private lastLoot: LootOpenResult | null = null;
+  private lootCrate: CrateId = 'spaceship';
+  private lastLootCrate: CrateId | null = null;
   // Campaign run state.
   private activeLevel: LevelDef | null = null;
   private pendingLevel = 1;
@@ -507,7 +531,8 @@ export class Game {
 
     this.lootUI = new LootUI({
       onClose: () => this.closeLoot(),
-      onOpen: (count) => this.openLootBox(count),
+      onOpen: (count, crate) => this.openLootBox(crate, count),
+      onCrate: (crate) => this.selectLootCrate(crate),
       onCollection: () => this.openCollection('loot'),
       onSound: (name) => this.audio.play(name),
     });
@@ -515,10 +540,10 @@ export class Game {
       onClose: () => this.closeCollection(),
       onEquip: (skinId) => this.equipBoxSkin(skinId),
       onSound: (name) => this.audio.play(name),
+      onOdds: (crate) => this.openCollectionOdds(crate),
     });
     document.getElementById('btn-shop-loot')?.addEventListener('click', () => this.openLoot());
     document.getElementById('btn-shop-collection')?.addEventListener('click', () => this.openCollection('shop'));
-    warmBoxGlowSprites();
 
     this.boardUI = new BoardUI({
       onClose: () => this.closeBoard(),
@@ -1021,30 +1046,10 @@ export class Game {
     this.audio.play('click');
   }
 
-  /** Level gate: a level-only skin needs its campaign reward; a shop skin needs the level before it cleared. */
-  private skinUnlocked(skin: SkinDef): boolean {
-    if (skin.levelOnly) {
-      return this.owned.has(skin.id) || this.campaignStore.hasCosmetic(skinRewardKey(skin.id));
-    }
-    if (skin.unlockLevel <= 1) return true;
-    return clearedLevelSet(this.campaignStore.current).has(skin.unlockLevel);
-  }
-
-  /** Buy an open skin with sparks. Validates id, level gate, price and balance. */
+  /** Crate characters are unlocked from crates only; shop taps only equip an owned skin. */
   private buySkin(id: string): void {
     if (this.screen !== 'shop' || !isSkinId(id)) return;
-    const skin = getSkin(id);
-    if (!this.skinUnlocked(skin)) return;
-    if (this.owned.has(skin.id)) {
-      this.equipSkin(skin.id);
-      return;
-    }
-    if (skin.levelOnly) return;
-    // Read-merge-write: merge storage first, then subtract the price from the merged balance.
-    const bought = this.save.buySkin(skin.id, Math.max(0, Math.floor(skin.price)));
-    this.applySave(this.save.current);
-    if (bought) this.audio.play('bonus');
-    this.shop.update(this.shopState());
+    if (this.owned.has(id)) this.equipSkin(id);
   }
 
   /** Equip an owned skin. */
@@ -1072,12 +1077,27 @@ export class Game {
   private updateShopLootEntry(): void {
     const el = document.getElementById('shop-loot-count');
     if (!el) return;
-    const owned = BOX_SKINS.reduce((count, skin) => count + (this.owned.has(skin.id) ? 1 : 0), 0);
-    el.textContent = `${owned} / ${BOX_SKINS.length} OWNED`;
+    const owned = CRATE_SKINS.reduce((count, skin) => count + (this.owned.has(skin.id) ? 1 : 0), 0);
+    el.textContent = `${owned} / ${CRATE_SKINS.length} CRATE SKINS OWNED`;
   }
 
-  private lootViewState(): { balance: number; owned: ReadonlySet<string>; reduceMotion: boolean } {
-    return { balance: this.coins, owned: this.owned, reduceMotion: this.reducedMotion };
+  private selectLootCrate(crate: CrateId): void {
+    if (!isCrateId(crate)) return;
+    this.lootCrate = crate;
+  }
+
+  private lootViewState(): {
+    balance: number;
+    owned: ReadonlySet<string>;
+    reduceMotion: boolean;
+    crate: CrateId;
+  } {
+    return {
+      balance: this.coins,
+      owned: this.owned,
+      reduceMotion: this.reducedMotion,
+      crate: this.lootCrate,
+    };
   }
 
   private collectionViewState(): {
@@ -1085,13 +1105,37 @@ export class Game {
     selected: string;
     reduceMotion: boolean;
     balance: number;
+    clearedLevels: ReadonlySet<number>;
+    haptics: boolean;
   } {
     return {
       owned: this.owned,
       selected: this.selectedSkinId,
       reduceMotion: this.reducedMotion,
       balance: this.coins,
+      clearedLevels: clearedLevelSet(this.campaignStore.current),
+      haptics: this.save.current.haptics,
     };
+  }
+
+  /** Open the crate odds panel from a crate skin's detail sheet. */
+  private openCollectionOdds(crate?: CrateId): void {
+    if (this.screen !== 'collection') return;
+    if (crate) this.lootCrate = crate;
+    const from = this.collectionReturn;
+    this.collectionUI.close();
+    if (from === 'loot') {
+      this.screen = 'loot';
+      this.ui.setState('loot');
+      this.lootUI.open(this.lootViewState());
+      this.lootUI.showOddsPanel();
+    } else {
+      this.screen = 'shop';
+      this.ui.setState('shop');
+      this.shop.openWith(this.shopState());
+      this.openLoot();
+      this.lootUI.showOddsPanel();
+    }
   }
 
   private openLoot(): void {
@@ -1149,9 +1193,11 @@ export class Game {
     }
   }
 
-  /** Charge and resolve an open. Below 100 SPARKS left, ask first. */
-  private openLootBox(count: 1 | 10): void {
+  /** Charge and resolve an open for the selected crate. Below 100 SPARKS left, ask first. */
+  private openLootBox(crate: CrateId, count: 1 | 10): void {
     if (this.screen !== 'loot') return;
+    if (!isCrateId(crate)) return;
+    this.lootCrate = crate;
     const cost = count === 10 ? LOOT_TEN_COST : LOOT_COST;
     if (this.coins < cost) {
       this.lootUI.showInsufficient(cost);
@@ -1159,32 +1205,34 @@ export class Game {
     }
     const after = this.coins - cost;
     if (after < 100) {
-      this.lootUI.confirmOpen(count, after, () => this.performLootOpen(count));
+      this.lootUI.confirmOpen(count, after, () => this.performLootOpen(crate, count), crate);
       return;
     }
-    this.performLootOpen(count);
+    this.performLootOpen(crate, count);
   }
 
-  private performLootOpen(count: 1 | 10): void {
+  private performLootOpen(crate: CrateId, count: 1 | 10): void {
     if (this.screen !== 'loot') return;
-    const result = this.save.openLootBox(count, this.lootSeed());
+    const result = this.save.openCrateBox(crate, count, this.lootSeed());
     this.applySave(this.save.current);
     // A milestone achievement can add SPARKS right after the spend; show the real balance.
     const shown =
       result.ok && this.coins !== result.balanceAfter ? { ...result, balanceAfter: this.coins } : result;
     this.lastLoot = shown;
+    this.lastLootCrate = crate;
     this.lootUI.play(shown, this.lootViewState());
   }
 
-  /** Equip a box skin from the collection. Red tier gets the equip burst. */
+  /** Equip any owned or unlocked collection skin. Every tier gets the magnet burst. */
   private equipBoxSkin(id: string): void {
-    if (this.screen !== 'collection' || !isSkinId(id) || !this.owned.has(id)) return;
+    if (this.screen !== 'collection' || !isSkinId(id)) return;
+    if (!this.owned.has(id)) return;
     const changed = this.save.equipSkin(id);
     this.applySave(this.save.current);
     this.collectionUI.update(this.collectionViewState());
     if (changed) {
       this.audio.play('click');
-      if (getSkin(id).box?.tier === 'red') this.collectionUI.showEquipBurst();
+      this.collectionUI.showEquipBurst();
     }
   }
 
@@ -1692,7 +1740,7 @@ export class Game {
     this.ui.setEdgeGlow(0);
     this.campaignBest = this.campaignStore.current.levels[String(def.id)]?.best ?? 0;
     this.ui.setHudBest(this.campaignBest);
-    this.ui.setPowers({ slow: 0, ghost: 0, magnet: 0, double: 0, freeze: 0 });
+    this.ui.setPowers({ slow: 0, ghost: 0, magnet: 0, double: 0 });
     this.ui.setCampaignHud(true, def);
     this.ui.updateCampaignHud(0, def.target, def.gauntlet ? 0 : null);
     this.ui.hideBanner();
@@ -1732,9 +1780,6 @@ export class Game {
     const stars = starsForScore(def.id, score);
     const outcome = this.campaignStore.recordClear(def.id, score, stars, this.todayKey());
     this.lastOutcome = outcome;
-    if (outcome.reward && outcome.reward.kind === 'skin' && isSkinId(outcome.reward.id)) {
-      this.save.grantSkin(outcome.reward.id);
-    }
     const paid = outcome.shards + outcome.dailyShards;
     if (paid > 0) this.save.earnSparks(paid);
     this.applySave(this.save.current);
@@ -2099,7 +2144,6 @@ export class Game {
             | 'power-ghost'
             | 'power-magnet'
             | 'power-double'
-            | 'power-freeze'
             | 'power-aegis',
         );
         if (event.kind === 'aegis') this.shieldUsedThisRun = true;
@@ -3579,6 +3623,7 @@ export class Game {
 
   /** Debug only (?debug): drop a power token onto the orb. */
   debugSpawnPower(kind: PowerKind): void {
+    if (!['slow', 'ghost', 'magnet', 'double', 'aegis', 'bomb'].includes(kind)) return;
     const p = this.engine.player;
     this.engine.powerTokens.push({ id: 9999, kind, x: p.x, y: p.y - 30, vy: 0, radius: 24, phase: 0 });
   }
@@ -3970,19 +4015,36 @@ export class Game {
       shopReturn: this.shopReturn,
       loot: {
         odds: { ...LOOT_ODDS },
+        refunds: { ...DUPLICATE_REFUND },
+        cost: LOOT_COST,
+        tenCost: LOOT_TEN_COST,
         balance: this.coins,
-        owned: BOX_SKINS.reduce((count, skin) => count + (this.owned.has(skin.id) ? 1 : 0), 0),
-        total: BOX_SKINS.length,
+        owned: CRATE_SKINS.reduce((count, skin) => count + (this.owned.has(skin.id) ? 1 : 0), 0),
+        total: CRATE_SKINS.length,
+        crate: this.lootCrate,
+        lastCrate: this.lastLootCrate,
+        crates: CRATES.map((crate) => ({
+          id: crate.id,
+          name: crate.name,
+          owned: crateSkins(crate.id).reduce((count, skin) => count + (this.owned.has(skin.id) ? 1 : 0), 0),
+          total: crateSkins(crate.id).length,
+          secret: crateSkins(crate.id).find((skin) => skin.character?.tier === 'secret')?.name ?? '',
+        })),
         lastSpent: this.lastLoot?.ok ? this.lastLoot.spent : 0,
         lastRefund: this.lastLoot?.ok ? this.lastLoot.refund : 0,
         lastResults: this.lastLoot?.ok
           ? this.lastLoot.results.map((item) => ({
               skinId: item.skinId,
+              crate: getSkin(item.skinId).crate ?? null,
               tier: item.tier,
               duplicate: item.duplicate,
               refund: item.refund,
             }))
           : [],
+      },
+      collection: {
+        ...this.collectionUI.debugInfo(),
+        sources: { ...COLLECTION_SOURCE_COUNTS, total: COLLECTION_SKINS.length },
       },
       campaign: this.campaignStore.current,
       campaignStored: this.campaignStore.readStored(),

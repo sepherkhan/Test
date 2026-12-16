@@ -812,39 +812,19 @@ export const CAMPAIGN_SCORING = {
   shardsTotal: 1500,
 } as const;
 
-export type RewardKind = 'skin' | 'theme';
+export type RewardKind = 'theme';
 
 export interface LevelReward {
   kind: RewardKind;
   id: string;
-  /** Card label, for example "VOLT SKIN". */
+  /** Card label, for example "NEON VOID THEME". */
   label: string;
 }
 
-/** Level-only cosmetics, free and granted on the first clear. */
+/** Level-only theme rewards, free and granted on the first clear. */
 export const LEVEL_REWARDS: Readonly<Record<number, LevelReward>> = {
   10: { kind: 'theme', id: 'neonvoid', label: 'NEON VOID THEME' },
-  15: { kind: 'skin', id: 'volt', label: 'VOLT SKIN' },
-  20: { kind: 'skin', id: 'aurora', label: 'AURORA SKIN' },
   25: { kind: 'theme', id: 'emberdusk', label: 'EMBER DUSK THEME' },
-  30: { kind: 'skin', id: 'nova', label: 'NOVA SKIN' },
-};
-
-/** Shop skins gated by campaign level (shards still buy them once open). */
-export const SKIN_UNLOCK_LEVELS: Readonly<Record<string, number>> = {
-  classic: 1,
-  ember: 3,
-  violet: 6,
-  lime: 9,
-  solar: 12,
-  panda: 15,
-  magma: 18,
-  ice: 21,
-  prism: 24,
-  star: 27,
-  volt: 15,
-  aurora: 20,
-  nova: 30,
 };
 
 /** Level-only themes and the level that grants them. Existing 4 themes are free. */
@@ -858,7 +838,6 @@ export const THEME_UNLOCK_LEVELS: Readonly<Record<string, number>> = {
 };
 
 export const themeRewardKey = (id: string): string => `theme:${id}`;
-export const skinRewardKey = (id: string): string => `skin:${id}`;
 
 export const COPY = {
   subtitle: 'DODGE. SURVIVE. REPEAT.',

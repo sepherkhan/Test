@@ -11,7 +11,7 @@
 
 import { ACHIEVEMENT_IDS, getAchievement, isAchievementId, type AchievementId } from './achievements';
 import { STORAGE_KEYS } from './config';
-import { LEVEL_REWARDS, MAX_LEVEL, CAMPAIGN_SCORING, themeRewardKey, skinRewardKey } from './levels';
+import { LEVEL_REWARDS, MAX_LEVEL, CAMPAIGN_SCORING, themeRewardKey } from './levels';
 import type { StorageIssue } from './save';
 
 export const CAMPAIGN_VERSION = 1;
@@ -67,7 +67,7 @@ export interface ClearOutcome {
   shards: number;
   dailyShards: number;
   /** Level-only reward granted by this clear, or null. */
-  reward: { kind: 'skin' | 'theme'; id: string; label: string } | null;
+  reward: { kind: 'theme'; id: string; label: string } | null;
   rewardNew: boolean;
 }
 
@@ -221,7 +221,7 @@ export function mergeCampaign(a: CampaignState, b: CampaignState): CampaignState
     const prog = out.levels[String(level)];
     const reward = LEVEL_REWARDS[level];
     if (prog && prog.cleared && reward) {
-      const key = reward.kind === 'skin' ? skinRewardKey(reward.id) : themeRewardKey(reward.id);
+      const key = themeRewardKey(reward.id);
       if (!seen.has(key)) {
         seen.add(key);
         out.unlockedCosmetics.push(key);
@@ -517,7 +517,7 @@ export class CampaignStore {
     let reward: ClearOutcome['reward'] = null;
     const def = LEVEL_REWARDS[id];
     if (def) {
-      const rewardKey = def.kind === 'skin' ? skinRewardKey(def.id) : themeRewardKey(def.id);
+      const rewardKey = themeRewardKey(def.id);
       reward = { kind: def.kind, id: def.id, label: def.label };
       if (!s.unlockedCosmetics.includes(rewardKey)) {
         s.unlockedCosmetics.push(rewardKey);

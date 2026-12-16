@@ -8,20 +8,18 @@ import type { CampaignState, CampaignSummary, ClearOutcome } from '../game/campa
 import { CAMPAIGN_SCORING, getLevel, isLevelOpen, LEVELS_TABLE, MAX_LEVEL, type LevelDef } from '../game/levels';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
 
-const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double', 'freeze'];
+const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
 const POWER_DURATIONS: Record<PowerSlot, number> = {
   slow: POWER.slowDuration,
   ghost: POWER.ghostDuration,
   magnet: POWER.magnetDuration,
   double: POWER.doubleDuration,
-  freeze: POWER.freezeDuration,
 };
 const POWER_HINTS: Record<PowerKind, string> = {
   slow: 'SLOW-MO · hazards fall 40% slower for 5 s',
   ghost: 'GHOST · nothing can hit you for 4 s',
   magnet: 'MAGNET · nearby stars fly to you for 6 s',
   double: 'DOUBLE POINTS · all points x2 for 8 s',
-  freeze: 'FREEZE · hazards stop in place for 2.5 s',
   aegis: 'AEGIS · adds a second shield charge',
   bomb: 'BOMB · clears every hazard on screen',
 };
@@ -62,8 +60,6 @@ const POWER_ICONS: Record<PowerKind, string> = {
   ghost: '<path d="M5 19v-8a7 7 0 0 1 14 0v8l-2.3-2-2.3 2-2.4-2-2.4 2-2.3-2Z"/><circle cx="9.3" cy="11" r="1"/><circle cx="14.7" cy="11" r="1"/>',
   magnet: '<path d="M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4Z"/>',
   double: '<path d="m6 18 5-9 2 3 3-5 2 11Z"/>',
-  freeze:
-    '<path d="M12 2.5v19M3.8 7.2l16.4 9.6M20.2 7.2 3.8 16.8M12 5.6 9.6 4M12 5.6 14.4 4M12 18.4 9.6 20M12 18.4l2.4 1.6M5 10.5 3.2 9.4M5 10.5l-.2-2.2M19 13.5l1.8 1.1M19 13.5l.2 2.2"/>',
   aegis:
     '<path d="M12 2.8 19 5.5V11c0 4.2-2.8 7.5-7 9.4C7.8 18.5 5 15.2 5 11V5.5L12 2.8Z"/><path d="M12 8v6M9 11h6"/>',
   bomb: '<circle cx="12" cy="14" r="6.5"/><path d="M15.5 6.5 19 3m-2 0h3v3"/>',
@@ -307,7 +303,6 @@ export class UI {
       ghost: { pill: byId('power-ghost'), bar: byId('power-ghost').querySelector('i') as HTMLElement },
       magnet: { pill: byId('power-magnet'), bar: byId('power-magnet').querySelector('i') as HTMLElement },
       double: { pill: byId('power-double'), bar: byId('power-double').querySelector('i') as HTMLElement },
-      freeze: { pill: byId('power-freeze'), bar: byId('power-freeze').querySelector('i') as HTMLElement },
     };
 
     this.menuBest = byId('menu-best');

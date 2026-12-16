@@ -30,7 +30,6 @@ export type SoundName =
   | 'power-ghost'
   | 'power-magnet'
   | 'power-double'
-  | 'power-freeze'
   | 'power-aegis'
   | 'power-bomb'
   | 'clear'
@@ -342,11 +341,6 @@ export class AudioEngine {
         case 'power-double':
           this.tone({ f: 660, type: 'triangle', d: 0.1, v: 0.09 });
           this.tone({ f: 1320, type: 'triangle', d: 0.12, v: 0.08, delay: 0.08 });
-          break;
-        case 'power-freeze':
-          // Icy descending shimmer.
-          this.tone({ f: 1760, f2: 1320, type: 'sine', d: 0.14, v: 0.06 });
-          this.tone({ f: 2640, type: 'triangle', d: 0.2, v: 0.035, delay: 0.05 });
           break;
         case 'power-aegis':
           // Rising two-note shield chord.

@@ -86,10 +86,6 @@
             <span class="power-pill__label">DOUBLE</span>
             <span class="power-pill__bar"><i></i></span>
           </div>
-          <div id="power-freeze" class="power-pill power-pill--freeze" aria-live="off">
-            <span class="power-pill__label">FREEZE</span>
-            <span class="power-pill__bar"><i></i></span>
-          </div>
           <div id="combo-chip" class="combo-chip" aria-live="off" data-tier="0">
             <span class="combo-chip__label">COMBO x2</span>
             <span class="combo-chip__pips" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
@@ -810,12 +806,12 @@
           <div id="shop-loot-entry" class="shop-loot-entry">
             <div class="shop-loot-entry__copy">
               <p class="eyebrow">LOOT BOX</p>
-              <b class="shop-loot-entry__title">306 SKINS</b>
-              <small class="shop-loot-entry__line">50 SPARKS PER OPEN · DUPLICATES REFUND</small>
-              <small id="shop-loot-count" class="shop-loot-entry__count">0 / 306 OWNED</small>
+              <b class="shop-loot-entry__title">5 THEMED CRATES · 50 CHARACTERS</b>
+              <small class="shop-loot-entry__line">50 SPARKS PER OPEN · OPEN 10 = 500 SPARKS · DUPLICATES REFUND</small>
+              <small id="shop-loot-count" class="shop-loot-entry__count">0 / 50 CRATE SKINS OWNED</small>
             </div>
             <div class="shop-loot-entry__actions">
-              <button id="btn-shop-loot" class="btn btn--ghost shop-loot-entry__open" type="button">OPEN LOOT BOX</button>
+              <button id="btn-shop-loot" class="btn btn--ghost shop-loot-entry__open" type="button">OPEN CRATES</button>
               <button id="btn-shop-collection" class="btn btn--ghost shop-loot-entry__collection" type="button">COLLECTION</button>
             </div>
           </div>
@@ -827,8 +823,8 @@
             <div class="shop-side">
               <div class="shop-preview"><canvas id="shop-preview" aria-hidden="true"></canvas></div>
               <div class="shop-info">
-                <b id="shop-skin-name" class="shop-preview__name">Classic Cyan</b>
-                <small id="shop-skin-blurb" class="shop-preview__blurb">The classic cyan orb.</small>
+                <b id="shop-skin-name" class="shop-preview__name">STARHOPPER</b>
+                <small id="shop-skin-blurb" class="shop-preview__blurb">COMMON SPACESHIP crate character.</small>
                 <small id="shop-skin-need" class="shop-preview__need"></small>
               </div>
               <button id="btn-shop-action" class="btn btn--primary shop-action" type="button">EQUIPPED</button>
@@ -870,16 +866,16 @@
           </div>
 
           <div id="loot-view-open" class="loot-view loot-view--open">
-            <div class="loot-hero" aria-hidden="true">
-              <div class="loot-hero__glow"></div>
-              <div class="loot-hero__box">
-                <span class="loot-hero__lid"></span>
-                <span class="loot-hero__spark loot-hero__spark--a"></span>
-                <span class="loot-hero__spark loot-hero__spark--b"></span>
-                <span class="loot-hero__spark loot-hero__spark--c"></span>
+            <div id="loot-crate-tabs" class="loot-crate-tabs" role="tablist" aria-label="Choose a crate"></div>
+            <div class="loot-crate-panel">
+              <div class="loot-crate-panel__head">
+                <p id="loot-crate-name" class="loot-crate-name">SPACESHIP CRATE</p>
+                <p id="loot-crate-tagline" class="loot-crate-tagline">ROCKETS, SAUCERS AND STAR CRUISERS</p>
+                <p id="loot-crate-count" class="loot-crate-count">0 / 10 FOUND · SECRET: VOID STAR</p>
               </div>
+              <div id="loot-crate-roster" class="loot-crate-roster" aria-label="Crate characters"></div>
             </div>
-            <p class="loot-lead">ONE BOX. ONE SKIN. 306 TO FIND.</p>
+            <p id="loot-lead" class="loot-lead">ONE OPEN 50 SPARKS · TEN OPEN 500 SPARKS · SPACESHIP CRATE</p>
             <div class="loot-actions">
               <button id="btn-loot-open-one" class="btn btn--primary loot-btn" type="button">OPEN · 50</button>
               <button id="btn-loot-open-ten" class="btn btn--primary loot-btn loot-btn--ten" type="button">OPEN 10 · 500</button>
@@ -900,10 +896,8 @@
 
           <div id="loot-view-spin" class="loot-view loot-view--spin" hidden>
             <p id="loot-spin-label" class="loot-spin-label">OPENING…</p>
-            <div id="loot-strip-window" class="loot-strip-window">
-              <div id="loot-strip" class="loot-strip"></div>
-              <span class="loot-marker" aria-hidden="true"></span>
-            </div>
+            <div id="loot-wheels" class="loot-wheels" aria-live="polite"></div>
+            <div id="loot-single-wheel" class="loot-single-wheel" hidden></div>
           </div>
 
           <div id="loot-view-reveal" class="loot-view loot-view--reveal" hidden>
@@ -950,8 +944,10 @@
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
               </button>
             </div>
+            <p id="loot-odds-crate" class="loot-odds__sub">SPACESHIP CRATE · SAME ODDS IN EVERY CRATE</p>
             <div id="loot-odds-body" class="loot-odds-body"></div>
-            <p class="loot-odds__note">Odds are fixed. Every open uses one roll out of 1,000,000.</p>
+            <p id="loot-odds-refunds" class="loot-odds__note">DUPLICATE REFUNDS: COMMON +10 · RARE +25 · EPIC +60 · LEGENDARY +150 · SECRET +2,000 SPARKS</p>
+            <p class="loot-odds__note">Odds are fixed. Every open uses one roll out of 1,000,000. Secret is the top tier.</p>
           </div>
         </div>
       </section>
@@ -962,8 +958,8 @@
           <div class="collection-head">
             <div class="collection-head__titles">
               <p class="eyebrow">COLLECTION</p>
-              <h2 class="collection-title">BOX SKINS</h2>
-              <small id="collection-count" class="collection-count">0 / 306 OWNED</small>
+              <h2 class="collection-title">ALL SKINS</h2>
+              <small id="collection-count" class="collection-count">0 / 50 OWNED</small>
             </div>
             <div class="collection-head__right">
               <div class="loot-balance" aria-label="Sparks">
@@ -979,26 +975,57 @@
           <div id="collection-filters" class="collection-filters" role="group" aria-label="Filter by tier">
             <button class="collection-filter is-on" type="button" data-tier="all">ALL</button>
             <button class="collection-filter" type="button" data-tier="common">COMMON</button>
-            <button class="collection-filter" type="button" data-tier="uncommon">UNCOMMON</button>
             <button class="collection-filter" type="button" data-tier="rare">RARE</button>
             <button class="collection-filter" type="button" data-tier="epic">EPIC</button>
-            <button class="collection-filter" type="button" data-tier="red">RED</button>
-            <button class="collection-filter" type="button" data-tier="mythic">MYTHIC</button>
+            <button class="collection-filter" type="button" data-tier="legendary">LEGENDARY</button>
+            <button class="collection-filter" type="button" data-tier="secret">SECRET</button>
           </div>
 
-          <div id="collection-grid" class="collection-grid" role="list" aria-label="Box skins"></div>
+          <div class="collection-controls">
+            <button id="collection-owned-toggle" class="collection-filter collection-owned-toggle" type="button" aria-pressed="false">OWNED ONLY</button>
+            <div id="collection-crate-filters" class="collection-filters collection-filters--crate" role="group" aria-label="Filter by crate">
+              <button class="collection-filter is-on" type="button" data-crate="all">ALL CRATES</button>
+              <button class="collection-filter" type="button" data-crate="spaceship">SPACESHIP</button>
+              <button class="collection-filter" type="button" data-crate="animal">ANIMAL</button>
+              <button class="collection-filter" type="button" data-crate="alien">ALIEN</button>
+              <button class="collection-filter" type="button" data-crate="car">CAR</button>
+              <button class="collection-filter" type="button" data-crate="christmas">CHRISTMAS</button>
+            </div>
+            <label class="collection-sort" for="collection-sort">SORT
+              <select id="collection-sort" class="collection-sort__select">
+                <option value="owned">OWNED FIRST</option>
+                <option value="tier">TIER</option>
+                <option value="name">NAME</option>
+                <option value="newest">NEWEST</option>
+              </select>
+            </label>
+          </div>
+
+          <p id="collection-empty" class="collection-empty" hidden>NO SKINS MATCH THESE FILTERS.</p>
+          <div id="collection-grid" class="collection-grid" role="list" aria-label="All skins"></div>
 
           <div id="collection-detail" class="collection-detail">
             <div id="collection-detail-burst" class="collection-detail__burst" aria-hidden="true"></div>
-            <canvas id="collection-detail-canvas" aria-hidden="true"></canvas>
+            <div class="collection-detail__stage">
+              <canvas id="collection-detail-canvas" aria-hidden="true"></canvas>
+              <div class="collection-detail__play">
+                <span class="collection-detail__play-label">IN PLAY</span>
+                <canvas id="collection-detail-play" aria-hidden="true"></canvas>
+              </div>
+            </div>
             <div class="collection-detail__copy">
               <p id="collection-detail-tier" class="collection-detail__tier">COMMON</p>
+              <p id="collection-detail-source" class="collection-detail__source">SPACESHIP CRATE SKIN</p>
               <h3 id="collection-detail-name" class="collection-detail__name">SKIN</h3>
-              <p id="collection-detail-shape" class="collection-detail__meta">SHAPE · CIRCLE</p>
-              <p id="collection-detail-trail" class="collection-detail__meta">TRAIL · DOTS</p>
+              <p id="collection-detail-shape" class="collection-detail__meta">FORM · ROCKET</p>
+              <p id="collection-detail-trail" class="collection-detail__meta">CRATE · SPACESHIP</p>
               <div id="collection-detail-palette" class="collection-detail__palette" aria-label="Palette"></div>
               <p id="collection-detail-owned" class="collection-detail__owned">LOCKED</p>
-              <button id="btn-collection-equip" class="btn btn--primary" type="button">LOCKED</button>
+              <p id="collection-detail-hint" class="collection-detail__hint"></p>
+              <div class="collection-detail__actions">
+                <button id="btn-collection-equip" class="btn btn--primary" type="button">LOCKED</button>
+                <button id="btn-collection-odds" class="btn btn--ghost" type="button" hidden>CRATE ODDS</button>
+              </div>
             </div>
             <button id="btn-collection-detail-close" class="icon-btn panel-close collection-detail__close" type="button" aria-label="Close skin details">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>

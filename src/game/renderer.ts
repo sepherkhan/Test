@@ -33,7 +33,6 @@ const POWER_RGB: Record<PowerKind, string> = {
   ghost: '178,107,255',
   magnet: '156,255,58',
   double: '255,138,0',
-  freeze: '223,247,255',
   aegis: '45,226,166',
   bomb: '255,46,136',
 };
@@ -232,14 +231,6 @@ export class Renderer {
     this.drawHomings(ctx, engine);
     this.drawLasers(ctx, engine);
     this.drawPlayer(ctx, engine.player, this.clock, engine.time, engine.powers.ghost > 0);
-    if (engine.powers.freeze > 0 && engine.player.alive) {
-      // Static frost veil: the same look with or without Reduce Motion.
-      const k = clamp(engine.powers.freeze / POWER.freezeDuration, 0, 1);
-      ctx.save();
-      ctx.fillStyle = `rgba(223,247,255,${(0.04 + 0.03 * k).toFixed(3)})`;
-      ctx.fillRect(0, 0, this.worldW, WORLD_HEIGHT);
-      ctx.restore();
-    }
     if (engine.shieldTime > 0 && engine.player.alive) {
       this.drawShield(ctx, engine.player, engine.shieldTime, this.clock);
     }
@@ -714,34 +705,6 @@ export class Renderer {
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
           ctx.fillText('x2', 0, r * 0.04);
-          break;
-        }
-        case 'freeze': {
-          // Snowflake: three crossing arms with small branch tips.
-          ctx.lineWidth = 3;
-          for (let i = 0; i < 3; i++) {
-            const a = (i * Math.PI) / 3;
-            const cx = Math.cos(a);
-            const sy = Math.sin(a);
-            ctx.beginPath();
-            ctx.moveTo(-cx * r * 0.56, -sy * r * 0.56);
-            ctx.lineTo(cx * r * 0.56, sy * r * 0.56);
-            ctx.stroke();
-            for (const dir of [-1, 1]) {
-              const bx = cx * r * 0.34 * dir;
-              const by = sy * r * 0.34 * dir;
-              ctx.beginPath();
-              ctx.moveTo(bx, by);
-              ctx.lineTo(bx - sy * r * 0.16 - cx * r * 0.16, by + cx * r * 0.16 - sy * r * 0.16);
-              ctx.moveTo(bx, by);
-              ctx.lineTo(bx + sy * r * 0.16 - cx * r * 0.16, by - cx * r * 0.16 - sy * r * 0.16);
-              ctx.stroke();
-            }
-          }
-          ctx.fillStyle = '#ffffff';
-          ctx.beginPath();
-          ctx.arc(0, 0, r * 0.12, 0, TAU);
-          ctx.fill();
           break;
         }
         case 'aegis': {

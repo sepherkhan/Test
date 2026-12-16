@@ -33,8 +33,8 @@ function seedSave(): SaveState {
   store.mergeWrite({
     best: 12345,
     sparks: 678,
-    owned: ['classic', 'ember', 'panda'],
-    skin: 'ember',
+    owned: ['ship-starhopper', 'animal-tabby-cat', 'car-neon-drift'],
+    skin: 'animal-tabby-cat',
     theme: 'magenta',
     daily: ['2026-12-13', '2026-12-14'],
     sound: false,
@@ -101,8 +101,8 @@ describe('backup code', () => {
     expect(sameSave(restored, original)).toBe(true);
     expect(restored.best).toBe(12345);
     expect(restored.sparks).toBe(678);
-    expect([...restored.owned].sort()).toEqual(['classic', 'ember', 'panda']);
-    expect(restored.skin).toBe('ember');
+    expect([...restored.owned].sort()).toEqual(['animal-tabby-cat', 'car-neon-drift', 'ship-starhopper']);
+    expect(restored.skin).toBe('animal-tabby-cat');
     expect(restored.theme).toBe('magenta');
     expect(restored.sound).toBe(false);
     expect(restored.volume).toBe(70);
@@ -126,7 +126,7 @@ describe('backup code', () => {
     const reset = storedSave();
     expect(reset.best).toBe(0);
     expect(reset.sparks).toBe(0);
-    expect(reset.skin).toBe('classic');
+    expect(reset.skin).toBe('ship-starhopper');
     expect(storage.getItem(STORAGE_KEYS.best)).toBe('0');
 
     const result = importSaveCode(code);
@@ -137,7 +137,7 @@ describe('backup code', () => {
     expect(restored.sparks).toBe(original.sparks);
     expect(restored.skin).toBe(original.skin);
     expect(restored.theme).toBe(original.theme);
-    expect(restored.owned.includes('ember')).toBe(true);
+    expect(restored.owned.includes('animal-tabby-cat')).toBe(true);
     // The existing best-score mirror slot stays in sync with neonDodge.save.
     expect(storage.getItem(STORAGE_KEYS.best)).toBe(String(restored.best));
     expect(restored.best).toBe(12345);
@@ -148,14 +148,14 @@ describe('backup code', () => {
     storage.clear();
 
     const target = new SaveStore();
-    target.mergeWrite({ best: 90000, sparks: 100, owned: ['classic', 'violet'], skin: 'violet' });
+    target.mergeWrite({ best: 90000, sparks: 100, owned: ['ship-starhopper', 'xmas-santa'], skin: 'xmas-santa' });
 
     const result = importSaveCode(code);
     expect(result.ok).toBe(true);
 
     const merged = storedSave();
     expect(merged.best, 'a backup never lowers the stored best score').toBe(90000);
-    expect(merged.owned.includes('violet'), 'owned skins are kept').toBe(true);
+    expect(merged.owned.includes('xmas-santa'), 'owned skins are kept').toBe(true);
     expect(storage.getItem(STORAGE_KEYS.best)).toBe('90000');
   });
 
@@ -195,8 +195,8 @@ describe('backup code', () => {
       [tampered, /damaged|changed/i],
       [makeCode('not json at all'), /valid save/i],
       [makeCode(JSON.stringify({ v: 1, best: 10 })), /valid neon dodge save/i],
-      [makeCode(JSON.stringify({ v: 99, best: 1, sparks: 1, owned: [], skin: 'classic', theme: 'midnight', sound: true })), /valid neon dodge save/i],
-      [makeCode(JSON.stringify({ v: 1, best: 1, sparks: 1, owned: [], skin: 'classic', theme: 'midnight', sound: true }), 'ND2'), /not supported/i],
+      [makeCode(JSON.stringify({ v: 99, best: 1, sparks: 1, owned: [], skin: 'ship-starhopper', theme: 'midnight', sound: true })), /valid neon dodge save/i],
+      [makeCode(JSON.stringify({ v: 1, best: 1, sparks: 1, owned: [], skin: 'ship-starhopper', theme: 'midnight', sound: true }), 'ND2'), /not supported/i],
     ];
 
     for (const [input, pattern] of badInputs) {

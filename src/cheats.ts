@@ -11,7 +11,7 @@
 import { AudioEngine, type SoundName } from './game/audio';
 import { CampaignStore, type CampaignState, type LevelProgress } from './game/campaignSave';
 import { STORAGE_KEYS } from './game/config';
-import { goldFor, MAX_LEVEL, silverFor, skinRewardKey } from './game/levels';
+import { goldFor, MAX_LEVEL, silverFor } from './game/levels';
 import { SaveStore } from './game/save';
 import { ALL_SKINS } from './game/skins';
 import { readString, writeString } from './game/storage';
@@ -119,14 +119,12 @@ const CHEAT_DEFS: readonly CheatDef[] = [
   {
     code: 'ALLSKINS',
     pattern: 'ALLSKINS',
-    description: 'Give every orb and box skin as owned.',
+    description: 'Give all 50 crate character skins as owned.',
     re: /^ALLSKINS$/,
-    apply: (_m, { save, campaign }) => {
+    apply: (_m, { save }) => {
       const ids = ALL_SKINS.map((skin) => skin.id);
       save.mergeWrite({ owned: ids });
-      // Also mark the skin rewards as granted so level-only skins stay owned after a KEEP reset.
-      campaign.mergeWrite({ unlockedCosmetics: ids.map((id) => skinRewardKey(id)) });
-      return `ALLSKINS applied. All ${ids.length} orb and box skins are owned.`;
+      return `ALLSKINS applied. All ${ids.length} skins, including crate secrets, are owned.`;
     },
   },
   {

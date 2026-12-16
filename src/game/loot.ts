@@ -1,36 +1,37 @@
 /**
- * Pure LOOT BOX rules. No DOM, storage or timers.
+ * Pure CRATE rules. No DOM, storage or timers.
  *
- * The tier is decided first by a seedable odds roller. The reveal only shows
- * that result. Costs are charged once, before any result is applied, and a
- * duplicate inside the same 10x batch refunds in order.
+ * PASS D: five themed crates share one odds table. The tier is decided first
+ * by a seedable roller. The wheel reveal only shows that result. Costs are
+ * charged once, before any result is applied, and a duplicate inside the same
+ * 10x batch refunds in order.
  */
 
-export type LootTier = 'common' | 'uncommon' | 'rare' | 'epic' | 'red' | 'mythic';
+export type LootTier = 'common' | 'rare' | 'epic' | 'legendary' | 'secret';
 
 /** Ordered from most to least common. Weights are whole numbers out of 1,000,000. */
-export const LOOT_TIERS: readonly LootTier[] = ['common', 'uncommon', 'rare', 'epic', 'red', 'mythic'];
+export const LOOT_TIERS: readonly LootTier[] = ['common', 'rare', 'epic', 'legendary', 'secret'];
 
+/** 49.9% common, 30% rare, 15% epic, 5% legendary, 0.1% secret. */
 export const LOOT_ODDS: Readonly<Record<LootTier, number>> = Object.freeze({
-  common: 550_000,
-  uncommon: 250_000,
-  rare: 144_900,
-  epic: 50_000,
-  red: 5_000,
-  mythic: 100,
+  common: 499_000,
+  rare: 300_000,
+  epic: 150_000,
+  legendary: 50_000,
+  secret: 1_000,
 });
 
 export const LOOT_ODDS_TOTAL = 1_000_000;
 export const LOOT_COST = 50;
 export const LOOT_TEN_COST = 500;
 
+/** Duplicate refunds in SPARKS. A duplicate secret pays a big 2,000 SPARKS back. */
 export const DUPLICATE_REFUND: Readonly<Record<LootTier, number>> = Object.freeze({
   common: 10,
-  uncommon: 25,
-  rare: 60,
-  epic: 150,
-  red: 600,
-  mythic: 2_000,
+  rare: 25,
+  epic: 60,
+  legendary: 150,
+  secret: 2_000,
 });
 
 export interface LootCatalogueEntry {
@@ -69,14 +70,14 @@ export function createLootRng(seed: number): () => number {
 }
 
 /** Roll one tier from the exact cumulative weights. */
-export function rollLootTier(rng: () => number): LootTier {
+export function rollLootTier(rng: () => number, odds: Readonly<Record<LootTier, number>> = LOOT_ODDS): LootTier {
   const roll = Math.max(0, Math.min(0.999999999999, rng())) * LOOT_ODDS_TOTAL;
   let cumulative = 0;
   for (const tier of LOOT_TIERS) {
-    cumulative += LOOT_ODDS[tier];
+    cumulative += odds[tier];
     if (roll < cumulative) return tier;
   }
-  return 'mythic';
+  return 'secret';
 }
 
 /** Pick one skin uniformly from the supplied catalogue entries of that tier. */
@@ -86,7 +87,7 @@ export function pickLootSkin<T extends LootCatalogueEntry>(
   catalogue: readonly T[],
 ): T {
   const pool = catalogue.filter((entry) => entry.tier === tier);
-  if (pool.length === 0) throw new Error(`LOOT BOX: no skins for tier ${tier}`);
+  if (pool.length === 0) throw new Error(`CRATE: no skins for tier ${tier}`);
   const index = Math.min(pool.length - 1, Math.floor(Math.max(0, Math.min(0.999999999999, rng())) * pool.length));
   return pool[index];
 }
@@ -145,11 +146,10 @@ export function simulateLoot(
 ): { total: number; counts: Record<LootTier, number> } {
   const counts: Record<LootTier, number> = {
     common: 0,
-    uncommon: 0,
     rare: 0,
     epic: 0,
-    red: 0,
-    mythic: 0,
+    legendary: 0,
+    secret: 0,
   };
   const total = Math.max(0, Math.floor(opens));
   for (let i = 0; i < total; i++) {
