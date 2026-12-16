@@ -8657,6 +8657,7 @@ svg {
   gap: 4px;
   width: min(100%, 360px);
   padding: var(--s4);
+  opacity: 1;
   border-radius: var(--r-xl);
   border: 1px solid rgba(255, 197, 61, 0.34);
   background:
@@ -10601,6 +10602,7 @@ svg {
 .loot-reveal-card.is-secret {
   background: radial-gradient(circle at 50% 38%, rgba(255, 92, 244, 0.16), rgba(5, 9, 22, 0.92) 72%);
   border-color: rgba(255, 92, 244, 0.55);
+  opacity: 1;
   animation: secret-reveal-aura 2.6s ease-in-out infinite alternate;
 }
 
@@ -10613,43 +10615,41 @@ svg {
   cursor: pointer;
 }
 
-#loot-view-reveal.is-secret-pending .loot-reveal-card.is-secret {
-  transition: opacity 0.4s ease-in-out;
-}
-
-#loot-view-reveal[data-secret-stage='tell'] .loot-reveal-card.is-secret,
-#loot-view-reveal[data-secret-stage='hush'] .loot-reveal-card.is-secret {
-  opacity: 0.55;
-}
-
-#loot-view-reveal[data-secret-stage='tell'] .loot-reveal__name,
-#loot-view-reveal[data-secret-stage='hush'] .loot-reveal__name,
-#loot-view-reveal[data-secret-stage='land'] .loot-reveal__name {
-  opacity: 0;
-}
-
-#loot-view-reveal[data-secret-stage='tell'] .loot-reveal__tier,
-#loot-view-reveal[data-secret-stage='hush'] .loot-reveal__tier {
-  opacity: 0.4;
+/* The result card, art, ring and name stay at full opacity from the first
+   frame. The Secret difference is the ring, name and cue, never a dim card. */
+#loot-view-reveal .loot-reveal-card,
+#loot-view-reveal .loot-reveal-card.is-secret {
+  opacity: 1;
 }
 
 .loot-reveal__name,
 .loot-reveal__tier,
 .loot-reveal__note {
+  opacity: 1;
   transition: opacity 0.45s ease-in-out;
 }
 
 #app[data-reduce-motion='true'] .loot-reveal-card.is-secret {
   animation: none;
   opacity: 1;
-  transition: opacity 0.3s linear;
+  transition: none;
   box-shadow: 0 0 24px -12px rgba(255, 92, 244, 0.3);
 }
 
 #app[data-reduce-motion='true'] #loot-view-reveal .loot-reveal__name,
 #app[data-reduce-motion='true'] #loot-view-reveal .loot-reveal__tier,
 #app[data-reduce-motion='true'] #loot-view-reveal .loot-reveal__note {
-  transition: opacity 0.3s linear;
+  transition: none;
+}
+
+/* Reduce Motion: one calm 0.3 s name fade, no card dim and no other motion. */
+#app[data-reduce-motion='true'] #loot-view-reveal.is-secret-pending .loot-reveal__name {
+  animation: loot-reveal-name-fade 0.3s ease-out 1;
+}
+
+@keyframes loot-reveal-name-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
