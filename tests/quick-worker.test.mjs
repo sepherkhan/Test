@@ -702,3 +702,38 @@ test('quick routes: JSON no-store, serverTime on every 200, method and body erro
   assert.equal(scores.status, 200);
   assert.deepEqual(await body(scores), { rows: [], total: 0 });
 });
+
+test('cron prune: deletes old scores and reports, keeps recent, and runs idempotently', async () => {
+  const now = 20_000_000;
+  clock.now = now;
+  const oldAt = now - 181 * 24 * 60 * 60 * 1000;
+  const recentAt = now - 10 * 24 * 60 * 60 * 1000;
+  const insertScore = (name, at) =>
+    env.DB.db
+      .prepare('INSERT INTO scores (name, score, mode, created_at, day) VALUES (?, ?, ?, ?, ?)')
+      .run(name, 1000, 'infinite', at, new Date(at).toISOString().slice(0, 10));
+  insertScore('OLD', oldAt);
+  insertScore('RECENT', recentAt);
+  env.DB.db
+    .prepare('INSERT INTO reports (name, reason, source, created_at) VALUES (?, ?, ?, ?)')
+    .run('OLDREPORT', '', 'other', oldAt);
+  env.DB.db
+    .prepare('INSERT INTO reports (name, reason, source, created_at) VALUES (?, ?, ?, ?)')
+    .run('NEWREPORT', '', 'other', recentAt);
+
+  const summary = await worker.scheduled({}, env);
+  assert.equal(summary.scoresDeleted, 1);
+  assert.equal(summary.reportsDeleted, 1);
+  assert.equal(count("SELECT COUNT(*) AS n FROM scores WHERE name = 'OLD'"), 0);
+  assert.equal(count("SELECT COUNT(*) AS n FROM scores WHERE name = 'RECENT'"), 1);
+  assert.equal(count("SELECT COUNT(*) AS n FROM reports WHERE name = 'OLDREPORT'"), 0);
+  assert.equal(count("SELECT COUNT(*) AS n FROM reports WHERE name = 'NEWREPORT'"), 1);
+
+  // A second run at the same time deletes nothing (idempotent).
+  const again = await worker.scheduled({}, env);
+  assert.equal(again.scoresDeleted, 0);
+  assert.equal(again.reportsDeleted, 0);
+  assert.equal(again.oldDeleted, 0);
+  assert.equal(count("SELECT COUNT(*) AS n FROM scores WHERE name = 'RECENT'"), 1);
+  assert.equal(count("SELECT COUNT(*) AS n FROM reports WHERE name = 'NEWREPORT'"), 1);
+});

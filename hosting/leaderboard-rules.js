@@ -8,6 +8,33 @@ export const SCORE_MAX = 1_000_000;
 export const SERVER_RATE_LIMIT_MS = 3_000;
 
 /**
+ * Shared leaderboard run cap. Uses the same time-played cap approach as QUICK
+ * MATCH. 900 points/s covers an honest Infinite run at DEEP REDLINE with
+ * fever and Double Points active (continuous score peaks near 540/s; gold
+ * stars push the short burst rate higher). 500 points of slack covers rounding
+ * and the death animation. A 6 hour ceiling rejects absurd durations.
+ */
+export const LEADERBOARD_MAX_SCORE_PER_SEC = 900;
+export const LEADERBOARD_SCORE_BUFFER = 500;
+export const LEADERBOARD_MAX_DURATION_MS = 6 * 60 * 60 * 1000;
+
+/** Highest leaderboard score allowed for a run of durationMs, with slack. */
+export function maxLeaderboardScoreAt(durationMs) {
+  const t =
+    typeof durationMs === 'number' && Number.isFinite(durationMs)
+      ? Math.max(0, Math.min(LEADERBOARD_MAX_DURATION_MS, durationMs))
+      : 0;
+  return Math.min(SCORE_MAX, Math.floor((LEADERBOARD_MAX_SCORE_PER_SEC * t) / 1000) + LEADERBOARD_SCORE_BUFFER);
+}
+
+/** Validate a run duration in milliseconds. Returns the integer or null. */
+export function validateDuration(raw) {
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || !Number.isInteger(raw)) return null;
+  if (raw < 0 || raw > LEADERBOARD_MAX_DURATION_MS) return null;
+  return raw;
+}
+
+/**
  * QUICK MATCH sanity limit. Measured from the real Infinite survival scoring
  * rules: over the 300 s race cap the continuous score reaches 12,212 points and
  * the highest one-second rate is 72.9 points/s (DEEP REDLINE x2.7 at 300 s).
@@ -161,7 +188,10 @@ export function validateMode(raw) {
   return KNOWN_MODES.includes(raw) ? raw : null;
 }
 
-/** Validate a POST body. Returns the clean values or the first failing field. */
+/**
+ * Validate a POST body. Returns the clean values or the first failing field.
+ * `code` is the server error code when it differs from `invalid_<field>`.
+ */
 export function validateSubmission(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
     return { ok: false, field: 'body' };
@@ -173,5 +203,8 @@ export function validateSubmission(input) {
   if (score === null) return { ok: false, field: 'score' };
   const mode = validateMode(raw.mode);
   if (!mode) return { ok: false, field: 'mode' };
-  return { ok: true, value: { name, score, mode } };
+  const durationMs = validateDuration(raw.durationMs);
+  if (durationMs === null) return { ok: false, field: 'duration' };
+  if (score > maxLeaderboardScoreAt(durationMs)) return { ok: false, field: 'score', code: 'score_too_high' };
+  return { ok: true, value: { name, score, mode, durationMs } };
 }

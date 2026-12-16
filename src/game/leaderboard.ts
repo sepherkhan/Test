@@ -19,6 +19,7 @@ import {
   validateScore,
   type BoardMode,
 } from '../../hosting/leaderboard-rules.js';
+import { resolveApiBase } from '../config/api';
 import { STORAGE_KEYS } from './config';
 import { readNumber, writeNumber } from './storage';
 
@@ -335,7 +336,12 @@ class ApiProvider {
     return this.parseBoard(await res.json());
   }
 
-  async insert(payload: { name: string; score: number; mode: BoardMode }): Promise<ApiSubmitResult> {
+  async insert(payload: {
+    name: string;
+    score: number;
+    mode: BoardMode;
+    durationMs: number;
+  }): Promise<ApiSubmitResult> {
     const res = await this.request(this.endpoint(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -465,6 +471,8 @@ export class LeaderboardService {
     level: number;
     mode?: BoardMode;
     createdAt?: number;
+    /** Time played in milliseconds. The server caps score by this value. */
+    durationMs?: number;
   }): Promise<SubmitOutcome> {
     const name = normalizeUsername(input.username);
     if (!name) return { ok: false, reason: 'invalid' };
@@ -482,6 +490,10 @@ export class LeaderboardService {
 
     const mode: BoardMode =
       input.mode && (PUBLIC_MODES as readonly string[]).includes(input.mode) ? input.mode : 'infinite';
+    const durationMs =
+      typeof input.durationMs === 'number' && Number.isFinite(input.durationMs)
+        ? Math.max(0, Math.round(input.durationMs))
+        : 0;
     const localEntry: BoardRow = {
       id: `l${createdAt}-${Math.random().toString(36).slice(2, 8)}`,
       username: name,
@@ -492,7 +504,7 @@ export class LeaderboardService {
 
     if (this.api && this.online) {
       try {
-        const result = await this.api.insert({ name, score, mode });
+        const result = await this.api.insert({ name, score, mode, durationMs });
         this.local.add(localEntry);
         const rank = result.rank > 0 ? result.rank : undefined;
         const entry: BoardRow = { ...localEntry, mode, rank };
@@ -508,7 +520,7 @@ export class LeaderboardService {
   }
 }
 
-/** Build the service. The shared board uses the same-origin /api/scores route. */
+/** Build the service. Default is the same-origin /api/scores route; see config/api.ts. */
 export function createLeaderboard(): LeaderboardService {
-  return new LeaderboardService('');
+  return new LeaderboardService(resolveApiBase());
 }

@@ -7,7 +7,10 @@
 import { version as APP_VERSION } from '../../package.json';
 import { encodeSaveCode, importSaveCode } from '../backupCode';
 import { applyCheatCode, CHEAT_CODES } from '../cheats';
+import { PRIVACY_POLICY_URL, TERMS_URL } from '../config/appLinks';
+import { DEV_TOOLS_ENABLED } from '../config/flags';
 import type { ControlsMode, ShakeMode } from '../game/save';
+import { readBlockedNames, unblockName } from '../moderation';
 
 export interface SettingsView {
   sound: boolean;
@@ -158,6 +161,10 @@ export class SettingsUI {
   private readonly devImportInput: HTMLTextAreaElement;
   private readonly btnDevImport: HTMLButtonElement;
   private readonly devImportMsg: HTMLElement;
+  private readonly linkPrivacy: HTMLAnchorElement;
+  private readonly linkTerms: HTMLAnchorElement;
+  private readonly blockedList: HTMLElement;
+  private readonly blockedHint: HTMLElement;
   private versionTaps = 0;
 
   /** Confirm-input guard: time the confirm opened and the latest pointerdown before it. */
@@ -213,10 +220,18 @@ export class SettingsUI {
     this.devImportInput = byId<HTMLTextAreaElement>('dev-import-input');
     this.btnDevImport = byId<HTMLButtonElement>('btn-dev-import');
     this.devImportMsg = byId('dev-import-msg');
+    this.linkPrivacy = byId<HTMLAnchorElement>('link-privacy');
+    this.linkTerms = byId<HTMLAnchorElement>('link-terms');
+    this.blockedList = byId('blocked-list');
+    this.blockedHint = byId('settings-blocked-hint');
 
     this.btnVersion.textContent = `v${APP_VERSION}`;
     this.btnVersion.setAttribute('aria-label', `Version ${APP_VERSION}`);
+    this.linkPrivacy.href = PRIVACY_POLICY_URL;
+    this.linkTerms.href = TERMS_URL;
+    if (!DEV_TOOLS_ENABLED) this.devPanel.hidden = true;
     this.renderCodeList();
+    this.renderBlocked();
     this.bind();
   }
 
@@ -425,6 +440,7 @@ export class SettingsUI {
     this.status.textContent = '';
     this.resetDev();
     this.setView(view);
+    this.renderBlocked();
   }
 
   /** Update every control from the saved state (no events fire). */
@@ -463,6 +479,7 @@ export class SettingsUI {
   // ------------------------------------------------------------------------
 
   private tapVersion(): void {
+    if (!DEV_TOOLS_ENABLED) return;
     if (!this.devPanel.hidden) return;
     this.versionTaps += 1;
     if (this.versionTaps < DEV_TAPS) return;
@@ -494,6 +511,37 @@ export class SettingsUI {
     el.textContent = text;
     if (state) el.dataset.state = state;
     else delete el.dataset.state;
+  }
+
+  /** Local block list with an UNBLOCK button per name. */
+  private renderBlocked(): void {
+    const names = readBlockedNames();
+    this.blockedList.replaceChildren();
+    this.blockedHint.textContent = names.length
+      ? 'Blocked names are hidden from the leaderboard and Quick Match.'
+      : 'No blocked players. Use BLOCK on a leaderboard row or Quick Match result.';
+    for (const name of names) {
+      const li = document.createElement('li');
+      li.className = 'blocked-item';
+      const label = document.createElement('span');
+      label.className = 'blocked-item__name';
+      label.textContent = name;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn--ghost btn--sm blocked-item__btn';
+      btn.textContent = 'UNBLOCK';
+      btn.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          unblockName(name);
+          this.renderBlocked();
+        },
+        { signal: this.abort.signal },
+      );
+      li.append(label, btn);
+      this.blockedList.appendChild(li);
+    }
   }
 
   /** Show the available cheat codes from CHEAT_CODES so the owner can remember them. */

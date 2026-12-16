@@ -1,6 +1,9 @@
 {
   "entrypoint": "worker.js",
   "compatibilityDate": "2026-12-15",
+  "triggers": {
+    "crons": ["*/10 * * * *"]
+  },
   "modules": [
     {
       "name": "worker.js",

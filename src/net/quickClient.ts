@@ -6,6 +6,8 @@
  * No accounts and no cookies.
  */
 
+import { resolveApiBase } from '../config/api';
+
 export const QUICK_PLAYER_KEY = 'neonDodge.playerId';
 export const QUICK_POLL_SEARCH_MS = 750;
 export const QUICK_POLL_MATCH_MS = 500;
@@ -65,13 +67,37 @@ export class QuickApiError extends Error {
 
 const PLAYER_ID_RE = /^[0-9a-f]{32}$/;
 let fallbackPlayerId = '';
+let fallbackEntropyCounter = 0;
+
+/**
+ * Safe fallback when crypto.getRandomValues is missing: mix wall clock,
+ * performance time and a counter through xorshift. Never uses Math.random.
+ */
+function fillFallbackBytes(bytes: Uint8Array): void {
+  const perf =
+    typeof globalThis.performance !== 'undefined' && typeof globalThis.performance.now === 'function'
+      ? globalThis.performance.now()
+      : 0;
+  fallbackEntropyCounter = (fallbackEntropyCounter + 1) >>> 0;
+  let state =
+    (Date.now() ^ Math.floor(perf * 1_000_000) ^ Math.imul(fallbackEntropyCounter, 0x9e3779b1)) >>> 0;
+  if (state === 0) state = 0x6d2b79f5;
+  for (let i = 0; i < bytes.length; i++) {
+    state ^= state << 13;
+    state >>>= 0;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    state >>>= 0;
+    bytes[i] = state & 0xff;
+  }
+}
 
 export function randomPlayerId(): string {
   const bytes = new Uint8Array(16);
   if (typeof globalThis.crypto !== 'undefined' && typeof globalThis.crypto.getRandomValues === 'function') {
     globalThis.crypto.getRandomValues(bytes);
   } else {
-    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+    fillFallbackBytes(bytes);
   }
   let out = '';
   for (const b of bytes) out += b.toString(16).padStart(2, '0');
@@ -158,7 +184,7 @@ export class QuickClient {
   readonly playerId: string;
 
   constructor(options: QuickClientOptions = {}) {
-    this.baseUrl = options.baseUrl ?? '';
+    this.baseUrl = resolveApiBase(options.baseUrl);
     this.fetchImpl = options.fetchImpl ?? (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
     this.storage = options.storage === undefined ? storageOrNull() : options.storage;
     this.timeoutMs = options.timeoutMs ?? QUICK_REQUEST_TIMEOUT_MS;

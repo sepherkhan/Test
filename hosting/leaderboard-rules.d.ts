@@ -3,6 +3,11 @@ export type BoardMode = 'infinite' | 'campaign' | 'duel';
 export const NAME_MAX: number;
 export const SCORE_MAX: number;
 export const SERVER_RATE_LIMIT_MS: number;
+export const LEADERBOARD_MAX_SCORE_PER_SEC: number;
+export const LEADERBOARD_SCORE_BUFFER: number;
+export const LEADERBOARD_MAX_DURATION_MS: number;
+export function maxLeaderboardScoreAt(durationMs: number): number;
+export function validateDuration(raw: unknown): number | null;
 export const MAX_SCORE_PER_SEC: number;
 export const QUICK_SCORE_BUFFER: number;
 export const QUICK: {
@@ -36,5 +41,5 @@ export function validateMode(raw: unknown): BoardMode | null;
 export function validateSubmission(
   input: unknown,
 ):
-  | { ok: true; value: { name: string; score: number; mode: BoardMode } }
-  | { ok: false; field: 'body' | 'name' | 'score' | 'mode' };
+  | { ok: true; value: { name: string; score: number; mode: BoardMode; durationMs: number } }
+  | { ok: false; field: 'body' | 'name' | 'score' | 'mode' | 'duration'; code?: string };

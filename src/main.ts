@@ -1,10 +1,12 @@
 import './style.css';
 import { Game } from './game/game';
+import { DEBUG_URL_HOOKS_ENABLED } from './config/flags';
 
 const game = new Game();
 game.start();
 
-// Opt-in debug handle for automated checks: index.html?debug
-if (new URLSearchParams(window.location.search).has('debug')) {
+// Development-only debug handle for automated checks: index.html?debug
+// Production builds have DEBUG_URL_HOOKS_ENABLED = false, so this hook is gone.
+if (DEBUG_URL_HOOKS_ENABLED && new URLSearchParams(window.location.search).has('debug')) {
   (window as unknown as { __neonDodge?: Game }).__neonDodge = game;
 }

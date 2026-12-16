@@ -4,11 +4,16 @@ import { DatabaseSync } from 'node:sqlite';
 
 import worker from '../hosting/worker.js';
 import {
+  LEADERBOARD_MAX_DURATION_MS,
+  LEADERBOARD_MAX_SCORE_PER_SEC,
+  LEADERBOARD_SCORE_BUFFER,
   NAME_MAX,
   SCORE_MAX,
   isBlockedName,
+  maxLeaderboardScoreAt,
   normalizeUsername,
   usernameError,
+  validateDuration,
   validateMode,
   validateScore,
   validateSubmission,
@@ -98,8 +103,9 @@ before(async () => {
 });
 
 beforeEach(() => {
-  env.DB.db.exec('DELETE FROM scores');
-  env.DB.db.exec('DELETE FROM rate_limits');
+  for (const table of ['scores', 'rate_limits', 'reports', 'report_rate_limits']) {
+    env.DB.db.exec(`DELETE FROM ${table}`);
+  }
   env.assetsCalls.length = 0;
 });
 
@@ -141,13 +147,50 @@ test('shared validation rules: score and mode ranges', () => {
   assert.equal(validateMode('test'), null);
   assert.equal(validateMode('bogus'), null);
   assert.equal(validateMode(1), null);
-  assert.deepEqual(validateSubmission({ name: ' 小笼包-1 ', score: 123, mode: 'infinite' }), {
+  assert.deepEqual(validateSubmission({ name: ' 小笼包-1 ', score: 123, mode: 'infinite', durationMs: 10_000 }), {
     ok: true,
-    value: { name: '小笼包-1', score: 123, mode: 'infinite' },
+    value: { name: '小笼包-1', score: 123, mode: 'infinite', durationMs: 10_000 },
   });
   assert.deepEqual(validateSubmission({ name: 'x', score: 1.5, mode: 'infinite' }), {
     ok: false,
     field: 'score',
+  });
+});
+
+test('leaderboard anti-cheat rules: score is capped by duration played', () => {
+  assert.equal(LEADERBOARD_MAX_SCORE_PER_SEC, 900);
+  assert.equal(LEADERBOARD_SCORE_BUFFER, 500);
+  assert.equal(LEADERBOARD_MAX_DURATION_MS, 6 * 60 * 60 * 1000);
+  assert.equal(maxLeaderboardScoreAt(0), 500);
+  assert.equal(maxLeaderboardScoreAt(60_000), 900 * 60 + 500);
+  assert.equal(maxLeaderboardScoreAt(300_000), 900 * 300 + 500);
+  assert.equal(maxLeaderboardScoreAt(LEADERBOARD_MAX_DURATION_MS), SCORE_MAX);
+  assert.equal(validateDuration(0), 0);
+  assert.equal(validateDuration(120_000), 120_000);
+  assert.equal(validateDuration(-1), null);
+  assert.equal(validateDuration(1.5), null);
+  assert.equal(validateDuration('1000'), null);
+  assert.equal(validateDuration(LEADERBOARD_MAX_DURATION_MS + 1), null);
+  assert.equal(validateDuration(undefined), null);
+
+  // Honest runs pass.
+  assert.equal(validateSubmission({ name: 'ACE', score: 60_000, mode: 'infinite', durationMs: 300_000 }).ok, true);
+  assert.equal(validateSubmission({ name: 'ACE', score: 0, mode: 'infinite', durationMs: 0 }).ok, true);
+
+  // 1,000,000 in 5 s is impossible.
+  assert.deepEqual(validateSubmission({ name: 'BOT', score: 1_000_000, mode: 'infinite', durationMs: 5_000 }), {
+    ok: false,
+    field: 'score',
+    code: 'score_too_high',
+  });
+  // Missing or malformed duration is rejected.
+  assert.deepEqual(validateSubmission({ name: 'BOT', score: 100, mode: 'infinite' }), {
+    ok: false,
+    field: 'duration',
+  });
+  assert.deepEqual(validateSubmission({ name: 'BOT', score: 100, mode: 'infinite', durationMs: '1000' }), {
+    ok: false,
+    field: 'duration',
   });
 });
 
@@ -166,7 +209,7 @@ test('GET /api/scores: empty board and strict JSON headers', async () => {
 test('POST /api/scores: validates and inserts a Chinese name, returns only allowed fields', async () => {
   const before = Date.now();
   const res = await worker.fetch(
-    postBody({ name: '  小笼包-01  ', score: 6000, mode: 'infinite', extra: 'ignored' }, '203.0.113.10'),
+    postBody({ name: '  小笼包-01  ', score: 6000, mode: 'infinite', durationMs: 120_000, extra: 'ignored' }, '203.0.113.10'),
     env,
   );
   assert.equal(res.status, 200);
@@ -272,31 +315,77 @@ test('POST validation rejects bad names, scores, modes and malformed bodies', as
 
 test('POST rate limit: one insert per IP per 3 seconds', async () => {
   const ip = '192.0.2.55';
-  const first = await worker.fetch(postBody({ name: 'RATE1', score: 10, mode: 'infinite' }, ip), env);
+  const first = await worker.fetch(postBody({ name: 'RATE1', score: 10, mode: 'infinite', durationMs: 10_000 }, ip), env);
   assert.equal(first.status, 200);
-  const second = await worker.fetch(postBody({ name: 'RATE2', score: 20, mode: 'infinite' }, ip), env);
+  const second = await worker.fetch(postBody({ name: 'RATE2', score: 20, mode: 'infinite', durationMs: 10_000 }, ip), env);
   assert.equal(second.status, 429);
   assert.equal(second.headers.get('retry-after'), '3');
   assert.deepEqual(await jsonBody(second), { ok: false, error: 'rate_limited' });
   assert.equal(countRows(), 1);
 
-  const otherIp = await worker.fetch(postBody({ name: 'RATE3', score: 30, mode: 'infinite' }, '192.0.2.56'), env);
+  const otherIp = await worker.fetch(
+    postBody({ name: 'RATE3', score: 30, mode: 'infinite', durationMs: 10_000 }, '192.0.2.56'),
+    env,
+  );
   assert.equal(otherIp.status, 200);
 
   // Invalid requests do not consume the rate bucket.
-  const invalid = await worker.fetch(postBody({ name: 'BAD NAME', score: 10, mode: 'infinite' }, '192.0.2.57'), env);
+  const invalid = await worker.fetch(postBody({ name: 'BAD NAME', score: 10, mode: 'infinite', durationMs: 10_000 }, '192.0.2.57'), env);
   assert.equal(invalid.status, 400);
   const validAfterInvalid = await worker.fetch(
-    postBody({ name: 'VALID', score: 10, mode: 'infinite' }, '192.0.2.57'),
+    postBody({ name: 'VALID', score: 10, mode: 'infinite', durationMs: 10_000 }, '192.0.2.57'),
     env,
   );
   assert.equal(validAfterInvalid.status, 200);
 });
 
+test('POST anti-cheat: impossible scores are rejected with score_too_high, honest scores pass', async () => {
+  // Bot: 1,000,000 after 5 s.
+  const bot = await worker.fetch(
+    postBody({ name: 'BOT', score: 1_000_000, mode: 'infinite', durationMs: 5_000 }, '198.51.100.40'),
+    env,
+  );
+  assert.equal(bot.status, 400);
+  assert.deepEqual(await jsonBody(bot), { ok: false, error: 'score_too_high' });
+  assert.equal(countRows(), 0);
+
+  // Missing and malformed duration.
+  const missing = await worker.fetch(postBody({ name: 'BOT', score: 500, mode: 'infinite' }, '198.51.100.41'), env);
+  assert.equal(missing.status, 400);
+  assert.deepEqual(await jsonBody(missing), { ok: false, error: 'invalid_duration' });
+  const negative = await worker.fetch(
+    postBody({ name: 'BOT', score: 500, mode: 'infinite', durationMs: -5 }, '198.51.100.42'),
+    env,
+  );
+  assert.equal(negative.status, 400);
+  assert.deepEqual(await jsonBody(negative), { ok: false, error: 'invalid_duration' });
+  assert.equal(countRows(), 0);
+
+  // Honest 5 minute run: 60,000 pts is under the 450,500 cap.
+  const honest = await worker.fetch(
+    postBody({ name: 'HONEST', score: 60_000, mode: 'infinite', durationMs: 300_000 }, '198.51.100.43'),
+    env,
+  );
+  assert.equal(honest.status, 200);
+  const body = await jsonBody(honest);
+  assert.equal(body.ok, true);
+  assert.equal(body.rank, 1);
+  assert.equal(countRows(), 1);
+
+  // A score just over the cap for its duration is rejected.
+  const over = await worker.fetch(
+    postBody({ name: 'OVER', score: 900 * 10 + 501, mode: 'infinite', durationMs: 10_000 }, '198.51.100.44'),
+    env,
+  );
+  assert.equal(over.status, 400);
+  assert.deepEqual(await jsonBody(over), { ok: false, error: 'score_too_high' });
+  assert.equal(countRows(), 1);
+});
+
 test('test mode is rejected and writes no row', async () => {
   const before = countRows();
   const res = await worker.fetch(
-    postBody({ name: 'QATest', score: 700, mode: 'test' }, '203.0.113.77'),
+    postBody({ name: 'QATest', score: 700, mode: 'test', durationMs: 60_000 }, '203.0.113.77'),
     env,
   );
   assert.equal(res.status, 400);
@@ -311,7 +400,10 @@ test('rank and best are computed against real rows', async () => {
   const today = new Date().toISOString().slice(0, 10);
   insertRow({ name: 'ACE', score: 9000, createdAt: 1000, day: today });
   insertRow({ name: 'ACE', score: 3000, createdAt: 500, day: today });
-  const res = await worker.fetch(postBody({ name: 'ace', score: 5000, mode: 'infinite' }, '203.0.113.88'), env);
+  const res = await worker.fetch(
+    postBody({ name: 'ace', score: 5000, mode: 'infinite', durationMs: 60_000 }, '203.0.113.88'),
+    env,
+  );
   const body = await jsonBody(res);
   assert.equal(body.ok, true);
   assert.equal(body.rank, 2);
@@ -355,4 +447,100 @@ test('static assets and SPA routes keep their cache headers', async () => {
   assert.equal(duel.status, 200);
   assert.equal(await duel.text(), 'asset:/');
   assert.ok(env.assetsCalls.some((u) => u.includes('/assets/index-abc123.js')));
+});
+
+test('CORS: OPTIONS preflight and API responses work from another origin', async () => {
+  const preflight = await worker.fetch(
+    req('/api/quick/join', {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'https://wrapper.example',
+        'access-control-request-method': 'POST',
+        'access-control-request-headers': 'content-type',
+      },
+    }),
+    env,
+  );
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
+  assert.match(preflight.headers.get('access-control-allow-methods'), /POST/);
+  assert.match(preflight.headers.get('access-control-allow-headers'), /content-type/i);
+
+  const reportPreflight = await worker.fetch(
+    req('/api/report', { method: 'OPTIONS', headers: { origin: 'https://wrapper.example' } }),
+    env,
+  );
+  assert.equal(reportPreflight.status, 204);
+  assert.equal(reportPreflight.headers.get('access-control-allow-origin'), '*');
+
+  const getRes = await worker.fetch(
+    req('/api/scores?period=all', { headers: { origin: 'https://wrapper.example' } }),
+    env,
+  );
+  assert.equal(getRes.status, 200);
+  assert.equal(getRes.headers.get('access-control-allow-origin'), '*');
+
+  const post = await worker.fetch(
+    req('/api/report', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'https://wrapper.example',
+        'cf-connecting-ip': '203.0.113.120',
+      },
+      body: JSON.stringify({ name: 'RUDE', source: 'leaderboard' }),
+    }),
+    env,
+  );
+  assert.equal(post.status, 200);
+  assert.equal(post.headers.get('access-control-allow-origin'), '*');
+
+  // Optional allow list via CORS_ORIGINS.
+  const allowEnv = { ...env, CORS_ORIGINS: 'https://app.example, https://admin.example' };
+  const allowed = await worker.fetch(
+    req('/api/scores?period=all', { headers: { origin: 'https://app.example' } }),
+    allowEnv,
+  );
+  assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://app.example');
+  assert.equal(allowed.headers.get('vary'), 'Origin');
+  const blocked = await worker.fetch(
+    req('/api/scores?period=all', { headers: { origin: 'https://evil.example' } }),
+    allowEnv,
+  );
+  assert.equal(blocked.headers.get('access-control-allow-origin'), null);
+});
+
+test('POST /api/report records a report, validates and rate-limits per IP', async () => {
+  const report = (body, ip = '203.0.113.140') =>
+    req('/api/report', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+      body: JSON.stringify(body),
+    });
+
+  const ok = await worker.fetch(report({ name: '  RUDE-1  ', reason: 'bad name', source: 'quick' }), env);
+  assert.equal(ok.status, 200);
+  assert.deepEqual(await jsonBody(ok), { ok: true });
+  const row = env.DB.db.prepare('SELECT * FROM reports').get();
+  assert.equal(row.name, 'RUDE-1');
+  assert.equal(row.reason, 'bad name');
+  assert.equal(row.source, 'quick');
+
+  const tooFast = await worker.fetch(report({ name: 'OTHER', source: 'leaderboard' }), env);
+  assert.equal(tooFast.status, 429);
+  assert.deepEqual(await jsonBody(tooFast), { ok: false, error: 'rate_limited' });
+  assert.ok(Number(tooFast.headers.get('retry-after')) >= 1);
+
+  const otherIp = await worker.fetch(report({ name: 'OTHER2', source: 'other' }, '203.0.113.141'), env);
+  assert.equal(otherIp.status, 200);
+
+  const badName = await worker.fetch(report({ name: '   ' }, '203.0.113.142'), env);
+  assert.equal(badName.status, 400);
+  assert.deepEqual(await jsonBody(badName), { ok: false, error: 'invalid_name' });
+
+  const method = await worker.fetch(req('/api/report'), env);
+  assert.equal(method.status, 405);
+  assert.deepEqual(await jsonBody(method), { ok: false, error: 'method_not_allowed' });
+
+  assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM reports').get().n), 2);
 });
