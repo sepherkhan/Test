@@ -17,6 +17,8 @@ export const SERVER_RATE_LIMIT_MS = 3_000;
 export const LEADERBOARD_MAX_SCORE_PER_SEC = 900;
 export const LEADERBOARD_SCORE_BUFFER = 500;
 export const LEADERBOARD_MAX_DURATION_MS = 6 * 60 * 60 * 1000;
+/** Hard cap for a claimed run duration (same value as the 6 hour leaderboard cap). */
+export const RUN_CAP = LEADERBOARD_MAX_DURATION_MS;
 
 /** Highest leaderboard score allowed for a run of durationMs, with slack. */
 export function maxLeaderboardScoreAt(durationMs) {
@@ -30,7 +32,7 @@ export function maxLeaderboardScoreAt(durationMs) {
 /** Validate a run duration in milliseconds. Returns the integer or null. */
 export function validateDuration(raw) {
   if (typeof raw !== 'number' || !Number.isFinite(raw) || !Number.isInteger(raw)) return null;
-  if (raw < 0 || raw > LEADERBOARD_MAX_DURATION_MS) return null;
+  if (raw < 0 || raw > RUN_CAP) return null;
   return raw;
 }
 

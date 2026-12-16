@@ -1,5 +1,7 @@
 import test, { before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import worker from '../hosting/worker.js';
@@ -8,6 +10,7 @@ import {
   LEADERBOARD_MAX_SCORE_PER_SEC,
   LEADERBOARD_SCORE_BUFFER,
   NAME_MAX,
+  RUN_CAP,
   SCORE_MAX,
   isBlockedName,
   maxLeaderboardScoreAt,
@@ -51,8 +54,8 @@ class FakeStatement {
 }
 
 class FakeD1 {
-  constructor() {
-    this.db = new DatabaseSync(':memory:');
+  constructor(db = new DatabaseSync(':memory:')) {
+    this.db = db;
   }
 
   prepare(sql) {
@@ -61,8 +64,21 @@ class FakeD1 {
 
   async batch(statements) {
     const out = [];
-    for (const statement of statements) out.push(await statement.run());
-    return out;
+    this.db.exec('BEGIN');
+    try {
+      for (const statement of statements) {
+        const info = this.db.prepare(statement.sql).run(...statement.params);
+        out.push({
+          success: true,
+          meta: { changes: Number(info.changes), last_row_id: Number(info.lastInsertRowid) },
+        });
+      }
+      this.db.exec('COMMIT');
+      return out;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 }
 
@@ -91,10 +107,30 @@ const postBody = (body, ip = '203.0.113.1') =>
 const jsonBody = async (response) => response.json();
 const countRows = (where = '') =>
   Number(env.DB.db.prepare(`SELECT COUNT(*) AS n FROM scores ${where}`).get().n);
-const insertRow = ({ name, score, mode = 'infinite', createdAt, day }) =>
+const insertRow = ({ name, score, mode = 'infinite', createdAt, day, verified = 1 }) =>
   env.DB.db
-    .prepare('INSERT INTO scores (name, score, mode, created_at, day) VALUES (?, ?, ?, ?, ?)')
-    .run(name, score, mode, createdAt, day);
+    .prepare('INSERT INTO scores (name, score, mode, created_at, day, verified) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(name, score, mode, createdAt, day, verified);
+
+const postRunStart = (ip = '203.0.113.9', body = null) =>
+  worker.fetch(
+    req('/api/runs/start', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+      body: body === null ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+    }),
+    env,
+  );
+
+const startRun = async (ip = '203.0.113.9', ageMs = 0) => {
+  const res = await postRunStart(ip, { name: 'TICKET' });
+  assert.equal(res.status, 200);
+  const body = await jsonBody(res);
+  if (ageMs > 0) {
+    env.DB.db.prepare('UPDATE runs SET started_at = started_at - ? WHERE id = ?').run(ageMs, body.runId);
+  }
+  return body;
+};
 
 before(async () => {
   // First request creates the schema on the fake D1.
@@ -103,7 +139,7 @@ before(async () => {
 });
 
 beforeEach(() => {
-  for (const table of ['scores', 'rate_limits', 'reports', 'report_rate_limits']) {
+  for (const table of ['runs', 'scores', 'rate_limits', 'reports', 'report_rate_limits']) {
     env.DB.db.exec(`DELETE FROM ${table}`);
   }
   env.assetsCalls.length = 0;
@@ -161,6 +197,7 @@ test('leaderboard anti-cheat rules: score is capped by duration played', () => {
   assert.equal(LEADERBOARD_MAX_SCORE_PER_SEC, 900);
   assert.equal(LEADERBOARD_SCORE_BUFFER, 500);
   assert.equal(LEADERBOARD_MAX_DURATION_MS, 6 * 60 * 60 * 1000);
+  assert.equal(RUN_CAP, LEADERBOARD_MAX_DURATION_MS);
   assert.equal(maxLeaderboardScoreAt(0), 500);
   assert.equal(maxLeaderboardScoreAt(60_000), 900 * 60 + 500);
   assert.equal(maxLeaderboardScoreAt(300_000), 900 * 300 + 500);
@@ -207,9 +244,13 @@ test('GET /api/scores: empty board and strict JSON headers', async () => {
 });
 
 test('POST /api/scores: validates and inserts a Chinese name, returns only allowed fields', async () => {
+  const run = await startRun('203.0.113.10', 120_000);
   const before = Date.now();
   const res = await worker.fetch(
-    postBody({ name: '  小笼包-01  ', score: 6000, mode: 'infinite', durationMs: 120_000, extra: 'ignored' }, '203.0.113.10'),
+    postBody(
+      { name: '  小笼包-01  ', score: 6000, mode: 'infinite', durationMs: 120_000, runId: run.runId, extra: 'ignored' },
+      '203.0.113.10',
+    ),
     env,
   );
   assert.equal(res.status, 200);
@@ -235,8 +276,12 @@ test('POST /api/scores: validates and inserts a Chinese name, returns only allow
   assert.equal(stored.name, '小笼包-01');
   assert.equal(stored.score, 6000);
   assert.equal(stored.mode, 'infinite');
+  assert.equal(stored.verified, 1);
+  assert.equal(stored.run_id, run.runId);
   assert.equal(stored.day, new Date(stored.created_at).toISOString().slice(0, 10));
   assert.match(stored.day, /^\d{4}-\d{2}-\d{2}$/);
+  const used = env.DB.db.prepare('SELECT used FROM runs WHERE id = ?').get(run.runId);
+  assert.equal(used.used, 1);
 });
 
 test('GET top 20 ordering: score desc, ties older first; today uses UTC day', async () => {
@@ -362,8 +407,12 @@ test('POST anti-cheat: impossible scores are rejected with score_too_high, hones
   assert.equal(countRows(), 0);
 
   // Honest 5 minute run: 60,000 pts is under the 450,500 cap.
+  const honestRun = await startRun('198.51.100.43', 300_000);
   const honest = await worker.fetch(
-    postBody({ name: 'HONEST', score: 60_000, mode: 'infinite', durationMs: 300_000 }, '198.51.100.43'),
+    postBody(
+      { name: 'HONEST', score: 60_000, mode: 'infinite', durationMs: 300_000, runId: honestRun.runId },
+      '198.51.100.43',
+    ),
     env,
   );
   assert.equal(honest.status, 200);
@@ -400,8 +449,12 @@ test('rank and best are computed against real rows', async () => {
   const today = new Date().toISOString().slice(0, 10);
   insertRow({ name: 'ACE', score: 9000, createdAt: 1000, day: today });
   insertRow({ name: 'ACE', score: 3000, createdAt: 500, day: today });
+  const run = await startRun('203.0.113.88', 60_000);
   const res = await worker.fetch(
-    postBody({ name: 'ace', score: 5000, mode: 'infinite', durationMs: 60_000 }, '203.0.113.88'),
+    postBody(
+      { name: 'ace', score: 5000, mode: 'infinite', durationMs: 60_000, runId: run.runId },
+      '203.0.113.88',
+    ),
     env,
   );
   const body = await jsonBody(res);
@@ -570,4 +623,274 @@ test('POST /api/report records a report, validates and rate-limits per IP', asyn
   assert.deepEqual(await jsonBody(method), { ok: false, error: 'method_not_allowed' });
 
   assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM reports').get().n), 2);
+});
+
+test('POST /api/runs/start creates a run ticket, returns id and seed, and rate-limits like scores', async () => {
+  const before = Date.now();
+  const res = await postRunStart('198.51.100.140');
+  assert.equal(res.status, 200);
+  const body = await jsonBody(res);
+  assert.equal(body.ok, true);
+  assert.match(body.runId, /^run_[0-9a-f]{32}$/);
+  assert.equal(body.id, body.runId);
+  assert.ok(Number.isInteger(body.seed) && body.seed >= 0 && body.seed <= 65535);
+  const row = env.DB.db.prepare('SELECT * FROM runs WHERE id = ?').get(body.runId);
+  assert.equal(row.name, null);
+  assert.ok(row.started_at >= before && row.started_at <= Date.now());
+  assert.equal(row.seed, body.seed);
+  assert.equal(row.sim_version, 1);
+  assert.equal(row.used, 0);
+
+  const second = await postRunStart('198.51.100.140');
+  assert.equal(second.status, 429);
+  assert.equal(second.headers.get('retry-after'), '3');
+  assert.deepEqual(await jsonBody(second), { ok: false, error: 'rate_limited' });
+
+  const other = await postRunStart('198.51.100.141', { name: 'RUNNER' });
+  assert.equal(other.status, 200);
+  const otherBody = await jsonBody(other);
+  const otherRow = env.DB.db.prepare('SELECT * FROM runs WHERE id = ?').get(otherBody.runId);
+  assert.equal(otherRow.name, 'RUNNER');
+
+  const method = await worker.fetch(req('/api/runs/start'), env);
+  assert.equal(method.status, 405);
+  assert.equal(method.headers.get('allow'), 'POST');
+  const bad = await postRunStart('198.51.100.142', '{bad');
+  assert.equal(bad.status, 400);
+  assert.deepEqual(await jsonBody(bad), { ok: false, error: 'bad_json' });
+  const noDb = await worker.fetch(req('/api/runs/start', { method: 'POST' }), { ASSETS: env.ASSETS });
+  assert.equal(noDb.status, 503);
+  assert.deepEqual(await jsonBody(noDb), { ok: false, error: 'storage_unavailable' });
+});
+
+test('run tickets reject unknown_run, run_used, too_fast, score_too_high and over RUN_CAP', async () => {
+  // unknown_run
+  const unknown = await worker.fetch(
+    postBody(
+      { name: 'TICK', score: 100, mode: 'infinite', durationMs: 10_000, runId: 'run_missing' },
+      '198.51.100.101',
+    ),
+    env,
+  );
+  assert.equal(unknown.status, 400);
+  assert.deepEqual(await jsonBody(unknown), { ok: false, error: 'unknown_run' });
+  assert.equal(countRows(), 0);
+
+  // too_fast: elapsed time is shorter than durationMs - 5000.
+  const run = await startRun('198.51.100.102');
+  const fast = await worker.fetch(
+    postBody(
+      { name: 'TICK', score: 100, mode: 'infinite', durationMs: 10_000, runId: run.runId },
+      '198.51.100.102',
+    ),
+    env,
+  );
+  assert.equal(fast.status, 400);
+  assert.deepEqual(await jsonBody(fast), { ok: false, error: 'too_fast' });
+  assert.equal(env.DB.db.prepare('SELECT used FROM runs WHERE id = ?').get(run.runId).used, 0);
+  assert.equal(countRows(), 0);
+
+  // After enough real time, the same ticket scores once.
+  env.DB.db.prepare('UPDATE runs SET started_at = started_at - ? WHERE id = ?').run(10_000, run.runId);
+  const accepted = await worker.fetch(
+    postBody(
+      { name: 'TICK', score: 100, mode: 'infinite', durationMs: 10_000, runId: run.runId },
+      '198.51.100.102',
+    ),
+    env,
+  );
+  assert.equal(accepted.status, 200);
+  assert.equal((await jsonBody(accepted)).ok, true);
+  assert.equal(env.DB.db.prepare('SELECT used FROM runs WHERE id = ?').get(run.runId).used, 1);
+  assert.equal(countRows(), 1);
+
+  // run_used: one score per run, ever.
+  const again = await worker.fetch(
+    postBody(
+      { name: 'TICK2', score: 100, mode: 'infinite', durationMs: 10_000, runId: run.runId },
+      '198.51.100.103',
+    ),
+    env,
+  );
+  assert.equal(again.status, 409);
+  assert.deepEqual(await jsonBody(again), { ok: false, error: 'run_used' });
+  assert.equal(countRows(), 1);
+  assert.equal(env.DB.db.prepare('SELECT COUNT(*) AS n FROM scores WHERE run_id = ?').get(run.runId).n, 1);
+
+  // score_too_high against the plausible maximum for the duration.
+  const highRun = await startRun('198.51.100.104', 10_000);
+  const cap = maxLeaderboardScoreAt(10_000);
+  const tooHigh = await worker.fetch(
+    postBody(
+      { name: 'HIGH', score: cap + 1, mode: 'infinite', durationMs: 10_000, runId: highRun.runId },
+      '198.51.100.104',
+    ),
+    env,
+  );
+  assert.equal(tooHigh.status, 400);
+  assert.deepEqual(await jsonBody(tooHigh), { ok: false, error: 'score_too_high' });
+  assert.equal(env.DB.db.prepare('SELECT used FROM runs WHERE id = ?').get(highRun.runId).used, 0);
+  assert.equal(countRows(), 1);
+
+  // durationMs above RUN_CAP is rejected with the existing duration error.
+  const long = await worker.fetch(
+    postBody({ name: 'LONG', score: 100, mode: 'infinite', durationMs: RUN_CAP + 1 }, '198.51.100.105'),
+    env,
+  );
+  assert.equal(long.status, 400);
+  assert.deepEqual(await jsonBody(long), { ok: false, error: 'invalid_duration' });
+  assert.equal(countRows(), 1);
+});
+
+test('verified happy path: run ticket score enters the top 20 with the same response shape', async () => {
+  const run = await startRun('198.51.100.110', 90_000);
+  const res = await worker.fetch(
+    postBody(
+      { name: 'VERIFIED', score: 5000, mode: 'infinite', durationMs: 90_000, runId: run.runId },
+      '198.51.100.110',
+    ),
+    env,
+  );
+  assert.equal(res.status, 200);
+  const body = await jsonBody(res);
+  assert.deepEqual(Object.keys(body).sort(), ['best', 'ok', 'rank', 'rows', 'total']);
+  assert.equal(body.ok, true);
+  assert.equal(body.rank, 1);
+  assert.equal(body.best, 5000);
+  assert.equal(body.total, 1);
+  assert.equal(body.rows.length, 1);
+  assert.equal(body.rows[0].name, 'VERIFIED');
+  assert.equal(body.rows[0].score, 5000);
+  assert.deepEqual(Object.keys(body.rows[0]).sort(), ['mode', 'name', 'rank', 'score', 'when']);
+  const stored = env.DB.db.prepare('SELECT * FROM scores').get();
+  assert.equal(stored.verified, 1);
+  assert.equal(stored.run_id, run.runId);
+  assert.equal(env.DB.db.prepare('SELECT used FROM runs WHERE id = ?').get(run.runId).used, 1);
+
+  // An unverified old-client row stays out of the top 20 even with a higher score.
+  const today = new Date().toISOString().slice(0, 10);
+  insertRow({ name: 'LEGACYBAD', score: 99_999, createdAt: 1000, day: today, verified: 0 });
+  const board = await jsonBody(await worker.fetch(req('/api/scores?period=all'), env));
+  assert.equal(board.total, 1);
+  assert.deepEqual(board.rows.map((r) => r.name), ['VERIFIED']);
+  const todayBoard = await jsonBody(await worker.fetch(req('/api/scores?period=today'), env));
+  assert.equal(todayBoard.total, 1);
+  assert.deepEqual(todayBoard.rows.map((r) => r.name), ['VERIFIED']);
+});
+
+test('double submit with the same run id can only score once', async () => {
+  const run = await startRun('198.51.100.120', 60_000);
+  const [a, b] = await Promise.all([
+    worker.fetch(
+      postBody({ name: 'D1', score: 1000, mode: 'infinite', durationMs: 60_000, runId: run.runId }, '198.51.100.121'),
+      env,
+    ),
+    worker.fetch(
+      postBody({ name: 'D2', score: 1000, mode: 'infinite', durationMs: 60_000, runId: run.runId }, '198.51.100.122'),
+      env,
+    ),
+  ]);
+  const statuses = [a.status, b.status].sort((x, y) => x - y);
+  assert.deepEqual(statuses, [200, 409]);
+  const bodies = [await jsonBody(a), await jsonBody(b)];
+  assert.equal(bodies.filter((body) => body.ok === true).length, 1);
+  assert.equal(bodies.filter((body) => body.error === 'run_used').length, 1);
+  assert.equal(countRows(), 1);
+  assert.equal(env.DB.db.prepare('SELECT used FROM runs WHERE id = ?').get(run.runId).used, 1);
+});
+
+test('unverified path: cached client without run id is accepted but kept out of the top 20', async () => {
+  const before = Date.now();
+  const res = await worker.fetch(
+    postBody({ name: 'OLDCLIENT', score: 6000, mode: 'infinite', durationMs: 120_000 }, '198.51.100.130'),
+    env,
+  );
+  assert.equal(res.status, 200);
+  const body = await jsonBody(res);
+  assert.deepEqual(Object.keys(body).sort(), ['best', 'ok', 'rank', 'rows', 'total']);
+  assert.equal(body.ok, true);
+  assert.equal(body.rank, 0);
+  assert.equal(body.best, 6000);
+  assert.deepEqual(body.rows, []);
+  assert.equal(body.total, 0);
+  const stored = env.DB.db.prepare('SELECT * FROM scores').get();
+  assert.equal(stored.name, 'OLDCLIENT');
+  assert.equal(stored.verified, 0);
+  assert.equal(stored.run_id, null);
+  assert.ok(stored.created_at >= before && stored.created_at <= Date.now());
+
+  const all = await jsonBody(await worker.fetch(req('/api/scores?period=all'), env));
+  assert.deepEqual(all, { rows: [], total: 0 });
+  const today = await jsonBody(await worker.fetch(req('/api/scores?period=today'), env));
+  assert.deepEqual(today, { rows: [], total: 0 });
+
+  // A verified score still shows normally; the unverified row stays hidden.
+  const run = await startRun('198.51.100.131', 120_000);
+  const verified = await worker.fetch(
+    postBody(
+      { name: 'NEWCLIENT', score: 5000, mode: 'infinite', durationMs: 120_000, runId: run.runId },
+      '198.51.100.131',
+    ),
+    env,
+  );
+  assert.equal(verified.status, 200);
+  const ok = await jsonBody(verified);
+  assert.equal(ok.ok, true);
+  assert.equal(ok.total, 1);
+  assert.deepEqual(ok.rows.map((r) => r.name), ['NEWCLIENT']);
+  assert.equal(countRows(), 2);
+});
+
+test('migration 0004 removes QATMP junk rows, keeps legacy real rows and creates runs', () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync(resolve(process.cwd(), 'migrations/0001_scores.sql'), 'utf8'));
+  const insert = db.prepare('INSERT INTO scores (name, score, mode, created_at, day) VALUES (?, ?, ?, ?, ?)');
+  insert.run('QATMP-OLD1', 123456, 'infinite', 1000, '2026-12-16');
+  insert.run('QATMPR-OLD2', 123456, 'infinite', 2000, '2026-12-16');
+  insert.run('Adong', 5231, 'infinite', 3000, '2026-12-16');
+  const before = Number(db.prepare('SELECT COUNT(*) AS n FROM scores').get().n);
+  const qBefore = Number(db.prepare("SELECT COUNT(*) AS n FROM scores WHERE name LIKE 'QATMP%'").get().n);
+  assert.equal(qBefore, 2);
+
+  db.exec(readFileSync(resolve(process.cwd(), 'migrations/0004_run_tickets.sql'), 'utf8'));
+
+  const qAfter = Number(db.prepare("SELECT COUNT(*) AS n FROM scores WHERE name LIKE 'QATMP%'").get().n);
+  assert.equal(qBefore - qAfter, 2);
+  assert.equal(Number(db.prepare('SELECT COUNT(*) AS n FROM scores').get().n), before - 2);
+  const rows = db.prepare('SELECT name, verified, run_id FROM scores').all();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].name, 'Adong');
+  assert.equal(rows[0].verified, 1);
+  assert.equal(rows[0].run_id, null);
+  const runsCols = db.prepare('PRAGMA table_info(runs)').all().map((r) => r.name);
+  assert.deepEqual(runsCols, ['id', 'name', 'started_at', 'seed', 'sim_version', 'used']);
+  const usedCol = db.prepare('PRAGMA table_info(runs)').all().find((r) => r.name === 'used');
+  assert.equal(String(usedCol.dflt_value), '0');
+  const scoreCols = db.prepare('PRAGMA table_info(scores)').all().map((r) => r.name);
+  assert.ok(scoreCols.includes('verified') && scoreCols.includes('run_id'));
+});
+
+test('Worker ensureSchema upgrades an old local D1 schema and removes QATMP rows', async () => {
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync(resolve(process.cwd(), 'migrations/0001_scores.sql'), 'utf8'));
+  const insert = db.prepare('INSERT INTO scores (name, score, mode, created_at, day) VALUES (?, ?, ?, ?, ?)');
+  insert.run('QATMP-LEGACY', 123456, 'infinite', 1000, '2026-12-16');
+  insert.run('OLDREAL', 4321, 'infinite', 2000, '2026-12-16');
+  const legacyEnv = { DB: new FakeD1(db), ASSETS: env.ASSETS };
+  const legacyWorker = (await import('../hosting/worker.js?legacy-migration=1')).default;
+  const res = await legacyWorker.fetch(req('/api/scores?period=all'), legacyEnv);
+  assert.equal(res.status, 200);
+  const board = await jsonBody(res);
+  assert.equal(board.total, 1);
+  assert.deepEqual(board.rows.map((r) => r.name), ['OLDREAL']);
+  const start = await legacyWorker.fetch(
+    req('/api/runs/start', { method: 'POST', headers: { 'cf-connecting-ip': '198.51.100.150' } }),
+    legacyEnv,
+  );
+  assert.equal(start.status, 200);
+  const run = await jsonBody(start);
+  assert.match(run.runId, /^run_/);
+  const row = db.prepare('SELECT * FROM runs WHERE id = ?').get(run.runId);
+  assert.equal(row.used, 0);
+  assert.equal(Number(db.prepare("SELECT COUNT(*) AS n FROM scores WHERE name LIKE 'QATMP%'").get().n), 0);
 });

@@ -18,9 +18,10 @@ manifest, policy pages, and one hashed JS + CSS bundle plus public assets). The 
   (hashed assets are immutable, `index.html` and `.html` pages always revalidate). `/api/*`
   requests never hit the static assets.
 - The site's D1 binding `DB` is attached for preview and production. `migrations/0001_scores.sql`,
-  `0002_quick.sql` and `0003_reports.sql` document the tables and indexes. The Worker also runs
-  the same `CREATE TABLE/INDEX IF NOT EXISTS` statements on the first API request, so a fresh D1
-  gets its schema automatically on deploy.
+  `0002_quick.sql`, `0003_reports.sql` and `0004_run_tickets.sql` document the tables and indexes.
+  The Worker also runs the schema setup on the first API request, so a fresh D1 gets its tables
+  automatically. On an existing D1 it adds the `scores.verified` and `scores.run_id` columns,
+  creates `runs`, keeps real legacy scores verified, and deletes `QATMP%` junk rows.
 - Variables:
   - `CORS_ORIGINS` (optional): comma-separated allowed origins, for example
     `https://neon-dodge-2xp8rz.freebuff.site, capacitor://localhost, http://localhost`. When empty
@@ -30,11 +31,19 @@ manifest, policy pages, and one hashed JS + CSS bundle plus public assets). The 
 - Endpoints:
   - `GET /api/scores?period=all|today` returns the public top 20 (`{rank, name, score, mode, when}`)
     and `total`.
-  - `POST /api/scores` accepts `{name, score, mode, durationMs}`, validates on the server, caps
-    score by time played (`900 pts/s + 500`, 6 h max), applies a per-IP rate limit in D1
-    (`rate_limits`, one insert per 3 s), and returns `{ok, rank, best, rows, total}`.
+  - `POST /api/runs/start` inserts one row in `runs`, returns `{ok, runId, id, seed}` and is
+    rate-limited per IP like scores (one start per 3 s). The ticket has `sim_version` and an
+    unused `used = 0` flag.
+  - `POST /api/scores` accepts `{name, score, mode, durationMs, runId?}`, validates on the
+    server, caps score by time played (`900 pts/s + 500` RUN_CAP 6 h), applies a per-IP rate
+    limit in D1 (`rate_limits`, one insert per 3 s), and returns `{ok, rank, best, rows, total}`.
+    With a run id the ticket must exist (`unknown_run`), be unused (`run_used`), and the server
+    elapsed time must be at least `durationMs - 5000` (`too_fast`); the ticket is marked used in
+    the same D1 batch that inserts the verified score. A cached client without a run id is
+    accepted for now with `verified = 0` and kept out of the public top 20.
     Error codes: `invalid_name`, `invalid_score`, `invalid_mode`, `invalid_duration`,
-    `score_too_high`, `rate_limited`, `bad_json`, `bad_body`, `body_too_large`.
+    `score_too_high`, `unknown_run`, `run_used`, `too_fast`, `rate_limited`, `bad_json`,
+    `bad_body`, `body_too_large`.
   - `POST /api/report` accepts `{name, reason?, source?}` and records a report in `reports`,
     rate-limited to one per 10 s per IP (`report_rate_limits`). Error codes: `invalid_name`,
     `invalid_reason`, `rate_limited`.
