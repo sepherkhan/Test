@@ -22,7 +22,7 @@ import { OnboardingUI } from '../ui/onboarding';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
-import { setRetentionLine, showNearStar3Line, showNearWinLine, updateHomeNextUnlock, updateHomeStreak } from '../ui/retention';
+import { setRetentionLine, showNearWinLine, updateHomeNextUnlock, updateHomeStreak } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
 import { BADGES, getBadge } from './badges';

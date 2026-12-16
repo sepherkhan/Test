@@ -233,6 +233,10 @@ describe('retention wave 2: crate unlock line', () => {
     });
     expect(clearUnlockLine(5, false)).toBeNull();
     expect(clearUnlockLine(60, true)).toEqual({
+      en: 'New crate unlocked: PICKLEBALL',
+      zh: '新宝箱已解锁：PICKLEBALL',
+    });
+    expect(clearUnlockLine(61, true)).toEqual({
       en: 'All crates unlocked.',
       zh: '全部宝箱已解锁。',
     });

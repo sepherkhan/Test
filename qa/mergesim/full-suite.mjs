@@ -78,9 +78,11 @@ const SEED_SAVE = {
   premiumPityAt: NOW,
   onboarded: true,
   onboardedAt: NOW,
-  badges: [],
+  badges: [{ id: 'sparks_10k', at: NOW, date: '2026-12-16' }],
+  badgePaid: { sparks_10k: true },
   stats: { runs: 12, streak: 3, bestStreak: 4, lastPlayDate: '2026-12-16', matches: 2, wins: 1, sparksEarned: 10220 },
   badgeMigration: 1,
+  badgeAchBackfill: 1,
   updatedAt: NOW,
 };
 const INIT = `(() => { try {
@@ -210,7 +212,7 @@ async function checkMenu(page, vp) {
   const menuFits = !!m.menu && m.menu.x >= -0.5 && m.menu.right <= m.vw + 0.5 && m.menu.y >= -0.5 && m.menu.bottom <= m.vh + 0.5;
   record(vp, 'menu', menuFits, 'menu card fits the viewport height and width', `menu=${JSON.stringify(m.menu)} menuBottom=${m.menu?.bottom}/${m.vh}`);
 
-  const noClip = m.items.every((i) => i.sw <= i.cw + 1 && i.sh <= i.ch + 1 && i.kids.every((k) => !k.rect || (k.rect.x >= i.rect.x - 0.5 && k.rect.right <= i.rect.right + 0.5 && k.rect.y >= i.rect.y - 0.5 && k.rect.bottom <= i.rect.bottom + 0.5)));
+  const noClip = m.items.every((i) => i.sw <= i.cw + 1 && i.sh <= i.ch + 1 && i.kids.every((k) => !k.rect || k.rect.w <= 0 || k.rect.h <= 0 || (k.rect.x >= i.rect.x - 0.5 && k.rect.right <= i.rect.right + 0.5 && k.rect.y >= i.rect.y - 0.5 && k.rect.bottom <= i.rect.bottom + 0.5)));
   record(vp, 'menu', noClip, 'all button labels and icons fit inside their buttons (no text clipping)', m.items.map((i) => `${i.id}:sw${i.sw}/cw${i.cw}`).join(' '));
 
   let overlaps = 0;
@@ -278,10 +280,10 @@ async function checkBadges(page, vp) {
   const b = await evalBadges(page);
   const cardFits = b.card && b.card.x >= -0.5 && b.card.right <= b.vw + 0.5 && b.card.y >= -0.5 && b.card.bottom <= b.vh + 0.5;
   record(vp, 'badges', b.show && b.state === 'badges' && cardFits, 'badges screen opens and card fits viewport', `state=${b.state} card=${JSON.stringify(b.card)} vh=${b.vh}`);
-  record(vp, 'badges', b.tiles === 21 && b.groups === 4, '21 badge tiles in 4 groups', `tiles=${b.tiles} groups=${b.groups}`);
+  record(vp, 'badges', b.tiles === 44 && b.groups === 9, '44 badge tiles in 9 groups', `tiles=${b.tiles} groups=${b.groups}`);
   const titleFits = b.titleText === 'BADGES' && b.titleSW <= b.titleCW + 1 && b.titleRect && b.countRect && b.titleRect.right <= b.countRect.x - 2;
   record(vp, 'badges', !!titleFits, 'BADGES title is complete and clear of the count box', `titleSW=${b.titleSW}/${b.titleCW} titleRight=${b.titleRect?.right} countX=${b.countRect?.x}`);
-  record(vp, 'badges', b.earned >= 1 && b.sparks10 === 'true' && b.countText === `${b.earned}/21`, 'earned badges render, including sparks_10k', `earned=${b.earned} sparks10=${b.sparks10} count=${b.countText}`);
+  record(vp, 'badges', b.earned >= 1 && b.sparks10 === 'true' && b.countText === `${b.earned} / 44`, 'earned badges render, including sparks_10k', `earned=${b.earned} sparks10=${b.sparks10} count=${b.countText}`);
   record(vp, 'badges', b.overflowY === 'auto' && b.scrollCH > 0 && b.scrollSH > 0, 'badge wall scroll container is active', `overflowY=${b.overflowY} clientH=${b.scrollCH} scrollH=${b.scrollSH}`);
   const noHScroll = b.docSW <= b.vw + 1 && b.screenSW <= b.vw + 1 && b.cardSW <= b.cardCW + 1;
   record(vp, 'badges', noHScroll, 'no horizontal overflow on badges screen', `docSW=${b.docSW} screenSW=${b.screenSW} cardSW=${b.cardSW}/${b.cardCW}`);
