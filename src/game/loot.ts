@@ -33,6 +33,68 @@ export const SECRET_REVEAL_TIMING = Object.freeze({
   reduceTenMs: 1550,
 });
 
+/**
+ * Near-miss wheel plan. The outcome is always decided first; the wheel only
+ * chooses how it lands. A non-secret result puts the Secret tile one cell
+ * after the winner (index 15, winner 14) and stops with that Secret tile
+ * peeking next to the result. A real Secret result lands on the Secret tile
+ * itself and never gets a near-miss. Odds are not touched.
+ */
+export const WHEEL_NEAR_MISS = Object.freeze({
+  cells: 16,
+  winnerCell: 14,
+  secretCell: 15,
+  peekRatio: 0.26,
+  singleFrameHeight: 150,
+  tenFrameHeight: 92,
+  singleMs: 1400,
+  tenMs: 1400,
+  reduceMs: 300,
+});
+
+export interface WheelLandingPlan {
+  cells: number;
+  frameHeight: number;
+  cellHeight: number;
+  winnerCell: number;
+  secretCell: number | null;
+  nearMiss: boolean;
+  peekPx: number;
+  offsetPx: number;
+  durationMs: number;
+}
+
+/** Pure wheel layout for one already-decided result. Never changes the tier. */
+export function planWheelLanding(
+  tier: LootTier,
+  frameHeight: number,
+  options: { single?: boolean; reducedMotion?: boolean } = {},
+): WheelLandingPlan {
+  const frame = Math.max(1, Math.round(Number.isFinite(frameHeight) ? frameHeight : WHEEL_NEAR_MISS.tenFrameHeight));
+  const single = options.single !== false;
+  const durationMs = options.reducedMotion
+    ? WHEEL_NEAR_MISS.reduceMs
+    : single
+      ? WHEEL_NEAR_MISS.singleMs
+      : WHEEL_NEAR_MISS.tenMs;
+  const nearMiss = tier !== 'secret';
+  const peekPx = nearMiss ? Math.max(8, Math.round(frame * WHEEL_NEAR_MISS.peekRatio)) : 0;
+  const cellHeight = frame - peekPx;
+  const winnerCell = WHEEL_NEAR_MISS.winnerCell;
+  const secretCell = nearMiss ? WHEEL_NEAR_MISS.secretCell : null;
+  return {
+    cells: WHEEL_NEAR_MISS.cells,
+    frameHeight: frame,
+    cellHeight,
+    winnerCell,
+    secretCell,
+    nearMiss,
+    peekPx,
+    offsetPx: -(winnerCell * cellHeight),
+    durationMs,
+  };
+}
+
 /** Duplicate refunds in SPARKS. A duplicate secret pays a big 2,000 SPARKS back. */
 export const DUPLICATE_REFUND: Readonly<Record<LootTier, number>> = Object.freeze({
   common: 10,
