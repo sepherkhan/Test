@@ -2181,7 +2181,7 @@ export class Game {
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(0);
     const nextDef = def.id < MAX_LEVEL ? getLevel(def.id + 1) : null;
-    this.ui.showClear(def, outcome, nextDef);
+    this.ui.showClear(def, outcome, nextDef, this.engine.time);
     showNearStar3Line('clear-near', def.id, score);
     this.ui.setState('clear');
     this.ui.setBest(this.best);
@@ -2218,7 +2218,7 @@ export class Game {
     this.ui.hideBanner();
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(0);
-    this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards);
+    this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards, outcome.newBest);
     showNearStar3Line('fail-near', def.id, score);
     this.ui.setState('fail');
     this.offerRevive('fail', 'campaign', score, Boolean(def.gauntlet));

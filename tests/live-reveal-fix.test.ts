@@ -139,7 +139,8 @@ describe('OPEN 1 single near-miss reveal', () => {
     const result = nonSecretResult(0);
     ui!.open(viewState(false));
     ui!.play(openResult([result]), viewState(false));
-    vi.advanceTimersByTime(1400);
+    // SPEC A single strip timeline is 2,970 ms for every tier.
+    vi.advanceTimersByTime(2970);
 
     const wheel = document.querySelector<HTMLElement>('#loot-single-wheel .loot-wheel');
     expect(wheel).not.toBeNull();
@@ -229,8 +230,10 @@ describe('Reduce Motion wheel timing', () => {
     expect(document.getElementById('loot-view-reveal')!.hidden).toBe(true);
 
     const reel = wheel.querySelector<HTMLElement>('.loot-wheel__reel')!;
+    expect(wheel.classList.contains('loot-wheel--strip')).toBe(true);
     expect(reel.style.transition).toContain('300ms');
-    expect(reel.style.transform).toBe('translateY(-1554px)');
+    // Horizontal 319 px lane, 88 px card, 96 px pitch: winner card centred on the marker.
+    expect(reel.style.transform).toBe('translate3d(-4588.50px, 0, 0)');
     transitionEnd(reel, 0);
     expect(wheel.classList.contains('is-revealed')).toBe(false);
     expect(document.getElementById('loot-view-reveal')!.hidden).toBe(true);

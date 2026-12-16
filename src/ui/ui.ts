@@ -5,9 +5,11 @@ import { clamp } from '../game/math';
 import { readString, writeString } from '../game/storage';
 import type { AchievementDef } from '../game/achievements';
 import type { CampaignState, CampaignSummary, ClearOutcome } from '../game/campaignSave';
-import { CAMPAIGN_SCORING, getLevel, isLevelOpen, LEVELS_TABLE, MAX_LEVEL, type LevelDef } from '../game/levels';
+import { CAMPAIGN_SCORING, getLevel, isLevelOpen, LEVELS_TABLE, MAX_LEVEL, nextStarGap, type LevelDef } from '../game/levels';
+import { formatString, t } from '../game/strings';
+import { runEndModel } from '../game/runEnd';
+import { renderRunBreakdown } from './runBreakdown';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
-import { t } from '../game/strings';
 
 const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
 const POWER_DURATIONS: Record<PowerSlot, number> = {
@@ -1042,7 +1044,41 @@ export class UI {
       else if (!open) stateLine.textContent = `CLEAR LEVEL ${def.id - 1}`;
       else stateLine.textContent = `SURVIVE ${def.target} s`;
 
-      btn.append(top, name, starRow, stateLine);
+      // SPEC C: next-star line under the stars row (no best / 3 stars / gap > 500 => nothing).
+      let nextStarLine: HTMLElement | null = null;
+      const nextStar = stars < 3 ? nextStarGap(def.id, best) : null;
+      if (nextStar) {
+        nextStarLine = document.createElement('span');
+        nextStarLine.className = 'level-tile__next-star';
+        nextStarLine.dataset.stars = String(nextStar.stars);
+        nextStarLine.dataset.gap = String(nextStar.gap);
+        const buildLine = (locale: 'en' | 'zh'): HTMLElement => {
+          const row = document.createElement('span');
+          row.className = `level-tile__next-star-line level-tile__next-star--${locale}`;
+          if (locale === 'zh') row.lang = 'zh-CN';
+          const template = t('level.nextstar', locale);
+          const split = template.split('{n}');
+          const before = split[0] ?? '';
+          const after = (split.slice(1).join('{n}') ?? '').replace('{s}', String(nextStar.stars));
+          const num = document.createElement('b');
+          num.className = 'level-tile__next-star-num';
+          num.textContent = String(nextStar.shown);
+          row.append(document.createTextNode(before), num, document.createTextNode(after));
+          return row;
+        };
+        const en = formatString(t('level.nextstar', 'en'), { n: nextStar.shown, s: nextStar.stars });
+        const zh = formatString(t('level.nextstar', 'zh'), { n: nextStar.shown, s: nextStar.stars });
+        nextStarLine.setAttribute('aria-label', `${en} / ${zh}`);
+        nextStarLine.dataset.zh = zh;
+        nextStarLine.append(buildLine('en'), buildLine('zh'));
+        btn.setAttribute(
+          'aria-label',
+          `Level ${def.id}, ${def.name}, ${!open ? 'locked' : isCleared ? `cleared, ${stars} stars, best ${formatScore(best)}` : 'next level'}, ${en} / ${zh}`,
+        );
+      }
+
+      if (nextStarLine) btn.append(top, name, starRow, nextStarLine, stateLine);
+      else btn.append(top, name, starRow, stateLine);
       frag.appendChild(btn);
     }
     this.levelGrid.replaceChildren(frag);
@@ -1077,7 +1113,7 @@ export class UI {
   }
 
   /** Fill the 3-star clear card. */
-  showClear(def: LevelDef, outcome: ClearOutcome, nextDef: LevelDef | null): void {
+  showClear(def: LevelDef, outcome: ClearOutcome, nextDef: LevelDef | null, timeSec = 0): void {
     this.cancelSequences();
     this.clearLevel.textContent = `LEVEL ${def.id} · ${def.name}`;
     for (let i = 0; i < this.clearStars.length; i++) {
@@ -1095,9 +1131,27 @@ export class UI {
     this.clearShards.textContent = `+${formatScore(total)} SPARKS${
       outcome.dailyShards > 0 ? ` (includes daily +${outcome.dailyShards})` : ''
     }${total === 0 ? ' · NO NEW STARS' : ''}`;
-    this.btnClearNext.hidden = !nextDef;
-    this.btnClearNext.textContent = 'NEXT LEVEL';
+    this.btnClearNext.hidden = false;
+    this.btnClearNext.textContent = nextDef ? 'Next level' : 'Next level';
     if (outcome.rewardNew) this.audioCue();
+    const clearCard = document.querySelector<HTMLElement>('.card--clear');
+    const host = document.getElementById('run-end-clear');
+    if (clearCard && host) {
+      const model = runEndModel({
+        mode: 'campaign',
+        score: outcome.score,
+        best: Math.max(outcome.previousBest, outcome.score),
+        level: def.id,
+        timeSec,
+        isNewBest: outcome.newBest,
+        stars: outcome.stars,
+        sparks: outcome.shards + outcome.dailyShards,
+      });
+      renderRunBreakdown(host, model);
+      clearCard.classList.add('has-run-end');
+      this.btnClearNext.textContent = `${model.buttonLabel} / ${model.buttonLabelZh}`;
+      this.btnClearNext.classList.add('run-end__button');
+    }
   }
 
   private audioCue(): void {
@@ -1107,7 +1161,7 @@ export class UI {
   }
 
   /** Fill the fail card: time, score, saved best, daily sparks, gold shortfall and one tip. */
-  showFail(def: LevelDef, time: number, score: number, best: number, dailyShards = 0): void {
+  showFail(def: LevelDef, time: number, score: number, best: number, dailyShards = 0, isNewBest = false): void {
     this.cancelSequences();
     const shown = Math.min(def.target, Math.max(0, Math.floor(time)));
     this.failLevel.textContent = `LEVEL ${def.id} · ${shown} s / ${def.target} s`;
@@ -1117,6 +1171,27 @@ export class UI {
     const short = Math.max(0, def.gold - score);
     this.failShort.textContent = short > 0 ? `${formatScore(short)} SHORT OF THE GOLD GOAL` : '';
     this.failTip.textContent = def.tip;
+    const failCard = document.querySelector<HTMLElement>('.card--fail');
+    const host = document.getElementById('run-end-fail');
+    const retry = document.getElementById('btn-fail-retry') as HTMLButtonElement | null;
+    if (failCard && host) {
+      const model = runEndModel({
+        mode: 'campaign',
+        score,
+        best,
+        level: def.id,
+        timeSec: time,
+        isNewBest,
+        stars: 0,
+        sparks: dailyShards,
+      });
+      renderRunBreakdown(host, model);
+      failCard.classList.add('has-run-end');
+      if (retry) {
+        retry.textContent = `${model.buttonLabel} / ${model.buttonLabelZh}`;
+        retry.classList.add('run-end__button');
+      }
+    }
   }
 
   /** Show/hide the campaign progress HUD (progress bar, danger hatch, level label, gauntlet pips). */
@@ -1240,37 +1315,37 @@ export class UI {
     this.finalBest.textContent = formatScore(result.best);
     this.finalTime.textContent = formatTime(result.time);
     this.finalLevel.textContent = String(result.level);
+    // SPEC B: static lines 1-5, never a count-up or fake gain.
+    this.finalScore.textContent = formatScore(result.score);
     this.finalSparks.textContent = `+${formatScore(result.sparks)} sparks`;
-    this.recordOver.textContent =
-      result.isRecord && result.overBest > 0 ? `+${formatScore(result.overBest)} over your best` : '';
-    const b = result.breakdown;
-    this.finalSparksDetail.textContent =
-      result.sparks > 0
-        ? `score ${formatScore(b.score)} · smash ${formatScore(b.smash)} · best ${formatScore(b.best)}${
-            b.daily > 0 ? ` · daily ${formatScore(b.daily)}` : ''
-          }`
-        : 'Score 100 or more to earn sparks';
-
-    if (this.reducedMotion) {
-      this.finalScore.textContent = formatScore(result.score);
-    } else {
-      const start = performance.now();
-      const target = result.score;
-      const tick = (now: number) => {
-        const p = clamp((now - start) / 950, 0, 1);
-        const eased = 1 - Math.pow(1 - p, 3);
-        this.finalScore.textContent = formatScore(target * eased);
-        if (p < 1) this.counterRaf = requestAnimationFrame(tick);
-      };
-      this.finalScore.textContent = '0';
-      this.counterRaf = requestAnimationFrame(tick);
+    this.recordOver.textContent = '';
+    this.finalSparksDetail.textContent = '';
+    const host = document.getElementById('run-end-over');
+    if (host) {
+      const model = runEndModel({
+        mode: 'infinite',
+        score: result.score,
+        best: result.best,
+        level: result.level,
+        timeSec: result.time,
+        isNewBest: result.isRecord,
+        sparks: result.sparks,
+      });
+      renderRunBreakdown(host, model);
+      this.overCard.classList.add('has-run-end');
+      const restart = document.getElementById('btn-restart');
+      if (restart) {
+        const label = restart.querySelector('span') ?? restart;
+        label.textContent = `${model.buttonLabel} / ${model.buttonLabelZh}`;
+        restart.classList.add('run-end__button');
+      }
     }
   }
 
   clearGameOver(): void {
     cancelAnimationFrame(this.counterRaf);
     this.clearConfetti();
-    this.overCard.classList.remove('is-record');
+    this.overCard.classList.remove('is-record', 'has-run-end');
     this.finalScore.textContent = '0';
     this.finalSparks.textContent = '+0 sparks';
     this.finalSparksDetail.textContent = '';

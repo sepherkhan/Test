@@ -5,6 +5,9 @@
 
 import type { QuickMatchJson } from '../net/quickClient';
 import { blockName, isBlockedName, reportPlayer } from '../moderation';
+import { runEndModel } from '../game/runEnd';
+import { renderRunBreakdown } from './runBreakdown';
+import { QUICK } from '../../hosting/leaderboard-rules.js';
 import { quickBarFraction, quickBarScale, type QuickOutcome, type QuickView } from './quickState';
 
 export interface QuickMatchUIHandlers {
@@ -84,6 +87,7 @@ export class QuickMatchUI {
   private readonly resultTitle: HTMLElement;
   private readonly resultLine: HTMLElement;
   private readonly resultNote: HTMLElement;
+  private readonly runEnd: HTMLElement;
 
   private readonly actionsSearch: HTMLElement;
   private readonly actionsOffline: HTMLElement;
@@ -130,6 +134,7 @@ export class QuickMatchUI {
     this.resultTitle = byId('quick-result-title');
     this.resultLine = byId('quick-result-line');
     this.resultNote = byId('quick-result-note');
+    this.runEnd = byId('run-end-quick');
 
     this.actionsSearch = byId('quick-actions-search');
     this.actionsOffline = byId('quick-actions-offline');
@@ -279,6 +284,7 @@ export class QuickMatchUI {
   private setView(view: QuickView): void {
     this.view = view;
     this.screen.classList.toggle('is-race', view === 'racing' || view === 'waiting_rival' || view === 'bot_race');
+    this.screen.classList.toggle('has-run-end', view === 'result' || view === 'rematch_wait');
   }
 
   setCountdown(text: string | null): void {
@@ -369,6 +375,18 @@ export class QuickMatchUI {
     this.lastResult = info;
     if (!info.bot) this.opponentName = info.rivalName || this.opponentName;
     this.renderResultLine();
+    const quickModel = runEndModel({
+      mode: 'quick',
+      score: info.youScore,
+      best: info.youScore,
+      timeSec: QUICK.MATCH_MS / 1000,
+      isNewBest: false,
+      sparks: 0,
+    });
+    renderRunBreakdown(this.runEnd, quickModel);
+    this.panelResult.classList.add('has-run-end');
+    byId<HTMLButtonElement>('btn-quick-menu').textContent = `${quickModel.buttonLabel} / ${quickModel.buttonLabelZh}`;
+    byId<HTMLButtonElement>('btn-quick-menu-wait').textContent = `${quickModel.buttonLabel} / ${quickModel.buttonLabelZh}`;
     this.setModButtons(this.btnReport, this.btnBlock, !info.bot && (info.rivalName ?? '').trim().length > 0);
     let note = '';
     if (info.rematchClosed) note = 'RIVAL LEFT';

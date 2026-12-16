@@ -95,6 +95,174 @@ export function planWheelLanding(
   };
 }
 
+/**
+ * SPEC A: crate spin feel. A horizontal strip of 88 px cards with an 8 px gap
+ * (96 px pitch) moves past a fixed centre marker. The result is always rolled
+ * first; every result uses the same 2,970 ms timeline so motion never encodes
+ * the odds. Reduce Motion gets a short glide for the same outcome.
+ */
+export const SPIN_FEEL = Object.freeze({
+  cycle: 12,
+  secretSlot: 3,
+  cardWidth: 88,
+  gap: 8,
+  pitch: 96,
+  lanePhone: 319,
+  lanePad: 560,
+  marker: Object.freeze({ width: 4, height: 48, color: '#FFD36B', slowFrom: '#F4F1FF' }),
+  trail: Object.freeze({ width: 2, color: '#35F2FF' }),
+  openButton: Object.freeze({ from: '#35F2FF', to: '#A9A3C9', ms: 120 }),
+  stages: Object.freeze({
+    open: Object.freeze({ startMs: 0, endMs: 120 }),
+    launch: Object.freeze({ startMs: 120, endMs: 520, speedFrom: 0, speedTo: 1400, distancePx: 280 }),
+    cruise: Object.freeze({ startMs: 520, endMs: 1720, speed: 1400, distancePx: 1680 }),
+    slow: Object.freeze({ startMs: 1720, endMs: 2520, speedFrom: 1400, speedTo: 90, distancePx: 900, markerColorAt: 0.4 }),
+    settle: Object.freeze({ startMs: 2520, endMs: 2770, speedFrom: 90, speedTo: 0, distancePx: 40, overshootPx: 6, returnMs: 120 }),
+    hold: Object.freeze({ startMs: 2770, endMs: 2970, scale: 1.04 }),
+  }),
+  durationMs: 2970,
+  reduceMs: 300,
+  normalSecretPitches: 2,
+  mythicSecretPitches: 1,
+  secretEdgeGapPx: 8,
+  glowMaxAlpha: 0.25,
+  maxAdditiveDraws: 6,
+});
+
+export type SpinStageName = 'open' | 'launch' | 'cruise' | 'slow' | 'settle' | 'hold' | 'done';
+
+export interface SpinStageFrame {
+  stage: SpinStageName;
+  /** Distance traveled from the strip's start position, 0..2900 px. */
+  distancePx: number;
+  /** 0 = marker #F4F1FF, 1 = marker #FFD36B. */
+  markerMix: number;
+  /** Winner card scale during Hold (1 .. 1.04 .. 1). */
+  winnerScale: number;
+  /** True during stages where the 2 px cyan trail is drawn on card edges. */
+  trail: boolean;
+}
+
+function easeOutCubic(u: number): number {
+  const x = Math.max(0, Math.min(1, u));
+  return 1 - Math.pow(1 - x, 3);
+}
+
+function slowDistance(u: number): number {
+  const x = Math.max(0, Math.min(1, u));
+  const x2 = x * x;
+  const x3 = x2 * x;
+  const h00 = 2 * x3 - 3 * x2 + 1;
+  const h10 = x3 - 2 * x2 + x;
+  const h01 = -2 * x3 + 3 * x2;
+  const h11 = x3 - x2;
+  // Cubic Hermite curve: p(0)=0, p(1)=900, p'(0)=1400*0.8, p'(1)=90*0.8.
+  return h00 * 0 + h10 * (1400 * 0.8) + h01 * 900 + h11 * (90 * 0.8);
+}
+
+/** Pure timeline sample for SPEC A. Used by the wheel animation and tests. */
+export function spinStageFrameAt(elapsedMsRaw: number): SpinStageFrame {
+  const t = Math.max(0, Math.min(SPIN_FEEL.durationMs, Number.isFinite(elapsedMsRaw) ? elapsedMsRaw : 0));
+  const S = SPIN_FEEL.stages;
+  if (t < S.open.endMs) {
+    return { stage: 'open', distancePx: 0, markerMix: 0, winnerScale: 1, trail: false };
+  }
+  if (t < S.launch.endMs) {
+    const u = (t - S.launch.startMs) / (S.launch.endMs - S.launch.startMs);
+    return { stage: 'launch', distancePx: S.launch.distancePx * u * u, markerMix: 0, winnerScale: 1, trail: true };
+  }
+  if (t < S.cruise.endMs) {
+    const u = (t - S.cruise.startMs) / (S.cruise.endMs - S.cruise.startMs);
+    return { stage: 'cruise', distancePx: 280 + 1680 * u, markerMix: 0, winnerScale: 1, trail: false };
+  }
+  if (t < S.slow.endMs) {
+    const u = (t - S.slow.startMs) / (S.slow.endMs - S.slow.startMs);
+    const mix = Math.max(0, Math.min(1, u / S.slow.markerColorAt));
+    return { stage: 'slow', distancePx: 280 + 1680 + slowDistance(u), markerMix: mix, winnerScale: 1, trail: false };
+  }
+  if (t < S.settle.endMs) {
+    const elapsed = t - S.settle.startMs;
+    const total = S.settle.endMs - S.settle.startMs - S.settle.returnMs;
+    let d: number;
+    if (elapsed <= total) {
+      d = 46 * easeOutCubic(elapsed / Math.max(1, total));
+    } else {
+      const ru = (elapsed - total) / S.settle.returnMs;
+      d = 46 - S.settle.overshootPx * ru;
+    }
+    return { stage: 'settle', distancePx: 280 + 1680 + 900 + d, markerMix: 1, winnerScale: 1, trail: false };
+  }
+  if (t < S.hold.endMs) {
+    const u = (t - S.hold.startMs) / (S.hold.endMs - S.hold.startMs);
+    const peak = u <= 0.5 ? u * 2 : (1 - u) * 2;
+    return { stage: 'hold', distancePx: 2900, markerMix: 1, winnerScale: 1 + 0.04 * Math.max(0, peak), trail: false };
+  }
+  return { stage: 'done', distancePx: 2900, markerMix: 1, winnerScale: 1, trail: false };
+}
+
+export interface SpinStripPlan {
+  cells: number;
+  cycle: number;
+  secretSlot: number;
+  cardWidth: number;
+  gap: number;
+  pitch: number;
+  laneWidth: number;
+  winnerCell: number;
+  /** Nearest Secret cell to the marker at rest (the winner itself for a real Secret). */
+  secretCell: number;
+  isSecretWin: boolean;
+  /** Distance from the marker to the nearest Secret cell at rest, in px. */
+  secretDistancePx: number;
+  /** Gap between the winner card edge and the nearest Secret card edge at rest. */
+  secretEdgeGapPx: number;
+  startOffsetPx: number;
+  finalOffsetPx: number;
+  travelPx: number;
+  durationMs: number;
+  reduceMs: number;
+}
+
+/** Pure horizontal strip layout for one already-decided result. Never changes the tier. */
+export function planSpinStrip(
+  tier: LootTier,
+  laneWidthRaw: number = SPIN_FEEL.lanePhone,
+  options: { reducedMotion?: boolean } = {},
+): SpinStripPlan {
+  const laneWidth = Number.isFinite(laneWidthRaw) && laneWidthRaw > 0 ? laneWidthRaw : SPIN_FEEL.lanePhone;
+  const cycle = SPIN_FEEL.cycle;
+  const cycles = 6;
+  const cells = cycle * cycles;
+  const isSecretWin = tier === 'secret';
+  const mythic = tier === 'legendary';
+  const slot = isSecretWin ? SPIN_FEEL.secretSlot : mythic ? SPIN_FEEL.secretSlot - 1 : SPIN_FEEL.secretSlot - 2;
+  const winnerCell = cycle * 4 + slot;
+  const secretCell = isSecretWin ? winnerCell : winnerCell + (mythic ? SPIN_FEEL.mythicSecretPitches : SPIN_FEEL.normalSecretPitches);
+  const finalOffsetPx = laneWidth / 2 - SPIN_FEEL.cardWidth / 2 - winnerCell * SPIN_FEEL.pitch;
+  const travelPx = 2900;
+  const secretDistancePx = Math.abs(secretCell - winnerCell) * SPIN_FEEL.pitch;
+  const secretEdgeGapPx = isSecretWin ? 0 : secretDistancePx - SPIN_FEEL.cardWidth;
+  return {
+    cells,
+    cycle,
+    secretSlot: SPIN_FEEL.secretSlot,
+    cardWidth: SPIN_FEEL.cardWidth,
+    gap: SPIN_FEEL.gap,
+    pitch: SPIN_FEEL.pitch,
+    laneWidth,
+    winnerCell,
+    secretCell,
+    isSecretWin,
+    secretDistancePx,
+    secretEdgeGapPx,
+    startOffsetPx: finalOffsetPx + travelPx,
+    finalOffsetPx,
+    travelPx,
+    durationMs: options.reducedMotion ? SPIN_FEEL.reduceMs : SPIN_FEEL.durationMs,
+    reduceMs: SPIN_FEEL.reduceMs,
+  };
+}
+
 /** Duplicate refunds in SPARKS. A duplicate secret pays a big 2,000 SPARKS back. */
 export const DUPLICATE_REFUND: Readonly<Record<LootTier, number>> = Object.freeze({
   common: 10,
