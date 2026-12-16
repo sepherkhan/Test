@@ -43,6 +43,8 @@ export interface UIHandlers {
   onLevels: () => void;
   onSettings: () => void;
   onAchievements: () => void;
+  onBadges: () => void;
+  onDaily: () => void;
   onLevelPick: (level: number) => void;
   onIntroPlay: () => void;
   onIntroBack: () => void;
@@ -173,6 +175,9 @@ export class UI {
   private readonly screenFail: HTMLElement;
   private readonly screenSettings: HTMLElement;
   private readonly screenAchievements: HTMLElement;
+  private readonly screenBadges: HTMLElement;
+  private readonly menuBadgesCount: HTMLElement;
+  private readonly screenDaily: HTMLElement;
   private readonly screenDuel: HTMLElement;
   private readonly screenQuick: HTMLElement;
   private readonly achToasts: HTMLElement;
@@ -224,6 +229,7 @@ export class UI {
   private campaignHudKey = '';
 
   private hudScoreText = '';
+  private badgesText = '';
   private hudBestText = '';
   private hudTimeText = '';
   private shieldText = '';
@@ -331,6 +337,9 @@ export class UI {
     this.screenFail = byId('screen-fail');
     this.screenSettings = byId('screen-settings');
     this.screenAchievements = byId('screen-achievements');
+    this.screenBadges = byId('screen-badges');
+    this.menuBadgesCount = byId('menu-badges-count');
+    this.screenDaily = byId('screen-daily');
     this.screenDuel = byId('screen-duel');
     this.screenQuick = byId('screen-quick');
     this.achToasts = byId('achievement-toasts');
@@ -418,6 +427,8 @@ export class UI {
     wire('btn-settings-pause', () => this.handlers.onSettings());
     wire('btn-settings-over', () => this.handlers.onSettings());
     wire('btn-achievements', () => this.handlers.onAchievements());
+    wire('btn-badges', () => this.handlers.onBadges());
+    wire('btn-daily', () => this.handlers.onDaily());
     wire('btn-levels-close', () => this.handlers.onLevels());
     wire('btn-intro-play', () => this.handlers.onIntroPlay());
     wire('btn-intro-back', () => this.handlers.onIntroBack());
@@ -600,6 +611,8 @@ export class UI {
     this.screenFail.classList.toggle('show', state === 'fail');
     this.screenSettings.classList.toggle('show', state === 'settings');
     this.screenAchievements.classList.toggle('show', state === 'achievements');
+    this.screenBadges.classList.toggle('show', state === 'badges');
+    this.screenDaily.classList.toggle('show', state === 'daily');
     this.screenDuel.classList.toggle('show', state.startsWith('duel'));
     this.screenQuick.classList.toggle('show', state === 'quick');
     if (state !== 'levels') this.levelsToast.textContent = '';
@@ -619,6 +632,14 @@ export class UI {
 
   setBest(best: number): void {
     this.menuBest.textContent = formatScore(best);
+  }
+
+  /** Badges earned / total on the home badge chip. */
+  setBadges(earned: number, total: number): void {
+    const text = `${Math.max(0, Math.floor(earned))}/${Math.max(0, Math.floor(total))}`;
+    if (text === this.badgesText) return;
+    this.badgesText = text;
+    this.menuBadgesCount.textContent = text;
   }
 
   /** Show a persistent menu notice when progress cannot be saved or the old save was unreadable. */

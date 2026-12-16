@@ -137,6 +137,11 @@ export class ShopUI {
     this.raf = 0;
   }
 
+  /** Skin currently shown in the chosen-skin preview pane. */
+  get previewSkinId(): string {
+    return this.previewId;
+  }
+
   /** Text on the back button: the shop can open from the menu, pause card or game-over card. */
   setBackLabel(label: string): void {
     const el = this.backLabel;

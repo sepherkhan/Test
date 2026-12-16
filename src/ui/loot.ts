@@ -14,14 +14,18 @@ import {
   LOOT_TEN_COST,
   LOOT_TIERS,
   SECRET_REVEAL_TIMING,
+  WHEEL_NEAR_MISS,
+  planWheelLanding,
   type LootOpenResult,
   type LootResult,
   type LootTier,
 } from '../game/loot';
 import { CRATES, getCrate, type CrateDef, type CrateId } from '../game/crates';
+import { crateCardStatus, featuredCrateFor, FEATURED_TEXT, SECRET_LEFT_TEXT } from '../game/retention';
 import { playCrateCue, wheelTierFor, type SoundName } from '../game/cues';
 import { crateSkins, drawOrbArt, getSkin, type SkinDef } from '../game/skins';
 import { TapGuard } from '../game/tapGuard';
+import { t } from '../game/strings';
 
 export interface LootUIHandlers {
   onClose: () => void;
@@ -48,12 +52,9 @@ interface SecretPending {
   after: 'reveal' | 'summary';
 }
 
-const REEL_CELLS = 16;
-const WINNER_CELL = 14;
-const WHEEL_10_SPIN_MS = 2500;
-const WHEEL_1_SPIN_MS = 3000;
 const REVEAL_STEP_MS = 380;
 const AFTER_REVEAL_MS = 700;
+const NEAR_MISS_HOLD_MS = 180;
 
 const TIER_COLOR: Record<LootTier, string> = {
   common: '#94a3b8',
@@ -159,6 +160,7 @@ export class LootUI {
   private readonly singleWheel: HTMLElement;
   private readonly skip: HTMLButtonElement;
   private readonly spinLabel: HTMLElement;
+  private readonly nearMissLine: HTMLElement;
 
   private readonly revealCard: HTMLElement;
   private readonly revealActions: HTMLElement;
@@ -166,6 +168,7 @@ export class LootUI {
   private readonly revealTier: HTMLElement;
   private readonly revealName: HTMLElement;
   private readonly revealNote: HTMLElement;
+  private readonly revealNear: HTMLElement;
 
   private readonly tenGrid: HTMLElement;
   private readonly summaryGrid: HTMLElement;
@@ -176,7 +179,17 @@ export class LootUI {
   private readonly oddsBody: HTMLElement;
   private readonly oddsRefunds: HTMLElement;
 
-  private readonly crateCards = new Map<CrateId, { card: HTMLElement; open: HTMLButtonElement; pips: HTMLElement; progress: HTMLElement }>();
+  private readonly crateCards = new Map<
+    CrateId,
+    {
+      card: HTMLElement;
+      open: HTMLButtonElement;
+      pips: HTMLElement;
+      progress: HTMLElement;
+      featured: HTMLElement;
+      secretLeft: HTMLElement;
+    }
+  >();
 
   private state: LootViewState = { balance: 0, owned: new Set<string>(), reduceMotion: false, crate: 'spaceship' };
   private readonly openGuard = new TapGuard();
@@ -222,6 +235,7 @@ export class LootUI {
     this.singleWheel = byId('loot-single-wheel');
     this.skip = byId<HTMLButtonElement>('btn-loot-skip');
     this.spinLabel = byId('loot-spin-label');
+    this.nearMissLine = byId('loot-near-miss');
 
     this.revealCard = byId('loot-reveal-card');
     this.revealActions = byId('loot-reveal-actions');
@@ -229,6 +243,7 @@ export class LootUI {
     this.revealTier = byId('loot-reveal-tier');
     this.revealName = byId('loot-reveal-name');
     this.revealNote = byId('loot-reveal-note');
+    this.revealNear = byId('loot-reveal-near');
 
     this.tenGrid = byId('loot-ten-grid');
     this.summaryGrid = byId('loot-summary-grid');
@@ -292,6 +307,16 @@ export class LootUI {
       card.setAttribute('role', 'button');
       card.setAttribute('aria-label', `${crate.name} crate`);
 
+      const featured = document.createElement('span');
+      featured.className = 'loot-crate-card__featured';
+      featured.hidden = true;
+      const featuredEn = document.createElement('b');
+      featuredEn.textContent = FEATURED_TEXT.en;
+      const featuredZh = document.createElement('span');
+      featuredZh.lang = 'zh-CN';
+      featuredZh.textContent = FEATURED_TEXT.zh;
+      featured.append(featuredEn, featuredZh);
+
       const badge = document.createElement('span');
       badge.className = 'loot-crate-card__badge';
       badge.setAttribute('aria-hidden', 'true');
@@ -317,7 +342,17 @@ export class LootUI {
 
       const progress = document.createElement('span');
       progress.className = 'loot-crate-card__progress';
-      progress.textContent = '0 / 10';
+      progress.textContent = '0/10';
+
+      const secretLeft = document.createElement('span');
+      secretLeft.className = 'loot-crate-card__secret-left';
+      secretLeft.hidden = true;
+      const secretLeftEn = document.createElement('b');
+      secretLeftEn.textContent = SECRET_LEFT_TEXT.en;
+      const secretLeftZh = document.createElement('span');
+      secretLeftZh.lang = 'zh-CN';
+      secretLeftZh.textContent = SECRET_LEFT_TEXT.zh;
+      secretLeft.append(secretLeftEn, secretLeftZh);
 
       const open = document.createElement('button');
       open.type = 'button';
@@ -336,7 +371,7 @@ export class LootUI {
       row.className = 'loot-crate-card__row';
       row.append(progress, open);
 
-      card.append(badge, name, desc, pips, row);
+      card.append(featured, badge, name, desc, pips, secretLeft, row);
       card.addEventListener('click', () => {
         this.selectCrate(crate.id);
       });
@@ -346,7 +381,7 @@ export class LootUI {
           this.selectCrate(crate.id);
         }
       });
-      this.crateCards.set(crate.id, { card, open, pips, progress });
+      this.crateCards.set(crate.id, { card, open, pips, progress, featured, secretLeft });
       fragment.appendChild(card);
     }
     this.crateTabs.replaceChildren(fragment);
@@ -369,6 +404,7 @@ export class LootUI {
     const secret = skins.find((skin) => skin.character?.tier === 'secret');
     const canOpenOne = this.state.balance >= LOOT_COST;
     const canOpenTen = this.state.balance >= LOOT_TEN_COST;
+    const featuredId = featuredCrateFor().crate.id;
 
     for (const c of CRATES) {
       const refs = this.crateCards.get(c.id);
@@ -377,12 +413,22 @@ export class LootUI {
       const nonSecret = list.filter((skin) => skin.character?.tier !== 'secret');
       const secretSkin = list.find((skin) => skin.character?.tier === 'secret');
       const found = list.filter((skin) => this.state.owned.has(skin.id)).length;
+      const status = crateCardStatus(c.id, this.state.owned);
       const active = c.id === this.state.crate;
+      const featured = c.id === featuredId;
       refs.card.classList.toggle('is-active', active);
+      refs.card.classList.toggle('is-featured', featured);
+      refs.card.classList.toggle('is-near-secret', status.nearSecret);
       refs.card.setAttribute('aria-pressed', active ? 'true' : 'false');
+      refs.card.setAttribute(
+        'aria-label',
+        `${crate.name} crate${featured ? ` (${FEATURED_TEXT.en} today)` : ''}, ${status.progress} owned`,
+      );
+      refs.featured.hidden = !featured;
+      refs.secretLeft.hidden = !status.nearSecret;
       refs.open.disabled = !canOpenOne;
       refs.open.setAttribute('aria-disabled', String(!canOpenOne));
-      refs.progress.textContent = `${found} / ${list.length}`;
+      refs.progress.textContent = status.progress;
       const pips = Array.from(refs.pips.querySelectorAll<HTMLElement>('.loot-pip'));
       nonSecret.forEach((skin, index) => {
         const pip = pips[index];
@@ -395,6 +441,7 @@ export class LootUI {
         const hasSecret = Boolean(secretSkin && this.state.owned.has(secretSkin.id));
         seal.classList.toggle('is-on', hasSecret);
         seal.classList.toggle('is-gold', hasSecret);
+        seal.classList.toggle('is-near-secret', status.nearSecret);
         seal.dataset.secret = secretSkin?.id ?? '';
         seal.setAttribute('title', secretSkin ? `Secret: ${secretSkin.name}` : 'Secret');
       }
@@ -468,6 +515,8 @@ export class LootUI {
     this.singleWheel.replaceChildren();
     this.singleWheel.hidden = true;
     this.wheels.hidden = false;
+    this.nearMissLine.hidden = true;
+    this.revealNear.hidden = true;
     this.tenGrid.replaceChildren();
     this.summaryGrid.replaceChildren();
     this.balance.textContent = formatNumber(state.balance);
@@ -486,6 +535,8 @@ export class LootUI {
     this.status.hidden = true;
     this.wheels.replaceChildren();
     this.singleWheel.replaceChildren();
+    this.nearMissLine.hidden = true;
+    this.revealNear.hidden = true;
     this.screen.classList.remove('show');
   }
 
@@ -539,19 +590,18 @@ export class LootUI {
 
     const secretResult = result.results.find((item) => item.tier === 'secret') ?? null;
     if (state.reduceMotion) {
-      if (this.currentCount === 10) {
-        if (secretResult) this.showSecretReveal(secretResult, 10, 'summary');
-        else this.showSummary();
-      } else if (secretResult) {
-        this.showSecretReveal(secretResult, 1, 'reveal');
-      } else {
-        this.showReveal(result.results[0]);
+      // A real Secret win shows as today. Non-secret spins get a short, simple glide
+      // that settles next to the Secret tile before the result appears.
+      if (secretResult) {
+        if (this.currentCount === 10) this.showSecretReveal(secretResult, 10, 'summary');
+        else this.showSecretReveal(secretResult, 1, 'reveal');
+        return;
       }
+      this.startWheels(result.results, this.currentCount === 1, true);
       return;
     }
 
-    if (this.currentCount === 10) this.startWheels(result.results, false);
-    else this.startWheels(result.results, true);
+    this.startWheels(result.results, this.currentCount === 1, false);
   }
 
   showInsufficient(cost: number): void {
@@ -572,6 +622,7 @@ export class LootUI {
     this.viewSummary.hidden = name !== 'summary';
     this.viewOdds.hidden = name !== 'odds';
     this.skip.hidden = name !== 'spin';
+    if (name !== 'spin') this.nearMissLine.hidden = true;
     this.confirm.hidden = true;
     this.status.hidden = true;
   }
@@ -615,9 +666,10 @@ export class LootUI {
   // Spin wheels
   // ---------------------------------------------------------------------
 
-  private startWheels(results: LootResult[], single: boolean): void {
+  private startWheels(results: LootResult[], single: boolean, reduced: boolean): void {
     this.clearTimers();
     this.showView('spin');
+    this.nearMissLine.hidden = true;
     this.wheelSingle = single;
     this.wheelEls = [];
     this.wheelRevealed = 0;
@@ -630,16 +682,16 @@ export class LootUI {
 
     const host = single ? this.singleWheel : this.wheels;
     results.forEach((result, index) => {
-      const wheel = this.makeWheel(result, index, single);
+      const wheel = this.makeWheel(result, index, single, reduced);
       host.appendChild(wheel);
       this.wheelEls.push(wheel);
     });
 
-    const spinMs = single ? WHEEL_1_SPIN_MS : WHEEL_10_SPIN_MS;
+    const spinMs = reduced ? WHEEL_NEAR_MISS.reduceMs : single ? WHEEL_NEAR_MISS.singleMs : WHEEL_NEAR_MISS.tenMs;
     this.skipAction = () => this.finishWheelsNow();
 
     playCrateCue(this.cueSink(), { type: single ? 'wheel-tick' : 'ten-open-start' });
-    this.spinTicks(spinMs - 180);
+    if (!reduced) this.spinTicks(spinMs - 180);
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -651,24 +703,63 @@ export class LootUI {
       this.skipAction = () => this.finishWheelsNow();
       if (single) {
         this.skipAction = null;
-        if (results[0].tier === 'secret') this.showSecretReveal(results[0], 1, 'reveal');
-        else this.showReveal(results[0]);
+        if (results[0].tier === 'secret') {
+          this.showSecretReveal(results[0], 1, 'reveal');
+          return;
+        }
+        // Hold the landed near-miss for a calm beat so the Secret tile next to the
+        // result is readable before the result card appears.
+        this.showNearMissLine();
+        this.later(() => this.showReveal(results[0]), NEAR_MISS_HOLD_MS);
         return;
       }
-      playCrateCue(this.cueSink(), { type: 'ten-open-land' });
-      this.revealNext(results, 0);
+      if (reduced) {
+        // Short simplified glide: show the landed near-miss wheels, then go on.
+        this.skipAction = null;
+        for (let i = 0; i < this.wheelEls.length; i++) {
+          const wheel = this.wheelEls[i];
+          wheel.classList.add('is-revealed');
+          wheel.classList.remove('is-spinning');
+          if (results[i].tier === 'secret') wheel.classList.add('is-secret');
+          this.drawWheelArt(wheel, results[i]);
+        }
+        this.showNearMissLine();
+        this.later(() => {
+          const secret = results.find((item) => item.tier === 'secret');
+          if (secret) this.showSecretReveal(secret, 10, 'summary');
+          else this.showSummary();
+        }, NEAR_MISS_HOLD_MS);
+        return;
+      }
+      this.later(() => {
+        playCrateCue(this.cueSink(), { type: 'ten-open-land' });
+        this.revealNext(results, 0);
+      }, NEAR_MISS_HOLD_MS);
     }, spinMs);
   }
 
-  private makeWheel(result: LootResult, index: number, single: boolean): HTMLElement {
+  private showNearMissLine(): void {
+    this.nearMissLine.hidden = false;
+  }
+
+  private makeWheel(result: LootResult, index: number, single: boolean, reduced: boolean): HTMLElement {
     const skin = getSkin(result.skinId);
-    const cratePool = crateSkins(skin.crate ?? this.currentCrate);
+    const crateId = skin.crate ?? this.currentCrate;
+    const cratePool = crateSkins(crateId);
+    const secretSkin = cratePool.find((entry) => entry.character?.tier === 'secret') ?? null;
+    const frameHeight = single ? WHEEL_NEAR_MISS.singleFrameHeight : WHEEL_NEAR_MISS.tenFrameHeight;
+    const plan = planWheelLanding(result.tier, frameHeight, { single, reducedMotion: reduced });
     const wheel = document.createElement('div');
-    wheel.className = `loot-wheel loot-wheel--${result.tier}${single ? ' loot-wheel--single' : ''}`;
+    wheel.className = `loot-wheel loot-wheel--${result.tier}${single ? ' loot-wheel--single' : ''}${plan.nearMiss ? ' loot-wheel--near-miss' : ''}${reduced ? ' is-gliding' : ''}`;
     wheel.dataset.index = String(index);
     wheel.dataset.skin = result.skinId;
     wheel.dataset.tier = result.tier;
+    wheel.dataset.nearMiss = plan.nearMiss ? 'true' : 'false';
+    wheel.dataset.winnerCell = String(plan.winnerCell);
+    wheel.dataset.secretCell = plan.secretCell === null ? '' : String(plan.secretCell);
     wheel.style.setProperty('--tier-color', TIER_COLOR[result.tier]);
+    wheel.style.setProperty('--near-peek', `${plan.peekPx}px`);
+    wheel.style.setProperty('--near-ms', `${plan.durationMs}ms`);
 
     const glow = document.createElement('span');
     glow.className = 'loot-wheel__glow';
@@ -678,17 +769,32 @@ export class LootUI {
     frame.className = 'loot-wheel__frame';
     const reel = document.createElement('span');
     reel.className = 'loot-wheel__reel';
+    reel.style.setProperty('--cell-h', `${plan.cellHeight}px`);
 
-    const startSkin = (index * 37 + 11) % Math.max(1, cratePool.length);
-    for (let cell = 0; cell < REEL_CELLS; cell++) {
+    const pool = cratePool.filter((entry) => entry.character?.tier !== 'secret');
+    const fillPool = pool.length > 0 ? pool : cratePool;
+    const startSkin = (index * 37 + 11) % Math.max(1, fillPool.length);
+    for (let cell = 0; cell < plan.cells; cell++) {
       const el = document.createElement('span');
       el.className = 'loot-wheel__cell';
-      if (cell === WINNER_CELL) {
+      el.dataset.cell = String(cell);
+      if (cell === plan.winnerCell) {
         const winner = paletteFor(skin);
         el.style.background = `linear-gradient(145deg, ${winner[0]}, ${winner[1]} 58%, ${winner[3] ?? winner[1]})`;
         el.classList.add('is-winner');
+        el.dataset.winner = 'true';
+        if (result.tier === 'secret') el.classList.add('is-secret-winner');
+      } else if (plan.secretCell !== null && cell === plan.secretCell) {
+        const secretPalette = secretSkin ? paletteFor(secretSkin) : ['#ff5cf4', '#ffd166', '#ff8af5'];
+        el.classList.add('is-secret-tile');
+        el.dataset.secretTile = 'true';
+        el.style.background = `linear-gradient(145deg, ${secretPalette[0]}, ${secretPalette[1]} 58%, ${secretPalette[3] ?? secretPalette[1]})`;
+        const tag = document.createElement('span');
+        tag.className = 'loot-wheel__secret-tag';
+        tag.textContent = 'SECRET';
+        el.appendChild(tag);
       } else {
-        const fill = cratePool[(startSkin + cell * 3) % Math.max(1, cratePool.length)] ?? skin;
+        const fill = fillPool[(startSkin + cell * 3) % Math.max(1, fillPool.length)] ?? skin;
         const p = paletteFor(fill);
         el.style.background = `linear-gradient(145deg, ${p[0]}, ${p[1]})`;
       }
@@ -711,6 +817,12 @@ export class LootUI {
     tier.className = 'loot-wheel__tier';
     tier.textContent = `${tierLabel(result.tier)}${skin.crate ? ` · ${getCrate(skin.crate).name}` : ''}`;
     meta.append(name, tier);
+    if (plan.nearMiss) {
+      const near = document.createElement('span');
+      near.className = 'loot-wheel__near';
+      near.textContent = single ? `${t('loot.nearMiss', 'en')} · ${t('loot.nearMiss', 'zh')}` : t('loot.nearMiss', 'en');
+      meta.appendChild(near);
+    }
 
     const pulse = document.createElement('span');
     pulse.className = 'loot-wheel__pulse';
@@ -730,11 +842,11 @@ export class LootUI {
     frame.append(art, pulse);
     wheel.append(glow, frame, meta);
 
-    const cellH = single ? 150 : 92;
-    const target = -(WINNER_CELL * cellH);
-    window.setTimeout(() => {
-      reel.style.transition = `transform ${single ? WHEEL_1_SPIN_MS : WHEEL_10_SPIN_MS}ms cubic-bezier(0.12, 0.78, 0.16, 1)`;
-      reel.style.transform = `translateY(${target}px)`;
+    const durationMs = plan.durationMs;
+    const ease = reduced ? 'cubic-bezier(0.22, 0.61, 0.36, 1)' : 'cubic-bezier(0.12, 0.78, 0.16, 1)';
+    this.later(() => {
+      reel.style.transition = `transform ${durationMs}ms ${ease}`;
+      reel.style.transform = `translateY(${plan.offsetPx}px)`;
     }, 30 + index * 12);
 
     return wheel;
@@ -758,6 +870,7 @@ export class LootUI {
       wheel.classList.remove('is-spinning');
       this.drawWheelArt(wheel, result);
       if (result.tier === 'secret') wheel.classList.add('is-secret');
+      else this.showNearMissLine();
     }
     this.wheelRevealed = index + 1;
     this.spinLabel.textContent = `REVEALING ${this.wheelRevealed}/10`;
@@ -811,6 +924,8 @@ export class LootUI {
     if (!result) return;
     this.clearTimers();
     this.secretPending = null;
+    this.nearMissLine.hidden = true;
+    this.revealNear.hidden = true;
     this.revealCard.classList.remove('is-secret');
     this.viewReveal.classList.remove('is-secret-pending', 'is-secret-complete');
     this.viewReveal.removeAttribute('data-secret-stage');
@@ -838,6 +953,7 @@ export class LootUI {
         : 'NEW SKIN';
     this.revealNote.classList.toggle('is-duplicate', result.duplicate);
     this.revealNote.classList.toggle('is-new', !result.duplicate);
+    this.revealNear.hidden = result.tier === 'secret';
     this.drawReveal(result.skinId);
   }
 
@@ -1056,6 +1172,18 @@ export class LootUI {
       needSparks: this.state.balance < LOOT_COST,
       secretTiming: { ...SECRET_REVEAL_TIMING },
       secretPending: Boolean(this.secretPending),
+      nearMiss: {
+        ...WHEEL_NEAR_MISS,
+        lineShown: !this.nearMissLine.hidden,
+        wheels: this.wheelEls.map((wheel, index) => ({
+          index,
+          tier: wheel.dataset.tier ?? '',
+          nearMiss: wheel.dataset.nearMiss === 'true',
+          winnerCell: Number(wheel.dataset.winnerCell ?? '-1'),
+          secretCell: wheel.dataset.secretCell ? Number(wheel.dataset.secretCell) : null,
+          revealed: wheel.classList.contains('is-revealed'),
+        })),
+      },
     };
   }
 

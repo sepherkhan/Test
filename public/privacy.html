@@ -4,64 +4,271 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#03040e" />
+    <meta name="description" content="NEON DODGE Privacy Policy — what the game stores on your device, what optional online features send, and your choices." />
     <title>NEON DODGE — Privacy Policy</title>
     <style>
       :root { color-scheme: dark; }
-      body { margin: 0; background: #050818; color: #dbe9ff; font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
-      main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
-      h1 { color: #35f2ff; letter-spacing: 0.06em; font-size: 28px; margin: 0 0 8px; }
-      h2 { color: #ffffff; font-size: 18px; margin: 28px 0 8px; }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body { margin: 0; background: #050818; color: #dbe9ff; font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
+      main { max-width: 780px; margin: 0 auto; padding: 32px 20px 72px; }
+      .back { display: inline-block; margin-bottom: 22px; font-weight: 700; text-decoration: none; }
+      .eyebrow { margin: 0 0 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.24em; color: #67e8f9; }
+      h1 { color: #35f2ff; letter-spacing: 0.04em; font-size: clamp(26px, 5vw, 34px); line-height: 1.15; margin: 0 0 8px; }
+      h1 .slash { color: #55708f; font-weight: 400; }
+      h2 { color: #ffffff; font-size: 22px; line-height: 1.25; margin: 0 0 6px; }
+      h3 { color: #ffffff; font-size: 18px; line-height: 1.3; margin: 28px 0 8px; }
       p, li { color: #cfe3ff; }
+      p { margin: 0 0 12px; }
+      ul { margin: 0 0 14px; padding-left: 22px; }
+      li { margin: 0 0 8px; }
       a { color: #67e8f9; }
-      .back { display: inline-block; margin-bottom: 20px; font-weight: 700; text-decoration: none; }
+      a:hover { color: #a5f3fc; }
+      .updated { margin: 0 0 18px; color: #93a3c8; font-size: 14px; }
+      .summary { margin: 0 0 10px; padding: 12px 14px; border: 1px solid rgba(103, 232, 249, 0.35); border-radius: 12px; background: rgba(10, 20, 50, 0.7); }
+      .lang-nav { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 18px 0 8px; font-size: 14px; font-weight: 700; }
+      .lang-nav a { text-decoration: none; border-bottom: 1px solid rgba(103, 232, 249, 0.5); }
+      article { padding-top: 22px; margin-top: 26px; border-top: 1px solid rgba(103, 232, 249, 0.22); }
+      article[lang="zh-Hans"] { line-height: 1.85; }
+      .placeholder { color: #ffd34d; font-weight: 700; word-break: break-all; }
       .note { padding: 12px 14px; border: 1px solid rgba(103, 232, 249, 0.35); border-radius: 10px; background: rgba(10, 20, 50, 0.7); }
-      code { color: #ffd34d; }
     </style>
   </head>
   <body>
     <main>
       <a class="back" href="./">← Back to NEON DODGE</a>
-      <h1>PRIVACY POLICY</h1>
-      <p>Last updated: 15 December 2026</p>
-      <p>
-        NEON DODGE is a single-player arcade game with an optional shared leaderboard and Quick Match.
-        There are no accounts, no sign-up, no ads and no third-party trackers.
-      </p>
-      <h2>What is stored on your device</h2>
-      <ul>
-        <li>Your game save: best score, Sparks, owned and selected skins, themes, campaign levels and stars, achievements, settings and your chosen nickname.</li>
-        <li>A random player ID used for Quick Match, stored in local storage. It is not linked to a real identity.</li>
-        <li>A local block list of nicknames you chose to hide, stored only on your device.</li>
-        <li>Backup codes you create are local text; export and import happen on your device.</li>
-      </ul>
-      <h2>What is sent to the server</h2>
-      <p>When you choose to use the shared leaderboard or Quick Match, the game sends:</p>
-      <ul>
-        <li><b>Nickname</b> and <b>score</b>, plus mode and time played for leaderboard submissions.</li>
-        <li><b>Match data</b> for Quick Match: random player ID, nickname, match ID, race score and race time.</li>
-        <li><b>Report data</b> when you use REPORT: the reported nickname, an optional reason and the source screen.</li>
-        <li><b>IP address</b>, read by the server only for rate limiting (for example, one leaderboard submission per 3 seconds and one report per 10 seconds).</li>
-      </ul>
-      <h2>How data is used and kept</h2>
-      <p>
-        Leaderboard rows show your nickname and score to other players. Match rows are removed after 24 hours.
-        Scores and reports are removed after 180 days. Rate-limit entries are removed after 7 days.
-        We do not sell data, profile players or use it for advertising.
-      </p>
-      <h2>Children</h2>
-      <p>
-        The game has no chat, no accounts, no ads and no real-money purchases. Nicknames are filtered for
-        offensive words and other players can be reported and blocked. See the
-        <a href="./terms.html">Terms &amp; Children note</a>.
-      </p>
-      <h2>Your choices</h2>
-      <p>
-        You can play fully offline without a nickname: no score is sent. You can change your nickname in
-        Settings or on the leaderboard screen, and remove progress with RESET PROGRESS in Settings.
-        Blocked names stay only on your device and can be removed in Settings.
-      </p>
-      <h2>Contact</h2>
-      <p class="note">Questions about privacy: use the support contact listed on the NEON DODGE store page.</p>
+      <header>
+        <p class="eyebrow">NEON DODGE · LEGAL</p>
+        <h1><span lang="en">Privacy Policy</span> <span class="slash" aria-hidden="true">/</span> <span lang="zh-Hans">隐私政策</span></h1>
+        <p class="updated">Last updated: December 15, 2026 <span aria-hidden="true">·</span> <span lang="zh-Hans">最后更新：2026年12月15日</span></p>
+        <p class="summary" lang="en"><strong>In one line:</strong> NEON DODGE has no accounts, keeps your save on your device, and only sends data to the server if you choose the optional leaderboard or 1v1; it has no ads, trackers, analytics or data selling.</p>
+        <p class="summary" lang="zh-Hans"><strong>简要说明：</strong>NEON DODGE 没有账号，游戏进度保存在你的设备上；只有你选择使用排行榜或 1v1 时才会向服务器发送数据；游戏没有广告、追踪器、数据分析，也不出售数据。</p>
+        <nav class="lang-nav" aria-label="Language">
+          <a href="#en" lang="en">English</a>
+          <a href="#zh-hans" lang="zh-Hans">简体中文</a>
+        </nav>
+      </header>
+
+      <article id="en" lang="en">
+        <h2>Privacy Policy</h2>
+
+        <h3>1. Who we are and what this policy covers</h3>
+        <p>
+          NEON DODGE is an arcade game provided by RIGBY PLAYZ (“we”, “us”, “our”). It can be played
+          fully offline. Optional online features include the shared leaderboard, Quick Match 1v1
+          races and the REPORT/BLOCK tools. This policy explains what the game stores on your
+          device, what it sends to our server, how we use and keep that information, and the
+          choices you have.
+        </p>
+        <p>Questions or requests: <span class="placeholder">{{CONTACT_EMAIL}}</span>.</p>
+
+        <h3>2. No accounts</h3>
+        <p>
+          You do not need an account to play. We do not offer sign-up or login, and we do not ask
+          for or collect your real name, email address, phone number, postal address, contacts,
+          precise location or advertising ID. A nickname is only a display name you choose. Do not
+          use your real name or personal details as your nickname.
+        </p>
+
+        <h3>3. Information kept only on your device</h3>
+        <p>
+          Your game save is stored locally on your device. It can include your best score, SPARKS,
+          owned and equipped skins and themes, campaign levels and stars, achievements, settings
+          and your chosen nickname. It also includes a random player ID generated for Quick Match,
+          your local block list, backup codes you create and the offline game cache.
+        </p>
+        <p>
+          This local information is not uploaded automatically. It stays on your device until you
+          reset progress, clear the app or site data, or uninstall the app. Backup codes are
+          exported and imported on your device only.
+        </p>
+
+        <h3>4. Information sent to our server (only when you choose online features)</h3>
+        <p>Playing offline sends nothing. If you use the shared leaderboard, Quick Match 1v1 or REPORT, the game sends only what those features need:</p>
+        <ul>
+          <li><strong>Leaderboard:</strong> your nickname, score, game mode and time played. The public board shows your nickname, score, mode and when the score was set.</li>
+          <li><strong>Quick Match / 1v1:</strong> your random player ID, nickname, match ID, race seed, race progress and score, match result and race time. We use these to pair players, sync the race, show the result and allow a rematch.</li>
+          <li><strong>Reports:</strong> the reported nickname, the optional reason and the screen it came from. Reports are stored briefly and used only for moderation.</li>
+          <li><strong>IP address:</strong> our server reads your IP address to limit request rates and prevent abuse (for example, one leaderboard submission per 3 seconds and one report per 10 seconds). It may be stored briefly for this rate limiting.</li>
+        </ul>
+        <p>
+          We do not receive your contacts, photos, precise location, advertising ID or account
+          credentials, because the game does not use them. We do not use third-party analytics,
+          advertising or tracking tools.
+        </p>
+
+        <h3>5. How we use information</h3>
+        <p>
+          We use the information above only to run and protect the optional online features: to
+          show leaderboards, match 1v1 players, sync and score races, show match results, handle
+          reports and blocking, check scores and times against fair-play limits, prevent spam and
+          abuse, and keep the service working. We do not use it for advertising or profiling, and
+          we do not sell or rent it.
+        </p>
+
+        <h3>6. How long server data is kept</h3>
+        <ul>
+          <li>Quick Match queue entries, match rows and results: deleted after 24 hours (stale or timed-out entries sooner).</li>
+          <li>Leaderboard scores and reports (reported nickname and reason): deleted after 180 days.</li>
+          <li>IP address entries used for rate limiting: deleted after 7 days.</li>
+          <li>Local save data: kept on your device until you reset progress or clear the app or site data.</li>
+        </ul>
+        <p>
+          A scheduled cleanup job runs every 10 minutes to remove old rows. We may remove scores or
+          reports sooner if they break our Terms or the law.
+        </p>
+
+        <h3>7. Sharing</h3>
+        <p>
+          We do not sell, rent or trade your information. We do not share it with ad networks, data
+          brokers or analytics companies. Limited sharing happens only in these ways: leaderboard
+          entries (nickname and score) and 1v1 results (nickname and result) are visible to other
+          players; our hosting provider processes data on our behalf to run the server and
+          database; and we may disclose information if required by law or to protect the rights,
+          safety and security of players or the service.
+        </p>
+
+        <h3>8. Cookies and local storage</h3>
+        <p>
+          The game does not use advertising or tracking cookies. It uses local browser storage for
+          your save, settings, random player ID and local block list, and a local cache of game
+          files so the game can open offline. You can clear this at any time through your browser
+          or site settings, or by using RESET PROGRESS in Settings.
+        </p>
+
+        <h3>9. Your choices and rights</h3>
+        <p>
+          You can play fully offline without a nickname, and no score is sent. You can choose or
+          change your nickname, reset local progress, clear local data, block or unblock names
+          locally, and choose whether to use the leaderboard or 1v1. You can contact us at
+          <span class="placeholder">{{CONTACT_EMAIL}}</span> to ask about access, correction,
+          deletion or objection, or to ask us to remove a leaderboard entry or report. Because
+          there are no accounts, we may not be able to identify records without the nickname and
+          approximate date or time. Your rights under the laws of {{GOVERNING_LAW}} and any
+          mandatory privacy law where you live are not limited by this policy.
+        </p>
+
+        <h3>10. Children’s privacy</h3>
+        <p>
+          NEON DODGE is not directed to children under 13, and children under 13 must not use it.
+          Minors aged 13 or older may use the game and its online features only with the
+          permission and supervision of a parent or guardian. The game has no chat, no accounts,
+          no ads and no real-money purchases. A nickname and score on the shared leaderboard can
+          be seen by other players, so a child should not use a real name or personal details.
+          Parents and guardians can contact <span class="placeholder">{{CONTACT_EMAIL}}</span> to
+          ask questions or ask us to delete a child’s leaderboard entry or other server data. We do
+          not knowingly collect personal information from children under 13; if we learn that we
+          have, we will delete it.
+        </p>
+
+        <h3>11. Security</h3>
+        <p>
+          We use reasonable technical measures, including HTTPS, server-side validation and rate
+          limits, to protect information. No method is completely secure, and the game has no
+          accounts or passwords to protect. Keep your device and backup codes safe.
+        </p>
+
+        <h3>12. Changes to this policy</h3>
+        <p>
+          We may update this Privacy Policy as the game changes. The latest version is always on
+          this page, with the “Last updated” date at the top. If a change is significant, we will
+          make it clear on this page. Please check back before using online features again.
+        </p>
+
+        <h3>13. Contact and applicable law</h3>
+        <p>
+          For privacy questions or requests, contact
+          <span class="placeholder">{{CONTACT_EMAIL}}</span>. This policy is governed by the laws
+          of {{GOVERNING_LAW}}, without limiting mandatory privacy rights you have where you live.
+          See also our <a href="./terms.html">Terms of Service &amp; Children’s Note</a>.
+        </p>
+      </article>
+
+      <article id="zh-hans" lang="zh-Hans">
+        <h2>隐私政策</h2>
+
+        <h3>1. 我们是谁以及本政策的适用范围</h3>
+        <p>
+          NEON DODGE 是由 RIGBY PLAYZ（“我们”）提供的街机游戏。游戏可以完全离线游玩。可选的在线功能包括共享排行榜、快速匹配 1v1 对战以及举报/屏蔽工具。本政策说明游戏在你的设备上保存哪些信息、在什么情况下向服务器发送信息、我们如何使用和保留这些信息，以及你可以做出的选择。
+        </p>
+        <p>如有疑问或请求，请联系：<span class="placeholder">{{CONTACT_EMAIL}}</span>。</p>
+
+        <h3>2. 没有账号</h3>
+        <p>
+          游玩不需要账号。我们不提供注册或登录，也不会要求或收集你的真实姓名、电子邮箱、电话号码、邮寄地址、通讯录、精确位置或广告 ID。昵称只是你选择的显示名称。请不要把真实姓名或个人资料用作昵称。
+        </p>
+
+        <h3>3. 仅保存在你设备上的信息</h3>
+        <p>
+          你的游戏存档保存在你的设备本地。其中可能包括最高分、SPARKS、已拥有和已装备的皮肤与主题、战役关卡与星星、成就、设置以及你选择的昵称。还包括为快速匹配生成的随机玩家 ID、你的本地屏蔽名单、你创建的备份代码以及离线游戏缓存。
+        </p>
+        <p>
+          这些本地信息不会自动上传。它们会一直保存在你的设备上，直到你重置进度、清除应用或网站数据，或卸载应用。备份代码只会在你的设备上导出和导入。
+        </p>
+
+        <h3>4. 发送到服务器的信息（仅当你选择使用在线功能时）</h3>
+        <p>离线游玩不会发送任何信息。如果你使用共享排行榜、快速匹配 1v1 或举报功能，游戏只会发送这些功能所需的信息：</p>
+        <ul>
+          <li><strong>排行榜：</strong>你的昵称、分数、游戏模式和游玩时长。公开排行榜会显示你的昵称、分数、模式和成绩提交时间。</li>
+          <li><strong>快速匹配 / 1v1：</strong>你的随机玩家 ID、昵称、比赛 ID、竞速种子、竞速进度和分数、比赛结果以及竞速用时。这些信息用于配对玩家、同步比赛、显示结果以及再来一局。</li>
+          <li><strong>举报：</strong>被举报的昵称、可选的原因以及来源界面。举报信息只会短暂保存，并仅用于内容审核。</li>
+          <li><strong>IP 地址：</strong>我们的服务器会读取你的 IP 地址，用于限制请求频率和防止滥用（例如，排行榜每 3 秒最多提交一次，举报每 10 秒最多提交一次）。为进行此类频率限制，IP 地址可能会被短暂保存。</li>
+        </ul>
+        <p>
+          我们不会收到你的通讯录、照片、精确位置、广告 ID 或账号凭据，因为游戏不使用这些信息。我们也不使用第三方数据分析、广告或追踪工具。
+        </p>
+
+        <h3>5. 我们如何使用信息</h3>
+        <p>
+          我们只会将上述信息用于运行和保护可选的在线功能：显示排行榜、匹配 1v1 玩家、同步比赛并计分、显示比赛结果、处理举报和屏蔽、按公平游戏规则检查分数和用时、防止垃圾信息和滥用，以及保持服务正常运行。我们不会将这些信息用于广告或用户画像，也不会出售或出租这些信息。
+        </p>
+
+        <h3>6. 服务器数据的保留时间</h3>
+        <ul>
+          <li>快速匹配队列记录、比赛记录和结果：24 小时后删除（过期或超时的记录会更早删除）。</li>
+          <li>排行榜分数和举报信息（被举报的昵称和原因）：180 天后删除。</li>
+          <li>用于频率限制的 IP 地址记录：7 天后删除。</li>
+          <li>本地存档数据：保存在你的设备上，直到你重置进度或清除应用/网站数据。</li>
+        </ul>
+        <p>
+          定时清理任务每 10 分钟运行一次，删除过期记录。如果分数或举报违反我们的条款或法律，我们可能会提前删除。
+        </p>
+
+        <h3>7. 信息共享</h3>
+        <p>
+          我们不会出售、出租或交易你的信息，也不会与广告网络、数据经纪商或数据分析公司共享。仅在以下有限情况下共享：排行榜条目（昵称和分数）和 1v1 结果（昵称和结果）会向其他玩家显示；我们的托管服务商代表我们处理数据，以运行服务器和数据库；在法律要求，或为了保护玩家或服务的权利、安全和保障时，我们可能会披露信息。
+        </p>
+
+        <h3>8. Cookie 与本地存储</h3>
+        <p>
+          游戏不使用广告或追踪 Cookie。游戏使用浏览器本地存储来保存你的存档、设置、随机玩家 ID 和本地屏蔽名单，并缓存游戏文件以便离线打开。你可以随时通过浏览器或网站设置清除这些数据，或在“设置”中使用“重置进度”。
+        </p>
+
+        <h3>9. 你的选择与权利</h3>
+        <p>
+          你可以不设置昵称、完全离线游玩，此时不会发送任何分数。你可以选择或更改昵称、重置本地进度、清除本地数据、在本地屏蔽或解除屏蔽玩家，并自行决定是否使用排行榜或 1v1。你可以通过 <span class="placeholder">{{CONTACT_EMAIL}}</span> 联系我们，咨询访问、更正、删除或反对处理相关信息，或要求我们删除某个排行榜条目或举报记录。由于游戏没有账号，如果没有昵称和大致日期或时间，我们可能无法识别相关记录。本政策不影响你依据 {{GOVERNING_LAW}} 法律或你所在地区强制性隐私法律享有的权利。
+        </p>
+
+        <h3>10. 儿童隐私</h3>
+        <p>
+          NEON DODGE 不面向未满 13 岁的儿童，未满 13 岁的儿童不得使用本游戏。年满 13 岁的未成年人只有在父母或监护人同意并监督的情况下，才可以使用本游戏及其在线功能。游戏没有聊天、账号、广告，也没有真钱购买。共享排行榜上的昵称和分数可被其他玩家看到，因此儿童不应使用真实姓名或个人资料。父母和监护人可以通过 <span class="placeholder">{{CONTACT_EMAIL}}</span> 联系我们咨询，或要求删除儿童的排行榜条目或其他服务器数据。我们不会在知情的情况下收集未满 13 岁儿童的个人信息；如果发现已经收集，我们会将其删除。
+        </p>
+
+        <h3>11. 安全</h3>
+        <p>
+          我们采取合理的技术措施来保护信息，包括 HTTPS、服务器端验证和频率限制。但没有任何方法绝对安全，且游戏没有需要保护的账号或密码。请妥善保管你的设备和备份代码。
+        </p>
+
+        <h3>12. 本政策的变更</h3>
+        <p>
+          随着游戏的变化，我们可能会更新本隐私政策。最新版本始终发布在本页面，页面顶部标有“最后更新”日期。如果变更较为重要，我们会在本页面清楚说明。再次使用在线功能前，请查看最新版本。
+        </p>
+
+        <h3>13. 联系方式与适用法律</h3>
+        <p>
+          如有隐私问题或请求，请联系 <span class="placeholder">{{CONTACT_EMAIL}}</span>。本政策受 {{GOVERNING_LAW}} 的法律管辖，但不限制你所在地区赋予你的强制性隐私权利。另请阅读我们的<a href="./terms.html">服务条款与儿童须知</a>。
+        </p>
+      </article>
     </main>
   </body>
 </html>

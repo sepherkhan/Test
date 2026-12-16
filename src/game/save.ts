@@ -24,7 +24,35 @@ import { ALL_SKINS, CRATE_LOOT_CATALOGUES, getSkin, isSkinId, STARTER_SKIN_ID, t
 import { isCrateId } from './crates';
 import { resolveLootOpen, type LootOpenResult } from './loot';
 import { getTheme, isThemeId } from './themes';
+import {
+  claimDailyHub,
+  emptyDailyHub,
+  markDailyActivity,
+  mergeDailyHub,
+  sameDailyHub,
+  sanitizeDailyHub,
+  type DailyClaimOutcome,
+  type DailyHubClaimId,
+  type DailyHubKind,
+  type DailyHubState,
+} from './daily';
 import type { SparksBreakdown } from './types';
+import type { CampaignState } from './campaignSave';
+import {
+  backfillBadges,
+  emptyStats,
+  mergeBadgeLists,
+  mergeStats,
+  newlyEarnedBadges,
+  previousDateKey,
+  sameBadges,
+  sameStats,
+  sanitizeBadges,
+  sanitizeStats,
+  type BadgeId,
+  type BadgeRecord,
+  type SaveStats,
+} from './badges';
 
 export const SAVE_VERSION = 1;
 /** Hard upper bound for a stored balance or best score (1 billion). */
@@ -56,6 +84,8 @@ export interface SaveState {
   themeAt: number;
   /** Dates (YYYY-MM-DD) that already paid the daily bonus, oldest first. */
   daily: string[];
+  /** Daily Hub claims (ids + UTC+8 date + timestamp), streak and today's activity flags. */
+  dailyHub: DailyHubState;
   sound: boolean;
   soundAt: number;
   /** Background music switch (separate from sound effects). */
@@ -84,6 +114,12 @@ export interface SaveState {
   /** True once the first-run onboarding was completed or skipped. */
   onboarded: boolean;
   onboardedAt: number;
+  /** Earned badges, one record per id (missing in saves made before the badges wall). */
+  badges: BadgeRecord[];
+  /** Lifetime counters for badge rules (missing in old saves). */
+  stats: SaveStats;
+  /** 1 once the one-time badge backfill has run on this save. */
+  badgeMigration: number;
   updatedAt: number;
 }
 
@@ -232,6 +268,7 @@ export function defaultSave(): SaveState {
     theme: getTheme(null).id,
     themeAt: 0,
     daily: [],
+    dailyHub: emptyDailyHub(),
     sound: true,
     soundAt: 0,
     music: true,
@@ -254,6 +291,9 @@ export function defaultSave(): SaveState {
     premiumPityAt: 0,
     onboarded: false,
     onboardedAt: 0,
+    badges: [],
+    stats: emptyStats(),
+    badgeMigration: 0,
     updatedAt: 0,
   };
 }
@@ -290,6 +330,7 @@ export function sanitizeSave(raw: unknown): SaveState {
     theme,
     themeAt: stamp(r.themeAt),
     daily,
+    dailyHub: sanitizeDailyHub(r.dailyHub),
     sound: typeof r.sound === 'boolean' ? r.sound : true,
     soundAt: stamp(r.soundAt),
     music: typeof r.music === 'boolean' ? r.music : true,
@@ -318,6 +359,9 @@ export function sanitizeSave(raw: unknown): SaveState {
     premiumPityAt: stamp(r.premiumPityAt),
     onboarded: hasOnboarded ? (r.onboarded as boolean) : true,
     onboardedAt: hasOnboarded ? stamp(r.onboardedAt) : 1,
+    badges: sanitizeBadges(r.badges),
+    stats: sanitizeStats(r.stats),
+    badgeMigration: r.badgeMigration === 1 ? 1 : 0,
     updatedAt: stamp(r.updatedAt),
   };
 }
@@ -361,6 +405,7 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     theme: themeSrc.theme,
     themeAt: themeSrc.themeAt,
     daily,
+    dailyHub: mergeDailyHub(a.dailyHub, b.dailyHub),
     sound: soundSrc.sound,
     soundAt: soundSrc.soundAt,
     music: musicSrc.music,
@@ -384,6 +429,9 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     // Onboarding completion is one-way: a stale tab never brings the tutorial back.
     onboarded: a.onboarded || b.onboarded,
     onboardedAt: Math.max(a.onboardedAt, b.onboardedAt),
+    badges: mergeBadgeLists(a.badges, b.badges),
+    stats: mergeStats(a.stats, b.stats),
+    badgeMigration: Math.max(a.badgeMigration, b.badgeMigration),
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };
 }
@@ -420,6 +468,9 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.premiumPityAt !== b.premiumPityAt ||
     a.onboarded !== b.onboarded ||
     a.onboardedAt !== b.onboardedAt ||
+    a.badgeMigration !== b.badgeMigration ||
+    !sameBadges(a.badges, b.badges) ||
+    !sameStats(a.stats, b.stats) ||
     a.updatedAt !== b.updatedAt ||
     a.daily.length !== b.daily.length
   ) {
@@ -428,7 +479,8 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
   const oa = a.owned.slice().sort();
   const ob = b.owned.slice().sort();
   if (oa.length !== ob.length || oa.some((v, i) => v !== ob[i])) return false;
-  return a.daily.every((v, i) => v === b.daily[i]);
+  if (!a.daily.every((v, i) => v === b.daily[i])) return false;
+  return sameDailyHub(a.dailyHub, b.dailyHub);
 }
 
 export type StorageIssue = 'none' | 'recovered' | 'unreadable' | 'blocked';
@@ -733,6 +785,7 @@ export class SaveStore {
 
     if (isRecord) s.best = score;
     s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + earned);
+    s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + earned);
     s.sparksAt = nextStamp(s.sparksAt);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
@@ -875,6 +928,39 @@ export class SaveStore {
     return true;
   }
 
+  /**
+   * Claim one Daily Hub reward (read-merge-write, idempotent per id and UTC+8 date).
+   * Two tabs, a double tap or a reload can never pay the same claim twice.
+   */
+  dailyClaim(id: DailyHubClaimId, today: string, seed: number, now: number = Date.now()): DailyClaimOutcome {
+    const s = this.base();
+    const outcome = claimDailyHub(s, id, today, now, seed);
+    if (!outcome.ok) {
+      this.state = s;
+      return outcome;
+    }
+    // Daily Hub rewards count as lifetime earned SPARKS; duplicate free-box refunds do not.
+    if (id !== 'free_box' && outcome.sparks > 0) {
+      s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + outcome.sparks);
+    }
+    s.sparksAt = nextStamp(s.sparksAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return outcome;
+  }
+
+  /** Record today's Daily Hub activity (level clear, crate open or Quick Match). */
+  dailyMark(kind: DailyHubKind, today: string): boolean {
+    const s = this.base();
+    if (!markDailyActivity(s, kind, today)) {
+      this.state = s;
+      return false;
+    }
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return true;
+  }
+
   /** Add shards (sparks) from a campaign clear, on top of the merged balance. */
   earnSparks(amountRaw: number): number {
     const amount = clampInt(amountRaw, 0, MAX_SAVE_BALANCE, 0);
@@ -884,10 +970,70 @@ export class SaveStore {
       return s.sparks;
     }
     s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + amount);
+    s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + amount);
     s.sparksAt = nextStamp(s.sparksAt);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
     return s.sparks;
+  }
+
+  /** One finished run of any mode: bump the run count and the day streak. No SPARKS change. */
+  noteRun(today: string): void {
+    const s = this.base();
+    this.bumpRunStats(s, today);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  /** One finished 1v1 match (Quick Match or Duel challenge): counts as a run and a match. */
+  noteMatch(win: boolean, today: string): void {
+    const s = this.base();
+    this.bumpRunStats(s, today);
+    s.stats.matches = Math.min(1_000_000_000, s.stats.matches + 1);
+    if (win) s.stats.wins = Math.min(s.stats.matches, s.stats.wins + 1);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  private bumpRunStats(s: SaveState, today: string): void {
+    s.stats.runs = Math.min(1_000_000_000, s.stats.runs + 1);
+    if (!isDateKey(today)) return;
+    if (s.stats.lastPlayDate === today) {
+      if (s.stats.streak < 1) s.stats.streak = 1;
+      return;
+    }
+    s.stats.streak = s.stats.lastPlayDate === previousDateKey(today) ? Math.min(1_000_000_000, s.stats.streak + 1) : 1;
+    s.stats.lastPlayDate = today;
+    s.stats.bestStreak = Math.max(s.stats.bestStreak, s.stats.streak);
+  }
+
+  /**
+   * Badges: run the one-time backfill on old saves, then award every badge whose rule is
+   * met now. Badges pay no SPARKS. Safe to call any number of times (idempotent).
+   */
+  syncBadges(
+    campaign: CampaignState | null,
+    today: string,
+    now: number = Date.now(),
+  ): { newly: BadgeId[]; changed: boolean } {
+    const s = this.base();
+    const date = isDateKey(today) ? today : dateKey(new Date(now));
+    let newly: BadgeId[] = [];
+    let changed = false;
+    if (s.badgeMigration < 1) {
+      newly = backfillBadges(s, campaign, date, now);
+      changed = true;
+    } else {
+      newly = newlyEarnedBadges(s, campaign, date, now);
+      if (newly.length > 0) changed = true;
+    }
+    if (!changed) {
+      this.state = s;
+      return { newly: [], changed: false };
+    }
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return { newly, changed: true };
   }
 
   /** Turn sound effects on or off. Music has its own switch. */

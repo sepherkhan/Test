@@ -6,6 +6,8 @@
 
 import { haptic as fireHaptic, hapticsAvailable } from '../haptics';
 import { AchievementsUI } from '../ui/achievements';
+import { BadgesUI } from '../ui/badges';
+import { DailyUI } from '../ui/daily';
 import { BoardUI } from '../ui/board';
 import { DuelUI } from '../ui/duel';
 import { QuickMatchUI } from '../ui/quickMatch';
@@ -18,9 +20,12 @@ import { OnboardingUI } from '../ui/onboarding';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
+import { showNearStar3Line, updateHomeNextUnlock } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
+import { BADGES } from './badges';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
+import { hubDateKey, msToNextHubDay, type DailyHubClaimId } from './daily';
 import {
   DUEL_TARGET_MAX,
   DUEL_TARGET_MIN,
@@ -67,6 +72,7 @@ import {
 } from './quickRun';
 import { CRATE_SKINS, COLLECTION_SOURCE_COUNTS, COLLECTION_SKINS, crateSkins, getSkin, isSkinId, SKINS, type CrateId } from './skins';
 import { CRATES, isCrateId } from './crates';
+import { SharePreviewUI } from '../share/sharePreview';
 import { DUPLICATE_REFUND, LOOT_COST, LOOT_ODDS, LOOT_TEN_COST, type LootOpenResult } from './loot';
 import {
   dateKey,
@@ -326,6 +332,8 @@ export class Game {
   private readonly boardUI: BoardUI;
   private readonly settingsUI: SettingsUI;
   private readonly achievementsUI: AchievementsUI;
+  private readonly badgesUI: BadgesUI;
+  private readonly dailyUI: DailyUI;
   private readonly duelUI: DuelUI;
   private readonly quickUI: QuickMatchUI;
   private readonly quickClient: QuickClient;
@@ -392,6 +400,7 @@ export class Game {
   private shopReturn: 'menu' | 'paused' | 'gameover' = 'menu';
   private readonly lootUI: LootUI;
   private readonly collectionUI: CollectionUI;
+  private readonly shareUI: SharePreviewUI;
   private collectionReturn: 'shop' | 'loot' = 'shop';
   private lastLoot: LootOpenResult | null = null;
   private lootCrate: CrateId = 'spaceship';
@@ -409,6 +418,8 @@ export class Game {
   private runResult: RunCommitResult | null = null;
   /** Debug only: overrides the date key used for the daily bonus. */
   private todayOverride: string | null = null;
+  /** Daily Hub: one quiet wake-up at the next UTC+8 midnight while the screen is open. */
+  private dailyBoundaryTimer = 0;
 
   private raf = 0;
   private lastNow = 0;
@@ -521,6 +532,8 @@ export class Game {
       onLevels: () => this.levelButton(),
       onSettings: () => this.openSettings(),
       onAchievements: () => this.openAchievements(),
+      onBadges: () => this.openBadges(),
+      onDaily: () => this.openDailyHub(),
       onLevelPick: (level) => this.pickLevel(level),
       onIntroPlay: () => this.startCampaignLevel(this.pendingLevel),
       onIntroBack: () => this.openLevels(),
@@ -561,6 +574,17 @@ export class Game {
     });
     document.getElementById('btn-shop-loot')?.addEventListener('click', () => this.openLoot());
     document.getElementById('btn-shop-collection')?.addEventListener('click', () => this.openCollection('shop'));
+    this.shareUI = new SharePreviewUI();
+    const wireShare = (id: string, open: () => void): void => {
+      document.getElementById(id)?.addEventListener('click', (event) => {
+        event.preventDefault();
+        open();
+      });
+    };
+    wireShare('btn-clear-share', () => this.openShareFromClear());
+    wireShare('btn-over-share', () => this.openShareFromGameOver());
+    wireShare('btn-shop-share', () => this.openShareFromPreview(this.shop.previewSkinId));
+    wireShare('btn-collection-share', () => this.openShareFromPreview(this.collectionUI.detailSkinId));
 
     this.boardUI = new BoardUI({
       onClose: () => this.closeBoard(),
@@ -583,6 +607,12 @@ export class Game {
       onDataChanged: () => this.refreshAfterDevAction(),
     });
     this.achievementsUI = new AchievementsUI(() => this.closeAchievements());
+    this.badgesUI = new BadgesUI(() => this.closeBadges());
+    this.dailyUI = new DailyUI({
+      onClaim: (id) => this.claimDaily(id),
+      onGo: () => this.startDailyChallenge(),
+      onBack: () => this.closeDailyHub(),
+    });
     this.quickUI = new QuickMatchUI({
       onCancel: () => this.quickOnCancel(),
       onBot: () => this.quickStartBotRun(),
@@ -628,6 +658,9 @@ export class Game {
     // One versioned save object (migrates the old individual keys on first load).
     this.applySave(this.save.current, true);
     this.applyCampaignRewards();
+    // Badges: backfill once from what an old save proves, then award what is due now.
+    this.save.syncBadges(this.campaignStore.current, this.todayKey());
+    this.applySave(this.save.current, true, false);
     this.refreshCampaignUI();
 
     this.layout();
@@ -667,6 +700,10 @@ export class Game {
     this.boardUI.destroy();
     this.settingsUI.destroy();
     this.achievementsUI.destroy();
+    this.badgesUI.destroy();
+    window.clearTimeout(this.dailyBoundaryTimer);
+    this.dailyBoundaryTimer = 0;
+    this.dailyUI.destroy();
     window.clearTimeout(this.duelLockTimer);
     window.clearTimeout(this.quickResultRetryTimer);
     this.quickPoller.stop();
@@ -726,6 +763,10 @@ export class Game {
           else this.pause(true);
         } else {
           this.lastNow = 0;
+          if (this.screen === 'daily') {
+            this.refreshDailyHub();
+            this.scheduleDailyBoundary();
+          }
         }
       },
       { signal },
@@ -784,10 +825,14 @@ export class Game {
       if (this.screen === 'shop') this.shop.update(this.shopState());
       if (this.screen === 'loot') this.lootUI.update(this.lootViewState());
       if (this.screen === 'collection') this.collectionUI.update(this.collectionViewState());
+      if (this.screen === 'daily') this.refreshDailyHub();
     }
+    this.ui.setBadges(state.badges.length, BADGES.length);
+    if (this.screen === 'badges') this.badgesUI.render(state, this.campaignStore.current);
     // Reaching 500 sparks through a local spark change unlocks Spark Saver. Storage merges and
     // cosmetic-only reward grants skip this, so a mirrored save never credits or toasts twice.
     if (allowShardCheck) this.checkShardSaver();
+    updateHomeNextUnlock(this.campaignStore.current, this.coins);
     this.updateSaveWarning();
   }
 
@@ -909,6 +954,9 @@ export class Game {
     } finally {
       this.suppressShardCheck = false;
     }
+    // Badges follow the reset: cleared, then only what the kept save still proves is restored.
+    this.save.syncBadges(this.campaignStore.current, this.todayKey());
+    this.applySave(this.save.current, false, false);
     // Leaderboard name is always cleared.
     this.setUsername('');
     this.ui.clearGameOver();
@@ -929,6 +977,7 @@ export class Game {
     this.boardSeq++;
     this.refreshCampaignUI();
     this.achievementsUI.render(this.campaignStore.current);
+    this.refreshDailyHub();
     // A reset opened from the game-over card returns to the menu (the card is now stale).
     if (this.settingsReturn === 'gameover') this.settingsReturn = 'menu';
     this.settingsUI.showResetDone(full);
@@ -952,10 +1001,12 @@ export class Game {
       this.boardUI.setUsername(storedName);
     }
     this.boardSnapshot = null;
+    this.save.syncBadges(this.campaignStore.current, this.todayKey());
     this.applySave(this.save.current, false, false);
     this.refreshCampaignUI();
     if (this.screen === 'levels') this.ui.renderLevels(this.campaignStore.current);
     this.achievementsUI.render(this.campaignStore.current);
+    this.refreshDailyHub();
     this.settingsUI.setView(this.settingsView());
   }
 
@@ -1001,6 +1052,7 @@ export class Game {
     const summary = summarizeCampaign(state);
     const next = nextLevelFor(clearedLevelSet(state));
     this.ui.setCampaignSummary(summary, next);
+    updateHomeNextUnlock(state, this.coins);
     if (this.screen === 'levels') this.ui.renderLevels(state);
     if (this.screen === 'shop') this.shop.update(this.shopState());
     this.updateSaveWarning();
@@ -1246,6 +1298,7 @@ export class Game {
   private performLootOpen(crate: CrateId, count: 1 | 10): void {
     if (this.screen !== 'loot') return;
     const result = this.save.openCrateBox(crate, count, this.lootSeed());
+    if (result.ok) this.save.dailyMark('crate', this.todayHubKey());
     this.applySave(this.save.current);
     // A milestone achievement can add SPARKS right after the spend; show the real balance.
     const shown =
@@ -1266,6 +1319,50 @@ export class Game {
       this.audio.play('equip');
       this.collectionUI.showEquipBurst();
     }
+  }
+
+  // ------------------------------------------------------------------------
+  // Share card
+  // ------------------------------------------------------------------------
+
+  /** Highest cleared campaign level, used as the level badge outside a run. */
+  private shareProgressLevel(): number {
+    let level = 1;
+    for (const cleared of clearedLevelSet(this.campaignStore.current)) {
+      if (cleared > level) level = cleared;
+    }
+    return level;
+  }
+
+  private openShareCard(skinId: string, score: number, level: number): void {
+    this.audio.play('click');
+    this.shareUI.open({
+      skinId: getSkin(skinId).id,
+      score,
+      level,
+      username: this.username || undefined,
+    });
+  }
+
+  private openShareFromClear(): void {
+    if (this.screen !== 'clear') return;
+    const def = this.activeLevel;
+    const outcome = this.lastOutcome;
+    const level = def?.id ?? outcome?.level ?? 1;
+    const campaignBest = outcome ? Math.max(outcome.previousBest, outcome.score) : 0;
+    this.openShareCard(this.selectedSkinId, Math.max(this.best, campaignBest), level);
+  }
+
+  private openShareFromGameOver(): void {
+    if (this.screen !== 'gameover') return;
+    const level = this.lastRun?.level ?? this.engine.level;
+    const best = this.runResult?.best ?? this.best;
+    this.openShareCard(this.selectedSkinId, best, Math.max(1, level));
+  }
+
+  private openShareFromPreview(skinId: string | null): void {
+    if (!isSkinId(skinId)) return;
+    this.openShareCard(skinId, this.best, this.shareProgressLevel());
   }
 
   // ------------------------------------------------------------------------
@@ -1841,6 +1938,122 @@ export class Game {
     this.audio.play('click');
   }
 
+  private openBadges(): void {
+    if (this.screen !== 'menu') return;
+    this.audio.play('click');
+    this.save.syncBadges(this.campaignStore.current, this.todayKey());
+    this.applySave(this.save.current, false, false);
+    this.badgesUI.render(this.save.current, this.campaignStore.current);
+    this.screen = 'badges';
+    this.ui.setState('badges');
+  }
+
+  private closeBadges(): void {
+    if (this.screen !== 'badges') return;
+    this.badgesUI.closeDetail();
+    this.screen = 'menu';
+    this.ui.setState('menu');
+    this.audio.play('click');
+  }
+
+  // ------------------------------------------------------------------------
+  // Daily Hub (UTC+8 day rule, opened from home, never a popup)
+  // ------------------------------------------------------------------------
+
+  /** Today's Daily Hub date key: UTC+8, or the debug date override when one is set. */
+  private todayHubKey(): string {
+    return this.todayOverride ?? hubDateKey();
+  }
+
+  private clearDailyBoundary(): void {
+    if (this.dailyBoundaryTimer !== 0) {
+      window.clearTimeout(this.dailyBoundaryTimer);
+      this.dailyBoundaryTimer = 0;
+    }
+  }
+
+  /** One wake-up at the next UTC+8 midnight so an open screen resets for the new day. */
+  private scheduleDailyBoundary(): void {
+    this.clearDailyBoundary();
+    if (this.screen !== 'daily' || this.destroyed) return;
+    const wait = Math.min(msToNextHubDay() + 250, 2_147_483_647);
+    this.dailyBoundaryTimer = window.setTimeout(() => {
+      this.dailyBoundaryTimer = 0;
+      if (this.destroyed || this.screen !== 'daily') return;
+      this.refreshDailyHub();
+      this.scheduleDailyBoundary();
+    }, wait);
+  }
+
+  private refreshDailyHub(): void {
+    if (this.screen !== 'daily') return;
+    this.dailyUI.render(this.save.current.dailyHub, this.todayHubKey());
+  }
+
+  private openDailyHub(): void {
+    if (this.screen !== 'menu') return;
+    this.audio.play('click');
+    this.screen = 'daily';
+    this.ui.setState('daily');
+    this.dailyUI.clearStatus();
+    this.dailyUI.clearFocus();
+    this.refreshDailyHub();
+    this.scheduleDailyBoundary();
+  }
+
+  private closeDailyHub(): void {
+    if (this.screen !== 'daily') return;
+    this.clearDailyBoundary();
+    this.dailyUI.clearStatus();
+    this.screen = 'menu';
+    this.ui.setState('menu');
+    this.audio.play('click');
+  }
+
+  /** Count one finished run and award any badges it unlocked. Badges pay no SPARKS. */
+  private noteRunFinished(): void {
+    this.save.noteRun(this.todayKey());
+    this.refreshBadges();
+  }
+
+  /** Count one finished 1v1 match (also a finished run) and award any badges it unlocked. */
+  private noteMatchFinished(win: boolean): void {
+    this.save.noteMatch(win, this.todayKey());
+    this.refreshBadges();
+  }
+
+  private refreshBadges(): void {
+    this.save.syncBadges(this.campaignStore.current, this.todayKey());
+    this.applySave(this.save.current, false, false);
+  }
+
+  /** Claim one Daily Hub row. The save store makes this idempotent per id and UTC+8 day. */
+  private claimDaily(id: DailyHubClaimId): void {
+    if (this.screen !== 'daily') return;
+    const outcome = this.save.dailyClaim(id, this.todayHubKey(), this.lootSeed(), Date.now());
+    if (!outcome.ok) {
+      this.audio.play('click');
+      this.refreshDailyHub();
+      this.dailyUI.announce(outcome);
+      return;
+    }
+    this.applySave(this.save.current);
+    this.audio.play(outcome.id === 'free_box' && outcome.freeBox && !outcome.freeBox.duplicate ? 'equip' : 'bonus');
+    this.dailyUI.announce(outcome);
+  }
+
+  /** GO on the Daily Challenge row: play the next unlocked campaign level (any clear counts). */
+  private startDailyChallenge(): void {
+    if (this.screen !== 'daily') return;
+    const today = this.todayHubKey();
+    if (this.save.current.dailyHub.claims.some((claim) => claim.id === 'challenge' && claim.date === today)) return;
+    const next = nextLevelFor(clearedLevelSet(this.campaignStore.current));
+    const level = next ?? MAX_LEVEL;
+    this.clearDailyBoundary();
+    this.audio.play('click');
+    this.startCampaignLevel(level);
+  }
+
   private startCampaignLevel(level: number, tutorial = false, quietStart = false): void {
     const def = getLevel(level);
     if (!tutorial) this.closeOnboardingView();
@@ -1925,6 +2138,8 @@ export class Game {
     const stars = starsForScore(def.id, score);
     const outcome = this.campaignStore.recordClear(def.id, score, stars, this.todayKey());
     this.lastOutcome = outcome;
+    // Daily Hub: any campaign clear counts for the Daily Challenge and the level quest today.
+    this.save.dailyMark('level', this.todayHubKey());
     const paid = outcome.shards + outcome.dailyShards;
     if (paid > 0) this.save.earnSparks(paid);
     this.applySave(this.save.current);
@@ -1940,9 +2155,11 @@ export class Game {
     this.ui.setEdgeGlow(0);
     const nextDef = def.id < MAX_LEVEL ? getLevel(def.id + 1) : null;
     this.ui.showClear(def, outcome, nextDef);
+    showNearStar3Line('clear-near', def.id, score);
     this.ui.setState('clear');
     this.ui.setBest(this.best);
     this.refreshCampaignUI();
+    this.noteRunFinished();
     this.evaluateClearAchievements(def, outcome);
     this.audio.stopAll();
     this.audio.play(outcome.stars >= 3 ? 'clear3' : 'clear');
@@ -1975,8 +2192,10 @@ export class Game {
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(0);
     this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards);
+    showNearStar3Line('fail-near', def.id, score);
     this.ui.setState('fail');
     this.refreshCampaignUI();
+    this.noteRunFinished();
     this.audio.stopAll();
     this.audio.play('fail');
   }
@@ -2036,6 +2255,7 @@ export class Game {
     this.overRankText = '';
     this.ui.setOverRank('');
     this.applySave(this.save.current);
+    this.noteRunFinished();
 
     // Leaderboard: one submit per run, started at death. Without a name the card asks inline.
     const durationMs = Math.max(0, Math.round(this.engine.time * 1000));
@@ -2087,6 +2307,7 @@ export class Game {
     return dateKey();
   }
 
+
   /** Fade the pads out while a finger drags close to the orb. */
   private updatePadFade(): void {
     const near =
@@ -2095,6 +2316,7 @@ export class Game {
   }
 
   private goToMenu(): void {
+    this.clearDailyBoundary();
     this.closeOnboardingView();
     if (this.isDuelScreen()) this.endDuelSession(true);
     if (this.screen === 'quick') this.endQuickSession();
@@ -2124,6 +2346,9 @@ export class Game {
     else if (this.screen === 'leaderboard') this.closeBoard();
     else if (this.screen === 'settings') this.closeSettings();
     else if (this.screen === 'achievements') this.closeAchievements();
+    else if (this.screen === 'badges') {
+      if (!this.badgesUI.closeDetail()) this.closeBadges();
+    } else if (this.screen === 'daily') this.closeDailyHub();
     else if (this.screen === 'levels') this.goToMenu();
     else if (this.screen === 'intro') this.openLevels();
     else if (this.screen === 'clear' || this.screen === 'fail') this.openLevels();
@@ -2800,6 +3025,12 @@ export class Game {
         this.audio.play('click');
       }
     }
+    const duelOutcome = this.duelLastOutcome;
+    if (role !== 'setter' && (duelOutcome === 'win' || duelOutcome === 'loss' || duelOutcome === 'draw')) {
+      this.noteMatchFinished(duelOutcome === 'win');
+    } else {
+      this.noteRunFinished();
+    }
     // 0.4 s input lock on the action bar after a run ends.
     this.duelActionLockUntil = performance.now() + DUEL.inputLockMs;
     this.duelUI.setActionLock(true);
@@ -3087,6 +3318,10 @@ export class Game {
     const nextId = next.match?.matchId ?? null;
     const viewChanged = next.view !== prev.view || force;
     const matchChanged = nextId !== prevId;
+    // A new race clears the result key, so every finished 1v1 match is counted once.
+    if (viewChanged && (next.view === 'ready' || next.view === 'racing' || next.view === 'bot_race')) {
+      this.quickResultSoundKey = '';
+    }
 
     if (next.view === 'searching') {
       if (next.timedOut) this.quickPoller.stop();
@@ -3176,6 +3411,10 @@ export class Game {
           : `bot:${next.bot?.seed ?? 0}:${next.outcome ?? ''}:${next.localScore}:${next.bot?.botFinalScore ?? 0}`;
         if (key !== this.quickResultSoundKey) {
           this.quickResultSoundKey = key;
+          this.noteMatchFinished(next.outcome === 'win');
+          // Daily Hub: finishing a Quick Match (live or bot) counts for the quick quest today.
+          this.save.dailyMark('quick', this.todayHubKey());
+          this.applySave(this.save.current, false, false);
           if (next.outcome === 'win') this.audio.play('win');
           else if (next.outcome === 'lose') this.audio.play('fail');
           else this.audio.play('click');

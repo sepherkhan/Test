@@ -296,9 +296,17 @@ function buildLocale(skinNames: Readonly<Record<string, string>>, crateNames: Re
   return out;
 }
 
+const EN_LOOT_STRINGS: Readonly<Record<string, string>> = {
+  'loot.nearMiss': 'So close!',
+};
+
+const ZH_LOOT_STRINGS: Readonly<Record<string, string>> = {
+  'loot.nearMiss': '就差一点！',
+};
+
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze(buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS)),
-  zh: Object.freeze(buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS)),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS }),
 });
 
 export const SKIN_IDS_WITH_STRINGS: readonly string[] = Object.keys(EN_SKIN_NAMES);
