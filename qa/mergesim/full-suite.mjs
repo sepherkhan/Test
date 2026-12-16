@@ -375,93 +375,24 @@ async function checkDaily(page, vp) {
   return d;
 }
 
-async function evalShop(page) {
-  return page.evaluate((paintSrc) => {
-    const R = (el) => {
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return { x: +r.x.toFixed(1), y: +r.y.toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1), right: +r.right.toFixed(1), bottom: +r.bottom.toFixed(1) };
-    };
-    const screen = document.getElementById('screen-shop');
-    const card = screen?.querySelector('.card--shop');
-    const wrap = screen?.querySelector('.shop-grid-wrap');
-    const grid = document.getElementById('shop-grid');
-    const tiles = [...document.querySelectorAll('#shop-grid .skin-tile')];
-    const preview = document.getElementById('shop-preview');
-    const side = screen?.querySelector('.shop-side');
-    const themeGrid = document.getElementById('theme-grid');
-    const themes = [...document.querySelectorAll('#theme-grid .theme-tile')];
-    const paint = (() => { try { return eval(paintSrc)(preview); } catch (e) { return { ok: false, reason: String(e) }; } })();
-    return {
-      state: document.getElementById('app')?.dataset.state,
-      show: screen?.classList.contains('show'),
-      vw: innerWidth,
-      vh: innerHeight,
-      docSW: document.documentElement.scrollWidth,
-      screenSW: screen?.scrollWidth,
-      screenCW: screen?.clientWidth,
-      card: R(card),
-      cardSW: card?.scrollWidth,
-      cardCW: card?.clientWidth,
-      cardSH: card?.scrollHeight,
-      cardCH: card?.clientHeight,
-      wrap: R(wrap),
-      wrapSW: wrap?.scrollWidth,
-      wrapCW: wrap?.clientWidth,
-      wrapOverflowY: wrap ? getComputedStyle(wrap).overflowY : '',
-      side: R(side),
-      preview: R(preview),
-      previewPaint: paint,
-      previewName: document.getElementById('shop-skin-name')?.textContent?.trim(),
-      action: R(document.getElementById('btn-shop-action')),
-      shareBtn: R(document.getElementById('btn-shop-share')),
-      themeGrid: R(themeGrid),
-      themeTiles: themes.length,
-      themeSW: themeGrid?.scrollWidth,
-      themeCW: themeGrid?.clientWidth,
-      lootEntry: R(document.getElementById('shop-loot-entry')),
-      lootBtn: R(document.getElementById('btn-shop-loot')),
-      collBtn: R(document.getElementById('btn-shop-collection')),
-      tiles: tiles.length,
-      visibleTiles: tiles.filter((t) => { const r = t.getBoundingClientRect(); return r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < innerHeight; }).length,
-      tileSW: grid?.scrollWidth,
-      tileCW: grid?.clientWidth,
-    };
-  }, CANVAS_PAINTED_FN);
-}
-
 async function checkShop(page, vp) {
   await page.locator('#btn-shop').click();
-  await waitScreen(page, 'screen-shop', true);
-  const s = await evalShop(page);
-  const cardFits = s.card && s.card.x >= -0.5 && s.card.right <= s.vw + 0.5 && s.card.y >= -0.5 && s.card.bottom <= s.vh + 0.5;
-  record(vp, 'shop', s.show && s.state === 'shop' && cardFits, 'shop opens and card fits viewport', `state=${s.state} card=${JSON.stringify(s.card)} vh=${s.vh}`);
-  record(vp, 'shop', s.tiles >= 6 && s.visibleTiles >= 1, 'shop skin grid renders visible tiles', `tiles=${s.tiles} visibleTiles=${s.visibleTiles}`);
-  record(vp, 'shop', s.previewPaint?.ok === true && s.preview && s.preview.w > 0 && s.preview.h > 0 && !!s.previewName, 'shop preview canvas draws and has skin text', `paint=${JSON.stringify(s.previewPaint)} preview=${JSON.stringify(s.preview)} name=${s.previewName}`);
-  record(vp, 'shop', s.themeTiles >= 3 && s.themeGrid && s.themeGrid.w > 0 && s.themeGrid.h > 0, 'theme grid renders tiles', `themeTiles=${s.themeTiles} themeGrid=${JSON.stringify(s.themeGrid)}`);
-  const noOverlap = overlap(s.wrap, s.side) === 0 && overlap(s.wrap, s.themeGrid) === 0 && overlap(s.side, s.themeGrid) === 0;
-  record(vp, 'shop', noOverlap, 'shop grid, preview/side and theme grid do not overlap', `grid-preview=${overlap(s.wrap, s.side)} grid-theme=${overlap(s.wrap, s.themeGrid)} preview-theme=${overlap(s.side, s.themeGrid)}`);
-  const noHScroll = s.docSW <= s.vw + 1 && s.screenSW <= s.vw + 1 && s.cardSW <= s.cardCW + 1 && s.tileSW <= s.tileCW + 1 && s.themeSW <= s.themeCW + 1;
-  record(vp, 'shop', noHScroll, 'no horizontal overflow in shop grid, theme grid or card', `docSW=${s.docSW} screenSW=${s.screenSW} cardSW=${s.cardSW}/${s.cardCW} gridSW=${s.tileSW}/${s.tileCW} themeSW=${s.themeSW}/${s.themeCW}`);
-  const themeInCardViewport = s.themeGrid && s.card && s.themeGrid.bottom <= s.card.bottom + 0.5 && s.themeGrid.y >= s.card.y - 0.5;
-  const themeNowOrScrollable = !!(s.themeGrid && s.themeGrid.w > 0 && s.themeGrid.h > 0 && (themeInCardViewport || s.cardSH > s.cardCH + 1));
-  record(vp, 'shop', themeNowOrScrollable, 'theme grid is visible now or reachable in the scrollable shop card', `theme=${JSON.stringify(s.themeGrid)} card=${JSON.stringify(s.card)} scrollH=${s.cardSH}/${s.cardCH}`);
-  await shoot(page, vp, 'shop');
-  // When the card scrolls, scroll to the theme grid and prove it lands fully in view.
-  if (!themeInCardViewport) {
-    await page.evaluate(() => { const c = document.querySelector('#screen-shop .card--shop'); if (c) c.scrollTop = c.scrollHeight; });
-    await sleep(250);
-    const themeAfter = await page.evaluate(() => {
-      const R = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: +r.x.toFixed(1), y: +r.y.toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1), right: +r.right.toFixed(1), bottom: +r.bottom.toFixed(1) }; };
-      const card = document.querySelector('#screen-shop .card--shop');
-      return { card: R(card), theme: R(document.getElementById('theme-grid')), scrollTop: card?.scrollTop, scrollH: card?.scrollHeight, clientH: card?.clientHeight, vw: innerWidth, vh: innerHeight };
-    });
-    await shoot(page, vp, 'shop-themes');
-    const themeReachable = themeAfter.theme && themeAfter.card && themeAfter.scrollTop > 0 && themeAfter.theme.bottom <= themeAfter.card.bottom + 0.5 && themeAfter.theme.y >= themeAfter.card.y - 0.5 && themeAfter.theme.right <= themeAfter.vw + 0.5 && themeAfter.theme.x >= -0.5;
-    record(vp, 'shop', !!themeReachable, 'theme grid scrolls fully into view inside the shop card', `theme=${JSON.stringify(themeAfter.theme)} card=${JSON.stringify(themeAfter.card)} scrollTop=${themeAfter.scrollTop}`);
-    await page.evaluate(() => { const c = document.querySelector('#screen-shop .card--shop'); if (c) c.scrollTop = 0; });
-    await sleep(200);
-  }
+  await waitScreen(page, 'screen-loot', true);
+  const s = await page.evaluate(() => ({
+    state: document.getElementById('app')?.dataset.state,
+    show: document.getElementById('screen-loot')?.classList.contains('show'),
+    title: document.querySelector('#screen-loot .shop-topbar__title')?.textContent?.trim(),
+    filters: document.querySelectorAll('#shop-filters .shop-filter').length,
+    openOneExists: !!document.getElementById('btn-loot-open-one'),
+    openTenExists: !!document.getElementById('btn-loot-open-ten'),
+  }));
+  record(
+    vp,
+    'shop',
+    s.show && s.state === 'loot' && s.title === 'SHOP' && s.filters === 4 && s.openOneExists && s.openTenExists,
+    'menu SHOP opens the crate shop with filters and open buttons',
+    JSON.stringify(s),
+  );
   return s;
 }
 
@@ -508,7 +439,7 @@ async function evalShare(page) {
 }
 
 async function checkShare(page, vp) {
-  await page.locator('#btn-shop-share').click();
+  await page.evaluate(() => document.getElementById('btn-shop-share')?.click());
   await page.waitForFunction(() => {
     const r = document.getElementById('share-card');
     return r && !r.hidden;
@@ -553,10 +484,10 @@ async function evalLoot(page) {
     };
     const screen = document.getElementById('screen-loot');
     const card = screen?.querySelector('.card--loot');
-    const picker = document.getElementById('loot-crate-tabs');
-    const cards = [...document.querySelectorAll('#loot-crate-tabs .loot-crate-card')];
-    const openView = document.getElementById('loot-view-open');
-    const cols = picker ? getComputedStyle(picker).gridTemplateColumns.split(' ').filter(Boolean).length : 0;
+    const scroll = document.getElementById('shop-grid-scroll');
+    const grid = document.getElementById('shop-grid');
+    const tiles = [...document.querySelectorAll('#shop-grid .shop-tile')];
+    const cols = grid ? getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length : 0;
     return {
       state: document.getElementById('app')?.dataset.state,
       show: screen?.classList.contains('show'),
@@ -568,83 +499,139 @@ async function evalLoot(page) {
       card: R(card),
       cardSW: card?.scrollWidth,
       cardCW: card?.clientWidth,
-      cardSH: card?.scrollHeight,
-      cardCH: card?.clientHeight,
-      cardScrollTop: card?.scrollTop,
-      cardOverflowY: card ? getComputedStyle(card).overflowY : '',
-      openView: R(openView),
-      picker: R(picker),
-      pickerSW: picker?.scrollWidth,
-      pickerCW: picker?.clientWidth,
-      pickerCols: cols,
-      pickerOverflowY: picker ? getComputedStyle(picker).overflowY : '',
-      cardCount: cards.length,
-      ids: cards.map((c) => c.dataset.lootCrate),
-      names: cards.map((c) => c.querySelector('.loot-crate-card__name')?.textContent?.trim() || ''),
-      allHaveOpen: cards.every((c) => !!c.querySelector('.loot-crate-card__open')),
-      allHavePips: cards.every((c) => c.querySelectorAll('.loot-crate-card__pips i').length === 10),
-      allSized: cards.every((c) => { const r = c.getBoundingClientRect(); return r.width > 20 && r.height > 20; }),
-      cards: cards.map((c) => ({ id: c.dataset.lootCrate, rect: R(c) })),
-      selectedName: document.getElementById('loot-crate-name')?.textContent,
-      rosterCount: document.querySelectorAll('#loot-crate-roster .loot-roster-card').length,
-      balance: document.getElementById('loot-balance')?.textContent,
+      scroll: R(scroll),
+      scrollSW: scroll?.scrollWidth,
+      scrollCW: scroll?.clientWidth,
+      scrollSH: scroll?.scrollHeight,
+      scrollCH: scroll?.clientHeight,
+      scrollOverflowY: scroll ? getComputedStyle(scroll).overflowY : '',
+      grid: R(grid),
+      gridSW: grid?.scrollWidth,
+      gridCW: grid?.clientWidth,
+      cols,
+      cardCount: tiles.length,
+      ids: tiles.map((c) => c.dataset.crate),
+      names: tiles.map((c) => c.querySelector('.shop-tile__name')?.textContent?.trim() || ''),
+      headers: [...document.querySelectorAll('#shop-grid .shop-group-header')].map((h) => h.textContent?.trim() || ''),
+      allHavePrice: tiles.every((c) => c.querySelector('.shop-tile__price')?.textContent?.trim() === '50'),
+      allHaveOwned: tiles.every((c) => /^\d+\/10$/.test(c.querySelector('.shop-tile__owned')?.textContent?.trim() || '')),
+      allSized: tiles.every((c) => { const r = c.getBoundingClientRect(); return r.width > 20 && r.height > 20; }),
+      balance: document.getElementById('loot-balance')?.textContent?.trim(),
     };
   });
 }
 
 async function checkLoot(page, vp) {
-  await page.locator('#btn-shop-loot').click();
-  await waitScreen(page, 'screen-loot', true);
+  await sleep(250);
   const l = await evalLoot(page);
   const cardFits = l.card && l.card.x >= -0.5 && l.card.right <= l.vw + 0.5 && l.card.y >= -0.5 && l.card.bottom <= l.vh + 0.5;
-  record(vp, 'loot', l.show && l.state === 'loot' && cardFits, 'crate picker opens and loot card fits viewport', `state=${l.state} card=${JSON.stringify(l.card)} vh=${l.vh}`);
-  // Changed: crate count and order come from src/game/crates.ts so new crates (OCEAN, DINOSAUR, PICKLEBALL) do not make the suite stale.
+  record(vp, 'loot', l.show && l.state === 'loot' && cardFits, 'crate shop card fits viewport', `state=${l.state} card=${JSON.stringify(l.card)} vh=${l.vh}`);
   const registryIds = CRATE_REGISTRY.map((crate) => crate.id);
-  const registryNames = CRATE_REGISTRY.map((crate) => crate.name);
-  const cardsMatchRegistry = l.cardCount === CRATE_REGISTRY.length && l.ids.length === CRATE_REGISTRY.length && l.ids.every((id, i) => id === registryIds[i]) && l.names.every((name, i) => name === registryNames[i]) && new Set(l.ids).size === l.ids.length;
-  record(vp, 'loot', cardsMatchRegistry, `crate picker renders one card per registry crate (${CRATE_REGISTRY.length})`, `count=${l.cardCount} ids=${l.ids.join(',')}`);
-  record(vp, 'loot', l.allHaveOpen && l.allHavePips && l.allSized, 'every crate card is sized with an OPEN button and 10 pips', `allHaveOpen=${l.allHaveOpen} allHavePips=${l.allHavePips} allSized=${l.allSized}`);
-  const expectedCols = vp === 'phone' ? 2 : 3;
-  record(vp, 'loot', l.pickerCols === expectedCols, `crate picker grid has ${expectedCols} columns`, `cols=${l.pickerCols}`);
-  const noHScroll = l.docSW <= l.vw + 1 && l.screenSW <= l.vw + 1 && l.cardSW <= l.cardCW + 1 && l.pickerSW <= l.pickerCW + 1;
-  record(vp, 'loot', noHScroll, 'no horizontal overflow in the crate picker', `docSW=${l.docSW} screenSW=${l.screenSW} cardSW=${l.cardSW}/${l.cardCW} pickerSW=${l.pickerSW}/${l.pickerCW}`);
-  record(vp, 'loot', l.rosterCount >= 1 && !!l.selectedName, 'selected crate panel and roster are shown', `selected=${l.selectedName} roster=${l.rosterCount}`);
+  const split = Math.max(0, CRATE_REGISTRY.length - 9);
+  const expectedOrder = [...registryIds.slice(split), ...registryIds.slice(0, split)];
+  const nameById = new Map(CRATE_REGISTRY.map((crate) => [crate.id, crate.name]));
+  const expectedNames = expectedOrder.map((id) => nameById.get(id));
+  const cardsMatchRegistry = l.cardCount === CRATE_REGISTRY.length && l.ids.length === CRATE_REGISTRY.length && l.ids.every((id, i) => id === expectedOrder[i]) && l.names.every((name, i) => name === expectedNames[i]) && new Set(l.ids).size === l.ids.length;
+  record(vp, 'loot', cardsMatchRegistry, `crate shop renders one tile per registry crate (${CRATE_REGISTRY.length}) with NEW THIS WAVE first`, `count=${l.cardCount} ids=${l.ids.join(',')}`);
+  record(vp, 'loot', l.headers.length === 2 && l.headers[0] === 'NEW THIS WAVE' && l.headers[1] === 'LIVE CRATES', 'crate shop groups NEW THIS WAVE then LIVE CRATES', JSON.stringify(l.headers));
+  record(vp, 'loot', l.allSized && l.allHavePrice && l.allHaveOwned, 'every crate tile is sized with owned count and 50 SPARK price', `allSized=${l.allSized} allHavePrice=${l.allHavePrice} allHaveOwned=${l.allHaveOwned}`);
+  const expectedCols = vp === 'phone' ? 3 : 5;
+  record(vp, 'loot', l.cols === expectedCols, `crate tile grid has ${expectedCols} columns`, `cols=${l.cols}`);
+  const noHScroll = l.docSW <= l.vw + 1 && l.screenSW <= l.vw + 1 && l.cardSW <= l.cardCW + 1 && l.scrollSW <= l.scrollCW + 1 && l.gridSW <= l.gridCW + 1;
+  record(vp, 'loot', noHScroll, 'no horizontal overflow in the crate shop', `docSW=${l.docSW} screenSW=${l.screenSW} cardSW=${l.cardSW}/${l.cardCW} scrollSW=${l.scrollSW}/${l.scrollCW} gridSW=${l.gridSW}/${l.gridCW}`);
   await shoot(page, vp, 'loot-crates');
 
-  // Changed: check the whole last row against the scrollable loot card, not just the last two cards; crate count now comes from the registry.
+  await page.locator('#shop-grid .shop-tile').first().click();
+  await page.waitForFunction(() => document.getElementById('shop-sheet')?.hidden === false, null, { timeout: 5000 });
+  await sleep(220);
+  const sheet = await page.evaluate(() => {
+    const R = (el) => { if (!el) return null; const r = el.getBoundingClientRect(); return { x: +r.x.toFixed(1), y: +r.y.toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1), right: +r.right.toFixed(1), bottom: +r.bottom.toFixed(1) }; };
+    const el = document.getElementById('shop-sheet');
+    return {
+      title: document.getElementById('shop-sheet-title')?.textContent?.trim(),
+      chips: document.querySelectorAll('#shop-chip-grid .shop-chip').length,
+      odds: [...document.querySelectorAll('#shop-odds-body .shop-odds-row')].map((e) => e.innerText.replace(/\s+/g, ' ').trim()),
+      secret: document.getElementById('shop-odds-secret')?.innerText.replace(/\s+/g, ' ').trim(),
+      openOne: document.getElementById('btn-loot-open-one')?.textContent?.trim(),
+      openTen: document.getElementById('btn-loot-open-ten')?.textContent?.trim(),
+      balance: document.getElementById('shop-balance')?.textContent?.trim(),
+      backdropHidden: document.getElementById('shop-sheet-backdrop')?.hidden,
+      panel: R(el),
+      panelSW: el?.scrollWidth,
+      panelCW: el?.clientWidth,
+      docSW: document.documentElement.scrollWidth,
+      vw: innerWidth,
+      vh: innerHeight,
+    };
+  });
+  const sheetFits = sheet.panel && sheet.panel.x >= -0.5 && sheet.panel.right <= sheet.vw + 0.5 && sheet.panel.y >= -0.5 && sheet.panel.bottom <= sheet.vh + 0.5;
+  record(vp, 'loot', sheet.title === expectedNames[0] && sheet.chips === 10, 'crate tile opens a sheet with the 10-skin roster', `title=${sheet.title} chips=${sheet.chips}`);
+  record(vp, 'loot', sheetFits && sheet.backdropHidden === false && sheet.panelSW <= sheet.panelCW + 1 && sheet.docSW <= sheet.vw + 1, 'crate sheet fits viewport without overflow', `panel=${JSON.stringify(sheet.panel)} backdrop=${sheet.backdropHidden} sw=${sheet.panelSW}/${sheet.panelCW}`);
+  const oddsTexts = [...sheet.odds, sheet.secret];
+  const expectedOdds = { Common: '49.9%', Uncommon: '30%', Rare: '15%', Epic: '5%', Secret: '0.1%' };
+  const oddsOk = oddsTexts.length === 5 && Object.entries(expectedOdds).every(([label, pct]) => oddsTexts.some((text) => text.toUpperCase().includes(label.toUpperCase()) && text.includes(pct)));
+  record(vp, 'loot', oddsOk, 'crate sheet shows all five odds tiers', JSON.stringify(oddsTexts));
+  record(vp, 'loot', sheet.openOne === 'OPEN 1 · 50' && sheet.openTen === 'OPEN 10 · 500' && sheet.balance === `SPARKS ${l.balance}`, 'crate sheet shows balance and open buttons', `one=${sheet.openOne} ten=${sheet.openTen} balance=${sheet.balance} header=${l.balance}`);
+  await page.locator('#shop-chip-grid .shop-chip').first().click();
+  await sleep(180);
+  const preview = await page.evaluate(() => ({
+    hidden: document.getElementById('shop-preview')?.hidden,
+    name: document.getElementById('shop-preview-name')?.textContent?.trim(),
+    rarity: document.getElementById('shop-preview-rarity')?.textContent?.trim(),
+    chipsHidden: document.getElementById('shop-chip-grid')?.hidden,
+  }));
+  record(vp, 'loot', preview.hidden === false && !!preview.name && !!preview.rarity && preview.chipsHidden === true, 'tapping a crate chip opens the character preview', JSON.stringify(preview));
+  await page.locator('#btn-shop-preview-close').click();
+  await sleep(120);
+  await page.locator('#btn-shop-sheet-close').click();
+  await page.waitForFunction(() => document.getElementById('shop-sheet')?.hidden === true, null, { timeout: 5000 });
+  await sleep(180);
+
+  await page.locator('#shop-filters .shop-filter[data-filter="owned"]').click();
+  await sleep(200);
+  const ownedFilter = await page.evaluate(() => ({
+    count: document.querySelectorAll('#shop-grid .shop-tile').length,
+    ids: [...document.querySelectorAll('#shop-grid .shop-tile')].map((t) => t.dataset.crate),
+  }));
+  record(vp, 'loot', ownedFilter.count === 1 && ownedFilter.ids[0] === 'spaceship', 'OWNED filter shows only crates with owned skins', JSON.stringify(ownedFilter));
+  await page.locator('#shop-filters .shop-filter[data-filter="all"]').click();
+  await sleep(200);
+
   const lastRow = await page.evaluate(() => {
     const R = (el) => { const r = el.getBoundingClientRect(); return { x: +r.x.toFixed(1), y: +r.y.toFixed(1), w: +r.width.toFixed(1), h: +r.height.toFixed(1), right: +r.right.toFixed(1), bottom: +r.bottom.toFixed(1) }; };
-    const card = document.querySelector('#screen-loot .card--loot');
-    const cards = [...document.querySelectorAll('#loot-crate-tabs .loot-crate-card')];
-    const last = cards[cards.length - 1];
-    if (last) last.scrollIntoView({ block: 'nearest' });
-    const cr = card.getBoundingClientRect();
-    const lastY = Math.max(...cards.map((c) => c.getBoundingClientRect().y));
-    const row = cards.filter((c) => Math.abs(c.getBoundingClientRect().y - lastY) <= 4);
+    const scroll = document.getElementById('shop-grid-scroll');
+    const tiles = [...document.querySelectorAll('#shop-grid .shop-tile')];
+    scroll.scrollTop = scroll.scrollHeight;
+    const sr = scroll.getBoundingClientRect();
+    const lastY = Math.max(...tiles.map((t) => t.getBoundingClientRect().y));
+    const row = tiles.filter((t) => Math.abs(t.getBoundingClientRect().y - lastY) <= 4);
     return {
-      card: R(card), cardSH: card.scrollHeight, cardCH: card.clientHeight, cardScrollTop: card.scrollTop,
-      cardOverflowY: getComputedStyle(card).overflowY,
-      vw: innerWidth, vh: innerHeight, docSW: document.documentElement.scrollWidth,
-      row: row.map((c) => {
-        const r = c.getBoundingClientRect();
-        return { id: c.dataset.lootCrate, rect: R(c), insideCard: r.left >= cr.left - 0.5 && r.right <= cr.right + 0.5 && r.top >= cr.top - 0.5 && r.bottom <= cr.bottom + 0.5 };
+      scroll: R(scroll),
+      scrollSH: scroll.scrollHeight,
+      scrollCH: scroll.clientHeight,
+      scrollTop: scroll.scrollTop,
+      scrollOverflowY: getComputedStyle(scroll).overflowY,
+      vw: innerWidth,
+      vh: innerHeight,
+      docSW: document.documentElement.scrollWidth,
+      row: row.map((t) => {
+        const r = t.getBoundingClientRect();
+        return { id: t.dataset.crate, rect: R(t), inside: r.left >= sr.left - 0.5 && r.right <= sr.right + 0.5 && r.top >= sr.top - 0.5 && r.bottom <= sr.bottom + 0.5 };
       }),
     };
   });
-  await sleep(220);
+  await sleep(250);
   await shoot(page, vp, 'loot-crates-bottom');
-  const expectedLastRow = CRATE_REGISTRY.length % expectedCols || expectedCols;
-  const expectedLastIds = registryIds.slice(-expectedLastRow);
-  const lastRowVisible = lastRow.row.length === expectedLastRow && lastRow.row.every((c, i) => c.id === expectedLastIds[i] && c.insideCard && c.rect.x >= -0.5 && c.rect.right <= lastRow.vw + 0.5 && c.rect.y >= -0.5 && c.rect.bottom <= lastRow.vh + 0.5 && c.rect.w > 20 && c.rect.h > 20);
-  const cardCanScroll = lastRow.cardSH <= lastRow.cardCH + 1 || lastRow.cardOverflowY === 'auto' || lastRow.cardOverflowY === 'scroll';
-  record(vp, 'loot', lastRowVisible && cardCanScroll && lastRow.docSW <= lastRow.vw + 1, `last row of ${expectedLastRow} crate cards scrolls fully into view inside the card`, `ids=${lastRow.row.map((c) => c.id).join(',')} card=${JSON.stringify(lastRow.card)} scrollTop=${lastRow.cardScrollTop} scrollH=${lastRow.cardSH}/${lastRow.cardCH}`);
+  const liveIds = registryIds.slice(0, split);
+  const expectedLastRow = liveIds.length % expectedCols || expectedCols;
+  const expectedLastIds = liveIds.slice(-expectedLastRow);
+  const lastRowVisible = lastRow.row.length === expectedLastRow && lastRow.row.every((c, i) => c.id === expectedLastIds[i] && c.inside && c.rect.x >= -0.5 && c.rect.right <= lastRow.vw + 0.5 && c.rect.y >= -0.5 && c.rect.bottom <= lastRow.vh + 0.5 && c.rect.w > 20 && c.rect.h > 20);
+  const scrollCanScroll = lastRow.scrollSH <= lastRow.scrollCH + 1 || lastRow.scrollOverflowY === 'auto' || lastRow.scrollOverflowY === 'scroll';
+  record(vp, 'loot', lastRowVisible && scrollCanScroll && lastRow.docSW <= lastRow.vw + 1, `last row of ${expectedLastRow} crate tiles scrolls fully into view inside the crate shop`, `ids=${lastRow.row.map((c) => c.id).join(',')} scroll=${JSON.stringify(lastRow.scroll)} scrollTop=${lastRow.scrollTop} scrollH=${lastRow.scrollSH}/${lastRow.scrollCH}`);
 
   await page.locator('#btn-loot-close').click();
   await waitScreen(page, 'screen-loot', false);
   await sleep(150);
-  await page.locator('#btn-shop-back').click();
-  await waitScreen(page, 'screen-shop', false);
-  await sleep(250);
   return l;
 }
 

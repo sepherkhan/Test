@@ -202,7 +202,60 @@ const EN_SKIN_NAMES: Readonly<Record<string, string>> = {
   'school_bell': 'School Bell',
   'school_honor': 'Honor Student',
 
+  'camping_tent': 'Camp Tent',
+  'camping_fire': 'Camp Fire',
+  'camping_pack': 'Trail Pack',
+  'camping_pinecone': 'Pine Cone',
+  'camping_marshmallow': 'Toasty Marsh',
+  'camping_lantern': 'Glow Lantern',
+  'camping_map': 'Trail Map',
+  'camping_canoe': 'Lake Canoe',
+  'camping_pines': 'Tall Pines',
+  'camping_ranger': 'Park Ranger',
 
+  'cinema_reel': 'Film Reel',
+  'cinema_popcorn': 'Popcorn',
+  'cinema_ticket': 'Ticket Stub',
+  'cinema_poster': 'Movie Poster',
+  'cinema_projector': 'Projector',
+  'cinema_carpet': 'Red Carpet',
+  'cinema_chair': 'Director Chair',
+  'cinema_hero': 'Hero Cutout',
+  'cinema_plane': 'Stunt Plane',
+  'cinema_oscar': 'Golden Oscar',
+
+  'ninja_scroll': 'Scroll Kid',
+  'ninja_star': 'Throwing Star',
+  'ninja_bento': 'Bento Box',
+  'ninja_pack': 'Stealth Pack',
+  'ninja_dart': 'Bamboo Dart',
+  'ninja_smoke': 'Smoke Bomb',
+  'ninja_brush': 'Brush Stroke',
+  'ninja_clone': 'Shadow Clone',
+  'ninja_bell': 'Temple Bell',
+  'ninja_master': 'Ninja Master',
+
+  'clinic_cap': 'Nurse Cap',
+  'clinic_pill': 'Pill Pal',
+  'clinic_pack': 'Cool Pack',
+  'clinic_blanket': 'Warm Blanket',
+  'clinic_scope': 'Stethoscope',
+  'clinic_bandage': 'Bandage Bud',
+  'clinic_card': 'Get Well Card',
+  'clinic_cloud': 'Care Cloud',
+  'clinic_heart': 'Heart Beat',
+  'clinic_doctor': 'Head Doctor',
+
+  'detective_magnifier': 'Magnifier',
+  'detective_inkpad': 'Ink Pad',
+  'detective_clue': 'Clue Note',
+  'detective_casefile': 'Case File',
+  'detective_spyglass': 'Spyglass',
+  'detective_print': 'Fingerprint',
+  'detective_coat': 'Trench Coat',
+  'detective_watch': 'Night Watch',
+  'detective_code': 'Secret Code',
+  'detective_sleuth': 'Top Sleuth',
 };
 
 const ZH_SKIN_NAMES: Readonly<Record<string, string>> = {
@@ -393,7 +446,60 @@ const ZH_SKIN_NAMES: Readonly<Record<string, string>> = {
   'school_bell': '校园铃',
   'school_honor': '荣誉学生',
 
+  'camping_tent': '露营帐篷',
+  'camping_fire': '篝火',
+  'camping_pack': '徒步背包',
+  'camping_pinecone': '松果',
+  'camping_marshmallow': '烤棉花糖',
+  'camping_lantern': '露营灯',
+  'camping_map': '路线图',
+  'camping_canoe': '湖上独木舟',
+  'camping_pines': '高松树',
+  'camping_ranger': '护林员',
 
+  'cinema_reel': '胶片盘',
+  'cinema_popcorn': '爆米花',
+  'cinema_ticket': '电影票',
+  'cinema_poster': '海报',
+  'cinema_projector': '放映机',
+  'cinema_carpet': '红毯',
+  'cinema_chair': '导演椅',
+  'cinema_hero': '英雄立牌',
+  'cinema_plane': '特技飞机',
+  'cinema_oscar': '金像奖',
+
+  'ninja_scroll': '卷轴小子',
+  'ninja_star': '手里剑',
+  'ninja_bento': '便当盒',
+  'ninja_pack': '忍者包',
+  'ninja_dart': '竹箭',
+  'ninja_smoke': '烟雾弹',
+  'ninja_brush': '毛笔字',
+  'ninja_clone': '影分身',
+  'ninja_bell': '寺庙铃',
+  'ninja_master': '忍者大师',
+
+  'clinic_cap': '护士帽',
+  'clinic_pill': '药丸伙伴',
+  'clinic_pack': '冰袋',
+  'clinic_blanket': '暖毯',
+  'clinic_scope': '听诊器',
+  'clinic_bandage': '创可贴',
+  'clinic_card': '康复卡',
+  'clinic_cloud': '护理云',
+  'clinic_heart': '心跳',
+  'clinic_doctor': '主治医生',
+
+  'detective_magnifier': '放大镜',
+  'detective_inkpad': '印泥',
+  'detective_clue': '线索便条',
+  'detective_casefile': '案卷',
+  'detective_spyglass': '望远镜',
+  'detective_print': '指纹',
+  'detective_coat': '风衣',
+  'detective_watch': '夜巡',
+  'detective_code': '密码',
+  'detective_sleuth': '神探',
 };
 
 const EN_CRATE_NAMES: Readonly<Record<string, string>> = {
@@ -414,8 +520,11 @@ const EN_CRATE_NAMES: Readonly<Record<string, string>> = {
   weather: 'WEATHER',
   toybox: 'TOYBOX',
   school: 'SCHOOL',
-
-
+  camping: 'CAMPING',
+  cinema: 'CINEMA',
+  ninja: 'NINJA',
+  clinic: 'CLINIC',
+  detective: 'DETECTIVE',
 };
 
 const ZH_CRATE_NAMES: Readonly<Record<string, string>> = {
@@ -436,8 +545,11 @@ const ZH_CRATE_NAMES: Readonly<Record<string, string>> = {
   weather: '天气宝箱',
   toybox: '玩具宝箱',
   school: '校园宝箱',
-
-
+  camping: '露营宝箱',
+  cinema: '电影宝箱',
+  ninja: '忍者宝箱',
+  clinic: '诊所宝箱',
+  detective: '侦探宝箱',
 };
 
 const EN_CRATE_DESCS: Readonly<Record<string, string>> = {
@@ -458,8 +570,11 @@ const EN_CRATE_DESCS: Readonly<Record<string, string>> = {
   weather: 'Sky friends. One storm.',
   toybox: 'Toy friends. One king.',
   school: 'School pals. One star.',
-
-
+  camping: 'Camp pals. One ranger.',
+  cinema: 'Film friends. One Oscar.',
+  ninja: 'Shadow pals. One master.',
+  clinic: 'Care pals. One doctor.',
+  detective: 'Case pals. One sleuth.',
 };
 
 const ZH_CRATE_DESCS: Readonly<Record<string, string>> = {
@@ -480,8 +595,11 @@ const ZH_CRATE_DESCS: Readonly<Record<string, string>> = {
   weather: '天空朋友，藏着一场雷暴。',
   toybox: '玩具朋友，藏着一位国王。',
   school: '校园朋友，藏着一位优等生。',
-
-
+  camping: '露营朋友，藏着一位护林员。',
+  cinema: '电影朋友，藏着一座金像奖。',
+  ninja: '忍者朋友，藏着一位大师。',
+  clinic: '医护朋友，藏着一位主治医生。',
+  detective: '侦探朋友，藏着一位神探。',
 };
 
 function buildLocale(skinNames: Readonly<Record<string, string>>, crateNames: Readonly<Record<string, string>>, crateDescs: Readonly<Record<string, string>>): Record<string, string> {

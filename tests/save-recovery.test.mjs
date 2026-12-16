@@ -151,6 +151,7 @@ test('M1 save shape loads with every field after pass A and seeds the backup', (
     musicAt: 0,
     onboarded: true,
     onboardedAt: 1,
+    newSeen: {},
     badges: [],
     badgePaid: {},
     stats: {
@@ -236,6 +237,7 @@ test('a corrupted main save keeps its raw text and loads from the backup (both s
     musicAt: 0,
     onboarded: true,
     onboardedAt: 1,
+    newSeen: {},
     badges: [],
     badgePaid: {},
     stats: {

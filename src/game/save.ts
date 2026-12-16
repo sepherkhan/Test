@@ -174,6 +174,8 @@ export interface SaveState {
   /** True once the first-run onboarding was completed or skipped. */
   onboarded: boolean;
   onboardedAt: number;
+  /** Crates whose NEW pill was cleared by the first paid open. Only a full reset clears it. */
+  newSeen: Record<string, boolean>;
   /** Earned badges, one record per id (missing in saves made before the badges wall). */
   badges: BadgeRecord[];
   /** Append-only paid guard: true once this badge has paid (or was already old). */
@@ -451,6 +453,7 @@ export function defaultSave(): SaveState {
     premiumPityAt: 0,
     onboarded: false,
     onboardedAt: 0,
+    newSeen: {},
     badges: [],
     badgePaid: {},
     stats: emptyStats(),
@@ -547,6 +550,7 @@ export function sanitizeSave(raw: unknown): SaveState {
     premiumPityAt: stamp(r.premiumPityAt),
     onboarded: hasOnboarded ? (r.onboarded as boolean) : true,
     onboardedAt: hasOnboarded ? stamp(r.onboardedAt) : 1,
+    newSeen: sanitizeNewSeen(r.newSeen),
     badges,
     badgePaid,
     stats: sanitizeStats(r.stats, dailyHub.streak),
@@ -554,6 +558,24 @@ export function sanitizeSave(raw: unknown): SaveState {
     badgeAchBackfill: r.badgeAchBackfill === 1 ? 1 : 0,
     updatedAt: stamp(r.updatedAt),
   };
+}
+
+/** Keep only true NEW flags for real crate ids from a stored or imported save. */
+function sanitizeNewSeen(raw: unknown): Record<string, boolean> {
+  const out: Record<string, boolean> = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  for (const [id, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (value === true && isCrateId(id)) out[id] = true;
+  }
+  return out;
+}
+
+/** Same crate NEW flags, regardless of key order. */
+function sameNewSeen(a: Record<string, boolean>, b: Record<string, boolean>): boolean {
+  const ka = Object.keys(a).filter((k) => a[k]);
+  const kb = Object.keys(b).filter((k) => b[k]);
+  if (ka.length !== kb.length) return false;
+  return ka.every((k) => b[k] === true);
 }
 
 /** Next strictly newer timestamp (ms), so two picks in the same ms still order. */
@@ -588,6 +610,10 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   const stillBgSrc = b.stillBgAt > a.stillBgAt ? b : a;
   const steadyFieldSrc = b.steadyFieldAt > a.steadyFieldAt ? b : a;
   const premiumPitySrc = b.premiumPityAt > a.premiumPityAt ? b : b.premiumPityAt === a.premiumPityAt ? b : a;
+
+  const newSeen: Record<string, boolean> = {};
+  for (const [id, value] of Object.entries(a.newSeen ?? {})) if (value === true) newSeen[id] = true;
+  for (const [id, value] of Object.entries(b.newSeen ?? {})) if (value === true) newSeen[id] = true;
 
   const daily = a.daily.slice();
   for (const d of b.daily) if (!daily.includes(d)) daily.push(d);
@@ -651,6 +677,7 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     // Onboarding completion is one-way: a stale tab never brings the tutorial back.
     onboarded: a.onboarded || b.onboarded,
     onboardedAt: Math.max(a.onboardedAt, b.onboardedAt),
+    newSeen,
     badges,
     badgePaid,
     stats: mergeStats(a.stats, b.stats),
@@ -711,6 +738,7 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.premiumPityAt !== b.premiumPityAt ||
     a.onboarded !== b.onboarded ||
     a.onboardedAt !== b.onboardedAt ||
+    !sameNewSeen(a.newSeen ?? {}, b.newSeen ?? {}) ||
     a.badgeMigration !== b.badgeMigration ||
     (a.badgeAchBackfill ?? 0) !== (b.badgeAchBackfill ?? 0) ||
     !sameBadges(a.badges, b.badges) ||
@@ -1425,6 +1453,8 @@ export class SaveStore {
     s.sparksAt = nextStamp(s.sparksAt);
     s.owned = result.ownedAfter.filter(isSkinId);
     if (hubToday) markDailyActivity(s, 'crate', hubToday);
+    // Clear the crate NEW pill in the same save write as the first paid open.
+    s.newSeen = { ...(s.newSeen ?? {}), [crateId]: true };
     const award = this.applyAchievementRules(s, null, dateKey(), Date.now(), false);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
@@ -2186,6 +2216,8 @@ export class SaveStore {
       s.badgePaid = { ...cur.badgePaid };
       s.badgeMigration = 1;
       s.badgeAchBackfill = 1;
+      // A partial reset keeps cleared NEW flags; only the full reset clears them.
+      s.newSeen = { ...(cur.newSeen ?? {}) };
       const keep = new Set<string>(def.owned);
       for (const id of cur.owned) {
         const sk = ALL_SKINS.find((x) => x.id === id);
