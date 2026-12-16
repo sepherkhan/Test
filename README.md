@@ -86,7 +86,7 @@ trackers and no real-money purchases.
   wrapper on another origin can call the leaderboard and Quick Match. By default
   `access-control-allow-origin: *`; set the Worker variable `CORS_ORIGINS` to a comma list to
   restrict origins.
-- The cron trigger (`hosting/manifest.json`, every 10 minutes) runs `scheduled()`: drops stale
+- The Worker cron trigger (every 10 minutes in the Cloudflare dashboard) runs `scheduled()`: drops stale
   queue rows, abandons timed-out ready matches, finalizes racing matches, deletes finished /
   abandoned matches and results after 24 h, deletes scores and reports after 180 days and prunes
   rate-limit rows after 7 days. The cleanup is idempotent.

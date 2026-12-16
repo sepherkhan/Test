@@ -11,8 +11,9 @@ manifest, policy pages, and one hashed JS + CSS bundle plus public assets). The 
 
 - `hosting/manifest.json` is the deploy manifest. Paths inside it are relative to the manifest
   file: the worker entry is `worker.js`, the shared validation module is
-  `leaderboard-rules.js`, and the static build is `../dist`, with SPA fallback. It also declares
-  the cron trigger `"triggers": { "crons": ["*/10 * * * *"] }`.
+  `leaderboard-rules.js`, and the static build is `../dist`, with SPA fallback. The Sites deploy
+  manifest schema does not accept a `triggers` field, so the cron trigger is configured in the
+  Worker's Cloudflare dashboard (the `scheduled()` handler is in `worker.js`).
 - `hosting/worker.js` serves `dist/` through the `ASSETS` binding and adds cache headers
   (hashed assets are immutable, `index.html` and `.html` pages always revalidate). `/api/*`
   requests never hit the static assets.
@@ -43,8 +44,8 @@ manifest, policy pages, and one hashed JS + CSS bundle plus public assets). The 
   older than 24 h, deletes scores and reports older than 180 days, and prunes rate-limit rows
   older than 7 days. Every query is a plain delete by age, so repeated runs are idempotent.
 - Re-deploy after a new build with the Freebuff Sites tools, using `hosting/manifest.json`.
-  The free plan allows cron triggers; confirm the trigger is shown in the Cloudflare dashboard
-  after deploy.
+  The free plan allows cron triggers; set the `*/10 * * * *` trigger in the Cloudflare dashboard
+  if it is not already attached to the Worker.
 
 ## App wrapper (iOS / Capacitor)
 
