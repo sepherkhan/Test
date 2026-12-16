@@ -67,6 +67,7 @@ import {
 } from './quickRun';
 import { CRATE_SKINS, COLLECTION_SOURCE_COUNTS, COLLECTION_SKINS, crateSkins, getSkin, isSkinId, SKINS, type CrateId } from './skins';
 import { CRATES, isCrateId } from './crates';
+import { SharePreviewUI } from '../share/sharePreview';
 import { DUPLICATE_REFUND, LOOT_COST, LOOT_ODDS, LOOT_TEN_COST, type LootOpenResult } from './loot';
 import {
   dateKey,
@@ -388,6 +389,7 @@ export class Game {
   private shopReturn: 'menu' | 'paused' | 'gameover' = 'menu';
   private readonly lootUI: LootUI;
   private readonly collectionUI: CollectionUI;
+  private readonly shareUI: SharePreviewUI;
   private collectionReturn: 'shop' | 'loot' = 'shop';
   private lastLoot: LootOpenResult | null = null;
   private lootCrate: CrateId = 'spaceship';
@@ -557,6 +559,17 @@ export class Game {
     });
     document.getElementById('btn-shop-loot')?.addEventListener('click', () => this.openLoot());
     document.getElementById('btn-shop-collection')?.addEventListener('click', () => this.openCollection('shop'));
+    this.shareUI = new SharePreviewUI();
+    const wireShare = (id: string, open: () => void): void => {
+      document.getElementById(id)?.addEventListener('click', (event) => {
+        event.preventDefault();
+        open();
+      });
+    };
+    wireShare('btn-clear-share', () => this.openShareFromClear());
+    wireShare('btn-over-share', () => this.openShareFromGameOver());
+    wireShare('btn-shop-share', () => this.openShareFromPreview(this.shop.previewSkinId));
+    wireShare('btn-collection-share', () => this.openShareFromPreview(this.collectionUI.detailSkinId));
 
     this.boardUI = new BoardUI({
       onClose: () => this.closeBoard(),
@@ -1258,6 +1271,50 @@ export class Game {
       this.audio.play('equip');
       this.collectionUI.showEquipBurst();
     }
+  }
+
+  // ------------------------------------------------------------------------
+  // Share card
+  // ------------------------------------------------------------------------
+
+  /** Highest cleared campaign level, used as the level badge outside a run. */
+  private shareProgressLevel(): number {
+    let level = 1;
+    for (const cleared of clearedLevelSet(this.campaignStore.current)) {
+      if (cleared > level) level = cleared;
+    }
+    return level;
+  }
+
+  private openShareCard(skinId: string, score: number, level: number): void {
+    this.audio.play('click');
+    this.shareUI.open({
+      skinId: getSkin(skinId).id,
+      score,
+      level,
+      username: this.username || undefined,
+    });
+  }
+
+  private openShareFromClear(): void {
+    if (this.screen !== 'clear') return;
+    const def = this.activeLevel;
+    const outcome = this.lastOutcome;
+    const level = def?.id ?? outcome?.level ?? 1;
+    const campaignBest = outcome ? Math.max(outcome.previousBest, outcome.score) : 0;
+    this.openShareCard(this.selectedSkinId, Math.max(this.best, campaignBest), level);
+  }
+
+  private openShareFromGameOver(): void {
+    if (this.screen !== 'gameover') return;
+    const level = this.lastRun?.level ?? this.engine.level;
+    const best = this.runResult?.best ?? this.best;
+    this.openShareCard(this.selectedSkinId, best, Math.max(1, level));
+  }
+
+  private openShareFromPreview(skinId: string | null): void {
+    if (!isSkinId(skinId)) return;
+    this.openShareCard(skinId, this.best, this.shareProgressLevel());
   }
 
   // ------------------------------------------------------------------------

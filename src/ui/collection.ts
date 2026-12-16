@@ -219,6 +219,11 @@ export class CollectionUI {
     this.syncControls();
   }
 
+  /** Skin currently open in the chosen-skin detail preview, or null when closed. */
+  get detailSkinId(): string | null {
+    return this.detailId;
+  }
+
   open(state: CollectionViewState): void {
     this.state = state;
     this.isOpen = true;
