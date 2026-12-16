@@ -711,6 +711,36 @@ const ZH_LEVEL_SELECT_STRINGS: Readonly<Record<string, string>> = {
 };
 
 
+const EN_RUN_END_STRINGS: Readonly<Record<string, string>> = {
+  'run.best.new': 'New best',
+  'run.stars.count': '{n} of 3 stars',
+  'run.sparks.line': '+{n} SPARKS',
+  'run.sparks.cap': 'Daily run cap: {used} / 150',
+  'run.sparks.capped': 'Daily SPARKS cap reached. +0 this run.',
+  'run.next.campaign': 'Next level',
+  'run.retry': 'Retry',
+  'run.home': 'Home',
+};
+
+const ZH_RUN_END_STRINGS: Readonly<Record<string, string>> = {
+  'run.best.new': '新纪录',
+  'run.stars.count': '3 星中的 {n} 星',
+  'run.sparks.line': '+{n} 火花',
+  'run.sparks.cap': '今日上限：{used} / 150',
+  'run.sparks.capped': '今日火花已达上限，本局 +0。',
+  'run.next.campaign': '下一关',
+  'run.retry': '重试',
+  'run.home': '返回主页',
+};
+
+const EN_LEVEL_STRINGS: Readonly<Record<string, string>> = {
+  'level.nextstar': '{n} more for {s} stars',
+};
+
+const ZH_LEVEL_STRINGS: Readonly<Record<string, string>> = {
+  'level.nextstar': '再得 {n} 分可拿 {s} 星',
+};
+
 const EN_REVIVE_STRINGS: Readonly<Record<string, string>> = {
   'revive.title': 'REVIVE',
   'revive.cost': '250 SPARKS to continue',
@@ -1122,9 +1152,14 @@ const ZH_SETTINGS_STRINGS: Readonly<Record<string, string>> = {
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS }),
 });
+
+/** Fill {name} placeholders in a translated template. */
+export function formatString(template: string, values: Readonly<Record<string, string | number>>): string {
+  return template.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? String(values[key]) : match));
+}
 
 export const SKIN_IDS_WITH_STRINGS: readonly string[] = Object.keys(EN_SKIN_NAMES);
 

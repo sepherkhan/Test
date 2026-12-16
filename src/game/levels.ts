@@ -236,6 +236,34 @@ export function starsForScore(level: number, score: number): number {
   return 1;
 }
 
+/**
+ * SPEC C: lowest star goal that is still ahead of the player's own best.
+ * Returns null when there is no best, all 3 stars are already reached, or the
+ * true gap is above 500. The shown number rounds up to a full 10 so it is never
+ * smaller than the real gap.
+ */
+export interface NextStarInfo {
+  /** 2 or 3 stars. */
+  stars: 2 | 3;
+  /** Real gap T_next - best (1..500). */
+  gap: number;
+  /** Shown number: ceil(gap / 10) * 10. */
+  shown: number;
+}
+
+export function nextStarGap(level: number, bestRaw: number): NextStarInfo | null {
+  const L = Math.max(1, Math.min(MAX_LEVEL, Math.round(Number.isFinite(level) ? level : 1)));
+  const best = Math.max(0, Math.floor(Number.isFinite(bestRaw) ? bestRaw : 0));
+  if (best <= 0) return null;
+  const t2 = silverFor(L);
+  const t3 = goldFor(L);
+  if (best >= t3) return null;
+  const stars: 2 | 3 = best < t2 ? 2 : 3;
+  const gap = (stars === 2 ? t2 : t3) - best;
+  if (gap < 1 || gap > 500) return null;
+  return { stars, gap, shown: Math.ceil(gap / 10) * 10 };
+}
+
 /** MG gap width by level: 280 (L1-9), 265 (L10-19), 250 (L20-29), 240 (L30). */
 export function mgGapFor(level: number): number {
   if (level >= 30) return 240;

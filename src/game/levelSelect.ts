@@ -6,9 +6,9 @@
  */
 
 import { STORAGE_KEYS } from './config';
-import { goldFor, isLevelOpen, LEVELS_TABLE, silverFor, type LevelDef } from './levels';
+import { isLevelOpen, LEVELS_TABLE, nextStarGap as nextStarGapFor, type LevelDef } from './levels';
 import { readString, writeString } from './storage';
-import { t, type Locale } from './strings';
+import { formatString, t, type Locale } from './strings';
 
 export const LV_SCROLL_KEY = STORAGE_KEYS.lvScroll;
 export const LV_GROUP_SIZE = 10;
@@ -111,7 +111,9 @@ export interface LevelTileModel {
   stars: number;
   best: number;
   bestLabel: string | null;
+  nextStarStars: 2 | 3 | null;
   nextStarGap: number | null;
+  nextStarShown: number | null;
   nextStarLabel: string | null;
   ariaLabel: string;
 }
@@ -264,7 +266,9 @@ export function levelTileModel(
       stars: 0,
       best: 0,
       bestLabel: null,
+      nextStarStars: null,
       nextStarGap: null,
+      nextStarShown: null,
       nextStarLabel: null,
       ariaLabel: `${def.id}, ${lvString('lv.locked', lang)}`,
     };
@@ -273,17 +277,14 @@ export function levelTileModel(
   const prog = state.levels[String(def.id)];
   const stars = cleared ? Math.max(0, Math.min(3, Math.floor(Number(prog?.stars) || 0))) : 0;
   const best = Math.max(0, Math.floor(Number(prog?.best) || 0));
-  let nextStarGap: number | null = null;
-  if (stars < 3) {
-    const goal =
-      stars === 2
-        ? (def.gold ?? goldFor(def.id))
-        : (def.silver ?? silverFor(def.id));
-    nextStarGap = Math.max(0, Math.ceil(goal - best));
-  }
   const bestLabel = lvString('lv.best', lang, { n: formatLevelScore(best) });
-  const nextStarLabel =
-    nextStarGap === null ? null : lvString('lv.nextstar.short', lang, { n: formatLevelScore(nextStarGap) });
+  const nextStar = nextStarGapFor(def.id, best);
+  const nextStarStars = nextStar ? nextStar.stars : null;
+  const nextStarGap = nextStar ? nextStar.gap : null;
+  const nextStarShown = nextStar ? nextStar.shown : null;
+  const nextStarLabel = nextStar
+    ? formatString(t('level.nextstar', lang), { n: nextStar.shown, s: nextStar.stars })
+    : null;
 
   const parts = [`${def.id}`, def.name];
   if (cleared) {
@@ -306,7 +307,9 @@ export function levelTileModel(
     stars,
     best,
     bestLabel,
+    nextStarStars,
     nextStarGap,
+    nextStarShown,
     nextStarLabel,
     ariaLabel: parts.join(', '),
   };

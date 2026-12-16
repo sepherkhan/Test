@@ -2814,7 +2814,7 @@ export class Game {
     this.ui.setEdgeGlow(0);
     const nextDef = def.id < MAX_LEVEL ? getLevel(def.id + 1) : null;
     const firstRunClear = def.id === 1 && outcome.firstClear;
-    this.ui.showClear(def, outcome, nextDef);
+    this.ui.showClear(def, outcome, nextDef, this.engine.time);
     showNearWinLine('clear-near', {
       level: def.id,
       stars: outcome.stars,
@@ -2881,7 +2881,7 @@ export class Game {
     this.ui.hideBanner();
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(0);
-    this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards);
+    this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards, outcome.newBest);
     showNearWinLine('fail-near', {
       level: def.id,
       stars: 0,

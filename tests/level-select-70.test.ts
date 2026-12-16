@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { LEVELS_TABLE, MAX_LEVEL } from '../src/game/levels';
+import { LEVELS_TABLE, MAX_LEVEL, silverFor } from '../src/game/levels';
 import {
   LV_FLING,
   bossLevelIds,
@@ -276,16 +276,33 @@ describe('level select tiles and DOM', () => {
 
   it('renders exact Chinese strings and labels under ?lang=zh or nd.lang=zh', () => {
     const { ui } = mount(undefined, { lang: 'zh' });
-    ui.render(clearedState(4));
+    const state = clearedState(4);
+    state.levels['4'].best = silverFor(4) - 301;
+    ui.render(state);
     const headers = Array.from(document.querySelectorAll<HTMLElement>('.lv-chapter__header'));
     expect(headers[0].textContent).toBe('第 1-10 关');
     expect(headers[5].textContent).toBe('第 51-60 关');
     expect(tile(4).querySelector('.level-tile__best')?.textContent).toMatch(/^最佳 /);
-    expect(tile(4).querySelector('.level-tile__next')?.textContent).toMatch(/^差 .* 分$/);
+    expect(tile(4).querySelector('.level-tile__next-star--zh')?.textContent).toMatch(/^再得 .* 分可拿 2 星$/);
     expect(tile(5).getAttribute('aria-label')).toContain('下一关');
     expect(tile(6).getAttribute('aria-label')).toContain('未解锁');
     ui.render(clearedState(40));
     expect(tile(40).getAttribute('aria-label')).toContain('首领');
+  });
+
+  it('shows the SPEC C next-star line only within 500 points, rounded up to 10', () => {
+    const { ui } = mount(undefined, { lang: 'en' });
+    const state = clearedState(4);
+    state.levels['4'].best = silverFor(4) - 1;
+    ui.render(state);
+    const line = tile(4).querySelector<HTMLElement>('.level-tile__next-star');
+    expect(line?.dataset.stars).toBe('2');
+    expect(line?.dataset.gap).toBe('1');
+    expect(line?.querySelector('.level-tile__next-star--en')?.textContent).toBe('10 more for 2 stars');
+    expect(tile(5).querySelector('.level-tile__next-star')).toBeNull();
+    const far = clearedState(4);
+    ui.render(far);
+    expect(tile(4).querySelector('.level-tile__next-star')).toBeNull();
   });
 
   it('shows all-clear line only when every level is cleared', () => {

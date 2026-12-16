@@ -4,9 +4,11 @@
  */
 
 import type { QuickMatchJson } from '../net/quickClient';
-import { safeDisplayName } from '../../hosting/leaderboard-rules.js';
+import { safeDisplayName, QUICK } from '../../hosting/leaderboard-rules.js';
 import { isBlockedName } from '../moderation';
 import type { NameActionTarget } from './nameActions';
+import { runEndModel } from '../game/runEnd';
+import { renderRunBreakdown } from './runBreakdown';
 import { quickBarFraction, quickBarScale, type QuickOutcome, type QuickView } from './quickState';
 
 export interface QuickMatchUIHandlers {
@@ -100,6 +102,7 @@ export class QuickMatchUI {
   private readonly readyRivalWrap: HTMLElement;
   private readonly readyMenu: HTMLButtonElement;
   private readonly oppMenu: HTMLButtonElement;
+  private readonly runEnd: HTMLElement;
 
   private readonly actionsSearch: HTMLElement;
   private readonly actionsOffline: HTMLElement;
@@ -153,6 +156,7 @@ export class QuickMatchUI {
     this.readyRivalWrap = byId('quick-ready-rival').parentElement as HTMLElement;
     this.readyMenu = byId<HTMLButtonElement>('btn-quick-ready-menu');
     this.oppMenu = byId<HTMLButtonElement>('btn-quick-opp-menu');
+    this.runEnd = byId('run-end-quick');
 
     this.actionsSearch = byId('quick-actions-search');
     this.actionsOffline = byId('quick-actions-offline');
@@ -285,6 +289,7 @@ export class QuickMatchUI {
   private setView(view: QuickView): void {
     this.view = view;
     this.screen.classList.toggle('is-race', view === 'racing' || view === 'waiting_rival' || view === 'bot_race');
+    this.screen.classList.toggle('has-run-end', view === 'result' || view === 'rematch_wait');
   }
 
   setCountdown(text: string | null): void {
@@ -410,6 +415,18 @@ export class QuickMatchUI {
     this.lastResult = info;
     if (!info.bot) this.opponentName = info.rivalName || this.opponentName;
     this.refreshOpponentLabels();
+    const quickModel = runEndModel({
+      mode: 'quick',
+      score: info.youScore,
+      best: info.youScore,
+      timeSec: QUICK.MATCH_MS / 1000,
+      isNewBest: false,
+      sparks: 0,
+    });
+    renderRunBreakdown(this.runEnd, quickModel);
+    this.panelResult.classList.add('has-run-end');
+    byId<HTMLButtonElement>('btn-quick-menu').textContent = `${quickModel.buttonLabel} / ${quickModel.buttonLabelZh}`;
+    byId<HTMLButtonElement>('btn-quick-menu-wait').textContent = `${quickModel.buttonLabel} / ${quickModel.buttonLabelZh}`;
     let note = '';
     if (info.rematchClosed) note = 'RIVAL LEFT';
     else if (info.rematchWaiting) note = 'WAITING FOR RIVAL';

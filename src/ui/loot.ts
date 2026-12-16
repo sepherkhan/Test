@@ -14,7 +14,10 @@ import {
   LOOT_TEN_COST,
   LOOT_TIERS,
   SECRET_REVEAL_TIMING,
+  SPIN_FEEL,
+  spinStageFrameAt,
   WHEEL_NEAR_MISS,
+  planSpinStrip,
   planWheelLanding,
   type LootOpenResult,
   type LootResult,
@@ -198,6 +201,8 @@ export class LootUI {
   private readonly oddsCrate: HTMLElement;
   private readonly oddsBody: HTMLElement;
   private readonly oddsRefunds: HTMLElement;
+  private readonly spinOddsBody: HTMLElement;
+  private readonly spinOddsRefunds: HTMLElement;
 
   private state: LootViewState = {
     balance: 0,
@@ -225,6 +230,16 @@ export class LootUI {
   private wheelRevealed = 0;
   private wheelSingle = false;
   private secretPending: SecretPending | null = null;
+  private stripRuns: Array<{
+    wheel: HTMLElement;
+    reel: HTMLElement;
+    marker: HTMLElement;
+    winner: HTMLElement | null;
+    plan: ReturnType<typeof planSpinStrip>;
+  }> = [];
+  private stripRaf = 0;
+  private stripStartAt = 0;
+  private stripScheduling = false;
 
   constructor(handlers: LootUIHandlers) {
     this.handlers = handlers;
@@ -286,6 +301,8 @@ export class LootUI {
     this.oddsCrate = byId('loot-odds-crate');
     this.oddsBody = byId('loot-odds-body');
     this.oddsRefunds = byId('loot-odds-refunds');
+    this.spinOddsBody = byId('loot-spin-odds-body');
+    this.spinOddsRefunds = byId('loot-spin-odds-refunds');
 
     byId('btn-loot-close').addEventListener('click', () => this.handlers.onClose());
     this.shopOpenOneBtn.addEventListener('click', () => this.openFromSheet(1));
@@ -330,6 +347,15 @@ export class LootUI {
   private openSelected(count: 1 | 10): void {
     if (!this.openGuard.allow()) return;
     if (this.state.balance < (count === 10 ? LOOT_TEN_COST : LOOT_COST)) return;
+    // Stage 1 of the spin: the tapped OPEN button fades #35F2FF -> #A9A3C9 in 120 ms.
+    // Reduce Motion keeps the button static and opens without the fade.
+    if (!this.state.reduceMotion) {
+      const btn = count === 10 ? this.shopOpenTenBtn : this.shopOpenOneBtn;
+      btn.classList.remove('is-arming');
+      void btn.offsetWidth;
+      btn.classList.add('is-arming');
+      window.setTimeout(() => btn.classList.remove('is-arming'), SPIN_FEEL.openButton.ms + 10);
+    }
     this.handlers.onOpen(count, this.state.crate);
   }
 
@@ -814,6 +840,9 @@ export class LootUI {
       this.oddsBody.append(row);
     }
     this.oddsRefunds.textContent = `DUPLICATE REFUNDS: COMMON +${DUPLICATE_REFUND.common} · RARE +${DUPLICATE_REFUND.rare} · EPIC +${DUPLICATE_REFUND.epic} · LEGENDARY +${DUPLICATE_REFUND.legendary} · SECRET +${formatNumber(DUPLICATE_REFUND.secret)} SPARKS`;
+    // SPEC A: the real odds panel stays visible on screen during every spin.
+    this.spinOddsBody.replaceChildren(...Array.from(this.oddsBody.children).map((child) => child.cloneNode(true)));
+    this.spinOddsRefunds.textContent = this.oddsRefunds.textContent;
   }
 
   // ---------------------------------------------------------------------
@@ -822,11 +851,20 @@ export class LootUI {
 
   private startWheels(results: LootResult[], single: boolean, reduced: boolean): void {
     this.clearTimers();
-    this.showView('spin');
+    this.renderOdds();
+    // Stage 1 (0-120 ms): the tapped OPEN button fades on the open view while the
+    // strip stays still. The spin view appears as Launch starts at 120 ms.
+    const deferSpinView = single && !reduced;
+    if (!deferSpinView) this.showView('spin');
     this.nearMissLine.hidden = true;
     this.wheelSingle = single;
     this.wheelEls = [];
     this.wheelRevealed = 0;
+    this.stripRuns = [];
+    if (this.stripRaf) {
+      cancelAnimationFrame(this.stripRaf);
+      this.stripRaf = 0;
+    }
     this.wheels.replaceChildren();
     this.singleWheel.replaceChildren();
     this.wheels.hidden = single;
@@ -841,11 +879,19 @@ export class LootUI {
       this.wheelEls.push(wheel);
     });
 
-    const spinMs = reduced ? WHEEL_NEAR_MISS.reduceMs : single ? WHEEL_NEAR_MISS.singleMs : WHEEL_NEAR_MISS.tenMs;
+    const spinMs = reduced
+      ? single
+        ? SPIN_FEEL.reduceMs
+        : WHEEL_NEAR_MISS.reduceMs
+      : single
+        ? SPIN_FEEL.durationMs
+        : WHEEL_NEAR_MISS.tenMs;
     this.skipAction = () => this.finishWheelsNow();
 
     playCrateCue(this.cueSink(), { type: single ? 'wheel-tick' : 'ten-open-start' });
     if (!reduced) this.spinTicks(spinMs - 180);
+    if (single && !reduced) this.startStripAnimation();
+    if (deferSpinView) this.later(() => this.showView('spin'), SPIN_FEEL.stages.open.endMs);
 
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
@@ -886,6 +932,7 @@ export class LootUI {
   }
 
   private makeWheel(result: LootResult, index: number, single: boolean, reduced: boolean): HTMLElement {
+    if (single) return this.makeStripWheel(result, index, reduced);
     const skin = getSkin(result.skinId);
     const crateId = skin.crate ?? this.currentCrate;
     const cratePool = crateSkins(crateId);
@@ -995,6 +1042,188 @@ export class LootUI {
     return wheel;
   }
 
+  /**
+   * SPEC A horizontal strip for a single open. The result tier is already fixed;
+   * every tier gets the same 12-item cycle, fixed Secret cell and timeline.
+   */
+  private makeStripWheel(result: LootResult, index: number, reduced: boolean): HTMLElement {
+    const skin = getSkin(result.skinId);
+    const crateId = skin.crate ?? this.currentCrate;
+    const cratePool = crateSkins(crateId);
+    const secretSkin = sealFor(crateId);
+    // Match the lane that CSS will render (319 px phone, 560 px iPad).
+    const hostWidth = this.singleWheel.getBoundingClientRect().width;
+    const phoneLane = Math.max(0, Math.min(SPIN_FEEL.lanePhone, window.innerWidth - 24));
+    const laneWidth = hostWidth >= 480 ? SPIN_FEEL.lanePad : phoneLane > 0 ? phoneLane : SPIN_FEEL.lanePhone;
+    const plan = planSpinStrip(result.tier, laneWidth, { reducedMotion: reduced });
+    const wheel = document.createElement('div');
+    wheel.className = `loot-wheel loot-wheel--${result.tier} loot-wheel--single loot-wheel--strip${plan.isSecretWin ? '' : ' loot-wheel--near-miss'}${reduced ? ' is-gliding' : ''}`;
+    wheel.dataset.index = String(index);
+    wheel.dataset.skin = result.skinId;
+    wheel.dataset.tier = result.tier;
+    wheel.dataset.nearMiss = plan.isSecretWin ? 'false' : 'true';
+    wheel.dataset.winnerCell = String(plan.winnerCell);
+    wheel.dataset.secretCell = String(plan.secretCell);
+    wheel.dataset.secretDistancePx = String(plan.secretDistancePx);
+    wheel.dataset.secretEdgeGapPx = String(plan.secretEdgeGapPx);
+    wheel.dataset.durationMs = String(plan.durationMs);
+    wheel.dataset.pitch = String(plan.pitch);
+    wheel.dataset.cardWidth = String(plan.cardWidth);
+    wheel.style.setProperty('--tier-color', TIER_COLOR[result.tier]);
+    wheel.style.setProperty('--lane-w', `${plan.laneWidth}px`);
+    wheel.style.setProperty('--card-w', `${plan.cardWidth}px`);
+    wheel.style.setProperty('--pitch', `${plan.pitch}px`);
+    wheel.style.setProperty('--near-ms', `${plan.durationMs}ms`);
+    wheel.style.setProperty('--marker-color', reduced ? SPIN_FEEL.marker.color : SPIN_FEEL.marker.slowFrom);
+
+    const glow = document.createElement('span');
+    glow.className = 'loot-wheel__glow';
+    glow.setAttribute('aria-hidden', 'true');
+
+    const frame = document.createElement('span');
+    frame.className = 'loot-wheel__frame loot-wheel__lane';
+    const reel = document.createElement('span');
+    reel.className = 'loot-wheel__reel loot-wheel__reel--h';
+    reel.style.transform = `translate3d(${(reduced ? plan.finalOffsetPx + plan.pitch : plan.startOffsetPx).toFixed(2)}px, 0, 0)`;
+
+    const pool = cratePool.filter((entry) => entry.character?.tier !== 'secret');
+    const fillPool = pool.length > 0 ? pool : cratePool;
+    const startSkin = (index * 37 + 11) % Math.max(1, fillPool.length);
+    for (let cell = 0; cell < plan.cells; cell++) {
+      const el = document.createElement('span');
+      el.className = 'loot-wheel__cell';
+      el.dataset.cell = String(cell);
+      const fixedSecretSlot = cell % plan.cycle === plan.secretSlot;
+      if (cell === plan.winnerCell) {
+        const winner = paletteFor(skin);
+        el.style.background = `linear-gradient(145deg, ${winner[0]}, ${winner[1]} 58%, ${winner[3] ?? winner[1]})`;
+        el.classList.add('is-winner');
+        el.dataset.winner = 'true';
+        if (result.tier === 'secret') {
+          el.classList.add('is-secret-winner', 'is-secret-tile');
+          el.dataset.secretTile = 'true';
+        }
+      } else if (fixedSecretSlot) {
+        const secretPalette = secretSkin ? paletteFor(secretSkin) : ['#ff5cf4', '#ffd166', '#ff8af5'];
+        el.classList.add('is-secret-tile');
+        el.dataset.secretTile = 'true';
+        el.style.background = `linear-gradient(145deg, ${secretPalette[0]}, ${secretPalette[1]} 58%, ${secretPalette[3] ?? secretPalette[1]})`;
+        const tag = document.createElement('span');
+        tag.className = 'loot-wheel__secret-tag';
+        tag.textContent = 'SECRET';
+        el.appendChild(tag);
+      } else {
+        const fill = fillPool[(startSkin + cell * 3) % Math.max(1, fillPool.length)] ?? skin;
+        const p = paletteFor(fill);
+        el.style.background = `linear-gradient(145deg, ${p[0]}, ${p[1]})`;
+      }
+      reel.appendChild(el);
+    }
+    frame.appendChild(reel);
+
+    const marker = document.createElement('span');
+    marker.className = 'loot-wheel__marker';
+    marker.setAttribute('aria-hidden', 'true');
+    marker.style.backgroundColor = reduced ? SPIN_FEEL.marker.color : SPIN_FEEL.marker.slowFrom;
+    frame.appendChild(marker);
+
+    const art = document.createElement('canvas');
+    art.className = 'loot-wheel__art';
+    art.width = 160;
+    art.height = 160;
+    art.setAttribute('aria-hidden', 'true');
+
+    const pulse = document.createElement('span');
+    pulse.className = 'loot-wheel__pulse';
+    pulse.setAttribute('aria-hidden', 'true');
+
+    frame.append(art, pulse);
+    // No particles on the strip: only one soft glow (alpha <= 25%), zero additive particles.
+    wheel.append(glow, frame);
+
+    const meta = document.createElement('div');
+    meta.className = 'loot-wheel__meta';
+    const name = document.createElement('b');
+    name.className = 'loot-wheel__name';
+    name.textContent = skin.name;
+    const tier = document.createElement('small');
+    tier.className = 'loot-wheel__tier';
+    tier.textContent = `${tierLabel(result.tier)}${skin.crate ? ` · ${getCrate(skin.crate).name}` : ''}`;
+    meta.append(name, tier);
+    if (!plan.isSecretWin) {
+      const near = document.createElement('span');
+      near.className = 'loot-wheel__near';
+      near.textContent = `${t('loot.nearMiss', 'en')} · ${t('loot.nearMiss', 'zh')}`;
+      meta.appendChild(near);
+    }
+    wheel.appendChild(meta);
+
+    const winnerCell = reel.querySelector<HTMLElement>('.loot-wheel__cell.is-winner');
+    if (winnerCell) winnerCell.style.transformOrigin = 'center center';
+
+    if (reduced) {
+      wheel.dataset.reduceMotion = 'true';
+      wheel.dataset.stage = 'glide';
+      this.later(() => {
+        reel.style.transition = `transform ${plan.reduceMs}ms cubic-bezier(0.22, 0.61, 0.36, 1)`;
+        reel.style.transform = `translate3d(${plan.finalOffsetPx.toFixed(2)}px, 0, 0)`;
+      }, 30 + index * 12);
+    } else {
+      this.stripRuns.push({ wheel, reel, marker, winner: winnerCell, plan });
+    }
+    return wheel;
+  }
+
+  private startStripAnimation(): void {
+    if (this.stripRuns.length === 0) return;
+    this.stripStartAt = performance.now();
+    this.stripScheduling = false;
+    const durationMs = SPIN_FEEL.durationMs;
+    const markerFrom = [244, 241, 255] as const;
+    const markerTo = [255, 211, 107] as const;
+    const tick = (now: number) => {
+      if (this.stripRuns.length === 0 || this.stripScheduling) return;
+      const frame = spinStageFrameAt(now - this.stripStartAt);
+      const rgb = markerFrom.map((v, i) => Math.round(v + (markerTo[i] - v) * frame.markerMix));
+      const markerColor = `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+      for (const run of this.stripRuns) {
+        run.reel.style.transform = `translate3d(${(run.plan.startOffsetPx - frame.distancePx).toFixed(2)}px, 0, 0)`;
+        run.marker.style.backgroundColor = markerColor;
+        run.wheel.classList.toggle('is-launching', frame.trail);
+        run.wheel.dataset.stage = frame.stage;
+        if (run.winner) run.winner.style.transform = `scale(${frame.winnerScale.toFixed(4)})`;
+      }
+      if (now - this.stripStartAt < durationMs) {
+        // Guard against test polyfills that invoke the callback synchronously.
+        this.stripScheduling = true;
+        this.stripRaf = requestAnimationFrame(tick);
+        this.stripScheduling = false;
+      } else {
+        this.stripRaf = 0;
+        this.finishStripMotion();
+      }
+    };
+    this.stripScheduling = true;
+    this.stripRaf = requestAnimationFrame(tick);
+    this.stripScheduling = false;
+  }
+
+  private finishStripMotion(): void {
+    this.stripScheduling = false;
+    if (this.stripRaf) {
+      cancelAnimationFrame(this.stripRaf);
+      this.stripRaf = 0;
+    }
+    for (const run of this.stripRuns) {
+      run.reel.style.transform = `translate3d(${run.plan.finalOffsetPx.toFixed(2)}px, 0, 0)`;
+      run.marker.style.backgroundColor = SPIN_FEEL.marker.color;
+      run.wheel.classList.remove('is-launching');
+      run.wheel.dataset.stage = 'done';
+      if (run.winner) run.winner.style.transform = 'scale(1)';
+    }
+    this.stripRuns = [];
+  }
+
   private revealNext(results: LootResult[], index: number): void {
     if (index >= results.length) {
       this.skipAction = () => this.finishWheelsNow();
@@ -1028,6 +1257,7 @@ export class LootUI {
 
   /** OPEN 1 ends in the same revealed wheel state as one wheel in OPEN 10. */
   private settleSingleWheel(result: LootResult): void {
+    this.finishStripMotion();
     const wheel = this.wheelEls[0];
     if (wheel) this.revealWheel(wheel, result);
     this.wheelRevealed = 1;
@@ -1118,6 +1348,7 @@ export class LootUI {
   /** Skip / Reduce Motion: show every result at once, then the result view. */
   private finishWheelsNow(): void {
     if (!this.currentResult) return;
+    this.finishStripMotion();
     this.clearTimers();
     this.skipAction = null;
     const results = this.currentResult.results;
@@ -1449,6 +1680,11 @@ export class LootUI {
   private clearTimers(): void {
     for (const id of this.timers) window.clearTimeout(id);
     this.timers.clear();
+    if (this.stripRaf) {
+      cancelAnimationFrame(this.stripRaf);
+      this.stripRaf = 0;
+    }
+    this.stripRuns = [];
     this.cleanupGlideListeners();
     this.skipAction = null;
     stopWave3Reveal();

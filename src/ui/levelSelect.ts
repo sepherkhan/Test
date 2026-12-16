@@ -5,6 +5,7 @@
 
 import type { CampaignState } from '../game/campaignSave';
 import { LEVELS_TABLE, type LevelDef } from '../game/levels';
+import { formatString, t } from '../game/strings';
 import {
   LV_FLING,
   buildLevelChapters,
@@ -282,8 +283,33 @@ export class LevelSelectUI {
     if (model.bestLabel !== null) {
       body.appendChild(el('span', 'level-tile__best', model.bestLabel));
     }
-    if (model.nextStarLabel !== null) {
-      body.appendChild(el('span', 'level-tile__next', model.nextStarLabel));
+    if (
+      model.nextStarLabel !== null &&
+      model.nextStarStars !== null &&
+      model.nextStarGap !== null &&
+      model.nextStarShown !== null
+    ) {
+      const nextStarLine = el('span', 'level-tile__next-star');
+      nextStarLine.dataset.stars = String(model.nextStarStars);
+      nextStarLine.dataset.gap = String(model.nextStarGap);
+      const buildLine = (locale: 'en' | 'zh'): HTMLElement => {
+        const row = el('span', `level-tile__next-star-line level-tile__next-star--${locale}`);
+        if (locale === 'zh') row.lang = 'zh-CN';
+        const template = t('level.nextstar', locale);
+        const split = template.split('{n}');
+        const before = split[0] ?? '';
+        const after = (split.slice(1).join('{n}') ?? '').replace('{s}', String(model.nextStarStars));
+        const num = el('b', 'level-tile__next-star-num', String(model.nextStarShown));
+        row.append(document.createTextNode(before), num, document.createTextNode(after));
+        return row;
+      };
+      const en = formatString(t('level.nextstar', 'en'), { n: model.nextStarShown, s: model.nextStarStars });
+      const zh = formatString(t('level.nextstar', 'zh'), { n: model.nextStarShown, s: model.nextStarStars });
+      nextStarLine.setAttribute('aria-label', `${en} / ${zh}`);
+      nextStarLine.dataset.zh = zh;
+      nextStarLine.append(buildLine('en'), buildLine('zh'));
+      body.appendChild(nextStarLine);
+      btn.setAttribute('aria-label', `${model.ariaLabel}, ${en} / ${zh}`);
     }
     btn.appendChild(body);
     return btn;

@@ -559,6 +559,7 @@
             </div>
             <p id="quick-result-line" class="quick-result-line" hidden></p>
             <p id="quick-result-note" class="quick-result-note" hidden></p>
+            <div id="run-end-quick" class="run-end" aria-label="Run breakdown"></div>
           </div>
 
           <div id="quick-countdown" class="quick-countdown countdown" aria-hidden="true"></div>
@@ -582,13 +583,13 @@
             </div>
             <div id="quick-actions-result" class="quick-actions" hidden>
               <button id="btn-quick-rematch" class="btn btn--primary quick-btn" type="button">REMATCH</button>
-              <button id="btn-quick-menu" class="btn btn--ghost quick-btn" type="button">MENU</button>
+              <button id="btn-quick-menu" class="btn btn--primary quick-btn" type="button">Home / 返回主页</button>
               <button id="btn-quick-report" class="btn btn--ghost quick-btn quick-btn--small" type="button">REPORT</button>
               <button id="btn-quick-block" class="btn btn--ghost quick-btn quick-btn--small" type="button">BLOCK</button>
             </div>
             <div id="quick-actions-rematch" class="quick-actions" hidden>
               <button id="btn-quick-rematch-wait" class="btn btn--primary quick-btn" type="button" disabled>WAITING FOR RIVAL</button>
-              <button id="btn-quick-menu-wait" class="btn btn--ghost quick-btn" type="button">MENU</button>
+              <button id="btn-quick-menu-wait" class="btn btn--ghost quick-btn" type="button">Home / 返回主页</button>
             </div>
           </div>
         </div>
@@ -658,6 +659,7 @@
           <p id="clear-unlock" class="clear-unlock">UNLOCKED — NEXT LEVEL: SIDE STEP</p>
           <p id="clear-reward" class="clear-reward"></p>
           <p id="clear-shards" class="clear-shards">+20 SPARKS</p>
+          <div id="run-end-clear" class="run-end" aria-label="Run breakdown"></div>
           <div class="card__actions">
             <button id="btn-clear-next" class="btn btn--primary btn--lg" type="button">NEXT LEVEL</button>
             <button id="btn-clear-replay" class="btn btn--ghost btn--lg" type="button">REPLAY</button>
@@ -685,6 +687,7 @@
           <p id="fail-shards" class="fail-shards"></p>
           <p id="fail-short" class="fail-short"></p>
           <p id="fail-tip" class="fail-tip"></p>
+          <div id="run-end-fail" class="run-end" aria-label="Run breakdown"></div>
           <div class="card__actions">
             <button id="btn-revive-fail" class="btn btn--revive" type="button" hidden>
               <span id="revive-fail-title" class="revive__title">REVIVE</span>
@@ -1483,6 +1486,12 @@
             <p id="loot-near-miss" class="loot-near-miss" role="status" hidden><span class="i18n-en">So close!</span> <span lang="zh-CN">就差一点！</span></p>
             <div id="loot-wheels" class="loot-wheels" aria-live="polite"></div>
             <div id="loot-single-wheel" class="loot-single-wheel" hidden></div>
+            <div id="loot-spin-odds" class="loot-spin-odds" aria-label="Real odds">
+              <p class="eyebrow">REAL ODDS</p>
+              <div id="loot-spin-odds-body" class="loot-odds-body"></div>
+              <p id="loot-spin-odds-refunds" class="loot-odds__note"></p>
+              <p class="loot-odds__note">Odds are fixed. Every open uses one roll out of 1,000,000. Secret is the top tier.</p>
+            </div>
           </div>
 
           <div id="loot-view-reveal" class="loot-view loot-view--reveal" hidden>
@@ -1805,6 +1814,7 @@
             <b id="final-balance">0</b>
             <span class="spark-gain" data-spark-gain aria-live="polite"></span>
           </div>
+          <div id="run-end-over" class="run-end" aria-label="Run breakdown"></div>
           <div class="card__actions">
             <button id="btn-revive-over" class="btn btn--revive" type="button" hidden>
               <span id="revive-over-title" class="revive__title">REVIVE</span>
