@@ -7,6 +7,7 @@ import type { AchievementDef } from '../game/achievements';
 import type { CampaignState, CampaignSummary, ClearOutcome } from '../game/campaignSave';
 import { CAMPAIGN_SCORING, getLevel, isLevelOpen, LEVELS_TABLE, MAX_LEVEL, type LevelDef } from '../game/levels';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
+import { t } from '../game/strings';
 
 const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
 const POWER_DURATIONS: Record<PowerSlot, number> = {
@@ -53,6 +54,8 @@ export interface UIHandlers {
   onClearLevels: () => void;
   onFailRetry: () => void;
   onFailLevels: () => void;
+  onRevive: (where: 'over' | 'fail') => void;
+  onReviveCancel: (where: 'over' | 'fail') => void;
 }
 
 const CONFETTI_COLORS = ['#22d3ee', '#3b82f6', '#8b5cf6', '#f472b6', '#ffc53d', '#fff3c4', '#ff2d55'];
@@ -383,6 +386,7 @@ export class UI {
     this.campaignGauntletTag = byId('campaign-gauntlet-tag');
     this.campaignBanner = byId('campaign-banner');
 
+    this.setupReviveLabels();
     this.bind();
   }
 
@@ -440,6 +444,10 @@ export class UI {
     wire('btn-fail-retry', () => this.handlers.onFailRetry());
     wire('btn-fail-levels', () => this.handlers.onFailLevels());
     wire('btn-fail-close', () => this.handlers.onFailLevels());
+    wire('btn-revive-over', () => this.handlers.onRevive('over'));
+    wire('btn-revive-fail', () => this.handlers.onRevive('fail'));
+    wire('btn-revive-cancel-over', () => this.handlers.onReviveCancel('over'));
+    wire('btn-revive-cancel-fail', () => this.handlers.onReviveCancel('fail'));
     wire('btn-pause-close', () => this.handlers.onResume());
     wire('btn-over-close', () => this.handlers.onMenu());
     this.levelGrid.addEventListener(
@@ -1172,6 +1180,56 @@ export class UI {
   hideBanner(): void {
     window.clearTimeout(this.bannerTimer);
     this.campaignBanner.classList.remove('is-on');
+  }
+
+  private setupReviveLabels(): void {
+    for (const where of ['over', 'fail'] as const) {
+      byId(`revive-${where}-title`).textContent = `${t('revive.title')} / ${t('revive.title', 'zh')}`;
+      byId(`revive-${where}-cost`).textContent = `${t('revive.cost')} / ${t('revive.cost', 'zh')}`;
+      byId(`revive-${where}-label`).textContent = `${t('revive.reviving')} / ${t('revive.reviving', 'zh')}`;
+      byId(`revive-${where}-cancel`).textContent = `${t('revive.cancel')} / ${t('revive.cancel', 'zh')}`;
+    }
+  }
+
+  /** Show the paid revive button beside PLAY AGAIN / TRY AGAIN. */
+  showReviveOffer(where: 'over' | 'fail'): void {
+    const btn = byId<HTMLButtonElement>(`btn-revive-${where}`);
+    btn.hidden = false;
+    btn.disabled = false;
+    byId(`revive-${where}-count`).hidden = true;
+    byId(`revive-${where}-status`).hidden = true;
+    btn.closest('.card__actions')?.classList.add('has-revive');
+  }
+
+  /** Hide the offer and any countdown/status for this card. */
+  hideRevive(where: 'over' | 'fail'): void {
+    const btn = byId<HTMLButtonElement>(`btn-revive-${where}`);
+    btn.hidden = true;
+    btn.disabled = false;
+    byId(`revive-${where}-count`).hidden = true;
+    byId(`revive-${where}-status`).hidden = true;
+    btn.closest('.card__actions')?.classList.remove('has-revive');
+  }
+
+  /** Plain countdown number plus a shrinking bar. Reduce Motion keeps a static bar. */
+  showReviveCountdown(where: 'over' | 'fail', secondsLeft: number, progress: number, reducedMotion: boolean): void {
+    const btn = byId<HTMLButtonElement>(`btn-revive-${where}`);
+    btn.hidden = true;
+    btn.closest('.card__actions')?.classList.remove('has-revive');
+    byId(`revive-${where}-count`).hidden = false;
+    byId(`revive-${where}-status`).hidden = true;
+    byId(`revive-${where}-num`).textContent = String(Math.max(1, Math.ceil(secondsLeft)));
+    const fill = byId(`revive-${where}-fill`);
+    fill.style.transition = reducedMotion ? 'none' : '';
+    fill.style.transform = `scaleX(${reducedMotion ? 1 : Math.max(0, Math.min(1, progress))})`;
+    byId(`revive-${where}-bar`).setAttribute('aria-valuenow', String(Math.max(1, Math.ceil(secondsLeft))));
+  }
+
+  /** Short status line, for example when the balance changed before the tap. */
+  showReviveStatus(where: 'over' | 'fail', text: string): void {
+    const status = byId(`revive-${where}-status`);
+    status.textContent = text;
+    status.hidden = text.length === 0;
   }
 
   showGameOver(result: RunResult): void {
