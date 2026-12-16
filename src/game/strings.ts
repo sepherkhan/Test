@@ -356,6 +356,50 @@ const ZH_LOOT_STRINGS: Readonly<Record<string, string>> = {
   'loot.nearMiss': '就差一点！',
 };
 
+const EN_CALM_STRINGS: Readonly<Record<string, string>> = {
+  'common.on': 'On',
+  'common.off': 'Off',
+  'calm.section': 'Calm play',
+  'calm.master': 'Calm play',
+  'calm.master.desc': 'One switch for calm, predictable motion.',
+  'calm.rm_note': 'Reduce Motion is on. Fades are off.',
+  'calm.softer': 'Softer effects',
+  'calm.softer.desc': 'Turns down hit feedback and lights. Same game, same score.',
+  'calm.stillbg': 'No moving background',
+  'calm.stillbg.desc': 'Stops the moving background pattern. Hazards and runs stay the same.',
+  'calm.steady': 'Steady field',
+  'calm.steady.desc': 'Level speed stays at its start speed. Campaign only.',
+  'calm.steady.note': 'Campaign only.',
+  'calm.volume': 'Volume',
+  'calm.mute': 'Mute',
+  'board.steady_tag': 'Steady',
+  'board.tab.steady': 'Steady field',
+  'board.tab.all': 'All',
+  'board.tab.today': 'Today',
+};
+
+const ZH_CALM_STRINGS: Readonly<Record<string, string>> = {
+  'common.on': '开',
+  'common.off': '关',
+  'calm.section': '平静游玩',
+  'calm.master': '平静游玩',
+  'calm.master.desc': '用一个开关，让画面更平静、更可预测。',
+  'calm.rm_note': '已开启“减少动态效果”，淡入淡出已关闭。',
+  'calm.softer': '柔和效果',
+  'calm.softer.desc': '减弱碰撞反馈和灯光，玩法与分数不变。',
+  'calm.stillbg': '背景不动',
+  'calm.stillbg.desc': '停止移动的背景图案。障碍和奔跑不变。',
+  'calm.steady': '稳定场',
+  'calm.steady.desc': '关卡速度保持起始速度，仅限战役。',
+  'calm.steady.note': '仅限战役。',
+  'calm.volume': '音量',
+  'calm.mute': '静音',
+  'board.steady_tag': '稳定场',
+  'board.tab.steady': '稳定场',
+  'board.tab.all': '全部',
+  'board.tab.today': '今日',
+};
+
 const EN_REVIVE_STRINGS: Readonly<Record<string, string>> = {
   'revive.title': 'REVIVE',
   'revive.cost': '250 SPARKS to continue',
@@ -373,8 +417,8 @@ const ZH_REVIVE_STRINGS: Readonly<Record<string, string>> = {
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_REVIVE_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_REVIVE_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_REVIVE_STRINGS, ...EN_CALM_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_CALM_STRINGS }),
 });
 
 export const SKIN_IDS_WITH_STRINGS: readonly string[] = Object.keys(EN_SKIN_NAMES);

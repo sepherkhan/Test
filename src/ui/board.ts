@@ -45,6 +45,7 @@ export class BoardUI {
   private readonly usernameLine: HTMLElement;
   private readonly tabAll: HTMLButtonElement;
   private readonly tabToday: HTMLButtonElement;
+  private readonly tabSteady: HTMLButtonElement;
   private readonly colMode: HTMLElement | null;
   private readonly nameForm: HTMLFormElement;
   private readonly nameInput: HTMLInputElement;
@@ -64,6 +65,7 @@ export class BoardUI {
     this.usernameLine = byId('board-username');
     this.tabAll = byId<HTMLButtonElement>('board-tab-all');
     this.tabToday = byId<HTMLButtonElement>('board-tab-today');
+    this.tabSteady = byId<HTMLButtonElement>('board-tab-steady');
     this.colMode = document.querySelector<HTMLElement>('.board-cols span:nth-child(3)');
     this.nameForm = byId<HTMLFormElement>('board-name-form');
     this.nameInput = byId<HTMLInputElement>('board-name-input');
@@ -93,6 +95,10 @@ export class BoardUI {
     click(this.tabToday, () => {
       this.setFilter('today');
       this.handlers.onFilter('today');
+    });
+    click(this.tabSteady, () => {
+      this.setFilter('steady');
+      this.handlers.onFilter('steady');
     });
     click(byId('btn-board-name'), () => this.openNameForm());
     click(byId('board-name-cancel'), () => this.closeNameForm());
@@ -142,10 +148,14 @@ export class BoardUI {
 
   setFilter(filter: BoardFilter): void {
     const all = filter === 'all';
+    const today = filter === 'today';
+    const steady = filter === 'steady';
     this.tabAll.classList.toggle('is-active', all);
-    this.tabToday.classList.toggle('is-active', !all);
+    this.tabToday.classList.toggle('is-active', today);
+    this.tabSteady.classList.toggle('is-active', steady);
     this.tabAll.setAttribute('aria-selected', String(all));
-    this.tabToday.setAttribute('aria-selected', String(!all));
+    this.tabToday.setAttribute('aria-selected', String(today));
+    this.tabSteady.setAttribute('aria-selected', String(steady));
   }
 
   setLoading(on: boolean): void {
@@ -179,6 +189,7 @@ export class BoardUI {
       base = `YOUR BEST · RANK ${snap.me.rank} · ${formatScore(snap.me.score)} PTS · ${snap.me.name}`;
     } else if (mineKey.length > 0) {
       if (snap.filter === 'today') base = 'NO RUN FROM YOU TODAY YET';
+      else if (snap.filter === 'steady') base = 'NO STEADY FIELD RUN FROM YOU YET';
       else if (snap.source === 'remote') base = 'NOT IN THE TOP 20 YET · PLAY TO GET A RANK';
       else base = 'NOT ON THE BOARD YET · PLAY TO GET A RANK';
     } else {
@@ -207,6 +218,13 @@ export class BoardUI {
     nameText.className = 'board-row__name-text';
     nameText.textContent = row.username;
     nameEl.appendChild(nameText);
+    if (row.steady === true) {
+      const tag = document.createElement('em');
+      tag.className = 'board-row__steady';
+      tag.textContent = 'Steady';
+      tag.setAttribute('lang', 'en');
+      nameEl.appendChild(tag);
+    }
     if (mine) {
       const tag = document.createElement('em');
       tag.className = 'board-row__you';

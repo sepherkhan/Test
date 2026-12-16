@@ -166,6 +166,8 @@ export interface ControlState {
   snap: boolean;
   /** Ball move-speed multiplier from the settings slider (0.5..1.5). Input feel only. */
   speedScale?: number;
+  /** Long press on the playfield (>= 350 ms): hold-to-slow only, never pause or kill. */
+  holdSlow?: boolean;
 }
 
 export type GameEvent =

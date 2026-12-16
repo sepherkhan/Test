@@ -87,6 +87,9 @@ export class Renderer {
   private clock = 0;
   private speedNow = 0.35;
   private reducedMotion = false;
+  private calm = false;
+  private softer = false;
+  private stillBg = false;
   private shakeMode: 'off' | 'low' | 'full' = 'full';
   private skin: SkinDef = getSkin(null);
   private theme: ThemeDef = getTheme(null);
@@ -107,13 +110,29 @@ export class Renderer {
     this.reducedMotion = value;
   }
 
+  /** Calm Play master, softer effects and static background. Reduce Motion always wins. */
+  setCalm(calm: boolean, softer: boolean, stillBg: boolean): void {
+    this.calm = Boolean(calm);
+    this.softer = Boolean(softer);
+    this.stillBg = Boolean(stillBg);
+  }
+
+  get calmActive(): boolean {
+    return this.calm;
+  }
+
+  /** True when decorative pulses, twinkles and bobbing must stay still. */
+  private get motionOff(): boolean {
+    return this.reducedMotion || this.calm;
+  }
+
   /** Screen-shake setting: OFF = 0, LOW = 0.4x, FULL = 1x. Reduce Motion always gives 0. */
   setShakeMode(mode: 'off' | 'low' | 'full'): void {
     this.shakeMode = mode;
   }
 
   get shakeScale(): number {
-    if (this.reducedMotion) return 0;
+    if (this.reducedMotion || this.calm) return 0;
     if (this.shakeMode === 'off') return 0;
     if (this.shakeMode === 'low') return 0.4;
     return 1;
@@ -195,8 +214,10 @@ export class Renderer {
 
     this.speedNow += (targetSpeed - this.speedNow) * (1 - Math.exp(-3.2 * dt));
     this.clock += dt;
-    this.gridPhase = (this.gridPhase + dt * this.speedNow * 0.36) % 10000;
-    this.updateStars(dt);
+    if (!this.stillBg) {
+      this.gridPhase = (this.gridPhase + dt * this.speedNow * 0.36) % 10000;
+      this.updateStars(dt);
+    }
 
     ctx.setTransform(
       this.dpr * this.scale,
@@ -231,6 +252,17 @@ export class Renderer {
     this.drawHomings(ctx, engine);
     this.drawLasers(ctx, engine);
     this.drawPlayer(ctx, engine.player, this.clock, engine.time, engine.powers.ghost > 0);
+    if (this.calm && engine.hitTint > 0 && engine.player.alive) {
+      // Hit feedback under Calm Play: 1 px border tint for 120 ms, static.
+      ctx.save();
+      ctx.globalAlpha = this.softer ? 0.4 : 1;
+      ctx.strokeStyle = 'rgb(255,107,129)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(engine.player.x, engine.player.y, engine.player.radius + 5, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
     if (engine.shieldTime > 0 && engine.player.alive) {
       this.drawShield(ctx, engine.player, engine.shieldTime, this.clock);
     }
@@ -340,6 +372,19 @@ export class Renderer {
   private drawBackground(ctx: CanvasRenderingContext2D): void {
     const W = this.worldW;
     const H = WORLD_HEIGHT;
+    if (this.stillBg || this.reducedMotion || this.calm) {
+      // No moving background / Reduce Motion: one static gradient, no grid, stars or hue drift.
+      const grid = this.theme.grid;
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, 'rgba(6,10,30,0.18)');
+      grad.addColorStop(0.45, `rgba(${grid[1]},0.12)`);
+      grad.addColorStop(1, `rgba(${grid[2]},0.2)`);
+      ctx.save();
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+      return;
+    }
     const horizon = H * 0.2;
     const vpx = W / 2;
     const grid = this.theme.grid;
@@ -410,7 +455,7 @@ export class Renderer {
   private drawAttract(ctx: CanvasRenderingContext2D): void {
     const W = this.worldW;
     const H = WORLD_HEIGHT;
-    const t = this.clock;
+    const t = this.motionOff || this.stillBg ? 0 : this.clock;
 
     // Ghost hazards drifting down.
     for (const g of GHOSTS) {
@@ -614,7 +659,7 @@ export class Renderer {
       const rgb = POWER_RGB[t.kind];
       const r = t.radius;
       // Reduce Motion: no bob or orbit spin; the token stays a still, readable badge.
-      const bob = this.reducedMotion ? 0 : Math.sin(t.phase * 2.4) * 3;
+      const bob = this.motionOff ? 0 : Math.sin(t.phase * 2.4) * 3;
       ctx.save();
       ctx.translate(t.x, t.y + bob);
 
@@ -633,7 +678,7 @@ export class Renderer {
       ctx.strokeStyle = `rgba(${rgb},0.6)`;
       ctx.lineWidth = 2;
       ctx.setLineDash([r * 0.5, r * 0.4]);
-      ctx.lineDashOffset = this.reducedMotion ? 0 : -t.phase * 24;
+      ctx.lineDashOffset = this.motionOff ? 0 : -t.phase * 24;
       ctx.beginPath();
       ctx.arc(0, 0, r * 1.4, 0, TAU);
       ctx.stroke();
@@ -896,7 +941,7 @@ export class Renderer {
   private drawWalls(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
     const W = engine.world.width;
     const H = WORLD_HEIGHT;
-    const t = this.clock;
+    const t = this.motionOff ? 0 : this.clock;
     for (const w of engine.mechs.walls) {
       const top = w.y - w.h / 2;
       const segments = wallSegments(w, W);
@@ -1068,7 +1113,7 @@ export class Renderer {
       // One-pulse lock ring when it locks x.
       if (h.locked) {
         const age = engine.time - h.lockedAt;
-        if (age >= 0 && age < 0.5) {
+        if (!this.motionOff && age >= 0 && age < 0.5) {
           const k = age / 0.5;
           ctx.globalAlpha = 1 - k;
           ctx.strokeStyle = 'rgba(255,214,102,0.95)';
@@ -1098,7 +1143,7 @@ export class Renderer {
         const k = clamp(l.t / Math.max(0.001, l.warnDur), 0, 1);
         const colX = l.side === 'left' ? 0 : this.worldW - MECH.laser.width;
         // Dashed amber column.
-        const pulse = 0.55 + 0.25 * Math.sin(this.clock * 12);
+        const pulse = this.motionOff ? 0.55 : 0.55 + 0.25 * Math.sin(this.clock * 12);
         ctx.fillStyle = `rgba(255,180,50,${(0.12 + 0.08 * pulse).toFixed(3)})`;
         ctx.fillRect(colX, 0, MECH.laser.width, WORLD_HEIGHT);
         ctx.strokeStyle = 'rgba(255,200,80,0.95)';
@@ -1117,7 +1162,7 @@ export class Renderer {
         for (let i = 0; i < 3; i++) {
           const ax = l.side === 'left' ? 140 + i * 90 : this.worldW - 140 - i * 90;
           const ay = WORLD_HEIGHT * 0.55;
-          ctx.globalAlpha = 0.5 + 0.4 * Math.sin(this.clock * 8 - i * 0.8);
+          ctx.globalAlpha = this.motionOff ? 0.5 : 0.5 + 0.4 * Math.sin(this.clock * 8 - i * 0.8);
           this.chevronRight(ctx, ax, ay, 11, 'rgba(255,200,80,0.95)');
           if (l.side === 'right') {
             ctx.save();
@@ -1162,7 +1207,7 @@ export class Renderer {
       const active = f.state === 'active';
       ctx.save();
       // Safe-area boundary arcs at hub +- 340.
-      const warnArc = 0.5 + 0.3 * Math.sin(this.clock * 7);
+      const warnArc = this.motionOff ? 0.5 : 0.5 + 0.3 * Math.sin(this.clock * 7);
       ctx.strokeStyle = active ? 'rgba(255,170,60,0.7)' : `rgba(255,190,80,${warnArc.toFixed(3)})`;
       ctx.lineWidth = 3;
       ctx.setLineDash([14, 10]);
@@ -1178,7 +1223,7 @@ export class Renderer {
       ctx.stroke();
       if (!active) {
         // Ghost fan.
-        ctx.globalAlpha = 0.5 + 0.2 * Math.sin(this.clock * 6);
+        ctx.globalAlpha = this.motionOff ? 0.5 : 0.5 + 0.2 * Math.sin(this.clock * 6);
         ctx.strokeStyle = 'rgba(255,200,100,0.9)';
         ctx.lineWidth = 2;
         ctx.setLineDash([9, 7]);
@@ -1232,7 +1277,7 @@ export class Renderer {
       const active = z.state === 'active';
       const left = z.x - z.width / 2;
       ctx.save();
-      const alpha = active ? 0.16 : 0.08 + 0.04 * Math.sin(this.clock * 7);
+      const alpha = active ? 0.16 : this.motionOff ? 0.08 : 0.08 + 0.04 * Math.sin(this.clock * 7);
       const grad = ctx.createLinearGradient(left, 0, left + z.width, 0);
       grad.addColorStop(0, 'rgba(255,170,40,0)');
       grad.addColorStop(0.25, `rgba(255,170,40,${alpha + 0.12})`);
@@ -1252,7 +1297,7 @@ export class Renderer {
       ctx.stroke();
       ctx.setLineDash([]);
       // Amber chevrons moving up the lane.
-      const shift = (this.clock * (active ? 150 : 60)) % 90;
+      const shift = this.motionOff ? 0 : (this.clock * (active ? 150 : 60)) % 90;
       ctx.globalAlpha = active ? 0.85 : 0.55;
       for (let y = WORLD_HEIGHT - 40 + shift; y > 40; y -= 90) {
         ctx.save();
@@ -1281,8 +1326,8 @@ export class Renderer {
   private drawPickups(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
     for (const q of engine.pickups) {
       const r = q.radius;
-      const bob = Math.sin(q.phase * 3 + this.clock * 3.4) * 3;
-      const pulse = 0.5 + 0.5 * Math.sin(this.clock * 5 + q.phase * 2);
+      const bob = this.motionOff ? 0 : Math.sin(q.phase * 3 + this.clock * 3.4) * 3;
+      const pulse = this.motionOff ? 0.5 : 0.5 + 0.5 * Math.sin(this.clock * 5 + q.phase * 2);
       ctx.save();
       ctx.translate(q.x, q.y + bob);
 
@@ -1302,14 +1347,14 @@ export class Renderer {
       ctx.strokeStyle = `rgba(255,222,140,${(0.35 + 0.3 * pulse).toFixed(3)})`;
       ctx.lineWidth = 2.2;
       ctx.setLineDash([r * 0.5, r * 0.42]);
-      ctx.lineDashOffset = -this.clock * 26;
+      ctx.lineDashOffset = this.motionOff ? 0 : -this.clock * 26;
       ctx.beginPath();
       ctx.arc(0, 0, r * 1.48, 0, TAU);
       ctx.stroke();
       ctx.setLineDash([]);
 
       const sprite = this.pickupSprite(q.kind);
-      if (q.kind === 'bonus') ctx.rotate(Math.sin(q.phase + this.clock * 2.4) * 0.3);
+      if (q.kind === 'bonus' && !this.motionOff) ctx.rotate(Math.sin(q.phase + this.clock * 2.4) * 0.3);
       const size = r + PICKUP_PAD;
       ctx.drawImage(sprite, -size, -size, size * 2, size * 2);
       ctx.restore();
@@ -1331,7 +1376,7 @@ export class Renderer {
     if (ghost) ctx.globalAlpha = 0.5;
     drawOrbArt(ctx, this.skin, time, r, p.tilt, p.pulse, {
       runTime,
-      reducedMotion: this.reducedMotion,
+      reducedMotion: this.reducedMotion || this.calm,
     });
     ctx.restore();
   }
@@ -1340,13 +1385,13 @@ export class Renderer {
     const baseR = p.radius * (1 + 0.28 * p.pulse);
     ctx.save();
     ctx.translate(p.x, p.y);
-    drawShieldArt(ctx, this.skin, remaining, time, baseR, this.reducedMotion);
+    drawShieldArt(ctx, this.skin, remaining, time, baseR, this.reducedMotion || this.calm);
     ctx.restore();
   }
 
   /** Combo orb trail: up to 6 nodes, alpha 0.22 (newest) to 0.06 (oldest). No trail with Reduce Motion. */
   private drawComboTrail(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    if (this.reducedMotion || engine.comboTrail.length === 0) return;
+    if (this.motionOff || engine.comboTrail.length === 0) return;
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
     for (let i = engine.comboTrail.length - 1; i >= 0; i--) {
@@ -1362,7 +1407,7 @@ export class Renderer {
 
   /** One-shot glows: local radial (shield) or whole-screen fill (bomb), capped at 0.18 and never pulsing. */
   private drawGlows(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    if (engine.glows.length === 0) return;
+    if (this.motionOff || engine.glows.length === 0) return;
     ctx.save();
     for (const g of engine.glows) {
       let opacity = 0;

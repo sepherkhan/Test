@@ -62,6 +62,10 @@ export class InputController {
   private lastPointerTime = 0;
   private grabUntil = 0;
   private snapPending = false;
+  // Playfield long press (>= 350 ms): hold-to-slow only.
+  private slowHold = false;
+  private slowHoldTimer = 0;
+  private slowHoldPointer: number | null = null;
   // Duel: pointerdowns outside the playfield band (HUD / action bar) never steer.
   private dragBandTop = -Infinity;
   private dragBandBottom = Infinity;
@@ -147,6 +151,11 @@ export class InputController {
     return this.dragPointer !== null;
   }
 
+  /** True while a playfield long press is slowing hazards (never pauses or ends a run). */
+  get holdSlow(): boolean {
+    return this.slowHold;
+  }
+
   /** Forget any in-progress drag and place the steering target at x. */
   reset(x: number): void {
     this.clearPointer();
@@ -171,7 +180,7 @@ export class InputController {
 
     // A field drag always wins over the pads (DRAG mode only).
     if (this.dragPointer !== null && this.controlsMode === 'drag') {
-      return { axis: 0, dragTargetX: this.targetX, snap, speedScale: this.speedScale };
+      return { axis: 0, dragTargetX: this.targetX, snap, speedScale: this.speedScale, holdSlow: this.slowHold };
     }
 
     let axis = 0;
@@ -180,7 +189,7 @@ export class InputController {
     if (left !== right) axis = left ? -1 : 1;
 
     if (this.controlsMode === 'keys') {
-      return { axis, dragTargetX: null, snap: false, speedScale: this.speedScale };
+      return { axis, dragTargetX: null, snap: false, speedScale: this.speedScale, holdSlow: this.slowHold };
     }
 
     if (this.padPointers.size > 0) {
@@ -197,7 +206,7 @@ export class InputController {
       }
     }
 
-    return { axis, dragTargetX: null, snap: false, speedScale: this.speedScale };
+    return { axis, dragTargetX: null, snap: false, speedScale: this.speedScale, holdSlow: this.slowHold };
   }
 
   destroy(): void {
@@ -213,6 +222,25 @@ export class InputController {
     this.targetX = null;
     this.snapPending = false;
     this.grabUntil = 0;
+    this.clearSlowHold();
+  }
+
+  private clearSlowHold(): void {
+    if (this.slowHoldTimer) window.clearTimeout(this.slowHoldTimer);
+    this.slowHoldTimer = 0;
+    this.slowHoldPointer = null;
+    this.slowHold = false;
+  }
+
+  /** Start the 350 ms playfield long-press timer (hold-to-slow only). */
+  private beginSlowHold(pointerId: number): void {
+    this.clearSlowHold();
+    this.slowHoldPointer = pointerId;
+    this.slowHoldTimer = window.setTimeout(() => {
+      this.slowHoldTimer = 0;
+      if (!this.enabled || this.slowHoldPointer !== pointerId) return;
+      this.slowHold = true;
+    }, 350);
   }
 
   /** Map clientX to field units and store it as the drag target. */
@@ -287,6 +315,7 @@ export class InputController {
         this.handlers.onGesture();
         if (e.pointerType === 'touch') this.handlers.onTouchDetected();
         if (!this.enabled) return;
+        this.beginSlowHold(e.pointerId);
         // PADS and KEYS modes ignore field drags.
         if (this.controlsMode !== 'drag') return;
         if (this.dragPointer !== null) return;
@@ -333,6 +362,7 @@ export class InputController {
     );
 
     const endDrag = (e: PointerEvent) => {
+      if (this.slowHoldPointer === e.pointerId) this.clearSlowHold();
       if (e.pointerId !== this.dragPointer) return;
       this.clearPointer();
     };

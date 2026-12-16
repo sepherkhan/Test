@@ -676,14 +676,75 @@
                   <span class="switch__track" aria-hidden="true"></span>
                 </label>
               </div>
-              <div class="settings-row settings-row--slider">
+              <div class="settings-row settings-row--slider settings-row--volume">
                 <label class="settings-row__label" for="set-volume">
-                  <b>VOLUME</b>
+                  <b>Volume <span lang="zh-CN">音量</span></b>
                 </label>
-                <div class="settings-slider">
-                  <input id="set-volume" type="range" min="0" max="100" step="1" value="100" aria-label="Sound volume" />
-                  <output id="set-volume-value" for="set-volume">100</output>
+                <div id="settings-volume-wrap" class="settings-slider">
+                  <input id="set-volume" type="range" min="0" max="100" step="1" value="70" aria-label="Volume · 音量" />
+                  <output id="set-volume-value" for="set-volume">70</output>
                 </div>
+              </div>
+              <div class="settings-row settings-row--mute">
+                <div class="settings-row__label">
+                  <b>Mute <span lang="zh-CN">静音</span></b>
+                  <small id="settings-mute-state">Off</small>
+                </div>
+                <label class="switch switch--calm">
+                  <input id="set-mute" type="checkbox" aria-label="Mute · 静音" />
+                  <span class="switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </section>
+
+            <!-- Calm Play (Calm play / 平静游玩) -->
+            <section id="settings-calm" class="settings-group settings-group--calm" aria-label="Calm play · 平静游玩">
+              <p class="settings-group__title calm-section-title">Calm play <span lang="zh-CN">平静游玩</span></p>
+              <p id="settings-calm-rm-note" class="calm-rm-note" role="note" hidden>Reduce Motion is on. Fades are off. <span lang="zh-CN">已开启“减少动态效果”，淡入淡出已关闭。</span></p>
+              <div class="settings-row settings-row--calm settings-row--calm-master">
+                <div class="settings-row__label">
+                  <b>Calm play <span lang="zh-CN">平静游玩</span></b>
+                  <small class="settings-row__state" id="settings-calm-state">Off</small>
+                  <small class="calm-desc">One switch for calm, predictable motion. <span lang="zh-CN">用一个开关，让画面更平静、更可预测。</span></small>
+                </div>
+                <label class="switch switch--calm">
+                  <input id="set-calm-play" type="checkbox" aria-label="Calm play · 平静游玩" />
+                  <span class="switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+              <div class="settings-row settings-row--calm settings-row--sub">
+                <div class="settings-row__label">
+                  <b>Softer effects <span lang="zh-CN">柔和效果</span></b>
+                  <small class="settings-row__state" id="settings-calm-softer-state">Off</small>
+                  <small class="calm-desc">Turns down hit feedback and lights. Same game, same score. <span lang="zh-CN">减弱碰撞反馈和灯光，玩法与分数不变。</span></small>
+                </div>
+                <label class="switch switch--calm">
+                  <input id="set-softer-fx" type="checkbox" aria-label="Softer effects · 柔和效果" />
+                  <span class="switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+              <div class="settings-row settings-row--calm settings-row--sub">
+                <div class="settings-row__label">
+                  <b>No moving background <span lang="zh-CN">背景不动</span></b>
+                  <small class="settings-row__state" id="settings-calm-stillbg-state">Off</small>
+                  <small class="calm-desc">Stops the moving background pattern. Hazards and runs stay the same. <span lang="zh-CN">停止移动的背景图案。障碍和奔跑不变。</span></small>
+                </div>
+                <label class="switch switch--calm">
+                  <input id="set-still-bg" type="checkbox" aria-label="No moving background · 背景不动" />
+                  <span class="switch__track" aria-hidden="true"></span>
+                </label>
+              </div>
+              <div class="settings-row settings-row--calm settings-row--calm-steady">
+                <div class="settings-row__label">
+                  <b>Steady field <span lang="zh-CN">稳定场</span></b>
+                  <small class="settings-row__state" id="settings-calm-steady-state">Off</small>
+                  <small class="calm-desc">Level speed stays at its start speed. Campaign only. <span lang="zh-CN">关卡速度保持起始速度，仅限战役。</span></small>
+                  <small id="settings-calm-steady-note" class="calm-steady-note">Campaign only. <span lang="zh-CN">仅限战役。</span></small>
+                </div>
+                <label class="switch switch--calm">
+                  <input id="set-steady-field" type="checkbox" aria-label="Steady field · 稳定场" />
+                  <span class="switch__track" aria-hidden="true"></span>
+                </label>
               </div>
             </section>
 
@@ -1274,8 +1335,9 @@
           </div>
 
           <div class="board-tabs" role="tablist" aria-label="Leaderboard filter">
-            <button id="board-tab-all" class="board-tab is-active" type="button" role="tab" aria-selected="true">ALL TIME</button>
+            <button id="board-tab-all" class="board-tab is-active" type="button" role="tab" aria-selected="true">ALL</button>
             <button id="board-tab-today" class="board-tab" type="button" role="tab" aria-selected="false">TODAY</button>
+            <button id="board-tab-steady" class="board-tab" type="button" role="tab" aria-selected="false" aria-label="Steady field · 稳定场">Steady field</button>
           </div>
           <span id="board-offline" class="board-offline" hidden>OFFLINE</span>
 
@@ -1338,7 +1400,7 @@
             <button id="btn-settings-pause" class="btn btn--ghost pause-wide" type="button">SETTINGS</button>
             <div class="pause-quiet-row">
               <button id="btn-sound-pause" class="btn btn--text pause-sound" type="button" aria-pressed="true">SOUND: ON</button>
-              <button id="btn-menu-pause" class="btn btn--text" type="button">MENU</button>
+              <button id="btn-menu-pause" class="btn btn--text" type="button">QUIT</button>
             </div>
           </div>
         </div>

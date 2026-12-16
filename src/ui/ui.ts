@@ -31,6 +31,8 @@ export interface UIHandlers {
   onResume: () => void;
   onRestart: () => void;
   onMenu: () => void;
+  /** Pause panel QUIT: one tap returns to the level screen. */
+  onQuit?: () => void;
   onSoundToggle: () => void;
   onShop: () => void;
   onBoard: (from: 'menu' | 'gameover') => void;
@@ -77,6 +79,7 @@ export interface SeqInfo {
   ringR0: number;
   ringR1: number;
   staticRing: boolean;
+  calm?: boolean;
   startedAt: number;
   stars?: number;
   confetti?: number;
@@ -265,6 +268,8 @@ export class UI {
   private seqInfo: SeqInfo | null = null;
   private lastSeq: SeqInfo | null = null;
   private reducedMotion: boolean;
+  private calm = false;
+  private softer = false;
 
   constructor(handlers: UIHandlers) {
     this.handlers = handlers;
@@ -410,10 +415,49 @@ export class UI {
     wire('btn-shop', () => this.handlers.onShop());
     wire('btn-shop-pause', () => this.handlers.onShop());
     wire('btn-shop-over', () => this.handlers.onShop());
-    wire('btn-pause', () => this.handlers.onPause());
+    // Pause button: one tap pauses at once; a long press (>= 350 ms) does the same.
+    const pauseBtn = byId<HTMLButtonElement>('btn-pause');
+    let pauseHoldTimer = 0;
+    let pauseHoldFired = false;
+    const clearPauseHold = () => {
+      if (pauseHoldTimer) window.clearTimeout(pauseHoldTimer);
+      pauseHoldTimer = 0;
+    };
+    pauseBtn.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        pauseHoldFired = false;
+        clearPauseHold();
+        pauseHoldTimer = window.setTimeout(() => {
+          pauseHoldTimer = 0;
+          if (pauseHoldFired) return;
+          pauseHoldFired = true;
+          this.handlers.onPause();
+        }, 350);
+      },
+      { signal },
+    );
+    pauseBtn.addEventListener('pointerup', clearPauseHold, { signal });
+    pauseBtn.addEventListener('pointercancel', clearPauseHold, { signal });
+    pauseBtn.addEventListener('pointerleave', clearPauseHold, { signal });
+    pauseBtn.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        clearPauseHold();
+        pauseBtn.blur();
+        if (pauseHoldFired) {
+          pauseHoldFired = false;
+          return;
+        }
+        this.handlers.onPause();
+      },
+      { signal },
+    );
     wire('btn-resume', () => this.handlers.onResume());
     wire('btn-restart-pause', () => this.handlers.onRestart());
-    wire('btn-menu-pause', () => this.handlers.onMenu());
+    wire('btn-menu-pause', () => (this.handlers.onQuit ? this.handlers.onQuit() : this.handlers.onMenu()));
     wire('btn-restart', () => this.handlers.onRestart());
     wire('btn-menu', () => this.handlers.onMenu());
     wire('btn-sound', () => this.handlers.onSoundToggle());
@@ -514,6 +558,18 @@ export class UI {
     // Turning Reduce Motion on mid-celebration removes the moving pieces at once.
     if (value) {
       this.fxLayer.querySelectorAll('.fx-bit, .fx-shard').forEach((el) => el.remove());
+    }
+  }
+
+  /** Calm Play master and softer effects: no pulses, bursts or moving overlays. */
+  setCalm(calm: boolean, softer: boolean): void {
+    this.calm = Boolean(calm);
+    this.softer = Boolean(softer);
+    this.app.dataset.calm = String(this.calm);
+    this.app.dataset.softer = String(this.softer);
+    if (this.calm || this.reducedMotion) {
+      this.fxLayer.replaceChildren();
+      this.confettiBox.replaceChildren();
     }
   }
 
@@ -703,7 +759,7 @@ export class UI {
 
   /** One 200 ms pulse when the live score first passes the stored best. */
   pulseHudBest(): void {
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     const el = this.hudBest;
     el.classList.remove('is-pulse');
     void el.offsetWidth;
@@ -917,6 +973,7 @@ export class UI {
 
   /** Little scale "bump" on the HUD score (bonus, smash, near miss, milestone). */
   bumpScore(): void {
+    if (this.calm || this.reducedMotion) return;
     const now = performance.now();
     // One pop at a time: ignore events that arrive while the 180 ms pop is running.
     if (now < this.bumpUntil) return;
@@ -983,7 +1040,8 @@ export class UI {
     this.levelsSummary.textContent = `${clearedCount}/${MAX_LEVEL} CLEARED · ${starsTotal}/${MAX_LEVEL * 3} ★ · ${percent}%`;
 
     const frag = document.createDocumentFragment();
-    for (const def of LEVELS_TABLE) {
+    const fixedLevels = [...LEVELS_TABLE].sort((a, b) => a.id - b.id);
+    for (const def of fixedLevels) {
       const prog = state.levels[String(def.id)];
       const isCleared = cleared.has(def.id);
       const open = isLevelOpen(def.id, cleared);
@@ -1370,6 +1428,7 @@ export class UI {
   /** Clear sequence: 1250 ms (1500 ms for 3 stars), 250 ms dim, gold ring 36 -> 160, confetti. */
   playClearSequence(stars: number): void {
     this.cancelSequences();
+    const still = this.reducedMotion || this.calm;
     const three = stars >= 3;
     const durationMs = three ? FEEL.clear.ms3 : FEEL.clear.ms;
     const small = Math.min(window.innerWidth, window.innerHeight) <= 480;
@@ -1388,9 +1447,10 @@ export class UI {
       dimMs: FEEL.clear.dimMs,
       ringR0: FEEL.clear.ringR0,
       ringR1: FEEL.clear.ringR1,
-      staticRing: this.reducedMotion,
+      staticRing: still,
       stars,
-      confetti: this.reducedMotion ? 0 : confetti,
+      calm: this.calm,
+      confetti: still ? 0 : confetti,
       pings: three ? 3 : 0,
       chord: three,
       startedAt: performance.now(),
@@ -1402,16 +1462,17 @@ export class UI {
       FEEL.clear.ringR0,
       FEEL.clear.ringR1,
       '#FFD34D',
-      this.reducedMotion ? FEEL.clear.rmRingMs : FEEL.clear.ringMs,
-      this.reducedMotion,
+      still ? FEEL.clear.rmRingMs : FEEL.clear.ringMs,
+      still,
     );
-    if (!this.reducedMotion) this.spawnFxConfetti(confetti);
+    if (!still) this.spawnFxConfetti(confetti);
     this.seqTimer = window.setTimeout(() => this.finishSequence(token), durationMs);
   }
 
   /** Game-over sequence: 1100 ms, 250 ms dim, panel fade, score roll, NEW BEST! badge. */
   playGameOverSequence(isRecord: boolean): void {
     this.cancelSequences();
+    const still = this.reducedMotion || this.calm;
     const token = ++this.seqToken;
     this.seqKind = 'gameover';
     this.seqInfo = {
@@ -1420,12 +1481,13 @@ export class UI {
       dimMs: FEEL.gameover.dimMs,
       ringR0: FEEL.gameover.ringR0,
       ringR1: FEEL.gameover.ringR1,
-      staticRing: this.reducedMotion,
+      staticRing: still,
+      calm: this.calm,
       isRecord,
-      shards: FEEL.gameover.shards,
-      freezeMs: FEEL.gameover.freezeMs,
-      shake: FEEL.gameover.shake,
-      scoreRoll: !this.reducedMotion,
+      shards: this.calm ? 0 : FEEL.gameover.shards,
+      freezeMs: this.calm ? 0 : FEEL.gameover.freezeMs,
+      shake: this.calm ? 0 : FEEL.gameover.shake,
+      scoreRoll: !still,
       panelFade: true,
       startedAt: performance.now(),
       active: true,
@@ -1489,7 +1551,7 @@ export class UI {
   /** Confetti burst of 40 coloured pieces for a new record (legacy helper, unused by the new sequences). */
   confetti(): void {
     this.clearConfetti();
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     const frag = document.createDocumentFragment();
     const count = JUICE.confettiCount;
     for (let i = 0; i < count; i++) {

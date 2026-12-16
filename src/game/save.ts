@@ -63,7 +63,17 @@ export const DAILY_KEEP = 14;
 export const BALL_SPEED_MIN = 50;
 export const BALL_SPEED_MAX = 150;
 export const BALL_SPEED_DEFAULT = 100;
-export const VOLUME_DEFAULT = 100;
+export const VOLUME_DEFAULT = 70;
+
+/** Public plain-key mirror names required by the Calm Play brief. */
+export const CALM_MIRROR_KEYS = Object.freeze({
+  calmPlay: 'nd.calmPlay',
+  softerFx: 'nd.softerFx',
+  stillBg: 'nd.stillBg',
+  steadyField: 'nd.steadyField',
+  volume: 'nd.volume',
+  mute: 'nd.mute',
+} as const);
 
 export type ControlsMode = 'drag' | 'pads' | 'keys';
 export type ShakeMode = 'off' | 'low' | 'full';
@@ -73,6 +83,8 @@ export const SHAKE_MODES: readonly ShakeMode[] = ['off', 'low', 'full'];
 export interface SaveState {
   v: number;
   best: number;
+  /** Separate local best for campaign runs with Steady field on. */
+  bestSteady: number;
   sparks: number;
   /** Time (ms) the current balance was written. Newest wins when two tabs merge. */
   sparksAt: number;
@@ -94,6 +106,18 @@ export interface SaveState {
   /** Sound volume 0..100. */
   volume: number;
   volumeAt: number;
+  /** Mute all sound without changing the saved volume. */
+  mute: boolean;
+  muteAt: number;
+  /** Calm Play preferences (default OFF). */
+  calmPlay: boolean;
+  calmPlayAt: number;
+  softerFx: boolean;
+  softerFxAt: number;
+  stillBg: boolean;
+  stillBgAt: number;
+  steadyField: boolean;
+  steadyFieldAt: number;
   /** Ball left-right move speed as a percent of the default (50..150). Input feel only. */
   ballSpeed: number;
   ballSpeedAt: number;
@@ -185,6 +209,25 @@ function readRaw(key: string): { ok: boolean; value: string | null } {
 }
 
 /** True when a raw save still lists retired skin ids (old box/shop/level/event skins) that must be cleaned. */
+/** True when a readable save predates the Calm Play fields and needs a migration write. */
+function saveNeedsCalmMigration(raw: string | null): boolean {
+  if (!raw) return false;
+  try {
+    const obj = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!obj || typeof obj !== 'object') return false;
+    return (
+      typeof obj.calmPlay !== 'boolean' ||
+      typeof obj.softerFx !== 'boolean' ||
+      typeof obj.stillBg !== 'boolean' ||
+      typeof obj.steadyField !== 'boolean' ||
+      typeof obj.volume !== 'number' ||
+      typeof obj.mute !== 'boolean'
+    );
+  } catch {
+    return false;
+  }
+}
+
 function saveNeedsSkinCleanup(raw: string | null): boolean {
   if (!raw) return false;
   try {
@@ -260,6 +303,7 @@ export function defaultSave(): SaveState {
   return {
     v: SAVE_VERSION,
     best: 0,
+    bestSteady: 0,
     sparks: 0,
     sparksAt: 0,
     owned,
@@ -275,6 +319,16 @@ export function defaultSave(): SaveState {
     musicAt: 0,
     volume: VOLUME_DEFAULT,
     volumeAt: 0,
+    mute: false,
+    muteAt: 0,
+    calmPlay: false,
+    calmPlayAt: 0,
+    softerFx: false,
+    softerFxAt: 0,
+    stillBg: false,
+    stillBgAt: 0,
+    steadyField: false,
+    steadyFieldAt: 0,
     ballSpeed: BALL_SPEED_DEFAULT,
     ballSpeedAt: 0,
     controls: 'drag',
@@ -322,6 +376,7 @@ export function sanitizeSave(raw: unknown): SaveState {
   return {
     v: SAVE_VERSION,
     best: clampInt(r.best, 0, MAX_SAVE_BALANCE, 0),
+    bestSteady: clampInt(r.bestSteady, 0, MAX_SAVE_BALANCE, 0),
     sparks: clampInt(r.sparks, 0, MAX_SAVE_BALANCE, 0),
     sparksAt: stamp(r.sparksAt),
     owned: Array.from(owned).filter(isSkinId),
@@ -337,6 +392,16 @@ export function sanitizeSave(raw: unknown): SaveState {
     musicAt: stamp(r.musicAt),
     volume: clampInt(r.volume, 0, 100, base.volume),
     volumeAt: stamp(r.volumeAt),
+    mute: typeof r.mute === 'boolean' ? r.mute : base.mute,
+    muteAt: stamp(r.muteAt),
+    calmPlay: typeof r.calmPlay === 'boolean' ? r.calmPlay : base.calmPlay,
+    calmPlayAt: stamp(r.calmPlayAt),
+    softerFx: typeof r.softerFx === 'boolean' ? r.softerFx : base.softerFx,
+    softerFxAt: stamp(r.softerFxAt),
+    stillBg: typeof r.stillBg === 'boolean' ? r.stillBg : base.stillBg,
+    stillBgAt: stamp(r.stillBgAt),
+    steadyField: typeof r.steadyField === 'boolean' ? r.steadyField : base.steadyField,
+    steadyFieldAt: stamp(r.steadyFieldAt),
     ballSpeed: clampInt(r.ballSpeed, BALL_SPEED_MIN, BALL_SPEED_MAX, base.ballSpeed),
     ballSpeedAt: stamp(r.ballSpeedAt),
     controls:
@@ -382,6 +447,11 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   const soundSrc = b.soundAt > a.soundAt ? b : a;
   const musicSrc = b.musicAt > a.musicAt ? b : a;
   const volumeSrc = b.volumeAt > a.volumeAt ? b : a;
+  const muteSrc = b.muteAt > a.muteAt ? b : a;
+  const calmPlaySrc = b.calmPlayAt > a.calmPlayAt ? b : a;
+  const softerFxSrc = b.softerFxAt > a.softerFxAt ? b : a;
+  const stillBgSrc = b.stillBgAt > a.stillBgAt ? b : a;
+  const steadyFieldSrc = b.steadyFieldAt > a.steadyFieldAt ? b : a;
   const ballSpeedSrc = b.ballSpeedAt > a.ballSpeedAt ? b : a;
   const controlsSrc = b.controlsAt > a.controlsAt ? b : a;
   const leftHandedSrc = b.leftHandedAt > a.leftHandedAt ? b : a;
@@ -397,6 +467,7 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   return {
     v: SAVE_VERSION,
     best: Math.max(a.best, b.best),
+    bestSteady: Math.max(a.bestSteady, b.bestSteady),
     sparks: sparksSrc.sparks,
     sparksAt: sparksSrc.sparksAt,
     owned: Array.from(owned).filter(isSkinId),
@@ -412,6 +483,16 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     musicAt: musicSrc.musicAt,
     volume: volumeSrc.volume,
     volumeAt: volumeSrc.volumeAt,
+    mute: muteSrc.mute,
+    muteAt: muteSrc.muteAt,
+    calmPlay: calmPlaySrc.calmPlay,
+    calmPlayAt: calmPlaySrc.calmPlayAt,
+    softerFx: softerFxSrc.softerFx,
+    softerFxAt: softerFxSrc.softerFxAt,
+    stillBg: stillBgSrc.stillBg,
+    stillBgAt: stillBgSrc.stillBgAt,
+    steadyField: steadyFieldSrc.steadyField,
+    steadyFieldAt: steadyFieldSrc.steadyFieldAt,
     ballSpeed: ballSpeedSrc.ballSpeed,
     ballSpeedAt: ballSpeedSrc.ballSpeedAt,
     controls: controlsSrc.controls,
@@ -440,6 +521,7 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
 export function sameSave(a: SaveState, b: SaveState): boolean {
   if (
     a.best !== b.best ||
+    a.bestSteady !== b.bestSteady ||
     a.sparks !== b.sparks ||
     a.sparksAt !== b.sparksAt ||
     a.skin !== b.skin ||
@@ -452,6 +534,16 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.musicAt !== b.musicAt ||
     a.volume !== b.volume ||
     a.volumeAt !== b.volumeAt ||
+    a.mute !== b.mute ||
+    a.muteAt !== b.muteAt ||
+    a.calmPlay !== b.calmPlay ||
+    a.calmPlayAt !== b.calmPlayAt ||
+    a.softerFx !== b.softerFx ||
+    a.softerFxAt !== b.softerFxAt ||
+    a.stillBg !== b.stillBg ||
+    a.stillBgAt !== b.stillBgAt ||
+    a.steadyField !== b.steadyField ||
+    a.steadyFieldAt !== b.steadyFieldAt ||
     a.ballSpeed !== b.ballSpeed ||
     a.ballSpeedAt !== b.ballSpeedAt ||
     a.controls !== b.controls ||
@@ -513,6 +605,7 @@ export class SaveStore {
     const mainBroken = mainPresent && main === null;
     const backupBroken = backupPresent && backup === null;
     const needsSkinCleanup = saveNeedsSkinCleanup(mainRaw) || saveNeedsSkinCleanup(backupRaw);
+    const needsCalmMigration = saveNeedsCalmMigration(mainRaw) || saveNeedsCalmMigration(backupRaw);
 
     // Keep the raw text of an unreadable save under its own key before anything else.
     const mainRawKept = mainBroken ? this.preserveRaw(mainRaw as string) : true;
@@ -556,8 +649,11 @@ export class SaveStore {
     // Main save is readable. Migrate legacy keys, seed or repair the backup slot,
     // and quietly clean retired skin ids out of both slots.
     this.state = this.readStored();
-    if (hadLegacy || backup === null || needsSkinCleanup) this.persist(this.state);
-    else this.persistBestMirror(this.state.best);
+    if (hadLegacy || backup === null || needsSkinCleanup || needsCalmMigration) this.persist(this.state);
+    else {
+      this.persistBestMirror(this.state.best);
+      this.persistCalmMirrors(this.state);
+    }
   }
 
   get current(): SaveState {
@@ -642,6 +738,52 @@ export class SaveStore {
       if (backup) out = mergeSaves(backup, out);
     }
 
+    // Calm Play plain-key mirrors (nd.*): only fill fields that the stored save object
+    // does not have yet, so complete saves ignore the mirrors and never move timestamps.
+    const boolKey = (raw: string | null): boolean | null => {
+      if (raw === null) return null;
+      const v = raw.trim().toLowerCase();
+      if (v === 'true' || v === '1' || v === 'on') return true;
+      if (v === 'false' || v === '0' || v === 'off') return false;
+      return null;
+    };
+    const sourceRaw = main ? safeGet(STORAGE_KEYS.save) : parseSaveRaw(safeGet(STORAGE_KEYS.saveBackup)) ? safeGet(STORAGE_KEYS.saveBackup) : null;
+    let sourceObj: Record<string, unknown> | null = null;
+    try {
+      const parsed: unknown = sourceRaw ? JSON.parse(sourceRaw) : null;
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) sourceObj = parsed as Record<string, unknown>;
+    } catch {
+      sourceObj = null;
+    }
+    const missingNd = (key: string): boolean => !sourceObj || !Object.prototype.hasOwnProperty.call(sourceObj, key);
+    if (missingNd('calmPlay')) {
+      const v = boolKey(safeGet(CALM_MIRROR_KEYS.calmPlay));
+      if (v !== null) out.calmPlay = v;
+    }
+    if (missingNd('softerFx')) {
+      const v = boolKey(safeGet(CALM_MIRROR_KEYS.softerFx));
+      if (v !== null) out.softerFx = v;
+    }
+    if (missingNd('stillBg')) {
+      const v = boolKey(safeGet(CALM_MIRROR_KEYS.stillBg));
+      if (v !== null) out.stillBg = v;
+    }
+    if (missingNd('steadyField')) {
+      const v = boolKey(safeGet(CALM_MIRROR_KEYS.steadyField));
+      if (v !== null) out.steadyField = v;
+    }
+    if (missingNd('mute')) {
+      const v = boolKey(safeGet(CALM_MIRROR_KEYS.mute));
+      if (v !== null) out.mute = v;
+    }
+    if (missingNd('volume')) {
+      const rawV = safeGet(CALM_MIRROR_KEYS.volume);
+      if (rawV !== null && rawV.trim() !== '') {
+        const v = Number(rawV);
+        if (Number.isFinite(v)) out.volume = clampInt(v, 0, 100, VOLUME_DEFAULT);
+      }
+    }
+
     // New best key (neonDodge.best) is a plain mirror of the best score.
     const mirror = readNumberish(STORAGE_KEYS.best);
     if (Number.isFinite(mirror)) out.best = Math.max(out.best, clampInt(mirror, 0, MAX_SAVE_BALANCE, 0));
@@ -674,6 +816,20 @@ export class SaveStore {
     }
   }
 
+  /** Write the six nd.* plain mirrors. Never throws. */
+  private persistCalmMirrors(state: SaveState): void {
+    try {
+      window.localStorage.setItem(CALM_MIRROR_KEYS.calmPlay, String(state.calmPlay));
+      window.localStorage.setItem(CALM_MIRROR_KEYS.softerFx, String(state.softerFx));
+      window.localStorage.setItem(CALM_MIRROR_KEYS.stillBg, String(state.stillBg));
+      window.localStorage.setItem(CALM_MIRROR_KEYS.steadyField, String(state.steadyField));
+      window.localStorage.setItem(CALM_MIRROR_KEYS.volume, String(state.volume));
+      window.localStorage.setItem(CALM_MIRROR_KEYS.mute, String(state.mute));
+    } catch {
+      /* Storage full or blocked: the save object still holds the values. */
+    }
+  }
+
   private persist(state: SaveState): SaveState {
     this.state = state;
     // A load failure must never be replaced by defaults (or any new in-memory state).
@@ -697,6 +853,7 @@ export class SaveStore {
         /* The previous backup is still usable. */
       }
       this.persistBestMirror(state.best);
+      this.persistCalmMirrors(state);
       for (const key of LEGACY_KEYS) {
         try {
           window.localStorage.removeItem(key);
@@ -726,6 +883,11 @@ export class SaveStore {
     if (patch.sound !== undefined && patch.soundAt === undefined) patch.soundAt = nextStamp(stored.soundAt);
     if (patch.music !== undefined && patch.musicAt === undefined) patch.musicAt = nextStamp(stored.musicAt);
     if (patch.volume !== undefined && patch.volumeAt === undefined) patch.volumeAt = nextStamp(stored.volumeAt);
+    if (patch.mute !== undefined && patch.muteAt === undefined) patch.muteAt = nextStamp(stored.muteAt);
+    if (patch.calmPlay !== undefined && patch.calmPlayAt === undefined) patch.calmPlayAt = nextStamp(stored.calmPlayAt);
+    if (patch.softerFx !== undefined && patch.softerFxAt === undefined) patch.softerFxAt = nextStamp(stored.softerFxAt);
+    if (patch.stillBg !== undefined && patch.stillBgAt === undefined) patch.stillBgAt = nextStamp(stored.stillBgAt);
+    if (patch.steadyField !== undefined && patch.steadyFieldAt === undefined) patch.steadyFieldAt = nextStamp(stored.steadyFieldAt);
     if (patch.ballSpeed !== undefined && patch.ballSpeedAt === undefined) patch.ballSpeedAt = nextStamp(stored.ballSpeedAt);
     if (patch.controls !== undefined && patch.controlsAt === undefined) patch.controlsAt = nextStamp(stored.controlsAt);
     if (patch.leftHanded !== undefined && patch.leftHandedAt === undefined) patch.leftHandedAt = nextStamp(stored.leftHandedAt);
@@ -757,16 +919,28 @@ export class SaveStore {
     return changed;
   }
 
-  /**
+  /** Update the separate Steady field local best without touching best or SPARKS. */
+  recordSteadyCampaignBest(scoreRaw: number): number {
+    const score = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
+    const s = this.base();
+    if (score > s.bestSteady) {
+      s.bestSteady = score;
+      s.updatedAt = nextStamp(s.updatedAt);
+      this.persist(s);
+    }
+    return s.bestSteady;
+  }
+
+/**
    * Commit a finished run: best, sparks, the daily bonus and its breakdown.
    * Compared against the merged best from storage, so a stale tab never takes
    * a false record bonus.
    */
-  commitRun(scoreRaw: number, smashesRaw: number, today: string): RunCommitResult {
+  commitRun(scoreRaw: number, smashesRaw: number, today: string, steady = false): RunCommitResult {
     const score = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
     const smashes = clampInt(smashesRaw, 0, 1_000_000, 0);
     const s = this.base();
-    const previousBest = s.best;
+    const previousBest = steady ? s.bestSteady : s.best;
     const isRecord = score > previousBest;
 
     const breakdown: SparksBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
@@ -783,7 +957,10 @@ export class SaveStore {
       earned = Math.min(SHOP.sparksCap, breakdown.score + breakdown.smash + breakdown.best + breakdown.daily);
     }
 
-    if (isRecord) s.best = score;
+    if (isRecord) {
+      if (steady) s.bestSteady = score;
+      else s.best = score;
+    }
     s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + earned);
     s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + earned);
     s.sparksAt = nextStamp(s.sparksAt);
@@ -791,7 +968,7 @@ export class SaveStore {
     this.persist(s);
     return {
       score,
-      best: s.best,
+      best: steady ? s.bestSteady : s.best,
       isRecord,
       overBest: isRecord ? score - previousBest : 0,
       sparks: earned,
@@ -1157,6 +1334,46 @@ export class SaveStore {
     this.persist(s);
   }
 
+  setMute(on: boolean): void {
+    const s = this.base();
+    s.mute = Boolean(on);
+    s.muteAt = nextStamp(s.muteAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setCalmPlay(on: boolean): void {
+    const s = this.base();
+    s.calmPlay = Boolean(on);
+    s.calmPlayAt = nextStamp(s.calmPlayAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setSofterFx(on: boolean): void {
+    const s = this.base();
+    s.softerFx = Boolean(on);
+    s.softerFxAt = nextStamp(s.softerFxAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setStillBg(on: boolean): void {
+    const s = this.base();
+    s.stillBg = Boolean(on);
+    s.stillBgAt = nextStamp(s.stillBgAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  setSteadyField(on: boolean): void {
+    const s = this.base();
+    s.steadyField = Boolean(on);
+    s.steadyFieldAt = nextStamp(s.steadyFieldAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
   setBallSpeed(percentRaw: number): void {
     const s = this.base();
     s.ballSpeed = clampInt(percentRaw, BALL_SPEED_MIN, BALL_SPEED_MAX, BALL_SPEED_DEFAULT);
@@ -1238,6 +1455,16 @@ export class SaveStore {
       musicAt: cur.musicAt,
       volume: cur.volume,
       volumeAt: cur.volumeAt,
+      mute: cur.mute,
+      muteAt: cur.muteAt,
+      calmPlay: cur.calmPlay,
+      calmPlayAt: cur.calmPlayAt,
+      softerFx: cur.softerFx,
+      softerFxAt: cur.softerFxAt,
+      stillBg: cur.stillBg,
+      stillBgAt: cur.stillBgAt,
+      steadyField: cur.steadyField,
+      steadyFieldAt: cur.steadyFieldAt,
       ballSpeed: cur.ballSpeed,
       ballSpeedAt: cur.ballSpeedAt,
       controls: cur.controls,

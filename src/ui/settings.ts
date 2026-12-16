@@ -11,6 +11,7 @@ import { PRIVACY_POLICY_URL, TERMS_URL } from '../config/appLinks';
 import { DEV_TOOLS_ENABLED } from '../config/flags';
 import type { ControlsMode, ShakeMode } from '../game/save';
 import { readBlockedNames, unblockName } from '../moderation';
+import { t } from '../game/strings';
 
 export interface SettingsView {
   sound: boolean;
@@ -26,6 +27,13 @@ export interface SettingsView {
   reduceMotionAuto: boolean;
   haptics: boolean;
   hapticsSupported: boolean;
+  mute: boolean;
+  calmPlay: boolean;
+  softerFx: boolean;
+  stillBg: boolean;
+  steadyField: boolean;
+  /** Show the Campaign-only note on Steady field (Infinite / outside a campaign level). */
+  steadyNote: boolean;
 }
 
 export interface SettingsHandlers {
@@ -39,6 +47,11 @@ export interface SettingsHandlers {
   onShake: (mode: ShakeMode) => void;
   onReduceMotion: (on: boolean) => void;
   onHaptics: (on: boolean) => void;
+  onMute: (on: boolean) => void;
+  onCalmPlay: (on: boolean) => void;
+  onSofterFx: (on: boolean) => void;
+  onStillBg: (on: boolean) => void;
+  onSteadyField: (on: boolean) => void;
   /** Two-step reset: false = keep bought cosmetics, true = full reset. */
   onReset: (full: boolean) => void;
   /** A DEV cheat or a backup import changed saved data in storage; refresh live state. */
@@ -130,6 +143,19 @@ export class SettingsUI {
   private readonly musicState: HTMLElement;
   private readonly inputVolume: HTMLInputElement;
   private readonly outputVolume: HTMLOutputElement;
+  private readonly volumeWrap: HTMLElement;
+  private readonly inputMute: HTMLInputElement;
+  private readonly muteState: HTMLElement;
+  private readonly inputCalmPlay: HTMLInputElement;
+  private readonly calmState: HTMLElement;
+  private readonly inputSofterFx: HTMLInputElement;
+  private readonly softerState: HTMLElement;
+  private readonly inputStillBg: HTMLInputElement;
+  private readonly stillBgState: HTMLElement;
+  private readonly inputSteadyField: HTMLInputElement;
+  private readonly steadyState: HTMLElement;
+  private readonly steadyNote: HTMLElement;
+  private readonly calmRmNote: HTMLElement;
   private readonly inputBallSpeed: HTMLInputElement;
   private readonly outputBallSpeed: HTMLOutputElement;
   private readonly controlInputs: Record<ControlsMode, HTMLInputElement>;
@@ -184,6 +210,19 @@ export class SettingsUI {
     this.musicState = byId('settings-music-state');
     this.inputVolume = byId<HTMLInputElement>('set-volume');
     this.outputVolume = byId<HTMLOutputElement>('set-volume-value');
+    this.volumeWrap = byId('settings-volume-wrap');
+    this.inputMute = byId<HTMLInputElement>('set-mute');
+    this.muteState = byId('settings-mute-state');
+    this.inputCalmPlay = byId<HTMLInputElement>('set-calm-play');
+    this.calmState = byId('settings-calm-state');
+    this.inputSofterFx = byId<HTMLInputElement>('set-softer-fx');
+    this.softerState = byId('settings-calm-softer-state');
+    this.inputStillBg = byId<HTMLInputElement>('set-still-bg');
+    this.stillBgState = byId('settings-calm-stillbg-state');
+    this.inputSteadyField = byId<HTMLInputElement>('set-steady-field');
+    this.steadyState = byId('settings-calm-steady-state');
+    this.steadyNote = byId('settings-calm-steady-note');
+    this.calmRmNote = byId('settings-calm-rm-note');
     this.inputBallSpeed = byId<HTMLInputElement>('set-ball-speed');
     this.outputBallSpeed = byId<HTMLOutputElement>('set-ball-speed-value');
     this.controlInputs = {
@@ -269,6 +308,7 @@ export class SettingsUI {
       () => {
         const value = Number(this.inputVolume.value);
         this.outputVolume.textContent = String(value);
+        this.inputVolume.style.setProperty('--fill', `${value}%`);
         this.handlers.onVolume(value);
       },
       { signal },
@@ -299,6 +339,11 @@ export class SettingsUI {
       { signal },
     );
     this.inputHaptics.addEventListener('change', () => this.handlers.onHaptics(this.inputHaptics.checked), { signal });
+    this.inputMute.addEventListener('change', () => this.handlers.onMute(this.inputMute.checked), { signal });
+    this.inputCalmPlay.addEventListener('change', () => this.handlers.onCalmPlay(this.inputCalmPlay.checked), { signal });
+    this.inputSofterFx.addEventListener('change', () => this.handlers.onSofterFx(this.inputSofterFx.checked), { signal });
+    this.inputStillBg.addEventListener('change', () => this.handlers.onStillBg(this.inputStillBg.checked), { signal });
+    this.inputSteadyField.addEventListener('change', () => this.handlers.onSteadyField(this.inputSteadyField.checked), { signal });
 
     // Hidden entry: 7 taps on the version number open the DEV panel.
     this.btnVersion.addEventListener('click', () => this.tapVersion(), { signal });
@@ -457,6 +502,7 @@ export class SettingsUI {
     this.inputMusic.checked = view.music;
     this.musicState.textContent = view.music ? 'ON' : 'OFF';
     this.inputVolume.value = String(view.volume);
+    this.inputVolume.style.setProperty('--fill', `${view.volume}%`);
     this.outputVolume.textContent = String(view.volume);
     this.inputBallSpeed.value = String(view.ballSpeed);
     this.outputBallSpeed.textContent = `${view.ballSpeed}%`;
@@ -482,6 +528,23 @@ export class SettingsUI {
         ? 'Small vibrations on hits.'
         : 'Vibrations are off.'
       : 'Not supported on this device.';
+    const onText = t('common.on');
+    const offText = t('common.off');
+    this.inputMute.checked = view.mute;
+    this.muteState.textContent = view.mute ? onText : offText;
+    this.volumeWrap.classList.toggle('is-muted', view.mute);
+    this.volumeWrap.setAttribute('aria-disabled', String(view.mute));
+    this.inputCalmPlay.checked = view.calmPlay;
+    this.calmState.textContent = view.calmPlay ? onText : offText;
+    this.inputSofterFx.checked = view.softerFx;
+    this.softerState.textContent = view.softerFx ? onText : offText;
+    this.inputStillBg.checked = view.stillBg;
+    this.stillBgState.textContent = view.stillBg ? onText : offText;
+    this.inputSteadyField.checked = view.steadyField;
+    this.steadyState.textContent = view.steadyField ? onText : offText;
+    this.steadyNote.hidden = !view.steadyNote;
+    this.calmRmNote.hidden = !view.reduceMotion;
+    this.calmRmNote.textContent = `${t('calm.rm_note')} ${t('calm.rm_note', 'zh')}`;
   }
 
   // ------------------------------------------------------------------------

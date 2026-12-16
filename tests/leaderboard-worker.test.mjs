@@ -185,7 +185,7 @@ test('shared validation rules: score and mode ranges', () => {
   assert.equal(validateMode(1), null);
   assert.deepEqual(validateSubmission({ name: ' 小笼包-1 ', score: 123, mode: 'infinite', durationMs: 10_000 }), {
     ok: true,
-    value: { name: '小笼包-1', score: 123, mode: 'infinite', durationMs: 10_000 },
+    value: { name: '小笼包-1', score: 123, mode: 'infinite', durationMs: 10_000, steady: false },
   });
   assert.deepEqual(validateSubmission({ name: 'x', score: 1.5, mode: 'infinite' }), {
     ok: false,
@@ -261,13 +261,14 @@ test('POST /api/scores: validates and inserts a Chinese name, returns only allow
   assert.equal(body.best, 6000);
   assert.equal(body.total, 1);
   assert.equal(body.rows.length, 1);
-  assert.deepEqual(Object.keys(body.rows[0]).sort(), ['mode', 'name', 'rank', 'score', 'when']);
+  assert.deepEqual(Object.keys(body.rows[0]).sort(), ['mode', 'name', 'rank', 'score', 'steady', 'when']);
   assert.deepEqual(body.rows[0], {
     rank: 1,
     name: '小笼包-01',
     score: 6000,
     mode: 'infinite',
     when: body.rows[0].when,
+    steady: false,
   });
   assert.equal(typeof body.rows[0].when, 'number');
   assert.ok(body.rows[0].when >= before && body.rows[0].when <= Date.now());
@@ -311,7 +312,7 @@ test('GET top 20 ordering: score desc, ties older first; today uses UTC day', as
     }
   }
   for (const row of all.rows) {
-    assert.deepEqual(Object.keys(row).sort(), ['mode', 'name', 'rank', 'score', 'when']);
+    assert.deepEqual(Object.keys(row).sort(), ['mode', 'name', 'rank', 'score', 'steady', 'when']);
   }
 
   const todayBoard = await jsonBody(await worker.fetch(req('/api/scores?period=today'), env));
@@ -761,7 +762,7 @@ test('verified happy path: run ticket score enters the top 20 with the same resp
   assert.equal(body.rows.length, 1);
   assert.equal(body.rows[0].name, 'VERIFIED');
   assert.equal(body.rows[0].score, 5000);
-  assert.deepEqual(Object.keys(body.rows[0]).sort(), ['mode', 'name', 'rank', 'score', 'when']);
+  assert.deepEqual(Object.keys(body.rows[0]).sort(), ['mode', 'name', 'rank', 'score', 'steady', 'when']);
   const stored = env.DB.db.prepare('SELECT * FROM scores').get();
   assert.equal(stored.verified, 1);
   assert.equal(stored.run_id, run.runId);
