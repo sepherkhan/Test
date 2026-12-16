@@ -8331,6 +8331,8 @@ svg {
 
 .loot-view[hidden],
 .loot-confirm[hidden],
+.loot-reveal__actions[hidden],
+#loot-need-sparks[hidden],
 .collection-detail[hidden] {
   display: none !important;
 }
@@ -10302,4 +10304,495 @@ svg {
 .quick-btn[hidden],
 .board-row__action[hidden] {
   display: none !important;
+}
+
+/* ======================================================================= */
+/* CRATE WAVE 2: 10-crate card picker, 56 px roster tiles, calm SECRET     */
+/* ======================================================================= */
+
+.loot-crate-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  width: 100%;
+  max-width: 752px;
+  margin: 0 auto;
+  text-align: left;
+}
+
+.loot-crate-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  min-width: 0;
+  padding: 9px 9px 8px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 3px solid var(--crate-accent, #38bdf8);
+  background: linear-gradient(180deg, rgba(12, 20, 44, 0.92), rgba(5, 9, 22, 0.92));
+  color: #e2e8f0;
+  cursor: pointer;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.14s ease;
+}
+
+.loot-crate-card:active { transform: scale(0.985); }
+.loot-crate-card:focus-visible { outline: 2px solid var(--crate-border, #9be8ff); outline-offset: 2px; }
+.loot-crate-card.is-active {
+  border-color: var(--crate-accent, #38bdf8);
+  border-top-color: var(--crate-accent, #38bdf8);
+  background: color-mix(in srgb, var(--crate-accent, #38bdf8) 13%, rgba(6, 10, 26, 0.94));
+  box-shadow: 0 0 20px -8px var(--crate-accent, #38bdf8);
+}
+
+.loot-crate-card__badge {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--crate-border, #fff7e0);
+  background: var(--crate-accent, #38bdf8);
+  color: #14102e;
+}
+
+.loot-crate-card__badge svg { width: 20px; height: 20px; display: block; }
+
+.loot-crate-card__name {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.loot-crate-card__desc {
+  margin: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  min-height: 3.2em;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #a9b8d6;
+}
+
+.loot-crate-card__pips {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 3px;
+  min-height: 10px;
+}
+
+.loot-pip {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.loot-pip.is-on {
+  background: var(--crate-accent, #38bdf8);
+  border-color: var(--crate-border, #ffffff);
+}
+
+.loot-pip--seal {
+  width: 9px;
+  height: 9px;
+  flex-basis: 9px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 209, 102, 0.55);
+  background: rgba(20, 16, 46, 0.9);
+}
+
+.loot-pip--seal.is-on,
+.loot-pip--seal.is-gold {
+  background: #ffd166;
+  border-color: #fff3c4;
+  box-shadow: 0 0 6px rgba(255, 209, 102, 0.7);
+}
+
+.loot-crate-card__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.loot-crate-card__progress {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #cbd5e1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.btn.loot-crate-card__open {
+  min-height: 32px;
+  min-width: 0;
+  width: 100%;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.btn.loot-crate-card__open:disabled,
+.btn.loot-btn:disabled {
+  opacity: 0.45;
+  filter: saturate(0.4);
+  cursor: default;
+}
+
+.loot-need-sparks {
+  margin: 0;
+  font-size: var(--fs-meta);
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #ffd166;
+  text-align: center;
+}
+
+/* Crate detail grid: 5 x 2, 56 px tiles, 8 px gap, 48 px icons, names wrap. */
+.loot-crate-roster {
+  grid-template-columns: repeat(5, 56px);
+  gap: 8px;
+  justify-content: center;
+}
+
+.loot-roster-card {
+  width: 56px;
+  min-height: 88px;
+  padding: 4px 2px 5px;
+  gap: 1px;
+  overflow: visible;
+}
+
+.loot-roster-card__art {
+  width: 48px;
+  height: 48px;
+  flex: none;
+}
+
+.loot-roster-card__name {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  font-size: 8px;
+  line-height: 1.1;
+  letter-spacing: 0.01em;
+  text-align: center;
+}
+
+.loot-roster-card__tier {
+  font-size: 7px;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.loot-roster-card__owned {
+  top: 2px;
+  right: 2px;
+  font-size: 6px;
+  padding: 0 2px;
+}
+
+.loot-crate-panel {
+  padding: 8px 0 10px;
+}
+
+/* 3 columns from tablet/iPad width up, still vertical scroll only. */
+@media (min-width: 700px) {
+  .loot-crate-picker {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .screen--loot,
+  .screen--collection {
+    padding-left: calc(env(safe-area-inset-left, 0px) + 12px);
+    padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
+  }
+
+  .card--loot,
+  .card--collection {
+    padding: 16px 0 14px;
+    gap: 10px;
+  }
+
+  .card--loot .loot-head,
+  .card--loot .collection-head {
+    padding: 0 6px;
+  }
+
+  .card--loot .loot-view--open {
+    padding: 0;
+  }
+
+  .card--loot .loot-view--open > .loot-lead,
+  .card--loot .loot-view--open > .loot-actions,
+  .card--loot .loot-view--open > .loot-status {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+
+  .loot-crate-picker {
+    gap: 12px;
+    padding: 0;
+  }
+
+  .loot-crate-roster {
+    grid-template-columns: repeat(5, 56px);
+    gap: 8px;
+  }
+
+  .loot-roster-card__art {
+    width: 48px;
+    height: 48px;
+  }
+
+  .loot-crate-panel {
+    padding: 8px 0 10px;
+  }
+
+  .loot-crate-panel__head {
+    padding: 0 6px;
+  }
+
+  .loot-crate-tagline {
+    line-height: 1.35;
+  }
+}
+
+@media (max-width: 360px) {
+  .loot-crate-card {
+    padding: 8px 8px 7px;
+    gap: 4px;
+  }
+
+  .loot-crate-card__badge {
+    width: 30px;
+    height: 30px;
+  }
+
+  .loot-crate-card__name {
+    font-size: 11px;
+  }
+}
+
+/* Calm SECRET reveal: soft glow only, never a screen flash. */
+.loot-reveal-card.is-secret {
+  background: radial-gradient(circle at 50% 38%, rgba(255, 92, 244, 0.16), rgba(5, 9, 22, 0.92) 72%);
+  border-color: rgba(255, 92, 244, 0.55);
+  animation: secret-reveal-aura 2.6s ease-in-out infinite alternate;
+}
+
+@keyframes secret-reveal-aura {
+  from { box-shadow: 0 0 22px -12px rgba(255, 92, 244, 0.22); }
+  to { box-shadow: 0 0 32px -10px rgba(255, 92, 244, 0.36); }
+}
+
+#loot-view-reveal.is-secret-pending {
+  cursor: pointer;
+}
+
+#loot-view-reveal.is-secret-pending .loot-reveal-card.is-secret {
+  transition: opacity 0.4s ease-in-out;
+}
+
+#loot-view-reveal[data-secret-stage='tell'] .loot-reveal-card.is-secret,
+#loot-view-reveal[data-secret-stage='hush'] .loot-reveal-card.is-secret {
+  opacity: 0.55;
+}
+
+#loot-view-reveal[data-secret-stage='tell'] .loot-reveal__name,
+#loot-view-reveal[data-secret-stage='hush'] .loot-reveal__name,
+#loot-view-reveal[data-secret-stage='land'] .loot-reveal__name {
+  opacity: 0;
+}
+
+#loot-view-reveal[data-secret-stage='tell'] .loot-reveal__tier,
+#loot-view-reveal[data-secret-stage='hush'] .loot-reveal__tier {
+  opacity: 0.4;
+}
+
+.loot-reveal__name,
+.loot-reveal__tier,
+.loot-reveal__note {
+  transition: opacity 0.45s ease-in-out;
+}
+
+#app[data-reduce-motion='true'] .loot-reveal-card.is-secret {
+  animation: none;
+  opacity: 1;
+  transition: opacity 0.3s linear;
+  box-shadow: 0 0 24px -12px rgba(255, 92, 244, 0.3);
+}
+
+#app[data-reduce-motion='true'] #loot-view-reveal .loot-reveal__name,
+#app[data-reduce-motion='true'] #loot-view-reveal .loot-reveal__tier,
+#app[data-reduce-motion='true'] #loot-view-reveal .loot-reveal__note {
+  transition: opacity 0.3s linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loot-reveal-card.is-secret { animation: none !important; }
+}
+
+/* Collection crate colour tags for Wave 2. */
+.collection-tile[data-crate='sports'] .collection-tile__source { color: #38e07b; border-color: rgba(56, 224, 123, 0.5); }
+.collection-tile[data-crate='food'] .collection-tile__source { color: #ff9f43; border-color: rgba(255, 159, 67, 0.5); }
+.collection-tile[data-crate='music'] .collection-tile__source { color: #b98cff; border-color: rgba(185, 140, 255, 0.5); }
+.collection-tile[data-crate='fantasy'] .collection-tile__source { color: #2ec4b6; border-color: rgba(46, 196, 182, 0.5); }
+.collection-tile[data-crate='robot'] .collection-tile__source { color: #9fc0e0; border-color: rgba(159, 192, 224, 0.5); }
+
+.collection-detail__source[data-source='crate'][data-crate='sports'] { color: #38e07b; }
+.collection-detail__source[data-source='crate'][data-crate='food'] { color: #ff9f43; }
+.collection-detail__source[data-source='crate'][data-crate='music'] { color: #b98cff; }
+.collection-detail__source[data-source='crate'][data-crate='fantasy'] { color: #2ec4b6; }
+.collection-detail__source[data-source='crate'][data-crate='robot'] { color: #9fc0e0; }
+
+/* 343 px shop: stack without overlap, scroll the card if needed. */
+@media (max-width: 640px) {
+  .screen--shop {
+    padding-left: calc(env(safe-area-inset-left, 0px) + 12px);
+    padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
+  }
+
+  .card--shop {
+    padding: 16px 12px 14px;
+    gap: 10px;
+    max-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .shop-loot-entry {
+    padding: 8px 10px;
+  }
+
+  .shop-loot-entry__title {
+    font-size: 11px;
+    line-height: 1.25;
+  }
+
+  .shop-loot-entry__line,
+  .shop-loot-entry__count {
+    font-size: 8px;
+    line-height: 1.3;
+  }
+
+  .shop-body {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    gap: 8px;
+    min-height: 0;
+    width: 100%;
+  }
+
+  .shop-grid-wrap {
+    flex: 0 0 auto;
+    width: 100%;
+    max-height: min(38vh, 280px);
+    min-height: 120px;
+    padding: 4px 4px 4px 2px;
+  }
+
+  .shop-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+
+  .shop-side {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-items: center;
+    gap: 6px 10px;
+    width: 100%;
+    flex: 0 0 auto;
+    padding: 8px 10px;
+    text-align: left;
+    overflow: visible;
+    position: relative;
+  }
+
+  .shop-preview {
+    width: 48px;
+    height: 48px;
+  }
+
+  .shop-info {
+    align-items: flex-start;
+    min-width: 0;
+  }
+
+  .shop-preview__name {
+    font-size: 12px;
+  }
+
+  .shop-preview__blurb {
+    font-size: 9px;
+    line-height: 1.25;
+  }
+
+  .btn.shop-action {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+  }
+
+  .shop-themes {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+    flex: 0 0 auto;
+    position: relative;
+    z-index: 1;
+  }
+
+  .theme-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .theme-tile {
+    min-height: 36px;
+    padding: 0 10px 0 6px;
+    font-size: 9px;
+  }
+
+  .card__actions.shop-actions {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+
+  .shop-hint {
+    font-size: 8px;
+    line-height: 1.3;
+  }
 }

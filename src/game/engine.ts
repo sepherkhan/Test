@@ -205,6 +205,8 @@ export class GameEngine {
   feverTime = 0;
   /** Invulnerability left after a shield smash. */
   graceTime = 0;
+  /** Mechanic refs already absorbed by the current shield, so one hit counts once. */
+  private shieldAbsorbed = new WeakSet<object>();
   /** Invulnerability left at run start and after resume. */
   mercyTime = 0;
   /** Active power-up timers in seconds (0 = off). Bomb and Aegis are instant and never stored. */
@@ -614,6 +616,7 @@ export class GameEngine {
     this.nextMilestone = JUICE.milestoneEvery;
     this.feverTime = 0;
     this.graceTime = 0;
+    this.shieldAbsorbed = new WeakSet<object>();
     this.mercyTime = PLAYER.mercy;
     this.nearMissTimes = [];
     this.powers = { slow: 0, ghost: 0, magnet: 0, double: 0 };
@@ -796,20 +799,21 @@ export class GameEngine {
     const minX = p.radius + PLAYER.sidePadding;
     const maxX = W - p.radius - PLAYER.sidePadding;
     const prevX = p.x;
+    const speedScale =
+      typeof control.speedScale === 'number' && Number.isFinite(control.speedScale)
+        ? clamp(control.speedScale, 0.5, 1.5)
+        : 1;
     if (control.dragTargetX !== null) {
       const target = clamp(control.dragTargetX, minX, maxX);
       if (control.snap) {
         // Grab, big jump or fast finger: land exactly on the target this frame.
         p.x = target;
       } else {
-        p.x += (target - p.x) * (1 - Math.exp(-PLAYER.dragFollow * dt));
+        // The speed slider scales drag-follow too, so 50% and 150% both feel right.
+        p.x += (target - p.x) * (1 - Math.exp(-PLAYER.dragFollow * speedScale * dt));
       }
     } else if (control.axis !== 0) {
       // Keys and pads steer at 900 units/s; the settings slider scales input speed only.
-      const speedScale =
-        typeof control.speedScale === 'number' && Number.isFinite(control.speedScale)
-          ? clamp(control.speedScale, 0.5, 1.5)
-          : 1;
       p.x += control.axis * PLAYER.padSpeed * speedScale * dt;
     }
     p.x = clamp(p.x, minX, maxX);
@@ -2027,13 +2031,20 @@ export class GameEngine {
           }
         }
       } else if (this.shieldTime > 0) {
-        this.mechs.smash(mhit);
-        this.smashes++;
-        if (!this.campaign) this.addScore(SCORING.smashPoints * this.scoreMultiplier());
-        this.graceTime = PLAYER.smashGrace;
-        this.bumpCombo();
-        this.smashFx({ x: mhit.x, y: mhit.y, w: mhit.w, h: mhit.h });
-        this.onEvent({ type: 'smash' });
+        // A non-destructible hazard (laser, fan, wall) stays in contact. The
+        // shield absorbs that same hazard once; later frames pass quietly.
+        const ref = mhit.ref as object | undefined;
+        const alreadyAbsorbed = ref ? this.shieldAbsorbed.has(ref) : false;
+        if (!alreadyAbsorbed) {
+          if (ref) this.shieldAbsorbed.add(ref);
+          this.mechs.smash(mhit);
+          this.smashes++;
+          if (!this.campaign) this.addScore(SCORING.smashPoints * this.scoreMultiplier());
+          this.graceTime = PLAYER.smashGrace;
+          this.bumpCombo();
+          this.smashFx({ x: mhit.x, y: mhit.y, w: mhit.w, h: mhit.h });
+          this.onEvent({ type: 'smash' });
+        }
       } else if (this.graceTime > 0 || this.mercyTime > 0) {
         // Forgiveness window: pass through without damage.
       } else {

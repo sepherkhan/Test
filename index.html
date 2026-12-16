@@ -862,9 +862,9 @@
           <div id="shop-loot-entry" class="shop-loot-entry">
             <div class="shop-loot-entry__copy">
               <p class="eyebrow">LOOT BOX</p>
-              <b class="shop-loot-entry__title">5 THEMED CRATES · 50 CHARACTERS</b>
+              <b class="shop-loot-entry__title">10 THEMED CRATES · 100 CHARACTERS</b>
               <small class="shop-loot-entry__line">50 SPARKS PER OPEN · OPEN 10 = 500 SPARKS · DUPLICATES REFUND</small>
-              <small id="shop-loot-count" class="shop-loot-entry__count">0 / 50 CRATE SKINS OWNED</small>
+              <small id="shop-loot-count" class="shop-loot-entry__count">0 / 100 CRATE SKINS OWNED</small>
             </div>
             <div class="shop-loot-entry__actions">
               <button id="btn-shop-loot" class="btn btn--ghost shop-loot-entry__open" type="button">OPEN CRATES</button>
@@ -922,7 +922,8 @@
           </div>
 
           <div id="loot-view-open" class="loot-view loot-view--open">
-            <div id="loot-crate-tabs" class="loot-crate-tabs" role="tablist" aria-label="Choose a crate"></div>
+            <div id="loot-crate-tabs" class="loot-crate-picker" aria-label="Choose a crate"></div>
+            <p id="loot-need-sparks" class="loot-need-sparks" role="status" hidden>Need 50 SPARKS</p>
             <div class="loot-crate-panel">
               <div class="loot-crate-panel__head">
                 <p id="loot-crate-name" class="loot-crate-name">SPACESHIP CRATE</p>
@@ -957,13 +958,13 @@
           </div>
 
           <div id="loot-view-reveal" class="loot-view loot-view--reveal" hidden>
-            <div class="loot-reveal-card">
+            <div id="loot-reveal-card" class="loot-reveal-card">
               <canvas id="loot-reveal-canvas" aria-hidden="true"></canvas>
               <p id="loot-reveal-tier" class="loot-reveal__tier">COMMON</p>
               <h3 id="loot-reveal-name" class="loot-reveal__name">SKIN</h3>
               <p id="loot-reveal-note" class="loot-reveal__note"></p>
             </div>
-            <div class="loot-reveal__actions">
+            <div id="loot-reveal-actions" class="loot-reveal__actions">
               <button id="btn-loot-again-one" class="btn btn--primary" type="button">OPEN AGAIN · 50</button>
               <button id="btn-loot-again-ten" class="btn btn--ghost" type="button">OPEN 10 · 500</button>
               <button id="btn-loot-reveal-collection" class="btn btn--ghost" type="button">COLLECTION</button>
@@ -1015,7 +1016,7 @@
             <div class="collection-head__titles">
               <p class="eyebrow">COLLECTION</p>
               <h2 class="collection-title">ALL SKINS</h2>
-              <small id="collection-count" class="collection-count">0 / 50 OWNED</small>
+              <small id="collection-count" class="collection-count">0 / 100 OWNED</small>
             </div>
             <div class="collection-head__right">
               <div class="loot-balance" aria-label="Sparks">
@@ -1046,6 +1047,11 @@
               <button class="collection-filter" type="button" data-crate="alien">ALIEN</button>
               <button class="collection-filter" type="button" data-crate="car">CAR</button>
               <button class="collection-filter" type="button" data-crate="christmas">CHRISTMAS</button>
+              <button class="collection-filter" type="button" data-crate="sports">SPORTS</button>
+              <button class="collection-filter" type="button" data-crate="food">FOOD</button>
+              <button class="collection-filter" type="button" data-crate="music">MUSIC</button>
+              <button class="collection-filter" type="button" data-crate="fantasy">FANTASY</button>
+              <button class="collection-filter" type="button" data-crate="robot">ROBOT</button>
             </div>
             <label class="collection-sort" for="collection-sort">SORT
               <select id="collection-sort" class="collection-sort__select">

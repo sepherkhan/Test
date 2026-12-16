@@ -1,11 +1,10 @@
 /**
- * PASS D crate screen controller.
+ * CRATE WAVE 2 crate screen controller.
  *
- * Five themed crates: SPACESHIP, ANIMAL, ALIEN, CAR and CHRISTMAS. Each open
- * shows the selected crate roster and the same real odds. Ten-bound open: ten
- * wheels spin side by side, with rising glow, particles and one tier pulse per
- * wheel. Results reveal one by one. A single open uses one bigger wheel.
- * Reduce Motion skips the spin and still reveals every result calmly.
+ * Ten themed crates in a card picker (2 columns on phone, 3 columns on iPad).
+ * Each card shows a badge, name, one-line description, 10-pip progress with a
+ * gold Secret seal and an OPEN button. The selected crate roster stays below.
+ * Odds, costs, duplicate refunds and the calm SECRET reveal are unchanged.
  */
 
 import {
@@ -14,11 +13,12 @@ import {
   LOOT_ODDS,
   LOOT_TEN_COST,
   LOOT_TIERS,
+  SECRET_REVEAL_TIMING,
   type LootOpenResult,
   type LootResult,
   type LootTier,
 } from '../game/loot';
-import { CRATES, getCrate, type CrateId } from '../game/crates';
+import { CRATES, getCrate, type CrateDef, type CrateId } from '../game/crates';
 import { playCrateCue, wheelTierFor, type SoundName } from '../game/cues';
 import { crateSkins, drawOrbArt, getSkin, type SkinDef } from '../game/skins';
 
@@ -28,6 +28,7 @@ export interface LootUIHandlers {
   onCrate: (crate: CrateId) => void;
   onCollection: () => void;
   onSound: (name: SoundName) => void;
+  onHaptic?: (ms: number) => void;
 }
 
 export interface LootViewState {
@@ -39,6 +40,12 @@ export interface LootViewState {
 
 type LootSuccess = Extract<LootOpenResult, { ok: true }>;
 type ViewName = 'open' | 'spin' | 'reveal' | 'ten' | 'summary' | 'odds';
+
+interface SecretPending {
+  result: LootResult;
+  count: 1 | 10;
+  after: 'reveal' | 'summary';
+}
 
 const REEL_CELLS = 16;
 const WINNER_CELL = 14;
@@ -61,6 +68,20 @@ const TIER_LABEL: Record<LootTier, string> = {
   epic: 'EPIC',
   legendary: 'LEGENDARY',
   secret: 'SECRET',
+};
+
+/** Simple code-drawn badge glyphs (no image files). */
+const CRATE_ICONS: Record<CrateId, string> = {
+  spaceship: '<path d="M12 3c3 2 4.5 5 4.5 9l2.5 3-3 .4-1.8 2.6h-4.4L8 15.4 5 15l2.5-3C7.5 8 9 5 12 3Z"/><circle cx="12" cy="9" r="1.6"/>',
+  animal: '<circle cx="12" cy="12" r="7"/><circle cx="7.5" cy="7" r="2"/><circle cx="16.5" cy="7" r="2"/><circle cx="12" cy="12.5" r="1.2"/>',
+  alien: '<ellipse cx="12" cy="10" rx="6.5" ry="5"/><path d="M9 9.5 7.5 14M15 9.5 16.5 14"/><circle cx="10" cy="9" r="1"/><circle cx="14" cy="9" r="1"/>',
+  car: '<path d="M4 14 6 9h9l3 3h2v3H4Z"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/>',
+  christmas: '<path d="M5 9h14v10H5Z"/><path d="M12 9v10M5 13h14"/><path d="M8 9c0-4 8-4 8 0"/>',
+  sports: '<circle cx="12" cy="12" r="7"/><path d="M5.5 9c2 2 3 3.2 3 6M18.5 9c-2 2-3 3.2-3 6"/>',
+  food: '<path d="M5 10h14a7 7 0 0 1-14 0Z"/><path d="M7 10c1-4 9-4 10 0"/>',
+  music: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M17 5v5"/>',
+  fantasy: '<path d="m12 3 2.4 5.4 5.6.6-4.2 3.9 1.2 5.6L12 15.8 7 18.5l1.2-5.6L4 9l5.6-.6Z"/>',
+  robot: '<circle cx="12" cy="12" r="5.5"/><path d="M12 4v2.5M12 17.5V20M4 12h2.5M17.5 12H20M6.5 6.5 8 8M16 16l1.5 1.5M17.5 6.5 16 8M8 16l-1.5 1.5"/>',
 };
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -102,6 +123,11 @@ function canvasFor(skin: SkinDef, time: number, radius: number, reducedMotion: b
   return canvas;
 }
 
+function isIPhone(): boolean {
+  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent || '';
+  return /iPhone|iPod/i.test(ua);
+}
+
 export class LootUI {
   private readonly handlers: LootUIHandlers;
 
@@ -117,6 +143,7 @@ export class LootUI {
   private readonly confirm: HTMLElement;
   private readonly confirmText: HTMLElement;
   private readonly status: HTMLElement;
+  private readonly needSparks: HTMLElement;
 
   private readonly crateTabs: HTMLElement;
   private readonly crateName: HTMLElement;
@@ -124,12 +151,16 @@ export class LootUI {
   private readonly crateCount: HTMLElement;
   private readonly crateRoster: HTMLElement;
   private readonly lead: HTMLElement;
+  private readonly openOneBtn: HTMLButtonElement;
+  private readonly openTenBtn: HTMLButtonElement;
 
   private readonly wheels: HTMLElement;
   private readonly singleWheel: HTMLElement;
   private readonly skip: HTMLButtonElement;
   private readonly spinLabel: HTMLElement;
 
+  private readonly revealCard: HTMLElement;
+  private readonly revealActions: HTMLElement;
   private readonly revealCanvas: HTMLCanvasElement;
   private readonly revealTier: HTMLElement;
   private readonly revealName: HTMLElement;
@@ -144,6 +175,8 @@ export class LootUI {
   private readonly oddsBody: HTMLElement;
   private readonly oddsRefunds: HTMLElement;
 
+  private readonly crateCards = new Map<CrateId, { card: HTMLElement; open: HTMLButtonElement; pips: HTMLElement; progress: HTMLElement }>();
+
   private state: LootViewState = { balance: 0, owned: new Set<string>(), reduceMotion: false, crate: 'spaceship' };
   private readonly timers = new Set<number>();
   private confirmCallback: (() => void) | null = null;
@@ -155,6 +188,7 @@ export class LootUI {
   private wheelEls: HTMLElement[] = [];
   private wheelRevealed = 0;
   private wheelSingle = false;
+  private secretPending: SecretPending | null = null;
 
   constructor(handlers: LootUIHandlers) {
     this.handlers = handlers;
@@ -171,6 +205,7 @@ export class LootUI {
     this.confirm = byId('loot-confirm');
     this.confirmText = byId('loot-confirm-text');
     this.status = byId('loot-status');
+    this.needSparks = byId('loot-need-sparks');
 
     this.crateTabs = byId('loot-crate-tabs');
     this.crateName = byId('loot-crate-name');
@@ -178,12 +213,16 @@ export class LootUI {
     this.crateCount = byId('loot-crate-count');
     this.crateRoster = byId('loot-crate-roster');
     this.lead = byId('loot-lead');
+    this.openOneBtn = byId<HTMLButtonElement>('btn-loot-open-one');
+    this.openTenBtn = byId<HTMLButtonElement>('btn-loot-open-ten');
 
     this.wheels = byId('loot-wheels');
     this.singleWheel = byId('loot-single-wheel');
     this.skip = byId<HTMLButtonElement>('btn-loot-skip');
     this.spinLabel = byId('loot-spin-label');
 
+    this.revealCard = byId('loot-reveal-card');
+    this.revealActions = byId('loot-reveal-actions');
     this.revealCanvas = byId<HTMLCanvasElement>('loot-reveal-canvas');
     this.revealTier = byId('loot-reveal-tier');
     this.revealName = byId('loot-reveal-name');
@@ -199,15 +238,15 @@ export class LootUI {
     this.oddsRefunds = byId('loot-odds-refunds');
 
     byId('btn-loot-close').addEventListener('click', () => this.handlers.onClose());
-    byId('btn-loot-open-one').addEventListener('click', () => this.handlers.onOpen(1, this.state.crate));
-    byId('btn-loot-open-ten').addEventListener('click', () => this.handlers.onOpen(10, this.state.crate));
+    this.openOneBtn.addEventListener('click', () => this.openSelected(1));
+    this.openTenBtn.addEventListener('click', () => this.openSelected(10));
     byId('btn-loot-odds').addEventListener('click', () => this.showOdds());
     byId('btn-loot-collection').addEventListener('click', () => this.handlers.onCollection());
     byId('btn-loot-reveal-collection').addEventListener('click', () => this.handlers.onCollection());
     byId('btn-loot-summary-collection').addEventListener('click', () => this.handlers.onCollection());
-    byId('btn-loot-again-one').addEventListener('click', () => this.handlers.onOpen(1, this.state.crate));
-    byId('btn-loot-again-ten').addEventListener('click', () => this.handlers.onOpen(10, this.state.crate));
-    byId('btn-loot-summary-again').addEventListener('click', () => this.handlers.onOpen(10, this.state.crate));
+    byId('btn-loot-again-one').addEventListener('click', () => this.openSelected(1));
+    byId('btn-loot-again-ten').addEventListener('click', () => this.openSelected(10));
+    byId('btn-loot-summary-again').addEventListener('click', () => this.openSelected(10));
     byId('btn-loot-reveal-done').addEventListener('click', () => this.handlers.onClose());
     byId('btn-loot-summary-done').addEventListener('click', () => this.handlers.onClose());
     byId('btn-loot-skip').addEventListener('click', () => this.skipAction?.());
@@ -222,27 +261,91 @@ export class LootUI {
       this.confirmCallback = null;
       this.confirm.hidden = true;
     });
+    // Tapping the secret reveal skips to the final state.
+    this.viewReveal.addEventListener('click', (event) => {
+      if (!this.secretPending) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('button')) return;
+      this.finishSecretReveal('skip');
+    });
 
-    // Crate tabs: one button per themed crate.
+    this.buildCrateCards();
+  }
+
+  private openSelected(count: 1 | 10): void {
+    if (this.state.balance < (count === 10 ? LOOT_TEN_COST : LOOT_COST)) return;
+    this.handlers.onOpen(count, this.state.crate);
+  }
+
+  private buildCrateCards(): void {
+    const fragment = document.createDocumentFragment();
     for (const crate of CRATES) {
-      const tab = document.createElement('button');
-      tab.type = 'button';
-      tab.className = 'loot-crate-tab';
-      tab.dataset.lootCrate = crate.id;
-      tab.setAttribute('role', 'tab');
-      tab.style.setProperty('--crate-accent', crate.color);
-      const dot = document.createElement('span');
-      dot.className = 'loot-crate-tab__dot';
-      const label = document.createElement('span');
-      label.className = 'loot-crate-tab__name';
-      label.textContent = crate.name;
-      const count = document.createElement('span');
-      count.className = 'loot-crate-tab__count';
-      count.dataset.crateCount = crate.id;
-      tab.append(dot, label, count);
-      tab.addEventListener('click', () => this.selectCrate(crate.id));
-      this.crateTabs.appendChild(tab);
+      const card = document.createElement('article');
+      card.className = 'loot-crate-card';
+      card.dataset.lootCrate = crate.id;
+      card.style.setProperty('--crate-accent', crate.color);
+      card.style.setProperty('--crate-border', crate.border);
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.setAttribute('aria-label', `${crate.name} crate`);
+
+      const badge = document.createElement('span');
+      badge.className = 'loot-crate-card__badge';
+      badge.setAttribute('aria-hidden', 'true');
+      badge.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${CRATE_ICONS[crate.id]}</svg>`;
+
+      const name = document.createElement('b');
+      name.className = 'loot-crate-card__name';
+      name.textContent = crate.name;
+
+      const desc = document.createElement('p');
+      desc.className = 'loot-crate-card__desc';
+      desc.textContent = crate.desc;
+
+      const pips = document.createElement('span');
+      pips.className = 'loot-crate-card__pips';
+      pips.setAttribute('aria-label', `0 / 10 found`);
+      for (let i = 0; i < 10; i++) {
+        const pip = document.createElement('i');
+        if (i === 9) pip.className = 'loot-pip loot-pip--seal';
+        else pip.className = 'loot-pip';
+        pips.appendChild(pip);
+      }
+
+      const progress = document.createElement('span');
+      progress.className = 'loot-crate-card__progress';
+      progress.textContent = '0 / 10';
+
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'btn btn--primary loot-crate-card__open';
+      open.dataset.crateOpen = crate.id;
+      open.textContent = 'OPEN · 50';
+      open.addEventListener('click', (event) => {
+        event.stopPropagation();
+        this.selectCrate(crate.id);
+        if (this.state.balance < LOOT_COST) return;
+        this.handlers.onOpen(1, crate.id);
+      });
+
+      const row = document.createElement('div');
+      row.className = 'loot-crate-card__row';
+      row.append(progress, open);
+
+      card.append(badge, name, desc, pips, row);
+      card.addEventListener('click', () => {
+        this.selectCrate(crate.id);
+      });
+      card.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          this.selectCrate(crate.id);
+        }
+      });
+      this.crateCards.set(crate.id, { card, open, pips, progress });
+      fragment.appendChild(card);
     }
+    this.crateTabs.replaceChildren(fragment);
   }
 
   private selectCrate(crate: CrateId): void {
@@ -257,30 +360,59 @@ export class LootUI {
   private renderCratePicker(): void {
     const crate = getCrate(this.state.crate);
     const skins = crateSkins(crate.id);
+    const orderedSkins = [...skins.filter((skin) => skin.character?.tier !== 'secret'), ...skins.filter((skin) => skin.character?.tier === 'secret')];
     const owned = skins.filter((skin) => this.state.owned.has(skin.id)).length;
     const secret = skins.find((skin) => skin.character?.tier === 'secret');
+    const canOpenOne = this.state.balance >= LOOT_COST;
+    const canOpenTen = this.state.balance >= LOOT_TEN_COST;
 
-    for (const tab of Array.from(this.crateTabs.querySelectorAll<HTMLButtonElement>('.loot-crate-tab'))) {
-      const id = tab.dataset.lootCrate;
-      const active = id === this.state.crate;
-      tab.classList.toggle('is-active', active);
-      tab.setAttribute('aria-selected', active ? 'true' : 'false');
-      const count = tab.querySelector<HTMLElement>('.loot-crate-tab__count');
-      if (count && id) {
-        const list = crateSkins(id as CrateId);
-        count.textContent = `${list.filter((skin) => this.state.owned.has(skin.id)).length}/${list.length}`;
+    for (const c of CRATES) {
+      const refs = this.crateCards.get(c.id);
+      if (!refs) continue;
+      const list = crateSkins(c.id);
+      const nonSecret = list.filter((skin) => skin.character?.tier !== 'secret');
+      const secretSkin = list.find((skin) => skin.character?.tier === 'secret');
+      const found = list.filter((skin) => this.state.owned.has(skin.id)).length;
+      const active = c.id === this.state.crate;
+      refs.card.classList.toggle('is-active', active);
+      refs.card.setAttribute('aria-pressed', active ? 'true' : 'false');
+      refs.open.disabled = !canOpenOne;
+      refs.open.setAttribute('aria-disabled', String(!canOpenOne));
+      refs.progress.textContent = `${found} / ${list.length}`;
+      const pips = Array.from(refs.pips.querySelectorAll<HTMLElement>('.loot-pip'));
+      nonSecret.forEach((skin, index) => {
+        const pip = pips[index];
+        if (!pip) return;
+        pip.classList.toggle('is-on', this.state.owned.has(skin.id));
+        pip.dataset.skin = skin.id;
+      });
+      const seal = pips[9];
+      if (seal) {
+        const hasSecret = Boolean(secretSkin && this.state.owned.has(secretSkin.id));
+        seal.classList.toggle('is-on', hasSecret);
+        seal.classList.toggle('is-gold', hasSecret);
+        seal.dataset.secret = secretSkin?.id ?? '';
+        seal.setAttribute('title', secretSkin ? `Secret: ${secretSkin.name}` : 'Secret');
       }
+      refs.pips.setAttribute('aria-label', `${found} / ${list.length} found · Secret ${secretSkin && this.state.owned.has(secretSkin.id) ? 'owned' : 'not owned'}`);
     }
 
     this.crateName.textContent = `${crate.name} CRATE`;
     this.crateName.style.color = crate.color;
-    this.crateTagline.textContent = crate.tagline.toUpperCase();
+    this.crateTagline.textContent = crate.desc.toUpperCase();
     this.crateCount.textContent = `${owned} / ${skins.length} FOUND · SECRET: ${secret?.name ?? '???'}`;
     this.lead.textContent = `ONE OPEN 50 SPARKS · TEN OPEN 500 SPARKS · ${crate.name} CRATE`;
     this.screen.style.setProperty('--crate-accent', crate.color);
 
+    this.openOneBtn.disabled = !canOpenOne;
+    this.openTenBtn.disabled = !canOpenTen;
+    this.openOneBtn.setAttribute('aria-disabled', String(!canOpenOne));
+    this.openTenBtn.setAttribute('aria-disabled', String(!canOpenTen));
+    this.needSparks.textContent = canOpenOne ? '' : 'Need 50 SPARKS';
+    this.needSparks.hidden = canOpenOne;
+
     const fragment = document.createDocumentFragment();
-    for (const skin of skins) {
+    for (const skin of orderedSkins) {
       const tier = skin.character?.tier ?? 'common';
       const card = document.createElement('div');
       card.className = `loot-roster-card loot-roster-card--${tier}`;
@@ -315,6 +447,11 @@ export class LootUI {
   /** Show the opening screen and reset every transient view. */
   open(state: LootViewState): void {
     this.clearTimers();
+    this.secretPending = null;
+    this.viewReveal.classList.remove('is-secret-pending', 'is-secret-complete');
+    this.viewReveal.removeAttribute('data-secret-stage');
+    this.revealCard.classList.remove('is-secret');
+    this.revealActions.hidden = false;
     this.state = { ...state };
     if (!CRATES.some((crate) => crate.id === this.state.crate)) this.state.crate = 'spaceship';
     this.currentResult = null;
@@ -338,6 +475,7 @@ export class LootUI {
   /** Clear every timer and hide the screen. The game owns the screen state. */
   close(): void {
     this.clearTimers();
+    this.secretPending = null;
     this.confirmCallback = null;
     this.currentResult = null;
     this.confirm.hidden = true;
@@ -375,6 +513,7 @@ export class LootUI {
   /** Present an already-decided result. */
   play(result: LootOpenResult, state: LootViewState): void {
     this.clearTimers();
+    this.secretPending = null;
     this.state = {
       balance: result.ok ? result.balanceAfter : state.balance,
       owned: result.ok ? new Set(result.ownedAfter) : state.owned,
@@ -394,9 +533,16 @@ export class LootUI {
     this.currentCount = result.results.length === 10 ? 10 : 1;
     this.currentCrate = state.crate;
 
+    const secretResult = result.results.find((item) => item.tier === 'secret') ?? null;
     if (state.reduceMotion) {
-      if (this.currentCount === 10) this.showSummary();
-      else this.showReveal(result.results[0]);
+      if (this.currentCount === 10) {
+        if (secretResult) this.showSecretReveal(secretResult, 10, 'summary');
+        else this.showSummary();
+      } else if (secretResult) {
+        this.showSecretReveal(secretResult, 1, 'reveal');
+      } else {
+        this.showReveal(result.results[0]);
+      }
       return;
     }
 
@@ -488,7 +634,6 @@ export class LootUI {
     const spinMs = single ? WHEEL_1_SPIN_MS : WHEEL_10_SPIN_MS;
     this.skipAction = () => this.finishWheelsNow();
 
-    // Sound-polish crate hook: one tick for a single wheel, a soft start chord for 10 wheels.
     playCrateCue(this.cueSink(), { type: single ? 'wheel-tick' : 'ten-open-start' });
     this.spinTicks(spinMs - 180);
 
@@ -502,7 +647,8 @@ export class LootUI {
       this.skipAction = () => this.finishWheelsNow();
       if (single) {
         this.skipAction = null;
-        this.showReveal(results[0]);
+        if (results[0].tier === 'secret') this.showSecretReveal(results[0], 1, 'reveal');
+        else this.showReveal(results[0]);
         return;
       }
       playCrateCue(this.cueSink(), { type: 'ten-open-land' });
@@ -566,7 +712,6 @@ export class LootUI {
     pulse.className = 'loot-wheel__pulse';
     pulse.setAttribute('aria-hidden', 'true');
 
-    // Fixed particles per wheel: calm rise, never strobing. Secret gets more.
     const particleCount = result.tier === 'secret' ? 12 : result.tier === 'legendary' ? 9 : 7;
     for (let p = 0; p < particleCount; p++) {
       const dot = document.createElement('span');
@@ -595,7 +740,11 @@ export class LootUI {
     if (index >= results.length) {
       this.skipAction = null;
       this.spinLabel.textContent = '10 / 10 REVEALED';
-      this.later(() => this.showSummary(), AFTER_REVEAL_MS);
+      const secret = results.find((item) => item.tier === 'secret');
+      this.later(() => {
+        if (secret) this.showSecretReveal(secret, 10, 'summary');
+        else this.showSummary();
+      }, AFTER_REVEAL_MS);
       return;
     }
     const wheel = this.wheelEls[index];
@@ -635,7 +784,8 @@ export class LootUI {
     this.skipAction = null;
     const results = this.currentResult.results;
     if (this.wheelSingle) {
-      this.showReveal(results[0]);
+      if (results[0].tier === 'secret') this.showSecretReveal(results[0], 1, 'reveal');
+      else this.showReveal(results[0]);
       return;
     }
     for (let i = 0; i < this.wheelEls.length; i++) {
@@ -647,13 +797,20 @@ export class LootUI {
     }
     playCrateCue(this.cueSink(), { type: 'ten-open-land' });
     this.wheelRevealed = results.length;
-    this.showSummary();
+    const secret = results.find((item) => item.tier === 'secret');
+    if (secret) this.showSecretReveal(secret, 10, 'summary');
+    else this.showSummary();
   }
 
   private showSummary(): void {
     const result = this.currentResult;
     if (!result) return;
     this.clearTimers();
+    this.secretPending = null;
+    this.revealCard.classList.remove('is-secret');
+    this.viewReveal.classList.remove('is-secret-pending', 'is-secret-complete');
+    this.viewReveal.removeAttribute('data-secret-stage');
+    this.revealActions.hidden = false;
     this.showView('summary');
     this.summaryGrid.replaceChildren(...result.results.map((item) => this.makeCard(item, 'loot-summary-card')));
     this.summaryRefund.textContent = `DUPLICATE REFUND: +${formatNumber(result.refund)} SPARKS`;
@@ -662,12 +819,10 @@ export class LootUI {
   }
 
   // ---------------------------------------------------------------------
-  // Reveal card
+  // Reveal card and calm SECRET sequence
   // ---------------------------------------------------------------------
 
-  private showReveal(result: LootResult): void {
-    this.clearTimers();
-    this.showView('reveal');
+  private setRevealCard(result: LootResult): void {
     const skin = getSkin(result.skinId);
     this.revealTier.className = `loot-tier loot-tier--${result.tier}`;
     this.revealTier.textContent = `${tierLabel(result.tier)}${skin.crate ? ` · ${getCrate(skin.crate).name} CRATE` : ''}`;
@@ -680,7 +835,123 @@ export class LootUI {
     this.revealNote.classList.toggle('is-duplicate', result.duplicate);
     this.revealNote.classList.toggle('is-new', !result.duplicate);
     this.drawReveal(result.skinId);
+  }
+
+  private showReveal(result: LootResult): void {
+    this.clearTimers();
+    this.secretPending = null;
+    this.revealCard.classList.remove('is-secret');
+    this.viewReveal.classList.remove('is-secret-pending', 'is-secret-complete');
+    this.viewReveal.removeAttribute('data-secret-stage');
+    this.revealActions.hidden = false;
+    this.showView('reveal');
+    this.setRevealCard(result);
     this.playResultSound(result);
+  }
+
+  /**
+   * SECRET reveal: calm staged build with the live secret cues.
+   * Single 5,100 ms, OPEN 10 with a secret 5,400 ms. Tap skips.
+   * Reduce Motion is fade-only: 1,350 ms single / 1,550 ms OPEN 10.
+   */
+  private showSecretReveal(result: LootResult, count: 1 | 10, after: 'reveal' | 'summary'): void {
+    this.clearTimers();
+    this.secretPending = { result, count, after };
+    this.showView('reveal');
+    this.revealCard.classList.add('is-secret');
+    this.viewReveal.classList.add('is-secret-pending');
+    this.viewReveal.classList.remove('is-secret-complete');
+    this.revealActions.hidden = true;
+    this.setRevealCard(result);
+
+    const reduced = this.state.reduceMotion;
+    const total = reduced
+      ? count === 10
+        ? SECRET_REVEAL_TIMING.reduceTenMs
+        : SECRET_REVEAL_TIMING.reduceSingleMs
+      : count === 10
+        ? SECRET_REVEAL_TIMING.tenMs
+        : SECRET_REVEAL_TIMING.singleMs;
+    const stage = (name: string): void => {
+      this.viewReveal.dataset.secretStage = name;
+    };
+    const cue = (type: 'secret_tell' | 'secret_hush' | 'secret_land' | 'secret_reveal' | 'secret_badge' | 'secret_idle_loop' | 'secret_close' | 'secret_skip' | 'secret_tile_sparkle'): void => {
+      playCrateCue(this.cueSink(), { type });
+    };
+
+    if (reduced) {
+      stage('reveal');
+      cue('secret_tell');
+      this.later(() => cue('secret_reveal'), Math.round(total * 0.18));
+      this.doubleHaptic(total * 0.2);
+      this.later(() => cue('secret_badge'), Math.round(total * 0.62));
+      this.later(() => {
+        if (this.secretPending) this.finishSecretReveal('complete');
+      }, total);
+      return;
+    }
+
+    stage('tell');
+    cue('secret_tell');
+    this.later(() => {
+      if (!this.secretPending) return;
+      stage('hush');
+      cue('secret_hush');
+    }, Math.round(total * 0.16));
+    this.later(() => {
+      if (!this.secretPending) return;
+      stage('land');
+      cue('secret_land');
+      this.doubleHaptic(total * 0.34);
+    }, Math.round(total * 0.34));
+    this.later(() => {
+      if (!this.secretPending) return;
+      stage('reveal');
+      cue('secret_reveal');
+    }, Math.round(total * 0.56));
+    this.later(() => {
+      if (!this.secretPending) return;
+      stage('badge');
+      cue('secret_badge');
+      cue('secret_tile_sparkle');
+    }, Math.round(total * 0.76));
+    this.later(() => {
+      if (!this.secretPending) return;
+      stage('idle');
+      cue('secret_idle_loop');
+    }, Math.round(total * 0.88));
+    this.later(() => {
+      if (this.secretPending) this.finishSecretReveal('complete');
+    }, total);
+  }
+
+  private doubleHaptic(delayMs: number): void {
+    if (!isIPhone() || !this.handlers.onHaptic) return;
+    const fire = (): void => this.handlers.onHaptic?.(10);
+    this.later(fire, Math.max(0, Math.round(delayMs)));
+    this.later(() => this.handlers.onHaptic?.(8), Math.max(0, Math.round(delayMs + 150)));
+  }
+
+  private finishSecretReveal(reason: 'complete' | 'skip'): void {
+    const pending = this.secretPending;
+    if (!pending) return;
+    this.secretPending = null;
+    for (const id of this.timers) window.clearTimeout(id);
+    this.timers.clear();
+    const cue = (name: 'secret_close' | 'secret_skip'): void => {
+      playCrateCue(this.cueSink(), { type: name });
+    };
+    this.viewReveal.dataset.secretStage = 'complete';
+    this.viewReveal.classList.remove('is-secret-pending');
+    this.viewReveal.classList.add('is-secret-complete');
+    this.revealActions.hidden = false;
+    if (reason === 'skip') cue('secret_skip');
+    else cue('secret_close');
+    if (pending.after === 'summary') {
+      this.showSummary();
+    } else {
+      this.playResultSound(pending.result);
+    }
   }
 
   private drawReveal(skinId: string): void {
@@ -761,12 +1032,27 @@ export class LootUI {
   }
 
   private playResultSound(result: LootResult): void {
-    // Wheel landing cue by tier; a secret gets the longer secret swell.
     if (result.tier === 'secret') playCrateCue(this.cueSink(), { type: 'secret-swell' });
     else playCrateCue(this.cueSink(), { type: 'wheel-land', tier: wheelTierFor(result.tier) });
     if (result.tier === 'secret' || result.tier === 'legendary') this.handlers.onSound('record');
     else if (result.duplicate) this.handlers.onSound('bonus');
     else this.handlers.onSound('unlock');
+  }
+
+  /** Debug snapshot of the picker and secret timing for automated checks. */
+  debugInfo(): Record<string, unknown> {
+    return {
+      crate: this.state.crate,
+      crates: CRATES.map((crate: CrateDef) => ({
+        id: crate.id,
+        name: crate.name,
+        owned: crateSkins(crate.id).filter((skin) => this.state.owned.has(skin.id)).length,
+        total: crateSkins(crate.id).length,
+      })),
+      needSparks: this.state.balance < LOOT_COST,
+      secretTiming: { ...SECRET_REVEAL_TIMING },
+      secretPending: Boolean(this.secretPending),
+    };
   }
 
   // ---------------------------------------------------------------------

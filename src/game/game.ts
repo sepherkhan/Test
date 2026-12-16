@@ -547,6 +547,7 @@ export class Game {
       onCrate: (crate) => this.selectLootCrate(crate),
       onCollection: () => this.openCollection('loot'),
       onSound: (name) => this.audio.play(name),
+      onHaptic: (ms) => this.haptic(ms),
     });
     this.collectionUI = new CollectionUI({
       onClose: () => this.closeCollection(),
@@ -1684,15 +1685,15 @@ export class Game {
     const minX = p.radius + PLAYER.sidePadding;
     const maxX = worldW - p.radius - PLAYER.sidePadding;
     const prevX = p.x;
+    const speedScale =
+      typeof control.speedScale === 'number' && Number.isFinite(control.speedScale)
+        ? clamp(control.speedScale, 0.5, 1.5)
+        : 1;
     if (control.dragTargetX !== null) {
       const target = clamp(control.dragTargetX, minX, maxX);
       if (control.snap) p.x = target;
-      else p.x += (target - p.x) * (1 - Math.exp(-PLAYER.dragFollow * dt));
+      else p.x += (target - p.x) * (1 - Math.exp(-PLAYER.dragFollow * speedScale * dt));
     } else if (control.axis !== 0) {
-      const speedScale =
-        typeof control.speedScale === 'number' && Number.isFinite(control.speedScale)
-          ? clamp(control.speedScale, 0.6, 1.4)
-          : 1;
       p.x += control.axis * PLAYER.padSpeed * speedScale * dt;
     }
     p.x = clamp(p.x, minX, maxX);
@@ -4163,6 +4164,7 @@ export class Game {
       today: this.todayKey(),
       shopReturn: this.shopReturn,
       loot: {
+        ...this.lootUI.debugInfo(),
         odds: { ...LOOT_ODDS },
         refunds: { ...DUPLICATE_REFUND },
         cost: LOOT_COST,

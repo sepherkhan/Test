@@ -24,6 +24,15 @@ export const NEW_CUES = [
   'wheel-land-epic',
   'wheel-land-legendary',
   'secret-swell',
+  'secret_tell',
+  'secret_hush',
+  'secret_land',
+  'secret_reveal',
+  'secret_badge',
+  'secret_idle_loop',
+  'secret_close',
+  'secret_skip',
+  'secret_tile_sparkle',
   'ten-open-start',
   'ten-open-land',
   'equip',
@@ -119,6 +128,44 @@ export const CUE_TONES: Readonly<Record<NewCueName, readonly CueTone[]>> = Objec
     { f: 329.63, type: 'sine', d: 1.15, v: 0.026, attack: 0.22, delay: 0.05 },
     { f: 440, type: 'triangle', d: 1.15, v: 0.024, attack: 0.24, delay: 0.1 },
     { f: 523.25, type: 'sine', d: 1.05, v: 0.02, attack: 0.26, delay: 0.15 },
+  ],
+  secret_tell: [
+    { f: 196, type: 'sine', d: 0.42, v: 0.022, attack: 0.09 },
+    { f: 293.66, type: 'sine', d: 0.46, v: 0.018, attack: 0.1, delay: 0.08 },
+  ],
+  secret_hush: [
+    { f: 164.81, type: 'sine', d: 0.36, v: 0.016, attack: 0.12 },
+  ],
+  secret_land: [
+    { f: 220, type: 'sine', d: 0.5, v: 0.03, attack: 0.06 },
+    { f: 329.63, type: 'triangle', d: 0.5, v: 0.024, attack: 0.07, delay: 0.05 },
+    { f: 440, type: 'sine', d: 0.46, v: 0.02, attack: 0.08, delay: 0.1 },
+  ],
+  secret_reveal: [
+    { f: 220, type: 'sine', d: 0.9, v: 0.028, attack: 0.16 },
+    { f: 329.63, type: 'sine', d: 0.9, v: 0.026, attack: 0.16, delay: 0.06 },
+    { f: 440, type: 'triangle', d: 0.86, v: 0.024, attack: 0.18, delay: 0.12 },
+    { f: 523.25, type: 'sine', d: 0.8, v: 0.02, attack: 0.2, delay: 0.18 },
+  ],
+  secret_badge: [
+    { f: 392, type: 'triangle', d: 0.32, v: 0.03, attack: 0.04 },
+    { f: 523.25, type: 'sine', d: 0.34, v: 0.024, attack: 0.045, delay: 0.08 },
+    { f: 659.25, type: 'sine', d: 0.32, v: 0.018, attack: 0.05, delay: 0.16 },
+  ],
+  secret_idle_loop: [
+    { f: 261.63, type: 'sine', d: 0.6, v: 0.014, attack: 0.2 },
+    { f: 392, type: 'sine', d: 0.6, v: 0.012, attack: 0.22, delay: 0.15 },
+  ],
+  secret_close: [
+    { f: 293.66, type: 'sine', d: 0.24, v: 0.02, attack: 0.05 },
+    { f: 220, type: 'sine', d: 0.28, v: 0.018, attack: 0.06, delay: 0.07 },
+  ],
+  secret_skip: [
+    { f: 392, type: 'triangle', d: 0.1, v: 0.022, attack: 0.02 },
+  ],
+  secret_tile_sparkle: [
+    { f: 659.25, type: 'sine', d: 0.16, v: 0.016, attack: 0.03 },
+    { f: 783.99, type: 'sine', d: 0.18, v: 0.012, attack: 0.04, delay: 0.06 },
   ],
   'ten-open-start': [
     { f: 220, type: 'sine', d: 0.5, v: 0.032, attack: 0.045 },
@@ -311,6 +358,15 @@ export type CrateCue =
   | { type: 'wheel-tick' }
   | { type: 'wheel-land'; tier: WheelTier }
   | { type: 'secret-swell' }
+  | { type: 'secret_tell' }
+  | { type: 'secret_hush' }
+  | { type: 'secret_land' }
+  | { type: 'secret_reveal' }
+  | { type: 'secret_badge' }
+  | { type: 'secret_idle_loop' }
+  | { type: 'secret_close' }
+  | { type: 'secret_skip' }
+  | { type: 'secret_tile_sparkle' }
   | { type: 'ten-open-start' }
   | { type: 'ten-open-land' }
   | { type: 'equip' }
@@ -330,6 +386,33 @@ export function playCrateCue(sink: CueSink, cue: CrateCue): void {
       break;
     case 'secret-swell':
       sink.play('secret-swell');
+      break;
+    case 'secret_tell':
+      sink.play('secret_tell');
+      break;
+    case 'secret_hush':
+      sink.play('secret_hush');
+      break;
+    case 'secret_land':
+      sink.play('secret_land');
+      break;
+    case 'secret_reveal':
+      sink.play('secret_reveal');
+      break;
+    case 'secret_badge':
+      sink.play('secret_badge');
+      break;
+    case 'secret_idle_loop':
+      sink.play('secret_idle_loop');
+      break;
+    case 'secret_close':
+      sink.play('secret_close');
+      break;
+    case 'secret_skip':
+      sink.play('secret_skip');
+      break;
+    case 'secret_tile_sparkle':
+      sink.play('secret_tile_sparkle');
       break;
     case 'ten-open-start':
       sink.play('ten-open-start');

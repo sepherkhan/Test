@@ -25,6 +25,14 @@ export const LOOT_ODDS_TOTAL = 1_000_000;
 export const LOOT_COST = 50;
 export const LOOT_TEN_COST = 500;
 
+/** Secret reveal timeline in milliseconds (calm, tap to skip, fade-only under Reduce Motion). */
+export const SECRET_REVEAL_TIMING = Object.freeze({
+  singleMs: 5100,
+  tenMs: 5400,
+  reduceSingleMs: 1350,
+  reduceTenMs: 1550,
+});
+
 /** Duplicate refunds in SPARKS. A duplicate secret pays a big 2,000 SPARKS back. */
 export const DUPLICATE_REFUND: Readonly<Record<LootTier, number>> = Object.freeze({
   common: 10,

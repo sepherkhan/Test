@@ -1,19 +1,36 @@
 /**
- * PASS D: five themed character crates with 10 skins each.
+ * CRATE WAVE 2: ten themed character crates with 10 skins each.
  *
  * Every crate has the same even tier shape: 3 common, 2 rare, 2 epic,
  * 2 legendary and 1 secret. No uncommon tier. Old box skins become LEGACY
  * and never drop from these crates.
  */
 
-export type CrateId = 'spaceship' | 'animal' | 'alien' | 'car' | 'christmas';
+export type CrateId =
+  | 'spaceship'
+  | 'animal'
+  | 'alien'
+  | 'car'
+  | 'christmas'
+  | 'sports'
+  | 'food'
+  | 'music'
+  | 'fantasy'
+  | 'robot';
 export type CrateTier = 'common' | 'rare' | 'epic' | 'legendary' | 'secret';
 
 export interface CrateDef {
   id: CrateId;
   name: string;
+  /** One-line English description shown on the crate picker card. */
+  desc: string;
+  /** Legacy alias kept for older callers; same value as desc. */
   tagline: string;
   color: string;
+  /** Badge border colour. */
+  border: string;
+  /** Crate ink colour for the 48 px outline on Wave 2 characters. */
+  ink: string;
   glow: string;
 }
 
@@ -23,46 +40,116 @@ export interface CrateSkinRow {
   crate: CrateId;
   tier: CrateTier;
   form: string;
-  /** light, main, accent, dark outline */
-  palette: readonly [string, string, string, string];
+  /** Listed palette colours: light, main, accent, extra... */
+  palette: readonly string[];
+  /** Crate ink colour used for outlines (Wave 2). */
+  ink?: string;
   effects?: readonly string[];
 }
+
+export const CRATE_WAVE1_IDS: readonly CrateId[] = ['spaceship', 'animal', 'alien', 'car', 'christmas'];
+export const CRATE_WAVE2_IDS: readonly CrateId[] = ['sports', 'food', 'music', 'fantasy', 'robot'];
 
 export const CRATES: readonly CrateDef[] = [
   {
     id: 'spaceship',
     name: 'SPACESHIP',
+    desc: 'Rockets, saucers and star cruisers',
     tagline: 'Rockets, saucers and star cruisers',
     color: '#38bdf8',
+    border: '#d9f4ff',
+    ink: '#172554',
     glow: '56,189,248',
   },
   {
     id: 'animal',
     name: 'ANIMAL',
+    desc: 'Pets, wild cats and a space whale',
     tagline: 'Pets, wild cats and a space whale',
     color: '#fb923c',
+    border: '#ffe2c2',
+    ink: '#3b1e0a',
     glow: '251,146,60',
   },
   {
     id: 'alien',
     name: 'ALIEN',
+    desc: 'Slimes, squids and alien royalty',
     tagline: 'Slimes, squids and alien royalty',
     color: '#c084fc',
+    border: '#f1ddff',
+    ink: '#2e1065',
     glow: '192,132,252',
   },
   {
     id: 'car',
     name: 'CAR',
+    desc: 'Coupes, monster trucks and a ghost racer',
     tagline: 'Coupes, monster trucks and a ghost racer',
     color: '#f87171',
+    border: '#ffd9d9',
+    ink: '#450a0a',
     glow: '248,113,113',
   },
   {
     id: 'christmas',
     name: 'CHRISTMAS',
+    desc: 'Snow, gifts and a secret Santa',
     tagline: 'Snow, gifts and a secret Santa',
     color: '#4ade80',
+    border: '#d9ffe4',
+    ink: '#14532d',
     glow: '74,222,128',
+  },
+  {
+    id: 'sports',
+    name: 'SPORTS',
+    desc: 'Ten athletes drawn in code. Calm, fast, bright.',
+    tagline: 'Ten athletes drawn in code. Calm, fast, bright.',
+    color: '#38E07B',
+    border: '#FFF7E0',
+    ink: '#1B1B2F',
+    glow: '56,224,123',
+  },
+  {
+    id: 'food',
+    name: 'FOOD',
+    desc: 'Ten food friends drawn in code, with one golden chef hidden inside.',
+    tagline: 'Ten food friends drawn in code, with one golden chef hidden inside.',
+    color: '#FF9F43',
+    border: '#FFE2B8',
+    ink: '#2A1712',
+    glow: '255,159,67',
+  },
+  {
+    id: 'music',
+    name: 'MUSIC',
+    desc: 'Ten music makers drawn in code. Soft beat, bright sound.',
+    tagline: 'Ten music makers drawn in code. Soft beat, bright sound.',
+    color: '#6B3FA0',
+    border: '#FFD36B',
+    ink: '#2B2350',
+    glow: '107,63,160',
+  },
+  {
+    id: 'fantasy',
+    name: 'FANTASY',
+    desc: 'Ten storybook characters drawn in code, with one fairy queen hidden inside.',
+    tagline: 'Ten storybook characters drawn in code, with one fairy queen hidden inside.',
+    color: '#2EC4B6',
+    border: '#CFFBF4',
+    ink: '#1F1A33',
+    glow: '46,196,182',
+  },
+  {
+    id: 'robot',
+    name: 'ROBOT',
+    desc: 'Ten robots drawn in code. Quiet gears, bright eyes.',
+    tagline: 'Ten robots drawn in code. Quiet gears, bright eyes.',
+    color: '#4C6B8A',
+    border: '#C9D3E6',
+    ink: '#14102E',
+    glow: '76,107,138',
   },
 ];
 
@@ -88,7 +175,7 @@ export const CRATE_SKIN_ROWS: readonly CrateSkinRow[] = [
   { id: 'animal-king-lion', name: 'KING LION', crate: 'animal', tier: 'epic', form: 'lion', palette: ['#fef3c7', '#f59e0b', '#b45309', '#451a03'], effects: ['mane'] },
   { id: 'animal-polar-bear', name: 'POLAR BEAR', crate: 'animal', tier: 'epic', form: 'bear', palette: ['#ffffff', '#dbeafe', '#93c5fd', '#1e3a8a'] },
   { id: 'animal-fire-fox', name: 'FIRE FOX', crate: 'animal', tier: 'legendary', form: 'fox', palette: ['#fff7ed', '#fb923c', '#ef4444', '#7c2d12'], effects: ['flames', 'tails'] },
-  { id: 'animal-rainbow-unicorn', name: 'RAINBOW UNICORN', crate: 'animal', tier: 'legendary', form: 'unicorn', palette: ['#ffffff', '#f0abfc', '#fde047', '#4a044e'], effects: ['rainbow', 'horn'] },
+  { id: 'animal-rainbow-unicorn', name: 'RAINBOW UNI', crate: 'animal', tier: 'legendary', form: 'unicorn', palette: ['#ffffff', '#f0abfc', '#fde047', '#4a044e'], effects: ['rainbow', 'horn'] },
   { id: 'animal-aurora-whale', name: 'AURORA WHALE', crate: 'animal', tier: 'secret', form: 'whale', palette: ['#ecfeff', '#38bdf8', '#a7f3d0', '#0c2a4a'], effects: ['aurora', 'orbit', 'sparkle'] },
 
   /* -------------------------------- ALIEN -------------------------------- */
@@ -126,6 +213,66 @@ export const CRATE_SKIN_ROWS: readonly CrateSkinRow[] = [
   { id: 'xmas-frost-king', name: 'FROST KING', crate: 'christmas', tier: 'legendary', form: 'frostking', palette: ['#ecfeff', '#67e8f9', '#a5b4fc', '#083344'], effects: ['ice', 'crown'] },
   { id: 'xmas-rudolph', name: 'RUDOLPH', crate: 'christmas', tier: 'legendary', form: 'rudolph', palette: ['#fff7ed', '#a16207', '#ef4444', '#431407'], effects: ['noseglow'] },
   { id: 'xmas-santa', name: 'SANTA', crate: 'christmas', tier: 'secret', form: 'santa', palette: ['#fff1f2', '#e11d48', '#fef3c7', '#450a0a'], effects: ['santa', 'orbit', 'sparkle', 'gift'] },
+
+  /* -------------------------------- SPORTS ------------------------------- */
+  { id: 'sport_kick', name: 'Kick Kid', crate: 'sports', tier: 'common', form: 'kick', palette: ['#FFFFFF', '#1B1B2F', '#38E07B', '#9BE8FF'], ink: '#1B1B2F', effects: ['slow-spin', 'grass-flecks'] },
+  { id: 'sport_hoop', name: 'Hoopster', crate: 'sports', tier: 'common', form: 'hoop', palette: ['#FF8A2B', '#2A1A12', '#FFFFFF', '#FFC56B'], ink: '#1B1B2F', effects: ['soft-bounce', 'bounce-arc'] },
+  { id: 'sport_ace', name: 'Ace Bat', crate: 'sports', tier: 'common', form: 'ace', palette: ['#FFF7E0', '#E0475A', '#8A5C3A', '#35F2FF'], ink: '#1B1B2F', effects: ['seam-glint', 'seam-dot'] },
+  { id: 'sport_rally', name: 'Racket Kid', crate: 'sports', tier: 'rare', form: 'rally', palette: ['#D7FF3A', '#2B2B44', '#FFFFFF', '#4C7CFF'], ink: '#1B1B2F', effects: ['racket-sway', 'lime-trail'] },
+  { id: 'sport_boxer', name: 'Boxer', crate: 'sports', tier: 'rare', form: 'boxer', palette: ['#E0303A', '#FFD36B', '#2B1420', '#FFFFFF'], ink: '#1B1B2F', effects: ['glove-bump', 'warm-trail', 'glove-shine'] },
+  { id: 'sport_blade', name: 'Ice Blade', crate: 'sports', tier: 'epic', form: 'blade', palette: ['#BFEFFF', '#1B2A4A', '#2B6BFF', '#FFFFFF'], ink: '#1B1B2F', effects: ['frost-fade', 'ice-line', 'blue-aura'] },
+  { id: 'sport_drift', name: 'Drift Racer', crate: 'sports', tier: 'epic', form: 'drift', palette: ['#FF3EA5', '#14102E', '#35F2FF', '#FFD36B'], ink: '#1B1B2F', effects: ['visor-sweep', 'tire-streak', 'magenta-aura'] },
+  { id: 'sport_wave', name: 'Wave Rider', crate: 'sports', tier: 'legendary', form: 'wave', palette: ['#35F2FF', '#2B6BFF', '#FFFFFF', '#FFD36B'], ink: '#1B1B2F', effects: ['water-shimmer', 'wave-line', 'aura', 'wave-arc'] },
+  { id: 'sport_general', name: 'Field General', crate: 'sports', tier: 'legendary', form: 'general', palette: ['#FFD36B', '#7A4B12', '#14102E', '#FFFFFF'], ink: '#1B1B2F', effects: ['star-glint', 'gold-stars', 'star-aura'] },
+  { id: 'sport_champ', name: 'Golden Champ', crate: 'sports', tier: 'secret', form: 'champ', palette: ['#FFD36B', '#FF9A3C', '#FFF3C4', '#0B0A1F'], ink: '#1B1B2F', effects: ['orbit', 'sparkle', 'gold-aura', 'rays'] },
+
+  /* --------------------------------- FOOD -------------------------------- */
+  { id: 'food_burger', name: 'Burger', crate: 'food', tier: 'common', form: 'burger', palette: ['#F4A259', '#6B3F2A', '#62B85C', '#FFD05A', '#2A1712'], ink: '#2A1712', effects: ['bob', 'blink', 'lettuce-crumbs'] },
+  { id: 'food_donut', name: 'Donut', crate: 'food', tier: 'common', form: 'donut', palette: ['#E8B36A', '#FF7EB6', '#FFE37A', '#7AD7F0', '#2A1712'], ink: '#2A1712', effects: ['rock', 'pink-puffs'] },
+  { id: 'food_sushi', name: 'Sushi', crate: 'food', tier: 'common', form: 'sushi', palette: ['#FFF4E0', '#FF8C69', '#263A2E', '#9BD36A', '#2A1712'], ink: '#2A1712', effects: ['side-sway', 'rice-grains'] },
+  { id: 'food_pizza', name: 'Pizza', crate: 'food', tier: 'rare', form: 'pizza', palette: ['#D99A4E', '#FFD05A', '#E4573D', '#C93B2E', '#2A1712'], ink: '#2A1712', effects: ['tilt', 'cheese-bubbles'] },
+  { id: 'food_taco', name: 'Taco', crate: 'food', tier: 'rare', form: 'taco', palette: ['#F2C14E', '#66B85A', '#E4573D', '#FFD05A', '#2A1712'], ink: '#2A1712', effects: ['rock', 'tomato-cubes'] },
+  { id: 'food_icecream', name: 'Ice Cream', crate: 'food', tier: 'epic', form: 'icecream', palette: ['#D9A05B', '#9BE8D8', '#FF9EB5', '#E03A3E', '#2A1712'], ink: '#2A1712', effects: ['drip', 'blink', 'mint-puffs'] },
+  { id: 'food_watermelon', name: 'Watermelon', crate: 'food', tier: 'epic', form: 'watermelon', palette: ['#3FAE5A', '#D8F0B0', '#FF6B6B', '#2A1712', '#FFD9D9'], ink: '#2A1712', effects: ['float', 'seed-glint', 'red-arcs'] },
+  { id: 'food_hotdog', name: 'Hot Dog', crate: 'food', tier: 'legendary', form: 'hotdog', palette: ['#F4B860', '#FFE0A6', '#D9534F', '#FFD23F', '#2A1712'], ink: '#2A1712', effects: ['side-glide', 'mustard-ribbon'] },
+  { id: 'food_candy', name: 'Candy', crate: 'food', tier: 'legendary', form: 'candy', palette: ['#FF6FA8', '#FFC857', '#FFF7FA', '#FFB3CE', '#2A1712'], ink: '#2A1712', effects: ['flutter', 'sugar-rings'] },
+  { id: 'food_goldchef', name: 'Golden Chef', crate: 'food', tier: 'secret', form: 'goldchef', palette: ['#FFF7D6', '#FFD24A', '#D99A2B', '#FF5A5F', '#2A1712'], ink: '#2A1712', effects: ['gold-ribbon', 'steam-curls', 'orbit', 'sparkle', 'halo'] },
+
+  /* --------------------------------- MUSIC ------------------------------- */
+  { id: 'music_cassette', name: 'Tape Pal', crate: 'music', tier: 'common', form: 'cassette', palette: ['#FF7AC6', '#2B2350', '#FFF7E0', '#35F2FF'], ink: '#2B2350', effects: ['reel-turn', 'note-trail'] },
+  { id: 'music_drum', name: 'Drum Bud', crate: 'music', tier: 'common', form: 'drum', palette: ['#E0475A', '#FFF7E0', '#8A5C3A', '#FFD36B'], ink: '#2B2350', effects: ['pulse', 'stick-tap'] },
+  { id: 'music_disc', name: 'Disc Spin', crate: 'music', tier: 'common', form: 'disc', palette: ['#1B1B2F', '#35F2FF', '#FF7AC6', '#FFF7E0'], ink: '#2B2350', effects: ['slow-rotation', 'groove-ring'] },
+  { id: 'music_phones', name: 'Sound Cans', crate: 'music', tier: 'rare', form: 'phones', palette: ['#35F2FF', '#14102E', '#8A5CFF', '#FFF7E0'], ink: '#2B2350', effects: ['ear-sway', 'cyan-trail', 'rim-glint'] },
+  { id: 'music_box', name: 'Boombox', crate: 'music', tier: 'rare', form: 'box', palette: ['#FFB347', '#2B1440', '#1B1B2F', '#FF7AC6'], ink: '#2B2350', effects: ['speaker-rings', 'warm-trail'] },
+  { id: 'music_mic', name: 'Mic Drop', crate: 'music', tier: 'epic', form: 'mic', palette: ['#C9D3E6', '#2B2350', '#FF3EA5', '#FFF7E0'], ink: '#2B2350', effects: ['mesh-glint', 'pink-trail', 'magenta-aura'] },
+  { id: 'music_guitar', name: 'Guitar Kid', crate: 'music', tier: 'epic', form: 'guitar', palette: ['#D98A3C', '#FFF7E0', '#2B2350', '#35F2FF'], ink: '#2B2350', effects: ['string-shimmer', 'amber-trail', 'amber-aura'] },
+  { id: 'music_sax', name: 'Sax Star', crate: 'music', tier: 'legendary', form: 'sax', palette: ['#FFD36B', '#7A4B12', '#FFF3C4', '#8A5CFF'], ink: '#2B2350', effects: ['key-glow', 'gold-line', 'aura', 'note-arcs'] },
+  { id: 'music_ball', name: 'Disco Ball', crate: 'music', tier: 'legendary', form: 'ball', palette: ['#C9D3E6', '#8A5CFF', '#35F2FF', '#FFD36B'], ink: '#2B2350', effects: ['mirror-glint', 'gold-sparkles', 'aura', 'soft-beam'] },
+  { id: 'music_gold', name: 'Golden Mic', crate: 'music', tier: 'secret', form: 'gold', palette: ['#FFD36B', '#FF9A3C', '#FFF3C4', '#0B0A1F'], ink: '#2B2350', effects: ['orbit', 'sparkle', 'gold-aura', 'note-ring'] },
+
+  /* -------------------------------- FANTASY ------------------------------ */
+  { id: 'fantasy_slime', name: 'Moss Slime', crate: 'fantasy', tier: 'common', form: 'slime', palette: ['#8EDB7A', '#4FA45A', '#3D7A46', '#D6F5B8', '#22301F'], ink: '#1F1A33', effects: ['squash', 'blink', 'moss-dots'] },
+  { id: 'fantasy_elf', name: 'Star Elf', crate: 'fantasy', tier: 'common', form: 'elf', palette: ['#FFD9B8', '#7D5BA6', '#FFE37A', '#5BC48A', '#2A1B2E'], ink: '#1F1A33', effects: ['side-sway', 'star-lift', 'rising-stars'] },
+  { id: 'fantasy_pixie', name: 'Dew Pixie', crate: 'fantasy', tier: 'common', form: 'pixie', palette: ['#8FE3D6', '#BFEFFF', '#E8FBFF', '#FFA7C4', '#1E2E33'], ink: '#1F1A33', effects: ['wing-open', 'dew-lift', 'dew-trail'] },
+  { id: 'fantasy_knight', name: 'Iron Knight', crate: 'fantasy', tier: 'rare', form: 'knight', palette: ['#9AA7B8', '#4E5B6B', '#E4573D', '#FFD05A', '#1B2230'], ink: '#1F1A33', effects: ['nod', 'plume-sway', 'pale-motes'] },
+  { id: 'fantasy_wizard', name: 'Rune Wizard', crate: 'fantasy', tier: 'rare', form: 'wizard', palette: ['#6C4CD9', '#E8ECF5', '#FFD9B8', '#7FFFE0', '#1D1838'], ink: '#1F1A33', effects: ['hat-sway', 'rune-glow', 'rune-rings'] },
+  { id: 'fantasy_unicorn', name: 'Moon Unicorn', crate: 'fantasy', tier: 'epic', form: 'unicorn', palette: ['#F4F1FF', '#8A7BFF', '#FFD86B', '#FFB8D9', '#241C3A'], ink: '#1F1A33', effects: ['mane-sway', 'horn-glow', 'moon-stars'] },
+  { id: 'fantasy_castle', name: 'Sky Keep', crate: 'fantasy', tier: 'epic', form: 'castle', palette: ['#B8C7E0', '#65779A', '#7C5CFF', '#FF6B8A', '#1A2138'], ink: '#1F1A33', effects: ['flag-wave', 'float', 'cloud-puffs'] },
+  { id: 'fantasy_wyrm', name: 'Ember Wyrm', crate: 'fantasy', tier: 'legendary', form: 'wyrm', palette: ['#E4573D', '#FFB45C', '#A93B2E', '#FFE0A6', '#2E1714'], ink: '#1F1A33', effects: ['wing-open', 'warm-glow', 'ember-rings'] },
+  { id: 'fantasy_phoenix', name: 'Sun Phoenix', crate: 'fantasy', tier: 'legendary', form: 'phoenix', palette: ['#FFC83D', '#FF8A3D', '#E4573D', '#FFF1C9', '#331A12'], ink: '#1F1A33', effects: ['wing-lift', 'crest-sway', 'feather-arcs'] },
+  { id: 'fantasy_fairyqueen', name: 'Fairy Queen', crate: 'fantasy', tier: 'secret', form: 'fairyqueen', palette: ['#8B6CFF', '#FFE0C2', '#FF9EE8', '#FFD24A', '#2B1640'], ink: '#1F1A33', effects: ['royal-bloom', 'gold-ribbon', 'orbit', 'sparkle', 'royal-halo'] },
+
+  /* --------------------------------- ROBOT ------------------------------- */
+  { id: 'robot_tin', name: 'Tin Pal', crate: 'robot', tier: 'common', form: 'tin', palette: ['#C9D3E6', '#4C6B8A', '#FFD36B', '#14102E'], ink: '#14102E', effects: ['antenna-blink', 'bolt-trail'] },
+  { id: 'robot_toast', name: 'Toast Bot', crate: 'robot', tier: 'common', form: 'toast', palette: ['#FFB347', '#C9D3E6', '#7A4B12', '#FFF7E0'], ink: '#14102E', effects: ['toast-rise', 'crumb-trail'] },
+  { id: 'robot_vac', name: 'Vac Bot', crate: 'robot', tier: 'common', form: 'vac', palette: ['#35F2FF', '#2B2350', '#FFF7E0', '#8A5CFF'], ink: '#14102E', effects: ['turn', 'dust-trail'] },
+  { id: 'robot_clock', name: 'Clockwork', crate: 'robot', tier: 'rare', form: 'clock', palette: ['#D98A3C', '#FFF7E0', '#7A4B12', '#FFD36B'], ink: '#14102E', effects: ['clock-hand', 'amber-trail', 'gear-glint'] },
+  { id: 'robot_drone', name: 'Hover Drone', crate: 'robot', tier: 'rare', form: 'drone', palette: ['#8A5CFF', '#C9D3E6', '#35F2FF', '#14102E'], ink: '#14102E', effects: ['hover-float', 'violet-trail', 'lens-shine'] },
+  { id: 'robot_sat', name: 'Orbit Bot', crate: 'robot', tier: 'epic', form: 'sat', palette: ['#C9D3E6', '#2B6BFF', '#FFD36B', '#14102E'], ink: '#14102E', effects: ['panel-tilt', 'blue-trail', 'blue-aura'] },
+  { id: 'robot_droid', name: 'Droid Kid', crate: 'robot', tier: 'epic', form: 'droid', palette: ['#35F2FF', '#1B2A4A', '#FF3EA5', '#FFF7E0'], ink: '#14102E', effects: ['visor-sweep', 'cyan-trail', 'cyan-aura'] },
+  { id: 'robot_mech', name: 'Mech Pilot', crate: 'robot', tier: 'legendary', form: 'mech', palette: ['#E0475A', '#2B2350', '#FFD36B', '#C9D3E6'], ink: '#14102E', effects: ['shoulder-glow', 'red-gold-trail', 'aura'] },
+  { id: 'robot_titan', name: 'Giant Bot', crate: 'robot', tier: 'legendary', form: 'titan', palette: ['#7A8FA6', '#14102E', '#FFD36B', '#35F2FF'], ink: '#14102E', effects: ['chest-lights', 'gold-sparks', 'aura', 'ground-ring'] },
+  { id: 'robot_core', name: 'Omega Core', crate: 'robot', tier: 'secret', form: 'core', palette: ['#FFD36B', '#FF9A3C', '#FFF3C4', '#0B0A1F'], ink: '#14102E', effects: ['orbit', 'sparkle', 'gold-aura', 'ring-pulse'] },
 ];
 
 export const CRATE_IDS: readonly CrateId[] = CRATES.map((crate) => crate.id);
@@ -160,4 +307,9 @@ export const CRATE_SECRET_IDS: Readonly<Record<CrateId, string>> = {
   alien: 'alien-xeno-queen',
   car: 'car-phantom-racer',
   christmas: 'xmas-santa',
+  sports: 'sport_champ',
+  food: 'food_goldchef',
+  music: 'music_gold',
+  fantasy: 'fantasy_fairyqueen',
+  robot: 'robot_core',
 };

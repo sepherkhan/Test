@@ -10,12 +10,15 @@
  */
 
 import type { CrateId, CrateTier } from './crates';
+import { drawWave2Character } from './charactersWave2';
 
 export interface CharacterSpec {
   category: CrateId;
   form: string;
-  /** light, main, accent, dark outline */
-  palette: readonly [string, string, string, string];
+  /** light, main, accent, extra... (crate colours) */
+  palette: readonly string[];
+  /** Outline colour. Defaults to palette[3] for Wave 1 skins. */
+  ink?: string;
   tier: CrateTier;
   effects?: readonly string[];
 }
@@ -303,7 +306,7 @@ function drawParticles(ctx: CanvasRenderingContext2D, spec: CharacterSpec, r: nu
 /* Spaceships                                                          */
 /* ------------------------------------------------------------------ */
 
-function drawShip(ctx: CanvasRenderingContext2D, form: string, p: readonly [string, string, string, string], r: number, t: number, reduced: boolean): void {
+function drawShip(ctx: CanvasRenderingContext2D, form: string, p: readonly string[], r: number, t: number, reduced: boolean): void {
   const light = p[0];
   const main = p[1];
   const accent = p[2];
@@ -520,7 +523,7 @@ function darken(color: string, ink: string): string {
 /* Animals                                                             */
 /* ------------------------------------------------------------------ */
 
-function drawAnimal(ctx: CanvasRenderingContext2D, form: string, p: readonly [string, string, string, string], r: number, t: number, reduced: boolean): void {
+function drawAnimal(ctx: CanvasRenderingContext2D, form: string, p: readonly string[], r: number, t: number, reduced: boolean): void {
   const light = p[0];
   const main = p[1];
   const accent = p[2];
@@ -805,7 +808,7 @@ function drawAnimal(ctx: CanvasRenderingContext2D, form: string, p: readonly [st
 /* Aliens                                                              */
 /* ------------------------------------------------------------------ */
 
-function drawAlien(ctx: CanvasRenderingContext2D, form: string, p: readonly [string, string, string, string], r: number, t: number, reduced: boolean): void {
+function drawAlien(ctx: CanvasRenderingContext2D, form: string, p: readonly string[], r: number, t: number, reduced: boolean): void {
   const light = p[0];
   const main = p[1];
   const accent = p[2];
@@ -1088,7 +1091,7 @@ function darkenAccent(main: string, ink: string): string {
 /* Cars                                                                */
 /* ------------------------------------------------------------------ */
 
-function drawCar(ctx: CanvasRenderingContext2D, form: string, p: readonly [string, string, string, string], r: number, t: number, reduced: boolean): void {
+function drawCar(ctx: CanvasRenderingContext2D, form: string, p: readonly string[], r: number, t: number, reduced: boolean): void {
   const light = p[0];
   const main = p[1];
   const accent = p[2];
@@ -1337,7 +1340,7 @@ function drawCar(ctx: CanvasRenderingContext2D, form: string, p: readonly [strin
 /* Christmas                                                           */
 /* ------------------------------------------------------------------ */
 
-function drawChristmas(ctx: CanvasRenderingContext2D, form: string, p: readonly [string, string, string, string], r: number, t: number, reduced: boolean): void {
+function drawChristmas(ctx: CanvasRenderingContext2D, form: string, p: readonly string[], r: number, t: number, reduced: boolean): void {
   const light = p[0];
   const main = p[1];
   const accent = p[2];
@@ -1704,7 +1707,8 @@ export function drawCharacterArt(
   else if (spec.category === 'animal') drawAnimal(ctx, spec.form, p, r, t, reduced);
   else if (spec.category === 'alien') drawAlien(ctx, spec.form, p, r, t, reduced);
   else if (spec.category === 'car') drawCar(ctx, spec.form, p, r, t, reduced);
-  else drawChristmas(ctx, spec.form, p, r, t, reduced);
+  else if (spec.category === 'christmas') drawChristmas(ctx, spec.form, p, r, t, reduced);
+  else drawWave2Character(ctx, spec.category, spec.form, p, spec.ink ?? p[3] ?? INK, r, t, reduced, phase);
   ctx.restore();
 
   // Extra secret sparkle glint in front (static under Reduce Motion).
