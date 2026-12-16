@@ -495,7 +495,34 @@ test('CORS: OPTIONS preflight and API responses work from another origin', async
   assert.equal(post.status, 200);
   assert.equal(post.headers.get('access-control-allow-origin'), '*');
 
-  // Optional allow list via CORS_ORIGINS.
+  // Capacitor wrapper origins: iOS capacitor://localhost and local http://localhost.
+  for (const origin of ['capacitor://localhost', 'http://localhost']) {
+    const capPreflight = await worker.fetch(
+      req('/api/scores', {
+        method: 'OPTIONS',
+        headers: {
+          origin,
+          'access-control-request-method': 'POST',
+          'access-control-request-headers': 'content-type',
+        },
+      }),
+      env,
+    );
+    assert.equal(capPreflight.status, 204);
+    assert.equal(capPreflight.headers.get('access-control-allow-origin'), '*');
+    assert.match(capPreflight.headers.get('access-control-allow-methods'), /POST/);
+  }
+
+  // Optional allow list via CORS_ORIGINS, including explicit Capacitor origins.
+  const capEnv = { ...env, CORS_ORIGINS: 'capacitor://localhost, http://localhost' };
+  for (const origin of ['capacitor://localhost', 'http://localhost']) {
+    const capRes = await worker.fetch(
+      req('/api/quick/poll?playerId=' + 'a'.repeat(32), { headers: { origin } }),
+      capEnv,
+    );
+    assert.equal(capRes.headers.get('access-control-allow-origin'), origin);
+  }
+
   const allowEnv = { ...env, CORS_ORIGINS: 'https://app.example, https://admin.example' };
   const allowed = await worker.fetch(
     req('/api/scores?period=all', { headers: { origin: 'https://app.example' } }),

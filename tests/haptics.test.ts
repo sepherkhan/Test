@@ -39,6 +39,42 @@ describe('haptics helper', () => {
     expect(calls).toHaveLength(0);
   });
 
+  it('does nothing on the web platform even if a web Haptics proxy exists', () => {
+    let calls = 0;
+    setCapacitor({
+      isNativePlatform: () => false,
+      Plugins: {
+        Haptics: {
+          impact: () => {
+            calls++;
+            return Promise.resolve();
+          },
+        },
+      },
+    });
+    expect(hapticsAvailable()).toBe(false);
+    expect(haptic(10)).toBe(false);
+    expect(calls).toBe(0);
+  });
+
+  it('uses the native Capacitor Haptics plugin when on a native platform', () => {
+    const calls: Array<{ style: string }> = [];
+    setCapacitor({
+      isNativePlatform: () => true,
+      Plugins: {
+        Haptics: {
+          impact: (opts: { style: string }) => {
+            calls.push(opts);
+            return Promise.resolve();
+          },
+        },
+      },
+    });
+    expect(hapticsAvailable()).toBe(true);
+    expect(haptic(12)).toBe(true);
+    expect(calls).toEqual([{ style: 'MEDIUM' }]);
+  });
+
   it('maps durations to Capacitor impact styles', () => {
     const calls: Array<{ style: string }> = [];
     setCapacitor({

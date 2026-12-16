@@ -239,3 +239,5 @@ writeIcon('apple-touch-icon.png', 180);
 writeSplash('splash/apple-splash-1170x2532.png', 1170, 2532);
 writeSplash('splash/apple-splash-1290x2796.png', 1290, 2796);
 writeSplash('splash/apple-splash-2048x2732.png', 2048, 2732);
+// Square 2732x2732 launch image for the native Capacitor iOS asset catalog.
+writeSplash('splash/apple-splash-2732x2732.png', 2732, 2732);

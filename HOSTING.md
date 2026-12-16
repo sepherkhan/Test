@@ -22,8 +22,10 @@ manifest, policy pages, and one hashed JS + CSS bundle plus public assets). The 
   gets its schema automatically on deploy.
 - Variables:
   - `CORS_ORIGINS` (optional): comma-separated allowed origins, for example
-    `https://localhost, https://app.example.com`. When empty (default), API responses send
-    `access-control-allow-origin: *`. `OPTIONS` preflight on `/api/*` returns 204.
+    `https://neon-dodge-2xp8rz.freebuff.site, capacitor://localhost, http://localhost`. When empty
+    (default), API responses send `access-control-allow-origin: *`, which already covers the
+    Capacitor wrapper origins (`capacitor://localhost` on iOS and `http://localhost`).
+    `OPTIONS` preflight on `/api/*` returns 204.
 - Endpoints:
   - `GET /api/scores?period=all|today` returns the public top 20 (`{rank, name, score, mode, when}`)
     and `total`.
@@ -46,13 +48,26 @@ manifest, policy pages, and one hashed JS + CSS bundle plus public assets). The 
 
 ## App wrapper (iOS / Capacitor)
 
-- Build with `VITE_API_BASE_URL=https://your-worker.example.com npm run build`, or set
-  `window.__NEON_DODGE_API_BASE__` at runtime before the bundle runs. The default empty value
-  keeps same-origin `/api/...` paths on the website.
-- Add the wrapper origin to `CORS_ORIGINS` if you want a strict allow list; otherwise the default
-  `*` works for read/write JSON API calls with no cookies.
+- `capacitor.config.ts`, `.env.capacitor`, the Capacitor npm scripts and the generated `ios/` Xcode
+  project (Swift Package Manager) are in this repo. App id `com.rigbyplayz.neondodge`.
+- The wrapper bundles the built site (`webDir: 'dist'`) instead of using `server.url`
+  (Capacitor marks `server.url` as not for production) and talks to the live Worker with the
+  full HTTPS API base:
+  - `npm run build:app` — builds `dist/` with `--mode capacitor`, so `.env.capacitor` sets
+    `VITE_API_BASE_URL=https://neon-dodge-2xp8rz.freebuff.site`.
+  - `npm run cap:sync` — runs `build:app` and `cap sync ios`.
+  - `npm run cap:open` — opens the iOS project in Xcode on a Mac.
+- The website build (`npm run build`) keeps relative `/api/...` paths. You can also set
+  `window.__NEON_DODGE_API_BASE__` at runtime before the bundle runs.
+- CORS covers `capacitor://localhost` (iOS WebView origin) and `http://localhost`. If you set
+  `CORS_ORIGINS` as a strict allow list, include both.
+- `@capacitor/haptics` is in `package.json` and the iOS `Package.swift`; `src/haptics.ts` uses the
+  native plugin on native platforms and does nothing on the web.
 - Theme colour, status bar style, apple-touch-icon, manifest icons and launch images are in
-  `index.html` + `public/`.
+  `index.html` + `public/`; the native icon and launch images are in `ios/App/App/Assets.xcassets`.
+- Full Mac/Xcode build and App Store Connect steps: [docs/APP-STORE.md](docs/APP-STORE.md).
+  Building and signing needs a Mac with Xcode and an Apple Developer account (not possible from
+  the cloud).
 
 ## Any static host
 
