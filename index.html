@@ -316,7 +316,7 @@
             <button id="btn-badges" class="btn btn--ghost btn--lg menu-shop menu-shop--wide menu-shop--badges" type="button" aria-label="Badges · 徽章">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4 14.6 8.7l5.8.8-4.2 4.1 1 5.8L12 16.7 6.8 19.4l1-5.8L3.6 9.5l5.8-.8L12 3.4Z" /></svg>
               <span class="menu-badges-text">
-                <span class="menu-badges-label">BADGES <span class="menu-badges-zh" lang="zh-CN">徽章</span></span>
+                <span class="menu-badges-label"><span class="i18n-en">BADGES</span> <span class="menu-badges-zh" lang="zh-CN">徽章</span></span>
                 <b id="menu-badges-count" class="menu-badges-count">0/21</b>
               </span>
             </button>
@@ -654,6 +654,26 @@
             </button>
           </div>
           <div class="settings-body">
+            <section class="settings-group" aria-label="Language">
+              <p class="settings-group__title">DISPLAY</p>
+              <div class="settings-row settings-row--stack">
+                <div class="settings-row__label">
+                  <b>LANGUAGE</b>
+                  <small>Choose the language for every screen.</small>
+                </div>
+                <div class="seg seg--language" role="radiogroup" aria-label="Language">
+                  <label class="seg__opt" data-no-i18n>
+                    <input type="radio" name="app-language" id="set-lang-en" value="en" checked />
+                    <span>English</span>
+                  </label>
+                  <label class="seg__opt" data-no-i18n>
+                    <input type="radio" name="app-language" id="set-lang-zh" value="zh" />
+                    <span>中文 (Simplified)</span>
+                  </label>
+                </div>
+              </div>
+            </section>
+
             <section class="settings-group" aria-label="Sound">
               <p class="settings-group__title">SOUND</p>
               <div class="settings-row">
@@ -934,7 +954,7 @@
             <div class="badges-head__right">
               <div class="badges-count" aria-label="Badges earned · 已获得徽章">
                 <b id="badges-count">0/21</b>
-                <span>EARNED</span>
+                <span class="i18n-en">EARNED</span>
                 <span lang="zh-CN">已获得</span>
               </div>
               <button id="btn-badges-close" class="icon-btn panel-close" type="button" aria-label="Close badges · 关闭徽章墙">
@@ -979,7 +999,7 @@
               <h2 class="card__title card__title--cyan daily-title">DAILY HUB</h2>
               <div class="daily-head__sub">
                 <span class="daily-title-zh" lang="zh-CN">每日中心</span>
-                <span id="daily-today" class="daily-today">Today <span lang="zh-CN">今天</span></span>
+                <span id="daily-today" class="daily-today"><span class="i18n-en">Today</span> <span lang="zh-CN">今天</span></span>
               </div>
             </div>
             <button id="btn-daily-close" class="icon-btn panel-close" type="button" aria-label="Close Daily Hub · 关闭每日中心">
@@ -990,7 +1010,7 @@
           <div id="daily-scroll" class="daily-scroll">
             <ul id="daily-list" class="daily-list" aria-label="Daily rewards · 每日奖励"></ul>
           </div>
-          <p class="daily-foot">New items tomorrow. No rush. <span lang="zh-CN">明天更新，不用着急。</span></p>
+          <p class="daily-foot"><span class="i18n-en">New items tomorrow. No rush.</span> <span lang="zh-CN">明天更新，不用着急。</span></p>
           <div class="card__actions daily-actions">
             <button id="btn-daily-back" class="btn btn--ghost btn--lg" type="button">BACK · 返回</button>
           </div>
@@ -1112,7 +1132,7 @@
 
           <div id="loot-view-spin" class="loot-view loot-view--spin" hidden>
             <p id="loot-spin-label" class="loot-spin-label">OPENING…</p>
-            <p id="loot-near-miss" class="loot-near-miss" role="status" hidden>So close! <span lang="zh-CN">就差一点！</span></p>
+            <p id="loot-near-miss" class="loot-near-miss" role="status" hidden><span class="i18n-en">So close!</span> <span lang="zh-CN">就差一点！</span></p>
             <div id="loot-wheels" class="loot-wheels" aria-live="polite"></div>
             <div id="loot-single-wheel" class="loot-single-wheel" hidden></div>
           </div>
@@ -1123,7 +1143,7 @@
               <p id="loot-reveal-tier" class="loot-reveal__tier">COMMON</p>
               <h3 id="loot-reveal-name" class="loot-reveal__name">SKIN</h3>
               <p id="loot-reveal-note" class="loot-reveal__note"></p>
-              <p id="loot-reveal-near" class="loot-reveal__near" hidden>So close! <span lang="zh-CN">就差一点！</span></p>
+              <p id="loot-reveal-near" class="loot-reveal__near" hidden><span class="i18n-en">So close!</span> <span lang="zh-CN">就差一点！</span></p>
             </div>
             <div id="loot-reveal-actions" class="loot-reveal__actions">
               <button id="btn-loot-again-one" class="btn btn--primary" type="button">OPEN AGAIN · 50</button>

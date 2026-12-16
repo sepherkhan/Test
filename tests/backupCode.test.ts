@@ -196,6 +196,19 @@ describe('backup code', () => {
     expect(restored.best).toBe(12345);
   });
 
+  it('backup code carries nd.lang and reset progress KEEP preserves it', () => {
+    storage.clear();
+    seedSave();
+    storage.setItem('nd.lang', 'zh');
+    const code = encodeSaveCode();
+    storage.setItem('nd.lang', 'en');
+    expect(importSaveCode(code).ok).toBe(true);
+    expect(storage.getItem('nd.lang')).toBe('zh');
+
+    new SaveStore().resetProgress(false);
+    expect(storage.getItem('nd.lang')).toBe('zh');
+  });
+
   it('the backup slot keeps the higher best score and owned skins on merge', () => {
     const code = encodeSaveCode(); // default save
     storage.clear();

@@ -10,6 +10,8 @@
  * language switch and the test suite can read the same table.
  */
 
+import { UI_EN, UI_ZH } from './uiStrings';
+
 export type Locale = 'en' | 'zh';
 
 const EN_SKIN_NAMES: Readonly<Record<string, string>> = {
@@ -373,12 +375,16 @@ const ZH_REVIVE_STRINGS: Readonly<Record<string, string>> = {
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_REVIVE_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_REVIVE_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_REVIVE_STRINGS, ...UI_EN }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_REVIVE_STRINGS, ...UI_ZH }),
 });
 
 export const SKIN_IDS_WITH_STRINGS: readonly string[] = Object.keys(EN_SKIN_NAMES);
 
 export function t(key: string, locale: Locale = 'en'): string {
-  return STRINGS[locale]?.[key] ?? STRINGS.en[key] ?? key;
+  const preferred = STRINGS[locale]?.[key];
+  if (typeof preferred === 'string' && preferred.trim() !== '') return preferred;
+  const fallback = STRINGS.en[key];
+  if (typeof fallback === 'string' && fallback.trim() !== '') return fallback;
+  return key;
 }

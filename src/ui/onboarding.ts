@@ -3,12 +3,8 @@
  * Calm by design: no flashing, no timers and no sounds of its own.
  */
 
-import {
-  ONBOARDING_BEATS,
-  ONBOARDING_COPY,
-  onboardingNextLabel,
-  type OnboardingPhase,
-} from '../game/onboarding';
+import { ONBOARDING_BEATS, ONBOARDING_COPY, type OnboardingPhase } from '../game/onboarding';
+import { tr, uiText } from '../i18n';
 
 export interface OnboardingHandlers {
   /** The player tapped the cover. */
@@ -106,6 +102,12 @@ export class OnboardingUI {
     this.skipBtn.textContent = ONBOARDING_COPY.skip;
   }
 
+  /** Re-render visible copy in the current language while the overlay stays open. */
+  refreshLanguage(): void {
+    if (this.phase === 'closed') return;
+    this.renderBeat(this.beatIndex);
+  }
+
   get currentPhase(): OnboardingPhase {
     return this.phase;
   }
@@ -160,16 +162,21 @@ export class OnboardingUI {
     const safe = Math.max(0, Math.min(max, Math.trunc(index)));
     this.beatIndex = safe;
     const beat = ONBOARDING_BEATS[safe];
-    this.line.textContent = beat.line;
+    this.line.textContent = tr(`onboarding.beat.${beat.id}`);
     this.step.textContent = `${safe + 1} / ${ONBOARDING_BEATS.length}`;
-    this.nextBtn.textContent = onboardingNextLabel(safe);
-    this.nextBtn.setAttribute('aria-label', safe === max ? 'Start playing' : 'Next tip');
+    this.nextBtn.textContent = tr(safe === max ? 'onboarding.copy.play' : 'onboarding.copy.next');
+    this.nextBtn.setAttribute('aria-label', uiText(safe === max ? 'onboarding.startAria' : 'onboarding.nextAria'));
     this.dots.forEach((dot, i) => {
       dot.classList.toggle('is-on', i <= safe);
       dot.classList.toggle('is-current', i === safe);
     });
     if (this.phase === 'tutorial') this.root.dataset.beat = String(safe);
     // The first beat names the section for screen readers.
-    this.root.setAttribute('aria-label', this.phase === 'cover' ? 'Welcome to Neon Dodge' : `How to play, step ${safe + 1} of ${ONBOARDING_BEATS.length}`);
+    this.root.setAttribute(
+      'aria-label',
+      this.phase === 'cover'
+        ? tr('onboarding.welcome')
+        : uiText('onboarding.stepAria', { n: safe + 1, total: ONBOARDING_BEATS.length }),
+    );
   }
 }

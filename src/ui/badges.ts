@@ -269,7 +269,13 @@ export class BadgesUI {
 
     this.detailIcon.innerHTML = iconSvgForBadge(def, earned);
     this.detailIcon.dataset.earned = String(earned);
-    this.detailGroup.textContent = `${group.label} · ${group.labelZh}`;
+    const groupEn = document.createElement('span');
+    groupEn.className = 'i18n-en';
+    groupEn.textContent = group.label;
+    const groupZh = document.createElement('span');
+    groupZh.lang = 'zh-CN';
+    groupZh.textContent = ` · ${group.labelZh}`;
+    this.detailGroup.replaceChildren(groupEn, groupZh);
     this.detailName.textContent = def.name;
     this.detailNameZh.textContent = def.nameZh;
     this.detailRule.textContent = def.rule;
@@ -279,7 +285,13 @@ export class BadgesUI {
     if (progress) {
       const pct = Math.max(0, Math.min(100, Math.round((progress.value / progress.target) * 100)));
       this.detailProgress.hidden = false;
-      this.detailProgressLabel.textContent = `${BADGES_TEXT.progress} · ${BADGES_TEXT.progressZh}`;
+      const progressEn = document.createElement('span');
+      progressEn.className = 'i18n-en';
+      progressEn.textContent = BADGES_TEXT.progress;
+      const progressZh = document.createElement('span');
+      progressZh.lang = 'zh-CN';
+      progressZh.textContent = ` · ${BADGES_TEXT.progressZh}`;
+      this.detailProgressLabel.replaceChildren(progressEn, progressZh);
       this.detailFill.style.width = `${pct}%`;
       this.detailProgressText.textContent = progressText(def, Math.min(progress.value, progress.target), progress.target);
     } else {
@@ -288,9 +300,15 @@ export class BadgesUI {
       this.detailProgressText.textContent = '';
     }
 
-    this.detailState.textContent = earned
-      ? `${BADGES_TEXT.earned} ${record?.date ?? ''} · ${BADGES_TEXT.earnedZh}`
-      : `${BADGES_TEXT.locked} · ${BADGES_TEXT.lockedZh}`;
+    const stateEn = document.createElement('span');
+    stateEn.className = 'i18n-en';
+    stateEn.textContent = earned ? `${BADGES_TEXT.earned} ${record?.date ?? ''}` : BADGES_TEXT.locked;
+    const stateZh = document.createElement('span');
+    stateZh.lang = 'zh-CN';
+    stateZh.textContent = earned
+      ? ` · ${BADGES_TEXT.earnedZh}`
+      : ` · ${BADGES_TEXT.lockedZh}`;
+    this.detailState.replaceChildren(stateEn, stateZh);
     this.detailState.dataset.state = earned ? 'earned' : 'locked';
 
     this.lastFocus = tile;

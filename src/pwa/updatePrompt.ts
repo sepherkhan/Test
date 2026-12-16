@@ -42,10 +42,12 @@ export function showUpdatePrompt(options: UpdatePromptOptions): HTMLElement | nu
   const copy = doc.createElement('div');
   copy.className = 'sw-update__copy';
   const en = doc.createElement('span');
-  en.className = 'sw-update__line';
+  en.className = 'sw-update__line sw-update__line--en';
+  en.lang = 'en';
   en.textContent = UPDATE_READY_EN;
   const zh = doc.createElement('span');
   zh.className = 'sw-update__line sw-update__line--zh';
+  zh.lang = 'zh-CN';
   zh.textContent = UPDATE_READY_ZH;
   copy.append(en, zh);
 
@@ -53,7 +55,7 @@ export function showUpdatePrompt(options: UpdatePromptOptions): HTMLElement | nu
   button.id = 'sw-update-reload';
   button.type = 'button';
   button.className = 'sw-update__btn';
-  button.textContent = 'RELOAD · 刷新';
+  button.innerHTML = '<span class="sw-update__en">RELOAD</span> · <span class="sw-update__zh" lang="zh-CN">刷新</span>';
 
   let reloaded = false;
   const reload = () => {

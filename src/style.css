@@ -58,6 +58,99 @@
     Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
+/* Language switch: CJK font stack, readable line-height and no stretched text. */
+html[lang^='zh-CN'],
+html[lang='zh'] {
+  --font: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Source Han Sans SC',
+    'WenQuanYi Micro Hei', system-ui, sans-serif;
+  line-height: 1.55;
+}
+
+html[lang^='zh'] body {
+  font-family: var(--font);
+  line-height: 1.55;
+  letter-spacing: 0;
+}
+
+html[lang^='zh'] :where(.btn, .mode-card, .menu-shop, .settings-row, .settings-hint, .seg__opt,
+  .loot-crate-card, .loot-crate-card__name, .loot-crate-card__desc, .loot-crate-card__progress,
+  .loot-crate-card__featured, .loot-crate-card__secret-left, .loot-lead, .loot-btn, .loot-status,
+  .loot-reveal__tier, .loot-reveal__name, .loot-reveal__note, .loot-reveal__near, .loot-reveal__actions .btn,
+  .loot-wheel__name, .loot-wheel__tier, .loot-wheel__near, .loot-roster-card__name, .loot-roster-card__tier,
+  .level-tile__name, .level-tile__state, .level-tile__tag, .levels-summary, .card__title, .eyebrow,
+  .card__sub, .clear-line, .fail-tip, .fail-short, .fail-shards, .daily-row__zh, .daily-row__rule-zh,
+  .daily-row__note-zh, .daily-row__rule, .daily-row__note, .daily-btn__zh, .badge-tile__name,
+  .badge-tile__name-zh, .badge-tile__rule, .badge-tile__rule-zh, .badges-group__zh, .collection-tile__name,
+  .collection-tile__source, .collection-tile__tier, .collection-detail__source, .collection-detail__meta,
+  .collection-detail__hint, .shop-preview__name, .shop-preview__blurb, .shop-preview__need,
+  .skin-tile__name, .skin-tile__price, .theme-tile__name, .theme-tile__need, .intro-title, .intro-goal,
+  .intro-new__title, .intro-new__line, .intro-gauntlet, .onboarding__line, .onboarding__lead,
+  .onboarding__start, .onboarding__sub, .onboarding__eyebrow, .share__title, .share__line, .share__hint,
+  .share__status, .share__format, .share__action) {
+  line-height: 1.5;
+  letter-spacing: 0;
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+
+/* Paired Chinese/English text: show only the active language. */
+html:not([lang^='zh']) [lang='zh-CN'] {
+  display: none !important;
+}
+
+html[lang^='zh'] .i18n-en {
+  display: none !important;
+}
+
+html[lang^='zh'] .daily-row__en,
+html[lang^='zh'] .daily-row__rule,
+html[lang^='zh'] .daily-row__note,
+html[lang^='zh'] .daily-btn__en,
+html[lang^='zh'] .badges-group__title > span:not([lang='zh-CN']),
+html[lang^='zh'] .badge-tile__name:not(.badge-tile__name-zh),
+html[lang^='zh'] .badge-tile__rule:not(.badge-tile__rule-zh),
+html[lang^='zh'] .badge-detail__name:not(.badge-detail__name-zh),
+html[lang^='zh'] .badge-detail__rule:not(.badge-detail__rule-zh),
+html[lang^='zh'] .retention-line__en,
+html[lang^='zh'] .daily-title,
+html[lang^='zh'] .badges-count > span:not([lang='zh-CN']) {
+  display: none !important;
+}
+
+html[lang^='zh'] .daily-title-zh {
+  display: inline !important;
+  font-size: var(--fs-title);
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+html[lang^='zh'] .daily-sub,
+html[lang^='zh'] .badges-subtitle {
+  display: block;
+}
+
+html[lang^='zh'] .seg__opt span {
+  white-space: normal;
+  line-height: 1.35;
+}
+
+html[lang] .seg--language .seg__opt span {
+  white-space: nowrap;
+  padding-inline: 4px;
+  letter-spacing: 0.02em;
+}
+
+@media (max-width: 420px) {
+  html[lang] .seg--language {
+    grid-auto-flow: row;
+  }
+
+  html[lang] .seg--language .seg__opt span {
+    font-size: var(--fs-body);
+    padding-inline: 8px;
+  }
+}
+
 *,
 *::before,
 *::after {
