@@ -22,6 +22,7 @@ export function stopWave3Reveal(resetNameEl?: HTMLElement | null): void {
   const nameEl = resetNameEl ?? activeName;
   if (nameEl) {
     nameEl.style.transition = '';
+    nameEl.style.transitionDelay = '';
     nameEl.style.opacity = '';
   }
   activeName = null;
@@ -68,10 +69,21 @@ export function startWave3Reveal(
   };
 
   if (nameEl) {
-    // Use the shared reveal CSS for all 16 crates: normal motion shows the
+    // Use the shared reveal CSS for older Secrets: normal motion shows the
     // name at full brightness at once, and Reduce Motion uses one 0.3 s fade.
     nameEl.style.transition = '';
+    nameEl.style.transitionDelay = '';
     nameEl.style.opacity = '';
+    // Dink Legend: the name fades in at 0.3 s in normal motion.
+    if (wave4 && !reducedMotion) {
+      nameEl.style.transition = 'opacity 0.35s ease-out';
+      nameEl.style.transitionDelay = '0.3s';
+      nameEl.style.opacity = '0';
+      void nameEl.offsetWidth;
+      requestAnimationFrame(() => {
+        if (activeName === nameEl) nameEl.style.opacity = '1';
+      });
+    }
   }
 
   if (reducedMotion) {

@@ -210,7 +210,7 @@ describe('featured crate of the day in UTC+8', () => {
     );
   });
 
-  it('is deterministic by date and cycles through all 16 crates in 16 days', () => {
+  it('is deterministic by date and cycles through all 17 crates in 17 days', () => {
     const start = Date.UTC(2026, 0, 1, 4, 0, 0);
     const seen = new Set<string>();
     for (let d = 0; d < CRATES.length; d++) {
@@ -222,7 +222,7 @@ describe('featured crate of the day in UTC+8', () => {
       seen.add(first.crate.id);
     }
     expect(seen.size).toBe(CRATES.length);
-    // Sixteen days later the rotation comes back to the same crate.
+    // Seventeen days later the rotation comes back to the same crate.
     expect(featuredCrateFor(start).crate.id).toBe(featuredCrateFor(start + CRATES.length * 24 * 60 * 60 * 1000 + 3600_000).crate.id);
   });
 

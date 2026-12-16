@@ -10830,6 +10830,7 @@ svg {
 .collection-tile[data-crate='music'] .collection-tile__source { color: #b98cff; border-color: rgba(185, 140, 255, 0.5); }
 .collection-tile[data-crate='fantasy'] .collection-tile__source { color: #2ec4b6; border-color: rgba(46, 196, 182, 0.5); }
 .collection-tile[data-crate='robot'] .collection-tile__source { color: #9fc0e0; border-color: rgba(159, 192, 224, 0.5); }
+.collection-tile[data-crate='pickleball'] .collection-tile__source { color: #9be22d; border-color: rgba(155, 226, 45, 0.5); }
 .collection-tile[data-crate='garden'] .collection-tile__source { color: #3ccb6e; border-color: rgba(60, 203, 110, 0.55); }
 .collection-tile[data-crate='weather'] .collection-tile__source { color: #b8f0ff; border-color: rgba(184, 240, 255, 0.55); }
 .collection-tile[data-crate='toybox'] .collection-tile__source { color: #ffb13c; border-color: rgba(255, 177, 60, 0.55); }
@@ -10840,6 +10841,7 @@ svg {
 .collection-detail__source[data-source='crate'][data-crate='music'] { color: #b98cff; }
 .collection-detail__source[data-source='crate'][data-crate='fantasy'] { color: #2ec4b6; }
 .collection-detail__source[data-source='crate'][data-crate='robot'] { color: #9fc0e0; }
+.collection-detail__source[data-source='crate'][data-crate='pickleball'] { color: #9be22d; }
 .collection-detail__source[data-source='crate'][data-crate='garden'] { color: #3ccb6e; }
 .collection-detail__source[data-source='crate'][data-crate='weather'] { color: #b8f0ff; }
 .collection-detail__source[data-source='crate'][data-crate='toybox'] { color: #ffb13c; }

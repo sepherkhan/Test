@@ -1699,7 +1699,7 @@ export function drawCharacterArt(
   }
 
   const wave3 = spec.category === 'ocean' || spec.category === 'dinosaur';
-  const wave4 = isWave4Category(spec.category);
+  const wave4 = spec.category === 'pickleball' || isWave4Category(spec.category);
   if (!wave3 && !wave4) {
     drawAura(ctx, spec, r, t, reduced);
     drawParticles(ctx, spec, r, t, reduced, phase);
@@ -1720,8 +1720,8 @@ export function drawCharacterArt(
     drawWave3Character(ctx, spec.category, spec.form, p, spec.ink ?? p[3] ?? INK, r, t, reduced, phase, {
       runTime: options.runTime,
     });
-  } else if (isWave4Category(spec.category)) {
-    drawWave4Character(ctx, spec.category, spec.form, p, spec.ink ?? p[3] ?? INK, r, t, reduced, phase, {
+  } else if (isWave4Category(spec.category) || spec.category === 'pickleball') {
+    drawWave4Character(ctx, spec.category, spec.form, p, spec.ink ?? p[4] ?? p[3] ?? INK, r, t, reduced, phase, {
       runTime: options.runTime,
     });
   } else drawWave2Character(ctx, spec.category, spec.form, p, spec.ink ?? p[3] ?? INK, r, t, reduced, phase);

@@ -1,11 +1,13 @@
 /**
- * CRATE WAVE 4 code-drawn character art (GARDEN, WEATHER, TOYBOX, SCHOOL).
+ * CRATE WAVE 4 code-drawn character art (PICKLEBALL, GARDEN, WEATHER, TOYBOX, SCHOOL).
  *
  * Every form is layered Canvas 2D: flat crate colours, ink outline, two dot
  * eyes and calm tile loops. Run effects stay behind the body, fade slowly and
  * use source-over alpha only. No shadowBlur, no flashing, no images. Reduce
  * Motion draws a clean still tile and drops the run effects.
  */
+
+import { drawPickleballCharacter, drawPickleballSecretReveal } from './charactersPickleballWave4';
 
 type PathFn = (ctx: CanvasRenderingContext2D) => void;
 type Palette = readonly string[];
@@ -18,11 +20,17 @@ export type Wave4Category = 'garden' | 'weather' | 'toybox' | 'school';
 
 export const WAVE4_CATEGORIES: readonly Wave4Category[] = ['garden', 'weather', 'toybox', 'school'];
 
+export const WAVE4_CRATE_IDS = ['pickleball', 'garden', 'weather', 'toybox', 'school'] as const;
+
 export const WAVE4_SEAL_SKIN_IDS: readonly string[] = ['garden_gnome', 'weather_thunder', 'toybox_king', 'school_honor'];
+
+export const WAVE4_SECRET_SKIN_IDS: readonly string[] = ['pickleball_dinklegend'];
 
 export interface Wave4DrawOptions {
   /** Run time in seconds. Defined during play; undefined on tiles and icons. */
   runTime?: number;
+  /** Paddle lift in pixels for the Dink Legend reveal only (0 in play and tiles). */
+  paddleLift?: number;
 }
 
 export function isWave4Category(category: string): category is Wave4Category {
@@ -30,7 +38,7 @@ export function isWave4Category(category: string): category is Wave4Category {
 }
 
 export function isWave4SecretSkinId(skinId: string): boolean {
-  return WAVE4_SEAL_SKIN_IDS.includes(skinId);
+  return skinId === 'pickleball_dinklegend' || WAVE4_SEAL_SKIN_IDS.includes(skinId);
 }
 
 function stroke(ctx: CanvasRenderingContext2D, r: number, color: string, width = 1): void {
@@ -1083,7 +1091,7 @@ function drawRun(ctx: CanvasRenderingContext2D, category: Wave4Category, form: s
 
 export function drawWave4Character(
   ctx: CanvasRenderingContext2D,
-  category: Wave4Category,
+  category: Wave4Category | 'pickleball',
   form: string,
   p: Palette,
   ink: string,
@@ -1094,6 +1102,10 @@ export function drawWave4Character(
   options: Wave4DrawOptions = {},
 ): void {
   const time = reduced ? 0 : t;
+  if (category === 'pickleball') {
+    drawPickleballCharacter(ctx, category, form, p, ink, r, t, reduced, phase, options);
+    return;
+  }
   if (!reduced && typeof options.runTime === 'number') {
     drawRun(ctx, category, form, p, r, options.runTime);
   }
@@ -1121,6 +1133,10 @@ export function drawWave4SecretReveal(
   elapsed: number,
   reducedMotion: boolean,
 ): void {
+  if (skinId === 'pickleball_dinklegend') {
+    drawPickleballSecretReveal(ctx, skinId, radius, elapsed, reducedMotion);
+    return;
+  }
   const art = SEAL_ART[skinId];
   if (!art) return;
   const p = art.palette;
