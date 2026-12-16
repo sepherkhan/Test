@@ -12,6 +12,8 @@
     </radialGradient>
   </defs>
   <rect width="64" height="64" rx="14" fill="url(#bg)"/>
+  <path d="M13 57 Q 21 53 29 45" fill="none" stroke="#35f2ff" stroke-width="7" stroke-linecap="round" opacity=".28"/>
+  <path d="M13 57 Q 21 53 29 45" fill="none" stroke="#67e8f9" stroke-width="4" stroke-linecap="round" opacity=".72"/>
   <circle cx="32" cy="41" r="19" fill="#22d3ee" opacity=".18"/>
   <circle cx="32" cy="41" r="11" fill="url(#orb)"/>
   <circle cx="32" cy="41" r="9.2" fill="none" stroke="#bae6fd" stroke-opacity=".8" stroke-width="1.4"/>
