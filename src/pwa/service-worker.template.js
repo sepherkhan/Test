@@ -1,0 +1,79 @@
+/*
+ * NEON DODGE service worker.
+ * Generated into dist/sw.js by scripts/pwa-offline.mjs at build time.
+ * Do not edit dist/sw.js by hand.
+ *
+ * One versioned cache holds the whole build. A new build changes VERSION, so
+ * the new worker installs a complete new cache before it activates. If any
+ * file fails to cache, install fails and the old worker stays in control.
+ * On activate, every old NEON DODGE cache is deleted.
+ *
+ * /api/* is never intercepted or cached: the game's existing offline state
+ * (local leaderboard + Quick Match offline panel) handles network errors.
+ */
+
+const VERSION = '__NEON_DODGE_SW_VERSION__';
+const CACHE_NAME = `neon-dodge-precache-${VERSION}`;
+const CACHE_PREFIX = 'neon-dodge-';
+const PRECACHE = __NEON_DODGE_SW_PRECACHE__;
+
+const SCOPE_URL = new URL(self.registration.scope);
+const PRECACHE_URLS = PRECACHE.map((file) => new URL(file, SCOPE_URL).href);
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      // All-or-nothing: a failed precache rejects install, so the old worker
+      // and its complete old cache stay active. No half-cached mix.
+      await cache.addAll(PRECACHE_URLS.map((url) => new Request(url, { cache: 'reload' })));
+      await self.skipWaiting();
+    })(),
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const keys = await caches.keys();
+      const oldKeys = keys.filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE_NAME);
+      await Promise.all(oldKeys.map((key) => caches.delete(key)));
+      await self.clients.claim();
+    })(),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Never serve or cache API responses. The app shows its offline state.
+  if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CACHE_NAME);
+        const page = await cache.match(request, { ignoreSearch: true });
+        if (page) return page;
+        // Any SPA route falls back to the cached game shell.
+        const shell = await cache.match(new URL('index.html', SCOPE_URL).href);
+        return shell || fetch(request);
+      })(),
+    );
+    return;
+  }
+
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(CACHE_NAME);
+      const cached = await cache.match(request, { ignoreSearch: true });
+      if (cached) return cached;
+      // Not part of this version: use the network, never add it to the cache.
+      return fetch(request);
+    })(),
+  );
+});
