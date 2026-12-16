@@ -939,6 +939,10 @@ export class SaveStore {
       this.state = s;
       return outcome;
     }
+    // Daily Hub rewards count as lifetime earned SPARKS; duplicate free-box refunds do not.
+    if (id !== 'free_box' && outcome.sparks > 0) {
+      s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + outcome.sparks);
+    }
     s.sparksAt = nextStamp(s.sparksAt);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);

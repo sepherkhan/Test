@@ -24,9 +24,10 @@ import {
   type DailyHubClaimId,
   type DailyHubState,
 } from '../src/game/daily';
+import { badgeProgress } from '../src/game/badges';
 import { DUPLICATE_REFUND } from '../src/game/loot';
 import { defaultSave, SaveStore, sanitizeSave, sameSave, type SaveState } from '../src/game/save';
-import { crateSkins, getSkin } from '../src/game/skins';
+import { ALL_SKINS, crateSkins, getSkin } from '../src/game/skins';
 
 class MemoryStorage {
   private readonly map = new Map<string, string>();
@@ -480,6 +481,47 @@ describe('daily challenge and quests', () => {
     const store = new SaveStore();
     expect(store.dailyMark('crate', DAY1)).toBe(true);
     expect(store.dailyClaim('quest_crate', DAY1, 1, 1000).sparks).toBe(35);
+  });
+
+  it('counts Daily Hub SPARKS toward lifetime earned total and unlocks sparks_10k', () => {
+    const store = new SaveStore();
+    const base = defaultSave();
+    store.mergeWrite({ sparks: 9_900, stats: { ...base.stats, sparksEarned: 9_900 }, badgeMigration: 1 });
+    store.syncBadges(null, DAY1, 999);
+    expect(store.current.stats.sparksEarned).toBe(9_900);
+    expect(store.current.badges.map((b) => b.id)).not.toContain('sparks_10k');
+
+    // Daily challenge pays 100 SPARKS: crosses 10,000 lifetime earned and awards the badge.
+    store.dailyMark('level', DAY1);
+    const challenge = store.dailyClaim('challenge', DAY1, 1, 1000);
+    expect(challenge).toMatchObject({ ok: true, sparks: DAILY_REWARD.challenge });
+    expect(store.current.stats.sparksEarned).toBe(10_000);
+    expect(store.current.sparks).toBe(10_000);
+    expect(badgeProgress('sparks_10k', store.current, null)).toEqual({ value: 10_000, target: 10_000 });
+    const synced = store.syncBadges(null, DAY1, 1001);
+    expect(synced.newly).toContain('sparks_10k');
+    expect(store.current.badges.map((b) => b.id)).toContain('sparks_10k');
+
+    // Daily streak SPARKS and quest SPARKS also add to the lifetime earned total.
+    const streak = store.dailyClaim('sparks', DAY1, 1, 1002);
+    expect(streak).toMatchObject({ ok: true, sparks: DAILY_REWARD.sparksDay1to2 });
+    store.dailyMark('crate', DAY1);
+    const quest = store.dailyClaim('quest_crate', DAY1, 1, 1003);
+    expect(quest).toMatchObject({ ok: true, sparks: DAILY_REWARD.questCrate });
+    expect(store.current.stats.sparksEarned).toBe(10_000 + streak.sparks + quest.sparks);
+    expect(store.current.sparks).toBe(store.current.stats.sparksEarned);
+  });
+
+  it('does not count a duplicate free-box refund as lifetime earned SPARKS', () => {
+    const store = new SaveStore();
+    store.mergeWrite({ owned: ALL_SKINS.map((s) => s.id) });
+    const before = store.current.stats.sparksEarned;
+    const freeBox = store.dailyClaim('free_box', DAY1, 42, 1000);
+    expect(freeBox.ok).toBe(true);
+    expect(freeBox.freeBox?.duplicate).toBe(true);
+    expect(freeBox.sparks).toBeGreaterThan(0);
+    expect(store.current.sparks).toBe(freeBox.sparks);
+    expect(store.current.stats.sparksEarned).toBe(before);
   });
 });
 
