@@ -9967,7 +9967,8 @@ svg {
 
 #app[data-reduce-motion='true'] .loot-wheel__reel,
 #app[data-reduce-motion='true'] .loot-wheel__art,
-#app[data-reduce-motion='true'] .loot-wheel__meta {
+#app[data-reduce-motion='true'] .loot-wheel__meta,
+#app[data-reduce-motion='true'] .loot-wheel__near {
   transition: none !important;
 }
 
@@ -9982,7 +9983,8 @@ svg {
 
   .loot-wheel__reel,
   .loot-wheel__art,
-  .loot-wheel__meta {
+  .loot-wheel__meta,
+  .loot-wheel__near {
     transition: none !important;
   }
 }
@@ -10939,6 +10941,14 @@ svg {
   opacity: 1;
 }
 
+/* OPEN 1 keeps the landed near-miss visible for only a short beat before the
+   reveal card, so the result art/meta/near line show at full opacity at once. */
+.loot-wheel--single.is-revealed .loot-wheel__art,
+.loot-wheel--single.is-revealed .loot-wheel__meta,
+.loot-wheel--single.is-revealed .loot-wheel__near {
+  transition: none;
+}
+
 .loot-wheel--near-miss.is-revealed .loot-wheel__pulse {
   animation: none;
   opacity: 0;
@@ -11811,6 +11821,41 @@ svg {
 
   .badges-count {
     padding: var(--s2) var(--s3);
+  }
+}
+
+/* Narrow phones: keep the full BADGES word beside the count box at 343 px. */
+@media (max-width: 420px) {
+  .screen--badges {
+    padding-left: calc(env(safe-area-inset-left, 0px) + 12px);
+    padding-right: calc(env(safe-area-inset-right, 0px) + 12px);
+  }
+
+  .card--badges {
+    padding: 18px 12px 14px;
+  }
+
+  .badges-head {
+    gap: 8px;
+  }
+
+  .badges-title {
+    font-size: 26px;
+    letter-spacing: 0.03em;
+  }
+
+  .badges-head__right {
+    gap: 6px;
+  }
+
+  .badges-head__right .panel-close {
+    width: 44px;
+    height: 44px;
+    flex-basis: 44px;
+  }
+
+  .badges-count {
+    padding: 6px 8px;
   }
 }
 

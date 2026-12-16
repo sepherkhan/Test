@@ -198,6 +198,7 @@ export class LootUI {
   private currentCrate: CrateId = 'spaceship';
 
   private skipAction: (() => void) | null = null;
+  private settleCleanup: (() => void) | null = null;
   private wheelEls: HTMLElement[] = [];
   private wheelRevealed = 0;
   private wheelSingle = false;
@@ -695,6 +696,13 @@ export class LootUI {
       });
     });
 
+    if (reduced) {
+      // Reduce Motion keeps the 300 ms per-wheel glide. Wait for every reel's
+      // transitionend so the reveal and summary never run ahead of the landing.
+      this.waitForGlidesToSettle(results, single);
+      return;
+    }
+
     this.later(() => {
       this.skipAction = () => this.finishWheelsNow();
       if (single) {
@@ -705,26 +713,9 @@ export class LootUI {
         }
         // Hold the landed near-miss for a calm beat so the Secret tile next to the
         // result is readable before the result card appears.
+        this.settleSingleWheel(results[0]);
         this.showNearMissLine();
         this.later(() => this.showReveal(results[0]), NEAR_MISS_HOLD_MS);
-        return;
-      }
-      if (reduced) {
-        // Short simplified glide: show the landed near-miss wheels, then go on.
-        this.skipAction = null;
-        for (let i = 0; i < this.wheelEls.length; i++) {
-          const wheel = this.wheelEls[i];
-          wheel.classList.add('is-revealed');
-          wheel.classList.remove('is-spinning');
-          if (results[i].tier === 'secret') wheel.classList.add('is-secret');
-          this.drawWheelArt(wheel, results[i]);
-        }
-        this.showNearMissLine();
-        this.later(() => {
-          const secret = results.find((item) => item.tier === 'secret');
-          if (secret) this.showSecretReveal(secret, 10, 'summary');
-          else this.showSummary();
-        }, NEAR_MISS_HOLD_MS);
         return;
       }
       this.later(() => {
@@ -862,17 +853,95 @@ export class LootUI {
     const wheel = this.wheelEls[index];
     const result = results[index];
     if (wheel) {
-      wheel.classList.add('is-revealed');
-      wheel.classList.remove('is-spinning');
-      this.drawWheelArt(wheel, result);
-      if (result.tier === 'secret') wheel.classList.add('is-secret');
-      else this.showNearMissLine();
+      this.revealWheel(wheel, result);
+      if (result.tier !== 'secret') this.showNearMissLine();
     }
     this.wheelRevealed = index + 1;
     this.spinLabel.textContent = `REVEALING ${this.wheelRevealed}/10`;
     this.playResultSound(result);
     this.skipAction = () => this.finishWheelsNow();
     this.later(() => this.revealNext(results, index + 1), REVEAL_STEP_MS);
+  }
+
+  private revealWheel(wheel: HTMLElement, result: LootResult): void {
+    wheel.classList.add('is-revealed');
+    wheel.classList.remove('is-spinning');
+    this.drawWheelArt(wheel, result);
+    if (result.tier === 'secret') wheel.classList.add('is-secret');
+  }
+
+  /** OPEN 1 ends in the same revealed wheel state as one wheel in OPEN 10. */
+  private settleSingleWheel(result: LootResult): void {
+    const wheel = this.wheelEls[0];
+    if (wheel) this.revealWheel(wheel, result);
+    this.wheelRevealed = 1;
+    this.spinLabel.textContent = '1 / 1 REVEALED';
+  }
+
+  /** Wait for the last reduced-motion reel transition instead of a fixed timer. */
+  private waitForGlidesToSettle(results: LootResult[], single: boolean): void {
+    const reels = this.wheelEls.map((wheel) => wheel.querySelector<HTMLElement>('.loot-wheel__reel'));
+    const pending = new Set<HTMLElement>(reels.filter((reel): reel is HTMLElement => reel !== null));
+    let settled = false;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      this.cleanupGlideListeners();
+      this.onGlidesSettled(results, single);
+    };
+    if (pending.size === 0) {
+      finish();
+      return;
+    }
+    const removers: Array<() => void> = [];
+    for (const reel of pending) {
+      const onEnd = (event: Event) => {
+        if (event.target !== reel) return;
+        const transition = event as TransitionEvent;
+        if (transition.propertyName && transition.propertyName !== 'transform') return;
+        // Chromium can emit a zero-time transitionend at the start of a changed
+        // transition; only the completed glide counts as settled.
+        if (typeof transition.elapsedTime === 'number' && transition.elapsedTime <= 0) return;
+        pending.delete(reel);
+        if (pending.size === 0) finish();
+      };
+      reel.addEventListener('transitionend', onEnd);
+      removers.push(() => reel.removeEventListener('transitionend', onEnd));
+    }
+    this.settleCleanup = () => {
+      for (const remove of removers) remove();
+    };
+  }
+
+  private cleanupGlideListeners(): void {
+    if (!this.settleCleanup) return;
+    const cleanup = this.settleCleanup;
+    this.settleCleanup = null;
+    cleanup();
+  }
+
+  private onGlidesSettled(results: LootResult[], single: boolean): void {
+    this.skipAction = null;
+    if (single) {
+      const result = results[0];
+      if (result.tier === 'secret') {
+        this.showSecretReveal(result, 1, 'reveal');
+        return;
+      }
+      this.settleSingleWheel(result);
+      this.showNearMissLine();
+      this.later(() => this.showReveal(result), NEAR_MISS_HOLD_MS);
+      return;
+    }
+    for (let i = 0; i < this.wheelEls.length; i++) this.revealWheel(this.wheelEls[i], results[i]);
+    this.wheelRevealed = results.length;
+    this.spinLabel.textContent = '10 / 10 REVEALED';
+    this.showNearMissLine();
+    this.later(() => {
+      const secret = results.find((item) => item.tier === 'secret');
+      if (secret) this.showSecretReveal(secret, 10, 'summary');
+      else this.showSummary();
+    }, NEAR_MISS_HOLD_MS);
   }
 
   private drawWheelArt(wheel: HTMLElement, result: LootResult): void {
@@ -898,16 +967,13 @@ export class LootUI {
     const results = this.currentResult.results;
     if (this.wheelSingle) {
       if (results[0].tier === 'secret') this.showSecretReveal(results[0], 1, 'reveal');
-      else this.showReveal(results[0]);
+      else {
+        this.settleSingleWheel(results[0]);
+        this.showReveal(results[0]);
+      }
       return;
     }
-    for (let i = 0; i < this.wheelEls.length; i++) {
-      const wheel = this.wheelEls[i];
-      wheel.classList.add('is-revealed');
-      wheel.classList.remove('is-spinning');
-      if (results[i].tier === 'secret') wheel.classList.add('is-secret');
-      this.drawWheelArt(wheel, results[i]);
-    }
+    for (let i = 0; i < this.wheelEls.length; i++) this.revealWheel(this.wheelEls[i], results[i]);
     playCrateCue(this.cueSink(), { type: 'ten-open-land' });
     this.wheelRevealed = results.length;
     const secret = results.find((item) => item.tier === 'secret');
@@ -1199,6 +1265,7 @@ export class LootUI {
   private clearTimers(): void {
     for (const id of this.timers) window.clearTimeout(id);
     this.timers.clear();
+    this.cleanupGlideListeners();
     this.skipAction = null;
   }
 }
