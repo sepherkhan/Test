@@ -11993,3 +11993,229 @@ svg {
   }
 }
 
+
+
+/* ========================================================================== */
+/* HOME MENU: 7-button balanced layout (4 + 3 on phones/tablets, 7 across)    */
+/* and compact portrait phone spacing so the whole menu fits on 343x720.      */
+/* ========================================================================== */
+
+.menu-bottom {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  width: min(100%, 720px);
+}
+
+.menu-bottom > .btn.menu-shop {
+  grid-column: span 3;
+}
+
+.menu-bottom > .btn.menu-shop:nth-child(n + 5) {
+  grid-column: span 4;
+}
+
+.menu-bottom .btn.menu-shop,
+.menu-bottom .btn.menu-shop--wide {
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 76px;
+  padding: 0 3px;
+  font-size: 9px;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.menu-bottom .btn.menu-shop svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
+.menu-bottom .btn.menu-shop--badges {
+  gap: 2px;
+  padding: 0 3px;
+}
+
+.menu-bottom .btn.menu-shop--badges svg {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+}
+
+.menu-bottom .menu-badges-label,
+.menu-bottom .menu-badges-count {
+  font-size: 9px;
+  line-height: 1.1;
+}
+
+@media (min-width: 760px) {
+  .menu-bottom {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+
+  .menu-bottom > .btn.menu-shop,
+  .menu-bottom > .btn.menu-shop:nth-child(n + 5) {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 640px) {
+  .screen--menu {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 8px);
+    padding-right: calc(env(safe-area-inset-right, 0px) + 10px);
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    padding-left: calc(env(safe-area-inset-left, 0px) + 10px);
+  }
+
+  .screen--menu .menu {
+    gap: 8px;
+  }
+
+  .screen--menu .menu > .eyebrow {
+    font-size: 8px;
+    line-height: 1.2;
+  }
+
+  .screen--menu .menu > .logo {
+    font-size: clamp(28px, 10.4vw, 40px);
+  }
+
+  .screen--menu .menu > .tagline {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+
+  .screen--menu .menu-chips {
+    flex-wrap: nowrap;
+    gap: 6px;
+    width: 100%;
+  }
+
+  .screen--menu .menu-chips .best-chip,
+  .screen--menu .menu-chips .coin-chip {
+    gap: 5px;
+    padding: 4px 8px;
+  }
+
+  .screen--menu .menu-chips .best-chip svg,
+  .screen--menu .menu-chips .coin-chip svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .screen--menu .menu-chips .best-chip__label,
+  .screen--menu .menu-chips .coin-chip__label {
+    font-size: 8px;
+    letter-spacing: 0.1em;
+  }
+
+  .screen--menu .menu-chips .best-chip__value,
+  .screen--menu .menu-chips .coin-chip__value {
+    font-size: 15px;
+    letter-spacing: 0;
+  }
+
+  .screen--menu .campaign-progress {
+    gap: 4px;
+    padding: 8px 10px;
+  }
+
+  .screen--menu .campaign-progress__pct {
+    font-size: 9px;
+    letter-spacing: 0.08em;
+  }
+
+  .screen--menu .campaign-next {
+    padding: 2px 8px;
+    font-size: 8px;
+    letter-spacing: 0.06em;
+  }
+
+  .screen--menu .campaign-progress__track {
+    height: 6px;
+  }
+
+  .screen--menu .campaign-progress__label {
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
+
+  .screen--menu .menu-next-unlock {
+    padding: 0 2px;
+    font-size: 9px;
+    line-height: 1.2;
+  }
+
+  .screen--menu .menu-next-unlock .retention-line__en {
+    font-size: 9px;
+  }
+
+  .screen--menu .menu-next-unlock .retention-line__zh {
+    font-size: 8px;
+  }
+
+  .screen--menu .mode-cards {
+    gap: 8px;
+  }
+
+  .screen--menu .mode-card,
+  .screen--menu .mode-card-quick {
+    gap: 2px;
+    min-height: 0;
+    padding: 8px 10px;
+    border-radius: var(--r-md);
+  }
+
+  .screen--menu .mode-card__eyebrow,
+  .screen--menu .mode-card-quick .mode-card__eyebrow {
+    font-size: 8px;
+    line-height: 1.15;
+    letter-spacing: 0.12em;
+  }
+
+  .screen--menu .mode-card__title,
+  .screen--menu .mode-card-quick .mode-card__title {
+    font-size: 18px;
+    letter-spacing: 0.03em;
+  }
+
+  .screen--menu .mode-card__line,
+  .screen--menu .mode-card-quick .mode-card__line {
+    font-size: 10px;
+    line-height: 1.25;
+  }
+
+  .screen--menu .mode-card__sub,
+  .screen--menu .mode-card-quick .mode-card__sub {
+    font-size: 9px;
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+  }
+
+  .screen--menu .menu-bottom .btn.menu-shop,
+  .screen--menu .menu-bottom .btn.menu-shop--wide {
+    gap: 2px;
+    min-height: 54px;
+    padding: 0 2px;
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+
+  .screen--menu .menu-bottom .btn.menu-shop svg {
+    width: 17px;
+    height: 17px;
+    flex: 0 0 17px;
+  }
+
+  .screen--menu .menu-bottom .btn.menu-shop--badges svg {
+    width: 17px;
+    height: 17px;
+    flex: 0 0 17px;
+  }
+
+  .screen--menu .menu-bottom .menu-badges-label,
+  .screen--menu .menu-bottom .menu-badges-count {
+    font-size: 9px;
+  }
+}
