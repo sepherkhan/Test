@@ -104,10 +104,24 @@ export const DUPLICATE_REFUND: Readonly<Record<LootTier, number>> = Object.freez
   secret: 2_000,
 });
 
+export type LootCatalogueTier = LootTier | 'uncommon';
+
 export interface LootCatalogueEntry {
   id: string;
-  tier: LootTier;
+  tier: LootCatalogueTier;
 }
+
+/**
+ * Wave 4 crates use 4 commons, 3 uncommons, 2 rares and 1 epic seal. The live
+ * odds table is unchanged; each roll bucket maps to the closest crate tier.
+ */
+const FOUR_TIER_BUCKET: Readonly<Record<LootTier, LootCatalogueTier>> = Object.freeze({
+  common: 'common',
+  rare: 'uncommon',
+  epic: 'rare',
+  legendary: 'epic',
+  secret: 'epic',
+});
 
 export interface LootResult {
   skinId: string;
@@ -160,7 +174,12 @@ export function pickLootSkin<T extends LootCatalogueEntry>(
   rng: () => number,
   catalogue: readonly T[],
 ): T {
-  const pool = catalogue.filter((entry) => entry.tier === tier);
+  let pool = catalogue.filter((entry) => entry.tier === tier);
+  if (pool.length === 0) {
+    // GARDEN, WEATHER, TOYBOX and SCHOOL use the 4/3/2/1 crate tiers.
+    const fourTier = catalogue.some((entry) => entry.tier === 'uncommon') && !catalogue.some((entry) => entry.tier === 'secret');
+    if (fourTier) pool = catalogue.filter((entry) => entry.tier === FOUR_TIER_BUCKET[tier]);
+  }
   if (pool.length === 0) throw new Error(`CRATE: no skins for tier ${tier}`);
   const index = Math.min(pool.length - 1, Math.floor(Math.max(0, Math.min(0.999999999999, rng())) * pool.length));
   return pool[index];

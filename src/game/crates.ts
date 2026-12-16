@@ -19,8 +19,12 @@ export type CrateId =
   | 'robot'
   | 'ocean'
   | 'dinosaur'
-  | 'pickleball';
-export type CrateTier = 'common' | 'rare' | 'epic' | 'legendary' | 'secret';
+  | 'pickleball'
+  | 'garden'
+  | 'weather'
+  | 'toybox'
+  | 'school';
+export type CrateTier = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'secret';
 
 export interface CrateDef {
   id: CrateId;
@@ -53,7 +57,7 @@ export interface CrateSkinRow {
 export const CRATE_WAVE1_IDS: readonly CrateId[] = ['spaceship', 'animal', 'alien', 'car', 'christmas'];
 export const CRATE_WAVE2_IDS: readonly CrateId[] = ['sports', 'food', 'music', 'fantasy', 'robot'];
 export const CRATE_WAVE3_IDS: readonly CrateId[] = ['ocean', 'dinosaur'];
-export const CRATE_WAVE4_IDS: readonly CrateId[] = ['pickleball'];
+export const CRATE_WAVE4_IDS: readonly CrateId[] = ['pickleball', 'garden', 'weather', 'toybox', 'school'];
 
 export const CRATES: readonly CrateDef[] = [
   {
@@ -185,6 +189,46 @@ export const CRATES: readonly CrateDef[] = [
     border: '#F2FFD0',
     ink: '#1E2A0A',
     glow: '155,226,45',
+  },
+  {
+    id: 'garden',
+    name: 'GARDEN',
+    desc: 'Garden pals. One keeper.',
+    tagline: 'Garden pals. One keeper.',
+    color: '#3CCB6E',
+    border: '#D9FFE6',
+    ink: '#12351F',
+    glow: '60,203,110',
+  },
+  {
+    id: 'weather',
+    name: 'WEATHER',
+    desc: 'Sky friends. One storm.',
+    tagline: 'Sky friends. One storm.',
+    color: '#B8F0FF',
+    border: '#F0FCFF',
+    ink: '#15354A',
+    glow: '184,240,255',
+  },
+  {
+    id: 'toybox',
+    name: 'TOYBOX',
+    desc: 'Toy friends. One king.',
+    tagline: 'Toy friends. One king.',
+    color: '#FFB13C',
+    border: '#FFF1D6',
+    ink: '#3A2208',
+    glow: '255,177,60',
+  },
+  {
+    id: 'school',
+    name: 'SCHOOL',
+    desc: 'School pals. One star.',
+    tagline: 'School pals. One star.',
+    color: '#6C8CFF',
+    border: '#E4EBFF',
+    ink: '#1A2550',
+    glow: '108,140,255',
   },
 ];
 
@@ -349,6 +393,54 @@ export const CRATE_SKIN_ROWS: readonly CrateSkinRow[] = [
   { id: 'pickleball_courtcrown', name: 'Court Crown', crate: 'pickleball', tier: 'legendary', form: 'courtcrown', palette: ['#FFD24A', '#B88600', '#FFF4B8', '#2F8FFF', '#FFD24A'], ink: '#2A2008', effects: ['crown-float', 'ball-settle', 'blue-streaks'] },
   { id: 'pickleball_picklepower', name: 'Pickle Power', crate: 'pickleball', tier: 'legendary', form: 'picklepower', palette: ['#58D68D', '#1E7A45', '#B8F5CF', '#FF8A3D', '#9BE22D'], ink: '#10321E', effects: ['squash-return', 'lime-pips', 'soft-arms'] },
   { id: 'pickleball_dinklegend', name: 'Dink Legend', crate: 'pickleball', tier: 'secret', form: 'dinklegend', palette: ['#FFD24A', '#B88600', '#FFF6C2', '#9BE22D', '#FFD24A'], ink: '#2A2008', effects: ['paddle-float', 'halo-glow', 'ball-orbit', 'gold-motes', 'gold-ring'] },
+
+  /* --------------------------------- GARDEN ------------------------------ */
+  { id: 'garden_sprout', name: 'Sprout Pal', crate: 'garden', tier: 'common', form: 'sprout', palette: ['#3CCB6E', '#238B4A', '#D9FBE3', '#FFE28A'], ink: '#12351F', effects: ['bob', 'leaf-fleck'] },
+  { id: 'garden_ladybug', name: 'Dot Ladybug', crate: 'garden', tier: 'common', form: 'ladybug', palette: ['#E84A5F', '#A61E35', '#FFE3E8', '#231A2A'], ink: '#2B1418', effects: ['wing-sway', 'dot-glow'] },
+  { id: 'garden_wateringcan', name: 'Watering Can', crate: 'garden', tier: 'common', form: 'watercan', palette: ['#4AA8E8', '#236BB0', '#DFF6FF', '#FFD66B'], ink: '#102C44', effects: ['bob', 'drop-trail'] },
+  { id: 'garden_snail', name: 'Garden Snail', crate: 'garden', tier: 'common', form: 'snail', palette: ['#F2B45C', '#C57A2E', '#FFF0C2', '#8FD98A'], ink: '#3A2410', effects: ['slow-slide', 'shell-sway'] },
+  { id: 'garden_mushroom', name: 'Moss Mushroom', crate: 'garden', tier: 'uncommon', form: 'mushroom', palette: ['#E85D5D', '#A93232', '#FFF2D8', '#8FE3A0'], ink: '#3A1B1B', effects: ['bob', 'spore-dots'] },
+  { id: 'garden_bee', name: 'Busy Bee', crate: 'garden', tier: 'uncommon', form: 'bee', palette: ['#FFD24A', '#D99A1E', '#FFF7D6', '#3B2A10'], ink: '#2B1E08', effects: ['wing-flutter', 'pollen-trail'] },
+  { id: 'garden_trowel', name: 'Tiny Trowel', crate: 'garden', tier: 'uncommon', form: 'trowel', palette: ['#B9C7D9', '#6C7F99', '#F2F7FF', '#8FE3A0'], ink: '#1D2A3A', effects: ['dig-bob', 'soil-flecks'] },
+  { id: 'garden_rose', name: 'Rose Knight', crate: 'garden', tier: 'rare', form: 'rose', palette: ['#F0557A', '#A82245', '#FFE0E8', '#8FE3A0'], ink: '#3A1020', effects: ['petal-sway', 'petal-trail'] },
+  { id: 'garden_sunflower', name: 'Sunny Bloom', crate: 'garden', tier: 'rare', form: 'sunflower', palette: ['#FFD24A', '#D99A1E', '#FFF3C4', '#3FAE6A'], ink: '#3A2A08', effects: ['petal-sway', 'seed-glint'] },
+  { id: 'garden_gnome', name: 'Garden Keeper', crate: 'garden', tier: 'epic', form: 'gnome', palette: ['#3CCB6E', '#1E7F48', '#F4FFF7', '#FFD24A'], ink: '#10301D', effects: ['halo', 'sparkle', 'seal'] },
+
+  /* -------------------------------- WEATHER ------------------------------ */
+  { id: 'weather_sun', name: 'Sunny Pal', crate: 'weather', tier: 'common', form: 'sun', palette: ['#FFD24A', '#F29E1E', '#FFF4C2', '#FF8A5A'], ink: '#3A2608', effects: ['ray-turn', 'sun-flecks'] },
+  { id: 'weather_cloud', name: 'Puff Cloud', crate: 'weather', tier: 'common', form: 'cloud', palette: ['#B8F0FF', '#6FB7D9', '#F2FCFF', '#FFFFFF'], ink: '#17364A', effects: ['float', 'cloud-puffs'] },
+  { id: 'weather_rain', name: 'Rainy Drop', crate: 'weather', tier: 'common', form: 'raindrop', palette: ['#4BA8F0', '#246BC2', '#DFF6FF', '#B8F0FF'], ink: '#102A4A', effects: ['bob', 'rain-trail'] },
+  { id: 'weather_snow', name: 'Snow Flake', crate: 'weather', tier: 'common', form: 'snowflake', palette: ['#B8F0FF', '#6FA8D9', '#F7FDFF', '#FFFFFF'], ink: '#1A3850', effects: ['slow-spin', 'snow-dots'] },
+  { id: 'weather_wind', name: 'Breezy Wind', crate: 'weather', tier: 'uncommon', form: 'wind', palette: ['#9FE8D8', '#4FA89A', '#ECFFF9', '#D9F7FF'], ink: '#123D3A', effects: ['sway', 'wind-lines'] },
+  { id: 'weather_rainbow', name: 'Mini Rainbow', crate: 'weather', tier: 'uncommon', form: 'rainbow', palette: ['#FF8A8A', '#FFD24A', '#8FE3FF', '#A8E6A0'], ink: '#2B2440', effects: ['arc-bounce', 'color-dots'] },
+  { id: 'weather_fog', name: 'Misty Fog', crate: 'weather', tier: 'uncommon', form: 'fog', palette: ['#C9D7E3', '#8399AE', '#F7FBFF', '#B8F0FF'], ink: '#243746', effects: ['float', 'mist-puffs'] },
+  { id: 'weather_storm', name: 'Storm Cloud', crate: 'weather', tier: 'rare', form: 'stormcloud', palette: ['#6F7FD9', '#3A4599', '#DDE6FF', '#FFD24A'], ink: '#151B3D', effects: ['cloud-rumble', 'rain-drops'] },
+  { id: 'weather_sunset', name: 'Sunset Glow', crate: 'weather', tier: 'rare', form: 'sunset', palette: ['#FF8A5A', '#D94A6B', '#FFE3B8', '#FFD24A'], ink: '#3A1A24', effects: ['glow-bob', 'warm-dots'] },
+  { id: 'weather_thunder', name: 'Thunder King', crate: 'weather', tier: 'epic', form: 'thunderking', palette: ['#B8F0FF', '#4A6FD9', '#F4FBFF', '#FFD24A'], ink: '#12284A', effects: ['halo', 'sparkle', 'seal'] },
+
+  /* -------------------------------- TOYBOX ------------------------------- */
+  { id: 'toybox_block', name: 'Toy Block', crate: 'toybox', tier: 'common', form: 'block', palette: ['#FFB13C', '#D97A1E', '#FFF1D6', '#4A8FE8'], ink: '#3A2208', effects: ['bob', 'stud-glint'] },
+  { id: 'toybox_ball', name: 'Bouncy Ball', crate: 'toybox', tier: 'common', form: 'ball', palette: ['#FF6F8A', '#D93A5A', '#FFE0E6', '#FFD24A'], ink: '#3A1420', effects: ['bounce', 'stripe-glint'] },
+  { id: 'toybox_top', name: 'Spinning Top', crate: 'toybox', tier: 'common', form: 'top', palette: ['#6C8CFF', '#3A4FB8', '#E5EBFF', '#FFB13C'], ink: '#1A2450', effects: ['spin', 'ring-fade'] },
+  { id: 'toybox_kite', name: 'Paper Kite', crate: 'toybox', tier: 'common', form: 'kite', palette: ['#FFB13C', '#D96A2E', '#FFF1D6', '#6C8CFF'], ink: '#3A2208', effects: ['kite-sway', 'tail-flutter'] },
+  { id: 'toybox_windup', name: 'Wind-Up Bot', crate: 'toybox', tier: 'uncommon', form: 'windup', palette: ['#8FD9E8', '#4A8FA8', '#F0FCFF', '#FFB13C'], ink: '#173440', effects: ['key-turn', 'gear-glint'] },
+  { id: 'toybox_train', name: 'Toy Train', crate: 'toybox', tier: 'uncommon', form: 'train', palette: ['#E85D5D', '#A93232', '#FFE5D9', '#FFD24A'], ink: '#3A1818', effects: ['puff-bob', 'steam-dots'] },
+  { id: 'toybox_drum', name: 'Toy Drum', crate: 'toybox', tier: 'uncommon', form: 'drum', palette: ['#FFB13C', '#C96A1E', '#FFF1D6', '#6C8CFF'], ink: '#3A2208', effects: ['drum-bump', 'note-dots'] },
+  { id: 'toybox_teddy', name: 'Teddy Bear', crate: 'toybox', tier: 'rare', form: 'teddy', palette: ['#C98A5A', '#8A5430', '#FFE8CF', '#FFB13C'], ink: '#3A2012', effects: ['bear-sway', 'button-glint'] },
+  { id: 'toybox_plane', name: 'Sky Toy', crate: 'toybox', tier: 'rare', form: 'plane', palette: ['#B8F0FF', '#4A8FE8', '#F4FBFF', '#FFB13C'], ink: '#15304A', effects: ['prop-turn', 'cloud-puffs'] },
+  { id: 'toybox_king', name: 'Toybox King', crate: 'toybox', tier: 'epic', form: 'toyking', palette: ['#FFB13C', '#D96A1E', '#FFF3D6', '#6C8CFF'], ink: '#3A2008', effects: ['halo', 'sparkle', 'seal'] },
+
+  /* -------------------------------- SCHOOL ------------------------------- */
+  { id: 'school_book', name: 'Book Buddy', crate: 'school', tier: 'common', form: 'book', palette: ['#6C8CFF', '#3A4FB8', '#E9EEFF', '#FFD24A'], ink: '#1A2550', effects: ['page-sway', 'bookmark-glint'] },
+  { id: 'school_pencil', name: 'Pencil Pal', crate: 'school', tier: 'common', form: 'pencil', palette: ['#FFD24A', '#D99A1E', '#FFF4C2', '#E85D5D'], ink: '#3A2608', effects: ['bob', 'pencil-dust'] },
+  { id: 'school_apple', name: 'Red Apple', crate: 'school', tier: 'common', form: 'apple', palette: ['#E85D5D', '#A93232', '#FFE3E3', '#8FD98A'], ink: '#3A1414', effects: ['bob', 'leaf-sway'] },
+  { id: 'school_bag', name: 'Book Bag', crate: 'school', tier: 'common', form: 'bookbag', palette: ['#6C8CFF', '#3A4FB8', '#E9EEFF', '#FFB13C'], ink: '#1A2550', effects: ['bob', 'strap-sway'] },
+  { id: 'school_ruler', name: 'Ruler Kid', crate: 'school', tier: 'uncommon', form: 'ruler', palette: ['#FFD24A', '#D99A1E', '#FFF4C2', '#6C8CFF'], ink: '#3A2608', effects: ['tilt', 'tick-glint'] },
+  { id: 'school_globe', name: 'Tiny Globe', crate: 'school', tier: 'uncommon', form: 'globe', palette: ['#6C8CFF', '#2E4FA8', '#D9F7FF', '#8FD98A'], ink: '#14244A', effects: ['globe-turn', 'star-dots'] },
+  { id: 'school_brush', name: 'Paint Brush', crate: 'school', tier: 'uncommon', form: 'brush', palette: ['#E85D5D', '#A93232', '#FFF1D6', '#6C8CFF'], ink: '#3A1414', effects: ['brush-sway', 'paint-dots'] },
+  { id: 'school_science', name: 'Science Kid', crate: 'school', tier: 'rare', form: 'science', palette: ['#8FD9E8', '#3A8FA8', '#F0FCFF', '#FFD24A'], ink: '#143440', effects: ['bubble-rise', 'flask-glint'] },
+  { id: 'school_bell', name: 'School Bell', crate: 'school', tier: 'rare', form: 'bell', palette: ['#FFD24A', '#D99A1E', '#FFF4C2', '#E85D5D'], ink: '#3A2608', effects: ['bell-sway', 'star-glint'] },
+  { id: 'school_honor', name: 'Honor Student', crate: 'school', tier: 'epic', form: 'honor', palette: ['#6C8CFF', '#3A4FB8', '#F0F3FF', '#FFD24A'], ink: '#16204A', effects: ['halo', 'sparkle', 'seal'] },
 ];
 
 export const CRATE_IDS: readonly CrateId[] = CRATES.map((crate) => crate.id);
@@ -365,18 +457,22 @@ export function skinsInCrate(crate: CrateId): readonly CrateSkinRow[] {
   return CRATE_SKIN_ROWS.filter((row) => row.crate === crate);
 }
 
-export const CRATE_TIER_ORDER: readonly CrateTier[] = ['common', 'rare', 'epic', 'legendary', 'secret'];
+export const CRATE_TIER_ORDER: readonly CrateTier[] = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'secret'];
 
-/** Counts per crate, checked by tests: every crate has the same shape. */
+/** Counts per crate, checked by tests: live crates use 3/2/2/2/1 and Wave 4 uses 4/3/2/1. */
 export const CRATE_COUNTS: Readonly<Record<CrateTier, number>> = {
   common: CRATE_SKIN_ROWS.filter((row) => row.tier === 'common').length,
+  uncommon: CRATE_SKIN_ROWS.filter((row) => row.tier === 'uncommon').length,
   rare: CRATE_SKIN_ROWS.filter((row) => row.tier === 'rare').length,
   epic: CRATE_SKIN_ROWS.filter((row) => row.tier === 'epic').length,
   legendary: CRATE_SKIN_ROWS.filter((row) => row.tier === 'legendary').length,
   secret: CRATE_SKIN_ROWS.filter((row) => row.tier === 'secret').length,
 };
 
-/** One secret and at least one legendary in every crate, and no uncommon. */
+/**
+ * The top collectible (Secret seal) for every crate. Live crates have one Secret
+ * skin; GARDEN, WEATHER, TOYBOX and SCHOOL use their single Epic seal.
+ */
 export const CRATE_SECRET_IDS: Readonly<Record<CrateId, string>> = {
   spaceship: 'ship-void-star',
   animal: 'animal-aurora-whale',
@@ -391,4 +487,8 @@ export const CRATE_SECRET_IDS: Readonly<Record<CrateId, string>> = {
   ocean: 'ocean_kraken',
   dinosaur: 'dino_trexking',
   pickleball: 'pickleball_dinklegend',
+  garden: 'garden_gnome',
+  weather: 'weather_thunder',
+  toybox: 'toybox_king',
+  school: 'school_honor',
 };

@@ -138,6 +138,7 @@ function memoryStorage(initial = {}) {
 }
 
 const PICKLEBALL = ['pickleball'];
+const WAVE4 = ['garden', 'weather', 'toybox', 'school'];
 const ALL_CRATES = [
   'spaceship',
   'animal',
@@ -152,6 +153,7 @@ const ALL_CRATES = [
   'ocean',
   'dinosaur',
   ...PICKLEBALL,
+  ...WAVE4,
 ];
 
 const EXPECTED = {
@@ -187,7 +189,7 @@ test('pickleball: name gate passes 10 new names against live 120 and catches col
     name: row.name,
     zhName: stringsMod.STRINGS.zh[`skin.${row.id}.name`],
   });
-  const live = rows.filter((row) => !PICKLEBALL.includes(row.crate)).map(toGate);
+  const live = rows.filter((row) => !PICKLEBALL.includes(row.crate) && !WAVE4.includes(row.crate)).map(toGate);
   const added = rows.filter((row) => PICKLEBALL.includes(row.crate)).map(toGate);
   const report = gateMod.checkCrateWave3Names(live, added, { requireLiveCount: 120, requireAddedCount: 10 });
   assert.equal(report.ok, true, report.violations.join('\n'));
@@ -207,9 +209,9 @@ test('pickleball: name gate passes 10 new names against live 120 and catches col
 
 test('pickleball: crate 13, ids, tiers, names, palettes, forms and secret match the spec', () => {
   assert.deepEqual(cratesMod.CRATES.map((crate) => crate.id), ALL_CRATES);
-  assert.deepEqual(cratesMod.CRATE_WAVE4_IDS, PICKLEBALL);
-  assert.equal(cratesMod.CRATES.length, 13);
-  assert.equal(Object.keys(cratesMod.CRATE_SECRET_IDS).length, 13);
+  assert.deepEqual(cratesMod.CRATE_WAVE4_IDS, [...PICKLEBALL, ...WAVE4]);
+  assert.equal(cratesMod.CRATES.length, 17);
+  assert.equal(Object.keys(cratesMod.CRATE_SECRET_IDS).length, 17);
   assert.equal(cratesMod.CRATE_SECRET_IDS.pickleball, 'pickleball_dinklegend');
 
   const rows = cratesMod.skinsInCrate('pickleball');
@@ -244,15 +246,15 @@ test('pickleball: crate strings, badge and collection filter are wired', async (
 
   const html = await readFile('index.html', 'utf8');
   assert.ok(html.includes('data-crate="pickleball">PICKLEBALL</button>'));
-  assert.ok(html.includes('13 THEMED CRATES · 130 CHARACTERS'));
-  assert.ok(html.includes('0 / 130 OWNED'));
+  assert.ok(html.includes('17 THEMED CRATES · 170 CHARACTERS'));
+  assert.ok(html.includes('0 / 170 OWNED'));
   const lootSrc = await readFile('src/ui/loot.ts', 'utf8');
   assert.ok(lootSrc.includes('pickleball:') && lootSrc.includes('stroke-width="1.5"'), 'badge has 1.5 px dark edge');
   const revealSrc = await readFile('src/ui/crateWave3Reveal.ts', 'utf8');
   assert.ok(revealSrc.includes("transitionDelay = '0.3s'"), 'Dink Legend name fades in at 0.3 s');
 });
 
-test('pickleball: costs 50/500 and odds match across all 13 crates', () => {
+test('pickleball: costs 50/500 and odds match across all 17 crates', () => {
   assert.equal(lootMod.LOOT_COST, 50);
   assert.equal(lootMod.LOOT_TEN_COST, 500);
   assert.deepEqual(lootMod.LOOT_ODDS, { common: 499000, rare: 300000, epic: 150000, legendary: 50000, secret: 1000 });
@@ -295,23 +297,23 @@ test('pickleball: old saves get PICKLEBALL at 0/10 with no free SPARKS and migra
   assert.equal(storage.getItem('neonDodge.save'), afterFirst, 'second load does not rewrite the save');
 });
 
-test('pickleball: DEV ALLSKINS owns all 130 skins and 13 seals', () => {
+test('pickleball: DEV ALLSKINS owns all 170 skins and 17 seals', () => {
   const storage = memoryStorage();
   globalThis.window = { localStorage: storage };
   storage.setItem('neonDodge.save', JSON.stringify({ ...saveMod.defaultSave(), sparks: 60, sparksAt: 100, updatedAt: 100 }));
   const result = cheatsMod.applyCheatCode('ALLSKINS');
   assert.equal(result.ok, true);
-  assert.match(result.message, /130/);
+  assert.match(result.message, /170/);
   const store = new saveMod.SaveStore();
-  assert.equal(store.current.owned.length, 130);
-  assert.equal(store.current.owned.filter((id) => skinsMod.isSkinId(id)).length, 130);
+  assert.equal(store.current.owned.length, 170);
+  assert.equal(store.current.owned.filter((id) => skinsMod.isSkinId(id)).length, 170);
   const secretIds = Object.values(skinsMod.CRATE_SECRET_IDS);
-  assert.equal(secretIds.length, 13);
+  assert.equal(secretIds.length, 17);
   for (const id of secretIds) assert.ok(store.current.owned.includes(id), `${id} owned by ALLSKINS`);
   assert.ok(store.current.owned.includes('pickleball_dinklegend'));
   assert.equal(store.current.sparks, 60, 'ALLSKINS does not add SPARKS');
   const info = cheatsMod.CHEAT_CODES.find((entry) => entry.code === 'ALLSKINS');
-  assert.match(info.description, /130/);
+  assert.match(info.description, /170/);
 });
 
 test('pickleball: all 10 skins draw at 48 px icon (r=24), 56 px base (r=28) and big sizes, normal and Reduce Motion', () => {

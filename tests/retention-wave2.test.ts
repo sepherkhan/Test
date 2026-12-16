@@ -237,8 +237,16 @@ describe('retention wave 2: crate unlock line', () => {
       zh: '新宝箱已解锁：PICKLEBALL',
     });
     expect(clearUnlockLine(61, true)).toEqual({
-      en: 'All crates unlocked.',
-      zh: '全部宝箱已解锁。',
+      en: 'Next: new crate at L65',
+      zh: '下一个新宝箱：第 65 关',
+    });
+    expect(clearUnlockLine(65, true)).toEqual({
+      en: 'New crate unlocked: GARDEN',
+      zh: '新宝箱已解锁：GARDEN',
+    });
+    expect(clearUnlockLine(70, true)).toEqual({
+      en: 'New crate unlocked: WEATHER',
+      zh: '新宝箱已解锁：WEATHER',
     });
     expect(html).toContain('id="clear-crate-unlock"');
   });

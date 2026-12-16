@@ -63,6 +63,7 @@ const SCROLL_PAUSE_MS = 180;
 
 const TIER_LABEL: Record<CollectionTier, string> = {
   common: 'COMMON',
+  uncommon: 'UNCOMMON',
   rare: 'RARE',
   epic: 'EPIC',
   legendary: 'LEGENDARY',
@@ -71,13 +72,14 @@ const TIER_LABEL: Record<CollectionTier, string> = {
 
 const TIER_ORDER: Record<CollectionTier, number> = {
   common: 0,
-  rare: 1,
-  epic: 2,
-  legendary: 3,
-  secret: 4,
+  uncommon: 1,
+  rare: 2,
+  epic: 3,
+  legendary: 4,
+  secret: 5,
 };
 
-const TIERS: readonly ('all' | CollectionTier)[] = ['all', 'common', 'rare', 'epic', 'legendary', 'secret'];
+const TIERS: readonly ('all' | CollectionTier)[] = ['all', 'common', 'uncommon', 'rare', 'epic', 'legendary', 'secret'];
 const CRATE_ORDER: readonly CrateFilter[] = ['all', ...CRATES.map((crate) => crate.id)];
 const SORTS: readonly SortMode[] = ['owned', 'tier', 'name', 'newest'];
 

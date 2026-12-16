@@ -1,5 +1,6 @@
 /**
- * CRATE WAVE 3 Secret reveal cues: Giant Kraken (OCEAN) and T-Rex King (DINOSAUR).
+ * CRATE Secret reveal cues: Giant Kraken (OCEAN), T-Rex King (DINOSAUR) and the
+ * four Wave 4 Epic seals (GARDEN, WEATHER, TOYBOX, SCHOOL).
  *
  * Draws onto the reveal canvas with requestAnimationFrame while the Secret
  * reveal is open. The card, art and name stay at full opacity in normal motion
@@ -37,8 +38,9 @@ export function startWave3Reveal(
   nameEl: HTMLElement | null,
   reducedMotion: boolean,
 ): boolean {
+  const wave3 = isWave3SecretSkinId(skinId);
   const wave4 = isWave4SecretSkinId(skinId);
-  if (!isWave3SecretSkinId(skinId) && !wave4) return false;
+  if (!wave3 && !wave4) return false;
   if (frame) {
     cancelAnimationFrame(frame);
     frame = 0;

@@ -157,6 +157,52 @@ const EN_SKIN_NAMES: Readonly<Record<string, string>> = {
   'pickleball_courtcrown': 'Court Crown',
   'pickleball_picklepower': 'Pickle Power',
   'pickleball_dinklegend': 'Dink Legend',
+
+  'garden_sprout': 'Sprout Pal',
+  'garden_ladybug': 'Dot Ladybug',
+  'garden_wateringcan': 'Watering Can',
+  'garden_snail': 'Garden Snail',
+  'garden_mushroom': 'Moss Mushroom',
+  'garden_bee': 'Busy Bee',
+  'garden_trowel': 'Tiny Trowel',
+  'garden_rose': 'Rose Knight',
+  'garden_sunflower': 'Sunny Bloom',
+  'garden_gnome': 'Garden Keeper',
+
+  'weather_sun': 'Sunny Pal',
+  'weather_cloud': 'Puff Cloud',
+  'weather_rain': 'Rainy Drop',
+  'weather_snow': 'Snow Flake',
+  'weather_wind': 'Breezy Wind',
+  'weather_rainbow': 'Mini Rainbow',
+  'weather_fog': 'Misty Fog',
+  'weather_storm': 'Storm Cloud',
+  'weather_sunset': 'Sunset Glow',
+  'weather_thunder': 'Thunder King',
+
+  'toybox_block': 'Toy Block',
+  'toybox_ball': 'Bouncy Ball',
+  'toybox_top': 'Spinning Top',
+  'toybox_kite': 'Paper Kite',
+  'toybox_windup': 'Wind-Up Bot',
+  'toybox_train': 'Toy Train',
+  'toybox_drum': 'Toy Drum',
+  'toybox_teddy': 'Teddy Bear',
+  'toybox_plane': 'Sky Toy',
+  'toybox_king': 'Toybox King',
+
+  'school_book': 'Book Buddy',
+  'school_pencil': 'Pencil Pal',
+  'school_apple': 'Red Apple',
+  'school_bag': 'Book Bag',
+  'school_ruler': 'Ruler Kid',
+  'school_globe': 'Tiny Globe',
+  'school_brush': 'Paint Brush',
+  'school_science': 'Science Kid',
+  'school_bell': 'School Bell',
+  'school_honor': 'Honor Student',
+
+
 };
 
 const ZH_SKIN_NAMES: Readonly<Record<string, string>> = {
@@ -302,6 +348,52 @@ const ZH_SKIN_NAMES: Readonly<Record<string, string>> = {
   'pickleball_courtcrown': '球场王冠',
   'pickleball_picklepower': '酸瓜能量',
   'pickleball_dinklegend': '轻击传奇',
+
+  'garden_sprout': '芽芽伙伴',
+  'garden_ladybug': '点点瓢虫',
+  'garden_wateringcan': '洒水壶',
+  'garden_snail': '花园蜗牛',
+  'garden_mushroom': '苔藓蘑菇',
+  'garden_bee': '勤劳小蜂',
+  'garden_trowel': '小铲子',
+  'garden_rose': '玫瑰骑士',
+  'garden_sunflower': '向阳花',
+  'garden_gnome': '花园守护者',
+
+  'weather_sun': '晴天宝宝',
+  'weather_cloud': '云朵团子',
+  'weather_rain': '小雨点',
+  'weather_snow': '小雪花',
+  'weather_wind': '微风',
+  'weather_rainbow': '小彩虹',
+  'weather_fog': '雾团团',
+  'weather_storm': '雷雨云',
+  'weather_sunset': '晚霞',
+  'weather_thunder': '雷霆之王',
+
+  'toybox_block': '积木块',
+  'toybox_ball': '弹力球',
+  'toybox_top': '陀螺',
+  'toybox_kite': '纸风筝',
+  'toybox_windup': '发条机器人',
+  'toybox_train': '小火车',
+  'toybox_drum': '玩具小鼓',
+  'toybox_teddy': '泰迪熊',
+  'toybox_plane': '天空玩具',
+  'toybox_king': '玩具国王',
+
+  'school_book': '书本伙伴',
+  'school_pencil': '铅笔伙伴',
+  'school_apple': '红苹果',
+  'school_bag': '小书包',
+  'school_ruler': '尺子小子',
+  'school_globe': '小地球',
+  'school_brush': '画笔',
+  'school_science': '科学小子',
+  'school_bell': '校园铃',
+  'school_honor': '荣誉学生',
+
+
 };
 
 const EN_CRATE_NAMES: Readonly<Record<string, string>> = {
@@ -318,6 +410,12 @@ const EN_CRATE_NAMES: Readonly<Record<string, string>> = {
   ocean: 'OCEAN',
   dinosaur: 'DINOSAUR',
   pickleball: 'PICKLEBALL',
+  garden: 'GARDEN',
+  weather: 'WEATHER',
+  toybox: 'TOYBOX',
+  school: 'SCHOOL',
+
+
 };
 
 const ZH_CRATE_NAMES: Readonly<Record<string, string>> = {
@@ -334,6 +432,12 @@ const ZH_CRATE_NAMES: Readonly<Record<string, string>> = {
   ocean: '海洋宝箱',
   dinosaur: '恐龙宝箱',
   pickleball: '匹克球宝箱',
+  garden: '花园宝箱',
+  weather: '天气宝箱',
+  toybox: '玩具宝箱',
+  school: '校园宝箱',
+
+
 };
 
 const EN_CRATE_DESCS: Readonly<Record<string, string>> = {
@@ -350,6 +454,12 @@ const EN_CRATE_DESCS: Readonly<Record<string, string>> = {
   ocean: 'Sea friends. One secret.',
   dinosaur: 'Dino friends. One king.',
   pickleball: 'Pickleball pals. One dink legend.',
+  garden: 'Garden pals. One keeper.',
+  weather: 'Sky friends. One storm.',
+  toybox: 'Toy friends. One king.',
+  school: 'School pals. One star.',
+
+
 };
 
 const ZH_CRATE_DESCS: Readonly<Record<string, string>> = {
@@ -366,6 +476,12 @@ const ZH_CRATE_DESCS: Readonly<Record<string, string>> = {
   ocean: '海洋朋友，藏着一个秘密。',
   dinosaur: '恐龙朋友，藏着一位国王。',
   pickleball: '匹克球伙伴，藏着轻击传奇。',
+  garden: '花园朋友，藏着一位守护者。',
+  weather: '天空朋友，藏着一场雷暴。',
+  toybox: '玩具朋友，藏着一位国王。',
+  school: '校园朋友，藏着一位优等生。',
+
+
 };
 
 function buildLocale(skinNames: Readonly<Record<string, string>>, crateNames: Readonly<Record<string, string>>, crateDescs: Readonly<Record<string, string>>): Record<string, string> {
