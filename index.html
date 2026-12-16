@@ -333,6 +333,7 @@
               <span>SETTINGS</span>
             </button>
           </div>
+          <p id="menu-streak" class="menu-streak retention-line" hidden></p>
         </div>
       </section>
 
@@ -1008,12 +1009,57 @@
             </button>
           </div>
           <p id="daily-status" class="daily-sr" role="status" aria-live="polite"></p>
+          <div id="daily-season-row" class="daily-season-row">
+            <div class="daily-season-row__text">
+              <span id="daily-season-text" class="daily-season-row__en"></span>
+              <span id="daily-season-text-zh" class="daily-season-row__zh" lang="zh-CN"></span>
+            </div>
+            <button id="btn-season-track" class="season-track-btn" type="button" aria-label="Season track · 赛季进度">
+              <span class="season-track-btn__en">Season track</span>
+              <span class="season-track-btn__zh" lang="zh-CN">赛季进度</span>
+            </button>
+          </div>
+          <p id="daily-season-reset" class="daily-season-reset" hidden></p>
           <div id="daily-scroll" class="daily-scroll">
             <ul id="daily-list" class="daily-list" aria-label="Daily rewards · 每日奖励"></ul>
           </div>
           <p class="daily-foot"><span class="i18n-en">New items tomorrow. No rush.</span> <span lang="zh-CN">明天更新，不用着急。</span></p>
           <div class="card__actions daily-actions">
             <button id="btn-daily-back" class="btn btn--ghost btn--lg" type="button">BACK · 返回</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Season track -->
+      <section id="screen-season" class="screen screen--overlay screen--season" aria-label="Season track · 赛季进度">
+        <div class="card card--season">
+          <div class="season-head">
+            <div class="season-head__titles">
+              <p class="eyebrow">SEASON TRACK · 赛季进度</p>
+              <h2 class="card__title card__title--cyan season-title">SEASON TRACK</h2>
+              <div class="season-head__sub">
+                <span class="season-title-zh" lang="zh-CN">赛季进度</span>
+              </div>
+            </div>
+            <button id="btn-season-close" class="icon-btn panel-close" type="button" aria-label="Close season track · 关闭赛季进度">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
+          <p class="season-points">
+            <span id="season-points-en">0 pts</span>
+            <span id="season-points-zh" lang="zh-CN">0 分</span>
+          </p>
+          <p id="season-status" class="daily-sr" role="status" aria-live="polite"></p>
+          <div id="season-scroll" class="season-scroll">
+            <ul id="season-tiers" class="season-tiers" aria-label="Season tiers · 赛季档位"></ul>
+          </div>
+          <button id="btn-season-claim" class="season-claim-btn" type="button" disabled>
+            <span class="season-claim-btn__en">Claim rewards</span>
+            <span class="season-claim-btn__zh" lang="zh-CN">领取奖励</span>
+          </button>
+          <p class="season-note">Free track. No paid tier. <span lang="zh-CN">免费进度，没有付费档位。</span></p>
+          <div class="card__actions season-actions">
+            <button id="btn-season-back" class="btn btn--ghost btn--lg" type="button">BACK · 返回</button>
           </div>
         </div>
       </section>

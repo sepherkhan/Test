@@ -68,6 +68,9 @@ export interface SubmitOutcome {
   rank?: number;
   best?: number;
   next?: { rank: number; gap: number } | null;
+  /** Server-provided current-season score, when the server supports seasons. */
+  seasonId?: number;
+  seasonScore?: number;
 }
 
 export const BOARD = {
@@ -265,6 +268,8 @@ interface ApiBoard {
 interface ApiSubmitResult extends ApiBoard {
   rank: number;
   best: number;
+  seasonId?: number;
+  seasonScore?: number;
 }
 
 class ApiProvider {
@@ -395,7 +400,24 @@ class ApiProvider {
       typeof raw.best === 'number' && Number.isFinite(raw.best) && raw.best >= 0
         ? Math.trunc(raw.best)
         : payload.score;
-    return { rank, best, rows: board.rows, total: board.total };
+    let seasonId: number | undefined;
+    let seasonScore: number | undefined;
+    const nested = raw.season ?? raw.currentSeason;
+    const nestedObj =
+      nested && typeof nested === 'object' && !Array.isArray(nested) ? (nested as Record<string, unknown>) : null;
+    const rawId = nestedObj?.id ?? raw.seasonId;
+    const rawScore = nestedObj?.score ?? nestedObj?.pts ?? raw.seasonScore;
+    if (
+      typeof rawId === 'number' &&
+      Number.isFinite(rawId) &&
+      typeof rawScore === 'number' &&
+      Number.isFinite(rawScore) &&
+      rawScore >= 0
+    ) {
+      seasonId = Math.trunc(rawId);
+      seasonScore = Math.floor(rawScore);
+    }
+    return { rank, best, rows: board.rows, total: board.total, ...(seasonId !== undefined && seasonScore !== undefined ? { seasonId, seasonScore } : {}) };
   }
 }
 
@@ -581,7 +603,17 @@ export class LeaderboardService {
         const rank = result.rank > 0 ? result.rank : undefined;
         const entry: BoardRow = { ...localEntry, mode, rank };
         const next = rank ? nextRankFromRows(result.rows, rank, score) : null;
-        return { ok: true, source: 'remote', entry, rank, best: result.best, next };
+        return {
+          ok: true,
+          source: 'remote',
+          entry,
+          rank,
+          best: result.best,
+          next,
+          ...(result.seasonId !== undefined && result.seasonScore !== undefined
+            ? { seasonId: result.seasonId, seasonScore: result.seasonScore }
+            : {}),
+        };
       } catch {
         /* Timeout, offline drop or rejected write: fall back to the local board. */
       }

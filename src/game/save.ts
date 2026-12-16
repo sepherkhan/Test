@@ -27,15 +27,30 @@ import { getTheme, isThemeId } from './themes';
 import {
   claimDailyHub,
   emptyDailyHub,
+  isHubDateKey,
   markDailyActivity,
+  mondayWeekKeyAt,
   mergeDailyHub,
+  rolloverDailyHub,
   sameDailyHub,
   sanitizeDailyHub,
   type DailyClaimOutcome,
   type DailyHubClaimId,
   type DailyHubKind,
   type DailyHubState,
+  type DailyRolloverResult,
 } from './daily';
+import {
+  claimableSeasonRewards,
+  emptySeason,
+  freshSeason,
+  mergeSeason,
+  mirrorSeasonScore as mirrorSeasonScoreState,
+  reconcileSeason,
+  sanitizeSeason,
+  sameSeason,
+  type SeasonState,
+} from './season';
 import type { SparksBreakdown } from './types';
 import type { CampaignState } from './campaignSave';
 import {
@@ -86,6 +101,8 @@ export interface SaveState {
   daily: string[];
   /** Daily Hub claims (ids + UTC+8 date + timestamp), streak and today's activity flags. */
   dailyHub: DailyHubState;
+  /** Season track mirror: current season id, season score points and claimed tiers. */
+  season: SeasonState;
   sound: boolean;
   soundAt: number;
   /** Background music switch (separate from sound effects). */
@@ -130,6 +147,18 @@ export interface RunCommitResult {
   overBest: number;
   sparks: number;
   breakdown: SparksBreakdown;
+}
+
+export interface SeasonSyncResult {
+  changed: boolean;
+  reset: boolean;
+}
+
+export interface SeasonClaimResult {
+  ok: boolean;
+  sparks: number;
+  tiers: number[];
+  reset: boolean;
 }
 
 const LEGACY_KEYS: readonly string[] = [
@@ -269,6 +298,7 @@ export function defaultSave(): SaveState {
     themeAt: 0,
     daily: [],
     dailyHub: emptyDailyHub(),
+    season: emptySeason(),
     sound: true,
     soundAt: 0,
     music: true,
@@ -331,6 +361,7 @@ export function sanitizeSave(raw: unknown): SaveState {
     themeAt: stamp(r.themeAt),
     daily,
     dailyHub: sanitizeDailyHub(r.dailyHub),
+    season: sanitizeSeason(r.season),
     sound: typeof r.sound === 'boolean' ? r.sound : true,
     soundAt: stamp(r.soundAt),
     music: typeof r.music === 'boolean' ? r.music : true,
@@ -406,6 +437,7 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     themeAt: themeSrc.themeAt,
     daily,
     dailyHub: mergeDailyHub(a.dailyHub, b.dailyHub),
+    season: mergeSeason(a.season, b.season),
     sound: soundSrc.sound,
     soundAt: soundSrc.soundAt,
     music: musicSrc.music,
@@ -471,6 +503,7 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.badgeMigration !== b.badgeMigration ||
     !sameBadges(a.badges, b.badges) ||
     !sameStats(a.stats, b.stats) ||
+    !sameSeason(a.season, b.season) ||
     a.updatedAt !== b.updatedAt ||
     a.daily.length !== b.daily.length
   ) {
@@ -523,6 +556,7 @@ export class SaveStore {
         // Fall back to the backup and repair the main slot from it.
         this.state = this.readStored();
         this.recoveredFromBackup = true;
+        this.migrateSeasonOnLoad();
         this.persist(this.state);
       } else {
         // Never write defaults over an unreadable save: keep the raw text and play in memory.
@@ -538,6 +572,7 @@ export class SaveStore {
         // Main slot missing but the backup is good: restore it.
         this.state = this.readStored();
         this.recoveredFromBackup = true;
+        this.migrateSeasonOnLoad();
         this.persist(this.state);
         return;
       }
@@ -547,8 +582,15 @@ export class SaveStore {
         this.loadFailed = true;
         return;
       }
-      // Fresh device (or first load after legacy keys): write the first save.
+      // Fresh device: start in the current season with no reset line. A legacy
+      // migration is an old save and follows the old-save season reset path.
       this.state = this.readStored();
+      if (!hadLegacy) {
+        this.state.season = freshSeason(Date.now());
+        this.clearSeasonResetNotice();
+      } else {
+        this.migrateSeasonOnLoad();
+      }
       this.persist(this.state);
       return;
     }
@@ -556,8 +598,134 @@ export class SaveStore {
     // Main save is readable. Migrate legacy keys, seed or repair the backup slot,
     // and quietly clean retired skin ids out of both slots.
     this.state = this.readStored();
-    if (hadLegacy || backup === null || needsSkinCleanup) this.persist(this.state);
+    const seasonReset = this.migrateSeasonOnLoad();
+    if (hadLegacy || backup === null || needsSkinCleanup || seasonReset) this.persist(this.state);
     else this.persistBestMirror(this.state.best);
+  }
+
+  /** Forward-season reset on load: points to 0, all unclaimed, pending Daily Hub notice. */
+  private migrateSeasonOnLoad(): boolean {
+    const rec = reconcileSeason(this.state.season, Date.now());
+    if (!rec.reset) return false;
+    this.state.season = rec.season;
+    this.markSeasonResetPending();
+    return true;
+  }
+
+  private markSeasonResetPending(): void {
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.seasonReset, '1');
+    } catch {
+      /* Storage blocked: the notice is best effort. */
+    }
+  }
+
+  private clearSeasonResetNotice(): void {
+    try {
+      window.localStorage.removeItem(STORAGE_KEYS.seasonReset);
+    } catch {
+      /* Ignore. */
+    }
+  }
+
+  /** True while the one-time "New season. Track reset." line has not been shown. */
+  hasSeasonResetNotice(): boolean {
+    return safeGet(STORAGE_KEYS.seasonReset) === '1';
+  }
+
+  /** Mark the reset line as shown: clear the pending flag and set season.newSeen true. */
+  markSeasonResetSeen(): void {
+    this.clearSeasonResetNotice();
+    const s = this.base();
+    if (s.season.newSeen) {
+      this.state = s;
+      return;
+    }
+    s.season = { ...s.season, newSeen: true };
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  /** Recompute the season at a screen open/visibility/claim boundary. Never pays SPARKS. */
+  syncSeason(now: number = Date.now()): SeasonSyncResult {
+    const s = this.base();
+    const rec = reconcileSeason(s.season, now);
+    if (!rec.reset) {
+      this.state = s;
+      return { changed: false, reset: false };
+    }
+    s.season = rec.season;
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.markSeasonResetPending();
+    this.persist(s);
+    return { changed: true, reset: true };
+  }
+
+  /** Mirror a real season score (max, never sum). Called from run scoring and server reconcile only. */
+  mirrorSeasonScore(scoreRaw: number, now: number = Date.now()): SeasonSyncResult {
+    const score = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
+    const s = this.base();
+    const mirrored = mirrorSeasonScoreState(s.season, score, now);
+    if (!mirrored.changed) {
+      this.state = s;
+      return { changed: false, reset: false };
+    }
+    s.season = mirrored.season;
+    if (mirrored.reset) this.markSeasonResetPending();
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return { changed: true, reset: mirrored.reset };
+  }
+
+  /** Claim every reached unclaimed tier in one tap and one save. Never pays twice. */
+  claimSeasonRewards(now: number = Date.now()): SeasonClaimResult {
+    const s = this.base();
+    const rec = reconcileSeason(s.season, now);
+    let reset = false;
+    if (rec.reset) {
+      s.season = rec.season;
+      reset = true;
+      this.markSeasonResetPending();
+    }
+    const calc = claimableSeasonRewards(s.season.pts, s.season.claimed);
+    if (calc.tiers.length === 0) {
+      if (reset) {
+        s.updatedAt = nextStamp(s.updatedAt);
+        this.persist(s);
+      } else {
+        this.state = s;
+      }
+      return { ok: false, sparks: 0, tiers: [], reset };
+    }
+    const claimed = s.season.claimed.slice();
+    for (const i of calc.tiers) claimed[i] = true;
+    s.season = { ...s.season, claimed };
+    const before = s.sparks;
+    s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + calc.sparks);
+    const added = Math.max(0, s.sparks - before);
+    if (added > 0) s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + added);
+    s.sparksAt = nextStamp(s.sparksAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return { ok: true, sparks: added, tiers: calc.tiers, reset };
+  }
+
+  /** Streak rollover at a screen open, app-visible wake or claim start. No SPARKS move. */
+  dailyRollover(
+    today: string,
+    now: number = Date.now(),
+    weekKey?: string,
+  ): DailyRolloverResult {
+    const s = this.base();
+    const key = weekKey && isHubDateKey(weekKey) ? weekKey : mondayWeekKeyAt(now);
+    const res = rolloverDailyHub(s.dailyHub, today, key);
+    if (!res.changed) {
+      this.state = s;
+      return res;
+    }
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return res;
   }
 
   get current(): SaveState {
@@ -787,6 +955,12 @@ export class SaveStore {
     s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + earned);
     s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + earned);
     s.sparksAt = nextStamp(s.sparksAt);
+    // Mirror the real run score into this season's season score (max, never a sum).
+    const seasonMirror = mirrorSeasonScoreState(s.season, score, Date.now());
+    if (seasonMirror.changed) {
+      s.season = seasonMirror.season;
+      if (seasonMirror.reset) this.markSeasonResetPending();
+    }
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
     return {
@@ -846,7 +1020,12 @@ export class SaveStore {
       s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + extra);
       s.sparksAt = nextStamp(s.sparksAt);
     }
-    if (extra > 0 || bestChanged) {
+    const seasonMirror = mirrorSeasonScoreState(s.season, score, Date.now());
+    if (seasonMirror.changed) {
+      s.season = seasonMirror.season;
+      if (seasonMirror.reset) this.markSeasonResetPending();
+    }
+    if (extra > 0 || bestChanged || seasonMirror.changed) {
       s.updatedAt = nextStamp(s.updatedAt);
       this.persist(s);
     } else {
@@ -996,11 +1175,25 @@ export class SaveStore {
    * Claim one Daily Hub reward (read-merge-write, idempotent per id and UTC+8 date).
    * Two tabs, a double tap or a reload can never pay the same claim twice.
    */
-  dailyClaim(id: DailyHubClaimId, today: string, seed: number, now: number = Date.now()): DailyClaimOutcome {
+  dailyClaim(
+    id: DailyHubClaimId,
+    today: string,
+    seed: number,
+    now: number = Date.now(),
+    weekKey?: string,
+  ): DailyClaimOutcome {
     const s = this.base();
+    // Rollover runs at the start of every claim, before any claim check or payout.
+    const key = weekKey && isHubDateKey(weekKey) ? weekKey : mondayWeekKeyAt(now);
+    const rollover = rolloverDailyHub(s.dailyHub, today, key);
     const outcome = claimDailyHub(s, id, today, now, seed);
     if (!outcome.ok) {
-      this.state = s;
+      if (rollover.changed) {
+        s.updatedAt = nextStamp(s.updatedAt);
+        this.persist(s);
+      } else {
+        this.state = s;
+      }
       return outcome;
     }
     // Daily Hub rewards count as lifetime earned SPARKS; duplicate free-box refunds do not.
@@ -1254,8 +1447,10 @@ export class SaveStore {
       onboarded: true,
       onboardedAt: nextStamp(cur.onboardedAt),
       best: 0,
+      season: freshSeason(Date.now()),
       updatedAt: nextStamp(cur.updatedAt),
     };
+    this.clearSeasonResetNotice();
     if (full) {
       s.sparks = 0;
       s.sparksAt = nextStamp(cur.sparksAt);

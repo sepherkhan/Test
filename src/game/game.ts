@@ -9,6 +9,7 @@ import { getLang, initLang, reloadLang, setLang, type Locale } from '../i18n';
 import { AchievementsUI } from '../ui/achievements';
 import { BadgesUI } from '../ui/badges';
 import { DailyUI } from '../ui/daily';
+import { SeasonUI } from '../ui/season';
 import { BoardUI } from '../ui/board';
 import { DuelUI } from '../ui/duel';
 import { QuickMatchUI } from '../ui/quickMatch';
@@ -21,12 +22,13 @@ import { OnboardingUI } from '../ui/onboarding';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
-import { setRetentionLine, showNearWinLine, updateHomeNextUnlock } from '../ui/retention';
+import { setRetentionLine, showNearStar3Line, showNearWinLine, updateHomeNextUnlock, updateHomeStreak } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
 import { BADGES } from './badges';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
-import { hubDateKey, msToNextHubDay, type DailyHubClaimId } from './daily';
+import { hubDateKey, mondayWeekKey, mondayWeekKeyAt, type DailyHubClaimId } from './daily';
+import { parseServerSeasonScore, seasonDaysLeft, seasonIndex } from './season';
 import {
   DUEL_TARGET_MAX,
   DUEL_TARGET_MIN,
@@ -296,6 +298,9 @@ export interface DebugState {
     field: { x: number; y: number; w: number; h: number; band: { x: number; y: number; w: number; h: number } };
     ui: Record<string, unknown>;
   };
+  seasonIndex: number;
+  seasonDaysLeft: number;
+  seasonResetNotice: boolean;
   quick: {
     active: boolean;
     view: string;
@@ -339,6 +344,7 @@ export class Game {
   private readonly achievementsUI: AchievementsUI;
   private readonly badgesUI: BadgesUI;
   private readonly dailyUI: DailyUI;
+  private readonly seasonUI: SeasonUI;
   private readonly duelUI: DuelUI;
   private readonly quickUI: QuickMatchUI;
   private readonly quickClient: QuickClient;
@@ -433,8 +439,8 @@ export class Game {
   private runNoted = false;
   /** Debug only: overrides the date key used for the daily bonus. */
   private todayOverride: string | null = null;
-  /** Daily Hub: one quiet wake-up at the next UTC+8 midnight while the screen is open. */
-  private dailyBoundaryTimer = 0;
+  /** True while the one-time season reset line is visible in the current Daily Hub visit. */
+  private dailyResetLine = false;
 
   private raf = 0;
   private lastNow = 0;
@@ -632,6 +638,11 @@ export class Game {
       onClaim: (id) => this.claimDaily(id),
       onGo: () => this.startDailyChallenge(),
       onBack: () => this.closeDailyHub(),
+      onSeason: () => this.openSeason(),
+    });
+    this.seasonUI = new SeasonUI({
+      onClose: () => this.closeSeason(),
+      onClaim: () => this.claimSeason(),
     });
     this.quickUI = new QuickMatchUI({
       onCancel: () => this.quickOnCancel(),
@@ -724,9 +735,8 @@ export class Game {
     this.settingsUI.destroy();
     this.achievementsUI.destroy();
     this.badgesUI.destroy();
-    window.clearTimeout(this.dailyBoundaryTimer);
-    this.dailyBoundaryTimer = 0;
     this.dailyUI.destroy();
+    this.seasonUI.destroy();
     window.clearTimeout(this.duelLockTimer);
     window.clearTimeout(this.quickResultRetryTimer);
     this.quickPoller.stop();
@@ -787,10 +797,7 @@ export class Game {
           else this.pause(true);
         } else {
           this.lastNow = 0;
-          if (this.screen === 'daily') {
-            this.refreshDailyHub();
-            this.scheduleDailyBoundary();
-          }
+          this.onAppVisible();
         }
       },
       { signal },
@@ -858,6 +865,7 @@ export class Game {
     // cosmetic-only reward grants skip this, so a mirrored save never credits or toasts twice.
     if (allowShardCheck) this.checkShardSaver();
     updateHomeNextUnlock(this.campaignStore.current, this.coins);
+    updateHomeStreak(state.dailyHub.streak);
     this.updateSaveWarning();
   }
 
@@ -2027,49 +2035,103 @@ export class Game {
     return this.todayOverride ?? hubDateKey();
   }
 
-  private clearDailyBoundary(): void {
-    if (this.dailyBoundaryTimer !== 0) {
-      window.clearTimeout(this.dailyBoundaryTimer);
-      this.dailyBoundaryTimer = 0;
-    }
+  /** Monday 00:00 local day key for this week (uses the debug date override when set). */
+  private dailyWeekKey(): string {
+    if (this.todayOverride) return mondayWeekKey(this.todayOverride);
+    return mondayWeekKeyAt(Date.now());
   }
 
-  /** One wake-up at the next UTC+8 midnight so an open screen resets for the new day. */
-  private scheduleDailyBoundary(): void {
-    this.clearDailyBoundary();
-    if (this.screen !== 'daily' || this.destroyed) return;
-    const wait = Math.min(msToNextHubDay() + 250, 2_147_483_647);
-    this.dailyBoundaryTimer = window.setTimeout(() => {
-      this.dailyBoundaryTimer = 0;
-      if (this.destroyed || this.screen !== 'daily') return;
-      this.refreshDailyHub();
-      this.scheduleDailyBoundary();
-    }, wait);
+  /** Consume the pending one-time season reset notice; true means show the Daily Hub line now. */
+  private consumeSeasonResetNotice(): boolean {
+    if (!this.save.hasSeasonResetNotice()) return false;
+    this.save.markSeasonResetSeen();
+    return true;
+  }
+
+  /** App became visible: rollover, season recompute and redraw, with no timers. */
+  private onAppVisible(): void {
+    const rolled = this.save.dailyRollover(this.todayHubKey(), Date.now(), this.dailyWeekKey());
+    const synced = this.save.syncSeason(Date.now());
+    if (this.screen === 'daily' && this.save.hasSeasonResetNotice() && !this.dailyResetLine) {
+      this.dailyResetLine = this.consumeSeasonResetNotice();
+    }
+    if (rolled.changed || synced.changed) this.applySave(this.save.current, false, false);
+    if (this.screen === 'daily') this.refreshDailyHub();
+    else if (this.screen === 'season') this.refreshSeason();
+    else if (this.screen === 'menu') updateHomeStreak(this.save.current.dailyHub.streak);
   }
 
   private refreshDailyHub(): void {
     if (this.screen !== 'daily') return;
-    this.dailyUI.render(this.save.current.dailyHub, this.todayHubKey());
+    this.dailyUI.render(this.save.current.dailyHub, this.todayHubKey(), this.dailyWeekKey());
+    this.dailyUI.setSeasonRow(seasonDaysLeft(Date.now()), this.dailyResetLine);
   }
 
   private openDailyHub(): void {
     if (this.screen !== 'menu') return;
     this.audio.play('click');
+    this.save.dailyRollover(this.todayHubKey(), Date.now(), this.dailyWeekKey());
+    this.save.syncSeason(Date.now());
+    this.dailyResetLine = this.consumeSeasonResetNotice();
     this.screen = 'daily';
     this.ui.setState('daily');
     this.dailyUI.clearStatus();
     this.dailyUI.clearFocus();
+    this.applySave(this.save.current, false, false);
     this.refreshDailyHub();
-    this.scheduleDailyBoundary();
   }
 
   private closeDailyHub(): void {
     if (this.screen !== 'daily') return;
-    this.clearDailyBoundary();
     this.dailyUI.clearStatus();
+    this.dailyResetLine = false;
+    this.dailyUI.setSeasonRow(seasonDaysLeft(Date.now()), false);
     this.screen = 'menu';
     this.ui.setState('menu');
+    updateHomeStreak(this.save.current.dailyHub.streak);
     this.audio.play('click');
+  }
+
+  // ------------------------------------------------------------------------
+  // Season track panel (opened from Daily Hub, no timers)
+  // ------------------------------------------------------------------------
+
+  private refreshSeason(): void {
+    if (this.screen !== 'season') return;
+    this.seasonUI.render(this.save.current.season);
+  }
+
+  private openSeason(): void {
+    if (this.screen !== 'daily') return;
+    this.audio.play('click');
+    // Recompute the season at panel open. A forward-season reset keeps the pending notice
+    // for Daily Hub so the reset line is still shown once on the way back.
+    this.save.syncSeason(Date.now());
+    this.dailyResetLine = false;
+    this.applySave(this.save.current, false, false);
+    this.seasonUI.clearStatus();
+    this.screen = 'season';
+    this.ui.setState('season');
+    this.refreshSeason();
+  }
+
+  private closeSeason(): void {
+    if (this.screen !== 'season') return;
+    this.seasonUI.clearStatus();
+    this.screen = 'daily';
+    this.ui.setState('daily');
+    this.audio.play('click');
+    if (this.save.hasSeasonResetNotice()) this.dailyResetLine = this.consumeSeasonResetNotice();
+    this.refreshDailyHub();
+  }
+
+  private claimSeason(): void {
+    if (this.screen !== 'season') return;
+    const outcome = this.save.claimSeasonRewards(Date.now());
+    this.applySave(this.save.current, false, false);
+    this.refreshSeason();
+    this.seasonUI.announce(outcome);
+    this.audio.play(outcome.ok ? 'bonus' : 'click');
   }
 
   /** Count one finished run and award any badges it unlocked. Badges pay no SPARKS. */
@@ -2095,8 +2157,12 @@ export class Game {
   private claimDaily(id: DailyHubClaimId): void {
     if (this.screen !== 'daily') return;
     const sparksBefore = this.coins;
-    const outcome = this.save.dailyClaim(id, this.todayHubKey(), this.lootSeed(), Date.now());
+    const today = this.todayHubKey();
+    // Rollover runs at the start of every claim, before the claim check.
+    this.save.dailyRollover(today, Date.now(), this.dailyWeekKey());
+    const outcome = this.save.dailyClaim(id, today, this.lootSeed(), Date.now(), this.dailyWeekKey());
     if (!outcome.ok) {
+      this.applySave(this.save.current, false, false);
       this.audio.play('click');
       this.refreshDailyHub();
       this.dailyUI.announce(outcome);
@@ -2115,7 +2181,6 @@ export class Game {
     if (this.save.current.dailyHub.claims.some((claim) => claim.id === 'challenge' && claim.date === today)) return;
     const next = nextLevelFor(clearedLevelSet(this.campaignStore.current));
     const level = next ?? MAX_LEVEL;
-    this.clearDailyBoundary();
     this.audio.play('click');
     this.startCampaignLevel(level);
   }
@@ -2570,7 +2635,7 @@ export class Game {
   private goToMenu(): void {
     if (this.reviveFlow.isCountingDown) this.cancelRevive('menu');
     this.resetReviveState();
-    this.clearDailyBoundary();
+    this.dailyResetLine = false;
     this.closeOnboardingView();
     if (this.isDuelScreen()) this.endDuelSession(true);
     if (this.screen === 'quick') this.endQuickSession();
@@ -2603,7 +2668,8 @@ export class Game {
     else if (this.screen === 'achievements') this.closeAchievements();
     else if (this.screen === 'badges') {
       if (!this.badgesUI.closeDetail()) this.closeBadges();
-    } else if (this.screen === 'daily') this.closeDailyHub();
+    } else if (this.screen === 'season') this.closeSeason();
+    else if (this.screen === 'daily') this.closeDailyHub();
     else if (this.screen === 'levels') this.goToMenu();
     else if (this.screen === 'intro') this.openLevels();
     else if (this.screen === 'clear' || this.screen === 'fail') this.openLevels();
@@ -2932,6 +2998,14 @@ export class Game {
       outcome = { ok: false };
     }
     this.lastSubmitOutcome = { ...outcome };
+    // Server current-season score: mirror max(local, server) when the server names this season.
+    if (outcome.ok) {
+      const serverSeason = parseServerSeasonScore(outcome, seasonIndex(Date.now()));
+      if (serverSeason) {
+        const mirrored = this.save.mirrorSeasonScore(serverSeason.score, Date.now());
+        if (mirrored.changed) this.applySave(this.save.current, false, false);
+      }
+    }
     // Rival line: previous and new remote snapshots only; local/offline failure shows nothing.
     let rival: RetentionLine | null = null;
     if (outcome.ok && outcome.source === 'remote') {
@@ -4691,6 +4765,9 @@ export class Game {
           }
         : null,
       overRank: this.overRankText,
+      seasonIndex: seasonIndex(Date.now()),
+      seasonDaysLeft: seasonDaysLeft(Date.now()),
+      seasonResetNotice: this.save.hasSeasonResetNotice(),
       save: this.save.current,
       saveStored: this.save.readStored(),
       saveHealth: {

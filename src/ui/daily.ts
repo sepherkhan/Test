@@ -8,11 +8,14 @@
 import {
   DAILY_REWARD,
   dailyHubView,
+  mondayWeekKey,
+  streakSaveLine,
   type DailyClaimOutcome,
   type DailyHubClaimId,
   type DailyHubState,
   type DailyHubView,
 } from '../game/daily';
+import { SEASON_TEXT, seasonDaysText } from '../game/season';
 import { getSkin } from '../game/skins';
 import { dailyFlagSvg, dailyIconSvg } from './dailyArt';
 
@@ -20,6 +23,7 @@ export interface DailyUIHandlers {
   onClaim: (id: DailyHubClaimId) => void;
   onGo: () => void;
   onBack: () => void;
+  onSeason?: () => void;
 }
 
 interface RowButton {
@@ -39,6 +43,7 @@ interface RowModel {
   zhRule: string;
   note?: string;
   zhNote?: string;
+  streakSave?: { en: string; zh: string };
   done: boolean;
   ready: boolean;
   flag: boolean;
@@ -94,7 +99,7 @@ function questRow(input: {
   };
 }
 
-function buildRows(view: DailyHubView): RowModel[] {
+function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubState): RowModel[] {
   const rows: RowModel[] = [];
 
   // 1. Daily free box.
@@ -139,8 +144,7 @@ function buildRows(view: DailyHubView): RowModel[] {
     zhRule: sp.claimed
       ? `连续 ${sp.streak} 天，今日已领 +${sp.amount} SPARKS。`
       : `连续 ${sp.streak} 天，今日可领 +${sp.amount} SPARKS。`,
-    note: `Day 1-2: ${DAILY_REWARD.sparksDay1to2} · 3-4: ${DAILY_REWARD.sparksDay3to4} · 5-6: ${DAILY_REWARD.sparksDay5to6} · 7+: ${DAILY_REWARD.sparksDay7plus}`,
-    zhNote: `1-2天 ${DAILY_REWARD.sparksDay1to2} · 3-4天 ${DAILY_REWARD.sparksDay3to4} · 5-6天 ${DAILY_REWARD.sparksDay5to6} · 7天起 ${DAILY_REWARD.sparksDay7plus}`,
+    streakSave: streakSaveLine(hubForSave, weekKey),
     done: sp.claimed,
     ready: !sp.claimed,
     flag: false,
@@ -288,6 +292,18 @@ export class DailyUI {
         { signal },
       );
     }
+    const seasonBtn = document.getElementById('btn-season-track');
+    if (seasonBtn) {
+      seasonBtn.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          seasonBtn.blur();
+          this.handlers.onSeason?.();
+        },
+        { signal },
+      );
+    }
 
     this.list.addEventListener(
       'click',
@@ -328,13 +344,38 @@ export class DailyUI {
   }
 
   /** Render every row from the current hub state and today's UTC+8 date. */
-  render(hub: DailyHubState, today: string): DailyHubView {
+  render(hub: DailyHubState, today: string, weekKey: string = mondayWeekKey(today)): DailyHubView {
     const view = dailyHubView(hub, today);
     const frag = document.createDocumentFragment();
-    for (const row of buildRows(view)) frag.appendChild(rowElement(row));
+    for (const row of buildRows(view, weekKey, hub)) frag.appendChild(rowElement(row));
     this.list.replaceChildren(frag);
     this.restoreFocus();
     return view;
+  }
+
+  /** One 72 px season row under the Daily Hub header, plus the one-time reset line. */
+  setSeasonRow(daysLeft: number, showReset: boolean): void {
+    const days = seasonDaysText(daysLeft);
+    const en = document.getElementById('daily-season-text');
+    const zh = document.getElementById('daily-season-text-zh');
+    if (en) en.textContent = days.en;
+    if (zh) zh.textContent = days.zh;
+    const reset = document.getElementById('daily-season-reset');
+    if (!reset) return;
+    if (!showReset) {
+      reset.hidden = true;
+      reset.replaceChildren();
+      return;
+    }
+    const resetEn = document.createElement('span');
+    resetEn.className = 'daily-season-reset__en';
+    resetEn.textContent = SEASON_TEXT.reset.en;
+    const resetZh = document.createElement('span');
+    resetZh.className = 'daily-season-reset__zh';
+    resetZh.lang = 'zh-CN';
+    resetZh.textContent = SEASON_TEXT.reset.zh;
+    reset.replaceChildren(resetEn, resetZh);
+    reset.hidden = false;
   }
 
   /** Screen-reader announcement after one claim attempt. */
@@ -378,6 +419,7 @@ export class DailyUI {
 
 function rowElement(row: RowModel): HTMLLIElement {
   const li = document.createElement('li');
+  let rowSave: HTMLElement | null = null;
   li.className = `daily-row daily-row--${row.id}${row.done ? ' is-done' : ''}${row.ready ? ' is-ready' : ''}`;
   li.dataset.row = row.id;
 
@@ -420,6 +462,21 @@ function rowElement(row: RowModel): HTMLLIElement {
     noteZh.textContent = row.zhNote;
     body.append(note, noteZh);
   }
+  if (row.streakSave) {
+    const save = document.createElement('span');
+    save.className = 'daily-row__streak-save';
+    const saveEn = document.createElement('span');
+    saveEn.className = 'daily-row__streak-save-en';
+    saveEn.textContent = row.streakSave.en;
+    const saveZh = document.createElement('span');
+    saveZh.className = 'daily-row__streak-save-zh';
+    saveZh.lang = 'zh-CN';
+    saveZh.textContent = row.streakSave.zh;
+    save.append(saveEn, saveZh);
+    li.classList.add('daily-row--has-save');
+    li.append(save);
+    rowSave = save;
+  }
 
   const btn = document.createElement('button');
   btn.type = 'button';
@@ -438,5 +495,6 @@ function rowElement(row: RowModel): HTMLLIElement {
   btn.append(en, zh);
 
   li.append(icon, body, btn);
+  if (rowSave) li.append(rowSave);
   return li;
 }

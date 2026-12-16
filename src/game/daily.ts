@@ -29,11 +29,18 @@ export const HUB_UTC8_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 /** Reward values fixed by the Daily Hub brief. No existing reward value is changed. */
 export const DAILY_REWARD = Object.freeze({
-  /** SPARKS streak: day 1-2 = 10, day 3-4 = 20, day 5-6 = 40, day 7 and after = 80. */
+  /** SPARKS streak: days 1 to 7 pay 10/20/30/40/50/60/80; 7 and after pay 80. */
+  sparksDay1: 10,
+  sparksDay2: 20,
+  sparksDay3: 30,
+  sparksDay4: 40,
+  sparksDay5: 50,
+  sparksDay6: 60,
+  sparksDay7plus: 80,
+  /** Kept for older callers; the active schedule is the day 1..7 list above. */
   sparksDay1to2: 10,
   sparksDay3to4: 20,
   sparksDay5to6: 40,
-  sparksDay7plus: 80,
   challenge: 100,
   questLevel: 20,
   questCrate: 35,
@@ -91,6 +98,12 @@ export interface DailyHubState {
   /** UTC+8 date of the last Daily SPARKS claim, or '' when there is none. */
   lastStreakDate: string;
   activity: DailyHubActivity;
+  /** Last UTC+8 day processed by rollover, or '' before the first action/rollover. */
+  date: string;
+  /** Monday key (YYYY-MM-DD) of the week the streak save was used, or ''. */
+  saveWeek: string;
+  /** True after a missed day was covered by this week's save until the next rollover or claim. */
+  graceUsed: boolean;
 }
 
 export interface DailyClaimOutcome {
@@ -166,10 +179,64 @@ export function msToNextHubDay(nowMs: number = Date.now()): number {
 /** SPARKS paid for claiming on the given streak day (1 = first day). */
 export function sparksForStreakDay(day: number): number {
   const d = Math.max(1, Math.trunc(Number.isFinite(day) ? day : 1));
-  if (d >= 7) return DAILY_REWARD.sparksDay7plus;
-  if (d >= 5) return DAILY_REWARD.sparksDay5to6;
-  if (d >= 3) return DAILY_REWARD.sparksDay3to4;
-  return DAILY_REWARD.sparksDay1to2;
+  const schedule = [
+    DAILY_REWARD.sparksDay1,
+    DAILY_REWARD.sparksDay2,
+    DAILY_REWARD.sparksDay3,
+    DAILY_REWARD.sparksDay4,
+    DAILY_REWARD.sparksDay5,
+    DAILY_REWARD.sparksDay6,
+    DAILY_REWARD.sparksDay7plus,
+  ];
+  return schedule[Math.min(d, 7) - 1];
+}
+
+/** Home line under the Daily button. `streak` is the current stored streak (0..). */
+export function homeStreakLine(streakRaw: number): { en: string; zh: string } {
+  const streak = Math.max(0, Math.floor(Number.isFinite(streakRaw) ? streakRaw : 0));
+  if (streak === 0) return { en: 'Start a streak today.', zh: '今天开始连胜。' };
+  const nextDay = Math.min(streak + 1, 7);
+  const reward = sparksForStreakDay(nextDay);
+  return {
+    en: `Day ${streak} streak. Next: +${reward} SPARKS.`,
+    zh: `连胜第 ${streak} 天，下次 +${reward} 火花。`,
+  };
+}
+
+/** Monday 00:00 local day key (YYYY-MM-DD) for a timestamp. */
+export function mondayWeekKeyAt(nowMs: number = Date.now()): string {
+  const safe = Number.isFinite(nowMs) ? nowMs : Date.now();
+  const d = new Date(safe);
+  const day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const dow = day.getDay();
+  const back = dow === 0 ? 6 : dow - 1;
+  day.setDate(day.getDate() - back);
+  const month = String(day.getMonth() + 1).padStart(2, '0');
+  const date = String(day.getDate()).padStart(2, '0');
+  return `${day.getFullYear()}-${month}-${date}`;
+}
+
+/** Monday day key for a YYYY-MM-DD calendar date (same weekday across zones). */
+export function mondayWeekKey(dayKey: string): string {
+  if (!isHubDateKey(dayKey)) return '';
+  const ms = Date.parse(`${dayKey}T00:00:00Z`);
+  const dow = new Date(ms).getUTCDay();
+  const back = dow === 0 ? 6 : dow - 1;
+  return addHubDays(dayKey, -back);
+}
+
+/** One 13 px Daily Hub line for this week's streak save. */
+export function streakSaveLine(hub: DailyHubState, weekKey: string): { en: string; zh: string } {
+  if (hub.saveWeek === weekKey && hub.graceUsed) {
+    return { en: 'A missed day kept your streak.', zh: '漏签 1 天，连胜保留。' };
+  }
+  if (hub.saveWeek !== weekKey) {
+    return { en: '1 streak save ready this week.', zh: '本周有 1 次连胜保护。' };
+  }
+  return {
+    en: 'Save used this week. A missed day will reset the streak.',
+    zh: '本周保护已用。再漏签会重置连胜。',
+  };
 }
 
 /** Today's free box crate: rotates calmly through every crate, one crate per UTC+8 day. */
@@ -185,7 +252,15 @@ export function freeBoxCrateFor(date: string): CrateId {
 // ---------------------------------------------------------------------------
 
 export function emptyDailyHub(): DailyHubState {
-  return { claims: [], streak: 0, lastStreakDate: '', activity: { level: '', crate: '', quick: '' } };
+  return {
+    claims: [],
+    streak: 0,
+    lastStreakDate: '',
+    activity: { level: '', crate: '', quick: '' },
+    date: '',
+    saveWeek: '',
+    graceUsed: false,
+  };
 }
 
 export function isDailyHubClaimId(value: unknown): value is DailyHubClaimId {
@@ -257,6 +332,9 @@ export function sanitizeDailyHub(raw: unknown): DailyHubState {
     crate: isHubDateKey(act.crate) ? act.crate : '',
     quick: isHubDateKey(act.quick) ? act.quick : '',
   };
+  out.date = isHubDateKey(r.date) ? r.date : '';
+  out.saveWeek = isHubDateKey(r.saveWeek) ? r.saveWeek : '';
+  out.graceUsed = r.graceUsed === true && out.saveWeek !== '';
   return out;
 }
 
@@ -273,8 +351,13 @@ export function mergeDailyHub(a: DailyHubState, b: DailyHubState): DailyHubState
   let streakSrc = a;
   if (b.lastStreakDate > a.lastStreakDate) streakSrc = b;
   else if (b.lastStreakDate === a.lastStreakDate && b.streak > a.streak) streakSrc = b;
+  if (b.date > a.date) streakSrc = b;
+  else if (b.date === a.date && b.lastStreakDate > a.lastStreakDate) streakSrc = b;
+  else if (b.date === a.date && b.lastStreakDate === a.lastStreakDate && b.streak > a.streak) streakSrc = b;
 
   const latest = (x: string, y: string): string => (x >= y ? x : y);
+  const date = latest(a.date, b.date);
+  const saveWeek = latest(a.saveWeek, b.saveWeek);
   return {
     claims,
     streak: streakSrc.lastStreakDate === '' ? 0 : Math.max(0, Math.min(MAX_STREAK, streakSrc.streak)),
@@ -284,11 +367,15 @@ export function mergeDailyHub(a: DailyHubState, b: DailyHubState): DailyHubState
       crate: latest(a.activity.crate, b.activity.crate),
       quick: latest(a.activity.quick, b.activity.quick),
     },
+    date,
+    saveWeek,
+    graceUsed: streakSrc.graceUsed && streakSrc.saveWeek === saveWeek,
   };
 }
 
 export function sameDailyHub(a: DailyHubState, b: DailyHubState): boolean {
   if (a.streak !== b.streak || a.lastStreakDate !== b.lastStreakDate) return false;
+  if (a.date !== b.date || a.saveWeek !== b.saveWeek || a.graceUsed !== b.graceUsed) return false;
   if (a.activity.level !== b.activity.level || a.activity.crate !== b.activity.crate || a.activity.quick !== b.activity.quick) {
     return false;
   }
@@ -346,13 +433,16 @@ export function dailyHubView(hub: DailyHubState, today: string): DailyHubView {
   if (claimedSparks) {
     const doneDay = hub.lastStreakDate === today && hub.streak > 0 ? hub.streak : 1;
     streak = doneDay;
-    day = doneDay;
-  } else if (hub.lastStreakDate === previousHubDay(today) && hub.streak > 0) {
-    // Consecutive day: the current streak is kept and today's claim extends it.
+    day = Math.min(doneDay, 7);
+  } else if (
+    hub.streak > 0 &&
+    (hub.lastStreakDate === previousHubDay(today) || hub.lastStreakDate === today || hub.date === today)
+  ) {
+    // Consecutive day (or a run kept by this week's save): today's claim extends it.
     streak = hub.streak;
-    day = hub.streak + 1;
+    day = Math.min(hub.streak + 1, 7);
   } else {
-    // First claim ever, or a missed day: the streak starts again at day 1.
+    // First claim ever, or a missed day with no save: the streak starts again at day 1.
     streak = 0;
     day = 1;
   }
@@ -390,7 +480,61 @@ export function markDailyActivity(s: SaveState, kind: DailyHubKind, today: strin
   if (!isHubDateKey(today)) return false;
   if (s.dailyHub.activity[kind] === today) return false;
   s.dailyHub.activity[kind] = today;
+  s.dailyHub.date = today;
   return true;
+}
+
+/** Result of one rollover check. */
+export interface DailyRolloverResult {
+  changed: boolean;
+  reset: boolean;
+  graceApplied: boolean;
+}
+
+/**
+ * Apply the day-gap rules once for `today`. No SPARKS move and no timers run.
+ * Gap 0: nothing. Clock moved back: nothing. Gap 1: fresh day flags, streak kept.
+ * Gap 2: this week's save covers the missed day once; otherwise the streak resets.
+ * Gap 3+: streak resets and the save is not consumed.
+ */
+export function rolloverDailyHub(
+  hub: DailyHubState,
+  today: string,
+  weekKey: string,
+): DailyRolloverResult {
+  if (!isHubDateKey(today)) return { changed: false, reset: false, graceApplied: false };
+  const anchor = isHubDateKey(hub.date) ? hub.date : isHubDateKey(hub.lastStreakDate) ? hub.lastStreakDate : '';
+  if (anchor === '') return { changed: false, reset: false, graceApplied: false };
+  const gap = hubDayNumber(today) - hubDayNumber(anchor);
+  if (gap <= 0) return { changed: false, reset: false, graceApplied: false };
+
+  const resetDay = (): void => {
+    hub.activity = { level: '', crate: '', quick: '' };
+  };
+  if (gap === 1) {
+    resetDay();
+    hub.date = today;
+    hub.graceUsed = false;
+    return { changed: true, reset: false, graceApplied: false };
+  }
+  if (gap === 2) {
+    resetDay();
+    hub.date = today;
+    const key = isHubDateKey(weekKey) ? weekKey : '';
+    if (key !== '' && hub.saveWeek !== key) {
+      hub.saveWeek = key;
+      hub.graceUsed = true;
+      return { changed: true, reset: false, graceApplied: true };
+    }
+    hub.streak = 0;
+    hub.graceUsed = false;
+    return { changed: true, reset: true, graceApplied: false };
+  }
+  resetDay();
+  hub.date = today;
+  hub.streak = 0;
+  hub.graceUsed = false;
+  return { changed: true, reset: true, graceApplied: false };
 }
 
 /**
@@ -455,9 +599,10 @@ export function claimDailyHub(
     // The free box counts as opening a crate for the crate quest.
     hub.activity.crate = today;
   } else if (id === 'sparks') {
-    const day = hub.lastStreakDate === previousHubDay(today) && hub.streak > 0 ? hub.streak + 1 : 1;
-    hub.streak = Math.min(MAX_STREAK, day);
+    const day = Math.min(Math.max(0, hub.streak) + 1, 7);
+    hub.streak = day;
     hub.lastStreakDate = today;
+    hub.graceUsed = false;
     streak = hub.streak;
     sparks = sparksForStreakDay(day);
     s.sparks = Math.min(HUB_SPARKS_CAP, s.sparks + sparks);
@@ -489,6 +634,7 @@ export function claimDailyHub(
     return fail('not_ready');
   }
 
+  hub.date = today;
   hub.claims.push(claim);
   hub.claims.sort(compareClaims);
   return { ok: true, id, date: today, sparks, streak, freeBox };
