@@ -106,7 +106,8 @@ function memoryStorage(initial = {}) {
 }
 
 const WAVE2 = ['sports', 'food', 'music', 'fantasy', 'robot'];
-const ALL_CRATES = ['spaceship', 'animal', 'alien', 'car', 'christmas', ...WAVE2];
+const WAVE3 = ['ocean', 'dinosaur'];
+const ALL_CRATES = ['spaceship', 'animal', 'alien', 'car', 'christmas', ...WAVE2, ...WAVE3];
 const WAVE2_PREFIX = { sports: 'sport_', food: 'food_', music: 'music_', fantasy: 'fantasy_', robot: 'robot_' };
 
 test('wave 2: 5 new crates after the live 5, 10 skins each, exact tier shape and ids', () => {
@@ -128,12 +129,12 @@ test('wave 2: 5 new crates after the live 5, 10 skins each, exact tier shape and
     assert.ok(def.desc.length > 0 && def.ink.startsWith('#') && def.border.startsWith('#'));
   }
   const ids = skinsMod.ALL_SKINS.map((skin) => skin.id);
-  assert.equal(new Set(ids).size, 100, '100 unique skin ids');
+  assert.equal(new Set(ids).size, 120, '120 unique skin ids');
   const names = skinsMod.ALL_SKINS.map((skin) => skin.name);
-  assert.equal(new Set(names).size, 100, 'no duplicate skin name across crates');
+  assert.equal(new Set(names).size, 120, 'no duplicate skin name across crates');
   assert.equal(names.filter((name) => name.length > 14).length, 0, 'no EN skin name over 14 chars');
-  assert.equal(skinsMod.COLLECTION_SKINS.length, 100);
-  assert.equal(skinsMod.SKINS.length, 100);
+  assert.equal(skinsMod.COLLECTION_SKINS.length, 120);
+  assert.equal(skinsMod.SKINS.length, 120);
 });
 
 test('wave 2: strings exist in EN and zh for every skin and crate; EN names match skins', () => {
@@ -171,7 +172,7 @@ test('wave 2: strings exist in EN and zh for every skin and crate; EN names matc
   assert.equal(STRINGS.zh['skin.robot_core.name'], '终极核心');
 });
 
-test('wave 2: all 100 skins draw at 48 px and big size, normal and Reduce Motion', () => {
+test('wave 2: all 120 skins draw at 48 px and big size, normal and Reduce Motion', () => {
   for (const skin of skinsMod.ALL_SKINS) {
     for (const radius of [12, 24, 64]) {
       for (const reducedMotion of [false, true]) {
@@ -186,7 +187,7 @@ test('wave 2: all 100 skins draw at 48 px and big size, normal and Reduce Motion
   }
 });
 
-test('wave 2: odds/costs unchanged and identical across all 10 crates; one 500 charge per 10x', () => {
+test('wave 2: odds/costs unchanged and identical across all 12 crates; one 500 charge per 10x', () => {
   assert.equal(lootMod.LOOT_COST, 50);
   assert.equal(lootMod.LOOT_TEN_COST, 500);
   assert.deepEqual(lootMod.LOOT_ODDS, { common: 499000, rare: 300000, epic: 150000, legendary: 50000, secret: 1000 });
@@ -206,7 +207,7 @@ test('wave 2: odds/costs unchanged and identical across all 10 crates; one 500 c
   }
 });
 
-test('wave 2: opening a new crate isolates drops and progress; ALLSKINS covers 100 skins and 10 secrets', () => {
+test('wave 2: opening a new crate isolates drops and progress; ALLSKINS covers 120 skins and 12 secrets', () => {
   const storage = memoryStorage();
   globalThis.window = { localStorage: storage };
   storage.setItem('neonDodge.save', JSON.stringify({ ...saveMod.defaultSave(), sparks: 1200, sparksAt: 100, updatedAt: 100 }));
@@ -218,12 +219,12 @@ test('wave 2: opening a new crate isolates drops and progress; ALLSKINS covers 1
   for (const skin of skinsMod.crateSkins('sports')) {
     if (store.current.owned.includes(skin.id)) assert.ok(['sports'].includes(skin.crate));
   }
-  for (const other of ['spaceship', 'animal', 'alien', 'car', 'christmas', 'food', 'music', 'fantasy', 'robot']) {
+  for (const other of ['spaceship', 'animal', 'alien', 'car', 'christmas', 'food', 'music', 'fantasy', 'robot', ...WAVE3]) {
     const owned = skinsMod.crateSkins(other).filter((skin) => skin.id !== skinsMod.STARTER_SKIN_ID && store.current.owned.includes(skin.id));
     assert.equal(owned.length, 0, `${other} crate untouched`);
   }
-  assert.equal(skinsMod.ALL_SKINS.length, 100);
-  assert.equal(Object.keys(skinsMod.CRATE_SECRET_IDS).length, 10);
+  assert.equal(skinsMod.ALL_SKINS.length, 120);
+  assert.equal(Object.keys(skinsMod.CRATE_SECRET_IDS).length, 12);
   const secretIds = Object.values(skinsMod.CRATE_SECRET_IDS);
   for (const id of secretIds) assert.ok(skinsMod.ALL_SKINS.some((skin) => skin.id === id), `${id} in ALL_SKINS`);
 });

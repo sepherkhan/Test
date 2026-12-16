@@ -16,7 +16,9 @@ export type CrateId =
   | 'food'
   | 'music'
   | 'fantasy'
-  | 'robot';
+  | 'robot'
+  | 'ocean'
+  | 'dinosaur';
 export type CrateTier = 'common' | 'rare' | 'epic' | 'legendary' | 'secret';
 
 export interface CrateDef {
@@ -49,6 +51,7 @@ export interface CrateSkinRow {
 
 export const CRATE_WAVE1_IDS: readonly CrateId[] = ['spaceship', 'animal', 'alien', 'car', 'christmas'];
 export const CRATE_WAVE2_IDS: readonly CrateId[] = ['sports', 'food', 'music', 'fantasy', 'robot'];
+export const CRATE_WAVE3_IDS: readonly CrateId[] = ['ocean', 'dinosaur'];
 
 export const CRATES: readonly CrateDef[] = [
   {
@@ -150,6 +153,26 @@ export const CRATES: readonly CrateDef[] = [
     border: '#C9D3E6',
     ink: '#14102E',
     glow: '76,107,138',
+  },
+  {
+    id: 'ocean',
+    name: 'OCEAN',
+    desc: 'Sea friends. One secret.',
+    tagline: 'Sea friends. One secret.',
+    color: '#0E8FD8',
+    border: '#D9F7FF',
+    ink: '#17324D',
+    glow: '14,143,216',
+  },
+  {
+    id: 'dinosaur',
+    name: 'DINOSAUR',
+    desc: 'Dino friends. One king.',
+    tagline: 'Dino friends. One king.',
+    color: '#6E9B2F',
+    border: '#FFF0D0',
+    ink: '#23331A',
+    glow: '110,155,47',
   },
 ];
 
@@ -273,6 +296,30 @@ export const CRATE_SKIN_ROWS: readonly CrateSkinRow[] = [
   { id: 'robot_mech', name: 'Mech Pilot', crate: 'robot', tier: 'legendary', form: 'mech', palette: ['#E0475A', '#2B2350', '#FFD36B', '#C9D3E6'], ink: '#14102E', effects: ['shoulder-glow', 'red-gold-trail', 'aura'] },
   { id: 'robot_titan', name: 'Giant Bot', crate: 'robot', tier: 'legendary', form: 'titan', palette: ['#7A8FA6', '#14102E', '#FFD36B', '#35F2FF'], ink: '#14102E', effects: ['chest-lights', 'gold-sparks', 'aura', 'ground-ring'] },
   { id: 'robot_core', name: 'Omega Core', crate: 'robot', tier: 'secret', form: 'core', palette: ['#FFD36B', '#FF9A3C', '#FFF3C4', '#0B0A1F'], ink: '#14102E', effects: ['orbit', 'sparkle', 'gold-aura', 'ring-pulse'] },
+
+  /* --------------------------------- OCEAN ------------------------------- */
+  { id: 'ocean_bubbleray', name: 'Bubble Ray', crate: 'ocean', tier: 'common', form: 'bubbleray', palette: ['#7FD9FF', '#3FB6F2', '#D9F7FF', '#FF8FA3'], ink: '#17324D', effects: ['wings-lift', 'bubble-rise', 'bubble-trail'] },
+  { id: 'ocean_coralcrab', name: 'Coral Crab', crate: 'ocean', tier: 'common', form: 'coralcrab', palette: ['#FF8A6B', '#E65C4E', '#FFC7A8', '#FFE18A'], ink: '#3B1F1A', effects: ['claws-open', 'dots-glow', 'sand-trail'] },
+  { id: 'ocean_tidepony', name: 'Tide Pony', crate: 'ocean', tier: 'common', form: 'tidepony', palette: ['#FFB86B', '#FF8F5A', '#FFE3B0', '#7CE0D6'], ink: '#33221C', effects: ['body-sway', 'fin-lift', 'foam-trail'] },
+  { id: 'ocean_reefturtle', name: 'Reef Turtle', crate: 'ocean', tier: 'rare', form: 'reefturtle', palette: ['#5FCF9A', '#2E9E73', '#B7F0D0', '#FFE0B8'], ink: '#17332B', effects: ['flippers-paddle', 'spots-glow', 'water-rings'] },
+  { id: 'ocean_lanternfish', name: 'Lantern Fish', crate: 'ocean', tier: 'rare', form: 'lanternfish', palette: ['#3D6FB8', '#274A86', '#7FE3FF', '#FFE37A'], ink: '#101B33', effects: ['lure-sway', 'bulb-glow', 'orb-trail'] },
+  { id: 'ocean_coralguardian', name: 'Coral Guardian', crate: 'ocean', tier: 'epic', form: 'coralguardian', palette: ['#FF7E7E', '#E0526A', '#FFD0B8', '#8AE6D8'], ink: '#2E1B2E', effects: ['shield-float', 'crown-sway', 'coral-ring'] },
+  { id: 'ocean_pearlbloom', name: 'Pearl Bloom', crate: 'ocean', tier: 'epic', form: 'pearlbloom', palette: ['#C9A7FF', '#8E6BE0', '#FFF3D6', '#8FE3FF'], ink: '#241B3A', effects: ['shells-open', 'pearl-glow', 'pearl-orb'] },
+  { id: 'ocean_stormeel', name: 'Storm Eel', crate: 'ocean', tier: 'legendary', form: 'stormeel', palette: ['#5B6CFF', '#3946C9', '#8FF5FF', '#FFE37A'], ink: '#101638', effects: ['body-curl', 'fin-glow', 'ribbon-trail'] },
+  { id: 'ocean_icebergtitan', name: 'Iceberg Titan', crate: 'ocean', tier: 'legendary', form: 'icebergtitan', palette: ['#9CEBFF', '#5AC3EB', '#E9FBFF', '#2D78B8'], ink: '#12314F', effects: ['body-float', 'snow-glow', 'ice-shards'] },
+  { id: 'ocean_kraken', name: 'Giant Kraken', crate: 'ocean', tier: 'secret', form: 'kraken', palette: ['#B24BFF', '#6F2AB8', '#FF9E8A', '#FFD24A'], ink: '#1D0F33', effects: ['arm-fan', 'crown-glow', 'bubbles-rise', 'gold-ring'] },
+
+  /* ------------------------------- DINOSAUR ------------------------------ */
+  { id: 'dino_hatchling', name: 'Egg Hatchling', crate: 'dinosaur', tier: 'common', form: 'hatchling', palette: ['#A8E06C', '#6FBF4A', '#FFF0D0', '#FFB3A0'], ink: '#23331A', effects: ['shell-rock', 'eye-blink', 'shell-chips'] },
+  { id: 'dino_leafstego', name: 'Leaf Stego', crate: 'dinosaur', tier: 'common', form: 'leafstego', palette: ['#7BD88F', '#3FAE6A', '#C9F29B', '#FFE38A'], ink: '#173322', effects: ['plates-sway', 'body-bob', 'leaf-dots'] },
+  { id: 'dino_trihorn', name: 'Trihorn Tot', crate: 'dinosaur', tier: 'common', form: 'trihorn', palette: ['#FFC857', '#E89A3C', '#FFE7B0', '#FF8D7A'], ink: '#33220F', effects: ['frill-open', 'horns-lift', 'dust-puffs'] },
+  { id: 'dino_swiftclaw', name: 'Swift Claw', crate: 'dinosaur', tier: 'rare', form: 'swiftclaw', palette: ['#6FD6C2', '#2FA89A', '#FF9B6B', '#E9FF8A'], ink: '#13302D', effects: ['crest-sway', 'tail-curl', 'speed-lines'] },
+  { id: 'dino_skypterry', name: 'Sky Pterry', crate: 'dinosaur', tier: 'rare', form: 'skypterry', palette: ['#FF9E7A', '#E2665A', '#FFD7A8', '#8FE3FF'], ink: '#321A1A', effects: ['wings-flap', 'body-lift', 'cloud-puffs'] },
+  { id: 'dino_mossback', name: 'Mossback', crate: 'dinosaur', tier: 'epic', form: 'mossback', palette: ['#8ED36B', '#4B9B52', '#FFE28A', '#7AD9C8'], ink: '#1C3320', effects: ['neck-sway', 'tree-sway', 'leaf-dots'] },
+  { id: 'dino_magmashell', name: 'Magma Shell', crate: 'dinosaur', tier: 'epic', form: 'magmashell', palette: ['#7A5B4A', '#4E3830', '#FF8A3D', '#FFD28A'], ink: '#1F1614', effects: ['tail-sway', 'plate-glow', 'warm-ring'] },
+  { id: 'dino_sailspino', name: 'Sail Spino', crate: 'dinosaur', tier: 'legendary', form: 'sailspino', palette: ['#4FA8E8', '#2A6FB8', '#FF7A6B', '#FFE27A'], ink: '#10243B', effects: ['sail-sway', 'dots-glow', 'droplet-trail'] },
+  { id: 'dino_prismhorn', name: 'Prism Horn', crate: 'dinosaur', tier: 'legendary', form: 'prismhorn', palette: ['#D8C7FF', '#9A7BE0', '#7FFFE0', '#FFE37A'], ink: '#20173A', effects: ['frill-open', 'crystal-glow', 'sparkle-trail'] },
+  { id: 'dino_trexking', name: 'T-Rex King', crate: 'dinosaur', tier: 'secret', form: 'trexking', palette: ['#FF6B4A', '#C8392E', '#FFD24A', '#FFF1D6'], ink: '#2A1412', effects: ['crown-glow', 'gold-rings', 'crown-sparks', 'amber-halo'] },
 ];
 
 export const CRATE_IDS: readonly CrateId[] = CRATES.map((crate) => crate.id);
@@ -312,4 +359,6 @@ export const CRATE_SECRET_IDS: Readonly<Record<CrateId, string>> = {
   music: 'music_gold',
   fantasy: 'fantasy_fairyqueen',
   robot: 'robot_core',
+  ocean: 'ocean_kraken',
+  dinosaur: 'dino_trexking',
 };
