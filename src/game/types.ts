@@ -13,6 +13,7 @@ export type GameScreen =
   | 'clear'
   | 'fail'
   | 'achievements'
+  | 'badges'
   | 'duel-start'
   | 'duel-challenge'
   | 'duel-setter-result'

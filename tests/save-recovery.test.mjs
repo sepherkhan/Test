@@ -118,8 +118,18 @@ test('M1 save shape loads with every field after pass A and seeds the backup', (
   globalThis.window = { localStorage: storage };
   const store = new saveMod.SaveStore();
   const campaign = new campaignMod.CampaignStore();
-  // Old M1 saves had no music switch (default ON) and predate onboarding (returning player).
-  const expected = { ...m1, music: true, musicAt: 0, onboarded: true, onboardedAt: 1 };
+  // Old M1 saves had no music switch (default ON), predate onboarding (returning player)
+  // and predate the badges wall (empty badge list, zero stats, migration pending).
+  const expected = {
+    ...m1,
+    music: true,
+    musicAt: 0,
+    onboarded: true,
+    onboardedAt: 1,
+    badges: [],
+    stats: { runs: 0, streak: 0, bestStreak: 0, lastPlayDate: '', matches: 0, wins: 0, sparksEarned: 0 },
+    badgeMigration: 0,
+  };
   assert.deepEqual(store.current, expected);
   assert.equal(store.storageIssue, 'none');
   assert.equal(store.recovered, false);
@@ -150,7 +160,16 @@ test('a corrupted main save keeps its raw text and loads from the backup (both s
   assert.equal(storage.getItem('neonDodge.campaign.unreadable'), badCampaign, 'raw corrupt campaign is kept');
   assert.equal(store.recovered, true);
   assert.equal(store.storageIssue, 'recovered');
-  assert.deepEqual(store.current, { ...good, music: true, musicAt: 0, onboarded: true, onboardedAt: 1 });
+  assert.deepEqual(store.current, {
+    ...good,
+    music: true,
+    musicAt: 0,
+    onboarded: true,
+    onboardedAt: 1,
+    badges: [],
+    stats: { runs: 0, streak: 0, bestStreak: 0, lastPlayDate: '', matches: 0, wins: 0, sparksEarned: 0 },
+    badgeMigration: 0,
+  });
   assert.equal(campaign.recovered, true);
   assert.deepEqual(campaign.current.levels, goodCampaign.levels);
   assert.deepEqual(campaign.current.unlockedCosmetics, goodCampaign.unlockedCosmetics);
