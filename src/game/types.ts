@@ -13,6 +13,7 @@ export type GameScreen =
   | 'clear'
   | 'fail'
   | 'achievements'
+  | 'daily'
   | 'duel-start'
   | 'duel-challenge'
   | 'duel-setter-result'

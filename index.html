@@ -242,6 +242,10 @@
           </div>
 
           <div class="menu-bottom" style="--i: 6">
+            <button id="btn-daily" class="btn btn--ghost btn--lg menu-shop menu-shop--daily" type="button" aria-label="Daily Hub · 每日中心">
+              <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.8v2.4m0 13.6v2.4M2.8 12h2.4m13.6 0h2.4M5.5 5.5l1.7 1.7m9.6 9.6 1.7 1.7m0-13-1.7 1.7m-9.6 9.6-1.7 1.7" /></svg>
+              <span>DAILY</span>
+            </button>
             <button id="btn-levels" class="btn btn--ghost btn--lg menu-shop" type="button">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /><path d="M8 5v2m4 3v2m4 3v2" /></svg>
               <span>LEVELS</span>
@@ -835,6 +839,33 @@
           </div>
           <div class="card__actions ach-actions">
             <button id="btn-achievements-back" class="btn btn--ghost btn--lg" type="button">BACK</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Daily Hub -->
+      <section id="screen-daily" class="screen screen--overlay screen--daily" aria-label="Daily Hub">
+        <div class="card card--daily">
+          <div class="daily-head">
+            <div class="daily-head__titles">
+              <p class="eyebrow">TODAY'S REWARDS · 每日奖励</p>
+              <h2 class="card__title card__title--cyan daily-title">DAILY HUB</h2>
+              <div class="daily-head__sub">
+                <span class="daily-title-zh" lang="zh-CN">每日中心</span>
+                <span id="daily-today" class="daily-today">Today <span lang="zh-CN">今天</span></span>
+              </div>
+            </div>
+            <button id="btn-daily-close" class="icon-btn panel-close" type="button" aria-label="Close Daily Hub · 关闭每日中心">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+          </div>
+          <p id="daily-status" class="daily-sr" role="status" aria-live="polite"></p>
+          <div id="daily-scroll" class="daily-scroll">
+            <ul id="daily-list" class="daily-list" aria-label="Daily rewards · 每日奖励"></ul>
+          </div>
+          <p class="daily-foot">New items tomorrow. No rush. <span lang="zh-CN">明天更新，不用着急。</span></p>
+          <div class="card__actions daily-actions">
+            <button id="btn-daily-back" class="btn btn--ghost btn--lg" type="button">BACK · 返回</button>
           </div>
         </div>
       </section>

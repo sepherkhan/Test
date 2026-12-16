@@ -24,6 +24,18 @@ import { ALL_SKINS, CRATE_LOOT_CATALOGUES, getSkin, isSkinId, STARTER_SKIN_ID, t
 import { isCrateId } from './crates';
 import { resolveLootOpen, type LootOpenResult } from './loot';
 import { getTheme, isThemeId } from './themes';
+import {
+  claimDailyHub,
+  emptyDailyHub,
+  markDailyActivity,
+  mergeDailyHub,
+  sameDailyHub,
+  sanitizeDailyHub,
+  type DailyClaimOutcome,
+  type DailyHubClaimId,
+  type DailyHubKind,
+  type DailyHubState,
+} from './daily';
 import type { SparksBreakdown } from './types';
 
 export const SAVE_VERSION = 1;
@@ -56,6 +68,8 @@ export interface SaveState {
   themeAt: number;
   /** Dates (YYYY-MM-DD) that already paid the daily bonus, oldest first. */
   daily: string[];
+  /** Daily Hub claims (ids + UTC+8 date + timestamp), streak and today's activity flags. */
+  dailyHub: DailyHubState;
   sound: boolean;
   soundAt: number;
   /** Background music switch (separate from sound effects). */
@@ -232,6 +246,7 @@ export function defaultSave(): SaveState {
     theme: getTheme(null).id,
     themeAt: 0,
     daily: [],
+    dailyHub: emptyDailyHub(),
     sound: true,
     soundAt: 0,
     music: true,
@@ -290,6 +305,7 @@ export function sanitizeSave(raw: unknown): SaveState {
     theme,
     themeAt: stamp(r.themeAt),
     daily,
+    dailyHub: sanitizeDailyHub(r.dailyHub),
     sound: typeof r.sound === 'boolean' ? r.sound : true,
     soundAt: stamp(r.soundAt),
     music: typeof r.music === 'boolean' ? r.music : true,
@@ -361,6 +377,7 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     theme: themeSrc.theme,
     themeAt: themeSrc.themeAt,
     daily,
+    dailyHub: mergeDailyHub(a.dailyHub, b.dailyHub),
     sound: soundSrc.sound,
     soundAt: soundSrc.soundAt,
     music: musicSrc.music,
@@ -428,7 +445,8 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
   const oa = a.owned.slice().sort();
   const ob = b.owned.slice().sort();
   if (oa.length !== ob.length || oa.some((v, i) => v !== ob[i])) return false;
-  return a.daily.every((v, i) => v === b.daily[i]);
+  if (!a.daily.every((v, i) => v === b.daily[i])) return false;
+  return sameDailyHub(a.dailyHub, b.dailyHub);
 }
 
 export type StorageIssue = 'none' | 'recovered' | 'unreadable' | 'blocked';
@@ -870,6 +888,35 @@ export class SaveStore {
     }
     s.owned.push(id);
     s.owned = s.owned.filter(isSkinId);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return true;
+  }
+
+  /**
+   * Claim one Daily Hub reward (read-merge-write, idempotent per id and UTC+8 date).
+   * Two tabs, a double tap or a reload can never pay the same claim twice.
+   */
+  dailyClaim(id: DailyHubClaimId, today: string, seed: number, now: number = Date.now()): DailyClaimOutcome {
+    const s = this.base();
+    const outcome = claimDailyHub(s, id, today, now, seed);
+    if (!outcome.ok) {
+      this.state = s;
+      return outcome;
+    }
+    s.sparksAt = nextStamp(s.sparksAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return outcome;
+  }
+
+  /** Record today's Daily Hub activity (level clear, crate open or Quick Match). */
+  dailyMark(kind: DailyHubKind, today: string): boolean {
+    const s = this.base();
+    if (!markDailyActivity(s, kind, today)) {
+      this.state = s;
+      return false;
+    }
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
     return true;

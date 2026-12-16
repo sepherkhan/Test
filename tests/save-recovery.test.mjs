@@ -93,6 +93,11 @@ function m1SaveFixture() {
   };
 }
 
+/** Daily Hub starts empty on older saves: no claims, no streak, no activity, no SPARKS paid. */
+function emptyDailyHubFixture() {
+  return { claims: [], streak: 0, lastStreakDate: '', activity: { level: '', crate: '', quick: '' } };
+}
+
 function m1CampaignFixture() {
   const now = 1765800000000;
   return {
@@ -119,7 +124,7 @@ test('M1 save shape loads with every field after pass A and seeds the backup', (
   const store = new saveMod.SaveStore();
   const campaign = new campaignMod.CampaignStore();
   // Old M1 saves had no music switch (default ON) and predate onboarding (returning player).
-  const expected = { ...m1, music: true, musicAt: 0, onboarded: true, onboardedAt: 1 };
+  const expected = { ...m1, music: true, musicAt: 0, onboarded: true, onboardedAt: 1, dailyHub: emptyDailyHubFixture() };
   assert.deepEqual(store.current, expected);
   assert.equal(store.storageIssue, 'none');
   assert.equal(store.recovered, false);
@@ -150,7 +155,7 @@ test('a corrupted main save keeps its raw text and loads from the backup (both s
   assert.equal(storage.getItem('neonDodge.campaign.unreadable'), badCampaign, 'raw corrupt campaign is kept');
   assert.equal(store.recovered, true);
   assert.equal(store.storageIssue, 'recovered');
-  assert.deepEqual(store.current, { ...good, music: true, musicAt: 0, onboarded: true, onboardedAt: 1 });
+  assert.deepEqual(store.current, { ...good, music: true, musicAt: 0, onboarded: true, onboardedAt: 1, dailyHub: emptyDailyHubFixture() });
   assert.equal(campaign.recovered, true);
   assert.deepEqual(campaign.current.levels, goodCampaign.levels);
   assert.deepEqual(campaign.current.unlockedCosmetics, goodCampaign.unlockedCosmetics);
