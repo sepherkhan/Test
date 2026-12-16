@@ -8,6 +8,7 @@ import type { CampaignState, CampaignSummary, ClearOutcome } from '../game/campa
 import { CAMPAIGN_SCORING, getLevel, isLevelOpen, LEVELS_TABLE, MAX_LEVEL, type LevelDef } from '../game/levels';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
 import { t } from '../game/strings';
+import { controlLine, getLang, type ControlMode } from '../game/firstRun';
 
 const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
 const POWER_DURATIONS: Record<PowerSlot, number> = {
@@ -27,6 +28,8 @@ const POWER_HINTS: Record<PowerKind, string> = {
 
 export interface UIHandlers {
   onStart: () => void;
+  onHomePlay: () => void;
+  onLangToggle: () => void;
   onPause: () => void;
   onResume: () => void;
   onRestart: () => void;
@@ -175,6 +178,17 @@ export class UI {
   private readonly screenLevels: HTMLElement;
   private readonly screenIntro: HTMLElement;
   private readonly screenClear: HTMLElement;
+  private readonly btnHomePlay: HTMLButtonElement;
+  private readonly btnLang: HTMLButtonElement;
+  private readonly homeControlLine: HTMLElement;
+  private readonly pauseControlLine: HTMLElement;
+  private readonly overNamePublic: HTMLElement;
+  private readonly clearFirstTag: HTMLElement;
+  private readonly clearCloseBtn: HTMLElement;
+  private readonly btnClearReplay: HTMLButtonElement;
+  private readonly btnClearShare: HTMLButtonElement;
+  private readonly btnClearLevels: HTMLButtonElement;
+  private controlMode: ControlMode = 'touch';
   private readonly screenFail: HTMLElement;
   private readonly screenSettings: HTMLElement;
   private readonly screenAchievements: HTMLElement;
@@ -337,6 +351,16 @@ export class UI {
     this.screenIntro = byId('screen-intro');
     this.screenClear = byId('screen-clear');
     this.clearCard = this.screenClear.querySelector('.card') as HTMLElement;
+    this.btnHomePlay = byId<HTMLButtonElement>('btn-home-play');
+    this.btnLang = byId<HTMLButtonElement>('btn-lang');
+    this.homeControlLine = byId('home-control-line');
+    this.pauseControlLine = byId('pause-control-line');
+    this.overNamePublic = byId('over-name-public');
+    this.clearFirstTag = byId('clear-first-tag');
+    this.clearCloseBtn = byId('btn-clear-close');
+    this.btnClearReplay = byId<HTMLButtonElement>('btn-clear-replay');
+    this.btnClearShare = byId<HTMLButtonElement>('btn-clear-share');
+    this.btnClearLevels = byId<HTMLButtonElement>('btn-clear-levels');
     this.screenFail = byId('screen-fail');
     this.screenSettings = byId('screen-settings');
     this.screenAchievements = byId('screen-achievements');
@@ -388,6 +412,26 @@ export class UI {
 
     this.setupReviveLabels();
     this.bind();
+    this.refreshFirstRunCopy();
+    window.addEventListener('nd-langchange', () => this.refreshFirstRunCopy(), { signal: this.abort.signal });
+  }
+
+  /** Text and control hint for first-run Home, pause and name fields. */
+  setControlMode(mode: ControlMode): void {
+    this.controlMode = mode === 'keys' ? 'keys' : 'touch';
+    this.refreshFirstRunCopy();
+  }
+
+  refreshFirstRunCopy(): void {
+    const lang = getLang();
+    this.btnHomePlay.textContent = t('home.play', lang);
+    this.homeControlLine.textContent = controlLine(this.controlMode, lang);
+    this.pauseControlLine.textContent = controlLine(this.controlMode, lang);
+    this.overNamePublic.textContent = t('name.public', lang);
+    this.clearFirstTag.textContent = t('first.clear.tag', lang);
+    const zh = lang === 'zh';
+    this.btnLang.textContent = zh ? '中文 / EN' : 'EN / 中文';
+    this.btnLang.setAttribute('aria-label', zh ? '切换语言' : 'Language switch');
   }
 
   private bind(): void {
@@ -407,6 +451,8 @@ export class UI {
     };
 
     wire('btn-start', () => this.handlers.onStart());
+    wire('btn-home-play', () => this.handlers.onHomePlay());
+    wire('btn-lang', () => this.handlers.onLangToggle());
     wire('btn-shop', () => this.handlers.onShop());
     wire('btn-shop-pause', () => this.handlers.onShop());
     wire('btn-shop-over', () => this.handlers.onShop());
@@ -1076,9 +1122,14 @@ export class UI {
     this.introBest.textContent = `BEST ${formatScore(best)}`;
   }
 
-  /** Fill the 3-star clear card. */
+  /** Fill the clear card. The first clear of level 1 is one reward, one Next level button. */
   showClear(def: LevelDef, outcome: ClearOutcome, nextDef: LevelDef | null): void {
     this.cancelSequences();
+    const lang = getLang();
+    const firstRunClear = def.id === 1 && outcome.firstClear;
+    this.screenClear.classList.toggle('is-first-clear', firstRunClear);
+    this.clearFirstTag.hidden = !firstRunClear;
+    this.clearFirstTag.textContent = t('first.clear.tag', lang);
     this.clearLevel.textContent = `LEVEL ${def.id} · ${def.name}`;
     for (let i = 0; i < this.clearStars.length; i++) {
       this.clearStars[i].classList.toggle('is-on', i < outcome.stars);
@@ -1096,8 +1147,19 @@ export class UI {
       outcome.dailyShards > 0 ? ` (includes daily +${outcome.dailyShards})` : ''
     }${total === 0 ? ' · NO NEW STARS' : ''}`;
     this.btnClearNext.hidden = !nextDef;
-    this.btnClearNext.textContent = 'NEXT LEVEL';
-    if (outcome.rewardNew) this.audioCue();
+    this.btnClearNext.textContent = firstRunClear ? t('first.clear.next', lang) : 'NEXT LEVEL';
+    this.clearCloseBtn.hidden = firstRunClear;
+    this.btnClearReplay.hidden = firstRunClear;
+    this.btnClearShare.hidden = firstRunClear;
+    this.btnClearLevels.hidden = firstRunClear;
+    if (firstRunClear) {
+      this.clearReward.textContent = '';
+      this.clearUnlock.textContent = '';
+      this.clearScore.textContent = '';
+      this.clearShards.textContent = `+${formatScore(total)} SPARKS`;
+      this.clearStars.forEach((star) => star.classList.remove('is-on'));
+    }
+    if (!firstRunClear && outcome.rewardNew) this.audioCue();
   }
 
   private audioCue(): void {
@@ -1281,12 +1343,13 @@ export class UI {
     this.overRank.hidden = true;
   }
 
-  /** Inline name prompt on the game-over card (first run without a saved name). */
-  showNamePrompt(): void {
+  /** Inline name prompt on the game-over card (first score submit with an untyped name). */
+  showNamePrompt(prefill = ''): void {
     this.overRank.hidden = true;
     this.overRank.textContent = '';
     this.overNameError.textContent = '';
-    this.overNameInput.value = '';
+    this.overNamePublic.textContent = t('name.public', getLang());
+    this.overNameInput.value = prefill;
     this.overNameForm.hidden = false;
   }
 

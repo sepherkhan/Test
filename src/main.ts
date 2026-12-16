@@ -1,5 +1,6 @@
 import './style.css';
 import './onboarding.css';
+import './firstRun.css';
 import './pwa.css';
 import './share.css';
 import { Game } from './game/game';

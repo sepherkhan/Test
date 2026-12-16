@@ -11,6 +11,8 @@ import {
   type BoardSnapshot,
 } from '../game/leaderboard';
 import { blockName, isBlockedName, reportPlayer } from '../moderation';
+import { getLang } from '../game/firstRun';
+import { t } from '../game/strings';
 
 export interface BoardHandlers {
   onClose: () => void;
@@ -49,6 +51,7 @@ export class BoardUI {
   private readonly nameForm: HTMLFormElement;
   private readonly nameInput: HTMLInputElement;
   private readonly nameError: HTMLElement;
+  private readonly namePublic: HTMLElement;
 
   private name = '';
   private lastSnap: BoardSnapshot | null = null;
@@ -68,7 +71,10 @@ export class BoardUI {
     this.nameForm = byId<HTMLFormElement>('board-name-form');
     this.nameInput = byId<HTMLInputElement>('board-name-input');
     this.nameError = byId('board-name-error');
+    this.namePublic = byId('board-name-public');
     this.bind();
+    this.refreshCopy();
+    window.addEventListener('nd-langchange', () => this.refreshCopy(), { signal: this.abort.signal });
   }
 
   private bind(): void {
@@ -132,6 +138,10 @@ export class BoardUI {
 
   close(): void {
     this.closeNameForm();
+  }
+
+  refreshCopy(): void {
+    this.namePublic.textContent = t('name.public', getLang());
   }
 
   setUsername(name: string): void {

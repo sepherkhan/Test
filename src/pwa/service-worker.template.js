@@ -52,6 +52,18 @@ function unredirect(response) {
   });
 }
 
+/**
+ * Some hosts add `Vary: Origin` to static assets. A precached entry fetched
+ * without an Origin header then misses when the page's <script crossorigin>
+ * or stylesheet request carries one. Fall back to matching by bare URL so the
+ * same-origin precache still answers offline.
+ */
+async function matchCached(cache, request, url) {
+  const direct = await cache.match(request, { ignoreSearch: true });
+  if (direct) return direct;
+  return cache.match(url.href, { ignoreSearch: true });
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -101,7 +113,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE_NAME);
-        const page = unredirect(await cache.match(request, { ignoreSearch: true }));
+        const page = unredirect(await matchCached(cache, request, url));
         if (page) return page;
         // Serve cached legal pages for /privacy, /terms and their .html URLs offline.
         const legalFile = legalFileFor(url.pathname);
@@ -121,7 +133,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
-      const cached = unredirect(await cache.match(request, { ignoreSearch: true }));
+      const cached = unredirect(await matchCached(cache, request, url));
       if (cached) return cached;
       // Not part of this version: use the network, never add it to the cache.
       return fetch(request);
