@@ -10,6 +10,8 @@
     "build": "tsc --noEmit && vite build",
     "prebuild:app": "node scripts/crates-wave3-gate.mjs",
     "build:app": "tsc --noEmit && vite build --mode capacitor",
+    "prebuild:release": "node scripts/crates-wave3-gate.mjs",
+    "build:release": "tsc --noEmit && vite build --mode release",
     "cap:sync": "npm run build:app && cap sync ios",
     "cap:open": "cap open ios",
     "preview": "vite preview --host 0.0.0.0 --port 4173",

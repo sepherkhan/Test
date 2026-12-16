@@ -46,8 +46,8 @@ trackers and no real-money purchases.
   hidden DEV panel.
 - **Hidden DEV panel**: tap the version line in Settings 7 times. It holds the cheat codes
   `UNLOCKALL`, `SPARKS<number>`, `ALLSKINS`, `STARS25`, `RESETPROGRESS` and backup
-  export/import. The panel is controlled by `DEV_TOOLS_ENABLED` in `src/config/flags.ts` and stays
-  ON for testing; set it to `false` before App Store shipping.
+  export/import. The single switch is `DEV_TOOLS_ENABLED` in `src/config/flags.ts`: ON for cloud/site
+  builds, OFF only for the App Store release build (`npm run build:release`).
 
 ## Controls
 
@@ -63,13 +63,16 @@ trackers and no real-money purchases.
 - Stored on the device: save data (best score, Sparks, skins, themes, campaign progress,
   achievements, settings, nickname), a random Quick Match player ID and the local block list.
 - Sent to the server only when you use the shared leaderboard, Quick Match or REPORT: nickname,
-  score, mode, time played, match data, report data and the IP address used for rate limiting.
+  score, mode, duration (time played), run ID (run ticket), match data, report data and the IP
+  address used for rate limiting.
 - **REPORT** and **BLOCK** buttons appear on leaderboard rows and on Quick Match opponent
   screens. Blocked names are hidden on the leaderboard and replaced with BLOCKED PLAYER in
   Quick Match. Manage the block list in Settings.
 - Policy pages served by the site: [privacy.html](public/privacy.html) and
   [terms.html](public/terms.html). The links used by Settings are constants in
   `src/config/appLinks.ts`, so they can move to a real domain later.
+- Legal values (`contactEmail`, `governingLaw`) live in one root file, `legal.config.json`. The
+  build fills the `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` tokens from those two keys.
 
 ## Anti-cheat and server rules
 
@@ -126,21 +129,28 @@ wording, age rating and what to remove before shipping.
 ## Dev hooks and flags
 
 - `src/config/flags.ts`:
-  - `DEV_TOOLS_ENABLED = true` keeps the hidden DEV panel, cheats and backup code (RIGBY testing).
+  - `DEV_TOOLS_ENABLED` is on for cloud/site builds and off only for `npm run build:release`
+    (App Store release). The hidden DEV panel, cheat codes and backup code stay available for
+    RIGBY on the site and are hidden only in the release build.
   - `DEBUG_URL_HOOKS_ENABLED = import.meta.env.DEV` keeps `?debug` / `window.__neonDodge` in
-    development only. Production builds do not expose the debug URL hook.
+    development only. Production and release builds do not expose the debug URL hook.
 - Debug methods on `Game` exist for tests, but are unreachable in production.
 
 ## Run, build and test
 
 ```bash
 npm install
-npm run dev        # Vite dev server on port 3000
-npm run build      # tsc --noEmit && vite build -> dist/
-npm run preview    # preview dist/ on port 4173
-npm run test       # node --test tests/*.test.mjs + vitest run
-npm run icons      # regenerate PNG app icons and splash screens
+npm run dev          # Vite dev server on port 3000
+npm run build        # normal site build -> dist/ (legal placeholders do not block it)
+npm run build:release # App Store release build; fails loudly if legal placeholders remain
+npm run preview      # preview dist/ on port 4173
+npm run test         # node --test tests/*.test.mjs + vitest run
+npm run icons        # regenerate PNG app icons and splash screens
 ```
+
+Fill `contactEmail` and `governingLaw` in `legal.config.json` once. `npm run build` fills the two
+tokens in `dist/privacy.html` and `dist/terms.html` when values are set. `npm run build:release`
+refuses to finish while either placeholder is still present.
 
 Tests cover leaderboard validation and anti-cheat, CORS preflight, report/block, haptics helper,
 cron cleanup/prune, Quick Match worker and client, save/backup/cheat codes, loot and level data.
