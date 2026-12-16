@@ -7,6 +7,7 @@
 import { haptic as fireHaptic, hapticsAvailable } from '../haptics';
 import { AchievementsUI } from '../ui/achievements';
 import { BadgesUI } from '../ui/badges';
+import { DailyUI } from '../ui/daily';
 import { BoardUI } from '../ui/board';
 import { DuelUI } from '../ui/duel';
 import { QuickMatchUI } from '../ui/quickMatch';
@@ -23,6 +24,7 @@ import { getAchievement, type AchievementDef, type AchievementId } from './achie
 import { AudioEngine, type AudioDebugStats } from './audio';
 import { BADGES } from './badges';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
+import { hubDateKey, msToNextHubDay, type DailyHubClaimId } from './daily';
 import {
   DUEL_TARGET_MAX,
   DUEL_TARGET_MIN,
@@ -328,6 +330,7 @@ export class Game {
   private readonly settingsUI: SettingsUI;
   private readonly achievementsUI: AchievementsUI;
   private readonly badgesUI: BadgesUI;
+  private readonly dailyUI: DailyUI;
   private readonly duelUI: DuelUI;
   private readonly quickUI: QuickMatchUI;
   private readonly quickClient: QuickClient;
@@ -408,6 +411,8 @@ export class Game {
   private runResult: RunCommitResult | null = null;
   /** Debug only: overrides the date key used for the daily bonus. */
   private todayOverride: string | null = null;
+  /** Daily Hub: one quiet wake-up at the next UTC+8 midnight while the screen is open. */
+  private dailyBoundaryTimer = 0;
 
   private raf = 0;
   private lastNow = 0;
@@ -521,6 +526,7 @@ export class Game {
       onSettings: () => this.openSettings(),
       onAchievements: () => this.openAchievements(),
       onBadges: () => this.openBadges(),
+      onDaily: () => this.openDailyHub(),
       onLevelPick: (level) => this.pickLevel(level),
       onIntroPlay: () => this.startCampaignLevel(this.pendingLevel),
       onIntroBack: () => this.openLevels(),
@@ -584,6 +590,11 @@ export class Game {
     });
     this.achievementsUI = new AchievementsUI(() => this.closeAchievements());
     this.badgesUI = new BadgesUI(() => this.closeBadges());
+    this.dailyUI = new DailyUI({
+      onClaim: (id) => this.claimDaily(id),
+      onGo: () => this.startDailyChallenge(),
+      onBack: () => this.closeDailyHub(),
+    });
     this.quickUI = new QuickMatchUI({
       onCancel: () => this.quickOnCancel(),
       onBot: () => this.quickStartBotRun(),
@@ -672,6 +683,9 @@ export class Game {
     this.settingsUI.destroy();
     this.achievementsUI.destroy();
     this.badgesUI.destroy();
+    window.clearTimeout(this.dailyBoundaryTimer);
+    this.dailyBoundaryTimer = 0;
+    this.dailyUI.destroy();
     window.clearTimeout(this.duelLockTimer);
     window.clearTimeout(this.quickResultRetryTimer);
     this.quickPoller.stop();
@@ -731,6 +745,10 @@ export class Game {
           else this.pause(true);
         } else {
           this.lastNow = 0;
+          if (this.screen === 'daily') {
+            this.refreshDailyHub();
+            this.scheduleDailyBoundary();
+          }
         }
       },
       { signal },
@@ -789,6 +807,7 @@ export class Game {
       if (this.screen === 'shop') this.shop.update(this.shopState());
       if (this.screen === 'loot') this.lootUI.update(this.lootViewState());
       if (this.screen === 'collection') this.collectionUI.update(this.collectionViewState());
+      if (this.screen === 'daily') this.refreshDailyHub();
     }
     this.ui.setBadges(state.badges.length, BADGES.length);
     if (this.screen === 'badges') this.badgesUI.render(state, this.campaignStore.current);
@@ -938,6 +957,7 @@ export class Game {
     this.boardSeq++;
     this.refreshCampaignUI();
     this.achievementsUI.render(this.campaignStore.current);
+    this.refreshDailyHub();
     // A reset opened from the game-over card returns to the menu (the card is now stale).
     if (this.settingsReturn === 'gameover') this.settingsReturn = 'menu';
     this.settingsUI.showResetDone(full);
@@ -966,6 +986,7 @@ export class Game {
     this.refreshCampaignUI();
     if (this.screen === 'levels') this.ui.renderLevels(this.campaignStore.current);
     this.achievementsUI.render(this.campaignStore.current);
+    this.refreshDailyHub();
     this.settingsUI.setView(this.settingsView());
   }
 
@@ -1253,6 +1274,7 @@ export class Game {
   private performLootOpen(crate: CrateId, count: 1 | 10): void {
     if (this.screen !== 'loot') return;
     const result = this.save.openCrateBox(crate, count, this.lootSeed());
+    if (result.ok) this.save.dailyMark('crate', this.todayHubKey());
     this.applySave(this.save.current);
     // A milestone achievement can add SPARKS right after the spend; show the real balance.
     const shown =
@@ -1866,6 +1888,60 @@ export class Game {
     this.audio.play('click');
   }
 
+  // ------------------------------------------------------------------------
+  // Daily Hub (UTC+8 day rule, opened from home, never a popup)
+  // ------------------------------------------------------------------------
+
+  /** Today's Daily Hub date key: UTC+8, or the debug date override when one is set. */
+  private todayHubKey(): string {
+    return this.todayOverride ?? hubDateKey();
+  }
+
+  private clearDailyBoundary(): void {
+    if (this.dailyBoundaryTimer !== 0) {
+      window.clearTimeout(this.dailyBoundaryTimer);
+      this.dailyBoundaryTimer = 0;
+    }
+  }
+
+  /** One wake-up at the next UTC+8 midnight so an open screen resets for the new day. */
+  private scheduleDailyBoundary(): void {
+    this.clearDailyBoundary();
+    if (this.screen !== 'daily' || this.destroyed) return;
+    const wait = Math.min(msToNextHubDay() + 250, 2_147_483_647);
+    this.dailyBoundaryTimer = window.setTimeout(() => {
+      this.dailyBoundaryTimer = 0;
+      if (this.destroyed || this.screen !== 'daily') return;
+      this.refreshDailyHub();
+      this.scheduleDailyBoundary();
+    }, wait);
+  }
+
+  private refreshDailyHub(): void {
+    if (this.screen !== 'daily') return;
+    this.dailyUI.render(this.save.current.dailyHub, this.todayHubKey());
+  }
+
+  private openDailyHub(): void {
+    if (this.screen !== 'menu') return;
+    this.audio.play('click');
+    this.screen = 'daily';
+    this.ui.setState('daily');
+    this.dailyUI.clearStatus();
+    this.dailyUI.clearFocus();
+    this.refreshDailyHub();
+    this.scheduleDailyBoundary();
+  }
+
+  private closeDailyHub(): void {
+    if (this.screen !== 'daily') return;
+    this.clearDailyBoundary();
+    this.dailyUI.clearStatus();
+    this.screen = 'menu';
+    this.ui.setState('menu');
+    this.audio.play('click');
+  }
+
   /** Count one finished run and award any badges it unlocked. Badges pay no SPARKS. */
   private noteRunFinished(): void {
     this.save.noteRun(this.todayKey());
@@ -1881,6 +1957,33 @@ export class Game {
   private refreshBadges(): void {
     this.save.syncBadges(this.campaignStore.current, this.todayKey());
     this.applySave(this.save.current, false, false);
+  }
+
+  /** Claim one Daily Hub row. The save store makes this idempotent per id and UTC+8 day. */
+  private claimDaily(id: DailyHubClaimId): void {
+    if (this.screen !== 'daily') return;
+    const outcome = this.save.dailyClaim(id, this.todayHubKey(), this.lootSeed(), Date.now());
+    if (!outcome.ok) {
+      this.audio.play('click');
+      this.refreshDailyHub();
+      this.dailyUI.announce(outcome);
+      return;
+    }
+    this.applySave(this.save.current);
+    this.audio.play(outcome.id === 'free_box' && outcome.freeBox && !outcome.freeBox.duplicate ? 'equip' : 'bonus');
+    this.dailyUI.announce(outcome);
+  }
+
+  /** GO on the Daily Challenge row: play the next unlocked campaign level (any clear counts). */
+  private startDailyChallenge(): void {
+    if (this.screen !== 'daily') return;
+    const today = this.todayHubKey();
+    if (this.save.current.dailyHub.claims.some((claim) => claim.id === 'challenge' && claim.date === today)) return;
+    const next = nextLevelFor(clearedLevelSet(this.campaignStore.current));
+    const level = next ?? MAX_LEVEL;
+    this.clearDailyBoundary();
+    this.audio.play('click');
+    this.startCampaignLevel(level);
   }
 
   private startCampaignLevel(level: number, tutorial = false, quietStart = false): void {
@@ -1967,6 +2070,8 @@ export class Game {
     const stars = starsForScore(def.id, score);
     const outcome = this.campaignStore.recordClear(def.id, score, stars, this.todayKey());
     this.lastOutcome = outcome;
+    // Daily Hub: any campaign clear counts for the Daily Challenge and the level quest today.
+    this.save.dailyMark('level', this.todayHubKey());
     const paid = outcome.shards + outcome.dailyShards;
     if (paid > 0) this.save.earnSparks(paid);
     this.applySave(this.save.current);
@@ -2132,6 +2237,7 @@ export class Game {
     return dateKey();
   }
 
+
   /** Fade the pads out while a finger drags close to the orb. */
   private updatePadFade(): void {
     const near =
@@ -2140,6 +2246,7 @@ export class Game {
   }
 
   private goToMenu(): void {
+    this.clearDailyBoundary();
     this.closeOnboardingView();
     if (this.isDuelScreen()) this.endDuelSession(true);
     if (this.screen === 'quick') this.endQuickSession();
@@ -2171,7 +2278,8 @@ export class Game {
     else if (this.screen === 'achievements') this.closeAchievements();
     else if (this.screen === 'badges') {
       if (!this.badgesUI.closeDetail()) this.closeBadges();
-    } else if (this.screen === 'levels') this.goToMenu();
+    } else if (this.screen === 'daily') this.closeDailyHub();
+    else if (this.screen === 'levels') this.goToMenu();
     else if (this.screen === 'intro') this.openLevels();
     else if (this.screen === 'clear' || this.screen === 'fail') this.openLevels();
     else if (this.screen === 'duel-run') this.pauseDuel();
@@ -3234,6 +3342,9 @@ export class Game {
         if (key !== this.quickResultSoundKey) {
           this.quickResultSoundKey = key;
           this.noteMatchFinished(next.outcome === 'win');
+          // Daily Hub: finishing a Quick Match (live or bot) counts for the quick quest today.
+          this.save.dailyMark('quick', this.todayHubKey());
+          this.applySave(this.save.current, false, false);
           if (next.outcome === 'win') this.audio.play('win');
           else if (next.outcome === 'lose') this.audio.play('fail');
           else this.audio.play('click');

@@ -14,6 +14,7 @@ export type GameScreen =
   | 'fail'
   | 'achievements'
   | 'badges'
+  | 'daily'
   | 'duel-start'
   | 'duel-challenge'
   | 'duel-setter-result'

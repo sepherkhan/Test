@@ -93,6 +93,11 @@ function m1SaveFixture() {
   };
 }
 
+/** Daily Hub starts empty on older saves: no claims, no streak, no activity, no SPARKS paid. */
+function emptyDailyHubFixture() {
+  return { claims: [], streak: 0, lastStreakDate: '', activity: { level: '', crate: '', quick: '' } };
+}
+
 function m1CampaignFixture() {
   const now = 1765800000000;
   return {
@@ -129,6 +134,7 @@ test('M1 save shape loads with every field after pass A and seeds the backup', (
     badges: [],
     stats: { runs: 0, streak: 0, bestStreak: 0, lastPlayDate: '', matches: 0, wins: 0, sparksEarned: 0 },
     badgeMigration: 0,
+    dailyHub: emptyDailyHubFixture(),
   };
   assert.deepEqual(store.current, expected);
   assert.equal(store.storageIssue, 'none');
@@ -169,6 +175,7 @@ test('a corrupted main save keeps its raw text and loads from the backup (both s
     badges: [],
     stats: { runs: 0, streak: 0, bestStreak: 0, lastPlayDate: '', matches: 0, wins: 0, sparksEarned: 0 },
     badgeMigration: 0,
+    dailyHub: emptyDailyHubFixture(),
   });
   assert.equal(campaign.recovered, true);
   assert.deepEqual(campaign.current.levels, goodCampaign.levels);
