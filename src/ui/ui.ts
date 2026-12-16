@@ -5,9 +5,11 @@ import { clamp } from '../game/math';
 import { readString, writeString } from '../game/storage';
 import type { AchievementDef } from '../game/achievements';
 import type { CampaignState, CampaignSummary, ClearOutcome } from '../game/campaignSave';
-import { CAMPAIGN_SCORING, getLevel, isLevelOpen, LEVELS_TABLE, MAX_LEVEL, type LevelDef } from '../game/levels';
+import { CAMPAIGN_SCORING, getLevel, MAX_LEVEL, type LevelDef } from '../game/levels';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
 import { t } from '../game/strings';
+import { isBossLevelDef, lvString } from '../game/levelSelect';
+import { LevelSelectUI } from './levelSelect';
 
 const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
 const POWER_DURATIONS: Record<PowerSlot, number> = {
@@ -190,6 +192,8 @@ export class UI {
   private readonly levelGrid: HTMLElement;
   private readonly levelsSummary: HTMLElement;
   private readonly levelsToast: HTMLElement;
+  private readonly levelSelect: LevelSelectUI;
+  private readonly introBoss: HTMLElement;
   private readonly saveWarning: HTMLElement;
   private readonly menuCampaignPct: HTMLElement;
   private readonly menuCampaignFill: HTMLElement;
@@ -349,6 +353,17 @@ export class UI {
     this.levelGrid = byId('level-grid');
     this.levelsSummary = byId('levels-summary');
     this.levelsToast = byId('levels-toast');
+    this.introBoss = byId('intro-boss');
+    this.levelSelect = new LevelSelectUI(
+      {
+        scroll: byId('levels-scroll'),
+        grid: this.levelGrid,
+        allClear: byId('levels-allclear'),
+        summary: this.levelsSummary,
+      },
+      { onPick: (level) => this.handlers.onLevelPick(level) },
+      { isReducedMotion: () => this.reducedMotion },
+    );
     this.menuCampaignPct = byId('menu-campaign-pct');
     this.menuCampaignFill = byId('menu-campaign-fill');
     this.menuCampaignOrb = byId('menu-campaign-orb');
@@ -450,17 +465,6 @@ export class UI {
     wire('btn-revive-cancel-fail', () => this.handlers.onReviveCancel('fail'));
     wire('btn-pause-close', () => this.handlers.onResume());
     wire('btn-over-close', () => this.handlers.onMenu());
-    this.levelGrid.addEventListener(
-      'click',
-      (e) => {
-        const target = e.target as HTMLElement | null;
-        const tile = target && typeof target.closest === 'function' ? target.closest<HTMLElement>('.level-tile') : null;
-        if (!tile) return;
-        const level = Number(tile.dataset.level);
-        if (Number.isInteger(level) && level >= 1 && level <= MAX_LEVEL) this.handlers.onLevelPick(level);
-      },
-      { signal },
-    );
 
     // Inline name prompt on the game-over card. It never blocks the card buttons.
     this.overNameForm.addEventListener(
@@ -491,6 +495,7 @@ export class UI {
   }
 
   destroy(): void {
+    this.levelSelect.destroy();
     this.abort.abort();
     cancelAnimationFrame(this.counterRaf);
     window.clearTimeout(this.confettiTimer);
@@ -965,88 +970,24 @@ export class UI {
     this.menuCampaignSub.textContent = done ? `ALL ${MAX_LEVEL} LEVELS CLEARED` : `LEVEL ${next.id} · ${next.name}`;
   }
 
-  /** Build the level select grid: locked, current (with NEXT tag) and cleared (with stars and best). */
+  /** Build the level select chapters: locked, current, cleared, pegs and boss marks. */
   renderLevels(state: CampaignState): void {
-    const cleared = new Set<number>();
-    for (let i = 1; i <= MAX_LEVEL; i++) if (state.levels[String(i)]?.cleared) cleared.add(i);
-    let current: number | null = null;
-    for (let i = 1; i <= MAX_LEVEL; i++) {
-      if (!cleared.has(i)) {
-        current = i;
-        break;
-      }
-    }
-    const clearedCount = cleared.size;
-    let starsTotal = 0;
-    for (let i = 1; i <= MAX_LEVEL; i++) starsTotal += state.levels[String(i)]?.stars ?? 0;
-    const percent = Math.round((starsTotal / (MAX_LEVEL * 3)) * 100);
-    this.levelsSummary.textContent = `${clearedCount}/${MAX_LEVEL} CLEARED · ${starsTotal}/${MAX_LEVEL * 3} ★ · ${percent}%`;
+    this.levelSelect.render(state);
+  }
 
-    const frag = document.createDocumentFragment();
-    for (const def of LEVELS_TABLE) {
-      const prog = state.levels[String(def.id)];
-      const isCleared = cleared.has(def.id);
-      const open = isLevelOpen(def.id, cleared, state.lateUnlocked === true);
-      const isCurrent = current !== null && def.id === current && open && !isCleared;
-      const stars = Math.max(0, Math.min(3, prog?.stars ?? 0));
-      const best = prog?.best ?? 0;
+  /** Open the level list: render, then restore the saved offset or focus the newest unlocked tile. */
+  enterLevels(mode: 'restore' | 'run', state: CampaignState): void {
+    this.levelSelect.render(state, { preserveScroll: false });
+    this.levelSelect.focusOnOpen(mode);
+  }
 
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'level-tile' + (isCleared ? ' is-cleared' : isCurrent ? ' is-current' : open ? '' : ' is-locked');
-      btn.dataset.level = String(def.id);
-      btn.dataset.state = isCleared ? 'cleared' : isCurrent ? 'current' : open ? 'open' : 'locked';
-      btn.setAttribute('role', 'listitem');
-      btn.setAttribute(
-        'aria-label',
-        `Level ${def.id}, ${def.name}, ${!open ? 'locked' : isCleared ? `cleared, ${stars} stars, best ${formatScore(best)}` : 'next level'}${def.star3Time !== undefined ? `, 3-star time ${def.star3Time.toFixed(1)} seconds` : ''}`,
-      );
+  /** Save nd.lvScroll when leaving the level list. */
+  saveLevelScroll(): void {
+    this.levelSelect.savePlace();
+  }
 
-      const top = document.createElement('span');
-      top.className = 'level-tile__top';
-      const num = document.createElement('span');
-      num.className = 'level-tile__num';
-      num.textContent = String(def.id).padStart(2, '0');
-      top.appendChild(num);
-      if (isCurrent) {
-        const tag = document.createElement('span');
-        tag.className = 'level-tile__tag';
-        tag.textContent = 'NEXT';
-        top.appendChild(tag);
-      } else if (!open) {
-        const lock = document.createElement('span');
-        lock.className = 'level-tile__tag level-tile__tag--lock';
-        lock.textContent = 'LOCKED';
-        top.appendChild(lock);
-      }
-
-      const name = document.createElement('span');
-      name.className = 'level-tile__name';
-      name.textContent = def.name;
-
-      const starRow = document.createElement('span');
-      starRow.className = 'level-tile__stars';
-      starRow.setAttribute('aria-hidden', 'true');
-      for (let s = 0; s < 3; s++) {
-        const star = document.createElement('span');
-        star.className = 'level-tile__star' + (s < stars ? ' is-on' : '');
-        star.textContent = '★';
-        starRow.appendChild(star);
-      }
-
-      const stateLine = document.createElement('span');
-      stateLine.className = 'level-tile__state';
-      // A best saved on a failed attempt is shown on the tile, so the fail card never
-      // shows a BEST that the level select does not also show.
-      if (isCleared || best > 0) {
-        stateLine.textContent = `BEST ${formatScore(best)}${def.star3Time !== undefined ? ` · ★★★ ${def.star3Time.toFixed(1)} s` : ''}`;
-      } else if (!open) stateLine.textContent = `CLEAR LEVEL ${def.id - 1}`;
-      else stateLine.textContent = `SURVIVE ${def.target} s${def.star3Time !== undefined ? ` · ★★★ ${def.star3Time.toFixed(1)} s` : ''}`;
-
-      btn.append(top, name, starRow, stateLine);
-      frag.appendChild(btn);
-    }
-    this.levelGrid.replaceChildren(frag);
+  levelSelectDebug(): Record<string, unknown> {
+    return this.levelSelect.debugInfo();
   }
 
   showLevelsToast(text: string): void {
@@ -1061,6 +1002,9 @@ export class UI {
   showIntro(def: LevelDef, best: number): void {
     this.introEyebrow.textContent = `LEVEL ${def.id}`;
     this.introTitle.textContent = def.name;
+    const boss = isBossLevelDef(def);
+    this.introBoss.hidden = !boss;
+    this.introBoss.textContent = boss ? lvString('lv.boss') : '';
     this.introGoal.textContent = `SURVIVE ${def.target} s`;
     if (def.intro) {
       this.introNew.hidden = false;

@@ -355,4 +355,6 @@ export const STORAGE_KEYS = {
   campaignBackup: 'neonDodge.campaign.backup',
   /** Raw text of an unreadable campaign save. */
   campaignUnreadable: 'neonDodge.campaign.unreadable',
+  /** Level-select scroll place: saved offset plus current level id. */
+  lvScroll: 'nd.lvScroll',
 } as const;
