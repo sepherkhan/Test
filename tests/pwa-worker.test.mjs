@@ -9,7 +9,15 @@ const SCOPE = 'https://neon.test/';
 function loadWorker(source, options = {}) {
   const listeners = new Map();
   const cachesMap = new Map(); // cache name -> Map(url -> Response)
-  const calls = { addAll: [], put: 0, fetched: [], skipped: false, skipCount: 0, claimed: false };
+  const calls = {
+    addAll: [],
+    put: 0,
+    fetched: [],
+    skipped: false,
+    skipCount: 0,
+    claimed: false,
+    posted: [],
+  };
 
   const cacheFor = (name) => ({
     async addAll(requests) {
@@ -65,6 +73,15 @@ function loadWorker(source, options = {}) {
     clients: {
       async claim() {
         calls.claimed = true;
+      },
+      async matchAll() {
+        return [
+          {
+            postMessage(message) {
+              calls.posted.push(message);
+            },
+          },
+        ];
       },
     },
     async fetch(request) {
@@ -129,16 +146,29 @@ test('service worker install precaches the whole build in one versioned cache', 
     PRECACHE.map((file) => `${SCOPE}${file}`),
   );
   assert.equal(worker.calls.skipped, true);
+  assert.deepEqual(worker.calls.posted, [], 'the first install has no old worker to notify');
 });
 
-test('service worker update waits until the page asks it to skip waiting', async () => {
+test('service worker update waits, posts its build id, and skips only when the page asks', async () => {
   const worker = makeWorker({ active: {} });
   await worker.runLifecycle('install');
   assert.equal(worker.calls.skipCount, 0, 'an update must not activate on its own');
+  assert.deepEqual(JSON.parse(JSON.stringify(worker.calls.posted)), [
+    { type: 'NEON_DODGE_UPDATE_WAITING', buildId: 'abc123' },
+  ]);
 
-  let waitPromise;
+  const replies = [];
   const message = worker.listeners.get('message');
   assert.ok(message, 'message listener is registered');
+  message({
+    data: { type: 'NEON_DODGE_GET_BUILD_ID' },
+    source: { postMessage: (reply) => replies.push(reply) },
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(replies)), [
+    { type: 'NEON_DODGE_UPDATE_WAITING', buildId: 'abc123' },
+  ]);
+
+  let waitPromise;
   message({ data: { type: 'SKIP_WAITING' }, waitUntil: (promise) => (waitPromise = promise) });
   await waitPromise;
   assert.equal(worker.calls.skipCount, 1);

@@ -4876,6 +4876,30 @@ svg {
   outline-offset: 2px;
 }
 
+.settings-meta {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.settings-build {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  margin: -4px 0 0;
+  color: #A9A3C9;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
 .dev-panel {
   display: flex;
   flex-direction: column;

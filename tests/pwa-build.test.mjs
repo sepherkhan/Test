@@ -79,7 +79,16 @@ test('service worker precaches exactly the build files and changes version with 
     assert.match(sw, /self\.skipWaiting\(\)/);
     assert.match(sw, /SKIP_WAITING/);
     assert.match(sw, /self\.clients\.claim\(\)/);
+    assert.match(sw, /NEON_DODGE_UPDATE_WAITING/);
+    assert.match(sw, /matchAll\(/);
     assert.match(sw, /key\.startsWith\(CACHE_PREFIX\) && key !== CACHE_NAME/);
+    const builtScripts = await Promise.all(
+      precache.filter((file) => file.endsWith('.js')).map((file) => readFile(path.join(outDir, file), 'utf8')),
+    );
+    assert.ok(
+      builtScripts.some((script) => script.includes(version1)),
+      'the Vite build embeds the same build id that sw.js writes',
+    );
     const fetchHandler = sw.slice(sw.indexOf("self.addEventListener('fetch'"));
     assert.match(fetchHandler, /url\.pathname === '\/api' \|\| url\.pathname\.startsWith\('\/api\/'\)/);
     assert.ok(

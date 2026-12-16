@@ -1,12 +1,19 @@
 /**
- * Calm service worker update prompt.
- * Shown when a new worker is waiting and an old worker still controls the page.
- * Nothing reloads until the player taps the reload button.
+ * Calm update handshake for the static menu line.
+ *
+ * The waiting worker stays waiting until the player taps the line and the page
+ * posts SKIP_WAITING. A controllerchange reloads once, guarded, into the new
+ * build. The line is only shown on the menu/result screens, never in a run.
+ * The waiting build id is stored once and cleared after the reload lands on it.
  */
+import { getBuildId } from './buildId';
 
-export const UPDATE_PROMPT_ID = 'sw-update';
-export const UPDATE_READY_EN = 'Update ready — tap to reload';
-export const UPDATE_READY_ZH = '更新已就绪 — 点击刷新';
+export const UPDATE_LINE_ID = 'sw-update';
+export const UPDATE_READY_EN = 'Update ready. Tap to restart.';
+export const UPDATE_READY_ZH = '更新已就绪，点击重启。';
+export const UPDATE_WAITING_MESSAGE = 'NEON_DODGE_UPDATE_WAITING';
+export const GET_BUILD_ID_MESSAGE = 'NEON_DODGE_GET_BUILD_ID';
+export const UPDATE_SHOWN_KEY = 'neonDodge.updatePrompt.shownBuild';
 
 export interface WaitingWorkerLike {
   state?: string;
@@ -21,65 +28,217 @@ export interface ControllerChangeSourceLike {
   ): void;
 }
 
-export interface UpdatePromptOptions {
-  waiting: WaitingWorkerLike;
-  doc?: Document;
-  controllerChangeTarget?: ControllerChangeSourceLike | null;
-  reload?: () => void;
+export interface StorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
 }
 
-/** Show one prompt for a waiting worker. Returns null when a prompt already exists. */
-export function showUpdatePrompt(options: UpdatePromptOptions): HTMLElement | null {
-  const doc = options.doc ?? document;
-  if (!doc.body || doc.getElementById(UPDATE_PROMPT_ID)) return null;
+export interface UpdateNoticeOptions {
+  doc?: Document;
+  line?: HTMLElement | null;
+  storage?: StorageLike | null;
+  currentBuildId?: string;
+  controllerChangeTarget?: ControllerChangeSourceLike | null;
+  reload?: () => void;
+  initialScreen?: string;
+}
 
-  const el = doc.createElement('div');
-  el.id = UPDATE_PROMPT_ID;
-  el.className = 'sw-update';
-  el.setAttribute('role', 'status');
-  el.setAttribute('aria-live', 'polite');
+const RESULT_SCREENS: ReadonlySet<string> = new Set([
+  'gameover',
+  'clear',
+  'fail',
+  'duel-setter-result',
+  'duel-win',
+  'duel-loss',
+  'duel-draw',
+]);
 
-  const copy = doc.createElement('div');
-  copy.className = 'sw-update__copy';
-  const en = doc.createElement('span');
-  en.className = 'sw-update__line sw-update__line--en';
-  en.lang = 'en';
-  en.textContent = UPDATE_READY_EN;
-  const zh = doc.createElement('span');
-  zh.className = 'sw-update__line sw-update__line--zh';
-  zh.lang = 'zh-CN';
-  zh.textContent = UPDATE_READY_ZH;
-  copy.append(en, zh);
+/** Screens where gameplay is active and the update line must stay held. */
+export function isInRunScreen(state: string): boolean {
+  return (
+    state === 'playing' ||
+    state === 'paused' ||
+    state === 'duel-run' ||
+    state === 'duel-paused' ||
+    state === 'quick'
+  );
+}
 
-  const button = doc.createElement('button');
-  button.id = 'sw-update-reload';
-  button.type = 'button';
-  button.className = 'sw-update__btn';
-  button.innerHTML = '<span class="sw-update__en">RELOAD</span> · <span class="sw-update__zh" lang="zh-CN">刷新</span>';
+/** The line is only allowed on the menu or a result screen. */
+export function canShowUpdateLine(state: string): boolean {
+  return state === 'menu' || RESULT_SCREENS.has(state);
+}
 
-  let reloaded = false;
-  const reload = () => {
-    if (reloaded) return;
-    reloaded = true;
-    if (options.reload) options.reload();
-    else window.location.reload();
+function defaultStorage(): StorageLike | null {
+  try {
+    return typeof window !== 'undefined' && window.localStorage ? window.localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+function defaultControllerChangeTarget(): ControllerChangeSourceLike | null {
+  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+    return navigator.serviceWorker as unknown as ControllerChangeSourceLike;
+  }
+  return null;
+}
+
+export class UpdateNotice {
+  private readonly line: HTMLElement | null;
+  private readonly storage: StorageLike | null;
+  private readonly currentBuildId: string;
+  private readonly controllerChangeTarget: ControllerChangeSourceLike | null;
+  private readonly reload: () => void;
+  private screen: string;
+  private waiting: WaitingWorkerLike | null = null;
+  private waitingBuildId: string | null = null;
+  private suppressedBuildId: string | null = null;
+  private reloadRequested = false;
+  private reloaded = false;
+
+  constructor(options: UpdateNoticeOptions = {}) {
+    const doc = options.doc ?? document;
+    this.line = options.line !== undefined ? options.line : doc.getElementById(UPDATE_LINE_ID);
+    this.storage = options.storage !== undefined ? options.storage : defaultStorage();
+    this.currentBuildId = options.currentBuildId ?? getBuildId();
+    this.controllerChangeTarget =
+      options.controllerChangeTarget !== undefined
+        ? options.controllerChangeTarget
+        : defaultControllerChangeTarget();
+    this.reload = options.reload ?? (() => window.location.reload());
+    this.screen = options.initialScreen ?? 'menu';
+
+    // After reloading into the waiting build, clear its stored id. If the old
+    // build is still open, keep suppressing that same waiting build.
+    const stored = this.readStored();
+    if (stored !== null) {
+      if (stored === this.currentBuildId) this.removeStored();
+      else this.suppressedBuildId = stored;
+    }
+
+    this.line?.addEventListener('click', this.handleTap);
+    this.sync();
+  }
+
+  get waitingBuild(): string | null {
+    return this.waitingBuildId;
+  }
+
+  get isShown(): boolean {
+    return !!this.line && !this.line.hidden;
+  }
+
+  /** A worker announced itself as waiting for this build id. */
+  announce(waiting: WaitingWorkerLike | null | undefined, buildId: string | null | undefined): boolean {
+    if (!waiting || !buildId || this.reloadRequested) return false;
+    if (buildId === this.currentBuildId) return false;
+    if (this.waitingBuildId === buildId) {
+      this.waiting = waiting;
+      return false;
+    }
+    this.waiting = waiting;
+    this.waitingBuildId = buildId;
+    return this.sync();
+  }
+
+  /** Keep the line held while a run is on screen; show it on menu/result. */
+  setScreen(state: string): void {
+    if (this.screen === state) return;
+    this.screen = state;
+    this.sync();
+  }
+
+  destroy(): void {
+    this.line?.removeEventListener('click', this.handleTap);
+  }
+
+  private sync(): boolean {
+    const line = this.line;
+    const buildId = this.waitingBuildId;
+    const eligible =
+      !!line &&
+      !!this.waiting &&
+      !!buildId &&
+      canShowUpdateLine(this.screen) &&
+      buildId !== this.suppressedBuildId &&
+      !this.reloadRequested;
+    if (eligible && buildId) {
+      if (this.readStored() !== buildId) this.writeStored(buildId);
+    }
+    if (line) {
+      line.hidden = !eligible;
+      if (eligible) line.removeAttribute('aria-busy');
+    }
+    return eligible;
+  }
+
+  private readStored(): string | null {
+    try {
+      return this.storage?.getItem(UPDATE_SHOWN_KEY) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private writeStored(buildId: string): void {
+    try {
+      this.storage?.setItem(UPDATE_SHOWN_KEY, buildId);
+    } catch {
+      /* Storage can be blocked in private tabs; the page still updates. */
+    }
+  }
+
+  private removeStored(): void {
+    try {
+      this.storage?.removeItem(UPDATE_SHOWN_KEY);
+    } catch {
+      /* Ignore blocked storage. */
+    }
+  }
+
+  private readonly handleTap = (event: Event): void => {
+    event.preventDefault();
+    if (this.reloadRequested || !this.waiting || !this.waitingBuildId) return;
+    this.reloadRequested = true;
+    if (this.line) {
+      if ('disabled' in this.line) (this.line as HTMLButtonElement).disabled = true;
+      this.line.setAttribute('aria-busy', 'true');
+      this.line.hidden = true;
+    }
+
+    const reloadOnce = () => {
+      if (this.reloaded) return;
+      this.reloaded = true;
+      this.reload();
+    };
+    this.controllerChangeTarget?.addEventListener('controllerchange', reloadOnce, { once: true });
+
+    try {
+      this.waiting.postMessage({ type: 'SKIP_WAITING' });
+    } catch {
+      /* If the worker went away, a manual reload still gets the latest build. */
+    }
+    if (this.waiting.state === 'activated') reloadOnce();
   };
+}
 
-  button.addEventListener('click', () => {
-    if (reloaded || button.disabled) return;
-    button.disabled = true;
-    const target =
-      options.controllerChangeTarget === undefined
-        ? typeof navigator !== 'undefined'
-          ? navigator.serviceWorker
-          : null
-        : options.controllerChangeTarget;
-    target?.addEventListener('controllerchange', reload, { once: true });
-    options.waiting.postMessage({ type: 'SKIP_WAITING' });
-    if (options.waiting.state === 'activated') reload();
-  });
+let activeNotice: UpdateNotice | null = null;
 
-  el.append(copy, button);
-  doc.body.appendChild(el);
-  return el;
+/** One shared notice for the app page (clears stored state on boot). */
+export function getUpdateNotice(): UpdateNotice {
+  if (!activeNotice) activeNotice = new UpdateNotice();
+  return activeNotice;
+}
+
+/** UI state hook: line stays held during runs and appears on menu/result. */
+export function setUpdatePromptScreen(state: string): void {
+  getUpdateNotice().setScreen(state);
+}
+
+/** Test-only reset so each DOM test starts with a fresh notice. */
+export function resetUpdateNoticeForTests(): void {
+  activeNotice?.destroy();
+  activeNotice = null;
 }

@@ -7,8 +7,8 @@
  * A new build changes VERSION, so the new worker installs a complete new cache
  * before it activates. If any file fails to cache, install fails and the old
  * worker stays in control. The first install activates at once; an update waits
- * until the page asks it to switch with SKIP_WAITING. On activate, every old
- * NEON DODGE cache is deleted.
+ * and posts its build id to open pages until a page asks it to switch with
+ * SKIP_WAITING. On activate, every old NEON DODGE cache is deleted.
  *
  * /api/* is never intercepted or cached: the game's existing offline state
  * (local leaderboard + Quick Match offline panel) handles network errors.
@@ -18,6 +18,8 @@ const VERSION = '__NEON_DODGE_SW_VERSION__';
 const CACHE_NAME = `neon-dodge-precache-${VERSION}`;
 const CACHE_PREFIX = 'neon-dodge-';
 const PRECACHE = __NEON_DODGE_SW_PRECACHE__;
+const UPDATE_MESSAGE = 'NEON_DODGE_UPDATE_WAITING';
+const GET_BUILD_ID_MESSAGE = 'NEON_DODGE_GET_BUILD_ID';
 
 const SCOPE_URL = new URL(self.registration.scope);
 const PRECACHE_URLS = PRECACHE.map((file) => new URL(file, SCOPE_URL).href);
@@ -60,8 +62,23 @@ self.addEventListener('install', (event) => {
       // and its complete old cache stay active. No half-cached mix.
       await cache.addAll(PRECACHE_URLS.map((url) => new Request(url, { cache: 'reload' })));
       // First install: no old worker, so activate now for offline use. Updates keep
-      // the old worker active until the page asks to switch after a refresh tap.
-      if (!self.registration.active) await self.skipWaiting();
+      // the old worker active and tell open pages that this build is waiting.
+      if (!self.registration.active) {
+        await self.skipWaiting();
+        return;
+      }
+      if (self.clients && typeof self.clients.matchAll === 'function') {
+        const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+        for (const client of clients) {
+          if (client && typeof client.postMessage === 'function') {
+            try {
+              client.postMessage({ type: UPDATE_MESSAGE, buildId: VERSION });
+            } catch {
+              /* A closing page cannot receive the update notice. */
+            }
+          }
+        }
+      }
     })(),
   );
 });
@@ -69,6 +86,13 @@ self.addEventListener('install', (event) => {
 self.addEventListener('message', (event) => {
   const data = event.data;
   const type = typeof data === 'string' ? data : data && typeof data === 'object' ? data.type : '';
+  if (type === GET_BUILD_ID_MESSAGE) {
+    const source = event.source;
+    if (source && typeof source.postMessage === 'function') {
+      source.postMessage({ type: UPDATE_MESSAGE, buildId: VERSION });
+    }
+    return;
+  }
   if (type !== 'SKIP_WAITING') return;
   const switched = self.skipWaiting();
   if (switched && typeof switched.then === 'function' && typeof event.waitUntil === 'function') {
