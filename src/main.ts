@@ -1,6 +1,7 @@
 import './style.css';
 import './onboarding.css';
 import './pwa.css';
+import './share.css';
 import { Game } from './game/game';
 import { DEBUG_URL_HOOKS_ENABLED } from './config/flags';
 import { initInstallHint } from './pwa/installHint';
