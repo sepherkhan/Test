@@ -137,6 +137,24 @@ describe('revive charge, countdown and refunds', () => {
   });
 });
 
+describe('revived run commit', () => {
+  beforeEach(() => window.localStorage.clear());
+
+  it('commits the final score once without paying the daily or record bonus twice', () => {
+    const save = new SaveStore();
+    save.mergeWrite({ sparks: 1000, best: 0, daily: [] });
+    const first = save.commitRun(500, 0, '2026-12-16');
+    const afterFirst = save.current.sparks;
+    const final = save.commitRevivedRun(first, 900, 0, '2026-12-16');
+
+    expect(final.score).toBe(900);
+    expect(final.best).toBe(900);
+    expect(final.isRecord).toBe(true);
+    expect(save.current.sparks).toBe(afterFirst + (final.sparks - first.sparks));
+    expect(save.current.daily.filter((day) => day === '2026-12-16')).toHaveLength(1);
+  });
+});
+
 describe('engine revive', () => {
   it('keeps score and time and returns the same run to playing', () => {
     const engine = new GameEngine();

@@ -423,6 +423,9 @@ export class Game {
   /** True once the current run's best, sparks, daily and submit are committed (at death). */
   private runCommitted = false;
   private runResult: RunCommitResult | null = null;
+  /** First-death commit, kept so a revived run can commit its final score once. */
+  private revivePreviousResult: RunCommitResult | null = null;
+  private reviveFinalCommitted = false;
   /** One run-count/badge note per run, even after a revive. */
   private runNoted = false;
   /** Debug only: overrides the date key used for the daily bonus. */
@@ -2266,10 +2269,36 @@ export class Game {
    * Guarded so it commits once only.
    */
   private commitRunAtDeath(): void {
-    if (this.runCommitted) return;
-    this.runCommitted = true;
     const score = Math.max(0, Math.floor(this.engine.score));
     const level = this.engine.level;
+    if (this.runCommitted) {
+      if (
+        this.reviveFlow.usedThisRun &&
+        this.revivePreviousResult &&
+        !this.reviveFinalCommitted
+      ) {
+        const result = this.save.commitRevivedRun(
+          this.revivePreviousResult,
+          score,
+          this.engine.smashes,
+          this.todayKey(),
+        );
+        this.runResult = result;
+        this.reviveFinalCommitted = true;
+        this.lastSparks = result.sparks;
+        this.lastBreakdown = result.breakdown;
+        this.overRankText = '';
+        this.ui.setOverRank('');
+        this.applySave(this.save.current);
+        this.lastRun = {
+          score: result.score,
+          level,
+          durationMs: Math.max(0, Math.round(this.engine.time * 1000)),
+        };
+      }
+      return;
+    }
+    this.runCommitted = true;
     // Read-merge-write against storage, so a stale tab never takes a false record bonus.
     const result = this.save.commitRun(score, this.engine.smashes, this.todayKey());
     this.runResult = result;
@@ -2353,6 +2382,8 @@ export class Game {
       this.ui.showReviveStatus(where, `${t('revive.short')} / ${t('revive.short', 'zh')}`);
       return;
     }
+    this.revivePreviousResult = this.runResult;
+    this.reviveFinalCommitted = false;
     this.applySave(this.save.current);
     this.ui.showReviveCountdown(where, 3, 1, this.reducedMotion);
     this.audio.play('revive-tick');
@@ -2441,6 +2472,8 @@ export class Game {
     this.reviveRaf = 0;
     this.reviveFlow.reset();
     this.reviveWhere = null;
+    this.revivePreviousResult = null;
+    this.reviveFinalCommitted = false;
     this.reviveTapGuard.reset();
     this.ui.hideRevive('over');
     this.ui.hideRevive('fail');
