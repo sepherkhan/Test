@@ -49,7 +49,7 @@ prepare the scaffold, web build, icons and docs.
    ```bash
    git clone https://github.com/sepherkhan/Test.git
    cd Test
-   git checkout feature/capacitor
+   git checkout main
    npm ci
    ```
 
@@ -93,6 +93,25 @@ prepare the scaffold, web build, icons and docs.
    `ITSAppUsesNonExemptEncryption = false` is already set in `Info.plist`.
 6. For every web change: run `npm run cap:sync` on the Mac, bump the build number in Xcode, archive
    and upload again.
+
+## Worker cron trigger (Cloudflare dashboard)
+
+The deploy manifest (`hosting/manifest.json`) cannot declare cron triggers: the Sites manifest
+schema does not accept a `triggers` field. Attach the trigger to the Worker in the Cloudflare
+dashboard instead (one-time per Worker/environment):
+
+1. Open the Cloudflare dashboard → **Workers & Pages** and select the NEON DODGE Worker (the one
+   with the `DB` D1 binding that serves `https://neon-dodge-2xp8rz.freebuff.site`).
+2. Open **Settings → Triggers** (in some dashboard versions called **Trigger Events**) →
+   **Cron Triggers → Add Cron Trigger**.
+3. Enter `*/10 * * * *` (every 10 minutes) and save.
+4. Confirm the schedule now appears under Cron Triggers. The `scheduled()` handler in
+   `hosting/worker.js` then runs the cleanup every 10 minutes: it drops stale queue rows,
+   abandons timed-out ready matches, finalizes racing matches, deletes matches/results older
+   than 24 h, scores and reports older than 180 days and IP rate-limit rows older than 7 days.
+
+If the Worker is moved or a new Worker is created, attach the same trigger again. Check the
+Worker logs or the `scheduled()` result if cleanup does not run.
 
 ## App Store Connect fields to fill
 
@@ -159,7 +178,10 @@ prepare the scaffold, web build, icons and docs.
 - [ ] Confirm `dist/` from `npm run build:app` has no `__neonDodge` and no test cheat panel.
 - [ ] Privacy Policy and Terms pages are live and linked from Settings; update
       `src/config/appLinks.ts` if the domain changes.
+- [ ] Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `public/privacy.html` and
+      `public/terms.html` before the live deploy.
 - [ ] App Privacy answers match the live privacy page.
+- [ ] Worker cron trigger `*/10 * * * *` is attached in the Cloudflare dashboard.
 - [ ] Age rating questionnaire completed (4+ or 9+ as above).
 - [ ] Current iPhone and iPad screenshots uploaded for every required size.
 - [ ] App icon has no transparency (1024×1024), launch screen checked, version/build bumped.

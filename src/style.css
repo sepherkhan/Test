@@ -10303,3 +10303,62 @@ svg {
 .board-row__action[hidden] {
   display: none !important;
 }
+
+/* ===================================================================   QA: shop layout on phones and short screens
+   --------------------------------------------------------------------------
+   The shop card is height-limited by the screen (max-height: 100%). When its
+   contents are taller than the screen it must scroll as a whole, while the
+   skin grid keeps a usable height and the preview/action block can never
+   shrink to zero or overlap the THEME row below it. */
+
+.card--shop {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+.shop-body {
+  flex: 0 0 auto;
+}
+
+.shop-grid-wrap {
+  flex: 1 1 auto;
+  min-height: 160px;
+}
+
+@media (max-width: 640px) {
+  .shop-grid-wrap {
+    flex: 0 0 auto;
+    height: min(40vh, 300px);
+    max-height: none;
+    min-height: 160px;
+  }
+}
+
+@media (max-width: 420px) {
+  .shop-side {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: center;
+    gap: var(--s2);
+  }
+
+  .shop-preview {
+    width: 44px;
+    height: 44px;
+  }
+
+  .shop-info {
+    min-width: 0;
+  }
+
+  .btn.shop-action {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .shop-loot-entry__actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -45,7 +45,8 @@ manifest, policy pages, and one hashed JS + CSS bundle plus public assets). The 
   older than 7 days. Every query is a plain delete by age, so repeated runs are idempotent.
 - Re-deploy after a new build with the Freebuff Sites tools, using `hosting/manifest.json`.
   The free plan allows cron triggers; set the `*/10 * * * *` trigger in the Cloudflare dashboard
-  if it is not already attached to the Worker.
+  if it is not already attached to the Worker. Short dashboard steps are in
+  [docs/APP-STORE.md](docs/APP-STORE.md#worker-cron-trigger-cloudflare-dashboard).
 
 ## App wrapper (iOS / Capacitor)
 
