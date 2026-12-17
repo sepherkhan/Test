@@ -515,6 +515,7 @@ try {
           ok(before.radius === '12px' && before.fontSize === '16px', `${scope}: radius 12 / label 16 (${before.radius} ${before.fontSize})`);
           ok(before.transitionDuration.includes('0.11s'), `${scope}: press release 110 ms (${before.transitionDuration})`);
           ok(before.btnInsideCard && before.backInsideCard && before.noOverlap, `${scope}: REMATCH + Back fit one line inside card`);
+          ok(before.back.w >= 48 && before.back.h >= 48, `${scope}: Back button >= 48 px (${before.back.w}x${before.back.h})`);
           ok(before.statusHidden === true, `${scope}: owner has no WAITING status`);
           ok(before.red.length === 0, `${scope}: no red in result card (${before.red.join(',')})`);
           ok(before.debug.roomCode === 'ABCD' && before.debug.roundNo === 1, `${scope}: room result carries 4-char room code`);
@@ -672,6 +673,7 @@ try {
           await waitResultCard(page);
           const g = await resultStyle(page);
           ok(g.btnHidden === true && g.btnDisabled === true, `${scope}: guest has no REMATCH button`);
+          ok(g.back.w >= 48 && g.back.h >= 48, `${scope}: guest Back button >= 48 px (${g.back.w}x${g.back.h})`);
           ok(g.statusHidden === false && g.statusText === t.waiting, `${scope}: guest sees ${t.waiting} (${g.statusText})`);
           ok(g.statusState === 'waiting', `${scope}: WAITING is static (${g.statusState})`);
           ok(g.statusTransition.includes('0s') && g.statusAnimation === 'none', `${scope}: WAITING has no motion`);
@@ -732,6 +734,7 @@ try {
           await waitResultCard(page);
           const q = await resultStyle(page);
           ok(q.btnHidden === true && q.btnDisabled === true, `${scope}: Quick Match hides REMATCH`);
+          ok(q.back.w >= 48 && q.back.h >= 48, `${scope}: Quick Back button >= 48 px (${q.back.w}x${q.back.h})`);
           ok(q.statusHidden === true, `${scope}: Quick Match has no WAITING/STARTING status`);
           ok(q.debug.roomCode === '' && q.debug.roundNo === null, `${scope}: Quick Match has no friend room identity`);
           ok(q.red.length === 0, `${scope}: Quick result card has no red`);
