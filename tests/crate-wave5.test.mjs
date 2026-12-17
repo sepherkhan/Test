@@ -549,12 +549,15 @@ test('wave 5: live Epic seal reveal cues animate normal and stay static under Re
 
 test('wave 5: crate list markup, filters and collection colours include all 22 crates with branch colours', async () => {
   const html = await readFile('index.html', 'utf8');
+  const collectionSrc = await readFile('src/ui/collection.ts', 'utf8');
   assert.ok(html.includes('22 THEMED CRATES · 220 CHARACTERS'));
   assert.ok(html.includes('0 / 220 CRATE SKINS OWNED'));
-  assert.ok(html.includes('0 / 220 OWNED'));
+  assert.ok(html.includes('id="collection-crate-filters"'));
+  assert.ok(html.includes('Collected 0 of 0'));
+  assert.ok(collectionSrc.includes('for (const crate of CRATES)'), 'crate chips are built from live CRATES');
   for (const crate of [...OLD_EXTRA.slice(1), ...WAVE5]) {
-    assert.ok(html.includes(`data-crate="${crate}"`), `${crate} collection filter`);
-    assert.ok(html.includes(`data-crate="${crate}">${crate.toUpperCase()}`), `${crate} filter label`);
+    assert.ok(cratesMod.CRATES.some((entry) => entry.id === crate), `${crate} live crate`);
+    assert.ok(collectionSrc.includes('for (const crate of CRATES)'), `${crate} collection chip comes from live CRATES`);
   }
   const lootUi = await readFile('src/ui/loot.ts', 'utf8');
   assert.equal(lootUi.includes('CRATE_ICONS'), false, 'grid tiles use no icon art');

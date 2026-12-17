@@ -14,7 +14,7 @@ import { BoardUI } from '../ui/board';
 import { DuelUI } from '../ui/duel';
 import { QuickMatchUI } from '../ui/quickMatch';
 import { LootUI } from '../ui/loot';
-import { CollectionUI } from '../ui/collection';
+import { CollectionUI, readCalmPlayEnabled } from '../ui/collection';
 import { QuickApiError, QuickClient, QuickPoller, type QuickMatchJson, type QuickResponse } from '../net/quickClient';
 import { initialQuickState, quickReducer, type QuickState } from '../ui/quickState';
 import { QUICK, validateName } from '../../hosting/leaderboard-rules.js';
@@ -488,7 +488,7 @@ export class Game {
   private readonly lootUI: LootUI;
   private readonly collectionUI: CollectionUI;
   private readonly shareUI: SharePreviewUI;
-  private collectionReturn: 'shop' | 'loot' = 'shop';
+  private collectionReturn: 'menu' | 'shop' | 'loot' = 'shop';
   private lastLoot: LootOpenResult | null = null;
   private lootCrate: CrateId = 'spaceship';
   private lastLootCrate: CrateId | null = null;
@@ -686,10 +686,10 @@ export class Game {
       onClose: () => this.closeCollection(),
       onEquip: (skinId) => this.equipBoxSkin(skinId),
       onSound: (name) => this.audio.play(name),
-      onOdds: (crate) => this.openCollectionOdds(crate),
     });
     document.getElementById('btn-shop-loot')?.addEventListener('click', () => this.openLoot());
     document.getElementById('btn-shop-collection')?.addEventListener('click', () => this.openCollection('shop'));
+    document.getElementById('btn-collection')?.addEventListener('click', () => this.openCollection('menu'));
     this.shareUI = new SharePreviewUI();
     const wireShare = (id: string, open: () => void): void => {
       document.getElementById(id)?.addEventListener('click', (event) => {
@@ -700,7 +700,6 @@ export class Game {
     wireShare('btn-clear-share', () => this.openShareFromClear());
     wireShare('btn-over-share', () => this.openShareFromGameOver());
     wireShare('btn-shop-share', () => this.openShareFromPreview(this.shop.previewSkinId));
-    wireShare('btn-collection-share', () => this.openShareFromPreview(this.collectionUI.detailSkinId));
 
     this.nameActions = new NameActions({
       ownName: () => this.username,
@@ -1132,6 +1131,7 @@ export class Game {
     this.app.dataset.softer = String(effectiveSofter);
     this.app.dataset.stillBg = String(effectiveStill);
     this.app.dataset.mute = String(this.mute);
+    this.collectionUI.setCalmPlay(this.calmPlayOn());
     this.settingsUI.setView(this.settingsView());
   }
 
@@ -1505,10 +1505,20 @@ export class Game {
   // ------------------------------------------------------------------------
 
   private updateShopLootEntry(): void {
+    const owned = COLLECTION_SKINS.reduce((count, skin) => count + (this.owned.has(skin.id) ? 1 : 0), 0);
+    const total = COLLECTION_SKINS.length;
     const el = document.getElementById('shop-loot-count');
-    if (!el) return;
-    const owned = CRATE_SKINS.reduce((count, skin) => count + (this.owned.has(skin.id) ? 1 : 0), 0);
-    el.textContent = `${owned} / ${CRATE_SKINS.length} CRATE SKINS OWNED`;
+    if (el) el.textContent = `${owned} / ${total} CRATE SKINS OWNED`;
+    const rowCount = document.getElementById('shop-collection-count');
+    if (rowCount) rowCount.textContent = `${owned}/${total}`;
+  }
+
+  /** Calm Play switch, read from the live save when that branch is present or its nd.calmPlay mirror. */
+  private calmPlayOn(): boolean {
+    const live = this.save.current as unknown as { calmPlay?: unknown };
+    if (live.calmPlay === true) return true;
+    if (live.calmPlay === false) return false;
+    return readCalmPlayEnabled();
   }
 
   private selectLootCrate(crate: CrateId): void {
@@ -1540,6 +1550,7 @@ export class Game {
     owned: ReadonlySet<string>;
     selected: string;
     reduceMotion: boolean;
+    calmPlay: boolean;
     balance: number;
     clearedLevels: ReadonlySet<number>;
     haptics: boolean;
@@ -1548,30 +1559,11 @@ export class Game {
       owned: this.owned,
       selected: this.selectedSkinId,
       reduceMotion: this.reducedMotion,
+      calmPlay: this.calmPlayOn(),
       balance: this.coins,
       clearedLevels: clearedLevelSet(this.campaignStore.current),
       haptics: this.save.current.haptics,
     };
-  }
-
-  /** Open the crate odds panel from a crate skin's detail sheet. */
-  private openCollectionOdds(crate?: CrateId): void {
-    if (this.screen !== 'collection') return;
-    if (crate) this.lootCrate = crate;
-    const from = this.collectionReturn;
-    this.collectionUI.close();
-    if (from === 'loot') {
-      this.screen = 'loot';
-      this.ui.setState('loot');
-      this.lootUI.open(this.lootViewState());
-      this.lootUI.showOddsPanel();
-    } else {
-      this.screen = 'shop';
-      this.ui.setState('shop');
-      this.shop.openWith(this.shopState());
-      this.openLoot();
-      this.lootUI.showOddsPanel();
-    }
   }
 
   private openLoot(): void {
@@ -1595,13 +1587,14 @@ export class Game {
     this.audio.play('click');
   }
 
-  private openCollection(from: 'shop' | 'loot'): void {
+  private openCollection(from: 'menu' | 'shop' | 'loot'): void {
+    if (from === 'menu' && this.screen !== 'menu') return;
     if (from === 'shop' && this.screen !== 'shop') return;
     if (from === 'loot' && this.screen !== 'loot') return;
-    this.audio.play('click');
+    if (!this.calmPlayOn() && !this.reducedMotion) this.audio.play('click');
     this.collectionReturn = from;
     if (from === 'shop') this.shop.close();
-    else this.lootUI.close();
+    else if (from === 'loot') this.lootUI.close();
     this.screen = 'collection';
     this.ui.setState('collection');
     this.collectionUI.open(this.collectionViewState());
@@ -1614,12 +1607,15 @@ export class Game {
       this.screen = 'loot';
       this.ui.setState('loot');
       this.lootUI.open(this.lootViewState());
+    } else if (this.collectionReturn === 'menu') {
+      this.screen = 'menu';
+      this.ui.setState('menu');
     } else {
       this.screen = 'shop';
       this.ui.setState('shop');
       this.shop.openWith(this.shopState());
     }
-    this.audio.play('click');
+    if (!this.calmPlayOn() && !this.reducedMotion) this.audio.play('click');
   }
 
   private lootSeed(): number {
@@ -1659,17 +1655,14 @@ export class Game {
     this.lootUI.play(shown, this.lootViewState());
   }
 
-  /** Equip any owned or unlocked collection skin. Every tier gets the magnet burst. */
+  /** Equip an owned collection skin once and refresh the open sheet. */
   private equipBoxSkin(id: string): void {
     if (this.screen !== 'collection' || !isSkinId(id)) return;
     if (!this.owned.has(id)) return;
     const changed = this.save.equipSkin(id);
     this.applySave(this.save.current);
     this.collectionUI.update(this.collectionViewState());
-    if (changed) {
-      this.audio.play('equip');
-      this.collectionUI.showEquipBurst();
-    }
+    if (changed && !this.calmPlayOn() && !this.reducedMotion) this.audio.play('equip');
   }
 
   // ------------------------------------------------------------------------

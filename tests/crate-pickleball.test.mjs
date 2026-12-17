@@ -247,9 +247,14 @@ test('pickleball: crate strings and collection filter are wired', async () => {
   assert.equal(cratesMod.getCrate('pickleball').glow, '155,226,45');
 
   const html = await readFile('index.html', 'utf8');
-  assert.ok(html.includes('data-crate="pickleball">PICKLEBALL</button>'));
+  const collectionSrc = await readFile('src/ui/collection.ts', 'utf8');
+  assert.ok(html.includes('id="collection-crate-filters"'));
+  assert.ok(html.includes('id="collection-count"'));
+  assert.ok(html.includes('Collected 0 of 0'));
+  assert.ok(collectionSrc.includes('for (const crate of CRATES)'), 'crate chips are built from live CRATES');
+  assert.ok(collectionSrc.includes('COLLECTION_SKINS'), 'collection uses the live skin catalogue');
   assert.ok(html.includes('22 THEMED CRATES · 220 CHARACTERS'));
-  assert.ok(html.includes('0 / 220 OWNED'));
+  assert.ok(html.includes('0 / 220 CRATE SKINS OWNED'));
   const lootSrc = await readFile('src/ui/loot.ts', 'utf8');
   assert.equal(lootSrc.includes('CRATE_ICONS'), false, 'grid tiles use generated character art, not icon badges');
   const revealSrc = await readFile('src/ui/crateWave3Reveal.ts', 'utf8');

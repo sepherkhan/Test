@@ -349,6 +349,11 @@
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.4h14l-1.1 10a1.8 1.8 0 0 1-1.8 1.6H7.9A1.8 1.8 0 0 1 6.1 18.4L5 8.4Z" /><path d="M8.6 8.4V7.2a3.4 3.4 0 0 1 6.8 0v1.2" /></svg>
               <span>SHOP</span>
             </button>
+            <button id="btn-collection" class="btn btn--ghost menu-shop menu-shop--collection" type="button" aria-label="Collection · 图鉴">
+              <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h6.5v15H5zM12.5 4.5H19v15h-6.5z" /><path d="M7.5 8.5h2M14.5 8.5h2" /></svg>
+              <span class="menu-collection-label">Collection</span>
+              <span class="menu-collection-zh" lang="zh-CN">图鉴</span>
+            </button>
             <button id="btn-badges" class="btn btn--ghost btn--lg menu-shop menu-shop--wide menu-shop--badges" type="button" aria-label="Badges · 徽章">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4 14.6 8.7l5.8.8-4.2 4.1 1 5.8L12 16.7 6.8 19.4l1-5.8L3.6 9.5l5.8-.8L12 3.4Z" /></svg>
               <span class="menu-badges-text">
@@ -1371,9 +1376,13 @@
             </div>
             <div class="shop-loot-entry__actions">
               <button id="btn-shop-loot" class="btn btn--ghost shop-loot-entry__open" type="button">OPEN CRATES</button>
-              <button id="btn-shop-collection" class="btn btn--ghost shop-loot-entry__collection" type="button">COLLECTION</button>
             </div>
           </div>
+
+          <button id="btn-shop-collection" class="shop-collection-row" type="button">
+            <span class="shop-collection-row__label">Collection <span class="shop-collection-row__zh" lang="zh-CN">图鉴</span></span>
+            <span id="shop-collection-count" class="shop-collection-row__count"></span>
+          </button>
 
           <div class="shop-body">
             <div class="shop-grid-wrap">
@@ -1547,106 +1556,51 @@
         </div>
       </section>
 
-      <!-- Box skin collection -->
-      <section id="screen-collection" class="screen screen--overlay screen--collection" aria-label="Skin collection">
-        <div class="card card--collection">
-          <div class="collection-head">
-            <div class="collection-head__titles">
-              <p class="eyebrow">COLLECTION</p>
-              <h2 class="collection-title">ALL SKINS</h2>
-              <small id="collection-count" class="collection-count">0 / 220 OWNED</small>
+      <!-- SKIN COLLECTION -->
+      <section id="screen-collection" class="screen screen--overlay screen--collection col-screen" aria-label="Skin collection">
+        <button id="btn-collection-back" class="col-back" type="button" aria-label="Back">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>
+        </button>
+
+        <div class="card card--collection col-card">
+          <header class="col-head">
+            <h2 id="collection-title" class="col-title">Collection</h2>
+            <p id="collection-count" class="col-total">Collected 0 of 0</p>
+            <div id="collection-progress" class="col-progress" role="progressbar" aria-label="Collection progress" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
+              <i id="collection-progress-fill" class="col-progress__fill"></i>
             </div>
-            <div class="collection-head__right">
-              <div class="loot-balance" aria-label="Sparks">
-                <span>SPARKS</span>
-                <b id="collection-balance">0</b>
-                <span class="spark-gain" data-spark-gain aria-live="polite"></span>
-              </div>
-              <button id="btn-collection-close" class="icon-btn panel-close" type="button" aria-label="Close collection">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
-              </button>
-            </div>
-          </div>
+          </header>
 
           <p id="collection-left" class="retention-line collection-left" hidden></p>
 
-          <div id="collection-filters" class="collection-filters" role="group" aria-label="Filter by tier">
-            <button class="collection-filter is-on" type="button" data-tier="all">ALL</button>
-            <button class="collection-filter" type="button" data-tier="common">COMMON</button>
-            <button class="collection-filter" type="button" data-tier="uncommon">UNCOMMON</button>
-            <button class="collection-filter" type="button" data-tier="rare">RARE</button>
-            <button class="collection-filter" type="button" data-tier="epic">EPIC</button>
-            <button class="collection-filter" type="button" data-tier="legendary">LEGENDARY</button>
-            <button class="collection-filter" type="button" data-tier="secret">SECRET</button>
+          <div id="collection-filters" class="col-filters" role="group" aria-label="Filter collection">
+            <button class="col-filter is-on is-selected" type="button" data-filter="all" aria-pressed="true"><span class="col-filter__pill">All</span></button>
+            <button class="col-filter" type="button" data-filter="own" aria-pressed="false"><span class="col-filter__pill">Owned</span></button>
+            <button class="col-filter" type="button" data-filter="miss" aria-pressed="false"><span class="col-filter__pill">Missing</span></button>
           </div>
 
-          <div class="collection-controls">
-            <button id="collection-owned-toggle" class="collection-filter collection-owned-toggle" type="button" aria-pressed="false">OWNED ONLY</button>
-            <div id="collection-crate-filters" class="collection-filters collection-filters--crate" role="group" aria-label="Filter by crate">
-              <button class="collection-filter is-on" type="button" data-crate="all">ALL CRATES</button>
-              <button class="collection-filter" type="button" data-crate="spaceship">SPACESHIP</button>
-              <button class="collection-filter" type="button" data-crate="animal">ANIMAL</button>
-              <button class="collection-filter" type="button" data-crate="alien">ALIEN</button>
-              <button class="collection-filter" type="button" data-crate="car">CAR</button>
-              <button class="collection-filter" type="button" data-crate="christmas">CHRISTMAS</button>
-              <button class="collection-filter" type="button" data-crate="sports">SPORTS</button>
-              <button class="collection-filter" type="button" data-crate="food">FOOD</button>
-              <button class="collection-filter" type="button" data-crate="music">MUSIC</button>
-              <button class="collection-filter" type="button" data-crate="fantasy">FANTASY</button>
-              <button class="collection-filter" type="button" data-crate="robot">ROBOT</button>
-              <button class="collection-filter" type="button" data-crate="ocean">OCEAN</button>
-              <button class="collection-filter" type="button" data-crate="dinosaur">DINOSAUR</button>
-              <button class="collection-filter" type="button" data-crate="pickleball">PICKLEBALL</button>
-              <button class="collection-filter" type="button" data-crate="garden">GARDEN</button>
-              <button class="collection-filter" type="button" data-crate="weather">WEATHER</button>
-              <button class="collection-filter" type="button" data-crate="toybox">TOYBOX</button>
-              <button class="collection-filter" type="button" data-crate="school">SCHOOL</button>
-              <button class="collection-filter" type="button" data-crate="camping">CAMPING</button>
-              <button class="collection-filter" type="button" data-crate="cinema">CINEMA</button>
-              <button class="collection-filter" type="button" data-crate="ninja">NINJA</button>
-              <button class="collection-filter" type="button" data-crate="clinic">CLINIC</button>
-              <button class="collection-filter" type="button" data-crate="detective">DETECTIVE</button>
-            </div>
-            <label class="collection-sort" for="collection-sort">SORT
-              <select id="collection-sort" class="collection-sort__select">
-                <option value="owned">OWNED FIRST</option>
-                <option value="tier">TIER</option>
-                <option value="name">NAME</option>
-                <option value="newest">NEWEST</option>
-              </select>
-            </label>
+          <div id="collection-crate-filters" class="col-crates" role="group" aria-label="Filter by crate"></div>
+          <p id="collection-crate-progress" class="col-crate-progress" hidden></p>
+
+          <div class="col-grid-wrap">
+            <p id="collection-empty" class="col-empty" hidden>Nothing here yet.</p>
+            <div id="collection-grid" class="col-grid" role="list" aria-label="Skins"></div>
           </div>
+        </div>
 
-          <p id="collection-empty" class="collection-empty" hidden>NO SKINS MATCH THESE FILTERS.</p>
-          <div id="collection-grid" class="collection-grid" role="list" aria-label="All skins"></div>
-
-          <div id="collection-detail" class="collection-detail">
-            <div id="collection-detail-burst" class="collection-detail__burst" aria-hidden="true"></div>
-            <div class="collection-detail__stage">
-              <canvas id="collection-detail-canvas" aria-hidden="true"></canvas>
-              <div class="collection-detail__play">
-                <span class="collection-detail__play-label">IN PLAY</span>
-                <canvas id="collection-detail-play" aria-hidden="true"></canvas>
-              </div>
-            </div>
-            <div class="collection-detail__copy">
-              <p id="collection-detail-tier" class="collection-detail__tier">COMMON</p>
-              <p id="collection-detail-source" class="collection-detail__source">SPACESHIP CRATE SKIN</p>
-              <h3 id="collection-detail-name" class="collection-detail__name">SKIN</h3>
-              <p id="collection-detail-shape" class="collection-detail__meta">FORM · ROCKET</p>
-              <p id="collection-detail-trail" class="collection-detail__meta">CRATE · SPACESHIP</p>
-              <div id="collection-detail-palette" class="collection-detail__palette" aria-label="Palette"></div>
-              <p id="collection-detail-owned" class="collection-detail__owned">LOCKED</p>
-              <p id="collection-detail-hint" class="collection-detail__hint"></p>
-              <div class="collection-detail__actions">
-                <button id="btn-collection-equip" class="btn btn--primary" type="button">LOCKED</button>
-                <button id="btn-collection-odds" class="btn btn--ghost" type="button" hidden>CRATE ODDS</button>
-                <button id="btn-collection-share" class="btn btn--ghost share-entry" type="button">SHARE</button>
-              </div>
-            </div>
-            <button id="btn-collection-detail-close" class="icon-btn panel-close collection-detail__close" type="button" aria-label="Close skin details">
+        <div id="collection-detail" class="col-detail" aria-hidden="true" data-secret-hidden="false">
+          <button id="collection-detail-backdrop" class="col-detail__backdrop" type="button" aria-label="Close skin details"></button>
+          <div id="collection-detail-sheet" class="col-sheet" role="dialog" aria-modal="true" aria-labelledby="collection-detail-name">
+            <span class="col-sheet__handle" aria-hidden="true"></span>
+            <button id="btn-collection-detail-close" class="col-sheet__close" type="button" aria-label="Close skin details">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
             </button>
+            <div class="col-sheet__preview"><canvas id="collection-detail-canvas" aria-hidden="true"></canvas></div>
+            <h3 id="collection-detail-name" class="col-sheet__name">Skin</h3>
+            <p id="collection-detail-tier" class="col-sheet__tier"></p>
+            <p id="collection-detail-crate" class="col-sheet__crate"></p>
+            <p id="collection-detail-status" class="col-sheet__status"></p>
+            <button id="btn-collection-equip" class="col-sheet__equip" type="button">Equip</button>
           </div>
         </div>
       </section>

@@ -185,11 +185,11 @@ async function evalMenu(page) {
 
 async function checkMenu(page, vp) {
   const m = await evalMenu(page);
-  const expectedIds = ['btn-daily', 'btn-season', 'btn-levels', 'btn-shop', 'btn-badges', 'btn-board', 'btn-achievements', 'btn-settings'];
+  const expectedIds = ['btn-daily', 'btn-season', 'btn-levels', 'btn-shop', 'btn-collection', 'btn-badges', 'btn-board', 'btn-achievements', 'btn-settings'];
   const ids = m.items.map((i) => i.id);
-  record(vp, 'menu', m.show && m.state === 'menu' && m.items.length === 8, 'home menu has 8 buttons', `state=${m.state} count=${m.items.length} ids=${ids.join(',')}`);
-  record(vp, 'menu', JSON.stringify(ids) === JSON.stringify(expectedIds), 'exact 8 button ids in order', ids.join(','));
-  record(vp, 'menu', m.items.every((i) => i.text.length > 0), 'all 8 labels render text', m.items.map((i) => `${i.id}:${i.text}`).join(' | '));
+  record(vp, 'menu', m.show && m.state === 'menu' && m.items.length === 9, 'home menu has 9 buttons', `state=${m.state} count=${m.items.length} ids=${ids.join(',')}`);
+  record(vp, 'menu', JSON.stringify(ids) === JSON.stringify(expectedIds), 'exact 9 button ids in order', ids.join(','));
+  record(vp, 'menu', m.items.every((i) => i.text.length > 0), 'all 9 labels render text', m.items.map((i) => `${i.id}:${i.text}`).join(' | '));
 
   const sorted = m.items.slice().sort((a, b) => a.rect.y - b.rect.y || a.rect.x - b.rect.x);
   const rows = [];
@@ -204,10 +204,10 @@ async function checkMenu(page, vp) {
   record(vp, 'menu', rows.length > 0 && rowCounts.every((n) => n >= 2), 'no orphan row leaves one button alone', `rows=${JSON.stringify(rowCounts)} y=${rows.map((r) => r.y).join('/')}`);
 
   // New player-visible check: every button must actually render, not just exist in the DOM.
-  record(vp, 'menu', m.items.every((i) => i.visible), 'all 8 buttons are visible', m.items.map((i) => `${i.id}:${i.visible}`).join(' '));
+  record(vp, 'menu', m.items.every((i) => i.visible), 'all 9 buttons are visible', m.items.map((i) => `${i.id}:${i.visible}`).join(' '));
 
   const inViewport = m.items.every((i) => i.rect.x >= -0.5 && i.rect.right <= m.vw + 0.5 && i.rect.y >= -0.5 && i.rect.bottom <= m.vh + 0.5);
-  record(vp, 'menu', inViewport, 'all 8 buttons fully inside the viewport (nothing cut, nothing below the fold)', m.items.map((i) => `${i.id}@${i.rect.y}-${i.rect.bottom}`).join(' '));
+  record(vp, 'menu', inViewport, 'all 9 buttons fully inside the viewport (nothing cut, nothing below the fold)', m.items.map((i) => `${i.id}@${i.rect.y}-${i.rect.bottom}`).join(' '));
 
   const menuFits = !!m.menu && m.menu.x >= -0.5 && m.menu.right <= m.vw + 0.5 && m.menu.y >= -0.5 && m.menu.bottom <= m.vh + 0.5;
   record(vp, 'menu', menuFits, 'menu card fits the viewport height and width', `menu=${JSON.stringify(m.menu)} menuBottom=${m.menu?.bottom}/${m.vh}`);

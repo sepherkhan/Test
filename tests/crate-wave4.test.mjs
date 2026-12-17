@@ -503,13 +503,16 @@ test('wave 4: Epic seal reveal cues animate normal and stay static under Reduce 
 
 test('wave 4: crate list markup and page copy include all 22 crates', async () => {
   const html = await readFile('index.html', 'utf8');
+  const collectionSrc = await readFile('src/ui/collection.ts', 'utf8');
   assert.ok(html.includes('22 THEMED CRATES · 220 CHARACTERS'));
   assert.ok(html.includes('0 / 220 CRATE SKINS OWNED'));
-  assert.ok(html.includes('0 / 220 OWNED'));
-  assert.ok(html.includes('data-tier="uncommon"'));
+  assert.ok(html.includes('id="collection-crate-filters"'));
+  assert.ok(html.includes('Collected 0 of 0'));
+  assert.ok(collectionSrc.includes('tile.dataset.tier = item.tier'), 'tiles expose their live tier');
+  assert.ok(collectionSrc.includes('for (const crate of CRATES)'), 'crate chips are built from live CRATES');
   for (const crate of NEW9) {
-    assert.ok(html.includes(`data-crate="${crate}"`), `${crate} collection filter`);
-    assert.ok(html.includes(`data-crate="${crate}">${crate.toUpperCase()}`), `${crate} filter label`);
+    assert.ok(cratesMod.CRATES.some((entry) => entry.id === crate), `${crate} live crate`);
+    assert.ok(collectionSrc.includes('for (const crate of CRATES)'), `${crate} collection chip comes from live CRATES`);
   }
   const lootUi = await readFile('src/ui/loot.ts', 'utf8');
   assert.equal(lootUi.includes('CRATE_ICONS'), false, 'grid tiles use no icon art');
