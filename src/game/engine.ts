@@ -61,6 +61,7 @@ import {
   type Boss4Schedule,
 } from './boss4';
 import { circleHitsRect, clamp, rand, smoothFactor, TAU } from './math';
+import { dailyChallengeSpeedFor, mulberry32 } from './dailyChallenge';
 import { MECH, MechSystem } from './mechanics';
 import { ParticleSystem } from './particles';
 import {
@@ -258,10 +259,10 @@ export interface EngineJuiceSnapshot {
 }
 
 /** Weighted pick for the next power token. */
-function pickPowerKind(): PowerKind {
+function pickPowerKind(rng: () => number = Math.random): PowerKind {
   let total = 0;
   for (const [, weight] of POWER_ENTRIES) total += weight;
-  let roll = Math.random() * total;
+  let roll = rng() * total;
   for (const [kind, weight] of POWER_ENTRIES) {
     roll -= weight;
     if (roll <= 0) return kind;
@@ -454,6 +455,11 @@ export class GameEngine {
   private deepMechTimer = 6;
   private nextObstacleId = 1_000_000;
   private infiniteOpening = true;
+  /** Daily Challenge: date seed active until cleared; never mixed with normal runs. */
+  private dailySeed: number | null = null;
+  private dailyMode = false;
+  /** Separate seeded stream for pickups/timers so the hazard plan stays frame-independent. */
+  private dailyRng: () => number = Math.random;
   private openingSpawns = 0;
   private openingNextAt = INFINITE_OPENING_START;
   private lateCursor = 0;
@@ -905,12 +911,31 @@ export class GameEngine {
     this.skin = skin;
   }
 
+  /** Daily Challenge seed (number = daily mode, null = normal live modes). */
+  setDailyChallengeSeed(seed: number | null): void {
+    this.dailySeed = seed !== null && Number.isFinite(seed) ? (seed as number) >>> 0 : null;
+    this.dailyMode = this.dailySeed !== null;
+  }
+
+  /** True while the engine is in a Daily Challenge run. */
+  get isDailyChallenge(): boolean {
+    return this.dailyMode;
+  }
+
+  private rr(min: number, max: number): number {
+    return min + this.dailyRng() * (max - min);
+  }
+
   /** Start a fresh run in the given layout (campaignLevel = null starts Infinite). */
   reset(layout: WorldLayout, campaignLevel: LevelDef | null = null, steady = false): void {
     this.world.width = layout.width;
     this.world.height = layout.height;
     this.bottomOffset = layout.bottomOffset;
 
+    this.dailyMode = campaignLevel === null && this.dailySeed !== null;
+    this.dailyRng = this.dailyMode
+      ? mulberry32((((this.dailySeed as number) ^ 0x9e3779b9) >>> 0))
+      : Math.random;
     this.runMode = campaignLevel ? 'campaign' : 'infinite';
     this.campaign = campaignLevel;
     this.steady = Boolean(campaignLevel && steady);
@@ -931,7 +956,7 @@ export class GameEngine {
     this.deepMechTimer = 6;
     this.nextObstacleId = 1_000_000;
     this.spawnLog.length = 0;
-    this.infiniteOpening = campaignLevel === null;
+    this.infiniteOpening = campaignLevel === null && !this.dailyMode;
     this.openingSpawns = 0;
     this.openingNextAt = INFINITE_OPENING_START;
     this.lateCursor = 0;
@@ -1061,7 +1086,7 @@ export class GameEngine {
     this.lastFreeze = null;
     this.lastConfetti = null;
     this.lastHitStop = null;
-    this.spawner.reset();
+    this.spawner.reset(this.dailyMode ? this.dailySeed : null);
 
     this.time = 0;
     this.score = 0;
@@ -1357,7 +1382,7 @@ export class GameEngine {
         this.spawnTimer -= dt;
       }
       if (!this.infiniteOpening && this.spawnTimer <= 0) {
-        const speed = infiniteSpeedFor(this.time);
+        const speed = this.dailyMode ? dailyChallengeSpeedFor(this.time) : infiniteSpeedFor(this.time);
         const result = this.spawner.next({
           width: W,
           height: H,
@@ -1367,6 +1392,8 @@ export class GameEngine {
           playerX: p.x,
           playerY: p.y,
           existing: this.obstacles,
+          daily: this.dailyMode,
+          rng: () => this.dailyRng(),
         });
         const room = DIFFICULTY.maxHazards - this.obstacles.length;
         if (result.hazards.length > 0 && result.hazards.length <= room) {
@@ -1382,7 +1409,7 @@ export class GameEngine {
       if (this.powerTimer <= 0) {
         if (this.powerTokens.length === 0) {
           this.spawnPowerToken();
-          this.powerTimer = rand(POWER.gapMin, POWER.gapMax);
+          this.powerTimer = this.rr(POWER.gapMin, POWER.gapMax);
         } else {
           this.powerTimer = 1;
         }
@@ -1391,19 +1418,20 @@ export class GameEngine {
       // Pickup schedule.
       this.bonusTimer -= dt;
       if (this.bonusTimer <= 0) {
-        this.bonusTimer = rand(TUNING.bonusGapMin, TUNING.bonusGapMax);
+        this.bonusTimer = this.rr(TUNING.bonusGapMin, TUNING.bonusGapMax);
         if (!this.pickups.some((q) => q.kind === 'bonus')) this.spawnPickup('bonus');
       }
       // STAR SHOWER / TWIN STARS add stars only; star pickup value is unchanged.
-      this.updateInfiniteStarModifier(dt);
+      // Daily Challenge has no modifier cycle at all.
+      if (!this.dailyMode) this.updateInfiniteStarModifier(dt);
       this.shieldTimer -= dt;
       if (this.shieldTimer <= 0) {
-        this.shieldTimer = rand(TUNING.shieldGapMin, TUNING.shieldGapMax);
+        this.shieldTimer = this.rr(TUNING.shieldGapMin, TUNING.shieldGapMax);
         if (!this.pickups.some((q) => q.kind === 'shield')) this.spawnPickup('shield');
       }
 
       // DEEP REDLINE mechanics join after 240 s in this order: BN, LS, SP, HM, FN, MF, SZ.
-      this.updateDeepMechanics(dt, W);
+      if (!this.dailyMode) this.updateDeepMechanics(dt, W);
     }
 
     this.mechs.update(dt, {
@@ -2981,7 +3009,7 @@ export class GameEngine {
       h,
       vx: 0,
       vy: speed,
-      phase: rand(0, TAU),
+      phase: this.dailyMode ? this.rr(0, TAU) : rand(0, TAU),
       free: true,
     });
   }
@@ -3442,8 +3470,8 @@ export class GameEngine {
   private spawnPowerToken(): void {
     const W = this.world.width;
     const r = POWER.radius;
-    const kind = pickPowerKind();
-    const x = clamp(this.player.x + rand(-0.3, 0.3) * W, 44 + r, Math.max(44 + r + 1, W - 44 - r));
+    const kind = pickPowerKind(this.dailyRng);
+    const x = clamp(this.player.x + this.rr(-0.3, 0.3) * W, 44 + r, Math.max(44 + r + 1, W - 44 - r));
     this.powerTokens.push({
       id: this.nextPowerId++,
       kind,
@@ -3451,7 +3479,7 @@ export class GameEngine {
       y: -r - 20,
       vy: POWER.fallSpeed,
       radius: r,
-      phase: rand(0, TAU),
+      phase: this.rr(0, TAU),
     });
   }
 
@@ -3568,9 +3596,9 @@ export class GameEngine {
     const maxX = W - 44 - r;
     if (maxX <= minX) return;
 
-    let x = clamp(this.player.x + rand(-0.32, 0.32) * W, minX, maxX);
+    let x = clamp(this.player.x + this.rr(-0.32, 0.32) * W, minX, maxX);
     for (let i = 0; i < 7; i++) {
-      const candidate = i % 2 === 0 ? rand(minX, maxX) : clamp(this.player.x + rand(-0.34, 0.34) * W, minX, maxX);
+      const candidate = i % 2 === 0 ? this.rr(minX, maxX) : clamp(this.player.x + this.rr(-0.34, 0.34) * W, minX, maxX);
       const blocked = this.obstacles.some(
         (o) => o.y - o.h / 2 < 260 && Math.abs(o.x - candidate) < o.w / 2 + r + 26,
       );
@@ -3588,7 +3616,7 @@ export class GameEngine {
       y: -r - 16,
       vy: speed,
       radius: r,
-      phase: rand(0, TAU),
+      phase: this.rr(0, TAU),
     });
   }
 

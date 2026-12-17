@@ -20,6 +20,7 @@ import { bossChainPool, type ChainBoss } from '../game/bossChain';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
 import type { RetentionLine } from '../game/retention';
 import { formatString, t } from '../game/strings';
+import type { DailyChallengeResultView } from '../game/dailyChallenge';
 import { setUpdatePromptScreen } from '../pwa/updatePrompt';
 import { setRetentionLine } from './retention';
 import { controlLine, getLang, type ControlMode } from '../game/firstRun';
@@ -88,6 +89,9 @@ export interface UIHandlers {
   onFailLevels: () => void;
   onRevive: (where: 'over' | 'fail') => void;
   onReviveCancel: (where: 'over' | 'fail') => void;
+  /** Daily Challenge Run result card: next try or back to the Daily Hub. */
+  onDailyResultPlay?: () => void;
+  onDailyResultBack?: () => void;
 }
 
 const CONFETTI_COLORS = ['#22d3ee', '#3b82f6', '#8b5cf6', '#f472b6', '#ffc53d', '#fff3c4', '#ff2d55'];
@@ -240,6 +244,12 @@ export class UI {
   private readonly screenBadges: HTMLElement;
   private readonly menuBadgesCount: HTMLElement;
   private readonly screenDaily: HTMLElement;
+  private readonly screenDailyResult: HTMLElement;
+  private readonly dailyResultScore: HTMLElement;
+  private readonly dailyResultBest: HTMLElement;
+  private readonly dailyResultTries: HTMLElement;
+  private readonly btnDailyResultPlay: HTMLButtonElement;
+  private dailyResultRaf = 0;
   private readonly screenSeason: HTMLElement;
   private readonly screenDuel: HTMLElement;
   private readonly screenQuick: HTMLElement;
@@ -483,6 +493,11 @@ export class UI {
     this.screenBadges = byId('screen-badges');
     this.menuBadgesCount = byId('menu-badges-count');
     this.screenDaily = byId('screen-daily');
+    this.screenDailyResult = byId('screen-daily-result');
+    this.dailyResultScore = byId('daily-result-score');
+    this.dailyResultBest = byId('daily-result-best');
+    this.dailyResultTries = byId('daily-result-tries');
+    this.btnDailyResultPlay = byId<HTMLButtonElement>('btn-daily-result-play');
     this.screenSeason = byId('screen-season');
     this.screenDuel = byId('screen-duel');
     this.screenQuick = byId('screen-quick');
@@ -726,6 +741,8 @@ export class UI {
     wire('btn-revive-cancel-over', () => this.handlers.onReviveCancel('over'));
     wire('btn-revive-cancel-fail', () => this.handlers.onReviveCancel('fail'));
     wire('btn-over-close', () => this.handlers.onMenu());
+    wire('btn-daily-result-play', () => this.handlers.onDailyResultPlay?.());
+    wire('btn-daily-result-back', () => this.handlers.onDailyResultBack?.());
 
 
     // Inline name prompt on the game-over card. It never blocks the card buttons.
@@ -760,6 +777,8 @@ export class UI {
     this.levelSelect.destroy();
     this.abort.abort();
     cancelAnimationFrame(this.counterRaf);
+    if (this.dailyResultRaf) cancelAnimationFrame(this.dailyResultRaf);
+    this.dailyResultRaf = 0;
     window.clearTimeout(this.confettiTimer);
     window.clearTimeout(this.hintTimer);
     window.clearTimeout(this.bestPulseTimer);
@@ -940,6 +959,8 @@ export class UI {
     this.screenAchievements.classList.toggle('show', state === 'achievements');
     this.screenBadges.classList.toggle('show', state === 'badges');
     this.screenDaily.classList.toggle('show', state === 'daily');
+    this.screenDailyResult.classList.toggle('show', state === 'daily-result');
+    if (state !== 'daily-result') this.cancelDailyResultRoll();
     this.screenSeason.classList.toggle('show', state === 'season');
     this.screenDuel.classList.toggle('show', state.startsWith('duel'));
     this.screenQuick.classList.toggle('show', state === 'quick');
@@ -2115,6 +2136,69 @@ export class UI {
         restart.classList.add('run-end__button');
       }
     }
+  }
+
+  /** Daily Challenge result: best today only; static in Reduce Motion and Calm Play. */
+  showDailyResult(result: DailyChallengeResultView): void {
+    this.cancelDailyResultRoll();
+    const score = Math.max(0, Math.floor(result.score));
+    this.dailyResultScore.dataset.final = String(score);
+    const line = (host: HTMLElement, en: string, zh: string): void => {
+      const enEl = document.createElement('span');
+      enEl.className = 'i18n-en';
+      enEl.textContent = en;
+      const zhEl = document.createElement('span');
+      zhEl.lang = 'zh-CN';
+      zhEl.textContent = zh;
+      host.replaceChildren(enEl, ' ', zhEl);
+    };
+    line(
+      this.dailyResultBest,
+      formatString(t('dc.best', 'en'), { n: result.best }),
+      formatString(t('dc.best', 'zh'), { n: result.best }),
+    );
+    const triesEn = result.triesLeft > 0 ? formatString(t('dc.tries', 'en'), { n: result.triesLeft }) : t('dc.done', 'en');
+    const triesZh = result.triesLeft > 0 ? formatString(t('dc.tries', 'zh'), { n: result.triesLeft }) : t('dc.done', 'zh');
+    line(this.dailyResultTries, triesEn, triesZh);
+    const playEn = result.triesLeft > 0 ? t('dc.play', 'en') : t('dc.done', 'en');
+    const playZh = result.triesLeft > 0 ? t('dc.play', 'zh') : t('dc.done', 'zh');
+    this.btnDailyResultPlay.disabled = result.triesLeft <= 0;
+    const playEnEl = document.createElement('span');
+    playEnEl.className = 'i18n-en';
+    playEnEl.textContent = playEn;
+    const playZhEl = document.createElement('span');
+    playZhEl.lang = 'zh-CN';
+    playZhEl.textContent = playZh;
+    this.btnDailyResultPlay.replaceChildren(playEnEl, ' ', playZhEl);
+    this.btnDailyResultPlay.setAttribute(
+      'aria-label',
+      `${t('dc.play', 'en')} · ${t('dc.play', 'zh')}`,
+    );
+    const still = this.reducedMotion || this.calm;
+    if (still || score <= 0 || typeof requestAnimationFrame !== 'function') {
+      this.dailyResultScore.textContent = formatScore(score);
+      return;
+    }
+    this.dailyResultScore.textContent = formatScore(0);
+    const start = performance.now();
+    const duration = 550;
+    const tick = (now: number): void => {
+      const p = clamp((now - start) / duration, 0, 1);
+      const eased = 1 - Math.pow(1 - p, 3);
+      this.dailyResultScore.textContent = formatScore(Math.round(score * eased));
+      if (p < 1) {
+        this.dailyResultRaf = requestAnimationFrame(tick);
+      } else {
+        this.dailyResultScore.textContent = formatScore(score);
+        this.dailyResultRaf = 0;
+      }
+    };
+    this.dailyResultRaf = requestAnimationFrame(tick);
+  }
+
+  private cancelDailyResultRoll(): void {
+    if (this.dailyResultRaf) cancelAnimationFrame(this.dailyResultRaf);
+    this.dailyResultRaf = 0;
   }
 
   clearGameOver(): void {

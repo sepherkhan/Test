@@ -168,6 +168,25 @@ import { DUPLICATE_REFUND, LOOT_COST, LOOT_ODDS, LOOT_TEN_COST, type LootOpenRes
 import { dateKey, isSaveStorageKey, SaveStore, type RunCommitResult, type SaveState } from './save';
 import { infiniteMultiplierFor, infiniteSpeedFor, intervalFor, levelInfo, speedFor } from './spawner';
 import { allowedPatternsAtTime, modifierForTime, stepFactorForTime, stepForTime } from './infinitePatterns';
+import {
+  DAILY_CHALLENGE_CAP_MS,
+  buildDailyPatternPlan,
+  consumeDailyChallengeTry,
+  creditWeeklyGoalRun,
+  dailyChallengeCardView,
+  dailyChallengeResultView,
+  dailyChallengeSeed,
+  dailyChallengeSpeedFor,
+  getWeeklyGoalRunCredits,
+  loadDailyChallenge,
+  localDateKey,
+  persistDailyChallenge,
+  recordDailyChallengeBest,
+  type DailyChallengeCardView,
+  type DailyChallengeEnd,
+  type DailyChallengeResultView,
+  type DailyChallengeState,
+} from './dailyChallenge';
 import { readBool, readString, writeBool, writeString } from './storage';
 import { markBoss5IntroSeen, readBoss5Best, readBoss5IntroSeen, recordBoss5Best } from './boss5';
 import { TapGuard } from './tapGuard';
@@ -275,6 +294,30 @@ export interface DebugState {
   // Save state and run commit.
         save: SaveState;
   saveStored: SaveState;
+  dailyChallenge: {
+    active: boolean;
+    dateKey: string;
+    seed: number;
+    triesUsed: number;
+    triesLeft: number;
+    best: number;
+    done: boolean;
+    capMs: number;
+    run: {
+      dateKey: string;
+      seed: number;
+      tryNumber: number;
+      bestAtStart: number;
+      ended: boolean;
+      score: number;
+      reason: DailyChallengeEnd | null;
+    } | null;
+    result: DailyChallengeResultView | null;
+    weeklyGoalRuns: number;
+    planPreview: Array<{ atMs: number; patternId: string; partIndex: number; gap: number; speed: number }>;
+    engineDailyMode: boolean;
+    engineSeed: number | null;
+  };
   saveHealth: {
     issue: string;
     campaignIssue: string;
@@ -651,6 +694,18 @@ export class Game {
   private runTicketUsed = false;
   /** Debug only: overrides the date key used for the daily bonus. */
   private todayOverride: string | null = null;
+  /** Pass E Daily Challenge Run: active flag and the current try record. */
+  private dailyChallengeMode = false;
+  private dailyChallengeRun: {
+    dateKey: string;
+    seed: number;
+    tryNumber: number;
+    bestAtStart: number;
+    ended: boolean;
+    score: number;
+    reason: DailyChallengeEnd | null;
+  } | null = null;
+  private dailyChallengeResult: DailyChallengeResultView | null = null;
   /** Daily Hub: one quiet wake-up at the next UTC+8 or local midnight while the screen is open. */
   private dailyBoundaryTimer = 0;
   /** Daily quests: id of the current solo run, used to block double counting. */
@@ -845,6 +900,8 @@ export class Game {
       onFailLevels: () => this.openLevels('run'),
       onRevive: (where) => this.startRevive(where),
       onReviveCancel: () => this.cancelRevive('cancel'),
+      onDailyResultPlay: () => this.retryDailyChallenge(),
+      onDailyResultBack: () => this.leaveDailyResult(),
     });
 
     this.onboardingUI = new OnboardingUI({
@@ -941,6 +998,7 @@ export class Game {
       onQuestClaim: (id) => this.claimDailyQuest(id),
       onGo: () => this.startDailyChallenge(),
       onBack: () => this.closeDailyHub(),
+      onDailyChallengeStart: () => this.startDailyChallengeRun(),
     });
     this.seasonUI = new SeasonUI({
       onClaim: (tier) => this.claimSeasonTier(tier),
@@ -2316,6 +2374,14 @@ export class Game {
       }
     }
 
+    if (
+      this.dailyChallengeMode &&
+      this.engine.mode === 'running' &&
+      this.engine.time >= DAILY_CHALLENGE_CAP_MS / 1000 - 1e-9
+    ) {
+      this.finishDailyChallenge('cap');
+      return;
+    }
     const control = this.input.getState();
     this.engine.update(dt, control);
     // A campaign win switches to the clear card inside the event handler.
@@ -2328,8 +2394,21 @@ export class Game {
         return;
       }
     }
+    if (
+      this.dailyChallengeMode &&
+      this.engine.mode === 'running' &&
+      this.engine.time >= DAILY_CHALLENGE_CAP_MS / 1000
+    ) {
+      this.finishDailyChallenge('cap');
+      return;
+    }
     // Infinite survival time stat checkpoint every 30 s alive (never paused, never on quit).
-    if (!this.activeLevel && this.engine.mode !== 'dying' && this.engine.time >= this.infiniteTimeNext) {
+    if (
+      !this.activeLevel &&
+      !this.dailyChallengeMode &&
+      this.engine.mode !== 'dying' &&
+      this.engine.time >= this.infiniteTimeNext
+    ) {
       const seconds = Math.floor(this.engine.time);
       const award = this.save.noteInfiniteTime(seconds, this.campaignStore.current, this.todayKey());
       if (award.changed) {
@@ -2342,10 +2421,10 @@ export class Game {
     if (control.axis !== 0) this.input.setTargetX(this.engine.player.x);
     this.updatePadFade();
 
-    if (!this.activeLevel) this.checkInfiniteAchievements();
+    if (!this.activeLevel && !this.dailyChallengeMode) this.checkInfiniteAchievements();
     const level = this.activeLevel;
     // BEST chip (Infinite): pulse once when the live score first passes the stored best.
-    if (!level && this.best > 0 && this.engine.score > this.best) {
+    if (!level && !this.dailyChallengeMode && this.best > 0 && this.engine.score > this.best) {
       if (!this.bestPassed) {
         this.bestPassed = true;
         this.ui.pulseHudBest();
@@ -2368,7 +2447,8 @@ export class Game {
     if (this.engine.mode === 'dying') {
       this.deathTimer -= dt;
       if (this.deathTimer <= 0) {
-        if (level) this.finishCampaignFail(level);
+        if (this.dailyChallengeMode) this.finishDailyChallenge('hit');
+        else if (level) this.finishCampaignFail(level);
         else this.finishRun();
         return;
       }
@@ -2416,7 +2496,12 @@ export class Game {
     this.ui.updateFever(this.engine.feverTime, JUICE.feverDuration);
     if (!level) {
       const info = levelInfo(this.engine.level);
-      this.ui.setLevel(this.engine.level, info.name, infiniteMultiplierFor(this.engine.time), infiniteSpeedFor(this.engine.time));
+      this.ui.setLevel(
+        this.engine.level,
+        info.name,
+        infiniteMultiplierFor(this.engine.time),
+        this.dailyChallengeMode ? dailyChallengeSpeedFor(this.engine.time) : infiniteSpeedFor(this.engine.time),
+      );
     }
     this.ui.setPowers(this.engine.powers);
   }
@@ -2430,6 +2515,14 @@ export class Game {
   }
 
   private restartFromCard(): void {
+    if (this.screen === 'daily-result') {
+      this.retryDailyChallenge();
+      return;
+    }
+    if (this.dailyChallengeMode) {
+      this.quitDailyChallenge();
+      return;
+    }
     if (this.screen === 'gameover' && performance.now() < this.resultGuardUntil) return;
     if (this.screen === 'paused' && this.chainMode) {
       this.finishChainFail('quit');
@@ -2444,6 +2537,7 @@ export class Game {
   }
 
   private startRun(instant = false): void {
+    this.clearDailyRunState();
     this.closeOnboardingView();
     this.runEndedAt = 0;
     if (this.isDuelScreen()) this.endDuelSession(true);
@@ -3031,14 +3125,22 @@ export class Game {
 
   private refreshDailyHub(): void {
     if (this.screen !== 'daily') return;
-    this.dailyUI.render(this.save.current.dailyHub, this.todayHubKey(), this.dailyWeekKey(), peekQuestView(this.todayKey()));
+    const dailyChallenge = this.dailyChallengeCardState();
+    this.dailyUI.render(
+      this.save.current.dailyHub,
+      this.todayHubKey(),
+      this.dailyWeekKey(),
+      peekQuestView(this.todayKey()),
+      dailyChallenge,
+    );
   }
 
   private openDailyHub(): void {
     if (this.screen !== 'menu') return;
-    this.audio.play('click');
+    if (!this.calm) this.audio.play('click');
     this.save.dailyRollover(this.todayHubKey(), Date.now(), this.dailyWeekKey());
     this.syncDailyQuests();
+    this.syncDailyChallenge();
     this.screen = 'daily';
     this.ui.setState('daily');
     this.dailyUI.clearStatus();
@@ -3065,7 +3167,7 @@ export class Game {
     this.screen = 'menu';
     this.ui.setState('menu');
     updateHomeStreak(this.save.current.dailyHub.streak);
-    this.audio.play('click');
+    if (!this.calm) this.audio.play('click');
   }
 
   // Season Track (UTC+8 28-day seasons; opened from Home or the Daily Hub; never a popup)
@@ -3254,7 +3356,252 @@ export class Game {
     this.startCampaignLevel(level);
   }
 
+  // ------------------------------------------------------------------------
+  // Pass E DAILY CHALLENGE RUN (fixed date-seeded run, 3 tries, 0 SPARKS)
+  // ------------------------------------------------------------------------
+
+  /** Local calendar date, with the existing debug override for clock tests. */
+  private dailyLocalToday(): string {
+    return this.todayOverride ?? localDateKey();
+  }
+
+  /** Read + apply the local-day rule; writes a reset once on a new/forward date. */
+  private syncDailyChallenge(): DailyChallengeState {
+    const loaded = loadDailyChallenge(this.dailyLocalToday());
+    const state: DailyChallengeState = {
+      dateKey: loaded.dateKey,
+      triesUsed: loaded.triesUsed,
+      best: loaded.best,
+    };
+    if (loaded.needsPersist) persistDailyChallenge(state);
+    return state;
+  }
+
+  private dailyChallengeCardState(): DailyChallengeCardView {
+    return dailyChallengeCardView(this.syncDailyChallenge());
+  }
+
+  private clearDailyRunState(): void {
+    this.dailyChallengeMode = false;
+    this.dailyChallengeRun = null;
+    this.engine.setDailyChallengeSeed(null);
+  }
+
+  /** Start one try from the Daily Hub card (or from the result card retry button). */
+  private startDailyChallengeRun(): void {
+    if (this.screen !== 'daily' && this.screen !== 'daily-result') return;
+    const attempt = consumeDailyChallengeTry(this.dailyLocalToday());
+    if (!attempt.ok) {
+      if (!this.calm) this.audio.play('click');
+      if (this.screen === 'daily-result') this.leaveDailyResult();
+      else this.refreshDailyHub();
+      return;
+    }
+    const state = attempt.state;
+    const seed = dailyChallengeSeed(state.dateKey);
+    this.clearDailyBoundary();
+    this.closeOnboardingView();
+    this.runEndedAt = 0;
+    if (this.isDuelScreen()) this.endDuelSession(true);
+    this.setFieldMode(false);
+    this.practiceMode = false;
+    this.ui.setPracticeActive(false);
+    this.activeLevel = null;
+    this.ui.cancelSequences();
+    this.ui.setHudNewBest(false);
+    this.ui.setCombo(0);
+    this.ui.setCampaignHud(false);
+    this.ui.hideBanner();
+    this.audio.stopAll();
+    if (!this.calm) this.audio.play('start');
+    this.ui.clearGameOver();
+    this.screen = 'playing';
+    this.ui.setState('playing');
+
+    this.dailyChallengeMode = true;
+    this.dailyChallengeRun = {
+      dateKey: state.dateKey,
+      seed,
+      tryNumber: state.triesUsed,
+      bestAtStart: state.best,
+      ended: false,
+      score: 0,
+      reason: null,
+    };
+    this.dailyChallengeResult = null;
+    this.runSteady = false;
+    this.engine.setDailyChallengeSeed(seed);
+    this.engine.reset({ width: this.renderer.worldW, height: WORLD_HEIGHT, bottomOffset: this.bottomOffset });
+
+    this.displayScore = 0;
+    this.deathTimer = 0;
+    this.readyTimer = 0;
+    this.readyIndex = -1;
+    this.goFlash = 0;
+    this.lastSparks = 0;
+    this.lastBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
+    this.bestPassed = false;
+    this.newBestFxShown = false;
+    this.runStars = 0;
+    this.shieldUsedThisRun = false;
+    this.redlineChecked = false;
+    this.marathonChecked = false;
+    this.boardSeq++;
+    this.clearTicketRun();
+    this.questRunId = '';
+    this.runCommitted = false;
+    this.runResult = null;
+    this.runSubmitted = false;
+    this.runNoted = false;
+    this.runTookHit = false;
+    this.infiniteTimeNext = 30;
+    this.resetReviveState();
+    this.lastRun = null;
+    this.lastFail = null;
+    this.overRankText = '';
+    this.rivalLine = null;
+    this.ui.setOverRival(null);
+    this.boardUI.setRival(null);
+    this.lastSubmitOutcome = null;
+    this.lastOutcome = null;
+
+    this.ui.setPadsDimmed(false);
+    this.ui.setEdgeGlow(0);
+    this.ui.setHudBest(state.best);
+    this.ui.setPowers({ slow: 0, ghost: 0, magnet: 0, double: 0 });
+    this.ui.updateHud(0, 0, 0);
+    const stillStart = this.reducedMotion || this.calmPlay || this.calm;
+    if (stillStart) {
+      this.cueTimer = 0;
+      this.cueStage = 2;
+      this.ui.setCountdown(null);
+    } else {
+      this.cueTimer = 0.9;
+      this.cueStage = 0;
+      this.ui.setCountdown('READY');
+    }
+    this.input.reset(this.engine.player.x);
+    this.input.setEnabled(true);
+  }
+
+  /** Hit or 60 s cap: score counts once, best today updates, 0 SPARKS and no board. */
+  private finishDailyChallenge(ended: 'hit' | 'cap'): void {
+    if (!this.dailyChallengeMode || !this.dailyChallengeRun || this.dailyChallengeRun.ended) return;
+    const run = this.dailyChallengeRun;
+    run.ended = true;
+    run.reason = ended;
+    if (ended === 'cap') this.engine.time = Math.min(this.engine.time, DAILY_CHALLENGE_CAP_MS / 1000);
+    const score = Math.max(0, Math.floor(this.engine.score));
+    run.score = score;
+    const timeMs = Math.min(DAILY_CHALLENGE_CAP_MS, Math.max(0, Math.round(this.engine.time * 1000)));
+    const state = recordDailyChallengeBest(run.dateKey, run.tryNumber, score);
+    const newBest = score > run.bestAtStart;
+    creditWeeklyGoalRun({ dateKey: run.dateKey, score, timeMs, ended });
+    const result = dailyChallengeResultView(state, score, ended, newBest);
+    this.dailyChallengeResult = result;
+    this.dailyChallengeMode = false;
+    this.engine.setDailyChallengeSeed(null);
+    this.engine.cancelFreeze();
+    this.screen = 'daily-result';
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+    this.input.reset(this.engine.player.x);
+    this.ui.setPadsDimmed(false);
+    this.ui.setCountdown(null);
+    this.ui.setEdgeGlow(0);
+    this.ui.hideBanner();
+    this.ui.setHudNewBest(false);
+    this.audio.stopAll();
+    this.ui.showDailyResult(result);
+    this.ui.setState('daily-result');
+    this.runEndedAt = performance.now();
+  }
+
+  /** Pause QUIT or pause Restart during a daily run: one try used, score 0, back to Daily Hub. */
+  private quitDailyChallenge(): void {
+    if (!this.dailyChallengeMode) return;
+    const run = this.dailyChallengeRun;
+    if (run && !run.ended) {
+      run.ended = true;
+      run.reason = 'quit';
+      run.score = 0;
+    }
+    this.cleanupDailyRun();
+    this.dailyChallengeMode = false;
+    this.engine.setDailyChallengeSeed(null);
+    const state = this.syncDailyChallenge();
+    this.dailyChallengeResult = dailyChallengeResultView(state, 0, 'quit', false);
+    this.screen = 'daily';
+    this.ui.setState('daily');
+    this.dailyUI.clearStatus();
+    this.dailyUI.clearFocus();
+    this.refreshDailyHub();
+    this.scheduleDailyBoundary();
+  }
+
+  private cleanupDailyRun(): void {
+    this.engine.cancelFreeze();
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+    this.input.reset(this.engine.player.x);
+    this.ui.cancelSequences();
+    this.ui.setCampaignHud(false);
+    this.ui.hideBanner();
+    this.ui.setCountdown(null);
+    this.ui.setEdgeGlow(0);
+    this.ui.setPadsDimmed(false);
+    this.ui.setHudNewBest(false);
+    this.audio.stopAll();
+    this.activeLevel = null;
+    this.runSteady = false;
+    this.setFieldMode(false);
+  }
+
+  /** Result card BACK: return to the Daily Hub and refresh the card. */
+  private leaveDailyResult(): void {
+    if (this.screen !== 'daily-result') return;
+    this.dailyChallengeMode = false;
+    this.engine.setDailyChallengeSeed(null);
+    this.screen = 'daily';
+    this.ui.setState('daily');
+    this.dailyUI.clearStatus();
+    this.dailyUI.clearFocus();
+    this.syncDailyChallenge();
+    this.refreshDailyHub();
+    this.scheduleDailyBoundary();
+    if (!this.calm) this.audio.play('click');
+  }
+
+  private retryDailyChallenge(): void {
+    if (this.screen !== 'daily-result') return;
+    this.startDailyChallengeRun();
+  }
+
+  private dailyChallengeDebug(): DebugState['dailyChallenge'] {
+    const loaded = loadDailyChallenge(this.dailyLocalToday());
+    const card = dailyChallengeCardView(loaded);
+    return {
+      active: this.dailyChallengeMode,
+      dateKey: card.dateKey,
+      seed: dailyChallengeSeed(card.dateKey),
+      triesUsed: card.triesUsed,
+      triesLeft: card.triesLeft,
+      best: card.best,
+      done: card.done,
+      capMs: DAILY_CHALLENGE_CAP_MS,
+      run: this.dailyChallengeRun ? { ...this.dailyChallengeRun } : null,
+      result: this.dailyChallengeResult ? { ...this.dailyChallengeResult } : null,
+      weeklyGoalRuns: getWeeklyGoalRunCredits(),
+      planPreview: this.dailyChallengeMode
+        ? buildDailyPatternPlan(card.dateKey, DAILY_CHALLENGE_CAP_MS).map((e) => ({ ...e }))
+        : [],
+      engineDailyMode: this.engine.isDailyChallenge,
+      engineSeed: this.dailyChallengeRun?.seed ?? null,
+    };
+  }
+
   private startCampaignLevel(level: number, tutorial = false, quietStart = false, instant = false, practice = false, inChain = false): void {
+    this.clearDailyRunState();
     if (!inChain && this.screen === 'levels') this.ui.saveLevelScroll();
     const def = getLevel(level);
     if (!inChain) {
@@ -3722,10 +4069,16 @@ export class Game {
     this.ui.setPauseStats(
       this.engine.score,
       this.engine.time,
-      this.activeLevel ? (this.practiceMode ? this.practiceBestMs(this.activeLevel.id) : this.campaignBest) : this.best,
+      this.dailyChallengeMode
+        ? this.dailyChallengeCardState().best
+        : this.activeLevel
+          ? this.practiceMode
+            ? this.practiceBestMs(this.activeLevel.id)
+            : this.campaignBest
+          : this.best,
     );
     this.ui.setState('paused');
-    if (!silent) this.audio.play('click');
+    if (!silent && !(this.dailyChallengeMode && this.calm)) this.audio.play('click');
   }
 
   /** One tap from the same frame: no 3-2-1 and no queued simulation catch-up. */
@@ -3734,6 +4087,10 @@ export class Game {
     if (this.screen !== 'paused') return;
     if (this.chainMode) {
       this.finishChainFail('quit');
+      return;
+    }
+    if (this.dailyChallengeMode) {
+      this.quitDailyChallenge();
       return;
     }
     this.engine.cancelFreeze();
@@ -3779,7 +4136,7 @@ export class Game {
     this.lastNow = performance.now();
     this.ui.setEdgeGlow(this.activeLevel ? 0 : this.edgeGlowForLevel(this.engine.level));
     this.ui.updateFever(this.engine.feverTime, JUICE.feverDuration);
-    this.audio.play('click');
+    if (!(this.dailyChallengeMode && this.calm)) this.audio.play('click');
   }
 
   /**
@@ -4095,6 +4452,9 @@ export class Game {
     this.boardSeq++;
     this.board.clearRunTicket();
     this.questRunId = '';
+    this.dailyChallengeMode = false;
+    this.dailyChallengeRun = null;
+    this.engine.setDailyChallengeSeed(null);
     this.setFieldMode(false);
     this.practiceMode = false;
     this.ui.setPracticeActive(false);
@@ -4132,6 +4492,7 @@ export class Game {
       if (!this.badgesUI.closeDetail()) this.closeBadges();
     } else if (this.screen === 'season') this.closeSeason();
     else if (this.screen === 'daily') this.closeDailyHub();
+    else if (this.screen === 'daily-result') this.leaveDailyResult();
     else if (this.screen === 'levels') this.goToMenu();
     else if (this.screen === 'intro') this.openLevels('restore');
     else if (this.screen === 'clear' || this.screen === 'fail') this.openLevels('run');
@@ -4155,6 +4516,7 @@ export class Game {
     if (this.onboardingUI.isOpen) return;
     if (this.screen === 'menu' && !isTutorialDone(this.save.current)) this.startHomePlay();
     else if (this.screen === 'menu' || this.screen === 'gameover') this.startRun();
+    else if (this.screen === 'daily-result') this.retryDailyChallenge();
     else if (this.screen === 'paused') this.resume();
     else if (this.screen === 'intro') {
       if (this.practiceMode) this.startPracticeLevel(this.pendingLevel);
@@ -4291,50 +4653,54 @@ export class Game {
   }
 
   private handleEvent(event: GameEvent): void {
+    const silentDaily = this.dailyChallengeMode && this.calm;
+    const sfx = (name: Parameters<AudioEngine['play']>[0]): void => {
+      if (!silentDaily) this.audio.play(name);
+    };
     switch (event.type) {
       case 'pickup':
         if (event.kind === 'shield') {
           this.shieldUsedThisRun = true;
-          this.audio.play('shield');
+          sfx('shield');
           this.haptic(5);
         } else {
-          this.audio.play('star');
+          sfx('star');
           this.ui.bumpScore();
           this.runStars++;
-          if (this.runStars === 25) this.unlockAchievements(['star_hunter']);
+          if (this.runStars === 25 && !this.dailyChallengeMode) this.unlockAchievements(['star_hunter']);
         }
         break;
       case 'smash':
         // A shield smash counts as a hit; a campaign clear with 0 hits needs none.
         this.runTookHit = true;
-        this.audio.play('shield-hit');
+        sfx('shield-hit');
         this.ui.bumpScore();
         this.haptic(6);
         break;
       case 'ghost-pass':
-        if (event.count === 10) this.unlockAchievements(['ghost_walker']);
+        if (event.count === 10 && !this.dailyChallengeMode) this.unlockAchievements(['ghost_walker']);
         break;
       case 'shield-end':
-        this.audio.play('shield-end');
+        sfx('shield-end');
         break;
       case 'levelup':
-        this.audio.play('levelup');
-        this.ui.setEdgeGlow(this.edgeGlowForLevel(event.level));
+        sfx('levelup');
+        this.ui.setEdgeGlow(this.dailyChallengeMode ? 0 : this.edgeGlowForLevel(event.level));
         this.ui.bumpScore();
         break;
       case 'milestone':
-        this.audio.play('milestone');
+        sfx('milestone');
         this.ui.bumpScore();
         break;
       case 'near-miss':
         this.ui.bumpScore();
-        this.audio.play('near-miss');
+        sfx('near-miss');
         break;
       case 'dodge':
-        this.noteQuestDodge();
+        if (!this.dailyChallengeMode) this.noteQuestDodge();
         break;
       case 'power':
-        this.audio.play(
+        sfx(
           `power-${event.kind}` as
             | 'power-slow'
             | 'power-ghost'
@@ -4351,18 +4717,18 @@ export class Game {
       case 'bomb':
         if (this.reducedMotion) {
           // Reduce Motion bomb: one static ring and one smash sound, no icon pop.
-          this.audio.play('bomb');
+          sfx('bomb');
         } else {
-          this.audio.play('power-bomb');
-          this.audio.play('bomb');
+          sfx('power-bomb');
+          sfx('bomb');
           this.ui.showPowerPickup('bomb');
         }
         this.ui.bumpScore();
         this.ui.showPowerHint('bomb');
-        if (event.cleared >= 5) this.unlockAchievements(['bombardier']);
+        if (event.cleared >= 5 && !this.dailyChallengeMode) this.unlockAchievements(['bombardier']);
         break;
       case 'fever':
-        this.audio.play('fever');
+        sfx('fever');
         break;
       case 'death':
         this.runTookHit = true;
@@ -4371,18 +4737,21 @@ export class Game {
           this.finishChainFail('hit');
           break;
         }
-        if (this.calm && (this.activeLevel?.boss4 || this.activeLevel?.boss3)) {
+        if (this.dailyChallengeMode && this.calm) {
+          // Calm Play during Daily Challenge: no sound at all.
+        } else if (this.calm && (this.activeLevel?.boss4 || this.activeLevel?.boss3)) {
           // Calm Play: crash sound capped at UI click level, no haptic punch.
           this.audio.play('click');
         } else {
-          this.audio.play('death');
+          sfx('death');
           this.haptic(24);
         }
         this.deathTimer = TUNING.deathDuration;
         this.ui.setCountdown(null);
         this.ui.setEdgeGlow(0);
         // Campaign deaths never touch the Infinite best, sparks breakdown or leaderboard.
-        if (!this.activeLevel) this.commitRunAtDeath();
+        // Daily Challenge deaths are finished by finishDailyChallenge after the hit pause.
+        if (!this.activeLevel && !this.dailyChallengeMode) this.commitRunAtDeath();
         break;
       case 'banner':
         this.ui.showBanner(event.text);
@@ -6801,6 +7170,31 @@ export class Game {
     this.todayOverride = key && /^\d{4}-\d{2}-\d{2}$/.test(key) ? key : null;
   }
 
+  /** Debug only (?debug): open the Daily Hub from the menu. */
+  debugOpenDaily(): boolean {
+    if (this.screen === 'menu') this.openDailyHub();
+    return this.screen === 'daily';
+  }
+
+  /** Debug only (?debug): start one Daily Challenge try from the Daily Hub/result card. */
+  debugDailyStart(): boolean {
+    this.startDailyChallengeRun();
+    return this.dailyChallengeMode && this.screen === 'playing';
+  }
+
+  /** Debug only (?debug): end the active daily try immediately like pause QUIT. */
+  debugDailyQuit(): boolean {
+    if (!this.dailyChallengeMode) return false;
+    this.quitDailyChallenge();
+    return this.screen === 'daily';
+  }
+
+  /** Debug only (?debug): return from the result card to the Daily Hub. */
+  debugDailyLeaveResult(): boolean {
+    this.leaveDailyResult();
+    return this.screen === 'daily';
+  }
+
   // ------------------------------------------------------------------------
   // Duel debug hooks (?debug only)
   // ------------------------------------------------------------------------
@@ -7144,11 +7538,15 @@ export class Game {
       flash: e.flash,
       levelName: levelInfo(e.level).name,
       multiplier: e.campaign ? e.campaign.multiplier : infiniteMultiplierFor(e.time),
-      speed: e.campaign ? speedFor(e.time) : infiniteSpeedFor(e.time),
+      speed: e.campaign
+        ? speedFor(e.time)
+        : this.dailyChallengeMode
+          ? dailyChallengeSpeedFor(e.time)
+          : infiniteSpeedFor(e.time),
       interval: intervalFor(e.time),
       patternStep: stepForTime(e.time),
       patternStepFactor: stepFactorForTime(e.time),
-      patternModifier: modifierForTime(e.time).id,
+      patternModifier: this.dailyChallengeMode ? 'none' : modifierForTime(e.time).id,
       patternAllowed: allowedPatternsAtTime(e.time),
       powers: { ...e.powers },
       protectLock: e.protectLock,
@@ -7190,6 +7588,7 @@ export class Game {
       seasonResetNotice: false,
       save: this.save.current,
       saveStored: this.save.readStored(),
+      dailyChallenge: this.dailyChallengeDebug(),
       saveHealth: {
         issue: this.save.storageIssue,
         campaignIssue: this.campaignStore.storageIssue,

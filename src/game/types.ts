@@ -19,6 +19,7 @@ export type GameScreen =
   | 'achievements'
   | 'badges'
   | 'daily'
+  | 'daily-result'
   | 'season'
   | 'duel-lobby'
   | 'duel-start'
