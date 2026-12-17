@@ -537,6 +537,46 @@ function questRowElement(row: QuestRowView): HTMLLIElement {
   return li;
 }
 
+function questStreakElement(streak: QuestHubView['streak']): HTMLDivElement | null {
+  if (!streak || streak.best <= 0) return null;
+  const row = document.createElement('div');
+  row.id = 'daily-quest-streak';
+  row.className = 'dq-streak';
+  row.dataset.qDays = String(streak.days);
+  row.dataset.qBest = String(streak.best);
+  row.dataset.streak = String(streak.current);
+  row.setAttribute('aria-label', `${t('quest.done', 'en')} ${streak.days} · ${t('quest.best', 'en').replace('{n}', String(streak.best))} · ${t('quest.done', 'zh')} ${streak.days} · ${t('quest.best', 'zh').replace('{n}', String(streak.best))}`);
+
+  const addPair = (className: string, enText: string, zhText: string) => {
+    const wrap = document.createElement('span');
+    wrap.className = className;
+    const en = document.createElement('span');
+    en.className = `${className}-en`;
+    en.textContent = enText;
+    const zh = document.createElement('span');
+    zh.className = `${className}-zh`;
+    zh.lang = 'zh-CN';
+    zh.textContent = zhText;
+    wrap.append(en, zh);
+    row.appendChild(wrap);
+  };
+
+  addPair('dq-streak__done', `${t('quest.done', 'en')} ${streak.days}`, `${t('quest.done', 'zh')} ${streak.days}`);
+  addPair(
+    'dq-streak__best',
+    t('quest.best', 'en').replace('{n}', String(streak.best)),
+    t('quest.best', 'zh').replace('{n}', String(streak.best)),
+  );
+  if (streak.current >= 2) {
+    addPair(
+      'dq-streak__current',
+      t('quest.streak', 'en').replace('{n}', String(streak.current)),
+      t('quest.streak', 'zh').replace('{n}', String(streak.current)),
+    );
+  }
+  return row;
+}
+
 function questSectionElement(view: QuestHubView): HTMLLIElement {
   const section = document.createElement('li');
   section.className = 'daily-quests';
@@ -568,6 +608,8 @@ function questSectionElement(view: QuestHubView): HTMLLIElement {
   }
 
   section.append(head, list);
+  const streakRow = questStreakElement(view.streak);
+  if (streakRow) section.appendChild(streakRow);
   return section;
 }
 

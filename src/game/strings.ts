@@ -868,6 +868,10 @@ const EN_QUEST_STRINGS: Readonly<Record<string, string>> = {
   'quest.claim': 'Claim',
   'quest.claimed': 'Claimed',
   'quest.alldone': 'All quests done.',
+  'quest.streak': 'Streak {n}',
+  'quest.best': 'Best streak {n}',
+  'quest.done': 'Quests done',
+  'quest.help': 'Streak counter helps achievements',
 };
 
 const ZH_QUEST_STRINGS: Readonly<Record<string, string>> = {
@@ -882,6 +886,10 @@ const ZH_QUEST_STRINGS: Readonly<Record<string, string>> = {
   'quest.claim': '领取',
   'quest.claimed': '已领取',
   'quest.alldone': '今日任务已全部完成。',
+  'quest.streak': '连续 {n} 天',
+  'quest.best': '最长连续 {n} 天',
+  'quest.done': '今日任务完成',
+  'quest.help': '连续天数用于成就计数',
 };
 
 const EN_REVIVE_STRINGS: Readonly<Record<string, string>> = {

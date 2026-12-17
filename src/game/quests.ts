@@ -38,7 +38,13 @@ export const QUEST_STORAGE_KEYS = Object.freeze({
   hi: 'nd.qhi',
   claim: 'nd.qclaim',
   runs: 'nd.qrun',
+  /** Read-only day count and best streak for achievements wave 5b. */
+  qDays: 'nd.st.qDays',
+  qBest: 'nd.st.qBest',
 });
+
+/** Internal last-counted day and current streak, kept separate from the read-only counters. */
+export const QUEST_STREAK_META_KEY = 'nd.st.qMeta';
 
 export interface QuestProgress {
   run: number;
@@ -69,10 +75,20 @@ export interface QuestRowView {
   progressLabel: string;
 }
 
+export interface QuestStreakView {
+  /** Total days where all 3 quests reached paid state. */
+  days: number;
+  /** Best-ever streak of paid days. */
+  best: number;
+  /** Current streak as of the requested local day (0 after a missed day). */
+  current: number;
+}
+
 export interface QuestHubView {
   day: string;
   allDone: boolean;
   rows: QuestRowView[];
+  streak: QuestStreakView;
 }
 
 export interface QuestSyncResult {
@@ -143,6 +159,93 @@ export function msToNextQuestDay(nowMs: number = Date.now()): number {
 
 export function isQuestId(value: unknown): value is QuestId {
   return typeof value === 'string' && (QUEST_IDS as readonly string[]).includes(value);
+}
+
+/** Previous local calendar date key, safe across month ends, leap years and DST. */
+export function previousQuestDay(day: string): string {
+  if (!isQuestDateKey(day)) return '';
+  const [y, m, d] = day.split('-').map(Number);
+  const ms = Date.UTC(y, m - 1, d) - 86_400_000;
+  const dt = new Date(ms);
+  return `${dt.getUTCFullYear()}-${pad2(dt.getUTCMonth() + 1)}-${pad2(dt.getUTCDate())}`;
+}
+
+interface QuestStreakRaw {
+  days: number;
+  best: number;
+  current: number;
+  last: string;
+}
+
+function readQuestStreakRaw(): QuestStreakRaw {
+  const days = toCount(safeGet(QUEST_STORAGE_KEYS.qDays));
+  const best = toCount(safeGet(QUEST_STORAGE_KEYS.qBest));
+  let current = 0;
+  let last = '';
+  const rawMeta = safeGet(QUEST_STREAK_META_KEY);
+  if (rawMeta) {
+    try {
+      const parsed: unknown = JSON.parse(rawMeta);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const meta = parsed as Record<string, unknown>;
+        if (isQuestDateKey(meta.last)) {
+          last = meta.last;
+          current = toCount(meta.current);
+        }
+      }
+    } catch {
+      /* Broken metadata: keep the read-only counters and start a new current streak. */
+    }
+  }
+  return { days, best, current, last };
+}
+
+function writeQuestStreakRaw(stats: QuestStreakRaw): void {
+  safeSet(QUEST_STORAGE_KEYS.qDays, String(Math.max(0, Math.min(MAX_COUNT, Math.trunc(stats.days)))));
+  safeSet(QUEST_STORAGE_KEYS.qBest, String(Math.max(0, Math.min(MAX_COUNT, Math.trunc(stats.best)))));
+  if (stats.last && isQuestDateKey(stats.last)) {
+    safeSet(QUEST_STREAK_META_KEY, JSON.stringify({ current: stats.current, last: stats.last }));
+  }
+}
+
+/** Display view for the saved streak counters, with a missed day resetting only the current streak. */
+export function questStreakView(raw: QuestStreakRaw, today: string): QuestStreakView {
+  const key = isQuestDateKey(today) ? today : questDateKey();
+  let current = raw.last ? raw.current : 0;
+  if (raw.last && raw.last < key && raw.last !== previousQuestDay(key)) current = 0;
+  return {
+    days: Math.max(0, raw.days),
+    best: Math.max(0, raw.best),
+    current: Math.max(0, current),
+  };
+}
+
+/** Read-only view of the streak counters for the given local day. Never writes. */
+export function peekQuestStreak(today: string = questDateKey()): QuestStreakView {
+  return questStreakView(readQuestStreakRaw(), isQuestDateKey(today) ? today : questDateKey());
+}
+
+/**
+ * Count one local day whose three quests all reached paid state (claim tap or
+ * auto-pay). A repeat call on the same day changes nothing. Counters only go up.
+ */
+export function recordQuestDayPaid(day: string, today: string = day): QuestStreakView {
+  const key = isQuestDateKey(today) ? today : questDateKey();
+  const raw = readQuestStreakRaw();
+  if (!isQuestDateKey(day)) return questStreakView(raw, key);
+  if (raw.last === day) return questStreakView(raw, key);
+  // Live quests never move the day key back; ignore a backward re-count.
+  if (raw.last && raw.last > day) return questStreakView(raw, key);
+  const prev = previousQuestDay(day);
+  const current = raw.last && raw.last === prev ? Math.max(1, raw.current) + 1 : 1;
+  const next: QuestStreakRaw = {
+    days: Math.min(MAX_COUNT, raw.days + 1),
+    best: Math.max(raw.best, current),
+    current,
+    last: day,
+  };
+  writeQuestStreakRaw(next);
+  return questStreakView(next, key);
 }
 
 function toCount(value: unknown): number {
@@ -295,8 +398,8 @@ export function reconcileQuestDay(
   return { state: next, payout: 0, paid: [], reset: false };
 }
 
-/** Everything the Daily Hub section needs from one state. Pure. */
-export function questHubView(state: QuestDayState): QuestHubView {
+/** Everything the Daily Hub section needs from one state. Pure except reading the saved streak view. */
+export function questHubView(state: QuestDayState, today: string = state.day): QuestHubView {
   const rows: QuestRowView[] = QUEST_IDS.map((id) => {
     const raw = toCount(state.prog[id]);
     const goal = QUEST_GOALS[id];
@@ -322,6 +425,7 @@ export function questHubView(state: QuestDayState): QuestHubView {
     day: state.day,
     allDone: QUEST_IDS.every((id) => state.claims.includes(id)),
     rows,
+    streak: peekQuestStreak(today),
   };
 }
 
@@ -356,10 +460,19 @@ function syncInternal(today: string): QuestSyncResult {
   const key = isQuestDateKey(today) ? today : questDateKey();
   const current = readStoredQuestState(key);
   const rec = reconcileQuestDay(current, key);
+  // Auto-pay that completes all three quests on the old local day counts that
+  // day once. A day that was already fully claimed is never backfilled.
+  if (
+    rec.reset &&
+    rec.paid.length > 0 &&
+    QUEST_IDS.every((id) => current.claims.includes(id) || rec.paid.includes(id))
+  ) {
+    recordQuestDayPaid(current.day, key);
+  }
   writeStoredQuestState(rec.state);
   return {
     state: rec.state,
-    view: questHubView(rec.state),
+    view: questHubView(rec.state, key),
     payout: rec.payout,
     paid: rec.paid,
     reset: rec.reset,
@@ -374,7 +487,8 @@ export function peekQuestState(today: string = questDateKey()): QuestDayState {
 }
 
 export function peekQuestView(today: string = questDateKey()): QuestHubView {
-  return questHubView(peekQuestState(today));
+  const key = isQuestDateKey(today) ? today : questDateKey();
+  return questHubView(peekQuestState(key), key);
 }
 
 /**
@@ -394,7 +508,7 @@ export function addQuestDodge(count: number = 1, today: string = questDateKey())
   if (amount > 0) writeStoredQuestState(next);
   return {
     state: next,
-    view: questHubView(next),
+    view: questHubView(next, isQuestDateKey(today) ? today : questDateKey()),
     payout: synced.payout,
     paid: synced.paid,
     reset: synced.reset,
@@ -424,7 +538,7 @@ export function recordQuestRunEnd(
   }
   return {
     state: next,
-    view: questHubView(next),
+    view: questHubView(next, isQuestDateKey(today) ? today : questDateKey()),
     payout: synced.payout,
     paid: synced.paid,
     reset: synced.reset,
@@ -434,26 +548,29 @@ export function recordQuestRunEnd(
 
 /** Claim one reached quest. A second claim returns `already` and pays 0. */
 export function claimQuest(id: QuestId, today: string = questDateKey()): QuestClaimOutcome {
-  const synced = syncInternal(today);
+  const key = isQuestDateKey(today) ? today : questDateKey();
+  const synced = syncInternal(key);
   const next = cloneState(synced.state);
   const base = {
     state: next,
-    view: questHubView(next),
     payout: synced.payout,
     paid: synced.paid,
     reset: synced.reset,
   };
-  if (!isQuestId(id)) return { ...base, ok: false, id, reward: 0, reason: 'unknown' };
-  if (next.claims.includes(id)) return { ...base, ok: false, id, reward: 0, reason: 'already' };
-  if (next.prog[id] < QUEST_GOALS[id]) return { ...base, ok: false, id, reward: 0, reason: 'not_ready' };
+  if (!isQuestId(id)) return { ...base, view: questHubView(next, key), ok: false, id, reward: 0, reason: 'unknown' };
+  if (next.claims.includes(id)) return { ...base, view: questHubView(next, key), ok: false, id, reward: 0, reason: 'already' };
+  if (next.prog[id] < QUEST_GOALS[id]) return { ...base, view: questHubView(next, key), ok: false, id, reward: 0, reason: 'not_ready' };
   next.claims = uniqueQuestIds([...next.claims, id]);
   writeStoredQuestState(next);
+  if (QUEST_IDS.every((quest) => next.claims.includes(quest))) {
+    recordQuestDayPaid(next.day, key);
+  }
   return {
     ok: true,
     id,
     reward: QUEST_REWARDS[id],
     state: next,
-    view: questHubView(next),
+    view: questHubView(next, key),
     payout: synced.payout,
     paid: synced.paid,
     reset: synced.reset,
@@ -473,5 +590,5 @@ export function resetQuestState(today: string = questDateKey()): QuestHubView {
     runIds: [],
   };
   writeStoredQuestState(state);
-  return questHubView(state);
+  return questHubView(state, key);
 }
