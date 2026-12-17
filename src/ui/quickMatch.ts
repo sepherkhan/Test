@@ -10,6 +10,7 @@ import type { NameActionTarget } from './nameActions';
 import { runEndModel } from '../game/runEnd';
 import { renderRunBreakdown } from './runBreakdown';
 import { t } from '../game/strings';
+import { getLang } from '../i18n';
 import { quickBarFraction, quickBarScale, type QuickOutcome, type QuickView } from './quickState';
 
 export interface QuickMatchUIHandlers {
@@ -232,16 +233,18 @@ export class QuickMatchUI {
 
   /** Update opponent names and row visibility; hiding blocked opponents on this device only. */
   refreshOpponentLabels(): void {
+    const lang = getLang();
+    const rivalFallback = lang === 'zh' ? '对手' : 'RIVAL';
     const readyBlocked = this.opponentName.length > 0 && isBlockedName(this.opponentName);
     const hasReadyOpponent = this.opponentName.trim().length > 0;
     this.readyRivalWrap.hidden = !hasReadyOpponent || readyBlocked;
-    this.readyRival.textContent = hasReadyOpponent ? safeDisplayName(this.opponentName) : 'RIVAL';
+    this.readyRival.textContent = hasReadyOpponent ? safeDisplayName(this.opponentName) : rivalFallback;
     this.readyMenu.hidden = !hasReadyOpponent || readyBlocked;
 
     const info = this.lastResult;
     if (!info) return;
-    const rivalRaw = info.bot ? info.rivalName || t('duel.stationComputer', 'en') : info.rivalName || this.opponentName;
-    const rivalName = safeDisplayName(rivalRaw) || 'RIVAL';
+    const rivalRaw = info.bot ? t('duel.stationComputer', lang) : info.rivalName || this.opponentName;
+    const rivalName = safeDisplayName(rivalRaw) || rivalFallback;
     const resultBlocked = !info.bot && rivalRaw.trim().length > 0 && isBlockedName(rivalRaw);
     const hasResultOpponent = rivalRaw.trim().length > 0;
     this.resultYouScore.textContent = formatQuickScore(info.youScore);
@@ -249,7 +252,7 @@ export class QuickMatchUI {
     this.resultOppName.textContent = rivalName;
     this.resultOppRow.hidden = !hasResultOpponent || resultBlocked;
     this.oppMenu.hidden = info.bot || !hasResultOpponent || resultBlocked;
-    this.resultLine.textContent = `You 你 ${formatQuickScore(info.youScore)} · ${resultBlocked ? '' : rivalName} ${formatQuickScore(info.rivalScore)}`.trim();
+    this.resultLine.textContent = `${t('duel.stationYou', lang)} ${formatQuickScore(info.youScore)} · ${resultBlocked ? '' : rivalName} ${formatQuickScore(info.rivalScore)}`.trim();
   }
 
   destroy(): void {
@@ -406,12 +409,14 @@ export class QuickMatchUI {
     this.panelReady.hidden = false;
     this.actionsReady.hidden = false;
     const owner = match.you.side === 'a';
-    const youName = match.you.name || 'You 你';
+    const lang = getLang();
+    const youLabel = t('duel.stationYou', lang);
+    const youName = match.you.name || youLabel;
     this.opponentName = match.opponent.name || '';
-    this.readyYou.textContent = `You 你 ${safeDisplayName(youName)}`;
+    this.readyYou.textContent = `${youLabel} ${safeDisplayName(youName)}`;
     this.refreshOpponentLabels();
-    if (this.opponentName === 'Computer') this.readyRival.textContent = t('duel.stationComputer', 'en');
-    const status = owner ? t('duel.start', 'en') : t('duel.ownerOnly', 'en');
+    if (this.opponentName === 'Computer') this.readyRival.textContent = t('duel.stationComputer', lang);
+    const status = owner ? t('duel.start', lang) : t('duel.ownerOnly', lang);
     this.readyStatus.textContent = status;
     this.btnReady.textContent = status;
     this.btnReady.disabled = !owner;
@@ -436,7 +441,7 @@ export class QuickMatchUI {
     this.hideActions();
     this.panelWaiting.hidden = false;
     this.actionsWait.hidden = false;
-    this.waitScore.textContent = `You 你 ${formatQuickScore(score)}`;
+    this.waitScore.textContent = `${t('duel.stationYou', getLang())} ${formatQuickScore(score)}`;
   }
 
   showResult(info: QuickResultView): void {
@@ -447,9 +452,10 @@ export class QuickMatchUI {
     this.hidePanels();
     this.hideActions();
     this.panelResult.hidden = false;
-    let title = 'DRAW';
-    if (info.outcome === 'win') title = 'WIN';
-    else if (info.outcome === 'lose') title = 'LOSE';
+    const lang = getLang();
+    let title = lang === 'zh' ? '平局' : 'DRAW';
+    if (info.outcome === 'win') title = t('duel.win', lang);
+    else if (info.outcome === 'lose') title = t('duel.lose', lang);
     this.resultTitle.textContent = title;
     this.lastResult = info;
     if (!info.bot) this.opponentName = info.rivalName || this.opponentName;
@@ -464,11 +470,12 @@ export class QuickMatchUI {
     });
     renderRunBreakdown(this.runEnd, quickModel);
     this.panelResult.classList.add('has-run-end');
-    byId<HTMLButtonElement>('btn-quick-menu').textContent = `${quickModel.buttonLabel} / ${quickModel.buttonLabelZh}`;
-    byId<HTMLButtonElement>('btn-quick-menu-wait').textContent = `${quickModel.buttonLabel} / ${quickModel.buttonLabelZh}`;
+    const menuLabel = lang === 'zh' ? quickModel.buttonLabelZh : quickModel.buttonLabel;
+    byId<HTMLButtonElement>('btn-quick-menu').textContent = menuLabel;
+    byId<HTMLButtonElement>('btn-quick-menu-wait').textContent = menuLabel;
     let note = '';
-    if (info.rematchClosed) note = 'Opponent left.';
-    else if (info.rematchWaiting) note = 'Waiting for opponent.';
+    if (info.rematchClosed) note = lang === 'zh' ? '对手已离开。' : 'Opponent left.';
+    else if (info.rematchWaiting) note = lang === 'zh' ? '正在等待对手。' : 'Waiting for opponent.';
     this.resultNote.textContent = note;
     this.resultNote.hidden = note === '';
     this.resultNote.classList.toggle('is-closed', info.rematchClosed);
@@ -479,7 +486,7 @@ export class QuickMatchUI {
       this.actionsResult.hidden = false;
       this.btnRematch.disabled = info.rematchClosed;
       this.btnRematch.hidden = false;
-      this.btnRematch.textContent = info.bot ? 'REMATCH' : 'REMATCH';
+      this.btnRematch.textContent = lang === 'zh' ? '再战一局' : 'REMATCH';
       this.btnRematch.setAttribute('aria-disabled', info.rematchClosed ? 'true' : 'false');
     }
   }
@@ -487,9 +494,10 @@ export class QuickMatchUI {
   updateHud(info: QuickHudInfo): void {
     const tag = info.tag;
     if (this.hudTag.textContent !== tag) this.hudTag.textContent = tag;
-    const youText = `You 你 ${formatQuickScore(info.youScore)}`;
+    const lang = getLang();
+    const youText = `${t('duel.stationYou', lang)} ${formatQuickScore(info.youScore)}`;
     if (this.hudYou.textContent !== youText) this.hudYou.textContent = youText;
-    const rivalLabel = info.rivalLabel ?? 'Opponent 对手';
+    const rivalLabel = info.rivalLabel ?? t('duel.stationOpponent', lang);
     const rivalText = `${rivalLabel} ${formatQuickScore(info.rivalScore)}`;
     if (this.hudRival.textContent !== rivalText) this.hudRival.textContent = rivalText;
     const timeText = formatQuickTime(info.timeLeftMs);

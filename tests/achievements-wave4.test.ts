@@ -174,7 +174,7 @@ describe('W4 count, payout and overlap gates', () => {
     expect(t('ach.locked', 'zh')).toBe('未达成');
     expect(t('ach.fraction')).toBe('{a}/{b}');
     expect(t('ach.backfillSummary')).toBe('Welcome back. {k} new badges. +{n} SPARKS.');
-    // Live zh labels: Calm Mode=平静游玩, Quick Match=快速匹配, 周榜, 赛季进度, SPARKS=星火.
+    // Live zh labels: Calm Mode=平静游玩, Quick Match=快速匹配, 周榜, 赛季进度, SPARKS=火花.
     expect(t('badge.w4_calm_10.rule', 'zh')).toContain('平静游玩');
     expect(t('badge.w4_calm_50.rule', 'zh')).toContain('平静游玩');
     expect(t('badge.w4_quick_5.rule', 'zh')).toContain('快速匹配');
@@ -183,8 +183,8 @@ describe('W4 count, payout and overlap gates', () => {
     expect(t('badge.w4_week_top1.rule', 'zh')).toContain('周榜');
     expect(t('badge.w4_season_10.rule', 'zh')).toContain('赛季进度');
     expect(t('badge.w4_season_top.rule', 'zh')).toContain('赛季进度');
-    expect(t('ach.newBadge', 'zh')).toContain('星火');
-    expect(t('ach.backfillSummary', 'zh')).toContain('星火');
+    expect(t('ach.newBadge', 'zh')).toContain('火花');
+    expect(t('ach.backfillSummary', 'zh')).toContain('火花');
   });
 });
 

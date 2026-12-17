@@ -209,7 +209,7 @@ export function nextUnlockLine(input: NextUnlockInput): RetentionLine | null {
   if (need <= NEXT_UNLOCK_LIMITS.sparks) {
     return {
       en: `${need} SPARKS to open a crate`,
-      zh: `还差 ${need} SPARKS 开箱`,
+      zh: `还差 ${need} 火花开箱`,
     };
   }
   return null;

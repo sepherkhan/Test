@@ -1457,6 +1457,7 @@ export class UI {
   /** Fill the intro card for a boss practice replay. */
   showPracticeIntro(def: LevelDef, bestMs: number | null): void {
     const limits = medalThresholds(Math.round(def.target * 1000));
+    const sec = t('practice.seconds', getLang());
     const bossName = bossPracticeEntry(def.id)?.name ?? def.bossSlot?.name ?? def.gauntlet?.boss ?? def.name;
     this.introEyebrow.textContent = t('practice.mode');
     this.introTitle.textContent = bossName;
@@ -1479,7 +1480,7 @@ export class UI {
       const label = slot.querySelector<HTMLElement>('.medal-slot__label');
       const time = slot.querySelector<HTMLElement>('.medal-slot__time');
       if (label) label.textContent = labels[i] ?? '';
-      if (time) time.textContent = `${formatPracticeSeconds(times[i] ?? 0)} s`;
+      if (time) time.textContent = `${formatPracticeSeconds(times[i] ?? 0)} ${sec}`;
     }
     this.introPracticeTargets.hidden = false;
     this.introPracticeTargets.textContent = t('practice.targets')
@@ -1487,21 +1488,22 @@ export class UI {
       .replace('{ace}', String(Math.round(limits.aceMs / 1000)));
     this.introBest.textContent =
       bestMs === null
-        ? t('practice.noBest')
-        : `${t('practice.best')} ${formatPracticeSeconds(bestMs)} s`;
+        ? t('practice.noBest', getLang())
+        : `${t('practice.best', getLang())} ${formatPracticeSeconds(bestMs)} ${sec}`;
     this.btnIntroPlay.textContent = t('practice.start');
   }
 
   /** Fill the practice result card: time, live best, 3 medals and zero rewards. */
   showPracticeResult(def: LevelDef, timeMs: number, bestMs: number | null, medals: readonly PracticeMedal[], timeout: boolean): void {
     this.cancelSequences();
+    const sec = t('practice.seconds', getLang());
     const bossName = bossPracticeEntry(def.id)?.name ?? def.bossSlot?.name ?? def.gauntlet?.boss ?? def.name;
     this.practiceResultTitle.textContent = bossName;
-    this.practiceResultTime.textContent = `${t('practice.time')} ${formatPracticeSeconds(timeMs)} s`;
+    this.practiceResultTime.textContent = `${t('practice.time', getLang())} ${formatPracticeSeconds(timeMs)} ${sec}`;
     this.practiceResultBest.textContent =
       bestMs === null
-        ? t('practice.noBest')
-        : `${t('practice.best')} ${formatPracticeSeconds(bestMs)} s`;
+        ? t('practice.noBest', getLang())
+        : `${t('practice.best', getLang())} ${formatPracticeSeconds(bestMs)} ${sec}`;
     this.practiceResultMedalsLabel.textContent = t('practice.resultMedals');
     for (let i = 0; i < this.practiceResultMedalSlots.length; i++) {
       const slot = this.practiceResultMedalSlots[i];

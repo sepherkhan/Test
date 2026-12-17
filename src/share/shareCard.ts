@@ -14,6 +14,7 @@ import { CRATE_TIER_COLORS } from '../game/crates';
 import { nextStarRuleText } from '../game/levels';
 import { modeName, normalizeGameMode, type GameMode } from '../game/modes';
 import { STORAGE_KEYS } from '../game/config';
+import { STRINGS } from '../game/strings';
 import { safeDisplayName, stripBadChars } from '../../hosting/leaderboard-rules.js';
 import { SHARE_SITE, SHARE_TITLE } from './shareConfig';
 import {
@@ -690,6 +691,13 @@ export function drawShareCard(
   ctx.restore();
 }
 
+function shareSkinName(skin: SkinDef, locale: ShareLocale): string {
+  const key = `skin.${skin.id}.name`;
+  const table = locale === 'zh' ? STRINGS.zh : STRINGS.en;
+  const localized = table[key];
+  return typeof localized === 'string' && localized.trim() !== '' ? localized : skin.name;
+}
+
 /**
  * Render the card offscreen and return the canvas plus a PNG data URL.
  * Throws when a 2D canvas is unavailable; callers must show a visible error.
@@ -719,7 +727,7 @@ export function renderShareCard(
     height,
     format: actualFormat,
     skinId: resolved.skinId,
-    skinName: resolved.skin.name,
+    skinName: shareSkinName(resolved.skin, resolved.locale),
     rarityColor: resolved.rarityColor,
     score: resolved.score,
     best: resolved.best,

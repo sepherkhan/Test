@@ -347,9 +347,9 @@ describe('duplicate reveal UI and strings', () => {
     expect(t('loot.dupPill', 'en')).toBe('DUPLICATE +{n}');
     expect(t('loot.dupPill', 'zh')).toBe('重复 +{n}');
     expect(t('loot.dupSummary', 'en')).toBe('Duplicates returned {n} SPARKS.');
-    expect(t('loot.dupSummary', 'zh')).toBe('重复返还 {n} SPARKS。');
+    expect(t('loot.dupSummary', 'zh')).toBe('重复返还 {n} 火花。');
     expect(t('loot.dupNote', 'en')).toBe('Already owned. {n} SPARKS back.');
-    expect(t('loot.dupNote', 'zh')).toBe('已拥有，返还 {n} SPARKS。');
+    expect(t('loot.dupNote', 'zh')).toBe('已拥有，返还 {n} 火花。');
 
     const fill = (key: string, locale: 'en' | 'zh', n: number) => t(key, locale).replace('{n}', String(n));
     expect(fill('loot.dupPill', 'en', 500).length).toBeLessThanOrEqual(14);

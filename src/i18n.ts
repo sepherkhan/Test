@@ -235,14 +235,29 @@ export function translateToZh(text: string): string {
 
   let m: RegExpMatchArray | null;
   if ((m = core.match(/^BEST ([\d,]+)$/))) return text.replace(core, `最佳 ${m[1]}`);
+  if ((m = core.match(/^Best ([\d,]+)$/))) return text.replace(core, `最佳 ${m[1]}`);
+  if ((m = core.match(/^COMBO x(\d+)$/))) return text.replace(core, `连击 x${m[1]}`);
+  if ((m = core.match(/^BOSS · LEVEL (\d+)$/))) return text.replace(core, `首领 · 关卡 ${m[1]}`);
+  if ((m = core.match(/^BOSS BEST (\d+)\/(\d+)$/))) return text.replace(core, `首领最佳 ${m[1]}/${m[2]}`);
+  if ((m = core.match(/^BOSS: (.+)$/))) return text.replace(core, `首领：${translateExact(m[1])}`);
+  if ((m = core.match(/^GAUNTLET: (.+)$/))) return text.replace(core, `试炼：${translateExact(m[1])}`);
+  if ((m = core.match(/^Campaign · Level (\d+) · (.+)$/))) return text.replace(core, `战役 · 关卡 ${m[1]} · ${m[2]}`);
+  if ((m = core.match(/^Campaign · Level (\d+)$/))) return text.replace(core, `战役 · 关卡 ${m[1]}`);
+  if ((m = core.match(/^Campaign · (.+)$/))) return text.replace(core, `战役 · ${m[1]}`);
+  if ((m = core.match(/^Infinite · (.+)$/))) return text.replace(core, `无限模式 · ${m[1]}`);
+  if ((m = core.match(/^Quick Match · (.+)$/))) return text.replace(core, `快速匹配 · ${m[1]}`);
+  if ((m = core.match(/^(\d+) of 3 stars$/))) return text.replace(core, `3 星中的 ${m[1]} 星`);
   if ((m = core.match(/^SCORE ([\d,]+) · BEST ([\d,]+)( · NEW BEST)?$/)))
     return text.replace(core, `得分 ${m[1]} · 最佳 ${m[2]}${m[3] ? ' · 新纪录' : ''}`);
   if ((m = core.match(/^LEVEL (\d+) · ([\d.]+) s \/ (\d+) s$/)))
     return text.replace(core, `关卡 ${m[1]} · ${m[2]} 秒 / ${m[3]} 秒`);
+  if ((m = core.match(/^LEVEL (\d+) · BOSS (\d+)$/))) return text.replace(core, `关卡 ${m[1]} · 首领 ${m[2]}`);
   if ((m = core.match(/^LEVEL (\d+) · (.+)$/))) return text.replace(core, `关卡 ${m[1]} · ${translateExact(m[2])}`);
   if ((m = core.match(/^LEVEL (\d+)$/))) return text.replace(core, `关卡 ${m[1]}`);
   if ((m = core.match(/^SURVIVE (\d+) s$/))) return text.replace(core, `坚持 ${m[1]} 秒`);
   if ((m = core.match(/^CLEAR LEVEL (\d+)$/))) return text.replace(core, `通关关卡 ${m[1]}`);
+  if ((m = core.match(/^1 CLEAR · 2 ([\d,]+) · 3 ([\d,]+) · ★★★ ([\d.]+) s$/)))
+    return text.replace(core, `1 通关 · 2 ${m[1]} · 3 ${m[2]} · ★★★ ${m[3]} 秒`);
   if ((m = core.match(/^1 CLEAR · 2 (.+) · 3 (.+)$/))) return text.replace(core, `1 通关 · 2 ${m[1]} · 3 ${m[2]}`);
   if ((m = core.match(/^LVL (\d+) · (.+?) · x([\d.]+)$/)))
     return text.replace(core, `等级 ${m[1]} · ${translateExact(m[2])} · x${m[3]}`);
@@ -259,11 +274,11 @@ export function translateToZh(text: string): string {
   if ((m = core.match(/^([\d,]+) \/ ([\d,]+) CRATE SKINS OWNED$/)))
     return text.replace(core, `已拥有 ${m[1]} / ${m[2]} 个宝箱皮肤`);
   if ((m = core.match(/^([\d,]+) \/ ([\d,]+) OWNED$/))) return text.replace(core, `已拥有 ${m[1]} / ${m[2]}`);
-  if ((m = core.match(/^\+(\d[\d,]*) sparks$/))) return text.replace(core, `+${m[1]} 星火`);
-  if ((m = core.match(/^\+(\d[\d,]*) SPARKS$/))) return text.replace(core, `+${m[1]} 星火`);
+  if ((m = core.match(/^\+(\d[\d,]*) sparks$/))) return text.replace(core, `+${m[1]} 火花`);
+  if ((m = core.match(/^\+(\d[\d,]*) SPARKS$/))) return text.replace(core, `+${m[1]} 火花`);
   if ((m = core.match(/^\+(\d[\d,]*) SPARKS claimed, streak day (\d+)(?: · .+)?$/)))
-    return text.replace(core, `已领取 +${m[1]} 星火，连续第 ${m[2]} 天`);
-  if ((m = core.match(/^\+(\d[\d,]*) SPARKS · DAILY BONUS$/))) return text.replace(core, `+${m[1]} 星火 · 每日奖励`);
+    return text.replace(core, `已领取 +${m[1]} 火花，连续第 ${m[2]} 天`);
+  if ((m = core.match(/^\+(\d[\d,]*) SPARKS · DAILY BONUS$/))) return text.replace(core, `+${m[1]} 火花 · 每日奖励`);
   if ((m = core.match(/^([\d,]+) SHORT OF THE GOLD GOAL$/))) return text.replace(core, `距金牌目标还差 ${m[1]}`);
   if ((m = core.match(/^UNLOCKED — NEXT LEVEL: (.+)$/)))
     return text.replace(core, `已解锁 — 下一关：${translateExact(m[1])}`);
@@ -272,7 +287,7 @@ export function translateToZh(text: string): string {
   if ((m = core.match(/^(\d+) \/ (\d+) FOUND · SECRET: (.+)$/)))
     return text.replace(core, `已找到 ${m[1]} / ${m[2]} · 隐藏：${translateExact(m[3])}`);
   if ((m = core.match(/^ONE OPEN 50 SPARKS · TEN OPEN 500 SPARKS · (.+) CRATE$/)))
-    return text.replace(core, `单开 50 星火 · 十连开 500 星火 · ${crateLabel(m[1])}`);
+    return text.replace(core, `单开 50 火花 · 十连开 500 火花 · ${crateLabel(m[1])}`);
   if ((m = core.match(/^(.+) CRATE · SAME ODDS IN EVERY CRATE$/)))
     return text.replace(core, `${crateLabel(m[1])} · 每个宝箱概率相同`);
   if ((m = core.match(/^(COMMON|RARE|EPIC|LEGENDARY|SECRET) · (.+) CRATE$/)))
@@ -283,6 +298,7 @@ export function translateToZh(text: string): string {
     return text.replace(core, `${translateExact(m[1])}，${crateLabel(m[2])}，${translateExact(m[3])} 皮肤`);
   if ((m = core.match(/^(.+) crate skin, (COMMON|RARE|EPIC|LEGENDARY|SECRET)$/)))
     return text.replace(core, `${crateLabel(m[1])}，${translateExact(m[2])} 皮肤`);
+  if ((m = core.match(/^(\d+\.\d+) s$/))) return text.replace(core, `${m[1]} 秒`);
   if ((m = core.match(/^(\d+) s$/))) return text.replace(core, `${m[1]} 秒`);
   if ((m = core.match(/^(.+) crate( \(FEATURED today\))?, ([\d/]+) owned$/)))
     return text.replace(core, `${crateLabel(m[1])}${m[2] ? '（今日精选）' : ''}，已拥有 ${m[3]}`);
@@ -293,12 +309,12 @@ export function translateToZh(text: string): string {
   if ((m = core.match(/^(.+), selected$/))) return text.replace(core, `${translateExact(m[1])}，已选中`);
   if ((m = core.match(/^(COMMON|RARE|EPIC|LEGENDARY|SECRET) · (.+)$/)))
     return text.replace(core, `${translateExact(m[1])} · ${translateExact(m[2])}`);
-  if ((m = core.match(/^Need (\d+) SPARKS$/))) return text.replace(core, `需要 ${m[1]} 星火`);
+  if ((m = core.match(/^Need (\d+) SPARKS$/))) return text.replace(core, `需要 ${m[1]} 火花`);
   if ((m = core.match(/^SPENT (\d+)$/))) return text.replace(core, `花费 ${m[1]}`);
   if ((m = core.match(/^DUPLICATES \+(\d+)$/))) return text.replace(core, `重复返还 +${m[1]}`);
-  if ((m = core.match(/^DUPLICATE REFUND: \+([\d,]+) SPARKS$/))) return text.replace(core, `重复返还：+${m[1]} 星火`);
-  if ((m = core.match(/^SPENT: ([\d,]+) SPARKS$/))) return text.replace(core, `花费：${m[1]} 星火`);
-  if ((m = core.match(/^DUPLICATE · \+([\d,]+) SPARKS$/))) return text.replace(core, `重复 · +${m[1]} 星火`);
+  if ((m = core.match(/^DUPLICATE REFUND: \+([\d,]+) SPARKS$/))) return text.replace(core, `重复返还：+${m[1]} 火花`);
+  if ((m = core.match(/^SPENT: ([\d,]+) SPARKS$/))) return text.replace(core, `花费：${m[1]} 火花`);
+  if ((m = core.match(/^DUPLICATE · \+([\d,]+) SPARKS$/))) return text.replace(core, `重复 · +${m[1]} 火花`);
   if ((m = core.match(/^DUPLICATE \+([\d,]+)( SPARKS)?$/))) return text.replace(core, `重复 +${m[1]}`);
   if ((m = core.match(/^1 in ([\d,]+)$/))) return text.replace(core, `概率 1/${m[1]}`);
   if ((m = core.match(/^OPENING ONE (.+) WHEEL…$/))) return text.replace(core, `正在开启 ${translateExact(m[1])} 转盘…`);
@@ -313,9 +329,9 @@ export function translateToZh(text: string): string {
   if ((m = core.match(/^(.+) CRATE SKIN$/))) return text.replace(core, `${translateExact(m[1])} 宝箱皮肤`);
   if ((m = core.match(/^(.+) CRATE CHARACTER\.$/))) return text.replace(core, `${translateExact(m[1])} 宝箱角色。`);
   if ((m = core.match(/^FOUND IN THE (.+) CRATE FOR 50 SPARKS\.$/)))
-    return text.replace(core, `可在 ${translateExact(m[1])} 宝箱中以 50 星火找到。`);
+    return text.replace(core, `可在 ${translateExact(m[1])} 宝箱中以 50 火花找到。`);
   if ((m = core.match(/^Sparks: 1 per 18 score · 3 per smash · 10 new best · 5 daily · max 150 per run$/)))
-    return text.replace(core, `星火：每 18 分 1 个 · 每次撞碎 3 个 · 新纪录 10 个 · 每日 5 个 · 每局最多 150 个`);
+    return text.replace(core, `火花：每 18 分 1 个 · 每次撞碎 3 个 · 新纪录 10 个 · 每日 5 个 · 每局最多 150 个`);
   if ((m = core.match(/^Level (\d+), (.+), (next level|locked|cleared, \d+ stars, best [\d,]+)$/)))
     return text.replace(core, `关卡 ${m[1]}，${translateExact(m[2])}，${m[3] === 'next level' ? '下一关' : m[3] === 'locked' ? '未解锁' : '已通关'}`);
   if ((m = core.match(/^Level (\d+), (.+), ready$/))) return text.replace(core, `关卡 ${m[1]}，${translateExact(m[2])}，可挑战`);
@@ -327,9 +343,9 @@ export function translateToZh(text: string): string {
   if ((m = core.match(/^score ([\d,]+) · smash (\d+) · best (\d+)(?: · daily (\d+))?$/)))
     return text.replace(core, `得分 ${m[1]} · 撞碎 ${m[2]} · 新纪录 ${m[3]}${m[4] ? ` · 每日 ${m[4]}` : ''}`);
   if ((m = core.match(/^UNLOCKED ([\d-]+) · \+(\d+) SPARKS$/)))
-    return text.replace(core, `已解锁 ${m[1]} · +${m[2]} 星火`);
+    return text.replace(core, `已解锁 ${m[1]} · +${m[2]} 火花`);
   if ((m = core.match(/^LOCKED · (.+) · \+(\d+) SPARKS$/)))
-    return text.replace(core, `未解锁 · ${translateExact(m[1])} · +${m[2]} 星火`);
+    return text.replace(core, `未解锁 · ${translateExact(m[1])} · +${m[2]} 火花`);
   if ((m = core.match(/^PLAYING AS (.+)$/))) return text.replace(core, `当前玩家：${m[1]}`);
   if ((m = core.match(/^YOUR BEST · RANK (\d+) · ([\d,]+) PTS · (.+)$/)))
     return text.replace(core, `你的最佳 · 排名 ${m[1]} · ${m[2]} 分 · ${m[3]}`);
@@ -338,6 +354,47 @@ export function translateToZh(text: string): string {
   if ((m = core.match(/^Block (.+)$/))) return text.replace(core, `屏蔽 ${m[1]}`);
   if ((m = core.match(/^Version (.+)$/))) return text.replace(core, `版本 ${m[1]}`);
   if ((m = core.match(/^How to play, step (\d+) of (\d+)$/))) return text.replace(core, `玩法说明，第 ${m[1]} 步，共 ${m[2]} 步`);
+  if ((m = core.match(/^SPARKS ([\d,]+)$/))) return text.replace(core, `火花 ${m[1]}`);
+  if ((m = core.match(/^Not enough SPARKS\. Need ([\d,]+) more\.$/)))
+    return text.replace(core, `火花不足，还差 ${m[1]}。`);
+  if ((m = core.match(/^NOT ENOUGH SPARKS · NEED ([\d,]+)$/)))
+    return text.replace(core, `火花不足 · 需要 ${m[1]}`);
+  if ((m = core.match(/^OPEN (\d+) (.+) CRATES? FOR ([\d,]+) SPARKS\?\nBALANCE AFTER: ([\d,]+) SPARKS$/)))
+    return text.replace(core, `开启 ${m[1]} 个${crateLabel(m[2])}，花费 ${m[3]} 火花？\n余额：${m[4]} 火花`);
+  if ((m = core.match(/^DUPLICATE REFUNDS: COMMON \+(\d+) · RARE \+(\d+) · EPIC \+(\d+) · LEGENDARY \+(\d+) · SECRET \+([\d,]+) SPARKS$/)))
+    return text.replace(core, `重复返还：普通 +${m[1]} · 稀有 +${m[2]} · 史诗 +${m[3]} · 传说 +${m[4]} · 隐藏 +${m[5]} 火花`);
+  if ((m = core.match(/^(\d+) \/ (\d+) REVEALED$/))) return text.replace(core, `已揭晓 ${m[1]} / ${m[2]}`);
+  if ((m = core.match(/^OPEN (\d+) · ([\d,]+)$/))) return text.replace(core, `开启 ${m[1]} 次 · ${m[2]}`);
+  if ((m = core.match(/^(.+), (\d+)\/(\d+) owned$/)))
+    return text.replace(core, `${crateLabel(m[1])}，已拥有 ${m[2]}/${m[3]}`);
+  if ((m = core.match(/^Practice (.+)$/))) return text.replace(core, `练习 ${translateExact(m[1])}`);
+  if ((m = core.match(/^CAP ([\d.]+) s$/))) return text.replace(core, `上限 ${m[1]} 秒`);
+  if ((m = core.match(/^FAST ([\d.]+) s · ACE ([\d.]+) s$/)))
+    return text.replace(core, `快速 ${m[1]} 秒 · 王牌 ${m[2]} 秒`);
+  if ((m = core.match(/^BEST ([\d.]+) s$/))) return text.replace(core, `最佳 ${m[1]} 秒`);
+  if ((m = core.match(/^TIME ([\d.]+) s$/))) return text.replace(core, `用时 ${m[1]} 秒`);
+  if ((m = core.match(/^A friend scored ([\d.]+) s\.$/))) return text.replace(core, `好友跑出了 ${m[1]} 秒。`);
+  if ((m = core.match(/^Your score — ([\d.]+) s$/))) return text.replace(core, `你的成绩 — ${m[1]} 秒`);
+  if ((m = core.match(/^YOU ([\d.]+) s$/))) return text.replace(core, `你 ${m[1]} 秒`);
+  if ((m = core.match(/^TARGET ([\d.]+) s$/))) return text.replace(core, `目标 ${m[1]} 秒`);
+  if ((m = core.match(/^([\d.]+) s beats ([\d.]+) s\.$/)))
+    return text.replace(core, `${m[1]} 秒胜过 ${m[2]} 秒。`);
+  if ((m = core.match(/^([\d.]+) s vs ([\d.]+) s\.$/))) return text.replace(core, `${m[1]} 秒对 ${m[2]} 秒。`);
+  if ((m = core.match(/^([\d.]+) s each\.$/))) return text.replace(core, `双方 ${m[1]} 秒。`);
+  if ((m = core.match(/^Season (\d+)$/))) return text.replace(core, `第 ${m[1]} 赛季`);
+  if ((m = core.match(/^Best ([\d,]+) \/ ([\d,]+) days$/)))
+    return text.replace(core, `最佳 ${m[1]} / ${m[2]} 天`);
+  if ((m = core.match(/^Best ([\d,]+) \/ ([\d,]+) s$/)))
+    return text.replace(core, `最佳 ${m[1]} / ${m[2]} 秒`);
+  if ((m = core.match(/^Best ([\d,]+) \/ ([\d,]+) ms$/)))
+    return text.replace(core, `最佳 ${m[1]} / ${m[2]} 毫秒`);
+  if ((m = core.match(/^Best ([\d,]+) \/ ([\d,]+)$/))) return text.replace(core, `最佳 ${m[1]} / ${m[2]}`);
+  if ((m = core.match(/^([\d,]+) \/ ([\d,]+) days$/)))
+    return text.replace(core, `${m[1]} / ${m[2]} 天`);
+  if ((m = core.match(/^([\d,]+) \/ ([\d,]+) s$/))) return text.replace(core, `${m[1]} / ${m[2]} 秒`);
+  if ((m = core.match(/^([\d,]+) \/ ([\d,]+) ms$/))) return text.replace(core, `${m[1]} / ${m[2]} 毫秒`);
+  if ((m = core.match(/^CLAIM \+([\d,]+) SPARKS · 领取$/))) return text.replace(core, `领取 +${m[1]} 火花`);
+  if ((m = core.match(/^EARNED (.+) · 已获得$/))) return text.replace(core, `已获得 ${m[1]}`);
   if (extraPattern) {
     const out = extraPattern(core);
     if (out && out !== core) return text.replace(core, out);

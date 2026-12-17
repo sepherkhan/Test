@@ -621,10 +621,10 @@ describe('Season Track markup, labels and CSS', () => {
     const menu = HTML.slice(HTML.indexOf('id="screen-menu"'), HTML.indexOf('id="screen-duel"'));
     expect(menu).toContain('id="btn-season"');
     expect(menu).toContain('menu-shop--season');
-    expect(menu).toContain('SEASON <span class="menu-season-zh" lang="zh-CN">赛季</span>');
+    expect(menu).toContain('<span class="i18n-en">SEASON</span> <span class="menu-season-zh" lang="zh-CN">赛季</span>');
     const daily = HTML.slice(HTML.indexOf('id="screen-daily"'), HTML.indexOf('id="screen-season"'));
     expect(daily).toContain('id="btn-season-hub"');
-    expect(daily).toContain('SEASON <span lang="zh-CN">赛季</span>');
+    expect(daily).toContain('<span class="i18n-en">SEASON</span> <span lang="zh-CN">赛季</span>');
     // Both entries show the same two words in the same order.
     const strip = (s: string) => s.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
     const home = strip(menu.slice(menu.indexOf('<button id="btn-season"'), menu.indexOf('<button id="btn-levels"')));
@@ -808,7 +808,7 @@ describe('SeasonUI render and claim taps', () => {
     const ok: SeasonClaimOutcome = { ok: true, tier: 150, sparks: 60 };
     ui.announce(ok);
     expect(status.textContent).toContain('+60 SPARKS claimed');
-    expect(status.textContent).toContain('已领取 +60 SPARKS');
+    expect(status.textContent).toContain('已领取 +60 火花');
     ui.announce({ ok: false, tier: 150, sparks: 0, reason: 'already' });
     expect(status.textContent).toContain('Already claimed this season');
     expect(status.textContent).toContain('本赛季已领取');

@@ -80,15 +80,18 @@ function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubStat
   const fb = view.freeBox;
   const fbClaimed = fb.claimed;
   const fbSkin = fb.skinId ? getSkin(fb.skinId).name : '';
+  const fbSkinZh = fb.skinId ? t(`skin.${fb.skinId}.name`, 'zh') : '';
+  const fbCrateZh = t(`crate.${fb.crate}.name`, 'zh');
+  const fbCrateZhLabel = fbCrateZh.endsWith('宝箱') ? fbCrateZh : `${fbCrateZh}宝箱`;
   let fbRule = `Open 1 free skin from the ${fb.crateName} crate.`;
-  let fbRuleZh = `免费开 1 个 ${fb.crateName} 箱子，每天 1 次。`;
+  let fbRuleZh = `免费开 1 个 ${fbCrateZhLabel}，每天 1 次。`;
   if (fbClaimed) {
     if (fb.refund > 0) {
       fbRule = `Duplicate ${fbSkin}: +${fb.refund} SPARKS.`;
-      fbRuleZh = `重复 ${fbSkin}，返还 ${fb.refund} SPARKS。`;
+      fbRuleZh = `重复 ${fbSkinZh || fbSkin}，返还 ${fb.refund} 火花。`;
     } else {
       fbRule = `Claimed: ${fbSkin} joined your collection.`;
-      fbRuleZh = `已领取：${fbSkin} 已加入收藏。`;
+      fbRuleZh = `已领取：${fbSkinZh || fbSkin} 已加入收藏。`;
     }
   }
   rows.push({
@@ -111,20 +114,20 @@ function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubStat
   rows.push({
     id: 'sparks',
     title: 'Daily SPARKS',
-    zhTitle: '每日 SPARKS',
+    zhTitle: '每日火花',
     rule: sp.claimed
       ? `Streak ${sp.streak} ${dayWord}. Today: +${sp.amount} SPARKS claimed.`
       : `Streak ${sp.streak} ${dayWord}. Today pays +${sp.amount} SPARKS.`,
     zhRule: sp.claimed
-      ? `连续 ${sp.streak} 天，今日已领 +${sp.amount} SPARKS。`
-      : `连续 ${sp.streak} 天，今日可领 +${sp.amount} SPARKS。`,
+      ? `连续 ${sp.streak} 天，今日已领 +${sp.amount} 火花。`
+      : `连续 ${sp.streak} 天，今日可领 +${sp.amount} 火花。`,
     streakSave: streakSaveLine(hubForSave, weekKey),
     done: sp.claimed,
     ready: !sp.claimed,
     flag: false,
     button: sp.claimed
-      ? claimedButton('Claimed', '已领取', 'Daily SPARKS claimed today · 今日 SPARKS 已领取')
-      : claimButton('Claim', '领取', 'Claim Daily SPARKS · 领取每日 SPARKS', true),
+      ? claimedButton('Claimed', '已领取', 'Daily SPARKS claimed today · 今日火花已领取')
+      : claimButton('Claim', '领取', 'Claim Daily SPARKS · 领取每日火花', true),
   });
 
   // 3. Daily challenge.
@@ -134,15 +137,15 @@ function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubStat
   let chButton: RowButton;
   if (ch.claimed) {
     chRule = `Cleared today. +${DAILY_REWARD.challenge} SPARKS claimed.`;
-    chRuleZh = `今日已通关，已领 ${DAILY_REWARD.challenge} SPARKS。`;
+    chRuleZh = `今日已通关，已领 ${DAILY_REWARD.challenge} 火花。`;
     chButton = claimedButton('Claimed', '已领取', 'Daily Challenge claimed · 每日挑战已领取');
   } else if (ch.cleared) {
     chRule = `Cleared today. Claim +${DAILY_REWARD.challenge} SPARKS.`;
-    chRuleZh = `今日已通关，可领 ${DAILY_REWARD.challenge} SPARKS。`;
+    chRuleZh = `今日已通关，可领 ${DAILY_REWARD.challenge} 火花。`;
     chButton = claimButton('Claim', '领取', 'Claim Daily Challenge reward · 领取每日挑战奖励', true);
   } else {
     chRule = `Clear any 1 campaign level · +${DAILY_REWARD.challenge} SPARKS, once a day.`;
-    chRuleZh = `通关任意 1 个战役关卡 · +${DAILY_REWARD.challenge} SPARKS，每天 1 次。`;
+    chRuleZh = `通关任意 1 个战役关卡 · +${DAILY_REWARD.challenge} 火花，每天 1 次。`;
     chButton = {
       action: 'go',
       en: 'GO',
@@ -279,13 +282,14 @@ export class DailyUI {
     if (outcome.ok) {
       if (outcome.id === 'free_box' && outcome.freeBox) {
         const fb = outcome.freeBox;
+        const skinZh = t(`skin.${fb.skinId}.name`, 'zh');
         text = fb.duplicate
-          ? `Free box: duplicate ${fb.skinName}, +${fb.refund} SPARKS · 免费箱重复，返还 ${fb.refund} SPARKS`
-          : `Free box: ${fb.skinName} joined your collection · 免费箱：${fb.skinName} 已加入收藏`;
+          ? `Free box: duplicate ${fb.skinName}, +${fb.refund} SPARKS · 免费箱重复，返还 ${fb.refund} 火花`
+          : `Free box: ${fb.skinName} joined your collection · 免费箱：${skinZh || fb.skinName} 已加入收藏`;
       } else if (outcome.id === 'sparks') {
-        text = `+${outcome.sparks} SPARKS claimed, streak day ${outcome.streak ?? 1} · 已领取 +${outcome.sparks} SPARKS`;
+        text = `+${outcome.sparks} SPARKS claimed, streak day ${outcome.streak ?? 1} · 已领取 +${outcome.sparks} 火花`;
       } else {
-        text = `+${outcome.sparks} SPARKS claimed · 已领取 +${outcome.sparks} SPARKS`;
+        text = `+${outcome.sparks} SPARKS claimed · 已领取 +${outcome.sparks} 火花`;
       }
     } else if (outcome.reason === 'already') {
       text = 'Already claimed today · 今日已领取';
@@ -338,7 +342,7 @@ function questRowElement(row: QuestRowView): HTMLLIElement {
   li.id = `daily-quest-${row.id}`;
   li.dataset.quest = row.id;
   li.dataset.state = row.state;
-  li.setAttribute('aria-label', `${titleEn} · ${titleZh} · ${row.progress}/${row.goal} · +${row.reward} SPARKS`);
+  li.setAttribute('aria-label', `${titleEn} · ${titleZh} · ${row.progress}/${row.goal} · +${row.reward} SPARKS · +${row.reward} 火花`);
 
   const icon = document.createElement('span');
   icon.className = 'dq-icon';

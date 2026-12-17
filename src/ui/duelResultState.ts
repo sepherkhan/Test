@@ -109,9 +109,9 @@ export function duelResultOutcome(
   return youScore > opponentScore ? 'win' : 'lose';
 }
 
-/** Fixed labels: You for this seat, real name for a person, Computer 电脑玩家 for a bot. */
+/** Fixed labels: You / 你 for this seat, real name for a person, Computer / 电脑玩家 for a bot. */
 export function duelResultOpponentName(name: string | null | undefined, locale: Locale = 'en'): string {
-  if (isDuelComputerName(name)) return t('duel.stationComputer', 'en');
+  if (isDuelComputerName(name)) return t('duel.stationComputer', locale);
   const clean = String(name ?? '').trim();
   return clean || t('duel.opponent', locale);
 }
@@ -191,7 +191,7 @@ export function duelResultFromQuickState(
         },
         {
           key: 'opponent',
-          name: t('duel.stationComputer', 'en'),
+          name: t('duel.stationComputer', locale),
           score: opponentScore,
           bot: true,
         },
