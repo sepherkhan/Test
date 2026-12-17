@@ -71,10 +71,10 @@ beforeEach(() => {
 });
 
 describe('badge catalogue', () => {
-  it('has 35 unique badges in four groups with English and simplified Chinese strings', () => {
-    expect(BADGES).toHaveLength(35);
+  it('has 46 unique badges in four groups with English and simplified Chinese strings', () => {
+    expect(BADGES).toHaveLength(46);
     expect(BADGE_GROUPS.map((g) => g.id)).toEqual(['progress', 'collection', 'play', 'online']);
-    expect(new Set(BADGE_IDS).size).toBe(35);
+    expect(new Set(BADGE_IDS).size).toBe(46);
     for (const group of BADGE_GROUPS) {
       expect(BADGES.filter((b) => b.group === group.id).length).toBeGreaterThan(0);
       expect(group.label.length).toBeGreaterThan(0);
@@ -101,8 +101,8 @@ describe('badge catalogue', () => {
     }
     for (const def of BADGES.slice(0, 21)) expect(def.reward ?? 0).toBe(0);
     const wave5 = BADGES.slice(21);
-    expect(wave5).toHaveLength(14);
-    expect(wave5.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(740);
+    expect(wave5).toHaveLength(25);
+    expect(wave5.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(1400);
     for (const def of wave5) expect(def.claimTap).toBe(true);
   });
 

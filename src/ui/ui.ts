@@ -4,6 +4,7 @@ import { FEEL, JUICE, POWER, SHIELD, STORAGE_KEYS, comboTier } from '../game/con
 import { clamp } from '../game/math';
 import { readString, writeString } from '../game/storage';
 import type { AchievementDef } from '../game/achievements';
+import type { BadgeDef } from '../game/badges';
 import type { CampaignState, CampaignSummary, ClearOutcome } from '../game/campaignSave';
 import { CAMPAIGN_SCORING, getLevel, isLevelOpen, LEVELS_TABLE, MAX_LEVEL, type LevelDef } from '../game/levels';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
@@ -24,6 +25,12 @@ const POWER_HINTS: Record<PowerKind, string> = {
   aegis: 'AEGIS · adds a second shield charge',
   bomb: 'BOMB · clears every hazard on screen',
 };
+
+interface AchToastItem {
+  id: string;
+  name: string;
+  shards: number;
+}
 
 export interface UIHandlers {
   onStart: () => void;
@@ -185,7 +192,7 @@ export class UI {
   private readonly screenQuick: HTMLElement;
   private readonly achToasts: HTMLElement;
   private readonly achToastTimers = new Set<number>();
-  private readonly achToastQueue: AchievementDef[] = [];
+  private readonly achToastQueue: AchToastItem[] = [];
   private currentState: GameScreen = 'menu';
   private readonly levelGrid: HTMLElement;
   private readonly levelsSummary: HTMLElement;
@@ -524,7 +531,18 @@ export class UI {
    */
   showAchievementToast(def: AchievementDef): void {
     if (this.hasAchievementToast(def.id)) return;
-    this.achToastQueue.push(def);
+    this.achToastQueue.push({ id: def.id, name: def.name, shards: def.shards });
+    if (this.currentState === 'menu' || this.currentState === 'playing') this.flushAchievementToasts();
+  }
+
+  /**
+   * Queue one calm static claim toast for a claimed badge. Reuses the existing
+   * achievement toast line; no new timer or animation is added.
+   */
+  showBadgeToast(def: BadgeDef, reward: number = def.reward ?? 0): void {
+    const id = `badge:${def.id}`;
+    if (this.hasAchievementToast(id)) return;
+    this.achToastQueue.push({ id, name: def.name, shards: Math.max(0, Math.floor(reward)) });
     if (this.currentState === 'menu' || this.currentState === 'playing') this.flushAchievementToasts();
   }
 
@@ -553,7 +571,7 @@ export class UI {
     this.app.classList.toggle('has-ach-toasts', this.achToasts.children.length > 0);
   }
 
-  private renderAchievementToast(def: AchievementDef): void {
+  private renderAchievementToast(def: AchToastItem): void {
     const el = document.createElement('div');
     el.className = 'ach-toast';
     el.dataset.ach = def.id;

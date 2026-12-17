@@ -12078,7 +12078,7 @@ svg {
   }
 }
 
-/* Wave 5a claim badges: static tiles with a 160 ms fade. */
+/* Wave 5a claim badges: static tiles with a 160 ms fade. Wave 5b claim badges reuse these rules. */
 .badge-tile--claim,
 .badge-tile__claim,
 .badge-detail__claim {

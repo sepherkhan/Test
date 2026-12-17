@@ -23,7 +23,7 @@ import { UI } from '../ui/ui';
 import { showNearStar3Line, updateHomeNextUnlock } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
-import { BADGES, type BadgeId } from './badges';
+import { BADGES, getBadge, type BadgeId } from './badges';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { hubDateKey, msToNextHubDay, type DailyHubClaimId } from './daily';
 import {
@@ -1984,6 +1984,8 @@ export class Game {
     this.audio.play('bonus');
     this.applySave(this.save.current, false, false);
     this.badgesUI.render(this.save.current, this.campaignStore.current, id);
+    const def = getBadge(id);
+    if (def) this.ui.showBadgeToast(def, result.paid);
   }
 
   private closeBadges(): void {
