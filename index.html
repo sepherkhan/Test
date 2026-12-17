@@ -185,6 +185,23 @@
             </span>
           </div>
         </div>
+        <!-- BOSS 05 BOUNCE CORE HUD: 3 groups x 16 pips, no timer -->
+        <div id="boss-hud" class="boss-hud" hidden>
+          <div class="boss-hud__head">
+            <span id="boss-fin-left" class="boss-hud__fin boss-hud__fin--left" aria-hidden="true"></span>
+            <div id="boss-core" class="boss-hud__core" aria-hidden="true"></div>
+            <span id="boss-fin-right" class="boss-hud__fin boss-hud__fin--right" aria-hidden="true"></span>
+          </div>
+          <div class="boss-hud__titles">
+            <b id="boss-name" class="boss-hud__name">BOUNCE CORE</b>
+            <span id="boss-phase" class="boss-hud__phase">Phase 1 of 3</span>
+          </div>
+          <div id="boss-bar" class="boss-hud__bar" role="meter" aria-label="Boss health" aria-valuemin="0" aria-valuemax="48" aria-valuenow="48">
+            <span class="boss-hud__group" data-group="0"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <span class="boss-hud__group" data-group="1"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            <span class="boss-hud__group" data-group="2"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
+        </div>
       </div>
 
       <!-- Campaign banners (LASER INCOMING, FAN INCOMING, MIRROR, ...) -->
@@ -573,6 +590,10 @@
           <div id="intro-new" class="intro-new" hidden>
             <b id="intro-new-title">NEW: LASER SWEEP</b>
             <span id="intro-new-line">Stay out of the amber beam.</span>
+          </div>
+          <div id="intro-boss" class="intro-boss" hidden>
+            <p id="intro-boss-sub" class="intro-boss__sub" hidden>Dodge the walls. Dodge the bouncing balls.</p>
+            <p id="intro-boss-tip" class="intro-boss__tip" hidden>Balls bounce off the side walls.</p>
           </div>
           <p id="intro-gauntlet" class="intro-gauntlet" hidden>ENDS WITH A GAUNTLET · 3 WAVES</p>
           <p id="intro-stars" class="intro-stars">1 CLEAR · 2 0 · 3 0</p>

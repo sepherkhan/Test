@@ -374,6 +374,31 @@ const ZH_REVIVE_STRINGS: Readonly<Record<string, string>> = {
   'revive.cancel': '取消',
 };
 
+/** BOSS 05 BOUNCE CORE strings (EN + zh-Hans). */
+const EN_BOSS5_STRINGS: Readonly<Record<string, string>> = {
+  'boss5.name': 'BOUNCE CORE',
+  'boss5.introSub': 'Dodge the walls. Dodge the bouncing balls.',
+  'boss5.tip': 'Balls bounce off the side walls.',
+  'boss5.phase1': 'Phase 1 of 3',
+  'boss5.phase2': 'Phase 2 of 3',
+  'boss5.phase3': 'Phase 3 of 3',
+  'boss5.clear': 'CORE CLEARED',
+  'boss5.crash': 'Take a breath. Try again.',
+  'boss5.best': 'Best: {n}/48',
+};
+
+const ZH_BOSS5_STRINGS: Readonly<Record<string, string>> = {
+  'boss5.name': '反弹核心',
+  'boss5.introSub': '躲开墙和弹跳的弹球。',
+  'boss5.tip': '弹球会在两侧反弹。',
+  'boss5.phase1': '第 1 阶段，共 3 阶段',
+  'boss5.phase2': '第 2 阶段，共 3 阶段',
+  'boss5.phase3': '第 3 阶段，共 3 阶段',
+  'boss5.clear': '核心击破',
+  'boss5.crash': '缓一缓，再试一次。',
+  'boss5.best': '最好成绩：{n}/48',
+};
+
 /** Level names with EN and zh copy (levels 71-100). */
 const EN_LEVEL_STRINGS: Readonly<Record<string, string>> = Object.fromEntries(
   LEVELS_TABLE.filter((def) => def.nameZh).map((def) => [`level.${def.id}.name`, def.name]),
@@ -387,12 +412,14 @@ export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>>
     ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS),
     ...EN_LOOT_STRINGS,
     ...EN_REVIVE_STRINGS,
+    ...EN_BOSS5_STRINGS,
     ...EN_LEVEL_STRINGS,
   }),
   zh: Object.freeze({
     ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS),
     ...ZH_LOOT_STRINGS,
     ...ZH_REVIVE_STRINGS,
+    ...ZH_BOSS5_STRINGS,
     ...ZH_LEVEL_STRINGS,
   }),
 });

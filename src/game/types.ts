@@ -182,6 +182,8 @@ export type GameEvent =
   | { type: 'bomb'; cleared: number; points: number }
   | { type: 'banner'; text: string }
   | { type: 'gauntlet'; wave: number }
+  | { type: 'boss-pip'; pips: number; kind: 'wall' | 'volley' }
+  | { type: 'boss-phase'; phase: number }
   | { type: 'win' }
   | { type: 'death' };
 
