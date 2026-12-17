@@ -357,8 +357,8 @@
 /* P4 — Crate reveal skip */
 .card--loot .btn.loot-skip {
   position: absolute;
-  top: 16px;
-  right: 16px;
+  top: calc(var(--safe-top) + 16px);
+  right: calc(var(--safe-right) + 16px);
   transform: translate(1px, -1px);
   z-index: 8;
   align-self: auto;
@@ -408,7 +408,7 @@
 }
 
 .card--loot.is-skipping .loot-head {
-  padding-right: 116px;
+  padding-right: calc(var(--safe-right) + 116px);
 }
 
 @media (max-width: 480px) {

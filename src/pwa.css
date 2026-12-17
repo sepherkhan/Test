@@ -3,15 +3,14 @@
    -------------------------------------------------------------------------- */
 
 /* Standalone home-screen app: iOS 26 shortens the layout viewport by the top
-   safe-area inset, so use the full visual height. Browser tabs keep 100%.
-   Safe-area padding is applied by the game screens. */
+   safe-area inset, so use the full dynamic visual height. Browser tabs keep
+   100%. #app stays fixed inset 0, so nested wrappers never double the height. */
 @supports (height: 100vh) {
   @media (display-mode: standalone), (display-mode: fullscreen) {
     html,
-    body,
-    #app {
+    body {
       height: 100vh;
-      min-height: 100vh;
+      height: 100dvh;
     }
   }
 }

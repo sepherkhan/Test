@@ -12,12 +12,18 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <style>
+      /* Paint the game's dark colour before the app CSS loads so system bars blend. */
+      html,
+      body {
+        background: #03040e;
+      }
       /* iOS 26 home-screen app: WebKit shortens the layout viewport by the top
          safe-area inset. Use the full visual height only in the installed app. */
       @media (display-mode: standalone), (display-mode: fullscreen) {
         html,
         body {
           height: 100vh;
+          height: 100dvh;
         }
       }
     </style>
