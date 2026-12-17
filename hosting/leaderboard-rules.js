@@ -315,6 +315,13 @@ export const ROOM_CODE_LENGTH = 4;
 export const ROOM_CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
 /** Wait before the lobby offers the tap-only computer player button. */
 export const ROOM_BOT_WAIT_MS = 10_000;
+/** Friend-room computer tiers. Default is normal; none hides and disables the bot. */
+export const ROOM_BOT_TIERS = Object.freeze(['none', 'easy', 'normal']);
+export const ROOM_DEFAULT_BOT_TIER = 'normal';
+/** Any stored/unknown tier falls back to normal; API validation checks the raw value. */
+export function normalizeRoomBotTier(raw) {
+  return raw === 'none' || raw === 'easy' || raw === 'normal' ? raw : ROOM_DEFAULT_BOT_TIER;
+}
 /** One open room lives at most this long without a poll/update. */
 export const ROOM_TTL_MS = 30 * 60 * 1000;
 /** Closed rooms stay readable briefly so a guest sees duel.closed. */

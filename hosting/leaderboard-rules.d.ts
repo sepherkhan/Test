@@ -69,6 +69,9 @@ export const ROOM_CODE_ALPHABET: string;
 export const ROOM_CODE_LENGTH: number;
 export const ROOM_CODE_RE: RegExp;
 export const ROOM_BOT_WAIT_MS: number;
+export const ROOM_BOT_TIERS: readonly ('none' | 'easy' | 'normal')[];
+export const ROOM_DEFAULT_BOT_TIER: 'normal';
+export function normalizeRoomBotTier(raw: unknown): 'none' | 'easy' | 'normal';
 export const ROOM_TTL_MS: number;
 export const ROOM_CLOSED_TTL_MS: number;
 export const DUEL_SCHEDULE: {

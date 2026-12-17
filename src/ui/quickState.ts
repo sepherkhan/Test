@@ -23,6 +23,10 @@ export interface QuickBotState {
   botScore: number;
   botFinalScore: number;
   startedAt: number;
+  /** Fixed tier for this match (Quick Match always uses normal). */
+  tier?: 'easy' | 'normal';
+  /** True after the bot dies; its score is frozen from then on. */
+  out?: boolean;
 }
 
 export interface QuickState {
@@ -48,9 +52,9 @@ export type QuickAction =
   | { type: 'local_progress'; score: number; tMs: number }
   | { type: 'local_finished'; score: number; tMs: number }
   | { type: 'rematch_wait'; match: QuickMatchJson }
-  | { type: 'bot_start'; now: number; seed: number; botFinalScore: number }
-  | { type: 'bot_progress'; score: number; tMs: number; botScore: number }
-  | { type: 'bot_finish'; score: number; tMs: number; botScore: number }
+  | { type: 'bot_start'; now: number; seed: number; botFinalScore: number; tier?: 'easy' | 'normal' }
+  | { type: 'bot_progress'; score: number; tMs: number; botScore: number; botOut?: boolean }
+  | { type: 'bot_finish'; score: number; tMs: number; botScore: number; botOut?: boolean }
   | { type: 'error'; message: string };
 
 export const initialQuickState: QuickState = {
@@ -280,27 +284,35 @@ export function quickReducer(state: QuickState, action: QuickAction): QuickState
           botScore: 0,
           botFinalScore: Math.max(0, Math.floor(action.botFinalScore)),
           startedAt: action.now,
+          tier: action.tier === 'easy' ? 'easy' : 'normal',
+          out: false,
         },
         error: state.error,
       };
     }
     case 'bot_progress': {
       if (state.view !== 'bot_race' || !state.bot) return state;
+      const wasOut = Boolean(state.bot.out);
+      const frozen = Math.max(0, Math.floor(state.bot.botScore));
+      const nextBotScore = wasOut ? frozen : Math.max(0, Math.floor(action.botScore));
       return {
         ...state,
         localScore: Math.max(0, Math.floor(action.score)),
         localTMs: Math.max(0, Math.floor(action.tMs)),
         bot: {
           ...state.bot,
-          botScore: Math.max(0, Math.floor(action.botScore)),
+          botScore: nextBotScore,
           botFinalScore: state.bot.botFinalScore,
+          out: wasOut || Boolean(action.botOut),
         },
       };
     }
     case 'bot_finish': {
       if (state.view !== 'bot_race' || !state.bot) return state;
       const my = Math.max(0, Math.floor(action.score));
-      const rival = Math.max(0, Math.floor(action.botScore));
+      const frozen = Math.max(0, Math.floor(state.bot.botScore));
+      // A bot that is out keeps the score it had at death; no late score changes.
+      const rival = state.bot.out ? frozen : Math.max(0, Math.floor(action.botScore));
       const outcome: QuickOutcome = my > rival ? 'win' : my < rival ? 'lose' : 'draw';
       return {
         ...state,
@@ -309,7 +321,12 @@ export function quickReducer(state: QuickState, action: QuickAction): QuickState
         submitted: true,
         localScore: my,
         localTMs: Math.max(0, Math.floor(action.tMs)),
-        bot: { ...state.bot, botScore: rival, botFinalScore: rival },
+        bot: {
+          ...state.bot,
+          botScore: rival,
+          botFinalScore: rival,
+          out: Boolean(state.bot.out || action.botOut),
+        },
         rematchClosed: false,
       };
     }

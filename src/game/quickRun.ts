@@ -29,7 +29,7 @@ export function quickScoreRateAt(timeSec: number): number {
   return (SCORING.baseRate + SCORING.ratePerLevel * (level - 1)) * levelMultiplier;
 }
 
-/** Deterministic score after exactly ms milliseconds of survival (used by the local bot). */
+/** Deterministic score after exactly ms milliseconds of survival (legacy helper/tests). */
 export function quickScoreForTime(ms: number): number {
   const steps = Math.max(0, Math.min(DUEL.maxSteps, Math.floor((ms / 1000) * DUEL.stepHz + 1e-9)));
   let score = 0;

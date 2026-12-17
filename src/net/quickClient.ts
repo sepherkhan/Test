@@ -43,6 +43,9 @@ export interface QuickMatchJson {
   noCountdown?: boolean;
   roomCode?: string;
   powerUps?: Array<{ index: number; at: number; offsetMs: number }> | null;
+  /** Friend-room computer match: fixed tier picked before start. */
+  roomBot?: boolean;
+  botTier?: 'none' | 'easy' | 'normal' | null;
 }
 
 export interface QuickResponse {
@@ -289,6 +292,14 @@ export class QuickClient {
 
   result(matchId: string, score: number, tMs: number): Promise<QuickResponse> {
     return this.request('/api/quick/result', {
+      method: 'POST',
+      body: { playerId: this.playerId, matchId, score: Math.max(0, Math.floor(score)), tMs: Math.max(0, Math.floor(tMs)) },
+    });
+  }
+
+  /** Friend-room computer final result: owner reports the frozen real bot run; server validates and stores side B. */
+  botResult(matchId: string, score: number, tMs: number): Promise<QuickResponse> {
+    return this.request('/api/quick/bot-result', {
       method: 'POST',
       body: { playerId: this.playerId, matchId, score: Math.max(0, Math.floor(score)), tMs: Math.max(0, Math.floor(tMs)) },
     });

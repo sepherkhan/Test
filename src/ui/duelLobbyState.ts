@@ -11,7 +11,7 @@ import {
   isValidRoomCode,
   normalizeRoomCodeInput,
 } from '../../hosting/leaderboard-rules.js';
-import type { RoomJson } from '../net/roomClient';
+import type { RoomBotTier, RoomJson } from '../net/roomClient';
 
 export {
   ROOM_BOT_WAIT_MS,
@@ -27,9 +27,22 @@ export function lobbyJoinReady(code: string): boolean {
   return isValidRoomCode(code);
 }
 
+/** Friend-room tier label key. Unknown values fall back to normal. */
+export function lobbyTierLabelKey(tier: RoomBotTier | null | undefined): string {
+  if (tier === 'none') return 'duel.botNone';
+  if (tier === 'easy') return 'duel.botEasy';
+  return 'duel.botNormal';
+}
+
+/** Only the host can change the tier and only while the room is open (before start). */
+export function lobbyTierEditable(room: RoomJson | null): boolean {
+  return Boolean(room && room.status === 'open' && room.you.isOwner);
+}
+
 /** Show the computer-player button only after the 10 s wait, with no player in seat 2. */
 export function lobbyBotButtonVisible(room: RoomJson | null, nowMs: number): boolean {
   if (!room || room.status !== 'open') return false;
+  if (room.botTier === 'none') return false;
   if (room.guest || room.bot || room.opponent) return false;
   if (room.botInfo && room.botInfo.joined) return false;
   const waited = Number.isFinite(room.waitingMs) ? room.waitingMs : Math.max(0, nowMs - room.waitingSince);
@@ -39,6 +52,7 @@ export function lobbyBotButtonVisible(room: RoomJson | null, nowMs: number): boo
 /** Remaining wait in ms before the bot button can appear (0 when already due). */
 export function lobbyBotWaitRemaining(room: RoomJson | null): number {
   if (!room || room.status !== 'open') return 0;
+  if (room.botTier === 'none') return 0;
   if (room.guest || room.bot || room.opponent) return 0;
   const waited = Number.isFinite(room.waitingMs) ? room.waitingMs : 0;
   return Math.max(0, ROOM_BOT_WAIT_MS - waited);
