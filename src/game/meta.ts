@@ -1,6 +1,6 @@
 /**
  * Small first-run and install-hint metadata stored outside the versioned save:
- * `nd.seenIntro`, `nd.sessions` and `nd.installHint`.
+ * `nd.seenIntro`, `nd.sessions`, `nd.installHint` and `nd.installNote`.
  *
  * Every read is safe when localStorage is blocked, and missing values default to 0.
  */
@@ -11,6 +11,7 @@ export const ND_KEYS = {
   seenIntro: 'nd.seenIntro',
   sessions: 'nd.sessions',
   installHint: 'nd.installHint',
+  installNote: 'nd.installNote',
 } as const;
 
 function safeGet(key: string): string | null {
@@ -107,4 +108,13 @@ export function ensureInstallHint(): number {
 
 export function writeInstallHint(value: number): void {
   writeNdInt(ND_KEYS.installHint, value);
+}
+
+/** True after the player dismisses the Home Screen save note once. */
+export function readInstallNote(): boolean {
+  return safeGet(ND_KEYS.installNote) === '1';
+}
+
+export function writeInstallNote(): void {
+  safeSet(ND_KEYS.installNote, '1');
 }

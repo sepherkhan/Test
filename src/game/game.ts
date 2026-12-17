@@ -101,8 +101,10 @@ import {
   countSession,
   ensureInstallHint,
   hasOldSave,
+  readInstallNote,
   readSeenIntro,
   writeInstallHint,
+  writeInstallNote,
   writeSeenIntro,
 } from './meta';
 import { isStandaloneMode } from '../pwa/installHint';
@@ -532,6 +534,10 @@ export class Game {
   private launchPending = false;
   private sessionCount = 0;
   private installHintState = 0;
+  /** True when the player already had save data before this launch. */
+  private readonly hadSaveAtLaunch: boolean;
+  /** True after the standalone Home Screen save note is dismissed once. */
+  private installNoteSeen = false;
   /** Suppress the +SPARKS line for resets, DEV cheats and external merges. */
   private suppressSparksGain = false;
   /** Hard suppression also mutes achievement rewards scheduled during load/reset/DEV. */
@@ -684,10 +690,12 @@ export class Game {
     // Apply the saved language before any screen text is written.
     initLang();
     const hadOldSave = hasOldSave();
+    this.hadSaveAtLaunch = hadOldSave;
     this.save = new SaveStore();
     this.campaignStore = new CampaignStore();
     this.sessionCount = countSession();
     this.installHintState = ensureInstallHint();
+    this.installNoteSeen = readInstallNote();
     this.launchPending = !readSeenIntro(hadOldSave);
     this.newsBootReady = !options.waitForUpdateCheck;
     const app = document.getElementById('app');
@@ -723,6 +731,7 @@ export class Game {
       onLaunchStart: () => this.finishLaunch(),
       onInstallAdd: () => this.installAdd(),
       onInstallLater: () => this.installLater(),
+      onInstallNoteDismiss: () => this.installNoteDismiss(),
       onStart: () => this.startRun(),
       onHomePlay: () => this.startHomePlay(),
       onLangToggle: () => this.toggleLanguage(),
@@ -989,10 +998,21 @@ export class Game {
   /** P6: one-time home banner after the second launch, never in standalone mode. */
   private maybeShowInstallBanner(): void {
     if (this.screen !== 'menu') return;
+    if (isStandaloneMode()) {
+      // Q15: honest note on first launch inside the installed app with no save yet.
+      if (!this.hadSaveAtLaunch && !this.installNoteSeen) this.ui.showInstallSaveNote();
+      return;
+    }
     if (this.sessionCount < 2) return;
     if (this.installHintState !== 0) return;
-    if (isStandaloneMode()) return;
     this.ui.showInstallBanner();
+  }
+
+  private installNoteDismiss(): void {
+    if (this.screen !== 'menu') return;
+    this.installNoteSeen = true;
+    writeInstallNote();
+    this.ui.hideInstallSaveNote();
   }
 
   private installAdd(): void {

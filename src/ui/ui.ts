@@ -45,6 +45,7 @@ export interface UIHandlers {
   onLaunchStart: () => void;
   onInstallAdd: () => void;
   onInstallLater: () => void;
+  onInstallNoteDismiss: () => void;
   onStart: () => void;
   onHomePlay: () => void;
   onLangToggle: () => void;
@@ -147,6 +148,7 @@ export class UI {
   private readonly screenMenu: HTMLElement;
   private readonly installBanner: HTMLElement;
   private readonly installBannerLine: HTMLElement;
+  private readonly installSaveNote: HTMLElement;
   private readonly screenPause: HTMLElement;
   private readonly screenOver: HTMLElement;
   private readonly screenShop: HTMLElement;
@@ -369,6 +371,7 @@ export class UI {
     this.screenMenu = byId('screen-menu');
     this.installBanner = byId('install-banner');
     this.installBannerLine = byId('install-banner-line');
+    this.installSaveNote = byId('install-save-note');
     this.screenPause = byId('screen-pause');
     this.screenOver = byId('screen-over');
     this.screenShop = byId('screen-shop');
@@ -584,6 +587,7 @@ export class UI {
     wire('btn-launch-start', () => this.handlers.onLaunchStart());
     wire('btn-install-add', () => this.handlers.onInstallAdd());
     wire('btn-install-later', () => this.handlers.onInstallLater());
+    wire('btn-install-note-dismiss', () => this.handlers.onInstallNoteDismiss());
     wire('btn-start', () => this.handlers.onStart());
     wire('btn-home-play', () => this.handlers.onHomePlay());
     wire('btn-lang', () => this.handlers.onLangToggle());
@@ -985,6 +989,17 @@ export class UI {
 
   hideInstallBanner(): void {
     this.installBanner.hidden = true;
+  }
+
+  /** Q15: calm one-line note for a fresh standalone Home Screen launch. */
+  showInstallSaveNote(): void {
+    this.installSaveNote.hidden = false;
+    this.installSaveNote.classList.add('is-show');
+  }
+
+  hideInstallSaveNote(): void {
+    this.installSaveNote.classList.remove('is-show');
+    this.installSaveNote.hidden = true;
   }
 
   /** Fade the steering pads out while a finger drags close to the orb. */
