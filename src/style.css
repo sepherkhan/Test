@@ -12869,6 +12869,227 @@ svg {
   transition: none !important;
 }
 
+
+/* Settings > Help sheet: static cards, scroll, fixed Close bar, 160 ms fade only. */
+.settings-group--help {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.settings-help-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid #2B2456;
+  background: #14102E;
+  color: #F4F1FF;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.settings-help-btn:focus-visible,
+.help-close:focus-visible {
+  outline: 2px solid #35F2FF;
+  outline-offset: 2px;
+}
+.settings-help-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.settings-help-label .help-label-zh,
+.help-sheet__title .help-title-zh,
+.help-close .help-close-zh {
+  font-weight: 600;
+}
+.settings-help-chevron {
+  flex: 0 0 18px;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: #35F2FF;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.help-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #0B0A1F;
+  color: #F4F1FF;
+  pointer-events: auto;
+  animation: help-sheet-fade 160ms ease both;
+}
+.help-sheet[hidden] {
+  display: none !important;
+}
+.help-sheet__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: none;
+  touch-action: pan-y;
+  padding-top: calc(var(--safe-top) + 16px);
+  padding-right: calc(var(--safe-right) + 12px);
+  padding-bottom: 16px;
+  padding-left: calc(var(--safe-left) + 12px);
+}
+.help-sheet__content {
+  box-sizing: border-box;
+  width: min(100%, 319px);
+  margin: 0 auto;
+  text-align: left;
+}
+.help-sheet__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #F4F1FF;
+  text-align: left;
+}
+.help-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+.help-card {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid #2B2456;
+  border-radius: 10px;
+  background: #14102E;
+  color: #F4F1FF;
+  text-align: left;
+  font-style: normal;
+}
+.help-question {
+  margin: 0 0 4px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #35F2FF;
+  text-align: left;
+  font-style: normal;
+}
+.help-answer {
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  color: #F4F1FF;
+  text-align: left;
+  font-style: normal;
+}
+.help-question-en,
+.help-question-zh,
+.help-answer-en,
+.help-answer-zh {
+  display: block;
+}
+.help-question-zh,
+.help-answer-zh {
+  margin-top: 2px;
+}
+.help-footer {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 100%;
+  padding-top: 10px;
+  padding-right: calc(var(--safe-right) + 12px);
+  padding-bottom: calc(var(--safe-bottom) + 10px);
+  padding-left: calc(var(--safe-left) + 12px);
+  border-top: 1px solid #2B2456;
+  background: #0B0A1F;
+}
+.help-footer__inner {
+  box-sizing: border-box;
+  width: min(100%, 319px);
+  margin: 0 auto;
+}
+.help-close {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid #2B2456;
+  background: #1F1A42;
+  color: #F4F1FF;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+@keyframes help-sheet-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+#app[data-calm='true'] .help-sheet {
+  animation-duration: 160ms;
+}
+/* Reduce Motion always wins: instant cut, static cards. */
+#app[data-reduce-motion='true'] .help-sheet,
+#app[data-reduce-motion='true'] .help-sheet * {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .help-sheet,
+  .help-sheet * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (min-width: 768px) {
+  .help-sheet__scroll {
+    padding-top: calc(var(--safe-top) + 24px);
+    padding-right: calc(var(--safe-right) + 24px);
+    padding-left: calc(var(--safe-left) + 24px);
+  }
+  .help-sheet__content,
+  .help-footer__inner {
+    width: min(100%, 692px);
+  }
+  .help-footer {
+    padding-right: calc(var(--safe-right) + 24px);
+    padding-left: calc(var(--safe-left) + 24px);
+  }
+}
+
+
 /* ==========================================================================
    SKIN COLLECTION SCREEN (feature/collection-screen)
    Fixed palette, calm static tiles, 3/5 grid, bottom detail sheet.

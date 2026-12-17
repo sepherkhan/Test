@@ -358,6 +358,13 @@ export class UI {
 
     this.app = byId('app');
     this.app.dataset.reduceMotion = String(this.reducedMotion);
+    let calmFromStorage = false;
+    try {
+      calmFromStorage = window.localStorage.getItem('nd.calmPlay') === 'true';
+    } catch {
+      calmFromStorage = false;
+    }
+    this.app.dataset.calm = String(calmFromStorage);
     this.screenLaunch = byId('screen-launch');
     this.screenMenu = byId('screen-menu');
     this.installBanner = byId('install-banner');

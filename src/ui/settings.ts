@@ -12,6 +12,7 @@ import { DEV_TOOLS_ENABLED } from '../config/flags';
 import type { SettingsLang } from '../game/save';
 import { t as translate } from '../game/strings';
 import { readBlockedNames, unblockName } from '../moderation';
+import { HelpUI } from './help';
 
 export interface SettingsView {
   sound: boolean;
@@ -173,6 +174,7 @@ export class SettingsUI {
   private readonly versionRow: HTMLElement;
 
   private readonly btnReset: HTMLButtonElement;
+  private readonly helpUI: HelpUI;
   private readonly resetRow: HTMLElement;
   private readonly resetStep1: HTMLElement;
   private readonly resetStep2: HTMLElement;
@@ -218,6 +220,7 @@ export class SettingsUI {
     this.screen = byId('screen-settings');
     this.body = byId('set-body');
     this.btnClose = byId<HTMLButtonElement>('btn-settings-close');
+    this.helpUI = new HelpUI();
 
     this.inputSound = byId<HTMLInputElement>('set-sound');
     this.soundState = byId('settings-sound-state');
@@ -571,6 +574,7 @@ export class SettingsUI {
   }
 
   destroy(): void {
+    this.helpUI.destroy();
     this.abort.abort();
     this.rowObserver?.disconnect();
     this.rowObserver = null;
@@ -683,6 +687,7 @@ export class SettingsUI {
 
   /** Fresh open: collapse every subpanel, clear transient messages and show current values. */
   open(view: SettingsView): void {
+    this.helpUI.close();
     this.body.scrollTop = 0;
     for (let i = 0; i < this.panels.length; i++) this.closePanel(this.panels[i], this.triggers[i]);
     this.closeResetConfirm();
@@ -890,6 +895,19 @@ export class SettingsUI {
     this.btnResetConfirm.focus();
     this.resetStep2.scrollIntoView({ block: 'nearest' });
     this.scheduleLayout();
+  }
+
+  /** Close the Help sheet (if open) without closing Settings. */
+  closeHelpIfOpen(): boolean {
+    return this.helpUI.closeIfOpen();
+  }
+
+  closeHelp(): void {
+    this.helpUI.close();
+  }
+
+  get helpOpen(): boolean {
+    return this.helpUI.isOpen;
   }
 
   closeResetConfirm(): void {
