@@ -1,10 +1,12 @@
 /**
  * DUEL RESULT DOM card. Static result word, two read-only score rows and
- * Rematch/Back. No timers, no auto-close, no sounds, no reward row.
+ * Back. A friend-room owner also gets REMATCH (160x48, accent border); the
+ * guest sees WAITING FOR START; Quick Match shows no rematch control.
+ * No timers, no auto-close, no sounds, no reward row.
  */
 
 import { t } from '../game/strings';
-import type { DuelResultModel } from './duelResultState';
+import type { DuelRematchRole, DuelResultModel } from './duelResultState';
 
 export interface DuelResultUIHandlers {
   onRematch: () => void;
@@ -15,6 +17,10 @@ function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
   if (!el) throw new Error(`NEON DODGE: missing element #${id}`);
   return el as T;
+}
+
+function optionalById<T extends HTMLElement>(id: string): T | null {
+  return (document.getElementById(id) as T | null) ?? null;
 }
 
 export class DuelResultUI {
@@ -34,10 +40,14 @@ export class DuelResultUI {
   private readonly scoreOpponent: HTMLElement;
   private readonly actions: HTMLElement;
   private readonly btnRematch: HTMLButtonElement;
+  private readonly rematchStatus: HTMLElement | null;
   private readonly btnBack: HTMLButtonElement;
 
   private mode: 'hidden' | 'pending' | 'result' = 'hidden';
   private model: DuelResultModel = { status: 'pending' };
+  private rematchRole: DuelRematchRole = 'none';
+  private rematchClosed = false;
+  private rematchStarting = false;
 
   constructor(handlers: DuelResultUIHandlers) {
     this.handlers = handlers;
@@ -54,10 +64,11 @@ export class DuelResultUI {
     this.scoreOpponent = byId('duel-result-score-opponent');
     this.actions = byId('duel-result-actions');
     this.btnRematch = byId<HTMLButtonElement>('btn-duel-result-rematch');
+    this.rematchStatus = optionalById('duel-result-rematch-status');
     this.btnBack = byId<HTMLButtonElement>('btn-duel-result-back');
 
-    this.btnRematch.textContent = t('duel.rematch', 'en');
-    this.btnRematch.dataset.i18n = 'duel.rematch';
+    this.setLabel('rematch.button');
+    this.btnRematch.dataset.state = 'hidden';
     this.btnBack.textContent = t('duel.back', 'en');
     this.btnBack.dataset.i18n = 'duel.back';
     this.pending.textContent = t('duel.check', 'en');
@@ -71,14 +82,29 @@ export class DuelResultUI {
         'click',
         (e) => {
           e.preventDefault();
+          if (btn.disabled) return;
           btn.blur();
           fn();
         },
         { signal },
       );
     };
-    wire(this.btnRematch, () => this.handlers.onRematch());
+    wire(this.btnRematch, () => {
+      if (this.rematchRole !== 'owner' || this.rematchClosed || this.rematchStarting) return;
+      this.handlers.onRematch();
+    });
     wire(this.btnBack, () => this.handlers.onBack());
+  }
+
+  private setLabel(key: string): void {
+    this.btnRematch.textContent = t(key, 'en');
+    this.btnRematch.dataset.i18n = key;
+  }
+
+  private setStatus(key: string): void {
+    if (!this.rematchStatus) return;
+    this.rematchStatus.textContent = t(key, 'en');
+    this.rematchStatus.dataset.i18n = key;
   }
 
   private showRoot(): void {
@@ -101,6 +127,56 @@ export class DuelResultUI {
     this.scoreOpponent.textContent = '';
   }
 
+  private hideRematchControls(): void {
+    this.btnRematch.hidden = true;
+    this.btnRematch.disabled = true;
+    this.btnRematch.setAttribute('aria-disabled', 'true');
+    this.btnRematch.dataset.state = 'hidden';
+    if (this.rematchStatus) {
+      this.rematchStatus.hidden = true;
+      this.rematchStatus.textContent = '';
+      this.rematchStatus.dataset.i18n = '';
+      this.rematchStatus.dataset.state = '';
+    }
+  }
+
+  private renderRematchControls(): void {
+    if (this.rematchRole === 'owner') {
+      const key = this.rematchClosed
+        ? 'rematch.closed'
+        : this.rematchStarting
+          ? 'rematch.starting'
+          : 'rematch.button';
+      this.btnRematch.hidden = false;
+      this.btnRematch.disabled = this.rematchClosed || this.rematchStarting;
+      this.btnRematch.dataset.state = this.rematchClosed ? 'closed' : this.rematchStarting ? 'starting' : 'ready';
+      this.setLabel(key);
+      if (this.btnRematch.disabled) this.btnRematch.setAttribute('aria-disabled', 'true');
+      else this.btnRematch.removeAttribute('aria-disabled');
+      if (this.rematchStatus) {
+        this.rematchStatus.hidden = true;
+        this.rematchStatus.textContent = '';
+        this.rematchStatus.dataset.i18n = '';
+        this.rematchStatus.dataset.state = '';
+      }
+      return;
+    }
+    if (this.rematchRole === 'guest') {
+      this.btnRematch.hidden = true;
+      this.btnRematch.disabled = true;
+      this.btnRematch.dataset.state = 'hidden';
+      this.btnRematch.setAttribute('aria-disabled', 'true');
+      if (this.rematchStatus) {
+        const key = this.rematchClosed ? 'rematch.closed' : 'rematch.waiting';
+        this.rematchStatus.hidden = false;
+        this.rematchStatus.dataset.state = this.rematchClosed ? 'closed' : 'waiting';
+        this.setStatus(key);
+      }
+      return;
+    }
+    this.hideRematchControls();
+  }
+
   showPending(): void {
     this.showRoot();
     this.mode = 'pending';
@@ -111,6 +187,7 @@ export class DuelResultUI {
     this.word.hidden = true;
     this.rows.hidden = true;
     this.actions.hidden = true;
+    this.hideRematchControls();
   }
 
   showResult(model: Extract<DuelResultModel, { status: 'result' }>): void {
@@ -121,7 +198,11 @@ export class DuelResultUI {
     this.showRoot();
     this.mode = 'result';
     this.model = model;
+    this.rematchRole = model.rematchRole ?? 'none';
+    this.rematchClosed = Boolean(model.rematchClosed);
+    this.rematchStarting = Boolean(model.rematchStarting);
     this.card.dataset.state = 'result';
+    this.card.dataset.rematch = this.rematchRole;
     this.pending.hidden = true;
     this.word.hidden = false;
     this.rows.hidden = false;
@@ -134,21 +215,46 @@ export class DuelResultUI {
     this.nameOpponent.textContent = opponent.name;
     this.scoreOpponent.textContent = String(opponent.score);
     this.nameOpponent.dataset.bot = opponent.bot ? 'true' : 'false';
-    const rematchOff = model.rematchClosed || model.rematchWaiting;
-    this.btnRematch.disabled = rematchOff;
-    if (rematchOff) this.btnRematch.setAttribute('aria-disabled', 'true');
-    else this.btnRematch.removeAttribute('aria-disabled');
+    this.btnBack.hidden = false;
     this.btnBack.disabled = false;
+    this.btnBack.removeAttribute('aria-disabled');
+    this.renderRematchControls();
+  }
+
+  /** Owner tap: disable at once and show STARTING… until the poll answers. */
+  setRematchStarting(): void {
+    if (this.mode !== 'result' || this.rematchRole !== 'owner' || this.rematchClosed) return;
+    this.rematchStarting = true;
+    if (this.model.status === 'result') {
+      this.model = { ...this.model, rematchStarting: true, rematchClosed: false };
+    }
+    this.renderRematchControls();
+  }
+
+  /** Result window closed or room gone: show ROOM CLOSED, never a live button. */
+  setRematchClosed(): void {
+    if (this.mode !== 'result' || this.rematchRole === 'none') return;
+    this.rematchClosed = true;
+    this.rematchStarting = false;
+    if (this.model.status === 'result') {
+      this.model = { ...this.model, rematchClosed: true, rematchStarting: false };
+    }
+    this.renderRematchControls();
   }
 
   hide(): void {
     if (this.mode === 'hidden' && this.root.hidden) return;
     this.mode = 'hidden';
     this.model = { status: 'pending' };
+    this.rematchRole = 'none';
+    this.rematchClosed = false;
+    this.rematchStarting = false;
     this.root.hidden = true;
     this.screen.classList.remove('is-duel-result');
     this.card.classList.remove('is-open');
+    this.card.dataset.rematch = '';
     this.clearContent();
+    this.hideRematchControls();
   }
 
   debugInfo(): Record<string, unknown> {
@@ -169,8 +275,18 @@ export class DuelResultUI {
       ],
       actionsVisible: vis(this.actions),
       rematch: {
+        visible: vis(this.btnRematch),
+        role: this.rematchRole,
         text: this.btnRematch.textContent ?? '',
         disabled: this.btnRematch.disabled,
+        state: this.btnRematch.dataset.state ?? '',
+        starting: this.rematchStarting,
+        closed: this.rematchClosed,
+      },
+      rematchStatus: {
+        visible: this.rematchStatus ? vis(this.rematchStatus) : false,
+        text: this.rematchStatus?.textContent ?? '',
+        state: this.rematchStatus?.dataset.state ?? '',
       },
       back: {
         text: this.btnBack.textContent ?? '',

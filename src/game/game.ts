@@ -16,7 +16,7 @@ import { BoardUI } from '../ui/board';
 import { DuelUI } from '../ui/duel';
 import { DuelLobbyUI } from '../ui/duelLobby';
 import { DuelResultUI } from '../ui/duelResult';
-import { duelResultFromQuickState } from '../ui/duelResultState';
+import { duelRematchCountdownLabel, duelResultFromQuickState } from '../ui/duelResultState';
 import { DuelPowerHudUI } from '../ui/duelPowerHud';
 import { QuickMatchUI } from '../ui/quickMatch';
 import { LootUI } from '../ui/loot';
@@ -660,6 +660,12 @@ export class Game {
   private quickRoomBotResultPending: { score: number; tMs: number } | null = null;
   private quickRoomBotResultSending = false;
   private quickRoomBotResultSubmitted = false;
+  private quickRoomCode = '';
+  private quickRoomRematchStarting = false;
+  private quickRoomRematchClosed = false;
+  private readonly roomRematchLock = new LobbyRequestLock();
+  private quickCountdownActive = false;
+  private quickCountdownLabel = '';
   private quickTimedOutCancelSeq = 0;
 
   // DUEL POWER-UP state (live room duel only; server timestamps, no local timer).
@@ -885,7 +891,7 @@ export class Game {
       onMenu: (target) => this.nameActions.openMenu(target),
     });
     this.duelResultUI = new DuelResultUI({
-      onRematch: () => this.quickOnRematch(),
+      onRematch: () => this.duelResultRematch(),
       onBack: () => this.quickResultMenu(),
     });
     this.duelPowerUI = new DuelPowerHudUI({
@@ -895,7 +901,7 @@ export class Game {
     this.quickPoller = new QuickPoller({
       client: this.quickClient,
       onResult: (res) => this.handleQuickResponse(res),
-      onError: () => undefined,
+      onError: (err) => this.handleQuickPollError(err),
     });
     this.roomClient = new RoomClient();
     this.duelLobbyUI = new DuelLobbyUI({
@@ -4677,10 +4683,24 @@ export class Game {
     this.quickResultSending = false;
     this.quickResultSubmitted = false;
     this.quickGoLeft = 0;
+    this.quickRoomCode = room.code;
+    this.quickRoomRematchStarting = false;
+    this.quickRoomRematchClosed = false;
+    this.roomRematchLock.release();
+    this.quickCountdownActive = false;
+    this.quickCountdownLabel = '';
     this.quickUI.setCountdown(null);
     this.clearQuickBotState();
     this.duelResultUI.hide();
-    const roomMatch: QuickMatchJson = { ...match, room: true, noCountdown: true, roomCode: room.code };
+    const roomMatch: QuickMatchJson = {
+      ...match,
+      room: true,
+      noCountdown: true,
+      roomCode: room.code,
+      roundNo: room.roundNo ?? match.roundNo ?? 1,
+      rematchCountdown: (room.roundNo ?? match.roundNo ?? 1) > 1,
+      roomOwnerSide: 'a',
+    };
     const botMatch = this.isBotMatch(roomMatch) || Boolean(room.bot);
     if (botMatch) {
       roomMatch.roomBot = true;
@@ -5354,6 +5374,12 @@ export class Game {
     this.quickTimedOutCancelSeq++;
     this.quickRun = null;
     this.quickJoining = false;
+    this.quickRoomCode = '';
+    this.quickRoomRematchStarting = false;
+    this.quickRoomRematchClosed = false;
+    this.roomRematchLock.release();
+    this.quickCountdownActive = false;
+    this.quickCountdownLabel = '';
     this.quickGoLeft = 0;
     this.quickProgressAt = 0;
     this.quickLastProgressTMs = 0;
@@ -5480,6 +5506,14 @@ export class Game {
       this.quickResultSending = false;
       this.quickResultSubmitted = false;
       this.quickGoLeft = 0;
+      this.quickCountdownActive = false;
+      this.quickCountdownLabel = '';
+      if (next.match?.room) {
+        this.quickRoomCode = next.match.roomCode ?? this.quickRoomCode;
+        this.quickRoomRematchStarting = false;
+        this.quickRoomRematchClosed = false;
+        this.roomRematchLock.release();
+      }
       window.clearTimeout(this.quickResultRetryTimer);
       this.quickResultRetryTimer = 0;
     }
@@ -5496,12 +5530,28 @@ export class Game {
       if (!this.quickRun && next.match) {
         this.quickRun = createQuickRun(next.match.seed);
       }
+      const now = this.quickClient.clock.estNow();
+      const rm = next.match;
+      const roomCountdown = Boolean(
+        rm && rm.room && rm.rematchCountdown && rm.startAt !== null && now < rm.startAt,
+      );
+      if (rm && rm.room && matchChanged && this.duelPowerMatchId !== rm.matchId) {
+        this.startDuelPowerSession(rm.matchId);
+      }
       if (viewChanged || matchChanged) {
         this.armRunTicket();
-        this.quickProgressAt = this.quickClient.clock.estNow();
+        this.quickProgressAt = now;
         this.input.reset(this.quickRun ? this.quickRun.sim.player.x : DUEL.worldW / 2);
       }
-      this.input.setEnabled(true);
+      if (roomCountdown) {
+        this.quickCountdownActive = true;
+        this.input.setEnabled(false);
+        this.input.releaseAll();
+        this.setRoomCountdown(rm?.startAt as number, now);
+        return;
+      }
+      if (now >= (rm?.startAt ?? 0) && !this.quickCountdownActive) this.input.setEnabled(true);
+      else if (!rm?.room || !rm.rematchCountdown) this.input.setEnabled(true);
       return;
     }
     if (next.view === 'waiting_rival') {
@@ -5518,7 +5568,7 @@ export class Game {
       this.input.setEnabled(false);
       this.input.releaseAll();
       this.quickUI.setCountdown(null);
-      if (next.view === 'result') {
+      if (next.view === 'result' && !next.match?.room) {
         const key = next.match
           ? `${next.match.matchId}:${next.match.winner ?? ''}:${next.outcome ?? ''}:${next.match.you.score}:${next.match.opponent.score}`
           : `bot:${next.bot?.seed ?? 0}:${next.outcome ?? ''}:${next.localScore}:${next.bot?.botFinalScore ?? 0}`;
@@ -5595,7 +5645,10 @@ export class Game {
       }
       case 'result':
       case 'rematch_wait': {
-        const model = duelResultFromQuickState(st);
+        const model = duelResultFromQuickState(st, 'en', {
+          starting: this.quickRoomRematchStarting,
+          closed: this.quickRoomRematchClosed,
+        });
         if (model.status === 'result') this.duelResultUI.showResult(model);
         else this.duelResultUI.showPending();
         break;
@@ -5667,7 +5720,32 @@ export class Game {
         this.quickGoLeft = 0;
         this.quickUI.setCountdown(null);
       }
-      const elapsedMs = Math.max(0, Math.min(QUICK.MATCH_MS, now - m.startAt));
+      const matchMs = m.endsAt !== null && m.endsAt > m.startAt ? m.endsAt - m.startAt : QUICK.MATCH_MS;
+      if (m.room && m.rematchCountdown) {
+        if (now < m.startAt) {
+          this.input.setEnabled(false);
+          this.input.releaseAll();
+          this.setRoomCountdown(m.startAt, now);
+          this.quickUI.updateHud({
+            tag: 'Duel 对战',
+            youScore: 0,
+            rivalScore: 0,
+            rivalLabel: 'Opponent 对手',
+            timeLeftMs: matchMs,
+          });
+          return;
+        }
+        if (this.quickCountdownActive) {
+          this.quickCountdownActive = false;
+          this.quickCountdownLabel = '';
+          this.quickUI.setCountdown(null);
+          this.input.reset(run.sim.player.x);
+          this.input.setEnabled(true);
+        }
+      }
+      // Never simulate before the server-owned startAt.
+      if (now < m.startAt) return;
+      const elapsedMs = Math.max(0, Math.min(matchMs, now - m.startAt));
       const targetSteps = Math.min(DUEL.maxSteps, Math.floor((elapsedMs / 1000) * DUEL.stepHz + 1e-6));
       if (!run.finished && run.sim.step < targetSteps) {
         const control = this.input.getState();
@@ -5700,6 +5778,11 @@ export class Game {
           void this.queueRoomBotResult();
         }
       }
+      if (!run.finished && elapsedMs >= matchMs) {
+        run.sim.mode = 'max';
+        run.finished = true;
+        run.reason = 'max';
+      }
       const score = quickRunScore(run);
       const tMs = quickRunTMs(run);
       if (score !== st.localScore || tMs !== st.localTMs) {
@@ -5708,11 +5791,11 @@ export class Game {
       const botSummary = botRun ? botRunSummary(botRun) : null;
       const rivalScore = botSummary ? botSummary.score : (this.quickState.match?.opponent.score ?? m.opponent.score);
       this.quickUI.updateHud({
-        tag: 'Quick Match 快速匹配',
+        tag: m.room ? 'Duel 对战' : 'Quick Match 快速匹配',
         youScore: score,
         rivalScore,
         rivalLabel: this.isBotMatch(m) ? this.roomBotLabel() : 'Opponent 对手',
-        timeLeftMs: Math.max(0, (m.endsAt ?? m.startAt + QUICK.MATCH_MS) - now),
+        timeLeftMs: Math.max(0, (m.endsAt ?? m.startAt + matchMs) - now),
       });
       if (!run.finished && now - this.quickProgressAt >= QUICK.PROGRESS_INTERVAL_MS) {
         this.quickProgressAt = now;
@@ -6012,7 +6095,8 @@ export class Game {
   private quickBackToMenu(): void {
     if (this.screen !== 'quick') return;
     const view = this.quickState.view;
-    const matchId = this.quickState.match?.matchId ?? null;
+    const match = this.quickState.match;
+    const matchId = match?.matchId ?? null;
     this.quickPoller.stop();
     this.quickTimedOutCancelSeq++;
     window.clearTimeout(this.quickResultRetryTimer);
@@ -6020,9 +6104,102 @@ export class Game {
     if (view === 'searching') {
       void this.quickClient.cancel().catch(() => undefined);
     } else if (view !== 'menu' && view !== 'bot_race' && matchId) {
-      void this.quickClient.leave(matchId).catch(() => undefined);
+      if (match?.room && (match.roomCode || this.quickRoomCode)) {
+        void this.roomClient.leaveRoom(match.roomCode || this.quickRoomCode).catch(() => undefined);
+      } else {
+        void this.quickClient.leave(matchId).catch(() => undefined);
+      }
     }
     this.goToMenu();
+  }
+
+  private setRoomCountdown(startAt: number, now: number): void {
+    const label = duelRematchCountdownLabel(startAt, now);
+    if (!label) {
+      this.quickUI.setCountdown(null);
+      return;
+    }
+    if (label !== this.quickCountdownLabel) {
+      this.quickCountdownLabel = label;
+      this.quickUI.setCountdown(label);
+      // Calm Play is silent; normal play gets one tick per count change.
+      if (!this.calm && !this.calmPlay && !this.calmPlayOn()) this.audio.play('tick');
+    }
+  }
+
+  private handleQuickPollError(err: unknown): void {
+    if (this.screen !== 'quick') return;
+    const code =
+      err instanceof QuickApiError
+        ? err.code
+        : err && typeof err === 'object' && typeof (err as { code?: unknown }).code === 'string'
+          ? String((err as { code: string }).code)
+          : '';
+    if (code !== 'ROOM_CLOSED') return;
+    this.roomRematchLock.release();
+    this.quickRoomRematchStarting = false;
+    this.quickRoomRematchClosed = true;
+    if (this.quickState.view === 'result' || this.quickState.view === 'rematch_wait') {
+      this.duelResultUI.setRematchClosed();
+    }
+    this.quickPoller.stop();
+  }
+
+  private async pollQuickAfterRematch(matchId: string): Promise<void> {
+    try {
+      const res = await this.quickClient.poll(matchId);
+      if (this.screen !== 'quick') return;
+      this.handleQuickResponse(res);
+    } catch (err) {
+      this.handleQuickPollError(err);
+    }
+  }
+
+  /** Friend-room owner REMATCH: one request, same room code, wait for the poll. */
+  private duelResultRematch(): void {
+    if (this.screen !== 'quick' || this.quickState.view !== 'result') return;
+    const m = this.quickState.match;
+    if (!m || m.status !== 'finished' || !m.room || m.roomBot || this.isBotMatch(m)) return;
+    if (m.you.side !== 'a') return;
+    if (this.quickRoomRematchClosed) {
+      this.duelResultUI.setRematchClosed();
+      return;
+    }
+    const code = m.roomCode || this.quickRoomCode;
+    if (!code) {
+      this.quickRoomRematchClosed = true;
+      this.duelResultUI.setRematchClosed();
+      return;
+    }
+    const token = this.roomRematchLock.acquire();
+    if (token === null) return;
+    this.quickRoomRematchStarting = true;
+    this.duelResultUI.setRematchStarting();
+    const matchId = m.matchId;
+    void (async () => {
+      try {
+        await this.roomClient.rematch(code);
+        if (!this.roomRematchLock.isCurrent(token) || this.screen !== 'quick') return;
+        // Stay STARTING… until the next poll returns the new round or closes the room.
+        void this.pollQuickAfterRematch(matchId);
+      } catch (err) {
+        if (!this.roomRematchLock.isCurrent(token)) return;
+        this.roomRematchLock.release(token);
+        this.quickRoomRematchStarting = false;
+        if (this.screen !== 'quick') return;
+        const cur = this.quickState;
+        if (cur.view !== 'result' || cur.match?.matchId !== matchId) return;
+        if (
+          err instanceof RoomApiError &&
+          (err.code === 'WINDOW_CLOSED' || err.code === 'ROOM_CLOSED' || err.code === 'NOT_OWNER' || err.code === 'NOT_READY')
+        ) {
+          this.quickRoomRematchClosed = true;
+          this.duelResultUI.setRematchClosed();
+        } else {
+          this.renderQuickView();
+        }
+      }
+    })();
   }
 
   private quickOnRematch(): void {
@@ -6807,7 +6984,13 @@ export class Game {
           lookingAgain: st.lookingAgain,
           outcome: st.outcome,
           rematchClosed: st.rematchClosed,
+          roomCode: m?.roomCode ?? this.quickRoomCode,
+          roundNo: m?.roundNo ?? null,
+          roomRematchStarting: this.quickRoomRematchStarting,
+          roomRematchClosed: this.quickRoomRematchClosed,
           countdown: this.quickUI.debugInfo().countdown as string | null,
+          countdownActive: this.quickCountdownActive,
+          inputEnabled: this.input.enabled,
           playerId: this.quickClient.playerId,
           clockOffsetMs: Math.round(this.quickClient.clock.offsetMs),
           poller: this.quickPoller.debugInfo(),

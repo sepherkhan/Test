@@ -13813,9 +13813,23 @@ svg {
 .duel-result__actions {
   width: 100%;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 12px;
+}
+.duel-result__rematch-status {
+  margin: 0;
+  min-height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: #F4F1FF;
+  text-align: center;
 }
 .duel-result__btn {
   box-sizing: border-box;
@@ -13832,12 +13846,33 @@ svg {
   text-align: center;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
-  transition: transform 90ms ease;
+  transition: transform 110ms ease;
 }
+/* Pass E friend-room rematch: 160x48, radius 12, 2 px ACCENT border, 16 px label. */
 .duel-result__btn--rematch {
-  border: 1px solid #35F2FF;
-  background: #35F2FF;
-  color: #0B0A1F;
+  flex: 0 0 160px;
+  width: 160px;
+  min-width: 160px;
+  height: 48px;
+  min-height: 48px;
+  border: 2px solid #2EE6D6;
+  border-radius: 12px;
+  background: transparent;
+  color: #F4F1FF;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  transition: transform 110ms ease;
+}
+.duel-result__btn--rematch:active:not(:disabled) {
+  transition-duration: 70ms;
+  transform: scale(0.97);
+}
+/* Keep REMATCH (160) + Back on one line inside the 319 px card. */
+.duel-result__btn--rematch:not([hidden]) + .duel-result__btn--back {
+  flex: 0 0 120px;
+  width: 120px;
+  min-width: 120px;
 }
 .duel-result__btn--back {
   border: 1px solid #2B2456;
@@ -13849,6 +13884,7 @@ svg {
   outline-offset: 2px;
 }
 .duel-result__btn:active:not(:disabled) {
+  transition-duration: 70ms;
   transform: scale(0.98);
 }
 .duel-result__btn:disabled,
@@ -13857,20 +13893,26 @@ svg {
   cursor: default;
 }
 
-/* Calm Play: fade 160 ms, no slide. Reduce Motion always wins: instant. */
+/* Calm Play: fade 160 ms, no slide, static WAITING/STARTING, no sound. */
 #app[data-calm='true'] .duel-result-card.is-open {
   animation-name: duel-result-fade;
   animation-duration: 160ms;
 }
 #app[data-calm='true'] .duel-result__btn {
-  transition-duration: 160ms;
+  transition-duration: 110ms;
 }
 #app[data-calm='true'] .duel-result__btn:active:not(:disabled) {
-  transform: none;
+  transition-duration: 70ms;
+  transform: scale(0.98);
+}
+#app[data-calm='true'] .duel-result__btn--rematch:active:not(:disabled) {
+  transition-duration: 70ms;
+  transform: scale(0.97);
 }
 #app[data-reduce-motion='true'] .duel-result-card.is-open,
 #app[data-reduce-motion='true'] .duel-result *,
-#app[data-reduce-motion='true'] .duel-result__btn:active:not(:disabled) {
+#app[data-reduce-motion='true'] .duel-result__btn:active:not(:disabled),
+#app[data-reduce-motion='true'] .duel-result__btn--rematch:active:not(:disabled) {
   animation: none !important;
   transition: none !important;
   transform: none !important;

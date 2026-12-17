@@ -74,6 +74,11 @@ export const ROOM_DEFAULT_BOT_TIER: 'normal';
 export function normalizeRoomBotTier(raw: unknown): 'none' | 'easy' | 'normal';
 export const ROOM_TTL_MS: number;
 export const ROOM_CLOSED_TTL_MS: number;
+export const DUEL_REMATCH_WINDOW_MS: number;
+export const DUEL_REMATCH_CLOSE_MS: number;
+export const DUEL_REMATCH_START_DELAY_MS: number;
+export const DUEL_REMATCH_MATCH_MS: number;
+export const DUEL_REMATCH_CLEANUP_MS: number;
 export const DUEL_SCHEDULE: {
   readonly firstTimesMs: readonly number[];
   readonly intervalMs: number;

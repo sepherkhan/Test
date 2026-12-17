@@ -78,6 +78,10 @@ test('duel result strings match the EN and zh-Hans table exactly', () => {
     'duel.check': ['Checking result...', '正在确认结果…'],
     'duel.rematch': ['Rematch', '再来一局'],
     'duel.back': ['Back', '返回'],
+    'rematch.button': ['REMATCH', '再来一局'],
+    'rematch.starting': ['STARTING…', '即将开始…'],
+    'rematch.waiting': ['WAITING FOR START', '等待开始'],
+    'rematch.closed': ['ROOM CLOSED', '房间已关闭'],
   };
   for (const [key, [en, zh]] of Object.entries(expected)) {
     assert.equal(mod.t(key, 'en'), en, key);
@@ -159,6 +163,42 @@ test('bot row uses the fixed Computer 电脑玩家 label; real matches show play
   assert.equal(real.rows[1].bot, false);
 });
 
+test('rematch role is owner for friend-room seat a, guest for seat b, none for Quick Match or bots', () => {
+  const owner = mod.duelResultFromMatch(match({ room: true, roomCode: 'ABCD', roundNo: 1 }));
+  assert.equal(owner.rematchRole, 'owner');
+  assert.equal(owner.rematchStarting, false);
+  assert.equal(owner.rematchClosed, false);
+  const guest = mod.duelResultFromMatch(
+    match({
+      room: true,
+      roomCode: 'ABCD',
+      you: player('b', { score: 180 }),
+      opponent: player('a', { score: 220 }),
+      winner: 'a',
+    }),
+  );
+  assert.equal(guest.rematchRole, 'guest');
+  assert.equal(mod.duelResultFromMatch(match()).rematchRole, 'none');
+  assert.equal(
+    mod.duelResultFromMatch(match({ room: true, roomCode: 'ABCD', roomBot: true })).rematchRole,
+    'none',
+  );
+  const starting = mod.duelResultFromMatch(match({ room: true, roomCode: 'ABCD' }), 'en', { starting: true });
+  assert.equal(starting.rematchStarting, true);
+  const closed = mod.duelResultFromMatch(match({ room: true, roomCode: 'ABCD' }), 'en', { closed: true });
+  assert.equal(closed.rematchClosed, true);
+});
+
+test('rematch countdown label counts 3, 2, 1 from startAt and is null at startAt', () => {
+  assert.equal(mod.duelRematchCountdownLabel(4000, 1000), '3');
+  assert.equal(mod.duelRematchCountdownLabel(4000, 1999), '3');
+  assert.equal(mod.duelRematchCountdownLabel(4000, 2000), '2');
+  assert.equal(mod.duelRematchCountdownLabel(4000, 3000), '1');
+  assert.equal(mod.duelRematchCountdownLabel(4000, 4000), null);
+  assert.equal(mod.duelRematchCountdownLabel(4000, 4500), null);
+  assert.equal(mod.duelRematchCountdownLabel(null, 1000), null);
+});
+
 test('local score edits never change the accepted result', () => {
   const server = match({
     you: player('a', { score: 220 }),
@@ -211,8 +251,16 @@ test('result screen styles keep the fixed palette, width, buttons and motion rul
     'color: #FFD36B;',
     'color: #F4F1FF;',
     'width: 140px;',
+    'width: 160px;',
     'height: 48px;',
     'gap: 12px;',
+    'border: 2px solid #2EE6D6;',
+    'border-radius: 12px;',
+    '.duel-result__rematch-status {',
+    'transition: transform 110ms ease;',
+    'transition-duration: 70ms;',
+    '#app[data-calm=\'true\'] .duel-result__btn--rematch:active:not(:disabled)',
+    '#app[data-reduce-motion=\'true\'] .duel-result__btn--rematch:active:not(:disabled)',
     'background: #35F2FF;',
     'color: #0B0A1F;',
     'duel-result-open 160ms',
@@ -224,6 +272,7 @@ test('result screen styles keep the fixed palette, width, buttons and motion rul
   assert.ok(html.includes('id="duel-result-pending"'));
   assert.ok(html.includes('id="duel-result-word"'));
   assert.ok(html.includes('id="btn-duel-result-rematch"'));
+  assert.ok(html.includes('id="duel-result-rematch-status"'));
   assert.ok(html.includes('id="btn-duel-result-back"'));
   const resultStart = css.indexOf('DUEL RESULT (server-authoritative');
   const resultEnd = css.indexOf('SKIN COLLECTION SCREEN', resultStart);

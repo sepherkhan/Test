@@ -353,6 +353,13 @@ export const ROOM_TTL_MS = 30 * 60 * 1000;
 /** Closed rooms stay readable briefly so a guest sees duel.closed. */
 export const ROOM_CLOSED_TTL_MS = 10 * 60 * 1000;
 
+/** Friend-room rematch timing (all measured from result finalize or new start). */
+export const DUEL_REMATCH_WINDOW_MS = 30_000;
+export const DUEL_REMATCH_CLOSE_MS = 45_000;
+export const DUEL_REMATCH_START_DELAY_MS = 3_000;
+export const DUEL_REMATCH_MATCH_MS = 180_000;
+export const DUEL_REMATCH_CLEANUP_MS = 3_600_000;
+
 /** Fixed duel schedule (coder reference; never drawn as a countdown). */
 export const DUEL_SCHEDULE = Object.freeze({
   /** First four power-up windows in match milliseconds. */

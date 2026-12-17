@@ -11,6 +11,11 @@ import {
   DEFAULT_NAME,
   NAME_MAX,
   NAME_MIN,
+  DUEL_REMATCH_CLEANUP_MS,
+  DUEL_REMATCH_CLOSE_MS,
+  DUEL_REMATCH_MATCH_MS,
+  DUEL_REMATCH_START_DELAY_MS,
+  DUEL_REMATCH_WINDOW_MS,
   DUEL_SCHEDULE,
   QUICK,
   ROOM_BOT_TIERS,
@@ -162,6 +167,7 @@ const SCHEMA_STATEMENTS = [
     status TEXT NOT NULL CHECK (status IN ('open', 'racing', 'closed')),
     seed INTEGER NOT NULL,
     match_id TEXT,
+    round_no INTEGER NOT NULL DEFAULT 1,
     start_at INTEGER,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL,
@@ -283,6 +289,9 @@ function ensureSchema(env) {
       );
       if (!roomColumns.has('bot_tier')) {
         await db.prepare("ALTER TABLE rooms ADD COLUMN bot_tier TEXT NOT NULL DEFAULT 'normal'").run();
+      }
+      if (!roomColumns.has('round_no')) {
+        await db.prepare('ALTER TABLE rooms ADD COLUMN round_no INTEGER NOT NULL DEFAULT 1').run();
       }
     })().catch((err) => {
       schemaReady = null;
@@ -845,6 +854,7 @@ function matchJson(row, resultRows, playerId) {
     opponent: pick(side === 'a' ? 'b' : 'a'),
     winner: row.winner ?? null,
     reason: row.reason ?? null,
+    finishedAt: row.finished_at === null || row.finished_at === undefined ? null : Number(row.finished_at),
     rematchClosed: Number(row.rematch_closed ?? 0) === 1,
   };
 }
@@ -1073,6 +1083,11 @@ async function handleQuickJoin(request, env) {
   return quickJson(now, { ok: true, match: null, searching: true });
 }
 
+async function quickMatchPayload(db, row, playerId, roomRow, now) {
+  const base = matchJson(row, await getResultRows(db, row.match_id), playerId);
+  return roomRow ? roomMatchJson(base, roomRow, now) : base;
+}
+
 async function handleQuickPoll(request, env) {
   if (request.method !== 'GET') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'GET' });
   const url = new URL(request.url);
@@ -1118,6 +1133,31 @@ async function handleQuickPoll(request, env) {
     if (next) row = next;
   }
 
+  // Friend rooms: follow the room's current round. A completed room closes 45 s after result.
+  let roomRow = null;
+  const roomHit = await findRoomForMatch(db, matchId);
+  if (roomHit) {
+    const beforeRoom = roomHit.row;
+    // A former guest still owns the finished match row after the seat expires.
+    if (!roomMemberSide(beforeRoom, playerId) && !matchSide(row, playerId)) {
+      return quickError(now, 'not_found', 403);
+    }
+    const closedRoom = await autoCloseFinishedRoom(db, beforeRoom, now);
+    if (closedRoom.status === 'closed' && beforeRoom.status === 'racing') {
+      const fm = await getMatchRow(db, closedRoom.match_id);
+      if (fm && fm.status === 'finished') return quickError(now, 'ROOM_CLOSED', 409);
+    }
+    if (closedRoom.status === 'closed' && !closedRoom.guest_id && closedRoom.match_id) {
+      const fm = await getMatchRow(db, closedRoom.match_id);
+      if (fm && fm.status === 'finished' && now - Number(fm.finished_at ?? 0) > DUEL_REMATCH_CLOSE_MS) {
+        return quickError(now, 'ROOM_CLOSED', 409);
+      }
+    }
+    roomRow = closedRoom;
+    const currentRow = roomRow.match_id ? await getMatchRow(db, roomRow.match_id) : null;
+    if (currentRow) row = currentRow;
+  }
+
   // Ready timeout: abandon at created_at + 10 s and requeue the ready survivor.
   if (row.status === 'ready' && now >= Number(row.created_at) + QUICK.READY_TIMEOUT_MS) {
     const survivor = await abandonReadyMatch(db, row, now, 'ready_timeout');
@@ -1133,7 +1173,7 @@ async function handleQuickPoll(request, env) {
     }
     return quickJson(now, {
       ok: true,
-      match: updated ? matchJson(updated, await getResultRows(db, updated.match_id), playerId) : null,
+      match: updated ? await quickMatchPayload(db, updated, playerId, roomRow, now) : null,
       searching: false,
       reason: 'ready_timeout',
     });
@@ -1157,14 +1197,14 @@ async function handleQuickPoll(request, env) {
     }
     return quickJson(now, {
       ok: true,
-      match: matchJson(row, await getResultRows(db, row.match_id), playerId),
+      match: await quickMatchPayload(db, row, playerId, roomRow, now),
       searching: false,
     });
   }
 
   return quickJson(now, {
     ok: true,
-    match: matchJson(row, await getResultRows(db, row.match_id), playerId),
+    match: await quickMatchPayload(db, row, playerId, roomRow, now),
     searching: false,
   });
 }
@@ -1305,7 +1345,12 @@ async function duelAcceptedScoreForMatch(db, row, playerId, tMs, submittedScore)
     .prepare('SELECT * FROM duel_uses WHERE match_id = ? AND player_id = ?')
     .bind(row.match_id, playerId)
     .all();
-  return duelAcceptedScore(tMs, Number(row.start_at), Array.isArray(useRows?.results) ? useRows.results : []);
+  const startAt = Number(row.start_at);
+  const endsAt = row.ends_at === null || row.ends_at === undefined ? null : Number(row.ends_at);
+  const matchMs = endsAt !== null && Number.isFinite(endsAt) && endsAt > startAt ? endsAt - startAt : 300_000;
+  // A rematch round is capped at 180,000 ms from its new startAt; points beyond the cap cannot count.
+  const cappedTMs = Math.min(Math.max(0, Number.isFinite(tMs) ? tMs : 0), matchMs);
+  return duelAcceptedScore(cappedTMs, startAt, Array.isArray(useRows?.results) ? useRows.results : []);
 }
 
 async function handleQuickProgress(request, env) {
@@ -1502,6 +1547,8 @@ async function handleQuickRematch(request, env) {
   if (!row) return quickError(now, 'not_found', 404);
   const side = matchSide(row, playerId);
   if (!side) return quickError(now, 'not_side', 403);
+  // Friend rooms rematch only through POST /api/duel/rematch; never create a second quick match.
+  if (await findRoomForMatch(db, matchId)) return quickError(now, 'room_match', 409);
   if (row.status !== 'finished') return quickError(now, 'not_finished', 409);
   if (Number(row.rematch_closed) === 1 && !row.rematch_match) return quickError(now, 'rematch_closed', 409);
   if (row.rematch_match) {
@@ -1585,6 +1632,26 @@ async function handleQuickLeave(request, env) {
   if (!row) return quickJson(now, { ok: true, left: true, match: null });
   const side = matchSide(row, playerId);
   if (!side) return quickError(now, 'not_side', 403);
+
+  // Friend-room finished rounds leave through the room only; never edit the final match row.
+  if (row.status === 'finished') {
+    const roomHit = await findRoomForMatch(db, matchId);
+    if (roomHit) {
+      const room = roomHit.row;
+      if (side === 'a') {
+        await db
+          .prepare("UPDATE rooms SET status = 'closed', updated_at = ? WHERE code = ? AND status = 'racing'")
+          .bind(now, room.code)
+          .run();
+      } else {
+        await db
+          .prepare("UPDATE rooms SET guest_id = NULL, guest_name = NULL, bot = 0, updated_at = ? WHERE code = ? AND status = 'racing'")
+          .bind(now, room.code)
+          .run();
+      }
+      return quickJson(now, { ok: true, left: true, match: null, room: null });
+    }
+  }
 
   if (row.status === 'ready' || (row.status === 'racing' && now < Number(row.start_at))) {
     await abandonBeforeStart(db, row, playerId, now);
@@ -1712,11 +1779,15 @@ function roomJson(row, playerId, now, match = null) {
     tier: botTier,
   };
   const startAt = row.start_at === null || row.start_at === undefined ? null : Number(row.start_at);
-  const powerUps = startAt !== null ? duelPowerupSchedule(startAt) : null;
+  const matchMs = match && match.startAt !== null && match.endsAt !== null
+    ? Math.max(0, Number(match.endsAt) - Number(match.startAt))
+    : DUEL_SCHEDULE.matchMs;
+  const powerUps = startAt !== null ? duelPowerupSchedule(startAt, matchMs || DUEL_SCHEDULE.matchMs) : null;
   return {
     code: row.code,
     status: row.status,
     seed: Number(row.seed),
+    roundNo: Math.max(1, Number(row.round_no ?? 1)),
     owner: { name: row.owner_name, host: true, you: isOwner, side: 'a' },
     guest: hasGuest
       ? { name: row.guest_name, host: false, you: isGuest, side: 'b', bot: false }
@@ -1726,7 +1797,8 @@ function roomJson(row, playerId, now, match = null) {
     hostName: row.owner_name,
     guestName: hasGuest ? row.guest_name : null,
     opponent,
-    you: { side: side ?? null, isOwner, isGuest, name: isOwner ? row.owner_name : isGuest ? row.guest_name ?? '' : '' },
+    you: { side: side ?? null, isOwner, isGuest, name: isOwner ? row.owner_name : isGuest ? row.guest_name ?? '' : '', seatToken: side ? playerId : null },
+    seatToken: side ? playerId : null,
     bot: hasBot,
     botTier,
     botInfo: bot,
@@ -1744,20 +1816,33 @@ function roomJson(row, playerId, now, match = null) {
   };
 }
 
-function roomMatchJson(match, row) {
+function roomMatchJson(match, row, now = null) {
   if (!match) return null;
   const startAt = match.startAt;
   const hasBot = Number(row.bot) === 1;
+  const roundNo = Math.max(1, Number(row.round_no ?? 1));
+  const matchMs = startAt !== null && match.endsAt !== null
+    ? Math.max(0, Number(match.endsAt) - Number(startAt))
+    : DUEL_SCHEDULE.matchMs;
+  const closed = Number(match.rematchClosed ?? 0) === 1 || row.status === 'closed';
+  let rematchClosed = closed;
+  if (!rematchClosed && row.status !== 'open' && match.status === 'finished' && now !== null) {
+    const finishedAt = Number(match.finishedAt ?? match.finished_at ?? now);
+    if (Number.isFinite(finishedAt) && now - finishedAt > DUEL_REMATCH_CLOSE_MS) rematchClosed = true;
+  }
   return {
     ...match,
     roomCode: row.code,
     ownerSide: 'a',
     room: true,
     noCountdown: true,
+    roundNo,
+    rematchCountdown: roundNo > 1,
+    rematchClosed,
     roomBot: hasBot,
     botTier: hasBot ? normalizeRoomBotTier(row.bot_tier) : null,
     startAt,
-    powerUps: startAt !== null ? duelPowerupSchedule(startAt, DUEL_SCHEDULE.matchMs) : null,
+    powerUps: startAt !== null ? duelPowerupSchedule(startAt, matchMs || DUEL_SCHEDULE.matchMs) : null,
   };
 }
 
@@ -1765,9 +1850,40 @@ async function loadRoomJson(db, row, playerId, now) {
   let match = null;
   if (row.match_id) {
     const mrow = await getMatchRow(db, row.match_id);
-    if (mrow) match = roomMatchJson(matchJson(mrow, await getResultRows(db, row.match_id), playerId), row);
+    if (mrow) match = roomMatchJson(matchJson(mrow, await getResultRows(db, row.match_id), playerId), row, now);
   }
   return roomJson(row, playerId, now, match);
+}
+
+/** Find the room for a match id, following parent_id links through rematch rounds. */
+async function findRoomForMatch(db, matchId) {
+  let cur = matchId;
+  for (let depth = 0; depth < 32 && cur; depth++) {
+    const room = await db.prepare('SELECT * FROM rooms WHERE match_id = ?').bind(cur).first();
+    if (room) {
+      const current = await getMatchRow(db, room.match_id);
+      return { row: room, currentMatch: current ?? (await getMatchRow(db, cur)) };
+    }
+    const child = await db.prepare('SELECT * FROM matches WHERE parent_id = ? ORDER BY created_at ASC LIMIT 1').bind(cur).first();
+    if (!child) return null;
+    cur = child.match_id;
+  }
+  return null;
+}
+
+/** After the result window, close a finished friend room and clear the guest seat. */
+async function autoCloseFinishedRoom(db, row, now) {
+  if (!row || row.status !== 'racing' || !row.match_id) return row;
+  const match = await getMatchRow(db, row.match_id);
+  if (!match || match.status !== 'finished') return row;
+  const finishedAt = Number(match.finished_at ?? match.created_at ?? now);
+  if (!Number.isFinite(finishedAt) || now - finishedAt <= DUEL_REMATCH_CLOSE_MS) return row;
+  // Keep the existing expires_at so rematch cleanup still lands at startAt + 3,600 s.
+  await db
+    .prepare("UPDATE rooms SET status = 'closed', guest_id = NULL, guest_name = NULL, bot = 0, updated_at = ? WHERE code = ? AND status = 'racing'")
+    .bind(now, row.code)
+    .run();
+  return db.prepare('SELECT * FROM rooms WHERE code = ?').bind(row.code).first();
 }
 
 async function expireRoomIfNeeded(db, row, now) {
@@ -1853,7 +1969,16 @@ async function handleRoomPoll(request, env) {
   let row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
   if (!row) return quickJson(now, { ok: true, room: null, closed: true, ended: true });
   row = await expireRoomIfNeeded(db, row, now);
+  const beforeAutoClose = row.status;
+  row = await autoCloseFinishedRoom(db, row, now);
   if (row.status === 'closed') {
+    const fm = row.match_id ? await getMatchRow(db, row.match_id) : null;
+    if (fm && fm.status === 'finished') {
+      const wasMember = fm.player_a === playerId || fm.player_b === playerId;
+      if (wasMember && (beforeAutoClose === 'racing' || !row.guest_id) && now - Number(fm.finished_at ?? 0) > DUEL_REMATCH_CLOSE_MS) {
+        return quickError(now, 'ROOM_CLOSED', 409);
+      }
+    }
     return quickJson(now, { ok: true, room: null, closed: true, ended: true });
   }
   if (!roomMemberSide(row, playerId)) return quickError(now, 'not_member', 403);
@@ -2017,6 +2142,17 @@ async function handleRoomLeave(request, env) {
     await db.batch(statements);
     return quickJson(now, { ok: true, left: true, closed: true, room: null });
   }
+  // Guest leaving after a finished round removes the seat. In the open lobby it can be refilled.
+  if (row.status === 'racing' && row.match_id) {
+    const current = await getMatchRow(db, row.match_id);
+    if (current && current.status === 'finished') {
+      await db
+        .prepare("UPDATE rooms SET guest_id = NULL, guest_name = NULL, bot = 0, updated_at = ? WHERE code = ? AND status = 'racing'")
+        .bind(now, code)
+        .run();
+      return quickJson(now, { ok: true, left: true, closed: false, room: null });
+    }
+  }
   // Guest leaving empties the second seat for the host; remove any bot too.
   await db
     .prepare("UPDATE rooms SET guest_id = NULL, guest_name = NULL, bot = 0, waiting_since = ?, updated_at = ? WHERE code = ? AND status = 'open'")
@@ -2024,6 +2160,14 @@ async function handleRoomLeave(request, env) {
     .run();
   row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
   return quickJson(now, { ok: true, left: true, closed: false, room: await loadRoomJson(db, row, playerId, now) });
+}
+
+function duelPowerMatchMs(match) {
+  if (!match) return QUICK.MATCH_MS;
+  const start = match.start_at === null || match.start_at === undefined ? null : Number(match.start_at);
+  const end = match.ends_at === null || match.ends_at === undefined ? null : Number(match.ends_at);
+  if (start === null || end === null || !Number.isFinite(start) || !Number.isFinite(end)) return QUICK.MATCH_MS;
+  return end > start ? end - start : QUICK.MATCH_MS;
 }
 
 async function loadDuelPowerContext(db, matchId, playerId, now) {
@@ -2056,7 +2200,7 @@ async function handleDuelPowerState(request, env, url) {
     startAt: match.start_at === null || match.start_at === undefined ? room.start_at : Number(match.start_at),
     endsAt: match.ends_at === null || match.ends_at === undefined ? null : Number(match.ends_at),
     serverNow: now,
-    matchMs: QUICK.MATCH_MS,
+    matchMs: duelPowerMatchMs(match),
     viewerId: playerId,
     side,
     ownerId: room.owner_id,
@@ -2099,7 +2243,7 @@ async function handleDuelPowerUse(request, env) {
     serverNow: now,
     playerId,
     slotIndex,
-    matchMs: QUICK.MATCH_MS,
+    matchMs: duelPowerMatchMs(match),
     uses,
   });
   if (!evaluated.ok) return quickError(now, evaluated.error, evaluated.status);
@@ -2121,7 +2265,7 @@ async function handleDuelPowerUse(request, env) {
     startAt,
     endsAt: match.ends_at === null || match.ends_at === undefined ? null : Number(match.ends_at),
     serverNow: now,
-    matchMs: QUICK.MATCH_MS,
+    matchMs: duelPowerMatchMs(match),
     viewerId: playerId,
     side,
     ownerId: room.owner_id,
@@ -2188,7 +2332,7 @@ async function handleDuelPowerSkip(request, env) {
     startAt: match.start_at === null || match.start_at === undefined ? Number(room.start_at) : Number(match.start_at),
     endsAt: match.ends_at === null || match.ends_at === undefined ? null : Number(match.ends_at),
     serverNow: now,
-    matchMs: QUICK.MATCH_MS,
+    matchMs: duelPowerMatchMs(match),
     viewerId: playerId,
     side,
     ownerId: room.owner_id,
@@ -2200,10 +2344,75 @@ async function handleDuelPowerSkip(request, env) {
   return quickJson(now, { ok: true, ended, skipped, duel });
 }
 
+async function handleDuelRematch(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const code = normalizeRoomBodyCode(parsed.body.roomCode ?? parsed.body.code);
+  const seatToken = normalizePlayerId(parsed.body.seatToken ?? parsed.body.playerId);
+  if (!code) return quickError(Date.now(), 'ROOM_CLOSED', 404);
+  if (!seatToken) return quickError(Date.now(), 'NOT_OWNER', 403);
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  const initial = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
+  if (!initial) return quickError(now, 'ROOM_CLOSED', 404);
+  let row = initial;
+  row = await expireRoomIfNeeded(db, row, now);
+  if (row.status === 'racing') row = await autoCloseFinishedRoom(db, row, now);
+  if (row.status === 'closed') return quickError(now, 'ROOM_CLOSED', 409);
+  if (row.owner_id !== seatToken) return quickError(now, 'NOT_OWNER', 403);
+  const current = row.match_id ? await getMatchRow(db, row.match_id) : null;
+  if (!current || row.status !== 'racing' || current.status !== 'finished') {
+    return quickError(now, 'NOT_READY', 409);
+  }
+  // A friend-room rematch needs the real guest seat; never fill it with a bot.
+  if (Number(row.bot) === 1 || !row.guest_id) return quickError(now, 'ROOM_CLOSED', 409);
+  const finishedAt = current.finished_at === null || current.finished_at === undefined ? now : Number(current.finished_at);
+  if (now - finishedAt > DUEL_REMATCH_CLOSE_MS) return quickError(now, 'ROOM_CLOSED', 409);
+  if (now - finishedAt > DUEL_REMATCH_WINDOW_MS) return quickError(now, 'WINDOW_CLOSED', 409);
+
+  const oldRound = Math.max(1, Number(row.round_no ?? 1));
+  const roundNo = oldRound + 1;
+  const startAt = now + DUEL_REMATCH_START_DELAY_MS;
+  const endsAt = startAt + DUEL_REMATCH_MATCH_MS;
+  const deadlineAt = endsAt + QUICK.GRACE_MS;
+  const cleanupAt = startAt + DUEL_REMATCH_CLEANUP_MS;
+  const newId = newMatchId();
+  const seed = Number(row.seed) & 0xffff;
+  const guestName = row.guest_name || 'PLAYER';
+  const out = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO matches (
+           match_id, parent_id, seed, target, player_a, player_b, name_a, name_b,
+           status, created_at, start_at, ends_at, deadline_at, ready_a, ready_b,
+           rematch_a, rematch_b, rematch_closed
+         )
+         SELECT ?, ?, ?, 0, ?, ?, ?, ?, 'racing', ?, ?, ?, ?, 0, 0, 0, 0, 0
+         WHERE EXISTS (
+           SELECT 1 FROM rooms WHERE code = ? AND match_id = ? AND status = 'racing' AND round_no = ?
+         )`,
+      )
+      .bind(newId, current.match_id, seed, row.owner_id, row.guest_id, row.owner_name, guestName, now, startAt, endsAt, deadlineAt, code, current.match_id, oldRound),
+    db
+      .prepare(
+        `UPDATE rooms
+         SET match_id = ?, round_no = round_no + 1, start_at = ?, updated_at = ?, expires_at = ?
+         WHERE code = ? AND match_id = ? AND status = 'racing' AND round_no = ?`,
+      )
+      .bind(newId, startAt, now, cleanupAt, code, current.match_id, oldRound),
+  ]);
+  const updated = Number(out?.[1]?.meta?.changes ?? 0);
+  if (updated === 0) return quickError(now, 'NOT_READY', 409);
+  return quickJson(now, { ok: true, roomCode: row.code, roundNo, startAt });
+}
+
 async function handleRooms(request, env) {
   if (!env || !env.DB) return quickError(Date.now(), 'storage_unavailable', 503);
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '');
+  if (path === '/api/duel/rematch') return handleDuelRematch(request, env);
   if (path === '/api/duel/power/state') return handleDuelPowerState(request, env, url);
   if (path === '/api/duel/power/use') return handleDuelPowerUse(request, env);
   if (path === '/api/duel/power/skip') return handleDuelPowerSkip(request, env);
@@ -2279,11 +2488,28 @@ async function runQuickCron(db, now) {
     .run();
   summary.oldDeleted = Number(old?.meta?.changes ?? 0);
 
-  const oldRooms = await db
-    .prepare("DELETE FROM rooms WHERE (status = 'closed' AND expires_at < ?) OR (status = 'open' AND expires_at < ?)")
-    .bind(now, now)
-    .run();
-  summary.roomsDeleted = Number(oldRooms?.meta?.changes ?? 0);
+  // Expired rooms (open, closed or completed racing) clean their match chain and power-up rows.
+  const expiredRoomsRes = await db.prepare('SELECT * FROM rooms WHERE expires_at < ?').bind(now).all();
+  const expiredRooms = Array.isArray(expiredRoomsRes?.results) ? expiredRoomsRes.results : [];
+  for (const room of expiredRooms) {
+    const ids = [];
+    let cur = room.match_id;
+    for (let depth = 0; depth < 32 && cur; depth++) {
+      ids.push(cur);
+      const mr = await getMatchRow(db, cur);
+      const parent = mr?.parent_id ?? null;
+      if (!parent) break;
+      cur = parent;
+    }
+    for (const id of ids) {
+      await db.prepare('DELETE FROM duel_uses WHERE match_id = ?').bind(id).run();
+      await db.prepare('DELETE FROM results WHERE match_id = ?').bind(id).run();
+      await db.prepare('DELETE FROM queue WHERE match_id = ?').bind(id).run();
+      await db.prepare('DELETE FROM matches WHERE match_id = ?').bind(id).run();
+    }
+    await db.prepare('DELETE FROM rooms WHERE code = ?').bind(room.code).run();
+  }
+  summary.roomsDeleted = expiredRooms.length;
 
   const reportCutoff = now - REPORT_MAX_AGE_MS;
   const oldReports = await db.prepare('DELETE FROM reports WHERE created_at < ?').bind(reportCutoff).run();
