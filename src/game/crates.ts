@@ -54,6 +54,16 @@ export type CrateId =
   | 'fireworks';
 export type CrateTier = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'secret';
 
+/** Live rarity colours shared by the crate UIs and the SHARE CARD skin badge. */
+export const CRATE_TIER_COLORS: Readonly<Record<CrateTier, string>> = Object.freeze({
+  common: '#94a3b8',
+  uncommon: '#4ade80',
+  rare: '#38bdf8',
+  epic: '#c084fc',
+  legendary: '#ffd166',
+  secret: '#ff5cf4',
+});
+
 export interface CrateDef {
   id: CrateId;
   name: string;

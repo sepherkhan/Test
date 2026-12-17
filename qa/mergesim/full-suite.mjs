@@ -429,10 +429,10 @@ async function evalShare(page) {
       save: R(document.getElementById('share-save')),
       copy: R(document.getElementById('share-copy')),
       close: R(document.getElementById('share-close')),
+      squareOn: document.getElementById('share-format-square')?.classList.contains('is-on'),
       storyOn: document.getElementById('share-format-story')?.classList.contains('is-on'),
-      chatOn: document.getElementById('share-format-chat')?.classList.contains('is-on'),
+      squarePressed: document.getElementById('share-format-square')?.getAttribute('aria-pressed'),
       storyPressed: document.getElementById('share-format-story')?.getAttribute('aria-pressed'),
-      chatPressed: document.getElementById('share-format-chat')?.getAttribute('aria-pressed'),
       docSW: document.documentElement.scrollWidth,
     };
   });
@@ -452,22 +452,22 @@ async function checkShare(page, vp) {
   const s = await evalShare(page);
   const panelFits = s.panel && s.panel.x >= -0.5 && s.panel.right <= s.vw + 0.5 && s.panel.y >= -0.5 && s.panel.bottom <= s.vh + 0.5;
   record(vp, 'share', s.exists && s.hidden === false && s.root && s.root.w === s.vw && s.root.h === s.vh && panelFits, 'share card opens over the screen and panel fits viewport', `panel=${JSON.stringify(s.panel)} root=${JSON.stringify(s.root)} vh=${s.vh}`);
-  record(vp, 'share', s.imageHidden === false && s.complete === true && s.naturalWidth === 1080 && s.naturalHeight === 1920 && s.srcIsPng && s.fallbackHidden === true, 'story PNG image renders at 1080x1920', `natural=${s.naturalWidth}x${s.naturalHeight} complete=${s.complete} src=${s.srcPrefix}`);
-  record(vp, 'share', s.storyOn === true && s.storyPressed === 'true' && s.chatOn === false && /My best score: 12,345/.test(s.line || '') && !!s.url, 'story format selected, score line and URL show', `line=${s.line} url=${s.url}`);
+  record(vp, 'share', s.imageHidden === false && s.complete === true && s.naturalWidth === 1080 && s.naturalHeight === 1080 && s.srcIsPng && s.fallbackHidden === true, 'square PNG image renders at 1080x1080', `natural=${s.naturalWidth}x${s.naturalHeight} complete=${s.complete} src=${s.srcPrefix}`);
+  record(vp, 'share', s.squareOn === true && s.squarePressed === 'true' && s.storyOn === false && /My best score: 12,345/.test(s.line || '') && !!s.url, 'square format selected by default, score line and URL show', `line=${s.line} url=${s.url}`);
   const actionsIn = s.save && s.copy && s.close && [s.save, s.copy, s.close].every((r) => r.x >= -0.5 && r.right <= s.vw + 0.5 && r.y >= -0.5 && r.bottom <= s.vh + 0.5 && r.w > 0 && r.h > 0);
   const noHScroll = s.docSW <= s.vw + 1 && s.panelSW <= s.panelCW + 1;
   record(vp, 'share', !!actionsIn && noHScroll, 'share actions fit the viewport with no horizontal overflow', `save=${JSON.stringify(s.save)} copy=${JSON.stringify(s.copy)} close=${JSON.stringify(s.close)} docSW=${s.docSW}`);
-  await shoot(page, vp, 'share-story');
+  await shoot(page, vp, 'share-square');
 
-  await page.locator('#share-format-chat').click();
+  await page.locator('#share-format-story').click();
   await page.waitForFunction(() => {
     const img = document.getElementById('share-image');
-    return img && img.complete && img.naturalWidth === 1200 && img.naturalHeight === 630;
+    return img && img.complete && img.naturalWidth === 1080 && img.naturalHeight === 1920;
   }, { timeout: 8000 });
   await sleep(200);
-  const chat = await evalShare(page);
-  record(vp, 'share', chat.chatOn === true && chat.chatPressed === 'true' && chat.storyPressed === 'false' && chat.naturalWidth === 1200 && chat.naturalHeight === 630 && chat.srcIsPng, 'chat format renders 1200x630 PNG', `natural=${chat.naturalWidth}x${chat.naturalHeight} line=${chat.line}`);
-  await shoot(page, vp, 'share-chat');
+  const story = await evalShare(page);
+  record(vp, 'share', story.storyOn === true && story.storyPressed === 'true' && story.squareOn === false && story.squarePressed === 'false' && story.naturalWidth === 1080 && story.naturalHeight === 1920 && story.srcIsPng, 'story format renders 1080x1920 PNG', `natural=${story.naturalWidth}x${story.naturalHeight} line=${story.line}`);
+  await shoot(page, vp, 'share-story');
 
   await page.locator('#share-close').click();
   await page.waitForFunction(() => document.getElementById('share-card')?.hidden === true, { timeout: 5000 });

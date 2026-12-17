@@ -709,9 +709,9 @@
           <div class="card__actions">
             <button id="btn-clear-next" class="btn btn--primary btn--lg" type="button">NEXT LEVEL</button>
             <button id="btn-clear-replay" class="btn btn--ghost btn--lg" type="button">REPLAY</button>
-            <button id="btn-clear-share" class="btn btn--ghost btn--lg share-entry" type="button">SHARE</button>
             <button id="btn-clear-levels" class="btn btn--text" type="button">LEVELS</button>
           </div>
+          <button id="btn-clear-share" class="btn share-result" type="button">SHARE CARD</button>
         </div>
       </section>
 
@@ -746,6 +746,7 @@
             </div>
             <p id="revive-fail-status" class="revive-status" role="status" hidden></p>
           </div>
+          <button id="btn-fail-share" class="btn share-result" type="button">SHARE CARD</button>
         </div>
       </section>
 
@@ -1471,7 +1472,7 @@
                 <small id="shop-skin-need" class="shop-preview__need"></small>
               </div>
               <button id="btn-shop-action" class="btn btn--primary shop-action" type="button">EQUIPPED</button>
-              <button id="btn-shop-share" class="btn btn--ghost share-entry" type="button">SHARE</button>
+              <button id="btn-shop-share" class="btn btn--ghost share-entry" type="button">SHARE CARD</button>
             </div>
           </div>
 
@@ -1678,6 +1679,7 @@
             <p id="collection-detail-crate" class="col-sheet__crate"></p>
             <p id="collection-detail-status" class="col-sheet__status"></p>
             <button id="btn-collection-equip" class="col-sheet__equip" type="button">Equip</button>
+            <button id="btn-collection-share" class="btn btn--ghost share-entry" type="button">SHARE CARD</button>
           </div>
         </div>
       </section>
@@ -1816,10 +1818,6 @@
               <b id="final-level">1</b>
             </div>
           </div>
-          <button id="btn-over-share" class="btn btn--ghost share-entry over-share" type="button">
-            <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14" /></svg>
-            <span>SHARE</span>
-          </button>
           <!-- Leaderboard: rank line and the one-time name prompt. -->
           <div id="over-extra" class="over-extra">
             <p id="over-rank" class="over-rank" hidden></p>
@@ -1871,6 +1869,7 @@
               <span>SETTINGS</span>
             </button>
           </div>
+          <button id="btn-over-share" class="btn share-result" type="button">SHARE CARD</button>
         </div>
         <div id="confetti" class="confetti" aria-hidden="true"></div>
       </section>

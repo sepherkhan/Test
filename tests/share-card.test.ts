@@ -3,13 +3,19 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   cleanShareUsername,
+  drawShareCard,
   renderShareCard,
   resolveShareCard,
+  shareRankForScore,
+  shareRowsFor,
+  SHARE_LAYOUT,
   SHARE_SIZES,
 } from '../src/share/shareCard';
 import {
+  formatShareScore,
   resolveShareLocale,
   shareLine,
+  SHARE_STRING_MAX,
   SHARE_STRINGS,
   shareT,
 } from '../src/share/shareStrings';
@@ -22,26 +28,36 @@ import {
   shareImageFile,
 } from '../src/share/shareActions';
 import { SharePreviewUI } from '../src/share/sharePreview';
+import { goldFor, nextStarRuleText, silverFor, getLevel } from '../src/game/levels';
+import { CRATE_TIER_COLORS } from '../src/game/crates';
+import { MODE_NAMES } from '../src/game/modes';
 
 const ROOT = process.cwd();
 const TINY_PNG =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=';
 
+interface MockText {
+  text: string;
+  x: number;
+  y: number;
+  fontSize: number;
+  color: string;
+}
+
 interface MockContext {
   ops: string[];
-  fillTexts: Array<{ text: string; x: number; y: number }>;
+  fillTexts: MockText[];
+  fills: string[];
+  strokes: Array<{ color: string; lineWidth: number }>;
 }
 
 function createMockContext(): MockContext & Record<string, unknown> {
   const ops: string[] = [];
-  const fillTexts: Array<{ text: string; x: number; y: number }> = [];
-  const gradient = () => ({ addColorStop: () => {} });
-  const noop = () => {
-    ops.push('noop');
-  };
-  const ctx: MockContext & Record<string, unknown> = {
-    ops,
-    fillTexts,
+  const fillTexts: MockText[] = [];
+  const fills: string[] = [];
+  const strokes: Array<{ color: string; lineWidth: number }> = [];
+  const state: Record<string, unknown> = {
+    font: '',
     fillStyle: '',
     strokeStyle: '',
     lineWidth: 1,
@@ -50,11 +66,18 @@ function createMockContext(): MockContext & Record<string, unknown> {
     globalAlpha: 1,
     globalCompositeOperation: 'source-over',
     lineDashOffset: 0,
-    font: '',
     textAlign: 'start',
     textBaseline: 'alphabetic',
-    shadowColor: '',
-    shadowBlur: 0,
+  };
+  const gradient = () => ({ addColorStop: () => {} });
+  const noop = () => {
+    ops.push('noop');
+  };
+  const ctx: Record<string, unknown> = {
+    ops,
+    fillTexts,
+    fills,
+    strokes,
     save: () => ops.push('save'),
     restore: () => ops.push('restore'),
     translate: (...args: unknown[]) => ops.push(`translate:${args.length}`),
@@ -70,8 +93,17 @@ function createMockContext(): MockContext & Record<string, unknown> {
     quadraticCurveTo: () => ops.push('quadraticCurveTo'),
     bezierCurveTo: () => ops.push('bezierCurveTo'),
     rect: () => ops.push('rect'),
-    fill: () => ops.push('fill'),
-    stroke: () => ops.push('stroke'),
+    fill: () => {
+      ops.push('fill');
+      fills.push(typeof state.fillStyle === 'string' ? state.fillStyle : 'gradient');
+    },
+    stroke: () => {
+      ops.push('stroke');
+      strokes.push({
+        color: typeof state.strokeStyle === 'string' ? state.strokeStyle : 'gradient',
+        lineWidth: Number(state.lineWidth) || 0,
+      });
+    },
     fillRect: () => ops.push('fillRect'),
     strokeRect: () => ops.push('strokeRect'),
     clearRect: () => ops.push('clearRect'),
@@ -87,13 +119,30 @@ function createMockContext(): MockContext & Record<string, unknown> {
     measureText: (text: string) => ({ width: Array.from(String(text)).length * 12 }),
     fillText: (text: string, x: number, y: number) => {
       ops.push('fillText');
-      fillTexts.push({ text: String(text), x, y });
+      const match = /(\d+)px/.exec(String(state.font));
+      fillTexts.push({
+        text: String(text),
+        x,
+        y,
+        fontSize: match ? Number(match[1]) : 0,
+        color: typeof state.fillStyle === 'string' ? state.fillStyle : 'gradient',
+      });
     },
     strokeText: () => ops.push('strokeText'),
     roundRect: noop,
     isPointInPath: () => false,
   };
-  return ctx;
+  for (const key of Object.keys(state)) {
+    Object.defineProperty(ctx, key, {
+      get: () => state[key],
+      set: (value: unknown) => {
+        state[key] = value;
+      },
+      enumerable: true,
+      configurable: true,
+    });
+  }
+  return ctx as MockContext & Record<string, unknown>;
 }
 
 let ctx: MockContext & Record<string, unknown>;
@@ -161,6 +210,26 @@ function byId<T extends HTMLElement = HTMLElement>(id: string): T {
   return el as T;
 }
 
+function seedSave(overrides: Record<string, unknown> = {}): void {
+  const save = {
+    v: 1,
+    best: 12345,
+    sparks: 500,
+    owned: ['ship-starhopper'],
+    skin: 'ship-starhopper',
+    ...overrides,
+  };
+  window.localStorage.setItem('neonDodge.save', JSON.stringify(save));
+}
+
+function textsOf(): string[] {
+  return ctx.fillTexts.map((entry) => entry.text);
+}
+
+function textAt(text: string): MockText | undefined {
+  return ctx.fillTexts.find((entry) => entry.text === text);
+}
+
 beforeEach(() => {
   document.body.innerHTML = '';
   window.localStorage.clear();
@@ -177,29 +246,49 @@ afterEach(() => {
   activeUI?.destroy();
   activeUI = null;
   document.body.innerHTML = '';
+  window.localStorage.clear();
   restoreOverrides();
   vi.restoreAllMocks();
 });
 
-describe('share strings', () => {
-  it('ships EN and simplified Chinese strings for every required key', () => {
-    expect(SHARE_STRINGS.en['share.line']).toBe('My best score: {score}');
-    expect(SHARE_STRINGS.zh['share.line']).toBe('我的最高分：{score}');
-    const keys = [
-      'share.title',
-      'share.save',
-      'share.share',
-      'share.copyLink',
-      'share.close',
-      'share.line',
-    ] as const;
-    for (const locale of ['en', 'zh'] as const) {
-      for (const key of keys) expect(SHARE_STRINGS[locale][key]).toBeTruthy();
+describe('share strings V2', () => {
+  it('ships the exact EN and zh table and keeps labels within the max lengths', () => {
+    const exact: Array<[string, string, string]> = [
+      ['share.button', 'SHARE CARD', '分享卡片'],
+      ['share.score', 'SCORE', '分数'],
+      ['share.best', 'BEST', '最佳'],
+      ['share.newBest', 'NEW BEST', '新纪录'],
+      ['share.mode', 'MODE', '模式'],
+      ['share.level', 'LEVEL', '关卡'],
+      ['share.stars', 'STARS', '星星'],
+      ['share.nextStar', 'NEXT STAR: {rule}', '下一颗星：{rule}'],
+      ['share.rankRule', 'RANK BY SCORE ONLY', '评级只看分数'],
+      ['share.rankLine', '{rank} · RANK BY SCORE ONLY', '{rank} · 评级只看分数'],
+      ['share.hideName', 'HIDE NAME', '隐藏名字'],
+      ['share.square', 'SQUARE', '方形'],
+      ['share.story', 'STORY', '竖版'],
+      ['share.save', 'SAVE IMAGE', '保存图片'],
+      ['share.hint', 'PRESS AND HOLD TO SAVE', '长按保存图片'],
+      ['share.close', 'CLOSE', '关闭'],
+      ['share.noBest', 'NO BEST YET', '暂无最佳'],
+    ];
+    for (const [key, en, zh] of exact) {
+      expect(SHARE_STRINGS.en[key as keyof typeof SHARE_STRINGS.en]).toBe(en);
+      expect(SHARE_STRINGS.zh[key as keyof typeof SHARE_STRINGS.zh]).toBe(zh);
+      const max = SHARE_STRING_MAX[key];
+      expect(max).toBeTruthy();
+      if (!en.includes('{') && !zh.includes('{')) {
+        expect(en.length).toBeLessThanOrEqual(max[0]);
+        expect(zh.length).toBeLessThanOrEqual(max[1]);
+      }
     }
-    expect(shareT('share.line', 'en', { score: 1234 })).toBe('My best score: 1234');
-    expect(shareT('share.line', 'zh', { score: 1234 })).toBe('我的最高分：1234');
+    expect(shareT('share.nextStar', 'en', { rule: 'CLEAR 40 s' })).toBe('NEXT STAR: CLEAR 40 s');
+    expect(shareT('share.nextStar', 'zh', { rule: '通关 40 秒' })).toBe('下一颗星：通关 40 秒');
+    expect(shareT('share.rankLine', 'en', { rank: 'ACE' })).toBe('ACE · RANK BY SCORE ONLY');
+    expect(shareT('share.rankLine', 'zh', { rank: 'ACE' })).toBe('ACE · 评级只看分数');
     expect(shareLine(12345, 'en')).toBe('My best score: 12,345');
     expect(shareLine(12345, 'zh')).toBe('我的最高分：12,345');
+    expect(formatShareScore(1234)).toBe('1,234');
     expect(resolveShareLocale('zh-CN')).toBe('zh');
     expect(resolveShareLocale('zh-Hans')).toBe('zh');
     expect(resolveShareLocale('en-US')).toBe('en');
@@ -207,110 +296,286 @@ describe('share strings', () => {
   });
 });
 
-describe('share card renderer', () => {
-  it('returns a PNG at 1080x1920 story size and 1200x630 chat size', () => {
-    const story = renderShareCard({ skinId: 'ship-starhopper', score: 12345, level: 7 }, 'story');
+describe('share card V2 renderer: size, budget and layout', () => {
+  it('renders 1080x1080 square and 1080x1920 story as default and story formats', () => {
+    seedSave({ skin: 'animal-red-panda', owned: ['ship-starhopper', 'animal-red-panda'] });
+    const square = renderShareCard(
+      { mode: 'campaign', score: 4321, best: 5000, level: 4, stars: 1, username: 'ACE_PILOT' },
+      'square',
+    );
+    expect(square.format).toBe('square');
+    expect(square.width).toBe(1080);
+    expect(square.height).toBe(1080);
+    expect(square.canvas.width).toBe(1080);
+    expect(square.canvas.height).toBe(1080);
+    expect(SHARE_SIZES).toEqual({
+      square: { width: 1080, height: 1080 },
+      story: { width: 1080, height: 1920 },
+    });
+    expect('landscape' in SHARE_SIZES).toBe(false);
+    expect(square.dataUrl.startsWith('data:image/png')).toBe(true);
+    expect(square.skinId).toBe('animal-red-panda');
+    expect(square.rarityColor).toBe(CRATE_TIER_COLORS.rare);
+    expect(square.rank).toBe('DODGER');
+    expect(square.newBest).toBe(false);
+
+    // Default format is square and HIDE NAME is ON, so the name is not drawn.
+    const texts = textsOf();
+    expect(texts).toContain(SHARE_TITLE);
+    expect(texts).toContain('SCORE');
+    expect(texts).toContain('4,321');
+    expect(texts).toContain('BEST');
+    expect(texts).toContain('5,000');
+    expect(texts).toContain('MODE');
+    expect(texts).toContain(MODE_NAMES.campaign.en);
+    expect(texts).toContain('LEVEL');
+    expect(texts).toContain('4');
+    expect(texts).toContain('STARS');
+    expect(texts).toContain('1/3');
+    expect(texts).toContain('DODGER · RANK BY SCORE ONLY');
+    expect(texts).toContain(SHARE_SITE);
+    expect(texts).not.toContain('ACE_PILOT');
+    expect(texts).toContain(`NEXT STAR: SCORE ${silverFor(4).toLocaleString('en-US')}`);
+
+    // Exact geometry from the V2 brief.
+    expect(textAt('BEST')?.y).toBe(SHARE_LAYOUT.square.rowsY);
+    expect(textAt(MODE_NAMES.campaign.en)?.y).toBe(SHARE_LAYOUT.square.rowsY + 60);
+    expect(textAt('LEVEL')?.y).toBe(SHARE_LAYOUT.square.rowsY + 120);
+    expect(textAt('STARS')?.y).toBe(SHARE_LAYOUT.square.rowsY + 180);
+    expect(textAt(`NEXT STAR: SCORE ${silverFor(4).toLocaleString('en-US')}`)?.y).toBe(740);
+    expect(textAt(`NEXT STAR: SCORE ${silverFor(4).toLocaleString('en-US')}`)?.color).toBe('#2EE6D6');
+    expect(SHARE_LAYOUT.square.badge).toMatchObject({ x: 872, y: 64, size: 144, radius: 16, border: 3 });
+    expect(SHARE_LAYOUT.story.badge).toMatchObject({ x: 808, y: 260, size: 176, radius: 16, border: 3 });
+
+    // Every text obeys the pass D text floor (48 px square).
+    for (const entry of ctx.fillTexts) expect(entry.fontSize).toBeGreaterThanOrEqual(48);
+
+    // Badge frame uses the live rarity colour, BG fill and 3 px border.
+    expect(ctx.fills).toContain('#0B0F1A');
+    expect(ctx.strokes.some((s) => s.color === CRATE_TIER_COLORS.rare && s.lineWidth === 3)).toBe(true);
+    // Live skin art ran (many fills) and no additive/shadow layer was used.
+    expect(ctx.ops.filter((op) => op === 'fill').length).toBeGreaterThan(30);
+
+    // Switch to story: rows and name return at the exact story positions.
+    ctx.fillTexts.length = 0;
+    const story = renderShareCard(
+      {
+        mode: 'campaign',
+        score: 4321,
+        best: 5000,
+        level: 4,
+        stars: 1,
+        username: 'ACE_PILOT',
+        hideName: false,
+      },
+      'story',
+    );
     expect(story.format).toBe('story');
     expect(story.width).toBe(1080);
     expect(story.height).toBe(1920);
     expect(story.canvas.width).toBe(1080);
     expect(story.canvas.height).toBe(1920);
-    expect(SHARE_SIZES.story).toEqual({ width: 1080, height: 1920 });
-    expect(story.dataUrl).toBe(TINY_PNG);
-    expect(story.dataUrl.startsWith('data:image/png')).toBe(true);
-    expect(story.skinId).toBe('ship-starhopper');
-    expect(story.username).toBe('');
-    const storyTexts = ctx.fillTexts.map((entry) => entry.text);
-    expect(storyTexts).toContain(SHARE_TITLE);
-    expect(storyTexts).toContain('12,345');
-    expect(storyTexts).toContain('LEVEL 7');
-    expect(storyTexts).toContain(SHARE_SITE);
-    expect(storyTexts).toContain('BEST SCORE');
-    // Only title, best label, score, level badge and site URL are drawn.
-    expect(storyTexts).toHaveLength(5);
-    // The existing character drawing code ran on the offscreen canvas.
-    expect(ctx.ops.filter((op) => op === 'fill').length).toBeGreaterThan(10);
-    expect(ctx.ops).toContain('arc');
+    expect(story.username).toBe('ACE_PILOT');
+    expect(textAt('BEST')?.y).toBe(920);
+    expect(textAt(MODE_NAMES.campaign.en)?.y).toBe(1008);
+    expect(textAt('LEVEL')?.y).toBe(1096);
+    expect(textAt('STARS')?.y).toBe(1184);
+    expect(textAt('ACE_PILOT')?.y).toBe(1320);
+    expect(textAt(`NEXT STAR: SCORE ${silverFor(4).toLocaleString('en-US')}`)?.y).toBe(1196);
+    for (const entry of ctx.fillTexts) {
+      expect(entry.fontSize).toBeGreaterThanOrEqual(56);
+      expect(entry.y).toBeGreaterThanOrEqual(250);
+      expect(entry.y).toBeLessThanOrEqual(1670);
+    }
+  });
+
+  it('keeps the additive and shadow budget empty and has no image files or timers', () => {
+    const cardSrc = readFileSync(path.join(ROOT, 'src/share/shareCard.ts'), 'utf8');
+    const previewSrc = readFileSync(path.join(ROOT, 'src/share/sharePreview.ts'), 'utf8');
+    expect(cardSrc).not.toMatch(/shadowBlur|shadowColor|\blighter\b|drawImage|new Image|requestAnimationFrame|setInterval|setTimeout/);
+    expect(cardSrc).not.toMatch(/@font-face|fonts\.googleapis|\.(png|jpe?g|webp|gif|svg)['"`]/);
+    expect(cardSrc).toContain('reducedMotion: true');
+    expect(cardSrc).toContain('drawOrbArt');
+    expect(previewSrc).not.toMatch(/requestAnimationFrame|setInterval/);
+
+    // Monitor every composite/blur write while drawing the live skin badge.
+    const composite: string[] = [];
+    const shadowWrites: string[] = [];
+    const target = createMockContext();
+    const monitored = new Proxy(target, {
+      get(t, prop) {
+        const value = Reflect.get(t, prop, t);
+        if (typeof value === 'function') return value.bind(t);
+        return value;
+      },
+      set(t, prop, value) {
+        if (prop === 'globalCompositeOperation') composite.push(String(value));
+        if (prop === 'shadowBlur' || prop === 'shadowColor') shadowWrites.push(String(prop));
+        (t as Record<string, unknown>)[prop as string] = value;
+        return true;
+      },
+    });
+    const resolved = resolveShareCard({
+      mode: 'campaign',
+      skinId: 'animal-red-panda',
+      ownedSkinIds: ['ship-starhopper', 'animal-red-panda'],
+      score: 100,
+      level: 2,
+      stars: 1,
+    });
+    drawShareCard(monitored as unknown as CanvasRenderingContext2D, resolved, 'square');
+    expect(composite.filter((value) => value !== 'source-over')).toHaveLength(0);
+    expect(shadowWrites).toHaveLength(0);
+    // Every glow stop in our card code stays at or below 12% alpha.
+    const alphaMatches = Array.from(cardSrc.matchAll(/rgba\([^)]*?,\s*([0-9.]+)\)/g)).map((m) => Number(m[1]));
+    expect(alphaMatches.length).toBeGreaterThan(0);
+    expect(Math.max(...alphaMatches)).toBeLessThanOrEqual(0.12);
+  });
+
+  it('uses run score only for rank and marks NEW BEST only from real data', () => {
+    expect(shareRankForScore(0)).toBe('ROOKIE');
+    expect(shareRankForScore(999)).toBe('ROOKIE');
+    expect(shareRankForScore(1000)).toBe('RUNNER');
+    expect(shareRankForScore(3000)).toBe('DODGER');
+    expect(shareRankForScore(6000)).toBe('ACE');
+    expect(shareRankForScore(10000)).toBe('LEGEND');
+    // A huge best never lifts a low run score.
+    const low = resolveShareCard({ score: 50, best: 99999, mode: 'infinite' });
+    expect(low.rank).toBe('ROOKIE');
+    expect(low.rankLine).toBe('ROOKIE · RANK BY SCORE ONLY');
+    expect(low.newBest).toBe(false);
 
     ctx.fillTexts.length = 0;
-    const chat = renderShareCard({ skinId: 'ship-starhopper', score: 999, level: 3 }, 'landscape');
-    expect(chat.format).toBe('landscape');
-    expect(chat.width).toBe(1200);
-    expect(chat.height).toBe(630);
-    expect(chat.canvas.width).toBe(1200);
-    expect(chat.canvas.height).toBe(630);
-    expect(SHARE_SIZES.landscape).toEqual({ width: 1200, height: 630 });
-    expect(chat.dataUrl).toBe(TINY_PNG);
-    expect(chat.skinId).toBe('ship-starhopper');
-    const chatTexts = ctx.fillTexts.map((entry) => entry.text);
-    expect(chatTexts).toContain(SHARE_TITLE);
-    expect(chatTexts).toContain('999');
-    expect(chatTexts).toContain('LEVEL 3');
-    expect(chatTexts).toContain(SHARE_SITE);
-    expect(canvasSizes).toEqual([
-      { width: 1080, height: 1920 },
-      { width: 1200, height: 630 },
-    ]);
-  });
-
-  it('falls back to the starter skin when the skin id is missing or unknown', () => {
-    const missing = renderShareCard({ score: 10, level: 2 }, 'story');
-    expect(missing.skinId).toBe('ship-starhopper');
-    expect(missing.dataUrl.startsWith('data:image/png')).toBe(true);
-
-    const nullSkin = renderShareCard({ skinId: null, score: 10, level: 2 }, 'landscape');
-    expect(nullSkin.skinId).toBe('ship-starhopper');
-
-    const unknown = renderShareCard({ skinId: 'not-a-real-skin', score: 10, level: 2 }, 'landscape');
-    expect(unknown.skinId).toBe('ship-starhopper');
-    expect(resolveShareCard({ skinId: 'not-a-real-skin' }).skinId).toBe('ship-starhopper');
-    expect(resolveShareCard(null).skinId).toBe('ship-starhopper');
-  });
-
-  it('draws the player name only when one is set and keeps card data sanitized', () => {
-    const anon = renderShareCard(
-      { skinId: 'ship-starhopper', score: -50, level: 0, username: '   ' },
-      'story',
-    );
-    expect(anon.username).toBe('');
-    expect(anon.score).toBe(0);
-    expect(anon.level).toBe(1);
-    const anonTexts = ctx.fillTexts.map((entry) => entry.text);
-    expect(anonTexts).not.toContain('PLAYER');
+    renderShareCard({ mode: 'campaign', score: 3500, best: 100, previousBest: 100, level: 2, stars: 1 }, 'square');
+    expect(textsOf()).toContain('NEW BEST');
+    expect(textsOf()).toContain('DODGER · RANK BY SCORE ONLY');
 
     ctx.fillTexts.length = 0;
     const named = renderShareCard(
-      { skinId: 'ship-starhopper', score: 42, level: 2, username: '  ACE_PILOT  ' },
+      { skinId: 'ship-starhopper', score: 42, level: 2, username: '  ACE_PILOT  ', hideName: false },
       'story',
     );
     expect(named.username).toBe('ACE_PILOT');
     expect(ctx.fillTexts.map((entry) => entry.text)).toContain('ACE_PILOT');
-    expect(cleanShareUsername('ABCDEFGHIJKLMNOP')).toBe('Player');
+    expect(cleanShareUsername('ABCDEFGHIJKLMNOP')).toBe('ABCDEFGHIJKL');
     expect(cleanShareUsername('fuck')).toBe('Player');
     expect(cleanShareUsername('bad\u0000name')).toBe('badname');
+
+    renderShareCard({ mode: 'infinite', score: 0, best: 0 }, 'square');
+    expect(textsOf()).toContain('NO BEST YET');
+    expect(textsOf()).not.toContain('NEW BEST');
   });
 
-  it('supports English and Chinese card labels', () => {
-    renderShareCard({ skinId: 'ship-starhopper', score: 7, level: 4, locale: 'zh' }, 'story');
-    const texts = ctx.fillTexts.map((entry) => entry.text);
-    expect(texts).toContain('最高分');
-    expect(texts).toContain('关卡 4');
+  it('closes the gap for hidden rows and hides LEVEL off campaign', () => {
+    ctx.fillTexts.length = 0;
+    renderShareCard({ mode: 'infinite', score: 500, best: 500 }, 'square');
+    let texts = textsOf();
+    expect(textAt('BEST')?.y).toBe(500);
+    expect(textAt(MODE_NAMES.infinite.en)?.y).toBe(560);
+    expect(texts).not.toContain('LEVEL');
+    expect(texts).not.toContain('STARS');
+    expect(texts.join(' ')).not.toContain('NEXT STAR');
+
+    ctx.fillTexts.length = 0;
+    renderShareCard({ mode: 'campaign', score: 500, best: 500, level: 6, stars: 0 }, 'square');
+    texts = textsOf();
+    expect(textAt('BEST')?.y).toBe(500);
+    expect(textAt('MODE')?.y).toBe(560);
+    expect(textAt('LEVEL')?.y).toBe(620);
+    expect(texts).not.toContain('STARS');
+    expect(texts).toContain(`NEXT STAR: CLEAR ${getLevel(6).target} s`);
+  });
+
+  it('supports English and simplified Chinese card labels, modes and star rules', () => {
+    ctx.fillTexts.length = 0;
+    renderShareCard(
+      { mode: 'campaign', score: 7, best: 7, level: 4, stars: 2, locale: 'zh', newBest: true },
+      'square',
+    );
+    const texts = textsOf();
+    expect(texts).toContain('分数');
+    expect(texts).toContain('最佳');
+    expect(texts).toContain('新纪录');
+    expect(texts).toContain('模式');
+    expect(texts).toContain(MODE_NAMES.campaign.zh);
+    expect(texts).toContain('关卡');
+    expect(texts).toContain('星星');
+    expect(texts).toContain('2/3');
+    expect(texts).toContain('ROOKIE · 评级只看分数');
+    expect(texts).toContain(`下一颗星：得分 ${goldFor(4).toLocaleString('en-US')}`);
     expect(texts).toContain(SHARE_TITLE);
     expect(texts).toContain(SHARE_SITE);
   });
+});
 
-  it('is calm: fixed reduced-motion art, no timers or animation loops in card/UI/CSS', () => {
-    const cardSrc = readFileSync(path.join(ROOT, 'src/share/shareCard.ts'), 'utf8');
-    const previewSrc = readFileSync(path.join(ROOT, 'src/share/sharePreview.ts'), 'utf8');
-    const css = readFileSync(path.join(ROOT, 'src/share.css'), 'utf8');
-    expect(cardSrc).toContain('reducedMotion: true');
-    expect(cardSrc).not.toMatch(/requestAnimationFrame|setInterval|setTimeout/);
-    expect(previewSrc).not.toMatch(/requestAnimationFrame|setInterval/);
-    expect(cardSrc).not.toMatch(/@font-face|fonts\.googleapis|\.(png|jpe?g|webp|gif|svg)['"`]/);
-    expect(css).not.toMatch(/@keyframes|animation-name|animation-duration|animation-iteration-count/);
-    expect(css).toContain('prefers-reduced-motion: reduce');
-    expect(css).toContain('-webkit-touch-callout: default');
-    expect(css).toContain('max-width: 360px');
+describe('share card V2 skin badge and next-star', () => {
+  it('draws the equipped owned skin, falls back to the starter, and never shows a locked skin', () => {
+    seedSave({ skin: 'ship-astro-blaze', owned: ['ship-starhopper', 'ship-astro-blaze'] });
+    const equipped = renderShareCard({ mode: 'infinite', score: 10 }, 'square');
+    expect(equipped.skinId).toBe('ship-astro-blaze');
+    expect(equipped.rarityColor).toBe(CRATE_TIER_COLORS.rare);
+
+    // Empty save key -> starter.
+    window.localStorage.clear();
+    const empty = renderShareCard({ mode: 'infinite', score: 10 }, 'square');
+    expect(empty.skinId).toBe('ship-starhopper');
+    expect(empty.rarityColor).toBe(CRATE_TIER_COLORS.common);
+
+    // Equipped but not owned -> starter.
+    seedSave({ skin: 'ship-void-star', owned: ['ship-starhopper'] });
+    const locked = renderShareCard({ mode: 'infinite', score: 10 }, 'square');
+    expect(locked.skinId).toBe('ship-starhopper');
+
+    // Explicit locked skin id is rejected too.
+    seedSave({ skin: 'ship-starhopper', owned: ['ship-starhopper'] });
+    const explicitLocked = resolveShareCard({ skinId: 'ship-void-star', ownedSkinIds: ['ship-starhopper'] });
+    expect(explicitLocked.skinId).toBe('ship-starhopper');
+
+    // The equipped key is never written by rendering.
+    const before = window.localStorage.getItem('neonDodge.save');
+    renderShareCard({ mode: 'campaign', score: 100, level: 1, stars: 1 }, 'story');
+    expect(window.localStorage.getItem('neonDodge.save')).toBe(before);
+
+    // Badge data is identical in every mode.
+    const badges = (['infinite', 'campaign', 'duel', 'quick'] as const).map((mode) =>
+      resolveShareCard({ mode, score: 100, level: 3, stars: 1 }),
+    );
+    for (const badge of badges) {
+      expect(badge.skinId).toBe('ship-starhopper');
+      expect(badge.rarityColor).toBe(CRATE_TIER_COLORS.common);
+    }
+  });
+
+  it('shows the live next-star rule for 0, 1 and 2 stars, and hides it at 3 stars / non-campaign / missing rule', () => {
+    const cases: Array<[number, string]> = [
+      [0, `NEXT STAR: CLEAR ${getLevel(5).target} s`],
+      [1, `NEXT STAR: SCORE ${silverFor(5).toLocaleString('en-US')}`],
+      [2, `NEXT STAR: SCORE ${goldFor(5).toLocaleString('en-US')}`],
+    ];
+    for (const [stars, expected] of cases) {
+      ctx.fillTexts.length = 0;
+      renderShareCard({ mode: 'campaign', score: 100, level: 5, stars }, 'square');
+      expect(textsOf()).toContain(expected);
+      expect(expected).toBe(`NEXT STAR: ${nextStarRuleText(5, stars, 'en')}`);
+      expect(textAt(expected)?.y).toBe(740);
+      expect(textAt(expected)?.color).toBe('#2EE6D6');
+    }
+
+    for (const mode of ['infinite', 'duel', 'quick'] as const) {
+      ctx.fillTexts.length = 0;
+      renderShareCard({ mode, score: 100, level: 5, stars: 2 }, 'square');
+      expect(textsOf().join(' ')).not.toContain('NEXT STAR');
+    }
+
+    ctx.fillTexts.length = 0;
+    renderShareCard({ mode: 'campaign', score: 5000, best: 5000, level: 5, stars: 3 }, 'square');
+    expect(textsOf().join(' ')).not.toContain('NEXT STAR');
+
+    for (const missing of ['', '   ', null] as const) {
+      ctx.fillTexts.length = 0;
+      renderShareCard({ mode: 'campaign', score: 100, level: 5, stars: 1, nextStarRule: missing }, 'square');
+      expect(textsOf().join(' ')).not.toContain('NEXT STAR');
+    }
   });
 });
 
@@ -330,7 +595,6 @@ describe('share actions', () => {
     await expect(copyShareLink()).resolves.toBe(true);
     expect(execCommand).toHaveBeenCalledWith('copy');
 
-    // No fallback available: reports false instead of throwing.
     setNavigator({ clipboard: undefined });
     setDocumentProp('execCommand', undefined);
     await expect(copyShareLink()).resolves.toBe(false);
@@ -340,23 +604,19 @@ describe('share actions', () => {
     const file = makeShareFile({
       dataUrl: TINY_PNG,
       width: 1080,
-      height: 1920,
+      height: 1080,
       skinId: 'ship-starhopper',
     });
     expect(file).not.toBeNull();
     expect(file?.type).toBe('image/png');
-    expect(file?.name).toBe('neon-dodge-ship-starhopper-1080x1920.png');
+    expect(file?.name).toBe('neon-dodge-ship-starhopper-1080x1080.png');
     expect(dataUrlToBlob(TINY_PNG).type).toBe('image/png');
     expect(() => dataUrlToBlob('not-a-data-url')).toThrow();
 
     setNavigator({ share: undefined, canShare: undefined });
     expect(canShareFile(file)).toBe(false);
-
-    // Browsers without canShare cannot share files even if share() exists.
     setNavigator({ share: vi.fn(), canShare: undefined });
     expect(canShareFile(file)).toBe(false);
-
-    // A throwing canShare must be treated as unavailable, never thrown.
     setNavigator({
       share: vi.fn(),
       canShare: () => {
@@ -364,7 +624,6 @@ describe('share actions', () => {
       },
     });
     expect(canShareFile(file)).toBe(false);
-
     setNavigator({
       share: vi.fn().mockResolvedValue(undefined),
       canShare: vi.fn().mockReturnValue(true),
@@ -373,7 +632,7 @@ describe('share actions', () => {
   });
 
   it('reports shared, cancelled, failed and unsupported outcomes without throwing', async () => {
-    const file = makeShareFile({ dataUrl: TINY_PNG, width: 1080, height: 1920, skinId: 'x' })!;
+    const file = makeShareFile({ dataUrl: TINY_PNG, width: 1080, height: 1080, skinId: 'x' })!;
     setNavigator({ share: vi.fn().mockResolvedValue(undefined), canShare: () => true });
     await expect(shareImageFile(file, 'My best score: 1')).resolves.toBe('shared');
 
@@ -394,58 +653,128 @@ describe('share actions', () => {
   });
 });
 
-describe('share preview UI', () => {
-  it('opens from one tap with the image, score line, save, copy-link and no share button when unsupported', () => {
+describe('share preview UI V2', () => {
+  it('opens default square, persists format/hide-name, and reopens with the last format', () => {
     setNavigator({ share: undefined, canShare: undefined });
-    openUI({ skinId: 'ship-starhopper', score: 1234, level: 4, locale: 'en' });
-
+    const ui = openUI({
+      mode: 'campaign',
+      score: 1234,
+      best: 2000,
+      level: 4,
+      stars: 1,
+      username: 'ACE_PILOT',
+      locale: 'en',
+    });
     const root = byId('share-card');
     expect(root.hidden).toBe(false);
+    expect(root.classList.contains('is-open')).toBe(true);
     expect(byId('share-title').textContent).toBe('SHARE CARD');
     expect(byId<HTMLButtonElement>('share-save').textContent).toBe('SAVE IMAGE');
     expect(byId<HTMLButtonElement>('share-copy').textContent).toBe('COPY LINK');
     expect(byId<HTMLButtonElement>('share-close').textContent).toBe('CLOSE');
-    expect(byId('share-line').textContent).toBe('My best score: 1,234');
+    expect(byId('share-hint').textContent).toBe('PRESS AND HOLD TO SAVE');
     expect(byId('share-url').textContent).toBe(SHARE_SITE);
-    const image = byId<HTMLImageElement>('share-image');
-    expect(image.hidden).toBe(false);
-    expect(image.src).toBe(TINY_PNG);
-    expect(image.alt).toContain('1,234');
-    expect(byId<HTMLButtonElement>('share-share').hidden).toBe(true);
-    expect(byId<HTMLButtonElement>('share-copy').hidden).toBe(false);
-
-    // Story renders first; switching to chat renders the 1200x630 card.
-    expect(canvasSizes).toEqual([{ width: 1080, height: 1920 }]);
-    byId<HTMLButtonElement>('share-format-chat').click();
-    expect(byId<HTMLButtonElement>('share-format-chat').getAttribute('aria-pressed')).toBe('true');
+    expect(byId<HTMLButtonElement>('share-format-square').getAttribute('aria-pressed')).toBe('true');
     expect(byId<HTMLButtonElement>('share-format-story').getAttribute('aria-pressed')).toBe('false');
-    expect(canvasSizes).toContainEqual({ width: 1200, height: 630 });
-    expect(image.src).toBe(TINY_PNG);
+    expect(byId<HTMLButtonElement>('share-hide-name').textContent).toBe('HIDE NAME');
+    expect(byId<HTMLButtonElement>('share-hide-name').getAttribute('aria-pressed')).toBe('true');
+    expect(ui.currentFormat).toBe('square');
+    expect(ui.hideNameState).toBe(true);
+    // HIDE NAME defaults ON: the name is omitted from the preview image alt too.
+    expect(byId<HTMLImageElement>('share-image').alt).not.toContain('ACE_PILOT');
+    expect(canvasSizes[0]).toEqual({ width: 1080, height: 1080 });
+
+    // Hiding is the default; toggling off shows the name and writes nd.shareHideName only.
+    byId<HTMLButtonElement>('share-hide-name').click();
+    expect(byId<HTMLButtonElement>('share-hide-name').getAttribute('aria-pressed')).toBe('false');
+    expect(window.localStorage.getItem('nd.shareHideName')).toBe('false');
+    expect(canvasSizes[canvasSizes.length - 1]).toEqual({ width: 1080, height: 1080 });
+
+    // Story selection writes nd.shareFormat and renders 1080x1920.
+    byId<HTMLButtonElement>('share-format-story').click();
+    expect(window.localStorage.getItem('nd.shareFormat')).toBe('story');
+    expect(byId<HTMLButtonElement>('share-format-story').getAttribute('aria-pressed')).toBe('true');
+    expect(canvasSizes[canvasSizes.length - 1]).toEqual({ width: 1080, height: 1920 });
+
+    // Only the two named preference keys are written; no new save key, no SPARKS change.
+    const keys = Object.keys(window.localStorage).sort();
+    expect(keys).toEqual(['nd.shareFormat', 'nd.shareHideName']);
+
+    // Opening again uses the last format (story).
+    ui.close();
+    const before = canvasSizes.length;
+    ui.open({ mode: 'infinite', score: 50, best: 50, locale: 'en' });
+    expect(canvasSizes.length).toBe(before + 1);
+    expect(canvasSizes[canvasSizes.length - 1]).toEqual({ width: 1080, height: 1920 });
+    expect(byId<HTMLButtonElement>('share-format-story').getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('shows simplified Chinese strings when the locale is zh', () => {
+  it('shows simplified Chinese controls and strings when the locale is zh', () => {
     setNavigator({ share: undefined, canShare: undefined });
-    openUI({ skinId: 'ship-starhopper', score: 88, level: 2, locale: 'zh' });
+    openUI({ mode: 'campaign', score: 88, level: 2, stars: 1, locale: 'zh' });
     expect(byId('share-title').textContent).toBe('分享卡片');
     expect(byId<HTMLButtonElement>('share-save').textContent).toBe('保存图片');
     expect(byId<HTMLButtonElement>('share-share').textContent).toBe('分享');
     expect(byId<HTMLButtonElement>('share-copy').textContent).toBe('复制链接');
     expect(byId<HTMLButtonElement>('share-close').textContent).toBe('关闭');
+    expect(byId('share-hint').textContent).toBe('长按保存图片');
+    expect(byId<HTMLButtonElement>('share-format-square').textContent).toBe('方形');
+    expect(byId<HTMLButtonElement>('share-format-story').textContent).toBe('竖版');
+    expect(byId<HTMLButtonElement>('share-hide-name').textContent).toBe('隐藏名字');
     expect(byId('share-line').textContent).toBe('我的最高分：88');
-    expect(byId('share-format-story').textContent).toBe('竖版 9:16');
-    expect(byId('share-format-chat').textContent).toBe('聊天 16:9');
+  });
+
+  it('keeps the same card pixels for Reduce Motion and Calm Play, with instant CSS and no press scale', () => {
+    seedSave({ skin: 'ship-starhopper', owned: ['ship-starhopper'] });
+    const base = { mode: 'campaign' as const, score: 900, best: 900, level: 3, stars: 1, hideName: true };
+    ctx.fillTexts.length = 0;
+    renderShareCard({ ...base, reducedMotion: false, calmPlay: false }, 'square');
+    const normalTexts = ctx.fillTexts.map((t) => `${t.text}:${t.x}:${t.y}:${t.fontSize}:${t.color}`).join('|');
+    const normalOps = ctx.ops.slice();
+
+    ctx.fillTexts.length = 0;
+    ctx.ops.length = 0;
+    renderShareCard({ ...base, reducedMotion: true, calmPlay: true }, 'square');
+    const calmTexts = ctx.fillTexts.map((t) => `${t.text}:${t.x}:${t.y}:${t.fontSize}:${t.color}`).join('|');
+    expect(calmTexts).toBe(normalTexts);
+    expect(ctx.ops).toEqual(normalOps);
+
+    const css = readFileSync(path.join(ROOT, 'src/share.css'), 'utf8');
+    expect(css).toContain('transition: opacity 160ms ease');
+    expect(css).toContain('prefers-reduced-motion: reduce');
+    expect(css).toContain('transition: none !important');
+    expect(css).toContain('transform: none !important');
+    expect(css).not.toMatch(/@keyframes|animation-name|animation-duration/);
+
+    const ui = openUI({ ...base, reducedMotion: true });
+    expect(byId('share-card').classList.contains('share--reduce')).toBe(true);
+    expect(byId('share-card').classList.contains('is-open')).toBe(true);
+    ui.setCalmMode(true);
+    expect(byId('share-card').classList.contains('share--calm')).toBe(true);
+  });
+
+  it('SAVE IMAGE makes no network call and Save/Close always work', () => {
+    setNavigator({ share: undefined, canShare: undefined });
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    openUI({ mode: 'infinite', score: 500, best: 500, locale: 'en' });
+    byId<HTMLButtonElement>('share-save').click();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(byId('share-status').textContent).toBe('Download started. If nothing happens, long-press the image.');
+    byId<HTMLButtonElement>('share-close').click();
+    expect(byId('share-card').hidden).toBe(true);
+    vi.unstubAllGlobals();
   });
 
   it('copies the link from COPY LINK and shows visible copied / failed status', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     setNavigator({ share: undefined, canShare: undefined, clipboard: { writeText } });
-    openUI({ skinId: 'ship-starhopper', score: 500, level: 3, locale: 'en' });
+    openUI({ mode: 'infinite', score: 500, locale: 'en' });
     byId<HTMLButtonElement>('share-copy').click();
     await flushAsync();
     expect(writeText).toHaveBeenCalledWith(SHARE_URL);
     expect(byId('share-status').textContent).toBe('Link copied.');
 
-    // Failure must be visible, with the URL still on screen to copy manually.
     setNavigator({ clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
     setDocumentProp('execCommand', () => false);
     byId<HTMLButtonElement>('share-copy').click();
@@ -458,7 +787,7 @@ describe('share preview UI', () => {
     const share = vi.fn().mockResolvedValue(undefined);
     const canShare = vi.fn().mockReturnValue(true);
     setNavigator({ share, canShare });
-    openUI({ skinId: 'ship-starhopper', score: 4321, level: 5, locale: 'en' });
+    openUI({ mode: 'campaign', score: 4321, best: 5000, level: 5, stars: 1, locale: 'en' });
     const shareBtn = byId<HTMLButtonElement>('share-share');
     expect(shareBtn.hidden).toBe(false);
     shareBtn.click();
@@ -470,10 +799,9 @@ describe('share preview UI', () => {
     expect(payload.files).toHaveLength(1);
     expect(payload.files[0]).toBeInstanceOf(File);
     expect(payload.files[0].type).toBe('image/png');
-    expect(payload.files[0].name).toBe('neon-dodge-ship-starhopper-1080x1920.png');
+    expect(payload.files[0].name).toBe('neon-dodge-ship-starhopper-1080x1080.png');
     expect(byId('share-status').textContent).toBe('Shared.');
 
-    // Cancel is handled visibly and leaves the image + copy-link in place.
     setNavigator({
       share: vi.fn().mockRejectedValue(Object.assign(new Error('cancel'), { name: 'AbortError' })),
       canShare: () => true,
@@ -484,7 +812,6 @@ describe('share preview UI', () => {
     expect(byId<HTMLImageElement>('share-image').hidden).toBe(false);
     expect(byId<HTMLButtonElement>('share-copy').hidden).toBe(false);
 
-    // Other failures never escape and show a visible message.
     setNavigator({
       share: vi.fn().mockRejectedValue(new Error('no sheet')),
       canShare: () => true,
@@ -495,24 +822,11 @@ describe('share preview UI', () => {
     expect(byId<HTMLButtonElement>('share-copy').hidden).toBe(false);
   });
 
-  it('hides SHARE when canShare throws and keeps saving/copying available', () => {
-    setNavigator({
-      share: vi.fn(),
-      canShare: () => {
-        throw new Error('unsupported');
-      },
-    });
-    openUI({ skinId: 'ship-starhopper', score: 10, level: 1, locale: 'en' });
-    expect(byId<HTMLButtonElement>('share-share').hidden).toBe(true);
-    expect(byId<HTMLButtonElement>('share-copy').hidden).toBe(false);
-    expect(byId<HTMLImageElement>('share-image').hidden).toBe(false);
-  });
-
   it('shows a visible error and keeps COPY LINK when card rendering fails', async () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
     const writeText = vi.fn().mockResolvedValue(undefined);
     setNavigator({ clipboard: { writeText } });
-    openUI({ skinId: 'ship-starhopper', score: 1, level: 1, locale: 'en' });
+    openUI({ mode: 'infinite', score: 1, locale: 'en' });
     expect(byId('share-status').textContent).toBe('Could not draw the card on this device. You can still copy the link.');
     expect(byId<HTMLImageElement>('share-image').hidden).toBe(true);
     expect(byId<HTMLButtonElement>('share-share').hidden).toBe(true);
@@ -529,21 +843,89 @@ describe('share preview UI', () => {
     trigger.id = 'trigger';
     document.body.appendChild(trigger);
     trigger.focus();
-    const ui = openUI({ skinId: 'ship-starhopper', score: 1, level: 1, locale: 'en' });
+    const ui = openUI({ mode: 'infinite', score: 1, locale: 'en' });
     expect(byId('share-card').hidden).toBe(false);
     expect(document.activeElement).toBe(byId('share-close-top'));
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    // The capture listener is on window; dispatch there as a real key press bubbles.
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     expect(byId('share-card').hidden).toBe(true);
     expect(document.activeElement).toBe(trigger);
 
-    ui.open({ skinId: 'ship-starhopper', score: 1, level: 1, locale: 'en' });
+    ui.open({ mode: 'infinite', score: 1, locale: 'en' });
     byId<HTMLButtonElement>('share-close').click();
     expect(byId('share-card').hidden).toBe(true);
 
-    ui.open({ skinId: 'ship-starhopper', score: 1, level: 1, locale: 'en' });
+    ui.open({ mode: 'infinite', score: 1, locale: 'en' });
     byId('share-card').click();
     expect(byId('share-card').hidden).toBe(true);
+  });
+});
+
+describe('share card V2 result buttons and save keys', () => {
+  it('places one 280x72 SHARE CARD button at the bottom of every result card', () => {
+    const html = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+    const css = readFileSync(path.join(ROOT, 'src/share.css'), 'utf8');
+    const game = readFileSync(path.join(ROOT, 'src/game/game.ts'), 'utf8');
+    for (const id of ['btn-clear-share', 'btn-fail-share', 'btn-over-share']) {
+      expect(html).toContain(`id="${id}"`);
+      expect(html).toMatch(new RegExp(`id="${id}"[^>]*>SHARE CARD<`));
+    }
+    // Each result card has its button after its card__actions block.
+    for (const screenId of ['screen-clear', 'screen-fail', 'screen-over']) {
+      const start = html.indexOf(`id="${screenId}"`);
+      expect(start).toBeGreaterThan(-1);
+      const next = html.indexOf('<section', start + 10);
+      const section = html.slice(start, next === -1 ? undefined : next);
+      expect(section).toContain('card__actions');
+      expect(section.indexOf('card__actions')).toBeLessThan(section.indexOf('share-result'));
+      expect(section).toMatch(/<button id="btn-(clear|fail|over)-share" class="btn share-result"/);
+    }
+    expect(css).toMatch(/\.share-result\s*\{[^}]*width:\s*280px/);
+    expect(css).toMatch(/\.share-result\s*\{[^}]*height:\s*72px/);
+    expect(css).toMatch(/\.share-result\s*\{[^}]*border-radius:\s*16px/);
+    expect(css).toMatch(/\.share-result\s*\{[^}]*border:\s*2px solid #2EE6D6/);
+    expect(css).toMatch(/\.share-result\s*\{[^}]*background:\s*#0B0F1A/);
+    expect(css).toMatch(/\.share-result\s*\{[^}]*font-size:\s*20px/);
+    expect(game).toContain("wireShare('btn-fail-share'");
+    expect(game).not.toMatch(/earnSparks\([^)]*share|share[^)]*earnSparks/i);
+  });
+
+  it('reads only the allowed preference and live skin keys, with no saveVersion change', () => {
+    const cardSrc = readFileSync(path.join(ROOT, 'src/share/shareCard.ts'), 'utf8');
+    const bitsSrc = readFileSync(path.join(ROOT, 'src/share/shareBits.ts'), 'utf8');
+    const previewSrc = readFileSync(path.join(ROOT, 'src/share/sharePreview.ts'), 'utf8');
+    const saveSrc = readFileSync(path.join(ROOT, 'src/game/save.ts'), 'utf8');
+    expect(bitsSrc).toContain('nd.shareHideName');
+    expect(bitsSrc).toContain('nd.shareFormat');
+    expect(cardSrc).toContain('STORAGE_KEYS.save');
+    expect(cardSrc).not.toMatch(/localStorage\.setItem|writeShareFormat|writeShareHideName/);
+    expect(previewSrc).not.toMatch(/localStorage\.setItem|neonDodge\.(save|best|campaign|username)/);
+    expect(saveSrc).toContain('export const SAVE_VERSION = 2;');
+    expect(saveSrc).not.toContain('nd.shareHideName');
+    expect(saveSrc).not.toContain('nd.shareFormat');
+    expect(cardSrc).toContain('resolveShareCard');
+    // Mode names and next-star rules come from live modules, not hard-coded copies in the renderer.
+    expect(cardSrc).toContain("from '../game/modes'");
+    expect(cardSrc).toContain("from '../game/levels'");
+    expect(cardSrc).not.toContain('DUEL A FRIEND');
+    expect(cardSrc).not.toContain('SCORE ${');
+  });
+
+  it('hides the name by default and truncates player names to 12 chars', () => {
+    expect(cleanShareUsername('  ACE_PILOT  ')).toBe('ACE_PILOT');
+    expect(cleanShareUsername('ABCDEFGHIJKLMNOP')).toBe('ABCDEFGHIJKL');
+    expect(cleanShareUsername('bad\u0000name')).toBe('badname');
+    const hiddenByDefault = resolveShareCard({ username: 'ACE_PILOT' });
+    expect(hiddenByDefault.hideName).toBe(true);
+    expect(hiddenByDefault.username).toBe('');
+    expect(hiddenByDefault.showName).toBe(false);
+    const shown = resolveShareCard({ username: 'ACE_PILOT', hideName: false });
+    expect(shown.username).toBe('ACE_PILOT');
+    expect(shown.showName).toBe(true);
+    expect(shareRowsFor(resolveShareCard({ mode: 'campaign', score: 10, level: 2, stars: 1 })).map((r) => r.key)).toEqual([
+      'best',
+      'mode',
+      'level',
+      'stars',
+    ]);
   });
 });

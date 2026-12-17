@@ -1,10 +1,12 @@
 /**
- * Calm SHARE CARD preview overlay.
+ * Calm SHARE CARD V2 preview overlay.
  *
- * Opened by a single tap from the clear / game over screens or a chosen-skin
- * preview. Shows a static PNG preview (<img>, long-press friendly), a format
- * switch (story 9:16 / chat 16:9), SAVE, optional SHARE (only with file-capable
- * Web Share), COPY LINK and CLOSE. No animation loops and no flashing.
+ * One tap opens the last format (square by default; story is the other option).
+ * Shows a static PNG preview (<img>, long-press friendly), SQUARE/STORY format
+ * buttons, a HIDE NAME toggle (on by default), SAVE IMAGE, optional SHARE
+ * (only with file-capable Web Share), COPY LINK and CLOSE.
+ * No animation loops, no flashing, no sound, no confetti and no network call
+ * on save. Reduce Motion appears instantly; normal opens use a 160 ms fade.
  */
 
 import {
@@ -21,6 +23,12 @@ import {
   makeShareFile,
   shareImageFile,
 } from './shareActions';
+import {
+  readShareFormat,
+  readShareHideName,
+  writeShareFormat,
+  writeShareHideName,
+} from './shareBits';
 import {
   formatShareScore,
   resolveShareLocale,
@@ -40,14 +48,25 @@ function makeButton(id: string, className: string, type = 'button'): HTMLButtonE
   return el;
 }
 
+function systemReducedMotion(): boolean {
+  try {
+    return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false;
+  } catch {
+    return false;
+  }
+}
+
 export class SharePreviewUI {
   private readonly abort = new AbortController();
   private readonly root: HTMLElement;
   private readonly titleEl: HTMLElement;
   private readonly closeTop: HTMLButtonElement;
   private readonly formatsEl: HTMLElement;
+  private readonly formatSquare: HTMLButtonElement;
   private readonly formatStory: HTMLButtonElement;
-  private readonly formatChat: HTMLButtonElement;
+  private readonly hideNameBtn: HTMLButtonElement;
   private readonly image: HTMLImageElement;
   private readonly fallback: HTMLElement;
   private readonly lineEl: HTMLElement;
@@ -61,7 +80,10 @@ export class SharePreviewUI {
 
   private data: ShareCardData = {};
   private locale: ShareLocale = 'en';
-  private format: ShareCardFormat = 'story';
+  private format: ShareCardFormat = 'square';
+  private hideName = true;
+  private reducedMotion = false;
+  private calmPlay = false;
   private readonly images = new Map<ShareCardFormat, ShareCardImage>();
   private currentImage: ShareCardImage | null = null;
   private currentFile: File | null = null;
@@ -96,11 +118,14 @@ export class SharePreviewUI {
     this.formatsEl = document.createElement('div');
     this.formatsEl.className = 'share__formats';
     this.formatsEl.setAttribute('role', 'group');
-    this.formatStory = makeButton('share-format-story', 'share__format is-on');
-    this.formatStory.setAttribute('aria-pressed', 'true');
-    this.formatChat = makeButton('share-format-chat', 'share__format');
-    this.formatChat.setAttribute('aria-pressed', 'false');
-    this.formatsEl.append(this.formatStory, this.formatChat);
+    this.formatSquare = makeButton('share-format-square', 'share__format is-on');
+    this.formatSquare.setAttribute('aria-pressed', 'true');
+    this.formatStory = makeButton('share-format-story', 'share__format');
+    this.formatStory.setAttribute('aria-pressed', 'false');
+    this.formatsEl.append(this.formatSquare, this.formatStory);
+
+    this.hideNameBtn = makeButton('share-hide-name', 'share__toggle');
+    this.hideNameBtn.setAttribute('aria-pressed', 'true');
 
     const preview = document.createElement('div');
     preview.className = 'share__preview';
@@ -145,6 +170,7 @@ export class SharePreviewUI {
     panel.append(
       head,
       this.formatsEl,
+      this.hideNameBtn,
       preview,
       this.lineEl,
       this.statusEl,
@@ -165,8 +191,9 @@ export class SharePreviewUI {
     );
     this.closeTop.addEventListener('click', () => this.close(), { signal });
     this.closeBtn.addEventListener('click', () => this.close(), { signal });
-    this.formatStory.addEventListener('click', () => this.setFormat('story'), { signal });
-    this.formatChat.addEventListener('click', () => this.setFormat('landscape'), { signal });
+    this.formatSquare.addEventListener('click', () => this.setFormat('square', true), { signal });
+    this.formatStory.addEventListener('click', () => this.setFormat('story', true), { signal });
+    this.hideNameBtn.addEventListener('click', () => this.toggleHideName(), { signal });
     this.saveBtn.addEventListener('click', () => this.save(), { signal });
     this.copyBtn.addEventListener('click', () => void this.copyLink(), { signal });
     this.shareBtn.addEventListener('click', () => void this.share(), { signal });
@@ -177,20 +204,52 @@ export class SharePreviewUI {
     return this.isOpen;
   }
 
-  /** One-tap entry: open the preview and render the story card immediately. */
+  get currentFormat(): ShareCardFormat {
+    return this.format;
+  }
+
+  get hideNameState(): boolean {
+    return this.hideName;
+  }
+
+  /** Sync the game's Reduce Motion setting; the card pixels stay identical. */
+  setReducedMotion(reduced: boolean): void {
+    this.reducedMotion = Boolean(reduced);
+    this.root.classList.toggle('share--reduce', this.reducedMotion);
+    if (this.isOpen && this.reducedMotion) this.root.classList.add('is-open');
+  }
+
+  /** Calm Play uses no sound, pulse or confetti; the same static card stays. */
+  setCalmMode(calm: boolean): void {
+    this.calmPlay = Boolean(calm);
+    this.root.classList.toggle('share--calm', this.calmPlay);
+  }
+
+  /** One-tap entry: open the preview with the last format and render immediately. */
   open(data: ShareCardData): void {
     if (!this.isOpen) {
       this.lastFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     }
     this.data = { ...data };
     this.locale = data.locale === 'zh' || data.locale === 'en' ? data.locale : resolveShareLocale();
+    this.reducedMotion = typeof data.reducedMotion === 'boolean' ? data.reducedMotion : systemReducedMotion();
+    this.calmPlay = Boolean(data.calmPlay) || this.root.classList.contains('share--calm');
+    this.root.classList.toggle('share--reduce', this.reducedMotion);
+    this.root.classList.toggle('share--calm', this.calmPlay);
+    this.hideName = typeof data.hideName === 'boolean' ? data.hideName : readShareHideName();
     this.images.clear();
     this.currentImage = null;
     this.currentFile = null;
     this.isOpen = true;
     this.root.hidden = false;
+    this.root.classList.remove('is-open');
     this.applyStrings();
-    this.setFormat('story');
+    this.setFormat(readShareFormat(), false);
+    if (!this.reducedMotion) {
+      // Restart the calm opacity fade from 0; no slide, scale or stamp.
+      void this.root.offsetWidth;
+    }
+    this.root.classList.add('is-open');
     try {
       this.closeTop.focus();
     } catch {
@@ -212,6 +271,7 @@ export class SharePreviewUI {
   close(): void {
     if (!this.isOpen) return;
     this.isOpen = false;
+    this.root.classList.remove('is-open');
     this.root.hidden = true;
     this.statusEl.textContent = '';
     this.currentImage = null;
@@ -251,21 +311,39 @@ export class SharePreviewUI {
     this.closeBtn.textContent = this.t('share.close');
     this.closeTop.setAttribute('aria-label', this.t('share.closeLabel'));
     this.formatsEl.setAttribute('aria-label', this.t('share.formatsLabel'));
+    this.formatSquare.textContent = this.t('share.square');
     this.formatStory.textContent = this.t('share.story');
-    this.formatChat.textContent = this.t('share.chat');
+    this.applyHideNameState();
     this.hintEl.textContent = this.t('share.hint');
     this.urlEl.textContent = this.t('share.url');
     this.urlEl.setAttribute('aria-label', this.t('share.linkLabel'));
     this.lineEl.textContent = shareLine(this.data.score ?? 0, this.locale);
   }
 
-  private setFormat(format: ShareCardFormat): void {
-    this.format = format === 'landscape' ? 'landscape' : 'story';
-    const story = this.format === 'story';
-    this.formatStory.classList.toggle('is-on', story);
-    this.formatStory.setAttribute('aria-pressed', String(story));
-    this.formatChat.classList.toggle('is-on', !story);
-    this.formatChat.setAttribute('aria-pressed', String(!story));
+  private applyHideNameState(): void {
+    this.hideNameBtn.textContent = this.t('share.hideName');
+    this.hideNameBtn.setAttribute('aria-label', this.t('share.hideNameLabel'));
+    this.hideNameBtn.setAttribute('aria-pressed', String(this.hideName));
+    this.hideNameBtn.classList.toggle('is-on', this.hideName);
+  }
+
+  private toggleHideName(): void {
+    this.hideName = !this.hideName;
+    writeShareHideName(this.hideName);
+    this.applyHideNameState();
+    this.images.clear();
+    this.setStatus('');
+    this.renderCurrent();
+  }
+
+  private setFormat(format: ShareCardFormat, persist: boolean): void {
+    this.format = format === 'story' ? 'story' : 'square';
+    if (persist) writeShareFormat(this.format);
+    const square = this.format === 'square';
+    this.formatSquare.classList.toggle('is-on', square);
+    this.formatSquare.setAttribute('aria-pressed', String(square));
+    this.formatStory.classList.toggle('is-on', !square);
+    this.formatStory.setAttribute('aria-pressed', String(!square));
     this.renderCurrent();
   }
 
@@ -275,7 +353,16 @@ export class SharePreviewUI {
     let image: ShareCardImage | null = this.images.get(this.format) ?? null;
     if (!image) {
       try {
-        image = renderShareCard({ ...this.data, locale: this.locale }, this.format);
+        image = renderShareCard(
+          {
+            ...this.data,
+            locale: this.locale,
+            hideName: this.hideName,
+            reducedMotion: this.reducedMotion,
+            calmPlay: this.calmPlay,
+          },
+          this.format,
+        );
         this.images.set(this.format, image);
       } catch {
         image = null;

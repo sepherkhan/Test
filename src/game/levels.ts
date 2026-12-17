@@ -324,6 +324,44 @@ export function nextStarGap(level: number, bestRaw: number): NextStarInfo | null
   return { stars, gap, shown: Math.ceil(gap / 10) * 10 };
 }
 
+export interface NextStarRule {
+  /** The star step this rule leads to: 1, 2 or 3. */
+  step: 1 | 2 | 3;
+  en: string;
+  zh: string;
+}
+
+/**
+ * Live star rule text for the next star step (0->1, 1->2, 2->3) for this level.
+ * Built from the live level target and silver/gold goals, never copied values.
+ * Returns null at 3 stars or when the live rule values are missing.
+ */
+export function nextStarRule(level: number, currentStars: number): NextStarRule | null {
+  const L = Math.max(1, Math.min(MAX_LEVEL, Math.round(Number.isFinite(level) ? level : 1)));
+  const stars = Math.max(0, Math.min(3, Math.floor(Number.isFinite(currentStars) ? currentStars : 0)));
+  if (stars >= 3) return null;
+  const def = getLevel(L);
+  const fmt = (value: number): string => Math.max(0, Math.floor(value)).toLocaleString('en-US');
+  if (stars === 0) {
+    if (!Number.isFinite(def.target) || def.target <= 0) return null;
+    return { step: 1, en: `CLEAR ${def.target} s`, zh: `通关 ${def.target} 秒` };
+  }
+  if (stars === 1) {
+    if (!Number.isFinite(def.silver) || def.silver <= 0) return null;
+    return { step: 2, en: `SCORE ${fmt(def.silver)}`, zh: `得分 ${fmt(def.silver)}` };
+  }
+  if (!Number.isFinite(def.gold) || def.gold <= 0) return null;
+  return { step: 3, en: `SCORE ${fmt(def.gold)}`, zh: `得分 ${fmt(def.gold)}` };
+}
+
+/** The live next-star rule text in one locale, or null when it is missing. */
+export function nextStarRuleText(level: number, currentStars: number, locale: 'en' | 'zh' = 'en'): string | null {
+  const rule = nextStarRule(level, currentStars);
+  if (!rule) return null;
+  const text = locale === 'zh' ? rule.zh : rule.en;
+  return text.trim() ? text : null;
+}
+
 /** MG gap width by level: 280 (L1-9), 265 (L10-19), 250 (L20-29), 240 (L30). */
 export function mgGapFor(level: number): number {
   if (level >= 30) return 240;
