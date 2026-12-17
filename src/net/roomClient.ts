@@ -49,6 +49,22 @@ export interface RoomResponse {
   serverTime: number;
 }
 
+export interface DuelPowerResponse {
+  ok: true;
+  serverTime: number;
+  duel?: import('./duelPowerState').DuelPowerStateJson;
+  accepted?: boolean;
+  used?: boolean;
+  ended?: boolean;
+  skipped?: number;
+  slotIndex?: number;
+  kind?: string;
+  power?: string;
+  color?: string;
+  startsAt?: number;
+  endsAt?: number;
+}
+
 export class RoomApiError extends Error {
   status: number;
   code: string;
@@ -88,7 +104,7 @@ export class RoomClient {
     this.playerId = getQuickPlayerId(this.storage);
   }
 
-  private async request<T extends RoomResponse>(
+  private async request<T extends { ok?: boolean; serverTime: number }>(
     path: string,
     init: { method: 'GET' | 'POST'; body?: Record<string, unknown> },
   ): Promise<T> {
@@ -193,6 +209,24 @@ export class RoomClient {
     return this.request('/api/rooms/leave', {
       method: 'POST',
       body: { playerId: this.playerId, code },
+    });
+  }
+
+  duelPowerState(matchId: string): Promise<DuelPowerResponse> {
+    const query = [`playerId=${encodeURIComponent(this.playerId)}`, `matchId=${encodeURIComponent(matchId)}`];
+    return this.request(`/api/duel/power/state?${query.join('&')}`, { method: 'GET' });
+  }
+
+  useDuelPower(matchId: string, slotIndex?: number): Promise<DuelPowerResponse> {
+    const body: Record<string, unknown> = { playerId: this.playerId, matchId };
+    if (typeof slotIndex === 'number' && Number.isInteger(slotIndex) && slotIndex >= 0) body.slotIndex = slotIndex;
+    return this.request('/api/duel/power/use', { method: 'POST', body });
+  }
+
+  skipDuelPowerHazard(matchId: string, slotIndex: number): Promise<DuelPowerResponse> {
+    return this.request('/api/duel/power/skip', {
+      method: 'POST',
+      body: { playerId: this.playerId, matchId, slotIndex },
     });
   }
 

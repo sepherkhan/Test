@@ -11,11 +11,13 @@ import { DailyUI } from '../ui/daily';
 import { BoardUI } from '../ui/board';
 import { DuelUI } from '../ui/duel';
 import { DuelLobbyUI } from '../ui/duelLobby';
+import { DuelPowerHudUI } from '../ui/duelPowerHud';
 import { QuickMatchUI } from '../ui/quickMatch';
 import { LootUI } from '../ui/loot';
 import { CollectionUI } from '../ui/collection';
 import { QuickApiError, QuickClient, QuickPoller, type QuickMatchJson, type QuickResponse } from '../net/quickClient';
 import { RoomApiError, RoomClient, roomErrorKey, type RoomJson } from '../net/roomClient';
+import type { DuelPowerStateJson } from '../net/duelPowerState';
 import { LobbyRequestLock, ROOM_BOT_WAIT_MS } from '../ui/duelLobbyState';
 import { initialQuickState, quickReducer, type QuickState } from '../ui/quickState';
 import { QUICK } from '../../hosting/leaderboard-rules.js';
@@ -47,6 +49,7 @@ import {
   simulateDuelOffline,
   stepDuel,
   type DuelInput,
+  type DuelPowerStep,
   type DuelRole,
   type DuelSimState,
 } from './duelSim';
@@ -345,6 +348,7 @@ export class Game {
   private readonly duelLobbyUI: DuelLobbyUI;
   private readonly roomClient: RoomClient;
   private readonly quickUI: QuickMatchUI;
+  private readonly duelPowerUI: DuelPowerHudUI;
   private readonly quickClient: QuickClient;
   private readonly quickPoller: QuickPoller;
   private readonly input: InputController;
@@ -498,6 +502,17 @@ export class Game {
   private quickBotSurvivalMs = 0;
   private quickBotStarted = false;
   private quickTimedOutCancelSeq = 0;
+
+  // DUEL POWER-UP state (live room duel only; server timestamps, no local timer).
+  private duelPowerMatchId = '';
+  private duelPowerState: DuelPowerStateJson | null = null;
+  private duelPowerPollTimer = 0;
+  private duelPowerWaitTimer = 0;
+  private duelPowerPollSeq = 0;
+  private duelPowerPolling = false;
+  private duelPowerUsing = false;
+  private duelPowerUseSeq = 0;
+  private duelPowerBlinkLocal: Record<number, number> = {};
 
   // DUEL LOBBY state (live 4-character room; never saved to history).
   private duelLobbyRoom: RoomJson | null = null;
@@ -655,6 +670,9 @@ export class Game {
       onResultMenu: () => this.quickResultMenu(),
       onRematchMenu: () => this.quickResultMenu(),
     });
+    this.duelPowerUI = new DuelPowerHudUI({
+      onUse: () => void this.duelPowerUse(),
+    });
     this.quickClient = new QuickClient();
     this.quickPoller = new QuickPoller({
       client: this.quickClient,
@@ -751,6 +769,8 @@ export class Game {
     window.clearTimeout(this.duelLockTimer);
     window.clearTimeout(this.quickResultRetryTimer);
     this.quickPoller.stop();
+    this.endDuelPowerSession();
+    this.duelPowerUI.destroy();
     this.quickUI.destroy();
     this.endDuelLobby(true);
     this.duelLobbyUI.destroy();
@@ -1621,7 +1641,7 @@ export class Game {
       this.quickRun !== null &&
       (view === 'ready' || view === 'racing' || view === 'waiting_rival' || view === 'result' || view === 'rematch_wait' || view === 'bot_race');
     if (showRun && this.quickRun) {
-      this.renderer.renderDuel(dt, duelView(this.quickRun.sim, 1), this.quickField.band);
+      this.renderer.renderDuel(dt, duelView(this.quickRun.sim, 1), this.quickField.band, this.duelPowerRenderCue());
     } else {
       this.renderer.render(dt, 'menu', this.engine);
     }
@@ -3267,6 +3287,7 @@ export class Game {
     this.quickUI.showRacing();
     this.quickUI.setCountdown(null);
     this.quickPoller.configure('match', match.matchId, false);
+    this.startDuelPowerSession(match.matchId);
     this.duelLobbyEnteringRace = false;
   }
 
@@ -3756,7 +3777,158 @@ export class Game {
     this.input.releaseAll();
   }
 
+  private endDuelPowerSession(): void {
+    this.duelPowerPollSeq++;
+    this.duelPowerUseSeq++;
+    if (this.duelPowerPollTimer) {
+      window.clearTimeout(this.duelPowerPollTimer);
+      this.duelPowerPollTimer = 0;
+    }
+    if (this.duelPowerWaitTimer) {
+      window.clearTimeout(this.duelPowerWaitTimer);
+      this.duelPowerWaitTimer = 0;
+    }
+    this.duelPowerPolling = false;
+    this.duelPowerUsing = false;
+    this.duelPowerMatchId = '';
+    this.duelPowerState = null;
+    this.duelPowerBlinkLocal = {};
+    this.duelPowerUI.hide();
+  }
+
+  private startDuelPowerSession(matchId: string): void {
+    this.endDuelPowerSession();
+    this.duelPowerMatchId = matchId;
+    this.duelPowerPollSeq++;
+    this.duelPowerUI.show();
+    this.scheduleDuelPowerPoll(0);
+  }
+
+  private scheduleDuelPowerPoll(delayMs = 250): void {
+    if (!this.duelPowerMatchId) return;
+    if (this.duelPowerPollTimer) window.clearTimeout(this.duelPowerPollTimer);
+    const seq = this.duelPowerPollSeq;
+    this.duelPowerPollTimer = window.setTimeout(() => {
+      this.duelPowerPollTimer = 0;
+      void this.pollDuelPower(seq);
+    }, Math.max(0, delayMs));
+  }
+
+  private async pollDuelPower(seq: number): Promise<void> {
+    if (seq !== this.duelPowerPollSeq || !this.duelPowerMatchId) return;
+    if (this.screen !== 'quick' || this.quickState.view !== 'racing') return;
+    if (this.duelPowerPolling) return;
+    const matchId = this.duelPowerMatchId;
+    this.duelPowerPolling = true;
+    try {
+      const res = await this.roomClient.duelPowerState(matchId);
+      if (seq !== this.duelPowerPollSeq || this.duelPowerMatchId !== matchId) return;
+      this.duelPowerPolling = false;
+      if (res.duel) this.applyDuelPowerState(res.duel);
+      this.scheduleDuelPowerPoll(250);
+    } catch {
+      if (seq !== this.duelPowerPollSeq || this.duelPowerMatchId !== matchId) return;
+      this.duelPowerPolling = false;
+      // Keep the wait timer running: after 1 s with no update the strip shows WAITING.
+      this.scheduleDuelPowerPoll(250);
+    }
+  }
+
+  private applyDuelPowerState(state: DuelPowerStateJson): void {
+    if (!this.duelPowerMatchId) return;
+    this.duelPowerState = state;
+    this.duelPowerUI.render(state, { stale: false });
+    if (this.duelPowerWaitTimer) window.clearTimeout(this.duelPowerWaitTimer);
+    const seq = this.duelPowerPollSeq;
+    this.duelPowerWaitTimer = window.setTimeout(() => {
+      this.duelPowerWaitTimer = 0;
+      if (seq !== this.duelPowerPollSeq || !this.duelPowerMatchId || !this.duelPowerState) return;
+      if (this.screen !== 'quick' || this.quickState.view !== 'racing') return;
+      // Freeze every number at the last server snapshot and show WAITING.
+      this.duelPowerUI.render(this.duelPowerState, { stale: true });
+    }, 1000);
+  }
+
+  private async duelPowerUse(): Promise<void> {
+    if (this.screen !== 'quick' || this.quickState.view !== 'racing') return;
+    if (!this.duelPowerMatchId || !this.duelPowerState || this.duelPowerUsing) return;
+    const own = this.duelPowerState.own;
+    if (!own.canUse) return;
+    const matchId = this.duelPowerMatchId;
+    const slotIndex = this.duelPowerState.currentSlot?.index ?? this.duelPowerState.currentIndex;
+    const useSeq = ++this.duelPowerUseSeq;
+    this.duelPowerUsing = true;
+    try {
+      const res = await this.roomClient.useDuelPower(matchId, slotIndex);
+      if (useSeq !== this.duelPowerUseSeq || this.duelPowerMatchId !== matchId) return;
+      this.duelPowerUsing = false;
+      if (res.duel) this.applyDuelPowerState(res.duel);
+      this.scheduleDuelPowerPoll(0);
+    } catch {
+      if (useSeq !== this.duelPowerUseSeq || this.duelPowerMatchId !== matchId) return;
+      this.duelPowerUsing = false;
+      // Early, cooldown and double taps do nothing: no effect, no error flash, no sound.
+      this.scheduleDuelPowerPoll(0);
+    }
+  }
+
+  private duelPowerStepAt(matchTimeMs: number): DuelPowerStep | null {
+    const state = this.duelPowerState;
+    if (!this.duelPowerMatchId || !state || state.startAt === null) return null;
+    const effect = state.own.effect;
+    if (!effect) return null;
+    const from = effect.startsAt - state.startAt;
+    const to = effect.endsAt - state.startAt;
+    if (matchTimeMs < from || matchTimeMs >= to) return null;
+    if (effect.kind === 'shield') return { shield: true };
+    if (effect.kind === 'slow') return { hazardSpeed: 0.75 };
+    if (effect.kind === 'surge') return { scoreMultiplier: 1.5 };
+    if (effect.kind === 'blink') {
+      const local = this.duelPowerBlinkLocal[effect.slotIndex] ?? 0;
+      const skipped = Math.max(effect.hazardsSkipped ?? 0, local);
+      const remaining = Math.max(0, 2 - skipped);
+      if (remaining <= 0) return null;
+      const matchId = this.duelPowerMatchId;
+      return {
+        blinkSkipsRemaining: remaining,
+        onBlinkSkip: () => {
+          const nextLocal = Math.min(2, (this.duelPowerBlinkLocal[effect.slotIndex] ?? 0) + 1);
+          this.duelPowerBlinkLocal[effect.slotIndex] = nextLocal;
+          if (nextLocal >= 2) {
+            effect.endsAt = Math.min(effect.endsAt, this.quickClient.clock.estNow());
+          }
+          void this.roomClient
+            .skipDuelPowerHazard(matchId, effect.slotIndex)
+            .then((res) => {
+              if (this.duelPowerMatchId !== matchId) return;
+              if (res.duel) this.applyDuelPowerState(res.duel);
+            })
+            .catch(() => undefined);
+        },
+      };
+    }
+    return null;
+  }
+
+  private duelPowerRenderCue(): { kind: string; color: string; alpha: number } | null {
+    const effect = this.duelPowerState?.own.effect;
+    if (!effect || !this.duelPowerMatchId) return null;
+    const app = typeof document !== 'undefined' ? document.getElementById('app') : null;
+    let reduce = app?.dataset.reduceMotion === 'true';
+    if (!reduce && typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      try {
+        reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      } catch {
+        reduce = false;
+      }
+    }
+    const calm = app?.dataset.calm === 'true';
+    const alpha = reduce || calm ? 0.1 : 0.22;
+    return { kind: effect.kind, color: effect.color, alpha };
+  }
+
   private endQuickSession(): void {
+    this.endDuelPowerSession();
     this.quickPoller.stop();
     window.clearTimeout(this.quickResultRetryTimer);
     this.quickResultRetryTimer = 0;
@@ -3915,11 +4087,13 @@ export class Game {
       return;
     }
     if (next.view === 'waiting_rival') {
+      if (this.duelPowerMatchId) this.endDuelPowerSession();
       this.input.setEnabled(false);
       this.input.releaseAll();
       return;
     }
     if (next.view === 'result' || next.view === 'rematch_wait') {
+      if (this.duelPowerMatchId) this.endDuelPowerSession();
       this.input.setEnabled(false);
       this.input.releaseAll();
       this.quickUI.setCountdown(null);
@@ -4079,7 +4253,10 @@ export class Game {
           };
           let steps = 0;
           while (run.sim.step < targetSteps && !run.finished && steps < 7200) {
-            stepQuickRun(run, duelInput);
+            const powerStep = this.duelPowerMatchId
+              ? this.duelPowerStepAt(((run.sim.step + 1) * 1000) / DUEL.stepHz)
+              : null;
+            stepQuickRun(run, duelInput, powerStep);
             duelInput.snap = false;
             steps++;
           }
@@ -5063,6 +5240,11 @@ export class Game {
           playerId: this.quickClient.playerId,
           clockOffsetMs: Math.round(this.quickClient.clock.offsetMs),
           poller: this.quickPoller.debugInfo(),
+          duelPower: {
+            matchId: this.duelPowerMatchId,
+            state: this.duelPowerState,
+            ui: this.duelPowerUI.debugInfo(),
+          },
           bot: Boolean(st.bot),
           runFinished: this.quickRun ? this.quickRun.finished : false,
           runMode: this.quickRun ? this.quickRun.sim.mode : 'none',

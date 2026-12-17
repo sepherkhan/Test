@@ -14,7 +14,10 @@ import {
   ROOM_CLOSED_TTL_MS,
   ROOM_TTL_MS,
   SERVER_RATE_LIMIT_MS,
+  buildDuelPowerState,
+  duelAcceptedScore,
   duelPowerupSchedule,
+  evaluateDuelPowerUse,
   generateRoomCode,
   isValidRoomCode,
   maxScoreAt,
@@ -134,6 +137,19 @@ const SCHEMA_STATEMENTS = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_rooms_status_expires ON rooms (status, expires_at)`,
   `CREATE INDEX IF NOT EXISTS idx_rooms_owner ON rooms (owner_id, updated_at)`,
+  `CREATE TABLE IF NOT EXISTS duel_uses (
+    match_id TEXT NOT NULL,
+    player_id TEXT NOT NULL,
+    slot_index INTEGER NOT NULL,
+    power TEXT NOT NULL,
+    used_at INTEGER NOT NULL,
+    starts_at INTEGER NOT NULL,
+    ends_at INTEGER NOT NULL,
+    hazards_skipped INTEGER NOT NULL DEFAULT 0,
+    ended_at INTEGER,
+    PRIMARY KEY (match_id, player_id, slot_index)
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_duel_uses_match ON duel_uses (match_id, used_at)`,
 ];
 
 let schemaReady = null;
@@ -1081,19 +1097,31 @@ async function handleQuickStart(request, env) {
   });
 }
 
+async function duelAcceptedScoreForMatch(db, row, playerId, tMs, submittedScore) {
+  const room = await db.prepare('SELECT code FROM rooms WHERE match_id = ?').bind(row.match_id).first();
+  if (!room) return submittedScore;
+  const useRows = await db
+    .prepare('SELECT * FROM duel_uses WHERE match_id = ? AND player_id = ?')
+    .bind(row.match_id, playerId)
+    .all();
+  return duelAcceptedScore(tMs, Number(row.start_at), Array.isArray(useRows?.results) ? useRows.results : []);
+}
+
 async function handleQuickProgress(request, env) {
   if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
   const parsed = await readQuickBody(request);
   if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
   const checked = validateQuickBody(parsed.body);
   if (!checked.ok) return quickError(Date.now(), checked.error, checked.status);
-  const { playerId, matchId, score, tMs } = checked;
+  const { playerId, matchId, tMs } = checked;
+  let score = checked.score;
   await ensureSchema(env);
   const db = env.DB;
   const now = Date.now();
   const row = await getMatchRow(db, matchId);
   if (!row) return quickError(now, 'not_found', 404);
   if (!matchSide(row, playerId)) return quickError(now, 'not_side', 403);
+  score = await duelAcceptedScoreForMatch(db, row, playerId, tMs, score);
   let existing = await getResultRow(db, matchId, playerId);
   if (existing && Number(existing.final) === 1) return quickError(now, 'already_submitted', 409);
   if (row.status !== 'racing') {
@@ -1147,13 +1175,15 @@ async function handleQuickResult(request, env) {
   if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
   const checked = validateQuickBody(parsed.body);
   if (!checked.ok) return quickError(Date.now(), checked.error, checked.status);
-  const { playerId, matchId, score, tMs } = checked;
+  const { playerId, matchId, tMs } = checked;
+  let score = checked.score;
   await ensureSchema(env);
   const db = env.DB;
   const now = Date.now();
   let row = await getMatchRow(db, matchId);
   if (!row) return quickError(now, 'not_found', 404);
   if (!matchSide(row, playerId)) return quickError(now, 'not_side', 403);
+  score = await duelAcceptedScoreForMatch(db, row, playerId, tMs, score);
   let existing = await getResultRow(db, matchId, playerId);
   // Final rows are immutable, even after the match has finished.
   if (existing && Number(existing.final) === 1) return quickError(now, 'already_submitted', 409);
@@ -1688,10 +1718,187 @@ async function handleRoomLeave(request, env) {
   return quickJson(now, { ok: true, left: true, closed: false, room: await loadRoomJson(db, row, playerId, now) });
 }
 
+async function loadDuelPowerContext(db, matchId, playerId, now) {
+  const match = await getMatchRow(db, matchId);
+  if (!match) return { error: ['not_found', 404] };
+  const room = await db.prepare('SELECT * FROM rooms WHERE match_id = ?').bind(matchId).first();
+  if (!room) return { error: ['not_found', 404] };
+  const side = roomMemberSide(room, playerId);
+  if (!side) return { error: ['not_member', 403] };
+  const usesRes = await db.prepare('SELECT * FROM duel_uses WHERE match_id = ?').bind(matchId).all();
+  return { match, room, side, uses: Array.isArray(usesRes?.results) ? usesRes.results : [] };
+}
+
+async function handleDuelPowerState(request, env, url) {
+  if (request.method !== 'GET') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'GET' });
+  const playerId = normalizePlayerId(url.searchParams.get('playerId'));
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  const matchId = normalizeMatchId(url.searchParams.get('matchId'));
+  if (!matchId) return quickError(Date.now(), 'invalid_match', 400);
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  const ctx = await loadDuelPowerContext(db, matchId, playerId, now);
+  if (ctx.error) return quickError(now, ctx.error[0], ctx.error[1]);
+  const { match, room, side, uses } = ctx;
+  const bot = Number(room.bot) === 1;
+  const opponentName = side === 'a' ? room.guest_name ?? (bot ? 'Computer' : 'Opponent') : room.owner_name;
+  const duel = buildDuelPowerState({
+    matchId,
+    startAt: match.start_at === null || match.start_at === undefined ? room.start_at : Number(match.start_at),
+    endsAt: match.ends_at === null || match.ends_at === undefined ? null : Number(match.ends_at),
+    serverNow: now,
+    matchMs: QUICK.MATCH_MS,
+    viewerId: playerId,
+    side,
+    ownerId: room.owner_id,
+    guestId: room.guest_id,
+    opponentName,
+    bot,
+    uses,
+  });
+  return quickJson(now, { ok: true, duel });
+}
+
+async function handleDuelPowerUse(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const playerId = normalizePlayerId(parsed.body.playerId);
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  const matchId = normalizeMatchId(parsed.body.matchId);
+  if (!matchId) return quickError(Date.now(), 'invalid_match', 400);
+  let slotIndex;
+  if (parsed.body.slotIndex !== undefined && parsed.body.slotIndex !== null) {
+    if (!Number.isInteger(parsed.body.slotIndex) || parsed.body.slotIndex < 0) {
+      return quickError(Date.now(), 'no_slot', 400);
+    }
+    slotIndex = parsed.body.slotIndex;
+  }
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  const ctx = await loadDuelPowerContext(db, matchId, playerId, now);
+  if (ctx.error) return quickError(now, ctx.error[0], ctx.error[1]);
+  const { match, room, side, uses } = ctx;
+  if (match.status !== 'racing') return quickError(now, match.status === 'finished' || match.status === 'abandoned' ? 'late' : 'not_racing', 409);
+  if (match.deadline_at !== null && match.deadline_at !== undefined && now > Number(match.deadline_at)) {
+    return quickError(now, 'late', 409);
+  }
+  const startAt = match.start_at === null || match.start_at === undefined ? Number(room.start_at) : Number(match.start_at);
+  const evaluated = evaluateDuelPowerUse({
+    startAt,
+    serverNow: now,
+    playerId,
+    slotIndex,
+    matchMs: QUICK.MATCH_MS,
+    uses,
+  });
+  if (!evaluated.ok) return quickError(now, evaluated.error, evaluated.status);
+  const insert = await db
+    .prepare(
+      `INSERT OR IGNORE INTO duel_uses
+       (match_id, player_id, slot_index, power, used_at, starts_at, ends_at, hazards_skipped, ended_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL)`,
+    )
+    .bind(matchId, playerId, evaluated.slotIndex, evaluated.kind, now, evaluated.startsAt, evaluated.endsAt)
+    .run();
+  if (Number(insert?.meta?.changes ?? 0) === 0) return quickError(now, 'slot_used', 409);
+  const updatedUsesRes = await db.prepare('SELECT * FROM duel_uses WHERE match_id = ?').bind(matchId).all();
+  const updatedUses = Array.isArray(updatedUsesRes?.results) ? updatedUsesRes.results : [];
+  const bot = Number(room.bot) === 1;
+  const opponentName = side === 'a' ? room.guest_name ?? (bot ? 'Computer' : 'Opponent') : room.owner_name;
+  const duel = buildDuelPowerState({
+    matchId,
+    startAt,
+    endsAt: match.ends_at === null || match.ends_at === undefined ? null : Number(match.ends_at),
+    serverNow: now,
+    matchMs: QUICK.MATCH_MS,
+    viewerId: playerId,
+    side,
+    ownerId: room.owner_id,
+    guestId: room.guest_id,
+    opponentName,
+    bot,
+    uses: updatedUses,
+  });
+  return quickJson(now, {
+    ok: true,
+    accepted: true,
+    used: true,
+    slotIndex: evaluated.slotIndex,
+    kind: evaluated.kind,
+    power: evaluated.kind,
+    color: evaluated.color,
+    startsAt: evaluated.startsAt,
+    endsAt: evaluated.endsAt,
+    slot: {
+      index: evaluated.slotIndex,
+      kind: evaluated.kind,
+      color: evaluated.color,
+      startsAt: evaluated.startsAt,
+      endsAt: evaluated.endsAt,
+      durationMs: evaluated.durationMs,
+      cooldownMs: evaluated.cooldownMs,
+    },
+    duel,
+  });
+}
+
+async function handleDuelPowerSkip(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const playerId = normalizePlayerId(parsed.body.playerId);
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  const matchId = normalizeMatchId(parsed.body.matchId);
+  if (!matchId) return quickError(Date.now(), 'invalid_match', 400);
+  const slotIndex = Number.isInteger(parsed.body.slotIndex) ? parsed.body.slotIndex : 0;
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  const ctx = await loadDuelPowerContext(db, matchId, playerId, now);
+  if (ctx.error) return quickError(now, ctx.error[0], ctx.error[1]);
+  const { match, room, side } = ctx;
+  const row = await db
+    .prepare('SELECT * FROM duel_uses WHERE match_id = ? AND player_id = ? AND slot_index = ?')
+    .bind(matchId, playerId, slotIndex)
+    .first();
+  if (!row || row.power !== 'blink') return quickError(now, 'no_effect', 404);
+  if (now >= Number(row.ends_at)) return quickJson(now, { ok: true, ended: true });
+  const skipped = Math.min(2, Number(row.hazards_skipped ?? 0) + 1);
+  const ended = skipped >= 2;
+  await db
+    .prepare('UPDATE duel_uses SET hazards_skipped = ?, ends_at = ?, ended_at = ? WHERE match_id = ? AND player_id = ? AND slot_index = ?')
+    .bind(skipped, ended ? now : Number(row.ends_at), ended ? now : null, matchId, playerId, slotIndex)
+    .run();
+  const usesRes = await db.prepare('SELECT * FROM duel_uses WHERE match_id = ?').bind(matchId).all();
+  const bot = Number(room.bot) === 1;
+  const opponentName = side === 'a' ? room.guest_name ?? (bot ? 'Computer' : 'Opponent') : room.owner_name;
+  const duel = buildDuelPowerState({
+    matchId,
+    startAt: match.start_at === null || match.start_at === undefined ? Number(room.start_at) : Number(match.start_at),
+    endsAt: match.ends_at === null || match.ends_at === undefined ? null : Number(match.ends_at),
+    serverNow: now,
+    matchMs: QUICK.MATCH_MS,
+    viewerId: playerId,
+    side,
+    ownerId: room.owner_id,
+    guestId: room.guest_id,
+    opponentName,
+    bot,
+    uses: Array.isArray(usesRes?.results) ? usesRes.results : [],
+  });
+  return quickJson(now, { ok: true, ended, skipped, duel });
+}
+
 async function handleRooms(request, env) {
   if (!env || !env.DB) return quickError(Date.now(), 'storage_unavailable', 503);
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '');
+  if (path === '/api/duel/power/state') return handleDuelPowerState(request, env, url);
+  if (path === '/api/duel/power/use') return handleDuelPowerUse(request, env);
+  if (path === '/api/duel/power/skip') return handleDuelPowerSkip(request, env);
   const match = path.match(/^\/api\/(?:duel\/)?rooms?\/(create|join|poll|bot|start|leave)$/);
   const handler = match
     ? {

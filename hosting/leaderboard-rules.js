@@ -3,6 +3,32 @@
  * Plain ESM JavaScript so the Worker can import it directly and Vite can bundle it.
  */
 
+import { DUEL_POWERUPS, duelPowerForSlot } from './duel-powerups.js';
+
+export {
+  DUEL_POWERUP_EARLY_MS,
+  DUEL_POWERUP_FIRST_MS,
+  DUEL_POWERUP_GAP_MS,
+  DUEL_POWERUP_HUD_HEIGHT_PX,
+  DUEL_POWERUP_MATCH_MS,
+  DUEL_POWERUP_ORDER,
+  DUEL_POWERUP_WAITING_MS,
+  DUEL_POWERUPS,
+  buildDuelPowerState,
+  duelAcceptedScore,
+  duelActiveEffect,
+  duelBaseScoreForTime,
+  duelBlinkEndsNow,
+  duelCooldownRemainingMs,
+  duelHudTiming,
+  duelPowerEffectWindow,
+  duelPowerForSlot,
+  duelSeatPowerState,
+  duelSlotAt,
+  duelSlotCountdownSec,
+  evaluateDuelPowerUse,
+} from './duel-powerups.js';
+
 export const NAME_MAX = 12;
 export const SCORE_MAX = 1_000_000;
 export const SERVER_RATE_LIMIT_MS = 3_000;
@@ -232,7 +258,7 @@ export const DUEL_SCHEDULE = Object.freeze({
   firstTimesMs: Object.freeze([20_000, 42_000, 64_000, 86_000]),
   intervalMs: 22_000,
   slowTimeLagMs: 70,
-  slowTimeDurationMs: 5_000,
+  slowTimeDurationMs: 3_000,
   startDelayMs: 2_500,
   matchMs: QUICK.MATCH_MS,
   graceMs: QUICK.GRACE_MS,
@@ -309,5 +335,17 @@ export function duelPowerupTimes(startAtMs, matchMs = QUICK.MATCH_MS) {
 export function duelPowerupSchedule(startAtMs, matchMs = QUICK.MATCH_MS) {
   const start = typeof startAtMs === 'number' && Number.isFinite(startAtMs) ? startAtMs : 0;
   const times = duelPowerupTimes(start, matchMs);
-  return times.map((at, index) => ({ index, at, offsetMs: at - start }));
+  return times.map((at, index) => {
+    const kind = duelPowerForSlot(index);
+    const def = DUEL_POWERUPS[kind];
+    return {
+      index,
+      at,
+      offsetMs: at - start,
+      kind,
+      color: def.color,
+      durationMs: def.durationMs,
+      cooldownMs: def.cooldownMs,
+    };
+  });
 }
