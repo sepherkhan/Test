@@ -79,6 +79,8 @@ function writeOldSave(overrides: Record<string, unknown>): void {
   delete old.badgeMigration;
   delete old.badgeAchBackfill;
   delete old.badgeWave3Backfill;
+  delete old.badgeWave4Backfill;
+  delete old.achPaid;
   window.localStorage.setItem(STORAGE_KEYS.save, JSON.stringify({ ...old, ...overrides }));
 }
 
@@ -87,13 +89,13 @@ beforeEach(() => {
 });
 
 describe('badge catalogue', () => {
-  it('has 65 unique badges in nine groups; wave 2 appends 23 badges and wave 3 appends 21 in fixed order', () => {
-    expect(BADGES).toHaveLength(65);
+  it('has 90 unique badges in nine groups; wave 2 appends 23, wave 3 appends 21 and wave 4 appends 25 in fixed order', () => {
+    expect(BADGES).toHaveLength(90);
     expect(BADGE_GROUPS.map((g) => g.id)).toEqual([
       'progress', 'collection', 'play', 'online',
       'crates', 'campaign', 'daily', 'score', 'fun',
     ]);
-    expect(new Set(BADGE_IDS).size).toBe(65);
+    expect(new Set(BADGE_IDS).size).toBe(90);
     const wave2 = BADGES.slice(21, 44);
     expect(wave2).toHaveLength(23);
     expect(wave2.map((b) => b.id)).toEqual([
@@ -104,7 +106,7 @@ describe('badge catalogue', () => {
       'ach_clean_10', 'ach_revive_10', 'ach_quick_10', 'ach_inf_300', 'ach_ticket_5',
     ]);
     expect(new Set(wave2.map((b) => b.id)).size).toBe(23);
-    const wave3 = BADGES.slice(44);
+    const wave3 = BADGES.slice(44, 65);
     expect(wave3).toHaveLength(21);
     expect(wave3.map((b) => b.id)).toEqual([
       'ach_glow800', 'ach_run3min', 'ach_star15', 'ach_combo50', 'ach_revive1', 'ach_crate5',
@@ -113,13 +115,23 @@ describe('badge catalogue', () => {
       'ach_star210', 'ach_lvl100', 'ach_allquest30',
     ]);
     expect(new Set(wave3.map((b) => b.id)).size).toBe(21);
+    const wave4 = BADGES.slice(65);
+    expect(wave4).toHaveLength(25);
+    expect(wave4.map((b) => b.id)).toEqual([
+      'w4_skins_25', 'w4_skins_75', 'w4_crates_20', 'w4_epic_10', 'w4_crate_full',
+      'w4_daily_25', 'w4_daily_100', 'w4_week_top10', 'w4_week_top1', 'w4_season_10',
+      'w4_season_top', 'w4_calm_10', 'w4_calm_50', 'w4_boss1', 'w4_boss2',
+      'w4_boss3', 'w4_boss4', 'w4_level_65', 'w4_level_70', 'w4_inf_60',
+      'w4_inf_150', 'w4_quick_5', 'w4_quick_25', 'w4_duel_power_10', 'w4_duel_power_50',
+    ]);
     // Wave-3 spec item 18 ach_skins100 is dropped: wave-2 ach_col_100 has the same rule.
     expect(BADGES.some((b) => (b.id as string) === 'ach_skins100')).toBe(false);
     expect(getBadge('ach_col_100')?.reward).toBe(60);
     for (const def of BADGES.slice(0, 21)) expect(def.reward ?? 0).toBe(0);
     expect(wave2.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(1030);
     expect(wave3.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(1115);
-    expect(BADGE_REWARD_TOTAL).toBe(2145);
+    expect(wave4.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(1450);
+    expect(BADGE_REWARD_TOTAL).toBe(3595);
     for (const group of BADGE_GROUPS) {
       expect(BADGES.filter((b) => b.group === group.id).length).toBeGreaterThan(0);
       expect(group.label.length).toBeGreaterThan(0);
@@ -369,7 +381,7 @@ describe('badge earn rules', () => {
     expect(tenth.newly).toEqual(expect.arrayContaining(['wins_10', 'ach_quick_10']));
     expect(tenth.sparks).toBe(40);
     expect(save.current.stats).toMatchObject({ runs: 11, matches: 11, wins: 10, quickWins: 10 });
-    expect(save.current.sparks).toBe(40);
+    expect(save.current.sparks).toBe(70); // 40 Duelist + 30 wave-4 w4_quick_5 paid on the fifth match
   });
 
   it('SPARKS badge uses lifetime earned SPARKS only, and crate refunds do not count', () => {

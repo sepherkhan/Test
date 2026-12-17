@@ -5604,6 +5604,13 @@ svg {
   transform: translateY(0);
 }
 
+.ach-toast--summary .ach-toast__summary {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.3;
+}
+
 .ach-toast__badge {
   display: inline-flex;
   align-items: center;

@@ -98,7 +98,32 @@ export type BadgeId =
   | 'ach_run10min'
   | 'ach_star210'
   | 'ach_lvl100'
-  | 'ach_allquest30';
+  | 'ach_allquest30'
+  | 'w4_skins_25'
+  | 'w4_skins_75'
+  | 'w4_crates_20'
+  | 'w4_epic_10'
+  | 'w4_crate_full'
+  | 'w4_daily_25'
+  | 'w4_daily_100'
+  | 'w4_week_top10'
+  | 'w4_week_top1'
+  | 'w4_season_10'
+  | 'w4_season_top'
+  | 'w4_calm_10'
+  | 'w4_calm_50'
+  | 'w4_boss1'
+  | 'w4_boss2'
+  | 'w4_boss3'
+  | 'w4_boss4'
+  | 'w4_level_65'
+  | 'w4_level_70'
+  | 'w4_inf_60'
+  | 'w4_inf_150'
+  | 'w4_quick_5'
+  | 'w4_quick_25'
+  | 'w4_duel_power_10'
+  | 'w4_duel_power_50';
 
 export type BadgeShape =
   | 'flag'
@@ -137,6 +162,8 @@ export interface BadgeDef {
   reward?: number;
   /** Wave-3 max-value counter: the progress line reads "Best {n}". */
   progressBest?: boolean;
+  /** Wave-4 tier label (bronze / silver / gold). */
+  tier?: 'bronze' | 'silver' | 'gold';
 }
 
 export const BADGE_GROUPS: readonly BadgeGroup[] = [
@@ -176,6 +203,22 @@ function wave3Badge(
   progressBest = false,
 ): BadgeDef {
   const def = achBadge(id, group, shape, color, bg, reward);
+  if (progressBest) def.progressBest = true;
+  return def;
+}
+
+function wave4Badge(
+  id: BadgeId,
+  group: BadgeGroupId,
+  shape: BadgeShape,
+  color: string,
+  bg: string,
+  reward: number,
+  tier: 'bronze' | 'silver' | 'gold',
+  progressBest = false,
+): BadgeDef {
+  const def = achBadge(id, group, shape, color, bg, reward);
+  def.tier = tier;
   if (progressBest) def.progressBest = true;
   return def;
 }
@@ -456,6 +499,33 @@ export const BADGES: readonly BadgeDef[] = [
   wave3Badge('ach_star210', 'campaign', 'sparkle', '#35F2FF', '#063a42', 120, true),
   wave3Badge('ach_lvl100', 'campaign', 'trophy', '#35F2FF', '#063a42', 120, true),
   wave3Badge('ach_allquest30', 'daily', 'star', '#38E07B', '#06381d', 100),
+
+  // Wave 4 (25 badges, 1,450 SPARKS), appended in fixed spec order.
+  wave4Badge('w4_skins_25', 'crates', 'orb', '#FFD36B', '#3a2606', 30, 'bronze'),
+  wave4Badge('w4_skins_75', 'crates', 'gem', '#FFD36B', '#3a2606', 50, 'silver'),
+  wave4Badge('w4_crates_20', 'crates', 'box', '#FFD36B', '#3a2606', 50, 'silver'),
+  wave4Badge('w4_epic_10', 'crates', 'sparkle', '#FFD36B', '#3a2606', 50, 'silver'),
+  wave4Badge('w4_crate_full', 'crates', 'crown', '#FFD36B', '#3a2606', 80, 'gold'),
+  wave4Badge('w4_daily_25', 'daily', 'flag', '#38E07B', '#06381d', 30, 'bronze'),
+  wave4Badge('w4_daily_100', 'daily', 'trophy', '#38E07B', '#06381d', 80, 'gold'),
+  wave4Badge('w4_week_top10', 'fun', 'trophy', '#8A5CFF', '#1e1147', 30, 'bronze'),
+  wave4Badge('w4_week_top1', 'fun', 'crown', '#8A5CFF', '#1e1147', 100, 'gold'),
+  wave4Badge('w4_season_10', 'daily', 'step', '#38E07B', '#06381d', 30, 'bronze', true),
+  wave4Badge('w4_season_top', 'daily', 'crown', '#38E07B', '#06381d', 100, 'gold', true),
+  wave4Badge('w4_calm_10', 'fun', 'flame', '#8A5CFF', '#1e1147', 30, 'bronze'),
+  wave4Badge('w4_calm_50', 'fun', 'star', '#8A5CFF', '#1e1147', 50, 'silver'),
+  wave4Badge('w4_boss1', 'campaign', 'crown', '#35F2FF', '#063a42', 50, 'silver'),
+  wave4Badge('w4_boss2', 'campaign', 'step', '#35F2FF', '#063a42', 50, 'silver'),
+  wave4Badge('w4_boss3', 'campaign', 'step', '#35F2FF', '#063a42', 50, 'silver'),
+  wave4Badge('w4_boss4', 'campaign', 'trophy', '#35F2FF', '#063a42', 80, 'gold'),
+  wave4Badge('w4_level_65', 'campaign', 'step', '#35F2FF', '#063a42', 60, 'silver', true),
+  wave4Badge('w4_level_70', 'campaign', 'trophy', '#35F2FF', '#063a42', 120, 'gold', true),
+  wave4Badge('w4_inf_60', 'score', 'bolt', '#FF3EA5', '#3c0721', 50, 'silver', true),
+  wave4Badge('w4_inf_150', 'score', 'star', '#FF3EA5', '#3c0721', 100, 'gold', true),
+  wave4Badge('w4_quick_5', 'fun', 'duel', '#8A5CFF', '#1e1147', 30, 'bronze'),
+  wave4Badge('w4_quick_25', 'fun', 'flag', '#8A5CFF', '#1e1147', 60, 'silver'),
+  wave4Badge('w4_duel_power_10', 'fun', 'sparkle', '#8A5CFF', '#1e1147', 30, 'bronze'),
+  wave4Badge('w4_duel_power_50', 'fun', 'bolt', '#8A5CFF', '#1e1147', 60, 'silver'),
 ];
 
 /** Wave-3 badge ids in fixed catalogue order (spec ach_skins100 dropped as a wave-2 duplicate). */
@@ -483,7 +553,41 @@ export const WAVE3_BADGE_IDS: readonly BadgeId[] = [
   'ach_allquest30',
 ];
 
-/** Total SPARKS paid by all rewarding badges (wave 2: 1,030 + wave 3: 1,115). */
+/** Wave-4 badge ids in fixed spec order. */
+export const WAVE4_BADGE_IDS: readonly BadgeId[] = [
+  'w4_skins_25',
+  'w4_skins_75',
+  'w4_crates_20',
+  'w4_epic_10',
+  'w4_crate_full',
+  'w4_daily_25',
+  'w4_daily_100',
+  'w4_week_top10',
+  'w4_week_top1',
+  'w4_season_10',
+  'w4_season_top',
+  'w4_calm_10',
+  'w4_calm_50',
+  'w4_boss1',
+  'w4_boss2',
+  'w4_boss3',
+  'w4_boss4',
+  'w4_level_65',
+  'w4_level_70',
+  'w4_inf_60',
+  'w4_inf_150',
+  'w4_quick_5',
+  'w4_quick_25',
+  'w4_duel_power_10',
+  'w4_duel_power_50',
+];
+
+/** True when an id is one of the 25 wave-4 badges. */
+export function isWave4BadgeId(id: unknown): boolean {
+  return typeof id === 'string' && (WAVE4_BADGE_IDS as readonly string[]).includes(id);
+}
+
+/** Total SPARKS paid by all rewarding badges (wave 2: 1,030 + wave 3: 1,115 + wave 4: 1,450). */
 export const BADGE_REWARD_TOTAL = BADGES.reduce((sum, badge) => sum + (badge.reward ?? 0), 0);
 
 /** Total SPARKS paid by the shipped wave-3 badges (1,115; 1,195 minus the dropped 80 SPARKS duplicate). */
@@ -491,6 +595,44 @@ export const WAVE3_REWARD_TOTAL = BADGES.filter((badge) => WAVE3_BADGE_IDS.inclu
   (sum, badge) => sum + (badge.reward ?? 0),
   0,
 );
+
+/** Total SPARKS paid by the 25 wave-4 badges (1,450). */
+export const WAVE4_REWARD_TOTAL = BADGES.filter((badge) => WAVE4_BADGE_IDS.includes(badge.id)).reduce(
+  (sum, badge) => sum + (badge.reward ?? 0),
+  0,
+);
+
+/** Wave-4 counter + operator + threshold keys for the overlap gate. */
+export const WAVE4_COUNTER_RULES: Readonly<
+  Record<string, { readonly counter: string; readonly operator: '>=' | '='; readonly threshold: number | boolean }>
+> = Object.freeze({
+  w4_skins_25: { counter: 'skinsOwned', operator: '>=', threshold: 25 },
+  w4_skins_75: { counter: 'skinsOwned', operator: '>=', threshold: 75 },
+  w4_crates_20: { counter: 'cratesTouched', operator: '>=', threshold: 20 },
+  w4_epic_10: { counter: 'epicPlusOwned', operator: '>=', threshold: 10 },
+  w4_crate_full: { counter: 'fullCrateCount', operator: '>=', threshold: 1 },
+  w4_daily_25: { counter: 'dailyQuestsDone', operator: '>=', threshold: 25 },
+  w4_daily_100: { counter: 'dailyQuestsDone', operator: '>=', threshold: 100 },
+  w4_week_top10: { counter: 'weeklyTop10Count', operator: '>=', threshold: 1 },
+  w4_week_top1: { counter: 'weeklyTop1Count', operator: '>=', threshold: 1 },
+  w4_season_10: { counter: 'seasonBestTier', operator: '>=', threshold: 10 },
+  // Top tier compares against the live season-tier count; the shipped track has 6 tiers.
+  w4_season_top: { counter: 'seasonBestTier', operator: '>=', threshold: 6 },
+  w4_calm_10: { counter: 'calmRunsDone', operator: '>=', threshold: 10 },
+  w4_calm_50: { counter: 'calmRunsDone', operator: '>=', threshold: 50 },
+  w4_boss1: { counter: 'boss1Cleared', operator: '=', threshold: true },
+  w4_boss2: { counter: 'boss2Cleared', operator: '=', threshold: true },
+  w4_boss3: { counter: 'boss3Cleared', operator: '=', threshold: true },
+  w4_boss4: { counter: 'boss4Cleared', operator: '=', threshold: true },
+  w4_level_65: { counter: 'levelBestCleared', operator: '>=', threshold: 65 },
+  w4_level_70: { counter: 'levelBestCleared', operator: '>=', threshold: 70 },
+  w4_inf_60: { counter: 'infBestMs', operator: '>=', threshold: 60000 },
+  w4_inf_150: { counter: 'infBestMs', operator: '>=', threshold: 150000 },
+  w4_quick_5: { counter: 'quickRoundsDone', operator: '>=', threshold: 5 },
+  w4_quick_25: { counter: 'quickRoundsDone', operator: '>=', threshold: 25 },
+  w4_duel_power_10: { counter: 'duelPowerupsUsed', operator: '>=', threshold: 10 },
+  w4_duel_power_50: { counter: 'duelPowerupsUsed', operator: '>=', threshold: 50 },
+});
 
 export const BADGE_IDS: readonly BadgeId[] = BADGES.map((badge) => badge.id);
 
@@ -562,6 +704,38 @@ export interface SaveStats {
   ticketBestLevel: number;
   /** Wave 3: best Infinite run time at run end in a verified run-ticket run. */
   ticketInfiniteBestTime: number;
+  /** Wave 4: unique skins claimed from crate opens. */
+  skinsOwned: number;
+  /** Wave 4: crates with at least one skin claimed from crate opens. */
+  cratesTouched: number;
+  /** Wave 4: unique epic or higher skins claimed from crate opens. */
+  epicPlusOwned: number;
+  /** Wave 4: crates completed (every skin owned) during crate opens. */
+  fullCrateCount: number;
+  /** Wave 4: daily quests claimed (quest_level, quest_crate, quest_quick). */
+  dailyQuestsDone: number;
+  /** Wave 4: settled weekly board results in the top 10 / at rank 1. */
+  weeklyTop10Count: number;
+  weeklyTop1Count: number;
+  /** Wave 4: best season tier reached from real season XP only. */
+  seasonBestTier: number;
+  /** Wave 4: live season track tier count (0 when unknown). */
+  seasonTierCount: number;
+  /** Wave 4: finished saved runs with Calm Mode on at run start. */
+  calmRunsDone: number;
+  /** Wave 4: real boss defeats (boss 01..04). */
+  boss1Cleared: boolean;
+  boss2Cleared: boolean;
+  boss3Cleared: boolean;
+  boss4Cleared: boolean;
+  /** Wave 4: highest campaign level cleared. */
+  levelBestCleared: number;
+  /** Wave 4: best Infinite run length at run end in milliseconds. */
+  infBestMs: number;
+  /** Wave 4: Quick Match rounds that ended (both sides finish or timer ends). */
+  quickRoundsDone: number;
+  /** Wave 4: duel power-up effects started (select / cancel do not count). */
+  duelPowerupsUsed: number;
 }
 
 export function emptyStats(): SaveStats {
@@ -590,6 +764,24 @@ export function emptyStats(): SaveStats {
     weeklyBestRank: 0,
     ticketBestLevel: 0,
     ticketInfiniteBestTime: 0,
+    skinsOwned: 0,
+    cratesTouched: 0,
+    epicPlusOwned: 0,
+    fullCrateCount: 0,
+    dailyQuestsDone: 0,
+    weeklyTop10Count: 0,
+    weeklyTop1Count: 0,
+    seasonBestTier: 0,
+    seasonTierCount: 0,
+    calmRunsDone: 0,
+    boss1Cleared: false,
+    boss2Cleared: false,
+    boss3Cleared: false,
+    boss4Cleared: false,
+    levelBestCleared: 0,
+    infBestMs: 0,
+    quickRoundsDone: 0,
+    duelPowerupsUsed: 0,
   };
 }
 
@@ -614,6 +806,35 @@ export function sameBadgePaid(a: BadgePaidMap, b: BadgePaidMap): boolean {
   const ak = Object.keys(a);
   const bk = Object.keys(b);
   return ak.length === bk.length && ak.every((id) => b[id] === true);
+}
+
+/** Wave-4 paid guard: one boolean per wave-4 id, default false. */
+export type AchPaidMap = Record<string, boolean>;
+
+export function emptyAchPaid(): AchPaidMap {
+  const out: AchPaidMap = {};
+  for (const id of WAVE4_BADGE_IDS) out[id] = false;
+  return out;
+}
+
+/** Validate the wave-4 paid map: all 25 ids present, only stored `true` counts as paid. */
+export function sanitizeAchPaid(raw: unknown): AchPaidMap {
+  const out = emptyAchPaid();
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const r = raw as Record<string, unknown>;
+  for (const id of WAVE4_BADGE_IDS) out[id] = r[id] === true;
+  return out;
+}
+
+/** OR of paid maps across tabs; every wave-4 id stays present. */
+export function mergeAchPaid(a: AchPaidMap, b: AchPaidMap): AchPaidMap {
+  const out = emptyAchPaid();
+  for (const id of WAVE4_BADGE_IDS) out[id] = a?.[id] === true || b?.[id] === true;
+  return out;
+}
+
+export function sameAchPaid(a: AchPaidMap, b: AchPaidMap): boolean {
+  return WAVE4_BADGE_IDS.every((id) => (a?.[id] === true) === (b?.[id] === true));
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -712,6 +933,24 @@ export function sanitizeStats(raw: unknown, dailyStreak = 0): SaveStats {
     weeklyBestRank: toCount(r.weeklyBestRank),
     ticketBestLevel: toCount(r.ticketBestLevel),
     ticketInfiniteBestTime: toCount(r.ticketInfiniteBestTime),
+    skinsOwned: toCount(r.skinsOwned),
+    cratesTouched: toCount(r.cratesTouched),
+    epicPlusOwned: toCount(r.epicPlusOwned),
+    fullCrateCount: toCount(r.fullCrateCount),
+    dailyQuestsDone: toCount(r.dailyQuestsDone),
+    weeklyTop10Count: toCount(r.weeklyTop10Count),
+    weeklyTop1Count: toCount(r.weeklyTop1Count),
+    seasonBestTier: toCount(r.seasonBestTier),
+    seasonTierCount: toCount(r.seasonTierCount),
+    calmRunsDone: toCount(r.calmRunsDone),
+    boss1Cleared: r.boss1Cleared === true,
+    boss2Cleared: r.boss2Cleared === true,
+    boss3Cleared: r.boss3Cleared === true,
+    boss4Cleared: r.boss4Cleared === true,
+    levelBestCleared: Math.min(100, toCount(r.levelBestCleared)),
+    infBestMs: toCount(r.infBestMs),
+    quickRoundsDone: toCount(r.quickRoundsDone),
+    duelPowerupsUsed: toCount(r.duelPowerupsUsed),
   };
 }
 
@@ -755,6 +994,24 @@ export function mergeStats(a: SaveStats, b: SaveStats): SaveStats {
     weeklyBestRank: bestWeeklyRank(a.weeklyBestRank, b.weeklyBestRank),
     ticketBestLevel: Math.max(a.ticketBestLevel, b.ticketBestLevel),
     ticketInfiniteBestTime: Math.max(a.ticketInfiniteBestTime, b.ticketInfiniteBestTime),
+    skinsOwned: Math.max(a.skinsOwned ?? 0, b.skinsOwned ?? 0),
+    cratesTouched: Math.max(a.cratesTouched ?? 0, b.cratesTouched ?? 0),
+    epicPlusOwned: Math.max(a.epicPlusOwned ?? 0, b.epicPlusOwned ?? 0),
+    fullCrateCount: Math.max(a.fullCrateCount ?? 0, b.fullCrateCount ?? 0),
+    dailyQuestsDone: Math.max(a.dailyQuestsDone ?? 0, b.dailyQuestsDone ?? 0),
+    weeklyTop10Count: Math.max(a.weeklyTop10Count ?? 0, b.weeklyTop10Count ?? 0),
+    weeklyTop1Count: Math.max(a.weeklyTop1Count ?? 0, b.weeklyTop1Count ?? 0),
+    seasonBestTier: Math.max(a.seasonBestTier ?? 0, b.seasonBestTier ?? 0),
+    seasonTierCount: Math.max(a.seasonTierCount ?? 0, b.seasonTierCount ?? 0),
+    calmRunsDone: Math.max(a.calmRunsDone ?? 0, b.calmRunsDone ?? 0),
+    boss1Cleared: a.boss1Cleared === true || b.boss1Cleared === true,
+    boss2Cleared: a.boss2Cleared === true || b.boss2Cleared === true,
+    boss3Cleared: a.boss3Cleared === true || b.boss3Cleared === true,
+    boss4Cleared: a.boss4Cleared === true || b.boss4Cleared === true,
+    levelBestCleared: Math.min(100, Math.max(a.levelBestCleared ?? 0, b.levelBestCleared ?? 0)),
+    infBestMs: Math.max(a.infBestMs ?? 0, b.infBestMs ?? 0),
+    quickRoundsDone: Math.max(a.quickRoundsDone ?? 0, b.quickRoundsDone ?? 0),
+    duelPowerupsUsed: Math.max(a.duelPowerupsUsed ?? 0, b.duelPowerupsUsed ?? 0),
   };
 }
 
@@ -797,7 +1054,25 @@ export function sameStats(a: SaveStats, b: SaveStats): boolean {
     a.seasonBestPoints === b.seasonBestPoints &&
     a.weeklyBestRank === b.weeklyBestRank &&
     a.ticketBestLevel === b.ticketBestLevel &&
-    a.ticketInfiniteBestTime === b.ticketInfiniteBestTime
+    a.ticketInfiniteBestTime === b.ticketInfiniteBestTime &&
+    (a.skinsOwned ?? 0) === (b.skinsOwned ?? 0) &&
+    (a.cratesTouched ?? 0) === (b.cratesTouched ?? 0) &&
+    (a.epicPlusOwned ?? 0) === (b.epicPlusOwned ?? 0) &&
+    (a.fullCrateCount ?? 0) === (b.fullCrateCount ?? 0) &&
+    (a.dailyQuestsDone ?? 0) === (b.dailyQuestsDone ?? 0) &&
+    (a.weeklyTop10Count ?? 0) === (b.weeklyTop10Count ?? 0) &&
+    (a.weeklyTop1Count ?? 0) === (b.weeklyTop1Count ?? 0) &&
+    (a.seasonBestTier ?? 0) === (b.seasonBestTier ?? 0) &&
+    (a.seasonTierCount ?? 0) === (b.seasonTierCount ?? 0) &&
+    (a.calmRunsDone ?? 0) === (b.calmRunsDone ?? 0) &&
+    (a.boss1Cleared === true) === (b.boss1Cleared === true) &&
+    (a.boss2Cleared === true) === (b.boss2Cleared === true) &&
+    (a.boss3Cleared === true) === (b.boss3Cleared === true) &&
+    (a.boss4Cleared === true) === (b.boss4Cleared === true) &&
+    (a.levelBestCleared ?? 0) === (b.levelBestCleared ?? 0) &&
+    (a.infBestMs ?? 0) === (b.infBestMs ?? 0) &&
+    (a.quickRoundsDone ?? 0) === (b.quickRoundsDone ?? 0) &&
+    (a.duelPowerupsUsed ?? 0) === (b.duelPowerupsUsed ?? 0)
   );
 }
 
@@ -820,6 +1095,38 @@ export function bossLevelIds(): number[] {
     if (def?.gauntlet?.boss) out.push(level);
   }
   return out;
+}
+
+/** Live Season Track tier points (6 tiers on the live season branch). */
+export const SEASON_TRACK_TIER_POINTS: readonly number[] = Object.freeze([50, 150, 300, 600, 1000, 1600]);
+export const SEASON_TRACK_TIER_COUNT = SEASON_TRACK_TIER_POINTS.length;
+
+/** Tier number reached from real season points only (0..live tier count). */
+export function seasonTierForPoints(pointsRaw: number): number {
+  const points = Number.isFinite(pointsRaw) ? Math.max(0, pointsRaw) : 0;
+  let tier = 0;
+  for (const threshold of SEASON_TRACK_TIER_POINTS) {
+    if (points >= threshold) tier++;
+  }
+  return tier;
+}
+
+/** Safe numeric read of a wave-4 counter (missing/invalid reads as 0). */
+function statNum(value: unknown): number {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0;
+}
+
+function statBool(value: unknown): boolean {
+  return value === true;
+}
+
+function w4Progress(id: BadgeId, valueRaw: number, targetRaw: number, unit = ''): BadgeProgress {
+  const target = Math.max(1, Math.floor(targetRaw));
+  const value = Math.max(0, Math.min(target, Math.floor(Number.isFinite(valueRaw) ? valueRaw : 0)));
+  const def = BADGE_INDEX.get(id);
+  const text = `${value} / ${target}${unit}`;
+  const template = def?.progressBest ? t('ach.prog.best') : t('ach.prog');
+  return { value, target, label: template.replace('{n}', text) };
 }
 
 interface CrateInfo {
@@ -1000,6 +1307,58 @@ export function badgeProgress(id: BadgeId, save: SaveState, campaign: CampaignSt
       return w3Progress('ach_skins60', owned.size, 60);
     case 'ach_season5':
       return w3Progress('ach_season5', stats.seasonBestPoints, 300);
+    case 'w4_skins_25':
+      return w4Progress('w4_skins_25', statNum(stats.skinsOwned), 25);
+    case 'w4_skins_75':
+      return w4Progress('w4_skins_75', statNum(stats.skinsOwned), 75);
+    case 'w4_crates_20':
+      return w4Progress('w4_crates_20', statNum(stats.cratesTouched), 20);
+    case 'w4_epic_10':
+      return w4Progress('w4_epic_10', statNum(stats.epicPlusOwned), 10);
+    case 'w4_crate_full':
+      return w4Progress('w4_crate_full', statNum(stats.fullCrateCount), 1);
+    case 'w4_daily_25':
+      return w4Progress('w4_daily_25', statNum(stats.dailyQuestsDone), 25);
+    case 'w4_daily_100':
+      return w4Progress('w4_daily_100', statNum(stats.dailyQuestsDone), 100);
+    case 'w4_week_top10':
+      return w4Progress('w4_week_top10', statNum(stats.weeklyTop10Count), 1);
+    case 'w4_week_top1':
+      return w4Progress('w4_week_top1', statNum(stats.weeklyTop1Count), 1);
+    case 'w4_season_10':
+      return w4Progress('w4_season_10', statNum(stats.seasonBestTier), 10);
+    case 'w4_season_top': {
+      const tierCount = statNum(stats.seasonTierCount) > 0 ? statNum(stats.seasonTierCount) : SEASON_TRACK_TIER_COUNT;
+      return w4Progress('w4_season_top', statNum(stats.seasonBestTier), tierCount);
+    }
+    case 'w4_calm_10':
+      return w4Progress('w4_calm_10', statNum(stats.calmRunsDone), 10);
+    case 'w4_calm_50':
+      return w4Progress('w4_calm_50', statNum(stats.calmRunsDone), 50);
+    case 'w4_boss1':
+      return w4Progress('w4_boss1', statBool(stats.boss1Cleared) ? 1 : 0, 1);
+    case 'w4_boss2':
+      return w4Progress('w4_boss2', statBool(stats.boss2Cleared) ? 1 : 0, 1);
+    case 'w4_boss3':
+      return w4Progress('w4_boss3', statBool(stats.boss3Cleared) ? 1 : 0, 1);
+    case 'w4_boss4':
+      return w4Progress('w4_boss4', statBool(stats.boss4Cleared) ? 1 : 0, 1);
+    case 'w4_level_65':
+      return w4Progress('w4_level_65', statNum(stats.levelBestCleared), 65);
+    case 'w4_level_70':
+      return w4Progress('w4_level_70', statNum(stats.levelBestCleared), 70);
+    case 'w4_inf_60':
+      return w4Progress('w4_inf_60', statNum(stats.infBestMs), 60000, ' ms');
+    case 'w4_inf_150':
+      return w4Progress('w4_inf_150', statNum(stats.infBestMs), 150000, ' ms');
+    case 'w4_quick_5':
+      return w4Progress('w4_quick_5', statNum(stats.quickRoundsDone), 5);
+    case 'w4_quick_25':
+      return w4Progress('w4_quick_25', statNum(stats.quickRoundsDone), 25);
+    case 'w4_duel_power_10':
+      return w4Progress('w4_duel_power_10', statNum(stats.duelPowerupsUsed), 10);
+    case 'w4_duel_power_50':
+      return w4Progress('w4_duel_power_50', statNum(stats.duelPowerupsUsed), 50);
     case 'ach_week100': {
       const rank = stats.weeklyBestRank;
       const value = rank >= 1 ? Math.max(0, Math.min(100, 101 - rank)) : 0;
@@ -1147,6 +1506,59 @@ export function badgeRuleMet(id: BadgeId, save: SaveState, campaign: CampaignSta
       return save.stats.seasonBestPoints >= 300;
     case 'ach_week100':
       return save.stats.weeklyBestRank >= 1 && save.stats.weeklyBestRank <= 100;
+    case 'w4_skins_25':
+      return statNum(save.stats.skinsOwned) >= 25;
+    case 'w4_skins_75':
+      return statNum(save.stats.skinsOwned) >= 75;
+    case 'w4_crates_20':
+      return statNum(save.stats.cratesTouched) >= 20;
+    case 'w4_epic_10':
+      return statNum(save.stats.epicPlusOwned) >= 10;
+    case 'w4_crate_full':
+      return statNum(save.stats.fullCrateCount) >= 1;
+    case 'w4_daily_25':
+      return statNum(save.stats.dailyQuestsDone) >= 25;
+    case 'w4_daily_100':
+      return statNum(save.stats.dailyQuestsDone) >= 100;
+    case 'w4_week_top10':
+      return statNum(save.stats.weeklyTop10Count) >= 1;
+    case 'w4_week_top1':
+      return statNum(save.stats.weeklyTop1Count) >= 1;
+    case 'w4_season_10':
+      return statNum(save.stats.seasonBestTier) >= 10;
+    case 'w4_season_top': {
+      const best = statNum(save.stats.seasonBestTier);
+      const tierCount = statNum(save.stats.seasonTierCount) > 0 ? statNum(save.stats.seasonTierCount) : SEASON_TRACK_TIER_COUNT;
+      return best > 0 && best >= tierCount;
+    }
+    case 'w4_calm_10':
+      return statNum(save.stats.calmRunsDone) >= 10;
+    case 'w4_calm_50':
+      return statNum(save.stats.calmRunsDone) >= 50;
+    case 'w4_boss1':
+      return statBool(save.stats.boss1Cleared);
+    case 'w4_boss2':
+      return statBool(save.stats.boss2Cleared);
+    case 'w4_boss3':
+      return statBool(save.stats.boss3Cleared);
+    case 'w4_boss4':
+      return statBool(save.stats.boss4Cleared);
+    case 'w4_level_65':
+      return statNum(save.stats.levelBestCleared) >= 65;
+    case 'w4_level_70':
+      return statNum(save.stats.levelBestCleared) >= 70;
+    case 'w4_inf_60':
+      return statNum(save.stats.infBestMs) >= 60000;
+    case 'w4_inf_150':
+      return statNum(save.stats.infBestMs) >= 150000;
+    case 'w4_quick_5':
+      return statNum(save.stats.quickRoundsDone) >= 5;
+    case 'w4_quick_25':
+      return statNum(save.stats.quickRoundsDone) >= 25;
+    case 'w4_duel_power_10':
+      return statNum(save.stats.duelPowerupsUsed) >= 10;
+    case 'w4_duel_power_50':
+      return statNum(save.stats.duelPowerupsUsed) >= 50;
     case 'first_run':
       return save.stats.runs >= 1;
     case 'level_10':
@@ -1220,6 +1632,8 @@ export function newlyEarnedBadges(
   const safeNow = Number.isFinite(now) && now > 0 ? Math.trunc(now) : Date.now();
   const safeDate = isDateText(today) ? today : dateFromStamp(safeNow);
   for (const def of BADGES) {
+    // Wave-4 badges pay only through the achPaid-guarded achievement engine.
+    if (isWave4BadgeId(def.id)) continue;
     if (!includeWave2 && def.id.startsWith('ach_')) continue;
     if (have.has(def.id) || save.badgePaid[def.id]) continue;
     if (!badgeRuleMet(def.id, save, campaign)) continue;

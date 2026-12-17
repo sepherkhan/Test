@@ -101,7 +101,7 @@ function hubWith(claims: DailyHubClaim[]) {
 /** An old save from just before wave 3: wave-2 migration already done, no wave-3 flag. */
 function writeWave2Save(overrides: Record<string, unknown>): void {
   const raw = { ...defaultSave() } as Record<string, unknown>;
-  for (const key of ['badges', 'badgePaid', 'stats', 'badgeMigration', 'badgeAchBackfill', 'badgeWave3Backfill']) {
+  for (const key of ['badges', 'badgePaid', 'achPaid', 'stats', 'badgeMigration', 'badgeAchBackfill', 'badgeWave3Backfill', 'badgeWave4Backfill']) {
     delete raw[key];
   }
   window.localStorage.setItem(
@@ -115,12 +115,12 @@ beforeEach(() => {
 });
 
 describe('W3 catalogue, strings and wave-2 overlap check', () => {
-  it('ships 21 wave-3 badges (1,115 SPARKS), 65 total, and drops the wave-2 duplicate', () => {
-    expect(BADGES).toHaveLength(65);
+  it('ships 21 wave-3 badges (1,115 SPARKS), 90 total after wave 4, and drops the wave-2 duplicate', () => {
+    expect(BADGES).toHaveLength(90);
     expect(WAVE3_BADGE_IDS).toEqual(Object.keys(WAVE3_REWARDS));
     expect(WAVE3_BADGE_IDS).toHaveLength(21);
     expect(WAVE3_REWARD_TOTAL).toBe(1115);
-    expect(BADGE_REWARD_TOTAL).toBe(2145);
+    expect(BADGE_REWARD_TOTAL).toBe(3595);
     let sum = 0;
     for (const id of WAVE3_BADGE_IDS) {
       const def = getBadge(id);
@@ -498,7 +498,7 @@ describe('W3 live event hooks', () => {
     expect(save.current.stats.ticketBestLevel).toBe(70);
     expect(at70.newly).toContain('ach_lvl70');
     expect(at70.newly).not.toContain('ach_lvl100');
-    expect(at70.sparks).toBe(60);
+    expect(at70.sparks).toBe(180); // ach_lvl70 (60) + wave-4 w4_level_70 (120)
 
     const at100 = save.completeCampaignClear(campaign.current, {
       level: 100,
