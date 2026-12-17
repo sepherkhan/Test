@@ -23,7 +23,7 @@ import { UI } from '../ui/ui';
 import { showNearStar3Line, updateHomeNextUnlock } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
-import { BADGES, getBadge } from './badges';
+import { BADGES, getBadge, isWave4BadgeId } from './badges';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { hubDateKey, msToNextHubDay, type DailyHubClaimId } from './daily';
 import {
@@ -686,7 +686,14 @@ export class Game {
     // Badges: one-time old-save + provable wave-2 backfill. No SPARKS at migration for old badges.
     const badgeLoad = this.save.syncBadges(this.campaignStore.current, this.todayKey());
     this.applySave(this.save.current, true, false);
-    this.reportBadgeAwards(badgeLoad.newly);
+    if (badgeLoad.backfill) {
+      // Wave-4 backfill: one calm summary toast instead of one toast per backfilled badge.
+      const eventNewly = badgeLoad.newly.filter((id) => !isWave4BadgeId(id));
+      this.reportBadgeAwards(eventNewly);
+      this.ui.showBadgeBackfillSummary(badgeLoad.backfill.count, badgeLoad.backfill.sparks);
+    } else {
+      this.reportBadgeAwards(badgeLoad.newly);
+    }
     this.refreshCampaignUI();
 
     this.layout();
@@ -2119,7 +2126,7 @@ export class Game {
   /** Count one finished 1v1 match (also a finished run) and award any badges it unlocked. */
   private noteMatchFinished(
     win: boolean,
-    options: { score?: number; ticketRun?: boolean; hubToday?: string; duel?: boolean } = {},
+    options: { score?: number; ticketRun?: boolean; hubToday?: string; duel?: boolean; quickRound?: boolean } = {},
   ): void {
     const award = this.save.noteMatch(win, this.todayKey(), this.campaignStore.current, Date.now(), options);
     this.reportBadgeAwards(award.newly);
@@ -3757,6 +3764,7 @@ export class Game {
             ticketRun: this.consumeTicketRun(),
             hubToday: this.todayHubKey(),
             duel: finishedDuel,
+            quickRound: true,
           });
           if (next.outcome === 'win') this.audio.play('win');
           else if (next.outcome === 'lose') this.audio.play('fail');

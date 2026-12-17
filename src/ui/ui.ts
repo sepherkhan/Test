@@ -186,7 +186,7 @@ export class UI {
   private readonly screenQuick: HTMLElement;
   private readonly achToasts: HTMLElement;
   private readonly achToastTimers = new Set<number>();
-  private readonly achToastQueue: Array<{ id: string; name: string; shards: number }> = [];
+  private readonly achToastQueue: Array<{ id: string; name: string; shards: number; summary?: boolean }> = [];
   private currentState: GameScreen = 'menu';
   private readonly levelGrid: HTMLElement;
   private readonly levelsSummary: HTMLElement;
@@ -540,6 +540,21 @@ export class UI {
     if (this.currentState === 'menu' || this.currentState === 'playing') this.flushAchievementToasts();
   }
 
+  /**
+   * Wave-4 backfill summary: exactly one calm static toast for the first load after the
+   * update. Uses the same queue and Reduce Motion fade as other achievement toasts.
+   */
+  showBadgeBackfillSummary(count: number, sparks: number): void {
+    const k = Math.max(0, Math.floor(Number.isFinite(count) ? count : 0));
+    const n = Math.max(0, Math.floor(Number.isFinite(sparks) ? sparks : 0));
+    if (k <= 0) return;
+    const id = `badge-backfill:${k}:${n}`;
+    if (this.hasAchievementToast(id)) return;
+    const text = t('ach.backfillSummary').replace('{k}', String(k)).replace('{n}', String(n));
+    this.achToastQueue.push({ id, name: text, shards: n, summary: true });
+    if (this.currentState === 'menu' || this.currentState === 'playing') this.flushAchievementToasts();
+  }
+
   private hasAchievementToast(id: string): boolean {
     if (this.achToastQueue.some((def) => def.id === id)) return true;
     return Array.from(this.achToasts.children).some((el) => (el as HTMLElement).dataset.ach === id);
@@ -565,7 +580,7 @@ export class UI {
     this.app.classList.toggle('has-ach-toasts', this.achToasts.children.length > 0);
   }
 
-  private renderAchievementToast(item: { id: string; name: string; shards: number }): void {
+  private renderAchievementToast(item: { id: string; name: string; shards: number; summary?: boolean }): void {
     const el = document.createElement('div');
     el.className = 'ach-toast';
     el.dataset.ach = item.id;
@@ -581,16 +596,24 @@ export class UI {
     body.className = 'ach-toast__body';
     const eyebrow = document.createElement('span');
     eyebrow.className = 'ach-toast__eyebrow';
-    eyebrow.textContent = 'ACHIEVEMENT UNLOCKED';
+    eyebrow.textContent = item.summary ? t('ach.title') : 'ACHIEVEMENT UNLOCKED';
     const line = document.createElement('span');
     line.className = 'ach-toast__line';
-    const name = document.createElement('b');
-    name.className = 'ach-toast__name';
-    name.textContent = item.name;
-    const shards = document.createElement('span');
-    shards.className = 'ach-toast__shards';
-    shards.textContent = `+${item.shards} SPARKS`;
-    line.append(name, shards);
+    if (item.summary) {
+      const summary = document.createElement('span');
+      summary.className = 'ach-toast__name ach-toast__summary';
+      summary.textContent = item.name;
+      line.append(summary);
+      el.classList.add('ach-toast--summary');
+    } else {
+      const name = document.createElement('b');
+      name.className = 'ach-toast__name';
+      name.textContent = item.name;
+      const shards = document.createElement('span');
+      shards.className = 'ach-toast__shards';
+      shards.textContent = `+${item.shards} SPARKS`;
+      line.append(name, shards);
+    }
     body.append(eyebrow, line);
     el.append(badge, body);
     this.achToasts.appendChild(el);

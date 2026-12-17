@@ -12,10 +12,10 @@ const HTML = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const CSS = readFileSync(path.join(ROOT, 'src/style.css'), 'utf8');
 
 const MARKUP = `
-<button id="btn-badges" type="button"><b id="menu-badges-count">0 / 65</b></button>
+<button id="btn-badges" type="button"><b id="menu-badges-count">0 / 90</b></button>
 <section id="screen-badges" class="screen screen--overlay screen--badges">
   <div class="card card--badges">
-    <b id="badges-count">0 / 65</b>
+    <b id="badges-count">0 / 90</b>
     <button id="btn-badges-close" type="button"></button>
     <div id="badges-scroll" class="badges-scroll"></div>
     <button id="btn-badges-back" type="button"></button>
@@ -95,7 +95,7 @@ describe('badge icons are drawn in code', () => {
 });
 
 describe('badges wall render', () => {
-  it('shows the earned count, nine groups, all 65 tiles and the plain rule on every locked tile', () => {
+  it('shows the earned count, nine groups, all 90 tiles and the plain rule on every locked tile', () => {
     const ship = CRATE_LOOT_CATALOGUES.spaceship.map((e) => e.id);
     const base = state();
     const save = state({
@@ -109,11 +109,11 @@ describe('badges wall render', () => {
     });
     ui!.render(save, null);
 
-    expect(el('badges-count').textContent).toBe('3 / 65');
+    expect(el('badges-count').textContent).toBe('3 / 90');
     const groups = Array.from(el('badges-scroll').querySelectorAll<HTMLElement>('.badges-group'));
     expect(groups.map((g) => g.dataset.group)).toEqual(BADGE_GROUPS.map((g) => g.id));
     const tiles = Array.from(el('badges-scroll').querySelectorAll<HTMLButtonElement>('.badge-tile'));
-    expect(tiles).toHaveLength(65);
+    expect(tiles).toHaveLength(90);
 
     // Every tile shows its rule in English and simplified Chinese, locked or not.
     for (const def of BADGES) {
@@ -147,11 +147,11 @@ describe('badges wall render', () => {
     expect(groups[1].querySelector('.badges-group__count')!.textContent).toBe('1/5');
     expect(groups[2].querySelector('.badges-group__count')!.textContent).toBe('0/5');
     expect(groups[3].querySelector('.badges-group__count')!.textContent).toBe('0/3');
-    expect(groups[4].querySelector('.badges-group__count')!.textContent).toBe('0/8');
-    expect(groups[5].querySelector('.badges-group__count')!.textContent).toBe('0/10');
-    expect(groups[6].querySelector('.badges-group__count')!.textContent).toBe('0/9');
-    expect(groups[7].querySelector('.badges-group__count')!.textContent).toBe('0/9');
-    expect(groups[8].querySelector('.badges-group__count')!.textContent).toBe('0/8');
+    expect(groups[4].querySelector('.badges-group__count')!.textContent).toBe('0/13');
+    expect(groups[5].querySelector('.badges-group__count')!.textContent).toBe('0/16');
+    expect(groups[6].querySelector('.badges-group__count')!.textContent).toBe('0/13');
+    expect(groups[7].querySelector('.badges-group__count')!.textContent).toBe('0/11');
+    expect(groups[8].querySelector('.badges-group__count')!.textContent).toBe('0/16');
     // One code-drawn static 48 px icon per group, in the group colour.
     for (let i = 0; i < BADGE_GROUPS.length; i++) {
       const icon = groups[i].querySelector('.badges-group__icon svg');
@@ -200,6 +200,12 @@ describe('badges wall render', () => {
       'ach_streak7', 'ach_duel5', 'ach_lvl65', 'ach_skins30', 'ach_season5',
       'ach_week100', 'ach_lvl70', 'ach_skins60', 'ach_glow10000', 'ach_streak28',
       'ach_run10min', 'ach_star210', 'ach_lvl100', 'ach_allquest30',
+      // Wave 4 counters with target > 1; boss flags, weekly counts, full crate and top tier checks use target 1 / flags.
+      'w4_skins_25', 'w4_skins_75', 'w4_crates_20', 'w4_epic_10',
+      'w4_daily_25', 'w4_daily_100', 'w4_season_10', 'w4_season_top',
+      'w4_calm_10', 'w4_calm_50', 'w4_level_65', 'w4_level_70',
+      'w4_inf_60', 'w4_inf_150', 'w4_quick_5', 'w4_quick_25',
+      'w4_duel_power_10', 'w4_duel_power_50',
     ];
     for (const def of BADGES) {
       const t = tile(def.id);
@@ -231,7 +237,7 @@ describe('badges wall render', () => {
 
   it('re-rendering updates the count and closes an open popup', () => {
     ui!.render(state(), null);
-    expect(el('badges-count').textContent).toBe('0 / 65');
+    expect(el('badges-count').textContent).toBe('0 / 90');
     tile('first_run').click();
     expect(el('badge-detail').hidden).toBe(false);
 
@@ -241,7 +247,7 @@ describe('badges wall render', () => {
       stats: { ...base.stats, runs: 1, streak: 1, bestStreak: 1, lastPlayDate: '2026-12-10' },
     });
     ui!.render(save, null);
-    expect(el('badges-count').textContent).toBe('1 / 65');
+    expect(el('badges-count').textContent).toBe('1 / 90');
     expect(el('badge-detail').hidden).toBe(true);
   });
 });
@@ -344,7 +350,7 @@ describe('badges wall markup and calm styling', () => {
     expect(HTML).toContain('id="screen-badges"');
     expect(HTML).toContain('id="badges-scroll"');
     expect(HTML).toContain('id="badge-detail"');
-    expect(HTML).toContain('<b id="badges-count">0 / 65</b>');
+    expect(HTML).toContain('<b id="badges-count">0 / 90</b>');
     expect(HTML).toContain('lang="zh-CN"');
     expect(HTML).toContain('徽章墙');
     expect(HTML).toContain('关闭徽章墙');
@@ -389,7 +395,7 @@ describe('badges wall markup and calm styling', () => {
     expect(block).toContain('overflow-wrap: anywhere');
     expect(block).toContain('min-width: 0');
     expect(block).toContain('.badge-detail[hidden]');
-    // The wall card has a scroll area, so the 65 tiles never push the Back button off screen.
+    // The wall card has a scroll area, so the 90 tiles never push the Back button off screen.
     expect(block).toContain('overflow-y: auto');
     // Group icons are static 48 px code-drawn SVGs in the group colour.
     expect(block).toContain('.badges-group__icon');
