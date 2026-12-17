@@ -77,6 +77,14 @@ import {
   type QuestId,
 } from './quests';
 import {
+  claimWeeklyGoalAndPay,
+  recordWeeklyBoss,
+  recordWeeklyQuestDay,
+  recordWeeklyRun,
+  syncWeeklyGoal,
+  weeklyGoalWeekKey,
+} from './weeklyGoal';
+import {
   DUEL_TARGET_MAX,
   DUEL_TARGET_MIN,
   buildDuelLink,
@@ -904,6 +912,7 @@ export class Game {
     this.dailyUI = new DailyUI({
       onClaim: (id) => this.claimDaily(id),
       onQuestClaim: (id) => this.claimDailyQuest(id),
+      onWeeklyClaim: () => this.claimWeeklyGoal(),
       onGo: () => this.startDailyChallenge(),
       onBack: () => this.closeDailyHub(),
     });
@@ -997,6 +1006,8 @@ export class Game {
         this.save.earnSparks(questBoot.payout);
         this.applySave(this.save.current, true);
       }
+      // Weekly personal goal: reconcile the UTC+8 week key quietly, no payout on boot.
+      syncWeeklyGoal(this.weeklyGoalKeyNow());
       // Badges: one-time old-save + provable wave-2 backfill. No SPARKS at migration for old badges.
       badgeLoad = this.save.syncBadges(this.campaignStore.current, this.todayKey());
       this.applySave(this.save.current, true, false);
@@ -2894,12 +2905,19 @@ export class Game {
     return mondayWeekKeyAt(Date.now());
   }
 
+  /** Monday date key for the UTC+8 device week (uses the debug date override when set). */
+  private weeklyGoalKeyNow(): string {
+    if (this.todayOverride) return mondayWeekKey(this.todayHubKey());
+    return weeklyGoalWeekKey();
+  }
+
   /** App became visible: rollover, season recompute and redraw, with no timers. */
   private onAppVisible(): void {
     const rolled = this.save.dailyRollover(this.todayHubKey(), Date.now(), this.dailyWeekKey());
     const seasonOpened = this.save.openSeason(Date.now());
     if (rolled.changed || seasonOpened.changed) this.applySave(this.save.current, false, false);
     this.syncDailyQuests();
+    syncWeeklyGoal(this.weeklyGoalKeyNow());
     if (this.screen === 'daily') this.refreshDailyHub();
     else if (this.screen === 'season') this.refreshSeason();
     else if (this.screen === 'menu') updateHomeStreak(this.save.current.dailyHub.streak);
@@ -2922,6 +2940,7 @@ export class Game {
       this.dailyBoundaryTimer = 0;
       if (this.destroyed || this.screen !== 'daily') return;
       this.syncDailyQuests();
+      syncWeeklyGoal(this.weeklyGoalKeyNow());
       this.refreshDailyHub();
       this.scheduleDailyBoundary();
     }, wait);
@@ -2941,7 +2960,14 @@ export class Game {
 
   private refreshDailyHub(): void {
     if (this.screen !== 'daily') return;
-    this.dailyUI.render(this.save.current.dailyHub, this.todayHubKey(), this.dailyWeekKey(), peekQuestView(this.todayKey()));
+    const weekly = syncWeeklyGoal(this.weeklyGoalKeyNow()).view;
+    this.dailyUI.render(
+      this.save.current.dailyHub,
+      this.todayHubKey(),
+      this.dailyWeekKey(),
+      peekQuestView(this.todayKey()),
+      weekly,
+    );
   }
 
   private openDailyHub(): void {
@@ -2962,10 +2988,25 @@ export class Game {
   private claimDailyQuest(id: QuestId): void {
     if (this.screen !== 'daily') return;
     const outcome = claimQuest(id, this.todayKey());
+    // A local day counts toward 3 QUEST DAYS on its first claimed daily quest.
+    if (outcome.ok && outcome.state.claims.length === 1) {
+      recordWeeklyQuestDay(this.weeklyGoalKeyNow());
+    }
     const sparks = outcome.payout + (outcome.ok ? outcome.reward : 0);
     if (sparks > 0) this.awardQuestSparks(sparks);
     this.audio.play('click');
     this.refreshDailyHub();
+  }
+
+  /** Claim the weekly personal goal once: nd.wgclaim is written before paying SPARKS. No sound in Calm. */
+  private claimWeeklyGoal(): void {
+    if (this.screen !== 'daily') return;
+    const outcome = claimWeeklyGoalAndPay(this.weeklyGoalKeyNow(), (amount) => {
+      this.awardQuestSparks(amount);
+    });
+    if (!this.calmPlayOn()) this.audio.play(outcome.ok ? 'bonus' : 'click');
+    this.refreshDailyHub();
+    this.dailyUI.announceWeeklyGoal(outcome);
   }
 
   private closeDailyHub(): void {
@@ -3093,6 +3134,7 @@ export class Game {
   private noteQuestRunEnd(levelCleared: boolean): void {
     if (!this.questRunId) return;
     const res = recordQuestRunEnd(this.questRunId, levelCleared, this.todayKey());
+    if (res.counted) recordWeeklyRun(this.weeklyGoalKeyNow());
     if (res.payout > 0) this.awardQuestSparks(res.payout);
   }
 
@@ -3348,6 +3390,7 @@ export class Game {
     this.ui.setBest(this.best);
     this.refreshCampaignUI();
     this.noteQuestRunEnd(true);
+    if (isPracticeBoss(def)) recordWeeklyBoss(this.weeklyGoalKeyNow());
     this.noteRunFinished({ seasonScore: score });
     this.evaluateClearAchievements(def, outcome);
     this.audio.stopAll();

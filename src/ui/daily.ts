@@ -25,12 +25,21 @@ import {
   type QuestId,
   type QuestRowView,
 } from '../game/quests';
+import {
+  peekWeeklyGoal,
+  weeklyGoalWeekKey,
+  type WeeklyGoalClaimOutcome,
+  type WeeklyGoalId,
+  type WeeklyGoalRowView,
+  type WeeklyGoalView,
+} from '../game/weeklyGoal';
 import { t } from '../game/strings';
 import { dailyFlagSvg, dailyIconSvg, questIconSvg, questSparkSvg } from './dailyArt';
 
 export interface DailyUIHandlers {
   onClaim: (id: DailyHubClaimId) => void;
   onQuestClaim?: (id: QuestId) => void;
+  onWeeklyClaim?: () => void;
   onGo: () => void;
   onBack: () => void;
 }
@@ -177,6 +186,8 @@ export class DailyUI {
   private focusRow: DailyHubClaimId | '' = '';
   /** Daily quest whose claim button was just tapped. */
   private focusQuest: QuestId | '' = '';
+  /** Weekly goal claim button whose tap should hand focus to the next useful button. */
+  private focusWeekly = false;
 
   constructor(handlers: DailyUIHandlers) {
     this.handlers = handlers;
@@ -194,6 +205,7 @@ export class DailyUI {
           btn.blur();
           this.focusRow = '';
           this.focusQuest = '';
+          this.focusWeekly = false;
           this.handlers.onBack();
         },
         { signal },
@@ -204,6 +216,20 @@ export class DailyUI {
       'click',
       (e) => {
         const target = e.target as HTMLElement | null;
+        const weeklyBtn =
+          target && typeof target.closest === 'function'
+            ? target.closest<HTMLButtonElement>('button.wgoal-claim')
+            : null;
+        if (weeklyBtn) {
+          if (weeklyBtn.disabled) return;
+          e.preventDefault();
+          weeklyBtn.blur();
+          this.focusRow = '';
+          this.focusQuest = '';
+          this.focusWeekly = true;
+          this.handlers.onWeeklyClaim?.();
+          return;
+        }
         const questBtn =
           target && typeof target.closest === 'function'
             ? target.closest<HTMLButtonElement>('button.dq-claim')
@@ -216,6 +242,7 @@ export class DailyUI {
           questBtn.blur();
           this.focusRow = '';
           this.focusQuest = qid;
+          this.focusWeekly = false;
           this.handlers.onQuestClaim?.(qid);
           return;
         }
@@ -232,11 +259,13 @@ export class DailyUI {
         if (action === 'go') {
           this.focusRow = '';
           this.focusQuest = '';
+          this.focusWeekly = false;
           this.handlers.onGo();
           return;
         }
         this.focusRow = id;
         this.focusQuest = '';
+        this.focusWeekly = false;
         this.handlers.onClaim(id);
       },
       { signal },
@@ -254,19 +283,33 @@ export class DailyUI {
   clearFocus(): void {
     this.focusRow = '';
     this.focusQuest = '';
+    this.focusWeekly = false;
   }
 
   /**
-   * Render every row from the current hub state, today's UTC+8 hub date and the
-   * local-day daily quests. The quest section sits under the daily challenge row.
+   * Render every row from the current hub state, today's UTC+8 hub date, the
+   * local-day daily quests and the weekly personal goal. The weekly card sits
+   * under the daily challenge row and above the daily quests card; the future
+   * 7-day login card can be inserted before it so the weekly goal sits second.
    */
-  render(hub: DailyHubState, today: string, weekKey: string = mondayWeekKey(today), quests?: QuestHubView): DailyHubView {
+  render(
+    hub: DailyHubState,
+    today: string,
+    weekKey: string = mondayWeekKey(today),
+    quests?: QuestHubView,
+    weekly?: WeeklyGoalView,
+  ): DailyHubView {
     const view = dailyHubView(hub, today);
     const questView = quests ?? peekQuestView(today);
+    const weeklyView = weekly ?? peekWeeklyGoal(weeklyGoalWeekKey());
     const frag = document.createDocumentFragment();
     for (const row of buildRows(view, weekKey, hub)) {
       frag.appendChild(rowElement(row));
-      if (row.id === 'challenge') frag.appendChild(questSectionElement(questView));
+      if (row.id === 'challenge') {
+        // Card order: hub rows -> [7-day login card slot] -> weekly goal -> daily quests.
+        frag.appendChild(weeklyGoalSectionElement(weeklyView));
+        frag.appendChild(questSectionElement(questView));
+      }
     }
     this.list.replaceChildren(frag);
     this.restoreFocus();
@@ -295,18 +338,34 @@ export class DailyUI {
     this.status.textContent = text;
   }
 
+  /** Screen-reader announcement after one weekly goal claim attempt. */
+  announceWeeklyGoal(outcome: WeeklyGoalClaimOutcome): void {
+    let text = '';
+    if (outcome.ok) {
+      text = `Weekly goals: +${outcome.reward} SPARKS claimed · 每周目标：已领取 +${outcome.reward} 火花`;
+    } else if (outcome.reason === 'already') {
+      text = 'Weekly goals already claimed · 每周目标已领取';
+    } else if (outcome.reason === 'not_ready') {
+      text = 'Finish all 3 weekly goals first · 请先完成全部 3 项每周目标';
+    }
+    if (text) this.status.textContent = text;
+  }
+
   private restoreFocus(): void {
     const row = this.focusRow;
     const quest = this.focusQuest;
-    if (!row && !quest) return;
+    const weekly = this.focusWeekly;
+    if (!row && !quest && !weekly) return;
     this.focusRow = '';
     this.focusQuest = '';
+    this.focusWeekly = false;
     const buttons = Array.from(
-      this.list.querySelectorAll<HTMLButtonElement>('button.daily-btn, button.dq-claim'),
+      this.list.querySelectorAll<HTMLButtonElement>('button.daily-btn, button.dq-claim, button.wgoal-claim'),
     );
     let target: HTMLButtonElement | undefined;
     if (row) target = buttons.find((b) => !b.disabled && b.dataset.dailyId === row);
     if (!target && quest) target = buttons.find((b) => !b.disabled && b.dataset.questId === quest);
+    if (!target && weekly) target = buttons.find((b) => !b.disabled && b.classList.contains('wgoal-claim'));
     if (!target) target = buttons.find((b) => !b.disabled) ?? this.closeBtn;
     try {
       target.focus({ preventScroll: true });
@@ -517,6 +576,111 @@ function questSectionElement(view: QuestHubView): HTMLLIElement {
   const streakRow = questStreakElement(view.streak);
   if (streakRow) section.appendChild(streakRow);
   return section;
+}
+
+const WGOAL_ROW_KEYS: Record<WeeklyGoalId, string> = {
+  runs: 'wgoal.runs',
+  boss: 'wgoal.boss',
+  qdays: 'wgoal.qdays',
+};
+
+function appendBilingual(parent: HTMLElement, enText: string, zhText: string): void {
+  const en = document.createElement('span');
+  en.className = 'i18n-en';
+  en.textContent = enText;
+  const zh = document.createElement('span');
+  zh.lang = 'zh-CN';
+  zh.textContent = zhText;
+  parent.append(en, zh);
+}
+
+function bilingualSpan(className: string, enText: string, zhText: string): HTMLSpanElement {
+  const el = document.createElement('span');
+  el.className = className;
+  appendBilingual(el, enText, zhText);
+  return el;
+}
+
+function weeklyGoalRowElement(row: WeeklyGoalRowView): HTMLDivElement {
+  const key = WGOAL_ROW_KEYS[row.id];
+  const labelEn = t(key, 'en');
+  const labelZh = t(key, 'zh');
+  const el = document.createElement('div');
+  el.className = `wgoal-row${row.done ? ' is-done' : ''}`;
+  el.id = `weekly-goal-${row.id}`;
+  el.dataset.goal = row.id;
+  el.dataset.state = row.done ? 'done' : 'progress';
+  el.dataset.progress = String(row.progress);
+  el.dataset.goalTarget = String(row.goal);
+  el.setAttribute('role', 'listitem');
+  el.setAttribute('aria-label', `${labelEn} · ${labelZh} · ${row.progressLabel}`);
+
+  const label = bilingualSpan('wgoal-row__label', labelEn, labelZh);
+  const progress = document.createElement('span');
+  progress.className = 'wgoal-row__progress';
+  progress.textContent = row.progressLabel;
+  const mark = document.createElement('span');
+  mark.className = 'wgoal-row__mark';
+  mark.setAttribute('aria-hidden', 'true');
+  mark.textContent = '✓';
+  mark.hidden = !row.done;
+  el.append(label, progress, mark);
+  return el;
+}
+
+function weeklyGoalSectionElement(view: WeeklyGoalView): HTMLLIElement {
+  const titleEn = t('wgoal.title', 'en');
+  const titleZh = t('wgoal.title', 'zh');
+  const card = document.createElement('li');
+  card.id = 'weekly-goal';
+  card.className = 'wgoal-card';
+  card.dataset.week = view.week;
+  card.dataset.state = view.claimed
+    ? 'claimed'
+    : view.claimable
+      ? 'claimable'
+      : view.complete
+        ? 'done'
+        : 'progress';
+  card.dataset.complete = view.complete ? 'true' : 'false';
+  card.dataset.claimed = view.claimed ? 'true' : 'false';
+  card.dataset.clockBack = view.clockBack ? 'true' : 'false';
+  card.setAttribute('aria-label', `${titleEn} · ${titleZh} · ${view.week}`);
+
+  const head = document.createElement('div');
+  head.className = 'wgoal-head';
+  const title = bilingualSpan('wgoal-title', titleEn, titleZh);
+  title.id = 'weekly-goal-title';
+  const meta = document.createElement('div');
+  meta.className = 'wgoal-meta';
+  meta.appendChild(bilingualSpan('wgoal-week', t('wgoal.week', 'en'), t('wgoal.week', 'zh')));
+  const done = bilingualSpan('wgoal-done', t('wgoal.done', 'en'), t('wgoal.done', 'zh'));
+  done.id = 'weekly-goal-done';
+  done.hidden = !view.complete;
+  meta.appendChild(done);
+  head.append(title, meta);
+
+  const goals = document.createElement('div');
+  goals.className = 'wgoal-goals';
+  goals.setAttribute('role', 'list');
+  goals.setAttribute('aria-label', `${titleEn} · ${titleZh}`);
+  for (const row of view.rows) goals.appendChild(weeklyGoalRowElement(row));
+
+  const claim = document.createElement('button');
+  claim.type = 'button';
+  claim.id = 'btn-weekly-goal-claim';
+  claim.className = 'wgoal-claim';
+  claim.dataset.week = view.week;
+  claim.dataset.state = view.claimed ? 'claimed' : view.claimable ? 'claimable' : 'locked';
+  claim.disabled = !view.claimable;
+  const labelKey = view.claimed ? 'wgoal.claimed' : 'wgoal.claim';
+  const claimEn = t(labelKey, 'en');
+  const claimZh = t(labelKey, 'zh');
+  claim.setAttribute('aria-label', `${claimEn} · ${claimZh}`);
+  appendBilingual(claim, claimEn, claimZh);
+
+  card.append(head, goals, claim);
+  return card;
 }
 
 function rowElement(row: RowModel): HTMLLIElement {

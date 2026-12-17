@@ -15813,6 +15813,299 @@ svg {
 }
 
 /* --------------------------------------------------------------------------
+   WEEKLY PERSONAL GOAL (Pass E)
+   Calm card between the daily challenge row and the daily quests card.
+   343 px: 16 px side margins, 311 px card, 12 px padding, 16 px radius,
+   44 px goal rows at 14 px text, 280 x 56 CLAIM button.
+   1024 px: 32 px target margins, card max 956 px, one line of three equal
+   goal chips with a 160 x 48 CLAIM button on the right.
+   BG #0B0F1A, TEXT #F5F7FF, ACCENT #2EE6D6. No motion, no red.
+   -------------------------------------------------------------------------- */
+
+.wgoal-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 311px;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 12px;
+  border: 1px solid rgba(46, 230, 214, 0.32);
+  border-radius: 16px;
+  background: #0B0F1A;
+  color: #F5F7FF;
+  animation: none;
+  transition: none;
+}
+
+.wgoal-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wgoal-title {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  color: #F5F7FF;
+  white-space: nowrap;
+}
+
+.wgoal-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wgoal-week {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  color: #2EE6D6;
+  text-transform: uppercase;
+}
+
+.wgoal-done {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border: 1px solid rgba(46, 230, 214, 0.45);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  color: #2EE6D6;
+  white-space: nowrap;
+}
+
+.wgoal-done[hidden] {
+  display: none;
+}
+
+.wgoal-goals {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.wgoal-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 44px;
+  padding: 0 10px;
+  border: 1px solid rgba(46, 230, 214, 0.18);
+  border-radius: 12px;
+  background: rgba(46, 230, 214, 0.05);
+  color: #F5F7FF;
+  font-size: 14px;
+  line-height: 1.2;
+  animation: none;
+  transition: none;
+}
+
+.wgoal-row.is-done {
+  border-color: rgba(46, 230, 214, 0.55);
+  background: rgba(46, 230, 214, 0.12);
+}
+
+.wgoal-row__label {
+  display: inline-flex;
+  align-items: baseline;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #F5F7FF;
+  white-space: nowrap;
+}
+
+.wgoal-row__progress {
+  flex: 0 0 auto;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: #2EE6D6;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wgoal-row__mark {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1;
+  color: #2EE6D6;
+}
+
+.wgoal-row__mark[hidden] {
+  display: none;
+}
+
+.wgoal-claim {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  width: 280px;
+  max-width: 100%;
+  height: 56px;
+  margin: 2px 0 0;
+  padding: 0 10px;
+  border: 1px solid #2EE6D6;
+  border-radius: 14px;
+  background: #2EE6D6;
+  color: #0B0F1A;
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: none;
+  transition: none;
+}
+
+.wgoal-claim:active {
+  transform: none;
+}
+
+.wgoal-claim:focus-visible {
+  outline: 2px solid #F5F7FF;
+  outline-offset: 2px;
+}
+
+.wgoal-claim:disabled {
+  background: transparent;
+  border-color: rgba(46, 230, 214, 0.35);
+  color: #F5F7FF;
+  opacity: 0.62;
+  cursor: default;
+}
+
+.wgoal-claim .i18n-en,
+.wgoal-claim [lang='zh-CN'] {
+  color: inherit;
+  font: inherit;
+}
+
+@media (max-width: 640px) {
+  /* The Daily Hub scroll area spans the 311 px weekly card at 343 (16 px margins). */
+  .daily-scroll {
+    width: auto;
+    margin-left: -8px;
+    margin-right: -8px;
+  }
+}
+
+@media (min-width: 641px) {
+  .screen--daily {
+    padding-left: calc(var(--safe-left) + 16px);
+    padding-right: calc(var(--safe-right) + 16px);
+  }
+
+  .card--daily {
+    width: min(100%, 990px);
+    padding: 16px 16px 12px;
+  }
+
+  .daily-head,
+  .season-entry,
+  .daily-foot,
+  .daily-actions,
+  .daily-row,
+  .daily-quests {
+    width: 100%;
+    max-width: 692px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .wgoal-card {
+    width: 100%;
+    max-width: 956px;
+  }
+}
+
+@media (min-width: 900px) {
+  .wgoal-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 160px;
+    align-items: center;
+    gap: 16px;
+    padding: 12px;
+  }
+
+  .wgoal-head {
+    white-space: nowrap;
+  }
+
+  .wgoal-goals {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .wgoal-row {
+    gap: 6px;
+    padding: 0 8px;
+  }
+
+  .wgoal-claim {
+    width: 160px;
+    height: 48px;
+    margin: 0;
+    padding: 0 6px;
+    justify-self: end;
+    align-self: center;
+    font-size: 13px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wgoal-card,
+  .wgoal-card * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+#app[data-reduce-motion='true'] .wgoal-card,
+#app[data-reduce-motion='true'] .wgoal-card *,
+#app[data-calm='true'] .wgoal-card,
+#app[data-calm='true'] .wgoal-card * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* --------------------------------------------------------------------------
    Badges wall (calm profile wall: no flashing, no keyframes, no transitions)
    -------------------------------------------------------------------------- */
 
