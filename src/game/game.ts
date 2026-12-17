@@ -15,10 +15,17 @@ import { QuickMatchUI } from '../ui/quickMatch';
 import { LootUI } from '../ui/loot';
 import { CollectionUI } from '../ui/collection';
 import { QuickApiError, QuickClient, QuickPoller, type QuickMatchJson, type QuickResponse } from '../net/quickClient';
-import { RoomApiError, RoomClient, roomErrorKey, type RoomJson } from '../net/roomClient';
+import { RoomApiError, RoomClient, roomErrorKey, type RoomBotTier, type RoomJson } from '../net/roomClient';
 import { LobbyRequestLock, ROOM_BOT_WAIT_MS } from '../ui/duelLobbyState';
 import { initialQuickState, quickReducer, type QuickState } from '../ui/quickState';
-import { QUICK } from '../../hosting/leaderboard-rules.js';
+import { QUICK, duelPowerupSchedule } from '../../hosting/leaderboard-rules.js';
+import {
+  advanceDuelBotToStep,
+  botRunSummary,
+  createDuelBotRun,
+  normalizeBotTier,
+  type DuelBotRun,
+} from './duelBot';
 import { OnboardingUI } from '../ui/onboarding';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
@@ -69,7 +76,6 @@ import {
   createQuickRun,
   quickRunScore,
   quickRunTMs,
-  quickScoreForTime,
   stepQuickRun,
   type QuickRun,
 } from './quickRun';
@@ -495,8 +501,13 @@ export class Game {
   private quickResultSubmitted = false;
   private quickResultRetryTimer = 0;
   private quickResultSoundKey = '';
-  private quickBotSurvivalMs = 0;
+  private quickBotRun: DuelBotRun | null = null;
   private quickBotStarted = false;
+  private quickRoomBot = false;
+  private quickBotOut = false;
+  private quickRoomBotResultPending: { score: number; tMs: number } | null = null;
+  private quickRoomBotResultSending = false;
+  private quickRoomBotResultSubmitted = false;
   private quickTimedOutCancelSeq = 0;
 
   // DUEL LOBBY state (live 4-character room; never saved to history).
@@ -508,6 +519,7 @@ export class Game {
   private duelLobbyEnteringRace = false;
   private readonly lobbyOpLock = new LobbyRequestLock();
   private readonly lobbyBotLock = new LobbyRequestLock();
+  private readonly lobbyTierLock = new LobbyRequestLock();
   private readonly lobbyStartLock = new LobbyRequestLock();
   private readonly lobbyLeaveLock = new LobbyRequestLock();
 
@@ -669,6 +681,7 @@ export class Game {
       onEdit: () => undefined,
       onLeave: () => this.lobbyLeave(),
       onBot: () => void this.lobbyAddBot(),
+      onTier: (tier) => void this.lobbySetTier(tier),
       onStart: () => void this.lobbyStart(),
     });
     this.duelUI = new DuelUI({
@@ -3015,11 +3028,13 @@ export class Game {
     this.duelLobbyEnteringRace = false;
     this.lobbyOpLock.release();
     this.lobbyBotLock.release();
+    this.lobbyTierLock.release();
     this.lobbyStartLock.release();
     this.lobbyLeaveLock.release();
     this.duelLobbyUI.setCreateBusy(false);
     this.duelLobbyUI.setJoinBusy(false);
     this.duelLobbyUI.setBotBusy(false);
+    this.duelLobbyUI.setTierBusy(false);
     this.duelLobbyUI.setStartBusy(false);
     this.duelLobbyUI.setLeaveBusy(false);
     if (this.screen !== 'duel-lobby') this.duelLobbyUI.hide();
@@ -3180,6 +3195,7 @@ export class Game {
     if (this.screen !== 'duel-lobby' || !this.duelLobbyRoom || !this.duelLobbyCode) return;
     if (this.duelLobbyRoom.bot) return;
     if (!this.duelLobbyRoom.you.isOwner) return;
+    if (this.duelLobbyRoom.botTier === 'none') return;
     const token = this.lobbyBotLock.acquire();
     if (token === null) return;
     const code = this.duelLobbyCode;
@@ -3200,6 +3216,34 @@ export class Game {
       this.lobbyBotLock.release(token);
       if (this.screen !== 'duel-lobby' || this.duelLobbyCode !== code) return;
       this.duelLobbyUI.setBotBusy(false);
+      this.duelLobbyUI.showWaitErrorKey(roomErrorKey(err));
+    }
+  }
+
+  private async lobbySetTier(tier: RoomBotTier): Promise<void> {
+    if (this.screen !== 'duel-lobby' || !this.duelLobbyRoom || !this.duelLobbyCode) return;
+    if (!this.duelLobbyRoom.you.isOwner) return;
+    if (this.duelLobbyRoom.status !== 'open') return;
+    const token = this.lobbyTierLock.acquire();
+    if (token === null) return;
+    const code = this.duelLobbyCode;
+    this.duelLobbyUI.setTierBusy(true);
+    this.duelLobbyUI.clearWaitError();
+    try {
+      const res = await this.roomClient.setBotTier(code, tier);
+      if (!this.lobbyTierLock.isCurrent(token)) return;
+      this.lobbyTierLock.release(token);
+      if (this.screen !== 'duel-lobby' || this.duelLobbyCode !== code) return;
+      this.duelLobbyUI.setTierBusy(false);
+      if (res.room && res.room.code === code) {
+        this.duelLobbyRoom = res.room;
+        this.duelLobbyUI.showWaiting(res.room);
+      }
+    } catch (err) {
+      if (!this.lobbyTierLock.isCurrent(token)) return;
+      this.lobbyTierLock.release(token);
+      if (this.screen !== 'duel-lobby' || this.duelLobbyCode !== code) return;
+      this.duelLobbyUI.setTierBusy(false);
       this.duelLobbyUI.showWaitErrorKey(roomErrorKey(err));
     }
   }
@@ -3235,6 +3279,61 @@ export class Game {
     }
   }
 
+  private clearQuickBotState(): void {
+    this.quickBotRun = null;
+    this.quickBotStarted = false;
+    this.quickRoomBot = false;
+    this.quickBotOut = false;
+    this.quickRoomBotResultPending = null;
+    this.quickRoomBotResultSending = false;
+    this.quickRoomBotResultSubmitted = false;
+    this.quickUI.setBotOut(false);
+  }
+
+  private isBotMatch(m: QuickMatchJson | null): boolean {
+    return Boolean(m && (m.roomBot || m.opponent?.name === 'Computer' || m.opponent?.name === 'Computer 电脑玩家'));
+  }
+
+  private roomBotLabel(): string {
+    return 'Computer 电脑玩家';
+  }
+
+  private queueRoomBotResult(): Promise<void> {
+    if (!this.quickRoomBot || !this.quickBotRun || !this.quickState.match) return Promise.resolve();
+    if (this.quickRoomBotResultSubmitted) return Promise.resolve();
+    const summary = botRunSummary(this.quickBotRun);
+    this.quickRoomBotResultPending = { score: summary.score, tMs: summary.tMs };
+    return this.sendRoomBotResult();
+  }
+
+  private async sendRoomBotResult(): Promise<void> {
+    const pending = this.quickRoomBotResultPending;
+    const m = this.quickState.match;
+    if (!pending || !m || this.quickRoomBotResultSending || this.quickRoomBotResultSubmitted) return;
+    const id = m.matchId;
+    this.quickRoomBotResultSending = true;
+    try {
+      const res = await this.quickClient.botResult(id, pending.score, pending.tMs);
+      this.quickRoomBotResultSending = false;
+      this.quickRoomBotResultSubmitted = true;
+      this.quickRoomBotResultPending = null;
+      if (this.screen === 'quick' && this.quickState.match?.matchId === id) this.handleQuickResponse(res);
+    } catch (err) {
+      this.quickRoomBotResultSending = false;
+      if (this.screen !== 'quick') return;
+      if (err instanceof QuickApiError && err.code === 'already_submitted') {
+        this.quickRoomBotResultSubmitted = true;
+        this.quickRoomBotResultPending = null;
+        try {
+          const res = await this.quickClient.poll(id);
+          if (this.screen === 'quick') this.handleQuickResponse(res);
+        } catch {
+          /* Poller will resync. */
+        }
+      }
+    }
+  }
+
   private enterDuelLobbyRace(room: RoomJson): void {
     if (this.screen !== 'duel-lobby' || this.duelLobbyEnteringRace) return;
     const match = room.match;
@@ -3259,12 +3358,24 @@ export class Game {
     this.quickResultSubmitted = false;
     this.quickResultSoundKey = '';
     this.quickGoLeft = 0;
-    this.quickBotStarted = false;
     this.quickUI.setCountdown(null);
+    this.clearQuickBotState();
     const roomMatch: QuickMatchJson = { ...match, room: true, noCountdown: true, roomCode: room.code };
+    const botMatch = this.isBotMatch(roomMatch) || Boolean(room.bot);
+    if (botMatch) {
+      roomMatch.roomBot = true;
+      roomMatch.botTier = normalizeBotTier(match.botTier ?? room.botTier);
+      this.quickRoomBot = true;
+      const schedule = match.powerUps ?? duelPowerupSchedule(match.startAt ?? this.quickClient.clock.estNow(), QUICK.MATCH_MS);
+      this.quickBotRun = createDuelBotRun(match.seed, roomMatch.botTier === 'easy' ? 'easy' : 'normal', {
+        matchMs: QUICK.MATCH_MS,
+        powerUps: schedule,
+      });
+    }
     this.quickState = { ...initialQuickState };
     this.applyQuickState({ ...initialQuickState, view: 'racing', match: roomMatch }, true);
     this.quickUI.showRacing();
+    this.quickUI.setBotOut(false);
     this.quickUI.setCountdown(null);
     this.quickPoller.configure('match', match.matchId, false);
     this.duelLobbyEnteringRace = false;
@@ -3770,7 +3881,7 @@ export class Game {
     this.quickResultSending = false;
     this.quickResultSubmitted = false;
     this.quickResultSoundKey = '';
-    this.quickBotStarted = false;
+    this.clearQuickBotState();
     this.quickState = quickReducer(this.quickState, { type: 'menu' });
     this.quickUI.setCountdown(null);
     this.input.setDragBand(-Infinity, Infinity);
@@ -3797,7 +3908,7 @@ export class Game {
     this.quickLastProgressTMs = 0;
     this.quickProgressInFlight = false;
     this.quickGoLeft = 0;
-    this.quickBotStarted = false;
+    this.clearQuickBotState();
     this.quickJoining = true;
     this.input.setEnabled(false);
     this.input.releaseAll();
@@ -3869,7 +3980,6 @@ export class Game {
       this.quickResultSubmitted = false;
       this.quickResultSending = false;
       this.quickGoLeft = 0;
-      this.quickBotStarted = false;
       this.input.setEnabled(false);
       this.input.releaseAll();
       this.quickUI.setCountdown(null);
@@ -3883,7 +3993,7 @@ export class Game {
     }
     if (matchChanged) {
       this.quickRun = next.match ? createQuickRun(next.match.seed) : null;
-      
+      if (!this.quickRoomBot) this.clearQuickBotState();
       this.quickProgressAt = 0;
       this.quickLastProgressTMs = 0;
       this.quickProgressInFlight = false;
@@ -3961,7 +4071,7 @@ export class Game {
             tag: 'Quick Match 快速匹配',
             youScore: 0,
             rivalScore: 0,
-            rivalLabel: m.opponent.name === 'Computer' ? 'Computer 电脑玩家' : 'Opponent 对手',
+            rivalLabel: this.isBotMatch(m) ? this.roomBotLabel() : 'Opponent 对手',
             timeLeftMs: m.endsAt ? Math.max(0, m.endsAt - now) : QUICK.MATCH_MS,
           });
         }
@@ -3970,15 +4080,17 @@ export class Game {
       case 'racing':
       case 'bot_race': {
         this.quickUI.showRacing();
+        this.quickUI.setBotOut(st.view === 'bot_race' ? Boolean(st.bot?.out) : this.quickBotOut);
         break;
       }
       case 'waiting_rival': {
         this.quickUI.showWaiting(st.localScore);
+        const rivalBot = this.isBotMatch(st.match);
         this.quickUI.updateHud({
           tag: 'RUN OVER',
           youScore: st.localScore,
-          rivalScore: st.match?.opponent.score ?? 0,
-          rivalLabel: st.match?.opponent.name === 'Computer' ? 'Computer 电脑玩家' : 'Opponent 对手',
+          rivalScore: this.quickBotRun ? botRunSummary(this.quickBotRun).score : (st.match?.opponent.score ?? 0),
+          rivalLabel: rivalBot ? this.roomBotLabel() : 'Opponent 对手',
           timeLeftMs: 0,
         });
         break;
@@ -3986,11 +4098,11 @@ export class Game {
       case 'result':
       case 'rematch_wait': {
         const m = st.match;
-        const bot = Boolean(st.bot);
+        const bot = Boolean(st.bot) || this.isBotMatch(m);
         this.quickUI.showResult({
           outcome: st.outcome,
           youName: m?.you.name ?? 'You 你',
-          rivalName: m?.opponent.name ?? (bot ? 'Computer 电脑玩家' : 'Opponent 对手'),
+          rivalName: bot ? this.roomBotLabel() : (m?.opponent.name ?? 'Opponent 对手'),
           youScore: m ? m.you.score : st.localScore,
           rivalScore: m ? m.opponent.score : (st.bot?.botFinalScore ?? 0),
           rematchClosed: st.rematchClosed,
@@ -4066,24 +4178,34 @@ export class Game {
         this.quickGoLeft = 0;
         this.quickUI.setCountdown(null);
       }
-      if (!run.finished) {
-        const elapsedMs = Math.max(0, Math.min(QUICK.MATCH_MS, now - m.startAt));
-        const targetSteps = Math.min(DUEL.maxSteps, Math.floor((elapsedMs / 1000) * DUEL.stepHz + 1e-6));
-        if (run.sim.step < targetSteps) {
-          const control = this.input.getState();
-          const duelInput: DuelInput = {
-            axis: control.axis,
-            dragTargetX: control.dragTargetX,
-            snap: control.snap,
-            speedScale: control.speedScale,
-          };
-          let steps = 0;
-          while (run.sim.step < targetSteps && !run.finished && steps < 7200) {
-            stepQuickRun(run, duelInput);
-            duelInput.snap = false;
-            steps++;
-          }
-          if (control.axis !== 0) this.input.setTargetX(run.sim.player.x);
+      const elapsedMs = Math.max(0, Math.min(QUICK.MATCH_MS, now - m.startAt));
+      const targetSteps = Math.min(DUEL.maxSteps, Math.floor((elapsedMs / 1000) * DUEL.stepHz + 1e-6));
+      if (!run.finished && run.sim.step < targetSteps) {
+        const control = this.input.getState();
+        const duelInput: DuelInput = {
+          axis: control.axis,
+          dragTargetX: control.dragTargetX,
+          snap: control.snap,
+          speedScale: control.speedScale,
+        };
+        let steps = 0;
+        while (run.sim.step < targetSteps && !run.finished && steps < 7200) {
+          stepQuickRun(run, duelInput);
+          duelInput.snap = false;
+          steps++;
+        }
+        if (control.axis !== 0) this.input.setTargetX(run.sim.player.x);
+      }
+      // Friend-room computer: same shared seed and fixed server power-up schedule.
+      const botRun = this.quickRoomBot ? this.quickBotRun : null;
+      if (botRun) {
+        const botTarget = run.finished ? Math.min(targetSteps, run.sim.step) : targetSteps;
+        advanceDuelBotToStep(botRun, botTarget);
+        const bsum = botRunSummary(botRun);
+        if (bsum.out && !this.quickBotOut) {
+          this.quickBotOut = true;
+          this.quickUI.setBotOut(true);
+          void this.queueRoomBotResult();
         }
       }
       const score = quickRunScore(run);
@@ -4091,12 +4213,13 @@ export class Game {
       if (score !== st.localScore || tMs !== st.localTMs) {
         this.quickState = { ...this.quickState, localScore: score, localTMs: tMs };
       }
-      const rivalScore = this.quickState.match?.opponent.score ?? m.opponent.score;
+      const botSummary = botRun ? botRunSummary(botRun) : null;
+      const rivalScore = botSummary ? botSummary.score : (this.quickState.match?.opponent.score ?? m.opponent.score);
       this.quickUI.updateHud({
         tag: 'Quick Match 快速匹配',
         youScore: score,
         rivalScore,
-        rivalLabel: m.opponent.name === 'Computer' ? 'Computer 电脑玩家' : 'Opponent 对手',
+        rivalLabel: this.isBotMatch(m) ? this.roomBotLabel() : 'Opponent 对手',
         timeLeftMs: Math.max(0, (m.endsAt ?? m.startAt + QUICK.MATCH_MS) - now),
       });
       if (!run.finished && now - this.quickProgressAt >= QUICK.PROGRESS_INTERVAL_MS) {
@@ -4118,7 +4241,8 @@ export class Game {
       this.quickUI.updateHud({
         tag: 'RUN OVER',
         youScore: st.localScore,
-        rivalScore: m?.opponent.score ?? 0,
+        rivalScore: this.quickBotRun ? botRunSummary(this.quickBotRun).score : (m?.opponent.score ?? 0),
+        rivalLabel: this.isBotMatch(m) ? this.roomBotLabel() : 'Opponent 对手',
         timeLeftMs: 0,
       });
       return;
@@ -4152,8 +4276,8 @@ export class Game {
         this.quickUI.setCountdown(null);
       }
       const elapsedMs = Math.max(0, Math.min(QUICK.MATCH_MS, now - startAt));
+      const targetSteps = Math.min(DUEL.maxSteps, Math.floor((elapsedMs / 1000) * DUEL.stepHz + 1e-6));
       if (!run.finished) {
-        const targetSteps = Math.min(DUEL.maxSteps, Math.floor((elapsedMs / 1000) * DUEL.stepHz + 1e-6));
         if (run.sim.step < targetSteps) {
           const control = this.input.getState();
           const duelInput: DuelInput = {
@@ -4171,17 +4295,31 @@ export class Game {
           if (control.axis !== 0) this.input.setTargetX(run.sim.player.x);
         }
       }
+      const botRun = this.quickBotRun;
+      if (!botRun) return;
+      const botTarget = run.finished ? Math.min(targetSteps, run.sim.step) : targetSteps;
+      advanceDuelBotToStep(botRun, botTarget);
+      const bsum = botRunSummary(botRun);
       const score = quickRunScore(run);
       const tMs = quickRunTMs(run);
-      const botScore = quickScoreForTime(Math.min(elapsedMs, this.quickBotSurvivalMs));
-      if (score !== this.quickState.localScore || tMs !== this.quickState.localTMs || botScore !== bot.botScore) {
-        this.quickState = {
-          ...this.quickState,
-          localScore: score,
-          localTMs: tMs,
-          bot: { ...bot, botScore },
-        };
+      const botScore = bsum.score;
+      const curBot = this.quickState.bot;
+      if (
+        curBot &&
+        (score !== this.quickState.localScore ||
+          tMs !== this.quickState.localTMs ||
+          botScore !== curBot.botScore ||
+          Boolean(curBot.out) !== bsum.out)
+      ) {
+        this.quickState = quickReducer(this.quickState, {
+          type: 'bot_progress',
+          score,
+          tMs,
+          botScore,
+          botOut: bsum.out,
+        });
       }
+      this.quickUI.setBotOut(Boolean(this.quickState.bot?.out));
       this.quickUI.updateHud({
         tag: 'Computer 电脑玩家',
         youScore: score,
@@ -4199,7 +4337,8 @@ export class Game {
             type: 'bot_finish',
             score,
             tMs: finalTMs,
-            botScore: bot.botFinalScore,
+            botScore,
+            botOut: bsum.out,
           }),
         );
       }
@@ -4256,6 +4395,15 @@ export class Game {
     this.input.setEnabled(false);
     this.input.releaseAll();
     if (this.quickRun?.reason === 'dead') this.audio.play('death');
+    if (this.quickRoomBot) {
+      // Send the frozen real bot result first so both final rows finalize in one order.
+      void this.queueRoomBotResult().then(() => {
+        if (this.screen === 'quick' && this.quickState.match?.matchId === m.matchId) {
+          void this.submitQuickResult(score, tMs);
+        }
+      });
+      return;
+    }
     void this.submitQuickResult(score, tMs);
   }
 
@@ -4266,6 +4414,7 @@ export class Game {
       if (this.screen !== 'quick' || this.quickState.view !== 'waiting_rival' || this.quickResultSubmitted) return;
       const m = this.quickState.match;
       if (!m || m.status !== 'racing') return;
+      if (this.quickRoomBotResultPending && !this.quickRoomBotResultSubmitted) void this.sendRoomBotResult();
       void this.submitQuickResult(score, tMs);
     }, 1500);
   }
@@ -4424,19 +4573,24 @@ export class Game {
     this.quickLastProgressTMs = 0;
     this.quickResultSubmitted = false;
     this.quickResultSending = false;
+    this.clearQuickBotState();
     const seed = Math.floor(Math.random() * 65536) & 0xffff;
-    const survival = 8000 + (((seed * 2654435761) >>> 0) % 12000);
-    this.quickBotSurvivalMs = survival;
-    const botFinalScore = quickScoreForTime(survival);
+    const now = this.quickClient.clock.estNow();
+    // Quick Match always uses the normal tier, fixed for the match.
+    const schedule = duelPowerupSchedule(now, QUICK.MATCH_MS);
+    this.quickBotRun = createDuelBotRun(seed, 'normal', {
+      matchMs: QUICK.MATCH_MS,
+      powerUps: schedule,
+    });
     void this.board.startRunTicket();
     this.quickRun = createQuickRun(seed);
-    const now = this.quickClient.clock.estNow();
     this.applyQuickState(
       quickReducer(this.quickState, {
         type: 'bot_start',
         now,
         seed,
-        botFinalScore,
+        botFinalScore: 0,
+        tier: 'normal',
       }),
       true,
     );
@@ -5028,6 +5182,7 @@ export class Game {
               isOwner: this.duelLobbyRoom.you.isOwner,
               guestName: this.duelLobbyRoom.guestName,
               bot: this.duelLobbyRoom.bot,
+              botTier: this.duelLobbyRoom.botTier,
               waitingMs: this.duelLobbyRoom.waitingMs,
               startAt: this.duelLobbyRoom.startAt,
               matchId: this.duelLobbyRoom.matchId,
@@ -5053,7 +5208,13 @@ export class Game {
           score: this.quickRun ? quickRunScore(this.quickRun) : st.localScore,
           localScore: st.localScore,
           localTMs: st.localTMs,
-          rivalScore: m ? m.opponent.score : (st.bot ? st.bot.botScore : 0),
+          rivalScore: this.quickBotRun
+            ? botRunSummary(this.quickBotRun).score
+            : m
+              ? m.opponent.score
+              : st.bot
+                ? st.bot.botScore
+                : 0,
           searchingElapsedMs: st.view === 'searching' ? Math.max(0, now - st.searchingSince) : 0,
           timedOut: st.timedOut,
           lookingAgain: st.lookingAgain,
@@ -5063,7 +5224,16 @@ export class Game {
           playerId: this.quickClient.playerId,
           clockOffsetMs: Math.round(this.quickClient.clock.offsetMs),
           poller: this.quickPoller.debugInfo(),
-          bot: Boolean(st.bot),
+          bot: Boolean(st.bot) || this.isBotMatch(m),
+          botTier: this.quickBotRun ? this.quickBotRun.tier : this.isBotMatch(m) ? (m?.botTier ?? 'normal') : null,
+          botOut: Boolean(st.bot?.out) || this.quickBotOut,
+          botGates: this.quickBotRun ? this.quickBotRun.gates.length : 0,
+          botReactions: this.quickBotRun ? this.quickBotRun.gates.map((g) => g.reactionMs) : [],
+          botMisses: this.quickBotRun ? this.quickBotRun.gates.filter((g) => g.miss).length : 0,
+          botPowerUps: this.quickBotRun ? this.quickBotRun.powerUpEvents.map((e) => e.kind) : [],
+          botPowerUpAttempts: this.quickBotRun
+            ? this.quickBotRun.powerUpAttempts.map((a) => ({ atMs: a.atMs, kind: a.kind, used: a.used, coolingDown: a.coolingDown }))
+            : [],
           runFinished: this.quickRun ? this.quickRun.finished : false,
           runMode: this.quickRun ? this.quickRun.sim.mode : 'none',
           field: {

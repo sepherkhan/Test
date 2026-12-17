@@ -4,13 +4,14 @@
  * Calm Play and Reduce Motion friendly; no red and no new sound calls.
  */
 
-import type { RoomJson } from '../net/roomClient';
+import type { RoomBotTier, RoomJson } from '../net/roomClient';
 import { t } from '../game/strings';
 import {
   ROOM_BOT_WAIT_MS,
   isValidRoomCode,
   lobbyBotButtonVisible,
   lobbyBotWaitRemaining,
+  lobbyTierEditable,
   normalizeRoomCodeInput,
   roomCodeCells,
 } from './duelLobbyState';
@@ -22,6 +23,7 @@ export interface DuelLobbyUIHandlers {
   onEdit: () => void;
   onLeave: () => void;
   onBot: () => void;
+  onTier: (tier: RoomBotTier) => void;
   onStart: () => void;
 }
 
@@ -83,6 +85,10 @@ export class DuelLobbyUI {
   private readonly slotOpp: HTMLElement;
   private readonly slotOppLabel: HTMLElement;
   private readonly slotOppName: HTMLElement;
+  private readonly tierBox: HTMLElement;
+  private readonly btnTierNone: HTMLButtonElement;
+  private readonly btnTierEasy: HTMLButtonElement;
+  private readonly btnTierNormal: HTMLButtonElement;
   private readonly botJoin: HTMLElement;
   private readonly botFill: HTMLElement;
   private readonly btnBot: HTMLButtonElement;
@@ -97,6 +103,7 @@ export class DuelLobbyUI {
   private createBusy = false;
   private joinBusy = false;
   private botBusy = false;
+  private tierBusy = false;
   private startBusy = false;
   private copiedTimer = 0;
   private botTimer = 0;
@@ -127,6 +134,13 @@ export class DuelLobbyUI {
     this.slotOpp = byId('duel-slot-opponent');
     this.slotOppLabel = byId('duel-slot-opp-label');
     this.slotOppName = byId('duel-slot-opp-name');
+    this.tierBox = byId('duel-lobby-tier');
+    this.btnTierNone = byId<HTMLButtonElement>('btn-duel-tier-none');
+    this.btnTierEasy = byId<HTMLButtonElement>('btn-duel-tier-easy');
+    this.btnTierNormal = byId<HTMLButtonElement>('btn-duel-tier-normal');
+    this.btnTierNone.textContent = t('duel.botNone', 'en');
+    this.btnTierEasy.textContent = t('duel.botEasy', 'en');
+    this.btnTierNormal.textContent = t('duel.botNormal', 'en');
     this.botJoin = byId('duel-lobby-bot-join');
     this.botFill = byId('duel-lobby-bot-fill');
     this.btnBot = byId<HTMLButtonElement>('btn-duel-bot');
@@ -161,8 +175,25 @@ export class DuelLobbyUI {
     wire('btn-duel-copy', () => void this.copyCode());
     wire('btn-duel-bot', () => {
       if (this.botBusy || !this.room) return;
+      if (this.room.botTier === 'none') return;
       this.handlers.onBot();
     });
+    const wireTier = (btn: HTMLButtonElement, tier: RoomBotTier) => {
+      btn.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          btn.blur();
+          if (this.tierBusy || !this.room || !lobbyTierEditable(this.room)) return;
+          if (this.room.botTier === tier) return;
+          this.handlers.onTier(tier);
+        },
+        { signal },
+      );
+    };
+    wireTier(this.btnTierNone, 'none');
+    wireTier(this.btnTierEasy, 'easy');
+    wireTier(this.btnTierNormal, 'normal');
     wire('btn-duel-lobby-start', () => {
       if (this.startBusy) return;
       this.handlers.onStart();
@@ -286,6 +317,7 @@ export class DuelLobbyUI {
     this.updateJoinEnabled();
     this.createBusy = false;
     this.joinBusy = false;
+    this.tierBusy = false;
     this.btnCreate.disabled = false;
     this.btnCreate.removeAttribute('aria-disabled');
     this.waitErrorKey = '';
@@ -324,6 +356,11 @@ export class DuelLobbyUI {
     this.btnBot.disabled = busy;
     if (busy) this.btnBot.setAttribute('aria-disabled', 'true');
     else this.btnBot.removeAttribute('aria-disabled');
+  }
+
+  setTierBusy(busy: boolean): void {
+    this.tierBusy = busy;
+    this.renderTierDisabled();
   }
 
   setStartBusy(busy: boolean): void {
@@ -450,7 +487,7 @@ export class DuelLobbyUI {
     if (hasBot) {
       this.slotOppLabel.textContent = t('duel.stationComputer', 'en');
       this.slotOpp.dataset.kind = 'bot';
-      this.setBilingual(this.slotOppName, t('duel.botName', 'en'), '电脑玩家');
+      this.setBilingual(this.slotOppName, t('duel.botLabel', 'en'), t('duel.botLabel', 'zh'));
       this.slotOppName.classList.add('is-bot');
     } else if (hasRealGuest) {
       this.slotOpp.dataset.kind = 'player';
@@ -484,6 +521,7 @@ export class DuelLobbyUI {
     this.ownerOnly.hidden = isOwner;
     this.ownerOnly.textContent = t('duel.ownerOnly', 'en');
     this.ownerOnly.dataset.i18n = 'duel.ownerOnly';
+    this.renderTier(room);
     this.updateStartEnabled();
 
     this.scheduleBotReveal(room);
@@ -512,7 +550,7 @@ export class DuelLobbyUI {
       window.clearTimeout(this.botTimer);
       this.botTimer = 0;
     }
-    if (!room.you.isOwner || room.bot || room.guest || room.opponent) {
+    if (!room.you.isOwner || room.bot || room.guest || room.opponent || room.botTier === 'none') {
       this.renderBotFill(room, false);
       return;
     }
@@ -531,8 +569,41 @@ export class DuelLobbyUI {
     }, remaining);
   }
 
+  private renderTier(room: RoomJson): void {
+    const editable = lobbyTierEditable(room);
+    this.tierBox.hidden = !room.you.isOwner || room.status !== 'open';
+    const tier = room.botTier ?? 'normal';
+    this.btnTierNone.setAttribute('aria-pressed', tier === 'none' ? 'true' : 'false');
+    this.btnTierEasy.setAttribute('aria-pressed', tier === 'easy' ? 'true' : 'false');
+    this.btnTierNormal.setAttribute('aria-pressed', tier === 'normal' ? 'true' : 'false');
+    for (const btn of [this.btnTierNone, this.btnTierEasy, this.btnTierNormal]) {
+      btn.dataset.selected = tier === btn.dataset.tier ? 'true' : 'false';
+      btn.disabled = !editable || this.tierBusy;
+      if (btn.disabled) btn.setAttribute('aria-disabled', 'true');
+      else btn.removeAttribute('aria-disabled');
+    }
+  }
+
+  private renderTierDisabled(): void {
+    const editable = lobbyTierEditable(this.room);
+    for (const btn of [this.btnTierNone, this.btnTierEasy, this.btnTierNormal]) {
+      btn.disabled = !editable || this.tierBusy;
+      if (btn.disabled) btn.setAttribute('aria-disabled', 'true');
+      else btn.removeAttribute('aria-disabled');
+    }
+  }
+
   private renderBotFill(room: RoomJson, visible: boolean): void {
     const hasBot = Boolean(room.bot);
+    if (room.botTier === 'none') {
+      // Tier none: no computer button and no computer note at any wait time.
+      this.botFill.hidden = true;
+      this.btnBot.hidden = true;
+      this.btnBot.disabled = true;
+      this.btnBot.setAttribute('aria-disabled', 'true');
+      this.botNote.hidden = true;
+      return;
+    }
     const showBlock = room.you.isOwner && (visible || hasBot) && !room.guest;
     this.botFill.hidden = !showBlock;
     this.btnBot.hidden = hasBot;
@@ -632,6 +703,10 @@ export class DuelLobbyUI {
       opponentName: this.slotOppName.textContent ?? '',
       botVisible: !this.botFill.hidden && !this.btnBot.hidden,
       botJoined: Boolean(this.room?.bot),
+      botTier: this.room?.botTier ?? 'normal',
+      tierVisible: !this.tierBox.hidden,
+      tierSelected: this.room?.botTier ?? 'normal',
+      tierBusy: this.tierBusy,
       botNoteVisible: !this.botNote.hidden,
       ownerOnlyVisible: !this.ownerOnly.hidden,
       startVisible: !this.btnStart.hidden,

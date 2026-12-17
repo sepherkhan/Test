@@ -9,6 +9,8 @@ import { QuickClock, getQuickPlayerId, type QuickMatchJson } from './quickClient
 
 export const ROOM_REQUEST_TIMEOUT_MS = 5_000;
 
+export type RoomBotTier = 'none' | 'easy' | 'normal';
+
 export interface RoomPowerUp {
   index: number;
   at: number;
@@ -26,7 +28,15 @@ export interface RoomJson {
   opponent: { kind: 'player' | 'bot'; side: 'b'; name: string; bot: boolean } | null;
   you: { side: 'a' | 'b' | null; isOwner: boolean; isGuest: boolean; name: string };
   bot: boolean;
-  botInfo: { available: boolean; ready: boolean; joined: boolean; afterMs: number; waitMs: number };
+  botTier: RoomBotTier;
+  botInfo: {
+    available: boolean;
+    ready: boolean;
+    joined: boolean;
+    afterMs: number;
+    waitMs: number;
+    tier?: RoomBotTier;
+  };
   waitingMs: number;
   waitingSince: number;
   createdAt: number;
@@ -179,6 +189,14 @@ export class RoomClient {
     return this.request('/api/rooms/bot', {
       method: 'POST',
       body: { playerId: this.playerId, code },
+    });
+  }
+
+  /** Host picks the friend-room computer tier before start (none, easy or normal). */
+  setBotTier(code: string, tier: RoomBotTier): Promise<RoomResponse> {
+    return this.request('/api/rooms/tier', {
+      method: 'POST',
+      body: { playerId: this.playerId, code, tier },
     });
   }
 

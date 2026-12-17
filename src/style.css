@@ -11126,6 +11126,25 @@ svg {
   font-size: 14px;
   white-space: normal;
 }
+.quick-bot-out {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  right: 12px;
+  z-index: 4;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(11, 10, 31, 0.78);
+  font-size: 12px;
+  line-height: 1.35;
+  color: #FFD36B;
+  text-align: center;
+  pointer-events: none;
+}
+.quick-bot-out[hidden] {
+  display: none !important;
+}
 .quick-search-bot-note {
   margin: 6px 0 0;
   max-width: 280px;
@@ -11471,6 +11490,37 @@ svg {
 }
 .duel-slot__name.is-bot {
   color: #38E07B;
+}
+.duel-lobby__tier {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.duel-lobby__tier-btn {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid #2B2456;
+  background: #1F1A42;
+  color: #F4F1FF;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.duel-lobby__tier-btn[data-selected='true'],
+.duel-lobby__tier-btn[aria-pressed='true'] {
+  border-color: #35F2FF;
+  color: #35F2FF;
+}
+.duel-lobby__tier-btn:disabled,
+.duel-lobby__tier-btn[aria-disabled='true'] {
+  opacity: 0.65;
+  cursor: default;
 }
 .duel-lobby__bot-join {
   margin: 0;

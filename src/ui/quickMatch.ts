@@ -88,6 +88,7 @@ export class QuickMatchUI {
   private readonly resultTitle: HTMLElement;
   private readonly resultLine: HTMLElement;
   private readonly resultNote: HTMLElement;
+  private readonly botOut: HTMLElement;
 
   private readonly actionsSearch: HTMLElement;
   private readonly actionsOffline: HTMLElement;
@@ -136,6 +137,9 @@ export class QuickMatchUI {
     this.resultTitle = byId('quick-result-title');
     this.resultLine = byId('quick-result-line');
     this.resultNote = byId('quick-result-note');
+    this.botOut = byId('quick-bot-out');
+    this.botOut.textContent = t('duel.botOut', 'en');
+    this.botOut.dataset.i18n = 'duel.botOut';
 
     this.actionsSearch = byId('quick-actions-search');
     this.actionsOffline = byId('quick-actions-offline');
@@ -219,7 +223,7 @@ export class QuickMatchUI {
   private renderResultLine(): void {
     const info = this.lastResult;
     if (!info) return;
-    const rival = info.bot ? info.rivalName || t('duel.stationComputer', 'en') : this.opponentLabel(info.rivalName || this.opponentName);
+    const rival = info.bot ? t('duel.stationComputer', 'en') : this.opponentLabel(info.rivalName || this.opponentName);
     this.resultLine.textContent = `You 你 ${formatQuickScore(info.youScore)} · ${rival} ${formatQuickScore(info.rivalScore)}`;
   }
 
@@ -318,6 +322,7 @@ export class QuickMatchUI {
 
   showSearching(opts: { elapsedMs: number; timedOut: boolean; lookingAgain: boolean }): void {
     this.setView('searching');
+    this.setBotOut(false);
     this.setCountdown(null);
     this.hidePanels();
     this.hideActions();
@@ -338,8 +343,20 @@ export class QuickMatchUI {
     /* Static waiting panel: no ticking elapsed timer or animated dots. */
   }
 
+  /** One static line shown while a bot is out; never a timer or moving text. */
+  setBotOut(visible: boolean): void {
+    const show = Boolean(visible);
+    if (this.botOut.hidden === !show) return;
+    this.botOut.hidden = !show;
+    if (show) {
+      this.botOut.textContent = t('duel.botOut', 'en');
+      this.botOut.dataset.i18n = 'duel.botOut';
+    }
+  }
+
   showReady(match: QuickMatchJson, _youReady: boolean): void {
     this.setView('ready');
+    this.setBotOut(false);
     this.hidePanels();
     this.hideActions();
     this.panelReady.hidden = false;
@@ -369,6 +386,7 @@ export class QuickMatchUI {
 
   showWaiting(score: number): void {
     this.setView('waiting_rival');
+    this.setBotOut(false);
     this.setCountdown(null);
     this.hidePanels();
     this.hideActions();
@@ -379,6 +397,7 @@ export class QuickMatchUI {
 
   showResult(info: QuickResultView): void {
     this.setView(info.rematchWaiting ? 'rematch_wait' : 'result');
+    this.setBotOut(false);
     this.setCountdown(null);
     this.hidePanels();
     this.hideActions();
@@ -443,6 +462,8 @@ export class QuickMatchUI {
       readyStatus: this.readyStatus.textContent ?? '',
       readyDisabled: this.btnReady.disabled,
       waitScore: this.waitScore.textContent ?? '',
+      botOutVisible: vis(this.botOut),
+      botOut: this.botOut.textContent ?? '',
       resultTitle: this.resultTitle.textContent ?? '',
       resultLine: this.resultLine.textContent ?? '',
       resultNote: this.resultNote.textContent ?? '',

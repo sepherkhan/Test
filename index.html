@@ -394,6 +394,11 @@
                     <b id="duel-slot-opp-name" class="duel-slot__name" data-i18n="duel.slotEmpty">Waiting...</b>
                   </div>
                 </div>
+                <div id="duel-lobby-tier" class="duel-lobby__tier" role="group" aria-label="Computer tier 电脑玩家难度" hidden>
+                  <button id="btn-duel-tier-none" class="duel-lobby__tier-btn" type="button" data-tier="none" aria-pressed="false" data-i18n="duel.botNone">No computer player</button>
+                  <button id="btn-duel-tier-easy" class="duel-lobby__tier-btn" type="button" data-tier="easy" aria-pressed="false" data-i18n="duel.botEasy">Computer: Easy</button>
+                  <button id="btn-duel-tier-normal" class="duel-lobby__tier-btn" type="button" data-tier="normal" aria-pressed="true" data-i18n="duel.botNormal">Computer: Normal</button>
+                </div>
                 <p id="duel-lobby-bot-join" class="duel-lobby__bot-join" role="status" hidden data-i18n="duel.botJoin">A computer player joined.</p>
                 <div id="duel-lobby-bot-fill" class="duel-lobby__bot-fill" hidden>
                   <button id="btn-duel-bot" class="duel-lobby__secondary duel-lobby__bot-btn" type="button" data-i18n="duel.botBtn">Add a computer player</button>
@@ -561,6 +566,7 @@
         </div>
 
         <div id="quick-playfield" class="quick-playfield" aria-label="Quick match playfield">
+          <p id="quick-bot-out" class="quick-bot-out" role="status" aria-live="polite" hidden data-i18n="duel.botOut">Computer player is out. Finish your run.</p>
           <div id="quick-panel-search" class="quick-panel" hidden>
             <p class="eyebrow">QUICK MATCH</p>
             <h2 class="quick-heading">FINDING A PLAYER</h2>
