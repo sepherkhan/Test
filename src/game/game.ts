@@ -1939,6 +1939,7 @@ export class Game {
 
   private closeSettings(): void {
     if (this.screen !== 'settings') return;
+    this.settingsUI.closeHelp();
     this.settingsUI.closeResetConfirm();
     this.screen = this.settingsReturn;
     this.ui.setState(this.screen);
@@ -2527,7 +2528,9 @@ export class Game {
     if (this.onboardingActive) return;
     if (this.screen === 'shop') this.closeShop();
     else if (this.screen === 'leaderboard') this.closeBoard();
-    else if (this.screen === 'settings') this.closeSettings();
+    else if (this.screen === 'settings') {
+      if (!this.settingsUI.closeHelpIfOpen()) this.closeSettings();
+    }
     else if (this.screen === 'achievements') this.closeAchievements();
     else if (this.screen === 'badges') {
       if (!this.badgesUI.closeDetail()) this.closeBadges();

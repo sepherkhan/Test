@@ -795,6 +795,16 @@
               </div>
             </section>
 
+            <section class="settings-group settings-group--help" aria-label="Help · 帮助">
+              <button id="btn-help" class="settings-help-btn" type="button">
+                <span class="settings-help-label">
+                  <span class="help-label-en">Help</span>
+                  <span class="help-label-zh" lang="zh-CN">帮助</span>
+                </span>
+                <svg class="settings-help-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5.5 6.5 6.5L9 18.5" /></svg>
+              </button>
+            </section>
+
             <section class="settings-group settings-group--danger" aria-label="Reset progress">
               <div class="settings-row settings-row--stack">
                 <div class="settings-row__label">
@@ -891,6 +901,126 @@
           <div class="card__actions settings-actions">
             <button id="btn-settings-back" class="btn btn--ghost btn--lg" type="button">BACK</button>
             <button id="btn-settings-version" class="settings-version" type="button" aria-label="Version">v1.0.0</button>
+          </div>
+        </div>
+        <div id="help-sheet" class="help-sheet" role="dialog" aria-modal="true" aria-labelledby="help-title" aria-hidden="true" hidden>
+          <div id="help-scroll" class="help-sheet__scroll">
+            <div class="help-sheet__content">
+              <h2 id="help-title" class="help-sheet__title">
+                <span class="help-title-en">Help</span>
+                <span class="help-title-zh" lang="zh-CN">帮助</span>
+              </h2>
+              <div id="help-list" class="help-list">
+          <article class="help-card" data-faq="1">
+            <h3 class="help-question help-q">
+              <span class="help-question-en">How do I control the game?</span>
+              <span class="help-question-zh" lang="zh-CN">怎么操作游戏？</span>
+            </h3>
+            <p class="help-answer help-a">
+              <span class="help-answer-en">Tap to turn. Hold to slow.</span>
+              <span class="help-answer-zh" lang="zh-CN">点按转向，长按减速。</span>
+            </p>
+          </article>
+          <article class="help-card" data-faq="2">
+            <h3 class="help-question help-q">
+              <span class="help-question-en">What are SPARKS?</span>
+              <span class="help-question-zh" lang="zh-CN">火花是什么？</span>
+            </h3>
+            <p class="help-answer help-a">
+              <span class="help-answer-en">Free game money. Earn them by playing and from quests. Never for sale.</span>
+              <span class="help-answer-zh" lang="zh-CN">免费游戏货币。游玩和任务可得，不能购买。</span>
+            </p>
+          </article>
+          <article class="help-card" data-faq="3">
+            <h3 class="help-question help-q">
+              <span class="help-question-en">How do crates work?</span>
+              <span class="help-question-zh" lang="zh-CN">宝箱怎么开？</span>
+            </h3>
+            <p class="help-answer help-a">
+              <span class="help-answer-en">One open costs 50 SPARKS. OPEN 10 costs 500. Odds show before you open.</span>
+              <span class="help-answer-zh" lang="zh-CN">单开50火花，十连开500火花。开启前显示概率。</span>
+            </p>
+          </article>
+          <article class="help-card" data-faq="4">
+            <h3 class="help-question help-q">
+              <span class="help-question-en">What is a duplicate skin?</span>
+              <span class="help-question-zh" lang="zh-CN">重复皮肤怎么办？</span>
+            </h3>
+            <p class="help-answer help-a">
+              <span class="help-answer-en">You keep one copy. The extra copy pays back SPARKS, based on its tier.</span>
+              <span class="help-answer-zh" lang="zh-CN">只保留一份，多出的按档位返还火花。</span>
+            </p>
+          </article>
+          <article class="help-card" data-faq="5">
+            <h3 class="help-question help-q">
+              <span class="help-question-en">Daily quests and week reset?</span>
+              <span class="help-question-zh" lang="zh-CN">每日任务和每周榜何时重置？</span>
+            </h3>
+            <p class="help-answer help-a">
+              <span class="help-answer-en">Quests reset at midnight. Weeks start Monday 00:00 UTC+8. Board pays 0 SPARKS.</span>
+              <span class="help-answer-zh" lang="zh-CN">任务午夜重置。周榜周一 00:00（UTC+8）开始，不发火花。</span>
+            </p>
+          </article>
+          <article class="help-card" data-faq="6">
+            <h3 class="help-question help-q">
+              <span class="help-question-en">Where are the bosses?</span>
+              <span class="help-question-zh" lang="zh-CN">首领在哪里？</span>
+            </h3>
+            <p class="help-answer help-a">
+              <span class="help-answer-en">Bosses are at L15, L30, L45, L60, and L75. Clear the level to face them.</span>
+              <span class="help-answer-zh" lang="zh-CN">第 15、30、45、60、75 关有首领，通关即可挑战。</span>
+            </p>
+          </article>
+          <article class="help-card" data-faq="7">
+            <h3 class="help-question help-q">
+              <span class="help-question-en">How do I play a duel?</span>
+              <span class="help-question-zh" lang="zh-CN">对战怎么玩？</span>
+            </h3>
+            <p class="help-answer help-a">
+              <span class="help-answer-en">Create or join a room by code. A computer player is always labeled Computer.</span>
+              <span class="help-answer-zh" lang="zh-CN">输入4位房间代码加入，或创建房间。电脑玩家始终标注。</span>
+            </p>
+          </article>
+          <article class="help-card" data-faq="8">
+            <h3 class="help-question help-q">
+              <span class="help-question-en">Is there a calmer mode?</span>
+              <span class="help-question-zh" lang="zh-CN">有更安静的模式吗？</span>
+            </h3>
+            <p class="help-answer help-a">
+              <span class="help-answer-en">Yes. Turn on Calm Play in Settings, or use Reduce Motion. Reduce Motion wins.</span>
+              <span class="help-answer-zh" lang="zh-CN">设置里打开平静模式，或开启系统减弱动态效果。系统设置优先。</span>
+            </p>
+          </article>
+          <article class="help-card" data-faq="9">
+            <h3 class="help-question help-q">
+              <span class="help-question-en">How do I save my progress?</span>
+              <span class="help-question-zh" lang="zh-CN">进度怎么保存？</span>
+            </h3>
+            <p class="help-answer help-a">
+              <span class="help-answer-en">Save stays on this device. EXPORT CODE copies it. IMPORT CODE brings it back.</span>
+              <span class="help-answer-zh" lang="zh-CN">存档在本机。设置里用导出代码备份，用导入代码恢复。</span>
+            </p>
+          </article>
+          <article class="help-card" data-faq="10">
+            <h3 class="help-question help-q">
+              <span class="help-question-en">Does the game cost money?</span>
+              <span class="help-question-zh" lang="zh-CN">游戏要花钱吗？</span>
+            </h3>
+            <p class="help-answer help-a">
+              <span class="help-answer-en">No. No purchases, no ads, no real money. SPARKS are earned by play.</span>
+              <span class="help-answer-zh" lang="zh-CN">不要。没有购买，没有广告，没有真实付费。火花只能通过游玩获得。</span>
+            </p>
+          </article>
+              </div>
+            </div>
+          </div>
+          <div class="help-footer">
+            <div class="help-footer__inner">
+              <button id="btn-help-close" class="help-close" type="button">
+                <span class="help-close-en">Close</span>
+                <span class="help-close-zh" lang="zh-CN">关闭</span>
+              </button>
+            </div>
           </div>
         </div>
       </section>

@@ -272,6 +272,13 @@ export class UI {
 
     this.app = byId('app');
     this.app.dataset.reduceMotion = String(this.reducedMotion);
+    let calmFromStorage = false;
+    try {
+      calmFromStorage = window.localStorage.getItem('nd.calmPlay') === 'true';
+    } catch {
+      calmFromStorage = false;
+    }
+    this.app.dataset.calm = String(calmFromStorage);
     this.screenMenu = byId('screen-menu');
     this.screenPause = byId('screen-pause');
     this.screenOver = byId('screen-over');

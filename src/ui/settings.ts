@@ -11,6 +11,7 @@ import { PRIVACY_POLICY_URL, TERMS_URL } from '../config/appLinks';
 import { DEV_TOOLS_ENABLED } from '../config/flags';
 import type { ControlsMode, ShakeMode } from '../game/save';
 import { readBlockedNames, unblockName } from '../moderation';
+import { HelpUI } from './help';
 
 export interface SettingsView {
   sound: boolean;
@@ -148,6 +149,7 @@ export class SettingsUI {
   private readonly btnResetCancel: HTMLButtonElement;
   private readonly status: HTMLElement;
   private readonly btnClose: HTMLButtonElement;
+  private readonly helpUI: HelpUI;
 
   // Hidden DEV panel.
   private readonly btnVersion: HTMLButtonElement;
@@ -210,6 +212,7 @@ export class SettingsUI {
     this.btnResetCancel = byId<HTMLButtonElement>('btn-reset-cancel');
     this.status = byId('settings-status');
     this.btnClose = byId<HTMLButtonElement>('btn-settings-close');
+    this.helpUI = new HelpUI();
 
     this.btnVersion = byId<HTMLButtonElement>('btn-settings-version');
     this.devPanel = byId('dev-panel');
@@ -438,11 +441,13 @@ export class SettingsUI {
   }
 
   destroy(): void {
+    this.helpUI.destroy();
     this.abort.abort();
   }
 
   /** Fresh open: hide any previous confirm/status/DEV panel and show current values. */
   open(view: SettingsView): void {
+    this.helpUI.close();
     this.closeResetConfirm();
     this.status.textContent = '';
     this.resetDev();
@@ -482,6 +487,19 @@ export class SettingsUI {
         ? 'Small vibrations on hits.'
         : 'Vibrations are off.'
       : 'Not supported on this device.';
+  }
+
+  /** Close the Help sheet (if open) without closing Settings. */
+  closeHelpIfOpen(): boolean {
+    return this.helpUI.closeIfOpen();
+  }
+
+  closeHelp(): void {
+    this.helpUI.close();
+  }
+
+  get helpOpen(): boolean {
+    return this.helpUI.isOpen;
   }
 
   // ------------------------------------------------------------------------
