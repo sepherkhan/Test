@@ -170,7 +170,7 @@ describe('level select data and strings', () => {
   it('derives boss ids from real level data (3 in the current 70, 5 in 80 test data)', () => {
     expect(bossLevelIds()).toEqual([40, 50, 60]);
     expect(bossLevelIds(LEVELS_TABLE)).toEqual(
-      LEVELS_TABLE.filter((d) => d.gauntlet?.boss).map((d) => d.id),
+      LEVELS_TABLE.filter((d) => d.gauntlet?.boss || d.boss4).map((d) => d.id),
     );
     const eighty: LevelSelectDef[] = [
       ...LEVELS_TABLE.slice(0, 60),

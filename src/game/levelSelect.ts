@@ -70,6 +70,7 @@ export interface LevelSelectDef {
   silver?: number;
   gold?: number;
   gauntlet?: { boss?: string } | null;
+  boss4?: boolean;
 }
 
 export type LevelSelectDefFull = LevelDef;
@@ -189,7 +190,7 @@ export function chapterRangeLabel(start: number, end: number, lang: Locale = get
 }
 
 export function isBossLevelDef(def: LevelSelectDef): boolean {
-  return Boolean(def.gauntlet && def.gauntlet.boss);
+  return Boolean((def.gauntlet && def.gauntlet.boss) || def.boss4);
 }
 
 /** Boss ids read from real level data, never from a hardcoded list. */
