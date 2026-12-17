@@ -29,6 +29,7 @@ import { CRATE_SECRET_IDS } from '../game/crates';
 import { crateSkins, drawOrbArt, getSkin, isSkinId, type SkinDef } from '../game/skins';
 import { TapGuard } from '../game/tapGuard';
 import { t } from '../game/strings';
+import { getLang } from '../i18n';
 import { startWave3Reveal, stopWave3Reveal } from './crateWave3Reveal';
 
 export interface LootUIHandlers {
@@ -79,7 +80,7 @@ const TIER_LABEL: Record<DisplayTier, string> = {
 };
 
 
-/** Shrink a crate name on one line until it fits (min 11 phone / 13 iPad). */
+/** Shrink a crate name on one line until it fits (min 10 phone / 13 iPad). */
 function fitTileName(el: HTMLElement, text: string, width: number, base: number, min: number): void {
   let size = base;
   el.style.fontSize = `${size}px`;
@@ -111,7 +112,7 @@ function formatNumber(value: number): string {
 }
 
 function dupText(key: 'loot.dupPill' | 'loot.dupSummary' | 'loot.dupNote', amount: number): string {
-  return t(key, 'en').replace('{n}', formatNumber(amount));
+  return t(key, getLang()).replace('{n}', formatNumber(amount));
 }
 
 function tierLabel(tier: DisplayTier | string): string {
@@ -464,10 +465,10 @@ export class LootUI {
 
     tile.append(band, name, ownedEl, divider, price, pill);
     tile.addEventListener('click', () => this.openSheet(crate.id));
-    // Auto-shrink one-line name to tile width - 12 (101/128 tile, 11/13 min).
+    // Auto-shrink one-line name to tile width - 8 (4 px side inset, 10/13 min).
     window.requestAnimationFrame(() => {
       const width = tile.clientWidth || (window.innerWidth >= 600 ? 128 : 101);
-      fitTileName(name, crate.name, width - 12, window.innerWidth >= 600 ? 16 : 14, window.innerWidth >= 600 ? 13 : 11);
+      fitTileName(name, crate.name, width - 8, window.innerWidth >= 600 ? 16 : 14, window.innerWidth >= 600 ? 13 : 10);
     });
     return tile;
   }
