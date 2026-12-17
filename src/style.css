@@ -19315,3 +19315,26 @@ svg {
     gap: 2px;
   }
 }
+
+/* OSS Q7: light tap ticks. The wrapper adds no layout box; the invisible native
+   switch is placed over the original button by JS inside its scroll container
+   and lets drags scroll. */
+.tap-haptic-wrap {
+  display: contents;
+}
+
+.tap-haptic-switch {
+  position: absolute;
+  z-index: 2;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  background: transparent;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation !important;
+}
+
+.tap-haptic-switch[hidden] {
+  display: none !important;
+}
