@@ -695,6 +695,8 @@ export class Game {
     const hadOldSave = hasOldSave();
     this.hadSaveAtLaunch = hadOldSave;
     this.save = new SaveStore();
+    const bootLang = getLang();
+    if (this.save.current.lang !== bootLang) this.save.setLang(bootLang);
     this.campaignStore = new CampaignStore();
     this.sessionCount = countSession();
     this.installHintState = ensureInstallHint();
@@ -1335,6 +1337,7 @@ export class Game {
   /** Language switch: persists in nd.lang and applies everywhere with no reload. */
   private changeLanguage(lang: Locale): void {
     setLang(lang);
+    this.app.dataset.lang = lang;
     this.settingsUI.setView(this.settingsView());
     this.shareUI.setLocale(getLang());
     if (this.screen === 'levels') this.ui.renderLevels(this.campaignStore.current);
@@ -2634,7 +2637,8 @@ export class Game {
   /** EN / 中文 switch on Home. Default untyped names follow the active language. */
   private toggleLanguage(): void {
     const next = getLang() === 'en' ? 'zh' : 'en';
-    setLang(next);
+    this.save.setLang(next);
+    this.changeLanguage(next);
     if (!this.usernameExplicit && isDefaultName(this.username)) {
       this.username = defaultName(next);
       saveStoredName(this.username);

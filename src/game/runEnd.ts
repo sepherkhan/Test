@@ -4,6 +4,7 @@
  * reached, and unearned stars are never filled.
  */
 import { t, formatString, type Locale } from './strings';
+import { modeName } from './modes';
 
 export type RunEndMode = 'campaign' | 'infinite' | 'quick';
 
@@ -31,9 +32,12 @@ export interface RunEndModel {
   score: number;
   best: number;
   isNewBest: boolean;
+  bestLine: string;
+  bestLineZh: string;
   bestTag: string;
   bestTagZh: string;
   metaLine: string;
+  metaLineZh: string;
   showStars: boolean;
   filledStars: boolean[];
   starsLabel: string;
@@ -48,6 +52,10 @@ export interface RunEndModel {
 }
 
 export const RUN_END_SPARKS_CAP = 150;
+
+function formatScore(value: number): string {
+  return Math.max(0, Math.floor(Number.isFinite(value) ? value : 0)).toLocaleString('en-US');
+}
 
 export function formatRunTime(totalSecondsRaw: number): string {
   const total = Math.max(0, Math.floor(Number.isFinite(totalSecondsRaw) ? totalSecondsRaw : 0));
@@ -67,6 +75,10 @@ export function runEndModel(input: RunEndInput, locale: Locale = 'en'): RunEndMo
   if (input.mode === 'campaign' && input.level && input.level > 0) bits.push(`Level ${input.level}`);
   if (Number.isFinite(input.timeSec)) bits.push(formatRunTime(input.timeSec as number));
   const metaLine = bits.join(' · ');
+  const bitsZh = [modeName(input.mode, 'zh')];
+  if (input.mode === 'campaign' && input.level && input.level > 0) bitsZh.push(`关卡 ${input.level}`);
+  if (Number.isFinite(input.timeSec)) bitsZh.push(formatRunTime(input.timeSec as number));
+  const metaLineZh = bitsZh.join(' · ');
 
   const sparks = Math.max(0, Math.floor(Number.isFinite(input.sparks) ? input.sparks : 0));
   const capped = Boolean(input.sparksCapReached);
@@ -94,9 +106,12 @@ export function runEndModel(input: RunEndInput, locale: Locale = 'en'): RunEndMo
     score,
     best,
     isNewBest,
+    bestLine: `Best ${formatScore(best)}`,
+    bestLineZh: `最佳 ${formatScore(best)}`,
     bestTag: isNewBest ? t('run.best.new', locale) : '',
     bestTagZh: isNewBest ? t('run.best.new', 'zh') : '',
     metaLine,
+    metaLineZh,
     showStars: input.mode === 'campaign',
     filledStars,
     starsLabel: formatString(t('run.stars.count', locale), { n: stars }),
