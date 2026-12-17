@@ -19283,11 +19283,27 @@ svg {
 
 #screen-fail .card--fail.has-run-end > #btn-fail-share {
   display: inline-flex !important;
-  order: 3;
+  order: 4;
 }
 
 #screen-fail .card--fail.has-run-end > .card__actions {
   display: none !important;
+}
+
+#screen-fail .card--fail.has-run-end > .card__actions.has-revive {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  order: 3;
+  width: 100%;
+  margin-top: 2px;
+}
+
+#screen-fail .card--fail.has-run-end > .card__actions.has-revive > #btn-revive-fail {
+  display: inline-flex !important;
+  width: 100%;
+  max-width: none;
 }
 
 /* Quick Match result uses the same breakdown and one Home button. */
