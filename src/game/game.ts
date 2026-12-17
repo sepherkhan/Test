@@ -62,7 +62,7 @@ import {
   type PracticeMedal,
 } from './bossPractice';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
-import { hubDateKey, mondayWeekKey, mondayWeekKeyAt, type DailyHubClaimId } from './daily';
+import { hubDateKey, mondayWeekKey, mondayWeekKeyAt, msToNextHubDay, type DailyHubClaimId } from './daily';
 import { seasonInfo } from './season';
 import {
   addQuestDodge,

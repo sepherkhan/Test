@@ -331,6 +331,7 @@ async function evalDaily(page) {
     const card = screen?.querySelector('.card--daily');
     const scroll = document.getElementById('daily-scroll');
     const rows = [...document.querySelectorAll('#daily-list .daily-row')];
+    const questRows = [...document.querySelectorAll('#daily-quests .dq-row')];
     return {
       state: document.getElementById('app')?.dataset.state,
       show: screen?.classList.contains('show'),
@@ -348,6 +349,10 @@ async function evalDaily(page) {
       overflowY: scroll ? getComputedStyle(scroll).overflowY : '',
       rowIds: rows.map((r) => r.dataset.row),
       rows: rows.length,
+      questIds: questRows.map((r) => r.dataset.quest),
+      questRows: questRows.length,
+      questRewards: questRows.map((r) => Number(r.querySelector('.dq-reward__count')?.textContent?.trim() || 0)),
+      legacyRows: document.querySelectorAll('#daily-list .daily-row--quest_level, #daily-list .daily-row--quest_crate, #daily-list .daily-row--quest_quick, #daily-list .daily-row--quest_bonus').length,
       firstRow: R(rows[0]),
       firstRowText: rows[0]?.innerText.replace(/\s+/g, ' ').trim().slice(0, 80),
       back: R(document.getElementById('btn-daily-back')),
@@ -362,8 +367,22 @@ async function checkDaily(page, vp) {
   const d = await evalDaily(page);
   const cardFits = d.card && d.card.x >= -0.5 && d.card.right <= d.vw + 0.5 && d.card.y >= -0.5 && d.card.bottom <= d.vh + 0.5;
   record(vp, 'daily', d.show && d.state === 'daily' && cardFits, 'Daily Hub opens and card fits viewport', `state=${d.state} card=${JSON.stringify(d.card)} vh=${d.vh}`);
-  const expected = ['free_box', 'sparks', 'challenge', 'quest_level', 'quest_crate', 'quest_quick', 'quest_bonus'];
-  record(vp, 'daily', d.rows === 7 && JSON.stringify(d.rowIds) === JSON.stringify(expected), '7 daily rows render in order', `rows=${d.rows} ids=${d.rowIds.join(',')}`);
+  const expected = ['free_box', 'sparks', 'challenge'];
+  const expectedQuests = ['run', 'dodge', 'level'];
+  const questsOk =
+    d.rows === 3 &&
+    JSON.stringify(d.rowIds) === JSON.stringify(expected) &&
+    d.questRows === 3 &&
+    JSON.stringify(d.questIds) === JSON.stringify(expectedQuests) &&
+    d.legacyRows === 0 &&
+    d.questRewards.reduce((sum, n) => sum + n, 0) === 50;
+  record(
+    vp,
+    'daily',
+    questsOk,
+    '3 hub rows and 3 daily quests (50 SPARKS/day) render with no legacy rows',
+    `rows=${d.rows} ids=${d.rowIds.join(',')} quests=${d.questRows} qids=${d.questIds.join(',')} legacy=${d.legacyRows} rewards=${d.questRewards.join('+')}`,
+  );
   record(vp, 'daily', d.overflowY === 'auto' && d.scrollCH > 0 && d.scrollSH > 0 && !!d.firstRow, 'daily list scroll container is active and first row is laid out', `overflowY=${d.overflowY} clientH=${d.scrollCH} scrollH=${d.scrollSH} firstRow=${JSON.stringify(d.firstRow)}`);
   const noHScroll = d.docSW <= d.vw + 1 && d.screenSW <= d.vw + 1 && d.cardSW <= d.cardCW + 1;
   record(vp, 'daily', noHScroll, 'no horizontal overflow on Daily Hub', `docSW=${d.docSW} screenSW=${d.screenSW} cardSW=${d.cardSW}/${d.cardCW}`);
