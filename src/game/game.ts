@@ -27,6 +27,7 @@ import {
   ugcText,
   validationErrorKey,
 } from '../ugcNames';
+import { NewsUI, readCalmPlayMode, readNewsLocale } from '../ui/news';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
@@ -108,6 +109,7 @@ import {
   saveTutorialBeat,
   type ControlMode,
 } from './firstRun';
+import { NEWS_SEEN_VALUE, canShowNews, markNewsSeen, readNewsSeen } from './news';
 import { Renderer } from './renderer';
 import { PerfProbe } from './perfProbe';
 import { clearUnlockLine, rivalLine, sparkChimeApplies, type RetentionLine } from './retention';
@@ -410,6 +412,9 @@ export class Game {
   private tutorialBeatStartX = 0;
   private tutorialSuspended = false;
   private runEndedAt = 0;
+  private readonly newsUI: NewsUI;
+  private newsSeen = '';
+  private newsBootReady = true;
   private readonly shop: ShopUI;
   private readonly board = createLeaderboard();
   private readonly boardUI: BoardUI;
@@ -616,7 +621,7 @@ export class Game {
   private readonly safeProbe: HTMLElement;
   private observer: ResizeObserver | null = null;
 
-  constructor() {
+  constructor(options: { waitForUpdateCheck?: boolean } = {}) {
     // Apply the saved language before any screen text is written.
     initLang();
     const hadOldSave = hasOldSave();
@@ -625,6 +630,7 @@ export class Game {
     this.sessionCount = countSession();
     this.installHintState = ensureInstallHint();
     this.launchPending = !readSeenIntro(hadOldSave);
+    this.newsBootReady = !options.waitForUpdateCheck;
     const app = document.getElementById('app');
     const canvas = document.getElementById('game') as HTMLCanvasElement | null;
     const leftBtn = document.getElementById('btn-left') as HTMLButtonElement | null;
@@ -701,6 +707,11 @@ export class Game {
     this.onboardingUI = new OnboardingUI({
       onSkip: () => this.skipOnboarding(),
     });
+
+    this.newsUI = new NewsUI({
+      onDismiss: () => this.dismissNewsCard(),
+    });
+    this.newsSeen = readNewsSeen();
 
     this.shop = new ShopUI({
       onClose: () => this.closeShop(),
@@ -875,6 +886,7 @@ export class Game {
     }
     this.resumeTutorialIfNeeded();
     this.maybeShowInstallBanner();
+    this.maybeShowNews();
   }
 
   /** First launch Start: remember it, save, and open the menu even when storage fails. */
@@ -890,6 +902,7 @@ export class Game {
     this.screen = 'menu';
     this.ui.setState('menu');
     this.maybeShowInstallBanner();
+    this.maybeShowNews();
   }
 
   /** P6: one-time home banner after the second launch, never in standalone mode. */
@@ -940,6 +953,7 @@ export class Game {
     this.observer?.disconnect();
     this.input.destroy();
     this.onboardingUI.destroy();
+    this.newsUI.destroy();
     this.audio.destroy();
     this.ui.destroy();
     this.shop.destroy();
@@ -1178,6 +1192,7 @@ export class Game {
     this.app.dataset.mute = String(this.mute);
     this.collectionUI.setCalmPlay(this.calmPlayOn());
     this.shareUI.setReducedMotion(this.reducedMotion);
+    this.newsUI.setMotion(readCalmPlayMode(this.app), this.reducedMotion);
     this.settingsUI.setView(this.settingsView());
   }
 
@@ -1957,6 +1972,7 @@ export class Game {
       this.screen === 'duel-paused' ||
       this.screen === 'quick';
     this.audio.setMusicMode(inRun ? 'run' : 'menu');
+    if (this.screen === 'menu') this.updateNewsGate();
     this.raf = requestAnimationFrame(this.frame);
     if (this.lastNow === 0) this.lastNow = now;
     const rawDt = Math.max(0, (now - this.lastNow) / 1000);
@@ -2230,6 +2246,49 @@ export class Game {
     this.showHintIfNeeded();
     this.input.reset(this.engine.player.x);
     this.input.setEnabled(true);
+  }
+
+  // ------------------------------------------------------------------------
+  // Pass D "What's new" card (Home only, after onboarding and update prompt)
+  // ------------------------------------------------------------------------
+
+  /** Called by main after the service worker update-prompt check has settled. */
+  releaseNewsAfterUpdateCheck(): void {
+    this.newsBootReady = true;
+    this.maybeShowNews();
+  }
+
+  /** Dismiss/close the card and remember it. Only the card's own close paths write the flag. */
+  private dismissNewsCard(): void {
+    markNewsSeen();
+    this.newsSeen = NEWS_SEEN_VALUE;
+  }
+
+  /** Keep the card behind onboarding and any update prompt, and never mid-run or in a modal. */
+  private updateNewsGate(): void {
+    const updatePrompt = document.getElementById('sw-update');
+    if (this.newsBootReady && this.newsUI.isOpen && updatePrompt && !updatePrompt.hidden) {
+      // An update prompt arrived first: hide without marking seen and wait for it to close.
+      this.newsUI.suspend();
+    }
+    if (!this.newsUI.isOpen && this.newsSeen !== NEWS_SEEN_VALUE) this.maybeShowNews();
+  }
+
+  private maybeShowNews(): void {
+    if (this.destroyed || this.newsUI.isOpen) return;
+    const updatePrompt = document.getElementById('sw-update');
+    const show = canShowNews({
+      seen: this.newsSeen === NEWS_SEEN_VALUE,
+      onHome: this.screen === 'menu',
+      onboardingOpen: this.onboardingUI.isOpen,
+      onboardingActive: this.onboardingActive,
+      duelRoute: window.location.hash.startsWith('#d/'),
+      updatePrompt: updatePrompt !== null && !updatePrompt.hidden,
+      bootReady: this.newsBootReady,
+    });
+    if (!show) return;
+    this.newsUI.setMotion(readCalmPlayMode(this.app), this.reducedMotion);
+    this.newsUI.open(readNewsLocale());
   }
 
   // ------------------------------------------------------------------------
@@ -3502,6 +3561,8 @@ export class Game {
   }
 
   private handlePauseKey(): void {
+    if (this.newsUI.isOpen) return;
+    if (this.onboardingActive) return;
     if (this.screen === 'shop') this.closeShop();
     else if (this.screen === 'loot') this.closeLoot();
     else if (this.screen === 'leaderboard') this.closeBoard();
@@ -3528,6 +3589,7 @@ export class Game {
   }
 
   private confirm(): void {
+    if (this.newsUI.isOpen) return;
     if (this.onboardingUI.isOpen) return;
     if (this.screen === 'menu' && !isTutorialDone(this.save.current)) this.startHomePlay();
     else if (this.screen === 'menu' || this.screen === 'gameover') this.startRun();

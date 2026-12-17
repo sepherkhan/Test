@@ -5,14 +5,17 @@ import './polish.css';
 import './firstRun.css';
 import './share.css';
 import './settings.css';
+import './news.css';
 import { Game } from './game/game';
 import { DEBUG_URL_HOOKS_ENABLED } from './config/flags';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
 
-const game = new Game();
+// Hold the What's New card until the update-prompt check settles: onboarding, then
+// any update prompt, then the card.
+const game = new Game({ waitForUpdateCheck: true });
 game.start();
 
-registerServiceWorker();
+registerServiceWorker(() => game.releaseNewsAfterUpdateCheck());
 
 // Development-only debug handle for automated checks: index.html?debug
 // Production builds have DEBUG_URL_HOOKS_ENABLED = false, so this hook is gone.

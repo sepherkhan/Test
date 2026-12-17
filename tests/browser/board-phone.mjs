@@ -93,6 +93,7 @@ const INIT = `(() => { try {
   }
   localStorage.removeItem('neonDodge.leaderboard');
   localStorage.removeItem('neonDodge.blockedNames');
+  localStorage.setItem('nd.newsSeen', 'passD-1');
 } catch (e) {} })();`;
 const ROWS = [
   { rank: 1, name: 'Adong', score: 5231, mode: 'infinite', when: NOW - 1000 },

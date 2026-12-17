@@ -91,6 +91,7 @@ const INIT = `(() => { try {
     localStorage.setItem('neonDodge.save', JSON.stringify(s));
     localStorage.setItem('neonDodge.save.backup', JSON.stringify(s));
   }
+  localStorage.setItem('nd.newsSeen', 'passD-1');
 } catch (e) {} })();`;
 
 const API = {

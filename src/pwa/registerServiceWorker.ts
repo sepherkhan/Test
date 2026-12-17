@@ -6,9 +6,16 @@ import {
   type WaitingWorkerLike,
 } from './updatePrompt';
 
-export function registerServiceWorker(): void {
-  if (!import.meta.env.PROD) return;
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+export function registerServiceWorker(onSettled?: () => void): void {
+  const settle = () => onSettled?.();
+  if (!import.meta.env.PROD) {
+    settle();
+    return;
+  }
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    settle();
+    return;
+  }
 
   const sw = navigator.serviceWorker;
   const notice = getUpdateNotice();
@@ -77,9 +84,12 @@ export function registerServiceWorker(): void {
             reg.update().catch(() => {});
           }
         });
+        // The update prompt (if any) is now in the DOM; release later layers.
+        settle();
       })
       .catch(() => {
         /* Registration is an enhancement; the game still runs online. */
+        settle();
       });
   };
 
