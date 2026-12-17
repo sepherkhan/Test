@@ -2,7 +2,7 @@
    ========================================================================== */
 
 :root {
-  --bg-0: #01020a;
+  --bg-0: #03040e;
   --bg-1: #060a1e;
   --bg-2: #0b1236;
 
@@ -56,6 +56,14 @@
 
   --font: 'Avenir Next', 'Avenir', 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI',
     Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* iOS standalone: WebKit can report a zero top inset while a system bar covers
+   the top. Keep a 62 px floor only in the installed app; Safari tabs use env(). */
+@media (display-mode: standalone), (display-mode: fullscreen) {
+  :root {
+    --safe-top: max(env(safe-area-inset-top, 0px), 62px);
+  }
 }
 
 /* Language switch: CJK font stack, readable line-height and no stretched text. */
@@ -1193,6 +1201,26 @@ svg {
   gap: var(--s4);
   width: min(100%, 760px);
   text-align: center;
+}
+
+/* Keep the home menu inside the safe area on short/landscape screens. */
+.screen--menu .menu {
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.screen--menu .menu::-webkit-scrollbar {
+  display: none;
+}
+
+.screen--menu .menu > * {
+  flex-shrink: 0;
 }
 
 .save-warning {
@@ -18421,11 +18449,17 @@ svg {
   flex-direction: column;
   text-align: left;
 }
+.screen--loot .loot-view--spin,
+.screen--loot .loot-view--reveal,
+.screen--loot .loot-view--summary,
+.screen--loot .loot-view--ten {
+  padding-bottom: var(--safe-bottom);
+}
 .screen--loot .shop-topbar {
-  flex: 0 0 56px;
-  height: 56px;
-  min-height: 56px;
-  padding: 0 16px;
+  flex: 0 0 calc(56px + var(--safe-top));
+  height: calc(56px + var(--safe-top));
+  min-height: calc(56px + var(--safe-top));
+  padding: var(--safe-top) calc(var(--safe-right) + 16px) 0 calc(var(--safe-left) + 16px);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -18519,10 +18553,10 @@ svg {
 }
 .shop-grid-scroll {
   position: absolute;
-  top: 100px;
+  top: calc(100px + var(--safe-top));
   left: 0;
   right: 0;
-  bottom: 0;
+  bottom: var(--safe-bottom);
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -18535,7 +18569,7 @@ svg {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
-  padding: 0 12px 16px;
+  padding: 0 12px calc(16px + var(--safe-bottom));
   align-content: start;
 }
 .shop-group-header {
@@ -18682,7 +18716,8 @@ svg {
   right: 0;
   bottom: 0;
   width: 100%;
-  height: 440px;
+  height: calc(440px + var(--safe-bottom));
+  padding-bottom: var(--safe-bottom);
   border-radius: 20px 20px 0 0;
   background: #10151F;
   color: #F2F6FF;
@@ -18943,7 +18978,9 @@ svg {
 .shop-odds__title { letter-spacing: 0.02em; }
 
 @media (min-width: 600px) {
-  .screen--loot .shop-topbar { padding: 0 26px; }
+  .screen--loot .shop-topbar {
+    padding: var(--safe-top) calc(var(--safe-right) + 26px) 0 calc(var(--safe-left) + 26px);
+  }
   .shop-filters {
     height: 36px;
     margin: 0 26px 12px;
@@ -18955,7 +18992,7 @@ svg {
     border-radius: 18px;
     font-size: 14px;
   }
-  .shop-grid-scroll { top: 104px; }
+  .shop-grid-scroll { top: calc(104px + var(--safe-top)); }
   .shop-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 12px;
@@ -18983,6 +19020,7 @@ svg {
     bottom: auto;
     width: 560px;
     height: 480px;
+    padding-bottom: 0;
     transform: translate(-50%, -50%);
     border-radius: 20px;
   }

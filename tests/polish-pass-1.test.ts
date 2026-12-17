@@ -955,7 +955,7 @@ describe('Polish pass 1 static layout contracts', () => {
     expect(POLISH_CSS).toMatch(/\.pause-card\s*\{[^}]*width:\s*280px[^}]*height:\s*260px/s);
     expect(POLISH_CSS).toMatch(/@media \(min-width: 700px\)\s*\{\s*\.pause-card\s*\{[^}]*width:\s*320px[^}]*height:\s*280px/s);
     expect(POLISH_CSS).toMatch(/#screen-pause\.screen--pause\s*\{[^}]*background:\s*rgba\(11, 10, 31, 0\.8\)[^}]*transition:\s*opacity 120ms linear/s);
-    expect(POLISH_CSS).toMatch(/\.card--loot \.btn\.loot-skip\s*\{[^}]*top:\s*16px[^}]*right:\s*16px[^}]*width:\s*100px[^}]*height:\s*44px/s);
+    expect(POLISH_CSS).toMatch(/\.card--loot \.btn\.loot-skip\s*\{[^}]*top:\s*calc\(var\(--safe-top\) \+ 16px\)[^}]*right:\s*calc\(var\(--safe-right\) \+ 16px\)[^}]*width:\s*100px[^}]*height:\s*44px/s);
     expect(POLISH_CSS).toMatch(/\.spark-gain\s*\{[^}]*width:\s*102px[^}]*font-size:\s*14px[^}]*color:\s*#ffd36b/s);
     expect(POLISH_CSS).toMatch(/\.load-row\s*\{[^}]*height:\s*56px[^}]*opacity:\s*0\.7[^}]*animation:\s*none/s);
     expect(POLISH_CSS).toMatch(/\.btn\.load-retry\s*\{[^}]*width:\s*120px[^}]*height:\s*44px/s);
