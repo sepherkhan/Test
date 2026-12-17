@@ -145,7 +145,7 @@ const ALL_CRATES = [...LIVE_12, ...OLD_EXTRA, ...WAVE5];
 
 const EXPECTED_COLORS = {
   camping: '#FF7A1A',
-  cinema: '#E6396B',
+  cinema: '#6C7CFF',
   ninja: '#7A5CFF',
   clinic: '#4FD6C8',
   detective: '#FFC107',

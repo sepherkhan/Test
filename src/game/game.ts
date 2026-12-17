@@ -749,6 +749,7 @@ export class Game {
     wireShare('btn-fail-share', () => this.openShareFromFail());
     wireShare('btn-over-share', () => this.openShareFromGameOver());
     wireShare('btn-shop-share', () => this.openShareFromPreview(this.shop.previewSkinId));
+    wireShare('btn-loot-share', () => this.openShareFromPreview(this.selectedSkinId));
     wireShare('btn-collection-share', () => this.openShareFromPreview(this.collectionUI.detailSkinId));
 
     this.nameActions = new NameActions({

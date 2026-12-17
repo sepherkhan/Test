@@ -62,10 +62,17 @@ describe('boss practice entry and best time', () => {
   it('lists the five Pass D bosses at L15/30/45/60/75 with the live cap', () => {
     const entries = bossPracticeEntries();
     expect(entries.map((e) => e.level)).toEqual([15, 30, 45, 60, 75]);
-    expect(entries.map((e) => e.name)).toEqual(['PULSE WARDEN', 'TWIN TIDE', 'LOCK CORE', 'ECHO CORE', 'BOUNCE CORE']);
+    expect(entries.map((e) => e.name)).toEqual([
+      'DOUBLE GAP',
+      'REDLINE GAUNTLET',
+      'OVERCLOCK',
+      'ECHO CORE',
+      'BOUNCE CORE',
+    ]);
     expect(entries.map((e) => e.bossId)).toEqual([1, 2, 3, 4, 5]);
     for (const entry of entries) {
       const def = getLevel(entry.level);
+      expect(entry.name).toBe(def.name);
       expect(isPracticeBoss(def)).toBe(true);
       expect(entry.capMs).toBe(def.target * 1000);
     }

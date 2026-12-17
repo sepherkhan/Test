@@ -33,7 +33,7 @@ const CRATE_INK: Readonly<Record<Wave5CrateId, string>> = {
   dino_park: '#23420E',
   bloom: '#42134D',
   ghosts: '#1F284D',
-  spellbook: '#4D0F1C',
+  spellbook: '#05353A',
 };
 
 export const WAVE5_CRATE_DEFS: readonly CrateDef[] = [
@@ -122,10 +122,10 @@ export const WAVE5_CRATE_DEFS: readonly CrateDef[] = [
     name: 'SPELLBOOK',
     desc: 'Spellbook pals.',
     tagline: 'Spellbook pals.',
-    color: '#FF4D6D',
-    border: '#FFE4E9',
-    ink: '#4D0F1C',
-    glow: '255,77,109',
+    color: '#00D8E8',
+    border: '#DCFBFF',
+    ink: '#05353A',
+    glow: '0,216,232',
   },
 ];
 

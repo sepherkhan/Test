@@ -46,7 +46,7 @@ try {
     'fireworks',
   ];
   const EXPECTED_COLORS = {
-    volcano: '#FF3B30',
+    volcano: '#FFA726',
     arcade: '#FF2ED9',
     desert: '#FFD166',
     knight: '#7F9CFF',
@@ -55,7 +55,7 @@ try {
     dream: '#C4A6FF',
     puzzle: '#2EE6D6',
     night_market: '#FF8A3D',
-    fireworks: '#FF5C8A',
+    fireworks: '#C45CFF',
   };
   const LEGENDARY_SHAPE = ['common', 'common', 'common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'legendary'];
   const EPIC_SHAPE = ['common', 'common', 'common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'epic'];

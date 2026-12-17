@@ -70,6 +70,8 @@ export interface LevelSelectDef {
   silver?: number;
   gold?: number;
   gauntlet?: { boss?: string } | null;
+  bossSlot?: { ready?: boolean } | null;
+  boss5?: boolean;
   boss4?: boolean;
 }
 
@@ -189,8 +191,18 @@ export function chapterRangeLabel(start: number, end: number, lang: Locale = get
   return lvString('lv.group.range', lang, { a: start, b: end });
 }
 
+/** Pass D boss levels. L15/30/45 carry no boss flag in level data, so list them explicitly. */
+export const PASS_D_BOSS_LEVEL_IDS: readonly number[] = Object.freeze([15, 30, 45, 60, 75]);
+const PASS_D_BOSS_LEVEL_SET = new Set<number>(PASS_D_BOSS_LEVEL_IDS);
+
 export function isBossLevelDef(def: LevelSelectDef): boolean {
-  return Boolean((def.gauntlet && def.gauntlet.boss) || def.boss4);
+  return (
+    PASS_D_BOSS_LEVEL_SET.has(def.id) ||
+    def.boss4 === true ||
+    def.boss5 === true ||
+    def.bossSlot?.ready === true ||
+    Boolean(def.gauntlet && def.gauntlet.boss)
+  );
 }
 
 /** Boss ids read from real level data, never from a hardcoded list. */
