@@ -1,85 +1,81 @@
 /**
- * PASS C merged collection screen.
+ * SKIN COLLECTION screen.
  *
- * Every tile draws its real skin with drawOrbArt (the same function as the
- * run), owned and locked. Tiles animate gently (spin/bob/pulse/orbit particles
- * come from drawOrbArt) with a hard cap of 6 animated tiles visible at once.
- * Animation pauses off-screen, while scrolling, while the detail sheet is open
- * and under Reduce Motion.
+ * Live catalogue only: total counts, crate chips and ownership all come from
+ * the live crate data and the live save. The screen is calm by design: tiles
+ * and the detail preview are static code-drawn stills, with no loops, no
+ * pulsing, no particles and no flashing. Calm Play and Reduce Motion change
+ * only the sheet transition and tap sound.
  */
 
 import {
   COLLECTION_SKINS,
   drawOrbArt,
-  getSkin,
   type CollectionTier,
   type CrateId,
   type SkinDef,
 } from '../game/skins';
 import { CRATES, getCrate } from '../game/crates';
 import type { SoundName } from '../game/cues';
+import { t, type Locale } from '../game/strings';
 
 export interface CollectionUIHandlers {
   onClose: () => void;
   onEquip: (skinId: string) => void;
   onSound: (name: SoundName) => void;
-  onOdds?: (crate?: CrateId) => void;
 }
 
 export interface CollectionViewState {
   owned: ReadonlySet<string>;
   selected: string;
   reduceMotion: boolean;
-  /** Cleared campaign levels; level skins unlock from these without changing saves. */
-  clearedLevels?: ReadonlySet<number>;
-  /** iPhone-only haptic feedback switch. */
+  /** Calm Play switch. When omitted, read from `nd.calmPlay` / the live save. */
+  calmPlay?: boolean;
+  locale?: Locale;
+  /** Kept for older callers; ownership still comes from `owned` only. */
   haptics?: boolean;
-  /** Optional so existing callers can omit it; shown when supplied. */
   balance?: number;
+  clearedLevels?: ReadonlySet<number>;
 }
 
-type SortMode = 'owned' | 'tier' | 'name' | 'newest';
+export type CollectionFilter = 'all' | 'own' | 'miss';
+export type CollectionCrateFilter = 'all' | CrateId;
+
+export const COLLECTION_STORAGE_KEYS = Object.freeze({
+  filter: 'nd.colFilter',
+  crate: 'nd.colCrate',
+  last: 'nd.colLast',
+});
+
+export const COLLECTION_FILTERS: readonly CollectionFilter[] = ['all', 'own', 'miss'];
+
+type TierName = CollectionTier | 'uncommon' | 'mythic';
 
 interface CollectionItem {
   skin: SkinDef;
-  crateLabel: string;
   tier: CollectionTier;
+  crateId: CrateId | null;
 }
-
-type CrateFilter = 'all' | CrateId;
 
 interface CollectionPrefs {
-  ownedOnly: boolean;
-  crate: CrateFilter;
-  tier: 'all' | CollectionTier;
-  sort: SortMode;
+  filter: CollectionFilter;
+  crate: CollectionCrateFilter;
 }
 
-const PREFS_KEY = 'neonDodge.collection.v1';
-const ANIMATED_CAP = 6;
-const SCROLL_PAUSE_MS = 180;
+const DEFAULT_PREFS: CollectionPrefs = { filter: 'all', crate: 'all' };
 
-const TIER_LABEL: Record<CollectionTier, string> = {
-  common: 'COMMON',
-  rare: 'RARE',
-  epic: 'EPIC',
-  legendary: 'LEGENDARY',
-  secret: 'SECRET',
-};
+/** Tier colours fixed by the collection spec. Secret shares the pink top tier. */
+export const COLLECTION_TIER_COLORS: Readonly<Record<TierName, string>> = Object.freeze({
+  common: '#A9A3C9',
+  uncommon: '#38E07B',
+  rare: '#35F2FF',
+  epic: '#8A5CFF',
+  legendary: '#FFD36B',
+  mythic: '#FF3EA5',
+  secret: '#FF3EA5',
+});
 
-const TIER_ORDER: Record<CollectionTier, number> = {
-  common: 0,
-  rare: 1,
-  epic: 2,
-  legendary: 3,
-  secret: 4,
-};
-
-const TIERS: readonly ('all' | CollectionTier)[] = ['all', 'common', 'rare', 'epic', 'legendary', 'secret'];
-const CRATE_ORDER: readonly CrateFilter[] = ['all', ...CRATES.map((crate) => crate.id)];
-const SORTS: readonly SortMode[] = ['owned', 'tier', 'name', 'newest'];
-
-const DEFAULT_PREFS: CollectionPrefs = { ownedOnly: false, crate: 'all', tier: 'all', sort: 'owned' };
+const LIVE_CRATES: readonly CrateId[] = CRATES.map((crate) => crate.id);
 
 function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
@@ -87,85 +83,140 @@ function byId<T extends HTMLElement>(id: string): T {
   return el as T;
 }
 
-function formatNumber(value: number): string {
-  return Math.max(0, Math.floor(value)).toLocaleString('en-US');
+function format(template: string, vars: Readonly<Record<string, string | number>>): string {
+  return template.replace(/\{(\w+)\}/g, (whole, key: string) =>
+    Object.prototype.hasOwnProperty.call(vars, key) ? String(vars[key]) : whole,
+  );
 }
 
-function buildItems(): CollectionItem[] {
-  return COLLECTION_SKINS.map((skin) => {
-    const crateLabel = skin.crate ? getCrate(skin.crate).name : 'CRATE';
-    const tier = skin.collectionTier ?? 'common';
-    return { skin, crateLabel, tier };
-  });
-}
-
-function loadPrefs(): CollectionPrefs {
+function readKey(key: string): string | null {
   try {
-    const raw = window.localStorage.getItem(PREFS_KEY);
-    if (!raw) return { ...DEFAULT_PREFS };
-    const parsed = JSON.parse(raw) as Partial<CollectionPrefs>;
-    return {
-      ownedOnly: parsed.ownedOnly === true,
-      crate: CRATE_ORDER.includes(parsed.crate as CrateFilter) ? (parsed.crate as CrateFilter) : 'all',
-      tier: TIERS.includes(parsed.tier as 'all' | CollectionTier) ? (parsed.tier as 'all' | CollectionTier) : 'all',
-      sort: SORTS.includes(parsed.sort as SortMode) ? (parsed.sort as SortMode) : 'owned',
-    };
+    return window.localStorage.getItem(key);
   } catch {
-    return { ...DEFAULT_PREFS };
+    return null;
   }
 }
 
-function savePrefs(prefs: CollectionPrefs): void {
+function writeKey(key: string, value: string): void {
   try {
-    window.localStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
+    window.localStorage.setItem(key, value);
   } catch {
     /* Storage may be blocked; the screen still works for this session. */
   }
 }
 
-function paletteOf(skin: SkinDef): readonly string[] {
-  return skin.character?.palette ?? [skin.body[0], skin.body[2], skin.body[4]];
+function isFilter(value: unknown): value is CollectionFilter {
+  return value === 'all' || value === 'own' || value === 'miss';
 }
 
-function isIPhone(): boolean {
-  if (typeof navigator === 'undefined') return false;
-  const ua = navigator.userAgent || '';
-  return /iPhone|iPod/.test(ua) && !/iPad/.test(ua);
+function isCrateFilter(value: unknown): value is CollectionCrateFilter {
+  return value === 'all' || (typeof value === 'string' && LIVE_CRATES.includes(value as CrateId));
+}
+
+function loadPrefs(): CollectionPrefs {
+  const filter = readKey(COLLECTION_STORAGE_KEYS.filter);
+  const crate = readKey(COLLECTION_STORAGE_KEYS.crate);
+  return {
+    filter: isFilter(filter) ? filter : DEFAULT_PREFS.filter,
+    crate: isCrateFilter(crate) ? crate : DEFAULT_PREFS.crate,
+  };
+}
+
+function savePrefs(prefs: CollectionPrefs): void {
+  writeKey(COLLECTION_STORAGE_KEYS.filter, prefs.filter);
+  writeKey(COLLECTION_STORAGE_KEYS.crate, prefs.crate);
+}
+
+function loadLastSkinId(): string | null {
+  return readKey(COLLECTION_STORAGE_KEYS.last);
+}
+
+/** True when Calm Play is on in the plain mirror or in the live save. */
+export function readCalmPlayEnabled(): boolean {
+  const mirror = readKey('nd.calmPlay');
+  if (mirror === 'true') return true;
+  if (mirror === 'false') return false;
+  const raw = readKey('neonDodge.save');
+  if (!raw) return false;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Boolean(parsed && typeof parsed === 'object' && (parsed as { calmPlay?: unknown }).calmPlay === true);
+  } catch {
+    return false;
+  }
+}
+
+function buildItems(): CollectionItem[] {
+  return COLLECTION_SKINS.map((skin) => ({
+    skin,
+    tier: skin.collectionTier ?? skin.character?.tier ?? 'common',
+    crateId: skin.crate ?? null,
+  }));
+}
+
+function tierColor(tier: CollectionTier): string {
+  return COLLECTION_TIER_COLORS[tier as TierName] ?? COLLECTION_TIER_COLORS.common;
+}
+
+function crateLabel(crateId: CrateId | null, locale: Locale): string {
+  if (!crateId) return '';
+  if (locale === 'zh') {
+    const key = `crate.${crateId}.name`;
+    const localized = t(key, 'zh');
+    if (localized !== key) return localized;
+  }
+  return getCrate(crateId).name;
+}
+
+function skinLabel(skin: SkinDef, locale: Locale): string {
+  if (locale === 'zh') {
+    const key = `skin.${skin.id}.name`;
+    const localized = t(key, 'zh');
+    if (localized !== key) return localized;
+  }
+  return skin.name;
+}
+
+function tierLabel(tier: CollectionTier, locale: Locale): string {
+  return t(`col.tier.${tier}`, locale);
+}
+
+function isSecretTier(tier: CollectionTier): boolean {
+  return tier === 'secret';
 }
 
 export class CollectionUI {
   private readonly handlers: CollectionUIHandlers;
-  private readonly balance: HTMLElement;
-  private readonly count: HTMLElement;
+  private readonly screen: HTMLElement;
+  private readonly titleEl: HTMLElement;
+  private readonly totalEl: HTMLElement;
+  private readonly progressFill: HTMLElement;
+  private readonly progressBar: HTMLElement;
   private readonly filters: HTMLElement;
-  private readonly crateFilters: HTMLElement;
-  private readonly ownedToggle: HTMLButtonElement;
-  private readonly sortSelect: HTMLSelectElement;
+  private readonly crates: HTMLElement;
+  private readonly crateProgress: HTMLElement;
   private readonly empty: HTMLElement;
   private readonly grid: HTMLElement;
   private readonly detail: HTMLElement;
+  private readonly sheet: HTMLElement;
+  private readonly detailBackdrop: HTMLButtonElement;
   private readonly detailCanvas: HTMLCanvasElement;
-  private readonly detailPlay: HTMLCanvasElement;
-  private readonly detailTier: HTMLElement;
-  private readonly detailSource: HTMLElement;
   private readonly detailName: HTMLElement;
-  private readonly detailShape: HTMLElement;
-  private readonly detailTrail: HTMLElement;
-  private readonly detailPalette: HTMLElement;
-  private readonly detailOwned: HTMLElement;
-  private readonly detailHint: HTMLElement;
-  private readonly oddsButton: HTMLButtonElement;
+  private readonly detailTier: HTMLElement;
+  private readonly detailCrate: HTMLElement;
+  private readonly detailStatus: HTMLElement;
   private readonly equipButton: HTMLButtonElement;
   private readonly detailClose: HTMLButtonElement;
-  private readonly burst: HTMLElement;
-  private readonly burstParticles = new Map<string, number>();
+  private readonly backButton: HTMLButtonElement;
 
   private readonly items: readonly CollectionItem[] = buildItems();
   private readonly itemById = new Map<string, CollectionItem>();
   private readonly tiles = new Map<string, HTMLButtonElement>();
   private readonly tileCanvases = new Map<string, HTMLCanvasElement>();
-  private readonly tileDrawCounts = new Map<string, number>();
-  private readonly inView = new Set<string>();
+  private readonly tileNames = new Map<string, HTMLElement>();
+  private readonly tileTierLines = new Map<string, HTMLElement>();
+  private readonly filterButtons: HTMLButtonElement[] = [];
+  private readonly crateButtons = new Map<CollectionCrateFilter, HTMLButtonElement>();
 
   private state: CollectionViewState = {
     owned: new Set<string>(),
@@ -174,683 +225,686 @@ export class CollectionUI {
   };
   private prefs: CollectionPrefs = loadPrefs();
   private detailId: string | null = null;
+  private lastOpenedId: string | null = loadLastSkinId();
   private isOpen = false;
-  private burstTimer = 0;
-  private observer: IntersectionObserver | null = null;
-  private gridRaf = 0;
-  private detailRaf = 0;
-  private animStart = 0;
-  private scrollPausedUntil = 0;
-  private scrollPauseTimer = 0;
-  private visibleAnimated = 0;
+  private calmPlay = false;
+  private locale: Locale = 'en';
   private lastVisibleCount = 0;
-  private lastDrawTotal = 0;
+  private drawnTiles = 0;
+  private drawCalls = 0;
+  private dragStartY: number | null = null;
+  private dragDy = 0;
 
   constructor(handlers: CollectionUIHandlers) {
     this.handlers = handlers;
-    this.balance = byId('collection-balance');
-    this.count = byId('collection-count');
+    this.screen = byId('screen-collection');
+    this.titleEl = byId('collection-title');
+    this.totalEl = byId('collection-count');
+    this.progressFill = byId('collection-progress-fill');
+    this.progressBar = byId('collection-progress');
     this.filters = byId('collection-filters');
-    this.crateFilters = byId('collection-crate-filters');
-    this.ownedToggle = byId<HTMLButtonElement>('collection-owned-toggle');
-    this.sortSelect = byId<HTMLSelectElement>('collection-sort');
+    this.crates = byId('collection-crate-filters');
+    this.crateProgress = byId('collection-crate-progress');
     this.empty = byId('collection-empty');
     this.grid = byId('collection-grid');
     this.detail = byId('collection-detail');
+    this.sheet = byId('collection-detail-sheet');
+    this.detailBackdrop = byId<HTMLButtonElement>('collection-detail-backdrop');
     this.detailCanvas = byId<HTMLCanvasElement>('collection-detail-canvas');
-    this.detailPlay = byId<HTMLCanvasElement>('collection-detail-play');
-    this.detailTier = byId('collection-detail-tier');
-    this.detailSource = byId('collection-detail-source');
     this.detailName = byId('collection-detail-name');
-    this.detailShape = byId('collection-detail-shape');
-    this.detailTrail = byId('collection-detail-trail');
-    this.detailPalette = byId('collection-detail-palette');
-    this.detailOwned = byId('collection-detail-owned');
-    this.detailHint = byId('collection-detail-hint');
-    this.oddsButton = byId<HTMLButtonElement>('btn-collection-odds');
+    this.detailTier = byId('collection-detail-tier');
+    this.detailCrate = byId('collection-detail-crate');
+    this.detailStatus = byId('collection-detail-status');
     this.equipButton = byId<HTMLButtonElement>('btn-collection-equip');
     this.detailClose = byId<HTMLButtonElement>('btn-collection-detail-close');
-    this.burst = byId('collection-detail-burst');
+    this.backButton = byId<HTMLButtonElement>('btn-collection-back');
 
     for (const item of this.items) this.itemById.set(item.skin.id, item);
+    this.calmPlay = readCalmPlayEnabled();
     this.buildTiles();
+    this.buildFilterButtons();
+    this.buildCrateChips();
     this.bind();
-    this.setupObserver();
+    this.applyMode();
     this.syncControls();
+    this.renderHeader();
   }
 
-  /** Skin currently open in the chosen-skin detail preview, or null when closed. */
+  /** Skin currently open in the detail sheet, or null when closed. */
   get detailSkinId(): string | null {
     return this.detailId;
   }
 
+  /** True when Calm Play is active for this screen. */
+  get calmPlayActive(): boolean {
+    return this.calmPlay;
+  }
+
   open(state: CollectionViewState): void {
     this.state = state;
+    this.locale = state.locale ?? 'en';
+    this.calmPlay = state.calmPlay ?? readCalmPlayEnabled();
     this.isOpen = true;
+    this.prefs = loadPrefs();
+    this.lastOpenedId = loadLastSkinId();
     this.detailId = null;
     this.detail.classList.remove('is-open');
-    this.clearBurst();
+    this.detail.setAttribute('aria-hidden', 'true');
+    this.sheet.style.transform = '';
+    this.dragStartY = null;
+    this.dragDy = 0;
+    this.applyMode();
     this.syncControls();
     this.applyFilters();
+    this.renderHeader();
     this.renderTileState();
-    this.updateBalance();
-    this.startGridLoop();
+    this.restoreScroll();
   }
 
   close(): void {
     this.isOpen = false;
-    this.stopGridLoop();
-    this.stopDetailLoop();
-    this.detail.classList.remove('is-open');
     this.detailId = null;
-    this.clearBurst();
+    this.detail.classList.remove('is-open');
+    this.detail.setAttribute('aria-hidden', 'true');
+    this.sheet.style.transform = '';
+    this.dragStartY = null;
+    this.dragDy = 0;
   }
 
   update(state: CollectionViewState): void {
     this.state = state;
+    this.locale = state.locale ?? this.locale;
+    this.calmPlay = state.calmPlay ?? readCalmPlayEnabled();
+    this.applyMode();
+    this.syncLabels();
     this.applyFilters();
+    this.renderHeader();
     this.renderTileState();
-    this.updateBalance();
     if (this.detailId) this.renderDetail(this.detailId);
   }
 
   setReducedMotion(value: boolean): void {
     this.state = { ...this.state, reduceMotion: value };
-    if (value) {
-      this.stopGridLoop();
-      this.stopDetailLoop();
-      this.clearBurst();
-      this.drawAllStill();
-      if (this.detailId) this.drawDetailStill(this.detailId);
-    } else if (this.isOpen) {
-      if (this.detailId) this.startDetailLoop();
-      else this.startGridLoop();
-    }
+    this.applyMode();
   }
 
-  /** Magnet feel on tap/equip: scale ring, cue, iPhone-only haptic and particle burst. */
-  showEquipBurst(): void {
-    this.tapHaptic(10);
-    if (this.state.reduceMotion) return;
-    this.clearBurst();
-    const colors = this.detailId ? paletteOf(getSkin(this.detailId)) : ['#8df2ff', '#ffd166', '#ff62e8'];
-    for (let i = 0; i < 12; i++) {
-      const dot = document.createElement('span');
-      dot.className = 'collection-detail__particle';
-      const angle = (i / 12) * Math.PI * 2;
-      const dist = 54 + (i % 3) * 18;
-      dot.style.setProperty('--dx', `${Math.cos(angle) * dist}px`);
-      dot.style.setProperty('--dy', `${Math.sin(angle) * dist}px`);
-      dot.style.setProperty('--pc', colors[i % colors.length] ?? '#ffffff');
-      this.burst.appendChild(dot);
-    }
-    this.burst.classList.remove('is-burst');
-    void this.burst.offsetWidth;
-    this.burst.classList.add('is-burst');
-    this.burstTimer = window.setTimeout(() => {
-      this.clearBurst();
-    }, 760);
-  }
-
-  /** Tile tap ring feedback. */
-  private showTapRing(tile: HTMLElement): void {
-    this.tapHaptic(6);
-    if (this.state.reduceMotion) return;
-    tile.classList.remove('is-tap');
-    void tile.offsetWidth;
-    tile.classList.add('is-tap');
-    window.setTimeout(() => tile.classList.remove('is-tap'), 360);
-  }
-
-  private tapHaptic(ms: number): void {
-    if (!this.state.haptics || !isIPhone()) return;
-    try {
-      if (typeof navigator.vibrate === 'function') navigator.vibrate(ms);
-    } catch {
-      /* Skip quietly on devices without haptics. */
-    }
-  }
-
-  private clearBurst(): void {
-    if (this.burstTimer) window.clearTimeout(this.burstTimer);
-    this.burstTimer = 0;
-    this.burst.classList.remove('is-burst');
-    for (const el of Array.from(this.burst.querySelectorAll('.collection-detail__particle'))) el.remove();
-    this.burstParticles.clear();
-  }
-
-  /** True when the crate character is in the player's save. */
-  private isOwned(item: CollectionItem): boolean {
-    return this.state.owned.has(item.skin.id);
-  }
-
-  private buildTiles(): void {
-    const fragment = document.createDocumentFragment();
-    for (const item of this.items) {
-      const { skin, crateLabel, tier } = item;
-      const tile = document.createElement('button');
-      tile.type = 'button';
-      tile.className = 'collection-tile';
-      tile.dataset.skin = skin.id;
-      tile.dataset.tier = tier;
-      if (skin.crate) tile.dataset.crate = skin.crate;
-      tile.setAttribute('role', 'listitem');
-      tile.setAttribute('aria-label', `${skin.name}, ${crateLabel} crate skin, ${TIER_LABEL[tier]}`);
-
-      const art = document.createElement('span');
-      art.className = 'collection-tile__art';
-      art.setAttribute('aria-hidden', 'true');
-      const canvas = document.createElement('canvas');
-      canvas.className = 'collection-tile__canvas';
-      canvas.width = 128;
-      canvas.height = 128;
-      art.appendChild(canvas);
-
-      const name = document.createElement('span');
-      name.className = 'collection-tile__name';
-      name.textContent = skin.name;
-
-      const meta = document.createElement('span');
-      meta.className = 'collection-tile__meta';
-      const sourceTag = document.createElement('span');
-      sourceTag.className = 'collection-tile__source collection-tile__source--crate';
-      sourceTag.textContent = crateLabel;
-      const tierTag = document.createElement('span');
-      tierTag.className = 'collection-tile__tier';
-      tierTag.textContent = TIER_LABEL[tier];
-      meta.append(sourceTag, tierTag);
-
-      const lock = document.createElement('span');
-      lock.className = 'collection-tile__lock';
-      lock.setAttribute('aria-hidden', 'true');
-      lock.textContent = 'LOCKED';
-
-      tile.append(art, name, meta, lock);
-      fragment.appendChild(tile);
-      this.tiles.set(skin.id, tile);
-      this.tileCanvases.set(skin.id, canvas);
-      this.tileDrawCounts.set(skin.id, 0);
-    }
-    this.grid.replaceChildren(fragment);
-    this.drawAllStill();
-  }
-
-  private setupObserver(): void {
-    if (typeof IntersectionObserver === 'undefined') return;
-    this.observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const id = (entry.target as HTMLElement).dataset.skin;
-          if (!id) continue;
-          if (entry.isIntersecting) this.inView.add(id);
-          else this.inView.delete(id);
-        }
-      },
-      { root: null, threshold: 0.05 },
-    );
-    for (const tile of this.tiles.values()) this.observer.observe(tile);
-  }
-
-  private bind(): void {
-    this.filters.addEventListener('click', (event) => {
-      const target = event.target as HTMLElement | null;
-      const button = target?.closest<HTMLButtonElement>('[data-tier]');
-      if (!button || !this.filters.contains(button)) return;
-      const tier = button.dataset.tier;
-      if (!tier) return;
-      this.prefs = { ...this.prefs, tier: tier === 'all' ? 'all' : (tier as CollectionTier) };
-      this.persistPrefs();
-      this.syncControls();
-      this.applyFilters();
-      this.renderTileState();
-      this.handlers.onSound('click');
-    });
-
-    this.crateFilters.addEventListener('click', (event) => {
-      const target = event.target as HTMLElement | null;
-      const button = target?.closest<HTMLButtonElement>('[data-crate]');
-      if (!button || !this.crateFilters.contains(button)) return;
-      const crate = button.dataset.crate as CrateFilter | undefined;
-      if (!crate || !CRATE_ORDER.includes(crate)) return;
-      this.prefs = { ...this.prefs, crate };
-      this.persistPrefs();
-      this.syncControls();
-      this.applyFilters();
-      this.renderTileState();
-      this.handlers.onSound('click');
-    });
-
-    this.ownedToggle.addEventListener('click', () => {
-      this.prefs = { ...this.prefs, ownedOnly: !this.prefs.ownedOnly };
-      this.persistPrefs();
-      this.syncControls();
-      this.applyFilters();
-      this.renderTileState();
-      this.handlers.onSound('owned-filter');
-    });
-
-    this.sortSelect.addEventListener('change', () => {
-      const sort = this.sortSelect.value as SortMode;
-      this.prefs = { ...this.prefs, sort: SORTS.includes(sort) ? sort : 'owned' };
-      this.persistPrefs();
-      this.applyFilters();
-      this.renderTileState();
-      this.handlers.onSound('click');
-    });
-
-    this.grid.addEventListener('click', (event) => {
-      const target = event.target as HTMLElement | null;
-      const tile = target?.closest<HTMLButtonElement>('.collection-tile');
-      if (!tile || !this.grid.contains(tile)) return;
-      const id = tile.dataset.skin;
-      if (!id) return;
-      this.showTapRing(tile);
-      this.openDetail(id);
-    });
-
-    const onScroll = (): void => {
-      this.scrollPausedUntil = performance.now() + SCROLL_PAUSE_MS;
-      if (this.scrollPauseTimer) window.clearTimeout(this.scrollPauseTimer);
-      this.scrollPauseTimer = window.setTimeout(() => {
-        this.scrollPauseTimer = 0;
-        this.scrollPausedUntil = 0;
-      }, SCROLL_PAUSE_MS + 20);
-    };
-    window.addEventListener('scroll', onScroll, { passive: true, capture: true });
-    this.grid.addEventListener('scroll', onScroll, { passive: true });
-
-    this.detailClose.addEventListener('click', () => {
-      this.closeDetail();
-      this.handlers.onSound('click');
-    });
-
-    this.equipButton.addEventListener('click', () => {
-      if (!this.detailId || this.equipButton.disabled) return;
-      this.handlers.onSound('click');
-      this.tapHaptic(10);
-      this.handlers.onEquip(this.detailId);
-    });
-
-    this.oddsButton.addEventListener('click', () => {
-      if (!this.detailId) return;
-      const crate = getSkin(this.detailId).crate;
-      this.handlers.onSound('click');
-      this.closeDetail();
-      this.handlers.onOdds?.(crate);
-    });
-
-    byId('btn-collection-close').addEventListener('click', () => {
-      this.handlers.onSound('click');
-      this.handlers.onClose();
-    });
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        this.stopGridLoop();
-        this.stopDetailLoop();
-      } else if (this.isOpen && !this.state.reduceMotion) {
-        if (this.detailId) this.startDetailLoop();
-        else this.startGridLoop();
-      }
-    });
-  }
-
-  private persistPrefs(): void {
-    savePrefs(this.prefs);
-  }
-
-  private syncControls(): void {
-    for (const button of Array.from(this.filters.querySelectorAll<HTMLButtonElement>('[data-tier]'))) {
-      const on = button.dataset.tier === this.prefs.tier;
-      button.classList.toggle('is-on', on);
-      button.setAttribute('aria-pressed', String(on));
-    }
-    for (const button of Array.from(this.crateFilters.querySelectorAll<HTMLButtonElement>('[data-crate]'))) {
-      const on = button.dataset.crate === this.prefs.crate;
-      button.classList.toggle('is-on', on);
-      button.setAttribute('aria-pressed', String(on));
-    }
-    this.ownedToggle.classList.toggle('is-on', this.prefs.ownedOnly);
-    this.ownedToggle.setAttribute('aria-pressed', String(this.prefs.ownedOnly));
-    this.sortSelect.value = this.prefs.sort;
-  }
-
-  private sortedVisible(): CollectionItem[] {
-    const { ownedOnly, crate, tier, sort } = this.prefs;
-    const list = this.items.filter((item) => {
-      if (crate !== 'all' && item.skin.crate !== crate) return false;
-      if (tier !== 'all' && item.tier !== tier) return false;
-      if (ownedOnly && !this.isOwned(item)) return false;
-      return true;
-    });
-    const ownedFirst = (a: CollectionItem, b: CollectionItem): number => {
-      const ao = this.isOwned(a) ? 0 : 1;
-      const bo = this.isOwned(b) ? 0 : 1;
-      return ao - bo;
-    };
-    list.sort((a, b) => {
-      if (sort === 'owned') {
-        const of = ownedFirst(a, b);
-        if (of !== 0) return of;
-        const td = TIER_ORDER[b.tier] - TIER_ORDER[a.tier];
-        if (td !== 0) return td;
-        return (b.skin.newestRank ?? 0) - (a.skin.newestRank ?? 0) || a.skin.name.localeCompare(b.skin.name);
-      }
-      if (sort === 'tier') {
-        const td = TIER_ORDER[b.tier] - TIER_ORDER[a.tier];
-        if (td !== 0) return td;
-        return a.skin.name.localeCompare(b.skin.name);
-      }
-      if (sort === 'name') return a.skin.name.localeCompare(b.skin.name);
-      return (b.skin.newestRank ?? 0) - (a.skin.newestRank ?? 0) || a.skin.name.localeCompare(b.skin.name);
-    });
-    return list;
-  }
-
-  private applyFilters(): void {
-    const visible = this.sortedVisible();
-    const visibleIds = new Set(visible.map((item) => item.skin.id));
-    const fragment = document.createDocumentFragment();
-    for (const item of visible) {
-      const tile = this.tiles.get(item.skin.id);
-      if (tile) {
-        tile.hidden = false;
-        fragment.appendChild(tile);
-      }
-    }
-    // Keep hidden tiles out of layout; append them after the visible order.
-    for (const item of this.items) {
-      if (visibleIds.has(item.skin.id)) continue;
-      const tile = this.tiles.get(item.skin.id);
-      if (tile) tile.hidden = true;
-    }
-    this.grid.appendChild(fragment);
-    this.lastVisibleCount = visible.length;
-    this.empty.hidden = visible.length > 0;
-    this.updateCount(visible);
-  }
-
-  private renderTileState(): void {
-    for (const item of this.items) {
-      const tile = this.tiles.get(item.skin.id);
-      if (!tile) continue;
-      const owned = this.isOwned(item);
-      tile.classList.toggle('is-owned', owned);
-      tile.classList.toggle('is-locked', !owned);
-      tile.classList.toggle('is-equipped', this.state.selected === item.skin.id);
-    }
-  }
-
-  private updateBalance(): void {
-    if (typeof this.state.balance === 'number') {
-      this.balance.textContent = formatNumber(this.state.balance);
-    }
-  }
-
-  private updateCount(visible = this.sortedVisible()): void {
-    const base = this.items.filter((item) => {
-      if (this.prefs.crate !== 'all' && item.skin.crate !== this.prefs.crate) return false;
-      if (this.prefs.tier !== 'all' && item.tier !== this.prefs.tier) return false;
-      return true;
-    });
-    const ownedInBase = base.filter((item) => this.isOwned(item)).length;
-    this.count.textContent = `${ownedInBase} / ${base.length} OWNED · ${visible.length} SHOWN`;
-  }
-
-  private openDetail(id: string): void {
-    this.detailId = id;
-    this.detail.classList.add('is-open');
-    this.renderDetail(id);
-    this.stopGridLoop();
-    this.startDetailLoop();
-    this.handlers.onSound('click');
-  }
-
-  private closeDetail(): void {
-    this.stopDetailLoop();
-    this.detail.classList.remove('is-open');
-    this.detailId = null;
-    this.drawAllStill();
-    if (this.isOpen && !this.state.reduceMotion) this.startGridLoop();
-  }
-
-  private renderDetail(id: string): void {
-    const item = this.itemById.get(id);
-    if (!item) return;
-    const { skin } = item;
-    const palette = paletteOf(skin);
-    const owned = this.isOwned(item);
-    const selected = this.state.selected === id;
-
-    this.detailTier.textContent = TIER_LABEL[item.tier];
-    this.detailTier.dataset.tier = item.tier;
-    this.detailSource.textContent = `${item.crateLabel} CRATE SKIN`;
-    this.detailSource.dataset.source = 'crate';
-    if (skin.crate) this.detailSource.dataset.crate = skin.crate;
-    this.detailName.textContent = skin.name;
-    this.detailShape.textContent = `FORM · ${(skin.character?.form ?? 'ORB').toUpperCase()}`;
-    this.detailTrail.textContent = `CRATE · ${item.crateLabel}`;
-    this.detailPalette.replaceChildren(
-      ...palette.map((color) => {
-        const swatch = document.createElement('i');
-        swatch.className = 'collection-swatch';
-        swatch.style.background = color;
-        return swatch;
-      }),
-    );
-
-    const crateName = item.crateLabel;
-    const hint = owned
-      ? `${crateName} CRATE CHARACTER.`
-      : `FOUND IN THE ${crateName} CRATE FOR 50 SPARKS.`;
-    this.detailHint.textContent = hint;
-    this.oddsButton.hidden = false;
-    this.detailOwned.textContent = owned ? (selected ? 'EQUIPPED' : 'OWNED') : 'LOCKED';
-    this.detailOwned.classList.toggle('is-owned', owned);
-    this.equipButton.textContent = !owned ? 'LOCKED' : selected ? 'EQUIPPED' : 'EQUIP';
-    this.equipButton.disabled = !owned || selected;
-
-    if (this.state.reduceMotion) this.drawDetailStill(id);
-    else this.drawDetailFrame(id, performance.now());
-  }
-
-  // ---------------------------------------------------------------------
-  // Drawing
-  // ---------------------------------------------------------------------
-
-  private drawTile(item: CollectionItem, time: number, reducedMotion: boolean): void {
-    const canvas = this.tileCanvases.get(item.skin.id);
-    if (!canvas) return;
-    const size = 128;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.clearRect(0, 0, size, size);
-    ctx.save();
-    ctx.translate(size / 2, size / 2 + (reducedMotion ? 0 : Math.sin(time * 1.8 + this.phaseOf(item.skin.id)) * 1.2));
-    ctx.globalAlpha = this.isOwned(item) ? 1 : 0.82;
-    drawOrbArt(ctx, item.skin, time, 32, 0, 0, { reducedMotion });
-    ctx.restore();
-    this.tileDrawCounts.set(item.skin.id, (this.tileDrawCounts.get(item.skin.id) ?? 0) + 1);
-  }
-
-  private phaseOf(id: string): number {
-    let hash = 0;
-    for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) % 1000;
-    return (hash / 1000) * Math.PI * 2;
-  }
-
-  private drawAllStill(): void {
-    for (const item of this.items) this.drawTile(item, 0.4, true);
-  }
-
-  private drawDetailStill(id: string): void {
-    this.drawDetailFrame(id, 0.4, true);
-    this.drawPlayFrame(id, 0.4, true);
-  }
-
-  private drawDetailFrame(id: string, time: number, reducedMotion = false): void {
-    const skin = getSkin(id);
-    const ctx = this.detailCanvas.getContext('2d');
-    if (!ctx) return;
-    const box = this.detailCanvas.getBoundingClientRect();
-    const size = Math.max(180, Math.min(320, Math.round(box.width || 240)));
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const px = Math.round(size * dpr);
-    if (this.detailCanvas.width !== px || this.detailCanvas.height !== px) {
-      this.detailCanvas.width = px;
-      this.detailCanvas.height = px;
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, size, size);
-    ctx.save();
-    ctx.translate(size / 2, size / 2);
-    drawOrbArt(ctx, skin, time, size * 0.3, 0, 0, { reducedMotion });
-    ctx.restore();
-  }
-
-  private drawPlayFrame(id: string, time: number, reducedMotion = false): void {
-    const skin = getSkin(id);
-    const ctx = this.detailPlay.getContext('2d');
-    if (!ctx) return;
-    const w = 156;
-    const h = 92;
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const px = Math.round(w * dpr);
-    if (this.detailPlay.width !== px || this.detailPlay.height !== Math.round(h * dpr)) {
-      this.detailPlay.width = px;
-      this.detailPlay.height = Math.round(h * dpr);
-    }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, w, h);
-    // Simple dark play field background.
-    const bg = ctx.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, 'rgba(10,16,32,0.96)');
-    bg.addColorStop(1, 'rgba(4,8,18,0.96)');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, w, h);
-    const shimmer = reducedMotion ? 0 : (time * 0.12) % 1;
-    ctx.strokeStyle = 'rgba(90,160,255,0.22)';
-    ctx.lineWidth = 1;
-    for (let i = 0; i < 3; i++) {
-      const x = 14 + ((i + shimmer) % 1) * (w - 28);
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, h);
-      ctx.stroke();
-    }
-    ctx.save();
-    const y = h * 0.5 + (reducedMotion ? 0 : Math.sin(time * 2.1) * 4);
-    const x = w * 0.54;
-    // Trail dots behind the moving orb, using the skin trail colours.
-    const trailColors = skin.trail.length ? skin.trail : [skin.glow];
-    for (let i = 0; i < 4; i++) {
-      const dotX = x - (i + 1) * (reducedMotion ? 9 : 8 + 2 * Math.sin(time * 2 + i));
-      ctx.fillStyle = `rgba(${trailColors[i % trailColors.length]},${0.42 - i * 0.09})`;
-      ctx.beginPath();
-      ctx.arc(dotX, y + (reducedMotion ? 0 : Math.sin(time * 2.4 + i) * 3), 5 - i * 0.7, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.translate(x, y);
-    drawOrbArt(ctx, skin, time, 23, 0, 0, { reducedMotion });
-    ctx.restore();
-  }
-
-  private startGridLoop(): void {
-    if (this.state.reduceMotion || !this.isOpen || this.detailId || document.hidden) return;
-    if (this.gridRaf) return;
-    this.animStart = performance.now();
-    const tick = (now: number): void => {
-      this.gridRaf = 0;
-      if (!this.isOpen || this.state.reduceMotion || this.detailId || document.hidden) return;
-      const paused = now < this.scrollPausedUntil;
-      if (!paused) {
-        const visible: CollectionItem[] = [];
-        for (const tile of Array.from(this.grid.querySelectorAll<HTMLButtonElement>('.collection-tile'))) {
-          if (tile.hidden) continue;
-          const id = tile.dataset.skin;
-          if (!id) continue;
-          if (this.inView.size === 0 || this.inView.has(id)) {
-            const item = this.itemById.get(id);
-            if (item) visible.push(item);
-          }
-          if (visible.length >= ANIMATED_CAP) break;
-        }
-        const time = (now - this.animStart) / 1000;
-        this.visibleAnimated = visible.length;
-        for (const item of visible) this.drawTile(item, time, false);
-        this.lastDrawTotal = Array.from(this.tileDrawCounts.values()).reduce((a, b) => a + b, 0);
-      }
-      this.gridRaf = requestAnimationFrame(tick);
-    };
-    this.gridRaf = requestAnimationFrame(tick);
-  }
-
-  private stopGridLoop(): void {
-    if (this.gridRaf) cancelAnimationFrame(this.gridRaf);
-    this.gridRaf = 0;
-    this.visibleAnimated = 0;
-  }
-
-  private startDetailLoop(): void {
-    if (this.state.reduceMotion || !this.detailId || document.hidden) return;
-    if (this.detailRaf) return;
-    const id = this.detailId;
-    const tick = (now: number): void => {
-      this.detailRaf = 0;
-      if (!this.detailId || this.detailId !== id || this.state.reduceMotion || document.hidden) return;
-      const time = now / 1000;
-      this.drawDetailFrame(id, time, false);
-      this.drawPlayFrame(id, time, false);
-      this.detailRaf = requestAnimationFrame(tick);
-    };
-    this.detailRaf = requestAnimationFrame(tick);
-  }
-
-  private stopDetailLoop(): void {
-    if (this.detailRaf) cancelAnimationFrame(this.detailRaf);
-    this.detailRaf = 0;
+  setCalmPlay(value: boolean): void {
+    this.calmPlay = Boolean(value);
+    this.applyMode();
   }
 
   /** Debug snapshot used by tests and debugState(). */
   debugInfo(): {
     tiles: number;
+    total: number;
+    owned: number;
     drawnTiles: number;
     drawCalls: number;
     liveAnimated: number;
     visibleTiles: number;
     scrollPaused: boolean;
     reduceMotion: boolean;
-    crate: CrateFilter;
-    tier: 'all' | CollectionTier;
+    calmPlay: boolean;
+    crate: CollectionCrateFilter;
+    filter: CollectionFilter;
+    last: string | null;
+    tier: 'all';
     ownedOnly: boolean;
-    sort: SortMode;
+    sort: 'live';
     visibleCount: number;
     detailOpen: boolean;
+    detailSkin: string | null;
     detailAnimated: boolean;
   } {
-    let drawnTiles = 0;
-    let drawCalls = 0;
-    for (const n of this.tileDrawCounts.values()) {
-      if (n > 0) drawnTiles++;
-      drawCalls += n;
-    }
+    const owned = this.ownedCount();
     return {
       tiles: this.items.length,
-      drawnTiles,
-      drawCalls: Math.max(drawCalls, this.lastDrawTotal),
-      liveAnimated: this.visibleAnimated,
+      total: this.items.length,
+      owned,
+      drawnTiles: this.drawnTiles,
+      drawCalls: this.drawCalls,
+      liveAnimated: 0,
       visibleTiles: this.lastVisibleCount,
-      scrollPaused: performance.now() < this.scrollPausedUntil,
+      scrollPaused: false,
       reduceMotion: this.state.reduceMotion,
+      calmPlay: this.calmPlay,
       crate: this.prefs.crate,
-      tier: this.prefs.tier,
-      ownedOnly: this.prefs.ownedOnly,
-      sort: this.prefs.sort,
+      filter: this.prefs.filter,
+      last: this.lastOpenedId,
+      tier: 'all',
+      ownedOnly: false,
+      sort: 'live',
       visibleCount: this.lastVisibleCount,
       detailOpen: Boolean(this.detailId),
-      detailAnimated: this.detailRaf !== 0,
+      detailSkin: this.detailId,
+      detailAnimated: false,
     };
   }
-}
 
+  // ------------------------------------------------------------------
+  // Build and bind
+  // ------------------------------------------------------------------
+
+  private buildTiles(): void {
+    const fragment = document.createDocumentFragment();
+    for (const item of this.items) {
+      const { skin } = item;
+      const tile = document.createElement('button');
+      tile.type = 'button';
+      tile.className = 'col-tile';
+      tile.dataset.skin = skin.id;
+      tile.dataset.tier = item.tier;
+      if (item.crateId) tile.dataset.crate = item.crateId;
+      tile.setAttribute('role', 'listitem');
+      tile.style.setProperty('--tier-color', tierColor(item.tier));
+
+      const box = document.createElement('span');
+      box.className = 'col-tile__box';
+      box.setAttribute('aria-hidden', 'true');
+      const canvas = document.createElement('canvas');
+      canvas.className = 'col-tile__canvas';
+      canvas.width = 96;
+      canvas.height = 96;
+      box.appendChild(canvas);
+
+      const name = document.createElement('span');
+      name.className = 'col-tile__name';
+      name.textContent = skin.name;
+
+      const tierLine = document.createElement('span');
+      tierLine.className = 'col-tile__tierline';
+      tierLine.hidden = true;
+
+      tile.append(box, name, tierLine);
+      fragment.appendChild(tile);
+      this.tiles.set(skin.id, tile);
+      this.tileCanvases.set(skin.id, canvas);
+      this.tileNames.set(skin.id, name);
+      this.tileTierLines.set(skin.id, tierLine);
+    }
+    this.grid.replaceChildren(fragment);
+  }
+
+  private buildFilterButtons(): void {
+    const buttons = Array.from(this.filters.querySelectorAll<HTMLButtonElement>('[data-filter]'));
+    this.filterButtons.push(...buttons);
+  }
+
+  private buildCrateChips(): void {
+    const fragment = document.createDocumentFragment();
+    const addChip = (id: CollectionCrateFilter, label: string): void => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'col-crate-chip';
+      chip.dataset.crate = id;
+      chip.textContent = label;
+      chip.setAttribute('aria-pressed', 'false');
+      fragment.appendChild(chip);
+      this.crateButtons.set(id, chip);
+    };
+    addChip('all', t('col.crate.all', this.locale));
+    for (const crate of CRATES) {
+      addChip(crate.id, crateLabel(crate.id, this.locale));
+    }
+    this.crates.replaceChildren(fragment);
+  }
+
+  private bind(): void {
+    this.filters.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement | null;
+      const button = target?.closest<HTMLButtonElement>('[data-filter]');
+      if (!button || !this.filters.contains(button)) return;
+      const filter = button.dataset.filter;
+      if (!isFilter(filter)) return;
+      this.prefs = { ...this.prefs, filter };
+      savePrefs(this.prefs);
+      this.syncControls();
+      this.applyFilters();
+      this.renderTileStateHead();
+      this.playUiClick();
+    });
+
+    this.crates.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement | null;
+      const button = target?.closest<HTMLButtonElement>('[data-crate]');
+      if (!button || !this.crates.contains(button)) return;
+      const crate = button.dataset.crate;
+      if (!isCrateFilter(crate)) return;
+      this.prefs = { ...this.prefs, crate };
+      savePrefs(this.prefs);
+      this.syncControls();
+      this.applyFilters();
+      this.renderTileStateHead();
+      this.playUiClick();
+    });
+
+    this.grid.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement | null;
+      const tile = target?.closest<HTMLButtonElement>('.col-tile');
+      if (!tile || !this.grid.contains(tile)) return;
+      const id = tile.dataset.skin;
+      if (!id) return;
+      this.openDetail(id);
+    });
+
+    this.backButton.addEventListener('click', () => {
+      this.handlers.onClose();
+    });
+
+    this.equipButton.addEventListener('click', () => {
+      const id = this.detailId;
+      if (!id || this.equipButton.disabled) return;
+      const item = this.itemById.get(id);
+      if (!item || !this.state.owned.has(id) || this.state.selected === id) return;
+      this.playUiClick();
+      this.handlers.onEquip(id);
+    });
+
+    this.detailClose.addEventListener('click', () => this.closeDetail());
+    this.detailBackdrop.addEventListener('click', () => this.closeDetail());
+
+    this.sheet.addEventListener('pointerdown', (event) => this.startDrag(event.clientY, event.target));
+    this.sheet.addEventListener('pointermove', (event) => this.moveDrag(event.clientY));
+    this.sheet.addEventListener('pointerup', () => this.endDrag());
+    this.sheet.addEventListener('pointercancel', () => this.cancelDrag());
+
+    this.sheet.addEventListener(
+      'touchstart',
+      (event) => {
+        const touch = event.touches[0];
+        if (touch) this.startDrag(touch.clientY, event.target);
+      },
+      { passive: true },
+    );
+    this.sheet.addEventListener(
+      'touchmove',
+      (event) => {
+        const touch = event.touches[0];
+        if (touch) this.moveDrag(touch.clientY);
+      },
+      { passive: true },
+    );
+    this.sheet.addEventListener('touchend', () => this.endDrag(), { passive: true });
+    this.sheet.addEventListener('touchcancel', () => this.cancelDrag(), { passive: true });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && this.isOpen && this.detailId) this.closeDetail();
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // State, filters and header
+  // ------------------------------------------------------------------
+
+  private playUiClick(): void {
+    if (this.calmPlay || this.state.reduceMotion) return;
+    this.handlers.onSound('click');
+  }
+
+  private applyMode(): void {
+    const reduce = Boolean(this.state.reduceMotion);
+    this.screen.classList.toggle('is-reduce-motion', reduce);
+    this.screen.classList.toggle('is-calm-play', this.calmPlay);
+    this.screen.dataset.reduceMotion = String(reduce);
+    this.screen.dataset.calmPlay = String(this.calmPlay);
+  }
+
+  private ownedCount(): number {
+    let count = 0;
+    for (const item of this.items) if (this.state.owned.has(item.skin.id)) count += 1;
+    return count;
+  }
+
+  private ownedInCrate(crate: CrateId): number {
+    let count = 0;
+    for (const item of this.items) {
+      if (item.crateId === crate && this.state.owned.has(item.skin.id)) count += 1;
+    }
+    return count;
+  }
+
+  private crateTotal(crate: CrateId): number {
+    let count = 0;
+    for (const item of this.items) if (item.crateId === crate) count += 1;
+    return count;
+  }
+
+  private syncLabels(): void {
+    this.titleEl.textContent = t('col.title', this.locale);
+    for (const button of this.filterButtons) {
+      const filter = button.dataset.filter;
+      const pill = button.querySelector<HTMLElement>('.col-filter__pill');
+      if (!isFilter(filter)) continue;
+      const label = t(`col.f.${filter === 'all' ? 'all' : filter === 'own' ? 'own' : 'miss'}`, this.locale);
+      if (pill) pill.textContent = label;
+      else button.textContent = label;
+      button.setAttribute('aria-label', label);
+    }
+    const allChip = this.crateButtons.get('all');
+    if (allChip) allChip.textContent = t('col.crate.all', this.locale);
+    for (const crate of CRATES) {
+      const chip = this.crateButtons.get(crate.id);
+      if (chip) chip.textContent = crateLabel(crate.id, this.locale);
+    }
+    this.empty.textContent = t('col.empty', this.locale);
+  }
+
+  private syncControls(): void {
+    this.syncLabels();
+    for (const button of this.filterButtons) {
+      const on = button.dataset.filter === this.prefs.filter;
+      button.classList.toggle('is-on', on);
+      button.classList.toggle('is-selected', on);
+      button.setAttribute('aria-pressed', String(on));
+    }
+    for (const [id, chip] of this.crateButtons) {
+      const on = id === this.prefs.crate;
+      chip.classList.toggle('is-on', on);
+      chip.classList.toggle('is-selected', on);
+      chip.setAttribute('aria-pressed', String(on));
+    }
+    if (this.prefs.crate === 'all') {
+      this.crateProgress.hidden = true;
+      this.crateProgress.textContent = '';
+    } else {
+      const crate = this.prefs.crate;
+      const total = this.crateTotal(crate);
+      const owned = this.ownedInCrate(crate);
+      const template = t('col.crate.prog', this.locale).replace('{n}/10', `{n}/${total}`);
+      this.crateProgress.hidden = false;
+      this.crateProgress.textContent = format(template, {
+        crate: crateLabel(crate, this.locale),
+        n: owned,
+      });
+    }
+  }
+
+  private renderHeader(): void {
+    const owned = this.ownedCount();
+    const total = this.items.length;
+    this.totalEl.textContent = format(t('col.total.full', this.locale), { n: owned, total });
+    const pct = total > 0 ? Math.max(0, Math.min(100, (owned / total) * 100)) : 0;
+    this.progressFill.style.width = `${pct}%`;
+    this.progressBar.setAttribute('aria-valuemin', '0');
+    this.progressBar.setAttribute('aria-valuemax', String(total));
+    this.progressBar.setAttribute('aria-valuenow', String(owned));
+  }
+
+  private visibleItems(): CollectionItem[] {
+    const { filter, crate } = this.prefs;
+    return this.items.filter((item) => {
+      const owned = this.state.owned.has(item.skin.id);
+      if (filter === 'own' && !owned) return false;
+      if (filter === 'miss' && owned) return false;
+      if (crate !== 'all' && item.crateId !== crate) return false;
+      return true;
+    });
+  }
+
+  private applyFilters(): void {
+    const visible = this.visibleItems();
+    const visibleIds = new Set(visible.map((item) => item.skin.id));
+    for (const [id, tile] of this.tiles) {
+      tile.hidden = !visibleIds.has(id);
+    }
+    this.lastVisibleCount = visible.length;
+    this.empty.hidden = visible.length > 0;
+    this.grid.hidden = visible.length === 0;
+    this.syncControls();
+  }
+
+  private renderTileStateHead(): void {
+    // Ownership does not change on filter taps, so only the header/crate line needs a refresh.
+    this.renderHeader();
+  }
+
+  private renderTileState(): void {
+    let drawn = 0;
+    let calls = 0;
+    for (const item of this.items) {
+      const tile = this.tiles.get(item.skin.id);
+      if (!tile) continue;
+      const owned = this.state.owned.has(item.skin.id);
+      const secret = isSecretTier(item.tier);
+      const secretMissing = secret && !owned;
+      tile.classList.toggle('is-owned', owned);
+      tile.classList.toggle('is-missing', !owned);
+      tile.classList.toggle('is-secret', secret);
+      tile.classList.toggle('is-secret-missing', secretMissing);
+      tile.dataset.owned = String(owned);
+      tile.style.setProperty('--tier-color', tierColor(item.tier));
+
+      const nameEl = this.tileNames.get(item.skin.id);
+      const tierLine = this.tileTierLines.get(item.skin.id);
+      if (nameEl) nameEl.textContent = secretMissing ? t('col.secret', this.locale) : skinLabel(item.skin, this.locale);
+      if (tierLine) {
+        tierLine.hidden = !secretMissing;
+        tierLine.textContent = secretMissing ? t('col.secret.tag', this.locale) : '';
+      }
+      if (secretMissing) {
+        tile.setAttribute('aria-label', `${t('col.secret', this.locale)}, ${t('col.secret.tag', this.locale)}`);
+      } else {
+        const status = owned ? t('col.detail.owned', this.locale) : t('col.detail.missing', this.locale);
+        tile.setAttribute('aria-label', `${skinLabel(item.skin, this.locale)}, ${tierLabel(item.tier, this.locale)}, ${status}`);
+      }
+
+      const canvas = this.tileCanvases.get(item.skin.id);
+      if (canvas) {
+        this.drawIcon(canvas, item, owned ? 'full' : secretMissing ? 'unknown' : 'silhouette', 48);
+        drawn += 1;
+        calls += 1;
+      }
+    }
+    this.drawnTiles = drawn;
+    this.drawCalls = calls;
+  }
+
+  private restoreScroll(): void {
+    const last = this.lastOpenedId;
+    if (!last) return;
+    const tile = this.tiles.get(last);
+    if (!tile || tile.hidden) return;
+    try {
+      if (typeof tile.scrollIntoView === 'function') {
+        tile.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    } catch {
+      /* Scroll restore is optional. */
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Detail sheet
+  // ------------------------------------------------------------------
+
+  private openDetail(id: string): void {
+    const item = this.itemById.get(id);
+    if (!item) return;
+    this.detailId = id;
+    this.lastOpenedId = id;
+    writeKey(COLLECTION_STORAGE_KEYS.last, id);
+    this.renderDetail(id);
+    this.sheet.style.transform = '';
+    this.dragStartY = null;
+    this.dragDy = 0;
+    this.detail.classList.add('is-open');
+    this.detail.setAttribute('aria-hidden', 'false');
+    if (!this.calmPlay && !this.state.reduceMotion) this.handlers.onSound('click');
+  }
+
+  private closeDetail(): void {
+    if (!this.detailId) return;
+    this.detailId = null;
+    this.detail.classList.remove('is-open');
+    this.detail.setAttribute('aria-hidden', 'true');
+    this.sheet.style.transform = '';
+    this.dragStartY = null;
+    this.dragDy = 0;
+    this.playUiClick();
+  }
+
+  private renderDetail(id: string): void {
+    const item = this.itemById.get(id);
+    if (!item) return;
+    const owned = this.state.owned.has(id);
+    const selected = this.state.selected === id;
+    const secret = isSecretTier(item.tier);
+    const secretMissing = secret && !owned;
+
+    this.detail.dataset.skin = id;
+    this.detail.dataset.secretHidden = String(secretMissing);
+    this.detailName.textContent = secretMissing ? t('col.secret', this.locale) : skinLabel(item.skin, this.locale);
+
+    this.detailTier.hidden = secretMissing;
+    this.detailCrate.hidden = secretMissing;
+    if (!secretMissing) {
+      this.detailTier.textContent = tierLabel(item.tier, this.locale);
+      this.detailTier.style.color = tierColor(item.tier);
+      this.detailTier.dataset.tier = item.tier;
+      const crate = item.crateId ? crateLabel(item.crateId, this.locale) : '';
+      this.detailCrate.textContent = format(t('col.detail.crate', this.locale), { crate });
+    } else {
+      this.detailTier.textContent = '';
+      this.detailTier.removeAttribute('data-tier');
+      this.detailCrate.textContent = '';
+    }
+
+    if (secretMissing) {
+      this.detailStatus.textContent = t('col.detail.secret', this.locale);
+    } else {
+      this.detailStatus.textContent = owned ? t('col.detail.owned', this.locale) : t('col.detail.missing', this.locale);
+    }
+
+    this.equipButton.hidden = !owned;
+    if (owned) {
+      const equipped = selected;
+      this.equipButton.textContent = equipped ? t('col.equipped', this.locale) : t('col.equip', this.locale);
+      this.equipButton.disabled = equipped;
+      this.equipButton.classList.toggle('is-equipped', equipped);
+    } else {
+      this.equipButton.textContent = '';
+      this.equipButton.disabled = true;
+      this.equipButton.classList.remove('is-equipped');
+    }
+
+    const previewMode: 'full' | 'silhouette' | 'unknown' = owned ? 'full' : secretMissing ? 'unknown' : 'silhouette';
+    const previewSize = this.isWideLayout() ? 300 : 180;
+    this.drawPreview(this.detailCanvas, item, previewMode, previewSize);
+  }
+
+  private isWideLayout(): boolean {
+    try {
+      return window.matchMedia('(min-width: 740px)').matches;
+    } catch {
+      return false;
+    }
+  }
+
+  // ------------------------------------------------------------------
+  // Swipe-to-close
+  // ------------------------------------------------------------------
+
+  private startDrag(clientY: number, target: EventTarget | null): void {
+    if (!this.detailId) return;
+    if (target instanceof HTMLElement && target.closest('button')) return;
+    this.dragStartY = clientY;
+    this.dragDy = 0;
+  }
+
+  private moveDrag(clientY: number): void {
+    if (this.dragStartY === null) return;
+    this.dragDy = Math.max(0, clientY - this.dragStartY);
+    if (!this.state.reduceMotion) {
+      this.sheet.style.transform = `translateY(${this.dragDy}px)`;
+    }
+  }
+
+  private endDrag(): void {
+    if (this.dragStartY === null) return;
+    const dy = this.dragDy;
+    this.dragStartY = null;
+    this.dragDy = 0;
+    this.sheet.style.transform = '';
+    if (dy >= 56) this.closeDetail();
+  }
+
+  private cancelDrag(): void {
+    this.dragStartY = null;
+    this.dragDy = 0;
+    this.sheet.style.transform = '';
+  }
+
+  // ------------------------------------------------------------------
+  // Code-drawn art: static only
+  // ------------------------------------------------------------------
+
+  private drawIcon(canvas: HTMLCanvasElement, item: CollectionItem, mode: 'full' | 'silhouette' | 'unknown', cssSize: number): void {
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const px = Math.round(cssSize * dpr);
+    if (canvas.width !== px || canvas.height !== px) {
+      canvas.width = px;
+      canvas.height = px;
+    }
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.clearRect(0, 0, px, px);
+
+    if (mode === 'unknown') {
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.globalAlpha = 0.25;
+      ctx.fillStyle = '#A9A3C9';
+      ctx.beginPath();
+      ctx.arc(cssSize / 2, cssSize / 2, cssSize * 0.22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      return;
+    }
+
+    if (mode === 'silhouette') {
+      this.drawSilhouette(canvas, ctx, item.skin, cssSize, dpr);
+      return;
+    }
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.save();
+    ctx.translate(cssSize / 2, cssSize / 2);
+    drawOrbArt(ctx, item.skin, 0.4, cssSize * 0.3, 0, 0, { reducedMotion: true });
+    ctx.restore();
+  }
+
+  private drawPreview(canvas: HTMLCanvasElement, item: CollectionItem, mode: 'full' | 'silhouette' | 'unknown', cssSize: number): void {
+    this.drawIcon(canvas, item, mode, cssSize);
+  }
+
+  private drawSilhouette(
+    canvas: HTMLCanvasElement,
+    ctx: CanvasRenderingContext2D,
+    skin: SkinDef,
+    cssSize: number,
+    dpr: number,
+  ): void {
+    const temp = document.createElement('canvas');
+    temp.width = canvas.width;
+    temp.height = canvas.height;
+    const tctx = temp.getContext('2d');
+    if (!tctx) return;
+    tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    tctx.save();
+    tctx.translate(cssSize / 2, cssSize / 2);
+    drawOrbArt(tctx, skin, 0.4, cssSize * 0.3, 0, 0, { reducedMotion: true });
+    tctx.restore();
+    tctx.setTransform(1, 0, 0, 1, 0, 0);
+    tctx.globalCompositeOperation = 'source-in';
+    tctx.fillStyle = '#A9A3C9';
+    tctx.fillRect(0, 0, temp.width, temp.height);
+    tctx.globalCompositeOperation = 'source-over';
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 0.25;
+    ctx.drawImage(temp, 0, 0);
+    ctx.globalAlpha = 1;
+  }
+}
