@@ -4,6 +4,7 @@
  */
 
 import { PLAYER, POWER, WORLD_HEIGHT } from './config';
+import { BOSS3 } from './boss3';
 import { clamp, rand, TAU } from './math';
 import { fanArms, MECH, splitterRects, wallSegments } from './mechanics';
 import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
@@ -87,6 +88,7 @@ export class Renderer {
   private clock = 0;
   private speedNow = 0.35;
   private reducedMotion = false;
+  private calm = false;
   private shakeMode: 'off' | 'low' | 'full' = 'full';
   private skin: SkinDef = getSkin(null);
   private theme: ThemeDef = getTheme(null);
@@ -105,6 +107,11 @@ export class Renderer {
 
   setReducedMotion(value: boolean): void {
     this.reducedMotion = value;
+  }
+
+  /** Calm Play: static BOSS 03 core and no lane trail. */
+  setCalm(value: boolean): void {
+    this.calm = value;
   }
 
   /** Screen-shake setting: OFF = 0, LOW = 0.4x, FULL = 1x. Reduce Motion always gives 0. */
@@ -221,7 +228,8 @@ export class Renderer {
     this.drawZones(ctx, engine);
     this.drawFans(ctx, engine);
     this.drawComboTrail(ctx, engine);
-    engine.particles.draw(ctx);
+    const bossQuiet = engine.boss3Info.active && (this.reducedMotion || this.calm);
+    if (!bossQuiet) engine.particles.draw(ctx);
     this.drawPickups(ctx, engine);
     this.drawPowerTokens(ctx, engine);
     this.drawWalls(ctx, engine);
@@ -230,6 +238,8 @@ export class Renderer {
     this.drawBouncers(ctx, engine);
     this.drawHomings(ctx, engine);
     this.drawLasers(ctx, engine);
+    this.drawBoss3Core(ctx, engine);
+    this.drawBoss3Hazards(ctx, engine);
     this.drawPlayer(ctx, engine.player, this.clock, engine.time, engine.powers.ghost > 0);
     if (engine.shieldTime > 0 && engine.player.alive) {
       this.drawShield(ctx, engine.player, engine.shieldTime, this.clock);
@@ -893,6 +903,75 @@ export class Renderer {
     ctx.restore();
   }
 
+  /** BOSS 03 core ring: soft pulse in normal play, static under Calm Play / Reduce Motion. */
+  private drawBoss3Core(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const info = engine.boss3Info;
+    if (!info.active || info.coreAlpha <= 0) return;
+    const cx = this.worldW / 2;
+    const cy = 150;
+    const still = this.reducedMotion || this.calm;
+    const pulse = still ? 0 : Math.sin(engine.time * 4.2);
+    const r = 27 * (1 + 0.055 * pulse);
+    ctx.save();
+    ctx.globalAlpha = info.coreAlpha;
+    ctx.fillStyle = 'rgba(255,211,107,0.10)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = BOSS3.theme;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, TAU);
+    ctx.stroke();
+    ctx.fillStyle = BOSS3.theme;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /**
+   * BOSS 03 lock pillars and plain gates. Normal play slides them in from the top.
+   * Reduce Motion draws a short static block above the plane (same width, no slide).
+   * Mark outlines are static: no fade, no blink and no pulse.
+   */
+  private drawBoss3Hazards(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const hazards = engine.boss3Hazards;
+    if (hazards.length === 0) return;
+    const still = this.reducedMotion;
+    const planeY = engine.player.y;
+    for (const h of hazards) {
+      if (still && h.resolved) continue;
+      const top = still ? planeY - 110 - 36 : h.leadY - h.h;
+      const height = still ? 36 : h.h;
+      ctx.save();
+      ctx.fillStyle = BOSS3.theme;
+      ctx.strokeStyle = '#171233';
+      ctx.lineWidth = 2;
+      ctx.fillRect(h.blockX, top, h.blockWidth, height);
+      if (h.blockWidth > 2 && height > 2) {
+        ctx.strokeRect(h.blockX + 1, top + 1, h.blockWidth - 2, height - 2);
+      }
+      if (!h.resolved) {
+        if (h.kind === 'lock') {
+          // 2 px outline marks the locked lane; static, never pulsing or blinking.
+          const spanW = Math.max(1, h.lockRight - h.lockLeft);
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = BOSS3.markColor;
+          ctx.lineWidth = BOSS3.markLineWidth;
+          ctx.strokeRect(h.lockLeft + 1, 1, Math.max(0, spanW - 2), engine.world.height - 2);
+        } else {
+          // Gate warning: cyan outline on the single block, no beam mark.
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = BOSS3.gateColor;
+          ctx.lineWidth = BOSS3.markLineWidth;
+          ctx.strokeRect(h.blockX + 1, top + 1, Math.max(0, h.blockWidth - 2), Math.max(0, height - 2));
+        }
+      }
+      ctx.restore();
+    }
+  }
+
   private drawWalls(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
     const W = engine.world.width;
     const H = WORLD_HEIGHT;
@@ -1346,7 +1425,7 @@ export class Renderer {
 
   /** Combo orb trail: up to 6 nodes, alpha 0.22 (newest) to 0.06 (oldest). No trail with Reduce Motion. */
   private drawComboTrail(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    if (this.reducedMotion || engine.comboTrail.length === 0) return;
+    if (this.reducedMotion || (this.calm && engine.boss3Info.active) || engine.comboTrail.length === 0) return;
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
     for (let i = engine.comboTrail.length - 1; i >= 0; i--) {

@@ -102,8 +102,8 @@ describe('badge catalogue', () => {
     expect(JSON.stringify(BADGES)).not.toMatch(/shards|reward/i);
   });
 
-  it('boss levels come from the level table (currently 40, 50, 60)', () => {
-    expect(bossLevelIds()).toEqual([40, 50, 60]);
+  it('boss levels come from the level table (currently 40, 45, 50, 60)', () => {
+    expect(bossLevelIds()).toEqual([40, 45, 50, 60]);
   });
 
   it('previousDateKey walks calendar days across month and year edges', () => {
@@ -126,7 +126,7 @@ describe('badge earn rules', () => {
     expect(save.current.sparks).toBe(0);
   });
 
-  it('level badges follow campaign clears and boss clears need all three bosses', () => {
+  it('level badges follow campaign clears and boss clears need all four bosses', () => {
     const save = fresh();
     save.syncBadges(null, TODAY, NOW);
     const campaign = new CampaignStore();
@@ -136,18 +136,18 @@ describe('badge earn rules', () => {
     expect(ids(save)).toContain('level_10');
     expect(ids(save)).not.toContain('level_20');
 
-    levelsCleared(campaign, [40, 50]);
+    levelsCleared(campaign, [40, 45, 50]);
     save.syncBadges(campaign.current, TODAY, NOW);
     expect(ids(save)).toEqual(expect.arrayContaining(['level_10', 'level_40', 'level_50']));
     expect(ids(save)).not.toContain('boss_clears');
-    expect(badgeProgress('boss_clears', save.current, campaign.current)).toEqual({ value: 2, target: 3 });
+    expect(badgeProgress('boss_clears', save.current, campaign.current)).toEqual({ value: 3, target: 4 });
     expect(badgeRuleMet('boss_clears', save.current, campaign.current)).toBe(false);
 
     levelsCleared(campaign, [20, 30, 60]);
     const res = save.syncBadges(campaign.current, TODAY, NOW);
     expect(res.newly).toEqual(expect.arrayContaining(['level_20', 'level_30', 'level_60', 'boss_clears']));
     expect(badgeRuleMet('boss_clears', save.current, campaign.current)).toBe(true);
-    expect(badgeProgress('boss_clears', save.current, campaign.current)).toEqual({ value: 3, target: 3 });
+    expect(badgeProgress('boss_clears', save.current, campaign.current)).toEqual({ value: 4, target: 4 });
     // 60 cleared, not more bosses
     expect(ids(save).filter((id) => id.startsWith('level_'))).toHaveLength(6);
   });
@@ -358,6 +358,7 @@ describe('migration / backfill on old saves', () => {
         levels: {
           '10': { cleared: true, stars: 2, best: 900 },
           '40': { cleared: true, stars: 1, best: 800 },
+          '45': { cleared: true, stars: 2, best: 850 },
           '50': { cleared: true, stars: 1, best: 700 },
           '60': { cleared: true, stars: 3, best: 1500 },
         },

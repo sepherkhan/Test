@@ -479,12 +479,12 @@ export interface BadgeProgress {
   target: number;
 }
 
-/** Levels whose gauntlet names a boss (currently L40, L50 and L60). Read from the level table. */
+/** Levels that are boss fights (L40, BOSS 03 LOCK CORE L45, L50 and L60). Read from the level table. */
 export function bossLevelIds(): number[] {
   const out: number[] = [];
   for (let level = 1; level <= MAX_LEVEL; level++) {
     const def = LEVELS_TABLE[level - 1] ?? getLevel(level);
-    if (def?.gauntlet?.boss) out.push(level);
+    if (def?.gauntlet?.boss || def?.boss3) out.push(level);
   }
   return out;
 }

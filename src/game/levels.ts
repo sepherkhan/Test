@@ -148,8 +148,10 @@ export interface LevelDef {
   patternData?: LatePatternData;
   /** Smallest open gap in px for this level's late pattern. */
   fairGap?: number;
-  /** Boss slot metadata, for example BOSS 05 at level 75. */
+  /** Boss slot metadata, for example BOSS 03 at level 45 or BOSS 05 at level 75. */
   bossSlot?: BossSlot;
+  /** True for a dedicated boss fight (L45 BOSS 03 LOCK CORE). */
+  boss3?: boolean;
   /** Exact SOLO / PAIR / LASER mix for levels 61-100. */
   mix?: HazardMix;
   /** Same mix expressed as shares that sum to 1. */
@@ -178,8 +180,9 @@ export const FAIR_GAP_FLOOR_PX = 128;
 export const LATE_LANE_CENTRES = [140, 500, 860] as const;
 /** Block widths for late-level SOLO and PAIR gates. */
 export const LATE_BLOCK_WIDTHS = { solo: 180, pair: 220 } as const;
-/** Reserved boss slots. L75 waits for BOSS 05 BOUNCE CORE. */
+/** Boss slots. L45 is BOSS 03 LOCK CORE; L75 waits for BOSS 05 BOUNCE CORE. */
 export const BOSS_SLOTS: Readonly<Record<number, BossSlot>> = {
+  45: { index: 3, id: 'lock-core', name: 'LOCK CORE', ready: true },
   75: { index: 5, id: 'bounce-core', name: 'BOUNCE CORE', ready: false },
 };
 export const FIELD_WIDTH = 1000;
@@ -323,6 +326,7 @@ interface Row {
   patternData?: LatePatternData;
   fairGap?: number;
   bossSlot?: BossSlot;
+  boss3?: boolean;
   mix?: HazardMix;
   laserShare?: number;
   pairShare?: number;
@@ -810,11 +814,11 @@ const ROWS: readonly Row[] = [
     tip: 'Watch the ghost wall. The real gaps flip to the mirrored side.', wallGap: 280,
   },
   {
-    name: 'OVERCLOCK', allowed: R45,
-    twist: 'Add one tool: SZ',
-    intro: { title: 'FOCUS: SPEED ZONE', line: 'Hazards inside fall faster. Stay outside.' },
-    solo: { code: 'SZ', duration: 12 }, gauntlet: null,
-    tip: 'Amber lane speeds hazards up by 1.35x. Stay outside it.', wallGap: 280,
+    name: 'LOCK CORE', nameZh: '锁定核心', allowed: R45,
+    twist: 'Boss 03 LOCK CORE: 36 pips in 3 phases; leave the marked lane',
+    intro: { title: 'BOSS: LOCK CORE', line: 'Lock Core. Leave the marked lane.' },
+    solo: null, gauntlet: null, boss3: true, bossSlot: BOSS_SLOTS[45],
+    tip: 'Leave the marked lane before the lock pillar lands.', wallGap: 280,
   },
   {
     name: 'CLOSE QUARTERS', allowed: R46,
@@ -1200,6 +1204,7 @@ function buildLevel(id: number): LevelDef {
     ...(row.patternData ? { patternData: row.patternData } : {}),
     ...(row.fairGap !== undefined || row.patternData ? { fairGap: row.patternData?.fairGap ?? row.fairGap } : {}),
     ...(row.bossSlot ? { bossSlot: row.bossSlot } : {}),
+    ...(row.boss3 ? { boss3: true } : {}),
     ...(row.mix
       ? {
           mix: row.mix,
