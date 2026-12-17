@@ -11750,7 +11750,7 @@ svg {
   gap: 1px;
   flex: 0 0 auto;
   min-width: 0;
-  max-width: 58%;
+  max-width: 66%;
 }
 
 .duel-pu-next {
@@ -11841,6 +11841,7 @@ svg {
 
 .duel-pu-trigger {
   --pu-fill: 0;
+  --pu-glow: 0.22;
   position: absolute;
   right: calc(var(--safe-right) + 16px);
   bottom: calc(var(--safe-bottom) + 16px);
@@ -11881,7 +11882,7 @@ svg {
   z-index: 0;
   height: calc(var(--pu-fill, 0) * 100%);
   background: var(--pu-color);
-  opacity: 0.38;
+  opacity: 0.6;
   pointer-events: none;
 }
 
@@ -11934,13 +11935,61 @@ svg {
 @media (max-width: 479px) {
   .duel-pu-hud {
     flex-wrap: nowrap;
+    gap: 4px;
+    padding-right: 4px;
     font-size: 11px;
   }
 
   .duel-pu-name,
+  .duel-pu-status,
+  .duel-pu-hint,
+  .duel-pu-next__label,
+  .duel-pu-next__name,
+  .duel-pu-next__time,
+  .duel-pu-foe__label,
+  .duel-pu-foe__time,
   .duel-pu-trigger__label,
   .duel-pu-trigger__time {
     font-size: 11px;
+  }
+
+  .duel-pu-trigger {
+    padding: 2px 0;
+  }
+
+  .duel-pu-trigger__label,
+  .duel-pu-trigger__time {
+    letter-spacing: 0;
+  }
+
+  .duel-pu-right {
+    max-width: 69%;
+  }
+
+  .duel-pu-next {
+    gap: 3px;
+  }
+
+  .duel-pu-next__label {
+    letter-spacing: 0.04em;
+  }
+
+  .duel-pu-status,
+  .duel-pu-hint {
+    letter-spacing: 0;
+  }
+
+  .duel-pu-statusline {
+    gap: 4px;
+  }
+
+  .duel-pu-foe {
+    gap: 1px;
+  }
+
+  .duel-pu-foe__label {
+    font-weight: 800;
+    letter-spacing: -0.05em;
   }
 }
 
@@ -11955,6 +12004,10 @@ svg {
   transition: none;
 }
 
+#app[data-calm='true'] .duel-pu-trigger.is-active {
+  box-shadow: inset 0 0 0 2px var(--pu-effect-color, var(--pu-color)), 0 0 6px rgba(var(--pu-rgb), 0.1);
+}
+
 /* Reduce Motion wins over Calm: no sweep, no press scale, no ring pulse. */
 #app[data-reduce-motion='true'] .duel-pu-hud,
 #app[data-reduce-motion='true'] .duel-pu-badge,
@@ -11965,6 +12018,10 @@ svg {
   box-shadow: 0 0 6px rgba(var(--pu-rgb), 0.1);
   animation: none !important;
   transition: none !important;
+}
+
+#app[data-reduce-motion='true'] .duel-pu-trigger.is-active {
+  box-shadow: inset 0 0 0 2px var(--pu-effect-color, var(--pu-color)), 0 0 6px rgba(var(--pu-rgb), 0.1);
 }
 
 #app[data-reduce-motion='true'] .duel-pu-trigger,
@@ -11982,6 +12039,10 @@ svg {
     box-shadow: 0 0 6px rgba(var(--pu-rgb), 0.1);
     animation: none !important;
     transition: none !important;
+  }
+
+  .duel-pu-trigger.is-active {
+    box-shadow: inset 0 0 0 2px var(--pu-effect-color, var(--pu-color)), 0 0 6px rgba(var(--pu-rgb), 0.1);
   }
 
   .duel-pu-trigger {

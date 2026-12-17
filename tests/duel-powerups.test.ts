@@ -293,6 +293,12 @@ describe('duel power-up strings and markup', () => {
     expect(CSS).toContain('prefers-reduced-motion: reduce');
     expect(CSS).toContain('--pu-glow: 0.22;');
     expect(CSS).toContain('--pu-glow: 0.1;');
+    const triggerBlock = CSS.slice(CSS.indexOf('.duel-pu-trigger {'), CSS.indexOf('.duel-pu-trigger__fill'));
+    expect(triggerBlock).toContain('--pu-glow: 0.22;');
+    expect(CSS).toContain('max-width: 66%;');
+    expect(CSS).toContain('letter-spacing: -0.05em;');
+    expect(CSS).toContain("#app[data-calm='true'] .duel-pu-trigger.is-active");
+    expect(CSS).toContain("#app[data-reduce-motion='true'] .duel-pu-trigger.is-active");
     const block = CSS.slice(CSS.indexOf('DUEL POWER-UP HUD'), CSS.indexOf('DAILY HUB (feature/daily-hub)'));
     expect(block).not.toMatch(/@keyframes|animation:\s*(?!none\b)[a-z]/i);
     expect(block).not.toMatch(/#ff0000|#f00\b|rgb\(255,\s*0,\s*0/i);
