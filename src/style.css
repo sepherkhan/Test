@@ -11628,6 +11628,217 @@ svg {
   }
 }
 
+/* ==========================================================================
+   DUEL RESULT (server-authoritative 1v1 end screen)
+   Fixed palette: page #0B0A1F, card #14102E, border #2B2456, text #F4F1FF.
+   WIN #38E07B, LOSE #A9A3C9, TIE #FFD36B. No red, no pulse, no timers.
+   ========================================================================== */
+
+.screen--quick.is-duel-result {
+  pointer-events: auto;
+  background: #0B0A1F;
+}
+.screen--quick.is-duel-result .quick-hud,
+.screen--quick.is-duel-result .quick-playfield,
+.screen--quick.is-duel-result .quick-actionbar {
+  display: none !important;
+}
+.duel-result {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: calc(var(--safe-top) + 12px);
+  padding-right: calc(var(--safe-right) + 12px);
+  padding-bottom: calc(var(--safe-bottom) + 12px);
+  padding-left: calc(var(--safe-left) + 12px);
+  background: #0B0A1F;
+  color: #F4F1FF;
+  pointer-events: auto;
+}
+.duel-result[hidden],
+.duel-result [hidden] {
+  display: none !important;
+}
+.duel-result-card {
+  box-sizing: border-box;
+  width: 319px;
+  max-width: 100%;
+  padding: 24px 12px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  border-radius: 16px;
+  border: 1px solid #2B2456;
+  background: #14102E;
+  color: #F4F1FF;
+  text-align: center;
+  opacity: 1;
+}
+.duel-result-card.is-open {
+  animation: duel-result-open 160ms ease both;
+}
+@keyframes duel-result-open {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes duel-result-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.duel-result__word {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  color: #A9A3C9;
+}
+.duel-result__word[data-outcome='win'] {
+  color: #38E07B;
+}
+.duel-result__word[data-outcome='lose'] {
+  color: #A9A3C9;
+}
+.duel-result__word[data-outcome='tie'] {
+  color: #FFD36B;
+}
+.duel-result__pending {
+  margin: 0;
+  padding: 8px 0;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #A9A3C9;
+}
+.duel-result__rows {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.duel-result__head {
+  display: flex;
+  justify-content: flex-end;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #A9A3C9;
+}
+.duel-result__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 24px;
+  font-size: 16px;
+  line-height: 1.35;
+  color: #F4F1FF;
+}
+.duel-result__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.35;
+  color: #F4F1FF;
+}
+.duel-result__score {
+  flex: 0 0 auto;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #F4F1FF;
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.duel-result__actions {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+.duel-result__btn {
+  box-sizing: border-box;
+  flex: 0 0 140px;
+  width: 140px;
+  min-width: 140px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 10px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 90ms ease;
+}
+.duel-result__btn--rematch {
+  border: 1px solid #35F2FF;
+  background: #35F2FF;
+  color: #0B0A1F;
+}
+.duel-result__btn--back {
+  border: 1px solid #2B2456;
+  background: transparent;
+  color: #F4F1FF;
+}
+.duel-result__btn:focus-visible {
+  outline: 2px solid #35F2FF;
+  outline-offset: 2px;
+}
+.duel-result__btn:active:not(:disabled) {
+  transform: scale(0.98);
+}
+.duel-result__btn:disabled,
+.duel-result__btn[aria-disabled='true'] {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Calm Play: fade 160 ms, no slide. Reduce Motion always wins: instant. */
+#app[data-calm='true'] .duel-result-card.is-open {
+  animation-name: duel-result-fade;
+  animation-duration: 160ms;
+}
+#app[data-calm='true'] .duel-result__btn {
+  transition-duration: 160ms;
+}
+#app[data-calm='true'] .duel-result__btn:active:not(:disabled) {
+  transform: none;
+}
+#app[data-reduce-motion='true'] .duel-result-card.is-open,
+#app[data-reduce-motion='true'] .duel-result *,
+#app[data-reduce-motion='true'] .duel-result__btn:active:not(:disabled) {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .duel-result-card.is-open,
+  .duel-result *,
+  .duel-result__btn:active:not(:disabled) {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+@media (min-width: 768px) {
+  .duel-result-card {
+    width: 692px;
+    padding: 28px 24px 24px;
+  }
+}
+
 /* --------------------------------------------------------------------------
    DAILY HUB (feature/daily-hub)
    Six bottom menu buttons: 3 columns on phones and narrow tablets (same height

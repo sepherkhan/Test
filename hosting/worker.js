@@ -1186,7 +1186,32 @@ async function handleQuickResult(request, env) {
     .bind(matchId, playerId, matchSide(row, playerId), score, tMs, now)
     .run();
   if (Number(res?.meta?.changes ?? 0) === 0) return quickError(now, 'already_submitted', 409);
-  row = await finalizeIfBothFinal(db, await getMatchRow(db, matchId), now);
+  row = await getMatchRow(db, matchId);
+  // A computer player in a duel room does not send a result. When the human
+  // finalizes, lock the bot seat at 0 on the server so the match can finish.
+  if (row && row.status === 'racing') {
+    const botSide = String(row.player_a).startsWith('bot_')
+      ? 'a'
+      : String(row.player_b).startsWith('bot_')
+        ? 'b'
+        : null;
+    if (botSide) {
+      const botId = botSide === 'a' ? row.player_a : row.player_b;
+      await db
+        .prepare(
+          `INSERT INTO results (match_id, player_id, side, score, t_ms, final, finished, updated_at)
+           VALUES (?, ?, ?, 0, 0, 1, 1, ?)
+           ON CONFLICT(match_id, player_id) DO UPDATE SET
+             final = 1,
+             finished = 1,
+             updated_at = excluded.updated_at
+           WHERE results.final = 0`,
+        )
+        .bind(matchId, botId, botSide, now)
+        .run();
+    }
+  }
+  row = await finalizeIfBothFinal(db, row, now);
   return quickJson(now, {
     ok: true,
     match: matchJson(row, await getResultRows(db, matchId), playerId),

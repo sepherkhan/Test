@@ -633,6 +633,28 @@
             </div>
           </div>
         </div>
+
+        <div id="duel-result" class="duel-result" hidden>
+          <div id="duel-result-card" class="duel-result-card" role="dialog" aria-modal="true" aria-label="Duel result">
+            <p id="duel-result-pending" class="duel-result__pending" data-i18n="duel.check">Checking result...</p>
+            <h2 id="duel-result-word" class="duel-result__word" data-i18n="duel.win" hidden>WIN</h2>
+            <div id="duel-result-rows" class="duel-result__rows" hidden>
+              <div class="duel-result__head"><span id="duel-result-score-label" data-i18n="duel.score">Score</span></div>
+              <div class="duel-result__row" data-row="you">
+                <span id="duel-result-name-you" class="duel-result__name">You</span>
+                <span id="duel-result-score-you" class="duel-result__score">0</span>
+              </div>
+              <div class="duel-result__row" data-row="opponent">
+                <span id="duel-result-name-opponent" class="duel-result__name">Opponent</span>
+                <span id="duel-result-score-opponent" class="duel-result__score">0</span>
+              </div>
+            </div>
+            <div id="duel-result-actions" class="duel-result__actions" hidden>
+              <button id="btn-duel-result-rematch" class="duel-result__btn duel-result__btn--rematch" type="button" data-i18n="duel.rematch">Rematch</button>
+              <button id="btn-duel-result-back" class="duel-result__btn duel-result__btn--back" type="button" data-i18n="duel.back">Back</button>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- Campaign level select -->
