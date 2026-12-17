@@ -153,16 +153,20 @@ test('levels 71-100 have pattern data with a 128 px fair-gap floor', () => {
   assert.equal(patterns.size, 30);
 });
 
-test('L75 reserves the BOSS 05 BOUNCE CORE slot while the boss brief is absent', () => {
+test('L75 is the ready BOSS 05 BOUNCE CORE slot', () => {
   const slot = levels.BOSS_SLOTS[75];
-  assert.deepEqual(slot, { index: 5, id: 'bounce-core', name: 'BOUNCE CORE', ready: false });
+  assert.deepEqual(slot, { index: 5, id: 'bounce-core', name: 'BOUNCE CORE', ready: true });
   const l75 = levels.getLevel(75);
   assert.equal(l75.name, 'BOUNCE CORE');
-  assert.equal(l75.nameZh, '弹跳核心');
+  assert.equal(l75.nameZh, '反弹核心');
   assert.deepEqual(l75.bossSlot, slot);
-  assert.equal(l75.gauntlet, null, 'no boss script yet; the gate stays playable');
+  assert.equal(l75.boss5, true);
+  assert.equal(l75.gauntlet, null, 'BOSS 05 uses its own script; gauntlet stays null');
   for (let L = 71; L <= 100; L++) {
-    if (L !== 75) assert.equal(levels.getLevel(L).bossSlot, undefined, `L${L} has no boss slot`);
+    if (L !== 75) {
+      assert.equal(levels.getLevel(L).bossSlot, undefined, `L${L} has no boss slot`);
+      assert.equal(levels.getLevel(L).boss5, undefined, `L${L} is not BOSS 05`);
+    }
   }
 });
 

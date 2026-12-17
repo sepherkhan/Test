@@ -150,6 +150,8 @@ export interface LevelDef {
   fairGap?: number;
   /** Boss slot metadata, for example BOSS 05 at level 75. */
   bossSlot?: BossSlot;
+  /** True for a dedicated boss fight (L75 BOSS 05 BOUNCE CORE). */
+  boss5?: boolean;
   /** Exact SOLO / PAIR / LASER mix for levels 61-100. */
   mix?: HazardMix;
   /** Same mix expressed as shares that sum to 1. */
@@ -178,9 +180,9 @@ export const FAIR_GAP_FLOOR_PX = 128;
 export const LATE_LANE_CENTRES = [140, 500, 860] as const;
 /** Block widths for late-level SOLO and PAIR gates. */
 export const LATE_BLOCK_WIDTHS = { solo: 180, pair: 220 } as const;
-/** Reserved boss slots. L75 waits for BOSS 05 BOUNCE CORE. */
+/** Boss slots. L75 is BOSS 05 BOUNCE CORE. */
 export const BOSS_SLOTS: Readonly<Record<number, BossSlot>> = {
-  75: { index: 5, id: 'bounce-core', name: 'BOUNCE CORE', ready: false },
+  75: { index: 5, id: 'bounce-core', name: 'BOUNCE CORE', ready: true },
 };
 export const FIELD_WIDTH = 1000;
 export const FIELD_HEIGHT = 1000;
@@ -351,6 +353,7 @@ interface Row {
   patternData?: LatePatternData;
   fairGap?: number;
   bossSlot?: BossSlot;
+  boss5?: boolean;
   mix?: HazardMix;
   laserShare?: number;
   pairShare?: number;
@@ -1039,11 +1042,11 @@ const ROWS: readonly Row[] = [
     'The singles step across the lanes. Move one lane at a time.',
   ),
   gentleRow(
-    'BOUNCE CORE', '弹跳核心', 'pair-hold',
+    'BOUNCE CORE', '反弹核心', 'pair-hold',
     ['P', 'L', 'S', 'P', 'L', 'S', 'S', 'S', 'S', 'S'],
-    'Boss slot 05 reserved for BOUNCE CORE; standard 6/2/2 gate until the boss script lands; fair gap 128 px',
-    'Keep the open lane. The Bounce Core boss script is not attached yet.',
-    { bossSlot: BOSS_SLOTS[75] },
+    'Boss 05 BOUNCE CORE: 3 phases, 48 pips, fixed B/C/B/A gap cycle, bounce orbs; gap 160-176 px',
+    'Balls bounce off the side walls.',
+    { bossSlot: BOSS_SLOTS[75], boss5: true },
   ),
   gentleRow(
     'PHASE SHIFT', '相位切换', 'pair-shift',
@@ -1228,6 +1231,7 @@ function buildLevel(id: number): LevelDef {
     ...(row.patternData ? { patternData: row.patternData } : {}),
     ...(row.fairGap !== undefined || row.patternData ? { fairGap: row.patternData?.fairGap ?? row.fairGap } : {}),
     ...(row.bossSlot ? { bossSlot: row.bossSlot } : {}),
+    ...(row.boss5 ? { boss5: true } : {}),
     ...(row.mix
       ? {
           mix: row.mix,

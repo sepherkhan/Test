@@ -4,6 +4,7 @@
  */
 
 import { PLAYER, POWER, WORLD_HEIGHT } from './config';
+import { BOSS5 } from './boss5';
 import { clamp, lerp, rand, TAU } from './math';
 import { MECH, wallSegments } from './mechanics';
 import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
@@ -303,6 +304,7 @@ export class Renderer {
     this.drawPickups(ctx, engine);
     this.drawPowerTokens(ctx, engine);
     this.drawWalls(ctx, engine);
+    this.drawBoss5(ctx, engine);
     this.drawObstacles(ctx, engine);
     this.drawSplitters(ctx, engine);
     this.drawBouncers(ctx, engine);
@@ -1040,6 +1042,44 @@ export class Renderer {
       const y = o.y - o.h / 2;
       ctx.drawImage(sprite, x - OBSTACLE_PAD, y - OBSTACLE_PAD, o.w + OBSTACLE_PAD * 2, o.h + OBSTACLE_PAD * 2);
     }
+  }
+
+  /** BOSS 05 BOUNCE CORE: static 28 px orbs, optional 24 px trail, clipped to the content box. */
+  private drawBoss5(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    if (!engine.boss5Active || engine.boss5Orbs.length === 0) return;
+    const W = engine.world.width;
+    const H = WORLD_HEIGHT;
+    ctx.save();
+    // Never draw an orb outside the content edge.
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.clip();
+    const trailOn = !this.reducedMotion && !this.calm;
+    for (const orb of engine.boss5Orbs) {
+      if (trailOn) {
+        const speed = Math.hypot(orb.vx, orb.vy) || 1;
+        const tx = orb.x - (orb.vx / speed) * BOSS5.trailLength;
+        const ty = orb.y - (orb.vy / speed) * BOSS5.trailLength;
+        const grad = ctx.createLinearGradient(orb.x, orb.y, tx, ty);
+        grad.addColorStop(0, `rgba(255,62,165,${BOSS5.trailAlpha})`);
+        grad.addColorStop(1, 'rgba(255,62,165,0)');
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = orb.radius * 1.1;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(tx, ty);
+        ctx.lineTo(orb.x, orb.y);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.arc(orb.x, orb.y, orb.radius, 0, TAU);
+      ctx.fillStyle = BOSS5.orbFill;
+      ctx.fill();
+      ctx.lineWidth = BOSS5.orbOutline;
+      ctx.strokeStyle = BOSS5.orbOutlineColor;
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   // ------------------------------------------------------------------------

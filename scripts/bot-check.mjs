@@ -74,6 +74,17 @@ function bouncePos(pos, vx, t, w, fieldW) {
   return lo + (q > r ? 2 * r - q : q);
 }
 
+function orbPosAt(orb, tau, fieldW) {
+  const lo = 14;
+  const hi = fieldW - 14;
+  const range = hi - lo;
+  const span = 2 * range;
+  let q = (orb.x + orb.vx * tau - lo) % span;
+  if (q < 0) q += span;
+  const x = lo + (q > range ? span - q : q);
+  return { x, y: orb.y + orb.vy * tau };
+}
+
 function wallGapAt(w, gi, tau, fieldW) {
   const g = w.gaps[gi];
   let centre = g.centre;
@@ -283,6 +294,14 @@ function hitAt(engine, x, tau, now, seen, reaction) {
     const hx = h.x + Math.sign(engine.player.x - h.x) * steer;
     if (Math.abs(x - hx) <= h.w / 2 + reachY) return true;
   }
+  for (const orb of engine.boss5Orbs || []) {
+    if (!visible(seen, 'or:' + orb.id, now, reaction)) continue;
+    const p = orbPosAt(orb, tau, fieldW);
+    const ox = p.x;
+    const oy = p.y;
+    const reach = HIT_R + orb.radius - INSET + 0.5;
+    if ((x - ox) * (x - ox) + (py - oy) * (py - oy) <= reach * reach) return true;
+  }
   return false;
 }
 
@@ -309,6 +328,7 @@ class Bot {
     for (const b of engine.mechs.bouncers) ids.push('b' + b.id);
     for (const s of engine.mechs.splitters) ids.push('s' + s.id);
     for (const h of engine.mechs.homings) ids.push('h' + h.id);
+    for (const orb of engine.boss5Orbs || []) ids.push('or' + orb.id);
     return ids;
   }
 
@@ -348,7 +368,7 @@ class Bot {
     const snap = this.collectHazards(engine, now);
     const hazards = [];
     const wrap = (key, item) => {
-      const o = { obstacles: [], walls: [], lasers: [], fans: [], bouncers: [], splitters: [], homings: [], zones: snap.zones };
+      const o = { obstacles: [], walls: [], lasers: [], fans: [], bouncers: [], splitters: [], homings: [], bossOrbs: [], zones: snap.zones };
       o[key] = [item];
       hazards.push(o);
     };
@@ -359,6 +379,7 @@ class Bot {
     for (const h of snap.bouncers) wrap('bouncers', h);
     for (const h of snap.splitters) wrap('splitters', h);
     for (const h of snap.homings) wrap('homings', h);
+    for (const h of snap.bossOrbs) wrap('bossOrbs', h);
     const addCand = (x) => {
       if (Number.isFinite(x) && x >= minX && x <= maxX) candidates.add(x);
     };
@@ -366,6 +387,12 @@ class Bot {
       const half = o.w / 2 - INSET + HIT_R + 0.5;
       addCand(o.x - half);
       addCand(o.x + half);
+    }
+    for (const orb of snap.bossOrbs) {
+      const reach = HIT_R + orb.radius - INSET + 0.5;
+      const p = orbPosAt(orb, 1.0, fieldW);
+      addCand(p.x - reach);
+      addCand(p.x + reach);
     }
     for (const w of snap.walls) {
       for (const g of w.gaps) {
@@ -438,6 +465,7 @@ class Bot {
       bouncers: engine.mechs.bouncers.map((b) => ({ ...b })),
       splitters: engine.mechs.splitters.map((s) => ({ ...s })),
       homings: engine.mechs.homings.map((h) => ({ ...h })),
+      bossOrbs: (engine.boss5Orbs || []).map((o) => ({ ...o })),
     };
     const filterSeen = (arr, prefix) => arr.filter((h) => visible(this.seen, prefix + h.id, now, this.reaction));
     return {
@@ -448,6 +476,7 @@ class Bot {
       bouncers: filterSeen(snap.bouncers, 'b:'),
       splitters: filterSeen(snap.splitters, 's:'),
       homings: filterSeen(snap.homings, 'h:'),
+      bossOrbs: filterSeen(snap.bossOrbs, 'or:'),
       zones: engine.campaign ? engine.mechs.zones.filter((z) => z.state === 'active').map((z) => ({ ...z })) : [],
     };
   }
@@ -558,6 +587,11 @@ function hitAtSnap(engine, hz, x, tau, fieldW) {
     if (Math.abs(hy - py) > h.h / 2 + reachY) continue;
     if (Math.abs(x - hx) <= h.w / 2 + reachY) return true;
   }
+  for (const orb of hz.bossOrbs || []) {
+    const p = orbPosAt(orb, tau, fieldW);
+    const reach = HIT_R + orb.radius - INSET + 0.5;
+    if ((x - p.x) * (x - p.x) + (py - p.y) * (py - p.y) <= reach * reach) return true;
+  }
   return false;
 }
 
@@ -611,6 +645,8 @@ function runCampaign(levelId, seed, topSpeed, reaction) {
   const out = {
     level: levelId, seed, mode: engine.mode, time: +engine.time.toFixed(2), score: Math.floor(engine.score),
     gold: engine.campaign?.gold, hit: hit === null ? null : +hit.toFixed(2), death, log: engine.spawnLog.slice(),
+    bossPips: engine.boss5Active ? engine.boss5Pips : undefined,
+    bossLog: engine.boss5Active ? engine.boss5Log.slice() : undefined,
   };
   Math.random = originalRandom;
   return out;
@@ -760,6 +796,96 @@ function validateLateMix(level, log) {
   return null;
 }
 
+function validateBoss5(log, r) {
+  if (!log || !log.length) return 'L75 missing boss timing log';
+  if (r.bossPips !== 48) return `L75 pips ${r.bossPips}, expected 48`;
+  const overlap = log.find((e) => e.event === 'invariant-overlap');
+  if (overlap) return `L75 wall and orb overlap at ${overlap.t.toFixed(3)}s`;
+  const walls = log.filter((e) => e.event === 'wall-spawn');
+  const volleys = log.filter((e) => e.event === 'volley-spawn');
+  const wallExits = log.filter((e) => e.event === 'wall-exit');
+  const orbExits = log.filter((e) => e.event === 'orb-exit');
+  if (walls.length !== 24) return `L75 walls ${walls.length}, expected 24`;
+  if (volleys.length !== 24) return `L75 volleys ${volleys.length}, expected 24`;
+  if (wallExits.length !== 24) return `L75 wall exits ${wallExits.length}, expected 24`;
+  const GAPS = [176, 168, 160];
+  const SPEEDS = [900, 980, 1060];
+  const CYCLE = ['B', 'C', 'B', 'A', 'B', 'C', 'B', 'A'];
+  const PHONE = { A: 108, B: 160, C: 212 };
+  const perPhase = [0, 0, 0];
+  for (const w of walls) {
+    const ph = Number(w.phase) - 1;
+    if (ph < 0 || ph > 2) return `L75 wall phase ${w.phase}`;
+    const idx = perPhase[ph]++;
+    if (w.slot !== CYCLE[idx]) return `L75 phase ${w.phase} wall ${idx + 1} slot ${w.slot}, expected ${CYCLE[idx]}`;
+    if (Math.abs(Number(w.gap) - GAPS[ph]) > 1) return `L75 wall gap ${w.gap}, expected ${GAPS[ph]}`;
+    if (Math.abs(Number(w.phoneCentre) - PHONE[w.slot]) > 1e-6) return `L75 gap centre ${w.phoneCentre}, expected ${PHONE[w.slot]}`;
+    if (Number(w.speed) !== SPEEDS[ph]) return `L75 wall speed ${w.speed}, expected ${SPEEDS[ph]}`;
+    if (Number(w.speed) > 1068) return `L75 wall speed ${w.speed} > 1068`;
+    // A wall may only enter after the previous volley's last orb is gone.
+    const lastVolleyExit = log
+      .filter((e) => e.event === 'volley-exit' && e.t <= w.t + 1e-6)
+      .reduce((m, e) => Math.max(m, e.t), -Infinity);
+    if (Number.isFinite(lastVolleyExit) && w.t < lastVolleyExit - 1e-6) {
+      return `L75 wall at ${w.t.toFixed(3)}s entered before the last volley exited at ${lastVolleyExit.toFixed(3)}s`;
+    }
+  }
+  for (let p = 0; p < 3; p++) {
+    if (perPhase[p] !== 8) return `L75 phase ${p + 1} wall count ${perPhase[p]}`;
+  }
+  const volPerPhase = [0, 0, 0];
+  for (const v of volleys) {
+    const ph = Number(v.phase) - 1;
+    const idx = volPerPhase[ph]++;
+    const side = idx % 2 === 0 ? 'right' : 'left';
+    if (v.side !== side) return `L75 phase ${v.phase} volley ${idx + 1} side ${v.side}, expected ${side}`;
+    const orbs = [1, 2, 3][ph];
+    if (Number(v.orbs) !== orbs) return `L75 volley orbs ${v.orbs}, expected ${orbs}`;
+    const down = [600, 640, 680][ph];
+    const sideSpeed = [300, 340, 380][ph];
+    if (Number(v.down) !== down || Number(v.sideSpeed) !== sideSpeed) return `L75 volley speeds ${v.down}/${v.sideSpeed}`;
+    if (Number(v.x) !== 500) return `L75 volley launch x ${v.x}, expected 500`;
+    const lastWallExit = wallExits.filter((e) => e.t <= v.t + 1e-6).reduce((m, e) => Math.max(m, e.t), -Infinity);
+    if (!Number.isFinite(lastWallExit) || v.t < lastWallExit - 1e-6) {
+      return `L75 volley at ${v.t.toFixed(3)}s started before the wall left at ${lastWallExit}`;
+    }
+    const exits = orbExits.filter((e) => e.volleyId === v.volleyId);
+    if (exits.length !== orbs) return `L75 volley ${v.volleyId} exits ${exits.length}, expected ${orbs}`;
+    for (const ex of exits) {
+      if (Number(ex.y) <= 1014 - 1e-6) return `L75 orb exit y ${ex.y} <= 1014`;
+      if (Number(ex.x) < 14 - 1e-6 || Number(ex.x) > 986 + 1e-6) return `L75 orb exit x ${ex.x} outside content`;
+    }
+    const lastExit = exits.reduce((m, e) => Math.max(m, e.t), -Infinity);
+    const nextWall = walls.find((w) => w.t > v.t - 1e-6 && w.wallId && w.t >= v.t - 1e-6);
+    if (nextWall && nextWall.t < lastExit - 1e-6) {
+      return `L75 wall at ${nextWall.t.toFixed(3)}s entered before volley ${v.volleyId} exited at ${lastExit.toFixed(3)}s`;
+    }
+  }
+  for (let p = 0; p < 3; p++) if (volPerPhase[p] !== 8) return `L75 phase ${p + 1} volley count ${volPerPhase[p]}`;
+  const bounces = log.filter((e) => e.event === 'orb-bounce');
+  for (const b of bounces) {
+    if (b.x !== 14 && b.x !== 986) return `L75 orb bounce x ${b.x} not at 14 or 986`;
+  }
+  const launches = log.filter((e) => e.event === 'orb-launch');
+  for (const l of launches) {
+    if (Number(l.x) !== 500 || Number(l.y) !== -14) return `L75 orb launch at ${l.x},${l.y}`;
+  }
+  const pips = log.filter((e) => e.event === 'pip');
+  if (pips.length !== 48) return `L75 pip events ${pips.length}, expected 48`;
+  for (let i = 0; i < pips.length; i++) {
+    if (Number(pips[i].pips) !== i + 1) return `L75 pip out of order at ${i}: ${pips[i].pips}`;
+    const expectedKind = i % 2 === 0 ? 'wall' : 'volley';
+    if (pips[i].kind !== expectedKind) return `L75 beat ${i + 1} kind ${pips[i].kind}`;
+  }
+  const clear = log.find((e) => e.event === 'boss-clear');
+  if (!clear || Number(clear.pips) !== 48) return 'L75 missing boss-clear 48';
+  const pause = log.filter((e) => e.event === 'phase-pause');
+  if (pause.length !== 2) return `L75 phase pauses ${pause.length}, expected 2`;
+  if (r.mode !== 'won') return `L75 mode ${r.mode}`;
+  if (r.time > 110) return `L75 fight time ${r.time}s > 110s`;
+  return null;
+}
+
 function validateOpening(r) {
   const expectedTimes = mod.infiniteOpeningSpawnTimes();
   if (expectedTimes.length !== 30 || r.spawnsBefore30 !== 30) return `opening spawns ${r.spawnsBefore30}, expected 30`;
@@ -792,7 +918,7 @@ for (const L of LEVELS_TO_CHECK) {
   levelResults[L] = { pass: 0, total: SEEDS_CAMPAIGN.length, fails: [] };
   for (const seed of SEEDS_CAMPAIGN) {
     const r = runCampaign(L, seed, 1400, 0);
-    const freeFail = validateFreeSpan(r.log) || validateLateMix(L, r.log);
+    const freeFail = L === 75 ? validateBoss5(r.bossLog, r) : validateFreeSpan(r.log) || validateLateMix(L, r.log);
     let why = null;
     if (r.mode !== 'won') why = r.hit !== null ? `hit at ${r.hit}s` : `mode ${r.mode}`;
     else if (r.hit !== null) why = `hit at ${r.hit}s`;

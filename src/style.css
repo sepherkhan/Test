@@ -3577,6 +3577,211 @@ svg {
   box-shadow: 0 0 8px rgba(255, 197, 61, 0.8);
 }
 
+/* BOSS 05 BOUNCE CORE HUD. Phone bar 240x12, iPad 480x16; no glow or pulse. */
+.boss-hud {
+  --boss5: #ff3ea5;
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-top) + 84px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: min(240px, calc(100% - 28px));
+  pointer-events: none;
+  z-index: 21;
+}
+
+.boss-hud[hidden] {
+  display: none;
+}
+
+.boss-hud__head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 18px;
+}
+
+.boss-hud__core {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #14102e;
+  border: 2px solid #ff3ea5;
+  transform-origin: 50% 50%;
+}
+
+.boss-hud__core.is-hit {
+  animation: boss5-core-hit 120ms ease;
+}
+
+@keyframes boss5-core-hit {
+  0% { transform: scale(1); }
+  50% { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+
+.boss-hud__fin {
+  width: 0;
+  height: 0;
+  border-top: 5px solid transparent;
+  border-bottom: 5px solid transparent;
+  background: none;
+  color: #2b2456;
+}
+
+.boss-hud__fin--left {
+  border-right: 8px solid #2b2456;
+}
+
+.boss-hud__fin--right {
+  border-left: 8px solid #2b2456;
+}
+
+.boss-hud__fin--left.is-lit {
+  border-right-color: #ff3ea5;
+}
+
+.boss-hud__fin--right.is-lit {
+  border-left-color: #ff3ea5;
+}
+
+.boss-hud__titles {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  line-height: 1.1;
+}
+
+.boss-hud__name {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #f4f1ff;
+  white-space: nowrap;
+}
+
+.boss-hud__phase {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: #a9a3c9;
+  white-space: nowrap;
+}
+
+.boss-hud__bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 240px;
+  max-width: 100%;
+  height: 12px;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid #a9a3c9;
+  border-radius: 2px;
+  background: #14102e;
+  overflow: hidden;
+}
+
+.boss-hud__group {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+}
+
+.boss-hud__group:first-child {
+  padding-left: 1px;
+}
+
+.boss-hud__group:last-child {
+  padding-right: 1px;
+}
+
+.boss-hud__group i {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 10px;
+  max-width: 4px;
+  background: #ff3ea5;
+  transition: background-color 120ms linear;
+}
+
+.boss-hud__group i.is-lost {
+  background: #2b2456;
+}
+
+.boss-hud__group i.is-earn::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: #f4f1ff;
+}
+
+#app[data-calm='true'] .boss-hud__group i,
+#app[data-reduce-motion='true'] .boss-hud__group i {
+  transition: none;
+}
+
+#app[data-calm='true'] .boss-hud__core.is-hit,
+#app[data-reduce-motion='true'] .boss-hud__core.is-hit {
+  animation: none;
+}
+
+#app[data-calm='true'] .boss-hud__group i.is-earn::after,
+#app[data-reduce-motion='true'] .boss-hud__group i.is-earn::after {
+  display: none;
+}
+
+#app[data-calm='true'] .boss-hud__fin,
+#app[data-reduce-motion='true'] .boss-hud__fin {
+  transition: none;
+}
+
+@media (min-width: 680px) {
+  .boss-hud {
+    width: min(480px, calc(100% - 28px));
+  }
+  .boss-hud__bar {
+    width: 480px;
+    height: 16px;
+  }
+  .boss-hud__group i {
+    height: 13px;
+    max-width: 8px;
+  }
+}
+
+.campaign-banner.banner--boss {
+  transform: translate(-50%, -50%);
+  transition: opacity 160ms ease;
+  color: #f4f1ff;
+  background: rgba(20, 16, 46, 0.92);
+  border-color: rgba(255, 62, 165, 0.75);
+  box-shadow: none;
+}
+
+.campaign-banner.banner--boss.is-on {
+  transform: translate(-50%, -50%);
+}
+
+#app[data-reduce-motion='true'] .campaign-banner.banner--boss {
+  transition: none;
+}
+
+#app.is-boss5 .hud__timer {
+  visibility: hidden;
+}
+
 .campaign-banner {
   position: absolute;
   left: 50%;
@@ -3921,6 +4126,69 @@ svg {
 .intro-new span {
   font-size: var(--fs-body);
   color: #f2e9d6;
+}
+
+.screen--intro.is-boss5 .intro-boss {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  width: 100%;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-md);
+  background: rgba(20, 16, 46, 0.8);
+  border: 1px solid rgba(255, 62, 165, 0.55);
+}
+
+.screen--intro.is-boss5 .intro-boss[hidden],
+.intro-boss[hidden],
+.intro-boss__sub[hidden],
+.intro-boss__tip[hidden],
+.intro-goal[hidden],
+.intro-stars[hidden],
+.intro-best[hidden] {
+  display: none;
+}
+
+.intro-boss__sub {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 800;
+  color: #f4f1ff;
+}
+
+.intro-boss__tip {
+  margin: 0;
+  font-size: var(--fs-body);
+  color: #a9a3c9;
+}
+
+/* BOSS 05 intro card: 160 ms fade + 8 px slide; Calm fades only; Reduce Motion instant. */
+.screen--intro.is-boss5.show .card--intro {
+  animation: boss5-intro-in 160ms ease both;
+}
+
+@keyframes boss5-intro-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+#app[data-calm='true'] .screen--intro.is-boss5.show .card--intro {
+  animation: boss5-intro-calm 160ms ease both;
+}
+
+@keyframes boss5-intro-calm {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+#app[data-reduce-motion='true'] .screen--intro.is-boss5.show .card--intro {
+  animation: none !important;
 }
 
 .intro-gauntlet {

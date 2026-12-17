@@ -5,6 +5,22 @@
 
 import { COMBO, DIFFICULTY, FEEL, JUICE, PICKUP, PLAYER, POWER, SCORING, SHIELD, TUNING, WORLD_HEIGHT, comboTier } from './config';
 import {
+  BOSS5,
+  BOSS5_PHASES,
+  boss5BeatIntervalFor,
+  boss5BeatKind,
+  boss5GapCentre,
+  boss5GapCentrePhone,
+  boss5NextBeatAt,
+  boss5VolleySide,
+  boss5WallSlot,
+  type Boss5BeatKind,
+  type Boss5Info,
+  type Boss5LogEntry,
+  type Boss5Orb,
+  type Boss5Side,
+} from './boss5';
+import {
   CAMPAIGN_SCORING,
   FAIR_GAP_FLOOR_PX,
   FIELD_WIDTH,
@@ -383,6 +399,37 @@ export class GameEngine {
   /** Hit feedback under Calm Play: 1px border tint for 120 ms, static. */
   hitTint = 0;
 
+  /** BOSS 05 BOUNCE CORE live orbs (read by the renderer and the bot). */
+  readonly boss5Orbs: Boss5Orb[] = [];
+  /** Full BOSS 05 timing log for the coder checks. */
+  readonly boss5Log: Boss5LogEntry[] = [];
+  private nextBossOrbId = 1;
+  private nextBossVolleyId = 1;
+  private boss5: {
+    phase: number;
+    beat: number;
+    attempt: number;
+    pips: number;
+    phasePips: number;
+    activeKind: Boss5BeatKind | null;
+    activeBeat: number;
+    activeAttempt: number;
+    activeClean: boolean;
+    activeWallId: number;
+    activeVolleyId: number;
+    activeSpawnAt: number;
+    volleyTotal: number;
+    volleyLaunched: number;
+    volleyExited: number;
+    launchQueue: Array<{ at: number; vx: number; vy: number; volleyId: number; beat: number; phase: number }>;
+    nextBeatAt: number;
+    inPause: boolean;
+    lastPipAt: number;
+    lastPipKind: Boss5BeatKind | null;
+    finSide: Boss5Side | null;
+    finished: boolean;
+  } | null = null;
+
   constructor(options: EngineOptions = {}) {
     this.onEvent = options.onEvent ?? (() => undefined);
     this.reducedMotion = options.reducedMotion ?? false;
@@ -435,6 +482,11 @@ export class GameEngine {
     return this.softer;
   }
 
+  /** Extras (shake, burst, trail, pop) are off with Calm Play or Reduce Motion. */
+  private get extrasOff(): boolean {
+    return this.reducedMotion || this.calm;
+  }
+
   /** Pause the simulation for a short moment. Ignored with Reduce Motion. */
   freeze(ms: number): void {
     if (this.reducedMotion || this.calm) return;
@@ -450,9 +502,9 @@ export class GameEngine {
     this.freezeTime = 0;
   }
 
-  /** Timed screen shake. Ignored with Reduce Motion (and scaled by the shake setting in the renderer). */
+  /** Timed screen shake. Ignored with Reduce Motion or Calm Play (scaled by the renderer otherwise). */
   shakeWith(amount: number, ms: number): void {
-    if (this.reducedMotion || this.calm) return;
+    if (this.extrasOff) return;
     this.shakePeak = amount;
     this.shake = amount;
     this.shakeLeft = ms / 1000;
@@ -743,6 +795,39 @@ export class GameEngine {
       };
     }
 
+    // BOSS 05 BOUNCE CORE: fresh 48-pip run, no random spawns.
+    this.boss5 = null;
+    this.boss5Orbs.length = 0;
+    this.boss5Log.length = 0;
+    this.nextBossOrbId = 1;
+    this.nextBossVolleyId = 1;
+    if (campaignLevel?.boss5) {
+      this.boss5 = {
+        phase: 0,
+        beat: 0,
+        attempt: 1,
+        pips: 0,
+        phasePips: 0,
+        activeKind: null,
+        activeBeat: 0,
+        activeAttempt: 0,
+        activeClean: true,
+        activeWallId: 0,
+        activeVolleyId: 0,
+        activeSpawnAt: 0,
+        volleyTotal: 0,
+        volleyLaunched: 0,
+        volleyExited: 0,
+        launchQueue: [],
+        nextBeatAt: 0,
+        inPause: false,
+        lastPipAt: -99,
+        lastPipKind: null,
+        finSide: null,
+        finished: false,
+      };
+    }
+
     this.obstacles.length = 0;
     this.pickups.length = 0;
     this.floaters.length = 0;
@@ -911,9 +996,10 @@ export class GameEngine {
     this.time += dt;
 
     // Campaign: score per full second alive, then win on the target time.
+    // BOSS 05 has no timer: it wins only when all 48 pips are earned.
     if (this.campaign) {
       this.updateCampaignScore();
-      if (this.time >= this.campaign.target) {
+      if (!this.campaign.boss5 && this.time >= this.campaign.target) {
         this.time = this.campaign.target;
         this.win();
         return;
@@ -1105,6 +1191,8 @@ export class GameEngine {
       onBanner: (text) => this.emitBanner(text),
       reducedMotion: this.reducedMotion,
     });
+    this.updateBoss5(dt);
+    if (this.boss5?.finished) return;
     this.moveObstacles(dt);
     this.movePickups(dt);
     this.cull();
@@ -1550,6 +1638,8 @@ export class GameEngine {
   private updateCampaignSpawns(dt: number, W: number): void {
     const L = this.campaign;
     if (!L) return;
+    // BOSS 05 runs its own fixed beat director and has no pickups or power tokens.
+    if (L.boss5) return;
     this.updateStreamQueue(dt, W);
 
     const g = this.gauntletRun;
@@ -2450,6 +2540,9 @@ export class GameEngine {
     // Campaign mechanics (walls, bouncing hazards, lasers, splitters, fans, motes).
     const mhit = this.mechs.hitTest(p.x, p.y, hitR);
     if (mhit) {
+      // Any contact with the active boss wall fails this beat's clean pass, even when a
+      // shield, ghost or mercy saves the player.
+      if (this.boss5 && this.boss5.activeKind === 'wall') this.boss5.activeClean = false;
       if (this.invulnerable || this.powers.ghost > 0) {
         // No damage while invulnerable or in Ghost.
         if (!this.invulnerable && this.powers.ghost > 0) {
@@ -2479,6 +2572,32 @@ export class GameEngine {
         // Forgiveness window: pass through without damage.
       } else {
         this.dieFrom(mhit.x, mhit.y, mhit.w, mhit.h);
+        return;
+      }
+    }
+
+    // BOSS 05 BOUNCE CORE: bounce orbs use the live hit radius and teammate rules.
+    if (this.boss5) {
+      const b = this.boss5;
+      for (let i = this.boss5Orbs.length - 1; i >= 0; i--) {
+        const orb = this.boss5Orbs[i];
+        const dx = p.x - orb.x;
+        const dy = p.y - orb.y;
+        const reach = PLAYER.hitRadius + Math.max(1, orb.radius - PLAYER.hazardInset);
+        if (dx * dx + dy * dy > reach * reach) continue;
+        if (b.activeKind === 'volley') b.activeClean = false;
+        if (this.invulnerable) continue;
+        if (this.powers.ghost > 0) continue;
+        if (this.shieldTime > 0) {
+          this.boss5Orbs.splice(i, 1);
+          this.smashes++;
+          this.bumpCombo();
+          this.smashFx({ x: orb.x, y: orb.y, w: orb.radius * 2, h: orb.radius * 2 });
+          this.onEvent({ type: 'smash' });
+          continue;
+        }
+        if (this.graceTime > 0 || this.mercyTime > 0) continue;
+        this.dieFrom(orb.x, orb.y, orb.radius * 2, orb.radius * 2);
         return;
       }
     }
@@ -2694,10 +2813,12 @@ export class GameEngine {
     this.resetTrailSamples();
     const go = FEEL.gameover;
     const pink = '255,62,165';
+    const bossMuted = Boolean(this.boss5) && this.extrasOff;
     // Pink ring + 16 shards at the hit (all finish inside 400 ms). Reduce Motion keeps a static ring only.
-    this.juiceRing('gameover', p.x, p.y, go.ringR0, go.ringR1, go.ringMs, 6, pink, go.rmRingMs);
-    if (this.calm) this.hitTint = 0.12;
-    if (!this.reducedMotion) {
+    // BOSS 05 under Calm Play or Reduce Motion has no hit pop at all.
+    if (!bossMuted) this.juiceRing('gameover', p.x, p.y, go.ringR0, go.ringR1, go.ringMs, 6, pink, go.rmRingMs);
+    if (this.calm && !bossMuted) this.hitTint = 0.12;
+    if (!this.extrasOff) {
       this.particles.emit({
         count: go.shards,
         x: p.x,
@@ -2913,6 +3034,365 @@ export class GameEngine {
       f.life -= dt;
       f.y += f.vy * dt;
       if (f.life <= 0) this.floaters.splice(i, 1);
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // BOSS 05 BOUNCE CORE
+  // ------------------------------------------------------------------------
+
+  /** Live BOSS 05 snapshot for the HUD, renderer, bot and tests. */
+  get boss5Info(): Boss5Info | null {
+    const b = this.boss5;
+    if (!b) return null;
+    return {
+      active: true,
+      pips: b.pips,
+      phase: b.phase,
+      phasePips: b.phasePips,
+      totalPips: BOSS5.totalPips,
+      pipsPerPhase: BOSS5.pipsPerPhase,
+      beat: b.beat,
+      activeKind: b.activeKind,
+      finSide: b.finSide,
+      finished: b.finished,
+      inPause: b.inPause,
+      nextBeatAt: b.nextBeatAt,
+      orbs: this.boss5Orbs.length,
+      log: this.boss5Log,
+    };
+  }
+
+  get boss5Active(): boolean {
+    return this.boss5 !== null;
+  }
+
+  get boss5Pips(): number {
+    return this.boss5?.pips ?? 0;
+  }
+
+  private logBoss(entry: Boss5LogEntry): void {
+    this.boss5Log.push(entry);
+  }
+
+  private launchDueBossOrbs(): void {
+    const b = this.boss5;
+    if (!b) return;
+    for (let i = b.launchQueue.length - 1; i >= 0; i--) {
+      const q = b.launchQueue[i];
+      if (this.time + 1e-9 < q.at) continue;
+      b.launchQueue.splice(i, 1);
+      const orb: Boss5Orb = {
+        id: this.nextBossOrbId++,
+        volleyId: q.volleyId,
+        beat: q.beat,
+        phase: q.phase,
+        x: this.world.width / 2,
+        y: BOSS5.orbLaunchY,
+        vx: q.vx,
+        vy: q.vy,
+        radius: BOSS5.orbRadius,
+        bounces: 0,
+      };
+      this.boss5Orbs.push(orb);
+      b.volleyLaunched++;
+      this.logBoss({
+        t: this.time,
+        event: 'orb-launch',
+        phase: b.phase + 1,
+        beat: q.beat + 1,
+        volleyId: q.volleyId,
+        orbId: orb.id,
+        x: orb.x,
+        y: orb.y,
+        vx: orb.vx,
+        vy: orb.vy,
+        side: q.vx >= 0 ? 'right' : 'left',
+      });
+    }
+  }
+
+  private spawnBossBeat(): void {
+    const b = this.boss5;
+    if (!b || b.finished) return;
+    const phaseDef = BOSS5_PHASES[b.phase];
+    const kind = boss5BeatKind(b.beat);
+    const H = this.world.height;
+    const W = this.world.width;
+    b.activeKind = kind;
+    b.activeBeat = b.beat;
+    b.activeAttempt = b.attempt;
+    b.activeClean = true;
+    b.activeSpawnAt = this.time;
+    b.volleyTotal = 0;
+    b.volleyLaunched = 0;
+    b.volleyExited = 0;
+    b.launchQueue.length = 0;
+    if (kind === 'wall') {
+      const slot = boss5WallSlot(b.beat);
+      const centre = boss5GapCentre(slot, W);
+      const wall = this.mechs.spawnWall('WG', [{ centre, width: phaseDef.gap }], phaseDef.wallSpeed);
+      b.activeWallId = wall.id;
+      b.nextBeatAt = boss5NextBeatAt(phaseDef, 'wall', this.time, H);
+      this.logBoss({
+        t: this.time,
+        event: 'wall-spawn',
+        phase: b.phase + 1,
+        beat: b.beat + 1,
+        attempt: b.attempt,
+        wallId: wall.id,
+        slot,
+        centre,
+        phoneCentre: boss5GapCentrePhone(centre, W),
+        gap: phaseDef.gap,
+        speed: phaseDef.wallSpeed,
+        nextBeatAt: b.nextBeatAt,
+      });
+    } else {
+      const side = boss5VolleySide(b.beat);
+      const volleyId = this.nextBossVolleyId++;
+      b.activeVolleyId = volleyId;
+      b.volleyTotal = phaseDef.orbs;
+      const vx = (side === 'right' ? 1 : -1) * phaseDef.orbSide;
+      for (let i = 0; i < phaseDef.orbs; i++) {
+        b.launchQueue.push({
+          at: this.time + i * BOSS5.orbSpacing,
+          vx,
+          vy: phaseDef.orbDown,
+          volleyId,
+          beat: b.beat,
+          phase: b.phase,
+        });
+      }
+      b.nextBeatAt = boss5NextBeatAt(phaseDef, 'volley', this.time, H);
+      this.logBoss({
+        t: this.time,
+        event: 'volley-spawn',
+        phase: b.phase + 1,
+        beat: b.beat + 1,
+        attempt: b.attempt,
+        volleyId,
+        side,
+        orbs: phaseDef.orbs,
+        x: W / 2,
+        down: phaseDef.orbDown,
+        sideSpeed: phaseDef.orbSide,
+        spacing: BOSS5.orbSpacing,
+        nextBeatAt: b.nextBeatAt,
+      });
+      this.launchDueBossOrbs();
+    }
+  }
+
+  private finishBossBeat(exitTime: number, missing: boolean): void {
+    const b = this.boss5;
+    if (!b) return;
+    const kind = b.activeKind;
+    if (!kind) return;
+    const phaseDef = BOSS5_PHASES[b.phase];
+    const H = this.world.height;
+    const clean = b.activeClean && !missing;
+    if (kind === 'wall') {
+      this.logBoss({
+        t: exitTime,
+        event: 'wall-exit',
+        phase: b.phase + 1,
+        beat: b.beat + 1,
+        attempt: b.attempt,
+        wallId: b.activeWallId,
+        clean,
+        earned: clean,
+      });
+    } else {
+      this.logBoss({
+        t: exitTime,
+        event: 'volley-exit',
+        phase: b.phase + 1,
+        beat: b.beat + 1,
+        attempt: b.attempt,
+        volleyId: b.activeVolleyId,
+        orbs: b.volleyTotal,
+        clean,
+        earned: clean,
+      });
+    }
+    b.activeKind = null;
+    b.launchQueue.length = 0;
+    b.finSide = null;
+    const retryAt = Math.max(
+      b.activeSpawnAt + boss5BeatIntervalFor(phaseDef, kind, H),
+      exitTime + BOSS5.hazardGapSeconds,
+    );
+    if (!clean) {
+      this.logBoss({
+        t: exitTime,
+        event: 'beat-fail',
+        phase: b.phase + 1,
+        beat: b.beat + 1,
+        attempt: b.attempt,
+        kind,
+        pips: b.pips,
+      });
+      b.attempt++;
+      b.nextBeatAt = retryAt;
+      return;
+    }
+    b.pips = Math.min(BOSS5.totalPips, b.pips + 1);
+    b.phasePips = Math.min(BOSS5.pipsPerPhase, b.phasePips + 1);
+    b.lastPipAt = exitTime;
+    b.lastPipKind = kind;
+    this.logBoss({
+      t: exitTime,
+      event: 'pip',
+      phase: b.phase + 1,
+      beat: b.beat + 1,
+      attempt: b.attempt,
+      kind,
+      pips: b.pips,
+      phasePips: b.phasePips,
+    });
+    this.onEvent({ type: 'boss-pip', pips: b.pips, kind });
+    if (b.phasePips >= BOSS5.pipsPerPhase) {
+      if (b.phase >= BOSS5.phases - 1) {
+        b.finished = true;
+        b.nextBeatAt = exitTime;
+        this.logBoss({ t: exitTime, event: 'boss-clear', pips: b.pips });
+        this.win();
+        return;
+      }
+      b.phase++;
+      b.beat = 0;
+      b.attempt = 1;
+      b.phasePips = 0;
+      b.inPause = true;
+      b.nextBeatAt = exitTime + BOSS5.phasePauseSeconds;
+      this.logBoss({
+        t: exitTime,
+        event: 'phase-pause',
+        nextPhase: b.phase + 1,
+        pause: BOSS5.phasePauseSeconds,
+        pips: b.pips,
+      });
+      this.onEvent({ type: 'boss-phase', phase: b.phase + 1 });
+      return;
+    }
+    b.beat++;
+    b.attempt = 1;
+    b.nextBeatAt = retryAt;
+  }
+
+  /** Fin cue side (0.6 s before a volley), or null when no launch cue is active. */
+  private boss5CueSide(): Boss5Side | null {
+    const b = this.boss5;
+    if (!b || b.finished || b.inPause) return null;
+    let nextBeat = b.beat;
+    let nextAt = b.nextBeatAt;
+    if (b.activeKind === 'wall') {
+      nextBeat = b.beat + 1;
+      nextAt = b.nextBeatAt;
+    } else if (b.activeKind === 'volley') {
+      return null;
+    }
+    if (nextBeat < 0 || nextBeat >= BOSS5.beatsPerPhase) return null;
+    if (boss5BeatKind(nextBeat) !== 'volley') return null;
+    if (this.time < nextAt - BOSS5.finCueSeconds - 1e-9) return null;
+    return boss5VolleySide(nextBeat);
+  }
+
+  private updateBoss5(dt: number): void {
+    const b = this.boss5;
+    if (!b || b.finished) return;
+    if (this.mode !== 'running') return;
+    const W = this.world.width;
+    const H = this.world.height;
+
+    // Orb launches and flight. Orbs bounce off the side margins at full speed.
+    this.launchDueBossOrbs();
+    for (let i = this.boss5Orbs.length - 1; i >= 0; i--) {
+      const orb = this.boss5Orbs[i];
+      orb.x += orb.vx * dt;
+      orb.y += orb.vy * dt;
+      const lo = BOSS5.orbBounceMargin;
+      const hi = W - BOSS5.orbBounceMargin;
+      if (orb.x <= lo && orb.vx < 0) {
+        orb.x = lo;
+        orb.vx = Math.abs(orb.vx);
+        orb.bounces++;
+        this.logBoss({ t: this.time, event: 'orb-bounce', side: 'left', orbId: orb.id, x: orb.x, vx: orb.vx });
+      } else if (orb.x >= hi && orb.vx > 0) {
+        orb.x = hi;
+        orb.vx = -Math.abs(orb.vx);
+        orb.bounces++;
+        this.logBoss({ t: this.time, event: 'orb-bounce', side: 'right', orbId: orb.id, x: orb.x, vx: orb.vx });
+      }
+      orb.x = clamp(orb.x, lo, hi);
+      if (orb.y > H + BOSS5.orbExitPad) {
+        this.logBoss({
+          t: this.time,
+          event: 'orb-exit',
+          orbId: orb.id,
+          volleyId: orb.volleyId,
+          phase: orb.phase + 1,
+          x: orb.x,
+          y: orb.y,
+        });
+        this.boss5Orbs.splice(i, 1);
+        b.volleyExited++;
+      }
+    }
+
+    // Active wall leaves the bottom edge (top edge passes H) or a volley clears.
+    if (b.activeKind === 'wall') {
+      const wall = this.mechs.walls.find((w) => w.id === b.activeWallId);
+      if (!wall) {
+        this.finishBossBeat(this.time, true);
+      } else if (wall.y - wall.h / 2 >= H) {
+        const idx = this.mechs.walls.indexOf(wall);
+        if (idx >= 0) this.mechs.walls.splice(idx, 1);
+        this.finishBossBeat(this.time, false);
+      }
+    } else if (b.activeKind === 'volley') {
+      if (b.volleyLaunched >= b.volleyTotal && b.launchQueue.length === 0 && this.boss5Orbs.length === 0) {
+        this.finishBossBeat(this.time, false);
+      }
+    }
+    if (b.finished) return;
+
+    if (b.inPause && this.time + 1e-9 >= b.nextBeatAt) b.inPause = false;
+
+    // Spawn the next beat only after the previous hazard has fully left the bottom edge.
+    if (b.activeKind === null && !b.inPause && this.time + 1e-9 >= b.nextBeatAt) {
+      if (this.boss5Orbs.length === 0 && b.launchQueue.length === 0 && this.mechs.walls.length === 0) {
+        this.spawnBossBeat();
+      } else {
+        // Safety net: never share a frame with the previous hazard.
+        b.nextBeatAt = this.time + 0.001;
+        this.logBoss({ t: this.time, event: 'spawn-deferred' });
+      }
+    }
+
+    // Core fin cue: static colour 0.6 s before a volley; reset at phase start / after launch.
+    const cue = this.boss5CueSide();
+    if (cue !== b.finSide) {
+      b.finSide = cue;
+      this.logBoss({
+        t: this.time,
+        event: cue ? 'fin-on' : 'fin-off',
+        side: cue ?? '',
+        nextBeatAt: b.nextBeatAt,
+        volleyIn: cue ? Math.max(0, b.nextBeatAt - this.time) : 0,
+      });
+    }
+
+    // Coder invariant: no frame has a wall and an orb on screen together.
+    if (this.mechs.walls.length > 0 && (this.boss5Orbs.length > 0 || b.launchQueue.length > 0)) {
+      this.logBoss({
+        t: this.time,
+        event: 'invariant-overlap',
+        wallId: this.mechs.walls[0].id,
+        orbs: this.boss5Orbs.length,
+        queued: b.launchQueue.length,
+      });
     }
   }
 }

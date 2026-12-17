@@ -118,6 +118,7 @@ import { DUPLICATE_REFUND, LOOT_COST, LOOT_ODDS, LOOT_TEN_COST, type LootOpenRes
 import { dateKey, isSaveStorageKey, SaveStore, type RunCommitResult, type SaveState } from './save';
 import { infiniteMultiplierFor, intervalFor, levelInfo, speedFor } from './spawner';
 import { readBool, readString, writeBool, writeString } from './storage';
+import { markBoss5IntroSeen, readBoss5Best, readBoss5IntroSeen, recordBoss5Best } from './boss5';
 import { TapGuard } from './tapGuard';
 import { canOfferRevive, ReviveFlow, REVIVE_COST } from './revive';
 import { t } from './strings';
@@ -289,6 +290,7 @@ export interface DebugState {
   lastOutcome: ClearOutcome | null;
   onLevelClearHook: boolean;
   reducedMotion: boolean;
+  calm: boolean;
   systemReducedMotion: boolean;
   calmPlay: boolean;
   softerFx: boolean;
@@ -406,6 +408,7 @@ export class Game {
   private best = 0;
   private soundOn = true;
   private reducedMotion = false;
+  private calm = false;
   private systemReducedMotion = false;
   private calmPlay = false;
   private softerFx = false;
@@ -1094,7 +1097,8 @@ export class Game {
     // OS Reduce Motion always keeps motion calm. Calm play adds the same full calm mode,
     // and each calm row can be turned on by itself.
     const baseReduced = state.reduceMotion === true || this.systemReducedMotion;
-    const calmMaster = state.calmPlay;
+    const calmMaster = state.calmPlay || readBool('nd.calmPlay', false);
+    this.calm = calmMaster;
     this.calmPlay = calmMaster;
     this.softerFx = state.softerFx;
     this.stillBg = state.stillBg;
@@ -2029,13 +2033,18 @@ export class Game {
     this.displayScore += (score - this.displayScore) * smoothFactor(14, dt);
     if (Math.abs(score - this.displayScore) < 0.5) this.displayScore = score;
     if (level) {
-      const left = Math.max(0, Math.ceil(level.target - this.engine.time));
-      this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime, `${left} s`, this.engine.shieldCharges);
-      const g = this.engine.gauntletInfo;
-      const pips = level.gauntlet ? (g ? (g.active ? Math.max(1, g.wave) : g.done ? 3 : 0) : 0) : null;
-      const tagName = level.gauntlet?.boss ? 'BOSS' : 'GAUNTLET';
-      const tag = level.gauntlet && g && (g.active || g.done) ? `${tagName} ${Math.min(3, Math.max(1, g.wave))}/3` : null;
-      this.ui.updateCampaignHud(this.engine.time, level.target, pips, tag);
+      if (level.boss5) {
+        this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime, '', this.engine.shieldCharges);
+        this.ui.updateBossHud(this.engine.boss5Info);
+      } else {
+        const left = Math.max(0, Math.ceil(level.target - this.engine.time));
+        this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime, `${left} s`, this.engine.shieldCharges);
+        const g = this.engine.gauntletInfo;
+        const pips = level.gauntlet ? (g ? (g.active ? Math.max(1, g.wave) : g.done ? 3 : 0) : 0) : null;
+        const tagName = level.gauntlet?.boss ? 'BOSS' : 'GAUNTLET';
+        const tag = level.gauntlet && g && (g.active || g.done) ? `${tagName} ${Math.min(3, Math.max(1, g.wave))}/3` : null;
+        this.ui.updateCampaignHud(this.engine.time, level.target, pips, tag);
+      }
     } else {
       this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime, null, this.engine.shieldCharges);
     }
@@ -2390,7 +2399,14 @@ export class Game {
     this.pendingLevel = def.id;
     this.setFieldMode(false);
     this.screen = 'intro';
-    this.ui.showIntro(def, this.campaignStore.current.levels[String(def.id)]?.best ?? 0);
+    if (def.boss5) {
+      const first = !readBoss5IntroSeen();
+      const bestPips = readBoss5Best();
+      this.ui.showIntro(def, this.campaignStore.current.levels[String(def.id)]?.best ?? 0, { first, bestPips });
+      if (first) markBoss5IntroSeen();
+    } else {
+      this.ui.showIntro(def, this.campaignStore.current.levels[String(def.id)]?.best ?? 0);
+    }
     this.ui.setState('intro');
   }
 
@@ -2714,9 +2730,13 @@ export class Game {
     this.ui.setHudBest(this.campaignBest);
     this.ui.setPowers({ slow: 0, ghost: 0, magnet: 0, double: 0 });
     this.ui.setCampaignHud(true, def);
-    this.ui.updateCampaignHud(0, def.target, def.gauntlet ? 0 : null);
+    if (def.boss5) {
+      this.ui.updateBossHud(this.engine.boss5Info);
+    } else {
+      this.ui.updateCampaignHud(0, def.target, def.gauntlet ? 0 : null);
+    }
     this.ui.hideBanner();
-    this.ui.updateHud(0, 0, 0, `${def.target} s`);
+    this.ui.updateHud(0, 0, 0, def.boss5 ? '' : `${def.target} s`);
     if (tutorial || instant || this.reducedMotion) {
       this.cueTimer = 0;
       this.cueStage = 2;
@@ -2757,6 +2777,8 @@ export class Game {
     if (!def || this.screen !== 'playing') return;
     this.engine.cancelFreeze();
     const score = Math.max(0, Math.floor(this.engine.score));
+    // BOSS 05: save the highest pip count at fight end (48 on a real clear).
+    if (def.boss5) recordBoss5Best(this.engine.boss5Pips);
     const stars = starsForScore(def.id, score);
     const outcome = this.campaignStore.recordClear(def.id, score, stars, this.todayKey());
     this.lastOutcome = outcome;
@@ -2842,6 +2864,8 @@ export class Game {
   private finishCampaignFail(def: LevelDef): void {
     this.engine.cancelFreeze();
     const score = Math.max(0, Math.floor(this.engine.score));
+    const runPips = this.engine.boss5Pips;
+    if (def.boss5) recordBoss5Best(runPips);
     const outcome = this.campaignStore.recordFail(def.id, score, this.todayKey());
     const sparksBefore = this.coins;
     const countRun = !this.runNoted;
@@ -2876,7 +2900,7 @@ export class Game {
     this.ui.hideBanner();
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(0);
-    this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards, outcome.newBest);
+    this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards, outcome.newBest, def.boss5 ? runPips : undefined);
     showNearWinLine('fail-near', {
       level: def.id,
       stars: 0,
@@ -3179,7 +3203,8 @@ export class Game {
     this.ui.setPowers(this.engine.powers);
     if (this.activeLevel) {
       this.ui.setCampaignHud(true, this.activeLevel);
-      this.ui.updateCampaignHud(this.engine.time, this.activeLevel.target, this.activeLevel.gauntlet ? 0 : null);
+      if (this.activeLevel.boss5) this.ui.updateBossHud(this.engine.boss5Info);
+      else this.ui.updateCampaignHud(this.engine.time, this.activeLevel.target, this.activeLevel.gauntlet ? 0 : null);
     } else {
       this.ui.setCampaignHud(false);
     }
@@ -3187,7 +3212,7 @@ export class Game {
       this.engine.score,
       this.engine.time,
       this.engine.shieldTime,
-      this.activeLevel ? `${Math.max(0, Math.ceil(this.activeLevel.target - this.engine.time))} s` : null,
+      this.activeLevel ? (this.activeLevel.boss5 ? '' : `${Math.max(0, Math.ceil(this.activeLevel.target - this.engine.time))} s`) : null,
       this.engine.shieldCharges,
     );
     this.input.reset(this.engine.player.x);
@@ -3521,6 +3546,13 @@ export class Game {
         break;
       case 'gauntlet':
         this.audio.play('gauntlet');
+        break;
+      case 'boss-pip':
+        // HUD sync handles the 120 ms marker and core reaction; no new sound cue.
+        this.ui.updateBossHud(this.engine.boss5Info);
+        break;
+      case 'boss-phase':
+        this.ui.showBossPhaseBanner(event.phase);
         break;
       case 'win':
         this.finishCampaignClear();
@@ -5563,6 +5595,7 @@ export class Game {
       lastOutcome: this.lastOutcome,
       onLevelClearHook: typeof this.onLevelClear === 'function',
       reducedMotion: this.reducedMotion,
+      calm: this.calm,
       systemReducedMotion: this.systemReducedMotion,
       calmPlay: this.calmPlay,
       softerFx: this.softerFx,
