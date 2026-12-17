@@ -9,6 +9,7 @@ import { BOSS5 } from './boss5';
 import { clamp, lerp, rand, TAU } from './math';
 import { MECH, wallSegments } from './mechanics';
 import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
+import { GLOW_PALETTE, glowCache } from './glowCache';
 import { getTheme, type ThemeDef } from './themes';
 import type { GameEngine } from './engine';
 import type { DuelView } from './duelSim';
@@ -23,6 +24,10 @@ const FONT =
 const MAX_SPRITES = 64;
 /** Upper bound for cached radial halo canvases. */
 const MAX_HALOS = 48;
+/** Upper bound for cached one-shot glow colours. */
+const MAX_GLOW_COLORS = 24;
+/** Upper bound for cached slab sprites. */
+const MAX_SLAB_SPRITES = 32;
 /** Upper bound for the floating-text font cache. */
 const MAX_FONTS = 64;
 const OBSTACLE_PAD = 22;
@@ -116,9 +121,6 @@ export class Renderer {
     phase: 0,
   }));
   private readonly attractHero: PlayerView = { x: 0, y: 0, radius: PLAYER.radius * 1.25, vx: 0, tilt: 0, pulse: 0, alive: true };
-  private laserBeamGrad: CanvasGradient | null = null;
-  private fanArmGrad: CanvasGradient | null = null;
-  private readonly zoneGrads = new Map<number, CanvasGradient>();
   private gridPhase = 0;
   private clock = 0;
   private speedNow = 0.35;
@@ -419,11 +421,8 @@ export class Renderer {
     this.powerHalos.clear();
     this.glowHalos.clear();
     this.rgbFills.clear();
-    this.zoneGrads.clear();
     this.obstacleSpriteCache = new WeakMap();
     this.mirrorGhostCache = new WeakMap();
-    this.laserBeamGrad = null;
-    this.fanArmGrad = null;
     this.stars.length = 0;
   }
 
@@ -472,15 +471,18 @@ export class Renderer {
     const W = this.worldW;
     const H = WORLD_HEIGHT;
     if (this.noMovingBackground || this.stillBg || this.reducedMotion || this.calm) {
-      // No moving background / Reduce Motion: one static gradient, no grid, stars or hue drift.
+      // No moving background / Reduce Motion: one cached static gradient sprite.
       const grid = this.theme.grid;
-      const grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, 'rgba(6,10,30,0.18)');
-      grad.addColorStop(0.45, `rgba(${grid[1]},0.12)`);
-      grad.addColorStop(1, `rgba(${grid[2]},0.2)`);
+      const bg = glowCache.get(`bg-static:${this.theme.id}`, `bg:${this.theme.id}`, 64, (c, size) => {
+        const grad = c.createLinearGradient(0, 0, 0, size);
+        grad.addColorStop(0, 'rgba(6,10,30,0.18)');
+        grad.addColorStop(0.45, `rgba(${grid[1]},0.12)`);
+        grad.addColorStop(1, `rgba(${grid[2]},0.2)`);
+        c.fillStyle = grad;
+        c.fillRect(0, 0, size, size);
+      });
       ctx.save();
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
+      ctx.drawImage(bg, 0, 0, W, H);
       ctx.restore();
       return;
     }
@@ -658,6 +660,7 @@ export class Renderer {
   private rgbFill(rgb: string): string {
     let fill = this.rgbFills.get(rgb);
     if (!fill) {
+      if (this.rgbFills.size >= MAX_GLOW_COLORS) this.rgbFills.clear();
       fill = `rgb(${rgb})`;
       this.rgbFills.set(rgb, fill);
     }
@@ -693,10 +696,14 @@ export class Renderer {
     return halo;
   }
 
-  /** Cached one-shot glow halo per colour. */
+  /** Cached one-shot glow halo per colour (bounded by colour count). */
   private glowHalo(rgb: string): HTMLCanvasElement {
     let halo = this.glowHalos.get(rgb);
     if (!halo) {
+      if (this.glowHalos.size >= MAX_GLOW_COLORS) {
+        const oldest = this.glowHalos.keys().next().value;
+        if (oldest !== undefined) this.glowHalos.delete(oldest);
+      }
       halo = this.radialHalo(`glow:${rgb}`, 128, 8 / 180, [
         [0, 1, rgb],
         [1, 0, rgb],
@@ -733,52 +740,72 @@ export class Renderer {
       const radius = o.kind === 'slab' ? 7 : o.kind === 'drifter' ? 16 : o.kind === 'pillar' ? 12 : 10;
       const isDrifter = o.kind === 'drifter';
 
-      // Outer bloom.
+      // Outer bloom: three stacked translucent rounded rects (no blur filter).
+      const bloomRgb = isDrifter ? GLOW_PALETTE.pink : '255,45,85';
+      for (const [pad, alpha] of [[12, 0.08], [7, 0.14], [3, 0.22]] as const) {
+        c.fillStyle = `rgba(${bloomRgb},${alpha})`;
+        roundRectPath(c, -pad, -pad, w + pad * 2, h + pad * 2, radius + pad);
+        c.fill();
+      }
+
+      // Body gradient (cached linear sprite, clipped to the rounded body).
+      const body = glowCache.get(
+        `obs-body:${isDrifter ? 'pink' : 'red'}`,
+        isDrifter ? GLOW_PALETTE.pink : '255,45,85',
+        64,
+        (g, size) => {
+          const grad = g.createLinearGradient(0, 0, 0, size);
+          if (isDrifter) {
+            grad.addColorStop(0, '#ff9be4');
+            grad.addColorStop(0.34, '#ff2d8a');
+            grad.addColorStop(0.8, '#c21462');
+            grad.addColorStop(1, '#7c0b3c');
+          } else {
+            grad.addColorStop(0, '#ff8296');
+            grad.addColorStop(0.3, '#ff3059');
+            grad.addColorStop(0.76, '#d4133f');
+            grad.addColorStop(1, '#8a0b2b');
+          }
+          g.fillStyle = grad;
+          g.fillRect(0, 0, size, size);
+        },
+      );
       c.save();
-      c.shadowColor = isDrifter ? 'rgba(255,45,160,0.95)' : 'rgba(255,35,80,0.95)';
-      c.fillStyle = isDrifter ? 'rgba(255,45,138,0.6)' : 'rgba(255,45,85,0.6)';
-      c.shadowBlur = 22 * this.spritePx;
       roundRectPath(c, 0, 0, w, h, radius);
-      c.fill();
-      c.shadowBlur = 9 * this.spritePx;
-      c.fill();
+      c.clip();
+      c.drawImage(body, 0, 0, w, h);
       c.restore();
 
-      // Body gradient.
-      const body = c.createLinearGradient(0, 0, 0, h);
-      if (isDrifter) {
-        body.addColorStop(0, '#ff9be4');
-        body.addColorStop(0.34, '#ff2d8a');
-        body.addColorStop(0.8, '#c21462');
-        body.addColorStop(1, '#7c0b3c');
-      } else {
-        body.addColorStop(0, '#ff8296');
-        body.addColorStop(0.3, '#ff3059');
-        body.addColorStop(0.76, '#d4133f');
-        body.addColorStop(1, '#8a0b2b');
-      }
-      c.fillStyle = body;
-      roundRectPath(c, 0, 0, w, h, radius);
-      c.fill();
-
-      // Glossy inner glass.
-      const gloss = c.createLinearGradient(0, 0, 0, h);
-      gloss.addColorStop(0, 'rgba(255,255,255,0.46)');
-      gloss.addColorStop(0.28, 'rgba(255,220,226,0.14)');
-      gloss.addColorStop(0.62, 'rgba(70,0,18,0.06)');
-      gloss.addColorStop(1, 'rgba(36,0,10,0.42)');
-      c.fillStyle = gloss;
+      // Glossy inner glass (cached linear sprite).
+      const gloss = glowCache.get('obs-gloss', GLOW_PALETTE.white, 64, (g, size) => {
+        const grad = g.createLinearGradient(0, 0, 0, size);
+        grad.addColorStop(0, 'rgba(255,255,255,0.46)');
+        grad.addColorStop(0.28, 'rgba(255,220,226,0.14)');
+        grad.addColorStop(0.62, 'rgba(70,0,18,0.06)');
+        grad.addColorStop(1, 'rgba(36,0,10,0.42)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, size, size);
+      });
+      c.save();
       roundRectPath(c, 2.6, 2.6, w - 5.2, h - 5.2, Math.max(3, radius - 2));
-      c.fill();
+      c.clip();
+      c.drawImage(gloss, 2.6, 2.6, w - 5.2, h - 5.2);
+      c.restore();
 
-      // Bright neon core bar.
-      const core = c.createLinearGradient(0, h * 0.3, 0, h * 0.7);
-      core.addColorStop(0, 'rgba(255,255,255,0)');
-      core.addColorStop(0.5, 'rgba(255,240,243,0.92)');
-      core.addColorStop(1, 'rgba(255,255,255,0)');
-      c.fillStyle = core;
+      // Bright neon core bar (cached linear sprite).
+      const core = glowCache.get('obs-core', GLOW_PALETTE.white, 64, (g, size) => {
+        const grad = g.createLinearGradient(0, 0, 0, size);
+        grad.addColorStop(0, 'rgba(255,255,255,0)');
+        grad.addColorStop(0.5, 'rgba(255,240,243,0.92)');
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, size, size);
+      });
+      c.save();
       roundRectPath(c, 6, h * 0.3, w - 12, h * 0.4, 3);
-      c.fill();
+      c.clip();
+      c.drawImage(core, 6, h * 0.3, w - 12, h * 0.4);
+      c.restore();
 
       // Drifter chevrons.
       if (isDrifter && w > 34) {
@@ -951,44 +978,59 @@ export class Renderer {
     return this.makeSprite(`p:${kind}`, (R + pad) * 2, (R + pad) * 2, (c) => {
       c.translate(R + pad, R + pad);
 
-      // Baked halo.
-      const halo = c.createRadialGradient(0, 0, R * 0.4, 0, 0, R * 2.3);
-      halo.addColorStop(0, 'rgba(255,197,61,0.6)');
-      halo.addColorStop(0.42, 'rgba(255,170,30,0.24)');
-      halo.addColorStop(1, 'rgba(255,170,30,0)');
-      c.fillStyle = halo;
-      c.beginPath();
-      c.arc(0, 0, R * 2.3, 0, TAU);
-      c.fill();
+      // Baked halo (cached radial sprite).
+      const halo = glowCache.get('pickup-baked-halo', GLOW_PALETTE.gold, 128, (g, size) => {
+        const half = size / 2;
+        const grad = g.createRadialGradient(half, half, half * (0.4 / 2.3), half, half, half);
+        grad.addColorStop(0, 'rgba(255,197,61,0.6)');
+        grad.addColorStop(0.42, 'rgba(255,170,30,0.24)');
+        grad.addColorStop(1, 'rgba(255,170,30,0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, size, size);
+      });
+      c.drawImage(halo, -R * 2.3, -R * 2.3, R * 4.6, R * 4.6);
+
+      // Tight gold glow behind the coin (cached radial sprite, replaces the blur).
+      const glow = glowCache.get('pickup-glow', GLOW_PALETTE.gold, 64, (g, size) => {
+        const half = size / 2;
+        const grad = g.createRadialGradient(half, half, 0, half, half, half);
+        grad.addColorStop(0, 'rgba(255,190,60,0.55)');
+        grad.addColorStop(0.55, 'rgba(255,190,60,0.18)');
+        grad.addColorStop(1, 'rgba(255,190,60,0)');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, size, size);
+      });
+      c.drawImage(glow, -R * 1.5, -R * 1.5, R * 3, R * 3);
+
+      // Gold coin gradient (cached linear sprite).
+      const gold = glowCache.get('pickup-gold', GLOW_PALETTE.gold, 64, (g, size) => {
+        const grad = g.createLinearGradient(0, 0, 0, size);
+        grad.addColorStop(0, '#fffbe6');
+        grad.addColorStop(0.36, '#ffd166');
+        grad.addColorStop(0.74, '#ffab1f');
+        grad.addColorStop(1, '#d97706');
+        g.fillStyle = grad;
+        g.fillRect(0, 0, size, size);
+      });
 
       if (kind === 'shield') {
         // Hexagon coin.
-        hexPath(c, R * 0.96, 6, -Math.PI / 2);
         c.save();
-        c.shadowColor = 'rgba(255,190,60,0.95)';
-        c.shadowBlur = 16 * this.spritePx;
-        c.fillStyle = '#ffc53d';
-        c.fill();
-        c.restore();
-
-        const g = c.createLinearGradient(0, -R, 0, R);
-        g.addColorStop(0, '#fffbe6');
-        g.addColorStop(0.36, '#ffd166');
-        g.addColorStop(0.74, '#ffab1f');
-        g.addColorStop(1, '#d97706');
-        c.fillStyle = g;
         hexPath(c, R * 0.96, 6, -Math.PI / 2);
-        c.fill();
+        c.clip();
+        c.drawImage(gold, -R, -R, R * 2, R * 2);
+        c.restore();
         c.lineWidth = 2.4;
         c.strokeStyle = 'rgba(255,248,220,0.95)';
         c.lineJoin = 'round';
+        hexPath(c, R * 0.96, 6, -Math.PI / 2);
         c.stroke();
 
         // Dark inset with a gold shield glyph.
         c.fillStyle = 'rgba(48,26,0,0.86)';
         hexPath(c, R * 0.66, 6, -Math.PI / 2);
         c.fill();
-        c.fillStyle = g;
+        c.fillStyle = '#ffd166';
         shieldPath(c, R * 0.44);
         c.fill();
         c.strokeStyle = 'rgba(255,250,225,0.9)';
@@ -998,25 +1040,15 @@ export class Renderer {
       } else {
         // Round star coin.
         c.save();
-        c.shadowColor = 'rgba(255,190,60,0.95)';
-        c.shadowBlur = 16 * this.spritePx;
-        c.fillStyle = '#ffc53d';
         c.beginPath();
         c.arc(0, 0, R * 0.92, 0, TAU);
-        c.fill();
+        c.clip();
+        c.drawImage(gold, -R, -R, R * 2, R * 2);
         c.restore();
-
-        const g = c.createLinearGradient(0, -R, 0, R);
-        g.addColorStop(0, '#fffbe6');
-        g.addColorStop(0.36, '#ffd166');
-        g.addColorStop(0.74, '#ffab1f');
-        g.addColorStop(1, '#d97706');
-        c.fillStyle = g;
-        c.beginPath();
-        c.arc(0, 0, R * 0.92, 0, TAU);
-        c.fill();
         c.lineWidth = 2.4;
         c.strokeStyle = 'rgba(255,248,220,0.95)';
+        c.beginPath();
+        c.arc(0, 0, R * 0.92, 0, TAU);
         c.stroke();
 
         c.fillStyle = 'rgba(48,26,0,0.86)';
@@ -1024,7 +1056,7 @@ export class Renderer {
         c.arc(0, 0, R * 0.64, 0, TAU);
         c.fill();
 
-        c.fillStyle = g;
+        c.fillStyle = '#ffd166';
         starPath(c, R * 0.52, R * 0.2);
         c.fill();
         c.strokeStyle = 'rgba(255,250,225,0.9)';
@@ -1064,16 +1096,18 @@ export class Renderer {
         const speed = Math.hypot(orb.vx, orb.vy) || 1;
         const tx = orb.x - (orb.vx / speed) * BOSS5.trailLength;
         const ty = orb.y - (orb.vy / speed) * BOSS5.trailLength;
-        const grad = ctx.createLinearGradient(orb.x, orb.y, tx, ty);
-        grad.addColorStop(0, `rgba(255,62,165,${BOSS5.trailAlpha})`);
-        grad.addColorStop(1, 'rgba(255,62,165,0)');
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = orb.radius * 1.1;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(tx, ty);
-        ctx.lineTo(orb.x, orb.y);
-        ctx.stroke();
+        const trail = glowCache.get('trail:pink', GLOW_PALETTE.pink, 64, (c, size) => {
+          const grad = c.createLinearGradient(0, 0, size, 0);
+          grad.addColorStop(0, 'rgba(255,62,165,0)');
+          grad.addColorStop(1, `rgba(255,62,165,${BOSS5.trailAlpha})`);
+          c.fillStyle = grad;
+          c.fillRect(0, 0, size, size);
+        });
+        ctx.save();
+        ctx.translate(tx, ty);
+        ctx.rotate(Math.atan2(orb.y - ty, orb.x - tx));
+        ctx.drawImage(trail, 0, -orb.radius * 0.55, BOSS5.trailLength, orb.radius * 1.1);
+        ctx.restore();
       }
       ctx.beginPath();
       ctx.arc(orb.x, orb.y, orb.radius, 0, TAU);
@@ -1100,6 +1134,10 @@ export class Renderer {
     this.slabStub.w = ww;
     this.slabStub.h = hh;
     const sprite = this.obstacleSprite(this.slabStub, level);
+    if (this.slabSprites.size >= MAX_SLAB_SPRITES) {
+      const oldest = this.slabSprites.keys().next().value;
+      if (oldest !== undefined) this.slabSprites.delete(oldest);
+    }
     this.slabSprites.set(key, sprite);
     return sprite;
   }
@@ -1205,11 +1243,14 @@ export class Renderer {
       // BOSS 04 gates draw a short trail in normal play; off under Calm Play / Reduce Motion.
       if (trailOn && w.h === BOSS4.gateHeightPhone) {
         ctx.save();
-        const grad = ctx.createLinearGradient(0, top - 90, 0, top);
-        grad.addColorStop(0, 'rgba(56,224,123,0)');
-        grad.addColorStop(1, 'rgba(56,224,123,0.22)');
-        ctx.fillStyle = grad;
-        for (const seg of segments) ctx.fillRect(seg.x, top - 90, seg.w, 90);
+        const trail = glowCache.get('gate:green', GLOW_PALETTE.green, 64, (c, size) => {
+          const grad = c.createLinearGradient(0, 0, 0, size);
+          grad.addColorStop(0, 'rgba(56,224,123,0)');
+          grad.addColorStop(1, 'rgba(56,224,123,0.22)');
+          c.fillStyle = grad;
+          c.fillRect(0, 0, size, size);
+        });
+        for (const seg of segments) ctx.drawImage(trail, seg.x, top - 90, seg.w, 90);
         ctx.restore();
       }
       for (const seg of segments) {
@@ -1477,20 +1518,17 @@ export class Renderer {
       } else {
         // Active beam.
         ctx.globalCompositeOperation = 'lighter';
-        if (!this.laserBeamGrad) {
-          const grad = ctx.createLinearGradient(0, 0, MECH.laser.width, 0);
+        const beam = glowCache.get('laser:amber', GLOW_PALETTE.amber, 64, (c, size) => {
+          const grad = c.createLinearGradient(0, 0, size, 0);
           grad.addColorStop(0, 'rgba(255,140,30,0)');
           grad.addColorStop(0.22, 'rgba(255,170,50,0.55)');
           grad.addColorStop(0.5, 'rgba(255,245,210,0.95)');
           grad.addColorStop(0.78, 'rgba(255,170,50,0.55)');
           grad.addColorStop(1, 'rgba(255,140,30,0)');
-          this.laserBeamGrad = grad;
-        }
-        ctx.save();
-        ctx.translate(l.x - half, 0);
-        ctx.fillStyle = this.laserBeamGrad;
-        ctx.fillRect(0, 0, MECH.laser.width, WORLD_HEIGHT);
-        ctx.restore();
+          c.fillStyle = grad;
+          c.fillRect(0, 0, size, size);
+        });
+        ctx.drawImage(beam, l.x - half, 0, MECH.laser.width, WORLD_HEIGHT);
         ctx.fillStyle = 'rgba(255,255,255,0.92)';
         ctx.fillRect(l.x - 8, 0, 16, WORLD_HEIGHT);
         ctx.globalCompositeOperation = 'source-over';
@@ -1547,22 +1585,26 @@ export class Renderer {
       } else {
         // Spinning arms.
         ctx.globalAlpha = 0.95;
-        if (!this.fanArmGrad) {
-          const grad = ctx.createLinearGradient(0, 0, MECH.fan.armLen, 0);
+        const arm = glowCache.get('fan:arm', GLOW_PALETTE.amber, 64, (c, size) => {
+          const grad = c.createLinearGradient(0, 0, size, 0);
           grad.addColorStop(0, 'rgba(255,220,140,0.95)');
           grad.addColorStop(1, 'rgba(255,90,60,0.95)');
-          this.fanArmGrad = grad;
-        }
+          c.fillStyle = grad;
+          c.fillRect(0, 0, size, size);
+        });
         for (let i = 0; i < 3; i++) {
           const a = f.angle + (i * TAU) / 3;
           ctx.save();
           ctx.translate(f.x, f.y);
           ctx.rotate(a);
-          ctx.fillStyle = this.fanArmGrad;
+          ctx.save();
           roundRectPath(ctx, 10, -MECH.fan.armW / 2, MECH.fan.armLen - 10, MECH.fan.armW, 12);
-          ctx.fill();
+          ctx.clip();
+          ctx.drawImage(arm, 10, -MECH.fan.armW / 2, MECH.fan.armLen - 10, MECH.fan.armW);
+          ctx.restore();
           ctx.strokeStyle = 'rgba(255,240,200,0.85)';
           ctx.lineWidth = 2;
+          roundRectPath(ctx, 10, -MECH.fan.armW / 2, MECH.fan.armLen - 10, MECH.fan.armW, 12);
           ctx.stroke();
           ctx.restore();
         }
@@ -1584,30 +1626,18 @@ export class Renderer {
       const left = z.x - z.width / 2;
       ctx.save();
       const alpha = active ? 0.16 : this.motionOff ? 0.08 : 0.08 + 0.04 * Math.sin(this.clock * 7);
-      if (active) {
-        let grad = this.zoneGrads.get(z.width);
-        if (!grad) {
-          grad = ctx.createLinearGradient(0, 0, z.width, 0);
-          grad.addColorStop(0, 'rgba(255,170,40,0)');
-          grad.addColorStop(0.25, 'rgba(255,170,40,0.28)');
-          grad.addColorStop(0.75, 'rgba(255,170,40,0.28)');
-          grad.addColorStop(1, 'rgba(255,170,40,0)');
-          this.zoneGrads.set(z.width, grad);
-        }
-        ctx.save();
-        ctx.translate(left, 0);
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, z.width, WORLD_HEIGHT);
-        ctx.restore();
-      } else {
-        const grad = ctx.createLinearGradient(left, 0, left + z.width, 0);
+      const lane = glowCache.get('zone:amber', GLOW_PALETTE.amber, 64, (c, size) => {
+        const grad = c.createLinearGradient(0, 0, size, 0);
         grad.addColorStop(0, 'rgba(255,170,40,0)');
-        grad.addColorStop(0.25, `rgba(255,170,40,${alpha + 0.12})`);
-        grad.addColorStop(0.75, `rgba(255,170,40,${alpha + 0.12})`);
+        grad.addColorStop(0.25, 'rgba(255,170,40,1)');
+        grad.addColorStop(0.75, 'rgba(255,170,40,1)');
         grad.addColorStop(1, 'rgba(255,170,40,0)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(left, 0, z.width, WORLD_HEIGHT);
-      }
+        c.fillStyle = grad;
+        c.fillRect(0, 0, size, size);
+      });
+      ctx.globalAlpha = active ? 0.28 : alpha + 0.12;
+      ctx.drawImage(lane, left, 0, z.width, WORLD_HEIGHT);
+      ctx.globalAlpha = 1;
       // Steady border.
       ctx.strokeStyle = active ? 'rgba(255,200,80,0.95)' : 'rgba(255,200,80,0.75)';
       ctx.lineWidth = 3;
