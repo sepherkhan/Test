@@ -6,7 +6,8 @@
  *   nd.qday   current quest day key (local YYYY-MM-DD)
  *   nd.qhi    highest day key ever seen (only moves forward)
  *   nd.qclaim JSON list of quest ids claimed for the current day
- *   nd.qrun   JSON list of recently counted run ids (double-count guard)
+ *   nd.qrun   JSON list of recently counted run ids (double-count guard) plus
+ *             one internal streak entry st:<current>:<YYYY-MM-DD>
  *
  * Day rule: local midnight on the device. A forward date jump resets once and
  * pays any reached but unclaimed quests from the old day. A backward date jump
@@ -42,9 +43,6 @@ export const QUEST_STORAGE_KEYS = Object.freeze({
   qDays: 'nd.st.qDays',
   qBest: 'nd.st.qBest',
 });
-
-/** Internal last-counted day and current streak, kept separate from the read-only counters. */
-export const QUEST_STREAK_META_KEY = 'nd.st.qMeta';
 
 export interface QuestProgress {
   run: number;
@@ -113,6 +111,7 @@ export interface QuestClaimOutcome extends QuestSyncResult {
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_COUNT = 1_000_000_000;
 const MAX_RUN_IDS = 64;
+const STREAK_META_PREFIX = 'st:';
 
 function safeGet(key: string): string | null {
   try {
@@ -177,35 +176,73 @@ interface QuestStreakRaw {
   last: string;
 }
 
+interface QuestStreakMeta {
+  current: number;
+  last: string;
+}
+
+function parseStreakMetaEntry(entry: string): QuestStreakMeta | null {
+  if (!entry.startsWith(STREAK_META_PREFIX)) return null;
+  const rest = entry.slice(STREAK_META_PREFIX.length);
+  const sep = rest.lastIndexOf(':');
+  if (sep <= 0) return null;
+  const current = toCount(rest.slice(0, sep));
+  const last = rest.slice(sep + 1);
+  if (!isQuestDateKey(last)) return null;
+  return { current, last };
+}
+
+function formatStreakMetaEntry(meta: QuestStreakMeta): string {
+  const current = Math.max(0, Math.min(MAX_COUNT, Math.trunc(meta.current)));
+  return `${STREAK_META_PREFIX}${current}:${meta.last}`;
+}
+
+function parseRunStore(raw: string | null): { runIds: string[]; meta: QuestStreakMeta | null } {
+  if (!raw) return { runIds: [], meta: null };
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return { runIds: [], meta: null };
+    const runIds: string[] = [];
+    let meta: QuestStreakMeta | null = null;
+    for (const item of parsed) {
+      if (typeof item !== 'string') continue;
+      const id = item.trim();
+      if (!id || id.length > 96) continue;
+      const parsedMeta = parseStreakMetaEntry(id);
+      if (parsedMeta) {
+        meta = parsedMeta;
+        continue;
+      }
+      if (!runIds.includes(id)) runIds.push(id);
+    }
+    return { runIds: runIds.slice(-MAX_RUN_IDS), meta };
+  } catch {
+    return { runIds: [], meta: null };
+  }
+}
+
+function readRunStore(): { runIds: string[]; meta: QuestStreakMeta | null } {
+  return parseRunStore(safeGet(QUEST_STORAGE_KEYS.runs));
+}
+
+function writeRunStore(runIds: string[], meta: QuestStreakMeta | null): void {
+  const out = runIds.slice(-MAX_RUN_IDS);
+  if (meta && isQuestDateKey(meta.last)) out.push(formatStreakMetaEntry(meta));
+  safeSet(QUEST_STORAGE_KEYS.runs, JSON.stringify(out));
+}
+
 function readQuestStreakRaw(): QuestStreakRaw {
   const days = toCount(safeGet(QUEST_STORAGE_KEYS.qDays));
   const best = toCount(safeGet(QUEST_STORAGE_KEYS.qBest));
-  let current = 0;
-  let last = '';
-  const rawMeta = safeGet(QUEST_STREAK_META_KEY);
-  if (rawMeta) {
-    try {
-      const parsed: unknown = JSON.parse(rawMeta);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        const meta = parsed as Record<string, unknown>;
-        if (isQuestDateKey(meta.last)) {
-          last = meta.last;
-          current = toCount(meta.current);
-        }
-      }
-    } catch {
-      /* Broken metadata: keep the read-only counters and start a new current streak. */
-    }
-  }
-  return { days, best, current, last };
+  const meta = readRunStore().meta;
+  return { days, best, current: meta ? meta.current : 0, last: meta ? meta.last : '' };
 }
 
 function writeQuestStreakRaw(stats: QuestStreakRaw): void {
   safeSet(QUEST_STORAGE_KEYS.qDays, String(Math.max(0, Math.min(MAX_COUNT, Math.trunc(stats.days)))));
   safeSet(QUEST_STORAGE_KEYS.qBest, String(Math.max(0, Math.min(MAX_COUNT, Math.trunc(stats.best)))));
-  if (stats.last && isQuestDateKey(stats.last)) {
-    safeSet(QUEST_STREAK_META_KEY, JSON.stringify({ current: stats.current, last: stats.last }));
-  }
+  const meta = stats.last && isQuestDateKey(stats.last) ? { current: stats.current, last: stats.last } : null;
+  writeRunStore(readRunStore().runIds, meta);
 }
 
 /** Display view for the saved streak counters, with a missed day resetting only the current streak. */
@@ -317,21 +354,7 @@ function parseClaims(raw: string | null): QuestId[] {
 }
 
 function parseRunIds(raw: string | null): string[] {
-  if (!raw) return [];
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    const out: string[] = [];
-    for (const item of parsed) {
-      if (typeof item !== 'string') continue;
-      const id = item.trim();
-      if (!id || id.length > 96 || out.includes(id)) continue;
-      out.push(id);
-    }
-    return out.slice(-MAX_RUN_IDS);
-  } catch {
-    return [];
-  }
+  return parseRunStore(raw).runIds;
 }
 
 export function emptyQuestState(day: string): QuestDayState {
@@ -439,7 +462,7 @@ function readStoredQuestState(today: string): QuestDayState {
       hi: rawHi,
       prog: parseProgress(safeGet(QUEST_STORAGE_KEYS.prog)),
       claims: parseClaims(safeGet(QUEST_STORAGE_KEYS.claim)),
-      runIds: parseRunIds(safeGet(QUEST_STORAGE_KEYS.runs)),
+      runIds: readRunStore().runIds,
     },
     today,
   );
@@ -453,7 +476,7 @@ function writeStoredQuestState(state: QuestDayState): void {
   safeSet(QUEST_STORAGE_KEYS.day, state.day);
   safeSet(QUEST_STORAGE_KEYS.hi, state.hi >= state.day ? state.hi : state.day);
   safeSet(QUEST_STORAGE_KEYS.claim, JSON.stringify(state.claims));
-  safeSet(QUEST_STORAGE_KEYS.runs, JSON.stringify(state.runIds));
+  writeRunStore(state.runIds, readRunStore().meta);
 }
 
 function syncInternal(today: string): QuestSyncResult {
