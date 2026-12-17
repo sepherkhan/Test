@@ -62,44 +62,34 @@ function mix(a: string, b: string, t: number): string {
 const WHITE = '#ffffff';
 const INK = '#111827';
 
-/** Aura gradients cached per context, skin and exact radius (same coordinates as before). */
-const auraGradients = new WeakMap<CanvasRenderingContext2D, WeakMap<CharacterSpec, Map<number, CanvasGradient>>>();
-
-function auraGradient(ctx: CanvasRenderingContext2D, spec: CharacterSpec, r: number): CanvasGradient {
-  let bySpec = auraGradients.get(ctx);
-  if (!bySpec) {
-    bySpec = new WeakMap();
-    auraGradients.set(ctx, bySpec);
+/** Aura glow: three stacked translucent circles (no per-frame gradient). */
+function drawAuraGlow(ctx: CanvasRenderingContext2D, spec: CharacterSpec, glowR: number): void {
+  const secret = spec.tier === 'secret';
+  const legendary = spec.tier === 'legendary';
+  const p = spec.palette;
+  const layers: ReadonlyArray<readonly [number, string, number]> = secret
+    ? [
+        [1, '#22d3ee', 0.1],
+        [0.72, '#ff5cf4', 0.12],
+        [0.44, '#fde047', 0.12],
+      ]
+    : legendary
+      ? [
+          [1, p[2], 0.08],
+          [0.72, p[2], 0.1],
+          [0.44, p[2], 0.12],
+        ]
+      : [
+          [1, p[2], 0.06],
+          [0.72, p[2], 0.08],
+          [0.44, p[2], 0.1],
+        ];
+  for (const [scale, color, alpha] of layers) {
+    ctx.fillStyle = rgba(color, alpha);
+    ctx.beginPath();
+    ctx.arc(0, 0, glowR * scale, 0, Math.PI * 2);
+    ctx.fill();
   }
-  let byR = bySpec.get(spec);
-  if (!byR) {
-    byR = new Map();
-    bySpec.set(spec, byR);
-  }
-  let g = byR.get(r);
-  if (!g) {
-    const secret = spec.tier === 'secret';
-    const legendary = spec.tier === 'legendary';
-    const p = spec.palette;
-    const glowR = r * (secret ? 1.9 : legendary ? 1.55 : 1.32);
-    g = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, glowR);
-    if (secret) {
-      g.addColorStop(0, rgba('#ff5cf4', 0.42));
-      g.addColorStop(0.36, rgba('#22d3ee', 0.24));
-      g.addColorStop(0.68, rgba('#fde047', 0.12));
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-    } else if (legendary) {
-      g.addColorStop(0, rgba(p[2], 0.42));
-      g.addColorStop(0.45, rgba(p[2], 0.17));
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-    } else {
-      g.addColorStop(0, rgba(p[2], 0.25));
-      g.addColorStop(1, 'rgba(0,0,0,0)');
-    }
-    if (byR.size >= 64) byR.clear();
-    byR.set(r, g);
-  }
-  return g;
 }
 
 /* ------------------------------------------------------------------ */
@@ -258,13 +248,9 @@ function drawAura(ctx: CanvasRenderingContext2D, spec: CharacterSpec, r: number,
   const secret = spec.tier === 'secret';
   const legendary = spec.tier === 'legendary';
   const glowR = r * (secret ? 1.9 : legendary ? 1.55 : 1.32);
-  const g = auraGradient(ctx, spec, r);
   ctx.save();
   ctx.globalCompositeOperation = 'lighter';
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.arc(0, 0, glowR, 0, Math.PI * 2);
-  ctx.fill();
+  drawAuraGlow(ctx, spec, glowR);
 
   if (secret) {
     const spin = reduced ? 0.35 : t * 0.55;
@@ -379,16 +365,22 @@ function drawShip(ctx: CanvasRenderingContext2D, form: string, p: readonly strin
     stroke(ctx, r, ink, 0.7);
     porthole(0, -r * 0.12, r * 0.24);
   } else if (form === 'saucer') {
-    // Beam below.
+    // Beam below: three stacked translucent trapezoids (no per-frame gradient).
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const beam = ctx.createLinearGradient(0, r * 0.1, 0, r * 1.2);
-    beam.addColorStop(0, rgba(accent, 0.48));
-    beam.addColorStop(1, rgba(accent, 0));
-    ctx.fillStyle = beam;
-    ctx.beginPath();
-    poly(ctx, [[-r * 0.55, r * 0.16], [r * 0.55, r * 0.16], [r * 1.02, r * 1.2], [-r * 1.02, r * 1.2]]);
-    ctx.fill();
+    const beamLayers: ReadonlyArray<readonly [number, number]> = [
+      [r * 0.16, 0.18],
+      [r * 0.5, 0.14],
+      [r * 0.82, 0.12],
+    ];
+    for (const [y0, alpha] of beamLayers) {
+      const k = (y0 - r * 0.16) / (r * 1.2 - r * 0.16);
+      const w0 = r * (0.55 + (1.02 - 0.55) * k);
+      ctx.fillStyle = rgba(accent, alpha);
+      ctx.beginPath();
+      poly(ctx, [[-w0, y0], [w0, y0], [r * 1.02, r * 1.2], [-r * 1.02, r * 1.2]]);
+      ctx.fill();
+    }
     ctx.restore();
     fillShape(ctx, r, (c) => ellipse(c, 0, 0.08 * r, r * 1.08, r * 0.34), main, ink);
     fillShape(ctx, r, (c) => {
@@ -507,16 +499,17 @@ function drawShip(ctx: CanvasRenderingContext2D, form: string, p: readonly strin
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const coreR = r * 0.64;
-    const hole = ctx.createRadialGradient(0, 0, coreR * 0.15, 0, 0, coreR * 1.25);
-    hole.addColorStop(0, '#05020f');
-    hole.addColorStop(0.55, '#0b0618');
-    hole.addColorStop(0.72, rgba('#ff5cf4', 0.65));
-    hole.addColorStop(0.9, rgba('#22d3ee', 0.5));
-    hole.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = hole;
-    ctx.beginPath();
-    ctx.arc(0, 0, coreR * 1.25, 0, Math.PI * 2);
-    ctx.fill();
+    const holeLayers: ReadonlyArray<readonly [number, string, number]> = [
+      [1.25, '#22d3ee', 0.28],
+      [0.95, '#ff5cf4', 0.35],
+      [0.55, '#05020f', 0.85],
+    ];
+    for (const [scale, color, alpha] of holeLayers) {
+      ctx.fillStyle = rgba(color, alpha);
+      ctx.beginPath();
+      ctx.arc(0, 0, coreR * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
     // Spiked ship ring.
     ctx.save();
@@ -1320,13 +1313,17 @@ function drawCar(ctx: CanvasRenderingContext2D, form: string, p: readonly string
     // phantom: secret ghost hypercar.
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const ghost = ctx.createRadialGradient(-r * 0.5, 0, r * 0.1, -r * 0.8, 0, r * 1.2);
-    ghost.addColorStop(0, rgba('#22d3ee', 0.35));
-    ghost.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = ghost;
-    ctx.beginPath();
-    ctx.ellipse(-r * 0.5, 0, r * 1.2, r * 0.9, 0, 0, Math.PI * 2);
-    ctx.fill();
+    const ghostLayers: ReadonlyArray<readonly [number, number]> = [
+      [1, 0.1],
+      [0.72, 0.12],
+      [0.45, 0.13],
+    ];
+    for (const [scale, alpha] of ghostLayers) {
+      ctx.fillStyle = rgba('#22d3ee', alpha);
+      ctx.beginPath();
+      ctx.ellipse(-r * 0.5, 0, r * 1.2 * scale, r * 0.9 * scale, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
     bodyShape([[-r * 0.98, r * 0.32], [-r * 0.94, -r * 0.04], [-r * 0.46, -r * 0.16], [-r * 0.2, -r * 0.54], [r * 0.3, -r * 0.54], [r * 0.62, -r * 0.12], [r * 0.99, r * 0.02], [r * 0.9, r * 0.32]]);
     glass([[-r * 0.2, -r * 0.18], [-r * 0.08, -r * 0.44], [r * 0.24, -r * 0.44], [r * 0.48, -r * 0.18]]);
