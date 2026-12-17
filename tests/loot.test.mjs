@@ -124,9 +124,9 @@ test('duplicates refund by tier and a duplicate inside a 10x batch refunds in or
   });
   assert.equal(one.ok, true);
   assert.equal(one.spent, 50);
-  assert.equal(one.refund, 10);
-  assert.equal(one.balanceAfter, 60);
-  assert.deepEqual(one.results, [{ skinId: 'c1', tier: 'common', duplicate: true, refund: 10 }]);
+  assert.equal(one.refund, 5);
+  assert.equal(one.balanceAfter, 55);
+  assert.deepEqual(one.results, [{ skinId: 'c1', tier: 'common', duplicate: true, refund: 5 }]);
   assert.deepEqual(one.ownedAfter, ['c1']);
 
   const ten = mod.resolveLootOpen({
@@ -138,13 +138,13 @@ test('duplicates refund by tier and a duplicate inside a 10x batch refunds in or
   });
   assert.equal(ten.ok, true);
   assert.equal(ten.spent, 500);
-  assert.equal(ten.refund, 100);
-  assert.equal(ten.balanceAfter, 600);
+  assert.equal(ten.refund, 50);
+  assert.equal(ten.balanceAfter, 550);
   assert.equal(ten.results.filter((r) => r.duplicate).length, 10);
   assert.deepEqual(ten.ownedAfter, ['c1']);
 });
 
-test('a duplicate secret pays the big 2,000 SPARK refund', () => {
+test('a duplicate secret is still a Secret and pays 50 SPARKS back', () => {
   let secretSeed = null;
   for (let seed = 1; seed < 100_000; seed++) {
     if (mod.rollLootTier(mod.createLootRng(seed)) === 'secret') {
@@ -162,18 +162,18 @@ test('a duplicate secret pays the big 2,000 SPARK refund', () => {
   });
   assert.equal(result.ok, true);
   assert.equal(result.spent, 50);
-  assert.equal(result.refund, 2000);
-  assert.equal(result.balanceAfter, 2000);
-  assert.deepEqual(result.results, [{ skinId: 's1', tier: 'secret', duplicate: true, refund: 2000 }]);
+  assert.equal(result.refund, 50);
+  assert.equal(result.balanceAfter, 50);
+  assert.deepEqual(result.results, [{ skinId: 's1', tier: 'secret', duplicate: true, refund: 50 }]);
 });
 
 test('refund table covers the five crate tiers', () => {
   assert.deepEqual(mod.DUPLICATE_REFUND, {
-    common: 10,
-    rare: 25,
-    epic: 60,
-    legendary: 150,
-    secret: 2000,
+    common: 5,
+    rare: 10,
+    epic: 20,
+    legendary: 40,
+    secret: 50,
   });
   assert.equal('uncommon' in mod.DUPLICATE_REFUND, false);
   assert.equal('mythic' in mod.DUPLICATE_REFUND, false);

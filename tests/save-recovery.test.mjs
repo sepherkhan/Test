@@ -127,6 +127,9 @@ test('M1 save shape loads with every field after pass A and seeds the backup', (
   // and predate the badges wall (empty badge list, zero stats, migration pending).
   const expected = {
     ...m1,
+    v: saveMod.SAVE_VERSION,
+    dupRefundTotal: 0,
+    dupCount: 0,
     music: true,
     musicAt: 0,
     onboarded: true,
@@ -168,6 +171,9 @@ test('a corrupted main save keeps its raw text and loads from the backup (both s
   assert.equal(store.storageIssue, 'recovered');
   assert.deepEqual(store.current, {
     ...good,
+    v: saveMod.SAVE_VERSION,
+    dupRefundTotal: 0,
+    dupCount: 0,
     music: true,
     musicAt: 0,
     onboarded: true,

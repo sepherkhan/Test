@@ -318,7 +318,10 @@ describe('badge earn rules', () => {
     const before = opener.current.stats.sparksEarned;
     const opened = opener.openCrateBox('spaceship', 1, 12345);
     expect(opened.ok).toBe(true);
-    expect(opener.current.sparks).toBeGreaterThan(500);
+    if (!opened.ok) return;
+    expect(opened.refund).toBeGreaterThan(0);
+    expect(opener.current.sparks).toBe(500 - 50 + opened.refund);
+    expect(opener.current.sparks).not.toBe(450);
     expect(opener.current.stats.sparksEarned).toBe(before);
   });
 });

@@ -8977,6 +8977,18 @@ svg {
   color: var(--gold-hi);
 }
 
+.loot-summary__dup {
+  margin: 0;
+  text-align: center;
+  font-size: var(--fs-meta);
+  font-weight: 800;
+  color: var(--gold-hi);
+}
+
+.loot-summary__dup[hidden] {
+  display: none;
+}
+
 .loot-view--odds {
   gap: var(--s3);
 }
@@ -9503,10 +9515,43 @@ svg {
   color: var(--muted);
 }
 
-.loot-card__duplicate {
-  font-size: 8px;
+.loot-dup-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  padding: 2px 6px;
+  border: 1px solid var(--tier-color, #94a3b8);
+  border-radius: 8px;
+  background: #0C111B;
+  color: #F4F1FF;
+  font-size: 9px;
   font-weight: 900;
-  color: var(--gold-hi);
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  animation: none;
+}
+
+.loot-dup-pill[hidden] {
+  display: none;
+}
+
+.loot-dup-pill.is-in {
+  animation: loot-dup-pill-in 150ms ease-out both;
+}
+
+@keyframes loot-dup-pill-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+#app[data-reduce-motion='true'] .loot-dup-pill.is-in {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loot-dup-pill.is-in { animation: none; }
 }
 
 .loot-card.loot-card--common { border-top: 2px solid #94a3b8; }

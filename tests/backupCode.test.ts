@@ -118,7 +118,7 @@ describe('backup code', () => {
     expect(restored.haptics).toBe(false);
     expect(restored.onboarded).toBe(true);
     expect(restored.daily).toEqual(['2026-12-13', '2026-12-14']);
-    expect(restored.v).toBe(1);
+    expect(restored.v).toBe(2);
   });
 
   it('round-trip restores campaign levels, stars, unlocks and achievements on a fresh device', () => {
