@@ -289,11 +289,11 @@
           </div>
 
           <aside id="install-banner" class="install-banner" aria-label="Add to Home Screen · 添加到主屏幕" hidden>
-            <p class="install-banner__text">Add to Home Screen for full screen play.<span lang="zh-CN">添加到主屏幕，全屏游玩。</span></p>
-            <p id="install-banner-line" class="install-banner__line" hidden>Use Share → Add to Home Screen.<span lang="zh-CN">点击分享 → 添加到主屏幕。</span></p>
+            <p class="install-banner__text"><span class="i18n-en">Add to Home Screen for full screen play.</span><span lang="zh-CN">添加到主屏幕，全屏游玩。</span></p>
+            <p id="install-banner-line" class="install-banner__line" hidden><span class="i18n-en">Use Share → Add to Home Screen.</span><span lang="zh-CN">点击分享 → 添加到主屏幕。</span></p>
             <div class="install-banner__actions">
-              <button id="btn-install-add" class="btn btn--ghost install-banner__btn" type="button">Add <span lang="zh-CN">添加</span></button>
-              <button id="btn-install-later" class="btn btn--ghost install-banner__btn" type="button">Later <span lang="zh-CN">稍后</span></button>
+              <button id="btn-install-add" class="btn btn--ghost install-banner__btn" type="button"><span class="i18n-en">Add</span> <span lang="zh-CN">添加</span></button>
+              <button id="btn-install-later" class="btn btn--ghost install-banner__btn" type="button"><span class="i18n-en">Later</span> <span lang="zh-CN">稍后</span></button>
             </div>
           </aside>
 
@@ -373,7 +373,7 @@
             </button>
             <button id="btn-season" class="btn btn--ghost btn--lg menu-shop menu-shop--season" type="button" aria-label="Season · 赛季">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6z" /><path d="M9 8h6M9 12h6M9 16h4" /></svg>
-              <span>SEASON <span class="menu-season-zh" lang="zh-CN">赛季</span></span>
+              <span><span class="i18n-en">SEASON</span> <span class="menu-season-zh" lang="zh-CN">赛季</span></span>
             </button>
             <button id="btn-levels" class="btn btn--ghost btn--lg menu-shop" type="button">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16" /><path d="M8 5v2m4 3v2m4 3v2" /></svg>
@@ -385,7 +385,7 @@
             </button>
             <button id="btn-collection" class="btn btn--ghost menu-shop menu-shop--collection" type="button" aria-label="Collection · 图鉴">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h6.5v15H5zM12.5 4.5H19v15h-6.5z" /><path d="M7.5 8.5h2M14.5 8.5h2" /></svg>
-              <span class="menu-collection-label">Collection</span>
+              <span class="menu-collection-label i18n-en">Collection</span>
               <span class="menu-collection-zh" lang="zh-CN">图鉴</span>
             </button>
             <button id="btn-badges" class="btn btn--ghost btn--lg menu-shop menu-shop--wide menu-shop--badges" type="button" aria-label="Badges · 徽章">
@@ -410,7 +410,7 @@
           </div>
           <p id="menu-streak" class="menu-streak retention-line" hidden></p>
           <button id="sw-update" class="menu-update" type="button" hidden>
-            <span class="menu-update__line">Update ready. Tap to restart.</span>
+            <span class="menu-update__line i18n-en">Update ready. Tap to restart.</span>
             <span class="menu-update__line menu-update__line--zh" lang="zh-CN">更新已就绪，点击重启。</span>
           </button>
         </div>
@@ -496,19 +496,19 @@
                 <p class="duel-lobby__legend-note" data-i18n="duel.legendNote">Power-ups come at set times. Both players get the same ones.</p>
                 <div class="duel-legend-row" data-power="shield">
                   <span class="duel-legend-swatch" style="background:#35F2FF"></span>
-                  <span class="duel-legend-text"><b>Shield 护盾</b><small data-i18n="pwr.shield">Blocks one hit.</small></span>
+                  <span class="duel-legend-text"><b><span class="duel-lobby__en">Shield</span><span lang="zh-CN">护盾</span></b><small data-i18n="pwr.shield">Blocks all hits for 8 s.</small></span>
                 </div>
                 <div class="duel-legend-row" data-power="blink">
                   <span class="duel-legend-swatch" style="background:#FFD36B"></span>
-                  <span class="duel-legend-text"><b>Blink 闪移</b><small data-i18n="pwr.blink">Moves you to a new spot at once.</small></span>
+                  <span class="duel-legend-text"><b><span class="duel-lobby__en">Blink</span><span lang="zh-CN">闪移</span></b><small data-i18n="pwr.blink">Skips up to 2 hazards for 6 s.</small></span>
                 </div>
                 <div class="duel-legend-row" data-power="slow">
                   <span class="duel-legend-swatch" style="background:#8A5CFF"></span>
-                  <span class="duel-legend-text"><b>Slow Time 减速</b><small data-i18n="pwr.slow">Hazards come 70 ms later for 5 s.</small></span>
+                  <span class="duel-legend-text"><b><span class="duel-lobby__en">Slow Time</span><span lang="zh-CN">减速</span></b><small data-i18n="pwr.slow">Hazards slow to 0.75 speed for 3 s after 70 ms.</small></span>
                 </div>
                 <div class="duel-legend-row" data-power="surge">
                   <span class="duel-legend-swatch" style="background:#FF3EA5"></span>
-                  <span class="duel-legend-text"><b>Surge 加速</b><small data-i18n="pwr.surge">Speeds you up for a short time.</small></span>
+                  <span class="duel-legend-text"><b><span class="duel-lobby__en">Surge</span><span lang="zh-CN">加速</span></b><small data-i18n="pwr.surge">Score gain x1.5 for 2.5 s.</small></span>
                 </div>
               </section>
             </div>
@@ -1651,8 +1651,8 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6z" /><path d="M9 8h6M9 12h6M9 16h4" /></svg>
             </span>
             <span class="season-entry__body">
-              <span class="season-entry__label">SEASON <span lang="zh-CN">赛季</span></span>
-              <span class="season-entry__line">Points from real play. <span lang="zh-CN">真实游玩获得积分。</span></span>
+              <span class="season-entry__label"><span class="i18n-en">SEASON</span> <span lang="zh-CN">赛季</span></span>
+              <span class="season-entry__line"><span class="i18n-en">Points from real play.</span> <span lang="zh-CN">来自真实游玩的积分。</span></span>
             </span>
             <span class="season-entry__chev" aria-hidden="true">›</span>
           </button>
@@ -1672,7 +1672,7 @@
         <div class="card card--season">
           <div class="season-head">
             <div class="season-head__titles">
-              <p class="eyebrow">SEASON TRACK · 赛季进度</p>
+              <p class="eyebrow"><span class="i18n-en">SEASON TRACK</span> <span class="i18n-en">·</span> <span lang="zh-CN">赛季进度</span></p>
               <h2 class="card__title card__title--cyan season-title">
                 <span id="season-name-en">Season 1</span>
                 <span id="season-name-zh" class="season-title-zh" lang="zh-CN">第 1 赛季</span>
@@ -1735,7 +1735,7 @@
               </p>
             </div>
           </div>
-          <p class="season-foot">Up to 900 SPARKS per season. <span lang="zh-CN">每赛季最多 900 火花。</span></p>
+          <p class="season-foot"><span class="i18n-en">Up to 900 SPARKS per season.</span> <span lang="zh-CN">每赛季最多 900 火花。</span></p>
           <div class="card__actions season-actions">
             <button id="btn-season-back" class="btn btn--ghost btn--lg" type="button">BACK · 返回</button>
           </div>
@@ -1776,7 +1776,7 @@
           </div>
 
           <button id="btn-shop-collection" class="shop-collection-row" type="button">
-            <span class="shop-collection-row__label">Collection <span class="shop-collection-row__zh" lang="zh-CN">图鉴</span></span>
+            <span class="shop-collection-row__label"><span class="i18n-en">Collection</span> <span class="shop-collection-row__zh" lang="zh-CN">图鉴</span></span>
             <span id="shop-collection-count" class="shop-collection-row__count"></span>
           </button>
 
@@ -1915,7 +1915,7 @@
               <button id="btn-loot-again-one" class="btn btn--primary" type="button">OPEN AGAIN · 50</button>
               <button id="btn-loot-again-ten" class="btn btn--ghost" type="button">OPEN 10 · 500</button>
               <button id="btn-loot-reveal-collection" class="btn btn--ghost" type="button">COLLECTION</button>
-              <button id="btn-loot-reveal-done" class="btn btn--text" type="button">Done <span lang="zh-CN">完成</span></button>
+              <button id="btn-loot-reveal-done" class="btn btn--text" type="button"><span class="i18n-en">Done</span> <span lang="zh-CN">完成</span></button>
             </div>
           </div>
 
@@ -1924,7 +1924,7 @@
             <div id="loot-ten-grid" class="loot-ten-grid"></div>
           </div>
 
-          <button id="btn-loot-skip" class="btn btn--primary loot-skip" type="button" hidden>Skip <span lang="zh-CN">跳过</span></button>
+          <button id="btn-loot-skip" class="btn btn--primary loot-skip" type="button" hidden><span class="i18n-en">Skip</span> <span lang="zh-CN">跳过</span></button>
 
           <div id="loot-view-summary" class="loot-view loot-view--summary" hidden>
             <p class="eyebrow">10x OPEN</p>
@@ -1935,7 +1935,7 @@
             <div class="loot-summary__actions">
               <button id="btn-loot-summary-again" class="btn btn--primary" type="button">OPEN 10 AGAIN · 500</button>
               <button id="btn-loot-summary-collection" class="btn btn--ghost" type="button">COLLECTION</button>
-              <button id="btn-loot-summary-done" class="btn btn--text" type="button">Done <span lang="zh-CN">完成</span></button>
+              <button id="btn-loot-summary-done" class="btn btn--text" type="button"><span class="i18n-en">Done</span> <span lang="zh-CN">完成</span></button>
             </div>
           </div>
 

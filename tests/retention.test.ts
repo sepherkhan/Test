@@ -158,7 +158,7 @@ describe('next-unlock line picker', () => {
     expect(ready?.zh).toBe('可开 1 个箱子');
     const close = nextUnlockLine({ levels: {}, achievements: {}, sparks: LOOT_COST - 6 });
     expect(close?.en).toBe('6 SPARKS to open a crate');
-    expect(close?.zh).toBe('还差 6 SPARKS 开箱');
+    expect(close?.zh).toBe('还差 6 火花开箱');
   });
 
   it('prefers a close level star over badges and the crate', () => {

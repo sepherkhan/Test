@@ -1782,6 +1782,7 @@ export class Game {
     balance: number;
     clearedLevels: ReadonlySet<number>;
     haptics: boolean;
+    locale: Locale;
   } {
     return {
       owned: this.owned,
@@ -1791,6 +1792,7 @@ export class Game {
       balance: this.coins,
       clearedLevels: clearedLevelSet(this.campaignStore.current),
       haptics: this.save.current.haptics,
+      locale: getLang(),
     };
   }
 
@@ -4738,7 +4740,7 @@ export class Game {
   }
 
   private roomBotLabel(): string {
-    return 'Computer 电脑玩家';
+    return t('duel.stationComputer', getLang());
   }
 
   private queueRoomBotResult(): Promise<void> {
@@ -5738,10 +5740,10 @@ export class Game {
         if (m) {
           this.quickUI.showReady(m, m.you.ready);
           this.quickUI.updateHud({
-            tag: 'Quick Match 快速匹配',
+            tag: t('duel.stationQuickMatch', getLang()),
             youScore: 0,
             rivalScore: 0,
-            rivalLabel: this.isBotMatch(m) ? this.roomBotLabel() : 'Opponent 对手',
+            rivalLabel: this.isBotMatch(m) ? this.roomBotLabel() : t('duel.stationOpponent', getLang()),
             timeLeftMs: m.endsAt ? Math.max(0, m.endsAt - now) : QUICK.MATCH_MS,
           });
         }
@@ -5809,7 +5811,7 @@ export class Game {
       if (m.status === 'racing' && m.startAt !== null) {
         if (now < m.startAt) {
           this.quickUI.updateHud({
-            tag: 'Quick Match 快速匹配',
+            tag: t('duel.stationQuickMatch', getLang()),
             youScore: 0,
             rivalScore: 0,
             timeLeftMs: m.endsAt ? Math.max(0, m.endsAt - now) : QUICK.MATCH_MS,
@@ -5908,10 +5910,10 @@ export class Game {
       const botSummary = botRun ? botRunSummary(botRun) : null;
       const rivalScore = botSummary ? botSummary.score : (this.quickState.match?.opponent.score ?? m.opponent.score);
       this.quickUI.updateHud({
-        tag: m.room ? 'Duel 对战' : 'Quick Match 快速匹配',
+        tag: m.room ? (getLang() === 'zh' ? '对战' : 'Duel 对战') : t('duel.stationQuickMatch', getLang()),
         youScore: score,
         rivalScore,
-        rivalLabel: this.isBotMatch(m) ? this.roomBotLabel() : 'Opponent 对手',
+        rivalLabel: this.isBotMatch(m) ? this.roomBotLabel() : t('duel.stationOpponent', getLang()),
         timeLeftMs: Math.max(0, (m.endsAt ?? m.startAt + matchMs) - now),
       });
       if (!run.finished && now - this.quickProgressAt >= QUICK.PROGRESS_INTERVAL_MS) {
@@ -5934,7 +5936,7 @@ export class Game {
         tag: 'RUN OVER',
         youScore: st.localScore,
         rivalScore: this.quickBotRun ? botRunSummary(this.quickBotRun).score : (m?.opponent.score ?? 0),
-        rivalLabel: this.isBotMatch(m) ? this.roomBotLabel() : 'Opponent 对手',
+        rivalLabel: this.isBotMatch(m) ? this.roomBotLabel() : t('duel.stationOpponent', getLang()),
         timeLeftMs: 0,
       });
       return;
@@ -5948,10 +5950,10 @@ export class Game {
       if (now < startAt) {
         this.quickUI.setCountdown(null);
         this.quickUI.updateHud({
-          tag: 'Computer 电脑玩家',
+          tag: t('duel.stationComputer', getLang()),
           youScore: 0,
           rivalScore: 0,
-          rivalLabel: 'Computer 电脑玩家',
+          rivalLabel: t('duel.stationComputer', getLang()),
           timeLeftMs: QUICK.MATCH_MS,
         });
         return;
@@ -6013,10 +6015,10 @@ export class Game {
       }
       this.quickUI.setBotOut(Boolean(this.quickState.bot?.out));
       this.quickUI.updateHud({
-        tag: 'Computer 电脑玩家',
+        tag: t('duel.stationComputer', getLang()),
         youScore: score,
         rivalScore: botScore,
-        rivalLabel: 'Computer 电脑玩家',
+        rivalLabel: t('duel.stationComputer', getLang()),
         timeLeftMs: Math.max(0, QUICK.MATCH_MS - elapsedMs),
       });
       if (run.finished) {

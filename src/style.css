@@ -114,6 +114,14 @@ html[lang^='zh'] .daily-row__en,
 html[lang^='zh'] .daily-row__rule,
 html[lang^='zh'] .daily-row__note,
 html[lang^='zh'] .daily-btn__en,
+html[lang^='zh'] .daily-quests__title-en,
+html[lang^='zh'] .dq-title__en,
+html[lang^='zh'] .dq-goal__en,
+html[lang^='zh'] .dq-claim__en,
+html[lang^='zh'] .dq-claimed__en,
+html[lang^='zh'] .dq-streak__done-en,
+html[lang^='zh'] .dq-streak__best-en,
+html[lang^='zh'] .dq-streak__current-en,
 html[lang^='zh'] .badges-group__title > span:not([lang='zh-CN']),
 html[lang^='zh'] .badge-tile__name:not(.badge-tile__name-zh),
 html[lang^='zh'] .badge-tile__rule:not(.badge-tile__rule-zh),
@@ -122,6 +130,32 @@ html[lang^='zh'] .badge-detail__rule:not(.badge-detail__rule-zh),
 html[lang^='zh'] .retention-line__en,
 html[lang^='zh'] .daily-title,
 html[lang^='zh'] .badges-count > span:not([lang='zh-CN']) {
+  display: none !important;
+}
+
+html[lang^='zh'] .help-label-en,
+html[lang^='zh'] .help-title-en,
+html[lang^='zh'] .help-question-en,
+html[lang^='zh'] .help-answer-en,
+html[lang^='zh'] .help-close-en,
+html[lang^='zh'] .duel-lobby__en {
+  display: none !important;
+}
+
+html[lang^='zh'] .daily-row__streak-save-en,
+html[lang^='zh'] #season-name-en,
+html[lang^='zh'] #season-day-en,
+html[lang^='zh'] #season-points-en,
+html[lang^='zh'] #season-best-en,
+html[lang^='zh'] #season-rollover-en,
+html[lang^='zh'] #season-next-en,
+html[lang^='zh'] .season-tier__points-en,
+html[lang^='zh'] .season-tier__reward-en,
+html[lang^='zh'] .season-claim__en,
+html[lang^='zh'] #season-history-seasons-en,
+html[lang^='zh'] #season-history-claims-en,
+html[lang^='zh'] #season-history-best-en,
+html[lang^='zh'] #season-history-local-en {
   display: none !important;
 }
 
@@ -13318,7 +13352,7 @@ svg {
   color: #A9A3C9;
 }
 .duel-lobby__zh {
-  font-weight: 400;
+  font-weight: inherit;
   color: inherit;
 }
 .duel-code-boxes {
@@ -19656,6 +19690,14 @@ svg {
 .run-end__stars-label,
 .run-end__reason {
   overflow-wrap: anywhere;
+}
+
+html[lang^='zh'] .run-end__tag-en,
+html[lang^='zh'] .run-end__label-en,
+html[lang^='zh'] .run-end__sparks-en,
+html[lang^='zh'] .run-end__reason-en,
+html[lang^='zh'] .run-end__sep {
+  display: none;
 }
 
 /* Show only the breakdown + one primary button on each run-end surface. */

@@ -267,7 +267,7 @@ describe('badge detail popup', () => {
     expect(el('badge-detail-rule').textContent).toBe(def.rule);
     expect(el('badge-detail-rule-zh').textContent).toBe(def.ruleZh);
     expect(el('badge-detail-group').textContent).toContain('ONLINE & SPARKS');
-    expect(el('badge-detail-group').textContent).toContain('对战与 SPARKS');
+    expect(el('badge-detail-group').textContent).toContain('对战与火花');
     expect(el('badge-detail-state').textContent).toContain('LOCKED');
     expect(el('badge-detail-state').textContent).toContain('未获得');
     expect(el('badge-detail-state').dataset.state).toBe('locked');

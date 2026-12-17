@@ -492,7 +492,7 @@ export class LootUI {
       const el = document.createElement('div');
       el.className = 'shop-odds-row';
       el.dataset.tier = row.tier;
-      el.title = `${row.label} ${row.zh}`;
+      el.title = row.label;
       const label = document.createElement('span');
       label.textContent = row.label;
       label.dataset.zh = row.zh;
@@ -540,7 +540,6 @@ export class LootUI {
     this.showChips();
     this.shopConfirmLine.classList.remove('is-error');
     this.shopConfirmLine.textContent = 'Tap Open to spend SPARKS now.';
-    this.shopConfirmLine.dataset.zh = '点击开启即扣除 SPARKS。';
     this.updateSheetState();
   }
 
@@ -579,7 +578,6 @@ export class LootUI {
     this.shopGridScroll.classList.remove('is-locked');
     this.shopConfirmLine.classList.remove('is-error');
     this.shopConfirmLine.textContent = 'Tap Open to spend SPARKS now.';
-    this.shopConfirmLine.dataset.zh = '点击开启即扣除 SPARKS。';
   }
 
   private showChips(): void {
@@ -618,7 +616,6 @@ export class LootUI {
       const short = cost - this.state.balance;
       this.shopConfirmLine.classList.add('is-error');
       this.shopConfirmLine.textContent = `Not enough SPARKS. Need ${formatNumber(short)} more.`;
-      this.shopConfirmLine.dataset.zh = `SPARKS 不足，还差 ${formatNumber(short)}。`;
       (count === 10 ? this.shopOpenTenBtn : this.shopOpenOneBtn).classList.add('is-short');
       return;
     }
@@ -795,7 +792,6 @@ export class LootUI {
       const short = Math.max(0, cost - this.state.balance);
       this.shopConfirmLine.classList.add('is-error');
       this.shopConfirmLine.textContent = `Not enough SPARKS. Need ${formatNumber(short)} more.`;
-      this.shopConfirmLine.dataset.zh = `SPARKS 不足，还差 ${formatNumber(short)}。`;
     }
   }
 
@@ -1022,7 +1018,7 @@ export class LootUI {
     if (plan.nearMiss) {
       const near = document.createElement('span');
       near.className = 'loot-wheel__near';
-      near.textContent = t('loot.nearMiss', 'en');
+      near.textContent = t('loot.nearMiss', getLang());
       meta.appendChild(near);
     }
 
@@ -1165,7 +1161,7 @@ export class LootUI {
     if (!plan.isSecretWin) {
       const near = document.createElement('span');
       near.className = 'loot-wheel__near';
-      near.textContent = `${t('loot.nearMiss', 'en')} · ${t('loot.nearMiss', 'zh')}`;
+      near.textContent = t('loot.nearMiss', getLang());
       meta.appendChild(near);
     }
     wheel.appendChild(meta);

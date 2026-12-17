@@ -375,16 +375,19 @@ export class DuelLobbyUI {
   }
 
   private setBilingual(el: HTMLElement, en: string, zh: string): void {
-    if (el.dataset.en === en && el.dataset.zh === zh) return;
+    const zhText = zh || en;
+    if (el.dataset.en === en && el.dataset.zh === zhText) return;
     el.dataset.en = en;
-    el.dataset.zh = zh;
+    el.dataset.zh = zhText;
     el.replaceChildren();
-    el.append(document.createTextNode(`${en} `));
-    const span = document.createElement('span');
-    span.className = 'duel-lobby__zh';
-    span.lang = 'zh-CN';
-    span.textContent = zh;
-    el.append(span);
+    const enSpan = document.createElement('span');
+    enSpan.className = 'duel-lobby__en';
+    enSpan.textContent = en;
+    const zhSpan = document.createElement('span');
+    zhSpan.className = 'duel-lobby__zh';
+    zhSpan.lang = 'zh-CN';
+    zhSpan.textContent = zhText;
+    el.append(enSpan, zhSpan);
   }
 
   private renderCodeBoxes(): void {

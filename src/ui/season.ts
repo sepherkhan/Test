@@ -228,7 +228,7 @@ export class SeasonUI {
   announce(outcome: SeasonClaimOutcome): void {
     let text: string;
     if (outcome.ok) {
-      text = `+${outcome.sparks} SPARKS claimed · 已领取 +${outcome.sparks} SPARKS`;
+      text = `+${outcome.sparks} SPARKS claimed · 已领取 +${outcome.sparks} 火花`;
     } else if (outcome.reason === 'already') {
       text = 'Already claimed this season · 本赛季已领取';
     } else {
