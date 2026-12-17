@@ -1820,7 +1820,9 @@ export class UI {
     btn.disabled = false;
     byId(`revive-${where}-count`).hidden = true;
     byId(`revive-${where}-status`).hidden = true;
-    btn.closest('.card__actions')?.classList.add('has-revive');
+    const actions = btn.closest('.card__actions');
+    actions?.classList.add('has-revive');
+    actions?.classList.add('is-revive-visible');
   }
 
   /** Hide the offer and any countdown/status for this card. */
@@ -1830,14 +1832,18 @@ export class UI {
     btn.disabled = false;
     byId(`revive-${where}-count`).hidden = true;
     byId(`revive-${where}-status`).hidden = true;
-    btn.closest('.card__actions')?.classList.remove('has-revive');
+    const actions = btn.closest('.card__actions');
+    actions?.classList.remove('has-revive');
+    actions?.classList.remove('is-revive-visible');
   }
 
   /** Plain countdown number plus a shrinking bar. Reduce Motion keeps a static bar. */
   showReviveCountdown(where: 'over' | 'fail', secondsLeft: number, progress: number, reducedMotion: boolean): void {
     const btn = byId<HTMLButtonElement>(`btn-revive-${where}`);
     btn.hidden = true;
-    btn.closest('.card__actions')?.classList.remove('has-revive');
+    const actions = btn.closest('.card__actions');
+    actions?.classList.remove('has-revive');
+    actions?.classList.add('is-revive-visible');
     byId(`revive-${where}-count`).hidden = false;
     byId(`revive-${where}-status`).hidden = true;
     byId(`revive-${where}-num`).textContent = String(Math.max(1, Math.ceil(secondsLeft)));
@@ -1852,6 +1858,8 @@ export class UI {
     const status = byId(`revive-${where}-status`);
     status.textContent = text;
     status.hidden = text.length === 0;
+    const actions = status.closest('.card__actions');
+    if (actions) actions.classList.toggle('is-revive-visible', text.length > 0);
   }
 
   showGameOver(result: RunResult): void {

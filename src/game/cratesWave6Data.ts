@@ -26,7 +26,7 @@ export const WAVE6_CRATE_IDS = [
 export type Wave6CrateId = (typeof WAVE6_CRATE_IDS)[number];
 
 const CRATE_INK: Readonly<Record<Wave6CrateId, string>> = {
-  volcano: '#3A0A05',
+  volcano: '#3A2205',
   arcade: '#3F0A3A',
   desert: '#4A3200',
   knight: '#141A40',
@@ -35,11 +35,11 @@ const CRATE_INK: Readonly<Record<Wave6CrateId, string>> = {
   dream: '#2D1B4D',
   puzzle: '#063B3A',
   night_market: '#401A00',
-  fireworks: '#400A1A',
+  fireworks: '#2A0A40',
 };
 
 export const WAVE6_CRATE_DEFS: readonly CrateDef[] = [
-  { id: 'volcano', name: 'VOLCANO', desc: 'Volcano pals.', tagline: 'Volcano pals.', color: '#FF3B30', border: '#FFE0DD', ink: '#3A0A05', glow: '255,59,48' },
+  { id: 'volcano', name: 'VOLCANO', desc: 'Volcano pals.', tagline: 'Volcano pals.', color: '#FFA726', border: '#FFE9CC', ink: '#3A2205', glow: '255,167,38' },
   { id: 'arcade', name: 'ARCADE', desc: 'Arcade pals.', tagline: 'Arcade pals.', color: '#FF2ED9', border: '#FFE0FA', ink: '#3F0A3A', glow: '255,46,217' },
   { id: 'desert', name: 'DESERT', desc: 'Desert pals.', tagline: 'Desert pals.', color: '#FFD166', border: '#FFF4D6', ink: '#4A3200', glow: '255,209,102' },
   { id: 'knight', name: 'KNIGHT', desc: 'Knight pals.', tagline: 'Knight pals.', color: '#7F9CFF', border: '#E6ECFF', ink: '#141A40', glow: '127,156,255' },
@@ -48,7 +48,7 @@ export const WAVE6_CRATE_DEFS: readonly CrateDef[] = [
   { id: 'dream', name: 'DREAM', desc: 'Dream pals.', tagline: 'Dream pals.', color: '#C4A6FF', border: '#F0E8FF', ink: '#2D1B4D', glow: '196,166,255' },
   { id: 'puzzle', name: 'PUZZLE', desc: 'Puzzle pals.', tagline: 'Puzzle pals.', color: '#2EE6D6', border: '#DBFFFA', ink: '#063B3A', glow: '46,230,214' },
   { id: 'night_market', name: 'NIGHT MARKET', desc: 'Night market pals.', tagline: 'Night market pals.', color: '#FF8A3D', border: '#FFE8D6', ink: '#401A00', glow: '255,138,61' },
-  { id: 'fireworks', name: 'FIREWORKS', desc: 'Fireworks pals.', tagline: 'Fireworks pals.', color: '#FF5C8A', border: '#FFE0EA', ink: '#400A1A', glow: '255,92,138' },
+  { id: 'fireworks', name: 'FIREWORKS', desc: 'Fireworks pals.', tagline: 'Fireworks pals.', color: '#C45CFF', border: '#F0DFFF', ink: '#2A0A40', glow: '196,92,255' },
 ];
 
 const TIER_EFFECTS: Readonly<Record<CrateTier, readonly string[]>> = {

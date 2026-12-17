@@ -167,11 +167,16 @@ describe('level select data and strings', () => {
     expect(lvString('lv.nextstar.short', 'zh', { n: 25 })).toBe('差 25 分');
   });
 
-  it('derives boss ids from real level data (3 in the current 70, 5 in 80 test data)', () => {
-    expect(bossLevelIds()).toEqual([40, 50, 60]);
-    expect(bossLevelIds(LEVELS_TABLE)).toEqual(
-      LEVELS_TABLE.filter((d) => d.gauntlet?.boss || d.boss4).map((d) => d.id),
-    );
+  it('derives boss ids from real level data plus the five Pass D bosses', () => {
+    expect(bossLevelIds()).toEqual([15, 30, 40, 45, 50, 60, 75]);
+    for (const level of [15, 30, 45, 60, 75]) {
+      expect(bossLevelIds()).toContain(level);
+    }
+    const liveBosses = LEVELS_TABLE.filter((d) => d.gauntlet?.boss || d.boss4).map((d) => d.id);
+    for (const id of liveBosses) {
+      expect(bossLevelIds()).toContain(id);
+    }
+    expect(bossLevelIds(LEVELS_TABLE)).toEqual(bossLevelIds());
     const eighty: LevelSelectDef[] = [
       ...LEVELS_TABLE.slice(0, 60),
       { id: 61, name: 'A' },
@@ -179,7 +184,7 @@ describe('level select data and strings', () => {
       { id: 63, name: 'C' },
       { id: 70, name: 'D', gauntlet: { boss: 'B70' } },
     ];
-    expect(bossLevelIds(eighty)).toEqual([40, 50, 60, 62, 70]);
+    expect(bossLevelIds(eighty)).toEqual([15, 30, 40, 45, 50, 60, 62, 70]);
   });
 
   it('marks current, newest unlocked and highest cleared pegs from progress', () => {
@@ -278,6 +283,13 @@ describe('level select tiles and DOM', () => {
     expect(tile(40).classList.contains('is-boss')).toBe(true);
     expect(tile(40).querySelector('.level-tile__boss-bar')).not.toBeNull();
     expect(tile(40).querySelector('.level-tile__boss-burst')).not.toBeNull();
+
+    ui.render(clearedState(100));
+    for (const level of [15, 30, 45, 60, 75]) {
+      expect(tile(level).dataset.boss).toBe('true');
+      expect(tile(level).classList.contains('is-boss')).toBe(true);
+      expect(tile(level).querySelector('.level-tile__boss-bar')).not.toBeNull();
+    }
   });
 
   it('renders exact Chinese strings and labels under ?lang=zh or nd.lang=zh', () => {

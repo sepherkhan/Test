@@ -11288,14 +11288,14 @@ svg {
 .collection-tile[data-crate='spaceship'] .collection-tile__source { color: #7dd3fc; border-color: rgba(125, 211, 252, 0.5); }
 .collection-tile[data-crate='animal'] .collection-tile__source { color: #fdba74; border-color: rgba(253, 186, 116, 0.5); }
 .collection-tile[data-crate='alien'] .collection-tile__source { color: #d8b4fe; border-color: rgba(216, 180, 254, 0.5); }
-.collection-tile[data-crate='car'] .collection-tile__source { color: #fca5a5; border-color: rgba(252, 165, 165, 0.5); }
+.collection-tile[data-crate='car'] .collection-tile__source { color: #c9f27a; border-color: rgba(201, 242, 122, 0.55); }
 .collection-tile[data-crate='christmas'] .collection-tile__source { color: #86efac; border-color: rgba(134, 239, 172, 0.5); }
 
 .collection-detail__source[data-source='crate'] { color: #ffe08a; }
 .collection-detail__source[data-source='crate'][data-crate='spaceship'] { color: #7dd3fc; }
 .collection-detail__source[data-source='crate'][data-crate='animal'] { color: #fdba74; }
 .collection-detail__source[data-source='crate'][data-crate='alien'] { color: #d8b4fe; }
-.collection-detail__source[data-source='crate'][data-crate='car'] { color: #fca5a5; }
+.collection-detail__source[data-source='crate'][data-crate='car'] { color: #c9f27a; }
 .collection-detail__source[data-source='crate'][data-crate='christmas'] { color: #86efac; }
 
 .loot-crate-panel + .loot-lead { margin-top: 0; }
@@ -11872,7 +11872,7 @@ svg {
 .collection-tile[data-crate='toybox'] .collection-tile__source { color: #ffb13c; border-color: rgba(255, 177, 60, 0.55); }
 .collection-tile[data-crate='school'] .collection-tile__source { color: #6c8cff; border-color: rgba(108, 140, 255, 0.55); }
 .collection-tile[data-crate='camping'] .collection-tile__source { color: #ff7a1a; border-color: rgba(255, 122, 26, 0.55); }
-.collection-tile[data-crate='cinema'] .collection-tile__source { color: #e6396b; border-color: rgba(230, 57, 107, 0.55); }
+.collection-tile[data-crate='cinema'] .collection-tile__source { color: #6c7cff; border-color: rgba(108, 124, 255, 0.55); }
 .collection-tile[data-crate='ninja'] .collection-tile__source { color: #7a5cff; border-color: rgba(122, 92, 255, 0.55); }
 .collection-tile[data-crate='clinic'] .collection-tile__source { color: #4fd6c8; border-color: rgba(79, 214, 200, 0.55); }
 .collection-tile[data-crate='detective'] .collection-tile__source { color: #ffc107; border-color: rgba(255, 193, 7, 0.55); }
@@ -11888,7 +11888,7 @@ svg {
 .collection-detail__source[data-source='crate'][data-crate='toybox'] { color: #ffb13c; }
 .collection-detail__source[data-source='crate'][data-crate='school'] { color: #6c8cff; }
 .collection-detail__source[data-source='crate'][data-crate='camping'] { color: #ff7a1a; }
-.collection-detail__source[data-source='crate'][data-crate='cinema'] { color: #e6396b; }
+.collection-detail__source[data-source='crate'][data-crate='cinema'] { color: #6c7cff; }
 .collection-detail__source[data-source='crate'][data-crate='ninja'] { color: #7a5cff; }
 .collection-detail__source[data-source='crate'][data-crate='clinic'] { color: #4fd6c8; }
 .collection-detail__source[data-source='crate'][data-crate='detective'] { color: #ffc107; }
@@ -16839,6 +16839,35 @@ svg {
   border: 0;
   color: #E8EDF7;
 }
+.shop-share-row {
+  height: 44px;
+  margin: 0 16px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+.shop-share-row .shop-loot-share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid #2EE6D6;
+  border-radius: 12px;
+  background: #0B0F1A;
+  color: #eef4ff;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  box-shadow: none;
+  text-transform: none;
+}
 .shop-view {
   flex: 1 1 auto;
   min-height: 0;
@@ -16884,7 +16913,7 @@ svg {
 }
 .shop-grid-scroll {
   position: absolute;
-  top: 100px;
+  top: 152px;
   left: 0;
   right: 0;
   bottom: 0;
@@ -16948,8 +16977,8 @@ svg {
 .shop-tile__name {
   position: absolute;
   top: 26px;
-  left: 6px;
-  right: 6px;
+  left: 4px;
+  right: 4px;
   height: 18px;
   line-height: 18px;
   font-size: 14px;
@@ -17259,7 +17288,7 @@ svg {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.shop-confirm-line.is-error { color: #FF6B6B; }
+.shop-confirm-line.is-error { color: #FFB15C; }
 .shop-open-row {
   position: absolute;
   left: 16px;
@@ -17320,7 +17349,8 @@ svg {
     border-radius: 18px;
     font-size: 14px;
   }
-  .shop-grid-scroll { top: 104px; }
+  .shop-share-row { margin: 0 26px 10px; }
+  .shop-grid-scroll { top: 158px; }
   .shop-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 12px;
@@ -17566,6 +17596,52 @@ svg {
   display: none;
 }
 
+/* Fail card: keep the run-end breakdown and show Retry, Levels and Share. */
+#screen-fail .card--fail.has-run-end > #run-end-fail {
+  order: 1;
+}
+
+#screen-fail .card--fail.has-run-end > .result-row {
+  display: flex !important;
+  order: 2;
+  margin: 2px 0 0;
+}
+
+#screen-fail .card--fail.has-run-end > #btn-fail-share {
+  display: inline-flex !important;
+  order: 4;
+}
+
+#screen-fail .card--fail.has-run-end > .card__actions:not(.is-revive-visible) {
+  display: none !important;
+}
+
+#screen-fail .card--fail.has-run-end > .card__actions.is-revive-visible {
+  display: flex !important;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  order: 3;
+  margin-top: 0;
+}
+
+#screen-fail .card--fail.has-run-end > .card__actions.is-revive-visible > #btn-revive-fail:not([hidden]) {
+  display: inline-flex !important;
+  width: 100%;
+  max-width: 320px;
+  min-height: 54px;
+}
+
+#screen-fail .card--fail.has-run-end > .card__actions.is-revive-visible > #revive-fail-count:not([hidden]) {
+  display: flex !important;
+  width: 100%;
+  max-width: 320px;
+}
+
+#screen-fail .card--fail.has-run-end > .card__actions.is-revive-visible > #revive-fail-status:not([hidden]) {
+  display: block !important;
+}
+
 /* Quick Match result uses the same breakdown and one Home button. */
 #quick-panel-result.has-run-end > :not(.run-end) {
   display: none !important;
@@ -17640,5 +17716,70 @@ svg {
 @media (max-width: 640px) and (max-height: 660px) {
   #app .screen--menu .menu {
     gap: 2px;
+  }
+}
+
+
+/* QA fixes 2: 343 px Home, achievements header, shop filters and tile names. */
+@media (max-width: 640px) {
+  .screen--menu .menu > .logo {
+    font-size: clamp(20px, 6.2vw, 32px);
+  }
+
+  .screen--menu .lang-btn {
+    top: calc(var(--safe-top) + 12px);
+    left: calc(var(--safe-left) + 10px);
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0 8px;
+    font-size: 11px;
+  }
+
+  .screen--menu .sound-btn {
+    top: calc(var(--safe-top) + 12px);
+    right: calc(var(--safe-right) + 10px);
+    width: 40px;
+    height: 40px;
+  }
+
+  .screen--menu .sound-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .ach-head {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .ach-head__right {
+    order: 1;
+    margin-left: auto;
+  }
+
+  .ach-head__titles {
+    order: 2;
+    flex: 1 1 100%;
+  }
+
+  .ach-title {
+    font-size: clamp(22px, 7vw, 30px);
+    letter-spacing: 0.03em;
+  }
+}
+
+@media (max-width: 380px) {
+  .shop-filters {
+    gap: 6px;
+    margin-left: 12px;
+    margin-right: 12px;
+  }
+
+  .shop-filter {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 0 5px;
+    font-size: clamp(11px, 3.5vw, 13px);
   }
 }
