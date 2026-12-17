@@ -44,11 +44,13 @@ import {
   deepMechanicActive,
   deepTierFor,
   infiniteMultiplierFor,
+  infiniteSpeedFor,
   levelFor,
   levelInfo,
   openingIntervalAt,
   speedFor,
 } from './spawner';
+import { modifierForTime } from './infinitePatterns';
 import { getSkin, type SkinDef } from './skins';
 import type {
   ComboTrailNode,
@@ -387,6 +389,8 @@ export class GameEngine {
   private spawner = new Spawner();
   private spawnTimer = 0;
   private bonusTimer = 0;
+  /** Extra star cadence for the STAR SHOWER / TWIN STARS modifiers (Infinite only). */
+  private patternStarTimer = 0;
   private shieldTimer = 0;
   private trailTimer = 0;
   private nextPickupId = 1;
@@ -889,6 +893,7 @@ export class GameEngine {
 
     this.spawnTimer = campaignLevel ? (campaignLevel.opening ? 1.5 : 0.8) : INFINITE_OPENING_START;
     this.bonusTimer = campaignLevel ? CAMPAIGN_SCORING.starInterval : TUNING.firstBonusDelay;
+    this.patternStarTimer = 0;
     this.shieldTimer = TUNING.firstShieldDelay;
     this.trailTimer = 0;
 
@@ -1138,7 +1143,7 @@ export class GameEngine {
         this.spawnTimer -= dt;
       }
       if (!this.infiniteOpening && this.spawnTimer <= 0) {
-        const speed = speedFor(this.time);
+        const speed = infiniteSpeedFor(this.time);
         const result = this.spawner.next({
           width: W,
           height: H,
@@ -1146,6 +1151,7 @@ export class GameEngine {
           level: this.level,
           speed,
           playerX: p.x,
+          playerY: p.y,
           existing: this.obstacles,
         });
         const room = DIFFICULTY.maxHazards - this.obstacles.length;
@@ -1174,6 +1180,8 @@ export class GameEngine {
         this.bonusTimer = rand(TUNING.bonusGapMin, TUNING.bonusGapMax);
         if (!this.pickups.some((q) => q.kind === 'bonus')) this.spawnPickup('bonus');
       }
+      // STAR SHOWER / TWIN STARS add stars only; star pickup value is unchanged.
+      this.updateInfiniteStarModifier(dt);
       this.shieldTimer -= dt;
       if (this.shieldTimer <= 0) {
         this.shieldTimer = rand(TUNING.shieldGapMin, TUNING.shieldGapMax);
@@ -1198,6 +1206,26 @@ export class GameEngine {
     this.cull();
     this.collide();
     if (this.player.alive) this.checkNearMisses();
+  }
+
+  /** Pass D star modifiers: extra stars only, normal star value, same in calm/RM. */
+  private updateInfiniteStarModifier(dt: number): void {
+    const mode = modifierForTime(this.time).stars;
+    if (mode === 'normal') {
+      this.patternStarTimer = 0;
+      return;
+    }
+    this.patternStarTimer -= dt;
+    if (this.patternStarTimer > 0) return;
+    const bonusCount = this.pickups.filter((q) => q.kind === 'bonus').length;
+    if (mode === 'shower') {
+      this.patternStarTimer = 0.85;
+      if (bonusCount < 4) this.spawnPickup('bonus');
+    } else {
+      this.patternStarTimer = 1.6;
+      const add = Math.min(2, Math.max(0, 4 - bonusCount));
+      for (let i = 0; i < add; i++) this.spawnPickup('bonus');
+    }
   }
 
   /** Campaign uses m(L); Infinite adds Deep Redline tiers. Double Points and fever multiply the score. */
@@ -1291,7 +1319,7 @@ export class GameEngine {
   /** Debug only: force one mechanic to spawn now (campaign and Infinite). */
   debugForceMech(code: string): boolean {
     const W = this.world.width;
-    const speed = this.campaign ? this.campaign.speed : speedFor(this.time);
+    const speed = this.campaign ? this.campaign.speed : infiniteSpeedFor(this.time);
     const px = this.player.x;
     switch (code) {
       case 'MG':
@@ -2366,7 +2394,7 @@ export class GameEngine {
     );
     if (unlocked.length === 0) return;
     const code = unlocked[Math.floor(Math.random() * unlocked.length)];
-    const speed = speedFor(this.time);
+    const speed = infiniteSpeedFor(this.time);
     const room = DIFFICULTY.maxHazards - this.obstacles.length - this.mechs.hazardCost();
     const fan = this.mechs.fanBusy();
     if (room < 1) return;
