@@ -125,7 +125,8 @@ beforeEach(() => {
   writes = [];
   frameClock = 0;
   recordingSetItem = function (this: Storage, key: string, value: string) {
-    writes.push({ key, value: String(value) });
+    // Wave 5b tracking counters have their own read-only keys and are not game-save writes.
+    if (!key.startsWith('nd.st.')) writes.push({ key, value: String(value) });
     return NATIVE_SET_ITEM.call(this, key, value);
   };
   Object.defineProperty(window.localStorage, 'setItem', {
