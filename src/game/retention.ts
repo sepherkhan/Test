@@ -241,7 +241,7 @@ export function crateCardStatus(crateId: CrateId, owned: ReadonlySet<string>): C
   const secret = rows.find((row) => row.id === sealId) ?? rows.find((row) => row.tier === 'secret');
   const count = rows.filter((row) => owned.has(row.id)).length;
   const secretOwned = Boolean(secret && owned.has(secret.id));
-  const nearSecret = rows.length > 0 && count === rows.length - 1 && !secretOwned;
+  const nearSecret = Boolean(secret) && rows.length > 0 && count === rows.length - 1 && !secretOwned;
   return {
     owned: count,
     total: rows.length,

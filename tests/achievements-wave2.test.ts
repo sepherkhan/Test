@@ -116,8 +116,8 @@ describe('T2 every rule boundary earns once', () => {
   }
 
   it('covers all 5 Crate Collector boundaries', () => {
-    // 12 base crates x 10 skins plus PICKLEBALL and the nine Wave 4 crates (22 x 10).
-    expect(ALL_SKINS.length).toBe(220);
+    // 31 crates x 10 skins (310): existing 22 crates plus Wave 5's 9 new crates.
+    expect(ALL_SKINS.length).toBe(310);
     for (const target of [25, 50, 75, 100, 120]) {
       const id = `ach_col_${target}` as BadgeId;
       boundary(

@@ -32,8 +32,9 @@ try {
 
   const WAVE4 = ['garden', 'weather', 'toybox', 'school', 'camping', 'cinema', 'ninja', 'clinic', 'detective'];
   const NEW_CRATES = ['pickleball', ...WAVE4];
+  const WAVE5_NEW = ['deep_sea', 'big_top', 'robot_lab', 'pirate_crew', 'frost', 'dino_park', 'bloom', 'ghosts', 'spellbook'];
   const crateIds = crates.CRATES.map((crate) => crate.id);
-  const liveCrates = crates.CRATES.filter((crate) => !NEW_CRATES.includes(crate.id));
+  const liveCrates = crates.CRATES.filter((crate) => !NEW_CRATES.includes(crate.id) && !WAVE5_NEW.includes(crate.id));
   const newCrates = crates.CRATES.filter((crate) => NEW_CRATES.includes(crate.id));
   const rows = crates.CRATE_SKIN_ROWS;
   const toGateSkin = (row) => ({
@@ -41,7 +42,7 @@ try {
     name: row.name,
     zhName: strings.STRINGS.zh[`skin.${row.id}.name`] ?? '',
   });
-  const live = rows.filter((row) => !NEW_CRATES.includes(row.crate)).map(toGateSkin);
+  const live = rows.filter((row) => !NEW_CRATES.includes(row.crate) && !WAVE5_NEW.includes(row.crate)).map(toGateSkin);
   const added = rows.filter((row) => NEW_CRATES.includes(row.crate)).map(toGateSkin);
 
   const report = gate.assertCrateWave3Names(live, added, {
@@ -51,7 +52,7 @@ try {
 
   const extra = [];
   if (liveCrates.length !== 12) extra.push(`live crate count is ${liveCrates.length}, expected 12`);
-  const expectedTail = ['ocean', 'dinosaur', ...NEW_CRATES];
+  const expectedTail = ['ocean', 'dinosaur', ...NEW_CRATES, ...WAVE5_NEW];
   if (JSON.stringify(crateIds.slice(-expectedTail.length)) !== JSON.stringify(expectedTail)) {
     extra.push(`picker order must end with ${expectedTail.join(', ')}; got ${crateIds.join(', ')}`);
   }
@@ -97,7 +98,7 @@ try {
   }
 
   console.log(
-    `CRATE name gate OK: ${report.checkedNew} new names/ids checked against ${report.checkedLive} live (120 live, 220 total).`,
+    `CRATE name gate OK: ${report.checkedNew} new names/ids checked against ${report.checkedLive} live (120 live, 100 added, 310 total in merged catalogue).`,
   );
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));

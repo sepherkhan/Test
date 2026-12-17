@@ -1,10 +1,12 @@
 /**
- * CRATE WAVE 2: ten themed character crates with 10 skins each.
+ * CRATE WAVE 2-5 themed character crates (31 crates, 310 skins).
  *
- * Every crate has the same even tier shape: 3 common, 2 rare, 2 epic,
- * 2 legendary and 1 secret. No uncommon tier. Old box skins become LEGACY
- * and never drop from these crates.
+ * The 12 live crates (spaceship..dinosaur) keep their 3/2/2/2/1 shape. The 10
+ * older extra crates use 4/3/2/1, and Wave 5 adds 9 crates (90 skins) from
+ * cratesWave5Data.ts. Every crate has 10 skins; old box skins never drop here.
  */
+
+import { WAVE5_CRATE_DEFS, WAVE5_CRATE_IDS, WAVE5_SKIN_ROWS } from './cratesWave5Data';
 
 export type CrateId =
   | 'spaceship'
@@ -28,7 +30,16 @@ export type CrateId =
   | 'cinema'
   | 'ninja'
   | 'clinic'
-  | 'detective';
+  | 'detective'
+  | 'deep_sea'
+  | 'big_top'
+  | 'robot_lab'
+  | 'pirate_crew'
+  | 'frost'
+  | 'dino_park'
+  | 'bloom'
+  | 'ghosts'
+  | 'spellbook';
 export type CrateTier = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'secret';
 
 export interface CrateDef {
@@ -63,8 +74,9 @@ export const CRATE_WAVE1_IDS: readonly CrateId[] = ['spaceship', 'animal', 'alie
 export const CRATE_WAVE2_IDS: readonly CrateId[] = ['sports', 'food', 'music', 'fantasy', 'robot'];
 export const CRATE_WAVE3_IDS: readonly CrateId[] = ['ocean', 'dinosaur'];
 export const CRATE_WAVE4_IDS: readonly CrateId[] = ['pickleball', 'garden', 'weather', 'toybox', 'school'];
-export const CRATE_WAVE5_IDS: readonly CrateId[] = ['camping', 'cinema', 'ninja', 'clinic', 'detective'];
-export const SHOP_NEW_WAVE_IDS: readonly CrateId[] = [...CRATE_WAVE4_IDS, ...CRATE_WAVE5_IDS];
+export const CRATE_WAVE4B_IDS: readonly CrateId[] = ['camping', 'cinema', 'ninja', 'clinic', 'detective'];
+export const CRATE_WAVE5_IDS: readonly CrateId[] = [...WAVE5_CRATE_IDS];
+export const SHOP_NEW_WAVE_IDS: readonly CrateId[] = [...CRATE_WAVE4_IDS, ...CRATE_WAVE4B_IDS];
 
 export const CRATES: readonly CrateDef[] = [
   {
@@ -287,6 +299,7 @@ export const CRATES: readonly CrateDef[] = [
     ink: '#3A2A08',
     glow: '255,193,7',
   },
+  ...WAVE5_CRATE_DEFS,
 ];
 
 /** Live crate unlock table: the starter crate is free, then one new crate every 5 levels. */
@@ -558,6 +571,7 @@ export const CRATE_SKIN_ROWS: readonly CrateSkinRow[] = [
   { id: 'detective_watch', name: 'Night Watch', crate: 'detective', tier: 'rare', form: 'science', palette: ['#5A6F9A', '#2E3E66', '#D9E2FF', '#E2B34A'], ink: '#141A2E', effects: ['bubble-rise', 'flask-glint'] },
   { id: 'detective_code', name: 'Secret Code', crate: 'detective', tier: 'rare', form: 'bell', palette: ['#FFD24A', '#D99A1E', '#FFF4C2', '#E2B34A'], ink: '#3A2A08', effects: ['bell-sway', 'star-glint'] },
   { id: 'detective_sleuth', name: 'Top Sleuth', crate: 'detective', tier: 'epic', form: 'honor', palette: ['#E2B34A', '#9A7420', '#FFF6D9', '#8B7CF6'], ink: '#3A2A08', effects: ['halo', 'sparkle', 'seal'] },
+  ...WAVE5_SKIN_ROWS,
 ];
 
 export const CRATE_IDS: readonly CrateId[] = CRATES.map((crate) => crate.id);
@@ -587,10 +601,11 @@ export const CRATE_COUNTS: Readonly<Record<CrateTier, number>> = {
 };
 
 /**
- * The top collectible (Secret seal) for every crate. Live crates have one Secret
- * skin; GARDEN, WEATHER, TOYBOX and SCHOOL use their single Epic seal.
+ * The top collectible (Secret seal) for each crate that has one. The 22 existing
+ * crates keep their seals (GARDEN, WEATHER, TOYBOX and SCHOOL use their single
+ * Epic seal); Wave 5 only has one secret (SPELLBOOK).
  */
-export const CRATE_SECRET_IDS: Readonly<Record<CrateId, string>> = {
+export const CRATE_SECRET_IDS: Readonly<Partial<Record<CrateId, string>>> = {
   spaceship: 'ship-void-star',
   animal: 'animal-aurora-whale',
   alien: 'alien-xeno-queen',
@@ -613,4 +628,5 @@ export const CRATE_SECRET_IDS: Readonly<Record<CrateId, string>> = {
   ninja: 'ninja_master',
   clinic: 'clinic_doctor',
   detective: 'detective_sleuth',
+  spellbook: 'spellbook_eclipse_owl',
 };

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { getAchievement } from '../src/game/achievements';
-import { CRATES } from '../src/game/crates';
+import { CRATES, CRATE_SECRET_IDS } from '../src/game/crates';
 import { LOOT_COST } from '../src/game/loot';
 import {
   CRATE_SKIN_ROWS,
@@ -210,7 +210,7 @@ describe('featured crate of the day in UTC+8', () => {
     );
   });
 
-  it('is deterministic by date and cycles through all 22 crates in 22 days', () => {
+  it('is deterministic by date and cycles through all 31 crates in 31 days', () => {
     const start = Date.UTC(2026, 0, 1, 4, 0, 0);
     const seen = new Set<string>();
     for (let d = 0; d < CRATES.length; d++) {
@@ -222,7 +222,7 @@ describe('featured crate of the day in UTC+8', () => {
       seen.add(first.crate.id);
     }
     expect(seen.size).toBe(CRATES.length);
-    // Twenty-two days later the rotation comes back to the same crate.
+    // A full cycle later the rotation comes back to the same crate.
     expect(featuredCrateFor(start).crate.id).toBe(featuredCrateFor(start + CRATES.length * 24 * 60 * 60 * 1000 + 3600_000).crate.id);
   });
 
@@ -251,10 +251,15 @@ describe('crate card owned count and 9/10 Secret glow condition', () => {
       expect(five.progress).toBe('5/10');
       expect(five.owned).toBe(5);
       expect(five.nearSecret).toBe(false);
+      const hasSecret = Boolean(CRATE_SECRET_IDS[crate.id]);
       const full = crateCardStatus(crate.id, ownedCrate(crate.id, 10, true));
       expect(full.progress).toBe('10/10');
-      expect(full.secretOwned).toBe(true);
+      expect(full.secretOwned).toBe(hasSecret);
       expect(full.nearSecret).toBe(false);
+      if (!hasSecret) {
+        const nine = crateCardStatus(crate.id, ownedCrate(crate.id, 9));
+        expect(nine.nearSecret).toBe(false);
+      }
     }
   });
 
