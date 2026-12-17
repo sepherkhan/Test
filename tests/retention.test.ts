@@ -210,7 +210,7 @@ describe('featured crate of the day in UTC+8', () => {
     );
   });
 
-  it('is deterministic by date and cycles through all 31 crates in 31 days', () => {
+  it('is deterministic by date and cycles through all 41 crates in 41 days', () => {
     const start = Date.UTC(2026, 0, 1, 4, 0, 0);
     const seen = new Set<string>();
     for (let d = 0; d < CRATES.length; d++) {
@@ -259,6 +259,7 @@ describe('crate card owned count and 9/10 Secret glow condition', () => {
       if (!hasSecret) {
         const nine = crateCardStatus(crate.id, ownedCrate(crate.id, 9));
         expect(nine.nearSecret).toBe(false);
+        expect(crateCardStatus(crate.id, ownedCrate(crate.id, 10, false)).secretOwned).toBe(false);
       }
     }
   });

@@ -138,6 +138,7 @@ function memoryStorage(initial = {}) {
 }
 
 const WAVE5 = ['camping', 'cinema', 'ninja', 'clinic', 'detective'];
+const WAVE6 = ['volcano', 'arcade', 'desert', 'knight', 'jungle', 'clock_tower', 'dream', 'puzzle', 'night_market', 'fireworks'];
 const LIVE_12 = ['spaceship', 'animal', 'alien', 'car', 'christmas', 'sports', 'food', 'music', 'fantasy', 'robot', 'ocean', 'dinosaur'];
 const OLD_EXTRA = ['pickleball', 'garden', 'weather', 'toybox', 'school'];
 const ALL_CRATES = [...LIVE_12, ...OLD_EXTRA, ...WAVE5];
@@ -236,7 +237,7 @@ test('wave 5: CAMPING, CINEMA, NINJA, CLINIC, DETECTIVE follow SCHOOL with 10 sk
   assert.deepEqual(cratesMod.CRATES.slice(0, 22).map((crate) => crate.id), ALL_CRATES);
   assert.deepEqual(cratesMod.CRATES.slice(17, 22).map((crate) => crate.id), WAVE5);
   assert.deepEqual(cratesMod.CRATES.slice(12, 17).map((crate) => crate.id), ['pickleball', ...OLD_EXTRA.slice(1)]);
-  assert.equal(cratesMod.CRATES.length, 31);
+  assert.equal(cratesMod.CRATES.length, 41);
 
   const prefixes = { camping: 'camping_', cinema: 'cinema_', ninja: 'ninja_', clinic: 'clinic_', detective: 'detective_' };
   for (const crate of WAVE5) {
@@ -271,13 +272,13 @@ test('wave 5: CAMPING, CINEMA, NINJA, CLINIC, DETECTIVE follow SCHOOL with 10 sk
   for (const ghost of ['camping_tent_tot', 'camping_bigfoot_pal', 'cinema_screen_king', 'ninja_grandmaster', 'clinic_miracle_cure', 'detective_mastermind']) {
     assert.equal(skinsMod.isSkinId(ghost), false, `${ghost} is not a duplicate catalogue id`);
   }
-  assert.equal(Object.keys(cratesMod.CRATE_SECRET_IDS).length, 23);
-  assert.equal(new Set(Object.values(cratesMod.CRATE_SECRET_IDS)).size, 23);
-  assert.equal(skinsMod.ALL_SKINS.length, 310);
-  assert.equal(skinsMod.CRATE_SKINS.length, 310);
-  assert.equal(skinsMod.COLLECTION_SKINS.length, 310);
-  assert.equal(new Set(skinsMod.ALL_SKINS.map((skin) => skin.id)).size, 310);
-  assert.equal(new Set(skinsMod.ALL_SKINS.map((skin) => skin.name)).size, 310);
+  assert.equal(Object.keys(cratesMod.CRATE_SECRET_IDS).length, 24);
+  assert.equal(new Set(Object.values(cratesMod.CRATE_SECRET_IDS)).size, 24);
+  assert.equal(skinsMod.ALL_SKINS.length, 410);
+  assert.equal(skinsMod.CRATE_SKINS.length, 410);
+  assert.equal(skinsMod.COLLECTION_SKINS.length, 410);
+  assert.equal(new Set(skinsMod.ALL_SKINS.map((skin) => skin.id)).size, 410);
+  assert.equal(new Set(skinsMod.ALL_SKINS.map((skin) => skin.name)).size, 410);
 });
 
 test('wave 5: live EN/ZH names, crate strings and branch crate colours match the brief', () => {
@@ -303,14 +304,14 @@ test('wave 5: live EN/ZH names, crate strings and branch crate colours match the
   }
 });
 
-test('wave 5: duplicate gate passes 260 live vs 50 new and 120 vs 190; catches duplicates and long names', () => {
+test('wave 5: duplicate gate passes 260 live vs 50 new and 120 vs 290; catches duplicates and long names', () => {
   const rows = cratesMod.CRATE_SKIN_ROWS;
   const toGate = (row) => ({
     id: row.id,
     name: row.name,
     zhName: stringsMod.STRINGS.zh[`skin.${row.id}.name`],
   });
-  const live = rows.filter((row) => !WAVE5.includes(row.crate)).map(toGate);
+  const live = rows.filter((row) => !WAVE5.includes(row.crate) && !WAVE6.includes(row.crate)).map(toGate);
   const added = rows.filter((row) => WAVE5.includes(row.crate)).map(toGate);
   assert.equal(live.length, 260);
   assert.equal(added.length, 50);
@@ -327,11 +328,11 @@ test('wave 5: duplicate gate passes 260 live vs 50 new and 120 vs 190; catches d
   const live12 = rows.filter((row) => LIVE_12.includes(row.crate)).map(toGate);
   const added100 = rows.filter((row) => !LIVE_12.includes(row.crate)).map(toGate);
   assert.equal(live12.length, 120);
-  assert.equal(added100.length, 190);
-  const full = gateMod.checkCrateWave3Names(live12, added100, { requireLiveCount: 120, requireAddedCount: 190 });
+  assert.equal(added100.length, 290);
+  const full = gateMod.checkCrateWave3Names(live12, added100, { requireLiveCount: 120, requireAddedCount: 290 });
   assert.equal(full.ok, true, full.violations.join('\n'));
   assert.equal(full.checkedLive, 120);
-  assert.equal(full.checkedNew, 190);
+  assert.equal(full.checkedNew, 290);
 
   const cloneEn = { ...added[0], id: 'camping_cloneen', name: live[0].name, zhName: '克隆测试' };
   const cloneZh = { ...added[1], id: 'camping_clonezh', name: 'Fresh Test Name', zhName: live[0].zhName };
@@ -411,25 +412,25 @@ test('wave 5: old saves keep every owned skin, new crates start at 0/10, save ke
   }
 });
 
-test('wave 5: DEV ALLSKINS grants all 310 skins including the live wave 5 skins and 23 seals', () => {
+test('wave 5: DEV ALLSKINS grants all 410 skins including the live wave 5 skins and 24 seals', () => {
   const storage = memoryStorage();
   globalThis.window = { localStorage: storage };
   storage.setItem('neonDodge.save', JSON.stringify({ ...saveMod.defaultSave(), sparks: 60, sparksAt: 100, updatedAt: 100 }));
   const result = cheatsMod.applyCheatCode('ALLSKINS');
   assert.equal(result.ok, true);
-  assert.match(result.message, /310/);
+  assert.match(result.message, /410/);
   const store = new saveMod.SaveStore();
-  assert.equal(store.current.owned.length, 310);
-  assert.equal(store.current.owned.filter((id) => skinsMod.isSkinId(id)).length, 310);
+  assert.equal(store.current.owned.length, 410);
+  assert.equal(store.current.owned.filter((id) => skinsMod.isSkinId(id)).length, 410);
   for (const crate of WAVE5) {
     for (const skin of skinsMod.crateSkins(crate)) assert.ok(store.current.owned.includes(skin.id), `${skin.id} owned`);
   }
   const secretIds = Object.values(skinsMod.CRATE_SECRET_IDS);
-  assert.equal(secretIds.length, 23);
+  assert.equal(secretIds.length, 24);
   for (const id of secretIds) assert.ok(store.current.owned.includes(id), `${id} owned by ALLSKINS`);
   assert.equal(store.current.sparks, 60, 'ALLSKINS does not add SPARKS');
   const info = cheatsMod.CHEAT_CODES.find((entry) => entry.code === 'ALLSKINS');
-  assert.match(info.description, /310/);
+  assert.match(info.description, /410/);
 });
 
 test('wave 5: all 50 live wave 5 skins draw at 48 px and big sizes, normal and Reduce Motion, finite geometry', () => {
@@ -547,11 +548,11 @@ test('wave 5: live Epic seal reveal cues animate normal and stay static under Re
   }
 });
 
-test('wave 5: crate list markup, filters and collection colours include all 31 crates with branch colours', async () => {
+test('wave 5: crate list markup, filters and collection colours include all 41 crates with branch colours', async () => {
   const html = await readFile('index.html', 'utf8');
   const collectionSrc = await readFile('src/ui/collection.ts', 'utf8');
-  assert.ok(html.includes('31 THEMED CRATES · 310 CHARACTERS'));
-  assert.ok(html.includes('0 / 310 CRATE SKINS OWNED'));
+  assert.ok(html.includes('41 THEMED CRATES · 410 CHARACTERS'));
+  assert.ok(html.includes('0 / 410 CRATE SKINS OWNED'));
   assert.ok(html.includes('id="collection-crate-filters"'));
   assert.ok(html.includes('Collected 0 of 0'));
   assert.ok(collectionSrc.includes('for (const crate of CRATES)'), 'crate chips are built from live CRATES');

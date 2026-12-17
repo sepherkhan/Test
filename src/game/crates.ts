@@ -1,12 +1,14 @@
 /**
- * CRATE WAVE 2-5 themed character crates (31 crates, 310 skins).
+ * CRATE WAVE 2-6 themed character crates (41 crates, 410 skins).
  *
  * The 12 live crates (spaceship..dinosaur) keep their 3/2/2/2/1 shape. The 10
- * older extra crates use 4/3/2/1, and Wave 5 adds 9 crates (90 skins) from
- * cratesWave5Data.ts. Every crate has 10 skins; old box skins never drop here.
+ * older extra crates use 4/3/2/1, Wave 5 adds 9 crates (90 skins) from
+ * cratesWave5Data.ts, and Wave 6 adds 10 crates (100 skins) from
+ * cratesWave6Data.ts. Every crate has 10 skins; old box skins never drop here.
  */
 
 import { WAVE5_CRATE_DEFS, WAVE5_CRATE_IDS, WAVE5_SKIN_ROWS } from './cratesWave5Data';
+import { WAVE6_CRATE_DEFS, WAVE6_CRATE_IDS, WAVE6_SKIN_ROWS } from './cratesWave6Data';
 
 export type CrateId =
   | 'spaceship'
@@ -39,7 +41,17 @@ export type CrateId =
   | 'dino_park'
   | 'bloom'
   | 'ghosts'
-  | 'spellbook';
+  | 'spellbook'
+  | 'volcano'
+  | 'arcade'
+  | 'desert'
+  | 'knight'
+  | 'jungle'
+  | 'clock_tower'
+  | 'dream'
+  | 'puzzle'
+  | 'night_market'
+  | 'fireworks';
 export type CrateTier = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary' | 'secret';
 
 export interface CrateDef {
@@ -76,6 +88,7 @@ export const CRATE_WAVE3_IDS: readonly CrateId[] = ['ocean', 'dinosaur'];
 export const CRATE_WAVE4_IDS: readonly CrateId[] = ['pickleball', 'garden', 'weather', 'toybox', 'school'];
 export const CRATE_WAVE4B_IDS: readonly CrateId[] = ['camping', 'cinema', 'ninja', 'clinic', 'detective'];
 export const CRATE_WAVE5_IDS: readonly CrateId[] = [...WAVE5_CRATE_IDS];
+export const CRATE_WAVE6_IDS: readonly CrateId[] = [...WAVE6_CRATE_IDS];
 export const SHOP_NEW_WAVE_IDS: readonly CrateId[] = [...CRATE_WAVE4_IDS, ...CRATE_WAVE4B_IDS];
 
 export const CRATES: readonly CrateDef[] = [
@@ -300,6 +313,7 @@ export const CRATES: readonly CrateDef[] = [
     glow: '255,193,7',
   },
   ...WAVE5_CRATE_DEFS,
+  ...WAVE6_CRATE_DEFS,
 ];
 
 /** Live crate unlock table: the starter crate is free, then one new crate every 5 levels. */
@@ -572,6 +586,7 @@ export const CRATE_SKIN_ROWS: readonly CrateSkinRow[] = [
   { id: 'detective_code', name: 'Secret Code', crate: 'detective', tier: 'rare', form: 'bell', palette: ['#FFD24A', '#D99A1E', '#FFF4C2', '#E2B34A'], ink: '#3A2A08', effects: ['bell-sway', 'star-glint'] },
   { id: 'detective_sleuth', name: 'Top Sleuth', crate: 'detective', tier: 'epic', form: 'honor', palette: ['#E2B34A', '#9A7420', '#FFF6D9', '#8B7CF6'], ink: '#3A2A08', effects: ['halo', 'sparkle', 'seal'] },
   ...WAVE5_SKIN_ROWS,
+  ...WAVE6_SKIN_ROWS,
 ];
 
 export const CRATE_IDS: readonly CrateId[] = CRATES.map((crate) => crate.id);
@@ -629,4 +644,5 @@ export const CRATE_SECRET_IDS: Readonly<Partial<Record<CrateId, string>>> = {
   clinic: 'clinic_doctor',
   detective: 'detective_sleuth',
   spellbook: 'spellbook_eclipse_owl',
+  fireworks: 'fireworks_eclipse_comet',
 };

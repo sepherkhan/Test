@@ -20,6 +20,14 @@ import {
   WAVE5_ZH_CRATE_NAMES,
   WAVE5_ZH_SKIN_NAMES,
 } from './stringsWave5';
+import {
+  WAVE6_EN_CRATE_DESCS,
+  WAVE6_EN_CRATE_NAMES,
+  WAVE6_EN_SKIN_NAMES,
+  WAVE6_ZH_CRATE_DESCS,
+  WAVE6_ZH_CRATE_NAMES,
+  WAVE6_ZH_SKIN_NAMES,
+} from './stringsWave6';
 
 export type Locale = 'en' | 'zh';
 
@@ -266,6 +274,7 @@ const EN_SKIN_NAMES: Readonly<Record<string, string>> = {
   'detective_code': 'Secret Code',
   'detective_sleuth': 'Top Sleuth',
   ...WAVE5_EN_SKIN_NAMES,
+  ...WAVE6_EN_SKIN_NAMES,
 };
 
 const ZH_SKIN_NAMES: Readonly<Record<string, string>> = {
@@ -511,6 +520,7 @@ const ZH_SKIN_NAMES: Readonly<Record<string, string>> = {
   'detective_code': '密码',
   'detective_sleuth': '神探',
   ...WAVE5_ZH_SKIN_NAMES,
+  ...WAVE6_ZH_SKIN_NAMES,
 };
 
 const EN_CRATE_NAMES: Readonly<Record<string, string>> = {
@@ -537,6 +547,7 @@ const EN_CRATE_NAMES: Readonly<Record<string, string>> = {
   clinic: 'CLINIC',
   detective: 'DETECTIVE',
   ...WAVE5_EN_CRATE_NAMES,
+  ...WAVE6_EN_CRATE_NAMES,
 };
 
 const ZH_CRATE_NAMES: Readonly<Record<string, string>> = {
@@ -563,6 +574,7 @@ const ZH_CRATE_NAMES: Readonly<Record<string, string>> = {
   clinic: '诊所宝箱',
   detective: '侦探宝箱',
   ...WAVE5_ZH_CRATE_NAMES,
+  ...WAVE6_ZH_CRATE_NAMES,
 };
 
 const EN_CRATE_DESCS: Readonly<Record<string, string>> = {
@@ -589,6 +601,7 @@ const EN_CRATE_DESCS: Readonly<Record<string, string>> = {
   clinic: 'Clinic pals. One cure.',
   detective: 'Case pals. One mind.',
   ...WAVE5_EN_CRATE_DESCS,
+  ...WAVE6_EN_CRATE_DESCS,
 };
 
 const ZH_CRATE_DESCS: Readonly<Record<string, string>> = {
@@ -615,6 +628,7 @@ const ZH_CRATE_DESCS: Readonly<Record<string, string>> = {
   clinic: '诊所朋友，藏着奇迹药水。',
   detective: '侦探朋友，藏着一位大师。',
   ...WAVE5_ZH_CRATE_DESCS,
+  ...WAVE6_ZH_CRATE_DESCS,
 };
 
 function buildLocale(skinNames: Readonly<Record<string, string>>, crateNames: Readonly<Record<string, string>>, crateDescs: Readonly<Record<string, string>>): Record<string, string> {

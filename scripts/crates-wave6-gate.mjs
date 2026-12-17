@@ -1,0 +1,195 @@
+#!/usr/bin/env node
+/**
+ * CRATE WAVE 6 build gate: runs before tsc/vite build (npm prebuild).
+ * Checks the 100 new VOLCANO..FIREWORKS names and ids against the live 310
+ * names and ids, plus crate order/colours, shapes, strings, secrets, totals,
+ * and that odds, prices and live refunds match the merged 5/10/20/40/50 rule.
+ */
+
+import { build } from 'esbuild';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const tempDir = await mkdtemp(path.join(tmpdir(), 'neon-wave6-gate-'));
+try {
+  const load = async (name, entry) => {
+    const outfile = path.join(tempDir, `${name}.mjs`);
+    await build({
+      entryPoints: [path.resolve(entry)],
+      bundle: true,
+      format: 'esm',
+      platform: 'neutral',
+      target: 'es2020',
+      outfile,
+      logLevel: 'silent',
+    });
+    return import(pathToFileURL(outfile).href);
+  };
+  const crates = await load('crates', 'src/game/crates.ts');
+  const skins = await load('skins', 'src/game/skins.ts');
+  const strings = await load('strings', 'src/game/strings.ts');
+  const loot = await load('loot', 'src/game/loot.ts');
+  const gate = await load('gate', 'src/game/cratesWave6Gate.ts');
+
+  const WAVE6 = [
+    'volcano',
+    'arcade',
+    'desert',
+    'knight',
+    'jungle',
+    'clock_tower',
+    'dream',
+    'puzzle',
+    'night_market',
+    'fireworks',
+  ];
+  const EXPECTED_COLORS = {
+    volcano: '#FF3B30',
+    arcade: '#FF2ED9',
+    desert: '#FFD166',
+    knight: '#7F9CFF',
+    jungle: '#00A86B',
+    clock_tower: '#FFB86B',
+    dream: '#C4A6FF',
+    puzzle: '#2EE6D6',
+    night_market: '#FF8A3D',
+    fireworks: '#FF5C8A',
+  };
+  const LEGENDARY_SHAPE = ['common', 'common', 'common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'legendary'];
+  const EPIC_SHAPE = ['common', 'common', 'common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'epic'];
+  const SECRET_SHAPE = ['common', 'common', 'common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'secret'];
+  const SHAPES = [
+    LEGENDARY_SHAPE,
+    LEGENDARY_SHAPE,
+    LEGENDARY_SHAPE,
+    LEGENDARY_SHAPE,
+    LEGENDARY_SHAPE,
+    EPIC_SHAPE,
+    EPIC_SHAPE,
+    EPIC_SHAPE,
+    EPIC_SHAPE,
+    SECRET_SHAPE,
+  ];
+
+  const crateIds = crates.CRATES.map((crate) => crate.id);
+  const newCrates = crates.CRATES.filter((crate) => WAVE6.includes(crate.id));
+  const rows = crates.CRATE_SKIN_ROWS;
+  const toGateSkin = (row) => ({
+    id: row.id,
+    name: row.name,
+    zhName: strings.STRINGS.zh[`skin.${row.id}.name`] ?? '',
+  });
+  const live = rows.filter((row) => !WAVE6.includes(row.crate)).map(toGateSkin);
+  const added = rows.filter((row) => WAVE6.includes(row.crate)).map(toGateSkin);
+
+  const report = gate.assertCrateWave6Names(live, added);
+
+  const extra = [];
+  if (JSON.stringify(crateIds.slice(-10)) !== JSON.stringify(WAVE6)) {
+    extra.push(`picker order must end with ${WAVE6.join(', ')}; got ${crateIds.slice(-10).join(', ')}`);
+  }
+  if (JSON.stringify(crates.CRATE_WAVE6_IDS) !== JSON.stringify(WAVE6)) {
+    extra.push(`CRATE_WAVE6_IDS is ${crates.CRATE_WAVE6_IDS.join(', ')}, expected ${WAVE6.join(', ')}`);
+  }
+  if (newCrates.length !== 10) extra.push(`wave 6 crate count is ${newCrates.length}, expected 10`);
+  if (live.length !== 310) extra.push(`live skin count is ${live.length}, expected 310`);
+  if (added.length !== 100) extra.push(`added skin count is ${added.length}, expected 100`);
+  if (crates.CRATE_IDS.length !== 41) extra.push(`total crates is ${crates.CRATE_IDS.length}, expected 41`);
+  if (new Set(crateIds).size !== crateIds.length) extra.push('crate ids must be unique');
+  const crateEnNames = crates.CRATES.map((crate) => strings.STRINGS.en[`crate.${crate.id}.name`] ?? '');
+  if (new Set(crateEnNames).size !== crateEnNames.length) extra.push('crate EN names must be unique');
+  if (skins.ALL_SKINS.length !== 410) extra.push(`total skins is ${skins.ALL_SKINS.length}, expected 410`);
+
+  const totals = { common: 0, rare: 0, epic: 0, legendary: 0, secret: 0 };
+  WAVE6.forEach((crateId, index) => {
+    const crate = newCrates.find((entry) => entry.id === crateId);
+    if (!crate) {
+      extra.push(`missing crate ${crateId}`);
+      return;
+    }
+    if (crate.color !== EXPECTED_COLORS[crateId]) {
+      extra.push(`${crateId} colour is ${crate.color}, expected ${EXPECTED_COLORS[crateId]}`);
+    }
+    for (const suffix of ['name', 'desc']) {
+      for (const locale of ['en', 'zh']) {
+        const value = strings.STRINGS[locale][`crate.${crate.id}.${suffix}`] ?? '';
+        if (!value) extra.push(`missing ${locale} crate.${crate.id}.${suffix}`);
+        if (Array.from(value).length > 24) extra.push(`${locale} crate.${crate.id}.${suffix} is too long`);
+      }
+    }
+    const enCrate = strings.STRINGS.en[`crate.${crate.id}.name`] ?? '';
+    if (Array.from(enCrate).length > 14) extra.push(`EN crate name over 14 chars: ${enCrate}`);
+    if (strings.STRINGS.en[`crate.${crate.id}.desc`] !== crate.desc) {
+      extra.push(`crate.${crate.id}.desc does not match crate def`);
+    }
+    const crateSkins = rows.filter((row) => row.crate === crate.id);
+    if (crateSkins.length !== 10) extra.push(`${crateId} has ${crateSkins.length} skins, expected 10`);
+    const tiers = crateSkins.map((row) => row.tier);
+    if (JSON.stringify(tiers) !== JSON.stringify(SHAPES[index])) {
+      extra.push(`${crateId} tier rows are ${tiers.join('/')}, expected ${SHAPES[index].join('/')}`);
+    }
+    if (new Set(crateSkins.map((row) => row.form)).size !== 10) {
+      extra.push(`${crateId} forms must be unique`);
+    }
+    for (const row of crateSkins) {
+      totals[row.tier]++;
+      const expectedId = `${crate.id}_${row.name.toLowerCase().replace(/\s+/g, '_')}`;
+      if (row.id !== expectedId) extra.push(`${row.id} must be ${expectedId}`);
+      if (strings.STRINGS.en[`skin.${row.id}.name`] !== row.name) {
+        extra.push(`skin.${row.id}.name mismatch in EN strings`);
+      }
+      if (!strings.STRINGS.zh[`skin.${row.id}.name`]) extra.push(`missing ZH name for ${row.id}`);
+      if (row.palette.length !== 4) extra.push(`${row.id} palette has ${row.palette.length} colours, expected 4`);
+      for (const hex of [...row.palette, row.ink]) {
+        if (!/^#[0-9a-fA-F]{6}$/.test(hex)) extra.push(`${row.id} has bad colour ${hex}`);
+      }
+    }
+    if (crateId === 'fireworks') {
+      if (crates.CRATE_SECRET_IDS[crateId] !== 'fireworks_eclipse_comet') {
+        extra.push('FIREWORKS secret must be fireworks_eclipse_comet');
+      }
+    } else if (crates.CRATE_SECRET_IDS[crateId] !== undefined) {
+      extra.push(`${crateId} must not have a secret`);
+    }
+  });
+  const expectedTotals = { common: 50, rare: 30, epic: 14, legendary: 5, secret: 1 };
+  for (const tier of Object.keys(expectedTotals)) {
+    if (totals[tier] !== expectedTotals[tier]) {
+      extra.push(`wave 6 ${tier} total is ${totals[tier]}, expected ${expectedTotals[tier]}`);
+    }
+  }
+  const secretKeys = Object.keys(crates.CRATE_SECRET_IDS).sort();
+  if (secretKeys.length !== 24) extra.push(`CRATE_SECRET_IDS has ${secretKeys.length} keys, expected 24`);
+  if (crates.CRATE_SECRET_IDS.fireworks !== 'fireworks_eclipse_comet') extra.push('missing fireworks secret entry');
+
+  // Odds, prices and live duplicate refunds must stay on the merged rules.
+  if (loot.LOOT_COST !== 50) extra.push(`LOOT_COST is ${loot.LOOT_COST}, expected 50`);
+  if (loot.LOOT_TEN_COST !== 500) extra.push(`LOOT_TEN_COST is ${loot.LOOT_TEN_COST}, expected 500`);
+  const expectedOdds = { common: 499000, rare: 300000, epic: 150000, legendary: 50000, secret: 1000 };
+  for (const tier of Object.keys(expectedOdds)) {
+    if (loot.LOOT_ODDS[tier] !== expectedOdds[tier]) {
+      extra.push(`LOOT_ODDS.${tier} is ${loot.LOOT_ODDS[tier]}, expected ${expectedOdds[tier]}`);
+    }
+  }
+  const expectedRefunds = { common: 5, rare: 10, epic: 20, legendary: 40, secret: 50 };
+  for (const tier of Object.keys(expectedRefunds)) {
+    if (loot.DUPLICATE_REFUND[tier] !== expectedRefunds[tier]) {
+      extra.push(`DUPLICATE_REFUND.${tier} is ${loot.DUPLICATE_REFUND[tier]}, expected ${expectedRefunds[tier]}`);
+    }
+  }
+
+  if (extra.length > 0) {
+    throw new Error(`CRATE WAVE 6 catalogue gate failed:\n- ${extra.join('\n- ')}`);
+  }
+
+  console.log(
+    `CRATE WAVE 6 name gate OK: ${report.checkedNew} new names/ids checked against ${report.checkedLive} live (${report.checkedLive} live, ${report.checkedNew} added, ${report.checkedLive + report.checkedNew} total).`,
+  );
+} catch (error) {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exitCode = 1;
+} finally {
+  await rm(tempDir, { recursive: true, force: true });
+}

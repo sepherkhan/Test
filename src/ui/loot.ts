@@ -399,7 +399,7 @@ export class LootUI {
 
   private renderShopGrid(): void {
     const oldScroll = this.shopGridScroll.scrollTop;
-    const split = Math.max(0, CRATES.length - 9);
+    const split = Math.max(0, CRATES.length - 10);
     const newest = CRATES.slice(split);
     const live = CRATES.slice(0, split);
     const fragment = document.createDocumentFragment();

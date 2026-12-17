@@ -139,10 +139,11 @@ function memoryStorage(initial = {}) {
 }
 
 const WAVE5 = ['deep_sea', 'big_top', 'robot_lab', 'pirate_crew', 'frost', 'dino_park', 'bloom', 'ghosts', 'spellbook'];
+const WAVE6 = ['volcano', 'arcade', 'desert', 'knight', 'jungle', 'clock_tower', 'dream', 'puzzle', 'night_market', 'fireworks'];
 const LIVE_CRATES = ['spaceship', 'animal', 'alien', 'car', 'christmas', 'sports', 'food', 'music', 'fantasy', 'robot', 'ocean', 'dinosaur'];
 const EXTRA_CRATES = ['pickleball', 'garden', 'weather', 'toybox', 'school', 'camping', 'cinema', 'ninja', 'clinic', 'detective'];
-const ALL_CRATES = [...LIVE_CRATES, ...EXTRA_CRATES, ...WAVE5];
-const EXPECTED_SECRET_CRATES = [...LIVE_CRATES, ...EXTRA_CRATES, 'spellbook'];
+const ALL_CRATES = [...LIVE_CRATES, ...EXTRA_CRATES, ...WAVE5, ...WAVE6];
+const EXPECTED_SECRET_CRATES = [...LIVE_CRATES, ...EXTRA_CRATES, 'spellbook', 'fireworks'];
 const EXPECTED_COLORS = {
   deep_sea: '#00B8FF',
   big_top: '#FF5CA8',
@@ -183,7 +184,7 @@ const EXPECTED_ROWS = {
 test('wave 5: name gate passes 220 existing vs 90 new and catches all collisions', () => {
   const rows = cratesMod.CRATE_SKIN_ROWS;
   const toGate = (row) => ({ id: row.id, name: row.name, zhName: stringsMod.STRINGS.zh[`skin.${row.id}.name`] });
-  const live = rows.filter((row) => !WAVE5.includes(row.crate)).map(toGate);
+  const live = rows.filter((row) => !WAVE5.includes(row.crate) && !WAVE6.includes(row.crate)).map(toGate);
   const added = rows.filter((row) => WAVE5.includes(row.crate)).map(toGate);
   assert.equal(live.length, 220);
   assert.equal(added.length, 90);
@@ -222,10 +223,10 @@ test('wave 5: name gate passes 220 existing vs 90 new and catches all collisions
 test('wave 5: 9 crates append in order with exact colours, ids, names, zh names and tier shapes', () => {
   assert.deepEqual(cratesMod.CRATE_WAVE5_IDS, WAVE5);
   assert.deepEqual(cratesMod.CRATES.map((crate) => crate.id), ALL_CRATES);
-  assert.equal(cratesMod.CRATES.length, 31);
-  assert.equal(skinsMod.ALL_SKINS.length, 310);
-  assert.equal(skinsMod.CRATE_SKINS.length, 310);
-  assert.equal(Object.keys(skinsMod.CRATE_LOOT_CATALOGUES).length, 31);
+  assert.equal(cratesMod.CRATES.length, 41);
+  assert.equal(skinsMod.ALL_SKINS.length, 410);
+  assert.equal(skinsMod.CRATE_SKINS.length, 410);
+  assert.equal(Object.keys(skinsMod.CRATE_LOOT_CATALOGUES).length, 41);
 
   const totals = { common: 0, rare: 0, epic: 0, legendary: 0, secret: 0 };
   for (const crateId of WAVE5) {
@@ -262,8 +263,8 @@ test('wave 5: 9 crates append in order with exact colours, ids, names, zh names 
     }
   }
   assert.deepEqual(totals, { common: 45, rare: 27, epic: 13, legendary: 4, secret: 1 });
-  assert.equal(new Set(skinsMod.ALL_SKINS.map((skin) => skin.id)).size, 310);
-  assert.equal(new Set(skinsMod.ALL_SKINS.map((skin) => skin.name)).size, 310);
+  assert.equal(new Set(skinsMod.ALL_SKINS.map((skin) => skin.id)).size, 410);
+  assert.equal(new Set(skinsMod.ALL_SKINS.map((skin) => skin.name)).size, 410);
   // 90 new names/ids is exact.
   const newRows = cratesMod.CRATE_SKIN_ROWS.filter((row) => WAVE5.includes(row.crate));
   assert.equal(newRows.length, 90);
@@ -272,7 +273,7 @@ test('wave 5: 9 crates append in order with exact colours, ids, names, zh names 
   assert.equal(new Set(newRows.map((row) => stringsMod.STRINGS.zh[`skin.${row.id}.name`])).size, 90);
 });
 
-test('wave 5: only SPELLBOOK is a new secret; secrets stay working across all 31 crates', () => {
+test('wave 5: only SPELLBOOK is a new secret; secrets stay working across all 41 crates', () => {
   assert.deepEqual(Object.keys(cratesMod.CRATE_SECRET_IDS).sort(), EXPECTED_SECRET_CRATES.sort());
   assert.equal(cratesMod.CRATE_SECRET_IDS.spellbook, 'spellbook_eclipse_owl');
   assert.equal(skinsMod.getSkin('spellbook_eclipse_owl').character.tier, 'secret');
@@ -323,20 +324,20 @@ test('wave 5: old saves get all 9 new crates at 0/10 with no free skins or SPARK
   assert.equal(store.current.sparks, result.balanceAfter);
 });
 
-test('wave 5: DEV ALLSKINS owns all 310 skins, 23 secrets and plays no free SPARKS', () => {
+test('wave 5: DEV ALLSKINS owns all 410 skins, 24 secrets and plays no free SPARKS', () => {
   const storage = memoryStorage();
   globalThis.window = { localStorage: storage };
   storage.setItem('neonDodge.save', JSON.stringify({ ...saveMod.defaultSave(), sparks: 60, sparksAt: 100, updatedAt: 100 }));
   const result = cheatsMod.applyCheatCode('ALLSKINS');
   assert.equal(result.ok, true);
-  assert.match(result.message, /310/);
+  assert.match(result.message, /410/);
   const store = new saveMod.SaveStore();
-  assert.equal(store.current.owned.length, 310);
-  assert.equal(store.current.owned.filter((id) => skinsMod.isSkinId(id)).length, 310);
+  assert.equal(store.current.owned.length, 410);
+  assert.equal(store.current.owned.filter((id) => skinsMod.isSkinId(id)).length, 410);
   for (const id of Object.values(skinsMod.CRATE_SECRET_IDS)) assert.ok(store.current.owned.includes(id), `${id} owned`);
   assert.equal(store.current.sparks, 60);
   const info = cheatsMod.CHEAT_CODES.find((entry) => entry.code === 'ALLSKINS');
-  assert.match(info.description, /310/);
+  assert.match(info.description, /410/);
 });
 
 test('wave 5: all 90 new skins draw layered art at 48/56 px and big sizes, normal and Reduce Motion, no images', () => {
@@ -432,10 +433,10 @@ test('wave 5: every new skin animates normal and freezes under Reduce Motion; ru
   assert.notDeepEqual(secCtx.ops, comCtx.ops, 'secret run effects differ');
 });
 
-test('wave 5: shop and collection expose 31 crates and 310 characters, with all 9 new crate filters', async () => {
+test('wave 5: shop and collection expose 41 crates and 410 characters, with all 9 new crate filters', async () => {
   const html = await readFile(path.resolve('index.html'), 'utf8');
-  assert.ok(html.includes('31 THEMED CRATES · 310 CHARACTERS'));
-  assert.ok(html.includes('0 / 310 CRATE SKINS OWNED'));
+  assert.ok(html.includes('41 THEMED CRATES · 410 CHARACTERS'));
+  assert.ok(html.includes('0 / 410 CRATE SKINS OWNED'));
   const collectionSrc = await readFile(path.resolve('src/ui/collection.ts'), 'utf8');
   assert.ok(html.includes('id="collection-crate-filters"'));
   assert.ok(collectionSrc.includes('for (const crate of CRATES)'), 'crate chips are built from live CRATES');

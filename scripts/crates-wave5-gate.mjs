@@ -44,6 +44,18 @@ try {
     'ghosts',
     'spellbook',
   ];
+  const WAVE6 = [
+    'volcano',
+    'arcade',
+    'desert',
+    'knight',
+    'jungle',
+    'clock_tower',
+    'dream',
+    'puzzle',
+    'night_market',
+    'fireworks',
+  ];
   const EXPECTED_COLORS = {
     deep_sea: '#00B8FF',
     big_top: '#FF5CA8',
@@ -75,14 +87,15 @@ try {
     name: row.name,
     zhName: strings.STRINGS.zh[`skin.${row.id}.name`] ?? '',
   });
-  const live = rows.filter((row) => !WAVE5.includes(row.crate)).map(toGateSkin);
+  const live = rows.filter((row) => !WAVE5.includes(row.crate) && !WAVE6.includes(row.crate)).map(toGateSkin);
   const added = rows.filter((row) => WAVE5.includes(row.crate)).map(toGateSkin);
 
   const report = gate.assertCrateWave5Names(live, added);
 
   const extra = [];
-  if (JSON.stringify(crateIds.slice(-9)) !== JSON.stringify(WAVE5)) {
-    extra.push(`picker order must end with ${WAVE5.join(', ')}; got ${crateIds.slice(-9).join(', ')}`);
+  const withoutWave6 = crateIds.filter((id) => !WAVE6.includes(id));
+  if (JSON.stringify(withoutWave6.slice(-9)) !== JSON.stringify(WAVE5)) {
+    extra.push(`picker order must end with ${WAVE5.join(', ')} before Wave 6; got ${withoutWave6.slice(-9).join(', ')}`);
   }
   if (JSON.stringify(crates.CRATE_WAVE5_IDS) !== JSON.stringify(WAVE5)) {
     extra.push(`CRATE_WAVE5_IDS is ${crates.CRATE_WAVE5_IDS.join(', ')}, expected ${WAVE5.join(', ')}`);
@@ -90,11 +103,11 @@ try {
   if (newCrates.length !== 9) extra.push(`wave 5 crate count is ${newCrates.length}, expected 9`);
   if (live.length !== 220) extra.push(`live skin count is ${live.length}, expected 220`);
   if (added.length !== 90) extra.push(`added skin count is ${added.length}, expected 90`);
-  if (crates.CRATE_IDS.length !== 31) extra.push(`total crates is ${crates.CRATE_IDS.length}, expected 31`);
+  if (crates.CRATE_IDS.length !== 41) extra.push(`total crates is ${crates.CRATE_IDS.length}, expected 41`);
   if (new Set(crateIds).size !== crateIds.length) extra.push('crate ids must be unique');
   const crateEnNames = crates.CRATES.map((crate) => strings.STRINGS.en[`crate.${crate.id}.name`] ?? '');
   if (new Set(crateEnNames).size !== crateEnNames.length) extra.push('crate EN names must be unique');
-  if (skins.ALL_SKINS.length !== 310) extra.push(`total skins is ${skins.ALL_SKINS.length}, expected 310`);
+  if (skins.ALL_SKINS.length !== 410) extra.push(`total skins is ${skins.ALL_SKINS.length}, expected 410`);
 
   const totals = { common: 0, rare: 0, epic: 0, legendary: 0, secret: 0 };
   WAVE5.forEach((crateId, index) => {
@@ -155,7 +168,7 @@ try {
     }
   }
   const secretKeys = Object.keys(crates.CRATE_SECRET_IDS).sort();
-  if (secretKeys.length !== 23) extra.push(`CRATE_SECRET_IDS has ${secretKeys.length} keys, expected 23`);
+  if (secretKeys.length !== 24) extra.push(`CRATE_SECRET_IDS has ${secretKeys.length} keys, expected 24`);
   if (crates.CRATE_SECRET_IDS.spellbook !== 'spellbook_eclipse_owl') extra.push('missing spellbook secret entry');
 
   // Odds and prices stay unchanged; refunds match the merged duplicate-skin rule.
@@ -179,7 +192,7 @@ try {
   }
 
   console.log(
-    `CRATE WAVE 5 name gate OK: ${report.checkedNew} new names/ids checked against ${report.checkedLive} live (${report.checkedLive} live, ${report.checkedNew} added, ${report.checkedLive + report.checkedNew} total).`,
+    `CRATE WAVE 5 name gate OK: ${report.checkedNew} new names/ids checked against ${report.checkedLive} live (${report.checkedLive} live, ${report.checkedNew} added, 410 total in merged catalogue).`,
   );
 } catch (error) {
   console.error(error instanceof Error ? error.message : String(error));

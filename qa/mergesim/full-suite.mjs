@@ -527,7 +527,7 @@ async function checkLoot(page, vp) {
   const cardFits = l.card && l.card.x >= -0.5 && l.card.right <= l.vw + 0.5 && l.card.y >= -0.5 && l.card.bottom <= l.vh + 0.5;
   record(vp, 'loot', l.show && l.state === 'loot' && cardFits, 'crate shop card fits viewport', `state=${l.state} card=${JSON.stringify(l.card)} vh=${l.vh}`);
   const registryIds = CRATE_REGISTRY.map((crate) => crate.id);
-  const split = Math.max(0, CRATE_REGISTRY.length - 9);
+  const split = Math.max(0, CRATE_REGISTRY.length - 10);
   const expectedOrder = [...registryIds.slice(split), ...registryIds.slice(0, split)];
   const nameById = new Map(CRATE_REGISTRY.map((crate) => [crate.id, crate.name]));
   const expectedNames = expectedOrder.map((id) => nameById.get(id));

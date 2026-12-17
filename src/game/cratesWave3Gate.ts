@@ -46,7 +46,7 @@ export interface GateOptions {
   requireAddedCount?: number;
   /** Max EN name length in code points. Defaults to 14. */
   maxEnLength?: number;
-  /** Max ZH name length in code points. Defaults to 14 (Wave 5 passes 6). */
+  /** Max ZH name length in code points. Defaults to 14 (Wave 5 and Wave 6 pass 6). */
   maxZhLength?: number;
 }
 
