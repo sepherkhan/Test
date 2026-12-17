@@ -5,6 +5,7 @@
  */
 
 import { haptic as fireHaptic } from '../haptics';
+import { initTapHaptics, type TapHapticsController } from '../ui/tapHaptics';
 import { getLang, initLang, reloadLang, setLang, type Locale } from '../i18n';
 import { AchievementsUI } from '../ui/achievements';
 import { BadgesUI } from '../ui/badges';
@@ -441,6 +442,7 @@ export class Game {
   private runSteady = false;
   private readonly motionQuery: MediaQueryList;
   private hapticsOn = true;
+  private tapHaptics: TapHapticsController | null = null;
   private settingsReturn: 'menu' | 'paused' | 'gameover' = 'menu';
   // Achievement tracking for the current run.
   private runStars = 0;
@@ -834,6 +836,10 @@ export class Game {
       this.openNameDialog();
     });
 
+    // OSS Q7: light ticks for primary buttons. Uses the existing haptics + mute
+    // preference (no new setting); platforms without support stay untouched.
+    this.tapHaptics = initTapHaptics({ enabled: this.hapticsOn && !this.mute });
+
     // One versioned save object (migrates the old individual keys on first load).
     this.suppressSparksGain = true;
     this.hardSuppressSparksGain = true;
@@ -1135,6 +1141,7 @@ export class Game {
     this.app.dataset.controls = state.controls;
     this.app.classList.toggle('left-handed', state.leftHanded);
     this.hapticsOn = state.haptics;
+    this.tapHaptics?.setEnabled(state.haptics && !state.mute);
     // OS Reduce Motion always keeps motion calm. Calm play adds the same full calm mode,
     // and each calm row can be turned on by itself.
     const baseReduced = state.reduceMotion === true || this.systemReducedMotion;
