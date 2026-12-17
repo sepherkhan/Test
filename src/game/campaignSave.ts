@@ -45,7 +45,7 @@ export interface CampaignState {
   achievements: Record<string, AchievementRecord>;
   /** Dates (YYYY-MM-DD) that already paid the daily +25 campaign bonus. */
   daily: string[];
-  /** True after L60 is cleared in this version; old saves stay intact with L61-70 locked. */
+  /** True after L60 is cleared in this version; old saves stay intact with L61-100 locked. */
   lateUnlocked?: boolean;
 }
 
@@ -503,7 +503,7 @@ export class CampaignStore {
     const best = Math.max(prev.best, score);
     const bestStars = Math.max(prev.stars, stars);
     s.levels[key] = { cleared: true, stars: bestStars, best };
-    // Clearing L60 in the new version opens the new 61-70 set. Old saves keep their
+    // Clearing L60 in the new version opens the late 61-100 set. Old saves keep their
     // stars and stay locked until L60 is cleared again.
     if (id >= 60) s.lateUnlocked = true;
 

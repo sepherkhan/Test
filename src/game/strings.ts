@@ -10,6 +10,8 @@
  * language switch and the test suite can read the same table.
  */
 
+import { LEVELS_TABLE } from './levels';
+
 export type Locale = 'en' | 'zh';
 
 const EN_SKIN_NAMES: Readonly<Record<string, string>> = {
@@ -372,9 +374,27 @@ const ZH_REVIVE_STRINGS: Readonly<Record<string, string>> = {
   'revive.cancel': '取消',
 };
 
+/** Level names with EN and zh copy (levels 71-100). */
+const EN_LEVEL_STRINGS: Readonly<Record<string, string>> = Object.fromEntries(
+  LEVELS_TABLE.filter((def) => def.nameZh).map((def) => [`level.${def.id}.name`, def.name]),
+);
+const ZH_LEVEL_STRINGS: Readonly<Record<string, string>> = Object.fromEntries(
+  LEVELS_TABLE.filter((def) => def.nameZh).map((def) => [`level.${def.id}.name`, def.nameZh as string]),
+);
+
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_REVIVE_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_REVIVE_STRINGS }),
+  en: Object.freeze({
+    ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS),
+    ...EN_LOOT_STRINGS,
+    ...EN_REVIVE_STRINGS,
+    ...EN_LEVEL_STRINGS,
+  }),
+  zh: Object.freeze({
+    ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS),
+    ...ZH_LOOT_STRINGS,
+    ...ZH_REVIVE_STRINGS,
+    ...ZH_LEVEL_STRINGS,
+  }),
 });
 
 export const SKIN_IDS_WITH_STRINGS: readonly string[] = Object.keys(EN_SKIN_NAMES);

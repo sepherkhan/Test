@@ -11,7 +11,7 @@ await build({
   stdin: {
     contents: `
       export { GameEngine } from './src/game/engine.ts';
-      export { getLevel, LEVELS_TABLE, MAX_LEVEL, LATE_LEVEL_START } from './src/game/levels.ts';
+      export { getLevel, LEVELS_TABLE, MAX_LEVEL, LATE_LEVEL_START, GENTLE_LEVEL_START, LEVEL_SPEED_CAP, FAIR_GAP_FLOOR_PX, BOSS_SLOTS } from './src/game/levels.ts';
       export { speedFor, intervalFor, infiniteEnergyFor, openingIntervalAt, infiniteOpeningSpawnTimes } from './src/game/spawner.ts';
       export { PLAYER } from './src/game/config.ts';
       export { MECH } from './src/game/mechanics.ts';
@@ -27,7 +27,14 @@ await build({
   logLevel: 'silent',
 });
 const mod = await import(pathToFileURL(outfile).href);
-const { GameEngine, getLevel, PLAYER, MECH } = mod;
+const { GameEngine, getLevel, PLAYER, MECH, MAX_LEVEL, LATE_LEVEL_START, FAIR_GAP_FLOOR_PX, LEVEL_SPEED_CAP } = mod;
+
+/** Bot pass bars. Every late-level pass needs all seeds; the new-player bot needs 16/20. */
+const BOT_BARS = Object.freeze({
+  campaignPerLevel: 20,
+  runCapSeconds: 180,
+  infiniteNewMinPass: 16,
+});
 
 function mulberry32(seed) {
   let a = seed >>> 0;
@@ -581,7 +588,7 @@ function runCampaign(levelId, seed, topSpeed, reaction) {
   const dt = 1 / 60;
   let hit = null;
   let death = null;
-  while (engine.time < 180 && engine.mode === 'running') {
+  while (engine.time < BOT_BARS.runCapSeconds && engine.mode === 'running') {
     prepNoBoons(engine);
     const target = bot.choose(engine, engine.time, dt);
     engine.update(dt, bot.control(engine, target, dt));
@@ -695,6 +702,27 @@ function validateFreeSpan(log) {
 }
 
 function validateLateMix(level, log) {
+  if (level >= 71) {
+    const def = getLevel(level);
+    const data = def.patternData;
+    if (!data || !data.cycle || data.cycle.length === 0) return `L${level} missing pattern data`;
+    if (data.fairGap < FAIR_GAP_FLOOR_PX) return `L${level} fair gap ${data.fairGap} < ${FAIR_GAP_FLOOR_PX}`;
+    if (def.fairGap !== undefined && def.fairGap < FAIR_GAP_FLOOR_PX) return `L${level} level fair gap ${def.fairGap} < ${FAIR_GAP_FLOOR_PX}`;
+    if (def.speed > LEVEL_SPEED_CAP) return `L${level} speed ${def.speed} > ${LEVEL_SPEED_CAP}`;
+    if (!def.mix || def.mix.per !== data.cycle.length) return `L${level} mix does not match cycle length`;
+    const counts = { S: 0, P: 0, L: 0 };
+    for (const step of data.cycle) counts[step]++;
+    if (counts.S !== def.mix.solo || counts.P !== def.mix.pair || counts.L !== def.mix.laser) {
+      return `L${level} mix counts ${def.mix.solo}/${def.mix.pair}/${def.mix.laser} do not match cycle`;
+    }
+    const events = (log || []).filter((e) => ['SOLO', 'PAIR', 'LASER'].includes(e.type));
+    for (let i = 0; i < events.length; i++) {
+      const expected = data.cycle[i % data.cycle.length];
+      const got = events[i].type === 'SOLO' ? 'S' : events[i].type === 'PAIR' ? 'P' : 'L';
+      if (got !== expected) return `L${level} cycle order at spawn ${i + 1}: expected ${expected}, got ${got}`;
+    }
+    return null;
+  }
   if (level < 61 || level > 70) return null;
   const events = (log || []).filter((e) => ['SOLO', 'PAIR', 'LASER'].includes(e.type));
   if (level === 61 && events.some((e) => e.type === 'LASER' && e.time < 6)) return 'L61 laser before 6 s';
@@ -751,7 +779,10 @@ function validateOpening(r) {
   return validateFreeSpan(r.log);
 }
 
-const LEVELS_TO_CHECK = [58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70];
+const LEVELS_TO_CHECK = [
+  58, 59, 60,
+  ...Array.from({ length: MAX_LEVEL - LATE_LEVEL_START + 1 }, (_, i) => LATE_LEVEL_START + i),
+];
 const SEEDS_CAMPAIGN = Array.from({ length: 20 }, (_, i) => 6101 + i);
 const SEEDS_INFINITE = Array.from({ length: 20 }, (_, i) => 7101 + i);
 
@@ -765,8 +796,9 @@ for (const L of LEVELS_TO_CHECK) {
     let why = null;
     if (r.mode !== 'won') why = r.hit !== null ? `hit at ${r.hit}s` : `mode ${r.mode}`;
     else if (r.hit !== null) why = `hit at ${r.hit}s`;
-    else if (r.time > 180) why = `time ${r.time}s > RUN_CAP 180s`;
+    else if (r.time > BOT_BARS.runCapSeconds) why = `time ${r.time}s > RUN_CAP ${BOT_BARS.runCapSeconds}s`;
     else if (r.score < r.gold) why = `score ${r.score} < gold ${r.gold}`;
+    else if (getLevel(L).speed > LEVEL_SPEED_CAP) why = `speed ${getLevel(L).speed} > cap ${LEVEL_SPEED_CAP}`;
     else if (freeFail) why = freeFail;
     if (why) {
       levelResults[L].fails.push({ seed, why });
@@ -817,9 +849,10 @@ if (openingFails.length) console.log('  fails: ' + openingFails.map((f) => `seed
 
 const campaignPass = LEVELS_TO_CHECK.reduce((n, L) => n + levelResults[L].pass, 0);
 const campaignTotal = LEVELS_TO_CHECK.length * SEEDS_CAMPAIGN.length;
-console.log(`TOTAL campaign ${campaignPass}/${campaignTotal}; Infinite good ${goodPass}/20; Infinite new-player ${newPass}/20 (need >=16); Infinite opening ${openingPass}/20`);
+console.log(`TOTAL campaign ${campaignPass}/${campaignTotal}; Infinite good ${goodPass}/20; Infinite new-player ${newPass}/20 (need >=${BOT_BARS.infiniteNewMinPass}); Infinite opening ${openingPass}/20`);
+console.log(`PASS BARS: each campaign level needs ${BOT_BARS.campaignPerLevel}/${BOT_BARS.campaignPerLevel}, run cap ${BOT_BARS.runCapSeconds}s; Infinite new player needs >=${BOT_BARS.infiniteNewMinPass}/20`);
 await rm(tempDir, { recursive: true, force: true });
-if (failures.length > 0 || newPass < 16) {
+if (failures.length > 0 || newPass < BOT_BARS.infiniteNewMinPass) {
   console.error(`BOT CHECK FAILED (${failures.length} failing checks)`);
   process.exit(1);
 }
