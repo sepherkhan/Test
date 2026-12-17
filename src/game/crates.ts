@@ -1,10 +1,12 @@
 /**
- * CRATE WAVE 2: ten themed character crates with 10 skins each.
+ * CRATE WAVE 2 + WAVE 3 + WAVE 5 themed character crates.
  *
- * Every crate has the same even tier shape: 3 common, 2 rare, 2 epic,
- * 2 legendary and 1 secret. No uncommon tier. Old box skins become LEGACY
- * and never drop from these crates.
+ * The live 12 crates stay unchanged. Wave 5 adds 9 crates (90 skins) from
+ * cratesWave5Data.ts. Every crate has 10 skins. Old box skins are retired and
+ * never drop from these crates.
  */
+
+import { WAVE5_CRATE_DEFS, WAVE5_CRATE_IDS, WAVE5_SKIN_ROWS } from './cratesWave5Data';
 
 export type CrateId =
   | 'spaceship'
@@ -18,7 +20,16 @@ export type CrateId =
   | 'fantasy'
   | 'robot'
   | 'ocean'
-  | 'dinosaur';
+  | 'dinosaur'
+  | 'deep_sea'
+  | 'big_top'
+  | 'robot_lab'
+  | 'pirate_crew'
+  | 'frost'
+  | 'dino_park'
+  | 'bloom'
+  | 'ghosts'
+  | 'spellbook';
 export type CrateTier = 'common' | 'rare' | 'epic' | 'legendary' | 'secret';
 
 export interface CrateDef {
@@ -52,6 +63,7 @@ export interface CrateSkinRow {
 export const CRATE_WAVE1_IDS: readonly CrateId[] = ['spaceship', 'animal', 'alien', 'car', 'christmas'];
 export const CRATE_WAVE2_IDS: readonly CrateId[] = ['sports', 'food', 'music', 'fantasy', 'robot'];
 export const CRATE_WAVE3_IDS: readonly CrateId[] = ['ocean', 'dinosaur'];
+export const CRATE_WAVE5_IDS: readonly CrateId[] = [...WAVE5_CRATE_IDS];
 
 export const CRATES: readonly CrateDef[] = [
   {
@@ -174,6 +186,7 @@ export const CRATES: readonly CrateDef[] = [
     ink: '#23331A',
     glow: '110,155,47',
   },
+  ...WAVE5_CRATE_DEFS,
 ];
 
 export const CRATE_SKIN_ROWS: readonly CrateSkinRow[] = [
@@ -320,6 +333,8 @@ export const CRATE_SKIN_ROWS: readonly CrateSkinRow[] = [
   { id: 'dino_sailspino', name: 'Sail Spino', crate: 'dinosaur', tier: 'legendary', form: 'sailspino', palette: ['#4FA8E8', '#2A6FB8', '#FF7A6B', '#FFE27A'], ink: '#10243B', effects: ['sail-sway', 'dots-glow', 'droplet-trail'] },
   { id: 'dino_prismhorn', name: 'Prism Horn', crate: 'dinosaur', tier: 'legendary', form: 'prismhorn', palette: ['#D8C7FF', '#9A7BE0', '#7FFFE0', '#FFE37A'], ink: '#20173A', effects: ['frill-open', 'crystal-glow', 'sparkle-trail'] },
   { id: 'dino_trexking', name: 'T-Rex King', crate: 'dinosaur', tier: 'secret', form: 'trexking', palette: ['#FF6B4A', '#C8392E', '#FFD24A', '#FFF1D6'], ink: '#2A1412', effects: ['crown-glow', 'gold-rings', 'crown-sparks', 'amber-halo'] },
+
+  ...WAVE5_SKIN_ROWS,
 ];
 
 export const CRATE_IDS: readonly CrateId[] = CRATES.map((crate) => crate.id);
@@ -347,8 +362,8 @@ export const CRATE_COUNTS: Readonly<Record<CrateTier, number>> = {
   secret: CRATE_SKIN_ROWS.filter((row) => row.tier === 'secret').length,
 };
 
-/** One secret and at least one legendary in every crate, and no uncommon. */
-export const CRATE_SECRET_IDS: Readonly<Record<CrateId, string>> = {
+/** Secret skin ids for crates that have one. Wave 5 only has one secret (SPELLBOOK). */
+export const CRATE_SECRET_IDS: Readonly<Partial<Record<CrateId, string>>> = {
   spaceship: 'ship-void-star',
   animal: 'animal-aurora-whale',
   alien: 'alien-xeno-queen',
@@ -361,4 +376,5 @@ export const CRATE_SECRET_IDS: Readonly<Record<CrateId, string>> = {
   robot: 'robot_core',
   ocean: 'ocean_kraken',
   dinosaur: 'dino_trexking',
+  spellbook: 'spellbook_eclipse_owl',
 };

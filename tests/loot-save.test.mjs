@@ -62,19 +62,24 @@ function seedSave(sparks, owned = []) {
   };
 }
 
-test('CRATE crates: 12 themed crates x 10 character skins with exact tier shape', () => {
+const LIVE_CRATES = ['spaceship', 'animal', 'alien', 'car', 'christmas', 'sports', 'food', 'music', 'fantasy', 'robot', 'ocean', 'dinosaur'];
+const WAVE5_LEGENDARY = ['deep_sea', 'big_top', 'robot_lab', 'pirate_crew'];
+const WAVE5_EPIC = ['frost', 'dino_park', 'bloom', 'ghosts'];
+const ALL_CRATES = [...LIVE_CRATES, ...WAVE5_LEGENDARY, ...WAVE5_EPIC, 'spellbook'];
+
+test('CRATE crates: 21 themed crates x 10 character skins with exact tier shapes', () => {
   const crates = skinsMod.CRATE_SKINS;
-  assert.equal(crates.length, 120);
-  assert.deepEqual(skinsMod.COLLECTION_SOURCE_COUNTS, { crate: 120 });
-  assert.equal(skinsMod.ALL_SKINS.length, 120);
-  assert.equal(skinsMod.COLLECTION_SKINS.length, 120);
-  assert.equal(skinsMod.SKINS.length, 120);
-  assert.equal(new Set(skinsMod.ALL_SKINS.map((s) => s.id)).size, 120, 'all 120 crate skin ids are unique');
-  assert.equal(new Set(crates.map((s) => s.id)).size, 120);
-  assert.equal(new Set(crates.map((s) => s.name)).size, 120);
+  assert.equal(crates.length, 210);
+  assert.deepEqual(skinsMod.COLLECTION_SOURCE_COUNTS, { crate: 210 });
+  assert.equal(skinsMod.ALL_SKINS.length, 210);
+  assert.equal(skinsMod.COLLECTION_SKINS.length, 210);
+  assert.equal(skinsMod.SKINS.length, 210);
+  assert.equal(new Set(skinsMod.ALL_SKINS.map((s) => s.id)).size, 210, 'all 210 crate skin ids are unique');
+  assert.equal(new Set(crates.map((s) => s.id)).size, 210);
+  assert.equal(new Set(crates.map((s) => s.name)).size, 210);
 
   const globalCounts = { common: 0, rare: 0, epic: 0, legendary: 0, secret: 0 };
-  for (const crate of ['spaceship', 'animal', 'alien', 'car', 'christmas', 'sports', 'food', 'music', 'fantasy', 'robot', 'ocean', 'dinosaur']) {
+  for (const crate of ALL_CRATES) {
     const skins = skinsMod.crateSkins(crate);
     assert.equal(skins.length, 10, `${crate} has 10 skins`);
     const counts = { common: 0, rare: 0, epic: 0, legendary: 0, secret: 0 };
@@ -96,16 +101,29 @@ test('CRATE crates: 12 themed crates x 10 character skins with exact tier shape'
         assert.ok((skin.character.effects?.length ?? 0) >= 3, `${skin.id} secret has crazy effects`);
       }
     }
-    assert.deepEqual(counts, { common: 3, rare: 2, epic: 2, legendary: 2, secret: 1 }, `${crate} tier shape`);
+    const expectedCounts = LIVE_CRATES.includes(crate)
+      ? { common: 3, rare: 2, epic: 2, legendary: 2, secret: 1 }
+      : WAVE5_LEGENDARY.includes(crate)
+        ? { common: 5, rare: 3, epic: 1, legendary: 1, secret: 0 }
+        : WAVE5_EPIC.includes(crate)
+          ? { common: 5, rare: 3, epic: 2, legendary: 0, secret: 0 }
+          : { common: 5, rare: 3, epic: 1, legendary: 0, secret: 1 };
+    assert.deepEqual(counts, expectedCounts, `${crate} tier shape`);
     const secrets = skins.filter((s) => s.character.tier === 'secret');
-    assert.equal(secrets.length, 1);
-    assert.equal(secrets[0].id, skinsMod.CRATE_SECRET_IDS[crate]);
     const catalogue = skinsMod.CRATE_LOOT_CATALOGUES[crate];
     assert.equal(catalogue.length, 10);
-    assert.ok(catalogue.some((e) => e.id === secrets[0].id && e.tier === 'secret'));
+    if (expectedCounts.secret === 1) {
+      assert.equal(secrets.length, 1);
+      assert.equal(secrets[0].id, skinsMod.CRATE_SECRET_IDS[crate]);
+      assert.ok(catalogue.some((e) => e.id === secrets[0].id && e.tier === 'secret'));
+    } else {
+      assert.equal(secrets.length, 0);
+      assert.equal(skinsMod.CRATE_SECRET_IDS[crate], undefined);
+      assert.ok(catalogue.every((e) => e.tier !== 'secret'));
+    }
     assert.ok(catalogue.every((e) => skins.some((s) => s.id === e.id)));
   }
-  assert.deepEqual(globalCounts, { common: 36, rare: 24, epic: 24, legendary: 24, secret: 12 });
+  assert.deepEqual(globalCounts, { common: 81, rare: 51, epic: 37, legendary: 28, secret: 13 });
   assert.equal(skinsMod.getSkin('xmas-santa').name, 'SANTA');
   assert.equal(skinsMod.getSkin('xmas-santa').character.tier, 'secret');
   assert.equal(skinsMod.getSkin('ship-void-star').character.tier, 'secret');
@@ -119,6 +137,7 @@ test('CRATE crates: 12 themed crates x 10 character skins with exact tier shape'
   assert.equal(skinsMod.getSkin('robot_core').character.tier, 'secret');
   assert.equal(skinsMod.getSkin('ocean_kraken').character.tier, 'secret');
   assert.equal(skinsMod.getSkin('dino_trexking').character.tier, 'secret');
+  assert.equal(skinsMod.getSkin('spellbook_eclipse_owl').character.tier, 'secret');
 });
 
 test('old box, shop, level and event skins are fully removed from the catalogue', () => {
@@ -142,6 +161,7 @@ test('old box, shop, level and event skins are fully removed from the catalogue'
 });
 
 test('ALL_SKINS includes every crate secret for ALLSKINS', () => {
+  assert.equal(Object.keys(skinsMod.CRATE_SECRET_IDS).length, 13);
   for (const id of Object.values(skinsMod.CRATE_SECRET_IDS)) {
     assert.ok(skinsMod.ALL_SKINS.some((s) => s.id === id), `${id} is in ALL_SKINS`);
   }
@@ -149,7 +169,7 @@ test('ALL_SKINS includes every crate secret for ALLSKINS', () => {
 });
 
 test('openCrateBox(10) is one atomic read-merge-write for the selected crate and charges 500 once', () => {
-  for (const crate of ['spaceship', 'animal', 'alien', 'car', 'christmas', 'sports', 'food', 'music', 'fantasy', 'robot', 'ocean', 'dinosaur']) {
+  for (const crate of ALL_CRATES) {
     const storage = memoryStorage();
     globalThis.window = { localStorage: storage };
     storage.setItem('neonDodge.save', JSON.stringify(seedSave(1000)));

@@ -10,6 +10,15 @@
  * language switch and the test suite can read the same table.
  */
 
+import {
+  WAVE5_EN_CRATE_DESCS,
+  WAVE5_EN_CRATE_NAMES,
+  WAVE5_EN_SKIN_NAMES,
+  WAVE5_ZH_CRATE_DESCS,
+  WAVE5_ZH_CRATE_NAMES,
+  WAVE5_ZH_SKIN_NAMES,
+} from './stringsWave5';
+
 export type Locale = 'en' | 'zh';
 
 const EN_SKIN_NAMES: Readonly<Record<string, string>> = {
@@ -144,6 +153,8 @@ const EN_SKIN_NAMES: Readonly<Record<string, string>> = {
   'dino_sailspino': 'Sail Spino',
   'dino_prismhorn': 'Prism Horn',
   'dino_trexking': 'T-Rex King',
+
+  ...WAVE5_EN_SKIN_NAMES,
 };
 
 const ZH_SKIN_NAMES: Readonly<Record<string, string>> = {
@@ -278,6 +289,8 @@ const ZH_SKIN_NAMES: Readonly<Record<string, string>> = {
   'dino_sailspino': '帆背棘龙',
   'dino_prismhorn': '水晶角龙',
   'dino_trexking': '霸王龙国王',
+
+  ...WAVE5_ZH_SKIN_NAMES,
 };
 
 const EN_CRATE_NAMES: Readonly<Record<string, string>> = {
@@ -293,6 +306,8 @@ const EN_CRATE_NAMES: Readonly<Record<string, string>> = {
   robot: 'ROBOT',
   ocean: 'OCEAN',
   dinosaur: 'DINOSAUR',
+
+  ...WAVE5_EN_CRATE_NAMES,
 };
 
 const ZH_CRATE_NAMES: Readonly<Record<string, string>> = {
@@ -308,6 +323,8 @@ const ZH_CRATE_NAMES: Readonly<Record<string, string>> = {
   robot: '机器人',
   ocean: '海洋宝箱',
   dinosaur: '恐龙宝箱',
+
+  ...WAVE5_ZH_CRATE_NAMES,
 };
 
 const EN_CRATE_DESCS: Readonly<Record<string, string>> = {
@@ -323,6 +340,8 @@ const EN_CRATE_DESCS: Readonly<Record<string, string>> = {
   robot: 'Ten robots drawn in code. Quiet gears, bright eyes.',
   ocean: 'Sea friends. One secret.',
   dinosaur: 'Dino friends. One king.',
+
+  ...WAVE5_EN_CRATE_DESCS,
 };
 
 const ZH_CRATE_DESCS: Readonly<Record<string, string>> = {
@@ -338,6 +357,8 @@ const ZH_CRATE_DESCS: Readonly<Record<string, string>> = {
   robot: '十个机器人，安静齿轮，明亮眼睛。',
   ocean: '海洋朋友，藏着一个秘密。',
   dinosaur: '恐龙朋友，藏着一位国王。',
+
+  ...WAVE5_ZH_CRATE_DESCS,
 };
 
 function buildLocale(skinNames: Readonly<Record<string, string>>, crateNames: Readonly<Record<string, string>>, crateDescs: Readonly<Record<string, string>>): Record<string, string> {
