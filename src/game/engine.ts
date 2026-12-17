@@ -5,6 +5,24 @@
 
 import { COMBO, DIFFICULTY, FEEL, JUICE, PICKUP, PLAYER, POWER, SCORING, SHIELD, TUNING, WORLD_HEIGHT, comboTier } from './config';
 import {
+  BOSS3,
+  BOSS3_ARENAS,
+  boss3ArenaFor,
+  boss3ContentOffset,
+  boss3GateGeometry,
+  boss3LaneForX,
+  boss3LaneSpan,
+  boss3LockLanes,
+  boss3Schedule,
+  type Boss3Arena,
+  type Boss3ArenaId,
+  type Boss3Hazard,
+  type Boss3Info,
+  type Boss3LogEntry,
+  type Boss3Schedule,
+  type Boss3WaveDef,
+} from './boss3';
+import {
   BOSS5,
   BOSS5_PHASES,
   boss5BeatIntervalFor,
@@ -78,6 +96,22 @@ import type {
 } from './types';
 
 type BoxTrailWord = NonNullable<SkinDef['box']>['trail'];
+
+interface Boss3RunState {
+  schedule: Boss3Schedule;
+  arena: Boss3Arena;
+  arenaId: Boss3ArenaId;
+  nextWave: number;
+  wavesCleared: number;
+  pips: number;
+  clearing: boolean;
+  clearStart: number;
+  fadeLogged: boolean;
+  finished: boolean;
+  active: boolean;
+  coreAlpha: number;
+  planeY: number;
+}
 
 export interface SpawnLogEntry {
   time: number;
@@ -309,6 +343,10 @@ export class GameEngine {
   banner = '';
   /** Spawns recorded for the deterministic bot and free-span audits. */
   readonly spawnLog: SpawnLogEntry[] = [];
+  /** BOSS 03 wave/hit/clear event log. */
+  readonly boss3Log: Boss3LogEntry[] = [];
+  /** Live BOSS 03 hazards (public for rendering and checks). */
+  readonly boss3Hazards: Boss3Hazard[] = [];
   /** BOSS 04 gate/sweeper/clear event log. */
   readonly boss4Log: Boss4GateLogEntry[] = [];
   /** Live BOSS 04 P3 sweepers (public for rendering and checks). */
@@ -386,6 +424,8 @@ export class GameEngine {
     cleared: boolean;
     warned: boolean;
   } | null = null;
+  private boss3Run: Boss3RunState | null = null;
+  private boss3NextId = 1;
   private boss4Run: {
     schedule: Boss4Schedule;
     gates: Map<number, { def: Boss4GateDef; clean: boolean; hitLogged: boolean }>;
@@ -847,6 +887,32 @@ export class GameEngine {
       };
     }
 
+    // BOSS 03 LOCK CORE uses its own deterministic 36-wave schedule.
+    this.boss3Log.length = 0;
+    this.boss3Hazards.length = 0;
+    this.boss3NextId = 1;
+    this.boss3Run = null;
+    if (campaignLevel?.boss3) {
+      const hasViewport =
+        typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth > 0;
+      const arena = hasViewport ? boss3ArenaFor(window.innerWidth) : BOSS3_ARENAS.phone;
+      this.boss3Run = {
+        schedule: boss3Schedule(arena),
+        arena,
+        arenaId: arena.id,
+        nextWave: 0,
+        wavesCleared: 0,
+        pips: 0,
+        clearing: false,
+        clearStart: 0,
+        fadeLogged: false,
+        finished: false,
+        active: true,
+        coreAlpha: 1,
+        planeY: layout.height - layout.bottomOffset,
+      };
+    }
+
     // BOSS 05 BOUNCE CORE: fresh 48-pip run, no random spawns.
     this.boss5 = null;
     this.boss5Orbs.length = 0;
@@ -1070,10 +1136,10 @@ export class GameEngine {
     this.time += dt;
 
     // Campaign: score per full second alive, then win on the target time.
-    // BOSS 05 and BOSS 04 have no timer: they win on their own boss end state.
+    // BOSS 05, BOSS 04 and BOSS 03 have no timer: they win on their own boss end state.
     if (this.campaign) {
       this.updateCampaignScore();
-      if (!this.campaign.boss5 && !this.campaign.boss4 && this.time >= this.campaign.target) {
+      if (!this.campaign.boss5 && !this.campaign.boss4 && !this.campaign.boss3 && this.time >= this.campaign.target) {
         this.time = this.campaign.target;
         this.win();
         return;
@@ -1153,9 +1219,12 @@ export class GameEngine {
       }
     }
 
-    // Player steering: one target, no inertia.
-    const minX = p.radius + PLAYER.sidePadding;
-    const maxX = W - p.radius - PLAYER.sidePadding;
+    // Player steering: one target, no inertia. BOSS 03 keeps the orb inside its lane arena.
+    const arena3 = this.campaign?.boss3 ? this.boss3Run?.arena : null;
+    const minX = arena3 ? boss3ContentOffset(arena3, W) + p.radius : p.radius + PLAYER.sidePadding;
+    const maxX = arena3
+      ? boss3ContentOffset(arena3, W) + arena3.contentW - p.radius
+      : W - p.radius - PLAYER.sidePadding;
     const prevX = p.x;
     const speedScale =
       typeof control.speedScale === 'number' && Number.isFinite(control.speedScale)
@@ -1271,6 +1340,7 @@ export class GameEngine {
     this.updateBoss5(dt);
     if (this.boss5?.finished) return;
     if (this.boss4Run?.active) this.updateBoss4Tick(dt);
+    if (this.boss3Run?.active) this.updateBoss3Tick(dt);
     if (this.mode !== 'running') return;
     this.moveObstacles(dt);
     this.movePickups(dt);
@@ -1982,9 +2052,282 @@ export class GameEngine {
     }
   }
 
+  get boss3Pips(): number {
+    return this.boss3Run?.pips ?? 0;
+  }
+
+  get boss3Info(): Boss3Info {
+    const run = this.boss3Run;
+    if (!run) {
+      return {
+        active: false,
+        pips: 0,
+        phase: 1,
+        phaseIndex: 0,
+        phasePips: 0,
+        totalPips: BOSS3.totalPips,
+        pipsPerPhase: BOSS3.pipsPerPhase,
+        wavesSpawned: 0,
+        wavesCleared: 0,
+        finished: false,
+        clearing: false,
+        coreAlpha: 0,
+        nextWaveAt: null,
+        nextWave: null,
+        remainingWarning: null,
+        hazards: 0,
+        arena: 'phone',
+        log: this.boss3Log,
+      };
+    }
+    const phase = run.wavesCleared < 12 ? 1 : run.wavesCleared < 24 ? 2 : 3;
+    const next = run.schedule.waves[run.nextWave];
+    const activeHazard = this.boss3Hazards.find((h) => !h.resolved);
+    return {
+      active: run.active && !run.finished,
+      pips: run.pips,
+      phase: phase as 1 | 2 | 3,
+      phaseIndex: phase - 1,
+      phasePips: Math.max(0, Math.min(12, run.pips - (phase - 1) * 12)),
+      totalPips: BOSS3.totalPips,
+      pipsPerPhase: BOSS3.pipsPerPhase,
+      wavesSpawned: run.nextWave,
+      wavesCleared: run.wavesCleared,
+      finished: run.finished,
+      clearing: run.clearing,
+      coreAlpha: run.coreAlpha,
+      nextWaveAt: next ? next.time : null,
+      nextWave: next ? next.wave : null,
+      remainingWarning: activeHazard ? Math.max(0, activeHazard.impactAt - this.time) : null,
+      hazards: this.boss3Hazards.filter((h) => !h.resolved).length,
+      arena: run.arenaId,
+      log: this.boss3Log,
+    };
+  }
+
+  /** BOSS 03: spawn waves on the fixed schedule and read the lock lane once. */
+  private updateBoss3Spawns(): void {
+    const run = this.boss3Run;
+    if (!run || !run.active || run.finished || run.clearing) return;
+    const W = this.world.width;
+    while (run.nextWave < run.schedule.waves.length) {
+      const def = run.schedule.waves[run.nextWave];
+      if (this.time + 1e-9 < def.time) break;
+      this.spawnBoss3Wave(run, def, W);
+      run.nextWave++;
+    }
+  }
+
+  private spawnBoss3Wave(
+    run: Boss3RunState,
+    def: Boss3WaveDef,
+    W: number,
+  ): void {
+    const spawnAt = this.time;
+    const impactAt = spawnAt + def.warning;
+    const lane = boss3LaneForX(this.player.x, run.arena, W);
+    const lanes = def.kind === 'lock' && def.lanesCovered === 2 ? boss3LockLanes(lane, run.arena) : [lane];
+    let blockX = 0;
+    let blockWidth = def.width;
+    let gapX = 0;
+    let gapWidth = 0;
+    let lockLeft = 0;
+    let lockRight = 0;
+    if (def.kind === 'lock') {
+      const span = boss3LaneSpan(lanes, run.arena, W);
+      blockWidth = def.width;
+      blockX = span.centre - blockWidth / 2;
+      lockLeft = span.left;
+      lockRight = span.right;
+    } else {
+      const geo = boss3GateGeometry(def.blockSide ?? 'left', run.arena, W);
+      blockX = geo.blockX;
+      blockWidth = geo.blockWidth;
+      gapX = geo.gapX;
+      gapWidth = geo.gapWidth;
+    }
+    const hazard: Boss3Hazard = {
+      id: this.boss3NextId++,
+      wave: def.wave,
+      phase: def.phase,
+      kind: def.kind,
+      lane,
+      lanes: lanes.slice(),
+      x: blockX + blockWidth / 2,
+      w: blockWidth,
+      h: def.height,
+      leadY: run.planeY - def.speed * def.warning,
+      speed: def.speed,
+      warning: def.warning,
+      spawnAt,
+      impactAt,
+      scheduled: def.time,
+      clean: true,
+      resolved: false,
+      hitLogged: false,
+      evaded: false,
+      lanesCovered: def.lanesCovered,
+      lockLeft,
+      lockRight,
+      blockSide: def.blockSide,
+      blockX,
+      blockWidth,
+      gapX,
+      gapWidth,
+      outline: def.kind === 'lock' ? BOSS3.markColor : BOSS3.gateColor,
+    };
+    this.boss3Hazards.push(hazard);
+    this.boss3Log.push({
+      t: spawnAt,
+      event: 'wave-spawn',
+      scheduled: def.time,
+      wave: def.wave,
+      phase: def.phase,
+      kind: def.kind,
+      lane,
+      lanes: lanes.slice(),
+      lanesCovered: def.lanesCovered,
+      x: hazard.x,
+      width: blockWidth,
+      gap: gapWidth,
+      blockSide: def.blockSide,
+      blockX,
+      gapX,
+      speed: def.speed,
+      warning: def.warning,
+      impactAt,
+    });
+  }
+
+  /** BOSS 03: move pillars, resolve the plane crossing, then run safe pause + fade. */
+  private updateBoss3Tick(_dt: number): void {
+    const run = this.boss3Run;
+    if (!run || !run.active || run.finished) return;
+    if (run.clearing) {
+      const elapsed = this.time - run.clearStart;
+      const fadeElapsed = elapsed - BOSS3.safePause;
+      if (fadeElapsed > 0) run.coreAlpha = Math.max(0, 1 - fadeElapsed / BOSS3.fadeSeconds);
+      if (!run.fadeLogged && fadeElapsed >= -1e-9) {
+        run.fadeLogged = true;
+        this.boss3Log.push({ t: this.time, event: 'core-fade-start', ms: BOSS3.fadeMs });
+      }
+      if (elapsed >= BOSS3.safePause + BOSS3.fadeSeconds - 1e-9) {
+        run.coreAlpha = 0;
+        run.finished = true;
+        run.active = false;
+        this.boss3Log.push({ t: this.time, event: 'boss-clear', pips: run.pips });
+        this.win();
+      }
+      return;
+    }
+    const H = this.world.height;
+    const px = this.player.x;
+    for (let i = this.boss3Hazards.length - 1; i >= 0; i--) {
+      const h = this.boss3Hazards[i];
+      const age = this.time - h.spawnAt;
+      h.leadY = run.planeY - h.speed * h.warning + h.speed * age;
+      if (!h.resolved) {
+        // Leaving the marked lane keeps the orb safe even if it steps back later (no second read).
+        if (h.kind === 'lock' && !h.evaded && (px < h.lockLeft - 1e-9 || px > h.lockRight + 1e-9)) {
+          h.evaded = true;
+        }
+        if (age + 1e-9 >= h.warning) {
+          h.leadY = run.planeY;
+          this.resolveBoss3Wave(h, run);
+        }
+      }
+      if (h.leadY - h.h > H + 60) this.boss3Hazards.splice(i, 1);
+    }
+  }
+
+  private boss3HitsPlayer(h: Boss3Hazard): boolean {
+    const p = this.player;
+    const hitR = PLAYER.hitRadius;
+    const inset = PLAYER.hazardInset;
+    const top = h.leadY - h.h;
+    return circleHitsRect(
+      p.x,
+      p.y,
+      hitR,
+      h.blockX + inset,
+      top + inset,
+      Math.max(1, h.blockWidth - inset * 2),
+      Math.max(1, h.h - inset * 2),
+    );
+  }
+
+  private resolveBoss3Wave(h: Boss3Hazard, run: Boss3RunState): void {
+    h.resolved = true;
+    h.leadY = Math.max(h.leadY, run.planeY);
+    let clean = true;
+    let lethal = false;
+    if ((h.kind !== 'lock' || !h.evaded) && this.boss3HitsPlayer(h)) {
+      h.hitLogged = true;
+      if (!(this.invulnerable || this.powers.ghost > 0 || this.graceTime > 0 || this.mercyTime > 0)) {
+        clean = false;
+        if (this.shieldTime > 0) {
+          if (!this.shieldAbsorbed.has(h)) {
+            this.shieldAbsorbed.add(h);
+            this.smashes++;
+            if (!this.campaign) this.addScore(SCORING.smashPoints * this.scoreMultiplier());
+            this.graceTime = PLAYER.smashGrace;
+            this.bumpCombo();
+            this.smashFx({
+              x: h.blockX + h.blockWidth / 2,
+              y: h.leadY - h.h / 2,
+              w: h.blockWidth,
+              h: h.h,
+            });
+            this.onEvent({ type: 'smash' });
+          }
+        } else {
+          lethal = true;
+        }
+      }
+    }
+    h.clean = clean;
+    run.wavesCleared++;
+    if (clean) run.pips++;
+    this.boss3Log.push({
+      t: this.time,
+      event: 'wave-clear',
+      wave: h.wave,
+      phase: h.phase,
+      kind: h.kind,
+      lane: h.lane,
+      lanes: h.lanes.slice(),
+      x: h.x,
+      width: h.w,
+      warning: h.warning,
+      speed: h.speed,
+      impactAt: h.impactAt,
+      clean,
+      pip: clean ? 1 : 0,
+      pips: run.pips,
+      hit: !clean,
+    });
+    if (run.wavesCleared === 12 || run.wavesCleared === 24) {
+      this.boss3Log.push({ t: this.time, event: 'phase', phase: run.wavesCleared === 12 ? 2 : 3 });
+    }
+    if (!clean) {
+      this.boss3Log.push({ t: this.time, event: 'hit', wave: h.wave, phase: h.phase, kind: h.kind, lane: h.lane });
+    }
+    if (run.wavesCleared >= BOSS3.waves) {
+      run.clearing = true;
+      run.clearStart = this.time;
+      this.boss3Log.push({ t: this.time, event: 'safe-pause', pause: BOSS3.safePause });
+    }
+    if (lethal) this.dieFrom(h.blockX + h.blockWidth / 2, h.leadY, h.blockWidth, h.h);
+  }
+
+
   private updateCampaignSpawns(dt: number, W: number): void {
     const L = this.campaign;
     if (!L) return;
+    if (L.boss3) {
+      this.updateBoss3Spawns();
+      return;
+    }
     // BOSS 05 runs its own fixed beat director and has no pickups or power tokens.
     if (L.boss5) return;
     if (L.boss4) {

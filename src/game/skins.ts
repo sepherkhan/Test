@@ -9,7 +9,6 @@ import { SHIELD } from './config';
 import { TAU } from './math';
 import { CRATE_SKIN_ROWS, type CrateId, type CrateTier } from './crates';
 import { drawCharacterArt, type CharacterSpec } from './characters';
-import { glowCache } from './glowCache';
 
 export type { CrateId, CrateTier } from './crates';
 export type { CharacterSpec } from './characters';
@@ -361,21 +360,17 @@ export function drawShieldArt(
 
   ctx.save();
 
-  // Soft bubble (cached radial sprite; blink applied with globalAlpha).
+  // Soft bubble.
   ctx.globalCompositeOperation = 'lighter';
-  const bubble = glowCache.get(`shield:${tint.rgb}:${tint.rgbLight}`, tint.rgb, 128, (c, size) => {
-    const half = size / 2;
-    const grad = c.createRadialGradient(half, half, half * (0.3 / 1.28), half, half, half);
-    grad.addColorStop(0, `rgba(${tint.rgb},0.05)`);
-    grad.addColorStop(0.7, `rgba(${tint.rgb},0.11)`);
-    grad.addColorStop(0.92, `rgba(${tint.rgbLight},0.34)`);
-    grad.addColorStop(1, `rgba(${tint.rgb},0)`);
-    c.fillStyle = grad;
-    c.fillRect(0, 0, size, size);
-  });
-  ctx.globalAlpha = blink;
-  ctx.drawImage(bubble, -R * 1.28, -R * 1.28, R * 2.56, R * 2.56);
-  ctx.globalAlpha = 1;
+  const bubble = ctx.createRadialGradient(0, 0, R * 0.3, 0, 0, R * 1.28);
+  bubble.addColorStop(0, `rgba(${tint.rgb},${(0.05 * blink).toFixed(3)})`);
+  bubble.addColorStop(0.7, `rgba(${tint.rgb},${(0.11 * blink).toFixed(3)})`);
+  bubble.addColorStop(0.92, `rgba(${tint.rgbLight},${(0.34 * blink).toFixed(3)})`);
+  bubble.addColorStop(1, `rgba(${tint.rgb},0)`);
+  ctx.fillStyle = bubble;
+  ctx.beginPath();
+  ctx.arc(0, 0, R * 1.28, 0, TAU);
+  ctx.fill();
   ctx.globalCompositeOperation = 'source-over';
 
   // Rotating hexagon.
@@ -387,20 +382,14 @@ export function drawShieldArt(
   hexPath(ctx, R, 6);
   ctx.stroke();
 
-  // Ring: three stacked translucent strokes replace the per-frame linear gradient.
-  const ringLayers: ReadonlyArray<readonly [string, number, number]> = [
-    [tint.light, 3.1, 0.55],
-    [tint.mid, 2.2, 0.55],
-    [tint.deep, 1.3, 0.55],
-  ];
-  for (const [color, lineWidth, alpha] of ringLayers) {
-    ctx.globalAlpha = blink * alpha;
-    ctx.strokeStyle = color;
-    ctx.lineWidth = lineWidth;
-    hexPath(ctx, R, 6);
-    ctx.stroke();
-  }
-  ctx.globalAlpha = blink;
+  const ring = ctx.createLinearGradient(-R, -R, R, R);
+  ring.addColorStop(0, tint.light);
+  ring.addColorStop(0.5, tint.mid);
+  ring.addColorStop(1, tint.deep);
+  ctx.strokeStyle = ring;
+  ctx.lineWidth = 3.1;
+  hexPath(ctx, R, 6);
+  ctx.stroke();
 
   // Counter-rotating dashed inner ring.
   ctx.rotate(-time * 1.9);

@@ -9,7 +9,7 @@
  * intentionally NOT recorded yet. This wave stays completely read-only.
  */
 
-import { LEVELS_TABLE, getLevel } from './levels';
+import { LEVELS_TABLE } from './levels';
 
 export type PracticeMedalId = 'clear' | 'fast' | 'ace';
 
@@ -35,16 +35,15 @@ export interface PracticeBossSpec {
   name: string;
 }
 
-/** Canonical Pass D boss list used by practice. */
-export const PRACTICE_BOSS_LIST: readonly PracticeBossSpec[] = Object.freeze([
-  { level: 15, bossId: 1, id: 'pulse-warden', name: 'PULSE WARDEN' },
-  { level: 30, bossId: 2, id: 'twin-tide', name: 'TWIN TIDE' },
-  { level: 45, bossId: 3, id: 'lock-core', name: 'LOCK CORE' },
-  { level: 60, bossId: 4, id: 'echo-core', name: 'ECHO CORE' },
-  { level: 75, bossId: 5, id: 'bounce-core', name: 'BOUNCE CORE' },
-]);
-
-const PRACTICE_BOSS_BY_LEVEL = new Map(PRACTICE_BOSS_LIST.map((boss) => [boss.level, boss]));
+/** Live boss list for practice, derived from the single boss map on the level table. */
+export const PRACTICE_BOSS_LIST: readonly PracticeBossSpec[] = Object.freeze(
+  LEVELS_TABLE.filter((def) => Boolean(def.bossSlot)).map((def) => ({
+    level: def.id,
+    bossId: def.bossSlot?.index ?? 0,
+    id: def.bossSlot?.id ?? '',
+    name: def.bossSlot?.name ?? def.name,
+  })),
+);
 
 export interface BossPracticeEntry {
   /** Live campaign level ID (the boss fight itself). */
@@ -91,19 +90,19 @@ export function medalCount(medals: readonly PracticeMedal[]): number {
   return medals.reduce((count, medal) => count + (medal.reached ? 1 : 0), 0);
 }
 
-/** True when this level is one of the five Pass D boss levels. */
-export function isPracticeBoss(def: { id: number } | null | undefined): boolean {
-  return Boolean(def && PRACTICE_BOSS_BY_LEVEL.has(def.id));
+/** True when this level carries a live boss slot on the level table. */
+export function isPracticeBoss(def: { id: number; bossSlot?: unknown } | null | undefined): boolean {
+  return Boolean(def?.bossSlot);
 }
 
-/** Practice entries for all five bosses, using live campaign caps. */
+/** Practice entries for all live bosses, using the level table name, boss id and cap. */
 export function bossPracticeEntries(): BossPracticeEntry[] {
-  return PRACTICE_BOSS_LIST.map((boss) => {
-    const def = LEVELS_TABLE[boss.level - 1] ?? getLevel(boss.level);
+  return LEVELS_TABLE.filter((def) => Boolean(def.bossSlot)).map((def) => {
+    const slot = def.bossSlot!;
     return {
-      level: boss.level,
-      bossId: boss.bossId,
-      name: boss.name,
+      level: def.id,
+      bossId: slot.index,
+      name: slot.name,
       capMs: Math.round(def.target * 1000),
       window: def.gauntlet?.window ?? 0,
       calm: def.gauntlet?.calm ?? 0,

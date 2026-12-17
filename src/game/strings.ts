@@ -1024,7 +1024,58 @@ const EN_BADGE_STRINGS: Readonly<Record<string, string>> = {
   'badge.w4_duel_power_10.rule': 'Use 10 duel power-ups.',
   'badge.w4_duel_power_50.name': 'Power Master',
   'badge.w4_duel_power_50.rule': 'Use 50 duel power-ups.',
+  'badge.w5_col1.name': 'First Find',
+  'badge.w5_col1.rule': 'Own a skin beyond the starter.',
+  'badge.w5_col110.name': 'Big Shelf',
+  'badge.w5_col110.rule': 'Own 110 skins.',
+  'badge.w5_colcrate.name': 'Full Crate',
+  'badge.w5_colcrate.rule': 'Own every skin in one crate.',
+  'badge.w5_dup1.name': 'First Repeat',
+  'badge.w5_dup1.rule': 'Pull 1 duplicate skin.',
+  'badge.w5_dup50.name': 'Repeat Master',
+  'badge.w5_dup50.rule': 'Pull 50 duplicate skins.',
+  'badge.w5_wk1.name': 'On the Board',
+  'badge.w5_wk1.rule': 'Post 1 score to the weekly board.',
+  'badge.w5_wk8.name': 'Board Regular',
+  'badge.w5_wk8.rule': 'Post 8 scores to the weekly board.',
+  'badge.w5_s1.name': 'First Tier',
+  'badge.w5_s1.rule': 'Claim 1 season reward.',
+  'badge.w5_s6.name': 'Season Climber',
+  'badge.w5_s6.rule': 'Claim 6 season rewards.',
+  'badge.w5_c1.name': 'Calm Start',
+  'badge.w5_c1.rule': 'Finish 1 run in Calm Play.',
+  'badge.w5_c10.name': 'Calm Ten',
+  'badge.w5_c10.rule': 'Finish 10 runs in Calm Play.',
+  'badge.w5_c50.name': 'Calm Fifty',
+  'badge.w5_c50.rule': 'Finish 50 runs in Calm Play.',
+  'badge.w5_g1.name': 'Guide Done',
+  'badge.w5_g1.rule': 'Finish the first-run guide.',
+  'badge.w5_lv70.name': 'Level 70',
+  'badge.w5_lv70.rule': 'Reach Level 70 in level select.',
 };
+
+const EN_BOSS3_STRINGS: Readonly<Record<string, string>> = {
+  'boss3.name': 'Lock Core',
+  'boss3.p1': 'Mark',
+  'boss3.p2': 'Wide',
+  'boss3.p3': 'Mix',
+  'boss3.intro': 'Lock Core. Leave the marked lane.',
+  'boss3.clear': 'The core is still.',
+  'boss3.phase': 'Phase {n}',
+  'boss3.crash': 'The lock caught you.',
+};
+
+const ZH_BOSS3_STRINGS: Readonly<Record<string, string>> = {
+  'boss3.name': '锁定核心',
+  'boss3.p1': '标记',
+  'boss3.p2': '宽锁',
+  'boss3.p3': '混合',
+  'boss3.intro': '锁定核心。离开被标记的轨道。',
+  'boss3.clear': '核心已静止。',
+  'boss3.phase': '第 {n} 阶段',
+  'boss3.crash': '锁定击中了。',
+};
+
 
 const EN_BOSS4_STRINGS: Readonly<Record<string, string>> = {
   'boss4.name': 'Echo Core',
@@ -1200,6 +1251,34 @@ const ZH_BADGE_STRINGS: Readonly<Record<string, string>> = {
   'badge.w4_duel_power_10.rule': '在决斗中使用 10 次道具。',
   'badge.w4_duel_power_50.name': '道具大师',
   'badge.w4_duel_power_50.rule': '在决斗中使用 50 次道具。',
+  'badge.w5_col1.name': '初次收藏',
+  'badge.w5_col1.rule': '拥有初始皮肤以外的 1 款皮肤。',
+  'badge.w5_col110.name': '收藏大户',
+  'badge.w5_col110.rule': '拥有 110 款皮肤。',
+  'badge.w5_colcrate.name': '整箱收齐',
+  'badge.w5_colcrate.rule': '集齐任意一个箱子的全部皮肤。',
+  'badge.w5_dup1.name': '首次重复',
+  'badge.w5_dup1.rule': '抽到 1 次重复皮肤。',
+  'badge.w5_dup50.name': '重复达人',
+  'badge.w5_dup50.rule': '抽到 50 次重复皮肤。',
+  'badge.w5_wk1.name': '首次上榜',
+  'badge.w5_wk1.rule': '在周榜提交 1 次成绩。',
+  'badge.w5_wk8.name': '周周上榜',
+  'badge.w5_wk8.rule': '在周榜提交 8 次成绩。',
+  'badge.w5_s1.name': '首个档位',
+  'badge.w5_s1.rule': '领取 1 次赛季奖励。',
+  'badge.w5_s6.name': '赛季攀登',
+  'badge.w5_s6.rule': '领取 6 次赛季奖励。',
+  'badge.w5_c1.name': '初次平静',
+  'badge.w5_c1.rule': '在平静模式中完成 1 次游戏。',
+  'badge.w5_c10.name': '平静十次',
+  'badge.w5_c10.rule': '在平静模式中完成 10 次游戏。',
+  'badge.w5_c50.name': '平静五十',
+  'badge.w5_c50.rule': '在平静模式中完成 50 次游戏。',
+  'badge.w5_g1.name': '完成引导',
+  'badge.w5_g1.rule': '完成首次引导。',
+  'badge.w5_lv70.name': '关卡七十',
+  'badge.w5_lv70.rule': '在选关界面到达第 70 关。',
 };
 
 const EN_SETTINGS_STRINGS: Readonly<Record<string, string>> = {
@@ -1552,8 +1631,8 @@ export const NEWS_COPY: Readonly<Record<Locale, NewsLocaleCopy>> = Object.freeze
     ]),
     body: Object.freeze([
       '40 new levels, L61 to L100. Gaps are steadier and fairer.',
-      'New bosses: LOCK CORE, ECHO CORE, BOUNCE CORE.',
-      'Boss levels: L45, L60, L75.',
+      'New bosses: PULSE WARDEN, TWIN TIDE, LOCK CORE, ECHO CORE, BOUNCE CORE.',
+      'Boss levels: L15, L30, L45, L60, L75.',
       '10 new crates: 41 crates, 410 skins, 24 secrets. Older skins replaced.',
       'Daily quests: 2 runs, 60 dodges, 1 clear. 50 SPARKS.',
       'Collection screen: filter crates, see locked skins.',
@@ -1576,8 +1655,8 @@ export const NEWS_COPY: Readonly<Record<Locale, NewsLocaleCopy>> = Object.freeze
     ]),
     body: Object.freeze([
       '新增40个关卡，L61到L100。缺口更公平。',
-      '新首领：锁定核心、回声核心、弹跳核心',
-      '首领关卡：L45、L60、L75',
+      '新首领：脉冲守卫、双子潮汐、锁定核心、回声核心、弹跳核心',
+      '首领关卡：L15、L30、L45、L60、L75',
       '10个新宝箱，共41个、410款皮肤、24个隐藏款，旧皮肤替换',
       '每日任务：2局、60躲避、1通关，得50火花',
       '图鉴：按宝箱筛选，查看未解锁皮肤',
@@ -1602,8 +1681,8 @@ const ZH_NEWS_STRINGS: Readonly<Record<string, string>> = {
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS3_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS3_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS }),
 });
 
 /** Fill {name} placeholders in a translated template. */

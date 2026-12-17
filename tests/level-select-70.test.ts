@@ -167,19 +167,19 @@ describe('level select data and strings', () => {
     expect(lvString('lv.nextstar.short', 'zh', { n: 25 })).toBe('差 25 分');
   });
 
-  it('derives boss ids from real level data (3 in the current 70, 5 in 80 test data)', () => {
-    expect(bossLevelIds()).toEqual([40, 50, 60]);
+  it('derives boss ids from the single live boss map (5 in current data)', () => {
+    expect(bossLevelIds()).toEqual([15, 30, 45, 60, 75]);
     expect(bossLevelIds(LEVELS_TABLE)).toEqual(
-      LEVELS_TABLE.filter((d) => d.gauntlet?.boss || d.boss4).map((d) => d.id),
+      LEVELS_TABLE.filter((d) => d.bossSlot).map((d) => d.id),
     );
     const eighty: LevelSelectDef[] = [
       ...LEVELS_TABLE.slice(0, 60),
       { id: 61, name: 'A' },
-      { id: 62, name: 'B', gauntlet: { boss: 'B62' } },
+      { id: 62, name: 'B', bossSlot: { name: 'B62' } },
       { id: 63, name: 'C' },
-      { id: 70, name: 'D', gauntlet: { boss: 'B70' } },
+      { id: 70, name: 'D', bossSlot: { name: 'B70' } },
     ];
-    expect(bossLevelIds(eighty)).toEqual([40, 50, 60, 62, 70]);
+    expect(bossLevelIds(eighty)).toEqual([15, 30, 45, 60, 62, 70]);
   });
 
   it('marks current, newest unlocked and highest cleared pegs from progress', () => {
@@ -241,7 +241,7 @@ describe('level select tiles and DOM', () => {
   it('locked tiles show no name, stars, score, next-star line or boss mark', () => {
     const { ui } = mount();
     ui.render(clearedState(4));
-    for (const level of [5, 6, 40, 50, 60, 61, 70]) {
+    for (const level of [5, 6, 15, 30, 40, 45, 50, 60, 61, 70, 75]) {
       if (level === 5) continue;
       const locked = tile(level);
       expect(locked.dataset.state).toBe('locked');
@@ -254,30 +254,41 @@ describe('level select tiles and DOM', () => {
       expect(locked.querySelector('.level-tile__next')).toBeNull();
       expect(locked.querySelector('.level-tile__boss-bar')).toBeNull();
       expect(locked.querySelector('.level-tile__boss-burst')).toBeNull();
-      if (level === 40 || level === 50 || level === 60) {
-        expect(locked.textContent).not.toMatch(/GATEKEEPER|WARDEN|OVERLORD/);
-        expect(locked.getAttribute('aria-label')).not.toMatch(/GATEKEEPER|WARDEN|OVERLORD/);
+      if ([15, 30, 45, 60, 75].includes(level)) {
+        expect(locked.textContent).not.toMatch(/PULSE WARDEN|TWIN TIDE|LOCK CORE|ECHO CORE|BOUNCE CORE/);
+        expect(locked.getAttribute('aria-label')).not.toMatch(/PULSE WARDEN|TWIN TIDE|LOCK CORE|ECHO CORE|BOUNCE CORE/);
         expect(locked.getAttribute('aria-label')).toContain('Locked');
       }
       expect(locked.querySelectorAll('.level-tile__star')).toHaveLength(0);
     }
   });
 
-  it('shows boss marks only after unlock and keeps them on cleared boss tiles', () => {
+  it('shows boss marks only on live boss levels after unlock and keeps them on cleared boss tiles', () => {
     const { ui } = mount();
-    ui.render(clearedState(39));
-    expect(tile(40).classList.contains('is-boss')).toBe(true);
-    expect(tile(40).querySelector('.level-tile__boss-bar')).not.toBeNull();
-    expect(tile(40).querySelector('.level-tile__boss-burst')).not.toBeNull();
-    expect(tile(40).getAttribute('aria-label')).toContain('Boss');
-    expect(tile(50).classList.contains('is-boss')).toBe(false);
-    expect(tile(50).querySelector('.level-tile__boss-bar')).toBeNull();
+    ui.render(clearedState(14));
+    for (const level of [15, 30, 45, 60, 75]) {
+      if (level !== 15) continue;
+      expect(tile(level).classList.contains('is-boss')).toBe(true);
+      expect(tile(level).querySelector('.level-tile__boss-bar')).not.toBeNull();
+      expect(tile(level).querySelector('.level-tile__boss-burst')).not.toBeNull();
+      expect(tile(level).getAttribute('aria-label')).toContain('Boss');
+    }
+    expect(tile(16).classList.contains('is-boss')).toBe(false);
+    expect(tile(16).querySelector('.level-tile__boss-bar')).toBeNull();
 
-    ui.render(clearedState(40));
-    expect(tile(40).dataset.state).toBe('cleared');
-    expect(tile(40).classList.contains('is-boss')).toBe(true);
-    expect(tile(40).querySelector('.level-tile__boss-bar')).not.toBeNull();
-    expect(tile(40).querySelector('.level-tile__boss-burst')).not.toBeNull();
+    ui.render(clearedState(74));
+    expect(tile(75).classList.contains('is-boss')).toBe(true);
+    expect(tile(75).querySelector('.level-tile__boss-bar')).not.toBeNull();
+    expect(tile(75).getAttribute('aria-label')).toContain('Boss');
+    expect(tile(40).classList.contains('is-boss')).toBe(false);
+    expect(tile(40).querySelector('.level-tile__boss-bar')).toBeNull();
+    expect(tile(50).classList.contains('is-boss')).toBe(false);
+
+    ui.render(clearedState(15));
+    expect(tile(15).dataset.state).toBe('cleared');
+    expect(tile(15).classList.contains('is-boss')).toBe(true);
+    expect(tile(15).querySelector('.level-tile__boss-bar')).not.toBeNull();
+    expect(tile(15).querySelector('.level-tile__boss-burst')).not.toBeNull();
   });
 
   it('renders exact Chinese strings and labels under ?lang=zh or nd.lang=zh', () => {
@@ -292,8 +303,8 @@ describe('level select tiles and DOM', () => {
     expect(tile(4).querySelector('.level-tile__next-star--zh')?.textContent).toMatch(/^再得 .* 分可拿 2 星$/);
     expect(tile(5).getAttribute('aria-label')).toContain('下一关');
     expect(tile(6).getAttribute('aria-label')).toContain('未解锁');
-    ui.render(clearedState(40));
-    expect(tile(40).getAttribute('aria-label')).toContain('首领');
+    ui.render(clearedState(30));
+    expect(tile(30).getAttribute('aria-label')).toContain('首领');
   });
 
   it('shows the SPEC C next-star line only within 500 points, rounded up to 10', () => {

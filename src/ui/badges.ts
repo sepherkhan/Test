@@ -9,6 +9,7 @@ import {
   BADGES,
   BADGE_GROUPS,
   badgeProgress,
+  badgeRuleMet,
   getBadge,
   type BadgeDef,
   type BadgeGroup,
@@ -33,6 +34,12 @@ export const BADGES_TEXT = {
   backZh: '返回',
   progress: 'PROGRESS',
   progressZh: '进度',
+  claim: 'CLAIM',
+  claimZh: '领取',
+  ready: 'READY TO CLAIM',
+  readyZh: '可领取',
+  claimed: 'CLAIMED',
+  claimedZh: '已领取',
 } as const;
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -69,12 +76,15 @@ export class BadgesUI {
   private readonly detailProgressLabel: HTMLElement;
   private readonly detailState: HTMLElement;
   private readonly btnDetailClose: HTMLButtonElement;
+  private readonly detailClaim: HTMLButtonElement | null;
+  private readonly onClaim: ((id: BadgeId) => void) | null;
+  private detailId: BadgeId | null = null;
   private earnedMap = new Map<string, BadgeRecord>();
   private lastFocus: HTMLElement | null = null;
   private lastSave: SaveState | null = null;
   private lastCampaign: CampaignState | null = null;
 
-  constructor(onBack: () => void) {
+  constructor(onBack: () => void, onClaim?: (id: BadgeId) => void) {
     this.count = byId('badges-count');
     this.scroll = byId('badges-scroll');
     this.detail = byId('badge-detail');
@@ -90,6 +100,8 @@ export class BadgesUI {
     this.detailProgressLabel = byId('badge-detail-progress-label');
     this.detailState = byId('badge-detail-state');
     this.btnDetailClose = byId<HTMLButtonElement>('btn-badge-detail-close');
+    this.detailClaim = document.getElementById('btn-badge-claim') as HTMLButtonElement | null;
+    this.onClaim = onClaim ?? null;
     const { signal } = this.abort;
 
     for (const id of ['btn-badges-back', 'btn-badges-close']) {
@@ -134,6 +146,15 @@ export class BadgesUI {
       },
       { signal },
     );
+    // A claim happens only on this explicit button tap, never when the tile opens.
+    this.detailClaim?.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        if (this.detailId && this.onClaim) this.onClaim(this.detailId);
+      },
+      { signal },
+    );
   }
 
   destroy(): void {
@@ -148,6 +169,7 @@ export class BadgesUI {
   closeDetail(): boolean {
     if (this.detail.hidden) return false;
     this.detail.hidden = true;
+    this.detailId = null;
     const back = this.lastFocus;
     this.lastFocus = null;
     if (back && back.isConnected) back.focus();
@@ -155,7 +177,7 @@ export class BadgesUI {
   }
 
   /** Render the whole wall from the current save and campaign. */
-  render(save: SaveState, campaign: CampaignState | null): void {
+  render(save: SaveState, campaign: CampaignState | null, reopenDetail?: BadgeId): void {
     this.closeDetail();
     this.lastSave = save;
     this.lastCampaign = campaign;
@@ -168,6 +190,10 @@ export class BadgesUI {
       frag.appendChild(this.renderGroup(group, defs, save, campaign));
     }
     this.scroll.replaceChildren(frag);
+    if (reopenDetail) {
+      const tile = this.scroll.querySelector<HTMLElement>(`.badge-tile[data-badge="${reopenDetail}"]`);
+      if (tile) this.openDetail(reopenDetail, tile);
+    }
   }
 
   private renderGroup(
@@ -216,15 +242,22 @@ export class BadgesUI {
     const record = this.earnedMap.get(def.id);
     const earned = Boolean(record);
     const progress = badgeProgress(def.id, save, campaign);
-    const countable = progress !== null && progress.target > 1;
+    const claimTap = def.claimTap === true;
+    const claimable = claimTap && !earned && badgeRuleMet(def.id, save, campaign);
+    const countable = progress !== null && (progress.target > 1 || claimTap);
 
     const tile = document.createElement('button');
     tile.type = 'button';
-    tile.className = `badge-tile ${earned ? 'is-earned' : 'is-locked'}`;
+    tile.className = `badge-tile ${earned ? 'is-earned' : 'is-locked'}${claimTap ? ' badge-tile--claim' : ''}${claimable ? ' is-claimable' : ''}`;
     tile.dataset.badge = def.id;
     tile.dataset.earned = String(earned);
+    tile.dataset.claimable = String(claimable);
     tile.setAttribute('aria-haspopup', 'dialog');
-    const stateLabel = earned ? `${BADGES_TEXT.earned} ${record?.date ?? ''} · ${BADGES_TEXT.earnedZh}` : `${BADGES_TEXT.locked} · ${BADGES_TEXT.lockedZh}`;
+    const stateLabel = earned
+      ? `${BADGES_TEXT.earned} ${record?.date ?? ''} · ${BADGES_TEXT.earnedZh}`
+      : claimable
+        ? `${BADGES_TEXT.ready} · ${BADGES_TEXT.readyZh}`
+        : `${BADGES_TEXT.locked} · ${BADGES_TEXT.lockedZh}`;
     const progressLabel = countable && progress ? ` ${progress.value}/${progress.target}.` : '';
     tile.setAttribute('aria-label', `${def.name} · ${def.nameZh}. ${def.rule} ${def.ruleZh}${progressLabel} ${stateLabel}`);
 
@@ -267,6 +300,17 @@ export class BadgesUI {
       tile.append(bar, text);
     }
 
+    if (claimTap) {
+      const claim = document.createElement('span');
+      claim.className = 'badge-tile__claim';
+      claim.textContent = earned
+        ? `${BADGES_TEXT.claimed} · ${BADGES_TEXT.claimedZh}`
+        : claimable
+          ? `${BADGES_TEXT.claim} +${def.reward ?? 0} SPARKS · ${BADGES_TEXT.claimZh}`
+          : `${BADGES_TEXT.locked} · ${BADGES_TEXT.lockedZh}`;
+      tile.append(claim);
+    }
+
     return tile;
   }
 
@@ -280,6 +324,9 @@ export class BadgesUI {
     const record = this.earnedMap.get(id);
     void group;
     const earned = Boolean(record);
+    const claimTap = def.claimTap === true;
+    const claimable = claimTap && !earned && badgeRuleMet(def.id, save, campaign);
+    this.detailId = id;
 
     this.detailIcon.innerHTML = iconSvgForBadge(def, earned);
     this.detailIcon.dataset.earned = String(earned);
@@ -321,14 +368,29 @@ export class BadgesUI {
 
     const stateEn = document.createElement('span');
     stateEn.className = 'i18n-en';
-    stateEn.textContent = earned ? `${BADGES_TEXT.earned} ${record?.date ?? ''}` : BADGES_TEXT.locked;
+    stateEn.textContent = earned
+      ? `${BADGES_TEXT.earned} ${record?.date ?? ''}`
+      : claimable
+        ? BADGES_TEXT.ready
+        : BADGES_TEXT.locked;
     const stateZh = document.createElement('span');
     stateZh.lang = 'zh-CN';
     stateZh.textContent = earned
       ? ` · ${BADGES_TEXT.earnedZh}`
-      : ` · ${BADGES_TEXT.lockedZh}`;
+      : claimable
+        ? ` · ${BADGES_TEXT.readyZh}`
+        : ` · ${BADGES_TEXT.lockedZh}`;
     this.detailState.replaceChildren(stateEn, stateZh);
-    this.detailState.dataset.state = earned ? 'earned' : 'locked';
+    this.detailState.dataset.state = earned ? 'earned' : claimable ? 'ready' : 'locked';
+    if (this.detailClaim) {
+      this.detailClaim.hidden = !claimable;
+      this.detailClaim.disabled = !claimable;
+      this.detailClaim.textContent = claimTap
+        ? claimable
+          ? `${BADGES_TEXT.claim} +${def.reward ?? 0} SPARKS · ${BADGES_TEXT.claimZh}`
+          : `${BADGES_TEXT.claimed} · ${BADGES_TEXT.claimedZh}`
+        : '';
+    }
 
     this.lastFocus = tile;
     this.detail.hidden = false;

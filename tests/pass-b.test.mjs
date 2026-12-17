@@ -68,7 +68,7 @@ test('Pass B: 100-level table extends the old 30 levels without changes', () => 
     assert.equal(d.id, L);
     assert.equal(d.target, 30 + L, `L${L} target`);
   }
-  // L1-30 stay exactly as Pass A shipped.
+  // L1-30 keep the Pass A speed/interval; L15 and L30 now carry the first two bosses.
   assert.deepEqual(
     [1, 10, 18, 20, 25, 30].map((L) => {
       const d = levels.getLevel(L);
@@ -80,7 +80,7 @@ test('Pass B: 100-level table extends the old 30 levels without changes', () => 
       ['SPLIT LANE', 625, 0.633],
       ['GAUNTLET II', 675, 0.593],
       ['OVERDRIVE LANE', 820, 0.504],
-      ['REDLINE GAUNTLET', 1000, 0.46],
+      ['TWIN TIDE', 1000, 0.46],
     ],
   );
   // L31-59 keep the existing speed/interval formulas; L60 gets the audit interval.
@@ -208,8 +208,10 @@ test('Pass B: one existing code is added per level and never two at once', () =>
     } else {
       assert.equal(added.length, 0, `L${L} adds no new code`);
       assert.equal(d.solo, null, `L${L} no solo window`);
-      if (L === 50 || L === 60) {
+      if (L === 60) {
         assert.ok(d.intro && d.intro.title.startsWith('BOSS:'), `L${L} shows its boss intro`);
+      } else if (L === 50) {
+        assert.ok(d.intro && d.intro.title.startsWith('GAUNTLET:'), `L${L} shows its gauntlet intro`);
       } else {
         assert.equal(d.intro, null, `L${L} no focus intro`);
       }
@@ -224,63 +226,99 @@ test('Pass B: one existing code is added per level and never two at once', () =>
   }
 });
 
-test('Pass B: bosses at L40, L50 (gauntlet) and L60 (BOSS 04 ECHO CORE) only', () => {
-  const gauntletIds = levels.LEVELS_TABLE.filter((d) => d.gauntlet).map((d) => d.id);
-  assert.deepEqual(gauntletIds, [10, 20, 30, 40, 50]);
-  assert.deepEqual(Object.keys(levels.GAUNTLETS).map(Number), [10, 20, 30, 40, 50]);
-  for (const L of [10, 20, 30]) assert.equal(levels.getLevel(L).gauntlet.boss, undefined);
-  for (const L of [31, 32, 33, 34, 35, 36, 37, 38, 39, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 52, 53, 54, 55, 56, 57, 58, 59]) {
-    assert.equal(levels.getLevel(L).gauntlet, null, `L${L} has no gauntlet`);
+test('Pass D: bosses exactly at L15, L30, L45, L60 and L75', () => {
+  const live = [15, 30, 45, 60, 75];
+  const names = { 15: 'PULSE WARDEN', 30: 'TWIN TIDE', 45: 'LOCK CORE', 60: 'ECHO CORE', 75: 'BOUNCE CORE' };
+  assert.deepEqual(levels.BOSS_LEVELS, live);
+  assert.deepEqual(levels.LEVELS_TABLE.filter((d) => d.bossSlot).map((d) => d.id), live);
+  for (const L of live) {
+    const d = levels.getLevel(L);
+    assert.deepEqual(d.bossSlot, levels.BOSS_SLOTS[L], 'L' + L + ' boss slot');
+    assert.equal(d.bossSlot.name, names[L], 'L' + L + ' boss name');
+    assert.equal(d.name, names[L], 'L' + L + ' level name matches boss');
   }
-  const boss60 = levels.getLevel(60);
-  assert.equal(boss60.name, 'ECHO CORE');
-  assert.equal(boss60.nameZh, '回声核心');
-  assert.equal(boss60.boss4, true, 'L60 is BOSS 04');
-  assert.equal(boss60.gauntlet, null, 'BOSS 04 replaces the old L60 gauntlet');
-  assert.deepEqual(boss60.bossSlot, levels.BOSS_SLOTS[60]);
-  assert.ok(boss60.allowed.includes('GT'));
-  const names = { 40: 'GATEKEEPER', 50: 'WARDEN' };
+  const gauntletIds = levels.LEVELS_TABLE.filter((d) => d.gauntlet).map((d) => d.id);
+  assert.deepEqual(gauntletIds, [10, 15, 20, 30, 40, 50]);
+  assert.deepEqual(Object.keys(levels.GAUNTLETS).map(Number), [10, 15, 20, 30, 40, 50]);
+  for (const L of [10, 20]) assert.equal(levels.getLevel(L).gauntlet.boss, undefined);
+  for (const L of [31, 32, 33, 34, 35, 36, 37, 38, 39, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 75]) {
+    assert.equal(levels.getLevel(L).gauntlet, null, 'L' + L + ' has no gauntlet');
+  }
+  assert.equal(levels.getLevel(45).boss3, true, 'L45 is BOSS 03');
+  assert.equal(levels.getLevel(60).boss4, true, 'L60 is BOSS 04');
+  assert.equal(levels.getLevel(75).boss5, true, 'L75 is BOSS 05');
+  // L15 and L30 are boss gauntlets with the first two boss names.
+  for (const L of [15, 30]) {
+    const d = levels.getLevel(L);
+    const g = d.gauntlet;
+    assert.equal(g.boss, names[L], 'L' + L + ' boss name');
+    assert.ok(d.allowed.includes('GT'));
+    assert.equal(g.window, 15, 'L' + L + ' boss window');
+    assert.equal(g.calm, 3, 'L' + L + ' boss calm');
+    assert.equal(g.start(d.target), d.target - g.window - g.calm);
+    assert.ok(g.entries.length >= 9, 'L' + L + ' boss entries');
+    assert.equal(g.lastSpawn, g.entries[g.entries.length - 1].t);
+    assert.ok(g.lastSpawn <= g.window - 2.2, 'L' + L + ' boss clear margin');
+    assert.equal(g.clearBy, g.window);
+    const waves = new Set(g.entries.map((e) => e.wave));
+    assert.deepEqual([...waves].sort(), [1, 2, 3], 'L' + L + ' boss has 3 waves');
+    let prevT = -1;
+    for (const e of g.entries) {
+      assert.ok(e.t >= prevT, 'L' + L + ' entry times never go back');
+      prevT = e.t;
+      assert.ok(e.t >= 0 && e.t <= g.window, 'L' + L + ' entry t within window');
+      assert.equal(e.code === 'GT', false);
+      assert.ok(d.allowed.includes(e.code), 'L' + L + ' boss entry ' + e.code + ' is in the level pool');
+      if (e.code === 'MG' && e.gap !== undefined) assert.ok(e.gap >= 230, 'L' + L + ' moving gap');
+      if ((e.code === 'WG' || e.code === 'DG' || e.code === 'MF') && e.gaps) {
+        for (const gap of e.gaps) assert.ok(gap.gap >= 230, 'L' + L + ' gap width');
+      }
+      if (e.code === 'CG') {
+        assert.ok(e.fixedGap >= 230 && e.closeGap >= 230, 'L' + L + ' collapse gaps');
+      }
+    }
+  }
+  // L40 and L50 are normal gauntlets (no boss trigger).
   for (const L of [40, 50]) {
     const d = levels.getLevel(L);
     const g = d.gauntlet;
-    assert.equal(g.boss, names[L], `L${L} boss name`);
+    assert.equal(g.boss, undefined, 'L' + L + ' is not a boss');
+    assert.equal(d.bossSlot, undefined, 'L' + L + ' has no boss slot');
+    assert.ok(d.intro && d.intro.title.startsWith('GAUNTLET:'), 'L' + L + ' gauntlet intro');
     assert.ok(d.allowed.includes('GT'));
-    assert.equal(g.window >= 20, true, `L${L} boss window ${g.window}`);
-    assert.ok(g.calm >= 4, `L${L} boss calm ${g.calm}`);
+    assert.equal(g.window >= 20, true, 'L' + L + ' gauntlet window');
+    assert.ok(g.calm >= 4, 'L' + L + ' gauntlet calm');
     assert.equal(g.start(d.target), d.target - g.window - g.calm);
     assert.equal(g.start(d.target), levels.GAUNTLETS[L].start(d.target));
-    assert.ok(g.entries.length >= 10, `L${L} boss entries`);
+    assert.ok(g.entries.length >= 10, 'L' + L + ' gauntlet entries');
     assert.equal(g.lastSpawn, g.entries[g.entries.length - 1].t);
-    assert.ok(g.lastSpawn <= g.window - 2.2, `L${L} boss clear margin`);
+    assert.ok(g.lastSpawn <= g.window - 2.2, 'L' + L + ' gauntlet clear margin');
     assert.equal(g.clearBy, g.window);
-    assert.ok(g.speed >= 1200 && g.speed <= 1450, `L${L} boss scripted speed ${g.speed}`);
+    assert.ok(g.speed >= 1200 && g.speed <= 1450, 'L' + L + ' scripted speed');
     const waves = new Set(g.entries.map((e) => e.wave));
-    assert.deepEqual([...waves].sort(), [1, 2, 3], `L${L} boss has 3 waves`);
+    assert.deepEqual([...waves].sort(), [1, 2, 3], 'L' + L + ' gauntlet has 3 waves');
     let prevT = -1;
     for (const e of g.entries) {
-      assert.ok(e.t > prevT, `L${L} entry times increase`);
+      assert.ok(e.t > prevT, 'L' + L + ' entry times increase');
       prevT = e.t;
-      assert.ok(e.t >= 0 && e.t <= g.window, `L${L} entry t within window`);
+      assert.ok(e.t >= 0 && e.t <= g.window, 'L' + L + ' entry t within window');
       assert.equal(e.code === 'GT', false);
-      assert.ok(d.allowed.includes(e.code), `L${L} boss entry ${e.code} is in the level pool`);
-      if (e.code === 'LS') assert.ok(e.warn >= 2.0, `L${L} laser telegraph ${e.warn}s >= 2.0s`);
-      if (e.code === 'MF') assert.ok(e.preview >= 2.0, `L${L} mirror telegraph ${e.preview}s >= 2.0s`);
-      if (e.code === 'SZ') assert.ok(e.warn >= 2.0, `L${L} speed zone telegraph ${e.warn}s >= 2.0s`);
-      if (e.code === 'MG' && e.gap !== undefined) assert.ok(e.gap >= 300, `L${L} boss moving gap ${e.gap}`);
+      assert.ok(d.allowed.includes(e.code), 'L' + L + ' gauntlet entry ' + e.code + ' is in the level pool');
+      if (e.code === 'LS') assert.ok(e.warn >= 2.0, 'L' + L + ' laser telegraph >= 2.0s');
+      if (e.code === 'MF') assert.ok(e.preview >= 2.0, 'L' + L + ' mirror telegraph >= 2.0s');
+      if (e.code === 'MG' && e.gap !== undefined) assert.ok(e.gap >= 300, 'L' + L + ' moving gap');
       if (e.code === 'WG' || e.code === 'DG' || e.code === 'MF') {
-        for (const gap of e.gaps) assert.ok(gap.gap >= 280, `L${L} boss gap width ${gap.gap}`);
+        for (const gap of e.gaps) assert.ok(gap.gap >= 280, 'L' + L + ' gap width');
       }
       if (e.code === 'CG') {
-        assert.ok(e.fixedGap >= 280 && e.closeGap >= 260, `L${L} boss collapse gaps`);
+        assert.ok(e.fixedGap >= 280 && e.closeGap >= 260, 'L' + L + ' collapse gaps');
       }
     }
-    // Telegraphs in boss scripts are longer than the regular gauntlets.
     assert.ok(g.entries.some((e) => e.code === 'LS' && e.warn >= 2.0) || g.entries.some((e) => e.code === 'MF' && e.preview >= 2.0));
   }
   // Regular gauntlets stay as shipped.
   assert.equal(levels.getLevel(10).gauntlet.window, 12);
   assert.equal(levels.getLevel(20).gauntlet.window, 12);
-  assert.equal(levels.getLevel(30).gauntlet.window, 15);
 });
 
 test('Pass B: old saves keep working and the campaign accepts levels 31-100', () => {

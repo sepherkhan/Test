@@ -148,12 +148,14 @@ export interface LevelDef {
   patternData?: LatePatternData;
   /** Smallest open gap in px for this level's late pattern. */
   fairGap?: number;
-  /** Boss slot metadata, for example BOSS 04 at level 60 or BOSS 05 at level 75. */
+  /** Boss slot metadata for the five live boss levels (L15/L30/L45/L60/L75). */
   bossSlot?: BossSlot;
-  /** True for a dedicated boss fight (L75 BOSS 05 BOUNCE CORE). */
-  boss5?: boolean;
+  /** Dedicated BOSS 03 LOCK CORE fight at level 45. */
+  boss3?: boolean;
   /** Dedicated BOSS 04 ECHO CORE fight at level 60. */
   boss4?: boolean;
+  /** Dedicated BOSS 05 BOUNCE CORE fight at level 75. */
+  boss5?: boolean;
   /** Exact SOLO / PAIR / LASER mix for levels 61-100. */
   mix?: HazardMix;
   /** Same mix expressed as shares that sum to 1. */
@@ -182,11 +184,23 @@ export const FAIR_GAP_FLOOR_PX = 128;
 export const LATE_LANE_CENTRES = [140, 500, 860] as const;
 /** Block widths for late-level SOLO and PAIR gates. */
 export const LATE_BLOCK_WIDTHS = { solo: 180, pair: 220 } as const;
-/** Boss slots. L60 is BOSS 04 ECHO CORE; L75 is BOSS 05 BOUNCE CORE. */
+/** Live boss map. Bosses are exactly L15, L30, L45, L60 and L75. */
 export const BOSS_SLOTS: Readonly<Record<number, BossSlot>> = {
+  15: { index: 1, id: 'pulse-warden', name: 'PULSE WARDEN', ready: true },
+  30: { index: 2, id: 'twin-tide', name: 'TWIN TIDE', ready: true },
+  45: { index: 3, id: 'lock-core', name: 'LOCK CORE', ready: true },
   60: { index: 4, id: 'echo-core', name: 'ECHO CORE', ready: true },
   75: { index: 5, id: 'bounce-core', name: 'BOUNCE CORE', ready: true },
 };
+export const BOSS_LEVELS: readonly number[] = Object.keys(BOSS_SLOTS)
+  .map(Number)
+  .sort((a, b) => a - b);
+export function getBossSlot(level: number): BossSlot | undefined {
+  return BOSS_SLOTS[Math.trunc(level)];
+}
+export function bossNameForLevel(level: number): string | undefined {
+  return getBossSlot(level)?.name;
+}
 export const FIELD_WIDTH = 1000;
 export const FIELD_HEIGHT = 1000;
 
@@ -394,8 +408,9 @@ interface Row {
   patternData?: LatePatternData;
   fairGap?: number;
   bossSlot?: BossSlot;
-  boss5?: boolean;
+  boss3?: boolean;
   boss4?: boolean;
+  boss5?: boolean;
   mix?: HazardMix;
   laserShare?: number;
   pairShare?: number;
@@ -463,6 +478,27 @@ const gauntlet10: GauntletDef = {
   clearBy: 12.0,
 };
 
+const gauntlet15: GauntletDef = {
+  window: 15,
+  calm: 3,
+  speed: 555,
+  boss: 'PULSE WARDEN',
+  start: (target) => target - 15 - 3,
+  entries: [
+    { t: 0.0, wave: 1, code: 'MG', gap: 300, centre: 400 },
+    { t: 1.2, wave: 1, code: 'PR', centre: 600 },
+    { t: 2.4, wave: 1, code: 'WG', gap: 300, centre: 500 },
+    { t: 4.2, wave: 2, code: 'CG', fixedGap: 300, fixedCentre: 340, closeGap: 280, closeCentre: 660 },
+    { t: 5.4, wave: 2, code: 'SG', x: 780 },
+    { t: 6.6, wave: 2, code: 'FS', lane: 240, count: 4, spacing: 0.34 },
+    { t: 8.8, wave: 3, code: 'DG', gaps: [{ centre: 300, gap: 280 }, { centre: 700, gap: 280 }] },
+    { t: 10.4, wave: 3, code: 'HM', speedScale: 0.55, maxLateral: 110, lockY: 520 },
+    { t: 11.8, wave: 3, code: 'PR', centre: 500 },
+  ],
+  lastSpawn: 11.8,
+  clearBy: 15.0,
+};
+
 const gauntlet20: GauntletDef = {
   window: 12,
   calm: 2,
@@ -485,6 +521,7 @@ const gauntlet30: GauntletDef = {
   window: 15,
   calm: 3,
   speed: 1000,
+  boss: 'TWIN TIDE',
   start: (target) => target - 15 - 3,
   entries: [
     { t: 0.0, wave: 1, code: 'MG', gap: 230, centre: 380, lateral: 90, range: 60 },
@@ -513,7 +550,6 @@ const gauntlet40: GauntletDef = {
   window: 20,
   calm: 4,
   speed: 1200,
-  boss: 'GATEKEEPER',
   start: (target) => target - 20 - 4,
   entries: [
     { t: 0.0, wave: 1, code: 'MG', gap: 320, centre: 360, lateral: 70, range: 50 },
@@ -535,7 +571,6 @@ const gauntlet50: GauntletDef = {
   window: 22,
   calm: 5,
   speed: 1320,
-  boss: 'WARDEN',
   start: (target) => target - 22 - 5,
   entries: [
     { t: 0.0, wave: 1, code: 'MG', gap: 300, centre: 360, lateral: 70, range: 50 },
@@ -556,6 +591,7 @@ const gauntlet50: GauntletDef = {
 
 export const GAUNTLETS: Readonly<Record<number, GauntletDef>> = {
   10: gauntlet10,
+  15: gauntlet15,
   20: gauntlet20,
   30: gauntlet30,
   40: gauntlet40,
@@ -563,7 +599,7 @@ export const GAUNTLETS: Readonly<Record<number, GauntletDef>> = {
 };
 
 /* -------------------------------------------------------------------------- */
-/* Levels 31-60: existing tools return one at a time, bosses at 40, 50 and 60  */
+/* Levels 31-60: existing tools return one at a time; bosses at 45, 60 and 75  */
 /* -------------------------------------------------------------------------- */
 
 const RANGE_BASE: readonly LevelCode[] = P('SG', 'PR', 'WG');
@@ -671,9 +707,12 @@ const ROWS: readonly Row[] = [
     tip: 'The mote stops steering at the lock ring. Step aside after it.', wallGap: 280,
   },
   {
-    name: 'DOUBLE GAP', v: 555, s: 0.698, allowed: P('SG', 'PR', 'WG', 'MG', 'FS', 'ST', 'DG', 'CG', 'HM'),
-    twist: 'New DG: gaps >= 220, centres >= 300 apart',
-    intro: null, solo: null, gauntlet: null, tip: 'Two gaps, one wall. Pick the nearest gap early.', wallGap: 280,
+    name: 'PULSE WARDEN', nameZh: '脉冲守卫', v: 555, s: 0.698,
+    allowed: P('SG', 'PR', 'WG', 'MG', 'FS', 'ST', 'DG', 'CG', 'HM', 'GT'),
+    twist: 'Boss 01 PULSE WARDEN: 3 waves, 15 s, 3 s calm; add tool: DG',
+    intro: { title: 'BOSS: PULSE WARDEN', line: 'Three waves. Long warnings. Stay in the open gap.' },
+    solo: null, gauntlet: gauntlet15, bossSlot: BOSS_SLOTS[15],
+    tip: 'Two gaps, one wall. Pick the nearest gap early.', wallGap: 280,
   },
   {
     name: 'CROSS STEP', v: 575, s: 0.675, allowed: P('SG', 'PR', 'WG', 'MG', 'BN', 'SP', 'CO', 'HM'),
@@ -752,9 +791,10 @@ const ROWS: readonly Row[] = [
     intro: null, solo: null, gauntlet: null, tip: 'The full pool, no calm. Stay calm and follow the warnings.', wallGap: 280,
   },
   {
-    name: 'REDLINE GAUNTLET', v: 1000, s: 0.46, allowed: [...ALL_NON_GT, 'GT'],
-    twist: '15 s gauntlet, 3 s calm',
-    intro: { title: 'NEW: REDLINE GAUNTLET', line: 'Fifteen seconds. Every tool in one run.' }, solo: null, gauntlet: gauntlet30,
+    name: 'TWIN TIDE', nameZh: '双子潮汐', v: 1000, s: 0.46, allowed: [...ALL_NON_GT, 'GT'],
+    twist: 'Boss 02 TWIN TIDE: 3 waves, 15 s, 3 s calm',
+    intro: { title: 'BOSS: TWIN TIDE', line: 'Three waves. Long warnings. Hold the open lane.' },
+    solo: null, gauntlet: gauntlet30, bossSlot: BOSS_SLOTS[30],
     tip: 'Wave one moves fast, wave two flips, wave three stacks zones.', wallGap: 280,
   },
   // Levels 31-60: existing tools return one at a time (one new code per level, never two).
@@ -823,8 +863,8 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'GATEKEEPER', allowed: addCode(R40, 'GT'),
-    twist: 'Boss: three waves with long telegraphs; add tool: DG',
-    intro: { title: 'BOSS: GATEKEEPER', line: 'Three waves. Long warnings. Read each gap.' },
+    twist: 'Gauntlet: three waves with long telegraphs; add tool: DG',
+    intro: { title: 'GAUNTLET: GATEKEEPER', line: 'Three waves. Long warnings. Read each gap.' },
     solo: null, gauntlet: gauntlet40,
     tip: 'Watch the long warning bar. Move after it locks.', wallGap: 280,
   },
@@ -857,11 +897,11 @@ const ROWS: readonly Row[] = [
     tip: 'Watch the ghost wall. The real gaps flip to the mirrored side.', wallGap: 280,
   },
   {
-    name: 'OVERCLOCK', allowed: R45,
-    twist: 'Add one tool: SZ',
-    intro: { title: 'FOCUS: SPEED ZONE', line: 'Hazards inside fall faster. Stay outside.' },
-    solo: { code: 'SZ', duration: 12 }, gauntlet: null,
-    tip: 'Amber lane speeds hazards up by 1.35x. Stay outside it.', wallGap: 280,
+    name: 'LOCK CORE', nameZh: '锁定核心', allowed: R45,
+    twist: 'Boss 03 LOCK CORE: 36 pips in 3 phases; leave the marked lane',
+    intro: { title: 'BOSS: LOCK CORE', line: 'Lock Core. Leave the marked lane.' },
+    solo: null, gauntlet: null, boss3: true, bossSlot: BOSS_SLOTS[45],
+    tip: 'Leave the marked lane before the lock pillar lands.', wallGap: 280,
   },
   {
     name: 'CLOSE QUARTERS', allowed: R46,
@@ -890,8 +930,8 @@ const ROWS: readonly Row[] = [
   },
   {
     name: 'WARDEN', allowed: R_BOSS,
-    twist: 'Boss: three waves with long telegraphs',
-    intro: { title: 'BOSS: WARDEN', line: 'Three waves. Long warnings. Stay calm.' },
+    twist: 'Gauntlet: three waves with long telegraphs',
+    intro: { title: 'GAUNTLET: WARDEN', line: 'Three waves. Long warnings. Stay calm.' },
     solo: null, gauntlet: gauntlet50,
     tip: 'Find the gap during the long warning, then commit.', wallGap: 280,
   },
@@ -1247,8 +1287,9 @@ function buildLevel(id: number): LevelDef {
     ...(row.patternData ? { patternData: row.patternData } : {}),
     ...(row.fairGap !== undefined || row.patternData ? { fairGap: row.patternData?.fairGap ?? row.fairGap } : {}),
     ...(row.bossSlot ? { bossSlot: row.bossSlot } : {}),
-    ...(row.boss5 ? { boss5: true } : {}),
+    ...(row.boss3 ? { boss3: true } : {}),
     ...(row.boss4 ? { boss4: true } : {}),
+    ...(row.boss5 ? { boss5: true } : {}),
     ...(row.mix
       ? {
           mix: row.mix,

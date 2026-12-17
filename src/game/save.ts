@@ -62,7 +62,9 @@ import {
   bossLevelIds,
   emptyAchPaid,
   emptyStats,
+  getBadge,
   isWave4BadgeId,
+  isWave5BadgeId,
   mergeAchPaid,
   mergeBadgeLists,
   mergeBadgePaid,
@@ -217,6 +219,19 @@ export interface BadgeAwardResult {
   /** SPARKS paid by those badges in this event. */
   sparks: number;
   changed: boolean;
+}
+
+export interface BadgeClaimResult {
+  ok: boolean;
+  id: string;
+  /** SPARKS paid by this tap (0 on a paid or locked badge). */
+  paid: number;
+  /** Alias of `paid`. */
+  sparks: number;
+  /** Alias of `paid`. */
+  reward: number;
+  changed: boolean;
+  reason: 'claimed' | 'paid' | 'locked' | 'unknown';
 }
 
 export interface CalmRunFlags {
@@ -551,7 +566,7 @@ export function sanitizeSave(raw: unknown): SaveState {
   const achPaid = sanitizeAchPaid(r.achPaid);
   for (const record of badges) {
     badgePaid[record.id] = true;
-    if (isWave4BadgeId(record.id)) achPaid[record.id] = true;
+    if (isWave4BadgeId(record.id) || isWave5BadgeId(record.id)) achPaid[record.id] = true;
   }
 
   // Older saves predate onboarding: treat them as returning players so they are never blocked.
@@ -694,7 +709,7 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   const achPaid = mergeAchPaid(a.achPaid ?? {}, b.achPaid ?? {});
   for (const record of badges) {
     badgePaid[record.id] = true;
-    if (isWave4BadgeId(record.id)) achPaid[record.id] = true;
+    if (isWave4BadgeId(record.id) || isWave5BadgeId(record.id)) achPaid[record.id] = true;
   }
 
   return {
@@ -2036,7 +2051,7 @@ export class SaveStore {
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
-  /** Wave-4: one finished saved run with Calm Mode on at run start. */
+  /** Wave-4/5a: one finished saved run with Calm Mode on at run start. */
   noteCalmRun(
     campaign: CampaignState | null = null,
     today: string = dateKey(),
@@ -2045,6 +2060,7 @@ export class SaveStore {
     const s = this.base();
     const date = isDateKey(today) ? today : dateKey(new Date(now));
     s.stats.calmRunsDone = Math.min(MAX_BADGE_COUNTER, (s.stats.calmRunsDone ?? 0) + 1);
+    s.stats.calmRuns = Math.min(MAX_SAVE_BALANCE, (s.stats.calmRuns ?? 0) + 1);
     const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
@@ -2342,7 +2358,7 @@ export class SaveStore {
         s.badgePaid[record.id] = true;
         dirty = true;
       }
-      if (isWave4BadgeId(record.id) && s.achPaid[record.id] !== true) {
+      if ((isWave4BadgeId(record.id) || isWave5BadgeId(record.id)) && s.achPaid[record.id] !== true) {
         s.achPaid[record.id] = true;
         dirty = true;
       }
@@ -2353,6 +2369,7 @@ export class SaveStore {
     const newly: BadgeId[] = [];
     let sparks = 0;
     for (const def of BADGES) {
+      if (def.claimTap) continue;
       const isW4 = isWave4BadgeId(def.id);
       if (wave3Only) {
         if (!WAVE3_BADGE_IDS.includes(def.id)) continue;
@@ -2484,7 +2501,7 @@ export class SaveStore {
     if (!s.achPaid) s.achPaid = emptyAchPaid();
     for (const record of s.badges) {
       s.badgePaid[record.id] = true;
-      if (isWave4BadgeId(record.id)) s.achPaid[record.id] = true;
+      if (isWave4BadgeId(record.id) || isWave5BadgeId(record.id)) s.achPaid[record.id] = true;
     }
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
@@ -2647,15 +2664,107 @@ export class SaveStore {
     this.persist(s);
   }
 
-  /** Mark the first-run onboarding as complete (also called when skipped). One-way. */
-  setOnboarded(): SaveState {
+  /**
+   * Wave 5a claim tap: pay one badge once through the achPaid guard. Locked badges pay 0.
+   * No load, run or sync path calls this; only an explicit claim action pays.
+   */
+  claimBadge(
+    id: string,
+    campaign: CampaignState | null = null,
+    today: string = dateKey(),
+    now: number = Date.now(),
+  ): BadgeClaimResult {
+    const def = getBadge(id);
     const s = this.base();
-    if (s.onboarded && s.onboardedAt > 0) {
+    const blocked = (reason: BadgeClaimResult['reason']): BadgeClaimResult => {
+      this.state = s;
+      return { ok: false, id, paid: 0, sparks: 0, reward: 0, changed: false, reason };
+    };
+    if (!def || !isWave5BadgeId(id)) return blocked('unknown');
+    const alreadyPaid = s.achPaid?.[id] === true || s.badges.some((record) => record.id === id);
+    if (alreadyPaid) {
+      if (s.achPaid?.[id] !== true) s.achPaid = { ...(s.achPaid ?? emptyAchPaid()), [id]: true };
+      return blocked('paid');
+    }
+    if (!badgeRuleMet(def.id, s, campaign)) return blocked('locked');
+    const reward = Math.max(0, Math.trunc(def.reward ?? 0));
+    const safeNow = Number.isFinite(now) && now > 0 ? Math.trunc(now) : Date.now();
+    const date = isDateKey(today) ? today : dateKey(new Date(safeNow));
+    s.badges.push({ id: def.id, at: safeNow, date });
+    s.badges = sortBadges(s.badges);
+    s.achPaid = { ...emptyAchPaid(), ...(s.achPaid ?? {}), [id]: true };
+    s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + reward);
+    if (reward > 0) s.sparksAt = nextStamp(s.sparksAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+    return { ok: true, id, paid: reward, sparks: reward, reward, changed: true, reason: 'claimed' };
+  }
+
+  /** Alias for callers that name the claim by its wave. */
+  claimWave5Badge(
+    id: string,
+    campaign: CampaignState | null = null,
+    today: string = dateKey(),
+    now: number = Date.now(),
+  ): BadgeClaimResult {
+    return this.claimBadge(id, campaign, today, now);
+  }
+
+  private bumpStat(counter: 'calmRuns' | 'weeklyPosts' | 'seasonClaims' | 'guideDone', amount = 1): SaveState {
+    const s = this.base();
+    const add = Math.max(0, Math.trunc(Number.isFinite(amount) ? amount : 0));
+    const next = Math.min(MAX_SAVE_BALANCE, Math.max(0, Math.trunc(s.stats[counter] ?? 0)) + add);
+    const value = counter === 'guideDone' ? Math.min(1, next) : next;
+    if (value === s.stats[counter]) {
       this.state = s;
       return s;
     }
-    s.onboarded = true;
-    s.onboardedAt = nextStamp(s.onboardedAt);
+    s.stats[counter] = value;
+    s.updatedAt = nextStamp(s.updatedAt);
+    return this.persist(s);
+  }
+
+  /** Wave 5a: count one score posted to the weekly board (never auto-pays a badge). */
+  noteWeeklyPost(): SaveState {
+    return this.bumpStat('weeklyPosts', 1);
+  }
+
+  /** Wave 5a: count one season reward claim (never auto-pays a badge). */
+  noteSeasonClaim(): SaveState {
+    return this.bumpStat('seasonClaims', 1);
+  }
+
+  /** Wave 5a: mark the first-run guide done (also run by setOnboarded). */
+  noteGuideDone(): SaveState {
+    return this.bumpStat('guideDone', 1);
+  }
+
+  /** Wave 5a: record the highest level reached in level select (max only). */
+  noteLevelSelectReach(levelRaw: number): SaveState {
+    const s = this.base();
+    const level = Number.isFinite(levelRaw) ? Math.max(0, Math.min(MAX_SAVE_BALANCE, Math.trunc(levelRaw))) : 0;
+    if (level <= (s.stats.levelSelectReach ?? 0)) {
+      this.state = s;
+      return s;
+    }
+    s.stats.levelSelectReach = level;
+    s.updatedAt = nextStamp(s.updatedAt);
+    return this.persist(s);
+  }
+
+  /** Mark the first-run onboarding as complete (also called when skipped). One-way. */
+  setOnboarded(): SaveState {
+    const s = this.base();
+    const needGuide = (s.stats.guideDone ?? 0) < 1;
+    if (s.onboarded && s.onboardedAt > 0 && !needGuide) {
+      this.state = s;
+      return s;
+    }
+    if (!s.onboarded || s.onboardedAt <= 0) {
+      s.onboarded = true;
+      s.onboardedAt = nextStamp(s.onboardedAt);
+    }
+    if (needGuide) s.stats.guideDone = 1;
     s.updatedAt = nextStamp(s.updatedAt);
     return this.persist(s);
   }
