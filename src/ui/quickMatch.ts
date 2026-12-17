@@ -260,7 +260,7 @@ export class QuickMatchUI {
     this.searchSlowRetry.hidden = true;
   }
 
-  sharesScreen(el: HTMLElement): boolean {
+  usesScreen(el: HTMLElement): boolean {
     return this.screen === el;
   }
 

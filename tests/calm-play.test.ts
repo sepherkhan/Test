@@ -97,6 +97,11 @@ const EXPECTED_STATS = {
   infBestMs: 0,
   quickRoundsDone: 0,
   duelPowerupsUsed: 0,
+  calmRuns: 0,
+  weeklyPosts: 0,
+  seasonClaims: 0,
+  guideDone: 0,
+  levelSelectReach: 0,
 };
 
 function seedSave(overrides: Record<string, unknown> = {}) {

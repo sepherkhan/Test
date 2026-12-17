@@ -89,13 +89,13 @@ beforeEach(() => {
 });
 
 describe('badge catalogue', () => {
-  it('has 90 unique badges in nine groups; wave 2 appends 23, wave 3 appends 21 and wave 4 appends 25 in fixed order', () => {
-    expect(BADGES).toHaveLength(90);
+  it('has 104 unique badges in nine groups; waves 2-4 append 69 and wave 5a appends 14 in fixed order', () => {
+    expect(BADGES).toHaveLength(104);
     expect(BADGE_GROUPS.map((g) => g.id)).toEqual([
       'progress', 'collection', 'play', 'online',
       'crates', 'campaign', 'daily', 'score', 'fun',
     ]);
-    expect(new Set(BADGE_IDS).size).toBe(90);
+    expect(new Set(BADGE_IDS).size).toBe(104);
     const wave2 = BADGES.slice(21, 44);
     expect(wave2).toHaveLength(23);
     expect(wave2.map((b) => b.id)).toEqual([
@@ -115,7 +115,7 @@ describe('badge catalogue', () => {
       'ach_star210', 'ach_lvl100', 'ach_allquest30',
     ]);
     expect(new Set(wave3.map((b) => b.id)).size).toBe(21);
-    const wave4 = BADGES.slice(65);
+    const wave4 = BADGES.slice(65, 90);
     expect(wave4).toHaveLength(25);
     expect(wave4.map((b) => b.id)).toEqual([
       'w4_skins_25', 'w4_skins_75', 'w4_crates_20', 'w4_epic_10', 'w4_crate_full',
@@ -131,7 +131,15 @@ describe('badge catalogue', () => {
     expect(wave2.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(1030);
     expect(wave3.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(1115);
     expect(wave4.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(1450);
-    expect(BADGE_REWARD_TOTAL).toBe(3595);
+    const wave5 = BADGES.slice(90);
+    expect(wave5).toHaveLength(14);
+    expect(wave5.map((b) => b.id)).toEqual([
+      'w5_col1', 'w5_col110', 'w5_colcrate', 'w5_dup1', 'w5_dup50',
+      'w5_wk1', 'w5_wk8', 'w5_s1', 'w5_s6', 'w5_c1', 'w5_c10', 'w5_c50',
+      'w5_g1', 'w5_lv70',
+    ]);
+    expect(wave5.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(740);
+    expect(BADGE_REWARD_TOTAL).toBe(4335);
     for (const group of BADGE_GROUPS) {
       expect(BADGES.filter((b) => b.group === group.id).length).toBeGreaterThan(0);
       expect(group.label.length).toBeGreaterThan(0);

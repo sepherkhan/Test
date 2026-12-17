@@ -14519,6 +14519,71 @@ svg {
   }
 }
 
+/* Wave 5a claim badges: static tiles with a 160 ms fade. */
+.badge-tile--claim,
+.badge-tile__claim,
+.badge-detail__claim {
+  transition-property: opacity, color, background-color, border-color;
+  transition-duration: 160ms;
+  transition-timing-function: ease-out;
+}
+
+.badge-tile__claim {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--fs-label);
+  line-height: 1.25;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.badge-tile.is-claimable {
+  border-color: rgba(155, 239, 255, 0.75);
+}
+
+.badge-tile.is-claimable .badge-tile__claim {
+  color: #9befff;
+}
+
+.badge-tile.is-earned .badge-tile__claim {
+  color: #9befff;
+}
+
+.badge-detail__claim {
+  width: 100%;
+  margin-top: 10px;
+}
+
+.badge-detail__claim[hidden] {
+  display: none !important;
+}
+
+/* Calm Play and Reduce Motion: static badge tiles, keep only the short 160 ms fade. */
+#app[data-calm='true'] .badge-tile--claim,
+#app[data-calm='true'] .badge-tile__claim,
+#app[data-calm='true'] .badge-detail__claim,
+#app[data-reduce-motion='true'] .badge-tile--claim,
+#app[data-reduce-motion='true'] .badge-tile__claim,
+#app[data-reduce-motion='true'] .badge-detail__claim {
+  animation: none !important;
+  transition-property: opacity !important;
+  transition-duration: 160ms !important;
+  transition-timing-function: linear !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .badge-tile--claim,
+  .badge-tile__claim,
+  .badge-detail__claim {
+    animation: none !important;
+    transition-property: opacity !important;
+    transition-duration: 160ms !important;
+    transition-timing-function: linear !important;
+  }
+}
+
 /* ========================================================================== */
 /* RETENTION QUICK-WINS: calm static lines, FEATURED tag, 9/10 Secret glow.   */
 /* No keyframes and no pulsing here. Reduce Motion gets steady glow only.     */

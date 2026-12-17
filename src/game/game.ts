@@ -34,7 +34,7 @@ import { UI } from '../ui/ui';
 import { setRetentionLine, showNearWinLine, updateHomeNextUnlock, updateHomeStreak } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
-import { BADGES, getBadge, isWave4BadgeId } from './badges';
+import { BADGES, getBadge, isWave4BadgeId, type BadgeId } from './badges';
 import { markBoss3IntroSeen, readBoss3Best, readBoss3IntroSeen, recordBoss3Best } from './boss3';
 import { markBoss4IntroSeen, readBoss4Best, readBoss4IntroSeen, recordBoss4Best } from './boss4';
 import {
@@ -791,7 +791,10 @@ export class Game {
       onDataChanged: () => this.refreshAfterDevAction(),
     });
     this.achievementsUI = new AchievementsUI(() => this.closeAchievements());
-    this.badgesUI = new BadgesUI(() => this.closeBadges());
+    this.badgesUI = new BadgesUI(
+      () => this.closeBadges(),
+      (id) => this.claimWave5Badge(id),
+    );
     this.dailyUI = new DailyUI({
       onClaim: (id) => this.claimDaily(id),
       onGo: () => this.startDailyChallenge(),
@@ -2669,6 +2672,19 @@ export class Game {
     this.ui.setState('badges');
   }
 
+  /** Wave 5a: an explicit claim tap pays one badge once through nd.achPaid. */
+  private claimWave5Badge(id: BadgeId): void {
+    if (this.screen !== 'badges') return;
+    const result = this.save.claimBadge(id, this.campaignStore.current, this.todayKey());
+    if (!result.ok) {
+      this.audio.play('click');
+      return;
+    }
+    this.audio.play('bonus');
+    this.applySave(this.save.current, false, false);
+    this.badgesUI.render(this.save.current, this.campaignStore.current, id);
+  }
+
   private closeBadges(): void {
     if (this.screen !== 'badges') return;
     this.badgesUI.closeDetail();
@@ -2897,6 +2913,8 @@ export class Game {
   private startCampaignLevel(level: number, tutorial = false, quietStart = false, instant = false, practice = false): void {
     if (this.screen === 'levels') this.ui.saveLevelScroll();
     const def = getLevel(level);
+    // Wave 5a: remember the highest level reached in the level select.
+    this.save.noteLevelSelectReach(def.id);
     if (!tutorial) this.closeOnboardingView();
     this.practiceMode = practice;
     this.ui.setPracticeActive(practice);
@@ -4027,6 +4045,11 @@ export class Game {
       outcome = { ok: false };
     }
     this.lastSubmitOutcome = { ...outcome };
+    // Wave 5a: one accepted board post counts toward the weekly post badges (no auto-pay).
+    if (outcome.ok) {
+      this.save.noteWeeklyPost();
+      this.applySave(this.save.current, false, false);
+    }
     // Rival line: previous and new remote snapshots only; local/offline failure shows nothing.
     let rival: RetentionLine | null = null;
     if (outcome.ok && outcome.source === 'remote') {

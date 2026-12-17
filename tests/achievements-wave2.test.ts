@@ -635,20 +635,20 @@ describe('T9 one save per event with SPARKS delta equal to event badges', () => 
 
 // T10
 describe('T10 catalogue totals and EN/ZH parity', () => {
-  it('has 23 wave-2 ids (1030 SPARKS), 21 wave-3 ids (1115 SPARKS), 25 wave-4 ids (1450 SPARKS), 3595 total and full EN/ZH strings for all 90 badges', () => {
+  it('has 23 wave-2 ids (1030 SPARKS), 21 wave-3 ids (1115 SPARKS), 25 wave-4 ids (1450 SPARKS), 3595 total and full EN/ZH strings for all 104 badges', () => {
     const wave2 = BADGES.filter((b) => b.id.startsWith('ach_') && !WAVE3_BADGE_IDS.includes(b.id));
     const wave3 = BADGES.filter((b) => WAVE3_BADGE_IDS.includes(b.id));
     const wave4 = BADGES.filter((b) => b.id.startsWith('w4_'));
     expect(wave2).toHaveLength(23);
     expect(wave3).toHaveLength(21);
     expect(wave4).toHaveLength(25);
-    expect(new Set(BADGES.map((b) => b.id)).size).toBe(90);
+    expect(new Set(BADGES.map((b) => b.id)).size).toBe(104);
     expect(wave2.reduce((sum, b) => sum + (b.reward ?? 0), 0)).toBe(1030);
     expect(wave3.reduce((sum, b) => sum + (b.reward ?? 0), 0)).toBe(1115);
     expect(wave4.reduce((sum, b) => sum + (b.reward ?? 0), 0)).toBe(1450);
     expect(WAVE3_REWARD_TOTAL).toBe(1115);
-    expect(BADGE_REWARD_TOTAL).toBe(3595);
-    expect(BADGES).toHaveLength(90);
+    expect(BADGE_REWARD_TOTAL).toBe(4335);
+    expect(BADGES).toHaveLength(104);
     for (const def of [...wave2, ...wave3, ...wave4]) {
       for (const suffix of ['name', 'rule']) {
         const key = `badge.${def.id}.${suffix}`;
