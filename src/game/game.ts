@@ -13,6 +13,8 @@ import { SeasonUI } from '../ui/season';
 import { BoardUI } from '../ui/board';
 import { DuelUI } from '../ui/duel';
 import { DuelLobbyUI } from '../ui/duelLobby';
+import { DuelResultUI } from '../ui/duelResult';
+import { duelResultFromQuickState } from '../ui/duelResultState';
 import { QuickMatchUI } from '../ui/quickMatch';
 import { LootUI } from '../ui/loot';
 import { CollectionUI, readCalmPlayEnabled } from '../ui/collection';
@@ -443,6 +445,7 @@ export class Game {
   private readonly duelLobbyUI: DuelLobbyUI;
   private readonly roomClient: RoomClient;
   private readonly quickUI: QuickMatchUI;
+  private readonly duelResultUI: DuelResultUI;
   private readonly quickClient: QuickClient;
   private readonly quickPoller: QuickPoller;
   private readonly input: InputController;
@@ -845,6 +848,10 @@ export class Game {
       onRematchMenu: () => this.quickResultMenu(),
       onMenu: (target) => this.nameActions.openMenu(target),
     });
+    this.duelResultUI = new DuelResultUI({
+      onRematch: () => this.quickOnRematch(),
+      onBack: () => this.quickResultMenu(),
+    });
     this.quickClient = new QuickClient();
     this.quickPoller = new QuickPoller({
       client: this.quickClient,
@@ -1017,6 +1024,7 @@ export class Game {
     window.clearTimeout(this.quickResultRetryTimer);
     this.quickPoller.stop();
     this.quickUI.destroy();
+    this.duelResultUI.destroy();
     this.endDuelLobby(true);
     this.duelLobbyUI.destroy();
     this.duelUI.destroy();
@@ -4579,10 +4587,10 @@ export class Game {
     this.quickProgressInFlight = false;
     this.quickResultSending = false;
     this.quickResultSubmitted = false;
-    this.quickResultSoundKey = '';
     this.quickGoLeft = 0;
     this.quickUI.setCountdown(null);
     this.clearQuickBotState();
+    this.duelResultUI.hide();
     const roomMatch: QuickMatchJson = { ...match, room: true, noCountdown: true, roomCode: room.code };
     const botMatch = this.isBotMatch(roomMatch) || Boolean(room.bot);
     if (botMatch) {
@@ -5083,6 +5091,7 @@ export class Game {
   }
 
   private prepareQuickScreen(): void {
+    this.duelResultUI.hide();
     this.setFieldMode(false);
     this.activeLevel = null;
     this.engine.cancelFreeze();
@@ -5112,6 +5121,7 @@ export class Game {
     this.quickResultSubmitted = false;
     this.quickResultSoundKey = '';
     this.clearQuickBotState();
+    this.duelResultUI.hide();
     this.quickState = quickReducer(this.quickState, { type: 'menu' });
     this.quickUI.setCountdown(null);
     this.input.setDragBand(-Infinity, Infinity);
@@ -5183,10 +5193,6 @@ export class Game {
     const nextId = next.match?.matchId ?? null;
     const viewChanged = next.view !== prev.view || force;
     const matchChanged = nextId !== prevId;
-    // A new race clears the result key, so every finished 1v1 match is counted once.
-    if (viewChanged && (next.view === 'ready' || next.view === 'racing' || next.view === 'bot_race')) {
-      this.quickResultSoundKey = '';
-    }
 
     if (next.view === 'searching') {
       if (next.timedOut) this.quickPoller.stop();
@@ -5260,9 +5266,12 @@ export class Game {
     if (next.view === 'waiting_rival') {
       this.input.setEnabled(false);
       this.input.releaseAll();
+      this.quickUI.setCountdown(null);
       return;
     }
     if (next.view === 'result' || next.view === 'rematch_wait') {
+      // Duel results are server-confirmed only: pay no SPARKS, no badges, no
+      // quest credit, no weekly board entry, and play no result sound.
       this.input.setEnabled(false);
       this.input.releaseAll();
       this.quickUI.setCountdown(null);
@@ -5305,6 +5314,7 @@ export class Game {
     const now = this.quickClient.clock.estNow();
     switch (st.view) {
       case 'searching': {
+        this.duelResultUI.hide();
         this.quickUI.showSearching({
           elapsedMs: Math.max(0, now - st.searchingSince),
           timedOut: st.timedOut,
@@ -5313,6 +5323,7 @@ export class Game {
         break;
       }
       case 'ready': {
+        this.duelResultUI.hide();
         const m = st.match;
         if (m) {
           this.quickUI.showReady(m, m.you.ready);
@@ -5328,36 +5339,22 @@ export class Game {
       }
       case 'racing':
       case 'bot_race': {
+        this.duelResultUI.hide();
         this.quickUI.showRacing();
         this.quickUI.setBotOut(st.view === 'bot_race' ? Boolean(st.bot?.out) : this.quickBotOut);
         break;
       }
       case 'waiting_rival': {
-        this.quickUI.showWaiting(st.localScore);
-        const rivalBot = this.isBotMatch(st.match);
-        this.quickUI.updateHud({
-          tag: 'RUN OVER',
-          youScore: st.localScore,
-          rivalScore: this.quickBotRun ? botRunSummary(this.quickBotRun).score : (st.match?.opponent.score ?? 0),
-          rivalLabel: rivalBot ? this.roomBotLabel() : 'Opponent 对手',
-          timeLeftMs: 0,
-        });
+        // Before the finished server match arrives, show only the static
+        // checking line. Never show a local or guessed score.
+        this.duelResultUI.showPending();
         break;
       }
       case 'result':
       case 'rematch_wait': {
-        const m = st.match;
-        const bot = Boolean(st.bot) || this.isBotMatch(m);
-        this.quickUI.showResult({
-          outcome: st.outcome,
-          youName: m?.you.name ?? 'You 你',
-          rivalName: bot ? this.roomBotLabel() : (m?.opponent.name ?? 'Opponent 对手'),
-          youScore: m ? m.you.score : st.localScore,
-          rivalScore: m ? m.opponent.score : (st.bot?.botFinalScore ?? 0),
-          rematchClosed: st.rematchClosed,
-          rematchWaiting: st.view === 'rematch_wait',
-          bot,
-        });
+        const model = duelResultFromQuickState(st);
+        if (model.status === 'result') this.duelResultUI.showResult(model);
+        else this.duelResultUI.showPending();
         break;
       }
       default:
@@ -5790,7 +5787,6 @@ export class Game {
     }
     const m = this.quickState.match;
     if (!m || m.rematchClosed || m.status !== 'finished') return;
-    this.audio.play('click');
     const optimistic: QuickMatchJson = { ...m, you: { ...m.you, rematch: true } };
     this.applyQuickState(quickReducer(this.quickState, { type: 'rematch_wait', match: optimistic }));
     void (async () => {
@@ -6588,6 +6584,7 @@ export class Game {
             band: { ...this.quickField.band },
           },
           ui: this.quickUI.debugInfo(),
+          result: this.duelResultUI.debugInfo(),
         };
       })(),
     };
