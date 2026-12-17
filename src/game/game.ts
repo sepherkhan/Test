@@ -61,6 +61,7 @@ import {
 import { GameEngine, type EngineJuiceSnapshot } from './engine';
 import { InputController } from './input';
 import {
+  DEFAULT_BOARD_FILTER,
   createLeaderboard,
   rankLine,
   type BoardFilter,
@@ -452,7 +453,7 @@ export class Game {
   private usernameRaw = '';
   private readonly nameActions: NameActions;
   private readonly nameDialog: NameDialog;
-  private boardFilter: BoardFilter = 'all';
+  private boardFilter: BoardFilter = DEFAULT_BOARD_FILTER;
   private boardReturn: 'menu' | 'gameover' = 'menu';
   private boardSeq = 0;
   private boardSnapshot: BoardSnapshot | null = null;
@@ -3611,7 +3612,7 @@ export class Game {
     this.audio.play('click');
     this.boardReturn = from;
     this.screen = 'leaderboard';
-    this.boardFilter = 'all';
+    this.boardFilter = DEFAULT_BOARD_FILTER;
     this.boardSnapshot = null;
     this.ui.setState('leaderboard');
     this.boardUI.open(this.boardFilter, this.username, this.usernameRaw || this.username);
@@ -3630,7 +3631,7 @@ export class Game {
 
   private setBoardFilter(filter: BoardFilter): void {
     if (this.screen !== 'leaderboard') return;
-    if (filter !== 'all' && filter !== 'today' && filter !== 'steady') return;
+    if (filter !== 'all' && filter !== 'today' && filter !== 'steady' && filter !== 'week') return;
     this.boardFilter = filter;
     void this.refreshBoard();
   }

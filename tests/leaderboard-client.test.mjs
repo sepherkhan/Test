@@ -403,3 +403,71 @@ test('board fallback filters local Today rows and ranks own local row', async ()
   assert.equal(snap.rows[0].username, 'ME');
   assert.equal(snap.me.rank, 1);
 });
+
+test('weekly board is the default filter and GET calls period=week with the player name', async () => {
+  assert.equal(mod.DEFAULT_BOARD_FILTER, 'week');
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url, method: init.method || 'GET' });
+    return jsonResponse({
+      rows: [
+        { rank: 1, name: 'ACE', score: 9000, mode: 'infinite', when: 1700000000000 },
+        { rank: 2, name: 'BETA', score: 5000, mode: 'campaign', when: 1700000001000 },
+      ],
+      total: 42,
+      me: { rank: 25, name: 'TESTER', score: 1234, mode: 'campaign', when: 1700000002000 },
+    });
+  };
+  const service = new mod.LeaderboardService('');
+  const snap = await service.board('week', 'tester');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/api/scores?period=week&name=tester');
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(snap.source, 'remote');
+  assert.equal(snap.filter, 'week');
+  assert.equal(snap.poolSize, 42);
+  assert.equal(snap.rows.length, 2);
+  assert.equal(snap.me.name, 'TESTER');
+  assert.equal(snap.me.rank, 25);
+  assert.equal(snap.me.score, 1234);
+  assert.equal(snap.me.mode, 'campaign');
+  assert.equal(snap.me.createdAt, 1700000002000);
+
+  const cjk = await service.board('week', '小笼包');
+  assert.equal(calls[1].url, '/api/scores?period=week&name=%E5%B0%8F%E7%AC%BC%E5%8C%85');
+  assert.equal(cjk.me.rank, 25);
+
+  // The server's me:null means no weekly run yet; do not invent a rank.
+  globalThis.fetch = async () => jsonResponse({ rows: [], total: 0, me: null });
+  const none = await new mod.LeaderboardService('').board('week', 'NEW');
+  assert.equal(none.me, null);
+  assert.equal(none.rows.length, 0);
+});
+
+test('local weekly fallback keeps only this week, best row per player, and a real own rank', async () => {
+  const win = mod.weekWindow(Date.now());
+  assert.ok(win);
+  const rows = [];
+  for (let i = 0; i < 21; i++) {
+    rows.push({ id: `p${i}`, username: `P${i}`, score: 2000 + i, level: 1, createdAt: win.start + 1000 + i });
+  }
+  rows.push({ id: 'me1', username: 'ME', score: 100, level: 2, createdAt: win.start + 500 });
+  rows.push({ id: 'me2', username: 'me', score: 500, level: 3, createdAt: win.start + 600 });
+  rows.push({ id: 'old', username: 'OLD', score: 99999, level: 4, createdAt: win.start - 1 });
+  rows.push({ id: 'next', username: 'NEXT', score: 99999, level: 4, createdAt: win.end });
+  seedLocal(rows);
+  globalThis.fetch = async () => {
+    throw new Error('offline');
+  };
+  const snap = await new mod.LeaderboardService('').board('week', 'ME');
+  assert.equal(snap.source, 'local');
+  assert.equal(snap.filter, 'week');
+  assert.equal(snap.poolSize, 22);
+  assert.equal(snap.rows.length, 20);
+  assert.ok(!snap.rows.some((r) => r.username === 'OLD' || r.username === 'NEXT'));
+  assert.equal(snap.rows.filter((r) => r.username.toLowerCase() === 'me').length, 0);
+  assert.equal(snap.me.name, 'me');
+  assert.equal(snap.me.rank, 22);
+  assert.equal(snap.me.score, 500);
+  assert.equal(snap.me.createdAt, win.start + 600);
+});

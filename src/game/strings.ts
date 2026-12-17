@@ -618,6 +618,38 @@ const ZH_LOOT_STRINGS: Readonly<Record<string, string>> = {
   'loot.nearMiss': '就差一点！',
 };
 
+const EN_BOARD_STRINGS: Readonly<Record<string, string>> = {
+  'board.tab.week': 'THIS WEEK',
+  'board.tab.today': 'TODAY',
+  'board.tab.all': 'ALL TIME',
+  'board.loading': 'LOADING…',
+  'board.empty': 'No scores yet. Be the first on the board.',
+  'board.empty.week': 'No scores yet this week. Be the first on the board.',
+  'board.me.best': 'YOUR BEST · RANK {rank} · {score} PTS · {name}',
+  'board.me.week': 'NO RUN FROM YOU THIS WEEK YET',
+  'board.me.today': 'NO RUN FROM YOU TODAY YET',
+  'board.me.steady': 'NO STEADY FIELD RUN FROM YOU YET',
+  'board.me.remote': 'NOT IN THE TOP 20 YET · PLAY TO GET A RANK',
+  'board.me.local': 'NOT ON THE BOARD YET · PLAY TO GET A RANK',
+  'board.me.noname': 'SET A NAME ON THE GAME-OVER CARD TO JOIN THE BOARD',
+};
+
+const ZH_BOARD_STRINGS: Readonly<Record<string, string>> = {
+  'board.tab.week': '本周',
+  'board.tab.today': '今天',
+  'board.tab.all': '总榜',
+  'board.loading': '加载中…',
+  'board.empty': '还没有成绩，快来成为第一个上榜的玩家。',
+  'board.empty.week': '本周还没有成绩，快来成为第一个上榜的玩家。',
+  'board.me.best': '你的最佳 · 第 {rank} 名 · {score} 分 · {name}',
+  'board.me.week': '你本周还没有成绩',
+  'board.me.today': '你今天还没有成绩',
+  'board.me.steady': '你还没有稳定场成绩',
+  'board.me.remote': '还没进入前 20 名 · 玩一局来获得排名',
+  'board.me.local': '还没有上榜 · 玩一局来获得排名',
+  'board.me.noname': '在结算界面设置名字即可上榜',
+};
+
 const EN_FIRST_RUN_STRINGS: Readonly<Record<string, string>> = {
   'home.play': 'Play',
   'first.name.default': 'Player',
@@ -664,8 +696,6 @@ const EN_CALM_STRINGS: Readonly<Record<string, string>> = {
   'calm.mute': 'Mute',
   'board.steady_tag': 'Steady',
   'board.tab.steady': 'Steady field',
-  'board.tab.all': 'All',
-  'board.tab.today': 'Today',
 };
 
 const ZH_CALM_STRINGS: Readonly<Record<string, string>> = {
@@ -686,8 +716,6 @@ const ZH_CALM_STRINGS: Readonly<Record<string, string>> = {
   'calm.mute': '静音',
   'board.steady_tag': '稳定场',
   'board.tab.steady': '稳定场',
-  'board.tab.all': '全部',
-  'board.tab.today': '今日',
 };
 
 const EN_LEVEL_SELECT_STRINGS: Readonly<Record<string, string>> = {
@@ -1152,8 +1180,8 @@ const ZH_SETTINGS_STRINGS: Readonly<Record<string, string>> = {
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS }),
 });
 
 /** Fill {name} placeholders in a translated template. */

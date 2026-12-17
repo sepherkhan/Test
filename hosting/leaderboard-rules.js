@@ -9,6 +9,20 @@ export const DEFAULT_NAME = 'Player';
 export const SCORE_MAX = 1_000_000;
 export const SERVER_RATE_LIMIT_MS = 3_000;
 
+/** Weekly board: weeks start Monday 00:00 UTC+8, first week starts 2026-01-05. */
+export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+/** 2026-01-05 00:00 UTC+8 = 2026-01-04 16:00 UTC (a Monday). */
+export const WEEK_EPOCH_MS = Date.UTC(2026, 0, 4, 16, 0, 0, 0);
+
+/** Week window [start, end) in ms, or null before the first weekly board week. */
+export function weekWindow(ms) {
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) return null;
+  const t = Math.floor(ms);
+  if (t < WEEK_EPOCH_MS) return null;
+  const start = WEEK_EPOCH_MS + Math.floor((t - WEEK_EPOCH_MS) / WEEK_MS) * WEEK_MS;
+  return { start, end: start + WEEK_MS };
+}
+
 /**
  * Shared leaderboard run cap. Uses the same time-played cap approach as QUICK
  * MATCH. 900 points/s covers an honest Infinite run at DEEP REDLINE with

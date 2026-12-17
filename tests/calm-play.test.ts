@@ -195,8 +195,8 @@ describe('calm play: exact strings in EN and zh', () => {
     expect(t('board.steady_tag', 'zh')).toBe('稳定场');
     expect(t('board.tab.steady', 'en')).toBe('Steady field');
     expect(t('board.tab.steady', 'zh')).toBe('稳定场');
-    expect(t('board.tab.all', 'en')).toBe('All');
-    expect(t('board.tab.all', 'zh')).toBe('全部');
+    expect(t('board.tab.all', 'en')).toBe('ALL TIME');
+    expect(t('board.tab.all', 'zh')).toBe('总榜');
     expect(t('calm.volume', 'en')).toBe('Volume');
     expect(t('calm.volume', 'zh')).toBe('音量');
     expect(t('calm.mute', 'en')).toBe('Mute');

@@ -852,8 +852,7 @@ describe('P8 board error card', () => {
     await flushMicrotasks();
     expect(byId('board-error').hidden).toBe(true);
     expect(byId('board-empty').hidden).toBe(false);
-    expect(byId('board-empty').textContent).toContain('No scores yet.');
-    expect(byId('board-empty').textContent).toContain('还没有成绩');
+    expect(byId('board-empty').textContent).toContain('No scores yet this week.');
     expect(document.querySelectorAll('#board-list .board-row')).toHaveLength(0);
 
     // No local best: showError(null) and a zero best both hide the own row.
