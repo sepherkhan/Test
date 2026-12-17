@@ -1882,6 +1882,11 @@ export class SaveStore {
     return true;
   }
 
+  /** Add SPARKS from a crate milestone claim without counting as lifetime earned. */
+  grantCrateMilestoneSparks(amountRaw: number): number {
+    return this.refundSparks(amountRaw);
+  }
+
   /** Add shards (sparks) from a campaign clear, on top of the merged balance. */
   earnSparks(amountRaw: number): number {
     const amount = clampInt(amountRaw, 0, MAX_SAVE_BALANCE, 0);
