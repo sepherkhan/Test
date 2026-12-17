@@ -61,6 +61,12 @@ import {
   readBossBestMs,
   type PracticeMedal,
 } from './bossPractice';
+import {
+  bossChainPool,
+  CHAIN_COUNTDOWN_MS,
+  recordChainCounters,
+  type ChainBoss,
+} from './bossChain';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { hubDateKey, mondayWeekKey, mondayWeekKeyAt, msToNextHubDay, type DailyHubClaimId } from './daily';
 import { seasonInfo } from './season';
@@ -342,6 +348,18 @@ export interface DebugState {
     timeout: boolean;
     lastMs: number;
   };
+  chain: {
+    active: boolean;
+    countdown: boolean;
+    pool: Array<{ level: number; name: string }>;
+    index: number;
+    defeated: number;
+    total: number;
+    currentLevel: number;
+    countdownMs: number;
+    audioSuppressed: boolean;
+    result: { defeated: number; total: number; cleared: boolean; failedAt: string; failedLevel: number; reason: string } | null;
+  };
   fixedField: boolean;
   fieldRect: { x: number; y: number; w: number; h: number };
   fieldScale: number;
@@ -598,6 +616,13 @@ export class Game {
   private practiceMode = false;
   private introFromLevelSelect = false;
   private practiceLast = { level: 0, timeMs: 0, medals: [] as PracticeMedal[], timeout: false };
+  // Boss Chain Practice state (client-only, no rewards).
+  private chainMode = false;
+  private chainPool: ChainBoss[] = [];
+  private chainIndex = 0;
+  private chainDefeated = 0;
+  private chainTimer = 0;
+  private chainResult: { defeated: number; total: number; cleared: boolean; failedAt: string; failedLevel: number; reason: string } | null = null;
   private fieldFixed = false;
   private campaignBest = 0;
   /** Public hook for the next pass: called after a campaign level is cleared and saved. */
@@ -805,6 +830,9 @@ export class Game {
       onPracticePick: (level) => this.pickPractice(level),
       onPracticeRetry: () => this.retryPractice(),
       onPracticeBack: () => this.openLevels(),
+      onChainStart: () => this.startBossChain(),
+      onChainRetry: () => this.retryBossChain(),
+      onChainBack: () => this.chainBackToLevels(),
       onIntroPlay: () => {
         if (this.practiceMode) this.startPracticeLevel(this.pendingLevel);
         else this.startFromIntro();
@@ -1113,6 +1141,7 @@ export class Game {
     this.abort.abort();
     for (const timer of this.achievementTimers) window.clearTimeout(timer);
     this.achievementTimers.clear();
+    this.clearChainTimer();
     this.observer?.disconnect();
     this.input.destroy();
     this.onboardingUI.destroy();
@@ -1366,6 +1395,7 @@ export class Game {
     this.shareUI.setReducedMotion(this.reducedMotion);
     this.newsUI.setMotion(readCalmPlayMode(this.app), this.reducedMotion);
     this.settingsUI.setView(this.settingsView());
+    this.syncChainAudio();
   }
 
   private settingsView(): SettingsView {
@@ -2290,6 +2320,14 @@ export class Game {
     this.engine.update(dt, control);
     // A campaign win switches to the clear card inside the event handler.
     if (this.screen !== 'playing') return;
+    // Boss Chain: a live fight that runs past its live practice cap fails at once.
+    if (this.chainMode && this.activeLevel && this.engine.mode === 'running') {
+      const capMs = bossPracticeEntry(this.activeLevel.id)?.capMs ?? Math.round(this.activeLevel.target * 1000);
+      if (this.engine.time * 1000 > capMs) {
+        this.finishChainFail('timeout');
+        return;
+      }
+    }
     // Infinite survival time stat checkpoint every 30 s alive (never paused, never on quit).
     if (!this.activeLevel && this.engine.mode !== 'dying' && this.engine.time >= this.infiniteTimeNext) {
       const seconds = Math.floor(this.engine.time);
@@ -2393,6 +2431,10 @@ export class Game {
 
   private restartFromCard(): void {
     if (this.screen === 'gameover' && performance.now() < this.resultGuardUntil) return;
+    if (this.screen === 'paused' && this.chainMode) {
+      this.finishChainFail('quit');
+      return;
+    }
     if (this.screen === 'paused' && this.activeLevel) {
       if (this.practiceMode) this.startPracticeLevel(this.activeLevel.id);
       else this.startCampaignLevel(this.activeLevel.id, false, false, true);
@@ -2406,6 +2448,8 @@ export class Game {
     this.runEndedAt = 0;
     if (this.isDuelScreen()) this.endDuelSession(true);
     this.setFieldMode(false);
+    this.chainMode = false;
+    this.clearChainTimer();
     this.practiceMode = false;
     this.ui.setPracticeActive(false);
     this.activeLevel = null;
@@ -2418,6 +2462,7 @@ export class Game {
     if (!instant) this.audio.play('start');
     this.ui.clearGameOver();
     this.screen = 'playing';
+    this.syncChainAudio();
     this.ui.setState('playing');
 
     this.runSteady = false;
@@ -2752,9 +2797,16 @@ export class Game {
     this.practiceMode = false;
     this.ui.setPracticeActive(false);
     this.activeLevel = null;
+    this.chainMode = false;
+    this.clearChainTimer();
+    this.chainResult = null;
+    this.chainPool = [];
+    this.chainIndex = 0;
+    this.chainDefeated = 0;
     this.audio.stopAll();
-    this.audio.play('click');
     this.screen = 'levels';
+    this.syncChainAudio();
+    this.audio.play('click');
     this.ui.setCampaignHud(false);
     this.ui.hideBanner();
     this.ui.setState('levels');
@@ -3136,6 +3188,7 @@ export class Game {
 
   /** One dodged hazard from the live hazard loop. Never called while paused. */
   private noteQuestDodge(): void {
+    if (this.chainMode) return;
     const res = addQuestDodge(1, this.todayKey());
     if (res.payout > 0) this.awardQuestSparks(res.payout);
   }
@@ -3201,18 +3254,22 @@ export class Game {
     this.startCampaignLevel(level);
   }
 
-  private startCampaignLevel(level: number, tutorial = false, quietStart = false, instant = false, practice = false): void {
-    if (this.screen === 'levels') this.ui.saveLevelScroll();
+  private startCampaignLevel(level: number, tutorial = false, quietStart = false, instant = false, practice = false, inChain = false): void {
+    if (!inChain && this.screen === 'levels') this.ui.saveLevelScroll();
     const def = getLevel(level);
-    // Wave 5a: remember the highest level reached in the level select.
-    this.save.noteLevelSelectReach(def.id);
+    if (!inChain) {
+      this.chainMode = false;
+      this.clearChainTimer();
+    }
+    // Wave 5a: remember the highest level reached in the level select (never in Boss Chain).
+    if (!inChain) this.save.noteLevelSelectReach(def.id);
     if (!tutorial) this.closeOnboardingView();
-    this.practiceMode = practice;
-    this.ui.setPracticeActive(practice);
+    this.practiceMode = practice || inChain;
+    this.ui.setPracticeActive(this.practiceMode);
     this.runEndedAt = 0;
     this.pendingLevel = def.id;
     this.activeLevel = def;
-    this.questRunId = this.nextQuestRunId();
+    this.questRunId = inChain ? '' : this.nextQuestRunId();
     this.setFieldMode(true);
     this.ui.cancelSequences();
     this.ui.setHudNewBest(false);
@@ -3221,6 +3278,7 @@ export class Game {
     if (!tutorial && !quietStart) this.audio.play('start');
     this.ui.clearGameOver();
     this.screen = 'playing';
+    this.syncChainAudio();
     this.ui.setState('playing');
 
     this.runSteady = this.save.current.steadyField;
@@ -3308,6 +3366,10 @@ export class Game {
   private finishCampaignClear(): void {
     const def = this.activeLevel;
     if (!def || this.screen !== 'playing') return;
+    if (this.chainMode) {
+      this.finishChainBossClear();
+      return;
+    }
     if (this.practiceMode) {
       this.finishPracticeResult(true);
       return;
@@ -3403,6 +3465,10 @@ export class Game {
 
   /** Campaign fail: save the level best (no clear, no stars), pay the daily bonus if due, then show the fail card. Never touches Infinite best/board. */
   private finishCampaignFail(def: LevelDef): void {
+    if (this.chainMode) {
+      this.finishChainFail('hit');
+      return;
+    }
     if (this.practiceMode) {
       this.finishPracticeResult(false);
       return;
@@ -3505,6 +3571,133 @@ export class Game {
     this.audio.stopAll();
   }
 
+  // ------------------------------------------------------------------------
+  // Boss Chain Practice (client-only, no rewards)
+  // ------------------------------------------------------------------------
+
+  /** Calm Play Boss Chain is silent on the live fights, countdown card and result card. */
+  private syncChainAudio(): void {
+    const inChain = this.chainMode || this.screen === 'chain-countdown' || this.screen === 'chain-result';
+    this.audio.setSuppressed(inChain && this.calmPlayOn());
+  }
+
+  private clearChainTimer(): void {
+    if (!this.chainTimer) return;
+    window.clearTimeout(this.chainTimer);
+    this.chainTimer = 0;
+  }
+
+  /** START on the Boss Chain entry: only cleared live bosses, first fight starts at once. */
+  private startBossChain(): boolean {
+    if (this.screen === 'playing' || this.screen === 'paused') return false;
+    const pool = bossChainPool(this.campaignStore.current);
+    if (pool.length === 0) return false;
+    this.setFieldMode(false);
+    this.chainMode = true;
+    this.chainPool = pool;
+    this.chainIndex = 0;
+    this.chainDefeated = 0;
+    this.chainResult = null;
+    this.clearChainTimer();
+    this.syncChainAudio();
+    this.audio.play('click');
+    return this.startChainBoss(0);
+  }
+
+  /** Start one chain boss as a normal live fight with practice rules (no rewards). */
+  private startChainBoss(index: number): boolean {
+    const boss = this.chainPool[index];
+    if (!boss) return false;
+    this.chainIndex = index;
+    this.pendingLevel = boss.level;
+    this.startCampaignLevel(boss.level, false, false, true, true, true);
+    return this.chainMode && this.screen === 'playing' && this.activeLevel?.id === boss.level;
+  }
+
+  /** RETRY CHAIN: restart at the first boss in the current cleared pool. */
+  private retryBossChain(): void {
+    if (this.screen !== 'chain-result') return;
+    if (!this.startBossChain()) this.openLevels('restore');
+  }
+
+  /** BACK on the chain result card: return to the boss list. */
+  private chainBackToLevels(): void {
+    if (this.screen !== 'chain-result') return;
+    this.openLevels('restore');
+  }
+
+  /** A boss was cleared in the chain: advance or show ALL CLEARED. */
+  private finishChainBossClear(): void {
+    if (!this.chainMode) return;
+    this.chainDefeated = Math.min(this.chainPool.length, this.chainDefeated + 1);
+    const nextIndex = this.chainIndex + 1;
+    const nextBoss = this.chainPool[nextIndex];
+    if (!nextBoss) {
+      this.finishChainResult(true, 'cleared');
+      return;
+    }
+    this.engine.cancelFreeze();
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+    this.input.reset(this.engine.player.x);
+    this.ui.setPadsDimmed(false);
+    this.ui.setCampaignHud(false);
+    this.ui.hideBanner();
+    this.ui.setCountdown(null);
+    this.ui.setEdgeGlow(0);
+    this.ui.setHudNewBest(false);
+    this.ui.setCombo(0);
+    this.screen = 'chain-countdown';
+    this.ui.showChainCountdown(nextBoss, nextIndex + 1, this.chainPool.length);
+    this.ui.setState('chain-countdown');
+    this.syncChainAudio();
+    this.clearChainTimer();
+    this.chainTimer = window.setTimeout(() => {
+      this.chainTimer = 0;
+      if (this.screen === 'chain-countdown' && this.chainMode) this.startChainBoss(nextIndex);
+    }, CHAIN_COUNTDOWN_MS);
+  }
+
+  /** Any fail (hit, timeout, quit) ends the chain at once. */
+  private finishChainFail(reason: 'hit' | 'timeout' | 'quit'): void {
+    if (!this.chainMode) return;
+    if (this.screen !== 'playing' && this.screen !== 'paused') return;
+    this.finishChainResult(false, reason);
+  }
+
+  /** Show the static chain result and write only nd.st.pracRuns / nd.st.pracBosses. */
+  private finishChainResult(cleared: boolean, reason: string): void {
+    if (!this.chainMode) return;
+    const total = this.chainPool.length;
+    const def = this.activeLevel;
+    const failedAt = cleared ? '' : def ? bossPracticeEntry(def.id)?.name ?? def.name : '';
+    const failedLevel = cleared ? 0 : def?.id ?? 0;
+    const defeated = cleared ? total : this.chainDefeated;
+    this.chainResult = { defeated, total, cleared, failedAt, failedLevel, reason };
+    this.clearChainTimer();
+    this.chainMode = false;
+    this.engine.cancelFreeze();
+    recordChainCounters(defeated);
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+    this.input.reset(this.engine.player.x);
+    this.ui.setPadsDimmed(false);
+    this.ui.setCampaignHud(false);
+    this.ui.hideBanner();
+    this.ui.setCountdown(null);
+    this.ui.setEdgeGlow(0);
+    this.ui.setHudNewBest(false);
+    this.ui.setCombo(0);
+    this.activeLevel = null;
+    this.runSteady = false;
+    this.setFieldMode(false);
+    this.audio.stopAll();
+    this.screen = 'chain-result';
+    this.ui.showChainResult({ defeated, total, cleared, failedAt, failedLevel });
+    this.ui.setState('chain-result');
+    this.syncChainAudio();
+  }
+
   private practiceBestMs(level: number): number {
     return readBossBestMs(level) ?? 0;
   }
@@ -3539,6 +3732,10 @@ export class Game {
   /** Pause panel QUIT: one tap leaves the run and returns to the level screen. Never auto-restarts. */
   private quitFromPause(): void {
     if (this.screen !== 'paused') return;
+    if (this.chainMode) {
+      this.finishChainFail('quit');
+      return;
+    }
     this.engine.cancelFreeze();
     this.input.setEnabled(false);
     this.input.releaseAll();
@@ -3882,6 +4079,12 @@ export class Game {
 
   private goToMenu(): void {
     if (this.screen === 'levels') this.ui.saveLevelScroll();
+    this.chainMode = false;
+    this.clearChainTimer();
+    this.chainResult = null;
+    this.chainPool = [];
+    this.chainIndex = 0;
+    this.chainDefeated = 0;
     if (this.reviveFlow.isCountingDown) this.cancelRevive('menu');
     this.resetReviveState();
     this.closeOnboardingView();
@@ -3902,6 +4105,7 @@ export class Game {
     this.ui.setCombo(0);
     this.audio.stopAll();
     this.screen = 'menu';
+    this.syncChainAudio();
     this.input.setEnabled(false);
     this.input.releaseAll();
     this.clearTicketRun();
@@ -3932,6 +4136,8 @@ export class Game {
     else if (this.screen === 'intro') this.openLevels('restore');
     else if (this.screen === 'clear' || this.screen === 'fail') this.openLevels('run');
     else if (this.screen === 'practice-result') this.openLevels('restore');
+    else if (this.screen === 'chain-result') this.chainBackToLevels();
+    else if (this.screen === 'chain-countdown') return;
     else if (this.screen === 'duel-run') this.pauseDuel();
     else if (this.screen === 'duel-paused') this.resumeDuel();
     else if (this.isDuelScreen()) this.duelToMenu();
@@ -4160,6 +4366,11 @@ export class Game {
         break;
       case 'death':
         this.runTookHit = true;
+        if (this.chainMode) {
+          // Boss Chain: any hit ends the chain at once (no death animation delay).
+          this.finishChainFail('hit');
+          break;
+        }
         if (this.calm && (this.activeLevel?.boss4 || this.activeLevel?.boss3)) {
           // Calm Play: crash sound capped at UI click level, no haptic punch.
           this.audio.play('click');
@@ -6751,9 +6962,23 @@ export class Game {
     return this.practiceMode && this.screen === 'playing';
   }
 
+  /** Debug only: start a Boss Chain from the current cleared live bosses. */
+  debugStartChain(): boolean {
+    return this.startBossChain();
+  }
+
+  /** Debug only: skip the rest of the 3,000 ms between-boss countdown card. */
+  debugSkipChainCountdown(): boolean {
+    if (this.screen !== 'chain-countdown' || !this.chainMode) return false;
+    const nextIndex = this.chainIndex + 1;
+    if (!this.chainPool[nextIndex]) return false;
+    this.clearChainTimer();
+    return this.startChainBoss(nextIndex);
+  }
+
   /** Debug only: finish the active practice run at an exact time in ms. */
   debugPracticeFinish(timeMs: number, finished = true): boolean {
-    if (this.screen !== 'playing' || !this.activeLevel || !this.practiceMode) return false;
+    if (this.screen !== 'playing' || !this.activeLevel || !this.practiceMode || this.chainMode) return false;
     if (Number.isFinite(timeMs)) this.engine.time = Math.max(0, timeMs / 1000);
     this.engine.mode = 'won';
     this.finishPracticeResult(finished);
@@ -6766,9 +6991,11 @@ export class Game {
     if (typeof score === 'number' && Number.isFinite(score)) this.engine.score = Math.max(0, score);
     if (typeof timeMs === 'number' && Number.isFinite(timeMs)) this.engine.time = Math.max(0, timeMs / 1000);
     this.engine.mode = 'won';
-    if (this.practiceMode) this.finishPracticeResult(true);
+    const wasChain = this.chainMode;
+    if (wasChain) this.finishChainBossClear();
+    else if (this.practiceMode) this.finishPracticeResult(true);
     else this.finishCampaignClear();
-    this.engine.levelClearFx();
+    if (!wasChain) this.engine.levelClearFx();
   }
 
   /** Debug only: force one mechanic to spawn now. */
@@ -7039,6 +7266,18 @@ export class Game {
         medals: this.practiceLast.medals.filter((medal) => medal.reached).length,
         timeout: this.practiceLast.timeout,
         lastMs: this.practiceLast.timeMs,
+      },
+      chain: {
+        active: this.chainMode,
+        countdown: this.screen === 'chain-countdown',
+        pool: this.chainPool.map((boss) => ({ level: boss.level, name: boss.name })),
+        index: this.chainIndex,
+        defeated: this.chainDefeated,
+        total: this.chainPool.length,
+        currentLevel: this.chainMode && this.activeLevel ? this.activeLevel.id : 0,
+        countdownMs: CHAIN_COUNTDOWN_MS,
+        audioSuppressed: this.audio.isSuppressed(),
+        result: this.chainResult ? { ...this.chainResult } : null,
       },
       fixedField: this.fieldFixed,
       fieldRect: this.renderer.fieldRect,
