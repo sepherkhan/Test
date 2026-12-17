@@ -38,6 +38,11 @@ export interface QuickMatchJson {
   winner: 'a' | 'b' | 'draw' | null;
   reason: string | null;
   rematchClosed: boolean;
+  /** Duel room match: server-owned start, no ready flags and no countdown. */
+  room?: boolean;
+  noCountdown?: boolean;
+  roomCode?: string;
+  powerUps?: Array<{ index: number; at: number; offsetMs: number }> | null;
 }
 
 export interface QuickResponse {
@@ -262,6 +267,14 @@ export class QuickClient {
 
   ready(matchId: string): Promise<QuickResponse> {
     return this.request('/api/quick/ready', {
+      method: 'POST',
+      body: { playerId: this.playerId, matchId },
+    });
+  }
+
+  /** Owner start: the server sets the start time; no ready flags or countdown. */
+  startMatch(matchId: string): Promise<QuickResponse> {
+    return this.request('/api/quick/start', {
       method: 'POST',
       body: { playerId: this.playerId, matchId },
     });

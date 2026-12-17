@@ -44,3 +44,29 @@ export function validateSubmission(
 ):
   | { ok: true; value: { name: string; score: number; mode: BoardMode; durationMs: number } }
   | { ok: false; field: 'body' | 'name' | 'score' | 'mode' | 'duration'; code?: string };
+
+export const ROOM_CODE_ALPHABET: string;
+export const ROOM_CODE_LENGTH: number;
+export const ROOM_CODE_RE: RegExp;
+export const ROOM_BOT_WAIT_MS: number;
+export const ROOM_TTL_MS: number;
+export const ROOM_CLOSED_TTL_MS: number;
+export const DUEL_SCHEDULE: {
+  readonly firstTimesMs: readonly number[];
+  readonly intervalMs: number;
+  readonly slowTimeLagMs: number;
+  readonly slowTimeDurationMs: number;
+  readonly startDelayMs: number;
+  readonly matchMs: number;
+  readonly graceMs: number;
+};
+export const DUEL_POWERUP_TIMES_MS: readonly number[];
+export const DUEL_POWERUP_INTERVAL_MS: number;
+export const DUEL_SLOW_TIME_LAG_MS: number;
+export const DUEL_SLOW_TIME_DURATION_MS: number;
+export const DUEL_START_DELAY_MS: number;
+export function normalizeRoomCodeInput(raw: unknown): string;
+export function isValidRoomCode(raw: unknown): boolean;
+export function generateRoomCode(cryptoImpl?: { getRandomValues?: (bytes: Uint8Array) => void } | null): string;
+export function duelPowerupTimes(startAtMs: number, matchMs?: number): number[];
+export function duelPowerupSchedule(startAtMs: number, matchMs?: number): Array<{ index: number; at: number; offsetMs: number }>;

@@ -337,7 +337,99 @@
       </section>
 
       <!-- 1v1 WITH A FRIEND (link challenge) -->
-      <section id="screen-duel" class="screen screen--duel" aria-label="Duel a friend">
+      <section id="screen-duel" class="screen screen--duel" aria-label="Duel">
+        <div id="duel-lobby" class="duel-lobby" hidden>
+          <div class="duel-lobby__scroll">
+            <div class="duel-lobby__content">
+              <div class="duel-lobby__head">
+                <button id="btn-duel-lobby-back" class="icon-btn duel-lobby__back" type="button" aria-label="Back to menu">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5" /></svg>
+                </button>
+                <h2 id="duel-lobby-title" class="duel-lobby__title" data-i18n="duel.title">DUEL</h2>
+              </div>
+              <p id="duel-lobby-live-notes" class="duel-lobby__live" hidden></p>
+
+              <div id="duel-lobby-start" class="duel-lobby__start">
+                <button id="btn-duel-create" class="duel-lobby__primary" type="button" data-i18n="duel.create">Create room</button>
+                <div class="duel-lobby__divider" role="separator"></div>
+                <div class="duel-lobby__join">
+                  <label id="duel-lobby-code-label" class="duel-lobby__label" for="duel-lobby-code-input">
+                    <span data-i18n="duel.stationRoomCode">Room code 房间代码</span>
+                  </label>
+                  <div id="duel-code-boxes" class="duel-code-boxes" role="group" aria-label="Room code 房间代码">
+                    <div class="duel-code-box" data-index="0"><span></span></div>
+                    <div class="duel-code-box" data-index="1"><span></span></div>
+                    <div class="duel-code-box" data-index="2"><span></span></div>
+                    <div class="duel-code-box" data-index="3"><span></span></div>
+                    <input id="duel-lobby-code-input" class="duel-code-hidden" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="24" enterkeyhint="go" aria-label="Enter 4-character code 输入 4 位房间代码" placeholder="" />
+                  </div>
+                  <p id="duel-lobby-code-hint" class="duel-lobby__hint" data-i18n="duel.codeHint">Enter 4-character code</p>
+                  <button id="btn-duel-join" class="duel-lobby__primary duel-lobby__join-btn" type="button" disabled aria-disabled="true" data-i18n="duel.join">Join with code</button>
+                  <p id="duel-lobby-error" class="duel-lobby__error" role="status" aria-live="polite"></p>
+                </div>
+              </div>
+
+              <div id="duel-lobby-waiting" class="duel-lobby__waiting" hidden>
+                <div class="duel-lobby__wait-head">
+                  <span class="duel-lobby__wait-label" data-i18n="duel.stationRoomCode">Room code 房间代码</span>
+                  <div id="duel-lobby-code-display" class="duel-wait-code" aria-label="Room code 房间代码">
+                    <span class="duel-wait-code__cell"></span>
+                    <span class="duel-wait-code__cell"></span>
+                    <span class="duel-wait-code__cell"></span>
+                    <span class="duel-wait-code__cell"></span>
+                  </div>
+                </div>
+                <button id="btn-duel-copy" class="duel-lobby__secondary" type="button" data-i18n="duel.copy">Copy code</button>
+                <p id="duel-lobby-copied" class="duel-lobby__copied" role="status" aria-live="polite"></p>
+                <p id="duel-lobby-waiting-status" class="duel-lobby__status" data-i18n="duel.waiting">Waiting for a player.</p>
+                <p id="duel-lobby-no-player" class="duel-lobby__wait" data-i18n="duel.wait">No player yet.</p>
+                <div class="duel-slots" role="list">
+                  <div id="duel-slot-you" class="duel-slot" role="listitem">
+                    <span class="duel-slot__label" data-i18n="duel.stationYou">You 你</span>
+                    <span id="duel-slot-you-host" class="duel-slot__host" data-i18n="duel.stationHost" hidden>Host 房主</span>
+                    <b id="duel-slot-you-name" class="duel-slot__name">PLAYER</b>
+                  </div>
+                  <div id="duel-slot-opponent" class="duel-slot" role="listitem">
+                    <span id="duel-slot-opp-label" class="duel-slot__label" data-i18n="duel.stationOpponent">Opponent 对手</span>
+                    <b id="duel-slot-opp-name" class="duel-slot__name" data-i18n="duel.slotEmpty">Waiting...</b>
+                  </div>
+                </div>
+                <p id="duel-lobby-bot-join" class="duel-lobby__bot-join" role="status" hidden data-i18n="duel.botJoin">A computer player joined.</p>
+                <div id="duel-lobby-bot-fill" class="duel-lobby__bot-fill" hidden>
+                  <button id="btn-duel-bot" class="duel-lobby__secondary duel-lobby__bot-btn" type="button" data-i18n="duel.botBtn">Add a computer player</button>
+                  <p id="duel-lobby-bot-note" class="duel-lobby__bot-note" data-i18n="duel.botNote">A computer player fills this spot. It is not a real person.</p>
+                </div>
+                <p id="duel-lobby-owner-only" class="duel-lobby__owner-only" role="status" hidden data-i18n="duel.ownerOnly">Only the host can start.</p>
+                <button id="btn-duel-lobby-start" class="duel-lobby__primary" type="button" hidden disabled aria-disabled="true" data-i18n="duel.start">Start duel</button>
+                <button id="btn-duel-lobby-leave" class="duel-lobby__secondary" type="button" data-i18n="duel.leave">Leave</button>
+                <p id="duel-lobby-wait-error" class="duel-lobby__error" role="status" aria-live="polite"></p>
+              </div>
+
+              <section id="duel-lobby-legend" class="duel-lobby__legend" aria-label="Power-ups 道具">
+                <p id="duel-lobby-intro" class="duel-lobby__intro" hidden data-i18n="duel.intro">Power-ups appear at set times and help both players.</p>
+                <h3 class="duel-lobby__legend-title" data-i18n="duel.legend">Power-ups</h3>
+                <p class="duel-lobby__legend-note" data-i18n="duel.legendNote">Power-ups come at set times. Both players get the same ones.</p>
+                <div class="duel-legend-row" data-power="shield">
+                  <span class="duel-legend-swatch" style="background:#35F2FF"></span>
+                  <span class="duel-legend-text"><b>Shield 护盾</b><small data-i18n="pwr.shield">Blocks one hit.</small></span>
+                </div>
+                <div class="duel-legend-row" data-power="blink">
+                  <span class="duel-legend-swatch" style="background:#FFD36B"></span>
+                  <span class="duel-legend-text"><b>Blink 闪移</b><small data-i18n="pwr.blink">Moves you to a new spot at once.</small></span>
+                </div>
+                <div class="duel-legend-row" data-power="slow">
+                  <span class="duel-legend-swatch" style="background:#8A5CFF"></span>
+                  <span class="duel-legend-text"><b>Slow Time 减速</b><small data-i18n="pwr.slow">Hazards come 70 ms later for 5 s.</small></span>
+                </div>
+                <div class="duel-legend-row" data-power="surge">
+                  <span class="duel-legend-swatch" style="background:#FF3EA5"></span>
+                  <span class="duel-legend-text"><b>Surge 加速</b><small data-i18n="pwr.surge">Speeds you up for a short time.</small></span>
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+
         <div id="duel-hud" class="duel-hud">
           <div class="duel-hud__main">
             <span id="duel-hud-tag" class="duel-hud__tag">SETTING THE SCORE</span>
@@ -455,11 +547,11 @@
       <section id="screen-quick" class="screen screen--quick" aria-label="Quick match">
         <div id="quick-hud" class="quick-hud">
           <div class="quick-hud__main">
-            <span id="quick-hud-tag" class="quick-hud__tag">QUICK MATCH</span>
+            <span id="quick-hud-tag" class="quick-hud__tag">Quick Match 快速匹配</span>
             <div class="quick-hud__scoreline">
-              <span id="quick-hud-you" class="quick-hud__you">YOU 0</span>
+              <span id="quick-hud-you" class="quick-hud__you">You 你 0</span>
               <span id="quick-hud-timer" class="quick-hud__timer">5:00</span>
-              <span id="quick-hud-rival" class="quick-hud__rival">RIVAL 0</span>
+              <span id="quick-hud-rival" class="quick-hud__rival">Opponent 对手 0</span>
             </div>
             <div class="quick-bars">
               <i id="quick-bar-you" class="quick-bars__you"></i>
@@ -475,36 +567,38 @@
             <div class="quick-dots" aria-hidden="true"><i></i><i></i><i></i></div>
             <p id="quick-search-elapsed" class="quick-elapsed">0:00</p>
             <p id="quick-search-again" class="quick-looking" hidden>LOOKING AGAIN</p>
+            <button id="btn-quick-search-bot" class="btn btn--primary quick-btn quick-search-bot" type="button" hidden>Add a computer player</button>
+            <p id="quick-search-bot-note" class="quick-search-bot-note" hidden>A computer player fills this spot. It is not a real person.</p>
           </div>
 
           <div id="quick-panel-offline" class="quick-panel" hidden>
             <p class="eyebrow">QUICK MATCH</p>
             <h2 class="quick-heading">NO ONE IS ONLINE</h2>
-            <p class="quick-body">Play a bot or try again.</p>
+            <p class="quick-body">Add a computer player or try again.</p>
           </div>
 
           <div id="quick-panel-ready" class="quick-panel" hidden>
             <p class="eyebrow">QUICK MATCH</p>
             <h2 class="quick-heading">PLAYER FOUND</h2>
-            <p class="quick-names"><b id="quick-ready-you">YOU</b> <span>VS</span> <b id="quick-ready-rival">RIVAL</b></p>
+            <p class="quick-names"><b id="quick-ready-you">You 你</b> <span>VS</span> <b id="quick-ready-rival">Opponent 对手</b></p>
             <div class="quick-mod">
               <button id="btn-quick-report-ready" class="btn btn--ghost quick-btn quick-btn--small" type="button">REPORT</button>
               <button id="btn-quick-block-ready" class="btn btn--ghost quick-btn quick-btn--small" type="button">BLOCK</button>
             </div>
-            <p id="quick-ready-status" class="quick-body">GET READY</p>
+            <p id="quick-ready-status" class="quick-body">Start duel</p>
           </div>
 
           <div id="quick-panel-waiting" class="quick-panel" hidden>
             <p class="eyebrow">QUICK MATCH</p>
             <h2 class="quick-heading">RUN OVER</h2>
-            <p id="quick-wait-score" class="quick-body">YOU 0</p>
+            <p id="quick-wait-score" class="quick-body">You 你 0</p>
             <p class="quick-body">WAITING FOR RIVAL</p>
           </div>
 
           <div id="quick-panel-result" class="quick-panel" hidden>
             <p class="eyebrow">QUICK MATCH</p>
             <h2 id="quick-result-title" class="quick-heading">WIN</h2>
-            <p id="quick-result-line" class="quick-result-line">YOU 0 · RIVAL 0</p>
+            <p id="quick-result-line" class="quick-result-line">You 你 0 · Opponent 对手 0</p>
             <p id="quick-result-note" class="quick-result-note" hidden></p>
           </div>
 
@@ -517,12 +611,12 @@
               <button id="btn-quick-cancel" class="btn btn--ghost quick-btn" type="button">CANCEL</button>
             </div>
             <div id="quick-actions-offline" class="quick-actions" hidden>
-              <button id="btn-quick-bot" class="btn btn--primary quick-btn" type="button">PLAY A BOT</button>
+              <button id="btn-quick-bot" class="btn btn--primary quick-btn" type="button">Add a computer player</button>
               <button id="btn-quick-retry" class="btn btn--ghost quick-btn" type="button">TRY AGAIN</button>
               <button id="btn-quick-back" class="btn btn--ghost quick-btn" type="button">BACK</button>
             </div>
             <div id="quick-actions-ready" class="quick-actions" hidden>
-              <button id="btn-quick-ready" class="btn btn--primary quick-btn" type="button">GET READY</button>
+              <button id="btn-quick-ready" class="btn btn--primary quick-btn" type="button">Start duel</button>
             </div>
             <div id="quick-actions-wait" class="quick-actions" hidden>
               <button id="btn-quick-wait-menu" class="btn btn--ghost quick-btn" type="button">MENU</button>
@@ -534,7 +628,7 @@
               <button id="btn-quick-block" class="btn btn--ghost quick-btn quick-btn--small" type="button">BLOCK</button>
             </div>
             <div id="quick-actions-rematch" class="quick-actions" hidden>
-              <button id="btn-quick-rematch-wait" class="btn btn--primary quick-btn" type="button" disabled>WAITING FOR RIVAL</button>
+              <button id="btn-quick-rematch-wait" class="btn btn--primary quick-btn" type="button" disabled>Waiting for opponent</button>
               <button id="btn-quick-menu-wait" class="btn btn--ghost quick-btn" type="button">MENU</button>
             </div>
           </div>

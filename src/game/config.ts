@@ -355,4 +355,6 @@ export const STORAGE_KEYS = {
   campaignBackup: 'neonDodge.campaign.backup',
   /** Raw text of an unreadable campaign save. */
   campaignUnreadable: 'neonDodge.campaign.unreadable',
+  /** Duel lobby first-visit note flag (the only new duel key). */
+  duelIntro: 'nd.duelIntro',
 } as const;

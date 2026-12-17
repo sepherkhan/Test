@@ -8,11 +8,19 @@
  */
 
 import {
+  DUEL_SCHEDULE,
   QUICK,
+  ROOM_BOT_WAIT_MS,
+  ROOM_CLOSED_TTL_MS,
+  ROOM_TTL_MS,
   SERVER_RATE_LIMIT_MS,
+  duelPowerupSchedule,
+  generateRoomCode,
+  isValidRoomCode,
   maxScoreAt,
   normalizeMatchId,
   normalizePlayerId,
+  normalizeRoomCodeInput,
   normalizeUsername,
   validateSubmission,
 } from './leaderboard-rules.js';
@@ -108,6 +116,24 @@ const SCHEMA_STATEMENTS = [
     sim_version INTEGER,
     used INTEGER DEFAULT 0
   )`,
+  `CREATE TABLE IF NOT EXISTS rooms (
+    code TEXT PRIMARY KEY,
+    owner_id TEXT NOT NULL,
+    owner_name TEXT NOT NULL,
+    guest_id TEXT,
+    guest_name TEXT,
+    bot INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL CHECK (status IN ('open', 'racing', 'closed')),
+    seed INTEGER NOT NULL,
+    match_id TEXT,
+    start_at INTEGER,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    waiting_since INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_rooms_status_expires ON rooms (status, expires_at)`,
+  `CREATE INDEX IF NOT EXISTS idx_rooms_owner ON rooms (owner_id, updated_at)`,
 ];
 
 let schemaReady = null;
@@ -1022,6 +1048,39 @@ async function handleQuickReady(request, env) {
   });
 }
 
+async function handleQuickStart(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const playerId = normalizePlayerId(parsed.body.playerId);
+  const matchId = normalizeMatchId(parsed.body.matchId);
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  if (!matchId) return quickError(Date.now(), 'invalid_match', 400);
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  const row = await getMatchRow(db, matchId);
+  if (!row) return quickError(now, 'not_found', 404);
+  const side = matchSide(row, playerId);
+  if (!side) return quickError(now, 'not_side', 403);
+  if (side !== 'a') return quickError(now, 'owner_only', 403);
+  if (row.status === 'ready') {
+    const startAt = now;
+    const endsAt = startAt + QUICK.MATCH_MS;
+    const deadlineAt = endsAt + QUICK.GRACE_MS;
+    await db
+      .prepare("UPDATE matches SET status = 'racing', start_at = ?, ends_at = ?, deadline_at = ? WHERE match_id = ? AND status = 'ready'")
+      .bind(startAt, endsAt, deadlineAt, matchId)
+      .run();
+  }
+  const updated = await getMatchRow(db, matchId);
+  return quickJson(now, {
+    ok: true,
+    match: matchJson(updated, await getResultRows(db, matchId), playerId),
+    searching: false,
+  });
+}
+
 async function handleQuickProgress(request, env) {
   if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
   const parsed = await readQuickBody(request);
@@ -1291,6 +1350,363 @@ async function handleQuickLeave(request, env) {
   return quickJson(now, { ok: true, left: true, match: null });
 }
 
+
+// ---------------------------------------------------------------------------
+// DUEL ROOMS (server-issued 4-character codes, owner start, tap-only bot)
+// ---------------------------------------------------------------------------
+
+function normalizeRoomBodyCode(raw) {
+  const code = normalizeRoomCodeInput(raw);
+  return isValidRoomCode(code) ? code : null;
+}
+
+async function findFreeRoomCode(db) {
+  for (let attempt = 0; attempt < 64; attempt++) {
+    const code = generateRoomCode(typeof globalThis !== 'undefined' ? globalThis.crypto : null);
+    if (!isValidRoomCode(code)) continue;
+    const row = await db.prepare('SELECT code FROM rooms WHERE code = ?').bind(code).first();
+    if (!row) return code;
+  }
+  // Extremely unlikely fallback: deterministic scan over the 32^4 space.
+  const alphabet = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let seed = Date.now() >>> 0;
+  for (let n = 0; n < 1024; n++) {
+    seed = (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x6d2b79f5 + n) >>> 0;
+    let x = seed;
+    let code = '';
+    for (let i = 0; i < 4; i++) {
+      code += alphabet[x & 31];
+      x = (x >>> 5) ^ (x << 7);
+      x >>>= 0;
+    }
+    const row = await db.prepare('SELECT code FROM rooms WHERE code = ?').bind(code).first();
+    if (!row) return code;
+  }
+  throw new Error('room_code_exhausted');
+}
+
+function roomMemberSide(row, playerId) {
+  if (!row) return null;
+  if (row.owner_id === playerId) return 'a';
+  if (row.guest_id && row.guest_id === playerId) return 'b';
+  return null;
+}
+
+function roomIsExpired(row, now) {
+  return Number(row.expires_at) < now;
+}
+
+function roomJson(row, playerId, now, match = null) {
+  const side = roomMemberSide(row, playerId);
+  const isOwner = side === 'a';
+  const isGuest = side === 'b';
+  const hasBot = Number(row.bot) === 1;
+  const hasGuest = Boolean(row.guest_id);
+  const opponent = hasGuest
+    ? { kind: 'player', side: 'b', name: row.guest_name ?? 'PLAYER', bot: false }
+    : hasBot
+      ? { kind: 'bot', side: 'b', name: 'Computer', bot: true }
+      : null;
+  const waitingMs = Math.max(0, now - Number(row.waiting_since ?? row.created_at ?? now));
+  const botReady = !hasGuest && !hasBot && waitingMs >= ROOM_BOT_WAIT_MS;
+  const bot = {
+    available: botReady,
+    ready: botReady,
+    joined: hasBot,
+    afterMs: ROOM_BOT_WAIT_MS,
+    waitMs: waitingMs,
+  };
+  const startAt = row.start_at === null || row.start_at === undefined ? null : Number(row.start_at);
+  const powerUps = startAt !== null ? duelPowerupSchedule(startAt) : null;
+  return {
+    code: row.code,
+    status: row.status,
+    seed: Number(row.seed),
+    owner: { name: row.owner_name, host: true, you: isOwner, side: 'a' },
+    guest: hasGuest
+      ? { name: row.guest_name, host: false, you: isGuest, side: 'b', bot: false }
+      : hasBot
+        ? { name: 'Computer', host: false, you: false, side: 'b', bot: true }
+        : null,
+    hostName: row.owner_name,
+    guestName: hasGuest ? row.guest_name : null,
+    opponent,
+    you: { side: side ?? null, isOwner, isGuest, name: isOwner ? row.owner_name : isGuest ? row.guest_name ?? '' : '' },
+    bot: hasBot,
+    botInfo: bot,
+    waitingMs,
+    waitingSince: Number(row.waiting_since ?? row.created_at ?? now),
+    createdAt: Number(row.created_at),
+    updatedAt: Number(row.updated_at),
+    expiresAt: Number(row.expires_at),
+    startAt,
+    matchId: row.match_id ?? null,
+    match,
+    powerUps,
+    powerupTimes: powerUps ? powerUps.map((p) => p.at) : null,
+    serverNow: now,
+  };
+}
+
+function roomMatchJson(match, row) {
+  if (!match) return null;
+  const startAt = match.startAt;
+  return {
+    ...match,
+    roomCode: row.code,
+    ownerSide: 'a',
+    room: true,
+    noCountdown: true,
+    startAt,
+    powerUps: startAt !== null ? duelPowerupSchedule(startAt, DUEL_SCHEDULE.matchMs) : null,
+  };
+}
+
+async function loadRoomJson(db, row, playerId, now) {
+  let match = null;
+  if (row.match_id) {
+    const mrow = await getMatchRow(db, row.match_id);
+    if (mrow) match = roomMatchJson(matchJson(mrow, await getResultRows(db, row.match_id), playerId), row);
+  }
+  return roomJson(row, playerId, now, match);
+}
+
+async function expireRoomIfNeeded(db, row, now) {
+  if (!row || row.status === 'closed') return row;
+  if (row.status === 'open' && roomIsExpired(row, now)) {
+    await db
+      .prepare("UPDATE rooms SET status = 'closed', updated_at = ?, expires_at = ? WHERE code = ? AND status = 'open'")
+      .bind(now, now + ROOM_CLOSED_TTL_MS, row.code)
+      .run();
+    return db.prepare('SELECT * FROM rooms WHERE code = ?').bind(row.code).first();
+  }
+  return row;
+}
+
+async function handleRoomCreate(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const playerId = normalizePlayerId(parsed.body.playerId);
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  const name = normalizeUsername(parsed.body.name) ?? 'PLAYER';
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  const code = await findFreeRoomCode(db);
+  const seed = newSeed();
+  await db
+    .prepare(
+      `INSERT INTO rooms (code, owner_id, owner_name, guest_id, guest_name, bot, status, seed, match_id, start_at, created_at, updated_at, waiting_since, expires_at)
+       VALUES (?, ?, ?, NULL, NULL, 0, 'open', ?, NULL, NULL, ?, ?, ?, ?)`,
+    )
+    .bind(code, playerId, name, seed, now, now, now, now + ROOM_TTL_MS)
+    .run();
+  const row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
+  return quickJson(now, { ok: true, room: roomJson(row, playerId, now, null) });
+}
+
+async function handleRoomJoin(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const playerId = normalizePlayerId(parsed.body.playerId);
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  const code = normalizeRoomBodyCode(parsed.body.code);
+  if (!code) return quickError(Date.now(), 'code_short', 400);
+  const name = normalizeUsername(parsed.body.name) ?? 'PLAYER';
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  let row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
+  if (!row) return quickError(now, 'not_found', 404);
+  row = await expireRoomIfNeeded(db, row, now);
+  if (row.status === 'closed') return quickError(now, 'ended', 410);
+  if (row.status === 'racing') return quickError(now, 'ended', 410);
+  if (row.owner_id === playerId) {
+    return quickJson(now, { ok: true, room: await loadRoomJson(db, row, playerId, now) });
+  }
+  if (row.guest_id && row.guest_id !== playerId) return quickError(now, 'full', 409);
+  if (row.guest_id !== playerId) {
+    // A real player always takes the second seat and removes any bot.
+    await db
+      .prepare(
+        "UPDATE rooms SET guest_id = ?, guest_name = ?, bot = 0, updated_at = ?, waiting_since = ?, expires_at = ? WHERE code = ? AND status = 'open' AND (guest_id IS NULL OR guest_id = ?)",
+      )
+      .bind(playerId, name, now, now, now + ROOM_TTL_MS, code, playerId)
+      .run();
+    row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
+    if (!row || row.guest_id !== playerId) return quickError(now, 'full', 409);
+  }
+  return quickJson(now, { ok: true, room: await loadRoomJson(db, row, playerId, now) });
+}
+
+async function handleRoomPoll(request, env) {
+  if (request.method !== 'GET') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'GET' });
+  const url = new URL(request.url);
+  const playerId = normalizePlayerId(url.searchParams.get('playerId'));
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  const code = normalizeRoomBodyCode(url.searchParams.get('code'));
+  if (!code) return quickError(Date.now(), 'code_short', 400);
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  let row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
+  if (!row) return quickJson(now, { ok: true, room: null, closed: true, ended: true });
+  row = await expireRoomIfNeeded(db, row, now);
+  if (row.status === 'closed') {
+    return quickJson(now, { ok: true, room: null, closed: true, ended: true });
+  }
+  if (!roomMemberSide(row, playerId)) return quickError(now, 'not_member', 403);
+  if (row.status === 'racing' && row.match_id) {
+    let mrow = await getMatchRow(db, row.match_id);
+    if (mrow && mrow.status === 'racing' && now > Number(mrow.deadline_at)) {
+      await finalizeRacingMatch(db, mrow, now, 'deadline');
+      mrow = await getMatchRow(db, row.match_id);
+    }
+  }
+  // Slide the room TTL at most once every 5 s while open.
+  if (row.status === 'open' && now - Number(row.updated_at) >= 5000) {
+    await db.prepare("UPDATE rooms SET updated_at = ?, expires_at = ? WHERE code = ? AND status = 'open'").bind(now, now + ROOM_TTL_MS, code).run();
+    row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
+  }
+  return quickJson(now, { ok: true, room: await loadRoomJson(db, row, playerId, now) });
+}
+
+async function handleRoomBot(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const playerId = normalizePlayerId(parsed.body.playerId);
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  const code = normalizeRoomBodyCode(parsed.body.code);
+  if (!code) return quickError(Date.now(), 'code_short', 400);
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  let row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
+  if (!row) return quickError(now, 'not_found', 404);
+  row = await expireRoomIfNeeded(db, row, now);
+  if (row.owner_id !== playerId) return quickError(now, 'owner_only', 403);
+  if (row.status !== 'open') return quickError(now, 'ended', 409);
+  if (row.guest_id) return quickError(now, 'full', 409);
+  if (Number(row.bot) === 1) {
+    return quickJson(now, { ok: true, room: await loadRoomJson(db, row, playerId, now) });
+  }
+  if (now - Number(row.waiting_since) < ROOM_BOT_WAIT_MS) {
+    return quickError(now, 'too_early', 409);
+  }
+  await db.prepare("UPDATE rooms SET bot = 1, updated_at = ? WHERE code = ? AND status = 'open' AND guest_id IS NULL AND bot = 0").bind(now, code).run();
+  row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
+  return quickJson(now, { ok: true, room: await loadRoomJson(db, row, playerId, now) });
+}
+
+async function handleRoomStart(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const playerId = normalizePlayerId(parsed.body.playerId);
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  const code = normalizeRoomBodyCode(parsed.body.code);
+  if (!code) return quickError(Date.now(), 'code_short', 400);
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  let row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
+  if (!row) return quickError(now, 'not_found', 404);
+  row = await expireRoomIfNeeded(db, row, now);
+  if (row.owner_id !== playerId) return quickError(now, 'owner_only', 403);
+  if (row.status === 'racing' && row.match_id) {
+    return quickJson(now, { ok: true, room: await loadRoomJson(db, row, playerId, now) });
+  }
+  if (row.status !== 'open') return quickError(now, 'ended', 409);
+  const hasBot = Number(row.bot) === 1;
+  if (!row.guest_id && !hasBot) return quickError(now, 'no_opponent', 409);
+  const matchId = newMatchId();
+  const seed = Number(row.seed) & 0xffff;
+  const startAt = now + DUEL_SCHEDULE.startDelayMs;
+  const endsAt = startAt + QUICK.MATCH_MS;
+  const deadlineAt = endsAt + QUICK.GRACE_MS;
+  const playerB = row.guest_id || `bot_${row.code}`;
+  const nameB = row.guest_id ? row.guest_name || 'PLAYER' : 'Computer';
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO matches (
+           match_id, parent_id, seed, target, player_a, player_b, name_a, name_b,
+           status, created_at, start_at, ends_at, deadline_at, ready_a, ready_b,
+           rematch_a, rematch_b, rematch_closed
+         ) VALUES (?, NULL, ?, 0, ?, ?, ?, ?, 'racing', ?, ?, ?, ?, 0, 0, 0, 0, 0)`,
+      )
+      .bind(matchId, seed, row.owner_id, playerB, row.owner_name, nameB, now, startAt, endsAt, deadlineAt),
+    db
+      .prepare("UPDATE rooms SET status = 'racing', match_id = ?, start_at = ?, updated_at = ?, expires_at = ? WHERE code = ? AND status = 'open'")
+      .bind(matchId, startAt, now, now + ROOM_TTL_MS, code),
+  ]);
+  row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
+  return quickJson(now, { ok: true, room: await loadRoomJson(db, row, playerId, now) });
+}
+
+async function handleRoomLeave(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const playerId = normalizePlayerId(parsed.body.playerId);
+  if (!playerId) return quickError(Date.now(), 'invalid_player', 400);
+  const code = normalizeRoomBodyCode(parsed.body.code);
+  if (!code) return quickError(Date.now(), 'code_short', 400);
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  let row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
+  if (!row) return quickJson(now, { ok: true, left: true, closed: false, room: null });
+  const side = roomMemberSide(row, playerId);
+  if (!side) return quickError(now, 'not_member', 403);
+  if (side === 'a') {
+    // Host leaving closes the room; the guest sees duel.closed on its next poll.
+    const statements = [
+      db
+        .prepare("UPDATE rooms SET status = 'closed', updated_at = ?, expires_at = ? WHERE code = ?")
+        .bind(now, now + ROOM_CLOSED_TTL_MS, code),
+    ];
+    if (row.match_id) {
+      statements.push(
+        db
+          .prepare("UPDATE matches SET status = 'abandoned', finished_at = ?, reason = 'left' WHERE match_id = ? AND status IN ('ready', 'racing') AND winner IS NULL")
+          .bind(now, row.match_id),
+      );
+    }
+    await db.batch(statements);
+    return quickJson(now, { ok: true, left: true, closed: true, room: null });
+  }
+  // Guest leaving empties the second seat for the host; remove any bot too.
+  await db
+    .prepare("UPDATE rooms SET guest_id = NULL, guest_name = NULL, bot = 0, waiting_since = ?, updated_at = ? WHERE code = ? AND status = 'open'")
+    .bind(now, now, code)
+    .run();
+  row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
+  return quickJson(now, { ok: true, left: true, closed: false, room: await loadRoomJson(db, row, playerId, now) });
+}
+
+async function handleRooms(request, env) {
+  if (!env || !env.DB) return quickError(Date.now(), 'storage_unavailable', 503);
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, '');
+  const match = path.match(/^\/api\/(?:duel\/)?rooms?\/(create|join|poll|bot|start|leave)$/);
+  const handler = match
+    ? {
+        create: handleRoomCreate,
+        join: handleRoomJoin,
+        poll: handleRoomPoll,
+        bot: handleRoomBot,
+        start: handleRoomStart,
+        leave: handleRoomLeave,
+      }[match[1]]
+    : null;
+  if (!handler) return quickError(Date.now(), 'not_found', 404);
+  return handler(request, env);
+}
+
 async function runQuickCron(db, now) {
   const summary = {
     queueDropped: 0,
@@ -1299,6 +1715,7 @@ async function runQuickCron(db, now) {
     oldDeleted: 0,
     scoresDeleted: 0,
     reportsDeleted: 0,
+    roomsDeleted: 0,
   };
 
   const dropped = await db.prepare("DELETE FROM queue WHERE state = 'waiting' AND expires_at < ?").bind(now).run();
@@ -1345,6 +1762,12 @@ async function runQuickCron(db, now) {
     .run();
   summary.oldDeleted = Number(old?.meta?.changes ?? 0);
 
+  const oldRooms = await db
+    .prepare("DELETE FROM rooms WHERE (status = 'closed' AND expires_at < ?) OR (status = 'open' AND expires_at < ?)")
+    .bind(now, now)
+    .run();
+  summary.roomsDeleted = Number(oldRooms?.meta?.changes ?? 0);
+
   const reportCutoff = now - REPORT_MAX_AGE_MS;
   const oldReports = await db.prepare('DELETE FROM reports WHERE created_at < ?').bind(reportCutoff).run();
   summary.reportsDeleted = Number(oldReports?.meta?.changes ?? 0);
@@ -1363,6 +1786,7 @@ async function handleQuick(request, env) {
     '/api/quick/poll': handleQuickPoll,
     '/api/quick/cancel': handleQuickCancel,
     '/api/quick/ready': handleQuickReady,
+    '/api/quick/start': handleQuickStart,
     '/api/quick/progress': handleQuickProgress,
     '/api/quick/result': handleQuickResult,
     '/api/quick/rematch': handleQuickRematch,
@@ -1403,6 +1827,17 @@ export default {
     if (url.pathname === '/api/quick' || url.pathname.startsWith('/api/quick/')) {
       try {
         return respond(await handleQuick(request, env));
+      } catch {
+        return respond(quickError(Date.now(), 'server_error', 500));
+      }
+    }
+    if (
+      url.pathname.startsWith('/api/rooms/') ||
+      url.pathname.startsWith('/api/room/') ||
+      url.pathname.startsWith('/api/duel/')
+    ) {
+      try {
+        return respond(await handleRooms(request, env));
       } catch {
         return respond(quickError(Date.now(), 'server_error', 500));
       }

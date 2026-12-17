@@ -99,6 +99,17 @@ function searchingState(state: QuickState, now: number, lookingAgain: boolean, t
 
 /** Route a match object (from join, poll, ready, result or rematch) to a view. */
 export function routeQuickMatch(state: QuickState, now: number, match: QuickMatchJson): QuickState {
+  // Room matches never show a ready step or countdown. Poll responses from the
+  // legacy match endpoint do not carry the room marker, so keep it for the same match.
+  if (!match.room && state.match && state.match.matchId === match.matchId && state.match.room) {
+    match = {
+      ...match,
+      room: true,
+      noCountdown: true,
+      roomCode: state.match.roomCode,
+      powerUps: state.match.powerUps ?? null,
+    };
+  }
   if (match.status === 'ready') {
     return {
       ...state,
@@ -117,7 +128,7 @@ export function routeQuickMatch(state: QuickState, now: number, match: QuickMatc
   }
 
   if (match.status === 'racing') {
-    const startsInFuture = match.startAt !== null && now < match.startAt;
+    const startsInFuture = !match.noCountdown && match.startAt !== null && now < match.startAt;
     if (startsInFuture) {
       return {
         ...state,

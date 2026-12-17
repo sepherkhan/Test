@@ -210,3 +210,104 @@ export function validateSubmission(input) {
   if (score > maxLeaderboardScoreAt(durationMs)) return { ok: false, field: 'score', code: 'score_too_high' };
   return { ok: true, value: { name, score, mode, durationMs } };
 }
+
+
+/**
+ * DUEL ROOM rules shared by the Worker and the browser.
+ * 4 characters from the 32-character set; no I, L, O, 0 or 1.
+ */
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const ROOM_CODE_LENGTH = 4;
+export const ROOM_CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
+/** Wait before the lobby offers the tap-only computer player button. */
+export const ROOM_BOT_WAIT_MS = 10_000;
+/** One open room lives at most this long without a poll/update. */
+export const ROOM_TTL_MS = 30 * 60 * 1000;
+/** Closed rooms stay readable briefly so a guest sees duel.closed. */
+export const ROOM_CLOSED_TTL_MS = 10 * 60 * 1000;
+
+/** Fixed duel schedule (coder reference; never drawn as a countdown). */
+export const DUEL_SCHEDULE = Object.freeze({
+  /** First four power-up windows in match milliseconds. */
+  firstTimesMs: Object.freeze([20_000, 42_000, 64_000, 86_000]),
+  intervalMs: 22_000,
+  slowTimeLagMs: 70,
+  slowTimeDurationMs: 5_000,
+  startDelayMs: 2_500,
+  matchMs: QUICK.MATCH_MS,
+  graceMs: QUICK.GRACE_MS,
+});
+/** Convenience aliases for source-level checks. */
+export const DUEL_POWERUP_TIMES_MS = DUEL_SCHEDULE.firstTimesMs;
+export const DUEL_POWERUP_INTERVAL_MS = DUEL_SCHEDULE.intervalMs;
+export const DUEL_SLOW_TIME_LAG_MS = DUEL_SCHEDULE.slowTimeLagMs;
+export const DUEL_SLOW_TIME_DURATION_MS = DUEL_SCHEDULE.slowTimeDurationMs;
+export const DUEL_START_DELAY_MS = DUEL_SCHEDULE.startDelayMs;
+
+/** Uppercase, strip spaces, drop characters outside the 32-char set, cap at 4. */
+export function normalizeRoomCodeInput(raw) {
+  if (typeof raw !== 'string') return '';
+  let out = '';
+  for (const ch of raw) {
+    if (/\s/.test(ch)) continue;
+    const up = ch.toUpperCase();
+    if (ROOM_CODE_ALPHABET.includes(up)) out += up;
+    if (out.length >= ROOM_CODE_LENGTH) break;
+  }
+  return out;
+}
+
+/** True only for exactly four valid uppercase room-code characters. */
+export function isValidRoomCode(raw) {
+  return typeof raw === 'string' && ROOM_CODE_RE.test(raw);
+}
+
+let roomCodeCounter = 0;
+/** Pick one 4-character code from the 32-character alphabet. */
+export function generateRoomCode(cryptoImpl = typeof globalThis !== 'undefined' ? globalThis.crypto : null) {
+  const bytes = new Uint8Array(ROOM_CODE_LENGTH);
+  if (cryptoImpl && typeof cryptoImpl.getRandomValues === 'function') {
+    cryptoImpl.getRandomValues(bytes);
+  } else {
+    roomCodeCounter = (roomCodeCounter + 1) >>> 0;
+    let state = (Date.now() ^ Math.imul(roomCodeCounter, 0x9e3779b1)) >>> 0;
+    if (state === 0) state = 0x6d2b79f5;
+    for (let i = 0; i < bytes.length; i++) {
+      state ^= state << 13;
+      state >>>= 0;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      state >>>= 0;
+      bytes[i] = state & 0xff;
+    }
+  }
+  let code = '';
+  for (let i = 0; i < ROOM_CODE_LENGTH; i++) {
+    code += ROOM_CODE_ALPHABET[bytes[i] % ROOM_CODE_ALPHABET.length];
+  }
+  return code;
+}
+
+/**
+ * Server-owned power-up times for a duel starting at startAtMs.
+ * Fixed 20, 42, 64, 86 s, then every 22 s for the 300 s match.
+ */
+export function duelPowerupTimes(startAtMs, matchMs = QUICK.MATCH_MS) {
+  const start = typeof startAtMs === 'number' && Number.isFinite(startAtMs) ? startAtMs : 0;
+  const cap = typeof matchMs === 'number' && Number.isFinite(matchMs) ? Math.max(0, matchMs) : QUICK.MATCH_MS;
+  const offsets = [];
+  for (const t of DUEL_SCHEDULE.firstTimesMs) if (t < cap) offsets.push(t);
+  let next = DUEL_SCHEDULE.firstTimesMs[DUEL_SCHEDULE.firstTimesMs.length - 1] + DUEL_SCHEDULE.intervalMs;
+  while (next < cap) {
+    offsets.push(next);
+    next += DUEL_SCHEDULE.intervalMs;
+  }
+  return offsets.map((offset) => start + offset);
+}
+
+/** Power-up entries with both server timestamp and match offset. */
+export function duelPowerupSchedule(startAtMs, matchMs = QUICK.MATCH_MS) {
+  const start = typeof startAtMs === 'number' && Number.isFinite(startAtMs) ? startAtMs : 0;
+  const times = duelPowerupTimes(start, matchMs);
+  return times.map((at, index) => ({ index, at, offsetMs: at - start }));
+}
