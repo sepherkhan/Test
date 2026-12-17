@@ -48,6 +48,20 @@ const SCORE_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
 const MATCH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const REPORT_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
 const RATE_LIMIT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+export const RATE_LIMIT_WINDOW_MS = 60_000;
+export const RATE_LIMIT_LIMITS = Object.freeze({
+  score: 20,
+  run: 20,
+  report: 6,
+  duel: 60,
+});
+const RATE_LIMIT_DEBOUNCE_MS = Object.freeze({
+  score: SERVER_RATE_LIMIT_MS,
+  run: SERVER_RATE_LIMIT_MS,
+  report: REPORT_RATE_LIMIT_MS,
+  duel: 0,
+});
+export const SCORES_CACHE_TTL_SECONDS = 30;
 
 const SCHEMA_STATEMENTS = [
   `CREATE TABLE IF NOT EXISTS scores (
@@ -122,6 +136,12 @@ const SCHEMA_STATEMENTS = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_reports_created ON reports (created_at)`,
   `CREATE TABLE IF NOT EXISTS report_rate_limits (ip TEXT PRIMARY KEY, last_at INTEGER NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS rate_limit_counters (
+    key TEXT PRIMARY KEY,
+    window_start INTEGER NOT NULL,
+    count INTEGER NOT NULL
+  )`,
+  `CREATE INDEX IF NOT EXISTS idx_rate_limit_counters_window ON rate_limit_counters (window_start)`,
   `CREATE TABLE IF NOT EXISTS leaderboard_reports (name TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (name, day))`,
   `CREATE TABLE IF NOT EXISTS runs (
     id TEXT PRIMARY KEY,
@@ -377,40 +397,60 @@ function clientIp(request) {
   return 'unknown';
 }
 
-/**
- * Reserve one insert for this IP in D1. Returns 0 when allowed, else seconds to wait.
- * The conditional upsert is atomic, so two Worker isolates cannot both pass.
- */
-async function reserveRate(db, ip, now) {
-  const result = await db
-    .prepare(
-      'INSERT INTO rate_limits (ip, last_at) VALUES (?, ?) ' +
-        'ON CONFLICT(ip) DO UPDATE SET last_at = excluded.last_at ' +
-        'WHERE excluded.last_at - rate_limits.last_at >= ?',
-    )
-    .bind(ip, now, SERVER_RATE_LIMIT_MS)
-    .run();
-  if (Number(result?.meta?.changes ?? 0) > 0) return 0;
-  const row = await db.prepare('SELECT last_at FROM rate_limits WHERE ip = ?').bind(ip).first();
-  const last = Number(row?.last_at ?? 0);
-  const remain = Math.max(1, SERVER_RATE_LIMIT_MS - (now - last));
-  return Math.max(1, Math.ceil(remain / 1000));
+const memoryRateLimits = new Map();
+
+/** Test helper: clear the per-isolate fast gate. */
+export function resetRateLimitMemory() {
+  memoryRateLimits.clear();
 }
 
-async function reserveReportRate(db, ip, now) {
-  const result = await db
-    .prepare(
-      'INSERT INTO report_rate_limits (ip, last_at) VALUES (?, ?) ' +
-        'ON CONFLICT(ip) DO UPDATE SET last_at = excluded.last_at ' +
-        'WHERE excluded.last_at - report_rate_limits.last_at >= ?',
-    )
-    .bind(ip, now, REPORT_RATE_LIMIT_MS)
-    .run();
-  if (Number(result?.meta?.changes ?? 0) > 0) return 0;
-  const row = await db.prepare('SELECT last_at FROM report_rate_limits WHERE ip = ?').bind(ip).first();
-  const last = Number(row?.last_at ?? 0);
-  const remain = Math.max(1, REPORT_RATE_LIMIT_MS - (now - last));
-  return Math.max(1, Math.ceil(remain / 1000));
+function memoryDebounceWait(key, now, intervalMs) {
+  if (!intervalMs || intervalMs <= 0) return 0;
+  const last = memoryRateLimits.get(key);
+  if (last !== undefined && now - last < intervalMs) {
+    return Math.max(1, Math.ceil((intervalMs - (now - last)) / 1000));
+  }
+  return 0;
+}
+
+function memoryDebounceRecord(key, now) {
+  memoryRateLimits.set(key, now);
+  if (memoryRateLimits.size > 5000) {
+    const cutoff = now - 10 * 60 * 1000;
+    for (const [entryKey, at] of memoryRateLimits) {
+      if (at < cutoff) memoryRateLimits.delete(entryKey);
+    }
+  }
+}
+
+const RATE_LIMIT_UPSERT =
+  'INSERT INTO rate_limit_counters(key, window_start, count) VALUES (?, ?, 1) ' +
+  'ON CONFLICT(key) DO UPDATE SET ' +
+  'count = CASE WHEN window_start = excluded.window_start THEN count + 1 ELSE 1 END, ' +
+  'window_start = excluded.window_start ' +
+  'RETURNING count';
+
+async function d1RateLimitWait(db, key, now, limit, windowMs) {
+  const windowStart = Math.floor(now / windowMs) * windowMs;
+  const row = await db.prepare(RATE_LIMIT_UPSERT).bind(key, windowStart).first();
+  const count = Number(row?.count ?? 0);
+  if (count <= limit) return 0;
+  return Math.max(1, Math.ceil((windowStart + windowMs - now) / 1000));
+}
+
+/**
+ * Fast per-isolate debounce first, then one atomic fixed-window D1 counter.
+ * Returns 0 when allowed, else seconds to wait.
+ */
+async function rateLimitWait(db, kind, ip, now) {
+  const key = `${kind}:${ip}`;
+  const debounceMs = RATE_LIMIT_DEBOUNCE_MS[kind] ?? 0;
+  const fastWait = memoryDebounceWait(key, now, debounceMs);
+  if (fastWait > 0) return fastWait;
+  const wait = await d1RateLimitWait(db, key, now, RATE_LIMIT_LIMITS[kind], RATE_LIMIT_WINDOW_MS);
+  if (wait > 0) return wait;
+  memoryDebounceRecord(key, now);
+  return 0;
 }
 
 async function handleGet(request, env) {
@@ -522,7 +562,7 @@ async function handlePost(request, env) {
     }
   }
 
-  const waitSeconds = await reserveRate(db, ip, now);
+  const waitSeconds = await rateLimitWait(db, 'score', ip, now);
   if (waitSeconds > 0) {
     return json({ ok: false, error: 'rate_limited' }, 429, { 'retry-after': String(waitSeconds) });
   }
@@ -597,7 +637,7 @@ async function handleRunStart(request, env) {
   const ip = clientIp(request);
   await ensureSchema(env);
   const db = env.DB;
-  const waitSeconds = await reserveRate(db, `runs:${ip}`, now);
+  const waitSeconds = await rateLimitWait(db, 'run', ip, now);
   if (waitSeconds > 0) {
     return json({ ok: false, error: 'rate_limited' }, 429, { 'retry-after': String(waitSeconds) });
   }
@@ -679,7 +719,7 @@ async function handleReport(request, env) {
   const ip = clientIp(request);
   await ensureSchema(env);
   const db = env.DB;
-  const waitSeconds = await reserveReportRate(db, ip, now);
+  const waitSeconds = await rateLimitWait(db, 'report', ip, now);
   if (waitSeconds > 0) {
     return json({ ok: false, error: 'rate_limited' }, 429, { 'retry-after': String(waitSeconds) });
   }
@@ -945,6 +985,8 @@ async function handleQuickJoin(request, env) {
   await ensureSchema(env);
   const db = env.DB;
   const now = Date.now();
+  const waitSeconds = await rateLimitWait(db, 'duel', clientIp(request), now);
+  if (waitSeconds > 0) return quickError(now, 'rate_limited', 429, { 'retry-after': String(waitSeconds) });
 
   // Already paired and still in a live match: return it instead of queueing again.
   const existing = await db.prepare('SELECT * FROM queue WHERE player_id = ?').bind(playerId).first();
@@ -1339,6 +1381,8 @@ async function handleQuickResult(request, env) {
   await ensureSchema(env);
   const db = env.DB;
   const now = Date.now();
+  const waitSeconds = await rateLimitWait(db, 'duel', clientIp(request), now);
+  if (waitSeconds > 0) return quickError(now, 'rate_limited', 429, { 'retry-after': String(waitSeconds) });
   let row = await getMatchRow(db, matchId);
   if (!row) return quickError(now, 'not_found', 404);
   if (!matchSide(row, playerId)) return quickError(now, 'not_side', 403);
@@ -1452,6 +1496,8 @@ async function handleQuickRematch(request, env) {
   await ensureSchema(env);
   const db = env.DB;
   const now = Date.now();
+  const waitSeconds = await rateLimitWait(db, 'duel', clientIp(request), now);
+  if (waitSeconds > 0) return quickError(now, 'rate_limited', 429, { 'retry-after': String(waitSeconds) });
   let row = await getMatchRow(db, matchId);
   if (!row) return quickError(now, 'not_found', 404);
   const side = matchSide(row, playerId);
@@ -2245,6 +2291,7 @@ async function runQuickCron(db, now) {
   const rateCutoff = now - RATE_LIMIT_MAX_AGE_MS;
   await db.prepare('DELETE FROM rate_limits WHERE last_at < ?').bind(rateCutoff).run();
   await db.prepare('DELETE FROM report_rate_limits WHERE last_at < ?').bind(rateCutoff).run();
+  await db.prepare('DELETE FROM rate_limit_counters WHERE window_start < ?').bind(rateCutoff).run();
   return summary;
 }
 
@@ -2269,6 +2316,25 @@ async function handleQuick(request, env) {
   return handler(request, env);
 }
 
+function edgeCache() {
+  try {
+    if (typeof caches !== 'undefined' && caches && caches.default) return caches.default;
+  } catch {
+    /* Cache API unavailable. */
+  }
+  return null;
+}
+
+function withCacheHeaders(response, cacheControl) {
+  const headers = new Headers(response.headers);
+  headers.set('cache-control', cacheControl);
+  return new Response(response.clone().body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -2277,7 +2343,25 @@ export default {
     const respond = (response) => withCors(response, request, env);
     if (url.pathname === '/api/scores' || url.pathname === '/api/scores/') {
       try {
-        return respond(await handleScores(request, env));
+        const cache = request.method === 'GET' ? edgeCache() : null;
+        const cacheKey = cache ? new Request(url.toString(), { method: 'GET' }) : null;
+        if (cache && cacheKey) {
+          try {
+            const cached = await cache.match(cacheKey);
+            if (cached) return respond(withCacheHeaders(cached, 'no-store'));
+          } catch {
+            /* Cache read failure must not break the API. */
+          }
+        }
+        const response = await handleScores(request, env);
+        if (cache && cacheKey && response.status === 200) {
+          try {
+            await cache.put(cacheKey, withCacheHeaders(response, `public, max-age=${SCORES_CACHE_TTL_SECONDS}`));
+          } catch {
+            /* Cache write failure must not break the API. */
+          }
+        }
+        return respond(response);
       } catch {
         return respond(json({ ok: false, error: 'server_error' }, 500));
       }

@@ -4,7 +4,12 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import worker from '../hosting/worker.js';
+import worker, {
+  RATE_LIMIT_LIMITS,
+  RATE_LIMIT_WINDOW_MS,
+  SCORES_CACHE_TTL_SECONDS,
+  resetRateLimitMemory,
+} from '../hosting/worker.js';
 import {
   LEADERBOARD_MAX_DURATION_MS,
   LEADERBOARD_MAX_SCORE_PER_SEC,
@@ -142,9 +147,18 @@ before(async () => {
 });
 
 beforeEach(() => {
-  for (const table of ['runs', 'scores', 'rate_limits', 'reports', 'report_rate_limits', 'leaderboard_reports']) {
+  for (const table of [
+    'runs',
+    'scores',
+    'rate_limits',
+    'reports',
+    'report_rate_limits',
+    'leaderboard_reports',
+    'rate_limit_counters',
+  ]) {
     env.DB.db.exec(`DELETE FROM ${table}`);
   }
+  resetRateLimitMemory();
   env.assetsCalls.length = 0;
 });
 
@@ -1084,4 +1098,166 @@ test('weekly board is empty before the first week and ignores unverified legacy 
   insertRow({ name: 'LEGACY', score: 9999, createdAt: win.start + 100, day: '2026-12-16', verified: 0 });
   const after = await jsonBody(await worker.fetch(req('/api/scores?period=week'), env));
   assert.deepEqual(after, { rows: [], total: 0 });
+});
+
+test('D1 rate limit counters increment across separate worker instances sharing one D1', async () => {
+  const sharedDb = new FakeD1();
+  const sharedEnv = { DB: sharedDb, ASSETS: env.ASSETS };
+  const workerA = (await import('../hosting/worker.js?isolate=rate-a')).default;
+  const workerB = (await import('../hosting/worker.js?isolate=rate-b')).default;
+  const realNow = Date.now;
+  const now = 1_700_000_000_000;
+  Date.now = () => now;
+  try {
+    const ip = '198.51.100.201';
+    const start = (instance) =>
+      instance.fetch(
+        req('/api/runs/start', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+        }),
+        sharedEnv,
+      );
+    const first = await start(workerA);
+    assert.equal(first.status, 200);
+    const second = await start(workerB);
+    assert.equal(second.status, 200);
+    const row = sharedDb.db
+      .prepare('SELECT key, window_start, count FROM rate_limit_counters WHERE key = ?')
+      .get(`run:${ip}`);
+    assert.equal(row.key, `run:${ip}`);
+    assert.equal(Number(row.count), 2);
+    assert.equal(Number(row.window_start), Math.floor(now / RATE_LIMIT_WINDOW_MS) * RATE_LIMIT_WINDOW_MS);
+  } finally {
+    Date.now = realNow;
+  }
+});
+
+test('D1 rate limit rejects at limit + 1 and resets on the next fixed window', async () => {
+  const realNow = Date.now;
+  let now = 1_700_000_000_000;
+  Date.now = () => now;
+  try {
+    const ip = '198.51.100.202';
+    const start = () =>
+      worker.fetch(
+        req('/api/runs/start', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+        }),
+        env,
+      );
+    for (let i = 0; i < RATE_LIMIT_LIMITS.run; i++) {
+      resetRateLimitMemory();
+      const res = await start();
+      assert.equal(res.status, 200, `request ${i + 1}`);
+    }
+    resetRateLimitMemory();
+    const blocked = await start();
+    assert.equal(blocked.status, 429);
+    assert.deepEqual(await jsonBody(blocked), { ok: false, error: 'rate_limited' });
+    assert.ok(Number(blocked.headers.get('retry-after')) >= 1);
+    const row = env.DB.db.prepare('SELECT count FROM rate_limit_counters WHERE key = ?').get(`run:${ip}`);
+    assert.equal(Number(row.count), RATE_LIMIT_LIMITS.run + 1);
+
+    now += RATE_LIMIT_WINDOW_MS;
+    resetRateLimitMemory();
+    const after = await start();
+    assert.equal(after.status, 200);
+    const resetRow = env.DB.db
+      .prepare('SELECT window_start, count FROM rate_limit_counters WHERE key = ?')
+      .get(`run:${ip}`);
+    assert.equal(Number(resetRow.count), 1);
+    assert.equal(Number(resetRow.window_start), Math.floor(now / RATE_LIMIT_WINDOW_MS) * RATE_LIMIT_WINDOW_MS);
+  } finally {
+    Date.now = realNow;
+    resetRateLimitMemory();
+  }
+});
+
+test('GET /api/scores edge cache hits within 30 s, misses on a different query, and skips errors and POST', async () => {
+  class FakeCache {
+    constructor() {
+      this.entries = new Map();
+      this.puts = 0;
+      this.matches = 0;
+    }
+    async match(request) {
+      this.matches++;
+      const key = typeof request === 'string' ? request : request.url;
+      const entry = this.entries.get(key);
+      if (!entry) return undefined;
+      if (Date.now() >= entry.expiresAt) {
+        this.entries.delete(key);
+        return undefined;
+      }
+      return entry.response.clone();
+    }
+    async put(request, response) {
+      this.puts++;
+      const key = typeof request === 'string' ? request : request.url;
+      const cacheControl = response.headers.get('cache-control') || '';
+      const match = /max-age=(\d+)/.exec(cacheControl);
+      const ttlMs = match ? Number(match[1]) * 1000 : 0;
+      this.entries.set(key, { response: response.clone(), expiresAt: Date.now() + ttlMs });
+    }
+  }
+
+  const fakeCache = new FakeCache();
+  const hadCaches = 'caches' in globalThis;
+  const previousCaches = globalThis.caches;
+  globalThis.caches = { default: fakeCache };
+  const realNow = Date.now;
+  let now = 1_700_000_000_000;
+  Date.now = () => now;
+  try {
+    const first = await worker.fetch(req('/api/scores?period=all'), env);
+    assert.equal(first.status, 200);
+    assert.equal(first.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await jsonBody(first), { rows: [], total: 0 });
+    assert.equal(fakeCache.puts, 1);
+    const allKey = 'https://neon-dodge.test/api/scores?period=all';
+    assert.ok(fakeCache.entries.has(allKey));
+    assert.match(fakeCache.entries.get(allKey).response.headers.get('cache-control'), /max-age=30/);
+
+    const day = new Date(now).toISOString().slice(0, 10);
+    insertRow({ name: 'CACHE', score: 500, mode: 'infinite', createdAt: now, day });
+    now += 10_000;
+    const hit = await worker.fetch(req('/api/scores?period=all'), env);
+    assert.equal(hit.status, 200);
+    assert.equal(hit.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await jsonBody(hit), { rows: [], total: 0 });
+    assert.equal(fakeCache.puts, 1);
+    assert.ok(fakeCache.matches >= 2);
+
+    const today = await worker.fetch(req('/api/scores?period=today'), env);
+    assert.equal(today.status, 200);
+    const todayBody = await jsonBody(today);
+    assert.equal(todayBody.total, 1);
+    assert.equal(todayBody.rows[0].name, 'CACHE');
+    assert.equal(fakeCache.puts, 2);
+    assert.ok(fakeCache.entries.has('https://neon-dodge.test/api/scores?period=today'));
+
+    const bad = await worker.fetch(req('/api/scores?period=month'), env);
+    assert.equal(bad.status, 400);
+    assert.equal(fakeCache.puts, 2);
+    const post = await worker.fetch(
+      postBody({ name: 'POST', score: 10, mode: 'infinite', durationMs: 10_000 }, '198.51.100.250'),
+      env,
+    );
+    assert.equal(post.status, 200);
+    assert.equal(fakeCache.puts, 2);
+
+    now += SCORES_CACHE_TTL_SECONDS * 1000;
+    const after = await worker.fetch(req('/api/scores?period=all'), env);
+    assert.equal(after.status, 200);
+    const afterBody = await jsonBody(after);
+    assert.equal(afterBody.total, 1);
+    assert.equal(afterBody.rows[0].name, 'CACHE');
+    assert.equal(fakeCache.puts, 3);
+  } finally {
+    Date.now = realNow;
+    if (hadCaches) globalThis.caches = previousCaches;
+    else delete globalThis.caches;
+  }
 });
