@@ -20,7 +20,7 @@ import {
   type LootResult,
   type LootTier,
 } from '../game/loot';
-import { CRATES, getCrate, type CrateDef, type CrateId } from '../game/crates';
+import { CRATE_TIER_COLORS, CRATES, getCrate, type CrateDef, type CrateId } from '../game/crates';
 import { crateCardStatus, featuredCrateFor, FEATURED_TEXT, SECRET_LEFT_TEXT } from '../game/retention';
 import { playCrateCue, wheelTierFor, type SoundName } from '../game/cues';
 import { crateSkins, drawOrbArt, getSkin, type SkinDef } from '../game/skins';
@@ -57,13 +57,7 @@ const REVEAL_STEP_MS = 380;
 const AFTER_REVEAL_MS = 700;
 const NEAR_MISS_HOLD_MS = 180;
 
-const TIER_COLOR: Record<LootTier, string> = {
-  common: '#94a3b8',
-  rare: '#38bdf8',
-  epic: '#c084fc',
-  legendary: '#ffd166',
-  secret: '#ff5cf4',
-};
+const TIER_COLOR: Record<LootTier, string> = CRATE_TIER_COLORS;
 
 const TIER_LABEL: Record<LootTier, string> = {
   common: 'COMMON',

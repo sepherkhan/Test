@@ -73,6 +73,7 @@ import {
 import { CRATE_SKINS, COLLECTION_SOURCE_COUNTS, COLLECTION_SKINS, crateSkins, getSkin, isSkinId, SKINS, type CrateId } from './skins';
 import { CRATES, isCrateId } from './crates';
 import { SharePreviewUI } from '../share/sharePreview';
+import type { ShareCardData } from '../share/shareCard';
 import { DUPLICATE_REFUND, LOOT_COST, LOOT_ODDS, LOOT_TEN_COST, type LootOpenResult } from './loot';
 import {
   dateKey,
@@ -420,6 +421,8 @@ export class Game {
   /** Public hook for the next pass: called after a campaign level is cleared and saved. */
   onLevelClear: ((level: number, stars: number) => void) | null = null;
   private lastOutcome: ClearOutcome | null = null;
+  /** Real campaign fail result for the result-card SHARE CARD button. */
+  private lastFail: { level: number; score: number; best: number; newBest: boolean } | null = null;
   /** True once the current run's best, sparks, daily and submit are committed (at death). */
   private runCommitted = false;
   private runResult: RunCommitResult | null = null;
@@ -596,6 +599,7 @@ export class Game {
       });
     };
     wireShare('btn-clear-share', () => this.openShareFromClear());
+    wireShare('btn-fail-share', () => this.openShareFromFail());
     wireShare('btn-over-share', () => this.openShareFromGameOver());
     wireShare('btn-shop-share', () => this.openShareFromPreview(this.shop.previewSkinId));
     wireShare('btn-collection-share', () => this.openShareFromPreview(this.collectionUI.detailSkinId));
@@ -880,6 +884,7 @@ export class Game {
     this.ui.setReducedMotion(this.reducedMotion);
     this.lootUI.setReducedMotion(this.reducedMotion);
     this.collectionUI.setReducedMotion(this.reducedMotion);
+    this.shareUI.setReducedMotion(this.reducedMotion);
     this.settingsUI.setView(this.settingsView());
   }
 
@@ -1344,22 +1349,21 @@ export class Game {
   // Share card
   // ------------------------------------------------------------------------
 
-  /** Highest cleared campaign level, used as the level badge outside a run. */
-  private shareProgressLevel(): number {
-    let level = 1;
-    for (const cleared of clearedLevelSet(this.campaignStore.current)) {
-      if (cleared > level) level = cleared;
-    }
-    return level;
+  /** The last-equipped owned skin. Locked or missing keys never reach the card badge. */
+  private equippedShareSkinId(): string {
+    return isSkinId(this.selectedSkinId) && this.owned.has(this.selectedSkinId)
+      ? this.selectedSkinId
+      : SKINS[0].id;
   }
 
-  private openShareCard(skinId: string, score: number, level: number): void {
+  private openShareCard(data: ShareCardData): void {
     this.audio.play('click');
     this.shareUI.open({
-      skinId: getSkin(skinId).id,
-      score,
-      level,
+      ...data,
+      skinId: this.equippedShareSkinId(),
+      ownedSkinIds: Array.from(this.owned),
       username: this.username || undefined,
+      reducedMotion: this.reducedMotion,
     });
   }
 
@@ -1368,20 +1372,55 @@ export class Game {
     const def = this.activeLevel;
     const outcome = this.lastOutcome;
     const level = def?.id ?? outcome?.level ?? 1;
-    const campaignBest = outcome ? Math.max(outcome.previousBest, outcome.score) : 0;
-    this.openShareCard(this.selectedSkinId, Math.max(this.best, campaignBest), level);
+    const score = outcome?.score ?? 0;
+    const best = outcome ? Math.max(outcome.previousBest, outcome.score) : 0;
+    this.openShareCard({
+      mode: 'campaign',
+      score,
+      best,
+      newBest: outcome?.newBest ?? false,
+      level,
+      stars: outcome?.stars ?? 0,
+    });
+  }
+
+  private openShareFromFail(): void {
+    if (this.screen !== 'fail') return;
+    const fail = this.lastFail;
+    const level = fail?.level ?? this.activeLevel?.id ?? this.pendingLevel;
+    const score = fail?.score ?? Math.max(0, Math.floor(this.engine.score));
+    const best = Math.max(fail?.best ?? 0, score);
+    this.openShareCard({
+      mode: 'campaign',
+      score,
+      best,
+      newBest: fail?.newBest ?? false,
+      level,
+      stars: 0,
+    });
   }
 
   private openShareFromGameOver(): void {
     if (this.screen !== 'gameover') return;
-    const level = this.lastRun?.level ?? this.engine.level;
-    const best = this.runResult?.best ?? this.best;
-    this.openShareCard(this.selectedSkinId, best, Math.max(1, level));
+    const score = this.lastRun?.score ?? Math.max(0, Math.floor(this.engine.score));
+    const best = Math.max(this.runResult?.best ?? this.best, score);
+    this.openShareCard({
+      mode: 'infinite',
+      score,
+      best,
+      newBest: this.runResult?.isRecord ?? false,
+    });
   }
 
+  /** Shop/collection preview: share the equipped owned skin, never the previewed locked skin. */
   private openShareFromPreview(skinId: string | null): void {
-    if (!isSkinId(skinId)) return;
-    this.openShareCard(skinId, this.best, this.shareProgressLevel());
+    void skinId;
+    this.openShareCard({
+      mode: 'infinite',
+      score: this.best,
+      best: this.best,
+      newBest: false,
+    });
   }
 
   // ------------------------------------------------------------------------
@@ -1757,6 +1796,7 @@ export class Game {
     this.runNoted = false;
     this.resetReviveState();
     this.lastRun = null;
+    this.lastFail = null;
     this.overRankText = '';
     this.lastSubmitOutcome = null;
     void this.board.startRunTicket();
@@ -2112,6 +2152,7 @@ export class Game {
     this.runNoted = false;
     this.resetReviveState();
     this.lastRun = null;
+    this.lastFail = null;
     this.overRankText = '';
     this.lastSubmitOutcome = null;
     this.lastOutcome = null;
@@ -2209,6 +2250,7 @@ export class Game {
       this.save.earnSparks(outcome.dailyShards);
       this.applySave(this.save.current);
     }
+    this.lastFail = { level: def.id, score, best: Math.max(outcome.best, score), newBest: outcome.newBest };
     this.screen = 'fail';
     this.input.setEnabled(false);
     this.input.releaseAll();
