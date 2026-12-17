@@ -356,7 +356,7 @@ test('wave 5: odds, 50/500 costs and refunds stay unchanged and real Secret roll
   assert.deepEqual(lootMod.LOOT_ODDS, { common: 499000, rare: 300000, epic: 150000, legendary: 50000, secret: 1000 });
   assert.equal(lootMod.LOOT_COST, 50);
   assert.equal(lootMod.LOOT_TEN_COST, 500);
-  assert.deepEqual(lootMod.DUPLICATE_REFUND, { common: 10, rare: 25, epic: 60, legendary: 150, secret: 2000 });
+  assert.deepEqual(lootMod.DUPLICATE_REFUND, { common: 5, rare: 10, epic: 20, legendary: 40, secret: 50 });
   assert.equal('uncommon' in lootMod.DUPLICATE_REFUND, false);
 
   for (const crate of WAVE5) {

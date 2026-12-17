@@ -612,10 +612,16 @@ function buildLocale(skinNames: Readonly<Record<string, string>>, crateNames: Re
 
 const EN_LOOT_STRINGS: Readonly<Record<string, string>> = {
   'loot.nearMiss': 'So close!',
+  'loot.dupPill': 'DUPLICATE +{n}',
+  'loot.dupSummary': 'Duplicates returned {n} SPARKS.',
+  'loot.dupNote': 'Already owned. {n} SPARKS back.',
 };
 
 const ZH_LOOT_STRINGS: Readonly<Record<string, string>> = {
   'loot.nearMiss': '就差一点！',
+  'loot.dupPill': '重复 +{n}',
+  'loot.dupSummary': '重复返还 {n} SPARKS。',
+  'loot.dupNote': '已拥有，返还 {n} SPARKS。',
 };
 
 const EN_BOARD_STRINGS: Readonly<Record<string, string>> = {

@@ -456,7 +456,7 @@ describe('P4 crate reveal skip', () => {
       expect(document.querySelectorAll('#loot-summary-grid .loot-card__new')).toHaveLength(
         result.results.filter((item) => !item.duplicate).length,
       );
-      expect(byId('loot-summary-refund').textContent).toContain(`+${result.refund.toLocaleString('en-US')} SPARKS`);
+      expect(byId('loot-summary-refund').textContent).toBe(`Duplicates returned ${result.refund.toLocaleString('en-US')} SPARKS.`);
       expect(saveA.current.sparks).toBe(sparksAfter);
       expect([...saveA.current.owned]).toEqual(ownedAfter);
       expect(writes.filter((w) => w.key === 'neonDodge.save').length).toBe(afterOpenWrites);
@@ -470,7 +470,7 @@ describe('P4 crate reveal skip', () => {
       expect(byId('loot-view-summary').hidden).toBe(false);
       expect(skip.hidden).toBe(true);
       expect(summarySnapshot()).toEqual(skipSummary);
-      expect(byId('loot-summary-refund').textContent).toBe(`DUPLICATE REFUND: +${result.refund.toLocaleString('en-US')} SPARKS`);
+      expect(byId('loot-summary-refund').textContent).toBe(`Duplicates returned ${result.refund.toLocaleString('en-US')} SPARKS.`);
       expect(writes.filter((w) => w.key === 'neonDodge.save').length).toBe(afterOpenWrites);
 
       // Secret shortcut also jumps straight to the 10-card summary.
@@ -495,7 +495,7 @@ describe('P4 crate reveal skip', () => {
       expect(byId('loot-view-summary').hidden).toBe(false);
       expect(document.querySelectorAll('#loot-summary-grid .loot-summary-card')).toHaveLength(10);
       expect(document.querySelector('#loot-summary-grid .loot-card__new')).not.toBeNull();
-      expect(byId('loot-summary-refund').textContent).toContain('+75 SPARKS');
+      expect(byId('loot-summary-refund').textContent).toBe('Duplicates returned 75 SPARKS.');
     } finally {
       ui.close();
     }

@@ -77,7 +77,7 @@ import {
   type SaveStats,
 } from './badges';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 /** Hard upper bound for a stored balance or best score (1 billion). */
 export const MAX_SAVE_BALANCE = 1_000_000_000;
 /** How many recent paid dates the daily bonus remembers. */
@@ -113,6 +113,10 @@ export interface SaveState {
   sparks: number;
   /** Time (ms) the current balance was written. Newest wins when two tabs merge. */
   sparksAt: number;
+  /** Lifetime SPARKS returned from duplicate crate pulls. Default 0 in old saves. */
+  dupRefundTotal: number;
+  /** Lifetime duplicate crate pulls. Default 0 in old saves. */
+  dupCount: number;
   owned: string[];
   skin: string;
   /** Time (ms) the current skin was chosen. Newest wins when two tabs merge. */
@@ -314,6 +318,20 @@ function readRaw(key: string): { ok: boolean; value: string | null } {
   }
 }
 
+/** True when an old save needs the duplicate counters and save version migrated on load. */
+function saveNeedsDupMigration(raw: string | null): boolean {
+  if (!raw) return false;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return false;
+    const r = parsed as Record<string, unknown>;
+    const counterOk = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+    return r.v !== SAVE_VERSION || !counterOk(r.dupRefundTotal) || !counterOk(r.dupCount);
+  } catch {
+    return false;
+  }
+}
+
 /** True when a raw save still lists retired skin ids (old box/shop/level/event skins) that must be cleaned. */
 /** True when a readable save predates the Calm Play fields and needs a migration write. */
 function saveNeedsCalmMigration(raw: string | null): boolean {
@@ -398,6 +416,12 @@ function clampInt(value: unknown, min: number, max: number, fallback = 0): numbe
   return Math.max(min, Math.min(max, toInt(value, fallback)));
 }
 
+/** Lifetime duplicate counters migrate to 0 when missing or not a real number. */
+function lifetimeCounter(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) return 0;
+  return Math.min(MAX_SAVE_BALANCE, Math.floor(value));
+}
+
 function stamp(value: unknown): number {
   const n = typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
   return Math.min(n, 8_640_000_000_000_000);
@@ -412,6 +436,8 @@ export function defaultSave(): SaveState {
     bestSteady: 0,
     sparks: 0,
     sparksAt: 0,
+    dupRefundTotal: 0,
+    dupCount: 0,
     owned,
     skin: STARTER_SKIN_ID,
     skinAt: 0,
@@ -504,6 +530,8 @@ export function sanitizeSave(raw: unknown): SaveState {
     bestSteady: clampInt(r.bestSteady, 0, MAX_SAVE_BALANCE, 0),
     sparks: clampInt(r.sparks, 0, MAX_SAVE_BALANCE, 0),
     sparksAt: stamp(r.sparksAt),
+    dupRefundTotal: lifetimeCounter(r.dupRefundTotal),
+    dupCount: lifetimeCounter(r.dupCount),
     owned: Array.from(owned).filter(isSkinId),
     skin,
     skinAt: stamp(r.skinAt),
@@ -637,6 +665,8 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     bestSteady: Math.max(a.bestSteady, b.bestSteady),
     sparks: sparksSrc.sparks,
     sparksAt: sparksSrc.sparksAt,
+    dupRefundTotal: Math.min(MAX_SAVE_BALANCE, Math.max(a.dupRefundTotal, b.dupRefundTotal)),
+    dupCount: Math.min(MAX_SAVE_BALANCE, Math.max(a.dupCount, b.dupCount)),
     owned: Array.from(owned).filter(isSkinId),
     skin: owned.has(skinSrc.skin) ? skinSrc.skin : STARTER_SKIN_ID,
     skinAt: skinSrc.skinAt,
@@ -704,6 +734,8 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.bestSteady !== b.bestSteady ||
     a.sparks !== b.sparks ||
     a.sparksAt !== b.sparksAt ||
+    a.dupRefundTotal !== b.dupRefundTotal ||
+    a.dupCount !== b.dupCount ||
     a.skin !== b.skin ||
     a.skinAt !== b.skinAt ||
     a.theme !== b.theme ||
@@ -776,6 +808,8 @@ export class SaveStore {
   private loadFailed = false;
   private recoveredFromBackup = false;
   private blocked = false;
+  /** True when the last persist wrote the main save slot. */
+  private lastWriteOk = false;
 
   constructor() {
     const hadLegacy = LEGACY_KEYS.some((key) => safeGet(key) !== null);
@@ -799,6 +833,7 @@ export class SaveStore {
     const backupBroken = backupPresent && backup === null;
     const needsSkinCleanup = saveNeedsSkinCleanup(mainRaw) || saveNeedsSkinCleanup(backupRaw);
     const needsCalmMigration = saveNeedsCalmMigration(mainRaw) || saveNeedsCalmMigration(backupRaw);
+    const needsDupMigration = saveNeedsDupMigration(mainRaw) || saveNeedsDupMigration(backupRaw);
 
     // Keep the raw text of an unreadable save under its own key before anything else.
     const mainRawKept = mainBroken ? this.preserveRaw(mainRaw as string) : true;
@@ -841,7 +876,7 @@ export class SaveStore {
     // Main save is readable. Migrate legacy keys, seed or repair the backup slot,
     // and quietly clean retired skin ids out of both slots.
     this.state = this.readStored();
-    if (hadLegacy || backup === null || needsSkinCleanup || needsCalmMigration) this.persist(this.state);
+    if (hadLegacy || backup === null || needsSkinCleanup || needsCalmMigration || needsDupMigration) this.persist(this.state);
     else {
       this.persistBestMirror(this.state.best);
       this.persistCalmMirrors(this.state);
@@ -1150,7 +1185,10 @@ export class SaveStore {
   private persist(state: SaveState): SaveState {
     this.state = state;
     // A load failure must never be replaced by defaults (or any new in-memory state).
-    if (this.loadFailed) return state;
+    if (this.loadFailed) {
+      this.lastWriteOk = false;
+      return state;
+    }
     const json = JSON.stringify(state);
     let mainOk = false;
     let backupOk = false;
@@ -1180,6 +1218,7 @@ export class SaveStore {
       }
     }
     this.blocked = !mainOk || !backupOk;
+    this.lastWriteOk = mainOk;
     return state;
   }
 
@@ -1454,6 +1493,7 @@ export class SaveStore {
   openCrateBox(crateId: CrateId, count: 1 | 10, seed: number, hubToday?: string): LootOpenResult {
     if (!isCrateId(crateId)) return { ok: false, reason: 'insufficient' };
     const s = this.base();
+    const snapshot: SaveState = JSON.parse(JSON.stringify(s)) as SaveState;
     const result = resolveLootOpen({
       balance: s.sparks,
       owned: s.owned,
@@ -1465,8 +1505,11 @@ export class SaveStore {
       this.state = s;
       return result;
     }
+    const duplicates = result.results.reduce((sum, item) => sum + (item.duplicate ? 1 : 0), 0);
     s.sparks = result.balanceAfter;
     s.sparksAt = nextStamp(s.sparksAt);
+    s.dupRefundTotal = Math.min(MAX_SAVE_BALANCE, s.dupRefundTotal + result.refund);
+    s.dupCount = Math.min(MAX_SAVE_BALANCE, s.dupCount + duplicates);
     s.owned = result.ownedAfter.filter(isSkinId);
     // Wave 3: paid crate opens only (1x adds 1, 10x adds 10); free Daily Hub boxes never count.
     s.stats.cratesOpened = Math.min(1_000_000_000, s.stats.cratesOpened + count);
@@ -1476,6 +1519,11 @@ export class SaveStore {
     const award = this.applyAchievementRules(s, null, dateKey(), Date.now(), false);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
+    // A failed save write rolls back the whole open: no free skin and no refund.
+    if (!this.lastWriteOk) {
+      this.state = snapshot;
+      return { ok: false, reason: 'save' };
+    }
     return { ...result, balanceAfter: s.sparks, newly: award.newly, badgeSparks: award.sparks };
   }
 
@@ -1614,6 +1662,10 @@ export class SaveStore {
     }
     s.stats.streakBest = Math.max(s.stats.streakBest, s.dailyHub.streak);
     const award = this.applyAchievementRules(s, campaign, today, now, false);
+    if (id === 'free_box' && outcome.freeBox?.duplicate) {
+      s.dupRefundTotal = Math.min(MAX_SAVE_BALANCE, s.dupRefundTotal + outcome.freeBox.refund);
+      s.dupCount = Math.min(MAX_SAVE_BALANCE, s.dupCount + 1);
+    }
     s.sparksAt = nextStamp(s.sparksAt);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);

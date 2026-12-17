@@ -93,7 +93,7 @@ function looksLikeSave(value: unknown): value is SaveState & { campaign?: unknow
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const r = value as Record<string, unknown>;
   return (
-    r.v === SAVE_VERSION &&
+    (r.v === 1 || r.v === SAVE_VERSION) &&
     typeof r.best === 'number' &&
     Number.isFinite(r.best) &&
     typeof r.sparks === 'number' &&

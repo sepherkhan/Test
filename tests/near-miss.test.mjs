@@ -53,11 +53,11 @@ test('odds, costs and duplicate refunds are unchanged; the outcome is still roll
   assert.equal(lootMod.LOOT_COST, 50);
   assert.equal(lootMod.LOOT_TEN_COST, 500);
   assert.deepEqual({ ...lootMod.DUPLICATE_REFUND }, {
-    common: 10,
-    rare: 25,
-    epic: 60,
-    legendary: 150,
-    secret: 2000,
+    common: 5,
+    rare: 10,
+    epic: 20,
+    legendary: 40,
+    secret: 50,
   });
   // planWheelLanding only lays out an already-decided tier; it never rolls or changes it.
   for (const tier of lootMod.LOOT_TIERS) {

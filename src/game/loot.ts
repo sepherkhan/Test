@@ -263,13 +263,13 @@ export function planSpinStrip(
   };
 }
 
-/** Duplicate refunds in SPARKS. A duplicate secret pays a big 2,000 SPARKS back. */
+/** Duplicate refunds in SPARKS, set by the live 5-bucket rarity that won. */
 export const DUPLICATE_REFUND: Readonly<Record<LootTier, number>> = Object.freeze({
-  common: 10,
-  rare: 25,
-  epic: 60,
-  legendary: 150,
-  secret: 2_000,
+  common: 5,
+  rare: 10,
+  epic: 20,
+  legendary: 40,
+  secret: 50,
 });
 
 export type LootCatalogueTier = LootTier | 'uncommon';
@@ -311,7 +311,7 @@ export type LootOpenResult =
       /** SPARKS paid by those badges. */
       badgeSparks?: number;
     }
-  | { ok: false; reason: 'insufficient' };
+  | { ok: false; reason: 'insufficient' | 'save' };
 
 /** Deterministic mulberry32 PRNG. Same seed gives the same sequence. */
 export function createLootRng(seed: number): () => number {

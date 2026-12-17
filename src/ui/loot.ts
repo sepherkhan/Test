@@ -117,6 +117,10 @@ function formatNumber(value: number): string {
   return Math.max(0, Math.floor(value)).toLocaleString('en-US');
 }
 
+function dupText(key: 'loot.dupPill' | 'loot.dupSummary' | 'loot.dupNote', amount: number): string {
+  return t(key, 'en').replace('{n}', formatNumber(amount));
+}
+
 function tierLabel(tier: DisplayTier | string): string {
   return TIER_LABEL[tier as DisplayTier] ?? tier.toUpperCase();
 }
@@ -191,6 +195,7 @@ export class LootUI {
   private readonly revealTier: HTMLElement;
   private readonly revealName: HTMLElement;
   private readonly revealNote: HTMLElement;
+  private readonly revealDup: HTMLElement;
   private readonly revealNear: HTMLElement;
 
   private readonly tenGrid: HTMLElement;
@@ -291,6 +296,7 @@ export class LootUI {
     this.revealTier = byId('loot-reveal-tier');
     this.revealName = byId('loot-reveal-name');
     this.revealNote = byId('loot-reveal-note');
+    this.revealDup = byId('loot-reveal-dup');
     this.revealNear = byId('loot-reveal-near');
 
     this.tenGrid = byId('loot-ten-grid');
@@ -644,6 +650,9 @@ export class LootUI {
     this.viewReveal.classList.remove('is-secret-pending', 'is-secret-complete');
     this.viewReveal.removeAttribute('data-secret-stage');
     this.revealCard.classList.remove('is-secret');
+    this.revealDup.hidden = true;
+    this.revealDup.textContent = '';
+    this.revealDup.classList.remove('is-in');
     this.revealActions.hidden = false;
     this.state = { ...state, newSeen: state.newSeen ?? {} };
     if (!CRATES.some((crate) => crate.id === this.state.crate)) this.state.crate = 'spaceship';
@@ -692,6 +701,9 @@ export class LootUI {
     this.skip.hidden = true;
     this.closeBtn.hidden = false;
     this.screen.querySelector('.card--loot')?.classList.remove('is-skipping');
+    this.revealDup.hidden = true;
+    this.revealDup.textContent = '';
+    this.revealDup.classList.remove('is-in');
     this.screen.classList.remove('show');
   }
 
@@ -740,6 +752,12 @@ export class LootUI {
 
     if (!result.ok) {
       this.currentResult = null;
+      if (result.reason === 'save') {
+        this.showView('open');
+        this.status.textContent = 'COULD NOT SAVE · NOTHING CHANGED';
+        this.status.hidden = false;
+        return;
+      }
       this.showInsufficient(this.currentCount === 10 ? LOOT_TEN_COST : LOOT_COST);
       return;
     }
@@ -1388,9 +1406,12 @@ export class LootUI {
     this.revealActions.hidden = false;
     this.showView('summary');
     this.summaryGrid.replaceChildren(...result.results.map((item) => this.makeCard(item, 'loot-summary-card')));
-    this.summaryRefund.textContent = `DUPLICATE REFUND: +${formatNumber(result.refund)} SPARKS`;
+    const hasRefund = result.refund > 0;
+    this.summaryRefund.textContent = hasRefund ? dupText('loot.dupSummary', result.refund) : '';
+    this.summaryRefund.hidden = !hasRefund;
     this.summarySpent.textContent = `SPENT: ${formatNumber(result.spent)} SPARKS`;
-    this.handlers.onSound(result.refund > 0 ? 'bonus' : 'click');
+    this.balance.textContent = formatNumber(this.state.balance);
+    this.handlers.onSound(hasRefund ? 'bonus' : 'click');
   }
 
   // ---------------------------------------------------------------------
@@ -1403,12 +1424,23 @@ export class LootUI {
     this.revealTier.textContent = `${tierLabel(result.tier)}${skin.crate ? ` · ${getCrate(skin.crate).name} CRATE` : ''}`;
     this.revealName.textContent = skin.name;
     this.revealNote.textContent = result.duplicate
-      ? `DUPLICATE · +${formatNumber(result.refund)} SPARKS`
+      ? dupText('loot.dupNote', result.refund)
       : result.tier === 'secret'
         ? 'NEW SECRET SKIN!'
         : 'NEW SKIN';
     this.revealNote.classList.toggle('is-duplicate', result.duplicate);
     this.revealNote.classList.toggle('is-new', !result.duplicate);
+    this.revealCard.style.setProperty('--tier-color', TIER_COLOR[result.tier]);
+    this.revealDup.hidden = !result.duplicate;
+    if (result.duplicate) {
+      this.revealDup.textContent = dupText('loot.dupPill', result.refund);
+      this.revealDup.classList.remove('is-in');
+      void this.revealDup.offsetWidth;
+      this.revealDup.classList.add('is-in');
+    } else {
+      this.revealDup.textContent = '';
+      this.revealDup.classList.remove('is-in');
+    }
     this.revealNear.hidden = result.tier === 'secret';
     this.drawReveal(result.skinId);
   }
@@ -1422,6 +1454,7 @@ export class LootUI {
     this.revealActions.hidden = false;
     this.showView('reveal');
     this.setRevealCard(result);
+    this.balance.textContent = formatNumber(this.state.balance);
     this.playResultSound(result);
   }
 
@@ -1530,6 +1563,7 @@ export class LootUI {
     stopWave3Reveal();
     if (reason === 'skip') cue('secret_skip');
     else cue('secret_close');
+    this.balance.textContent = formatNumber(this.state.balance);
     if (pending.after === 'summary') {
       this.showSummary();
     } else {
@@ -1598,8 +1632,8 @@ export class LootUI {
 
     if (result.duplicate) {
       const duplicate = document.createElement('small');
-      duplicate.className = 'loot-card__duplicate';
-      duplicate.textContent = `DUPLICATE +${formatNumber(result.refund)}`;
+      duplicate.className = 'loot-card__duplicate loot-dup-pill is-in';
+      duplicate.textContent = dupText('loot.dupPill', result.refund);
       card.append(duplicate);
     } else {
       const fresh = document.createElement('small');
