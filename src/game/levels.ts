@@ -148,8 +148,10 @@ export interface LevelDef {
   patternData?: LatePatternData;
   /** Smallest open gap in px for this level's late pattern. */
   fairGap?: number;
-  /** Boss slot metadata, for example BOSS 05 at level 75. */
+  /** Boss slot metadata, for example BOSS 04 at level 60 or BOSS 05 at level 75. */
   bossSlot?: BossSlot;
+  /** Dedicated BOSS 04 ECHO CORE fight at level 60. */
+  boss4?: boolean;
   /** Exact SOLO / PAIR / LASER mix for levels 61-100. */
   mix?: HazardMix;
   /** Same mix expressed as shares that sum to 1. */
@@ -178,8 +180,9 @@ export const FAIR_GAP_FLOOR_PX = 128;
 export const LATE_LANE_CENTRES = [140, 500, 860] as const;
 /** Block widths for late-level SOLO and PAIR gates. */
 export const LATE_BLOCK_WIDTHS = { solo: 180, pair: 220 } as const;
-/** Reserved boss slots. L75 waits for BOSS 05 BOUNCE CORE. */
+/** Boss slots. L60 is BOSS 04 ECHO CORE; L75 waits for BOSS 05 BOUNCE CORE. */
 export const BOSS_SLOTS: Readonly<Record<number, BossSlot>> = {
+  60: { index: 4, id: 'echo-core', name: 'ECHO CORE', ready: true },
   75: { index: 5, id: 'bounce-core', name: 'BOUNCE CORE', ready: false },
 };
 export const FIELD_WIDTH = 1000;
@@ -323,6 +326,7 @@ interface Row {
   patternData?: LatePatternData;
   fairGap?: number;
   bossSlot?: BossSlot;
+  boss4?: boolean;
   mix?: HazardMix;
   laserShare?: number;
   pairShare?: number;
@@ -481,38 +485,12 @@ const gauntlet50: GauntletDef = {
   clearBy: 22.0,
 };
 
-const gauntlet60: GauntletDef = {
-  window: 24,
-  calm: 5,
-  speed: 1400,
-  boss: 'OVERLORD',
-  start: (target) => target - 24 - 5,
-  entries: [
-    { t: 0.0, wave: 1, code: 'MG', gap: 320, centre: 360, lateral: 90, range: 60 },
-    { t: 2.4, wave: 1, code: 'LS', side: 'right', warn: 2.4, sweep: 3.0 },
-    { t: 2.6, wave: 1, code: 'SG', x: 210 },
-    { t: 5.2, wave: 1, code: 'DG', gaps: [{ centre: 280, gap: 300 }, { centre: 720, gap: 300 }] },
-    { t: 7.8, wave: 2, code: 'MF', gaps: [{ centre: 280, gap: 300 }, { centre: 720, gap: 300 }], preview: 2.2, flip: 0.8 },
-    { t: 10.6, wave: 2, code: 'SZ', x: 300, width: 180, duration: 4.0, warn: 2.0 },
-    { t: 10.8, wave: 2, code: 'SG', x: 760 },
-    { t: 13.2, wave: 2, code: 'PR', centre: 640 },
-    { t: 15.6, wave: 3, code: 'CG', fixedGap: 300, fixedCentre: 340, closeGap: 280, closeCentre: 660 },
-    { t: 18.0, wave: 3, code: 'LS', side: 'left', warn: 2.4, sweep: 3.0 },
-    { t: 18.2, wave: 3, code: 'SG', x: 790 },
-    { t: 20.6, wave: 3, code: 'SP', centre: 500 },
-    { t: 21.6, wave: 3, code: 'PR', centre: 500 },
-  ],
-  lastSpawn: 21.6,
-  clearBy: 24.0,
-};
-
 export const GAUNTLETS: Readonly<Record<number, GauntletDef>> = {
   10: gauntlet10,
   20: gauntlet20,
   30: gauntlet30,
   40: gauntlet40,
   50: gauntlet50,
-  60: gauntlet60,
 };
 
 /* -------------------------------------------------------------------------- */
@@ -905,11 +883,11 @@ const ROWS: readonly Row[] = [
     laserMinGap: 1.6,
   },
   {
-    name: 'OVERLORD', allowed: R_BOSS,
-    twist: 'Final boss: three waves with long telegraphs',
-    intro: { title: 'BOSS: OVERLORD', line: 'Three waves. Long warnings. Every tool in one run.' },
-    solo: null, gauntlet: gauntlet60,
-    tip: 'Long warnings, then a fast gap. Read, move, repeat.', wallGap: 280,
+    name: 'ECHO CORE', nameZh: '回声核心', allowed: R_BOSS,
+    twist: 'Boss 04: 45 gates in three phases — pair, triple, mirror',
+    intro: { title: 'BOSS: ECHO CORE', line: 'Echo Core. Hold the gap for every beat.' },
+    solo: null, gauntlet: null, boss4: true, bossSlot: BOSS_SLOTS[60],
+    tip: 'Hold the gap for every beat. The beat caught you? Try again.', wallGap: 280,
     s: 0.55,
     laserShare: 0.45,
     pairShare: 0.08,
@@ -1200,6 +1178,7 @@ function buildLevel(id: number): LevelDef {
     ...(row.patternData ? { patternData: row.patternData } : {}),
     ...(row.fairGap !== undefined || row.patternData ? { fairGap: row.patternData?.fairGap ?? row.fairGap } : {}),
     ...(row.bossSlot ? { bossSlot: row.bossSlot } : {}),
+    ...(row.boss4 ? { boss4: true } : {}),
     ...(row.mix
       ? {
           mix: row.mix,

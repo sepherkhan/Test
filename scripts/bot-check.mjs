@@ -11,6 +11,7 @@ await build({
   stdin: {
     contents: `
       export { GameEngine } from './src/game/engine.ts';
+      export { boss4Schedule } from './src/game/boss4.ts';
       export { getLevel, LEVELS_TABLE, MAX_LEVEL, LATE_LEVEL_START, GENTLE_LEVEL_START, LEVEL_SPEED_CAP, FAIR_GAP_FLOOR_PX, BOSS_SLOTS } from './src/game/levels.ts';
       export { speedFor, intervalFor, infiniteEnergyFor, openingIntervalAt, infiniteOpeningSpawnTimes } from './src/game/spawner.ts';
       export { PLAYER } from './src/game/config.ts';
@@ -27,7 +28,7 @@ await build({
   logLevel: 'silent',
 });
 const mod = await import(pathToFileURL(outfile).href);
-const { GameEngine, getLevel, PLAYER, MECH, MAX_LEVEL, LATE_LEVEL_START, FAIR_GAP_FLOOR_PX, LEVEL_SPEED_CAP } = mod;
+const { GameEngine, getLevel, PLAYER, MECH, MAX_LEVEL, LATE_LEVEL_START, FAIR_GAP_FLOOR_PX, LEVEL_SPEED_CAP, boss4Schedule } = mod;
 
 /** Bot pass bars. Every late-level pass needs all seeds; the new-player bot needs 16/20. */
 const BOT_BARS = Object.freeze({
@@ -590,7 +591,15 @@ function runCampaign(levelId, seed, topSpeed, reaction) {
   let death = null;
   while (engine.time < BOT_BARS.runCapSeconds && engine.mode === 'running') {
     prepNoBoons(engine);
-    const target = bot.choose(engine, engine.time, dt);
+    // BOSS 04 ECHO CORE: the fixed schedule tells the bot the exact next gap centre.
+    const boss4 = engine.campaign?.boss4 ? boss4Schedule('phone', 1000, 1000) : null;
+    let target;
+    if (boss4) {
+      const nextWave = Math.min(44, engine.boss4Info.wavesCleared);
+      target = boss4.gates[nextWave].centre;
+    } else {
+      target = bot.choose(engine, engine.time, dt);
+    }
     engine.update(dt, bot.control(engine, target, dt));
     if (engine.mode === 'dying') {
       hit = engine.time;
@@ -611,6 +620,7 @@ function runCampaign(levelId, seed, topSpeed, reaction) {
   const out = {
     level: levelId, seed, mode: engine.mode, time: +engine.time.toFixed(2), score: Math.floor(engine.score),
     gold: engine.campaign?.gold, hit: hit === null ? null : +hit.toFixed(2), death, log: engine.spawnLog.slice(),
+    pips: engine.boss4Pips,
   };
   Math.random = originalRandom;
   return out;
@@ -797,6 +807,10 @@ for (const L of LEVELS_TO_CHECK) {
     if (r.mode !== 'won') why = r.hit !== null ? `hit at ${r.hit}s` : `mode ${r.mode}`;
     else if (r.hit !== null) why = `hit at ${r.hit}s`;
     else if (r.time > BOT_BARS.runCapSeconds) why = `time ${r.time}s > RUN_CAP ${BOT_BARS.runCapSeconds}s`;
+    else if (getLevel(L).boss4) {
+      if (r.pips !== 45) why = `pips ${r.pips}/45`;
+      else if (r.time >= 90) why = `time ${r.time}s >= 90s`;
+    }
     else if (r.score < r.gold) why = `score ${r.score} < gold ${r.gold}`;
     else if (getLevel(L).speed > LEVEL_SPEED_CAP) why = `speed ${getLevel(L).speed} > cap ${LEVEL_SPEED_CAP}`;
     else if (freeFail) why = freeFail;

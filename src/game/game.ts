@@ -24,6 +24,7 @@ import { showNearStar3Line, updateHomeNextUnlock } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
 import { BADGES } from './badges';
+import { markBoss4IntroSeen, readBoss4Best, readBoss4IntroSeen, recordBoss4Best } from './boss4';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { hubDateKey, msToNextHubDay, type DailyHubClaimId } from './daily';
 import {
@@ -246,6 +247,7 @@ export interface DebugState {
     allowed: string[];
     mechanics: string[];
     patterns: string[];
+    boss4: boolean;
     gauntlet: { window: number; calm: number; speed: number; start: number; entries: number; lastSpawn: number; clearBy: number; boss: string | null } | null;
   } | null;
   gauntlet: { start: number; window: number; calm: number; wave: number; active: boolean; done: boolean; cleared: boolean; fired: number; entries: number; boss: string | null } | null;
@@ -255,6 +257,7 @@ export interface DebugState {
   onLevelClearHook: boolean;
   reducedMotion: boolean;
   systemReducedMotion: boolean;
+  calm: boolean;
   shakeScale: number;
   moveSpeed: number;
   audioVolume: number;
@@ -349,6 +352,7 @@ export class Game {
   private soundOn = true;
   private reducedMotion = false;
   private systemReducedMotion = false;
+  private calm = false;
   private readonly motionQuery: MediaQueryList;
   private hapticsOn = true;
   private settingsReturn: 'menu' | 'paused' | 'gameover' = 'menu';
@@ -874,9 +878,14 @@ export class Game {
     this.renderer.setShakeMode(state.shake);
     this.hapticsOn = state.haptics;
     this.reducedMotion = state.reduceMotion === null ? this.systemReducedMotion : state.reduceMotion;
+    // Calm Play is a read-only flag from storage (no new settings row).
+    this.calm = readBool('nd.calmPlay', false);
+    this.app.dataset.calm = String(this.calm);
     this.audio.setReducedMotion(this.reducedMotion);
     this.engine.setReducedMotion(this.reducedMotion);
+    this.engine.setCalm(this.calm);
     this.renderer.setReducedMotion(this.reducedMotion);
+    this.renderer.setCalm(this.calm);
     this.ui.setReducedMotion(this.reducedMotion);
     this.lootUI.setReducedMotion(this.reducedMotion);
     this.collectionUI.setReducedMotion(this.reducedMotion);
@@ -1686,13 +1695,18 @@ export class Game {
     this.displayScore += (score - this.displayScore) * smoothFactor(14, dt);
     if (Math.abs(score - this.displayScore) < 0.5) this.displayScore = score;
     if (level) {
-      const left = Math.max(0, Math.ceil(level.target - this.engine.time));
-      this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime, `${left} s`, this.engine.shieldCharges);
-      const g = this.engine.gauntletInfo;
-      const pips = level.gauntlet ? (g ? (g.active ? Math.max(1, g.wave) : g.done ? 3 : 0) : 0) : null;
-      const tagName = level.gauntlet?.boss ? 'BOSS' : 'GAUNTLET';
-      const tag = level.gauntlet && g && (g.active || g.done) ? `${tagName} ${Math.min(3, Math.max(1, g.wave))}/3` : null;
-      this.ui.updateCampaignHud(this.engine.time, level.target, pips, tag);
+      if (level.boss4) {
+        this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime, '', this.engine.shieldCharges);
+        this.ui.updateBossHud(this.engine.boss4Info);
+      } else {
+        const left = Math.max(0, Math.ceil(level.target - this.engine.time));
+        this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime, `${left} s`, this.engine.shieldCharges);
+        const g = this.engine.gauntletInfo;
+        const pips = level.gauntlet ? (g ? (g.active ? Math.max(1, g.wave) : g.done ? 3 : 0) : 0) : null;
+        const tagName = level.gauntlet?.boss ? 'BOSS' : 'GAUNTLET';
+        const tag = level.gauntlet && g && (g.active || g.done) ? `${tagName} ${Math.min(3, Math.max(1, g.wave))}/3` : null;
+        this.ui.updateCampaignHud(this.engine.time, level.target, pips, tag);
+      }
     } else {
       this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime, null, this.engine.shieldCharges);
     }
@@ -1920,7 +1934,14 @@ export class Game {
     this.pendingLevel = def.id;
     this.setFieldMode(false);
     this.screen = 'intro';
-    this.ui.showIntro(def, this.campaignStore.current.levels[String(def.id)]?.best ?? 0);
+    const storeBest = this.campaignStore.current.levels[String(def.id)]?.best ?? 0;
+    if (def.boss4) {
+      const first = !readBoss4IntroSeen();
+      this.ui.showIntro(def, storeBest, { first, bestPips: readBoss4Best() });
+      if (first) markBoss4IntroSeen();
+    } else {
+      this.ui.showIntro(def, storeBest);
+    }
     this.ui.setState('intro');
   }
 
@@ -2123,10 +2144,14 @@ export class Game {
     this.ui.setHudBest(this.campaignBest);
     this.ui.setPowers({ slow: 0, ghost: 0, magnet: 0, double: 0 });
     this.ui.setCampaignHud(true, def);
-    this.ui.updateCampaignHud(0, def.target, def.gauntlet ? 0 : null);
+    if (def.boss4) {
+      this.ui.updateBossHud(this.engine.boss4Info);
+    } else {
+      this.ui.updateCampaignHud(0, def.target, def.gauntlet ? 0 : null);
+    }
     this.ui.hideBanner();
-    this.ui.updateHud(0, 0, 0, `${def.target} s`);
-    if (tutorial) {
+    this.ui.updateHud(0, 0, 0, def.boss4 ? '' : `${def.target} s`);
+    if (tutorial || def.boss4) {
       this.cueTimer = 0;
       this.cueStage = 2;
       this.ui.setCountdown(null);
@@ -2162,6 +2187,7 @@ export class Game {
     if (!def || this.screen !== 'playing') return;
     this.engine.cancelFreeze();
     const score = Math.max(0, Math.floor(this.engine.score));
+    if (def.boss4) recordBoss4Best(this.engine.boss4Pips);
     const stars = starsForScore(def.id, score);
     const outcome = this.campaignStore.recordClear(def.id, score, stars, this.todayKey());
     this.lastOutcome = outcome;
@@ -2204,6 +2230,8 @@ export class Game {
   private finishCampaignFail(def: LevelDef): void {
     this.engine.cancelFreeze();
     const score = Math.max(0, Math.floor(this.engine.score));
+    const bossPips = def.boss4 ? this.engine.boss4Pips : 0;
+    if (def.boss4) recordBoss4Best(bossPips);
     const outcome = this.campaignStore.recordFail(def.id, score, this.todayKey());
     if (outcome.dailyShards > 0) {
       this.save.earnSparks(outcome.dailyShards);
@@ -2218,7 +2246,7 @@ export class Game {
     this.ui.hideBanner();
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(0);
-    this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards);
+    this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards, bossPips);
     showNearStar3Line('fail-near', def.id, score);
     this.ui.setState('fail');
     this.offerRevive('fail', 'campaign', score, Boolean(def.gauntlet));
@@ -2430,7 +2458,11 @@ export class Game {
     this.ui.setPowers(this.engine.powers);
     if (this.activeLevel) {
       this.ui.setCampaignHud(true, this.activeLevel);
-      this.ui.updateCampaignHud(this.engine.time, this.activeLevel.target, this.activeLevel.gauntlet ? 0 : null);
+      if (this.activeLevel.boss4) {
+        this.ui.updateBossHud(this.engine.boss4Info);
+      } else {
+        this.ui.updateCampaignHud(this.engine.time, this.activeLevel.target, this.activeLevel.gauntlet ? 0 : null);
+      }
     } else {
       this.ui.setCampaignHud(false);
     }
@@ -2438,7 +2470,11 @@ export class Game {
       this.engine.score,
       this.engine.time,
       this.engine.shieldTime,
-      this.activeLevel ? `${Math.max(0, Math.ceil(this.activeLevel.target - this.engine.time))} s` : null,
+      this.activeLevel && !this.activeLevel.boss4
+        ? `${Math.max(0, Math.ceil(this.activeLevel.target - this.engine.time))} s`
+        : this.activeLevel?.boss4
+          ? ''
+          : null,
       this.engine.shieldCharges,
     );
     this.input.reset(this.engine.player.x);
@@ -2727,8 +2763,13 @@ export class Game {
         this.audio.play('fever');
         break;
       case 'death':
-        this.audio.play('death');
-        this.haptic(24);
+        if (this.calm && this.activeLevel?.boss4) {
+          // Calm Play: crash sound capped at UI click level, no haptic punch.
+          this.audio.play('click');
+        } else {
+          this.audio.play('death');
+          this.haptic(24);
+        }
         this.deathTimer = TUNING.deathDuration;
         this.ui.setCountdown(null);
         this.ui.setEdgeGlow(0);
@@ -4472,6 +4513,7 @@ export class Game {
       allowed: [...def.allowed],
       mechanics: [...def.mechanics],
       patterns: [...def.patterns],
+      boss4: Boolean(def.boss4),
       gauntlet: def.gauntlet
         ? {
             window: def.gauntlet.window,
@@ -4649,6 +4691,7 @@ export class Game {
       onLevelClearHook: typeof this.onLevelClear === 'function',
       reducedMotion: this.reducedMotion,
       systemReducedMotion: this.systemReducedMotion,
+      calm: this.calm,
       shakeScale: this.renderer.shakeScale,
       moveSpeed: PLAYER.padSpeed * (this.save.current.ballSpeed / 100),
       audioVolume: this.audio.getVolume(),

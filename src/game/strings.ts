@@ -374,6 +374,28 @@ const ZH_REVIVE_STRINGS: Readonly<Record<string, string>> = {
   'revive.cancel': '取消',
 };
 
+const EN_BOSS4_STRINGS: Readonly<Record<string, string>> = {
+  'boss4.name': 'Echo Core',
+  'boss4.p1': 'Pair',
+  'boss4.p2': 'Triple',
+  'boss4.p3': 'Mirror',
+  'boss4.intro': 'Echo Core. Hold the gap for every beat.',
+  'boss4.clear': 'The echo fades.',
+  'boss4.phase': 'Phase {n}',
+  'boss4.crash': 'The beat caught you.',
+};
+
+const ZH_BOSS4_STRINGS: Readonly<Record<string, string>> = {
+  'boss4.name': '回声核心',
+  'boss4.p1': '成双',
+  'boss4.p2': '三连',
+  'boss4.p3': '镜像',
+  'boss4.intro': '回声核心。每一拍都留在缺口里。',
+  'boss4.clear': '回声散去。',
+  'boss4.phase': '第 {n} 阶段',
+  'boss4.crash': '节拍击中了你。',
+};
+
 /** Level names with EN and zh copy (levels 71-100). */
 const EN_LEVEL_STRINGS: Readonly<Record<string, string>> = Object.fromEntries(
   LEVELS_TABLE.filter((def) => def.nameZh).map((def) => [`level.${def.id}.name`, def.name]),
@@ -387,12 +409,14 @@ export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>>
     ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS),
     ...EN_LOOT_STRINGS,
     ...EN_REVIVE_STRINGS,
+    ...EN_BOSS4_STRINGS,
     ...EN_LEVEL_STRINGS,
   }),
   zh: Object.freeze({
     ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS),
     ...ZH_LOOT_STRINGS,
     ...ZH_REVIVE_STRINGS,
+    ...ZH_BOSS4_STRINGS,
     ...ZH_LEVEL_STRINGS,
   }),
 });

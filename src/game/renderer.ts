@@ -4,6 +4,7 @@
  */
 
 import { PLAYER, POWER, WORLD_HEIGHT } from './config';
+import { BOSS4 } from './boss4';
 import { clamp, rand, TAU } from './math';
 import { fanArms, MECH, splitterRects, wallSegments } from './mechanics';
 import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
@@ -87,6 +88,7 @@ export class Renderer {
   private clock = 0;
   private speedNow = 0.35;
   private reducedMotion = false;
+  private calm = false;
   private shakeMode: 'off' | 'low' | 'full' = 'full';
   private skin: SkinDef = getSkin(null);
   private theme: ThemeDef = getTheme(null);
@@ -105,6 +107,11 @@ export class Renderer {
 
   setReducedMotion(value: boolean): void {
     this.reducedMotion = value;
+  }
+
+  /** Calm Play: static BOSS 04 core and no gate trails. */
+  setCalm(value: boolean): void {
+    this.calm = value;
   }
 
   /** Screen-shake setting: OFF = 0, LOW = 0.4x, FULL = 1x. Reduce Motion always gives 0. */
@@ -220,11 +227,14 @@ export class Renderer {
     }
     this.drawZones(ctx, engine);
     this.drawFans(ctx, engine);
+    this.drawBoss4Core(ctx, engine);
     this.drawComboTrail(ctx, engine);
-    engine.particles.draw(ctx);
+    const bossQuiet = engine.boss4Info.active && (this.reducedMotion || this.calm);
+    if (!bossQuiet) engine.particles.draw(ctx);
     this.drawPickups(ctx, engine);
     this.drawPowerTokens(ctx, engine);
     this.drawWalls(ctx, engine);
+    this.drawBoss4Sweepers(ctx, engine);
     this.drawObstacles(ctx, engine);
     this.drawSplitters(ctx, engine);
     this.drawBouncers(ctx, engine);
@@ -893,13 +903,80 @@ export class Renderer {
     ctx.restore();
   }
 
+  /** BOSS 04 core ring: gentle pulse in normal play, static under Calm Play / Reduce Motion. */
+  private drawBoss4Core(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const info = engine.boss4Info;
+    if (!info.active || info.coreAlpha <= 0) return;
+    const cx = this.worldW / 2;
+    const cy = 150;
+    const still = this.reducedMotion || this.calm;
+    const pulse = still ? 0 : Math.sin(engine.time * 4.2);
+    const r = 27 * (1 + 0.055 * pulse);
+    ctx.save();
+    ctx.globalAlpha = info.coreAlpha;
+    ctx.fillStyle = 'rgba(56,224,123,0.10)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = '#38E07B';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, TAU);
+    ctx.stroke();
+    ctx.fillStyle = '#38E07B';
+    ctx.beginPath();
+    ctx.arc(cx, cy, 5, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** P3 side sweepers: slow solid bars, never drawn inside the open gap span. */
+  private drawBoss4Sweepers(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    for (const s of engine.boss4Sweepers) {
+      const top = s.y - s.h / 2;
+      ctx.save();
+      ctx.fillStyle = '#FFB84D';
+      ctx.strokeStyle = '#F4F1FF';
+      ctx.lineWidth = 2;
+      const x = s.x - s.w / 2;
+      const r = Math.min(8, s.h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, top);
+      ctx.lineTo(x + s.w - r, top);
+      ctx.quadraticCurveTo(x + s.w, top, x + s.w, top + r);
+      ctx.lineTo(x + s.w, top + s.h - r);
+      ctx.quadraticCurveTo(x + s.w, top + s.h, x + s.w - r, top + s.h);
+      ctx.lineTo(x + r, top + s.h);
+      ctx.quadraticCurveTo(x, top + s.h, x, top + s.h - r);
+      ctx.lineTo(x, top + r);
+      ctx.quadraticCurveTo(x, top, x + r, top);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   private drawWalls(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
     const W = engine.world.width;
     const H = WORLD_HEIGHT;
     const t = this.clock;
+    const boss = engine.boss4Info.active;
+    const bossStill = boss && (this.reducedMotion || this.calm);
+    const trailOn = boss && !bossStill;
     for (const w of engine.mechs.walls) {
       const top = w.y - w.h / 2;
       const segments = wallSegments(w, W);
+      // BOSS 04 gates draw a short trail in normal play; off under Calm Play / Reduce Motion.
+      if (trailOn && w.h === BOSS4.gateHeightPhone) {
+        ctx.save();
+        const grad = ctx.createLinearGradient(0, top - 90, 0, top);
+        grad.addColorStop(0, 'rgba(56,224,123,0)');
+        grad.addColorStop(1, 'rgba(56,224,123,0.22)');
+        ctx.fillStyle = grad;
+        for (const seg of segments) ctx.fillRect(seg.x, top - 90, seg.w, 90);
+        ctx.restore();
+      }
       for (const seg of segments) {
         this.drawWallRect(ctx, seg.x, top, seg.w, w.h, engine.level);
       }
@@ -911,7 +988,11 @@ export class Renderer {
         const closing = w.kind === 'CG' && w.closeIndex === w.gaps.indexOf(g);
         ctx.globalAlpha = alpha;
         if (g.width > 2) {
-          ctx.strokeStyle = closing ? 'rgba(255,196,80,0.95)' : 'rgba(120,240,255,0.9)';
+          ctx.strokeStyle = closing
+            ? 'rgba(255,196,80,0.95)'
+            : boss
+              ? 'rgba(56,224,123,0.9)'
+              : 'rgba(120,240,255,0.9)';
           ctx.lineWidth = 2.4;
           ctx.setLineDash(closing || w.kind === 'ST' ? [7, 5] : []);
           ctx.beginPath();
@@ -925,7 +1006,14 @@ export class Renderer {
         // Entry chevrons pointing at the safe gap.
         if (g.width > 8) {
           ctx.globalAlpha = alpha * 0.95;
-          this.chevronDown(ctx, g.centre, top - 16 - 4 * Math.sin(t * 6), 9, closing ? 'rgba(255,196,80,0.95)' : 'rgba(120,240,255,0.95)');
+          const bob = bossStill ? 0 : 4 * Math.sin(t * 6);
+          this.chevronDown(
+            ctx,
+            g.centre,
+            top - 16 - bob,
+            9,
+            closing ? 'rgba(255,196,80,0.95)' : boss ? 'rgba(56,224,123,0.95)' : 'rgba(120,240,255,0.95)',
+          );
         }
       }
       // Collapsing gap: CLOSING strip + ring timer.
@@ -1346,7 +1434,7 @@ export class Renderer {
 
   /** Combo orb trail: up to 6 nodes, alpha 0.22 (newest) to 0.06 (oldest). No trail with Reduce Motion. */
   private drawComboTrail(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    if (this.reducedMotion || engine.comboTrail.length === 0) return;
+    if (this.reducedMotion || (this.calm && engine.boss4Info.active) || engine.comboTrail.length === 0) return;
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
     for (let i = engine.comboTrail.length - 1; i >= 0; i--) {
