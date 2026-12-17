@@ -456,6 +456,28 @@ describe('settings screen: interactive behaviour', () => {
     expect(handlers.onCalmSteady).toHaveBeenCalledWith(true);
   });
 
+  it('shows the Sound row off and keeps it tappable when audio is dead', () => {
+    ui!.setView(view({ sound: true, music: true, audioDead: true }));
+    const sound = el<HTMLInputElement>('set-sound');
+    const music = el<HTMLInputElement>('set-music');
+    expect(el('settings-sound-state').textContent).toBe('Off');
+    expect(el('settings-music-state').textContent).toBe('Off');
+    expect(sound.checked).toBe(false);
+    expect(music.checked).toBe(false);
+    expect(sound.disabled).toBe(false);
+    expect(music.disabled).toBe(false);
+
+    sound.click();
+    expect(handlers.onSound).toHaveBeenCalledWith(true);
+    expect(el('settings-sound-state').textContent).toBe('Off');
+    expect(sound.checked).toBe(false);
+
+    music.click();
+    expect(handlers.onMusic).toHaveBeenCalledWith(true);
+    expect(el('settings-music-state').textContent).toBe('Off');
+    expect(music.checked).toBe(false);
+  });
+
   it('localizes the page in English and Chinese and switches language through the handler', () => {
     el('set-lang-btn').click();
     expect(el('set-lang-panel').hidden).toBe(false);

@@ -17,6 +17,8 @@ import { HelpUI } from './help';
 export interface SettingsView {
   sound: boolean;
   music: boolean;
+  /** True after one audio resume timeout: show Sound as off but keep it tappable. */
+  audioDead?: boolean;
   volume: number;
   mute: boolean;
   lang: SettingsLang;
@@ -204,6 +206,7 @@ export class SettingsUI {
   private readonly triggers: HTMLButtonElement[];
 
   private lang: SettingsLang = 'en';
+  private audioDead = false;
   private currentName = '';
   private nameErrorKey = '';
   private exportStatusKey = '';
@@ -617,6 +620,10 @@ export class SettingsUI {
   }
 
   private applySoundState(): void {
+    if (this.audioDead) {
+      this.inputSound.checked = false;
+      this.inputMusic.checked = false;
+    }
     this.soundState.textContent = this.inputSound.checked ? this.t('common.on') : this.t('common.off');
     this.musicState.textContent = this.inputMusic.checked ? this.t('common.on') : this.t('common.off');
   }
@@ -707,6 +714,7 @@ export class SettingsUI {
   /** Update every control from the saved state (no change events fire). */
   setView(view: SettingsView): void {
     this.lang = view.lang;
+    this.audioDead = Boolean(view.audioDead);
     this.currentName = view.name;
     this.applyLanguage();
     this.inputSound.checked = view.sound;
@@ -735,6 +743,7 @@ export class SettingsUI {
     return {
       sound: this.inputSound.checked,
       music: this.inputMusic.checked,
+      audioDead: this.audioDead,
       volume: Number(this.inputVolume.value),
       mute: this.inputMute.checked,
       lang: this.lang,
