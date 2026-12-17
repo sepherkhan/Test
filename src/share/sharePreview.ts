@@ -29,6 +29,7 @@ import {
   writeShareFormat,
   writeShareHideName,
 } from './shareBits';
+import { recordShareCompleted } from '../game/wave5bCounters';
 import {
   formatShareScore,
   resolveShareLocale,
@@ -88,6 +89,7 @@ export class SharePreviewUI {
   private currentImage: ShareCardImage | null = null;
   private currentFile: File | null = null;
   private isOpen = false;
+  private sharing = false;
   private lastFocus: HTMLElement | null = null;
 
   constructor() {
@@ -411,24 +413,32 @@ export class SharePreviewUI {
   }
 
   private async share(): Promise<void> {
+    if (this.sharing) return;
     const file = this.currentFile;
     if (!file) {
       this.shareBtn.hidden = true;
       this.setStatus(this.t('share.shareUnavailable'));
       return;
     }
-    this.setStatus('');
-    const outcome = await shareImageFile(file, shareLine(this.data.score ?? 0, this.locale), SHARE_TITLE);
-    if (!this.isOpen) return;
-    if (outcome === 'shared') {
-      this.setStatus(this.t('share.shared'));
-    } else if (outcome === 'cancelled') {
-      this.setStatus(this.t('share.shareCancelled'));
-    } else if (outcome === 'unsupported') {
-      this.shareBtn.hidden = true;
-      this.setStatus(this.t('share.shareUnavailable'));
-    } else {
-      this.setStatus(this.t('share.shareFailed'));
+    this.sharing = true;
+    try {
+      this.setStatus('');
+      const outcome = await shareImageFile(file, shareLine(this.data.score ?? 0, this.locale), SHARE_TITLE);
+      // Wave 5b: completed shares only, even if the preview closed mid-sheet.
+      if (outcome === 'shared') recordShareCompleted();
+      if (!this.isOpen) return;
+      if (outcome === 'shared') {
+        this.setStatus(this.t('share.shared'));
+      } else if (outcome === 'cancelled') {
+        this.setStatus(this.t('share.shareCancelled'));
+      } else if (outcome === 'unsupported') {
+        this.shareBtn.hidden = true;
+        this.setStatus(this.t('share.shareUnavailable'));
+      } else {
+        this.setStatus(this.t('share.shareFailed'));
+      }
+    } finally {
+      this.sharing = false;
     }
   }
 

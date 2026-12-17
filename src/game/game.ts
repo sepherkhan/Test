@@ -132,6 +132,11 @@ import { markBoss5IntroSeen, readBoss5Best, readBoss5IntroSeen, recordBoss5Best 
 import { TapGuard } from './tapGuard';
 import { canOfferRevive, ReviveFlow, REVIVE_COST } from './revive';
 import { t } from './strings';
+import {
+  recordInfiniteModifierRun,
+  recordLevelSelectRun,
+  recordPracticeFinish,
+} from './wave5bCounters';
 import { getTheme, isThemeId } from './themes';
 import {
   CampaignStore,
@@ -522,6 +527,7 @@ export class Game {
   private activeLevel: LevelDef | null = null;
   private pendingLevel = 1;
   private practiceMode = false;
+  private introFromLevelSelect = false;
   private practiceLast = { level: 0, timeMs: 0, medals: [] as PracticeMedal[], timeout: false };
   private fieldFixed = false;
   private campaignBest = 0;
@@ -686,7 +692,7 @@ export class Game {
       onPracticeBack: () => this.openLevels(),
       onIntroPlay: () => {
         if (this.practiceMode) this.startPracticeLevel(this.pendingLevel);
-        else this.startCampaignLevel(this.pendingLevel);
+        else this.startFromIntro();
       },
       onIntroBack: () => this.openLevels('restore'),
       onClearNext: () => this.nextFromClear(),
@@ -2184,6 +2190,8 @@ export class Game {
 
     this.runSteady = false;
     this.engine.reset({ width: this.renderer.worldW, height: WORLD_HEIGHT, bottomOffset: this.bottomOffset });
+    // Wave 5b: an Infinite run starts with the first modifier on.
+    if (modifierForTime(0)) recordInfiniteModifierRun();
     this.displayScore = 0;
     this.deathTimer = 0;
     this.readyTimer = 0;
@@ -2486,11 +2494,19 @@ export class Game {
     }
     this.ui.saveLevelScroll();
     this.audio.play('click');
-    this.openIntro(id);
+    this.openIntro(id, true);
   }
 
-  private openIntro(level: number): void {
+  private startFromIntro(): void {
+    const fromSelect = this.introFromLevelSelect;
+    this.introFromLevelSelect = false;
+    if (fromSelect) recordLevelSelectRun();
+    this.startCampaignLevel(this.pendingLevel);
+  }
+
+  private openIntro(level: number, fromLevelSelect = false): void {
     const def = getLevel(level);
+    this.introFromLevelSelect = fromLevelSelect;
     this.practiceMode = false;
     this.ui.setPracticeActive(false);
     this.pendingLevel = def.id;
@@ -2524,6 +2540,7 @@ export class Game {
     }
     this.audio.play('click');
     const def = getLevel(id);
+    this.introFromLevelSelect = false;
     this.practiceMode = true;
     this.pendingLevel = def.id;
     this.setFieldMode(false);
@@ -3085,8 +3102,8 @@ export class Game {
       ? medalsForTime(capMs, timeMs)
       : medalsForTime(capMs, Infinity);
     const bestMs = readBossBestMs(def.id);
-    // Wave 5b hook: record practice counters (nd.st.pracRuns / nd.st.pracBosses) here later.
-    // This wave stays read-only: no save writes, rewards or network calls.
+    // Wave 5b: one finished practice run for this live boss (any result).
+    if (entry) recordPracticeFinish(entry.bossId);
     this.practiceLast = { level: def.id, timeMs, medals, timeout };
     this.screen = 'practice-result';
     this.input.setEnabled(false);
@@ -3534,7 +3551,7 @@ export class Game {
     else if (this.screen === 'paused') this.resume();
     else if (this.screen === 'intro') {
       if (this.practiceMode) this.startPracticeLevel(this.pendingLevel);
-      else this.startCampaignLevel(this.pendingLevel);
+      else this.startFromIntro();
     }
   }
 
