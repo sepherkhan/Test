@@ -69,6 +69,12 @@ test('safe-area variables have zero fallbacks and inset the HUD, screens, crate 
   assert.match(css, /\.daily-head\s*\{/);
 });
 
+test('shop grid clears the share row and keeps the top safe area', () => {
+  const gridScroll = rule(css, '.shop-grid-scroll');
+  assert.match(gridScroll, /top: calc\(152px \+ var\(--safe-top\)\)/);
+  assert.match(css, /\.shop-grid-scroll \{ top: calc\(158px \+ var\(--safe-top\)\); \}/);
+});
+
 test('every fixed UI element uses the safe-area variables', () => {
   const fixed = [css, pwaCss, onboardingCss, shareCss].flatMap(fixedRules);
   const fullBleedShells = new Set(['body', '#app', '#safe-probe', '#onboarding']);

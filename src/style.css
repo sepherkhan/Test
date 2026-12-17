@@ -16913,7 +16913,7 @@ svg {
 }
 .shop-grid-scroll {
   position: absolute;
-  top: 152px;
+  top: calc(152px + var(--safe-top));
   left: 0;
   right: 0;
   bottom: 0;
@@ -17350,7 +17350,7 @@ svg {
     font-size: 14px;
   }
   .shop-share-row { margin: 0 26px 10px; }
-  .shop-grid-scroll { top: 158px; }
+  .shop-grid-scroll { top: calc(158px + var(--safe-top)); }
   .shop-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 12px;
