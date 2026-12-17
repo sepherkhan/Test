@@ -143,6 +143,7 @@ import {
 } from './quickRun';
 import { CRATE_SKINS, COLLECTION_SOURCE_COUNTS, COLLECTION_SKINS, crateSkins, getSkin, isSkinId, SKINS, type CrateId } from './skins';
 import { CRATES, CRATE_SECRET_IDS, isCrateId } from './crates';
+import { claimCrateMilestone, loadCrateMilestones, writeCratePaid } from './crateMilestones';
 import { SharePreviewUI } from '../share/sharePreview';
 import type { ShareCardData } from '../share/shareCard';
 import { DUPLICATE_REFUND, LOOT_COST, LOOT_ODDS, LOOT_TEN_COST, type LootOpenResult } from './loot';
@@ -296,6 +297,9 @@ export interface DebugState {
     visibleCount: number;
     detailOpen: boolean;
     detailAnimated: boolean;
+    milestones: number;
+    milestonePaid: number;
+    crateTiles: number;
     sources: Record<string, number>;
   };
   // Campaign state.
@@ -541,6 +545,8 @@ export class Game {
   private readonly hadSaveAtLaunch: boolean;
   /** True after the standalone Home Screen save note is dismissed once. */
   private installNoteSeen = false;
+  /** Paid crate milestone ids, mirrored in localStorage `nd.st.cratePaid`. */
+  private cratePaid: Set<CrateId> = new Set();
   /** Suppress the +SPARKS line for resets, DEV cheats and external merges. */
   private suppressSparksGain = false;
   /** Hard suppression also mutes achievement rewards scheduled during load/reset/DEV. */
@@ -803,6 +809,7 @@ export class Game {
     this.collectionUI = new CollectionUI({
       onClose: () => this.closeCollection(),
       onEquip: (skinId) => this.equipBoxSkin(skinId),
+      onClaimCrate: (crateId) => this.claimCrateMilestone(crateId),
       onSound: (name) => this.audio.play(name),
     });
     document.getElementById('btn-shop-loot')?.addEventListener('click', () => this.openLoot());
@@ -952,6 +959,8 @@ export class Game {
       this.save.openSeason(Date.now());
       this.applySave(this.save.current, true);
       this.applyCampaignRewards();
+      // Crate Milestones: old saves with a full crate are marked paid at +0 SPARKS.
+      this.cratePaid = loadCrateMilestones(this.owned);
       // Badges: one-time old-save + provable wave-2 backfill. No SPARKS at migration for old badges.
       badgeLoad = this.save.syncBadges(this.campaignStore.current, this.todayKey());
       this.applySave(this.save.current, true, false);
@@ -1734,6 +1743,8 @@ export class Game {
     balance: number;
     clearedLevels: ReadonlySet<number>;
     haptics: boolean;
+    cratePaid: ReadonlySet<CrateId>;
+    locale: Locale;
   } {
     return {
       owned: this.owned,
@@ -1743,6 +1754,8 @@ export class Game {
       balance: this.coins,
       clearedLevels: clearedLevelSet(this.campaignStore.current),
       haptics: this.save.current.haptics,
+      cratePaid: this.cratePaid,
+      locale: getLang(),
     };
   }
 
@@ -1833,6 +1846,31 @@ export class Game {
     this.lastLoot = shown;
     this.lastLootCrate = crate;
     this.lootUI.play(shown, this.lootViewState());
+  }
+
+  /** Claim a full crate's one-time 40 SPARKS milestone; repeats pay 0. */
+  private claimCrateMilestone(crateId: CrateId): void {
+    if (this.screen !== 'collection' || !isCrateId(crateId)) return;
+    const result = claimCrateMilestone(crateId, this.owned, this.cratePaid);
+    if (!result.ok) {
+      if (result.paidSet.size !== this.cratePaid.size) {
+        this.cratePaid = result.paidSet;
+        writeCratePaid(this.cratePaid);
+        this.collectionUI.update(this.collectionViewState());
+      }
+      return;
+    }
+    this.cratePaid = result.paidSet;
+    writeCratePaid(this.cratePaid);
+    this.save.grantCrateMilestoneSparks(result.sparks);
+    const suppressed = this.suppressSparksGain;
+    this.suppressSparksGain = true;
+    try {
+      this.applySave(this.save.current, false, false);
+    } finally {
+      this.suppressSparksGain = suppressed;
+    }
+    this.collectionUI.update(this.collectionViewState());
   }
 
   /** Equip an owned collection skin once and refresh the open sheet. */

@@ -16,6 +16,12 @@ import {
   type SkinDef,
 } from '../game/skins';
 import { CRATES, getCrate } from '../game/crates';
+import {
+  CRATE_MILESTONE_SKINS,
+  crateMilestoneProgress,
+  milestonesCompletedCount,
+  readCratePaid,
+} from '../game/crateMilestones';
 import type { SoundName } from '../game/cues';
 import { t, type Locale } from '../game/strings';
 import { collectionLeft, collectionTotalLeftLine } from '../game/retention';
@@ -24,6 +30,7 @@ import { setRetentionLine } from './retention';
 export interface CollectionUIHandlers {
   onClose: () => void;
   onEquip: (skinId: string) => void;
+  onClaimCrate?: (crateId: CrateId) => void;
   onSound: (name: SoundName) => void;
 }
 
@@ -38,6 +45,8 @@ export interface CollectionViewState {
   haptics?: boolean;
   balance?: number;
   clearedLevels?: ReadonlySet<number>;
+  /** Paid crate milestone ids. When omitted, read from `nd.st.cratePaid`. */
+  cratePaid?: ReadonlySet<CrateId>;
 }
 
 export type CollectionFilter = 'all' | 'own' | 'miss';
@@ -62,6 +71,13 @@ interface CollectionItem {
 interface CollectionPrefs {
   filter: CollectionFilter;
   crate: CollectionCrateFilter;
+}
+
+interface CrateTileEls {
+  root: HTMLElement;
+  name: HTMLElement;
+  progress: HTMLElement;
+  claim: HTMLButtonElement;
 }
 
 const DEFAULT_PREFS: CollectionPrefs = { filter: 'all', crate: 'all' };
@@ -194,8 +210,10 @@ export class CollectionUI {
   private readonly totalEl: HTMLElement;
   private readonly progressFill: HTMLElement;
   private readonly progressBar: HTMLElement;
+  private readonly milestonesEl: HTMLElement;
   private readonly filters: HTMLElement;
   private readonly crates: HTMLElement;
+  private readonly crateTilesEl: HTMLElement;
   private readonly crateProgress: HTMLElement;
   private readonly empty: HTMLElement;
   private readonly grid: HTMLElement;
@@ -220,6 +238,7 @@ export class CollectionUI {
   private readonly tileTierLines = new Map<string, HTMLElement>();
   private readonly filterButtons: HTMLButtonElement[] = [];
   private readonly crateButtons = new Map<CollectionCrateFilter, HTMLButtonElement>();
+  private readonly crateTiles = new Map<CrateId, CrateTileEls>();
 
   private state: CollectionViewState = {
     owned: new Set<string>(),
@@ -245,8 +264,10 @@ export class CollectionUI {
     this.totalEl = byId('collection-count');
     this.progressFill = byId('collection-progress-fill');
     this.progressBar = byId('collection-progress');
+    this.milestonesEl = byId('collection-milestones');
     this.filters = byId('collection-filters');
     this.crates = byId('collection-crate-filters');
+    this.crateTilesEl = byId('collection-crate-tiles');
     this.crateProgress = byId('collection-crate-progress');
     this.empty = byId('collection-empty');
     this.grid = byId('collection-grid');
@@ -268,6 +289,7 @@ export class CollectionUI {
     this.buildTiles();
     this.buildFilterButtons();
     this.buildCrateChips();
+    this.buildCrateTiles();
     this.bind();
     this.applyMode();
     this.syncControls();
@@ -362,6 +384,9 @@ export class CollectionUI {
     detailOpen: boolean;
     detailSkin: string | null;
     detailAnimated: boolean;
+    milestones: number;
+    milestonePaid: number;
+    crateTiles: number;
   } {
     const owned = this.ownedCount();
     return {
@@ -385,6 +410,9 @@ export class CollectionUI {
       detailOpen: Boolean(this.detailId),
       detailSkin: this.detailId,
       detailAnimated: false,
+      milestones: milestonesCompletedCount(this.state.owned),
+      milestonePaid: this.currentPaidSet().size,
+      crateTiles: this.crateTiles.size,
     };
   }
 
@@ -456,6 +484,41 @@ export class CollectionUI {
     this.crates.replaceChildren(fragment);
   }
 
+  private buildCrateTiles(): void {
+    const fragment = document.createDocumentFragment();
+    for (const crate of CRATES) {
+      const root = document.createElement('div');
+      root.className = 'col-crate-tile';
+      root.dataset.crate = crate.id;
+      root.setAttribute('role', 'listitem');
+
+      const head = document.createElement('div');
+      head.className = 'col-crate-tile__head';
+      const name = document.createElement('span');
+      name.className = 'col-crate-tile__name';
+      name.textContent = crate.name;
+      const progress = document.createElement('span');
+      progress.className = 'col-crate-tile__progress';
+      progress.textContent = `0/${CRATE_MILESTONE_SKINS}`;
+      head.append(name, progress);
+
+      const claim = document.createElement('button');
+      claim.type = 'button';
+      claim.className = 'col-crate-claim';
+      claim.dataset.claimCrate = crate.id;
+      claim.hidden = true;
+
+      root.append(head, claim);
+      fragment.appendChild(root);
+      this.crateTiles.set(crate.id, { root, name, progress, claim });
+    }
+    this.crateTilesEl.replaceChildren(fragment);
+  }
+
+  private currentPaidSet(): ReadonlySet<CrateId> {
+    return this.state.cratePaid ?? readCratePaid();
+  }
+
   private bind(): void {
     this.filters.addEventListener('click', (event) => {
       const target = event.target as HTMLElement | null;
@@ -483,6 +546,18 @@ export class CollectionUI {
       this.applyFilters();
       this.renderTileStateHead();
       this.playUiClick();
+    });
+
+    this.crateTilesEl.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement | null;
+      const button = target?.closest<HTMLButtonElement>('[data-claim-crate]');
+      if (!button || !this.crateTilesEl.contains(button) || button.disabled) return;
+      const crate = button.dataset.claimCrate;
+      if (!crate || !isCrateFilter(crate) || crate === 'all') return;
+      const progress = crateMilestoneProgress(crate, this.state.owned);
+      if (!progress.complete || this.currentPaidSet().has(crate)) return;
+      this.playUiClick();
+      this.handlers.onClaimCrate?.(crate);
     });
 
     this.grid.addEventListener('click', (event) => {
@@ -594,6 +669,33 @@ export class CollectionUI {
       if (chip) chip.textContent = crateLabel(crate.id, this.locale);
     }
     this.empty.textContent = t('col.empty', this.locale);
+    this.syncCrateTiles();
+  }
+
+  private syncCrateTiles(): void {
+    const paid = this.currentPaidSet();
+    for (const crate of CRATES) {
+      const els = this.crateTiles.get(crate.id);
+      if (!els) continue;
+      const progress = crateMilestoneProgress(crate.id, this.state.owned);
+      const isPaid = paid.has(crate.id);
+      const complete = progress.complete;
+      const label = crateLabel(crate.id, this.locale);
+      els.name.textContent = label;
+      els.progress.textContent = `${progress.owned}/${CRATE_MILESTONE_SKINS}`;
+      els.root.dataset.progress = `${progress.owned}/${CRATE_MILESTONE_SKINS}`;
+      els.root.dataset.complete = String(complete);
+      els.root.dataset.paid = String(isPaid);
+      els.root.classList.toggle('is-ready', complete && !isPaid);
+      els.root.classList.toggle('is-claimed', complete && isPaid);
+      els.claim.hidden = !complete;
+      // Claimed stays tappable as a harmless +0 guard instead of a dead disabled control.
+      els.claim.disabled = false;
+      els.claim.removeAttribute('aria-disabled');
+      els.claim.textContent = complete ? (isPaid ? t('col.claimed', this.locale) : t('col.claim', this.locale)) : '';
+      if (complete) els.claim.setAttribute('aria-label', `${label} ${els.claim.textContent}`);
+      else els.claim.removeAttribute('aria-label');
+    }
   }
 
   private syncControls(): void {
@@ -641,6 +743,9 @@ export class CollectionUI {
     this.progressBar.setAttribute('aria-valuemin', '0');
     this.progressBar.setAttribute('aria-valuemax', String(total));
     this.progressBar.setAttribute('aria-valuenow', String(owned));
+    this.milestonesEl.textContent = format(t('col.milestones', this.locale), {
+      n: milestonesCompletedCount(this.state.owned),
+    });
   }
 
   private visibleItems(): CollectionItem[] {
