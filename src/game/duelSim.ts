@@ -45,6 +45,20 @@ export const DUEL = {
 export type DuelInput = Pick<ControlState, 'axis' | 'dragTargetX' | 'snap' | 'speedScale'>;
 export type DuelRole = 'setter' | 'chaser';
 
+/** Server-confirmed duel power-up effects for one simulation step. */
+export interface DuelPowerStep {
+  /** SHIELD: block all hits and remove the blocked hazard. */
+  shield?: boolean;
+  /** BLINK: remaining hazard skips (max 2). Mutated when a skip fires. */
+  blinkSkipsRemaining?: number;
+  /** SLOW TIME hazard movement factor (0.75 while active). */
+  hazardSpeed?: number;
+  /** SURGE score-gain factor (1.5 while active). */
+  scoreMultiplier?: number;
+  /** Called once for each hazard skipped by BLINK. */
+  onBlinkSkip?: () => void;
+}
+
 export interface DuelHazard extends Obstacle {
   /** Previous fixed-step position, for interpolated rendering. */
   prevX: number;
@@ -158,7 +172,7 @@ export function duelCentisForStep(step: number): number {
 }
 
 /** One fixed 60 Hz step. Mutates and returns state. Pure apart from the state. */
-export function stepDuel(state: DuelSimState, input: DuelInput): DuelSimState {
+export function stepDuel(state: DuelSimState, input: DuelInput, power: DuelPowerStep | null = null): DuelSimState {
   if (state.mode !== 'running') return state;
   const dt = DUEL.stepDt;
   const p = state.player;
@@ -218,12 +232,16 @@ export function stepDuel(state: DuelSimState, input: DuelInput): DuelSimState {
     }
   }
 
-  // Move hazards.
+  // Move hazards. SLOW TIME scales hazard speed only (never below x0.75).
   const W = DUEL.worldW;
   const H = DUEL.worldH;
   const pad = 8;
+  const hazardSpeed =
+    power && typeof power.hazardSpeed === 'number' && Number.isFinite(power.hazardSpeed)
+      ? Math.max(0, Math.min(1, power.hazardSpeed))
+      : 1;
   for (const o of state.hazards) {
-    o.y += o.vy * dt;
+    o.y += o.vy * dt * hazardSpeed;
     o.phase += dt;
     if (o.vx !== 0) {
       o.x += o.vx * dt;
@@ -247,7 +265,8 @@ export function stepDuel(state: DuelSimState, input: DuelInput): DuelSimState {
   // Collision: same forgiving hitbox and inset as solo.
   const hitR = PLAYER.hitRadius;
   const inset = PLAYER.hazardInset;
-  for (const o of state.hazards) {
+  for (let i = state.hazards.length - 1; i >= 0; i--) {
+    const o = state.hazards[i];
     const hit = circleHitsRect(
       p.x,
       p.y,
@@ -258,6 +277,18 @@ export function stepDuel(state: DuelSimState, input: DuelInput): DuelSimState {
       Math.max(1, o.h - inset * 2),
     );
     if (!hit) continue;
+    if (power?.shield) {
+      // SHIELD blocks all hits for its 8 s server window.
+      state.hazards.splice(i, 1);
+      continue;
+    }
+    if (power && typeof power.blinkSkipsRemaining === 'number' && power.blinkSkipsRemaining > 0) {
+      // BLINK skips at most two hazards during its 6 s window.
+      power.blinkSkipsRemaining = Math.max(0, power.blinkSkipsRemaining - 1);
+      power.onBlinkSkip?.();
+      state.hazards.splice(i, 1);
+      continue;
+    }
     p.alive = false;
     state.mode = 'dead';
     state.deathStep = state.step;

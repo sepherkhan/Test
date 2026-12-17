@@ -342,7 +342,12 @@ export class Renderer {
    * Duel rendering: a fixed 1000 x 1000 world letterboxed inside the playfield band.
    * The same world size on every screen keeps both players on the same field.
    */
-  renderDuel(dt: number, view: DuelView, band: { x: number; y: number; w: number; h: number }): void {
+  renderDuel(
+    dt: number,
+    view: DuelView,
+    band: { x: number; y: number; w: number; h: number },
+    powerCue: { kind: string; color: string; alpha: number } | null = null,
+  ): void {
     const ctx = this.ctx;
     const canvas = this.canvas;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -379,6 +384,7 @@ export class Renderer {
       ctx.drawImage(sprite, x - OBSTACLE_PAD, y - OBSTACLE_PAD, o.w + OBSTACLE_PAD * 2, o.h + OBSTACLE_PAD * 2);
     }
     if (view.player.alive) this.drawPlayer(ctx, view.player, this.clock, view.time, false);
+    if (view.player.alive && powerCue) this.drawDuelPowerCue(ctx, view.player, powerCue);
     ctx.restore();
     this.worldW = prevWorldW;
 
@@ -410,6 +416,26 @@ export class Renderer {
         fill: `rgb(${rgb})`,
       });
     }
+  }
+
+  /** Solid, static duel power-up cue. Additive alpha is capped at 0.25 (0.12 in Calm/RM). */
+  private drawDuelPowerCue(
+    ctx: CanvasRenderingContext2D,
+    player: DuelView['player'],
+    cue: { kind: string; color: string; alpha: number },
+  ): void {
+    const alpha = Math.max(0, Math.min(0.25, Number.isFinite(cue.alpha) ? cue.alpha : 0.12));
+    if (alpha <= 0) return;
+    const radius = cue.kind === 'shield' ? 46 : cue.kind === 'blink' ? 36 : 30;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = cue.color;
+    ctx.lineWidth = cue.kind === 'shield' ? 3 : 2;
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, radius, 0, TAU);
+    ctx.stroke();
+    ctx.restore();
   }
 
   destroy(): void {

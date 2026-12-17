@@ -42,7 +42,15 @@ export interface QuickMatchJson {
   room?: boolean;
   noCountdown?: boolean;
   roomCode?: string;
-  powerUps?: Array<{ index: number; at: number; offsetMs: number }> | null;
+  powerUps?: Array<{
+    index: number;
+    at: number;
+    offsetMs: number;
+    kind?: 'shield' | 'blink' | 'slow' | 'surge';
+    color?: string;
+    durationMs?: number;
+    cooldownMs?: number;
+  }> | null;
   /** Friend-room computer match: fixed tier picked before start. */
   roomBot?: boolean;
   botTier?: 'none' | 'easy' | 'normal' | null;

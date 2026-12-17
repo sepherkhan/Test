@@ -14576,6 +14576,428 @@ svg {
 }
 
 /* --------------------------------------------------------------------------
+   DUEL POWER-UP HUD (pass E): solid colours, server-time countdowns only.
+   No flash, strobe, shake, pulse or keyframes in any mode.
+   -------------------------------------------------------------------------- */
+
+[data-power='shield'] {
+  --pu-color: #35F2FF;
+  --pu-rgb: 53, 242, 255;
+}
+
+[data-power='blink'] {
+  --pu-color: #FFD36B;
+  --pu-rgb: 255, 211, 107;
+}
+
+[data-power='slow'] {
+  --pu-color: #8A5CFF;
+  --pu-rgb: 138, 92, 255;
+}
+
+[data-power='surge'] {
+  --pu-color: #FF3EA5;
+  --pu-rgb: 255, 62, 165;
+}
+
+.duel-pu-hud {
+  --pu-glow: 0.22;
+  position: absolute;
+  top: calc(var(--quick-hud-h) + var(--safe-top) + 8px);
+  left: 50%;
+  z-index: 7;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  width: min(360px, 96%);
+  height: 44px;
+  padding: 0 8px 0 0;
+  transform: translateX(-50%);
+  border-radius: 12px;
+  border: 1px solid rgba(var(--pu-rgb), 0.55);
+  background: rgba(5, 9, 26, 0.92);
+  color: #f2f7ff;
+  font-size: 12px;
+  line-height: 1.2;
+  pointer-events: none;
+  overflow: hidden;
+  animation: none;
+  transition: none;
+}
+
+.duel-pu-hud[hidden],
+.duel-pu-trigger[hidden],
+.duel-pu-activebar[hidden],
+.duel-pu-foe[hidden],
+.duel-pu-edge[hidden] {
+  display: none !important;
+}
+
+.duel-pu-badge {
+  display: block;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  border-radius: 10px 0 0 10px;
+  background: var(--pu-color);
+  box-shadow: 0 0 8px rgba(var(--pu-rgb), var(--pu-glow));
+}
+
+.duel-pu-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.duel-pu-name {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: var(--pu-color);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.duel-pu-statusline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.duel-pu-status {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #ffffff;
+}
+
+.duel-pu-hint {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: #cfe0ff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.duel-pu-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 1px;
+  flex: 0 0 auto;
+  min-width: 0;
+  max-width: 66%;
+}
+
+.duel-pu-next {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.duel-pu-next__label {
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #9befff;
+}
+
+.duel-pu-next__name {
+  font-size: 11px;
+  font-weight: 900;
+  color: #ffffff;
+}
+
+.duel-pu-next__time {
+  font-size: 10px;
+  font-weight: 800;
+  color: #cfe0ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.duel-pu-foe {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.duel-pu-foe__dot {
+  display: block;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 28px;
+  border-radius: 50%;
+  background: var(--pu-color);
+  box-shadow: 0 0 8px rgba(var(--pu-rgb), var(--pu-glow));
+}
+
+.duel-pu-foe__label {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.duel-pu-foe__time {
+  font-size: 10px;
+  font-weight: 800;
+  color: var(--pu-color);
+  font-variant-numeric: tabular-nums;
+}
+
+.duel-pu-activebar {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--quick-hud-h) + var(--safe-top) + 8px + 44px);
+  z-index: 7;
+  width: min(360px, 96%);
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 0 0 4px 4px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.duel-pu-activebar__fill {
+  display: block;
+  width: calc(var(--pu-bar, 0) * 100%);
+  height: 100%;
+  background: var(--pu-color);
+}
+
+.duel-pu-trigger {
+  --pu-fill: 0;
+  --pu-glow: 0.22;
+  position: absolute;
+  right: calc(var(--safe-right) + 16px);
+  bottom: calc(var(--safe-bottom) + 16px);
+  z-index: 8;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 96px;
+  height: 96px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 4px;
+  border-radius: 20px;
+  border: 3px solid var(--pu-color);
+  background: rgba(6, 10, 26, 0.92);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  line-height: 1.15;
+  text-align: center;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 0 10px rgba(var(--pu-rgb), var(--pu-glow));
+  transform: none;
+  animation: none;
+  transition: none;
+}
+
+.duel-pu-trigger__fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  height: calc(var(--pu-fill, 0) * 100%);
+  background: var(--pu-color);
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.duel-pu-trigger__label,
+.duel-pu-trigger__time {
+  position: relative;
+  z-index: 1;
+  display: block;
+  max-width: 100%;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.duel-pu-trigger__time:empty {
+  display: none;
+}
+
+.duel-pu-trigger.is-disabled,
+.duel-pu-trigger:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.duel-pu-trigger.is-active {
+  box-shadow: inset 0 0 0 2px var(--pu-effect-color, var(--pu-color)), 0 0 10px rgba(var(--pu-rgb), var(--pu-glow));
+}
+
+.duel-pu-edge {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  z-index: 8;
+  width: 2px;
+  height: 50%;
+  background: var(--pu-color);
+  pointer-events: none;
+}
+
+@media (max-width: 767px) {
+  .duel-pu-trigger {
+    width: 72px;
+    height: 72px;
+  }
+}
+
+@media (max-width: 479px) {
+  .duel-pu-hud {
+    flex-wrap: nowrap;
+    gap: 4px;
+    padding-right: 4px;
+    font-size: 11px;
+  }
+
+  .duel-pu-name,
+  .duel-pu-status,
+  .duel-pu-hint,
+  .duel-pu-next__label,
+  .duel-pu-next__name,
+  .duel-pu-next__time,
+  .duel-pu-foe__label,
+  .duel-pu-foe__time,
+  .duel-pu-trigger__label,
+  .duel-pu-trigger__time {
+    font-size: 11px;
+  }
+
+  .duel-pu-trigger {
+    padding: 2px 0;
+  }
+
+  .duel-pu-trigger__label,
+  .duel-pu-trigger__time {
+    letter-spacing: 0;
+  }
+
+  .duel-pu-right {
+    max-width: 69%;
+  }
+
+  .duel-pu-next {
+    gap: 3px;
+  }
+
+  .duel-pu-next__label {
+    letter-spacing: 0.04em;
+  }
+
+  .duel-pu-status,
+  .duel-pu-hint {
+    letter-spacing: 0;
+  }
+
+  .duel-pu-statusline {
+    gap: 4px;
+  }
+
+  .duel-pu-foe {
+    gap: 1px;
+  }
+
+  .duel-pu-foe__label {
+    font-weight: 800;
+    letter-spacing: -0.05em;
+  }
+}
+
+/* Calm Play: static cues, solid bar, dot and text. No sound or movement. */
+#app[data-calm='true'] .duel-pu-hud,
+#app[data-calm='true'] .duel-pu-badge,
+#app[data-calm='true'] .duel-pu-foe__dot,
+#app[data-calm='true'] .duel-pu-trigger {
+  --pu-glow: 0.1;
+  box-shadow: 0 0 6px rgba(var(--pu-rgb), 0.1);
+  animation: none;
+  transition: none;
+}
+
+#app[data-calm='true'] .duel-pu-trigger.is-active {
+  box-shadow: inset 0 0 0 2px var(--pu-effect-color, var(--pu-color)), 0 0 6px rgba(var(--pu-rgb), 0.1);
+}
+
+/* Reduce Motion wins over Calm: no sweep, no press scale, no ring pulse. */
+#app[data-reduce-motion='true'] .duel-pu-hud,
+#app[data-reduce-motion='true'] .duel-pu-badge,
+#app[data-reduce-motion='true'] .duel-pu-foe__dot,
+#app[data-reduce-motion='true'] .duel-pu-trigger,
+#app[data-reduce-motion='true'] .duel-pu-activebar__fill {
+  --pu-glow: 0.1;
+  box-shadow: 0 0 6px rgba(var(--pu-rgb), 0.1);
+  animation: none !important;
+  transition: none !important;
+}
+
+#app[data-reduce-motion='true'] .duel-pu-trigger.is-active {
+  box-shadow: inset 0 0 0 2px var(--pu-effect-color, var(--pu-color)), 0 0 6px rgba(var(--pu-rgb), 0.1);
+}
+
+#app[data-reduce-motion='true'] .duel-pu-trigger,
+.duel-pu-trigger:active {
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .duel-pu-hud,
+  .duel-pu-badge,
+  .duel-pu-foe__dot,
+  .duel-pu-trigger,
+  .duel-pu-activebar__fill {
+    --pu-glow: 0.1;
+    box-shadow: 0 0 6px rgba(var(--pu-rgb), 0.1);
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .duel-pu-trigger.is-active {
+    box-shadow: inset 0 0 0 2px var(--pu-effect-color, var(--pu-color)), 0 0 6px rgba(var(--pu-rgb), 0.1);
+  }
+
+  .duel-pu-trigger {
+    transform: none !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
    DAILY HUB (feature/daily-hub)
    Six bottom menu buttons: 3 columns on phones and narrow tablets (same height
    as before, two rows), 6 columns in one row from 760 px. The Daily screen is
