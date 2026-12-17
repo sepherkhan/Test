@@ -14,10 +14,20 @@ import {
   type DailyHubView,
 } from '../game/daily';
 import { getSkin } from '../game/skins';
-import { dailyFlagSvg, dailyIconSvg } from './dailyArt';
+import {
+  QUEST_IDS,
+  isQuestId,
+  peekQuestView,
+  type QuestHubView,
+  type QuestId,
+  type QuestRowView,
+} from '../game/quests';
+import { t } from '../game/strings';
+import { dailyFlagSvg, dailyIconSvg, questIconSvg, questSparkSvg } from './dailyArt';
 
 export interface DailyUIHandlers {
   onClaim: (id: DailyHubClaimId) => void;
+  onQuestClaim?: (id: QuestId) => void;
   onGo: () => void;
   onBack: () => void;
 }
@@ -267,6 +277,8 @@ export class DailyUI {
   private readonly closeBtn: HTMLButtonElement;
   /** Row whose claim button was just tapped, so focus lands on the next useful button. */
   private focusRow: DailyHubClaimId | '' = '';
+  /** Daily quest whose claim button was just tapped. */
+  private focusQuest: QuestId | '' = '';
 
   constructor(handlers: DailyUIHandlers) {
     this.handlers = handlers;
@@ -283,6 +295,7 @@ export class DailyUI {
           e.preventDefault();
           btn.blur();
           this.focusRow = '';
+          this.focusQuest = '';
           this.handlers.onBack();
         },
         { signal },
@@ -293,6 +306,21 @@ export class DailyUI {
       'click',
       (e) => {
         const target = e.target as HTMLElement | null;
+        const questBtn =
+          target && typeof target.closest === 'function'
+            ? target.closest<HTMLButtonElement>('button.dq-claim')
+            : null;
+        if (questBtn) {
+          if (questBtn.disabled) return;
+          e.preventDefault();
+          const qid = questBtn.dataset.questId;
+          if (!isQuestId(qid)) return;
+          questBtn.blur();
+          this.focusRow = '';
+          this.focusQuest = qid;
+          this.handlers.onQuestClaim?.(qid);
+          return;
+        }
         const btn =
           target && typeof target.closest === 'function'
             ? target.closest<HTMLButtonElement>('button.daily-btn')
@@ -305,10 +333,12 @@ export class DailyUI {
         btn.blur();
         if (action === 'go') {
           this.focusRow = '';
+          this.focusQuest = '';
           this.handlers.onGo();
           return;
         }
         this.focusRow = id;
+        this.focusQuest = '';
         this.handlers.onClaim(id);
       },
       { signal },
@@ -325,13 +355,21 @@ export class DailyUI {
 
   clearFocus(): void {
     this.focusRow = '';
+    this.focusQuest = '';
   }
 
-  /** Render every row from the current hub state and today's UTC+8 date. */
-  render(hub: DailyHubState, today: string): DailyHubView {
+  /**
+   * Render every row from the current hub state, today's UTC+8 hub date and the
+   * local-day daily quests. The quest section sits under the daily challenge row.
+   */
+  render(hub: DailyHubState, today: string, quests?: QuestHubView): DailyHubView {
     const view = dailyHubView(hub, today);
+    const questView = quests ?? peekQuestView(today);
     const frag = document.createDocumentFragment();
-    for (const row of buildRows(view)) frag.appendChild(rowElement(row));
+    for (const row of buildRows(view)) {
+      frag.appendChild(rowElement(row));
+      if (row.id === 'challenge') frag.appendChild(questSectionElement(questView));
+    }
     this.list.replaceChildren(frag);
     this.restoreFocus();
     return view;
@@ -361,19 +399,174 @@ export class DailyUI {
 
   private restoreFocus(): void {
     const row = this.focusRow;
-    if (!row) return;
+    const quest = this.focusQuest;
+    if (!row && !quest) return;
     this.focusRow = '';
-    const buttons = Array.from(this.list.querySelectorAll<HTMLButtonElement>('button.daily-btn'));
-    const target =
-      buttons.find((b) => !b.disabled && b.dataset.dailyId === row) ??
-      buttons.find((b) => !b.disabled) ??
-      this.closeBtn;
+    this.focusQuest = '';
+    const buttons = Array.from(
+      this.list.querySelectorAll<HTMLButtonElement>('button.daily-btn, button.dq-claim'),
+    );
+    let target: HTMLButtonElement | undefined;
+    if (row) target = buttons.find((b) => !b.disabled && b.dataset.dailyId === row);
+    if (!target && quest) target = buttons.find((b) => !b.disabled && b.dataset.questId === quest);
+    if (!target) target = buttons.find((b) => !b.disabled) ?? this.closeBtn;
     try {
       target.focus({ preventScroll: true });
     } catch {
       /* Focus is a nicety only. */
     }
   }
+}
+
+const QUEST_KEYS: Record<QuestId, { title: string; note: string }> = {
+  run: { title: 'quest.q1', note: 'quest.q1.note' },
+  dodge: { title: 'quest.q2', note: 'quest.q2.note' },
+  level: { title: 'quest.q3', note: 'quest.q3.note' },
+};
+
+function questRowElement(row: QuestRowView): HTMLLIElement {
+  const keys = QUEST_KEYS[row.id];
+  const titleEn = t(keys.title, 'en');
+  const titleZh = t(keys.title, 'zh');
+  const noteEn = t(keys.note, 'en');
+  const noteZh = t(keys.note, 'zh');
+  const claimEn = t('quest.claim', 'en');
+  const claimZh = t('quest.claim', 'zh');
+  const claimedEn = t('quest.claimed', 'en');
+  const claimedZh = t('quest.claimed', 'zh');
+
+  const li = document.createElement('li');
+  li.className = 'dq-row';
+  li.id = `daily-quest-${row.id}`;
+  li.dataset.quest = row.id;
+  li.dataset.state = row.state;
+  li.setAttribute('aria-label', `${titleEn} · ${titleZh} · ${row.progress}/${row.goal} · +${row.reward} SPARKS`);
+
+  const icon = document.createElement('span');
+  icon.className = 'dq-icon';
+  icon.setAttribute('aria-hidden', 'true');
+  icon.innerHTML = questIconSvg(row.id);
+
+  const body = document.createElement('div');
+  body.className = 'dq-body';
+
+  const title = document.createElement('div');
+  title.className = 'dq-title';
+  const titleEnEl = document.createElement('span');
+  titleEnEl.className = 'dq-title__en';
+  titleEnEl.textContent = titleEn;
+  const titleZhEl = document.createElement('span');
+  titleZhEl.className = 'dq-title__zh';
+  titleZhEl.lang = 'zh-CN';
+  titleZhEl.textContent = titleZh;
+  title.append(titleEnEl, titleZhEl);
+
+  const goal = document.createElement('div');
+  goal.className = 'dq-goal';
+  const goalText = document.createElement('span');
+  goalText.className = 'dq-goal__text';
+  const goalEn = document.createElement('span');
+  goalEn.className = 'dq-goal__en';
+  goalEn.textContent = noteEn;
+  const goalZh = document.createElement('span');
+  goalZh.className = 'dq-goal__zh';
+  goalZh.lang = 'zh-CN';
+  goalZh.textContent = noteZh;
+  goalText.append(goalEn, goalZh);
+  const prog = document.createElement('span');
+  prog.className = 'dq-prog';
+  prog.textContent = row.progressLabel;
+  if (row.state === 'locked' || row.state === 'claimed') prog.hidden = true;
+  goal.append(goalText, prog);
+
+  const bar = document.createElement('div');
+  bar.className = 'dq-bar';
+  bar.setAttribute('role', 'progressbar');
+  bar.setAttribute('aria-valuemin', '0');
+  bar.setAttribute('aria-valuemax', String(row.goal));
+  bar.setAttribute('aria-valuenow', String(row.progress));
+  const fill = document.createElement('i');
+  fill.style.width = `${Math.max(0, Math.min(1, row.goal > 0 ? row.progress / row.goal : 0)) * 100}%`;
+  bar.appendChild(fill);
+
+  body.append(title, goal, bar);
+
+  const right = document.createElement('div');
+  right.className = 'dq-right';
+  const reward = document.createElement('span');
+  reward.className = 'dq-reward';
+  reward.innerHTML = questSparkSvg();
+  const count = document.createElement('span');
+  count.className = 'dq-reward__count';
+  count.textContent = String(row.reward);
+  reward.appendChild(count);
+  right.appendChild(reward);
+
+  if (row.state === 'claimable') {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'dq-claim';
+    btn.dataset.questId = row.id;
+    btn.setAttribute('aria-label', `${claimEn} ${titleEn} · ${claimZh}${titleZh}`);
+    const en = document.createElement('span');
+    en.className = 'dq-claim__en';
+    en.textContent = claimEn;
+    const zh = document.createElement('span');
+    zh.className = 'dq-claim__zh';
+    zh.lang = 'zh-CN';
+    zh.textContent = claimZh;
+    btn.append(en, zh);
+    right.appendChild(btn);
+  } else if (row.state === 'claimed') {
+    const claimed = document.createElement('span');
+    claimed.className = 'dq-claimed';
+    const en = document.createElement('span');
+    en.className = 'dq-claimed__en';
+    en.textContent = claimedEn;
+    const zh = document.createElement('span');
+    zh.className = 'dq-claimed__zh';
+    zh.lang = 'zh-CN';
+    zh.textContent = claimedZh;
+    claimed.append(en, zh);
+    right.appendChild(claimed);
+  }
+
+  li.append(icon, body, right);
+  return li;
+}
+
+function questSectionElement(view: QuestHubView): HTMLLIElement {
+  const section = document.createElement('li');
+  section.className = 'daily-quests';
+  section.id = 'daily-quests';
+  section.dataset.day = view.day;
+
+  const head = document.createElement('div');
+  head.className = 'daily-quests__head';
+  const title = document.createElement('div');
+  title.className = `daily-quests__title${view.allDone ? ' is-done' : ''}`;
+  title.id = 'daily-quests-title';
+  const titleKey = view.allDone ? 'quest.alldone' : 'quest.title';
+  const en = document.createElement('span');
+  en.className = 'daily-quests__title-en';
+  en.textContent = t(titleKey, 'en');
+  const zh = document.createElement('span');
+  zh.className = 'daily-quests__title-zh';
+  zh.lang = 'zh-CN';
+  zh.textContent = t(titleKey, 'zh');
+  title.append(en, zh);
+  head.appendChild(title);
+
+  const list = document.createElement('ul');
+  list.className = 'daily-quests__list';
+  list.setAttribute('aria-label', `${t('quest.title', 'en')} · ${t('quest.title', 'zh')}`);
+  for (const id of QUEST_IDS) {
+    const row = view.rows.find((item) => item.id === id);
+    if (row) list.appendChild(questRowElement(row));
+  }
+
+  section.append(head, list);
+  return section;
 }
 
 function rowElement(row: RowModel): HTMLLIElement {

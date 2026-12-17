@@ -356,6 +356,34 @@ const ZH_LOOT_STRINGS: Readonly<Record<string, string>> = {
   'loot.nearMiss': '就差一点！',
 };
 
+const EN_QUEST_STRINGS: Readonly<Record<string, string>> = {
+  'quest.title': 'Daily quests',
+  'quest.q1': 'Finish 2 runs',
+  'quest.q2': 'Dodge 60 hazards',
+  'quest.q3': 'Clear 1 level',
+  'quest.q1.note': 'Any mode. A finished run counts.',
+  'quest.q2.note': 'In any run. Paused time does not count.',
+  'quest.q3.note': 'Replay a cleared level.',
+  'quest.prog': '{a}/{b}',
+  'quest.claim': 'Claim',
+  'quest.claimed': 'Claimed',
+  'quest.alldone': 'All quests done.',
+};
+
+const ZH_QUEST_STRINGS: Readonly<Record<string, string>> = {
+  'quest.title': '每日任务',
+  'quest.q1': '完成 2 局',
+  'quest.q2': '躲避 60 个障碍',
+  'quest.q3': '通关 1 个关卡',
+  'quest.q1.note': '任意模式，完成后计数。',
+  'quest.q2.note': '任意对局，暂停时间不计。',
+  'quest.q3.note': '可重玩已通关的关卡。',
+  'quest.prog': '{a}/{b}',
+  'quest.claim': '领取',
+  'quest.claimed': '已领取',
+  'quest.alldone': '今日任务已全部完成。',
+};
+
 const EN_REVIVE_STRINGS: Readonly<Record<string, string>> = {
   'revive.title': 'REVIVE',
   'revive.cost': '250 SPARKS to continue',
@@ -373,8 +401,8 @@ const ZH_REVIVE_STRINGS: Readonly<Record<string, string>> = {
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_REVIVE_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_REVIVE_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_QUEST_STRINGS, ...EN_REVIVE_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_QUEST_STRINGS, ...ZH_REVIVE_STRINGS }),
 });
 
 export const SKIN_IDS_WITH_STRINGS: readonly string[] = Object.keys(EN_SKIN_NAMES);

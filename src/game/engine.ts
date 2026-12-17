@@ -198,6 +198,8 @@ export class GameEngine {
   /** Run counters used for sparks and the debug snapshot. */
   smashes = 0;
   nearMisses = 0;
+  /** Live solo-run hazards that left the field without hitting the player. */
+  dodges = 0;
   milestones = 0;
   fevers = 0;
   nextMilestone: number = JUICE.milestoneEvery;
@@ -611,6 +613,7 @@ export class GameEngine {
 
     this.smashes = 0;
     this.nearMisses = 0;
+    this.dodges = 0;
     this.milestones = 0;
     this.fevers = 0;
     this.nextMilestone = JUICE.milestoneEvery;
@@ -1989,7 +1992,14 @@ export class GameEngine {
     const H = this.world.height;
     for (let i = this.obstacles.length - 1; i >= 0; i--) {
       const o = this.obstacles[i];
-      if (o.y - o.h / 2 > H + 70) this.obstacles.splice(i, 1);
+      if (o.y - o.h / 2 > H + 70) {
+        this.obstacles.splice(i, 1);
+        // A hazard that leaves through the bottom while the loop is running was dodged.
+        if (this.mode === 'running') {
+          this.dodges++;
+          this.onEvent({ type: 'dodge' });
+        }
+      }
     }
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       if (this.pickups[i].y - this.pickups[i].radius > H + 50) this.pickups.splice(i, 1);

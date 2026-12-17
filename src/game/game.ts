@@ -27,6 +27,18 @@ import { BADGES } from './badges';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { hubDateKey, msToNextHubDay, type DailyHubClaimId } from './daily';
 import {
+  addQuestDodge,
+  claimQuest,
+  msToNextQuestDay,
+  peekQuestState,
+  peekQuestView,
+  questHubView,
+  recordQuestRunEnd,
+  resetQuestState,
+  syncQuests,
+  type QuestId,
+} from './quests';
+import {
   DUEL_TARGET_MAX,
   DUEL_TARGET_MIN,
   buildDuelLink,
@@ -144,6 +156,7 @@ export interface DebugState {
   nextMilestone: number;
   smashes: number;
   nearMisses: number;
+  dodges: number;
   milestones: number;
   fevers: number;
   lastSparks: number;
@@ -190,6 +203,14 @@ export interface DebugState {
   runResult: RunCommitResult | null;
   revive: { phase: string; used: boolean; where: 'over' | 'fail' | null };
   today: string;
+  quests: {
+    day: string;
+    hi: string;
+    prog: { run: number; dodge: number; level: number };
+    claims: string[];
+    runId: string;
+    view: ReturnType<typeof questHubView>;
+  };
   shopReturn: string;
   loot: {
     odds: Record<string, number>;
@@ -430,8 +451,11 @@ export class Game {
   private runNoted = false;
   /** Debug only: overrides the date key used for the daily bonus. */
   private todayOverride: string | null = null;
-  /** Daily Hub: one quiet wake-up at the next UTC+8 midnight while the screen is open. */
+  /** Daily Hub: one quiet wake-up at the next UTC+8 or local midnight while the screen is open. */
   private dailyBoundaryTimer = 0;
+  /** Daily quests: id of the current solo run, used to block double counting. */
+  private questRunId = '';
+  private questRunSeq = 0;
 
   private raf = 0;
   private lastNow = 0;
@@ -624,6 +648,7 @@ export class Game {
     this.badgesUI = new BadgesUI(() => this.closeBadges());
     this.dailyUI = new DailyUI({
       onClaim: (id) => this.claimDaily(id),
+      onQuestClaim: (id) => this.claimDailyQuest(id),
       onGo: () => this.startDailyChallenge(),
       onBack: () => this.closeDailyHub(),
     });
@@ -672,6 +697,12 @@ export class Game {
     // One versioned save object (migrates the old individual keys on first load).
     this.applySave(this.save.current, true);
     this.applyCampaignRewards();
+    // Daily quests: reset on a new local day and pay reached unclaimed quests once.
+    const questBoot = syncQuests(this.todayKey());
+    if (questBoot.payout > 0) {
+      this.save.earnSparks(questBoot.payout);
+      this.applySave(this.save.current, true);
+    }
     // Badges: backfill once from what an old save proves, then award what is due now.
     this.save.syncBadges(this.campaignStore.current, this.todayKey());
     this.applySave(this.save.current, true, false);
@@ -967,6 +998,8 @@ export class Game {
     const clearedName = this.username;
     // KEEP leaves 500+ sparks in place, so keep Spark Saver claimed to stop a reload re-award.
     this.campaignStore.reset({ keepShardSaver: !full });
+    resetQuestState(this.todayKey());
+    this.questRunId = '';
     this.suppressShardCheck = true;
     try {
       this.applySave(this.save.resetProgress(full));
@@ -1751,6 +1784,7 @@ export class Game {
     this.marathonChecked = false;
     // New run: allow one commit, one leaderboard submit, and ignore any older rank result.
     this.boardSeq++;
+    this.questRunId = this.nextQuestRunId();
     this.runCommitted = false;
     this.runResult = null;
     this.runSubmitted = false;
@@ -1994,33 +2028,57 @@ export class Game {
     }
   }
 
-  /** One wake-up at the next UTC+8 midnight so an open screen resets for the new day. */
+  /** One wake-up at the next UTC+8 or local midnight so an open screen resets quietly. */
   private scheduleDailyBoundary(): void {
     this.clearDailyBoundary();
     if (this.screen !== 'daily' || this.destroyed) return;
-    const wait = Math.min(msToNextHubDay() + 250, 2_147_483_647);
+    const wait = Math.min(msToNextHubDay() + 250, msToNextQuestDay() + 250, 2_147_483_647);
     this.dailyBoundaryTimer = window.setTimeout(() => {
       this.dailyBoundaryTimer = 0;
       if (this.destroyed || this.screen !== 'daily') return;
+      this.syncDailyQuests();
       this.refreshDailyHub();
       this.scheduleDailyBoundary();
     }, wait);
   }
 
+  /** Reset on a new local day and pay reached unclaimed quest rewards quietly, once. */
+  private syncDailyQuests(): void {
+    const res = syncQuests(this.todayKey());
+    if (res.payout > 0) this.awardQuestSparks(res.payout);
+  }
+
+  private awardQuestSparks(amount: number): void {
+    if (!(amount > 0)) return;
+    this.save.earnSparks(amount);
+    this.refreshBadges();
+  }
+
   private refreshDailyHub(): void {
     if (this.screen !== 'daily') return;
-    this.dailyUI.render(this.save.current.dailyHub, this.todayHubKey());
+    this.dailyUI.render(this.save.current.dailyHub, this.todayHubKey(), peekQuestView(this.todayKey()));
   }
 
   private openDailyHub(): void {
     if (this.screen !== 'menu') return;
     this.audio.play('click');
+    this.syncDailyQuests();
     this.screen = 'daily';
     this.ui.setState('daily');
     this.dailyUI.clearStatus();
     this.dailyUI.clearFocus();
     this.refreshDailyHub();
     this.scheduleDailyBoundary();
+  }
+
+  /** Claim one daily quest: instant pay, soft chime, no popup. Double taps pay once. */
+  private claimDailyQuest(id: QuestId): void {
+    if (this.screen !== 'daily') return;
+    const outcome = claimQuest(id, this.todayKey());
+    const sparks = outcome.payout + (outcome.ok ? outcome.reward : 0);
+    if (sparks > 0) this.awardQuestSparks(sparks);
+    this.audio.play('click');
+    this.refreshDailyHub();
   }
 
   private closeDailyHub(): void {
@@ -2038,6 +2096,25 @@ export class Game {
     this.runNoted = true;
     this.save.noteRun(this.todayKey());
     this.refreshBadges();
+  }
+
+  /** Count one finished solo run at the run-end screen. A run id blocks double counts. */
+  private noteQuestRunEnd(levelCleared: boolean): void {
+    if (!this.questRunId) return;
+    const res = recordQuestRunEnd(this.questRunId, levelCleared, this.todayKey());
+    if (res.payout > 0) this.awardQuestSparks(res.payout);
+  }
+
+  /** One dodged hazard from the live hazard loop. Never called while paused. */
+  private noteQuestDodge(): void {
+    const res = addQuestDodge(1, this.todayKey());
+    if (res.payout > 0) this.awardQuestSparks(res.payout);
+  }
+
+  private nextQuestRunId(): string {
+    this.questRunSeq += 1;
+    const rand = Math.floor(Math.random() * 0xffffff).toString(36);
+    return `qr-${Date.now().toString(36)}-${this.questRunSeq.toString(36)}-${rand}`;
   }
 
   /** Count one finished 1v1 match (also a finished run) and award any badges it unlocked. */
@@ -2083,6 +2160,7 @@ export class Game {
     if (!tutorial) this.closeOnboardingView();
     this.pendingLevel = def.id;
     this.activeLevel = def;
+    this.questRunId = this.nextQuestRunId();
     this.setFieldMode(true);
     this.ui.cancelSequences();
     this.ui.setHudNewBest(false);
@@ -2186,6 +2264,7 @@ export class Game {
     this.ui.setState('clear');
     this.ui.setBest(this.best);
     this.refreshCampaignUI();
+    this.noteQuestRunEnd(true);
     this.noteRunFinished();
     this.evaluateClearAchievements(def, outcome);
     this.audio.stopAll();
@@ -2223,6 +2302,7 @@ export class Game {
     this.ui.setState('fail');
     this.offerRevive('fail', 'campaign', score, Boolean(def.gauntlet));
     this.refreshCampaignUI();
+    this.noteQuestRunEnd(false);
     this.noteRunFinished();
     this.audio.stopAll();
     this.audio.play('fail');
@@ -2325,6 +2405,7 @@ export class Game {
     this.engine.cancelFreeze();
 
     this.screen = 'gameover';
+    this.noteQuestRunEnd(false);
     this.input.setEnabled(false);
     this.input.releaseAll();
     this.input.reset(this.engine.player.x);
@@ -2504,6 +2585,7 @@ export class Game {
     if (this.screen === 'quick') this.endQuickSession();
     this.boardSeq++;
     this.board.clearRunTicket();
+    this.questRunId = '';
     this.setFieldMode(false);
     this.activeLevel = null;
     this.engine.cancelFreeze();
@@ -2694,6 +2776,9 @@ export class Game {
       case 'near-miss':
         this.ui.bumpScore();
         this.audio.play('near-miss');
+        break;
+      case 'dodge':
+        this.noteQuestDodge();
         break;
       case 'power':
         this.audio.play(
@@ -4536,6 +4621,7 @@ export class Game {
       nextMilestone: e.nextMilestone,
       smashes: e.smashes,
       nearMisses: e.nearMisses,
+      dodges: e.dodges,
       milestones: e.milestones,
       fevers: e.fevers,
       lastSparks: this.lastSparks,
@@ -4598,6 +4684,17 @@ export class Game {
       runResult: this.runResult,
       revive: { phase: this.reviveFlow.currentPhase, used: this.reviveFlow.usedThisRun, where: this.reviveWhere },
       today: this.todayKey(),
+      quests: (() => {
+        const state = peekQuestState(this.todayKey());
+        return {
+          day: state.day,
+          hi: state.hi,
+          prog: { ...state.prog },
+          claims: state.claims.slice(),
+          runId: this.questRunId,
+          view: questHubView(state),
+        };
+      })(),
       shopReturn: this.shopReturn,
       loot: {
         ...this.lootUI.debugInfo(),
