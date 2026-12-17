@@ -1,8 +1,9 @@
 /**
- * DAILY HUB screen: seven calm rows (free box, SPARKS streak, daily challenge,
- * three quests, quest bonus), each with one code-drawn icon and one button.
- * No timers, no pulses, no red dots and no countdown clock. The date is plain
- * text ("Today"). Every label is in English and simplified Chinese.
+ * DAILY HUB screen: three calm hub rows (free box, SPARKS streak, daily
+ * challenge) plus the three daily quests section. Each row has one code-drawn
+ * icon and one button. No timers, no pulses, no red dots and no countdown
+ * clock. The date is plain text ("Today"). Every label is in English and
+ * simplified Chinese.
  */
 
 import {
@@ -70,41 +71,6 @@ function claimedButton(en: string, zh: string, aria: string): RowButton {
 
 function claimButton(en: string, zh: string, aria: string, enabled: boolean): RowButton {
   return { action: 'claim', en, zh, aria, disabled: !enabled, claim: enabled };
-}
-
-function questRow(input: {
-  id: DailyHubClaimId;
-  title: string;
-  zhTitle: string;
-  task: string;
-  zhTask: string;
-  amount: number;
-  done: boolean;
-  claimed: boolean;
-  shortZh: string;
-}): RowModel {
-  const { id, title, zhTitle, task, zhTask, amount, done, claimed, shortZh } = input;
-  const rule = claimed ? `Done today · +${amount} SPARKS claimed.` : `${task} · +${amount} SPARKS.`;
-  const zhRule = claimed ? `今日已完成 · 已领 ${amount} SPARKS。` : `${zhTask} · +${amount} SPARKS。`;
-  const button = claimed
-    ? claimedButton('Claimed', '已领取', `${title} claimed · ${shortZh}已领取`)
-    : claimButton(
-        'Claim',
-        '领取',
-        done ? `Claim ${title} · 领取${shortZh}` : `${title} is not done yet · ${shortZh}尚未完成`,
-        done,
-      );
-  return {
-    id,
-    title,
-    zhTitle,
-    rule,
-    zhRule,
-    done: claimed,
-    ready: done && !claimed,
-    flag: false,
-    button,
-  };
 }
 
 function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubState): RowModel[] {
@@ -196,76 +162,6 @@ function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubStat
     ready: !ch.claimed,
     flag: false,
     button: chButton,
-  });
-
-  // 4-6. Three daily quests.
-  rows.push(
-    questRow({
-      id: 'quest_level',
-      title: 'Clear 1 Level',
-      zhTitle: '通关 1 关',
-      shortZh: '通关 1 关任务',
-      task: 'Clear any 1 campaign level',
-      zhTask: '通关任意 1 个战役关卡',
-      amount: DAILY_REWARD.questLevel,
-      done: view.quests.level,
-      claimed: view.quests.levelClaimed,
-    }),
-    questRow({
-      id: 'quest_crate',
-      title: 'Open 1 Crate',
-      zhTitle: '开 1 个箱子',
-      shortZh: '开箱子任务',
-      task: 'Open any 1 crate (the free box counts)',
-      zhTask: '开任意 1 个箱子（免费箱也算）',
-      amount: DAILY_REWARD.questCrate,
-      done: view.quests.crate,
-      claimed: view.quests.crateClaimed,
-    }),
-    questRow({
-      id: 'quest_quick',
-      title: 'Play Quick Match',
-      zhTitle: '快速对战 1 场',
-      shortZh: '快速对战任务',
-      task: 'Play any 1 Quick Match',
-      zhTask: '完成任意 1 场快速对战',
-      amount: DAILY_REWARD.questQuick,
-      done: view.quests.quick,
-      claimed: view.quests.quickClaimed,
-    }),
-  );
-
-  // 7. Quest bonus.
-  const bn = view.bonus;
-  let bnRule: string;
-  let bnRuleZh: string;
-  if (bn.claimed) {
-    bnRule = `Done today · +${DAILY_REWARD.questBonus} SPARKS claimed.`;
-    bnRuleZh = `今日已完成 · 已领 ${DAILY_REWARD.questBonus} SPARKS。`;
-  } else if (bn.unlocked) {
-    bnRule = `All 3 quests claimed. Claim +${DAILY_REWARD.questBonus} SPARKS.`;
-    bnRuleZh = `3 个任务已领取，可领 ${DAILY_REWARD.questBonus} SPARKS。`;
-  } else {
-    bnRule = `+${DAILY_REWARD.questBonus} SPARKS when all 3 quests are claimed.`;
-    bnRuleZh = `3 个任务都领取后，再得 ${DAILY_REWARD.questBonus} SPARKS。`;
-  }
-  rows.push({
-    id: 'quest_bonus',
-    title: 'Quest Bonus',
-    zhTitle: '全清奖励',
-    rule: bnRule,
-    zhRule: bnRuleZh,
-    done: bn.claimed,
-    ready: bn.unlocked && !bn.claimed,
-    flag: false,
-    button: bn.claimed
-      ? claimedButton('Claimed', '已领取', 'Quest bonus claimed · 全清奖励已领取')
-      : claimButton(
-          'Claim',
-          '领取',
-          bn.unlocked ? 'Claim quest bonus · 领取全清奖励' : 'Quest bonus is not ready yet · 全清奖励尚未解锁',
-          bn.unlocked,
-        ),
   });
 
   return rows;
@@ -545,7 +441,17 @@ function questStreakElement(streak: QuestHubView['streak']): HTMLDivElement | nu
   row.dataset.qDays = String(streak.days);
   row.dataset.qBest = String(streak.best);
   row.dataset.streak = String(streak.current);
-  row.setAttribute('aria-label', `${t('quest.done', 'en')} ${streak.days} · ${t('quest.best', 'en').replace('{n}', String(streak.best))} · ${t('quest.done', 'zh')} ${streak.days} · ${t('quest.best', 'zh').replace('{n}', String(streak.best))}`);
+  const currentEn = t('quest.streak', 'en').replace('{n}', String(streak.current));
+  const currentZh = t('quest.streak', 'zh').replace('{n}', String(streak.current));
+  const ariaParts = [
+    `${t('quest.done', 'en')} ${streak.days}`,
+    t('quest.best', 'en').replace('{n}', String(streak.best)),
+    ...(streak.current >= 2 ? [currentEn] : []),
+    `${t('quest.done', 'zh')} ${streak.days}`,
+    t('quest.best', 'zh').replace('{n}', String(streak.best)),
+    ...(streak.current >= 2 ? [currentZh] : []),
+  ];
+  row.setAttribute('aria-label', ariaParts.join(' · '));
 
   const addPair = (className: string, enText: string, zhText: string) => {
     const wrap = document.createElement('span');

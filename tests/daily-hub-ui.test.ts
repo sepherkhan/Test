@@ -139,11 +139,11 @@ describe('Daily Hub drawing', () => {
 });
 
 describe('Daily Hub screen', () => {
-  it('shows seven rows with one button each, icons, rules in EN + zh and one static flag only', () => {
+  it('shows three hub rows plus the three daily quests, with no legacy quest rows', () => {
     const save = new SaveStore();
     const { ui } = mount(save);
-    expect(rows()).toHaveLength(7);
-    expect(rows().map((el) => el.dataset.row)).toEqual([...DAILY_HUB_CLAIM_IDS]);
+    expect(rows()).toHaveLength(3);
+    expect(rows().map((el) => el.dataset.row)).toEqual(['free_box', 'sparks', 'challenge']);
     for (const el of rows()) {
       const buttons = el.querySelectorAll('button');
       expect(buttons).toHaveLength(1);
@@ -174,10 +174,10 @@ describe('Daily Hub screen', () => {
     expect(button('challenge').textContent).toContain('开始');
     expect(button('challenge').dataset.dailyAction).toBe('go');
     expect(button('challenge').getAttribute('aria-label')).toContain('每日挑战');
-    // Quests and bonus start disabled.
-    for (const id of ['quest_level', 'quest_crate', 'quest_quick', 'quest_bonus'] as DailyHubClaimId[]) {
-      expect(button(id).disabled).toBe(true);
-      expect(button(id).dataset.dailyAction).toBe('claim');
+    // Only the three real daily quests render; legacy quest rows are gone.
+    expect(document.querySelectorAll('#daily-quests .dq-row')).toHaveLength(3);
+    for (const id of ['quest_level', 'quest_crate', 'quest_quick', 'quest_bonus']) {
+      expect(document.querySelector(`#daily-list .daily-row--${id}`)).toBeNull();
     }
     expect(document.getElementById('daily-status')?.textContent).toBe('');
     ui.clearStatus();
@@ -194,8 +194,8 @@ describe('Daily Hub screen', () => {
     expect(onClaim).toHaveBeenCalledTimes(3); // a second tap still routes; the save store dedupes the payout
     button('challenge').click();
     expect(onGo).toHaveBeenCalledTimes(1);
-    button('quest_quick').click();
-    expect(onClaim).toHaveBeenCalledTimes(3); // disabled: no handler call
+    expect(document.querySelector('#daily-quest-level button')).toBeNull();
+    expect(onClaim).toHaveBeenCalledTimes(3); // locked quest: no button, no handler call
   });
 
   it('switches buttons to Claimed and announces the payout after a claim', () => {
@@ -219,10 +219,10 @@ describe('Daily Hub screen', () => {
     expect(button('free_box').disabled).toBe(true);
     expect(button('free_box').textContent).toContain('Claimed');
     expect(row('free_box').textContent).toMatch(/Claimed:|Duplicate/);
-    // The free box counts for the crate quest, so its claim button unlocks.
-    expect(button('quest_crate').disabled).toBe(false);
-    expect(button('quest_crate').classList.contains('is-claim')).toBe(true);
-    expect(button('quest_bonus').disabled).toBe(true);
+    // No legacy quest rows appear after the free box claim.
+    expect(document.querySelectorAll('#daily-quests .dq-row')).toHaveLength(3);
+    expect(document.querySelector('#daily-list .daily-row--quest_crate')).toBeNull();
+    expect(document.querySelector('#daily-list .daily-row--quest_bonus')).toBeNull();
     // Already-claimed announcement is quiet and makes no payout claim.
     const again = save.dailyClaim('free_box', DAY1, 4, 1002);
     ui.announce(again);
@@ -234,7 +234,7 @@ describe('Daily Hub screen', () => {
     const { ui } = mount(save);
     save.dailyMark('level', DAY1);
     save.dailyMark('quick', DAY1);
-    for (const id of ['free_box', 'sparks', 'challenge', 'quest_level', 'quest_crate', 'quest_quick', 'quest_bonus'] as DailyHubClaimId[]) {
+    for (const id of ['free_box', 'sparks', 'challenge'] as DailyHubClaimId[]) {
       const out = save.dailyClaim(id, DAY1, 9, 1000);
       expect(out.ok).toBe(true);
     }
@@ -251,10 +251,10 @@ describe('Daily Hub screen', () => {
     expect(row('sparks').textContent).toContain('+20 SPARKS');
     expect(button('challenge').dataset.dailyAction).toBe('go');
     expect(button('challenge').disabled).toBe(false);
-    expect(button('quest_level').disabled).toBe(true);
-    expect(button('quest_crate').disabled).toBe(true);
-    expect(button('quest_quick').disabled).toBe(true);
-    expect(button('quest_bonus').disabled).toBe(true);
+    expect(document.querySelectorAll('#daily-quests .dq-row')).toHaveLength(3);
+    for (const id of ['quest_level', 'quest_crate', 'quest_quick', 'quest_bonus']) {
+      expect(document.querySelector(`#daily-list .daily-row--${id}`)).toBeNull();
+    }
     // And the next claim on the new day pays once.
     const before = save.current.sparks;
     const paid = save.dailyClaim('sparks', DAY2, 1, 2000);
