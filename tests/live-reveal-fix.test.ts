@@ -269,7 +269,7 @@ describe('Badges heading at 343 px', () => {
     expect(mobile).toMatch(/\.badges-count\s*\{[^}]*padding:\s*6px 8px/);
 
     expect(HTML).toContain('<h2 class="card__title card__title--cyan badges-title">BADGES</h2>');
-    expect(HTML).toContain('<b id="badges-count">0 / 104</b>');
+    expect(HTML).toContain('<b id="badges-count">0 / 115</b>');
     expect(HTML).toContain('<div class="badges-head__right">');
   });
 });

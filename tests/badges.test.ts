@@ -89,13 +89,13 @@ beforeEach(() => {
 });
 
 describe('badge catalogue', () => {
-  it('has 104 unique badges in nine groups; waves 2-4 append 69 and wave 5a appends 14 in fixed order', () => {
-    expect(BADGES).toHaveLength(104);
+  it('has 115 unique badges in nine groups; waves 2-4 append 69 and wave 5 appends 25 in fixed order', () => {
+    expect(BADGES).toHaveLength(115);
     expect(BADGE_GROUPS.map((g) => g.id)).toEqual([
       'progress', 'collection', 'play', 'online',
       'crates', 'campaign', 'daily', 'score', 'fun',
     ]);
-    expect(new Set(BADGE_IDS).size).toBe(104);
+    expect(new Set(BADGE_IDS).size).toBe(115);
     const wave2 = BADGES.slice(21, 44);
     expect(wave2).toHaveLength(23);
     expect(wave2.map((b) => b.id)).toEqual([
@@ -132,14 +132,16 @@ describe('badge catalogue', () => {
     expect(wave3.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(1115);
     expect(wave4.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(1450);
     const wave5 = BADGES.slice(90);
-    expect(wave5).toHaveLength(14);
+    expect(wave5).toHaveLength(25);
     expect(wave5.map((b) => b.id)).toEqual([
       'w5_col1', 'w5_col110', 'w5_colcrate', 'w5_dup1', 'w5_dup50',
       'w5_wk1', 'w5_wk8', 'w5_s1', 'w5_s6', 'w5_c1', 'w5_c10', 'w5_c50',
       'w5_g1', 'w5_lv70',
+      'w5_q1', 'w5_q7', 'w5_q30', 'w5_p1', 'w5_p5', 'w5_sh1', 'w5_sh10',
+      'w5_lv10', 'w5_inf1', 'w5_inf10', 'w5_s2',
     ]);
-    expect(wave5.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(740);
-    expect(BADGE_REWARD_TOTAL).toBe(4335);
+    expect(wave5.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(1400);
+    expect(BADGE_REWARD_TOTAL).toBe(4995);
     for (const group of BADGE_GROUPS) {
       expect(BADGES.filter((b) => b.group === group.id).length).toBeGreaterThan(0);
       expect(group.label.length).toBeGreaterThan(0);

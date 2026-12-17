@@ -101,14 +101,14 @@ beforeEach(() => {
 });
 
 describe('W4 count, payout and overlap gates', () => {
-  it('ships 25 wave-4 badges: bronze 7 (210), silver 11 (580), gold 7 (660) = 1,450; 104/4,335 total', () => {
+  it('ships 25 wave-4 badges: bronze 7 (210), silver 11 (580), gold 7 (660) = 1,450; 115/4,995 total', () => {
     expect(WAVE4_BADGE_IDS).toHaveLength(25);
     expect(WAVE4_BADGE_IDS).toEqual(Object.keys(SPEC));
     const wave4 = BADGES.filter((b) => isWave4BadgeId(b.id));
     expect(wave4).toHaveLength(25);
-    expect(new Set(BADGES.map((b) => b.id)).size).toBe(104);
-    expect(BADGES).toHaveLength(104);
-    expect(BADGE_REWARD_TOTAL).toBe(4335); // live wave 2 (1,030) + wave 3 (1,115) + wave 4 (1,450) + wave 5a (740)
+    expect(new Set(BADGES.map((b) => b.id)).size).toBe(115);
+    expect(BADGES).toHaveLength(115);
+    expect(BADGE_REWARD_TOTAL).toBe(4995); // live wave 2 (1,030) + wave 3 (1,115) + wave 4 (1,450) + wave 5a (740)
     expect(WAVE4_REWARD_TOTAL).toBe(1450);
     const tiers: Record<string, number> = { bronze: 0, silver: 0, gold: 0 };
     const sums: Record<string, number> = { bronze: 0, silver: 0, gold: 0 };

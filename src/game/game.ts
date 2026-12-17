@@ -2773,6 +2773,8 @@ export class Game {
     this.audio.play('bonus');
     this.applySave(this.save.current, false, false);
     this.badgesUI.render(this.save.current, this.campaignStore.current, id);
+    const def = getBadge(id);
+    if (def) this.ui.showBadgeToast(def, result.paid);
   }
 
   private closeBadges(): void {

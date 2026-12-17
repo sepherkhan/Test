@@ -5,6 +5,7 @@ import {
   BADGES,
   BADGE_GROUPS,
   WAVE5A_BADGE_IDS,
+  WAVE5B_BADGE_IDS,
   WAVE5A_COUNTERS,
   WAVE5A_REWARD_TOTAL,
   WAVE5A_TIER_TOTALS,
@@ -131,8 +132,8 @@ describe('wave 5a catalogue', () => {
       byTier[tier] += reward;
     }
     expect(byTier).toEqual(WAVE5A_TIER_TOTALS);
-    expect(BADGES).toHaveLength(104);
-    expect(BADGES.filter((def) => def.claimTap).map((def) => def.id)).toEqual([...WAVE5A_BADGE_IDS]);
+    expect(BADGES).toHaveLength(115);
+    expect(BADGES.filter((def) => def.claimTap).map((def) => def.id)).toEqual([...WAVE5A_BADGE_IDS, ...WAVE5B_BADGE_IDS]);
   });
 
   it('has one exact id per badge and zero overlap with the old live badge ids', () => {
@@ -346,6 +347,6 @@ describe('wave 5a UI, calm and reduce motion', () => {
     expect(block).toContain('prefers-reduced-motion: reduce');
     expect(block).not.toContain('animation-name');
     expect(HTML).toContain('id="btn-badge-claim"');
-    expect(HTML).toContain('<b id="badges-count">0 / 104</b>');
+    expect(HTML).toContain('<b id="badges-count">0 / 115</b>');
   });
 });
