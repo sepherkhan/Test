@@ -209,6 +209,9 @@ export interface DebugState {
     prog: { run: number; dodge: number; level: number };
     claims: string[];
     runId: string;
+    qDays: number;
+    qBest: number;
+    streak: { current: number; best: number; days: number };
     view: ReturnType<typeof questHubView>;
   };
   shopReturn: string;
@@ -4685,14 +4688,19 @@ export class Game {
       revive: { phase: this.reviveFlow.currentPhase, used: this.reviveFlow.usedThisRun, where: this.reviveWhere },
       today: this.todayKey(),
       quests: (() => {
-        const state = peekQuestState(this.todayKey());
+        const today = this.todayKey();
+        const state = peekQuestState(today);
+        const view = questHubView(state, today);
         return {
           day: state.day,
           hi: state.hi,
           prog: { ...state.prog },
           claims: state.claims.slice(),
           runId: this.questRunId,
-          view: questHubView(state),
+          qDays: view.streak.days,
+          qBest: view.streak.best,
+          streak: { ...view.streak },
+          view,
         };
       })(),
       shopReturn: this.shopReturn,
