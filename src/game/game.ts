@@ -23,7 +23,7 @@ import { UI } from '../ui/ui';
 import { showNearStar3Line, updateHomeNextUnlock } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
-import { BADGES } from './badges';
+import { BADGES, type BadgeId } from './badges';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { hubDateKey, msToNextHubDay, type DailyHubClaimId } from './daily';
 import {
@@ -621,7 +621,10 @@ export class Game {
       onDataChanged: () => this.refreshAfterDevAction(),
     });
     this.achievementsUI = new AchievementsUI(() => this.closeAchievements());
-    this.badgesUI = new BadgesUI(() => this.closeBadges());
+    this.badgesUI = new BadgesUI(
+      () => this.closeBadges(),
+      (id) => this.claimWave5Badge(id),
+    );
     this.dailyUI = new DailyUI({
       onClaim: (id) => this.claimDaily(id),
       onGo: () => this.startDailyChallenge(),
@@ -1970,6 +1973,19 @@ export class Game {
     this.ui.setState('badges');
   }
 
+  /** Wave 5a: an explicit claim tap pays one badge once through nd.achPaid. */
+  private claimWave5Badge(id: BadgeId): void {
+    if (this.screen !== 'badges') return;
+    const result = this.save.claimBadge(id, this.campaignStore.current, this.todayKey());
+    if (!result.ok) {
+      this.audio.play('click');
+      return;
+    }
+    this.audio.play('bonus');
+    this.applySave(this.save.current, false, false);
+    this.badgesUI.render(this.save.current, this.campaignStore.current, id);
+  }
+
   private closeBadges(): void {
     if (this.screen !== 'badges') return;
     this.badgesUI.closeDetail();
@@ -2080,6 +2096,8 @@ export class Game {
 
   private startCampaignLevel(level: number, tutorial = false, quietStart = false): void {
     const def = getLevel(level);
+    // Wave 5a: remember the highest level reached in the level select.
+    this.save.noteLevelSelectReach(def.id);
     if (!tutorial) this.closeOnboardingView();
     this.pendingLevel = def.id;
     this.activeLevel = def;
@@ -2848,6 +2866,11 @@ export class Game {
       outcome = { ok: false };
     }
     this.lastSubmitOutcome = { ...outcome };
+    // Wave 5a: one accepted board post counts toward the weekly post badges (no auto-pay).
+    if (outcome.ok) {
+      this.save.noteWeeklyPost();
+      this.applySave(this.save.current, false, false);
+    }
     // Rank line: the POST returns the fresh all-time rank; local fallback uses the local pool.
     let text = '';
     if (outcome.ok && typeof outcome.rank === 'number' && outcome.rank > 0) {

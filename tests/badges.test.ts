@@ -71,10 +71,10 @@ beforeEach(() => {
 });
 
 describe('badge catalogue', () => {
-  it('has 21 unique badges in four groups with English and simplified Chinese strings', () => {
-    expect(BADGES).toHaveLength(21);
+  it('has 35 unique badges in four groups with English and simplified Chinese strings', () => {
+    expect(BADGES).toHaveLength(35);
     expect(BADGE_GROUPS.map((g) => g.id)).toEqual(['progress', 'collection', 'play', 'online']);
-    expect(new Set(BADGE_IDS).size).toBe(21);
+    expect(new Set(BADGE_IDS).size).toBe(35);
     for (const group of BADGE_GROUPS) {
       expect(BADGES.filter((b) => b.group === group.id).length).toBeGreaterThan(0);
       expect(group.label.length).toBeGreaterThan(0);
@@ -94,12 +94,16 @@ describe('badge catalogue', () => {
     }
   });
 
-  it('every badge rule is plain text and no badge pays SPARKS or has a spending rule', () => {
+  it('every badge rule is plain text; old badges pay no SPARKS and wave 5a pays only on claim', () => {
     for (const def of BADGES) {
       expect(def.rule.toLowerCase()).not.toContain('spend');
       expect(def.rule.toLowerCase()).not.toContain('buy');
     }
-    expect(JSON.stringify(BADGES)).not.toMatch(/shards|reward/i);
+    for (const def of BADGES.slice(0, 21)) expect(def.reward ?? 0).toBe(0);
+    const wave5 = BADGES.slice(21);
+    expect(wave5).toHaveLength(14);
+    expect(wave5.reduce((sum, def) => sum + (def.reward ?? 0), 0)).toBe(740);
+    for (const def of wave5) expect(def.claimTap).toBe(true);
   });
 
   it('boss levels come from the level table (currently 40, 50, 60)', () => {
@@ -415,6 +419,11 @@ describe('migration / backfill on old saves', () => {
       matches: 0,
       wins: 0,
       sparksEarned: 0,
+      calmRuns: 0,
+      weeklyPosts: 0,
+      seasonClaims: 0,
+      guideDone: 0,
+      levelSelectReach: 0,
     });
     expect(save.current.sound).toBe(false);
     expect(save.current.badgeMigration).toBe(1);
@@ -556,6 +565,11 @@ describe('save merge, validation and reset', () => {
       matches: 4,
       wins: 4,
       sparksEarned: 900,
+      calmRuns: 0,
+      weeklyPosts: 0,
+      seasonClaims: 0,
+      guideDone: 0,
+      levelSelectReach: 0,
     });
     expect(merged.badgeMigration).toBe(1);
     expect(mergeBadgeLists(a.badges, b.badges)).toEqual(merged.badges);
@@ -589,6 +603,11 @@ describe('save merge, validation and reset', () => {
       matches: 2,
       wins: 2,
       sparksEarned: 5000,
+      calmRuns: 0,
+      weeklyPosts: 0,
+      seasonClaims: 0,
+      guideDone: 0,
+      levelSelectReach: 0,
     });
     expect(sanitizeStats(null)).toEqual(emptyStats());
   });

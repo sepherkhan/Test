@@ -14,9 +14,10 @@
  */
 
 import { getLevel, LEVELS_TABLE, MAX_LEVEL } from './levels';
-import { CRATE_LOOT_CATALOGUES, STARTER_SKIN_ID } from './skins';
+import { CRATE_LOOT_CATALOGUES, isSkinId, STARTER_SKIN_ID } from './skins';
 import type { CampaignState } from './campaignSave';
 import type { SaveState } from './save';
+import { t } from './strings';
 
 export type BadgeGroupId = 'progress' | 'collection' | 'play' | 'online';
 
@@ -41,7 +42,21 @@ export type BadgeId =
   | 'runs_100'
   | 'first_online'
   | 'wins_10'
-  | 'sparks_10k';
+  | 'sparks_10k'
+  | 'w5_col1'
+  | 'w5_col110'
+  | 'w5_colcrate'
+  | 'w5_dup1'
+  | 'w5_dup50'
+  | 'w5_wk1'
+  | 'w5_wk8'
+  | 'w5_s1'
+  | 'w5_s6'
+  | 'w5_c1'
+  | 'w5_c10'
+  | 'w5_c50'
+  | 'w5_g1'
+  | 'w5_lv70';
 
 export type BadgeShape =
   | 'flag'
@@ -74,6 +89,12 @@ export interface BadgeDef {
   shape: BadgeShape;
   /** Two colors for the code-drawn icon: [shape, background]. */
   colors: readonly [string, string];
+  /** SPARKS paid once on an explicit claim tap (wave 5a). */
+  reward?: number;
+  /** Wave 5a reward tier. */
+  tier?: 'bronze' | 'silver' | 'gold';
+  /** Wave 5a badges never auto-pay and never backfill; the player claims them. */
+  claimTap?: boolean;
 }
 
 export const BADGE_GROUPS: readonly BadgeGroup[] = [
@@ -82,6 +103,30 @@ export const BADGE_GROUPS: readonly BadgeGroup[] = [
   { id: 'play', label: 'PLAY', labelZh: '游玩' },
   { id: 'online', label: 'ONLINE & SPARKS', labelZh: '对战与 SPARKS' },
 ];
+
+function wave5Badge(
+  id: BadgeId,
+  group: BadgeGroupId,
+  shape: BadgeShape,
+  color: string,
+  bg: string,
+  reward: number,
+  tier: 'bronze' | 'silver' | 'gold',
+): BadgeDef {
+  return {
+    id,
+    group,
+    name: t(`badge.${id}.name`),
+    nameZh: t(`badge.${id}.name`, 'zh'),
+    rule: t(`badge.${id}.rule`),
+    ruleZh: t(`badge.${id}.rule`, 'zh'),
+    shape,
+    colors: [color, bg],
+    reward,
+    tier,
+    claimTap: true,
+  };
+}
 
 export const BADGES: readonly BadgeDef[] = [
   // Progress: 8
@@ -301,7 +346,68 @@ export const BADGES: readonly BadgeDef[] = [
     shape: 'star',
     colors: ['#fde047', '#a16207'],
   },
+
+  // Wave 5a: 14 claim-tap badges, 740 SPARKS.
+  wave5Badge('w5_col1', 'collection', 'orb', '#c4b5fd', '#5b21b6', 30, 'bronze'),
+  wave5Badge('w5_col110', 'collection', 'gem', '#f0abfc', '#86198f', 80, 'gold'),
+  wave5Badge('w5_colcrate', 'collection', 'box', '#93c5fd', '#1d4ed8', 50, 'silver'),
+  wave5Badge('w5_dup1', 'collection', 'sparkle', '#fde68a', '#92400e', 20, 'bronze'),
+  wave5Badge('w5_dup50', 'collection', 'star', '#fcd34d', '#b45309', 80, 'gold'),
+  wave5Badge('w5_wk1', 'online', 'flag', '#7dd3fc', '#1e40af', 30, 'bronze'),
+  wave5Badge('w5_wk8', 'online', 'trophy', '#fde68a', '#b45309', 80, 'gold'),
+  wave5Badge('w5_s1', 'progress', 'step', '#86efac', '#15803d', 30, 'bronze'),
+  wave5Badge('w5_s6', 'progress', 'crown', '#fcd34d', '#92400e', 100, 'gold'),
+  wave5Badge('w5_c1', 'play', 'orb', '#67e8f9', '#0e7490', 30, 'bronze'),
+  wave5Badge('w5_c10', 'play', 'flame', '#67e8f9', '#155e75', 60, 'silver'),
+  wave5Badge('w5_c50', 'play', 'star', '#c4b5fd', '#6d28d9', 90, 'gold'),
+  wave5Badge('w5_g1', 'progress', 'flag', '#5eead4', '#0f766e', 30, 'bronze'),
+  wave5Badge('w5_lv70', 'progress', 'step', '#fda4af', '#be123c', 30, 'bronze'),
 ];
+
+/** Wave 5a badge ids in exact brief order. */
+export const WAVE5A_BADGE_IDS: readonly BadgeId[] = [
+  'w5_col1',
+  'w5_col110',
+  'w5_colcrate',
+  'w5_dup1',
+  'w5_dup50',
+  'w5_wk1',
+  'w5_wk8',
+  'w5_s1',
+  'w5_s6',
+  'w5_c1',
+  'w5_c10',
+  'w5_c50',
+  'w5_g1',
+  'w5_lv70',
+];
+/** Short alias used by tests and save code. */
+export const WAVE5_BADGE_IDS: readonly BadgeId[] = WAVE5A_BADGE_IDS;
+
+export const WAVE5A_REWARD_TOTAL = 740;
+export const WAVE5A_TIER_TOTALS = Object.freeze({ bronze: 200, silver: 110, gold: 430 });
+
+export function isWave5BadgeId(id: unknown): boolean {
+  return typeof id === 'string' && (WAVE5A_BADGE_IDS as readonly string[]).includes(id);
+}
+export const isWave5ABadgeId = isWave5BadgeId;
+
+export const WAVE5A_COUNTERS: Readonly<Record<string, { counter: string; threshold: number }>> = Object.freeze({
+  w5_col1: { counter: 'ownedSkins', threshold: 1 },
+  w5_col110: { counter: 'ownedSkins', threshold: 110 },
+  w5_colcrate: { counter: 'fullCrates', threshold: 1 },
+  w5_dup1: { counter: 'dupes', threshold: 1 },
+  w5_dup50: { counter: 'dupes', threshold: 50 },
+  w5_wk1: { counter: 'weeklyPosts', threshold: 1 },
+  w5_wk8: { counter: 'weeklyPosts', threshold: 8 },
+  w5_s1: { counter: 'seasonClaims', threshold: 1 },
+  w5_s6: { counter: 'seasonClaims', threshold: 6 },
+  w5_c1: { counter: 'calmRuns', threshold: 1 },
+  w5_c10: { counter: 'calmRuns', threshold: 10 },
+  w5_c50: { counter: 'calmRuns', threshold: 50 },
+  w5_g1: { counter: 'guideDone', threshold: 1 },
+  w5_lv70: { counter: 'levelSelectReach', threshold: 70 },
+});
 
 export const BADGE_IDS: readonly BadgeId[] = BADGES.map((badge) => badge.id);
 
@@ -339,10 +445,61 @@ export interface SaveStats {
   wins: number;
   /** Lifetime SPARKS earned from play (not counting starting balance or crate refunds). */
   sparksEarned: number;
+  /** Wave 5a: finished runs in Calm Play. */
+  calmRuns: number;
+  /** Wave 5a: scores posted to the weekly board. */
+  weeklyPosts: number;
+  /** Wave 5a: season reward claims. */
+  seasonClaims: number;
+  /** Wave 5a: first-run guide completed once (0 or 1). */
+  guideDone: number;
+  /** Wave 5a: highest level reached in the level select. */
+  levelSelectReach: number;
 }
 
 export function emptyStats(): SaveStats {
-  return { runs: 0, streak: 0, bestStreak: 0, lastPlayDate: '', matches: 0, wins: 0, sparksEarned: 0 };
+  return {
+    runs: 0,
+    streak: 0,
+    bestStreak: 0,
+    lastPlayDate: '',
+    matches: 0,
+    wins: 0,
+    sparksEarned: 0,
+    calmRuns: 0,
+    weeklyPosts: 0,
+    seasonClaims: 0,
+    guideDone: 0,
+    levelSelectReach: 0,
+  };
+}
+
+/** Append-only paid entries: a key exists only after that badge paid once. */
+export type AchPaidMap = Record<string, true>;
+
+/** Wave 5a paid guard: empty on a fresh save; each claim adds one true entry. */
+export function emptyAchPaid(): AchPaidMap {
+  return {};
+}
+
+export function sanitizeAchPaid(raw: unknown): AchPaidMap {
+  const out: AchPaidMap = {};
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
+  const r = raw as Record<string, unknown>;
+  for (const id of WAVE5A_BADGE_IDS) if (r[id] === true) out[id] = true;
+  return out;
+}
+
+export function mergeAchPaid(a: AchPaidMap | undefined, b: AchPaidMap | undefined): AchPaidMap {
+  const out: AchPaidMap = {};
+  for (const id of WAVE5A_BADGE_IDS) if (a?.[id] === true || b?.[id] === true) out[id] = true;
+  return out;
+}
+
+export function sameAchPaid(a: AchPaidMap | undefined, b: AchPaidMap | undefined): boolean {
+  const ak = WAVE5A_BADGE_IDS.filter((id) => a?.[id] === true);
+  const bk = WAVE5A_BADGE_IDS.filter((id) => b?.[id] === true);
+  return ak.length === bk.length && ak.every((id) => b?.[id] === true);
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -385,7 +542,7 @@ function dateFromStamp(at: number): string {
   return `${d.getFullYear()}-${month}-${day}`;
 }
 
-function sortBadges(list: readonly BadgeRecord[]): BadgeRecord[] {
+export function sortBadges(list: readonly BadgeRecord[]): BadgeRecord[] {
   return list.slice().sort((a, b) => (BADGE_ORDER.get(a.id) ?? 0) - (BADGE_ORDER.get(b.id) ?? 0));
 }
 
@@ -421,6 +578,11 @@ export function sanitizeStats(raw: unknown): SaveStats {
     matches,
     wins: Math.min(matches, toCount(r.wins)),
     sparksEarned: toCount(r.sparksEarned),
+    calmRuns: toCount(r.calmRuns),
+    weeklyPosts: toCount(r.weeklyPosts),
+    seasonClaims: toCount(r.seasonClaims),
+    guideDone: Math.min(1, toCount(r.guideDone)),
+    levelSelectReach: toCount(r.levelSelectReach),
   };
 }
 
@@ -447,6 +609,11 @@ export function mergeStats(a: SaveStats, b: SaveStats): SaveStats {
     matches,
     wins: Math.min(matches, Math.max(a.wins, b.wins)),
     sparksEarned: Math.max(a.sparksEarned, b.sparksEarned),
+    calmRuns: Math.max(a.calmRuns ?? 0, b.calmRuns ?? 0),
+    weeklyPosts: Math.max(a.weeklyPosts ?? 0, b.weeklyPosts ?? 0),
+    seasonClaims: Math.max(a.seasonClaims ?? 0, b.seasonClaims ?? 0),
+    guideDone: Math.max(a.guideDone ?? 0, b.guideDone ?? 0),
+    levelSelectReach: Math.max(a.levelSelectReach ?? 0, b.levelSelectReach ?? 0),
   };
 }
 
@@ -466,7 +633,12 @@ export function sameStats(a: SaveStats, b: SaveStats): boolean {
     a.lastPlayDate === b.lastPlayDate &&
     a.matches === b.matches &&
     a.wins === b.wins &&
-    a.sparksEarned === b.sparksEarned
+    a.sparksEarned === b.sparksEarned &&
+    (a.calmRuns ?? 0) === (b.calmRuns ?? 0) &&
+    (a.weeklyPosts ?? 0) === (b.weeklyPosts ?? 0) &&
+    (a.seasonClaims ?? 0) === (b.seasonClaims ?? 0) &&
+    (a.guideDone ?? 0) === (b.guideDone ?? 0) &&
+    (a.levelSelectReach ?? 0) === (b.levelSelectReach ?? 0)
   );
 }
 
@@ -523,6 +695,62 @@ function levelCleared(campaign: CampaignState | null, level: number): boolean {
   return campaign?.levels[String(level)]?.cleared === true;
 }
 
+/** Owned skins: a fresh save that only has the starter shows 0. */
+function ownedSkinCount(save: SaveState): number {
+  const seen = new Set<string>();
+  for (const id of save.owned) if (isSkinId(id)) seen.add(id);
+  if (seen.size === 0) return 0;
+  if (seen.size === 1 && seen.has(STARTER_SKIN_ID)) return 0;
+  return seen.size;
+}
+
+function fullCrateCount(owned: ReadonlySet<string>): number {
+  return crateInfo(owned).filter((c) => c.total > 0 && c.owned >= c.total).length;
+}
+
+function clearedLevelReach(campaign: CampaignState | null): number {
+  if (!campaign) return 0;
+  let best = 0;
+  for (const [key, prog] of Object.entries(campaign.levels)) {
+    if (!prog?.cleared) continue;
+    const level = Number(key);
+    if (Number.isFinite(level) && level > best) best = level;
+  }
+  return best > 0 ? best + 1 : 0;
+}
+
+/** Live wave 5a counter value (never stored for collection counters). */
+export function badgeCounterValue(id: BadgeId, save: SaveState, campaign: CampaignState | null): number {
+  const owned = new Set(save.owned);
+  const stats = save.stats;
+  switch (id) {
+    case 'w5_col1':
+    case 'w5_col110':
+      return ownedSkinCount(save);
+    case 'w5_colcrate':
+      return fullCrateCount(owned);
+    case 'w5_dup1':
+    case 'w5_dup50':
+      return Math.max(0, Math.trunc(save.dupCount ?? 0));
+    case 'w5_wk1':
+    case 'w5_wk8':
+      return Math.max(0, Math.trunc(stats.weeklyPosts ?? 0));
+    case 'w5_s1':
+    case 'w5_s6':
+      return Math.max(0, Math.trunc(stats.seasonClaims ?? 0));
+    case 'w5_c1':
+    case 'w5_c10':
+    case 'w5_c50':
+      return Math.max(0, Math.trunc(stats.calmRuns ?? 0));
+    case 'w5_g1':
+      return Math.max(0, Math.trunc(stats.guideDone ?? 0));
+    case 'w5_lv70':
+      return Math.max(Math.trunc(stats.levelSelectReach ?? 0), clearedLevelReach(campaign));
+    default:
+      return 0;
+  }
+}
+
 /**
  * Progress for countable badges. Returns null for simple yes/no badges.
  * Countable badges show a bar and "value / target" on the wall and in the popup.
@@ -571,6 +799,34 @@ export function badgeProgress(id: BadgeId, save: SaveState, campaign: CampaignSt
       return { value: Math.min(stats.wins, 10), target: 10 };
     case 'sparks_10k':
       return { value: Math.min(stats.sparksEarned, 10_000), target: 10_000 };
+    case 'w5_col1':
+      return { value: Math.min(badgeCounterValue(id, save, campaign), 1), target: 1 };
+    case 'w5_col110':
+      return { value: Math.min(badgeCounterValue(id, save, campaign), 110), target: 110 };
+    case 'w5_colcrate':
+      return { value: Math.min(badgeCounterValue(id, save, campaign), 1), target: 1 };
+    case 'w5_dup1':
+      return { value: Math.min(badgeCounterValue(id, save, campaign), 1), target: 1 };
+    case 'w5_dup50':
+      return { value: Math.min(badgeCounterValue(id, save, campaign), 50), target: 50 };
+    case 'w5_wk1':
+      return { value: Math.min(badgeCounterValue(id, save, campaign), 1), target: 1 };
+    case 'w5_wk8':
+      return { value: Math.min(badgeCounterValue(id, save, campaign), 8), target: 8 };
+    case 'w5_s1':
+      return { value: Math.min(badgeCounterValue(id, save, campaign), 1), target: 1 };
+    case 'w5_s6':
+      return { value: Math.min(badgeCounterValue(id, save, campaign), 6), target: 6 };
+    case 'w5_c1':
+      return { value: Math.min(badgeCounterValue(id, save, campaign), 1), target: 1 };
+    case 'w5_c10':
+      return { value: Math.min(badgeCounterValue(id, save, campaign), 10), target: 10 };
+    case 'w5_c50':
+      return { value: Math.min(badgeCounterValue(id, save, campaign), 50), target: 50 };
+    case 'w5_g1':
+      return { value: Math.min(badgeCounterValue(id, save, campaign), 1), target: 1 };
+    case 'w5_lv70':
+      return { value: Math.min(badgeCounterValue(id, save, campaign), 70), target: 70 };
     default:
       return null;
   }
@@ -626,6 +882,34 @@ export function badgeRuleMet(id: BadgeId, save: SaveState, campaign: CampaignSta
       return save.stats.wins >= 10;
     case 'sparks_10k':
       return save.stats.sparksEarned >= 10_000;
+    case 'w5_col1':
+      return badgeCounterValue(id, save, campaign) >= 1;
+    case 'w5_col110':
+      return badgeCounterValue(id, save, campaign) >= 110;
+    case 'w5_colcrate':
+      return badgeCounterValue(id, save, campaign) >= 1;
+    case 'w5_dup1':
+      return badgeCounterValue(id, save, campaign) >= 1;
+    case 'w5_dup50':
+      return badgeCounterValue(id, save, campaign) >= 50;
+    case 'w5_wk1':
+      return badgeCounterValue(id, save, campaign) >= 1;
+    case 'w5_wk8':
+      return badgeCounterValue(id, save, campaign) >= 8;
+    case 'w5_s1':
+      return badgeCounterValue(id, save, campaign) >= 1;
+    case 'w5_s6':
+      return badgeCounterValue(id, save, campaign) >= 6;
+    case 'w5_c1':
+      return badgeCounterValue(id, save, campaign) >= 1;
+    case 'w5_c10':
+      return badgeCounterValue(id, save, campaign) >= 10;
+    case 'w5_c50':
+      return badgeCounterValue(id, save, campaign) >= 50;
+    case 'w5_g1':
+      return badgeCounterValue(id, save, campaign) >= 1;
+    case 'w5_lv70':
+      return badgeCounterValue(id, save, campaign) >= 70;
     default:
       return false;
   }
@@ -633,7 +917,7 @@ export function badgeRuleMet(id: BadgeId, save: SaveState, campaign: CampaignSta
 
 /** Ids of all badges whose rule is met right now, earned or not. */
 export function earnedBadgeIds(save: SaveState, campaign: CampaignState | null): BadgeId[] {
-  return BADGES.filter((def) => badgeRuleMet(def.id, save, campaign)).map((def) => def.id);
+  return BADGES.filter((def) => !def.claimTap && badgeRuleMet(def.id, save, campaign)).map((def) => def.id);
 }
 
 /**
@@ -646,6 +930,7 @@ export function newlyEarnedBadges(save: SaveState, campaign: CampaignState | nul
   const safeNow = Number.isFinite(now) && now > 0 ? Math.trunc(now) : Date.now();
   const safeDate = isDateText(today) ? today : dateFromStamp(safeNow);
   for (const def of BADGES) {
+    if (def.claimTap) continue;
     if (have.has(def.id)) continue;
     if (!badgeRuleMet(def.id, save, campaign)) continue;
     save.badges.push({ id: def.id, at: safeNow, date: safeDate });

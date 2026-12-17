@@ -250,7 +250,7 @@ export class QuickMatchUI {
     this.abort.abort();
   }
 
-  sharesScreen(el: HTMLElement): boolean {
+  usesScreen(el: HTMLElement): boolean {
     return this.screen === el;
   }
 

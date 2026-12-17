@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { BADGES, BADGE_GROUPS, getBadge } from '../src/game/badges';
+import { BADGES, BADGE_GROUPS, WAVE5A_BADGE_IDS, getBadge } from '../src/game/badges';
 import { defaultSave, type SaveState } from '../src/game/save';
 import { ALL_SKINS, CRATE_LOOT_CATALOGUES, STARTER_SKIN_ID } from '../src/game/skins';
 import { LOCKED_BADGE_COLORS, badgeIconSvg, iconSvgForBadge } from '../src/ui/badgeArt';
@@ -95,7 +95,7 @@ describe('badge icons are drawn in code', () => {
 });
 
 describe('badges wall render', () => {
-  it('shows the earned count, four groups, all 21 tiles and the plain rule on every locked tile', () => {
+  it('shows the earned count, four groups, all 35 tiles and the plain rule on every locked tile', () => {
     const ship = CRATE_LOOT_CATALOGUES.spaceship.map((e) => e.id);
     const save = state({
       owned: [STARTER_SKIN_ID, ...ship],
@@ -108,11 +108,11 @@ describe('badges wall render', () => {
     });
     ui!.render(save, null);
 
-    expect(el('badges-count').textContent).toBe('3/21');
+    expect(el('badges-count').textContent).toBe('3/35');
     const groups = Array.from(el('badges-scroll').querySelectorAll<HTMLElement>('.badges-group'));
     expect(groups.map((g) => g.dataset.group)).toEqual(BADGE_GROUPS.map((g) => g.id));
     const tiles = Array.from(el('badges-scroll').querySelectorAll<HTMLButtonElement>('.badge-tile'));
-    expect(tiles).toHaveLength(21);
+    expect(tiles).toHaveLength(35);
 
     // Every tile shows its rule in English and simplified Chinese, locked or not.
     for (const def of BADGES) {
@@ -142,10 +142,10 @@ describe('badges wall render', () => {
     expect(locked.querySelector('.badge-tile__icon')!.innerHTML).not.toContain(lockDef.colors[0]);
 
     // Group tally: first three progress badges earned here are first_run and level_10.
-    expect(groups[0].querySelector('.badges-group__count')!.textContent).toBe('2/8');
-    expect(groups[1].querySelector('.badges-group__count')!.textContent).toBe('1/5');
-    expect(groups[2].querySelector('.badges-group__count')!.textContent).toBe('0/5');
-    expect(groups[3].querySelector('.badges-group__count')!.textContent).toBe('0/3');
+    expect(groups[0].querySelector('.badges-group__count')!.textContent).toBe('2/12');
+    expect(groups[1].querySelector('.badges-group__count')!.textContent).toBe('1/10');
+    expect(groups[2].querySelector('.badges-group__count')!.textContent).toBe('0/8');
+    expect(groups[3].querySelector('.badges-group__count')!.textContent).toBe('0/5');
     // Group headings are bilingual.
     expect(groups[0].querySelector('.badges-group__title')!.textContent).toContain('PROGRESS');
     expect(groups[0].querySelector('.badges-group__title')!.textContent).toContain('进度');
@@ -160,7 +160,7 @@ describe('badges wall render', () => {
     });
     ui!.render(save, null);
 
-    const countable = ['boss_clears', 'crate_complete', 'three_secrets', 'all_crates', 'streak_3', 'streak_7', 'streak_30', 'runs_10', 'runs_100', 'wins_10', 'sparks_10k'];
+    const countable = ['boss_clears', 'crate_complete', 'three_secrets', 'all_crates', 'streak_3', 'streak_7', 'streak_30', 'runs_10', 'runs_100', 'wins_10', 'sparks_10k', ...WAVE5A_BADGE_IDS];
     for (const def of BADGES) {
       const t = tile(def.id);
       const bar = t.querySelector<HTMLElement>('.badge-tile__bar');
@@ -184,7 +184,7 @@ describe('badges wall render', () => {
 
   it('re-rendering updates the count and closes an open popup', () => {
     ui!.render(state(), null);
-    expect(el('badges-count').textContent).toBe('0/21');
+    expect(el('badges-count').textContent).toBe('0/35');
     tile('first_run').click();
     expect(el('badge-detail').hidden).toBe(false);
 
@@ -193,7 +193,7 @@ describe('badges wall render', () => {
       stats: { runs: 1, streak: 1, bestStreak: 1, lastPlayDate: '2026-12-10', matches: 0, wins: 0, sparksEarned: 0 },
     });
     ui!.render(save, null);
-    expect(el('badges-count').textContent).toBe('1/21');
+    expect(el('badges-count').textContent).toBe('1/35');
     expect(el('badge-detail').hidden).toBe(true);
   });
 });
@@ -323,9 +323,14 @@ describe('badges wall markup and calm styling', () => {
     // Only the Reduce Motion overrides may set `animation: none` / `transition: none`.
     const stripped = block
       .replace(/animation:\s*none\s*!important;/g, '')
-      .replace(/transition:\s*none\s*!important;/g, '');
+      .replace(/transition:\s*none\s*!important;/g, '')
+      .replace(/transition:\s*opacity 160ms[^;]*;/g, '');
     expect(stripped).not.toContain('animation:');
     expect(stripped).not.toContain('transition:');
+    // Wave 5a claim badges keep a static 160 ms fade in calm and reduce motion.
+    expect(CSS).toContain('transition-duration: 160ms');
+    expect(CSS).toContain("#app[data-calm='true']");
+    expect(CSS).toContain('.badge-tile__claim');
     expect(block).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
     expect(block).toContain('@media (min-width: 640px)');
     expect(block).toContain('grid-template-columns: repeat(4, minmax(0, 1fr))');
