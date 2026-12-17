@@ -500,6 +500,7 @@ export class Game {
   private lastBreakdown: SparksBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
   /** True once the live score has passed the stored best in this run. */
   private bestPassed = false;
+  private newBestFxShown = false;
   /** Short READY / GO cue: seconds left and its stage (0 = READY, 1 = GO, 2 = done). */
   private cueTimer = 0;
   private cueStage = 2;
@@ -2114,6 +2115,8 @@ export class Game {
       return;
     }
     this.update(dt);
+    // Keep Q1 canvas confetti and edge flash moving on result / menu screens without touching paused gameplay.
+    if (this.screen !== 'playing' && this.screen !== 'paused') this.engine.updateOverlay(dt);
     const mode = this.screen === 'playing' ? 'playing' : this.screen === 'paused' ? 'paused' : 'menu';
     this.renderer.render(dt, mode, this.engine);
     this.perf.endFrame(rawDt, performance.now() - frameStart, this.engine);
@@ -2141,6 +2144,13 @@ export class Game {
     } else {
       this.renderer.render(dt, 'menu', this.engine);
     }
+  }
+
+  /** Q1: one canvas confetti burst per run when the live score first passes the stored best. */
+  private triggerNewBestFx(): void {
+    if (this.newBestFxShown) return;
+    this.newBestFxShown = true;
+    this.engine.confettiBurst('newBest');
   }
 
   private update(dt: number): void {
@@ -2215,6 +2225,7 @@ export class Game {
         this.bestPassed = true;
         this.ui.pulseHudBest();
         this.audio.play('new-best');
+        this.triggerNewBestFx();
       }
       this.ui.setHudBest(Math.floor(this.engine.score));
     } else if (!this.practiceMode && level && this.engine.score > this.campaignBest) {
@@ -2222,6 +2233,7 @@ export class Game {
         this.bestPassed = true;
         this.ui.pulseHudBest();
         this.audio.play('new-best');
+        this.triggerNewBestFx();
       }
       this.ui.setHudBest(Math.floor(this.engine.score));
     }
@@ -2333,6 +2345,7 @@ export class Game {
     this.lastSparks = 0;
     this.lastBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
     this.bestPassed = false;
+    this.newBestFxShown = false;
     this.runStars = 0;
     this.shieldUsedThisRun = false;
     this.redlineChecked = false;
@@ -3063,6 +3076,7 @@ export class Game {
     this.lastSparks = 0;
     this.lastBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
     this.bestPassed = false;
+    this.newBestFxShown = false;
     this.runStars = 0;
     this.shieldUsedThisRun = false;
     this.redlineChecked = false;
@@ -3150,6 +3164,7 @@ export class Game {
     const stars = starsForScore(def.id, score);
     const outcome = this.campaignStore.recordClear(def.id, score, stars, this.todayKey());
     this.lastOutcome = outcome;
+    if (outcome.newBest) this.triggerNewBestFx();
     // One save: Daily Hub level activity, rewards, run stats, best score, flawless clear,
     // campaign skin grants and badge checks all land together.
     const sparksBefore = this.coins;
@@ -3243,6 +3258,7 @@ export class Game {
     if (def.boss5) recordBoss5Best(runPips);
     if (def.boss4) recordBoss4Best(bossPips);
     const outcome = this.campaignStore.recordFail(def.id, score, this.todayKey());
+    if (outcome.newBest) this.triggerNewBestFx();
     const sparksBefore = this.coins;
     const countRun = !this.runNoted;
     this.runNoted = true;
@@ -3508,6 +3524,7 @@ export class Game {
     if (!this.runResult) this.commitRunAtDeath();
     const result = this.runResult;
     if (!result) return;
+    if (result.isRecord) this.triggerNewBestFx();
     this.engine.cancelFreeze();
 
     this.screen = 'gameover';
@@ -3832,6 +3849,7 @@ export class Game {
       if (this.screen === 'achievements') this.achievementsUI.render(this.campaignStore.current);
       return;
     }
+    this.engine.confettiBurst('achievement');
     const sparksBefore = this.coins;
     const hardSuppress = pending.some((item) => item.hardSuppress);
     const wasSuppressed = this.suppressSparksGain;
@@ -6417,6 +6435,7 @@ export class Game {
     this.engine.mode = 'won';
     if (this.practiceMode) this.finishPracticeResult(true);
     else this.finishCampaignClear();
+    this.engine.levelClearFx();
   }
 
   /** Debug only: force one mechanic to spawn now. */

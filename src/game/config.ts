@@ -274,7 +274,7 @@ export const FEEL = {
   },
   gameover: {
     ms: 1100,
-    freezeMs: 50,
+    freezeMs: 55,
     shake: 4,
     shakeMs: 140,
     ringR0: 24,

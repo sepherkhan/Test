@@ -1,6 +1,7 @@
 /** Lightweight particle system for trails, sparks, shards and shockwaves. */
 
 import { TUNING } from './config';
+import { JUICE_PASS } from './juice';
 import { clamp, pick, rand, TAU } from './math';
 import type { Particle, ParticleShape } from './types';
 
@@ -252,7 +253,27 @@ export class ParticleSystem {
     ctx.restore();
   }
 
+  private dropOldestConfetti(): void {
+    for (let i = 0; i < this.items.length; i++) {
+      if (this.items[i].shape !== 'confetti') continue;
+      this.release(this.items[i]);
+      this.items.splice(i, 1);
+      return;
+    }
+  }
+
   private push(p: Particle): void {
+    if (p.shape === 'confetti') {
+      const maxLife = Math.min(JUICE_PASS.confetti.maxLife, 1.19);
+      p.life = Math.min(p.life, maxLife);
+      p.maxLife = Math.min(p.maxLife, maxLife);
+      let confetti = 0;
+      for (const item of this.items) if (item.shape === 'confetti') confetti++;
+      while (confetti >= JUICE_PASS.confetti.max) {
+        this.dropOldestConfetti();
+        confetti--;
+      }
+    }
     const limit = Math.max(1, Math.round(TUNING.maxParticles * this.budget));
     if (this.items.length >= limit) {
       // Recycle the oldest particle(s) to keep the frame cost bounded.
