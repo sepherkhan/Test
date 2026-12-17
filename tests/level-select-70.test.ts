@@ -106,20 +106,22 @@ function tile(level: number): HTMLElement {
 }
 
 describe('level select data and strings', () => {
-  it('builds groups of 10 for 60, 70 and 80 level data with no hardcoded group count', () => {
+  it('builds groups of 10 for 60, 70, 100 and 110 level data with no hardcoded group count', () => {
     const sixty = LEVELS_TABLE.slice(0, 60);
-    const seventy = LEVELS_TABLE;
-    const eighty: LevelSelectDef[] = [
+    const seventy = LEVELS_TABLE.slice(0, 70);
+    const hundred = LEVELS_TABLE;
+    const hundredTen: LevelSelectDef[] = [
       ...LEVELS_TABLE,
       ...Array.from({ length: 10 }, (_, i) => ({
-        id: 71 + i,
-        name: `EXTRA ${71 + i}`,
+        id: 101 + i,
+        name: `EXTRA ${101 + i}`,
         gauntlet: i === 9 ? { boss: 'FINAL EXTRA' } : null,
       })),
     ];
     const c60 = buildLevelChapters(sixty);
     const c70 = buildLevelChapters(seventy);
-    const c80 = buildLevelChapters(eighty);
+    const c100 = buildLevelChapters(hundred);
+    const c110 = buildLevelChapters(hundredTen);
     expect(c60.map((c) => [c.start, c.end])).toHaveLength(6);
     expect(c60[0]).toMatchObject({ start: 1, end: 10 });
     expect(c60[5]).toMatchObject({ start: 51, end: 60 });
@@ -137,9 +139,11 @@ describe('level select data and strings', () => {
       'WEAVE',
       'FINAL GATE',
     ]);
-    expect(c80.map((c) => [c.start, c.end])).toHaveLength(8);
-    expect(c80[7]).toMatchObject({ start: 71, end: 80 });
-    expect(MAX_LEVEL).toBe(70);
+    expect(c100.map((c) => [c.start, c.end])).toHaveLength(10);
+    expect(c100[9]).toMatchObject({ start: 91, end: 100 });
+    expect(c110.map((c) => [c.start, c.end])).toHaveLength(11);
+    expect(c110[10]).toMatchObject({ start: 101, end: 110 });
+    expect(MAX_LEVEL).toBe(100);
   });
 
   it('has the exact bilingual lv.* strings and placeholders', () => {
@@ -195,11 +199,12 @@ describe('level select data and strings', () => {
     expect(cleared.cleared).toBe(true);
   });
 
-  it('handles all-clear for 60, 70 and 80 level data', () => {
+  it('handles all-clear for 60, 70, 100 and 110 level data', () => {
     const states = [
       { defs: LEVELS_TABLE.slice(0, 60), cleared: 60, late: false, chapters: 6 },
-      { defs: LEVELS_TABLE, cleared: 70, late: true, chapters: 7 },
-      { defs: [...LEVELS_TABLE, ...Array.from({ length: 10 }, (_, i) => ({ id: 71 + i, name: `X${71 + i}` }))], cleared: 80, late: true, chapters: 8 },
+      { defs: LEVELS_TABLE.slice(0, 70), cleared: 70, late: true, chapters: 7 },
+      { defs: LEVELS_TABLE, cleared: 100, late: true, chapters: 10 },
+      { defs: [...LEVELS_TABLE, ...Array.from({ length: 10 }, (_, i) => ({ id: 101 + i, name: `X${101 + i}` }))], cleared: 110, late: true, chapters: 11 },
     ];
     for (const item of states) {
       const state = clearedState(item.cleared, { lateUnlocked: item.late });
@@ -214,15 +219,16 @@ describe('level select data and strings', () => {
 });
 
 describe('level select tiles and DOM', () => {
-  it('renders chapter headers, 7 chapters for 70 levels and correct tile grid data', () => {
+  it('renders chapter headers, 10 chapters for 100 levels and correct tile grid data', () => {
     const { ui } = mount();
     ui.render(clearedState(4));
     const headers = Array.from(document.querySelectorAll<HTMLElement>('.lv-chapter__header'));
-    expect(headers).toHaveLength(7);
+    expect(headers).toHaveLength(10);
     expect(headers[0].textContent).toBe('Levels 1-10');
     expect(headers[6].textContent).toBe('Levels 61-70');
-    expect(document.querySelectorAll('.level-tile')).toHaveLength(70);
-    expect(document.querySelectorAll('.level-tile[data-state="locked"]')).toHaveLength(65);
+    expect(headers[9].textContent).toBe('Levels 91-100');
+    expect(document.querySelectorAll('.level-tile')).toHaveLength(100);
+    expect(document.querySelectorAll('.level-tile[data-state="locked"]')).toHaveLength(95);
     expect(tile(4).dataset.state).toBe('cleared');
     expect(tile(5).dataset.state).toBe('current');
     expect(tile(4).querySelector('[data-peg="cleared"]')).not.toBeNull();
@@ -307,25 +313,25 @@ describe('level select tiles and DOM', () => {
 
   it('shows all-clear line only when every level is cleared', () => {
     const { ui } = mount();
-    ui.render(clearedState(69));
+    ui.render(clearedState(99));
     expect(document.getElementById('levels-allclear')?.hidden).toBe(true);
-    ui.render(clearedState(70));
+    ui.render(clearedState(100));
     const line = document.getElementById('levels-allclear') as HTMLElement;
     expect(line.hidden).toBe(false);
     expect(line.textContent).toBe('All levels cleared');
   });
 
-  it('renders 80-level custom data through the same view', () => {
-    const eighty: LevelSelectDef[] = [
+  it('renders 110-level custom data through the same view', () => {
+    const hundredTen: LevelSelectDef[] = [
       ...LEVELS_TABLE,
-      ...Array.from({ length: 10 }, (_, i) => ({ id: 71 + i, name: `EXTRA ${71 + i}` })),
+      ...Array.from({ length: 10 }, (_, i) => ({ id: 101 + i, name: `EXTRA ${101 + i}` })),
     ];
-    const { ui } = mount(eighty);
-    ui.render(clearedState(70));
-    expect(document.querySelectorAll('.lv-chapter__header')).toHaveLength(8);
-    expect(document.querySelectorAll('.level-tile')).toHaveLength(80);
-    expect(tile(71).dataset.state).toBe('current');
-    expect(tile(80).dataset.state).toBe('locked');
+    const { ui } = mount(hundredTen);
+    ui.render(clearedState(100));
+    expect(document.querySelectorAll('.lv-chapter__header')).toHaveLength(11);
+    expect(document.querySelectorAll('.level-tile')).toHaveLength(110);
+    expect(tile(101).dataset.state).toBe('current');
+    expect(tile(110).dataset.state).toBe('locked');
   });
 
   it('preserves the 3/5 column, tile, color and no-motion CSS rules', () => {
@@ -361,7 +367,7 @@ describe('level select tiles and DOM', () => {
     const { ui } = mount();
     ui.render(clearedState(4));
     const ids = Array.from(document.querySelectorAll<HTMLElement>('.level-tile')).map((el) => Number(el.dataset.level));
-    expect(ids).toEqual(Array.from({ length: 70 }, (_, i) => i + 1));
+    expect(ids).toEqual(Array.from({ length: 100 }, (_, i) => i + 1));
     for (const locked of Array.from(document.querySelectorAll<HTMLElement>('.level-tile[data-state="locked"]'))) {
       expect(locked.textContent).not.toMatch(/Best|更多|more|★|star|score|reward/i);
     }
@@ -441,7 +447,7 @@ describe('level select scroll, fling, snap and save', () => {
     const { ui } = mount();
     const scroll = document.getElementById('levels-scroll') as HTMLElement;
     setScrollBox(scroll, 4000, 600);
-    ui.render(clearedState(70));
+    ui.render(clearedState(100));
     ui.focusOnOpen('run');
     expect(scroll.scrollTop).toBe(3400);
     expect((document.getElementById('levels-allclear') as HTMLElement).hidden).toBe(false);

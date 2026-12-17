@@ -1,5 +1,5 @@
 /**
- * NEON DODGE campaign: 60 typed levels, difficulty formulas, gauntlet scripts,
+ * NEON DODGE campaign: 100 typed levels, difficulty formulas, gauntlet scripts,
  * unlock tiers and the campaign copy.
  */
 
@@ -77,9 +77,39 @@ export interface HazardMixShare {
   laser: number;
 }
 
+/** Lane rule used by the late three-lane gate engine (levels 61-100). */
+export type LatePatternRule =
+  | 'step'
+  | 'stair'
+  | 'outer'
+  | 'pair-shift'
+  | 'pair-hold'
+  | 'pair-alt'
+  | 'center-hold';
+
+/** Data for one levels 71-100 gate pattern. */
+export interface LatePatternData {
+  /** Engine rule for solo lane order and pair side. */
+  rule: LatePatternRule;
+  /** Ordered SOLO (S), PAIR (P), LASER (L) cycle. */
+  cycle: readonly ('S' | 'P' | 'L')[];
+  /** Fair gap floor in px between lane blocks. Never below FAIR_GAP_FLOOR_PX. */
+  fairGap: number;
+}
+
+/** Reserved boss slot. A ready slot has its boss script; a reserved slot plays as a normal gate. */
+export interface BossSlot {
+  index: number;
+  id: string;
+  name: string;
+  ready: boolean;
+}
+
 export interface LevelDef {
   id: number;
   name: string;
+  /** Simplified Chinese level name (levels 71-100). */
+  nameZh?: string;
   /** Target seconds T(L) = 30 + L. */
   target: number;
   /** Hazard speed v(L), units per second. */
@@ -112,13 +142,19 @@ export interface LevelDef {
   wallGap: number;
   /** True for the first level (1.5 s grace and the 1.4 s opening). */
   opening: boolean;
-  /** Late-level pattern name (levels 61-70). */
+  /** Late-level pattern name (levels 61-100). */
   pattern?: string;
-  /** Exact SOLO / PAIR / LASER mix for levels 61-70. */
+  /** Pattern data for levels 71-100 (cycle, rule and fair gap). */
+  patternData?: LatePatternData;
+  /** Smallest open gap in px for this level's late pattern. */
+  fairGap?: number;
+  /** Boss slot metadata, for example BOSS 05 at level 75. */
+  bossSlot?: BossSlot;
+  /** Exact SOLO / PAIR / LASER mix for levels 61-100. */
   mix?: HazardMix;
   /** Same mix expressed as shares that sum to 1. */
   mixShare?: HazardMixShare;
-  /** Star-3 fraction (levels 61-70 use 0.87). */
+  /** Star-3 fraction (levels 61-100 use 0.87). */
   star3Share?: number;
   /** Star-3 time goal in seconds (target x 0.87, rounded to 0.1 s). */
   star3Time?: number;
@@ -130,10 +166,22 @@ export interface LevelDef {
   laserMinGap?: number;
 }
 
-export const MAX_LEVEL = 70;
+export const MAX_LEVEL = 100;
 export const MAX_STARS = MAX_LEVEL * 3;
 export const LATE_LEVEL_START = 61;
+/** Levels 71-100 use the gentler curve and data-driven gate patterns. */
+export const GENTLE_LEVEL_START = 71;
 export const LATE_STAR3_SHARE = 0.87;
+/** Smallest fair gap between two late-level lane blocks, in px. */
+export const FAIR_GAP_FLOOR_PX = 128;
+/** Three late-level lane centres. */
+export const LATE_LANE_CENTRES = [140, 500, 860] as const;
+/** Block widths for late-level SOLO and PAIR gates. */
+export const LATE_BLOCK_WIDTHS = { solo: 180, pair: 220 } as const;
+/** Reserved boss slots. L75 waits for BOSS 05 BOUNCE CORE. */
+export const BOSS_SLOTS: Readonly<Record<number, BossSlot>> = {
+  75: { index: 5, id: 'bounce-core', name: 'BOUNCE CORE', ready: false },
+};
 export const FIELD_WIDTH = 1000;
 export const FIELD_HEIGHT = 1000;
 
@@ -153,10 +201,20 @@ export function multiplierForLevel(level: number): number {
 }
 
 /** s(L): existing curve for L1-60; L61-70 use the final per-level table values from the
- *  0.540 - 0.0044 x (L - 61) family: .540 .536 .532 .528 .524 .520 .516 .512 .508 .500. */
+ *  0.540 - 0.0044 x (L - 61) family: .540 .536 .532 .528 .524 .520 .516 .512 .508 .500.
+ *  L71-100 use the gentler 0.0012-per-level curve from 0.500 down to 0.464. */
 export const LATE_INTERVALS: readonly number[] = [0.54, 0.536, 0.532, 0.528, 0.524, 0.52, 0.516, 0.512, 0.508, 0.5];
+export const GENTLE_INTERVAL_START = 0.5;
+export const GENTLE_INTERVAL_STEP = 0.0012;
+export const GENTLE_INTERVALS: readonly number[] = Array.from(
+  { length: MAX_LEVEL - GENTLE_LEVEL_START + 1 },
+  (_, i) => Math.round((GENTLE_INTERVAL_START - GENTLE_INTERVAL_STEP * (i + 1)) * 10000) / 10000,
+);
 export function spawnIntervalFor(level: number): number {
   const L = Math.max(1, Math.round(level));
+  if (L >= GENTLE_LEVEL_START) {
+    return GENTLE_INTERVALS[Math.min(GENTLE_INTERVALS.length - 1, L - GENTLE_LEVEL_START)];
+  }
   if (L >= LATE_LEVEL_START) return LATE_INTERVALS[Math.min(LATE_INTERVALS.length - 1, L - LATE_LEVEL_START)];
   return Math.max(0.46, Math.round(1.1 * Math.pow(0.968, L - 1) * 1000) / 1000);
 }
@@ -207,14 +265,14 @@ export function perfectRunFor(level: number): number {
   return 100 * targetFor(level) + goldStarsInPerfectRun(level) * goldValueFor(level);
 }
 
-/** Share of P(L) for 3 stars: linear from 0.80 at L1 to 0.88 at L60; 0.87 for L61-70. */
+/** Share of P(L) for 3 stars: linear from 0.80 at L1 to 0.88 at L60; 0.87 for L61-100. */
 export function starShareFor(level: number): number {
   if (level >= LATE_LEVEL_START) return LATE_STAR3_SHARE;
   const t = Math.max(0, Math.min(1, (level - 1) / (STAR_GOAL_MAX_LEVEL - 1)));
   return STAR_GOAL_SHARE_START + (STAR_GOAL_SHARE_END - STAR_GOAL_SHARE_START) * t;
 }
 
-/** Star-3 time goal in seconds: round1(0.87 x T(L)) for levels 61-70. */
+/** Star-3 time goal in seconds: round1(0.87 x T(L)) for levels 61-100. */
 export function star3TimeFor(level: number): number {
   return Math.round(targetFor(level) * LATE_STAR3_SHARE * 10) / 10;
 }
@@ -285,10 +343,14 @@ const L11_19_SET: readonly LevelCode[] = [
 
 interface Row {
   name: string;
+  nameZh?: string;
   /** v from the design table (rounded values as printed). Levels 31-60 use the formula. */
   v?: number;
   s?: number;
   pattern?: string;
+  patternData?: LatePatternData;
+  fairGap?: number;
+  bossSlot?: BossSlot;
   mix?: HazardMix;
   laserShare?: number;
   pairShare?: number;
@@ -301,6 +363,36 @@ interface Row {
   tip: string;
   mgGap?: number;
   wallGap?: number;
+}
+
+/** Build one levels 71-100 row from its pattern data. */
+function gentleRow(
+  name: string,
+  nameZh: string,
+  rule: LatePatternRule,
+  cycle: readonly ('S' | 'P' | 'L')[],
+  twist: string,
+  tip: string,
+  extra: Partial<Row> = {},
+): Row {
+  const solo = cycle.filter((c) => c === 'S').length;
+  const pair = cycle.filter((c) => c === 'P').length;
+  const laser = cycle.filter((c) => c === 'L').length;
+  return {
+    name,
+    nameZh,
+    allowed: P('SG', 'PR', 'LS'),
+    pattern: name,
+    patternData: { rule, cycle, fairGap: FAIR_GAP_FLOOR_PX },
+    mix: { solo, pair, laser, per: cycle.length },
+    twist,
+    intro: null,
+    solo: null,
+    gauntlet: null,
+    tip,
+    wallGap: 280,
+    ...extra,
+  };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -921,6 +1013,188 @@ const ROWS: readonly Row[] = [
     intro: { title: 'FINAL GATE', line: 'All three hazard types. One extra wall at 45 s.' },
     solo: null, gauntlet: null, tip: 'Read the mix. One extra wall arrives at 45 s.', wallGap: 280,
   },
+  // Levels 71-100: gentler curve, data-driven gate patterns, fair gap >= 128 px.
+  gentleRow(
+    'OPENING GAMBIT', '开局妙手', 'step',
+    ['S', 'S', 'S', 'S', 'S', 'S', 'L', 'P', 'S', 'L'],
+    'Opening Gambit: gentle step gates; mix 7/1/2; fair gap 128 px',
+    'Pick the open lane early. The pace stays fair.',
+  ),
+  gentleRow(
+    'RICOCHET', '弹跳回旋', 'pair-shift',
+    ['P', 'L', 'S', 'P', 'L', 'S', 'S', 'S', 'S', 'S'],
+    'Ricochet: pair shifts after each laser; mix 6/2/2; fair gap 128 px',
+    'After each laser the pair moves. Follow the free lane.',
+  ),
+  gentleRow(
+    'CROSSOVER', '交错穿越', 'pair-alt',
+    ['S', 'P', 'L', 'S', 'P', 'L', 'S', 'S', 'S', 'S'],
+    'Crossover: pairs alternate sides; mix 6/2/2; fair gap 128 px',
+    'Pairs switch sides. Hold the open lane, then cross.',
+  ),
+  gentleRow(
+    'PULSE GATE', '脉冲之门', 'stair',
+    ['S', 'S', 'L', 'S', 'S', 'L', 'S', 'S', 'L', 'S'],
+    'Pulse Gate: singles step across lanes; mix 7/0/3; fair gap 128 px',
+    'The singles step across the lanes. Move one lane at a time.',
+  ),
+  gentleRow(
+    'BOUNCE CORE', '弹跳核心', 'pair-hold',
+    ['P', 'L', 'S', 'P', 'L', 'S', 'S', 'S', 'S', 'S'],
+    'Boss slot 05 reserved for BOUNCE CORE; standard 6/2/2 gate until the boss script lands; fair gap 128 px',
+    'Keep the open lane. The Bounce Core boss script is not attached yet.',
+    { bossSlot: BOSS_SLOTS[75] },
+  ),
+  gentleRow(
+    'PHASE SHIFT', '相位切换', 'pair-shift',
+    ['S', 'S', 'L', 'S', 'S', 'L', 'S', 'P', 'S', 'L'],
+    'Phase Shift: pair shifts with the laser count; mix 6/1/3; fair gap 128 px',
+    'Watch the laser count and move with the pair shift.',
+  ),
+  gentleRow(
+    'CUTBACK', '急转回切', 'pair-alt',
+    ['S', 'L', 'S', 'S', 'L', 'S', 'P', 'S', 'L', 'S'],
+    'Cutback: pairs alternate outer lanes; mix 6/1/3; fair gap 128 px',
+    'Pairs cut back to the other side. Reset your lane.',
+  ),
+  gentleRow(
+    'SHATTER LANE', '碎裂车道', 'outer',
+    ['S', 'S', 'L', 'S', 'S', 'L', 'S', 'P', 'S', 'L'],
+    'Shatter Lane: singles use the outer lanes; mix 6/1/3; fair gap 128 px',
+    'Outer blocks open the middle. Slip through the centre.',
+  ),
+  gentleRow(
+    'TIDAL LANE', '潮汐车道', 'stair',
+    ['S', 'P', 'S', 'L', 'S', 'P', 'S', 'L', 'S', 'S'],
+    'Tidal Lane: singles sweep like a tide; mix 6/2/2; fair gap 128 px',
+    'The single line drifts across. Keep one lane ready.',
+  ),
+  gentleRow(
+    'SPLIT TIDE', '分流潮汐', 'center-hold',
+    ['S', 'L', 'P', 'S', 'S', 'L', 'P', 'S', 'S', 'S'],
+    'Split Tide: pairs keep the centre open; mix 6/2/2; fair gap 128 px',
+    'The centre lane stays open on pairs. Aim for the middle.',
+  ),
+  gentleRow(
+    'MIRROR GATE', '镜像之门', 'pair-alt',
+    ['S', 'L', 'P', 'S', 'S', 'L', 'P', 'S', 'S', 'S'],
+    'Mirror Gate: pairs alternate outer lanes; mix 6/2/2; fair gap 128 px',
+    'The open side mirrors each pair. Read it early.',
+  ),
+  gentleRow(
+    'OUTER RIM', '外环边缘', 'outer',
+    ['S', 'L', 'S', 'L', 'S', 'S', 'P', 'L', 'S', 'S'],
+    'Outer Rim: outer lanes take the singles; mix 6/1/3; fair gap 128 px',
+    'Stay inside the outer blocks. The middle stays open.',
+  ),
+  gentleRow(
+    'UNDERTOW', '暗流涌动', 'stair',
+    ['L', 'S', 'S', 'S', 'L', 'P', 'S', 'L', 'S', 'L'],
+    'Undertow: singles stair under the sweep; mix 5/1/4; fair gap 128 px',
+    'Sweeps and stairs mix. Cross behind each beam.',
+  ),
+  gentleRow(
+    'DOUBLE HELIX', '双螺旋', 'pair-hold',
+    ['S', 'S', 'L', 'P', 'S', 'L', 'P', 'S', 'L', 'S'],
+    'Double Helix: pairs hold the same open lane; mix 5/2/3; fair gap 128 px',
+    'The same lane opens for both pairs. Hold your line.',
+  ),
+  gentleRow(
+    'LASER LATTICE', '激光网格', 'pair-shift',
+    ['S', 'L', 'S', 'L', 'S', 'P', 'S', 'L', 'S', 'L'],
+    'Laser Lattice: pairs shift with each laser; mix 5/1/4; fair gap 128 px',
+    'Lasers build a grid. Move with the pair shift.',
+  ),
+  gentleRow(
+    'PINBALL', '弹珠台', 'pair-alt',
+    ['S', 'L', 'S', 'P', 'L', 'S', 'P', 'S', 'L', 'S'],
+    'Pinball: pairs bounce between sides; mix 5/2/3; fair gap 128 px',
+    'Pairs bounce left and right. Chase the open side.',
+  ),
+  gentleRow(
+    'RAPID RELAY', '急速接力', 'step',
+    ['S', 'L', 'S', 'L', 'S', 'P', 'L', 'S', 'L', 'S'],
+    'Rapid Relay: step singles with a fast relay; mix 5/1/4; fair gap 128 px',
+    'Step through the singles. Do not chase the beams.',
+  ),
+  gentleRow(
+    'GHOST LANE', '幽灵车道', 'center-hold',
+    ['P', 'S', 'L', 'S', 'P', 'L', 'S', 'L', 'S', 'S'],
+    'Ghost Lane: pairs keep the centre open; mix 5/2/3; fair gap 128 px',
+    'Pairs leave the middle lane free. Stay centred.',
+  ),
+  gentleRow(
+    'OVERLAP', '重叠交错', 'pair-shift',
+    ['S', 'P', 'L', 'S', 'L', 'S', 'P', 'L', 'S', 'S'],
+    'Overlap: pairs shift with the laser count; mix 5/2/3; fair gap 128 px',
+    'Sweeps overlap the pairs. Keep the free lane.',
+  ),
+  gentleRow(
+    'SIDEWINDER', '侧风蛇行', 'outer',
+    ['S', 'S', 'L', 'S', 'L', 'P', 'L', 'S', 'S', 'L'],
+    'Sidewinder: outer singles weave with lasers; mix 5/1/4; fair gap 128 px',
+    'Outer blocks and lasers weave. Move side to side.',
+  ),
+  gentleRow(
+    'FOCUS FIRE', '聚焦火力', 'stair',
+    ['L', 'S', 'S', 'S', 'L', 'P', 'S', 'L', 'S', 'L'],
+    'Focus Fire: stairs under steady beams; mix 5/1/4; fair gap 128 px',
+    'Keep your moves small under the beams.',
+  ),
+  gentleRow(
+    'CROSS HATCH', '交叉网纹', 'pair-alt',
+    ['S', 'L', 'P', 'S', 'S', 'L', 'P', 'S', 'S', 'S'],
+    'Cross Hatch: pairs alternate sides; mix 5/2/3; fair gap 128 px',
+    'Cross the open side before the next pair.',
+  ),
+  gentleRow(
+    'LAST BEAT', '最后节拍', 'pair-hold',
+    ['S', 'L', 'S', 'L', 'S', 'P', 'L', 'S', 'L', 'S'],
+    'Last Beat: pairs hold their open lane; mix 5/1/4; fair gap 128 px',
+    'Hold the open lane through the beat.',
+  ),
+  gentleRow(
+    'TIGHT SPIRAL', '紧致螺旋', 'center-hold',
+    ['S', 'L', 'P', 'S', 'L', 'S', 'P', 'S', 'L', 'S'],
+    'Tight Spiral: pairs keep the centre open; mix 5/2/3; fair gap 128 px',
+    'The centre lane is your anchor. Stay near it.',
+  ),
+  gentleRow(
+    'NIGHT RUN', '夜行', 'step',
+    ['P', 'S', 'L', 'S', 'L', 'P', 'S', 'L', 'S', 'S'],
+    'Night Run: step singles in the dark; mix 5/2/3; fair gap 128 px',
+    'Read each gap early and move once.',
+  ),
+  gentleRow(
+    'ZERO HOUR', '零时', 'pair-shift',
+    ['S', 'S', 'L', 'S', 'L', 'P', 'L', 'S', 'S', 'L'],
+    'Zero Hour: pairs shift with each laser; mix 5/1/4; fair gap 128 px',
+    'Keep calm. Follow the pair shift.',
+  ),
+  gentleRow(
+    'STARFALL', '星陨', 'outer',
+    ['P', 'S', 'L', 'S', 'L', 'P', 'S', 'L', 'S', 'S'],
+    'Starfall: outer singles fall with pairs; mix 5/2/3; fair gap 128 px',
+    'Outer blocks fall like stars. Use the middle gap.',
+  ),
+  gentleRow(
+    'SINGULARITY', '奇点', 'pair-alt',
+    ['S', 'S', 'L', 'S', 'L', 'P', 'L', 'S', 'S', 'L'],
+    'Singularity: pairs alternate sides around the core; mix 5/1/4; fair gap 128 px',
+    'Pairs pull to both sides. Cross behind the beam.',
+  ),
+  gentleRow(
+    'RED HORIZON', '赤色地平线', 'center-hold',
+    ['L', 'S', 'P', 'S', 'L', 'S', 'S', 'P', 'L', 'S'],
+    'Red Horizon: pairs hold the centre lane open; mix 5/2/3; fair gap 128 px',
+    'Stay near the middle and watch the sweep.',
+  ),
+  gentleRow(
+    'GRAND GATE', '终极大闸', 'step',
+    ['S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'L', 'P', 'L', 'L', 'P', 'L', 'L', 'P', 'L', 'L', 'L', 'L'],
+    'Grand Gate: the long gentle cycle; mix 13/3/9 (52/12/36); fair gap 128 px',
+    'One long gentle run. Keep your lane and breathe.',
+  ),
 ];
 
 function buildLevel(id: number): LevelDef {
@@ -931,6 +1205,7 @@ function buildLevel(id: number): LevelDef {
   return {
     id,
     name: row.name,
+    ...(row.nameZh ? { nameZh: row.nameZh } : {}),
     target: targetFor(id),
     speed: row.v ?? speedFormulaFor(id),
     interval: row.s ?? spawnIntervalFor(id),
@@ -950,6 +1225,9 @@ function buildLevel(id: number): LevelDef {
     wallGap: row.wallGap ?? 280,
     opening: id === 1,
     ...(row.pattern ? { pattern: row.pattern } : {}),
+    ...(row.patternData ? { patternData: row.patternData } : {}),
+    ...(row.fairGap !== undefined || row.patternData ? { fairGap: row.patternData?.fairGap ?? row.fairGap } : {}),
+    ...(row.bossSlot ? { bossSlot: row.bossSlot } : {}),
     ...(row.mix
       ? {
           mix: row.mix,
@@ -1038,8 +1316,8 @@ export const COPY = {
 } as const;
 
 /** Which level must be cleared to open a level: Level 1 is open, clearing L opens L+1.
- *  Levels 61-70 need the new-version L60 clear flag so old 60-level saves keep
- *  every star but start the new set locked. */
+ *  Levels 61-100 need the new-version L60 clear flag so old 60-level saves keep
+ *  every star but start the late set locked. */
 export function isLevelOpen(id: number, cleared: ReadonlySet<number>, lateUnlocked?: boolean): boolean {
   if (id <= 1) return true;
   if (id >= LATE_LEVEL_START) {
@@ -1053,7 +1331,7 @@ export function isLevelOpen(id: number, cleared: ReadonlySet<number>, lateUnlock
   return cleared.has(id - 1);
 }
 
-/** First level that is not cleared yet (1..70), or null when all open levels are cleared. */
+/** First level that is not cleared yet (1..100), or null when all open levels are cleared. */
 export function nextLevelFor(cleared: ReadonlySet<number>, lateUnlocked?: boolean): number | null {
   let hasLate = lateUnlocked;
   if (hasLate === undefined) {

@@ -6,7 +6,10 @@
 import { COMBO, DIFFICULTY, FEEL, JUICE, PICKUP, PLAYER, POWER, SCORING, SHIELD, TUNING, WORLD_HEIGHT, comboTier } from './config';
 import {
   CAMPAIGN_SCORING,
+  FAIR_GAP_FLOOR_PX,
   FIELD_WIDTH,
+  LATE_BLOCK_WIDTHS,
+  LATE_LANE_CENTRES,
   LATE_LEVEL_START,
   type GauntletDef,
   type GauntletSpawn,
@@ -64,7 +67,7 @@ export interface SpawnLogEntry {
 
 /** Three campaign lanes shared by the late-level set and the Infinite opening. */
 export const OPENING_LANES = [80, 500, 920] as const;
-export const LATE_LANES = [140, 500, 860] as const;
+export const LATE_LANES = LATE_LANE_CENTRES;
 
 /** Ordered SOLO / PAIR / LASER cycle per late level. */
 const LATE_CYCLES: Readonly<Record<number, readonly ('S' | 'P' | 'L')[]>> = {
@@ -1595,7 +1598,7 @@ export class GameEngine {
       return;
     }
 
-    // Levels 61-70: fixed three-lane gates with SOLO / PAIR / LASER mix.
+    // Levels 61-100: fixed three-lane gates with SOLO / PAIR / LASER mix.
     if (L.id >= LATE_LEVEL_START) {
       this.updateLateCampaignSpawns(dt, W);
       this.updateCampaignPickups(dt, true);
@@ -2143,11 +2146,17 @@ export class GameEngine {
   }
 
   private spawnLateGroup(L: LevelDef): boolean {
-    const cycle = LATE_CYCLES[L.id];
+    const cycle = L.patternData?.cycle ?? LATE_CYCLES[L.id];
     if (!cycle) return false;
+    const rule = L.patternData?.rule;
     const t = this.time;
     const speed = L.speed;
     const lanes = LATE_LANES;
+    // Keep the open gap between adjacent lane blocks at or above the 128 px floor.
+    const fairGap = Math.max(FAIR_GAP_FLOOR_PX, L.patternData?.fairGap ?? FAIR_GAP_FLOOR_PX);
+    const maxBlockW = lanes[1] - lanes[0] - fairGap;
+    const soloW = Math.min(LATE_BLOCK_WIDTHS.solo, maxBlockW);
+    const pairW = Math.min(LATE_BLOCK_WIDTHS.pair, maxBlockW);
     let type = cycle[this.lateCursor % cycle.length];
     // Twin Gates: no laser in the first 6 s (delay the slot to keep the 7/1/2 mix exact).
     if (L.id === 61 && t < 6 + 1e-6 && type === 'L') return false;
@@ -2167,10 +2176,12 @@ export class GameEngine {
     };
 
     if (type === 'S') {
+      const stairRule = rule === 'stair' || (!rule && (L.id === 63 || L.id === 69));
+      const outerRule = rule === 'outer' || (!rule && L.id === 65);
       let pref = this.lateStairCursor % 3;
-      if (L.id === 63 || L.id === 69) {
+      if (stairRule) {
         pref = this.lateStairCursor % 3;
-      } else if (L.id === 65) {
+      } else if (outerRule) {
         pref = this.lateOuterCursor % 2 === 0 ? 0 : 2;
       } else {
         pref = (this.lateCursor + 1) % 3;
@@ -2180,8 +2191,8 @@ export class GameEngine {
       const openLanes = [0, 1, 2].filter((lane) => lane !== blocked);
       const free = openLanes.find(laneClearPast);
       if (free === undefined) return false;
-      if (L.id === 63 || L.id === 69) this.lateStairCursor = (blocked + 1) % 3;
-      else if (L.id === 65) this.lateOuterCursor++;
+      if (stairRule) this.lateStairCursor = (blocked + 1) % 3;
+      else if (outerRule) this.lateOuterCursor++;
       this.lateCursor++;
       if (L.id === 61) {
         const gaps = openLanes.map((lane) => ({ centre: lanes[lane], width: 300 }));
@@ -2190,7 +2201,7 @@ export class GameEngine {
         this.lateLaneShieldUntil[free] = t + 0.82;
         this.spawnLog.push({ time: t, kind: 'LATE', level: L.id, type: 'SOLO', lanes: [blocked], freeLanes: [free] });
       } else {
-        this.addLaneBlock(lanes[blocked], speed, 180, 44);
+        this.addLaneBlock(lanes[blocked], speed, soloW, 44);
         commitLane(blocked);
         this.lateLaneShieldUntil[free] = t + 0.82;
         this.spawnLog.push({
@@ -2206,14 +2217,18 @@ export class GameEngine {
     }
 
     if (type === 'P') {
+      const pairShift = rule === 'pair-shift' || (!rule && L.id === 62);
+      const pairHold = rule === 'pair-hold' || (!rule && L.id === 66);
+      const pairAlt = rule === 'pair-alt' || (!rule && L.id === 67);
+      const centerHold = rule === 'center-hold' || (!rule && L.id === 65);
       let preferredFree = 1;
-      if (L.id === 62) {
+      if (pairShift) {
         preferredFree = (this.lateLastPairFree + this.lateLasersSincePair) % 3;
-      } else if (L.id === 66) {
+      } else if (pairHold) {
         preferredFree = this.lateLastPairFree;
-      } else if (L.id === 67) {
+      } else if (pairAlt) {
         preferredFree = this.lateLastPairFree === 0 ? 2 : 0;
-      } else if (L.id === 65) {
+      } else if (centerHold) {
         preferredFree = 1;
       } else {
         preferredFree = this.lateLastPairFree;
@@ -2223,12 +2238,12 @@ export class GameEngine {
       if (!blocked.every(laneReady) || !laneClearPast(free)) return false;
       this.lateCursor++;
       for (const lane of blocked) {
-        this.addLaneBlock(lanes[lane], speed, 220, 44);
+        this.addLaneBlock(lanes[lane], speed, pairW, 44);
         commitLane(lane);
       }
       this.lateLaneShieldUntil[free] = t + 0.82;
       this.lateLastPairFree = free;
-      if (L.id === 62) this.lateLasersSincePair = 0;
+      if (pairShift) this.lateLasersSincePair = 0;
       this.spawnLog.push({ time: t, kind: 'LATE', level: L.id, type: 'PAIR', lanes: blocked, freeLane: free });
       return true;
     }
@@ -2246,7 +2261,7 @@ export class GameEngine {
     this.lateLaserSide = side;
     this.lateLaserAt = t;
     this.lateLaneShieldUntil[safeLane] = t + 0.82;
-    if (L.id === 62) this.lateLasersSincePair++;
+    if (rule === 'pair-shift' || (!rule && L.id === 62)) this.lateLasersSincePair++;
     this.spawnLog.push({ time: t, kind: 'LATE', level: L.id, type: 'LASER', side, safeLane });
     return true;
   }

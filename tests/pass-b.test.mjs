@@ -59,11 +59,11 @@ const PROFILE = {
   SZ: 'mechanic',
 };
 
-test('Pass B: 70-level table extends the old 30 levels without changes', () => {
-  assert.equal(levels.MAX_LEVEL, 70);
-  assert.equal(levels.MAX_STARS, 210);
-  assert.equal(levels.LEVELS_TABLE.length, 70);
-  for (let L = 1; L <= 70; L++) {
+test('Pass B: 100-level table extends the old 30 levels without changes', () => {
+  assert.equal(levels.MAX_LEVEL, 100);
+  assert.equal(levels.MAX_STARS, 300);
+  assert.equal(levels.LEVELS_TABLE.length, 100);
+  for (let L = 1; L <= 100; L++) {
     const d = levels.getLevel(L);
     assert.equal(d.id, L);
     assert.equal(d.target, 30 + L, `L${L} target`);
@@ -128,7 +128,7 @@ test('Pass B: 70-level table extends the old 30 levels without changes', () => {
   assert.equal(levels.star3TimeFor(61), 79.2);
   assert.equal(levels.star3TimeFor(70), 87);
   const names = levels.LEVELS_TABLE.map((d) => d.name);
-  assert.equal(new Set(names).size, 70, 'level names are unique');
+  assert.equal(new Set(names).size, 100, 'level names are unique');
   assert.equal(levels.getLevel(68).name, 'GATE WARDEN');
 });
 
@@ -276,7 +276,7 @@ test('Pass B: bosses at L40, L50 and L60 only, with long telegraphs', () => {
   assert.equal(levels.getLevel(30).gauntlet.window, 15);
 });
 
-test('Pass B: old saves keep working and the campaign accepts levels 31-70', () => {
+test('Pass B: old saves keep working and the campaign accepts levels 31-100', () => {
   const old = campaign.sanitizeCampaign({
     version: 1,
     levels: {
@@ -293,7 +293,7 @@ test('Pass B: old saves keep working and the campaign accepts levels 31-70', () 
   const oldSummary = campaign.summarizeCampaign(old);
   assert.equal(oldSummary.cleared, 2);
   assert.equal(oldSummary.stars, 5);
-  assert.equal(oldSummary.percent, Math.round((5 / 210) * 100));
+  assert.equal(oldSummary.percent, Math.round((5 / 300) * 100));
 
   const next = campaign.sanitizeCampaign({
     ...old,
@@ -324,16 +324,25 @@ test('Pass B: old saves keep working and the campaign accepts levels 31-70', () 
   const oldFullSummary = campaign.summarizeCampaign(oldFull);
   assert.equal(oldFullSummary.cleared, 60);
   assert.equal(oldFullSummary.stars, 180);
-  assert.equal(oldFullSummary.percent, Math.round((180 / 210) * 100));
+  assert.equal(oldFullSummary.percent, Math.round((180 / 300) * 100));
   assert.equal(levels.isLevelOpen(61, campaign.clearedLevelSet(oldFull)), false, 'old save starts L61 locked');
   assert.equal(levels.nextLevelFor(campaign.clearedLevelSet(oldFull)), null);
+  const seventy = campaign.emptyCampaign();
+  for (let i = 1; i <= 70; i++) seventy.levels[String(i)] = { cleared: true, stars: 3, best: 1000 + i };
+  seventy.lateUnlocked = true;
+  const seventySum = campaign.summarizeCampaign(seventy);
+  assert.equal(seventySum.cleared, 70);
+  assert.equal(seventySum.stars, 210);
+  assert.equal(seventySum.percent, Math.round((210 / 300) * 100));
+  assert.equal(levels.isLevelOpen(71, campaign.clearedLevelSet(seventy), true), true, 'cleared L70 opens L71');
+  assert.equal(levels.nextLevelFor(campaign.clearedLevelSet(seventy), true), 71);
   const full = campaign.emptyCampaign();
-  for (let i = 1; i <= 70; i++) full.levels[String(i)] = { cleared: true, stars: 3, best: 1000 + i };
+  for (let i = 1; i <= 100; i++) full.levels[String(i)] = { cleared: true, stars: 3, best: 1000 + i };
   const sum = campaign.summarizeCampaign(full);
-  assert.equal(sum.cleared, 70);
-  assert.equal(sum.stars, 210);
+  assert.equal(sum.cleared, 100);
+  assert.equal(sum.stars, 300);
   assert.equal(sum.percent, 100);
-  assert.equal(campaign.clearedLevelSet(full).size, 70);
+  assert.equal(campaign.clearedLevelSet(full).size, 100);
   assert.equal(levels.nextLevelFor(campaign.clearedLevelSet(full), true), null);
   const fiftyNine = new Set();
   for (let i = 1; i <= 59; i++) fiftyNine.add(i);

@@ -11,6 +11,7 @@
  */
 
 import { UI_EN, UI_ZH } from './uiStrings';
+import { LEVELS_TABLE } from './levels';
 
 export type Locale = 'en' | 'zh';
 
@@ -769,10 +770,16 @@ const ZH_RUN_END_STRINGS: Readonly<Record<string, string>> = {
 
 const EN_LEVEL_STRINGS: Readonly<Record<string, string>> = {
   'level.nextstar': '{n} more for {s} stars',
+  ...Object.fromEntries(
+    LEVELS_TABLE.filter((def) => def.nameZh).map((def) => [`level.${def.id}.name`, def.name]),
+  ),
 };
 
 const ZH_LEVEL_STRINGS: Readonly<Record<string, string>> = {
   'level.nextstar': '再得 {n} 分可拿 {s} 星',
+  ...Object.fromEntries(
+    LEVELS_TABLE.filter((def) => def.nameZh).map((def) => [`level.${def.id}.name`, def.nameZh as string]),
+  ),
 };
 
 const EN_REVIVE_STRINGS: Readonly<Record<string, string>> = {
