@@ -38,10 +38,17 @@ export interface QuickMatchJson {
   winner: 'a' | 'b' | 'draw' | null;
   reason: string | null;
   rematchClosed: boolean;
+  /** Server result finalize time, when present. */
+  finishedAt?: number | null;
   /** Duel room match: server-owned start, no ready flags and no countdown. */
   room?: boolean;
   noCountdown?: boolean;
   roomCode?: string;
+  /** Friend-room round number (1 for the first round; 2+ for rematches). */
+  roundNo?: number;
+  /** Friend-room rematch rounds show a live countdown from startAt. */
+  rematchCountdown?: boolean;
+  roomOwnerSide?: 'a';
   powerUps?: Array<{
     index: number;
     at: number;

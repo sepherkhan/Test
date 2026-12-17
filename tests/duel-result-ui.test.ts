@@ -14,7 +14,8 @@ const MARKUP = `
         <div class="duel-result__row"><span id="duel-result-name-opponent">Opponent</span><span id="duel-result-score-opponent">0</span></div>
       </div>
       <div id="duel-result-actions" class="duel-result__actions" hidden>
-        <button id="btn-duel-result-rematch" type="button">Rematch</button>
+        <p id="duel-result-rematch-status" class="duel-result__rematch-status" role="status" hidden></p>
+        <button id="btn-duel-result-rematch" type="button" hidden>REMATCH</button>
         <button id="btn-duel-result-back" type="button">Back</button>
       </div>
     </div>
@@ -89,12 +90,12 @@ describe('DuelResultUI', () => {
     expect(document.querySelector('.spinner, [class*="spinner"], [class*="timer"]')).toBeNull();
   });
 
-  it('renders the server word and both rows in order; buttons call handlers', () => {
+  it('renders the server word and both rows in order; owner REMATCH and Back call handlers', () => {
     const onRematch = vi.fn();
     const onBack = vi.fn();
     const ui = new DuelResultUI({ onRematch, onBack });
     active = ui;
-    const model = duelResultFromMatch(match());
+    const model = duelResultFromMatch(match({ room: true, roomCode: 'ABCD', roundNo: 1 }));
     if (model.status !== 'result') throw new Error('expected result');
     ui.showResult(model);
     expect(document.getElementById('duel-result-word')!.textContent).toBe('WIN');
@@ -105,13 +106,81 @@ describe('DuelResultUI', () => {
     expect(document.getElementById('duel-result-score-opponent')!.textContent).toBe('180');
     const rematch = document.getElementById('btn-duel-result-rematch') as HTMLButtonElement;
     const back = document.getElementById('btn-duel-result-back') as HTMLButtonElement;
-    expect(rematch.textContent).toBe('Rematch');
+    expect(rematch.hidden).toBe(false);
+    expect(rematch.textContent).toBe('REMATCH');
     expect(back.textContent).toBe('Back');
     expect(rematch.disabled).toBe(false);
     rematch.click();
     back.click();
     expect(onRematch).toHaveBeenCalledTimes(1);
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides REMATCH in Quick Match and for bot opponents', () => {
+    const ui = new DuelResultUI({ onRematch: vi.fn(), onBack: vi.fn() });
+    active = ui;
+    for (const m of [
+      match(),
+      match({ room: true, roomCode: 'ABCD', opponent: player('b', 'Computer', 0) }),
+      match({ room: true, roomCode: 'ABCD', roomBot: true }),
+    ]) {
+      const model = duelResultFromMatch(m);
+      if (model.status !== 'result') throw new Error('expected result');
+      ui.showResult(model);
+      const rematch = document.getElementById('btn-duel-result-rematch') as HTMLButtonElement;
+      const status = document.getElementById('duel-result-rematch-status') as HTMLElement;
+      expect(rematch.hidden).toBe(true);
+      expect(rematch.disabled).toBe(true);
+      expect(status.hidden).toBe(true);
+    }
+  });
+
+  it('guest sees static WAITING FOR START with no button; closed shows ROOM CLOSED', () => {
+    const ui = new DuelResultUI({ onRematch: vi.fn(), onBack: vi.fn() });
+    active = ui;
+    const guestMatch = match({
+      room: true,
+      roomCode: 'ABCD',
+      you: player('b', 'BOB', 180),
+      opponent: player('a', 'ALICE', 220),
+      winner: 'a',
+    });
+    const model = duelResultFromMatch(guestMatch);
+    if (model.status !== 'result') throw new Error('expected result');
+    ui.showResult(model);
+    const rematch = document.getElementById('btn-duel-result-rematch') as HTMLButtonElement;
+    const status = document.getElementById('duel-result-rematch-status') as HTMLElement;
+    expect(rematch.hidden).toBe(true);
+    expect(status.hidden).toBe(false);
+    expect(status.textContent).toBe('WAITING FOR START');
+    expect(status.dataset.state).toBe('waiting');
+
+    const closed = duelResultFromMatch(match({ room: true, roomCode: 'ABCD', rematchClosed: true }));
+    if (closed.status !== 'result') throw new Error('expected result');
+    ui.showResult(closed);
+    expect(rematch.hidden).toBe(false);
+    expect(rematch.disabled).toBe(true);
+    expect(rematch.textContent).toBe('ROOM CLOSED');
+    expect(status.hidden).toBe(true);
+  });
+
+  it('owner tap shows STARTING… disabled and repeat taps do nothing', () => {
+    const onRematch = vi.fn();
+    const ui = new DuelResultUI({ onRematch, onBack: vi.fn() });
+    active = ui;
+    const model = duelResultFromMatch(match({ room: true, roomCode: 'ABCD' }));
+    if (model.status !== 'result') throw new Error('expected result');
+    ui.showResult(model);
+    const rematch = document.getElementById('btn-duel-result-rematch') as HTMLButtonElement;
+    ui.setRematchStarting();
+    expect(rematch.disabled).toBe(true);
+    expect(rematch.textContent).toBe('STARTING…');
+    expect(rematch.dataset.state).toBe('starting');
+    rematch.click();
+    expect(onRematch).not.toHaveBeenCalled();
+    ui.setRematchClosed();
+    expect(rematch.textContent).toBe('ROOM CLOSED');
+    expect(rematch.disabled).toBe(true);
   });
 
   it('shows TIE for equal server scores and the fixed bot label', () => {
@@ -143,10 +212,10 @@ describe('DuelResultUI', () => {
     expect(document.getElementById('duel-result-name-opponent')!.textContent).toBe('Computer 电脑玩家');
   });
 
-  it('hides and clears the card, and disables Rematch when the rematch is closed', () => {
+  it('hides and clears the card, and disables owner REMATCH when the rematch is closed', () => {
     const ui = new DuelResultUI({ onRematch: vi.fn(), onBack: vi.fn() });
     active = ui;
-    const closed = duelResultFromMatch(match({ rematchClosed: true }));
+    const closed = duelResultFromMatch(match({ room: true, roomCode: 'ABCD', rematchClosed: true }));
     if (closed.status !== 'result') throw new Error('expected result');
     ui.showResult(closed);
     expect((document.getElementById('btn-duel-result-rematch') as HTMLButtonElement).disabled).toBe(true);

@@ -111,6 +111,9 @@ export function routeQuickMatch(state: QuickState, now: number, match: QuickMatc
       room: true,
       noCountdown: true,
       roomCode: state.match.roomCode,
+      roundNo: state.match.roundNo,
+      rematchCountdown: state.match.rematchCountdown,
+      roomOwnerSide: state.match.roomOwnerSide,
       powerUps: state.match.powerUps ?? null,
     };
   }
@@ -146,7 +149,10 @@ export function routeQuickMatch(state: QuickState, now: number, match: QuickMatc
         error: '',
       };
     }
-    if (state.view === 'waiting_rival' || state.submitted || match.you.finished === 1 || match.you.final === 1) {
+    // Only the same match keeps waiting_rival; a friend-room rematch arrives as a
+    // brand-new racing match while the old result state still has submitted=true.
+    const sameMatch = Boolean(state.match && state.match.matchId === match.matchId);
+    if (sameMatch && (state.view === 'waiting_rival' || state.submitted || match.you.finished === 1 || match.you.final === 1)) {
       return {
         ...state,
         view: 'waiting_rival',
@@ -165,6 +171,9 @@ export function routeQuickMatch(state: QuickState, now: number, match: QuickMatc
       match,
       lookingAgain: false,
       timedOut: false,
+      submitted: sameMatch ? state.submitted : false,
+      localScore: sameMatch ? state.localScore : 0,
+      localTMs: sameMatch ? state.localTMs : 0,
       outcome: null,
       rematchClosed: false,
       bot: null,

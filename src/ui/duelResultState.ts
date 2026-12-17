@@ -19,6 +19,13 @@ export interface DuelResultRow {
   bot: boolean;
 }
 
+export type DuelRematchRole = 'none' | 'owner' | 'guest';
+
+export interface DuelResultRematchOptions {
+  starting?: boolean;
+  closed?: boolean;
+}
+
 export type DuelResultModel =
   | { status: 'pending' }
   | {
@@ -28,6 +35,8 @@ export type DuelResultModel =
       rows: [DuelResultRow, DuelResultRow];
       rematchClosed: boolean;
       rematchWaiting: boolean;
+      rematchRole: DuelRematchRole;
+      rematchStarting: boolean;
     };
 
 const EMPTY_SCORE = 0;
@@ -37,6 +46,35 @@ export function duelResultScore(value: unknown): number {
   const n = Number(value);
   if (!Number.isFinite(n) || n <= 0) return EMPTY_SCORE;
   return Math.floor(n);
+}
+
+/** True for a real two-player friend room (never Quick Match and never a bot seat). */
+export function isDuelFriendRoomMatch(match: QuickMatchJson | null | undefined): boolean {
+  if (!match || !match.room) return false;
+  if (match.roomBot) return false;
+  return !isDuelComputerName(match.opponent?.name);
+}
+
+/** Owner sees REMATCH, guest sees WAITING, Quick Match and bot rooms see no rematch control. */
+export function duelRematchRoleForMatch(match: QuickMatchJson | null | undefined): DuelRematchRole {
+  if (!isDuelFriendRoomMatch(match)) return 'none';
+  if (match?.you?.side === 'a') return 'owner';
+  if (match?.you?.side === 'b') return 'guest';
+  return 'none';
+}
+
+/** Live countdown text (3, 2, 1) from the server startAt; null once the round can start. */
+export function duelRematchCountdownLabel(
+  startAt: number | null | undefined,
+  now: number,
+  matchMs = 3_000,
+): string | null {
+  if (typeof startAt !== 'number' || !Number.isFinite(startAt) || !Number.isFinite(now)) return null;
+  const left = startAt - now;
+  if (left <= 0) return null;
+  const step = Math.max(1, Math.floor(matchMs / 3));
+  const sec = Math.min(3, Math.max(1, Math.ceil(left / step)));
+  return String(sec);
 }
 
 /** True when the server labels the opponent as a computer player. */
@@ -82,12 +120,15 @@ export function duelResultOpponentName(name: string | null | undefined, locale: 
 export function duelResultFromMatch(
   match: QuickMatchJson | null | undefined,
   locale: Locale = 'en',
+  rematchOptions: DuelResultRematchOptions = {},
 ): DuelResultModel {
   if (!match || match.status !== 'finished') return { status: 'pending' };
   const youScore = duelResultScore(match.you?.score);
   const opponentScore = duelResultScore(match.opponent?.score);
   const outcome = duelResultOutcome(match.winner, match.you.side, youScore, opponentScore);
-  const bot = isDuelComputerName(match.opponent?.name);
+  const bot = isDuelComputerName(match.opponent?.name) || Boolean(match.roomBot);
+  const rematchRole = duelRematchRoleForMatch(match);
+  const rematchClosed = Boolean(match.rematchClosed) || rematchOptions.closed === true;
   return {
     status: 'result',
     outcome,
@@ -106,8 +147,10 @@ export function duelResultFromMatch(
         bot,
       },
     ],
-    rematchClosed: Boolean(match.rematchClosed),
+    rematchClosed,
     rematchWaiting: match.you?.rematch === true,
+    rematchRole,
+    rematchStarting: rematchRole === 'owner' && rematchOptions.starting === true && !rematchClosed,
   };
 }
 
@@ -116,8 +159,12 @@ export function duelResultFromMatch(
  * A live match is pending until the server returns status 'finished'.
  * A local computer-player race has no server match, so its locked bot finish is used.
  */
-export function duelResultFromQuickState(state: QuickState, locale: Locale = 'en'): DuelResultModel {
-  if (state.match) return duelResultFromMatch(state.match, locale);
+export function duelResultFromQuickState(
+  state: QuickState,
+  locale: Locale = 'en',
+  rematchOptions: DuelResultRematchOptions = {},
+): DuelResultModel {
+  if (state.match) return duelResultFromMatch(state.match, locale, rematchOptions);
   if (state.view === 'result' && state.bot) {
     const youScore = duelResultScore(state.localScore);
     const opponentScore = duelResultScore(state.bot.botFinalScore);
@@ -151,6 +198,8 @@ export function duelResultFromQuickState(state: QuickState, locale: Locale = 'en
       ],
       rematchClosed: false,
       rematchWaiting: false,
+      rematchRole: 'none',
+      rematchStarting: false,
     };
   }
   return { status: 'pending' };

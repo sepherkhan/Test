@@ -21,12 +21,14 @@ export interface RoomJson {
   code: string;
   status: 'open' | 'racing' | 'closed';
   seed: number;
+  roundNo?: number;
+  seatToken?: string | null;
   owner: { name: string; host: boolean; you: boolean; side: 'a' };
   guest: { name: string; host: boolean; you: boolean; side: 'b'; bot?: boolean } | null;
   hostName: string;
   guestName: string | null;
   opponent: { kind: 'player' | 'bot'; side: 'b'; name: string; bot: boolean } | null;
-  you: { side: 'a' | 'b' | null; isOwner: boolean; isGuest: boolean; name: string };
+  you: { side: 'a' | 'b' | null; isOwner: boolean; isGuest: boolean; name: string; seatToken?: string | null };
   bot: boolean;
   botTier: RoomBotTier;
   botInfo: {
@@ -56,6 +58,14 @@ export interface RoomResponse {
   closed?: boolean;
   ended?: boolean;
   left?: boolean;
+  serverTime: number;
+}
+
+export interface DuelRematchResponse {
+  ok: true;
+  roomCode: string;
+  roundNo: number;
+  startAt: number;
   serverTime: number;
 }
 
@@ -230,6 +240,14 @@ export class RoomClient {
     });
   }
 
+  /** Friend-room owner rematch: same 4-character room code, next round. */
+  rematch(roomCode: string, seatToken: string = this.playerId): Promise<DuelRematchResponse> {
+    return this.request('/api/duel/rematch', {
+      method: 'POST',
+      body: { roomCode, seatToken },
+    });
+  }
+
   duelPowerState(matchId: string): Promise<DuelPowerResponse> {
     const query = [`playerId=${encodeURIComponent(this.playerId)}`, `matchId=${encodeURIComponent(matchId)}`];
     return this.request(`/api/duel/power/state?${query.join('&')}`, { method: 'GET' });
@@ -277,6 +295,9 @@ export function roomErrorKey(err: unknown): string {
   if (code === 'code_short' || code === 'invalid_code' || code === 'short') return 'duel.errShort';
   if (code === 'not_found') return 'duel.errNotFound';
   if (code === 'full' || code === 'has_player') return 'duel.errFull';
-  if (code === 'ended' || code === 'expired' || code === 'closed') return 'duel.errEnded';
+  if (code === 'ended' || code === 'expired' || code === 'closed' || code === 'ROOM_CLOSED' || code === 'WINDOW_CLOSED') {
+    return 'duel.errEnded';
+  }
+  if (code === 'NOT_OWNER') return 'duel.ownerOnly';
   return 'duel.errNet';
 }
