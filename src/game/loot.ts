@@ -150,16 +150,31 @@ export function rollLootTier(rng: () => number, odds: Readonly<Record<LootTier, 
   return 'secret';
 }
 
-/** Pick one skin uniformly from the supplied catalogue entries of that tier. */
+/**
+ * Pick one skin uniformly from the supplied catalogue entries of that tier.
+ * When a crate has no skin in the rolled tier (some themed crates have no
+ * legendary or secret row), fall back to the nearest tier it does have, lower
+ * first. Odds and refunds stay unchanged; the returned skin's real tier is used
+ * for the reveal and refund.
+ */
 export function pickLootSkin<T extends LootCatalogueEntry>(
   tier: LootTier,
   rng: () => number,
   catalogue: readonly T[],
 ): T {
-  const pool = catalogue.filter((entry) => entry.tier === tier);
-  if (pool.length === 0) throw new Error(`CRATE: no skins for tier ${tier}`);
-  const index = Math.min(pool.length - 1, Math.floor(Math.max(0, Math.min(0.999999999999, rng())) * pool.length));
-  return pool[index];
+  const targetIndex = LOOT_TIERS.indexOf(tier);
+  for (let distance = 0; distance < LOOT_TIERS.length; distance++) {
+    const indices = distance === 0 ? [targetIndex] : [targetIndex - distance, targetIndex + distance];
+    for (const index of indices) {
+      if (index < 0 || index >= LOOT_TIERS.length) continue;
+      const pool = catalogue.filter((entry) => entry.tier === LOOT_TIERS[index]);
+      if (pool.length > 0) {
+        const pick = Math.min(pool.length - 1, Math.floor(Math.max(0, Math.min(0.999999999999, rng())) * pool.length));
+        return pool[pick];
+      }
+    }
+  }
+  throw new Error(`CRATE: no skins for tier ${tier}`);
 }
 
 /**
@@ -185,8 +200,9 @@ export function resolveLootOpen(input: {
   const results: LootResult[] = [];
 
   for (let i = 0; i < count; i++) {
-    const tier = rollLootTier(rng);
-    const skin = pickLootSkin(tier, rng, input.catalogue);
+    const rolledTier = rollLootTier(rng);
+    const skin = pickLootSkin(rolledTier, rng, input.catalogue);
+    const tier = skin.tier;
     const duplicate = owned.has(skin.id);
     const skinRefund = duplicate ? DUPLICATE_REFUND[tier] : 0;
     if (duplicate) {
@@ -225,8 +241,8 @@ export function simulateLoot(
   for (let i = 0; i < total; i++) {
     const rng = createLootRng(seed + i);
     const tier = rollLootTier(rng);
-    pickLootSkin(tier, rng, catalogue);
-    counts[tier]++;
+    const skin = pickLootSkin(tier, rng, catalogue);
+    counts[skin.tier]++;
   }
   return { total, counts };
 }

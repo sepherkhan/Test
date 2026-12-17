@@ -12,6 +12,7 @@
 import type { CrateId, CrateTier } from './crates';
 import { drawWave2Character } from './charactersWave2';
 import { drawWave3Character } from './charactersWave3';
+import { drawWave6Character, isWave6Category } from './charactersWave6';
 
 export interface CharacterSpec {
   category: CrateId;
@@ -1698,7 +1699,8 @@ export function drawCharacterArt(
   }
 
   const wave3 = spec.category === 'ocean' || spec.category === 'dinosaur';
-  if (!wave3) {
+  const wave6 = isWave6Category(spec.category);
+  if (!wave3 && !wave6) {
     drawAura(ctx, spec, r, t, reduced);
     drawParticles(ctx, spec, r, t, reduced, phase);
   }
@@ -1718,16 +1720,21 @@ export function drawCharacterArt(
     drawWave3Character(ctx, spec.category, spec.form, p, spec.ink ?? p[3] ?? INK, r, t, reduced, phase, {
       runTime: options.runTime,
     });
+  } else if (wave6) {
+    drawWave6Character(ctx, spec.category, spec.form, p, spec.ink ?? p[3] ?? INK, r, t, reduced, phase, {
+      runTime: options.runTime,
+    });
   } else drawWave2Character(ctx, spec.category, spec.form, p, spec.ink ?? p[3] ?? INK, r, t, reduced, phase);
   ctx.restore();
 
   // Extra secret sparkle glint in front (static under Reduce Motion).
   if (spec.tier === 'secret') {
     const glint = reduced ? 0.4 : (t * 0.5) % 1;
-    const gx = wave3 ? r * 0.46 : r * 0.58;
-    const gy = wave3 ? -r * 0.66 : -r * 0.78;
-    const gs = wave3 ? r * 0.1 : r * 0.14;
-    sparkle(ctx, gx, gy, gs, rgba('#ffffff', 0.7 + 0.3 * Math.sin(glint * Math.PI)));
+    const gx = wave6 ? r * 0.5 : wave3 ? r * 0.46 : r * 0.58;
+    const gy = wave6 ? -r * 0.7 : wave3 ? -r * 0.66 : -r * 0.78;
+    const gs = wave6 ? r * 0.1 : wave3 ? r * 0.1 : r * 0.14;
+    const glintAlpha = wave6 ? 0.2 : 0.7 + 0.3 * Math.sin(glint * Math.PI);
+    sparkle(ctx, gx, gy, gs, rgba('#ffffff', glintAlpha));
   }
   ctx.restore();
 }

@@ -251,10 +251,17 @@ describe('crate card owned count and 9/10 Secret glow condition', () => {
       expect(five.progress).toBe('5/10');
       expect(five.owned).toBe(5);
       expect(five.nearSecret).toBe(false);
+      const hasSecret = rows.some((row) => row.tier === 'secret');
       const full = crateCardStatus(crate.id, ownedCrate(crate.id, 10, true));
       expect(full.progress).toBe('10/10');
-      expect(full.secretOwned).toBe(true);
+      expect(full.secretOwned).toBe(hasSecret);
       expect(full.nearSecret).toBe(false);
+      // Crates without a secret row never glow for a missing secret.
+      if (!hasSecret) {
+        const nine = crateCardStatus(crate.id, ownedCrate(crate.id, 9, false));
+        expect(nine.nearSecret).toBe(false);
+        expect(crateCardStatus(crate.id, ownedCrate(crate.id, 10, false)).secretOwned).toBe(false);
+      }
     }
   });
 

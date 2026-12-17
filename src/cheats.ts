@@ -119,7 +119,7 @@ const CHEAT_DEFS: readonly CheatDef[] = [
   {
     code: 'ALLSKINS',
     pattern: 'ALLSKINS',
-    description: 'Give all 120 crate character skins as owned.',
+    description: 'Give all 220 crate character skins as owned.',
     re: /^ALLSKINS$/,
     apply: (_m, { save }) => {
       const ids = ALL_SKINS.map((skin) => skin.id);

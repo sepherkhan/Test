@@ -1,7 +1,7 @@
 /**
  * CRATE WAVE 2 crate screen controller.
  *
- * Ten themed crates in a card picker (2 columns on phone, 3 columns on iPad).
+ * Twenty-two themed crates in a card picker (2 columns on phone, 3 columns on iPad).
  * Each card shows a badge, name, one-line description, 10-pip progress with a
  * gold Secret seal and an OPEN button. The selected crate roster stays below.
  * Odds, costs, duplicate refunds and the calm SECRET reveal are unchanged.
@@ -87,6 +87,16 @@ const CRATE_ICONS: Record<CrateId, string> = {
   robot: '<circle cx="12" cy="12" r="5.5"/><path d="M12 4v2.5M12 17.5V20M4 12h2.5M17.5 12H20M6.5 6.5 8 8M16 16l1.5 1.5M17.5 6.5 16 8M8 16l-1.5 1.5"/>',
   ocean: '<path d="M5.5 15.5c1.6-4 4.2-6 7-4.6 1.8 1 2 3.4.4 4.4-1.5.9-3.3-.2-3-1.9" stroke="#ffffff"/><circle cx="17.5" cy="7" r="1.6" fill="#ffffff" stroke="none"/><circle cx="8" cy="8" r="1" fill="#ffffff" stroke="none"/>',
   dinosaur: '<path d="M12 4.2c3.4 0 5.8 3.2 5.8 7.2S15.4 19.6 12 19.6 6.2 15.4 6.2 11.4 8.6 4.2 12 4.2Z" stroke="#ffffff"/><circle cx="10" cy="9" r="1.1" fill="#ffffff" stroke="none"/><circle cx="14.2" cy="11.5" r="1.1" fill="#ffffff" stroke="none"/><circle cx="10.6" cy="14.5" r="1.1" fill="#ffffff" stroke="none"/><path d="M15.8 5.2c1.6-1.6 3.4-1.8 4-1.4-.2.9-.8 2.5-2.6 3.2" stroke="#ffffff"/>',
+  volcano: '<path d="M5 19l4-11 3 3 3-3 4 11Z"/><path d="M9 8c1-3 5-3 6 0"/><circle cx="12" cy="5" r="1.4"/>',
+  arcade: '<rect x="6" y="4" width="12" height="16" rx="2"/><circle cx="12" cy="10" r="2"/><path d="M9 16h6M8 15h2M14 15h2"/>',
+  desert: '<path d="M4 18c3-6 5-9 8-9s5 3 8 9Z"/><circle cx="16" cy="6" r="2"/>',
+  knight: '<path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6Z"/><path d="M12 7v8M8.5 11h7"/>',
+  jungle: '<path d="M12 20V8"/><path d="M12 11c-4 0-6-2-6-5 4 0 6 2 6 5ZM12 14c4 0 6-2 6-5-4 0-6 2-6 5Z"/>',
+  clock_tower: '<circle cx="12" cy="13" r="7"/><path d="M12 9v4l3 2M9 4h6M12 4v2"/>',
+  dream: '<path d="M16 4a7 7 0 1 0 3 12A6 6 0 0 1 16 4Z"/><path d="M7 6l.8 1.6L9.5 8l-1.7.4L7 10l-.8-1.6L4.5 8l1.7-.4Z"/>',
+  puzzle: '<path d="M5 5h5v3a2 2 0 1 0 4 0V5h5v5h-3a2 2 0 1 0 0 4h3v5h-5v-3a2 2 0 1 0-4 0v3H5v-5h3a2 2 0 1 0 0-4H5Z"/>',
+  night_market: '<path d="M5 9h14l-2 10H7Z"/><path d="M8 9c0-4 8-4 8 0"/><path d="M9 4v1M15 4v1"/>',
+  fireworks: '<path d="M12 3v5M12 16v5M3 12h5M16 12h5M6 6l3 3M15 15l3 3M18 6l-3 3M9 15l-3 3"/><circle cx="12" cy="12" r="1.5"/>',
 };
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -337,9 +347,10 @@ export class LootUI {
       const pips = document.createElement('span');
       pips.className = 'loot-crate-card__pips';
       pips.setAttribute('aria-label', `0 / 10 found`);
+      const hasSecret = crateSkins(crate.id).some((skin) => skin.character?.tier === 'secret');
       for (let i = 0; i < 10; i++) {
         const pip = document.createElement('i');
-        if (i === 9) pip.className = 'loot-pip loot-pip--seal';
+        if (i === 9 && hasSecret) pip.className = 'loot-pip loot-pip--seal';
         else pip.className = 'loot-pip';
         pips.appendChild(pip);
       }
@@ -441,21 +452,28 @@ export class LootUI {
         pip.dataset.skin = skin.id;
       });
       const seal = pips[9];
-      if (seal) {
-        const hasSecret = Boolean(secretSkin && this.state.owned.has(secretSkin.id));
+      if (secretSkin && seal) {
+        const hasSecret = this.state.owned.has(secretSkin.id);
         seal.classList.toggle('is-on', hasSecret);
         seal.classList.toggle('is-gold', hasSecret);
         seal.classList.toggle('is-near-secret', status.nearSecret);
-        seal.dataset.secret = secretSkin?.id ?? '';
-        seal.setAttribute('title', secretSkin ? `Secret: ${secretSkin.name}` : 'Secret');
+        seal.dataset.secret = secretSkin.id;
+        seal.setAttribute('title', `Secret: ${secretSkin.name}`);
       }
-      refs.pips.setAttribute('aria-label', `${found} / ${list.length} found · Secret ${secretSkin && this.state.owned.has(secretSkin.id) ? 'owned' : 'not owned'}`);
+      refs.pips.setAttribute(
+        'aria-label',
+        secretSkin
+          ? `${found} / ${list.length} found · Secret ${this.state.owned.has(secretSkin.id) ? 'owned' : 'not owned'}`
+          : `${found} / ${list.length} found`,
+      );
     }
 
     this.crateName.textContent = `${crate.name} CRATE`;
     this.crateName.style.color = crate.color;
     this.crateTagline.textContent = crate.desc.toUpperCase();
-    this.crateCount.textContent = `${owned} / ${skins.length} FOUND · SECRET: ${secret?.name ?? '???'}`;
+    this.crateCount.textContent = secret
+      ? `${owned} / ${skins.length} FOUND · SECRET: ${secret.name}`
+      : `${owned} / ${skins.length} FOUND`;
     this.lead.textContent = `ONE OPEN 50 SPARKS · TEN OPEN 500 SPARKS · ${crate.name} CRATE`;
     this.screen.style.setProperty('--crate-accent', crate.color);
 

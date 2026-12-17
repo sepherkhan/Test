@@ -139,7 +139,9 @@ function memoryStorage(initial = {}) {
 }
 
 const WAVE3 = ['ocean', 'dinosaur'];
-const ALL_CRATES = ['spaceship', 'animal', 'alien', 'car', 'christmas', 'sports', 'food', 'music', 'fantasy', 'robot', ...WAVE3];
+const LIVE12 = ['spaceship', 'animal', 'alien', 'car', 'christmas', 'sports', 'food', 'music', 'fantasy', 'robot', ...WAVE3];
+const WAVE6 = ['volcano', 'arcade', 'desert', 'knight', 'jungle', 'clock_tower', 'dream', 'puzzle', 'night_market', 'fireworks'];
+const ALL_CRATES = [...LIVE12, ...WAVE6];
 
 const EXPECTED_NAMES = {
   ocean_bubbleray: ['Bubble Ray', '泡泡鳐鱼'],
@@ -172,7 +174,7 @@ const EXPECTED_TIERS = {
 test('wave 3: name and duplicate gate passes live 100 vs new 20 and catches collisions', () => {
   const rows = cratesMod.CRATE_SKIN_ROWS;
   const live = rows
-    .filter((row) => !WAVE3.includes(row.crate))
+    .filter((row) => LIVE12.includes(row.crate) && !WAVE3.includes(row.crate))
     .map((row) => ({ id: row.id, name: row.name, zhName: stringsMod.STRINGS.zh[`skin.${row.id}.name`] }));
   const added = rows
     .filter((row) => WAVE3.includes(row.crate))
@@ -207,10 +209,10 @@ test('wave 3: name and duplicate gate passes live 100 vs new 20 and catches coll
 test('wave 3: OCEAN is picker 11, DINOSAUR is picker 12, ids, tiers, names and secrets match', () => {
   assert.deepEqual(cratesMod.CRATES.map((crate) => crate.id), ALL_CRATES);
   assert.deepEqual(cratesMod.CRATE_WAVE3_IDS, WAVE3);
-  assert.equal(cratesMod.CRATES.length, 12);
+  assert.equal(cratesMod.CRATES.length, 22);
   assert.deepEqual(cratesMod.CRATE_SECRET_IDS.ocean, 'ocean_kraken');
   assert.deepEqual(cratesMod.CRATE_SECRET_IDS.dinosaur, 'dino_trexking');
-  assert.equal(Object.keys(cratesMod.CRATE_SECRET_IDS).length, 12);
+  assert.equal(Object.keys(cratesMod.CRATE_SECRET_IDS).length, 13);
 
   for (const crate of WAVE3) {
     const rows = cratesMod.skinsInCrate(crate);
@@ -252,7 +254,7 @@ test('wave 3: costs 50/500 and odds are identical across all 12 crates', () => {
   assert.equal(lootMod.LOOT_COST, 50);
   assert.equal(lootMod.LOOT_TEN_COST, 500);
   assert.deepEqual(lootMod.LOOT_ODDS, { common: 499000, rare: 300000, epic: 150000, legendary: 50000, secret: 1000 });
-  for (const crate of ALL_CRATES) {
+  for (const crate of LIVE12) {
     const catalogue = skinsMod.CRATE_LOOT_CATALOGUES[crate];
     assert.equal(catalogue.length, 10, `${crate} catalogue has 10 skins`);
     assert.deepEqual(
@@ -297,25 +299,25 @@ test('wave 3: old saves get both crates at 0/10 with no free SPARKS and migratio
   }
 });
 
-test('wave 3: DEV ALLSKINS owns all 120 skins and 12 seals', () => {
+test('wave 3: DEV ALLSKINS owns all 220 skins and 13 seals', () => {
   const storage = memoryStorage();
   globalThis.window = { localStorage: storage };
   storage.setItem('neonDodge.save', JSON.stringify({ ...saveMod.defaultSave(), sparks: 60, sparksAt: 100, updatedAt: 100 }));
   const result = cheatsMod.applyCheatCode('ALLSKINS');
   assert.equal(result.ok, true);
-  assert.match(result.message, /120/);
+  assert.match(result.message, /220/);
   const store = new saveMod.SaveStore();
-  assert.equal(store.current.owned.length, 120);
-  assert.equal(store.current.owned.filter((id) => skinsMod.isSkinId(id)).length, 120);
+  assert.equal(store.current.owned.length, 220);
+  assert.equal(store.current.owned.filter((id) => skinsMod.isSkinId(id)).length, 220);
   const secretIds = Object.values(skinsMod.CRATE_SECRET_IDS);
-  assert.equal(secretIds.length, 12);
+  assert.equal(secretIds.length, 13);
   for (const id of secretIds) assert.ok(store.current.owned.includes(id), `${id} owned by ALLSKINS`);
   assert.equal(store.current.sparks, 60, 'ALLSKINS does not add SPARKS');
   const info = cheatsMod.CHEAT_CODES.find((entry) => entry.code === 'ALLSKINS');
-  assert.match(info.description, /120/);
+  assert.match(info.description, /220/);
 });
 
-test('wave 3: all 120 skins draw at 48 px and big sizes, normal and Reduce Motion, no images', () => {
+test('wave 3: all 220 skins draw at 48 px and big sizes, normal and Reduce Motion, no images', () => {
   for (const skin of skinsMod.ALL_SKINS) {
     for (const radius of [12, 24, 64]) {
       for (const reducedMotion of [false, true]) {

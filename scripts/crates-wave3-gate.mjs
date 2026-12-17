@@ -31,8 +31,9 @@ try {
   const gate = await load('gate', 'src/game/cratesWave3Gate.ts');
 
   const WAVE3 = ['ocean', 'dinosaur'];
+  const WAVE3_LIVE = ['spaceship', 'animal', 'alien', 'car', 'christmas', 'sports', 'food', 'music', 'fantasy', 'robot'];
   const crateIds = crates.CRATES.map((crate) => crate.id);
-  const liveCrates = crates.CRATES.filter((crate) => !WAVE3.includes(crate.id));
+  const liveCrates = crates.CRATES.filter((crate) => WAVE3_LIVE.includes(crate.id));
   const newCrates = crates.CRATES.filter((crate) => WAVE3.includes(crate.id));
   const rows = crates.CRATE_SKIN_ROWS;
   const toGateSkin = (row) => ({
@@ -40,7 +41,7 @@ try {
     name: row.name,
     zhName: strings.STRINGS.zh[`skin.${row.id}.name`] ?? '',
   });
-  const live = rows.filter((row) => !WAVE3.includes(row.crate)).map(toGateSkin);
+  const live = rows.filter((row) => WAVE3_LIVE.includes(row.crate)).map(toGateSkin);
   const added = rows.filter((row) => WAVE3.includes(row.crate)).map(toGateSkin);
 
   const report = gate.assertCrateWave3Names(live, added, {
@@ -50,8 +51,8 @@ try {
 
   const extra = [];
   if (liveCrates.length !== 10) extra.push(`live crate count is ${liveCrates.length}, expected 10`);
-  if (JSON.stringify(crateIds.slice(-2)) !== JSON.stringify(WAVE3)) {
-    extra.push(`picker order must end with ocean, dinosaur; got ${crateIds.join(', ')}`);
+  if (JSON.stringify(crateIds.slice(10, 12)) !== JSON.stringify(WAVE3)) {
+    extra.push(`picker order must place ocean, dinosaur at 11-12; got ${crateIds.join(', ')}`);
   }
   if (JSON.stringify(newCrates.map((crate) => crate.id)) !== JSON.stringify(WAVE3)) {
     extra.push(`wave 3 crates are ${newCrates.map((crate) => crate.id).join(', ')}, expected ocean, dinosaur`);
@@ -70,6 +71,9 @@ try {
   for (const crate of crates.CRATES) {
     const skins = rows.filter((row) => row.crate === crate.id);
     if (skins.length !== 10) extra.push(`${crate.id} has ${skins.length} skins, expected 10`);
+  }
+  for (const row of added) {
+    if (!row.zhName) extra.push(`missing ZH name for ${row.id}`);
   }
   if (extra.length > 0) {
     throw new Error(`CRATE WAVE 3 crate/string gate failed:\n- ${extra.join('\n- ')}`);
