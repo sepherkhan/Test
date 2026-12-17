@@ -1186,32 +1186,65 @@ async function handleQuickResult(request, env) {
     .bind(matchId, playerId, matchSide(row, playerId), score, tMs, now)
     .run();
   if (Number(res?.meta?.changes ?? 0) === 0) return quickError(now, 'already_submitted', 409);
-  row = await getMatchRow(db, matchId);
-  // A computer player in a duel room does not send a result. When the human
-  // finalizes, lock the bot seat at 0 on the server so the match can finish.
-  if (row && row.status === 'racing') {
-    const botSide = String(row.player_a).startsWith('bot_')
-      ? 'a'
-      : String(row.player_b).startsWith('bot_')
-        ? 'b'
-        : null;
-    if (botSide) {
-      const botId = botSide === 'a' ? row.player_a : row.player_b;
-      await db
-        .prepare(
-          `INSERT INTO results (match_id, player_id, side, score, t_ms, final, finished, updated_at)
-           VALUES (?, ?, ?, 0, 0, 1, 1, ?)
-           ON CONFLICT(match_id, player_id) DO UPDATE SET
-             final = 1,
-             finished = 1,
-             updated_at = excluded.updated_at
-           WHERE results.final = 0`,
-        )
-        .bind(matchId, botId, botSide, now)
-        .run();
-    }
+  row = await finalizeIfBothFinal(db, await getMatchRow(db, matchId), now);
+  return quickJson(now, {
+    ok: true,
+    match: matchJson(row, await getResultRows(db, matchId), playerId),
+    searching: false,
+  });
+}
+
+async function handleQuickBotResult(request, env) {
+  if (request.method !== 'POST') return quickError(Date.now(), 'method_not_allowed', 405, { allow: 'POST' });
+  const parsed = await readQuickBody(request);
+  if (parsed.error) return quickError(Date.now(), parsed.error.error, parsed.error.status);
+  const checked = validateQuickBody(parsed.body);
+  if (!checked.ok) return quickError(Date.now(), checked.error, checked.status);
+  const { playerId, matchId, score, tMs } = checked;
+  await ensureSchema(env);
+  const db = env.DB;
+  const now = Date.now();
+  let row = await getMatchRow(db, matchId);
+  if (!row) return quickError(now, 'not_found', 404);
+  const side = matchSide(row, playerId);
+  if (!side) return quickError(now, 'not_side', 403);
+  if (side !== 'a') return quickError(now, 'owner_only', 403);
+  const botId = row.player_b;
+  if (!(typeof botId === 'string' && botId.startsWith('bot_'))) {
+    return quickError(now, 'not_bot', 400);
   }
-  row = await finalizeIfBothFinal(db, row, now);
+  let existing = await getResultRow(db, matchId, botId);
+  if (existing && Number(existing.final) === 1) return quickError(now, 'already_submitted', 409);
+  if (row.status !== 'racing') {
+    return quickError(now, row.status === 'finished' || row.status === 'abandoned' ? 'late' : 'not_racing', 409);
+  }
+  if (now > Number(row.deadline_at)) {
+    await finalizeRacingMatch(db, row, now, 'deadline');
+    return quickError(now, 'late', 409);
+  }
+  if (tMs > now - Number(row.start_at) + QUICK.TIME_SLACK_MS) {
+    return quickError(now, 'invalid_time', 400);
+  }
+  if (score > maxScoreAt(tMs)) return quickError(now, 'invalid_score', 400);
+  if (existing && (score < Number(existing.score) || tMs < Number(existing.t_ms))) {
+    return quickError(now, 'stale', 409);
+  }
+  const res = await db
+    .prepare(
+      `INSERT INTO results (match_id, player_id, side, score, t_ms, final, finished, updated_at)
+       VALUES (?, ?, 'b', ?, ?, 1, 1, ?)
+       ON CONFLICT(match_id, player_id) DO UPDATE SET
+         score = excluded.score,
+         t_ms = excluded.t_ms,
+         final = 1,
+         finished = 1,
+         updated_at = excluded.updated_at
+       WHERE results.final = 0`,
+    )
+    .bind(matchId, botId, score, tMs, now)
+    .run();
+  if (Number(res?.meta?.changes ?? 0) === 0) return quickError(now, 'already_submitted', 409);
+  row = await finalizeIfBothFinal(db, await getMatchRow(db, matchId), now);
   return quickJson(now, {
     ok: true,
     match: matchJson(row, await getResultRows(db, matchId), playerId),
@@ -1814,6 +1847,7 @@ async function handleQuick(request, env) {
     '/api/quick/start': handleQuickStart,
     '/api/quick/progress': handleQuickProgress,
     '/api/quick/result': handleQuickResult,
+    '/api/quick/bot-result': handleQuickBotResult,
     '/api/quick/rematch': handleQuickRematch,
     '/api/quick/leave': handleQuickLeave,
   };
