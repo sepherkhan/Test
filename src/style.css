@@ -3782,6 +3782,27 @@ svg {
   visibility: hidden;
 }
 
+/* Practice HUD chip: always on during practice, 18 px, 2 px border, static. */
+.practice-chip {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 3px 10px;
+  border-radius: var(--r-pill);
+  border: 2px solid #ffd166;
+  background: rgba(40, 24, 4, 0.78);
+  color: #ffd166;
+  font-size: 18px;
+  line-height: 1;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  white-space: nowrap;
+}
+
+.practice-chip[hidden] {
+  display: none;
+}
+
 .campaign-banner {
   position: absolute;
   left: 50%;
@@ -3885,6 +3906,39 @@ svg {
   .levels-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+}
+
+.level-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.level-cell .level-tile {
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+/* Boss practice entry: a small second button under a cleared boss tile. */
+.level-practice-btn {
+  min-height: 34px;
+  padding: 0 var(--s2);
+  border-radius: var(--r-sm);
+  border: 1px solid rgba(255, 197, 61, 0.55);
+  background: rgba(36, 24, 6, 0.82);
+  color: #ffd166;
+  font-size: var(--fs-label);
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  line-height: var(--lh-label);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.level-practice-btn:focus-visible {
+  outline: 2px solid #9be8ff;
+  outline-offset: 2px;
 }
 
 @media (min-aspect-ratio: 1/1) {
@@ -4071,6 +4125,133 @@ svg {
 
 .levels-toast:empty {
   visibility: hidden;
+}
+
+/* Practice intro and result cards: static medals (no new effects). */
+.intro-practice-line,
+.practice-result-medals-label {
+  margin: 0;
+  font-size: var(--fs-meta);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #ffd166;
+}
+
+.intro-practice-line[hidden],
+.intro-practice-targets[hidden],
+.practice-medals[hidden] {
+  display: none;
+}
+
+.intro-practice-targets,
+.practice-result-time,
+.practice-result-best,
+.practice-result-medal-line,
+.practice-result-no-reward,
+.practice-hint {
+  margin: 0;
+  font-size: var(--fs-meta);
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #dbe7ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-result-best,
+.practice-hint {
+  color: var(--gold-hi);
+}
+
+.practice-medals {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: var(--s3);
+}
+
+.medal-slot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 72px;
+  padding: var(--s2);
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: rgba(10, 16, 42, 0.7);
+}
+
+.medal-slot__icon {
+  font-size: 28px;
+  line-height: 1;
+  color: rgba(125, 211, 252, 0.25);
+}
+
+.medal-slot__label {
+  font-size: var(--fs-label);
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #dbe7ff;
+}
+
+.medal-slot__time {
+  font-size: var(--fs-meta);
+  font-weight: 800;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Normal mode: reached medal fills in 140 ms easeOutCubic. */
+.medal-slot.is-on .medal-slot__icon {
+  color: var(--gold);
+  text-shadow: 0 0 8px rgba(255, 197, 61, 0.75);
+  animation: practice-medal-fill 140ms cubic-bezier(0.215, 0.61, 0.355, 1) both;
+}
+
+@keyframes practice-medal-fill {
+  from {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.practice-result-timeout[hidden] {
+  display: none;
+}
+
+.practice-result-timeout {
+  margin: 0;
+  font-size: var(--fs-body);
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #ff8a8a;
+}
+
+/* Calm Play / Reduce Motion: instant fill, 100 ms crossfade, no scale. */
+#app[data-reduce-motion='true'] .medal-slot.is-on .medal-slot__icon,
+#app[data-calm='true'] .medal-slot.is-on .medal-slot__icon {
+  animation: practice-medal-crossfade 100ms ease both !important;
+  transform: none !important;
+}
+
+@keyframes practice-medal-crossfade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .medal-slot.is-on .medal-slot__icon {
+    animation: practice-medal-crossfade 100ms ease both !important;
+    transform: none !important;
+  }
 }
 
 /* Intro, clear and fail cards. */

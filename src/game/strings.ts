@@ -810,6 +810,52 @@ const ZH_LEVEL_STRINGS: Readonly<Record<string, string>> = {
   ),
 };
 
+const EN_PRACTICE_STRINGS: Readonly<Record<string, string>> = {
+  'practice.tag': 'PRACTICE',
+  'practice.mode': 'PRACTICE MODE',
+  'practice.medals': 'MEDALS',
+  'medal.clear': 'CLEAR',
+  'medal.fast': 'FAST',
+  'medal.ace': 'ACE',
+  'practice.best': 'BEST',
+  'practice.noBest': 'NO BEST YET',
+  'practice.time': 'TIME',
+  'practice.start': 'START',
+  'practice.retry': 'RETRY',
+  'practice.back': 'BACK',
+  'practice.noSparks': 'NO SPARKS',
+  'practice.noStars': 'NO STARS',
+  'practice.timeout': 'TIME OUT',
+  'practice.introLine': 'PRACTICE · MEDALS ONLY',
+  'practice.targets': 'FAST {fast} s · ACE {ace} s',
+  'practice.resultMedals': 'MEDALS',
+  'practice.noMedal': 'NO MEDAL',
+  'practice.hint': 'NO REWARDS. BEST IS FROM CAMPAIGN.',
+};
+
+const ZH_PRACTICE_STRINGS: Readonly<Record<string, string>> = {
+  'practice.tag': '练习',
+  'practice.mode': '练习模式',
+  'practice.medals': '奖章',
+  'medal.clear': '通关',
+  'medal.fast': '快速',
+  'medal.ace': '王牌',
+  'practice.best': '最佳',
+  'practice.noBest': '暂无最佳',
+  'practice.time': '用时',
+  'practice.start': '开始',
+  'practice.retry': '再来一次',
+  'practice.back': '返回',
+  'practice.noSparks': '无火花',
+  'practice.noStars': '无星星',
+  'practice.timeout': '超时',
+  'practice.introLine': '练习 · 仅得奖章',
+  'practice.targets': '快速 {fast} 秒 · 王牌 {ace} 秒',
+  'practice.resultMedals': '奖章',
+  'practice.noMedal': '未获奖章',
+  'practice.hint': '无奖励。最佳成绩来自闯关。',
+};
+
 const EN_REVIVE_STRINGS: Readonly<Record<string, string>> = {
   'revive.title': 'REVIVE',
   'revive.cost': '250 SPARKS to continue',
@@ -1434,8 +1480,8 @@ const ZH_BOSS5_STRINGS: Readonly<Record<string, string>> = {
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS }),
 });
 
 /** Fill {name} placeholders in a translated template. */

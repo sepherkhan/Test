@@ -4,6 +4,7 @@
  */
 
 import type { CampaignState } from '../game/campaignSave';
+import { bossPracticeEntry, isPracticeBoss } from '../game/bossPractice';
 import { LEVELS_TABLE, type LevelDef } from '../game/levels';
 import { formatString, t } from '../game/strings';
 import {
@@ -34,6 +35,7 @@ import {
 
 export interface LevelSelectUIHandlers {
   onPick: (level: number) => void;
+  onPractice?: (level: number) => void;
 }
 
 export interface LevelSelectElements {
@@ -210,7 +212,17 @@ export class LevelSelectUI {
       const grid = el('div', 'lv-chapter__grid');
       grid.setAttribute('role', 'list');
       for (const def of chapter.levels) {
-        grid.appendChild(this.buildTile(def, this.progress));
+        const cell = el('div', 'level-cell');
+        cell.appendChild(this.buildTile(def, this.progress));
+        const cleared = this.state?.levels[String(def.id)]?.cleared === true;
+        if (cleared && isPracticeBoss(def) && this.handlers.onPractice) {
+          const practice = el('button', 'level-practice-btn', t('practice.tag'));
+          practice.type = 'button';
+          practice.dataset.practiceLevel = String(def.id);
+          practice.setAttribute('aria-label', `Practice ${bossPracticeEntry(def.id)?.name ?? def.name}`);
+          cell.appendChild(practice);
+        }
+        grid.appendChild(cell);
       }
       section.append(header, grid);
       frag.appendChild(section);
@@ -424,6 +436,13 @@ export class LevelSelectUI {
 
   private onClick = (event: MouseEvent): void => {
     const target = event.target as Element | null;
+    const practice =
+      target && typeof target.closest === 'function' ? target.closest<HTMLElement>('.level-practice-btn') : null;
+    if (practice) {
+      const level = Number(practice.dataset.practiceLevel);
+      if (this.handlers.onPractice && Number.isInteger(level) && level >= 1) this.handlers.onPractice(level);
+      return;
+    }
     const tile = target && typeof target.closest === 'function' ? target.closest<HTMLElement>('.level-tile') : null;
     if (!tile) return;
     const level = Number(tile.dataset.level);
