@@ -153,7 +153,7 @@ const EXPECTED_COLORS = {
   dino_park: '#8BE04E',
   bloom: '#E879F9',
   ghosts: '#B7C8FF',
-  spellbook: '#FF4D6D',
+  spellbook: '#00D8E8',
 };
 const EXPECTED_NAMES_ZH = {
   deep_sea: '深海',
