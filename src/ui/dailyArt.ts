@@ -4,6 +4,7 @@
  */
 
 import type { DailyHubClaimId } from '../game/daily';
+import type { QuestId } from '../game/quests';
 
 export type DailyIconId = DailyHubClaimId;
 
@@ -75,6 +76,47 @@ const ICONS: Record<DailyIconId, string> = {
 /** Flat SVG for one Daily Hub row icon. Static, decorative and hidden from screen readers. */
 export function dailyIconSvg(id: DailyIconId): string {
   return ICONS[id];
+}
+
+const QUEST_ICONS: Record<QuestId, string> = {
+  // Finish flag on a small pole. Cyan flag, gold finial.
+  run: `<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">` +
+    `<circle cx="16" cy="16" r="15" fill="#14102E" stroke="#2B2456" stroke-width="1"></circle>` +
+    `<path d="M11 24V8" stroke="#35F2FF" stroke-width="2" stroke-linecap="round"></path>` +
+    `<path d="M12 9h10l-2.4 3.8L22 16.6H12Z" fill="#35F2FF"></path>` +
+    `<circle cx="11" cy="8" r="2" fill="#FFD36B"></circle>` +
+    `</svg>`,
+  // Orb between two dodging hazards. Cyan orb, soft violet blocks.
+  dodge: `<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">` +
+    `<circle cx="16" cy="16" r="15" fill="#14102E" stroke="#2B2456" stroke-width="1"></circle>` +
+    `<rect x="5" y="8" width="5" height="7" rx="1.2" fill="#A9A3C9"></rect>` +
+    `<rect x="22" y="17" width="5" height="7" rx="1.2" fill="#A9A3C9"></rect>` +
+    `<circle cx="16" cy="16" r="4.4" fill="#35F2FF"></circle>` +
+    `<path d="M9.5 20.5c2 2.4 4.2 3.4 6.5 3.4s4.5-1 6.5-3.4" fill="none" stroke="#FFD36B" stroke-width="1.8" stroke-linecap="round"></path>` +
+    `</svg>`,
+  // Three rising steps with a gold top star.
+  level: `<svg viewBox="0 0 32 32" aria-hidden="true" focusable="false">` +
+    `<circle cx="16" cy="16" r="15" fill="#14102E" stroke="#2B2456" stroke-width="1"></circle>` +
+    `<rect x="6.5" y="19" width="5" height="6" rx="1.2" fill="#35F2FF" opacity="0.7"></rect>` +
+    `<rect x="13" y="15" width="5" height="10" rx="1.2" fill="#35F2FF"></rect>` +
+    `<rect x="19.5" y="11" width="5" height="14" rx="1.2" fill="#FFD36B"></rect>` +
+    `<path d="m23 5.5.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2L20.1 7.6l2-.3L23 5.5Z" fill="#FFD36B"></path>` +
+    `</svg>`,
+};
+
+/** Flat 32 px icon for one daily quest row. Static and decorative. */
+export function questIconSvg(id: QuestId): string {
+  return QUEST_ICONS[id];
+}
+
+/** 16 px SPARKS reward icon (gold). */
+export function questSparkSvg(): string {
+  return (
+    `<svg class="dq-spark" viewBox="0 0 16 16" aria-hidden="true" focusable="false">` +
+    `<path d="M8 1.2c.45 3.25 1.8 4.6 5.05 5.05-3.25.45-4.6 1.8-5.05 5.05-.45-3.25-1.8-4.6-5.05-5.05C6.2 5.8 7.55 4.45 8 1.2Z" fill="#FFD36B"></path>` +
+    `<path d="M12.7 10.2c.2 1.4.8 2 2.2 2.2-1.4.2-2 .8-2.2 2.2-.2-1.4-.8-2-2.2-2.2 1.4-.2 2-.8 2.2-2.2Z" fill="#FFD36B"></path>` +
+    `</svg>`
+  );
 }
 
 /** Small static flag that marks the unclaimed free box only. */

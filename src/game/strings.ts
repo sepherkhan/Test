@@ -856,6 +856,34 @@ const ZH_PRACTICE_STRINGS: Readonly<Record<string, string>> = {
   'practice.hint': '无奖励。最佳成绩来自闯关。',
 };
 
+const EN_QUEST_STRINGS: Readonly<Record<string, string>> = {
+  'quest.title': 'Daily quests',
+  'quest.q1': 'Finish 2 runs',
+  'quest.q2': 'Dodge 60 hazards',
+  'quest.q3': 'Clear 1 level',
+  'quest.q1.note': 'Any mode. A finished run counts.',
+  'quest.q2.note': 'In any run. Paused time does not count.',
+  'quest.q3.note': 'Replay a cleared level.',
+  'quest.prog': '{a}/{b}',
+  'quest.claim': 'Claim',
+  'quest.claimed': 'Claimed',
+  'quest.alldone': 'All quests done.',
+};
+
+const ZH_QUEST_STRINGS: Readonly<Record<string, string>> = {
+  'quest.title': '每日任务',
+  'quest.q1': '完成 2 局',
+  'quest.q2': '躲避 60 个障碍',
+  'quest.q3': '通关 1 个关卡',
+  'quest.q1.note': '任意模式，完成后计数。',
+  'quest.q2.note': '任意对局，暂停时间不计。',
+  'quest.q3.note': '可重玩已通关的关卡。',
+  'quest.prog': '{a}/{b}',
+  'quest.claim': '领取',
+  'quest.claimed': '已领取',
+  'quest.alldone': '今日任务已全部完成。',
+};
+
 const EN_REVIVE_STRINGS: Readonly<Record<string, string>> = {
   'revive.title': 'REVIVE',
   'revive.cost': '250 SPARKS to continue',
@@ -1873,8 +1901,8 @@ const ZH_DUEL_STRINGS: Readonly<Record<string, string>> = {
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS3_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS, ...EN_HELP_STRINGS, ...EN_DUEL_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS3_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS, ...ZH_HELP_STRINGS, ...ZH_DUEL_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_QUEST_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS3_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS, ...EN_HELP_STRINGS, ...EN_DUEL_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_QUEST_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS3_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS, ...ZH_HELP_STRINGS, ...ZH_DUEL_STRINGS }),
 });
 
 /** Fill {name} placeholders in a translated template. */

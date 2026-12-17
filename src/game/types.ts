@@ -181,6 +181,7 @@ export type GameEvent =
   | { type: 'levelup'; level: number; name: string; multiplier: number }
   | { type: 'milestone'; value: number }
   | { type: 'near-miss'; combo: number }
+  | { type: 'dodge' }
   | { type: 'fever' }
   | { type: 'power'; kind: PowerKind; duration: number }
   | { type: 'power-end'; kind: PowerKind }
