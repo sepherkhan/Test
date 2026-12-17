@@ -2,7 +2,7 @@ import test, { before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 
-import worker from '../hosting/worker.js';
+import worker, { resetRateLimitMemory } from '../hosting/worker.js';
 import {
   MAX_SCORE_PER_SEC,
   QUICK,
@@ -143,9 +143,10 @@ before(async () => {
 
 beforeEach(() => {
   clock.now = 2_000_000;
-  for (const table of ['queue', 'matches', 'results', 'scores', 'rate_limits']) {
+  for (const table of ['queue', 'matches', 'results', 'scores', 'rate_limits', 'rate_limit_counters']) {
     env.DB.db.exec(`DELETE FROM ${table}`);
   }
+  resetRateLimitMemory();
 });
 
 test('shared quick rules: measured rate limit, player/match ids and maxScoreAt', () => {
