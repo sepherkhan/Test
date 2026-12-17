@@ -372,9 +372,85 @@ const ZH_REVIVE_STRINGS: Readonly<Record<string, string>> = {
   'revive.cancel': '取消',
 };
 
+/**
+ * PASS D "What's new" card copy. Every patch note lives in this one block so
+ * the crate and skin counts can be updated in one edit.
+ */
+export interface NewsLocaleCopy {
+  readonly title: string;
+  readonly ok: string;
+  readonly a11y: string;
+  readonly headlines: readonly string[];
+  readonly body: readonly string[];
+  readonly closing: string;
+}
+
+export const NEWS_COPY: Readonly<Record<Locale, NewsLocaleCopy>> = Object.freeze({
+  en: Object.freeze({
+    title: "What's new",
+    ok: 'Got it',
+    a11y: 'Close update card',
+    headlines: Object.freeze([
+      '40 new levels L61-L100',
+      '10 new crates. 30 crates, 300 skins',
+      'Daily quests: 50 SPARKS/day',
+      'Collection and weekly board',
+      'Calm Play: steadier feedback',
+    ]),
+    body: Object.freeze([
+      '40 new levels, L61 to L100. Gaps are steadier and fairer.',
+      'New bosses: LOCK CORE, ECHO CORE, BOUNCE CORE.',
+      'Boss levels: L45, L60, L75.',
+      '10 new crates: 30 crates, 300 skins. Older skins replaced.',
+      'Daily quests: 2 runs, 60 dodges, 1 clear. 50 SPARKS.',
+      'Collection screen: filter crates, see locked skins.',
+      'Weekly board: one best run a week. Starts Monday UTC+8.',
+      'Duplicate skins refund 5 to 50 SPARKS. New achievements.',
+      'Calm Play and Reduce Motion: fewer effects.',
+    ]),
+    closing: 'Play at your own pace.',
+  }),
+  zh: Object.freeze({
+    title: '更新内容',
+    ok: '知道了',
+    a11y: '关闭更新提示',
+    headlines: Object.freeze([
+      '新增40关',
+      '新宝箱与新皮肤',
+      '每日任务：50火花',
+      '图鉴与每周排行榜',
+      '平静模式：反馈更稳',
+    ]),
+    body: Object.freeze([
+      '新增40个关卡，L61到L100。缺口更公平。',
+      '新首领：锁定核心、回声核心、弹跳核心',
+      '首领关卡：L45、L60、L75',
+      '10个新宝箱，共30个、300款皮肤，旧皮肤替换',
+      '每日任务：2局、60躲避、1通关，得50火花',
+      '图鉴：按宝箱筛选，查看未解锁皮肤',
+      '每周榜：周一 UTC+8 开始，每周一次最佳',
+      '重复皮肤返还 5–50 火花。新增成就徽章。',
+      '平静模式与减弱动态效果：减少特效，反馈更稳',
+    ]),
+    closing: '按自己的节奏玩。',
+  }),
+});
+
+const EN_NEWS_STRINGS: Readonly<Record<string, string>> = {
+  'news.title': NEWS_COPY.en.title,
+  'news.ok': NEWS_COPY.en.ok,
+  'news.a11y': NEWS_COPY.en.a11y,
+};
+
+const ZH_NEWS_STRINGS: Readonly<Record<string, string>> = {
+  'news.title': NEWS_COPY.zh.title,
+  'news.ok': NEWS_COPY.zh.ok,
+  'news.a11y': NEWS_COPY.zh.a11y,
+};
+
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_REVIVE_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_REVIVE_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_REVIVE_STRINGS, ...EN_NEWS_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_NEWS_STRINGS }),
 });
 
 export const SKIN_IDS_WITH_STRINGS: readonly string[] = Object.keys(EN_SKIN_NAMES);
