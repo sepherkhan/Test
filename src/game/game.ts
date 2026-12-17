@@ -774,6 +774,7 @@ export class Game {
       onReset: (full) => this.resetProgress(full),
       onDataChanged: () => this.refreshAfterDevAction(),
     });
+    this.audio.setOnAudioDead(() => this.applySettings());
     this.achievementsUI = new AchievementsUI(() => this.closeAchievements());
     this.badgesUI = new BadgesUI(() => this.closeBadges());
     this.dailyUI = new DailyUI({
@@ -1124,11 +1125,12 @@ export class Game {
   /** Apply every saved preference live: audio, input, calm play, motion, haptics and layout flags. */
   private applySettings(): void {
     const state = this.save.current;
-    const audible = state.sound && !state.mute;
+    const audioDead = this.audio.isAudioDead();
+    const audible = state.sound && !state.mute && !audioDead;
     this.soundOn = audible;
     this.audio.setEnabled(audible);
     this.ui.setSound(audible);
-    this.audio.setMusicEnabled(state.music && !state.mute);
+    this.audio.setMusicEnabled(state.music && !state.mute && !audioDead);
     this.audio.setVolume(state.volume);
     this.input.setSpeedScale(state.ballSpeed / 100);
     this.input.setControlsMode(state.controls);
@@ -1186,6 +1188,7 @@ export class Game {
     return {
       sound: state.sound,
       music: state.music,
+      audioDead: this.audio.isAudioDead(),
       volume: state.volume,
       mute: state.mute,
       lang: state.lang,
@@ -3543,7 +3546,7 @@ export class Game {
       this.save.setMute(false);
       this.save.setSound(true);
     } else {
-      this.save.setSound(!this.soundOn);
+      this.save.setSound(!this.save.current.sound);
     }
     this.applySave(this.save.current);
     this.audio.play('click');
