@@ -9,6 +9,7 @@ import { isBlockedName } from '../moderation';
 import type { NameActionTarget } from './nameActions';
 import { runEndModel } from '../game/runEnd';
 import { renderRunBreakdown } from './runBreakdown';
+import { t } from '../game/strings';
 import { quickBarFraction, quickBarScale, type QuickOutcome, type QuickView } from './quickState';
 
 export interface QuickMatchUIHandlers {
@@ -47,6 +48,7 @@ export interface QuickHudInfo {
   youScore: number;
   rivalScore: number;
   timeLeftMs: number;
+  rivalLabel?: string;
 }
 
 export interface QuickResultView {
@@ -88,6 +90,8 @@ export class QuickMatchUI {
   private readonly searchSlowRetry: HTMLButtonElement;
   private waitShowTimer = 0;
   private waitSlowTimer = 0;
+  private readonly searchBot: HTMLButtonElement;
+  private readonly searchBotNote: HTMLElement;
   private readonly readyYou: HTMLElement;
   private readonly readyRival: HTMLElement;
   private readonly readyStatus: HTMLElement;
@@ -142,6 +146,8 @@ export class QuickMatchUI {
     this.searchLoadingLine = byId('quick-loading-line');
     this.searchSlowLine = byId('quick-slow-line');
     this.searchSlowRetry = byId<HTMLButtonElement>('btn-quick-slow-retry');
+    this.searchBot = byId<HTMLButtonElement>('btn-quick-search-bot');
+    this.searchBotNote = byId('quick-search-bot-note');
     this.readyYou = byId('quick-ready-you');
     this.readyRival = byId('quick-ready-rival');
     this.readyStatus = byId('quick-ready-status');
@@ -186,6 +192,10 @@ export class QuickMatchUI {
     };
     wire('btn-quick-cancel', () => this.handlers.onCancel());
     wire('btn-quick-bot', () => this.handlers.onBot());
+    wire('btn-quick-search-bot', () => this.handlers.onBot());
+    byId<HTMLButtonElement>('btn-quick-bot').textContent = t('duel.botBtn', 'en');
+    this.searchBot.textContent = t('duel.botBtn', 'en');
+    this.searchBotNote.textContent = t('duel.botNote', 'en');
     wire('btn-quick-retry', () => this.handlers.onRetry());
     wire('btn-quick-back', () => this.handlers.onBack());
     wire('btn-quick-ready', () => this.handlers.onReady());
@@ -226,7 +236,7 @@ export class QuickMatchUI {
 
     const info = this.lastResult;
     if (!info) return;
-    const rivalRaw = info.bot ? info.rivalName || 'RIVAL' : info.rivalName || this.opponentName;
+    const rivalRaw = info.bot ? info.rivalName || t('duel.stationComputer', 'en') : info.rivalName || this.opponentName;
     const rivalName = safeDisplayName(rivalRaw) || 'RIVAL';
     const resultBlocked = !info.bot && rivalRaw.trim().length > 0 && isBlockedName(rivalRaw);
     const hasResultOpponent = rivalRaw.trim().length > 0;
@@ -235,7 +245,7 @@ export class QuickMatchUI {
     this.resultOppName.textContent = rivalName;
     this.resultOppRow.hidden = !hasResultOpponent || resultBlocked;
     this.oppMenu.hidden = info.bot || !hasResultOpponent || resultBlocked;
-    this.resultLine.textContent = `YOU ${formatQuickScore(info.youScore)} · ${resultBlocked ? '' : rivalName} ${formatQuickScore(info.rivalScore)}`.trim();
+    this.resultLine.textContent = `You 你 ${formatQuickScore(info.youScore)} · ${resultBlocked ? '' : rivalName} ${formatQuickScore(info.rivalScore)}`.trim();
   }
 
   destroy(): void {
@@ -310,12 +320,21 @@ export class QuickMatchUI {
     this.countdown.classList.add('pop');
   }
 
+  /** The tap-only computer player button appears after the 10 s wait, never automatically. */
+  setSearchBotVisible(visible: boolean): void {
+    const show = Boolean(visible) && !this.panelSearch.hidden;
+    this.searchBot.hidden = !show;
+    this.searchBotNote.hidden = !show;
+  }
+
   showSearching(opts: { elapsedMs: number; timedOut: boolean; lookingAgain: boolean }): void {
     this.setView('searching');
     this.setCountdown(null);
     this.hidePanels();
     this.hideActions();
     this.cancelWaitTimers();
+    this.searchBot.hidden = true;
+    this.searchBotNote.hidden = true;
     if (opts.timedOut) {
       this.panelOffline.hidden = false;
       this.actionsOffline.hidden = false;
@@ -358,28 +377,29 @@ export class QuickMatchUI {
     }
   }
 
-  updateSearchElapsed(elapsedMs: number): void {
-    if (this.view !== 'searching' || this.panelSearch.hidden) return;
-    const text = formatQuickTime(elapsedMs);
-    if (this.searchElapsed.textContent !== text) this.searchElapsed.textContent = text;
+  updateSearchElapsed(_elapsedMs: number): void {
+    /* Static waiting panel: no ticking elapsed timer or animated dots. */
   }
 
-  showReady(match: QuickMatchJson, youReady: boolean): void {
+  showReady(match: QuickMatchJson, _youReady: boolean): void {
     this.cancelWaitTimers();
     this.setView('ready');
     this.hidePanels();
     this.hideActions();
     this.panelReady.hidden = false;
     this.actionsReady.hidden = false;
-    const youName = match.you.name || 'YOU';
+    const owner = match.you.side === 'a';
+    const youName = match.you.name || 'You 你';
     this.opponentName = match.opponent.name || '';
-    this.readyYou.textContent = safeDisplayName(youName);
+    this.readyYou.textContent = `You 你 ${safeDisplayName(youName)}`;
     this.refreshOpponentLabels();
-    const status = youReady ? 'WAITING FOR RIVAL' : 'GET READY';
+    if (this.opponentName === 'Computer') this.readyRival.textContent = t('duel.stationComputer', 'en');
+    const status = owner ? t('duel.start', 'en') : t('duel.ownerOnly', 'en');
     this.readyStatus.textContent = status;
     this.btnReady.textContent = status;
-    this.btnReady.disabled = youReady;
-    this.btnReady.setAttribute('aria-disabled', youReady ? 'true' : 'false');
+    this.btnReady.disabled = !owner;
+    this.btnReady.setAttribute('aria-disabled', owner ? 'false' : 'true');
+    this.btnReady.hidden = !owner;
   }
 
   showRacing(): void {
@@ -398,7 +418,7 @@ export class QuickMatchUI {
     this.hideActions();
     this.panelWaiting.hidden = false;
     this.actionsWait.hidden = false;
-    this.waitScore.textContent = `YOU ${formatQuickScore(score)}`;
+    this.waitScore.textContent = `You 你 ${formatQuickScore(score)}`;
   }
 
   showResult(info: QuickResultView): void {
@@ -428,8 +448,8 @@ export class QuickMatchUI {
     byId<HTMLButtonElement>('btn-quick-menu').textContent = `${quickModel.buttonLabel} / ${quickModel.buttonLabelZh}`;
     byId<HTMLButtonElement>('btn-quick-menu-wait').textContent = `${quickModel.buttonLabel} / ${quickModel.buttonLabelZh}`;
     let note = '';
-    if (info.rematchClosed) note = 'RIVAL LEFT';
-    else if (info.rematchWaiting) note = 'WAITING FOR RIVAL';
+    if (info.rematchClosed) note = 'Opponent left.';
+    else if (info.rematchWaiting) note = 'Waiting for opponent.';
     this.resultNote.textContent = note;
     this.resultNote.hidden = note === '';
     this.resultNote.classList.toggle('is-closed', info.rematchClosed);
@@ -448,9 +468,10 @@ export class QuickMatchUI {
   updateHud(info: QuickHudInfo): void {
     const tag = info.tag;
     if (this.hudTag.textContent !== tag) this.hudTag.textContent = tag;
-    const youText = `YOU ${formatQuickScore(info.youScore)}`;
+    const youText = `You 你 ${formatQuickScore(info.youScore)}`;
     if (this.hudYou.textContent !== youText) this.hudYou.textContent = youText;
-    const rivalText = `RIVAL ${formatQuickScore(info.rivalScore)}`;
+    const rivalLabel = info.rivalLabel ?? 'Opponent 对手';
+    const rivalText = `${rivalLabel} ${formatQuickScore(info.rivalScore)}`;
     if (this.hudRival.textContent !== rivalText) this.hudRival.textContent = rivalText;
     const timeText = formatQuickTime(info.timeLeftMs);
     if (this.hudTimer.textContent !== timeText) this.hudTimer.textContent = timeText;
@@ -476,6 +497,7 @@ export class QuickMatchUI {
       searchSlowVisible: vis(this.searchSlowLine),
       searchSlowRetryVisible: vis(this.searchSlowRetry),
       lookingAgain: vis(this.searchAgain),
+      searchBotVisible: vis(this.searchBot),
       readyYou: this.readyYou.textContent ?? '',
       readyRival: this.readyRival.textContent ?? '',
       readyStatus: this.readyStatus.textContent ?? '',

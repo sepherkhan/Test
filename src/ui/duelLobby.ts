@@ -1,0 +1,647 @@
+/**
+ * DUEL LOBBY DOM: create room, join by 4-character code, waiting state,
+ * computer-player tap, copy confirmation and the static power-up legend.
+ * Calm Play and Reduce Motion friendly; no red and no new sound calls.
+ */
+
+import type { RoomJson } from '../net/roomClient';
+import { t } from '../game/strings';
+import {
+  ROOM_BOT_WAIT_MS,
+  isValidRoomCode,
+  lobbyBotButtonVisible,
+  lobbyBotWaitRemaining,
+  normalizeRoomCodeInput,
+  roomCodeCells,
+} from './duelLobbyState';
+
+export interface DuelLobbyUIHandlers {
+  onBack: () => void;
+  onCreate: () => void;
+  onJoin: (code: string) => void;
+  onEdit: () => void;
+  onLeave: () => void;
+  onBot: () => void;
+  onStart: () => void;
+}
+
+function byId<T extends HTMLElement>(id: string): T {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`NEON DODGE: missing element #${id}`);
+  return el as T;
+}
+
+function storageOrNull(): Storage | null {
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) return window.localStorage;
+  } catch {
+    /* Storage blocked. */
+  }
+  return null;
+}
+
+/** First visit shows duel.intro once, then sets nd.duelIntro true. */
+export function readDuelIntroSeen(storage: Storage | null = storageOrNull()): boolean {
+  try {
+    return storage?.getItem('nd.duelIntro') === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function markDuelIntroSeen(storage: Storage | null = storageOrNull()): void {
+  try {
+    storage?.setItem('nd.duelIntro', 'true');
+  } catch {
+    /* Storage blocked: the note can show again next time. */
+  }
+}
+
+export class DuelLobbyUI {
+  private readonly abort = new AbortController();
+  private readonly handlers: DuelLobbyUIHandlers;
+
+  private readonly lobby: HTMLElement;
+  private readonly screen: HTMLElement;
+  private readonly start: HTMLElement;
+  private readonly waiting: HTMLElement;
+  private readonly intro: HTMLElement;
+  private readonly boxes: HTMLElement[];
+  private readonly codeInput: HTMLInputElement;
+  private readonly btnCreate: HTMLButtonElement;
+  private readonly btnJoin: HTMLButtonElement;
+  private readonly errorLine: HTMLElement;
+  private readonly waitError: HTMLElement;
+  private readonly waitCode: HTMLElement;
+  private readonly waitCodeCells: HTMLElement[];
+  private readonly btnCopy: HTMLButtonElement;
+  private readonly copiedLine: HTMLElement;
+  private readonly waitingStatus: HTMLElement;
+  private readonly noPlayer: HTMLElement;
+  private readonly slotYouHost: HTMLElement;
+  private readonly slotYouName: HTMLElement;
+  private readonly slotOpp: HTMLElement;
+  private readonly slotOppLabel: HTMLElement;
+  private readonly slotOppName: HTMLElement;
+  private readonly botJoin: HTMLElement;
+  private readonly botFill: HTMLElement;
+  private readonly btnBot: HTMLButtonElement;
+  private readonly botNote: HTMLElement;
+  private readonly ownerOnly: HTMLElement;
+  private readonly btnStart: HTMLButtonElement;
+  private readonly btnLeave: HTMLButtonElement;
+
+  private view: 'start' | 'waiting' | 'hidden' = 'hidden';
+  private room: RoomJson | null = null;
+  private codeValue = '';
+  private createBusy = false;
+  private joinBusy = false;
+  private botBusy = false;
+  private startBusy = false;
+  private copiedTimer = 0;
+  private botTimer = 0;
+  private errorKey = '';
+  private waitErrorKey = '';
+
+  constructor(handlers: DuelLobbyUIHandlers) {
+    this.handlers = handlers;
+    this.lobby = byId('duel-lobby');
+    this.screen = byId('screen-duel');
+    this.start = byId('duel-lobby-start');
+    this.waiting = byId('duel-lobby-waiting');
+    this.intro = byId('duel-lobby-intro');
+    this.boxes = Array.from(byId('duel-code-boxes').querySelectorAll<HTMLElement>('.duel-code-box'));
+    this.codeInput = byId<HTMLInputElement>('duel-lobby-code-input');
+    this.btnCreate = byId<HTMLButtonElement>('btn-duel-create');
+    this.btnJoin = byId<HTMLButtonElement>('btn-duel-join');
+    this.errorLine = byId('duel-lobby-error');
+    this.waitError = byId('duel-lobby-wait-error');
+    this.waitCode = byId('duel-lobby-code-display');
+    this.waitCodeCells = Array.from(this.waitCode.querySelectorAll<HTMLElement>('.duel-wait-code__cell'));
+    this.btnCopy = byId<HTMLButtonElement>('btn-duel-copy');
+    this.copiedLine = byId('duel-lobby-copied');
+    this.waitingStatus = byId('duel-lobby-waiting-status');
+    this.noPlayer = byId('duel-lobby-no-player');
+    this.slotYouHost = byId('duel-slot-you-host');
+    this.slotYouName = byId('duel-slot-you-name');
+    this.slotOpp = byId('duel-slot-opponent');
+    this.slotOppLabel = byId('duel-slot-opp-label');
+    this.slotOppName = byId('duel-slot-opp-name');
+    this.botJoin = byId('duel-lobby-bot-join');
+    this.botFill = byId('duel-lobby-bot-fill');
+    this.btnBot = byId<HTMLButtonElement>('btn-duel-bot');
+    this.botNote = byId('duel-lobby-bot-note');
+    this.ownerOnly = byId('duel-lobby-owner-only');
+    this.btnStart = byId<HTMLButtonElement>('btn-duel-lobby-start');
+    this.btnLeave = byId<HTMLButtonElement>('btn-duel-lobby-leave');
+    this.bind();
+  }
+
+  private bind(): void {
+    const { signal } = this.abort;
+    const wire = (id: string, fn: () => void) => {
+      const btn = byId<HTMLButtonElement>(id);
+      btn.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          btn.blur();
+          fn();
+        },
+        { signal },
+      );
+    };
+    wire('btn-duel-lobby-back', () => this.handlers.onBack());
+    wire('btn-duel-create', () => {
+      if (this.createBusy) return;
+      this.clearError();
+      this.handlers.onCreate();
+    });
+    wire('btn-duel-join', () => this.onJoinTap());
+    wire('btn-duel-copy', () => void this.copyCode());
+    wire('btn-duel-bot', () => {
+      if (this.botBusy || !this.room) return;
+      this.handlers.onBot();
+    });
+    wire('btn-duel-lobby-start', () => {
+      if (this.startBusy) return;
+      this.handlers.onStart();
+    });
+    wire('btn-duel-lobby-leave', () => this.handlers.onLeave());
+
+    // Tap any code box to focus the single hidden input.
+    for (const box of this.boxes) {
+      box.addEventListener(
+        'pointerdown',
+        (e) => {
+          e.preventDefault();
+          this.codeInput.focus();
+          const idx = Number(box.dataset.index ?? 0);
+          const pos = Math.min(this.codeValue.length, Math.max(0, idx));
+          try {
+            this.codeInput.setSelectionRange(pos, pos);
+          } catch {
+            /* ignore */
+          }
+          this.renderCodeBoxes();
+        },
+        { signal },
+      );
+    }
+    this.codeInput.addEventListener(
+      'input',
+      () => {
+        const clean = normalizeRoomCodeInput(this.codeInput.value);
+        this.codeValue = clean;
+        if (this.codeInput.value !== clean) this.codeInput.value = clean;
+        this.renderCodeBoxes();
+        this.updateJoinEnabled();
+        this.clearError();
+        this.handlers.onEdit();
+      },
+      { signal },
+    );
+    this.codeInput.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.onJoinTap();
+          return;
+        }
+        if (e.key === 'Backspace') {
+          // Delete the last character and move the focus box back one step.
+          if (this.codeValue.length > 0) {
+            e.preventDefault();
+            this.codeValue = this.codeValue.slice(0, -1);
+            this.codeInput.value = this.codeValue;
+            this.renderCodeBoxes();
+            this.updateJoinEnabled();
+            this.clearError();
+            this.handlers.onEdit();
+          }
+          const pos = Math.max(0, this.codeValue.length - 1);
+          try {
+            this.codeInput.setSelectionRange(pos, pos);
+          } catch {
+            /* ignore */
+          }
+          this.renderCodeBoxes();
+        }
+      },
+      { signal },
+    );
+    this.codeInput.addEventListener('focus', () => this.renderCodeBoxes(), { signal });
+    this.codeInput.addEventListener('blur', () => this.renderCodeBoxes(), { signal });
+  }
+
+  destroy(): void {
+    this.clearTimers();
+    this.abort.abort();
+  }
+
+  private clearTimers(): void {
+    if (this.copiedTimer) {
+      window.clearTimeout(this.copiedTimer);
+      this.copiedTimer = 0;
+    }
+    if (this.botTimer) {
+      window.clearTimeout(this.botTimer);
+      this.botTimer = 0;
+    }
+  }
+
+  /** Stop timers when the app moves to the background; the room is closed by the controller. */
+  suspend(): void {
+    this.clearTimers();
+    this.copiedLine.textContent = '';
+  }
+
+  private checkIntro(): void {
+    if (readDuelIntroSeen()) {
+      this.intro.hidden = true;
+      return;
+    }
+    this.intro.hidden = false;
+    markDuelIntroSeen();
+  }
+
+  private setLobbyView(view: 'start' | 'waiting'): void {
+    this.view = view;
+    this.lobby.hidden = false;
+    this.screen.classList.add('is-lobby');
+    this.start.hidden = view !== 'start';
+    this.waiting.hidden = view !== 'waiting';
+  }
+
+  /** Show the lobby start panel (fresh visit or host/guest return). */
+  showStart(opts: { errorKey?: string } = {}): void {
+    this.clearTimers();
+    this.setLobbyView('start');
+    this.checkIntro();
+    this.room = null;
+    this.codeValue = '';
+    this.codeInput.value = '';
+    this.renderCodeBoxes();
+    this.updateJoinEnabled();
+    this.createBusy = false;
+    this.joinBusy = false;
+    this.btnCreate.disabled = false;
+    this.btnCreate.removeAttribute('aria-disabled');
+    this.waitErrorKey = '';
+    this.waitError.textContent = '';
+    this.waitError.classList.remove('is-on');
+    this.copiedLine.textContent = '';
+    if (opts.errorKey) this.showErrorKey(opts.errorKey);
+    else this.clearError();
+  }
+
+  hide(): void {
+    this.clearTimers();
+    this.view = 'hidden';
+    this.room = null;
+    this.lobby.hidden = true;
+    this.screen.classList.remove('is-lobby');
+    this.copiedLine.textContent = '';
+    this.waitError.textContent = '';
+    this.clearError();
+  }
+
+  setCreateBusy(busy: boolean): void {
+    this.createBusy = busy;
+    this.btnCreate.disabled = busy;
+    if (busy) this.btnCreate.setAttribute('aria-disabled', 'true');
+    else this.btnCreate.removeAttribute('aria-disabled');
+  }
+
+  setJoinBusy(busy: boolean): void {
+    this.joinBusy = busy;
+    this.updateJoinEnabled();
+  }
+
+  setBotBusy(busy: boolean): void {
+    this.botBusy = busy;
+    this.btnBot.disabled = busy;
+    if (busy) this.btnBot.setAttribute('aria-disabled', 'true');
+    else this.btnBot.removeAttribute('aria-disabled');
+  }
+
+  setStartBusy(busy: boolean): void {
+    this.startBusy = busy;
+    this.updateStartEnabled();
+  }
+
+  setLeaveBusy(busy: boolean): void {
+    this.btnLeave.disabled = busy;
+    if (busy) this.btnLeave.setAttribute('aria-disabled', 'true');
+    else this.btnLeave.removeAttribute('aria-disabled');
+  }
+
+  private setBilingual(el: HTMLElement, en: string, zh: string): void {
+    if (el.dataset.en === en && el.dataset.zh === zh) return;
+    el.dataset.en = en;
+    el.dataset.zh = zh;
+    el.replaceChildren();
+    el.append(document.createTextNode(`${en} `));
+    const span = document.createElement('span');
+    span.className = 'duel-lobby__zh';
+    span.lang = 'zh-CN';
+    span.textContent = zh;
+    el.append(span);
+  }
+
+  private renderCodeBoxes(): void {
+    const clean = this.codeValue;
+    const focused = document.activeElement === this.codeInput;
+    for (let i = 0; i < this.boxes.length; i++) {
+      const box = this.boxes[i];
+      const span = box.querySelector('span');
+      if (span) span.textContent = clean[i] ?? '';
+      const cursor = Math.min(clean.length, 3);
+      box.classList.toggle('is-focused', focused && i === cursor);
+      box.classList.toggle('is-filled', Boolean(clean[i]));
+    }
+  }
+
+  private updateJoinEnabled(): void {
+    const enabled = isValidRoomCode(this.codeValue) && !this.joinBusy;
+    this.btnJoin.disabled = !enabled;
+    if (enabled) this.btnJoin.removeAttribute('aria-disabled');
+    else this.btnJoin.setAttribute('aria-disabled', 'true');
+  }
+
+  private onJoinTap(): void {
+    if (this.joinBusy) return;
+    this.clearError();
+    if (!isValidRoomCode(this.codeValue)) {
+      this.showErrorKey('duel.errShort');
+      return;
+    }
+    this.handlers.onJoin(this.codeValue);
+  }
+
+  private clearErrorEl(el: HTMLElement): void {
+    el.textContent = '';
+    el.classList.remove('is-on');
+  }
+
+  private setErrorEl(el: HTMLElement, key: string): void {
+    el.textContent = t(key, 'en');
+    el.dataset.i18n = key;
+    el.classList.remove('is-on');
+    // One tiny reflow lets the fade restart without any scale or slide.
+    void el.offsetWidth;
+    el.classList.add('is-on');
+  }
+
+  clearError(): void {
+    this.errorKey = '';
+    this.clearErrorEl(this.errorLine);
+  }
+
+  showErrorKey(key: string): void {
+    this.errorKey = key;
+    this.setErrorEl(this.errorLine, key);
+  }
+
+  clearWaitError(): void {
+    this.waitErrorKey = '';
+    this.clearErrorEl(this.waitError);
+  }
+
+  showWaitErrorKey(key: string): void {
+    this.waitErrorKey = key;
+    this.setErrorEl(this.waitError, key);
+  }
+
+  /** Show/replace the waiting state from a server room snapshot. */
+  showWaiting(room: RoomJson): void {
+    if (this.view !== 'waiting') {
+      this.setLobbyView('waiting');
+      this.checkIntro();
+      this.copiedLine.textContent = '';
+      this.clearError();
+      this.clearWaitError();
+    }
+    this.room = room;
+    this.renderWaiting(room);
+  }
+
+  private renderWaiting(room: RoomJson): void {
+    const cells = roomCodeCells(room.code);
+    for (let i = 0; i < this.waitCodeCells.length; i++) {
+      this.waitCodeCells[i].textContent = cells[i] ?? '';
+    }
+    this.waitCode.dataset.code = room.code;
+    this.btnCopy.disabled = false;
+    this.btnCopy.removeAttribute('aria-disabled');
+
+    const isOwner = room.you.isOwner;
+    const isGuest = room.you.isGuest;
+    const hasBot = Boolean(room.bot);
+    const hasRealGuest = Boolean(room.guest && !room.guest.bot);
+    const hasOpponent = Boolean(room.guest || room.bot || room.opponent);
+
+    this.setBilingual(this.slotYouName, room.you.name || room.hostName || 'PLAYER', room.you.name || '');
+    if (!this.slotYouName.dataset.zh) this.slotYouName.dataset.zh = '';
+    this.slotYouHost.hidden = !isOwner;
+    this.slotYouHost.textContent = t('duel.stationHost', 'en');
+
+    if (hasBot) {
+      this.slotOppLabel.textContent = t('duel.stationComputer', 'en');
+      this.slotOpp.dataset.kind = 'bot';
+      this.setBilingual(this.slotOppName, t('duel.botName', 'en'), '电脑玩家');
+      this.slotOppName.classList.add('is-bot');
+    } else if (hasRealGuest) {
+      this.slotOpp.dataset.kind = 'player';
+      if (isGuest) {
+        this.slotOppLabel.textContent = t('duel.stationHost', 'en');
+        this.setBilingual(this.slotOppName, room.hostName || room.owner.name || 'PLAYER', '');
+      } else {
+        this.slotOppLabel.textContent = t('duel.stationOpponent', 'en');
+        this.setBilingual(this.slotOppName, room.guest?.name || room.guestName || 'PLAYER', '');
+      }
+      this.slotOppName.classList.remove('is-bot');
+    } else {
+      this.slotOpp.dataset.kind = 'empty';
+      this.slotOppLabel.textContent = t('duel.stationOpponent', 'en');
+      this.setBilingual(this.slotOppName, t('duel.slotEmpty', 'en'), '等待中……');
+      this.slotOppName.classList.remove('is-bot');
+    }
+
+    this.waitingStatus.textContent = t('duel.waiting', 'en');
+    this.waitingStatus.dataset.i18n = 'duel.waiting';
+    this.noPlayer.hidden = hasOpponent;
+    this.noPlayer.textContent = t('duel.wait', 'en');
+    this.noPlayer.dataset.i18n = 'duel.wait';
+
+    this.botJoin.hidden = !hasBot;
+    this.botJoin.textContent = t('duel.botJoin', 'en');
+    this.botJoin.dataset.i18n = 'duel.botJoin';
+
+    // Start is owner-only; a guest sees the exact owner-only note.
+    this.btnStart.hidden = !isOwner;
+    this.ownerOnly.hidden = isOwner;
+    this.ownerOnly.textContent = t('duel.ownerOnly', 'en');
+    this.ownerOnly.dataset.i18n = 'duel.ownerOnly';
+    this.updateStartEnabled();
+
+    this.scheduleBotReveal(room);
+    if (room.status === 'racing') {
+      this.btnBot.disabled = true;
+      this.btnStart.disabled = true;
+    }
+  }
+
+  private updateStartEnabled(): void {
+    if (!this.room) return;
+    const hasOpponent = Boolean(this.room.guest || this.room.bot || this.room.opponent);
+    const enabled = this.room.you.isOwner && this.room.status === 'open' && hasOpponent && !this.startBusy;
+    if (this.btnStart.hidden) {
+      this.btnStart.disabled = true;
+      this.btnStart.setAttribute('aria-disabled', 'true');
+      return;
+    }
+    this.btnStart.disabled = !enabled;
+    if (enabled) this.btnStart.removeAttribute('aria-disabled');
+    else this.btnStart.setAttribute('aria-disabled', 'true');
+  }
+
+  private scheduleBotReveal(room: RoomJson): void {
+    if (this.botTimer) {
+      window.clearTimeout(this.botTimer);
+      this.botTimer = 0;
+    }
+    if (!room.you.isOwner || room.bot || room.guest || room.opponent) {
+      this.renderBotFill(room, false);
+      return;
+    }
+    if (lobbyBotButtonVisible(room, Date.now())) {
+      this.renderBotFill(room, true);
+      return;
+    }
+    // Hide until the 10 s wait passes; no auto bot and no ticking timer text.
+    this.renderBotFill(room, false);
+    const remaining = Math.max(1, Math.min(ROOM_BOT_WAIT_MS, lobbyBotWaitRemaining(room)));
+    this.botTimer = window.setTimeout(() => {
+      this.botTimer = 0;
+      if (this.room && this.room.code === room.code && this.room.status === 'open') {
+        this.renderBotFill(this.room, true);
+      }
+    }, remaining);
+  }
+
+  private renderBotFill(room: RoomJson, visible: boolean): void {
+    const hasBot = Boolean(room.bot);
+    const showBlock = room.you.isOwner && (visible || hasBot) && !room.guest;
+    this.botFill.hidden = !showBlock;
+    this.btnBot.hidden = hasBot;
+    this.btnBot.textContent = t('duel.botBtn', 'en');
+    this.btnBot.dataset.i18n = 'duel.botBtn';
+    this.btnBot.disabled = hasBot || this.botBusy;
+    if (this.btnBot.disabled) this.btnBot.setAttribute('aria-disabled', 'true');
+    else this.btnBot.removeAttribute('aria-disabled');
+    this.botNote.textContent = t('duel.botNote', 'en');
+    this.botNote.dataset.i18n = 'duel.botNote';
+    // The note stays under the slot until match start, including after a bot joins.
+    this.botNote.hidden = !showBlock;
+  }
+
+  private async copyCode(): Promise<void> {
+    const room = this.room;
+    if (!room || room.status === 'closed') return;
+    const code = room.code;
+    let ok = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(code);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) ok = this.fallbackCopy(code);
+    if (ok) {
+      this.copiedLine.textContent = t('duel.copied', 'en');
+      this.copiedLine.dataset.i18n = 'duel.copied';
+      this.copiedLine.classList.add('is-on');
+      if (this.copiedTimer) window.clearTimeout(this.copiedTimer);
+      this.copiedTimer = window.setTimeout(() => {
+        this.copiedTimer = 0;
+        this.copiedLine.textContent = '';
+        this.copiedLine.classList.remove('is-on');
+      }, 1600);
+    } else {
+      // Copy failed: select the code for manual copy and show no Copied text.
+      if (this.copiedTimer) {
+        window.clearTimeout(this.copiedTimer);
+        this.copiedTimer = 0;
+      }
+      this.copiedLine.textContent = '';
+      this.copiedLine.classList.remove('is-on');
+      this.selectCode();
+    }
+  }
+
+  private fallbackCopy(text: string): boolean {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false;
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+
+  private selectCode(): void {
+    try {
+      const selection = window.getSelection();
+      if (!selection) return;
+      const range = document.createRange();
+      range.selectNodeContents(this.waitCode);
+      selection.removeAllRanges();
+      selection.addRange(range);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  /** Read-only debug snapshot used by ?debug checks. */
+  debugInfo(): Record<string, unknown> {
+    return {
+      view: this.view,
+      visible: !this.lobby.hidden,
+      code: this.codeValue,
+      boxes: this.boxes.map((box) => box.querySelector('span')?.textContent ?? ''),
+      joinDisabled: this.btnJoin.disabled,
+      error: this.errorLine.textContent ?? '',
+      errorKey: this.errorKey,
+      waitingError: this.waitError.textContent ?? '',
+      waitingErrorKey: this.waitErrorKey,
+      roomCode: this.room?.code ?? '',
+      roomStatus: this.room?.status ?? '',
+      isOwner: this.room?.you.isOwner ?? false,
+      opponentName: this.slotOppName.textContent ?? '',
+      botVisible: !this.botFill.hidden && !this.btnBot.hidden,
+      botJoined: Boolean(this.room?.bot),
+      botNoteVisible: !this.botNote.hidden,
+      ownerOnlyVisible: !this.ownerOnly.hidden,
+      startVisible: !this.btnStart.hidden,
+      startDisabled: this.btnStart.disabled,
+      copied: this.copiedLine.textContent ?? '',
+      introVisible: !this.intro.hidden,
+      createBusy: this.createBusy,
+      joinBusy: this.joinBusy,
+      botBusy: this.botBusy,
+      startBusy: this.startBusy,
+    };
+  }
+}

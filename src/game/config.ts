@@ -361,4 +361,6 @@ export const STORAGE_KEYS = {
   lang: 'nd.lang',
   /** Level-select scroll place: saved offset plus current level id. */
   lvScroll: 'nd.lvScroll',
+  /** Duel lobby first-visit note flag (the only new duel key). */
+  duelIntro: 'nd.duelIntro',
 } as const;

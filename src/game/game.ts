@@ -12,12 +12,15 @@ import { DailyUI } from '../ui/daily';
 import { SeasonUI } from '../ui/season';
 import { BoardUI } from '../ui/board';
 import { DuelUI } from '../ui/duel';
+import { DuelLobbyUI } from '../ui/duelLobby';
 import { QuickMatchUI } from '../ui/quickMatch';
 import { LootUI } from '../ui/loot';
 import { CollectionUI, readCalmPlayEnabled } from '../ui/collection';
 import { QuickApiError, QuickClient, QuickPoller, type QuickMatchJson, type QuickResponse } from '../net/quickClient';
+import { RoomApiError, RoomClient, roomErrorKey, type RoomJson } from '../net/roomClient';
+import { LobbyRequestLock, ROOM_BOT_WAIT_MS } from '../ui/duelLobbyState';
 import { initialQuickState, quickReducer, type QuickState } from '../ui/quickState';
-import { QUICK, validateName } from '../../hosting/leaderboard-rules.js';
+import { QUICK, normalizeUsername, validateName } from '../../hosting/leaderboard-rules.js';
 import { OnboardingUI } from '../ui/onboarding';
 import { NameActions } from '../ui/nameActions';
 import { NameDialog } from '../ui/nameDialog';
@@ -374,6 +377,7 @@ export interface DebugState {
   seasonIndex: number;
   seasonDaysLeft: number;
   seasonResetNotice: boolean;
+  lobby: Record<string, unknown>;
   quick: {
     active: boolean;
     view: string;
@@ -430,6 +434,8 @@ export class Game {
   private readonly seasonUI: SeasonUI;
   private seasonReturn: 'menu' | 'daily' = 'menu';
   private readonly duelUI: DuelUI;
+  private readonly duelLobbyUI: DuelLobbyUI;
+  private readonly roomClient: RoomClient;
   private readonly quickUI: QuickMatchUI;
   private readonly quickClient: QuickClient;
   private readonly quickPoller: QuickPoller;
@@ -610,7 +616,6 @@ export class Game {
   };
   private quickJoining = false;
   private quickJoinSeq = 0;
-  private quickCountdownIndex = -1;
   private quickGoLeft = 0;
   private quickProgressAt = 0;
   private quickLastProgressTMs = 0;
@@ -622,6 +627,18 @@ export class Game {
   private quickBotSurvivalMs = 0;
   private quickBotStarted = false;
   private quickTimedOutCancelSeq = 0;
+
+  // DUEL LOBBY state (live 4-character room; never saved to history).
+  private duelLobbyRoom: RoomJson | null = null;
+  private duelLobbyCode = '';
+  private duelLobbyPollTimer = 0;
+  private duelLobbyPollSeq = 0;
+  private duelLobbyPolling = false;
+  private duelLobbyEnteringRace = false;
+  private readonly lobbyOpLock = new LobbyRequestLock();
+  private readonly lobbyBotLock = new LobbyRequestLock();
+  private readonly lobbyStartLock = new LobbyRequestLock();
+  private readonly lobbyLeaveLock = new LobbyRequestLock();
 
   private readonly safeProbe: HTMLElement;
   private observer: ResizeObserver | null = null;
@@ -822,6 +839,16 @@ export class Game {
       onResult: (res) => this.handleQuickResponse(res),
       onError: () => undefined,
     });
+    this.roomClient = new RoomClient();
+    this.duelLobbyUI = new DuelLobbyUI({
+      onBack: () => this.duelToMenu(),
+      onCreate: () => void this.lobbyCreate(),
+      onJoin: (code) => void this.lobbyJoin(code),
+      onEdit: () => undefined,
+      onLeave: () => this.lobbyLeave(),
+      onBot: () => void this.lobbyAddBot(),
+      onStart: () => void this.lobbyStart(),
+    });
     this.duelUI = new DuelUI({
       onBack: () => this.duelToMenu(),
       onStartMine: () => this.startDuelRun('setter', this.freshDuelSeed()),
@@ -977,6 +1004,8 @@ export class Game {
     window.clearTimeout(this.quickResultRetryTimer);
     this.quickPoller.stop();
     this.quickUI.destroy();
+    this.endDuelLobby(true);
+    this.duelLobbyUI.destroy();
     this.duelUI.destroy();
     this.renderer.destroy();
   }
@@ -1034,7 +1063,8 @@ export class Game {
             this.tutorialSuspended = true;
             this.input.releaseAll();
             this.input.setEnabled(false);
-          } else if (this.screen === 'duel-run') this.pauseDuel(true);
+          } else if (this.screen === 'duel-lobby') this.backgroundDuelLobby();
+          else if (this.screen === 'duel-run') this.pauseDuel(true);
           else this.pause(true);
         } else {
           this.lastNow = 0;
@@ -3589,6 +3619,7 @@ export class Game {
     if (this.reviveFlow.isCountingDown) this.cancelRevive('menu');
     this.resetReviveState();
     this.closeOnboardingView();
+    if (this.screen === 'duel-lobby') this.endDuelLobby(true);
     if (this.isDuelScreen()) this.endDuelSession(true);
     if (this.screen === 'quick') this.endQuickSession();
     this.quickUI.cancelWaitTimers();
@@ -4135,6 +4166,7 @@ export class Game {
   }
 
   private endDuelSession(clearHash: boolean): void {
+    this.endDuelLobby(false);
     this.stopDuelLoop();
     this.duelUI.showBeaten(false);
     this.duelSim = null;
@@ -4167,7 +4199,312 @@ export class Game {
     this.ui.setState(state);
   }
 
+  // ------------------------------------------------------------------------
+  // DUEL LOBBY (server-issued code, owner start, tap-only computer player)
+  // ------------------------------------------------------------------------
+
+  private lobbyDisplayName(): string {
+    let ndName = '';
+    try {
+      ndName = window.localStorage.getItem('nd.name') ?? '';
+    } catch {
+      ndName = '';
+    }
+    return (
+      normalizeUsername(ndName) ||
+      normalizeUsername(this.username) ||
+      normalizeUsername(readString(STORAGE_KEYS.username, '')) ||
+      'PLAYER'
+    );
+  }
+
+  private stopDuelLobbyPoll(): void {
+    this.duelLobbyPollSeq++;
+    if (this.duelLobbyPollTimer) {
+      window.clearTimeout(this.duelLobbyPollTimer);
+      this.duelLobbyPollTimer = 0;
+    }
+    this.duelLobbyPolling = false;
+  }
+
+  private endDuelLobby(leaveServer: boolean): void {
+    const code = this.duelLobbyCode;
+    this.stopDuelLobbyPoll();
+    if (leaveServer && code) {
+      void this.roomClient.leaveRoom(code).catch(() => undefined);
+    }
+    this.duelLobbyRoom = null;
+    this.duelLobbyCode = '';
+    this.duelLobbyEnteringRace = false;
+    this.lobbyOpLock.release();
+    this.lobbyBotLock.release();
+    this.lobbyStartLock.release();
+    this.lobbyLeaveLock.release();
+    this.duelLobbyUI.setCreateBusy(false);
+    this.duelLobbyUI.setJoinBusy(false);
+    this.duelLobbyUI.setBotBusy(false);
+    this.duelLobbyUI.setStartBusy(false);
+    this.duelLobbyUI.setLeaveBusy(false);
+    if (this.screen !== 'duel-lobby') this.duelLobbyUI.hide();
+  }
+
+  private backgroundDuelLobby(): void {
+    if (this.screen !== 'duel-lobby') return;
+    this.duelLobbyUI.suspend();
+    this.endDuelLobby(true);
+    this.duelLobbyUI.showStart();
+  }
+
+  private scheduleDuelLobbyPoll(delayMs = 500): void {
+    this.stopDuelLobbyPollTimerOnly();
+    const seq = this.duelLobbyPollSeq;
+    this.duelLobbyPollTimer = window.setTimeout(() => {
+      this.duelLobbyPollTimer = 0;
+      void this.pollDuelLobby(seq);
+    }, Math.max(50, delayMs));
+  }
+
+  private stopDuelLobbyPollTimerOnly(): void {
+    if (this.duelLobbyPollTimer) {
+      window.clearTimeout(this.duelLobbyPollTimer);
+      this.duelLobbyPollTimer = 0;
+    }
+  }
+
+  private async pollDuelLobby(seq: number): Promise<void> {
+    if (seq !== this.duelLobbyPollSeq || this.screen !== 'duel-lobby' || !this.duelLobbyCode) return;
+    if (this.duelLobbyPolling) return;
+    const code = this.duelLobbyCode;
+    this.duelLobbyPolling = true;
+    try {
+      const res = await this.roomClient.pollRoom(code);
+      if (seq !== this.duelLobbyPollSeq || this.screen !== 'duel-lobby' || this.duelLobbyCode !== code) return;
+      this.duelLobbyPolling = false;
+      if (res.closed || res.ended || !res.room) {
+        this.stopDuelLobbyPoll();
+        this.duelLobbyRoom = null;
+        this.duelLobbyCode = '';
+        this.duelLobbyUI.showStart({ errorKey: 'duel.closed' });
+        return;
+      }
+      const room = res.room;
+      if (room.status === 'closed') {
+        this.stopDuelLobbyPoll();
+        this.duelLobbyRoom = null;
+        this.duelLobbyCode = '';
+        this.duelLobbyUI.showStart({ errorKey: 'duel.closed' });
+        return;
+      }
+      this.duelLobbyRoom = room;
+      if (room.status === 'racing' && room.match) {
+        this.enterDuelLobbyRace(room);
+        return;
+      }
+      this.duelLobbyUI.showWaiting(room);
+      this.scheduleDuelLobbyPoll(500);
+    } catch (err) {
+      if (seq !== this.duelLobbyPollSeq || this.screen !== 'duel-lobby' || this.duelLobbyCode !== code) return;
+      this.duelLobbyPolling = false;
+      const key = err instanceof RoomApiError && err.code === 'not_member' ? 'duel.closed' : 'duel.errNet';
+      if (key === 'duel.closed') {
+        this.stopDuelLobbyPoll();
+        this.duelLobbyRoom = null;
+        this.duelLobbyCode = '';
+        this.duelLobbyUI.showStart({ errorKey: key });
+        return;
+      }
+      // Network drop: keep the room code on screen and retry quietly.
+      this.duelLobbyUI.showWaitErrorKey('duel.errNet');
+      this.scheduleDuelLobbyPoll(1200);
+    }
+  }
+
+  private applyLobbyRoom(room: RoomJson): void {
+    this.duelLobbyRoom = room;
+    this.duelLobbyCode = room.code;
+    this.duelLobbyUI.showWaiting(room);
+    if (room.status === 'racing' && room.match) {
+      this.enterDuelLobbyRace(room);
+      return;
+    }
+    this.scheduleDuelLobbyPoll(500);
+  }
+
+  private async lobbyCreate(): Promise<void> {
+    if (this.screen !== 'duel-lobby') return;
+    const token = this.lobbyOpLock.acquire();
+    if (token === null) return;
+    this.duelLobbyUI.clearError();
+    this.duelLobbyUI.setCreateBusy(true);
+    try {
+      const res = await this.roomClient.createRoom(this.lobbyDisplayName());
+      if (!this.lobbyOpLock.isCurrent(token)) return;
+      this.lobbyOpLock.release(token);
+      if (this.screen !== 'duel-lobby') return;
+      this.duelLobbyUI.setCreateBusy(false);
+      if (!res.room) {
+        this.duelLobbyUI.showErrorKey('duel.errNet');
+        return;
+      }
+      this.applyLobbyRoom(res.room);
+    } catch {
+      if (!this.lobbyOpLock.isCurrent(token)) return;
+      this.lobbyOpLock.release(token);
+      if (this.screen !== 'duel-lobby') return;
+      this.duelLobbyUI.setCreateBusy(false);
+      // Never show a fake code on failure.
+      this.duelLobbyUI.showErrorKey('duel.errNet');
+    }
+  }
+
+  private async lobbyJoin(code: string): Promise<void> {
+    if (this.screen !== 'duel-lobby') return;
+    const token = this.lobbyOpLock.acquire();
+    if (token === null) return;
+    this.duelLobbyUI.clearError();
+    this.duelLobbyUI.setJoinBusy(true);
+    try {
+      const res = await this.roomClient.joinRoom(code, this.lobbyDisplayName());
+      if (!this.lobbyOpLock.isCurrent(token)) return;
+      this.lobbyOpLock.release(token);
+      if (this.screen !== 'duel-lobby') return;
+      this.duelLobbyUI.setJoinBusy(false);
+      if (!res.room) {
+        this.duelLobbyUI.showErrorKey('duel.errNet');
+        return;
+      }
+      this.applyLobbyRoom(res.room);
+    } catch (err) {
+      if (!this.lobbyOpLock.isCurrent(token)) return;
+      this.lobbyOpLock.release(token);
+      if (this.screen !== 'duel-lobby') return;
+      this.duelLobbyUI.setJoinBusy(false);
+      this.duelLobbyUI.showErrorKey(roomErrorKey(err));
+    }
+  }
+
+  private lobbyLeave(): void {
+    if (this.screen !== 'duel-lobby') return;
+    const token = this.lobbyLeaveLock.acquire();
+    if (token === null) return;
+    const code = this.duelLobbyCode;
+    this.duelLobbyUI.setLeaveBusy(true);
+    this.stopDuelLobbyPoll();
+    if (code) void this.roomClient.leaveRoom(code).catch(() => undefined);
+    this.duelLobbyRoom = null;
+    this.duelLobbyCode = '';
+    this.lobbyLeaveLock.release(token);
+    this.duelLobbyUI.setLeaveBusy(false);
+    // Return to the lobby start at once; host close is confirmed by the server request above.
+    this.duelLobbyUI.showStart();
+  }
+
+  private async lobbyAddBot(): Promise<void> {
+    if (this.screen !== 'duel-lobby' || !this.duelLobbyRoom || !this.duelLobbyCode) return;
+    if (this.duelLobbyRoom.bot) return;
+    if (!this.duelLobbyRoom.you.isOwner) return;
+    const token = this.lobbyBotLock.acquire();
+    if (token === null) return;
+    const code = this.duelLobbyCode;
+    this.duelLobbyUI.setBotBusy(true);
+    this.duelLobbyUI.clearWaitError();
+    try {
+      const res = await this.roomClient.addBot(code);
+      if (!this.lobbyBotLock.isCurrent(token)) return;
+      this.lobbyBotLock.release(token);
+      if (this.screen !== 'duel-lobby' || this.duelLobbyCode !== code) return;
+      this.duelLobbyUI.setBotBusy(false);
+      if (res.room && res.room.code === code) {
+        this.duelLobbyRoom = res.room;
+        this.duelLobbyUI.showWaiting(res.room);
+      }
+    } catch (err) {
+      if (!this.lobbyBotLock.isCurrent(token)) return;
+      this.lobbyBotLock.release(token);
+      if (this.screen !== 'duel-lobby' || this.duelLobbyCode !== code) return;
+      this.duelLobbyUI.setBotBusy(false);
+      this.duelLobbyUI.showWaitErrorKey(roomErrorKey(err));
+    }
+  }
+
+  private async lobbyStart(): Promise<void> {
+    if (this.screen !== 'duel-lobby' || !this.duelLobbyRoom || !this.duelLobbyCode) return;
+    if (!this.duelLobbyRoom.you.isOwner) {
+      this.duelLobbyUI.showWaitErrorKey('duel.ownerOnly');
+      return;
+    }
+    const token = this.lobbyStartLock.acquire();
+    if (token === null) return;
+    const code = this.duelLobbyCode;
+    this.duelLobbyUI.setStartBusy(true);
+    this.duelLobbyUI.clearWaitError();
+    try {
+      const res = await this.roomClient.startRoom(code);
+      if (!this.lobbyStartLock.isCurrent(token)) return;
+      this.lobbyStartLock.release(token);
+      if (this.screen !== 'duel-lobby' || this.duelLobbyCode !== code) return;
+      this.duelLobbyUI.setStartBusy(false);
+      if (!res.room) {
+        this.duelLobbyUI.showWaitErrorKey('duel.errNet');
+        return;
+      }
+      this.applyLobbyRoom(res.room);
+    } catch (err) {
+      if (!this.lobbyStartLock.isCurrent(token)) return;
+      this.lobbyStartLock.release(token);
+      if (this.screen !== 'duel-lobby' || this.duelLobbyCode !== code) return;
+      this.duelLobbyUI.setStartBusy(false);
+      this.duelLobbyUI.showWaitErrorKey(roomErrorKey(err));
+    }
+  }
+
+  private enterDuelLobbyRace(room: RoomJson): void {
+    if (this.screen !== 'duel-lobby' || this.duelLobbyEnteringRace) return;
+    const match = room.match;
+    if (!match) return;
+    this.duelLobbyEnteringRace = true;
+    this.stopDuelLobbyPoll();
+    this.duelLobbyUI.hide();
+    this.duelLobbyRoom = null;
+    this.duelLobbyCode = '';
+    this.prepareQuickScreen();
+    this.screen = 'quick';
+    this.ui.setState('quick');
+    this.layout();
+    this.quickJoining = false;
+    window.clearTimeout(this.quickResultRetryTimer);
+    this.quickResultRetryTimer = 0;
+    this.quickRun = createQuickRun(match.seed);
+    this.quickProgressAt = 0;
+    this.quickLastProgressTMs = 0;
+    this.quickProgressInFlight = false;
+    this.quickResultSending = false;
+    this.quickResultSubmitted = false;
+    this.quickResultSoundKey = '';
+    this.quickGoLeft = 0;
+    this.quickBotStarted = false;
+    this.quickUI.setCountdown(null);
+    const roomMatch: QuickMatchJson = { ...match, room: true, noCountdown: true, roomCode: room.code };
+    this.quickState = { ...initialQuickState };
+    this.applyQuickState({ ...initialQuickState, view: 'racing', match: roomMatch }, true);
+    this.quickUI.showRacing();
+    this.quickUI.setCountdown(null);
+    this.quickPoller.configure('match', match.matchId, false);
+    this.duelLobbyEnteringRace = false;
+  }
+
   /** Menu mode card: DUEL A FRIEND. */
+  private openDuelLobby(): void {
+    this.endDuelSession(true);
+    this.prepareDuelScreen();
+    this.duelLobbyRoom = null;
+    this.duelLobbyCode = '';
+    this.duelLobbyEnteringRace = false;
+    this.enterDuelScreen('duel-lobby');
+    this.duelLobbyUI.showStart();
+    this.layout();
+  }
+
   private openDuelStart(clearHash = true): void {
     this.endDuelSession(clearHash);
     this.prepareDuelScreen();
@@ -4179,7 +4516,7 @@ export class Game {
 
   private onDuelMenu(): void {
     if (this.screen !== 'menu') return;
-    this.openDuelStart(true);
+    this.openDuelLobby();
   }
 
   private openDuelFromPayload(seed: number, targetCs: number): void {
@@ -4227,6 +4564,7 @@ export class Game {
   }
 
   private duelToMenu(): void {
+    if (this.screen === 'duel-lobby') this.endDuelLobby(true);
     this.endDuelSession(true);
     this.goToMenu();
     this.layout();
@@ -4655,7 +4993,6 @@ export class Game {
     this.quickTimedOutCancelSeq++;
     this.quickRun = null;
     this.quickJoining = false;
-    this.quickCountdownIndex = -1;
     this.quickGoLeft = 0;
     this.quickProgressAt = 0;
     this.quickLastProgressTMs = 0;
@@ -4689,7 +5026,6 @@ export class Game {
     this.quickProgressAt = 0;
     this.quickLastProgressTMs = 0;
     this.quickProgressInFlight = false;
-    this.quickCountdownIndex = -1;
     this.quickGoLeft = 0;
     this.quickBotStarted = false;
     this.quickJoining = true;
@@ -4744,7 +5080,6 @@ export class Game {
     if (next.view === 'searching') {
       if (next.timedOut) this.quickPoller.stop();
       this.quickRun = null;
-      this.quickCountdownIndex = -1;
       this.quickGoLeft = 0;
       this.input.setEnabled(false);
       this.input.releaseAll();
@@ -4766,7 +5101,6 @@ export class Game {
       this.quickLastProgressTMs = 0;
       this.quickResultSubmitted = false;
       this.quickResultSending = false;
-      this.quickCountdownIndex = -1;
       this.quickGoLeft = 0;
       this.quickBotStarted = false;
       this.input.setEnabled(false);
@@ -4788,7 +5122,6 @@ export class Game {
       this.quickProgressInFlight = false;
       this.quickResultSending = false;
       this.quickResultSubmitted = false;
-      this.quickCountdownIndex = -1;
       this.quickGoLeft = 0;
       window.clearTimeout(this.quickResultRetryTimer);
       this.quickResultRetryTimer = 0;
@@ -4806,7 +5139,6 @@ export class Game {
       if (!this.quickRun && next.match) {
         this.quickRun = createQuickRun(next.match.seed);
       }
-      this.quickCountdownIndex = -1;
       if (viewChanged || matchChanged) {
         this.armRunTicket();
         this.quickProgressAt = this.quickClient.clock.estNow();
@@ -4875,9 +5207,10 @@ export class Game {
         if (m) {
           this.quickUI.showReady(m, m.you.ready);
           this.quickUI.updateHud({
-            tag: m.status === 'racing' ? 'GET READY' : 'QUICK MATCH',
+            tag: 'Quick Match 快速匹配',
             youScore: 0,
             rivalScore: 0,
+            rivalLabel: m.opponent.name === 'Computer' ? 'Computer 电脑玩家' : 'Opponent 对手',
             timeLeftMs: m.endsAt ? Math.max(0, m.endsAt - now) : QUICK.MATCH_MS,
           });
         }
@@ -4894,6 +5227,7 @@ export class Game {
           tag: 'RUN OVER',
           youScore: st.localScore,
           rivalScore: st.match?.opponent.score ?? 0,
+          rivalLabel: st.match?.opponent.name === 'Computer' ? 'Computer 电脑玩家' : 'Opponent 对手',
           timeLeftMs: 0,
         });
         break;
@@ -4904,8 +5238,8 @@ export class Game {
         const bot = Boolean(st.bot);
         this.quickUI.showResult({
           outcome: st.outcome,
-          youName: m?.you.name ?? 'YOU',
-          rivalName: m?.opponent.name ?? (bot ? 'BOT' : 'RIVAL'),
+          youName: m?.you.name ?? 'You 你',
+          rivalName: m?.opponent.name ?? (bot ? 'Computer 电脑玩家' : 'Opponent 对手'),
           youScore: m ? m.you.score : st.localScore,
           rivalScore: m ? m.opponent.score : (st.bot?.botFinalScore ?? 0),
           rematchClosed: st.rematchClosed,
@@ -4919,7 +5253,7 @@ export class Game {
     }
   }
 
-  private updateQuick(dt: number): void {
+  private updateQuick(_dt: number): void {
     const st = this.quickState;
     const now = this.quickClient.clock.estNow();
 
@@ -4941,6 +5275,7 @@ export class Game {
           .catch(() => undefined);
       } else {
         this.quickUI.updateSearchElapsed(elapsed);
+        this.quickUI.setSearchBotVisible(elapsed >= ROOM_BOT_WAIT_MS);
       }
       return;
     }
@@ -4948,36 +5283,26 @@ export class Game {
     if (st.view === 'ready') {
       const m = st.match;
       if (!m) return;
+      this.quickUI.setCountdown(null);
       if (m.status === 'racing' && m.startAt !== null) {
-        const msLeft = m.startAt - now;
-        if (msLeft > 0) {
-          const idx = Math.min(3, Math.max(1, Math.ceil(msLeft / 1000)));
-          if (idx !== this.quickCountdownIndex) {
-            this.quickCountdownIndex = idx;
-            this.quickUI.setCountdown(String(idx));
-            this.audio.play('tick');
-          }
+        if (now < m.startAt) {
           this.quickUI.updateHud({
-            tag: 'GET READY',
+            tag: 'Quick Match 快速匹配',
             youScore: 0,
             rivalScore: 0,
             timeLeftMs: m.endsAt ? Math.max(0, m.endsAt - now) : QUICK.MATCH_MS,
           });
         } else {
-          this.quickCountdownIndex = -1;
-          this.applyQuickState(
+              this.applyQuickState(
             quickReducer(st, {
               type: 'response',
               now,
               response: { ok: true, match: m, serverTime: now },
             }),
           );
-          this.quickUI.setCountdown('GO!');
-          this.quickGoLeft = 0.8;
-          this.audio.play('go');
+          this.quickUI.setCountdown(null);
+          this.quickGoLeft = 0;
         }
-      } else {
-        this.quickUI.setCountdown(null);
       }
       return;
     }
@@ -4987,8 +5312,8 @@ export class Game {
       const run = this.quickRun;
       if (!m || !run || m.startAt === null) return;
       if (this.quickGoLeft > 0) {
-        this.quickGoLeft = Math.max(0, this.quickGoLeft - dt);
-        if (this.quickGoLeft === 0) this.quickUI.setCountdown(null);
+        this.quickGoLeft = 0;
+        this.quickUI.setCountdown(null);
       }
       if (!run.finished) {
         const elapsedMs = Math.max(0, Math.min(QUICK.MATCH_MS, now - m.startAt));
@@ -5017,9 +5342,10 @@ export class Game {
       }
       const rivalScore = this.quickState.match?.opponent.score ?? m.opponent.score;
       this.quickUI.updateHud({
-        tag: 'QUICK MATCH',
+        tag: 'Quick Match 快速匹配',
         youScore: score,
         rivalScore,
+        rivalLabel: m.opponent.name === 'Computer' ? 'Computer 电脑玩家' : 'Opponent 对手',
         timeLeftMs: Math.max(0, (m.endsAt ?? m.startAt + QUICK.MATCH_MS) - now),
       });
       if (!run.finished && now - this.quickProgressAt >= QUICK.PROGRESS_INTERVAL_MS) {
@@ -5053,33 +5379,26 @@ export class Game {
       if (!bot || !run) return;
       const startAt = bot.startedAt;
       if (now < startAt) {
-        const msLeft = startAt - now;
-        const idx = Math.min(3, Math.max(1, Math.ceil(msLeft / 1000)));
-        if (idx !== this.quickCountdownIndex) {
-          this.quickCountdownIndex = idx;
-          this.quickUI.setCountdown(String(idx));
-          this.audio.play('tick');
-        }
+        this.quickUI.setCountdown(null);
         this.quickUI.updateHud({
-          tag: 'BOT RACE',
+          tag: 'Computer 电脑玩家',
           youScore: 0,
           rivalScore: 0,
+          rivalLabel: 'Computer 电脑玩家',
           timeLeftMs: QUICK.MATCH_MS,
         });
         return;
       }
       if (!this.quickBotStarted) {
         this.quickBotStarted = true;
-        this.quickCountdownIndex = -1;
-        this.quickUI.setCountdown('GO!');
-        this.quickGoLeft = 0.8;
-        this.audio.play('go');
+          this.quickUI.setCountdown(null);
+        this.quickGoLeft = 0;
         this.input.reset(run.sim.player.x);
         this.input.setEnabled(true);
       }
       if (this.quickGoLeft > 0) {
-        this.quickGoLeft = Math.max(0, this.quickGoLeft - dt);
-        if (this.quickGoLeft === 0) this.quickUI.setCountdown(null);
+        this.quickGoLeft = 0;
+        this.quickUI.setCountdown(null);
       }
       const elapsedMs = Math.max(0, Math.min(QUICK.MATCH_MS, now - startAt));
       if (!run.finished) {
@@ -5113,9 +5432,10 @@ export class Game {
         };
       }
       this.quickUI.updateHud({
-        tag: 'BOT RACE',
+        tag: 'Computer 电脑玩家',
         youScore: score,
         rivalScore: botScore,
+        rivalLabel: 'Computer 电脑玩家',
         timeLeftMs: Math.max(0, QUICK.MATCH_MS - elapsedMs),
       });
       if (run.finished) {
@@ -5239,13 +5559,12 @@ export class Game {
   private quickOnReady(): void {
     if (this.screen !== 'quick' || this.quickState.view !== 'ready') return;
     const m = this.quickState.match;
-    if (!m || m.status !== 'ready' || m.you.ready) return;
-    this.audio.play('click');
-    const optimistic: QuickMatchJson = { ...m, you: { ...m.you, ready: true } };
-    this.quickUI.showReady(optimistic, true);
+    if (!m || m.status !== 'ready') return;
+    if (m.you.side !== 'a') return;
+    this.quickUI.showReady(m, false);
     void (async () => {
       try {
-        const res = await this.quickClient.ready(m.matchId);
+        const res = await this.quickClient.startMatch(m.matchId);
         if (this.screen === 'quick' && this.quickState.match?.matchId === m.matchId) this.handleQuickResponse(res);
       } catch {
         try {
@@ -5342,11 +5661,14 @@ export class Game {
 
   private quickStartBotRun(): void {
     if (this.screen !== 'quick') return;
-    this.audio.play('click');
+    if (this.quickState.view === 'bot_race') return;
+    if (this.quickState.view === 'searching') {
+      void this.quickClient.cancel().catch(() => undefined);
+    }
+    this.quickUI.setSearchBotVisible(false);
     this.quickPoller.stop();
     this.quickTimedOutCancelSeq++;
     this.quickUI.setCountdown(null);
-    this.quickCountdownIndex = -1;
     this.quickGoLeft = 0;
     this.quickBotStarted = false;
     this.quickProgressAt = 0;
@@ -5363,7 +5685,7 @@ export class Game {
     this.applyQuickState(
       quickReducer(this.quickState, {
         type: 'bot_start',
-        now: now + QUICK.COUNTDOWN_MS,
+        now,
         seed,
         botFinalScore,
       }),
@@ -6039,6 +6361,27 @@ export class Game {
           band: { ...this.duelField.band },
         },
         ui: this.duelUI.debugInfo(),
+      },
+      lobby: {
+        active: this.screen === 'duel-lobby',
+        code: this.duelLobbyCode,
+        room: this.duelLobbyRoom
+          ? {
+              code: this.duelLobbyRoom.code,
+              status: this.duelLobbyRoom.status,
+              isOwner: this.duelLobbyRoom.you.isOwner,
+              guestName: this.duelLobbyRoom.guestName,
+              bot: this.duelLobbyRoom.bot,
+              waitingMs: this.duelLobbyRoom.waitingMs,
+              startAt: this.duelLobbyRoom.startAt,
+              matchId: this.duelLobbyRoom.matchId,
+            }
+          : null,
+        pollScheduled: this.duelLobbyPollTimer !== 0,
+        polling: this.duelLobbyPolling,
+        requestLocked: this.lobbyOpLock.locked,
+        client: this.roomClient.debugInfo(),
+        ui: this.duelLobbyUI.debugInfo(),
       },
       quick: (() => {
         const st = this.quickState;
