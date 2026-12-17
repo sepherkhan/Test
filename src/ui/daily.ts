@@ -18,6 +18,10 @@ import {
 } from '../game/daily';
 import { getSkin } from '../game/skins';
 import {
+  dailyChallengeCardView,
+  type DailyChallengeCardView,
+} from '../game/dailyChallenge';
+import {
   QUEST_IDS,
   isQuestId,
   peekQuestView,
@@ -25,7 +29,7 @@ import {
   type QuestId,
   type QuestRowView,
 } from '../game/quests';
-import { t } from '../game/strings';
+import { formatString, t } from '../game/strings';
 import { dailyFlagSvg, dailyIconSvg, questIconSvg, questSparkSvg } from './dailyArt';
 
 export interface DailyUIHandlers {
@@ -33,6 +37,8 @@ export interface DailyUIHandlers {
   onQuestClaim?: (id: QuestId) => void;
   onGo: () => void;
   onBack: () => void;
+  /** DAILY CHALLENGE RUN card: start or retry one fixed seeded try. */
+  onDailyChallengeStart?: () => void;
 }
 
 interface RowButton {
@@ -204,6 +210,19 @@ export class DailyUI {
       'click',
       (e) => {
         const target = e.target as HTMLElement | null;
+        const dcBtn =
+          target && typeof target.closest === 'function'
+            ? target.closest<HTMLButtonElement>('button.dc-start')
+            : null;
+        if (dcBtn) {
+          if (dcBtn.disabled) return;
+          e.preventDefault();
+          dcBtn.blur();
+          this.focusRow = '';
+          this.focusQuest = '';
+          this.handlers.onDailyChallengeStart?.();
+          return;
+        }
         const questBtn =
           target && typeof target.closest === 'function'
             ? target.closest<HTMLButtonElement>('button.dq-claim')
@@ -260,12 +279,21 @@ export class DailyUI {
    * Render every row from the current hub state, today's UTC+8 hub date and the
    * local-day daily quests. The quest section sits under the daily challenge row.
    */
-  render(hub: DailyHubState, today: string, weekKey: string = mondayWeekKey(today), quests?: QuestHubView): DailyHubView {
+  render(
+    hub: DailyHubState,
+    today: string,
+    weekKey: string = mondayWeekKey(today),
+    quests?: QuestHubView,
+    dailyChallenge?: DailyChallengeCardView,
+  ): DailyHubView {
     const view = dailyHubView(hub, today);
     const questView = quests ?? peekQuestView(today);
+    const dcView = dailyChallenge ?? dailyChallengeCardView({ dateKey: today, triesUsed: 0, best: 0 });
     const frag = document.createDocumentFragment();
     for (const row of buildRows(view, weekKey, hub)) {
       frag.appendChild(rowElement(row));
+      // Daily Challenge Run is the third card (after Free Box and Daily SPARKS).
+      if (row.id === 'sparks') frag.appendChild(dailyChallengeCardElement(dcView));
       if (row.id === 'challenge') frag.appendChild(questSectionElement(questView));
     }
     this.list.replaceChildren(frag);
@@ -314,6 +342,95 @@ export class DailyUI {
       /* Focus is a nicety only. */
     }
   }
+}
+
+/** Plain-text Daily Challenge Run card: title, note, two stats and one button. */
+function dailyChallengeCardElement(view: DailyChallengeCardView): HTMLLIElement {
+  const titleEn = t('dc.title', 'en');
+  const titleZh = t('dc.title', 'zh');
+  const noteEn = t('dc.note', 'en');
+  const noteZh = t('dc.note', 'zh');
+  const bestEn = formatString(t('dc.best', 'en'), { n: view.best });
+  const bestZh = formatString(t('dc.best', 'zh'), { n: view.best });
+  const triesEn = formatString(t('dc.tries', 'en'), { n: view.triesLeft });
+  const triesZh = formatString(t('dc.tries', 'zh'), { n: view.triesLeft });
+  const playEn = view.done ? t('dc.done', 'en') : t('dc.play', 'en');
+  const playZh = view.done ? t('dc.done', 'zh') : t('dc.play', 'zh');
+
+  const li = document.createElement('li');
+  li.id = 'daily-challenge-run';
+  li.className = `dc-card${view.done ? ' is-done' : ' is-ready'}`;
+  li.dataset.dcDate = view.dateKey;
+  li.dataset.dcBest = String(view.best);
+  li.dataset.dcTries = String(view.triesLeft);
+  li.dataset.dcState = view.done ? 'done' : 'ready';
+  li.setAttribute('aria-label', `${titleEn} · ${titleZh} · ${bestEn} · ${triesEn}`);
+
+  const head = document.createElement('div');
+  head.className = 'dc-card__head';
+  const title = document.createElement('h3');
+  title.className = 'dc-card__title';
+  const titleEnEl = document.createElement('span');
+  titleEnEl.className = 'dc-card__title-en dc-en i18n-en';
+  titleEnEl.textContent = titleEn;
+  const titleZhEl = document.createElement('span');
+  titleZhEl.className = 'dc-card__title-zh dc-zh';
+  titleZhEl.lang = 'zh-CN';
+  titleZhEl.textContent = titleZh;
+  title.append(titleEnEl, titleZhEl);
+  const note = document.createElement('p');
+  note.className = 'dc-card__note';
+  const noteEnEl = document.createElement('span');
+  noteEnEl.className = 'dc-en i18n-en';
+  noteEnEl.textContent = noteEn;
+  const noteZhEl = document.createElement('span');
+  noteZhEl.className = 'dc-zh';
+  noteZhEl.lang = 'zh-CN';
+  noteZhEl.textContent = noteZh;
+  note.append(noteEnEl, noteZhEl);
+  head.append(title, note);
+
+  const stats = document.createElement('div');
+  stats.className = 'dc-card__stats';
+  const best = document.createElement('p');
+  best.className = 'dc-card__stat dc-card__best';
+  const bestEnEl = document.createElement('span');
+  bestEnEl.className = 'dc-en i18n-en';
+  bestEnEl.textContent = bestEn;
+  const bestZhEl = document.createElement('span');
+  bestZhEl.className = 'dc-zh';
+  bestZhEl.lang = 'zh-CN';
+  bestZhEl.textContent = bestZh;
+  best.append(bestEnEl, bestZhEl);
+  const tries = document.createElement('p');
+  tries.className = 'dc-card__stat dc-card__tries';
+  const triesEnEl = document.createElement('span');
+  triesEnEl.className = 'dc-en i18n-en';
+  triesEnEl.textContent = triesEn;
+  const triesZhEl = document.createElement('span');
+  triesZhEl.className = 'dc-zh';
+  triesZhEl.lang = 'zh-CN';
+  triesZhEl.textContent = triesZh;
+  tries.append(triesEnEl, triesZhEl);
+  stats.append(best, tries);
+
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'dc-start';
+  btn.dataset.dailyChallengeStart = '1';
+  btn.disabled = view.done;
+  btn.setAttribute('aria-label', `${titleEn} · ${titleZh}: ${playEn} · ${playZh}`);
+  const btnEn = document.createElement('span');
+  btnEn.className = 'dc-start__en dc-en i18n-en';
+  btnEn.textContent = playEn;
+  const btnZh = document.createElement('span');
+  btnZh.className = 'dc-start__zh dc-zh';
+  btnZh.lang = 'zh-CN';
+  btnZh.textContent = playZh;
+  btn.append(btnEn, btnZh);
+
+  li.append(head, stats, btn);
+  return li;
 }
 
 const QUEST_KEYS: Record<QuestId, { title: string; note: string }> = {

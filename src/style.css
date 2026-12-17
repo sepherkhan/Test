@@ -19910,3 +19910,338 @@ svg {
     font-size: clamp(11px, 3.5vw, 13px);
   }
 }
+
+/* --------------------------------------------------------------------------
+   DAILY CHALLENGE RUN (Pass E)
+   Plain text card, fixed 343 / 1024 layout, #0B0F1A / #F5F7FF / #2EE6D6.
+   No red, no reward icons, no timer, no motion.
+   -------------------------------------------------------------------------- */
+
+.screen--daily {
+  padding-left: calc(var(--safe-left) + 16px);
+  padding-right: calc(var(--safe-right) + 16px);
+}
+
+.card--daily {
+  width: min(100%, 1024px);
+  padding: 16px 0 12px;
+}
+
+.daily-head,
+.season-entry,
+.daily-foot,
+.daily-actions {
+  width: min(100%, 956px);
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 12px;
+  padding-right: 12px;
+  box-sizing: border-box;
+}
+
+.daily-list {
+  width: min(100%, 956px);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.daily-quests {
+  width: min(100%, 956px);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.dc-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: min(100%, 956px);
+  margin: 4px auto 0;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid rgba(46, 230, 214, 0.38);
+  background: #0B0F1A;
+  color: #F5F7FF;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.dc-card__head {
+  min-width: 0;
+}
+
+.dc-card__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  color: #F5F7FF;
+}
+
+.dc-card__title-en,
+.dc-card__title-zh {
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.25;
+}
+
+.dc-card__note {
+  margin: 2px 0 0;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.04em;
+  color: #2EE6D6;
+}
+
+.dc-card__stats {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dc-card__stat {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #F5F7FF;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dc-start {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 280px;
+  max-width: 100%;
+  height: 48px;
+  min-height: 48px;
+  margin: 2px auto 0;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid #2EE6D6;
+  background: #2EE6D6;
+  color: #0B0F1A;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-sizing: border-box;
+}
+
+.dc-start__en,
+.dc-start__zh {
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.dc-start:disabled {
+  background: rgba(245, 247, 255, 0.08);
+  border-color: rgba(245, 247, 255, 0.28);
+  color: #F5F7FF;
+  opacity: 0.72;
+  cursor: default;
+}
+
+.dc-start:focus-visible {
+  outline: 2px solid #2EE6D6;
+  outline-offset: 2px;
+}
+
+@media (max-width: 759px) {
+  /* The outer Daily Hub card has a 1 px border; pull the inner card out to the 16 px screen margin. */
+  .dc-card {
+    width: calc(100% + 2px);
+    margin: 4px -1px 0;
+  }
+}
+
+@media (min-width: 760px) {
+  .dc-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    column-gap: 16px;
+    row-gap: 2px;
+    padding: 12px 16px;
+  }
+
+  .dc-card__stats {
+    flex-direction: row;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .dc-start {
+    width: 160px;
+    margin: 0;
+  }
+}
+
+html[lang^='zh'] .dc-en {
+  display: none !important;
+}
+
+/* Daily Challenge Run result card. */
+.screen--daily-result {
+  z-index: 41;
+}
+
+.dc-result-card {
+  width: min(100%, 430px);
+  align-items: center;
+  gap: 10px;
+  padding: 20px 16px;
+  background: #0B0F1A;
+  border-color: rgba(46, 230, 214, 0.38);
+  color: #F5F7FF;
+  text-align: center;
+}
+
+.dc-result-note {
+  margin: 0;
+  color: #2EE6D6;
+  font-size: 10px;
+  letter-spacing: 0.1em;
+}
+
+.dc-result-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  color: #F5F7FF;
+}
+
+.dc-result-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.dc-result-score__label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #2EE6D6;
+}
+
+.dc-result-score__value {
+  font-size: 42px;
+  font-weight: 900;
+  line-height: 1.05;
+  color: #F5F7FF;
+  font-variant-numeric: tabular-nums;
+}
+
+.dc-result-line {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #F5F7FF;
+}
+
+.dc-result-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.dc-result-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  max-width: 280px;
+  height: 48px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-sizing: border-box;
+}
+
+.dc-result-btn--primary {
+  background: #2EE6D6;
+  border: 1px solid #2EE6D6;
+  color: #0B0F1A;
+}
+
+.dc-result-btn--ghost {
+  background: rgba(245, 247, 255, 0.06);
+  border: 1px solid rgba(245, 247, 255, 0.28);
+  color: #F5F7FF;
+}
+
+.dc-result-btn:disabled {
+  background: rgba(245, 247, 255, 0.08);
+  border-color: rgba(245, 247, 255, 0.28);
+  color: #F5F7FF;
+  opacity: 0.72;
+  cursor: default;
+}
+
+.dc-result-btn:focus-visible {
+  outline: 2px solid #2EE6D6;
+  outline-offset: 2px;
+}
+
+@media (min-width: 760px) {
+  .dc-result-actions {
+    flex-direction: row;
+    justify-content: center;
+  }
+
+  .dc-result-btn {
+    width: 160px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen--daily-result,
+  .screen--daily-result.show,
+  .screen--daily-result *,
+  .dc-card,
+  .dc-card * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+#app[data-reduce-motion='true'] .screen--daily-result,
+#app[data-reduce-motion='true'] .screen--daily-result.show,
+#app[data-reduce-motion='true'] .screen--daily-result *,
+#app[data-reduce-motion='true'] .dc-card,
+#app[data-reduce-motion='true'] .dc-card * {
+  animation: none !important;
+  transition: none !important;
+}
+
+#app[data-calm='true'] .dc-card,
+#app[data-calm='true'] .dc-card *,
+#app[data-calm='true'] .screen--daily-result * {
+  animation: none !important;
+  transition: none !important;
+}

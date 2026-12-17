@@ -2104,6 +2104,24 @@
         </div>
       </section>
 
+      <!-- Daily Challenge Run result: best today only, no rewards or leaderboard. -->
+      <section id="screen-daily-result" class="screen screen--overlay screen--daily-result" aria-label="Daily Challenge result · 每日挑战结果">
+        <div class="card dc-result-card">
+          <p class="eyebrow dc-result-note"><span class="i18n-en">ONE FIXED RUN TODAY</span> <span lang="zh-CN">今日固定路线</span></p>
+          <h2 class="dc-result-title"><span class="i18n-en">DAILY CHALLENGE</span> <span lang="zh-CN">每日挑战</span></h2>
+          <div class="dc-result-score">
+            <span class="dc-result-score__label"><span class="i18n-en">SCORE</span> <span lang="zh-CN">得分</span></span>
+            <b id="daily-result-score" class="dc-result-score__value">0</b>
+          </div>
+          <p id="daily-result-best" class="dc-result-line"></p>
+          <p id="daily-result-tries" class="dc-result-line"></p>
+          <div class="dc-result-actions">
+            <button id="btn-daily-result-play" class="dc-result-btn dc-result-btn--primary" type="button"></button>
+            <button id="btn-daily-result-back" class="dc-result-btn dc-result-btn--ghost" type="button"><span class="i18n-en">BACK</span> <span lang="zh-CN">返回</span></button>
+          </div>
+        </div>
+      </section>
+
       <!-- Game over screen -->
       <section id="screen-over" class="screen screen--overlay" aria-label="Game over">
         <div id="over-dim" class="seq-dim" aria-hidden="true"></div>

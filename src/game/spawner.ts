@@ -10,14 +10,22 @@
  */
 
 import { DIFFICULTY, LEVELS, TUNING } from './config';
-import { clamp, pick, rand, randInt } from './math';
+import { clamp } from './math';
+import {
+  DAILY_CHALLENGE_CAP_MS,
+  buildDailyPatternPlanFromSeed,
+  dailyChallengeSpeedFor,
+  type DailyPatternPlanEntry,
+} from './dailyChallenge';
 import {
   INFINITE_PATTERNS,
   allowedPatternsAtTime,
   applyInfiniteSpeed,
   buildPatternGeometry,
+  clampInfiniteGap,
   gapAfterModifier,
   modifierForTime,
+  patternBaseGap,
   patternPartIntervalMs,
   pickAllowedPattern,
   type InfinitePatternId,
@@ -34,6 +42,10 @@ export interface SpawnWorld {
   /** Player baseline y; defaults to height - 150 when omitted. */
   playerY?: number;
   existing: readonly Obstacle[];
+  /** Daily Challenge: use the date-seeded plan and no modifier cycle. */
+  daily?: boolean;
+  /** Optional seeded random source for live random draws (defaults to Math.random). */
+  rng?: () => number;
 }
 
 export interface SpawnResult {
@@ -239,20 +251,45 @@ export class Spawner {
   private stream: StreamState | null = null;
   /** PASS E pattern block in progress (next wall part at the fixed spacing). */
   private pendingPattern: { id: InfinitePatternId; nextPart: number } | null = null;
+  /** Random source for the current call (live uses Math.random by default). */
+  private rng: () => number = Math.random;
+  /** Daily Challenge preset plan (seed fixed by the local date). */
+  private dailyPlan: DailyPatternPlanEntry[] = [];
+  private dailyCursor = 0;
+  private dailyActive = false;
 
-  reset(): void {
+  reset(dailySeed: number | null = null): void {
     this.nextId = 1;
     this.stream = null;
     this.pendingPattern = null;
+    this.dailyActive = dailySeed !== null && Number.isFinite(dailySeed);
+    if (this.dailyActive) {
+      this.dailyPlan = buildDailyPatternPlanFromSeed((dailySeed as number) >>> 0, DAILY_CHALLENGE_CAP_MS);
+      this.dailyCursor = 0;
+    } else {
+      this.dailyPlan = [];
+      this.dailyCursor = 0;
+    }
   }
 
   /** Build the next obstacle group for the current difficulty. */
   next(world: SpawnWorld): SpawnResult {
+    this.rng = world.rng ?? Math.random;
+    // Daily Challenge: one fixed plan, no mix, no modifiers and no retries.
+    if (world.daily || this.dailyActive) {
+      const entry = this.dailyPlan[this.dailyCursor];
+      if (!entry) return { hazards: [], interval: 1 };
+      this.dailyCursor++;
+      const drafts = this.draftInfinitePattern(entry.patternId, entry.partIndex, world, entry.atMs / 1000, true);
+      const nextEntry = this.dailyPlan[this.dailyCursor];
+      const interval = nextEntry ? Math.max(0.0001, (nextEntry.atMs - entry.atMs) / 1000) : 1;
+      return { hazards: this.stamp(drafts), interval };
+    }
     // A stream emits one hazard per call at its own spacing.
     if (this.stream) {
       const s = this.stream;
-      const w = rand(52, 78);
-      const h = rand(42, 56);
+      const w = this.rr(52, 78);
+      const h = this.rr(42, 56);
       const x = clamp(s.x, EDGE + w / 2, Math.max(EDGE + w / 2 + 1, world.width - EDGE - w / 2));
       const draft = this.draft('block', x, -h / 2 - 24, w, h, 0, world.speed);
       s.x += s.step;
@@ -283,11 +320,11 @@ export class Spawner {
 
     const table = mixFor(world.time);
     for (let attempt = 0; attempt < 10; attempt++) {
-      const name = weightedPick(table);
+      const name = weightedPick(table, this.rng());
       if (name === 'infinite') {
         // Pattern choice inside the allowed step pool uses the live picker.
         const allowed = allowedPatternsAtTime(world.time);
-        const picked = pickAllowedPattern(world.time, Math.random());
+        const picked = pickAllowedPattern(world.time, this.rng());
         const id: InfinitePatternId = allowed.includes(picked) ? picked : 'slowTide';
         const def = INFINITE_PATTERNS[id];
         const drafts = this.draftInfinitePattern(id, 0, world, world.time);
@@ -332,10 +369,15 @@ export class Spawner {
     partIndex: number,
     world: SpawnWorld,
     time: number,
+    daily = false,
   ): Draft[] {
     const idSafe: InfinitePatternId = INFINITE_PATTERNS[id] ? id : 'slowTide';
-    const geom = buildPatternGeometry(idSafe, partIndex, world.width, time);
-    const speed = infiniteSpeedFor(time, INFINITE_PATTERNS[idSafe].speedMul);
+    const geom = daily
+      ? buildPatternGeometry(idSafe, partIndex, world.width, time, clampInfiniteGap(patternBaseGap(idSafe)))
+      : buildPatternGeometry(idSafe, partIndex, world.width, time);
+    const speed = daily
+      ? dailyChallengeSpeedFor(time, INFINITE_PATTERNS[idSafe].speedMul)
+      : infiniteSpeedFor(time, INFINITE_PATTERNS[idSafe].speedMul);
     return geom.segments.map((seg) => ({
       kind: 'slab' as ObstacleKind,
       x: seg.x,
@@ -344,14 +386,29 @@ export class Spawner {
       h: geom.h,
       vx: geom.vx,
       vy: speed,
-      phase: rand(0, 10),
+      phase: daily ? 0 : this.rr(0, 10),
       linked: true,
       bounce: geom.bounce,
     }));
   }
 
   private nextInterval(world: SpawnWorld): number {
-    return intervalFor(world.time) * rand(TUNING.intervalJitterMin, TUNING.intervalJitterMax);
+    return intervalFor(world.time) * this.rr(TUNING.intervalJitterMin, TUNING.intervalJitterMax);
+  }
+
+  private rr(min: number, max: number): number {
+    return min + this.rng() * (max - min);
+  }
+
+  private ri(min: number, max: number): number {
+    const lo = Math.ceil(min);
+    const hi = Math.floor(max);
+    return Math.min(hi, lo + Math.floor(this.rng() * Math.max(1, hi - lo + 1)));
+  }
+
+  private pickOne<T>(items: readonly T[]): T {
+    if (items.length === 0) throw new Error('pickOne needs at least one item');
+    return items[Math.min(items.length - 1, Math.floor(this.rng() * items.length))];
   }
 
   private stamp(group: Draft[]): Obstacle[] {
@@ -389,59 +446,59 @@ export class Spawner {
     vx: number,
     vy: number,
   ): Draft {
-    return { kind, x, y, w, h, vx, vy, phase: rand(0, 10) };
+    return { kind, x, y, w, h, vx, vy, phase: this.rr(0, 10) };
   }
 
   private buildSingle(world: SpawnWorld): Draft[] {
     const W = world.width;
-    const roll = Math.random();
+    const roll = this.rng();
     let kind: ObstacleKind = 'block';
     let w: number;
     let h: number;
     if (world.time < 5) {
       kind = 'block';
-      w = rand(56, 80);
-      h = rand(44, 54);
+      w = this.rr(56, 80);
+      h = this.rr(44, 54);
     } else if (roll < 0.5) {
       kind = 'block';
-      w = clamp(rand(W * 0.08, W * 0.13), 56, 122);
-      h = rand(44, 60);
+      w = clamp(this.rr(W * 0.08, W * 0.13), 56, 122);
+      h = this.rr(44, 60);
     } else if (roll < 0.72) {
       kind = 'pillar';
-      w = rand(46, 62);
-      h = rand(96, 136);
+      w = this.rr(46, 62);
+      h = this.rr(96, 136);
     } else if (roll < 0.92) {
       kind = 'slab';
-      w = clamp(W * rand(0.15, 0.22), 100, 176);
-      h = rand(38, 48);
+      w = clamp(W * this.rr(0.15, 0.22), 100, 176);
+      h = this.rr(38, 48);
     } else {
       kind = 'drifter';
-      w = rand(56, 76);
-      h = rand(34, 42);
+      w = this.rr(56, 76);
+      h = this.rr(34, 42);
     }
     const half = w / 2;
-    const x = rand(EDGE + half, Math.max(EDGE + half + 1, W - EDGE - half));
-    const vx = kind === 'drifter' ? (Math.random() < 0.5 ? -1 : 1) * rand(70, 115) : 0;
+    const x = this.rr(EDGE + half, Math.max(EDGE + half + 1, W - EDGE - half));
+    const vx = kind === 'drifter' ? (this.rng() < 0.5 ? -1 : 1) * this.rr(70, 115) : 0;
     return [this.draft(kind, x, -h / 2 - 24, w, h, vx, world.speed)];
   }
 
   private buildPair(world: SpawnWorld): Draft[] | null {
     const W = world.width;
     const gap = gapAfterModifier(pairGap(world), modifierForTime(world.time));
-    const w1 = clamp(rand(W * 0.08, W * 0.12), 58, 92);
-    const w2 = clamp(rand(W * 0.08, W * 0.12), 58, 92);
+    const w1 = clamp(this.rr(W * 0.08, W * 0.12), 58, 92);
+    const w2 = clamp(this.rr(W * 0.08, W * 0.12), 58, 92);
     const total = w1 + gap + w2 + EDGE * 2;
     if (total > W) return null;
     const gcMin = EDGE + w1 + gap / 2;
     const gcMax = W - EDGE - w2 - gap / 2;
     if (gcMax <= gcMin) return null;
-    const gc = rand(gcMin, gcMax);
+    const gc = this.rr(gcMin, gcMax);
     const list: Draft[] = [];
     for (const side of [-1, 1]) {
       const w = side < 0 ? w1 : w2;
-      const h = rand(42, 58);
-      const kind: ObstacleKind = Math.random() < 0.25 ? 'pillar' : 'block';
-      const hh = kind === 'pillar' ? rand(84, 112) : h;
+      const h = this.rr(42, 58);
+      const kind: ObstacleKind = this.rng() < 0.25 ? 'pillar' : 'block';
+      const hh = kind === 'pillar' ? this.rr(84, 112) : h;
       const x = gc + side * (gap / 2 + w / 2);
       list.push(this.draft(kind, x, -hh / 2 - 24, w, hh, 0, world.speed));
     }
@@ -454,7 +511,7 @@ export class Spawner {
     if (world.time >= 60) options.push('shrink');
     if (world.time >= 90) options.push('double');
     if (world.time >= 120) options.push('drift');
-    const variant = pick(options);
+    const variant = this.pickOne(options);
     if (variant === 'double') return this.buildDoubleWall(world);
     return this.buildWall(world, variant);
   }
@@ -472,15 +529,15 @@ export class Spawner {
     const gcMin = EDGE + gap / 2 + 24;
     const gcMax = W - EDGE - gap / 2 - 24;
     if (gcMax <= gcMin) return null;
-    const gc = rand(gcMin, gcMax);
-    const h = rand(38, 50);
+    const gc = this.rr(gcMin, gcMax);
+    const h = this.rr(38, 50);
     const y = -h / 2 - 24;
     const leftInner = gc - gap / 2;
     const rightInner = gc + gap / 2;
     const list: Draft[] = [];
     const bleed = 14;
     // A drifting wall moves sideways as a whole: at most 110 units of drift.
-    const vx = variant === 'drift' ? (Math.random() < 0.5 ? -1 : 1) * rand(70, 110) : 0;
+    const vx = variant === 'drift' ? (this.rng() < 0.5 ? -1 : 1) * this.rr(70, 110) : 0;
     if (leftInner > 40) {
       const w = leftInner + bleed;
       list.push({ ...this.draft('slab', -bleed + w / 2, y, w, h, vx, world.speed), linked: true, bounce: false });
@@ -498,10 +555,10 @@ export class Spawner {
     const gap = gapAfterModifier(220, modifierForTime(world.time));
     const divider = 180;
     if (W < gap * 2 + divider + EDGE * 2) return null;
-    const h = rand(38, 50);
+    const h = this.rr(38, 50);
     const y = -h / 2 - 24;
     const gc1 = clamp(
-      world.playerX + rand(-120, 120),
+      world.playerX + this.rr(-120, 120),
       EDGE + gap / 2 + 10,
       W - EDGE - gap / 2 - 10,
     );
@@ -509,8 +566,8 @@ export class Spawner {
     const leftSpace = gc1 - (EDGE + gap / 2);
     const rightSpace = W - EDGE - gap / 2 - gc1;
     let gc2: number;
-    if (rightSpace >= minDist) gc2 = rand(gc1 + minDist, W - EDGE - gap / 2);
-    else if (leftSpace >= minDist) gc2 = rand(EDGE + gap / 2, gc1 - minDist);
+    if (rightSpace >= minDist) gc2 = this.rr(gc1 + minDist, W - EDGE - gap / 2);
+    else if (leftSpace >= minDist) gc2 = this.rr(EDGE + gap / 2, gc1 - minDist);
     else return null;
     const first = Math.min(gc1, gc2);
     const second = Math.max(gc1, gc2);
@@ -532,25 +589,25 @@ export class Spawner {
   /** Fast stream (30 s) in one lane, or a diagonal stream (135 s) that steps sideways. */
   private buildStreamVariant(world: SpawnWorld): Built | null {
     const W = world.width;
-    if (world.time >= 135 && Math.random() < 0.5) {
-      const step = (Math.random() < 0.5 ? -1 : 1) * rand(60, 90);
-      const w = rand(52, 74);
-      const h = rand(42, 54);
+    if (world.time >= 135 && this.rng() < 0.5) {
+      const step = (this.rng() < 0.5 ? -1 : 1) * this.rr(60, 90);
+      const w = this.rr(52, 74);
+      const h = this.rr(42, 54);
       const startX = clamp(
-        world.playerX + rand(-W * 0.2, W * 0.2),
+        world.playerX + this.rr(-W * 0.2, W * 0.2),
         EDGE + w / 2,
         Math.max(EDGE + w / 2 + 1, W - EDGE - w / 2),
       );
       const first = this.draft('block', startX, -h / 2 - 24, w, h, 0, world.speed);
-      return { drafts: [first], stream: { remaining: randInt(3, 4), x: startX + step, step, interval: 0.34 } };
+      return { drafts: [first], stream: { remaining: this.ri(3, 4), x: startX + step, step, interval: 0.34 } };
     }
     if (world.time >= 30) {
       const spacing = clamp(0.42 - (world.time - 30) * 0.0008, 0.3, 0.42);
-      const w = rand(52, 76);
-      const h = rand(42, 56);
-      const x = rand(EDGE + w / 2, Math.max(EDGE + w / 2 + 1, W - EDGE - w / 2));
+      const w = this.rr(52, 76);
+      const h = this.rr(42, 56);
+      const x = this.rr(EDGE + w / 2, Math.max(EDGE + w / 2 + 1, W - EDGE - w / 2));
       const first = this.draft('block', x, -h / 2 - 24, w, h, 0, world.speed);
-      return { drafts: [first], stream: { remaining: randInt(3, 5), x, step: 0, interval: spacing } };
+      return { drafts: [first], stream: { remaining: this.ri(3, 5), x, step: 0, interval: spacing } };
     }
     return { drafts: this.buildSingle(world) };
   }
@@ -561,11 +618,11 @@ export class Spawner {
     if (world.time < 165) return this.buildPair(world);
     const gap = gapAfterModifier(240, modifierForTime(world.time));
     if (W < gap + EDGE * 2 + 80) return null;
-    const count = randInt(3, 5);
-    const h = rand(40, 52);
+    const count = this.ri(3, 5);
+    const h = this.rr(40, 52);
     const y = -h / 2 - 24;
     const gc = clamp(
-      world.playerX + rand(-260, 260),
+      world.playerX + this.rr(-260, 260),
       EDGE + gap / 2 + 10,
       W - EDGE - gap / 2 - 10,
     );
@@ -583,7 +640,7 @@ export class Spawner {
         });
       }
     };
-    const leftBlocks = randInt(1, 2);
+    const leftBlocks = this.ri(1, 2);
     const rightBlocks = Math.max(1, count - 1 - leftBlocks);
     addSide(0, left, leftBlocks);
     addSide(right, W, rightBlocks);
@@ -634,13 +691,13 @@ export class Spawner {
   }
 }
 
-function weightedPick(table: Array<[PatternName, number]>): PatternName {
+function weightedPick(table: Array<[PatternName, number]>, randomRoll: number): PatternName {
   let total = 0;
   for (const [, weight] of table) total += weight;
-  let roll = Math.random() * total;
+  let roll = Math.max(0, Math.min(0.999999999999, Number.isFinite(randomRoll) ? randomRoll : 0)) * total;
   for (const [name, weight] of table) {
     roll -= weight;
     if (roll <= 0) return name;
   }
-  return pick(table)[0];
+  return table[table.length - 1][0];
 }

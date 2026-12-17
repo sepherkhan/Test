@@ -363,4 +363,7 @@ export const STORAGE_KEYS = {
   lvScroll: 'nd.lvScroll',
   /** Duel lobby first-visit note flag (the only new duel key). */
   duelIntro: 'nd.duelIntro',
+  /** Pass E Daily Challenge Run: local day tries and best score today only. */
+  dcDay: 'nd.dcday',
+  dcBest: 'nd.dcbest',
 } as const;
