@@ -12,6 +12,7 @@ import {
   type SeasonView,
   seasonView,
 } from '../game/season';
+import { readSeasonHistory, type SeasonHistory } from '../game/seasonHistory';
 
 export interface SeasonUIHandlers {
   onClaim: (tierPoints: number) => void;
@@ -85,6 +86,14 @@ export class SeasonUI {
   private readonly nextZh: HTMLElement;
   private readonly bar: HTMLElement;
   private readonly barFill: HTMLElement;
+  private readonly historySeasonsEn: HTMLElement | null;
+  private readonly historySeasonsZh: HTMLElement | null;
+  private readonly historyClaimsEn: HTMLElement | null;
+  private readonly historyClaimsZh: HTMLElement | null;
+  private readonly historyBestEn: HTMLElement | null;
+  private readonly historyBestZh: HTMLElement | null;
+  private readonly historyLocalEn: HTMLElement | null;
+  private readonly historyLocalZh: HTMLElement | null;
   /** Tier whose claim button was just tapped, so focus lands on the next useful button. */
   private focusTier: number | null = null;
 
@@ -108,6 +117,14 @@ export class SeasonUI {
     this.nextZh = byId('season-next-zh');
     this.bar = byId('season-bar');
     this.barFill = byId('season-bar-fill');
+    this.historySeasonsEn = document.getElementById('season-history-seasons-en');
+    this.historySeasonsZh = document.getElementById('season-history-seasons-zh');
+    this.historyClaimsEn = document.getElementById('season-history-claims-en');
+    this.historyClaimsZh = document.getElementById('season-history-claims-zh');
+    this.historyBestEn = document.getElementById('season-history-best-en');
+    this.historyBestZh = document.getElementById('season-history-best-zh');
+    this.historyLocalEn = document.getElementById('season-history-local-en');
+    this.historyLocalZh = document.getElementById('season-history-local-zh');
     const { signal } = this.abort;
 
     for (const btn of [byId<HTMLButtonElement>('btn-season-back'), this.closeBtn]) {
@@ -156,9 +173,14 @@ export class SeasonUI {
   }
 
   /** Render the whole screen from the stored season state and current time. */
-  render(state: SeasonState, nowMs: number): SeasonView {
+  render(
+    state: SeasonState,
+    nowMs: number,
+    history: SeasonHistory = readSeasonHistory(),
+  ): SeasonView {
     const view = seasonView(state, nowMs);
     const { info } = view;
+    this.renderHistory(history);
 
     this.nameEn.textContent = `Season ${info.id}`;
     this.nameZh.textContent = `第 ${info.id} 赛季`;
@@ -188,6 +210,18 @@ export class SeasonUI {
     this.list.replaceChildren(frag);
     this.restoreFocus();
     return view;
+  }
+
+  /** Static read-only season history lines (same in normal, Calm and RM). */
+  private renderHistory(history: SeasonHistory): void {
+    if (this.historySeasonsEn) this.historySeasonsEn.textContent = `Seasons played ${history.seasons}`;
+    if (this.historySeasonsZh) this.historySeasonsZh.textContent = `已参与赛季 ${history.seasons}`;
+    if (this.historyClaimsEn) this.historyClaimsEn.textContent = `Tiers claimed ${history.seasonClaims}`;
+    if (this.historyClaimsZh) this.historyClaimsZh.textContent = `已领取等级 ${history.seasonClaims}`;
+    if (this.historyBestEn) this.historyBestEn.textContent = `Best season ${history.seasonBest} tiers`;
+    if (this.historyBestZh) this.historyBestZh.textContent = `最佳赛季 ${history.seasonBest} 档`;
+    if (this.historyLocalEn) this.historyLocalEn.textContent = 'Season history is saved on this device';
+    if (this.historyLocalZh) this.historyLocalZh.textContent = '赛季记录只保存在本设备';
   }
 
   /** Screen-reader live-region line after one claim attempt. */
