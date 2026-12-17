@@ -516,17 +516,17 @@ describe('P5 sparks gain line', () => {
     vi.advanceTimersByTime(120);
     expect(activeGainText()).toBe('');
 
-    // Daily SPARKS claim: one line, exact copy, clears after 1.6 s.
+    // 7-day login track day 1 claim: one line, exact copy, clears after 1.6 s.
     click('btn-daily');
     expect(g.debugState().screen).toBe('daily');
-    const claim = document.querySelector<HTMLButtonElement>('#daily-list [data-row="sparks"] button');
+    const claim = document.querySelector<HTMLButtonElement>('#btn-login-track-claim');
     expect(claim).not.toBeNull();
     claim!.click();
-    // Daily SPARKS +10 plus the First Daily badge +20 are one merged gain line.
-    expect(activeGainText()).toContain('+30 SPARKS');
-    expect(activeGainText()).toContain('+30 火花');
+    // Login track day 1 pays exactly +50 SPARKS (no badge bonus on the track claim).
+    expect(activeGainText()).toContain('+50 SPARKS');
+    expect(activeGainText()).toContain('+50 火花');
     const dailyGain = byId('daily-coins').parentElement!.querySelector<HTMLElement>('[data-spark-gain]')!;
-    expect(dailyGain.textContent).toBe('+30 SPARKS +30 火花');
+    expect(dailyGain.textContent).toBe('+50 SPARKS +50 火花');
     vi.advanceTimersByTime(1599);
     expect(activeGainText()).not.toBe('');
     vi.advanceTimersByTime(1);

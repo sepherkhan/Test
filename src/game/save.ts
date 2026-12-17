@@ -53,6 +53,13 @@ import {
   type SeasonState,
 } from './season';
 import { recordSeasonClaim, recordSeasonRollover } from './seasonHistory';
+import {
+  claimLoginTrack as commitLoginTrack,
+  clearLoginTrack,
+  loginDateKey,
+  migrateLoginTrackKeys,
+  type LoginTrackClaimOutcome,
+} from './loginTrack';
 import type { SparksBreakdown } from './types';
 import type { CampaignState } from './campaignSave';
 import {
@@ -91,7 +98,7 @@ import {
   type SaveStats,
 } from './badges';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 /** Hard upper bound for a stored balance or best score (1 billion). */
 export const MAX_SAVE_BALANCE = 1_000_000_000;
 /** How many recent paid dates the daily bonus remembers. */
@@ -306,6 +313,12 @@ export interface SeasonPlayOutcome {
 export type DailyClaimStoreOutcome = DailyClaimOutcome & {
   newly?: BadgeId[];
   badgeSparks?: number;
+};
+
+export type LoginTrackStoreOutcome = LoginTrackClaimOutcome & {
+  balance: number;
+  newly: BadgeId[];
+  badgeSparks: number;
 };
 
 const LEGACY_KEYS: readonly string[] = [
@@ -1013,6 +1026,7 @@ export class SaveStore {
       if (backup && mainRawKept) {
         // Fall back to the backup and repair the main slot from it.
         this.state = this.readStored();
+        this.migrateLoginTrackFromLegacy();
         this.recoveredFromBackup = true;
         this.persist(this.state);
       } else {
@@ -1028,6 +1042,7 @@ export class SaveStore {
       if (backup) {
         // Main slot missing but the backup is good: restore it.
         this.state = this.readStored();
+        this.migrateLoginTrackFromLegacy();
         this.recoveredFromBackup = true;
         this.persist(this.state);
         return;
@@ -1046,10 +1061,26 @@ export class SaveStore {
     // Main save is readable. Migrate legacy keys, seed or repair the backup slot,
     // and quietly clean retired skin ids out of both slots.
     this.state = this.readStored();
+    this.migrateLoginTrackFromLegacy();
     if (hadLegacy || backup === null || needsSkinCleanup || needsCalmMigration || needsDupMigration) this.persist(this.state);
     else {
       this.persistBestMirror(this.state.best);
       this.persistCalmMirrors(this.state);
+    }
+  }
+
+  /** Copy old Daily Hub streak progress into nd.st.loginDay/loginLastClaim once. */
+  private migrateLoginTrackFromLegacy(): void {
+    if (this.loadFailed) return;
+    try {
+      migrateLoginTrackKeys(
+        this.state.dailyHub.streak,
+        this.state.dailyHub.lastStreakDate,
+        dateKey(),
+        window.localStorage,
+      );
+    } catch {
+      /* Storage blocked: the track still reads its safe default. */
     }
   }
 
@@ -1868,6 +1899,41 @@ export class SaveStore {
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
     return { ...outcome, newly: award.newly, badgeSparks: award.sparks };
+  }
+
+  /**
+   * Claim today's 7-day login track reward (local date, once per day).
+   * claimLoginTrack writes nd.st.loginLastClaim + nd.st.loginDay before this
+   * callback adds SPARKS, so a reload, second tab or second tap cannot pay twice.
+   */
+  claimLoginTrack(
+    today: string = loginDateKey(),
+    _now: number = Date.now(),
+    _campaign: CampaignState | null = null,
+  ): LoginTrackStoreOutcome {
+    let newly: BadgeId[] = [];
+    let badgeSparks = 0;
+    const outcome = commitLoginTrack(
+      today,
+      (reward) => {
+        const s = this.base();
+        s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + reward);
+        s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + reward);
+        if (isDateKey(today) && s.stats.lastDailyClaimDay !== today) {
+          s.stats.dailyDaysClaimed = Math.min(1_000_000_000, s.stats.dailyDaysClaimed + 1);
+          s.stats.lastDailyClaimDay = today;
+        }
+        // Track payout is exact: badge achievement checks stay with their own screens/actions,
+        // so the 7-day track never pays more than its 600 SPARKS total (or double-pays a date).
+        s.sparksAt = nextStamp(s.sparksAt);
+        s.updatedAt = nextStamp(s.updatedAt);
+        this.persist(s);
+        newly = [];
+        badgeSparks = 0;
+      },
+      typeof window !== 'undefined' ? window.localStorage : null,
+    );
+    return { ...outcome, balance: this.current.sparks, newly, badgeSparks };
   }
 
   /** Record today's Daily Hub activity (level clear, crate open or Quick Match). */
@@ -2868,6 +2934,7 @@ export class SaveStore {
     this.blocked = false;
     this.recoveredFromBackup = false;
     this.clearUnreadable();
+    clearLoginTrack(typeof window !== 'undefined' ? window.localStorage : null);
     return this.persist(s);
   }
 }

@@ -47,7 +47,14 @@ import { NewsUI, readCalmPlayMode, readNewsLocale } from '../ui/news';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
-import { setRetentionLine, showNearWinLine, updateHomeNextUnlock, updateHomeStreak } from '../ui/retention';
+import { setRetentionLine, showNearWinLine, updateHomeNextUnlock } from '../ui/retention';
+import { updateHomeLoginTrack as renderHomeLoginTrack } from '../ui/loginTrack';
+import {
+  LOGIN_TRACK_KEYS,
+  loginTrackView as buildLoginTrackView,
+  readLoginTrack,
+  type LoginTrackView,
+} from './loginTrack';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
 import { BADGES, getBadge, isWave4BadgeId, type BadgeId } from './badges';
@@ -278,6 +285,11 @@ export interface DebugState {
   runResult: RunCommitResult | null;
   revive: { phase: string; used: boolean; where: 'over' | 'fail' | null };
   today: string;
+  loginTrack: LoginTrackView & {
+    storedDay: number;
+    storedLastClaim: string;
+    keys: { day: string; lastClaim: string };
+  };
   quests: {
     day: string;
     hi: string;
@@ -903,6 +915,7 @@ export class Game {
     );
     this.dailyUI = new DailyUI({
       onClaim: (id) => this.claimDaily(id),
+      onLoginClaim: () => this.claimLoginTrack(),
       onQuestClaim: (id) => this.claimDailyQuest(id),
       onGo: () => this.startDailyChallenge(),
       onBack: () => this.closeDailyHub(),
@@ -1229,6 +1242,9 @@ export class Game {
       (event) => {
         if (event.key === STORAGE_KEYS.campaign || event.key === STORAGE_KEYS.campaignBackup || event.key === null) this.onCampaignStorageChange();
         if (isSaveStorageKey(event.key)) this.onStorageChange();
+        if (event.key === LOGIN_TRACK_KEYS.day || event.key === LOGIN_TRACK_KEYS.lastClaim || event.key === null) {
+          this.refreshLoginTrackUI();
+        }
       },
       { signal },
     );
@@ -1273,7 +1289,7 @@ export class Game {
     // cosmetic-only reward grants skip this, so a mirrored save never credits or toasts twice.
     if (allowShardCheck) this.checkShardSaver();
     updateHomeNextUnlock(this.campaignStore.current, this.coins);
-    updateHomeStreak(state.dailyHub.streak);
+    renderHomeLoginTrack(this.loginTrackView());
     this.updateSaveWarning();
     if (!initial && !this.suppressSparksGain) {
       const gain = state.sparks - previousCoins;
@@ -2900,9 +2916,20 @@ export class Game {
     const seasonOpened = this.save.openSeason(Date.now());
     if (rolled.changed || seasonOpened.changed) this.applySave(this.save.current, false, false);
     this.syncDailyQuests();
+    renderHomeLoginTrack(this.loginTrackView());
     if (this.screen === 'daily') this.refreshDailyHub();
     else if (this.screen === 'season') this.refreshSeason();
-    else if (this.screen === 'menu') updateHomeStreak(this.save.current.dailyHub.streak);
+  }
+
+  /** View for the 7-day login track, using the device local calendar date. */
+  private loginTrackView(): LoginTrackView {
+    return buildLoginTrackView(readLoginTrack(), this.todayKey());
+  }
+
+  /** Another tab changed the login track keys: redraw whichever entry is visible. */
+  private refreshLoginTrackUI(): void {
+    renderHomeLoginTrack(this.loginTrackView());
+    if (this.screen === 'daily') this.refreshDailyHub();
   }
 
   /** Cancel the open Daily Hub midnight wake-up timer. */
@@ -2941,7 +2968,13 @@ export class Game {
 
   private refreshDailyHub(): void {
     if (this.screen !== 'daily') return;
-    this.dailyUI.render(this.save.current.dailyHub, this.todayHubKey(), this.dailyWeekKey(), peekQuestView(this.todayKey()));
+    this.dailyUI.render(
+      this.save.current.dailyHub,
+      this.todayHubKey(),
+      this.dailyWeekKey(),
+      peekQuestView(this.todayKey()),
+      this.loginTrackView(),
+    );
   }
 
   private openDailyHub(): void {
@@ -2956,6 +2989,34 @@ export class Game {
     this.applySave(this.save.current, false, false);
     this.refreshDailyHub();
     this.scheduleDailyBoundary();
+  }
+
+  /**
+   * Claim today's 7-day login track reward: local date, one pay per date.
+   * Normal mode: one short claim sound, 60 ms tile tick, 600 ms count-up.
+   * Calm Play: no sound, static result. Reduce Motion: no tick/count-up.
+   */
+  private claimLoginTrack(): void {
+    if (this.screen !== 'daily') return;
+    const calm = this.calmPlayOn();
+    const before = this.coins;
+    const outcome = this.save.claimLoginTrack(this.todayKey(), Date.now(), this.campaignStore.current);
+    if (!outcome.ok) {
+      if (!calm) this.audio.play('click');
+      this.applySave(this.save.current, false, false);
+      this.refreshDailyHub();
+      this.dailyUI.announceLogin(outcome);
+      return;
+    }
+    this.reportBadgeAwards(outcome.newly);
+    this.applySave(this.save.current);
+    this.refreshDailyHub();
+    const calmAfter = this.calmPlayOn();
+    if (!this.reducedMotion && !calmAfter) {
+      this.dailyUI.playLoginClaimAnimation(outcome.day, before, this.coins);
+    }
+    if (!calmAfter) this.audio.play('bonus');
+    this.dailyUI.announceLogin(outcome);
   }
 
   /** Claim one daily quest: instant pay, soft chime, no popup. Double taps pay once. */
@@ -2974,7 +3035,7 @@ export class Game {
     this.dailyUI.clearStatus();
     this.screen = 'menu';
     this.ui.setState('menu');
-    updateHomeStreak(this.save.current.dailyHub.streak);
+    renderHomeLoginTrack(this.loginTrackView());
     this.audio.play('click');
   }
 
@@ -6547,9 +6608,11 @@ export class Game {
     return this.save.current;
   }
 
-  /** Debug only (?debug): override the date used for the daily bonus (null = real date). */
+  /** Debug only (?debug): override the local date used by the login track/quests (null = real date). */
   debugSetToday(key: string | null): void {
     this.todayOverride = key && /^\d{4}-\d{2}-\d{2}$/.test(key) ? key : null;
+    renderHomeLoginTrack(this.loginTrackView());
+    if (this.screen === 'daily') this.refreshDailyHub();
   }
 
   // ------------------------------------------------------------------------
@@ -6935,6 +6998,15 @@ export class Game {
       runResult: this.runResult,
       revive: { phase: this.reviveFlow.currentPhase, used: this.reviveFlow.usedThisRun, where: this.reviveWhere },
       today: this.todayKey(),
+      loginTrack: (() => {
+        const stored = readLoginTrack();
+        return {
+          ...buildLoginTrackView(stored, this.todayKey()),
+          storedDay: stored.day,
+          storedLastClaim: stored.lastClaim,
+          keys: { day: LOGIN_TRACK_KEYS.day, lastClaim: LOGIN_TRACK_KEYS.lastClaim },
+        };
+      })(),
       quests: (() => {
         const today = this.todayKey();
         const state = peekQuestState(today);

@@ -29,13 +29,6 @@ const ICONS: Record<DailyIconId, string> = {
       `<rect x="11" y="7.6" width="2" height="11.6" fill="#ffd166"></rect>` +
       `<path d="M12 7.6c-1.2-2.2-3.6-2.6-4.4-1.2-.6 1.1.8 1.8 4.4 1.2Zm0 0c1.2-2.2 3.6-2.6 4.4-1.2.6 1.1-.8 1.8-4.4 1.2Z" fill="#ffd166"></path>`,
   ),
-  // SPARKS coin with a star. Gold coin, dark star.
-  sparks: wrap(
-    '#ffd166',
-    `<circle cx="12" cy="12" r="7.8" fill="#ffd166"></circle>` +
-      `<circle cx="12" cy="12" r="5.6" fill="none" stroke="#b7791f" stroke-width="1"></circle>` +
-      `<path d="m12 7.9 1.25 2.55 2.8.4-2.05 1.98.48 2.77L12 14.3l-2.48 1.3.48-2.77-2.05-1.98 2.8-.4L12 7.9Z" fill="#6b4a12"></path>`,
-  ),
   // Checkered flag. Pink pennant.
   challenge: wrap(
     '#f472b6',

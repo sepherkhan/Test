@@ -111,6 +111,7 @@ html[lang^='zh'] .i18n-en {
 }
 
 html[lang^='zh'] .daily-row__en,
+html[lang^='zh'] .login-track__en,
 html[lang^='zh'] .daily-row__rule,
 html[lang^='zh'] .daily-row__note,
 html[lang^='zh'] .daily-btn__en,
@@ -15092,6 +15093,8 @@ svg {
 
 .screen--daily {
   z-index: 39;
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
 }
 
 /* Calm entry: the card appears with the screen, without the pop-in animation. */
@@ -15430,8 +15433,8 @@ svg {
    -------------------------------------------------------------------------- */
 
 .card--daily {
-  width: min(100%, 726px);
-  padding: 16px 16px 12px;
+  width: min(100%, 1020px);
+  padding: 16px 31px 12px;
 }
 
 .daily-scroll {
@@ -15793,7 +15796,7 @@ svg {
 
   .card--daily {
     width: 100%;
-    padding: 16px 11px 12px;
+    padding: 16px 15px 12px;
   }
 }
 
@@ -15809,6 +15812,480 @@ svg {
   .dq-goal__zh {
     font-size: 11px;
     line-height: 13px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+   7-DAY LOGIN TRACK (Pass E retention)                                      */
+/* Replaces the old Daily Hub SPARKS streak row and home streak line.        */
+/* Palette: BG #0B0F1A, TEXT #F5F7FF, ACCENT #2EE6D6, STAR #FFD166. No red.   */
+/* ========================================================================== */
+
+.home-login-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  max-width: 560px;
+  min-height: 44px;
+  margin: 0 auto;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid rgba(46, 230, 214, 0.45);
+  background: #0B0F1A;
+  color: #F5F7FF;
+  font-family: inherit;
+  text-align: left;
+  touch-action: manipulation;
+  transition: none;
+}
+
+.home-login-card__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: #F5F7FF;
+  white-space: nowrap;
+}
+
+.home-login-card__title span[lang='zh-CN'] {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.home-login-card__next {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  color: rgba(245, 247, 255, 0.82);
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-login-card__claim {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid #2EE6D6;
+  background: #2EE6D6;
+  color: #0B0F1A;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.home-login-card[data-can-claim='false'] .home-login-card__claim {
+  border-color: rgba(245, 247, 255, 0.24);
+  background: rgba(245, 247, 255, 0.10);
+  color: #F5F7FF;
+}
+
+.home-login-card:focus-visible {
+  outline: 2px solid #2EE6D6;
+  outline-offset: 2px;
+}
+
+.daily-row--login {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 0 9px;
+  border: 0;
+  border-radius: 14px;
+  background: #0B0F1A;
+  color: #F5F7FF;
+  box-shadow: inset 0 0 0 1px rgba(46, 230, 214, 0.30);
+  --login-tick-ms: 60ms;
+  --login-countup-ms: 600ms;
+}
+
+.login-track__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 8px;
+  padding: 0 8px;
+}
+
+.login-track__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.06em;
+  color: #F5F7FF;
+}
+
+.login-track__title span[lang='zh-CN'] {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.login-track__total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 6px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.03em;
+  color: #FFD166;
+}
+
+.login-track__total span[lang='zh-CN'] {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.login-track__tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 71px);
+  gap: 8px;
+  justify-content: center;
+  width: 100%;
+}
+
+.login-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 71px;
+  height: 84px;
+  padding: 4px 2px;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 247, 255, 0.18);
+  background: rgba(245, 247, 255, 0.04);
+  color: #F5F7FF;
+  font-family: inherit;
+  touch-action: manipulation;
+  transition: none;
+}
+
+.login-tile[data-login-day='7'] {
+  grid-column: span 2;
+  width: 150px;
+}
+
+.login-tile__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.03em;
+  color: #F5F7FF;
+  text-align: center;
+}
+
+.login-tile__day span[lang='zh-CN'] {
+  font-size: 9px;
+  letter-spacing: 0;
+}
+
+.login-tile__amount {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.15;
+  color: #FFD166;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.login-tile__amount-zh {
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.login-tile__state {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 8px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.05em;
+  color: #2EE6D6;
+  text-align: center;
+}
+
+.login-tile__state span[lang='zh-CN'] {
+  font-size: 8px;
+  letter-spacing: 0;
+}
+
+.login-tile__check {
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  color: #FFD166;
+}
+
+.login-tile--done {
+  opacity: 0.58;
+  border-color: rgba(245, 247, 255, 0.14);
+  background: rgba(245, 247, 255, 0.03);
+  color: rgba(245, 247, 255, 0.86);
+}
+
+.login-tile--done .login-tile__amount {
+  color: #F5F7FF;
+}
+
+.login-tile--today {
+  border: 2px solid #2EE6D6;
+  background: rgba(46, 230, 214, 0.10);
+  color: #F5F7FF;
+  cursor: pointer;
+}
+
+.login-tile--future {
+  opacity: 0.42;
+  color: rgba(245, 247, 255, 0.82);
+}
+
+.login-tile:disabled {
+  cursor: default;
+}
+
+.login-tile:focus-visible {
+  outline: 2px solid #2EE6D6;
+  outline-offset: 2px;
+}
+
+
+.login-track__claim {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 280px;
+  height: 56px;
+  min-height: 56px;
+  max-width: 100%;
+  margin: 2px auto 0;
+  padding: 0 16px;
+  border-radius: 14px;
+  border: 1px solid #2EE6D6;
+  background: #2EE6D6;
+  color: #0B0F1A;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: 0.08em;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: none;
+}
+
+.login-track__claim:disabled {
+  border-color: rgba(245, 247, 255, 0.24);
+  background: rgba(245, 247, 255, 0.10);
+  color: #F5F7FF;
+  opacity: 0.86;
+  cursor: default;
+}
+
+.login-track__claim:focus-visible {
+  outline: 2px solid #F5F7FF;
+  outline-offset: 2px;
+}
+
+.login-track__next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 6px;
+  margin: 0;
+  padding: 0 8px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  color: #F5F7FF;
+}
+
+.login-track__next span[lang='zh-CN'] {
+  font-size: 11px;
+  letter-spacing: 0.01em;
+}
+
+.login-track__notes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 10px;
+  padding: 0 8px;
+  font-size: 8.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.03em;
+  color: rgba(245, 247, 255, 0.72);
+  text-align: center;
+}
+
+.login-track__notes > span {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0 4px;
+}
+
+.login-track__notes span[lang='zh-CN'] {
+  font-size: 8.5px;
+  letter-spacing: 0;
+}
+
+@media (min-width: 1000px) {
+  .daily-row--login {
+    gap: 10px;
+    padding: 14px 0 12px;
+  }
+
+  .login-track__title {
+    font-size: 16px;
+  }
+
+  .login-track__title span[lang='zh-CN'] {
+    font-size: 14px;
+  }
+
+  .login-track__total {
+    font-size: 13px;
+  }
+
+  .login-track__total span[lang='zh-CN'] {
+    font-size: 13px;
+  }
+
+  .login-track__tiles {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .login-tile,
+  .login-tile[data-login-day='7'] {
+    grid-column: auto;
+    width: auto;
+    height: 136px;
+    padding: 8px;
+    gap: 6px;
+    border-radius: 16px;
+  }
+
+  .login-tile__day {
+    font-size: 12px;
+  }
+
+  .login-tile__day span[lang='zh-CN'] {
+    font-size: 12px;
+  }
+
+  .login-tile__amount {
+    font-size: 18px;
+  }
+
+  .login-tile__amount-zh {
+    font-size: 17px;
+  }
+
+  .login-tile__state {
+    font-size: 10px;
+  }
+
+  .login-tile__state span[lang='zh-CN'] {
+    font-size: 10px;
+  }
+
+  .login-tile__check {
+    top: 8px;
+    right: 10px;
+    font-size: 16px;
+  }
+
+  .login-track__claim {
+    margin-top: 4px;
+    font-size: 15px;
+  }
+
+  .login-track__next {
+    font-size: 13px;
+  }
+
+  .login-track__next span[lang='zh-CN'] {
+    font-size: 13px;
+  }
+
+  .login-track__notes {
+    font-size: 10px;
+  }
+
+  .login-track__notes span[lang='zh-CN'] {
+    font-size: 10px;
+  }
+}
+
+/* Calm Play and Reduce Motion: static result, no tick, no slide/flip/stamp/count-up. */
+#app[data-calm='true'] .login-tile,
+#app[data-calm='true'] .login-tile.is-tick,
+#app[data-reduce-motion='true'] .login-tile,
+#app[data-reduce-motion='true'] .login-tile.is-tick {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-login-card,
+  .home-login-card *,
+  .login-tile,
+  .login-tile.is-tick {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
@@ -16929,99 +17406,6 @@ svg {
   .screen--menu .menu-bottom .menu-badges-count {
     font-size: 9px;
   }
-}
-
-/* STREAK SAVE + SEASON TRACK (feature/streak-and-season)                     */
-/* Calm static lines and panels only: no keyframes, pulses or countdowns.     */
-/* ========================================================================== */
-
-.menu-streak {
-  width: 100%;
-  max-width: 319px;
-  flex: 0 0 auto;
-  padding: 0 4px;
-  font-size: 13px;
-  line-height: 1.2;
-}
-
-.menu-streak .retention-line__en,
-.menu-streak .retention-line__zh {
-  font-size: 13px;
-  line-height: 1.2;
-  white-space: nowrap;
-  max-width: 100%;
-}
-
-.menu-streak .retention-line__en {
-  color: #ffe3a3;
-  letter-spacing: 0.02em;
-}
-
-.menu-streak .retention-line__zh {
-  color: #cbd5e1;
-  letter-spacing: 0;
-}
-
-.daily-row--sparks {
-  height: 126px;
-  min-height: 126px;
-  padding: 6px 7px;
-  align-content: center;
-}
-
-.daily-row--sparks .daily-row__title {
-  flex-direction: row;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 4px;
-}
-
-.daily-row--sparks .daily-row__en,
-.daily-row--sparks .daily-row__zh {
-  line-height: 1.1;
-}
-
-.daily-row--sparks .daily-row__rule {
-  font-size: 9px;
-  line-height: 1.2;
-}
-
-.daily-row--sparks .daily-row__rule-zh {
-  font-size: 8.5px;
-  line-height: 1.2;
-}
-
-.daily-row--has-save {
-  row-gap: 3px;
-}
-
-.daily-row--has-save > .daily-row__streak-save {
-  grid-column: 1 / -1;
-  grid-row: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0;
-  min-width: 0;
-  padding-top: 2px;
-  border-top: 1px solid rgba(125, 211, 252, 0.16);
-  font-size: 13px;
-  line-height: 1.15;
-  overflow-wrap: anywhere;
-}
-
-.daily-row__streak-save-en {
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1.15;
-  color: #ffe3a3;
-}
-
-.daily-row__streak-save-zh {
-  font-size: 13px;
-  font-weight: 800;
-  line-height: 1.15;
-  color: #9befff;
 }
 
 /* --------------------------------------------------------------------------

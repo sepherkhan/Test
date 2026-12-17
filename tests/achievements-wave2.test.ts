@@ -458,22 +458,21 @@ describe('T7 DEV codes never pay or call checkAchievements', () => {
 
 // T8
 describe('T8 stat increments and clamps', () => {
-  it('dailyDaysClaimed increments at most once per day and streakBest only grows', () => {
+  it('dailyDaysClaimed increments at most once per local date through the login track', () => {
     const save = syncedFresh();
-    save.dailyClaim('sparks', '2026-12-01', 1, 1000);
+    expect(save.claimLoginTrack('2026-12-01', 1000).ok).toBe(true);
     expect(save.current.stats.dailyDaysClaimed).toBe(1);
     expect(save.current.stats.lastDailyClaimDay).toBe('2026-12-01');
     save.dailyMark('level', '2026-12-01');
     save.dailyClaim('challenge', '2026-12-01', 1, 1001);
     expect(save.current.stats.dailyDaysClaimed).toBe(1);
-    save.dailyClaim('sparks', '2026-12-02', 1, 1002);
+    expect(save.claimLoginTrack('2026-12-01', 1002).ok).toBe(false);
+    expect(save.current.stats.dailyDaysClaimed).toBe(1);
+    expect(save.claimLoginTrack('2026-12-02', 1003).ok).toBe(true);
     expect(save.current.stats.dailyDaysClaimed).toBe(2);
-    expect(save.current.stats.streakBest).toBe(2);
-    // A missed day resets the current streak but never lowers streakBest.
-    save.dailyClaim('sparks', '2026-12-05', 1, 1003);
+    // A missed day stays open and never resets the counter.
+    expect(save.claimLoginTrack('2026-12-05', 1004).ok).toBe(true);
     expect(save.current.stats.dailyDaysClaimed).toBe(3);
-    expect(save.current.dailyHub.streak).toBe(1);
-    expect(save.current.stats.streakBest).toBe(2);
   });
 
   it('flawlessClears increments only on a flawless campaign clear and clamps', () => {
@@ -608,17 +607,18 @@ describe('T9 one save per event with SPARKS delta equal to event badges', () => 
     expect(save.current.sparks - before).toBe(40);
   });
 
-  it('dailyClaim and commitRun each write one save with SPARKS equal to claim/run + badges', () => {
+  it('login track claim and commitRun each write one save with exact SPARKS', () => {
     const save = syncedFresh();
     const before = save.current.sparks;
     const counter = countMainWrites();
-    const out = save.dailyClaim('sparks', TODAY, 1, NOW);
+    const out = save.claimLoginTrack(TODAY, NOW);
     const writes = counter.stop();
     expect(out.ok).toBe(true);
     expect(writes).toBe(1);
-    expect(out.sparks).toBe(10);
-    expect(out.badgeSparks).toBe(20);
-    expect(save.current.sparks - before).toBe(30);
+    expect(out.reward).toBe(50);
+    expect(out.sparks).toBe(50);
+    expect(out.badgeSparks).toBe(0);
+    expect(save.current.sparks - before).toBe(50);
 
     window.localStorage.clear();
     const runner = syncedFresh();

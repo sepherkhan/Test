@@ -659,6 +659,7 @@ export class UI {
     wire('btn-achievements', () => this.handlers.onAchievements());
     wire('btn-badges', () => this.handlers.onBadges());
     wire('btn-daily', () => this.handlers.onDaily());
+    wire('menu-login-track', () => this.handlers.onDaily());
     wire('btn-season', () => this.handlers.onSeason('menu'));
     wire('btn-season-hub', () => this.handlers.onSeason('daily'));
     wire('btn-levels-close', () => this.handlers.onLevels());

@@ -367,7 +367,7 @@ async function checkDaily(page, vp) {
   const d = await evalDaily(page);
   const cardFits = d.card && d.card.x >= -0.5 && d.card.right <= d.vw + 0.5 && d.card.y >= -0.5 && d.card.bottom <= d.vh + 0.5;
   record(vp, 'daily', d.show && d.state === 'daily' && cardFits, 'Daily Hub opens and card fits viewport', `state=${d.state} card=${JSON.stringify(d.card)} vh=${d.vh}`);
-  const expected = ['free_box', 'sparks', 'challenge'];
+  const expected = ['login_track', 'free_box', 'challenge'];
   const expectedQuests = ['run', 'dodge', 'level'];
   const questsOk =
     d.rows === 3 &&
@@ -380,7 +380,7 @@ async function checkDaily(page, vp) {
     vp,
     'daily',
     questsOk,
-    '3 hub rows and 3 daily quests (50 SPARKS/day) render with no legacy rows',
+    'login track + 2 hub rows and 3 daily quests (50 SPARKS/day) render with no legacy rows',
     `rows=${d.rows} ids=${d.rowIds.join(',')} quests=${d.questRows} qids=${d.questIds.join(',')} legacy=${d.legacyRows} rewards=${d.questRewards.join('+')}`,
   );
   record(vp, 'daily', d.overflowY === 'auto' && d.scrollCH > 0 && d.scrollSH > 0 && !!d.firstRow, 'daily list scroll container is active and first row is laid out', `overflowY=${d.overflowY} clientH=${d.scrollCH} scrollH=${d.scrollSH} firstRow=${JSON.stringify(d.firstRow)}`);

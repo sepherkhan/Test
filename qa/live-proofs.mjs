@@ -695,7 +695,7 @@ try {
     return { detail: `${info.practice.length} cleared boss(es) with practice labels at ${practiceLevels.join(', ')}` };
   });
 
-  await check('07', 'Daily Hub shows 3 hub rows and 3 daily quests', async () => {
+  await check('07', 'Daily Hub shows the 7-day login track, 2 hub rows and 3 daily quests', async () => {
     await openScreen(pageA, '#btn-daily', '#screen-daily');
     await pageA.waitForFunction(
       () =>
@@ -706,7 +706,7 @@ try {
     );
     const info = await pageA.evaluate(() => {
       const rows = Array.from(document.querySelectorAll('#daily-list .daily-row'));
-      const hubIds = ['free_box', 'sparks', 'challenge'];
+      const hubIds = ['login_track', 'free_box', 'challenge'];
       const hub = hubIds.map((id) => {
         const el = rows.find((r) => r.dataset.row === id) || null;
         return { id, present: Boolean(el), text: (el?.textContent || '').replace(/\s+/g, ' ').trim() };
@@ -720,18 +720,19 @@ try {
         const el = questRows.find((r) => r.dataset.quest === id) || null;
         return { id, present: Boolean(el), text: (el?.textContent || '').replace(/\s+/g, ' ').trim() };
       });
-      const sparks = rows.find((r) => r.dataset.row === 'sparks') || null;
-      const save = sparks?.querySelector('.daily-row__streak-save');
-      const saveRect = save?.getBoundingClientRect();
+      const track = rows.find((r) => r.dataset.row === 'login_track') || null;
+      const tiles = Array.from(track?.querySelectorAll('.login-tile') || []);
       return {
         rowCount: rows.length,
         hub,
         legacy,
         questRowCount: questRows.length,
         quests,
-        sparksText: (sparks?.textContent || '').replace(/\s+/g, ' ').trim(),
-        saveText: (save?.textContent || '').replace(/\s+/g, ' ').trim(),
-        saveVisible: Boolean(save && saveRect && saveRect.width > 0 && saveRect.height > 0),
+        trackFirst: rows[0]?.dataset.row === 'login_track',
+        trackText: (track?.textContent || '').replace(/\s+/g, ' ').trim(),
+        tileCount: tiles.length,
+        activeDay: tiles.find((t) => t.dataset.state === 'today')?.dataset.loginDay || '',
+        oldRow: Boolean(document.querySelector('[data-row="sparks"], .daily-row--sparks, .daily-row--has-save')),
       };
     });
     assert(info.rowCount === 3, `hub row count = ${info.rowCount}, expected 3`);
@@ -745,11 +746,14 @@ try {
       assert(quest.present, `missing daily quest row ${quest.id}`);
       assert(quest.text.length > 0, `empty daily quest row ${quest.id}`);
     }
-    assert(/streak/i.test(info.sparksText), `SPARKS row text has no Streak label: "${info.sparksText.slice(0, 80)}"`);
-    assert(info.saveVisible && info.saveText.length > 0, 'streak save line is not visible');
+    assert(info.trackFirst, 'login track is not the first hub card');
+    assert(info.tileCount === 7, `login track tile count = ${info.tileCount}, expected 7`);
+    assert(info.activeDay === '1', `login track active day = "${info.activeDay}", expected 1`);
+    assert(/7-DAY LOGIN/.test(info.trackText) && /THIS WEEK: 600 SPARKS/.test(info.trackText), `login track title/total missing: "${info.trackText.slice(0, 90)}"`);
+    assert(!info.oldRow, 'old SPARKS streak row is still present');
     await closeToMenu(pageA, '#btn-daily-back');
     return {
-      detail: `3 hub rows (${info.hub.map((r) => r.id).join(', ')}); 3 quests (${info.quests.map((q) => q.id).join(', ')}); streak save "${info.saveText}"`,
+      detail: `login track first (7 tiles, day 1 active, 600 SPARKS week) + 2 hub rows (${info.hub.map((r) => r.id).join(', ')}); 3 quests (${info.quests.map((q) => q.id).join(', ')})`,
     };
   });
 

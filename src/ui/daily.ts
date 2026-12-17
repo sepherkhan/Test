@@ -1,21 +1,26 @@
 /**
- * DAILY HUB screen: three calm hub rows (free box, SPARKS streak, daily
- * challenge) plus the three daily quests section. Each row has one code-drawn
- * icon and one button. No timers, no pulses, no red dots and no countdown
- * clock. The date is plain text ("Today"). Every label is in English and
- * simplified Chinese.
+ * DAILY HUB screen: the 7-day login track first, then the free box and daily
+ * challenge rows, then the daily quests section. No timers, no pulses, no red
+ * dots and no countdown clock. Every label is in English and simplified Chinese.
  */
 
 import {
   DAILY_REWARD,
   dailyHubView,
   mondayWeekKey,
-  streakSaveLine,
   type DailyClaimOutcome,
   type DailyHubClaimId,
   type DailyHubState,
   type DailyHubView,
 } from '../game/daily';
+import {
+  LOGIN_TRACK_COUNTUP_MS,
+  LOGIN_TRACK_TICK_MS,
+  loginTrackView,
+  type LoginTrackClaimOutcome,
+  type LoginTrackView,
+} from '../game/loginTrack';
+import { loginTrackCardElement } from './loginTrack';
 import { getSkin } from '../game/skins';
 import {
   QUEST_IDS,
@@ -30,6 +35,7 @@ import { dailyFlagSvg, dailyIconSvg, questIconSvg, questSparkSvg } from './daily
 
 export interface DailyUIHandlers {
   onClaim: (id: DailyHubClaimId) => void;
+  onLoginClaim?: () => void;
   onQuestClaim?: (id: QuestId) => void;
   onGo: () => void;
   onBack: () => void;
@@ -52,7 +58,6 @@ interface RowModel {
   zhRule: string;
   note?: string;
   zhNote?: string;
-  streakSave?: { en: string; zh: string };
   done: boolean;
   ready: boolean;
   flag: boolean;
@@ -73,7 +78,7 @@ function claimButton(en: string, zh: string, aria: string, enabled: boolean): Ro
   return { action: 'claim', en, zh, aria, disabled: !enabled, claim: enabled };
 }
 
-function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubState): RowModel[] {
+function buildRows(view: DailyHubView): RowModel[] {
   const rows: RowModel[] = [];
 
   // 1. Daily free box.
@@ -105,29 +110,7 @@ function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubStat
       : claimButton('Claim', '领取', 'Claim daily free box · 领取每日免费箱', true),
   });
 
-  // 2. Daily SPARKS streak.
-  const sp = view.sparks;
-  const dayWord = sp.streak === 1 ? 'day' : 'days';
-  rows.push({
-    id: 'sparks',
-    title: 'Daily SPARKS',
-    zhTitle: '每日 SPARKS',
-    rule: sp.claimed
-      ? `Streak ${sp.streak} ${dayWord}. Today: +${sp.amount} SPARKS claimed.`
-      : `Streak ${sp.streak} ${dayWord}. Today pays +${sp.amount} SPARKS.`,
-    zhRule: sp.claimed
-      ? `连续 ${sp.streak} 天，今日已领 +${sp.amount} SPARKS。`
-      : `连续 ${sp.streak} 天，今日可领 +${sp.amount} SPARKS。`,
-    streakSave: streakSaveLine(hubForSave, weekKey),
-    done: sp.claimed,
-    ready: !sp.claimed,
-    flag: false,
-    button: sp.claimed
-      ? claimedButton('Claimed', '已领取', 'Daily SPARKS claimed today · 今日 SPARKS 已领取')
-      : claimButton('Claim', '领取', 'Claim Daily SPARKS · 领取每日 SPARKS', true),
-  });
-
-  // 3. Daily challenge.
+  // 2. Daily challenge.
   const ch = view.challenge;
   let chRule: string;
   let chRuleZh: string;
@@ -177,6 +160,9 @@ export class DailyUI {
   private focusRow: DailyHubClaimId | '' = '';
   /** Daily quest whose claim button was just tapped. */
   private focusQuest: QuestId | '' = '';
+  private tickTimer: number | null = null;
+  private countupRaf: number | null = null;
+  private countupTimer: number | null = null;
 
   constructor(handlers: DailyUIHandlers) {
     this.handlers = handlers;
@@ -204,6 +190,19 @@ export class DailyUI {
       'click',
       (e) => {
         const target = e.target as HTMLElement | null;
+        const loginBtn =
+          target && typeof target.closest === 'function'
+            ? target.closest<HTMLButtonElement>('button[data-login-action="claim"]')
+            : null;
+        if (loginBtn) {
+          if (loginBtn.disabled) return;
+          e.preventDefault();
+          loginBtn.blur();
+          this.focusRow = '';
+          this.focusQuest = '';
+          this.handlers.onLoginClaim?.();
+          return;
+        }
         const questBtn =
           target && typeof target.closest === 'function'
             ? target.closest<HTMLButtonElement>('button.dq-claim')
@@ -244,6 +243,7 @@ export class DailyUI {
   }
 
   destroy(): void {
+    this.cancelLoginAnimation();
     this.abort.abort();
   }
 
@@ -257,14 +257,23 @@ export class DailyUI {
   }
 
   /**
-   * Render every row from the current hub state, today's UTC+8 hub date and the
-   * local-day daily quests. The quest section sits under the daily challenge row.
+   * Render the login track first, then Free Box, Daily Challenge and the local-day
+   * Daily Quests section. todayHubDate is the UTC+8 hub date; the login track view
+   * is passed separately because it uses the device local calendar date.
    */
-  render(hub: DailyHubState, today: string, weekKey: string = mondayWeekKey(today), quests?: QuestHubView): DailyHubView {
+  render(
+    hub: DailyHubState,
+    today: string,
+    _weekKey: string = mondayWeekKey(today),
+    quests?: QuestHubView,
+    loginTrack?: LoginTrackView,
+  ): DailyHubView {
     const view = dailyHubView(hub, today);
     const questView = quests ?? peekQuestView(today);
+    this.cancelLoginAnimation();
     const frag = document.createDocumentFragment();
-    for (const row of buildRows(view, weekKey, hub)) {
+    frag.appendChild(loginTrackCardElement(loginTrack ?? loginTrackView()));
+    for (const row of buildRows(view)) {
       frag.appendChild(rowElement(row));
       if (row.id === 'challenge') frag.appendChild(questSectionElement(questView));
     }
@@ -282,8 +291,6 @@ export class DailyUI {
         text = fb.duplicate
           ? `Free box: duplicate ${fb.skinName}, +${fb.refund} SPARKS · 免费箱重复，返还 ${fb.refund} SPARKS`
           : `Free box: ${fb.skinName} joined your collection · 免费箱：${fb.skinName} 已加入收藏`;
-      } else if (outcome.id === 'sparks') {
-        text = `+${outcome.sparks} SPARKS claimed, streak day ${outcome.streak ?? 1} · 已领取 +${outcome.sparks} SPARKS`;
       } else {
         text = `+${outcome.sparks} SPARKS claimed · 已领取 +${outcome.sparks} SPARKS`;
       }
@@ -293,6 +300,79 @@ export class DailyUI {
       text = 'Finish the task first · 请先完成任务';
     }
     this.status.textContent = text;
+  }
+
+  /** Screen-reader announcement after one login-track claim attempt (no countdown). */
+  announceLogin(outcome: LoginTrackClaimOutcome): void {
+    let text: string;
+    if (outcome.ok) {
+      text = `+${outcome.reward} SPARKS claimed · 已领取 +${outcome.reward} SPARKS`;
+    } else if (outcome.reason === 'claimed' || outcome.reason === 'clock') {
+      text = 'CLAIMED · 已领取';
+    } else if (outcome.reason === 'storage') {
+      text = 'Could not save the claim · 无法保存领取';
+    } else {
+      text = 'CLAIM · 领取';
+    }
+    this.status.textContent = text;
+  }
+
+  /**
+   * Normal-mode claim feedback: a 60 ms tile tick and a 600 ms balance count-up.
+   * Calm Play and Reduce Motion never call this method; the static result is used.
+   */
+  playLoginClaimAnimation(day: number, before: number, after: number): void {
+    this.cancelLoginAnimation();
+    const tile = this.list.querySelector<HTMLElement>(`.login-tile[data-login-day="${day}"]`);
+    if (tile) {
+      tile.classList.add('is-tick');
+      this.tickTimer = window.setTimeout(() => {
+        tile.classList.remove('is-tick');
+        this.tickTimer = null;
+      }, LOGIN_TRACK_TICK_MS);
+    }
+    const coins = document.getElementById('daily-coins');
+    if (!coins || before === after || typeof requestAnimationFrame !== 'function') return;
+    coins.dataset.countupMs = String(LOGIN_TRACK_COUNTUP_MS);
+    coins.textContent = String(before);
+    const start = performance.now();
+    const step = (now: number): void => {
+      const p = Math.max(0, Math.min(1, (now - start) / LOGIN_TRACK_COUNTUP_MS));
+      const eased = 1 - Math.pow(1 - p, 3);
+      coins.textContent = String(Math.round(before + (after - before) * eased));
+      if (p < 1) {
+        this.countupRaf = requestAnimationFrame(step);
+      } else {
+        coins.textContent = String(after);
+        delete coins.dataset.countupMs;
+        this.countupRaf = null;
+      }
+    };
+    this.countupRaf = requestAnimationFrame(step);
+    this.countupTimer = window.setTimeout(() => {
+      if (this.countupRaf !== null) {
+        cancelAnimationFrame(this.countupRaf);
+        this.countupRaf = null;
+      }
+      coins.textContent = String(after);
+      delete coins.dataset.countupMs;
+      this.countupTimer = null;
+    }, LOGIN_TRACK_COUNTUP_MS + 120);
+  }
+
+  cancelLoginAnimation(): void {
+    if (this.tickTimer !== null) {
+      window.clearTimeout(this.tickTimer);
+      this.tickTimer = null;
+    }
+    if (this.countupTimer !== null) {
+      window.clearTimeout(this.countupTimer);
+      this.countupTimer = null;
+    }
+    if (this.countupRaf !== null) {
+      cancelAnimationFrame(this.countupRaf);
+      this.countupRaf = null;
+    }
   }
 
   private restoreFocus(): void {
@@ -521,7 +601,6 @@ function questSectionElement(view: QuestHubView): HTMLLIElement {
 
 function rowElement(row: RowModel): HTMLLIElement {
   const li = document.createElement('li');
-  let rowSave: HTMLElement | null = null;
   li.className = `daily-row daily-row--${row.id}${row.done ? ' is-done' : ''}${row.ready ? ' is-ready' : ''}`;
   li.dataset.row = row.id;
 
@@ -564,22 +643,6 @@ function rowElement(row: RowModel): HTMLLIElement {
     noteZh.textContent = row.zhNote;
     body.append(note, noteZh);
   }
-  if (row.streakSave) {
-    const save = document.createElement('span');
-    save.className = 'daily-row__streak-save';
-    const saveEn = document.createElement('span');
-    saveEn.className = 'daily-row__streak-save-en';
-    saveEn.textContent = row.streakSave.en;
-    const saveZh = document.createElement('span');
-    saveZh.className = 'daily-row__streak-save-zh';
-    saveZh.lang = 'zh-CN';
-    saveZh.textContent = row.streakSave.zh;
-    save.append(saveEn, saveZh);
-    li.classList.add('daily-row--has-save');
-    li.append(save);
-    rowSave = save;
-  }
-
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = `daily-btn${row.button.claim && !row.button.disabled ? ' is-claim' : ''}`;
@@ -597,6 +660,5 @@ function rowElement(row: RowModel): HTMLLIElement {
   btn.append(en, zh);
 
   li.append(icon, body, btn);
-  if (rowSave) li.append(rowSave);
   return li;
 }

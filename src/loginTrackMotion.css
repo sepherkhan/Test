@@ -1,0 +1,10 @@
+/* Normal-mode 60 ms login tile tick. The Daily Hub stays calm in Calm Play and Reduce Motion. */
+.login-tile.is-tick {
+  animation: login-tile-tick 60ms ease-out 1;
+}
+
+@keyframes login-tile-tick {
+  0% { transform: scale(1); }
+  50% { transform: scale(0.97); }
+  100% { transform: scale(1); }
+}

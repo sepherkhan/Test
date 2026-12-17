@@ -2542,6 +2542,15 @@ async function handleQuick(request, env) {
   return handler(request, env);
 }
 
+/** Retired old daily-bonus claim paths: refuse clearly and never pay or touch the DB. */
+const RETIRED_DAILY_BONUS_PATHS = new Set([
+  '/api/daily-bonus',
+  '/api/daily-bonus/claim',
+  '/api/daily-bonus/status',
+  '/api/daily/claim',
+  '/api/daily/bonus',
+]);
+
 function edgeCache() {
   try {
     if (typeof caches !== 'undefined' && caches && caches.default) return caches.default;
@@ -2567,6 +2576,18 @@ export default {
     const isApi = url.pathname === '/api' || url.pathname.startsWith('/api/');
     if (isApi && request.method === 'OPTIONS') return preflight(request, env);
     const respond = (response) => withCors(response, request, env);
+    if (RETIRED_DAILY_BONUS_PATHS.has(url.pathname.replace(/\/+$/, ''))) {
+      return respond(
+        json(
+          {
+            ok: false,
+            error: 'daily_bonus_retired',
+            message: 'The old daily login bonus is retired. The client 7-day login track handles daily claims.',
+          },
+          410,
+        ),
+      );
+    }
     if (url.pathname === '/api/scores' || url.pathname === '/api/scores/') {
       try {
         const cache = request.method === 'GET' ? edgeCache() : null;

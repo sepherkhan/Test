@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { DAILY_HUB_CLAIM_IDS, emptyDailyHub, freeBoxCrateFor, type DailyHubClaimId } from '../src/game/daily';
 import { getCrate } from '../src/game/crates';
+import { loginTrackView, readLoginTrack } from '../src/game/loginTrack';
 import { SaveStore } from '../src/game/save';
 import { DailyUI } from '../src/ui/daily';
 import { dailyFlagSvg, dailyIconSvg } from '../src/ui/dailyArt';
@@ -33,12 +34,13 @@ afterEach(() => {
 
 function mount(save: SaveStore) {
   const onClaim = vi.fn();
+  const onLoginClaim = vi.fn();
   const onGo = vi.fn();
   const onBack = vi.fn();
-  const ui = new DailyUI({ onClaim, onGo, onBack });
+  const ui = new DailyUI({ onClaim, onLoginClaim, onGo, onBack });
   active = ui;
-  ui.render(save.current.dailyHub, DAY1);
-  return { ui, save, onClaim, onGo, onBack };
+  ui.render(save.current.dailyHub, DAY1, undefined, undefined, loginTrackView(readLoginTrack(), DAY1));
+  return { ui, save, onClaim, onLoginClaim, onGo, onBack };
 }
 
 function rows(): HTMLLIElement[] {
@@ -93,7 +95,8 @@ describe('Daily Hub markup and styles', () => {
 
   it('keeps the calm CSS rules: static rows, one small flag, no keyframes, Reduce Motion safe', () => {
     const marker = CSS.indexOf('DAILY HUB (feature/daily-hub)');
-    const block = CSS.slice(CSS.lastIndexOf('/*', marker));
+    const loginMarker = CSS.indexOf('7-DAY LOGIN TRACK (Pass E retention)');
+    const block = CSS.slice(CSS.lastIndexOf('/*', marker), loginMarker);
     const rules = block.replace(/\/\*[\s\S]*?\*\//g, '');
     expect(block.length).toBeGreaterThan(1000);
     expect(block).toContain('.screen--daily.show .card');
@@ -120,7 +123,7 @@ describe('Daily Hub markup and styles', () => {
 });
 
 describe('Daily Hub drawing', () => {
-  it('draws seven flat SVG icons and one static flag in code', () => {
+  it('draws six flat SVG icons and one static flag in code', () => {
     const seen = new Set<string>();
     for (const id of DAILY_HUB_CLAIM_IDS) {
       const svg = dailyIconSvg(id);
@@ -143,8 +146,8 @@ describe('Daily Hub screen', () => {
     const save = new SaveStore();
     const { ui } = mount(save);
     expect(rows()).toHaveLength(3);
-    expect(rows().map((el) => el.dataset.row)).toEqual(['free_box', 'sparks', 'challenge']);
-    for (const el of rows()) {
+    expect(rows().map((el) => el.dataset.row)).toEqual(['login_track', 'free_box', 'challenge']);
+    for (const el of rows().filter((item) => item.dataset.row !== 'login_track')) {
       const buttons = el.querySelectorAll('button');
       expect(buttons).toHaveLength(1);
       const btn = buttons[0] as HTMLButtonElement;
@@ -165,10 +168,10 @@ describe('Daily Hub screen', () => {
     expect(button('free_box').disabled).toBe(false);
     expect(row('free_box').textContent).toContain(getCrate(freeBoxCrateFor(DAY1)).name);
     expect(row('free_box').textContent).toContain('免费箱');
-    // SPARKS row: streak 0 and day 1 pays +10.
-    expect(row('sparks').textContent).toContain('Streak 0');
-    expect(row('sparks').textContent).toContain('+10 SPARKS');
-    expect(row('sparks').textContent).toContain('连续 0 天');
+    // Login track first card: 7-day title, week total and day 1 active.
+    expect(rows()[0].textContent).toContain('7-DAY LOGIN');
+    expect(rows()[0].textContent).toContain('THIS WEEK: 600 SPARKS');
+    expect(rows()[0].querySelector('.login-tile[data-login-day="1"]')?.getAttribute('data-state')).toBe('today');
     // Challenge row starts with GO.
     expect(button('challenge').textContent).toContain('GO');
     expect(button('challenge').textContent).toContain('开始');
@@ -183,37 +186,38 @@ describe('Daily Hub screen', () => {
     ui.clearStatus();
   });
 
-  it('routes claims and GO through the handlers, ignoring disabled buttons', () => {
+  it('routes claims, login track claim and GO through the handlers, ignoring disabled buttons', () => {
     const save = new SaveStore();
-    const { onClaim, onGo } = mount(save);
+    const { onClaim, onLoginClaim, onGo } = mount(save);
     button('free_box').click();
     expect(onClaim).toHaveBeenCalledWith('free_box');
-    button('sparks').click();
-    expect(onClaim).toHaveBeenCalledWith('sparks');
-    button('sparks').click();
-    expect(onClaim).toHaveBeenCalledTimes(3); // a second tap still routes; the save store dedupes the payout
+    document.querySelector<HTMLButtonElement>('.login-tile[data-login-day="1"]')!.click();
+    document.getElementById('btn-login-track-claim')?.click();
+    expect(onLoginClaim).toHaveBeenCalledTimes(2);
+    document.querySelector<HTMLButtonElement>('.login-tile[data-login-day="2"]')!.click();
+    expect(onLoginClaim).toHaveBeenCalledTimes(2);
     button('challenge').click();
     expect(onGo).toHaveBeenCalledTimes(1);
     expect(document.querySelector('#daily-quest-level button')).toBeNull();
-    expect(onClaim).toHaveBeenCalledTimes(3); // locked quest: no button, no handler call
+    expect(onClaim).toHaveBeenCalledTimes(1); // locked quest: no button, no handler call
   });
 
   it('switches buttons to Claimed and announces the payout after a claim', () => {
     const save = new SaveStore();
     const { ui } = mount(save);
-    const out = save.dailyClaim('sparks', DAY1, 1, 1000);
-    ui.render(save.current.dailyHub, DAY1);
+    save.dailyMark('level', DAY1);
+    const out = save.dailyClaim('challenge', DAY1, 1, 1000);
+    ui.render(save.current.dailyHub, DAY1, undefined, undefined, loginTrackView(readLoginTrack(), DAY1));
     ui.announce(out);
-    expect(button('sparks').disabled).toBe(true);
-    expect(button('sparks').textContent).toContain('Claimed');
-    expect(button('sparks').textContent).toContain('已领取');
-    expect(row('sparks').textContent).toContain('Streak 1 day');
-    expect(row('sparks').textContent).toContain('+10 SPARKS');
-    expect(document.getElementById('daily-status')?.textContent).toContain('+10 SPARKS');
+    expect(button('challenge').disabled).toBe(true);
+    expect(button('challenge').textContent).toContain('Claimed');
+    expect(button('challenge').textContent).toContain('已领取');
+    expect(row('challenge').textContent).toContain('Cleared today');
+    expect(document.getElementById('daily-status')?.textContent).toContain('+100 SPARKS');
     expect(document.getElementById('daily-status')?.textContent).toContain('已领取');
     // Free box claimed: flag disappears and the result stays visible after a reload render.
     const fb = save.dailyClaim('free_box', DAY1, 4, 1001);
-    ui.render(save.current.dailyHub, DAY1);
+    ui.render(save.current.dailyHub, DAY1, undefined, undefined, loginTrackView(readLoginTrack(), DAY1));
     ui.announce(fb);
     expect(document.querySelectorAll('#daily-list .daily-flag')).toHaveLength(0);
     expect(button('free_box').disabled).toBe(true);
@@ -234,35 +238,39 @@ describe('Daily Hub screen', () => {
     const { ui } = mount(save);
     save.dailyMark('level', DAY1);
     save.dailyMark('quick', DAY1);
-    for (const id of ['free_box', 'sparks', 'challenge'] as DailyHubClaimId[]) {
+    for (const id of ['free_box', 'challenge'] as DailyHubClaimId[]) {
       const out = save.dailyClaim(id, DAY1, 9, 1000);
       expect(out.ok).toBe(true);
     }
-    ui.render(save.current.dailyHub, DAY1);
-    for (const el of rows()) expect((el.querySelector('button') as HTMLButtonElement).disabled).toBe(true);
+    expect(save.claimLoginTrack(DAY1, 1000).ok).toBe(true);
+    ui.render(save.current.dailyHub, DAY1, undefined, undefined, loginTrackView(readLoginTrack(), DAY1));
+    for (const el of rows().filter((item) => item.dataset.row !== 'login_track')) {
+      expect((el.querySelector('button') as HTMLButtonElement).disabled).toBe(true);
+    }
+    expect(document.getElementById('btn-login-track-claim')?.hasAttribute('disabled')).toBe(true);
     expect(document.querySelectorAll('#daily-list .daily-flag')).toHaveLength(0);
 
-    // Same stored hub, new UTC+8 day: the list is fresh again.
-    ui.render(save.current.dailyHub, DAY2);
+    // Same stored hub, new UTC+8 day: the free box/challenge list is fresh again.
+    const nextTrack = loginTrackView(readLoginTrack(), DAY2);
+    expect(nextTrack).toMatchObject({ status: 'ready', day: 2 });
+    ui.render(save.current.dailyHub, DAY2, undefined, undefined, nextTrack);
     expect(button('free_box').disabled).toBe(false);
     expect(document.querySelectorAll('#daily-list .daily-flag')).toHaveLength(1);
-    expect(button('sparks').disabled).toBe(false);
-    expect(row('sparks').textContent).toContain('Streak 1 day');
-    expect(row('sparks').textContent).toContain('+20 SPARKS');
+    expect(document.querySelector('.login-tile[data-login-day="2"]')?.getAttribute('data-state')).toBe('today');
     expect(button('challenge').dataset.dailyAction).toBe('go');
     expect(button('challenge').disabled).toBe(false);
     expect(document.querySelectorAll('#daily-quests .dq-row')).toHaveLength(3);
     for (const id of ['quest_level', 'quest_crate', 'quest_quick', 'quest_bonus']) {
       expect(document.querySelector(`#daily-list .daily-row--${id}`)).toBeNull();
     }
-    // And the next claim on the new day pays once.
+    // And the next login track claim on the new day pays once (day 2 = 60).
     const before = save.current.sparks;
-    const paid = save.dailyClaim('sparks', DAY2, 1, 2000);
+    const paid = save.claimLoginTrack(DAY2, 2000);
     expect(paid.ok).toBe(true);
-    expect(paid.sparks).toBe(20);
-    expect(save.current.sparks).toBe(before + 20);
-    ui.render(save.current.dailyHub, DAY2);
-    expect(button('sparks').disabled).toBe(true);
+    expect(paid.reward).toBe(60);
+    expect(save.current.sparks).toBe(before + 60);
+    ui.render(save.current.dailyHub, DAY2, undefined, undefined, loginTrackView(readLoginTrack(), DAY2));
+    expect(document.getElementById('btn-login-track-claim')?.hasAttribute('disabled')).toBe(true);
   });
 
   it('back and close call the back handler; empty hub renders the same as a fresh save', () => {
@@ -272,9 +280,9 @@ describe('Daily Hub screen', () => {
     document.getElementById('btn-daily-close')?.click();
     expect(onBack).toHaveBeenCalledTimes(2);
     // Empty hub (migration shape) needs no special case.
-    const view = ui.render(emptyDailyHub(), DAY1);
+    const view = ui.render(emptyDailyHub(), DAY1, undefined, undefined, loginTrackView(readLoginTrack(), DAY1));
     expect(view.freeBox.claimed).toBe(false);
-    expect(view.sparks.amount).toBe(10);
     expect(view.bonus.unlocked).toBe(false);
+    expect(document.getElementById('login-track-card')).not.toBeNull();
   });
 });
