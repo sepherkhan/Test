@@ -805,6 +805,14 @@
             <div id="level-grid" class="levels-chapters" aria-label="100 campaign levels"></div>
             <p id="levels-allclear" class="levels-allclear" role="status" hidden>All levels cleared</p>
           </div>
+          <section id="boss-chain-entry" class="chain-entry" aria-labelledby="chain-entry-title" hidden>
+            <div class="chain-entry__info">
+              <h2 id="chain-entry-title" class="chain-entry__title">Boss Chain</h2>
+              <p id="chain-entry-count" class="chain-entry__count">0 BOSSES</p>
+              <p id="chain-entry-intro" class="chain-entry__intro">CHAIN PRACTICE · NO REWARDS</p>
+            </div>
+            <button id="btn-chain-start" class="chain-entry__start" type="button">START CHAIN</button>
+          </section>
           <p id="levels-toast" class="levels-toast" role="status" aria-live="polite"></p>
         </div>
       </section>
@@ -950,6 +958,30 @@
           <div class="card__actions">
             <button id="btn-practice-retry" class="btn btn--primary btn--lg" type="button">RETRY</button>
             <button id="btn-practice-back" class="btn btn--ghost btn--lg" type="button">BACK</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Boss chain: static 3,000 ms countdown card between bosses -->
+      <section id="screen-chain-countdown" class="screen screen--chain screen--chain-countdown" aria-label="Boss chain countdown">
+        <div class="chain-card chain-card--countdown">
+          <p id="chain-countdown-progress" class="chain-card__eyebrow">CHAIN 1 OF 3</p>
+          <p id="chain-countdown-next" class="chain-card__next">NEXT: PULSE WARDEN</p>
+          <h2 id="chain-countdown-name" class="chain-card__title">PULSE WARDEN</h2>
+          <p id="chain-countdown-note" class="chain-card__note">CHAIN PRACTICE · NO REWARDS</p>
+        </div>
+      </section>
+
+      <!-- Boss chain result card (no rewards, no stars, no share) -->
+      <section id="screen-chain-result" class="screen screen--chain screen--chain-result" aria-label="Boss chain result">
+        <div class="chain-card chain-card--result">
+          <p id="chain-result-eyebrow" class="chain-card__eyebrow">CHAIN PRACTICE · NO REWARDS</p>
+          <h2 id="chain-result-title" class="chain-card__title">CHAIN 1 OF 3</h2>
+          <p id="chain-result-status" class="chain-card__status">FAILED AT PULSE WARDEN</p>
+          <p id="chain-result-note" class="chain-card__note">NO SPARKS · NO STARS</p>
+          <div class="chain-card__actions">
+            <button id="btn-chain-retry" class="chain-btn chain-btn--primary" type="button">RETRY CHAIN</button>
+            <button id="btn-chain-back" class="chain-btn chain-btn--back" type="button">BACK</button>
           </div>
         </div>
       </section>

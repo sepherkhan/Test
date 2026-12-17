@@ -16,9 +16,10 @@ import {
   medalThresholds,
   type PracticeMedal,
 } from '../game/bossPractice';
+import { bossChainPool, type ChainBoss } from '../game/bossChain';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
 import type { RetentionLine } from '../game/retention';
-import { t } from '../game/strings';
+import { formatString, t } from '../game/strings';
 import { setUpdatePromptScreen } from '../pwa/updatePrompt';
 import { setRetentionLine } from './retention';
 import { controlLine, getLang, type ControlMode } from '../game/firstRun';
@@ -75,6 +76,9 @@ export interface UIHandlers {
   onPracticePick: (level: number) => void;
   onPracticeRetry: () => void;
   onPracticeBack: () => void;
+  onChainStart: () => void;
+  onChainRetry: () => void;
+  onChainBack: () => void;
   onIntroPlay: () => void;
   onIntroBack: () => void;
   onClearNext: () => void;
@@ -97,6 +101,14 @@ const POWER_ICONS: Record<PowerKind, string> = {
     '<path d="M12 2.8 19 5.5V11c0 4.2-2.8 7.5-7 9.4C7.8 18.5 5 15.2 5 11V5.5L12 2.8Z"/><path d="M12 8v6M9 11h6"/>',
   bomb: '<circle cx="12" cy="14" r="6.5"/><path d="M15.5 6.5 19 3m-2 0h3v3"/>',
 };
+
+export interface ChainResultView {
+  defeated: number;
+  total: number;
+  cleared: boolean;
+  failedAt: string;
+  failedLevel?: number;
+}
 
 export interface SeqInfo {
   kind: 'clear' | 'gameover';
@@ -238,6 +250,23 @@ export class UI {
   private readonly levelGrid: HTMLElement;
   private readonly levelsSummary: HTMLElement;
   private readonly levelsToast: HTMLElement;
+  private readonly chainEntry: HTMLElement;
+  private readonly chainEntryTitle: HTMLElement;
+  private readonly chainEntryCount: HTMLElement;
+  private readonly chainEntryIntro: HTMLElement;
+  private readonly btnChainStart: HTMLButtonElement;
+  private readonly screenChainCountdown: HTMLElement;
+  private readonly screenChainResult: HTMLElement;
+  private readonly chainCountdownProgress: HTMLElement;
+  private readonly chainCountdownNext: HTMLElement;
+  private readonly chainCountdownName: HTMLElement;
+  private readonly chainCountdownNote: HTMLElement;
+  private readonly chainResultEyebrow: HTMLElement;
+  private readonly chainResultTitle: HTMLElement;
+  private readonly chainResultStatus: HTMLElement;
+  private readonly chainResultNote: HTMLElement;
+  private readonly btnChainRetry: HTMLButtonElement;
+  private readonly btnChainBack: HTMLButtonElement;
   private readonly levelSelect: LevelSelectUI;
   private readonly saveWarning: HTMLElement;
   private readonly menuCampaignPct: HTMLElement;
@@ -461,6 +490,23 @@ export class UI {
     this.levelGrid = byId('level-grid');
     this.levelsSummary = byId('levels-summary');
     this.levelsToast = byId('levels-toast');
+    this.chainEntry = byId('boss-chain-entry');
+    this.chainEntryTitle = byId('chain-entry-title');
+    this.chainEntryCount = byId('chain-entry-count');
+    this.chainEntryIntro = byId('chain-entry-intro');
+    this.btnChainStart = byId<HTMLButtonElement>('btn-chain-start');
+    this.screenChainCountdown = byId('screen-chain-countdown');
+    this.screenChainResult = byId('screen-chain-result');
+    this.chainCountdownProgress = byId('chain-countdown-progress');
+    this.chainCountdownNext = byId('chain-countdown-next');
+    this.chainCountdownName = byId('chain-countdown-name');
+    this.chainCountdownNote = byId('chain-countdown-note');
+    this.chainResultEyebrow = byId('chain-result-eyebrow');
+    this.chainResultTitle = byId('chain-result-title');
+    this.chainResultStatus = byId('chain-result-status');
+    this.chainResultNote = byId('chain-result-note');
+    this.btnChainRetry = byId<HTMLButtonElement>('btn-chain-retry');
+    this.btnChainBack = byId<HTMLButtonElement>('btn-chain-back');
     this.levelSelect = new LevelSelectUI(
       {
         scroll: byId('levels-scroll'),
@@ -667,6 +713,9 @@ export class UI {
     wire('btn-intro-close', () => this.handlers.onIntroBack());
     wire('btn-practice-retry', () => this.handlers.onPracticeRetry());
     wire('btn-practice-back', () => this.handlers.onPracticeBack());
+    wire('btn-chain-start', () => this.handlers.onChainStart());
+    wire('btn-chain-retry', () => this.handlers.onChainRetry());
+    wire('btn-chain-back', () => this.handlers.onChainBack());
     wire('btn-clear-next', () => this.handlers.onClearNext());
     wire('btn-clear-replay', () => this.handlers.onClearReplay());
     wire('btn-clear-levels', () => this.handlers.onClearLevels());
@@ -885,6 +934,8 @@ export class UI {
     this.screenClear.classList.toggle('show', state === 'clear');
     this.screenFail.classList.toggle('show', state === 'fail');
     this.screenPracticeResult.classList.toggle('show', state === 'practice-result');
+    this.screenChainCountdown.classList.toggle('show', state === 'chain-countdown');
+    this.screenChainResult.classList.toggle('show', state === 'chain-result');
     this.screenSettings.classList.toggle('show', state === 'settings');
     this.screenAchievements.classList.toggle('show', state === 'achievements');
     this.screenBadges.classList.toggle('show', state === 'badges');
@@ -1294,15 +1345,66 @@ export class UI {
     this.menuCampaignSub.textContent = done ? `ALL ${MAX_LEVEL} LEVELS CLEARED` : `LEVEL ${next.id} · ${next.name}`;
   }
 
+  /** Boss Chain entry: hidden at 0 cleared bosses, otherwise shows the cleared count and START. */
+  private updateChainEntry(state: CampaignState): void {
+    const lang = getLang();
+    const count = bossChainPool(state).length;
+    const show = count > 0;
+    this.chainEntry.hidden = !show;
+    this.chainEntryTitle.textContent = t('chain.entry', lang);
+    this.chainEntryCount.textContent = formatString(t('chain.count', lang), { n: count });
+    this.chainEntryIntro.textContent = t('chain.intro', lang);
+    this.btnChainStart.textContent = t('chain.start', lang);
+    this.btnChainStart.setAttribute('aria-label', `${t('chain.start', lang)} · ${formatString(t('chain.count', lang), { n: count })}`);
+  }
+
   /** Build the level select chapters: locked, current, cleared, pegs and boss marks. */
   renderLevels(state: CampaignState): void {
+    this.updateChainEntry(state);
     this.levelSelect.render(state);
   }
 
   /** Open the level list: render, then restore the saved offset or focus the newest unlocked tile. */
   enterLevels(mode: 'restore' | 'run', state: CampaignState): void {
+    this.updateChainEntry(state);
     this.levelSelect.render(state, { preserveScroll: false });
     this.levelSelect.focusOnOpen(mode);
+  }
+
+  /** Live boss name in the current UI language (English name fallback). */
+  private chainBossName(level: number, fallback: string): string {
+    if (getLang() !== 'zh') return fallback;
+    return getLevel(level).nameZh ?? fallback;
+  }
+
+  /** Static between-boss countdown card with the next boss name. */
+  showChainCountdown(boss: ChainBoss, position: number, total: number): void {
+    const lang = getLang();
+    const name = this.chainBossName(boss.level, boss.name);
+    this.chainCountdownProgress.textContent = formatString(t('chain.result', lang), { a: position, b: total });
+    this.chainCountdownNext.textContent = formatString(t('chain.next', lang), { name });
+    this.chainCountdownName.textContent = name;
+    this.chainCountdownNote.textContent = t('chain.intro', lang);
+  }
+
+  /** Static end card: CHAIN a OF b plus FAILED AT name or ALL CLEARED. No count-up. */
+  showChainResult(result: ChainResultView): void {
+    const lang = getLang();
+    const failedName =
+      result.failedLevel && result.failedLevel > 0
+        ? this.chainBossName(result.failedLevel, result.failedAt)
+        : result.failedAt;
+    this.chainResultEyebrow.textContent = t('chain.intro', lang);
+    this.chainResultTitle.textContent = formatString(t('chain.result', lang), { a: result.defeated, b: result.total });
+    this.chainResultTitle.classList.toggle('is-cleared', result.cleared);
+    this.chainResultStatus.textContent = result.cleared
+      ? t('chain.done', lang)
+      : formatString(t('chain.failed', lang), { name: failedName });
+    this.chainResultStatus.classList.toggle('is-cleared', result.cleared);
+    this.chainResultStatus.classList.toggle('is-failed', !result.cleared);
+    this.chainResultNote.textContent = t('chain.noReward', lang);
+    this.btnChainRetry.textContent = t('chain.retry', lang);
+    this.btnChainBack.textContent = t('chain.back', lang);
   }
 
   /** Save nd.lvScroll when leaving the level list. */

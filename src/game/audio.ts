@@ -42,6 +42,7 @@ export interface AudioDebugStats {
   reducedMotion: boolean;
   muted: boolean;
   calm: boolean;
+  suppressed: boolean;
   calmSoundMaxPeak: number;
   volume: number;
   played: number;
@@ -74,6 +75,7 @@ export class AudioEngine {
   private volume = 1;
   private muted = false;
   private calm = false;
+  private suppressed = false;
   private calmVoicesThisPlay = 0;
   private broken = false;
   private activeSources = new Set<AudioScheduledSourceNode>();
@@ -129,8 +131,31 @@ export class AudioEngine {
   }
 
   private targetMusicGain(): number {
+    if (this.suppressed) return 0.0001;
     const gain = musicGainTarget(this.musicEnabled, this.musicPaused, this.musicDucking, this.volume);
     return this.muted ? 0.0001 : gain;
+  }
+
+  /** Calm Play Boss Chain: mute every SFX and music voice without changing saved settings. */
+  setSuppressed(suppressed: boolean): void {
+    const next = Boolean(suppressed);
+    if (this.suppressed === next) return;
+    this.suppressed = next;
+    try {
+      if (next) {
+        this.haltMusic();
+        this.stopAll();
+      } else if (this.ctx && this.musicEnabled && !this.musicPaused && !(typeof document !== 'undefined' && document.hidden)) {
+        if (this.ctx.state === 'suspended') this.resumeContext();
+        else this.beginMusic();
+      }
+    } catch {
+      /* Audio suppression must never break the game. */
+    }
+  }
+
+  isSuppressed(): boolean {
+    return this.suppressed;
   }
 
   /** Mute all sound (SFX and music) without changing the saved volume. */
@@ -447,6 +472,7 @@ export class AudioEngine {
       masterVolume: MASTER_VOLUME,
       muted: this.muted,
       calm: this.calm,
+      suppressed: this.suppressed,
       calmSoundMaxPeak: this.calm ? UI_CLICK_PEAK : Math.max(UI_CLICK_PEAK, 0.26),
       volume: this.getVolume(),
       maxOneshotsPerSecond: MAX_ONESHOTS_PER_SECOND,
@@ -517,7 +543,7 @@ export class AudioEngine {
   }
 
   play(name: SoundName): void {
-    if (!this.enabled || this.audioDead) return;
+    if (!this.enabled || this.audioDead || this.suppressed) return;
     try {
       this.playUnsafe(name);
     } catch {
@@ -718,7 +744,7 @@ export class AudioEngine {
 
   /** Rising pitch for a near-miss combo. Step 1 is the base note. */
   combo(step: number): void {
-    if (!this.enabled || this.audioDead) return;
+    if (!this.enabled || this.audioDead || this.suppressed) return;
     try {
       if (!this.admit('combo')) return;
       this.unlock();
@@ -796,7 +822,7 @@ export class AudioEngine {
   }
 
   private beginMusic(): void {
-    if (this.audioDead) return;
+    if (this.audioDead || this.suppressed) return;
     const ctx = this.ctx;
     if (!ctx || !this.musicGain || !this.musicFilter || this.broken) return;
     if (!this.musicEnabled || this.musicPaused) return;
@@ -814,7 +840,7 @@ export class AudioEngine {
   }
 
   private scheduleMusic(): void {
-    if (this.audioDead) return;
+    if (this.audioDead || this.suppressed) return;
     const ctx = this.ctx;
     if (!ctx || !this.musicGain || !this.musicFilter || this.broken) return;
     if (!this.musicEnabled || this.musicPaused) return;
