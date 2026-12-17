@@ -11,6 +11,17 @@
 
 import { DIFFICULTY, LEVELS, TUNING } from './config';
 import { clamp, pick, rand, randInt } from './math';
+import {
+  INFINITE_PATTERNS,
+  allowedPatternsAtTime,
+  applyInfiniteSpeed,
+  buildPatternGeometry,
+  gapAfterModifier,
+  modifierForTime,
+  patternPartIntervalMs,
+  pickAllowedPattern,
+  type InfinitePatternId,
+} from './infinitePatterns';
 import type { Obstacle, ObstacleKind } from './types';
 
 export interface SpawnWorld {
@@ -30,7 +41,7 @@ export interface SpawnResult {
 }
 
 type Draft = Omit<Obstacle, 'id'> & { linked?: boolean };
-type PatternName = 'basic' | 'wall' | 'stream' | 'advanced';
+type PatternName = 'basic' | 'wall' | 'stream' | 'advanced' | 'infinite';
 type WallVariant = 'plain' | 'shrink' | 'double' | 'drift';
 
 interface StreamState {
@@ -70,6 +81,16 @@ export function speedFor(time: number): number {
     DIFFICULTY.deepSpeedCap,
     DIFFICULTY.speedCap + DIFFICULTY.deepSpeedGain * (time - DIFFICULTY.deepStart),
   );
+}
+
+/**
+ * Infinite hazard speed with the PASS E order:
+ * live base ramp × step factor × pattern speed × modifier speed, then clamp
+ * to the live start speed and 1,400 px/s.
+ */
+export function infiniteSpeedFor(time: number, patternSpeedMul = 1): number {
+  const t = Math.max(0, Number.isFinite(time) ? time : 0);
+  return applyInfiniteSpeed(speedFor(t), t, patternSpeedMul, modifierForTime(t));
 }
 
 /** Seconds between spawn groups. */
@@ -137,12 +158,12 @@ export function stageAt(time: number): { level: number; name: string; multiplier
   return { level: info.level, name: info.name, multiplier: infiniteMultiplierFor(time) };
 }
 
-/** Pattern mix by run time: basic / wall / stream / advanced. */
+/** Pattern mix by run time: basic / wall / stream / advanced plus the PASS E Infinite patterns. */
 const MIX = [
-  { t: 0, basic: 100, wall: 0, stream: 0, advanced: 0 },
-  { t: 60, basic: 50, wall: 22, stream: 18, advanced: 10 },
-  { t: 120, basic: 30, wall: 22, stream: 25, advanced: 23 },
-  { t: 240, basic: 14, wall: 22, stream: 28, advanced: 36 },
+  { t: 0, basic: 65, wall: 0, stream: 0, advanced: 0, infinite: 35 },
+  { t: 60, basic: 35, wall: 15, stream: 14, advanced: 8, infinite: 28 },
+  { t: 120, basic: 22, wall: 16, stream: 20, advanced: 18, infinite: 24 },
+  { t: 240, basic: 10, wall: 18, stream: 22, advanced: 30, infinite: 20 },
 ];
 
 function mixFor(time: number): Array<[PatternName, number]> {
@@ -163,6 +184,7 @@ function mixFor(time: number): Array<[PatternName, number]> {
     ['wall', lerp(a.wall, b.wall)],
     ['stream', lerp(a.stream, b.stream)],
     ['advanced', lerp(a.advanced, b.advanced)],
+    ['infinite', lerp(a.infinite, b.infinite)],
   ];
 }
 
@@ -179,10 +201,13 @@ function wallGap(world: SpawnWorld): number {
 export class Spawner {
   private nextId = 1;
   private stream: StreamState | null = null;
+  /** PASS E pattern block in progress (next wall part at the fixed spacing). */
+  private pendingPattern: { id: InfinitePatternId; nextPart: number } | null = null;
 
   reset(): void {
     this.nextId = 1;
     this.stream = null;
+    this.pendingPattern = null;
   }
 
   /** Build the next obstacle group for the current difficulty. */
@@ -200,10 +225,54 @@ export class Spawner {
       return { hazards: this.stamp([draft]), interval: s.interval };
     }
 
+    // A PASS E pattern block keeps its fixed wall spacing; the tail is >= 600 ms.
+    if (this.pendingPattern) {
+      const pending = this.pendingPattern;
+      const def = INFINITE_PATTERNS[pending.id];
+      const drafts = this.draftInfinitePattern(pending.id, pending.nextPart, world, world.time);
+      if (
+        drafts.length > 0 &&
+        drafts.length <= DIFFICULTY.maxHazards - world.existing.length &&
+        this.isFair(drafts, world.existing, world.width)
+      ) {
+        const part = pending.nextPart;
+        const interval = patternPartIntervalMs(pending.id, part) / 1000;
+        pending.nextPart += 1;
+        if (pending.nextPart >= def.walls) this.pendingPattern = null;
+        return { hazards: this.stamp(drafts), interval };
+      }
+      return { hazards: [], interval: 0.16 };
+    }
+
     const table = mixFor(world.time);
     for (let attempt = 0; attempt < 10; attempt++) {
-      const built = this.build(weightedPick(table), world);
-      if (built && built.drafts.length > 0 && this.isFair(built.drafts, world.existing, world.width)) {
+      const name = weightedPick(table);
+      if (name === 'infinite') {
+        // Pattern choice inside the allowed step pool uses the live picker.
+        const allowed = allowedPatternsAtTime(world.time);
+        const picked = pickAllowedPattern(world.time, Math.random());
+        const id: InfinitePatternId = allowed.includes(picked) ? picked : 'slowTide';
+        const def = INFINITE_PATTERNS[id];
+        const drafts = this.draftInfinitePattern(id, 0, world, world.time);
+        if (
+          drafts.length > 0 &&
+          drafts.length <= DIFFICULTY.maxHazards - world.existing.length &&
+          this.isFair(drafts, world.existing, world.width)
+        ) {
+          if (def.walls > 1) this.pendingPattern = { id, nextPart: 1 };
+          const interval =
+            def.walls > 1 ? def.spacingMs / 1000 : patternPartIntervalMs(id, 0) / 1000;
+          return { hazards: this.stamp(drafts), interval };
+        }
+        continue;
+      }
+      const built = this.build(name, world);
+      if (
+        built &&
+        built.drafts.length > 0 &&
+        built.drafts.length <= DIFFICULTY.maxHazards - world.existing.length &&
+        this.isFair(built.drafts, world.existing, world.width)
+      ) {
         if (built.stream) this.stream = built.stream;
         return { hazards: this.stamp(built.drafts), interval: this.nextInterval(world) };
       }
@@ -216,6 +285,30 @@ export class Spawner {
       }
     }
     return { hazards: [], interval: 0.16 };
+  }
+
+  /** Draft one wall part of a PASS E Infinite pattern with exact gaps and speed order. */
+  private draftInfinitePattern(
+    id: InfinitePatternId,
+    partIndex: number,
+    world: SpawnWorld,
+    time: number,
+  ): Draft[] {
+    const idSafe: InfinitePatternId = INFINITE_PATTERNS[id] ? id : 'slowTide';
+    const geom = buildPatternGeometry(idSafe, partIndex, world.width, time);
+    const speed = infiniteSpeedFor(time, INFINITE_PATTERNS[idSafe].speedMul);
+    return geom.segments.map((seg) => ({
+      kind: 'slab' as ObstacleKind,
+      x: seg.x,
+      y: geom.y,
+      w: seg.w,
+      h: geom.h,
+      vx: geom.vx,
+      vy: speed,
+      phase: rand(0, 10),
+      linked: true,
+      bounce: geom.bounce,
+    }));
   }
 
   private nextInterval(world: SpawnWorld): number {
@@ -243,6 +336,8 @@ export class Spawner {
         const drafts = this.buildCluster(world);
         return drafts ? { drafts } : null;
       }
+      case 'infinite':
+        return null;
     }
   }
 
@@ -293,7 +388,7 @@ export class Spawner {
 
   private buildPair(world: SpawnWorld): Draft[] | null {
     const W = world.width;
-    const gap = pairGap(world);
+    const gap = gapAfterModifier(pairGap(world), modifierForTime(world.time));
     const w1 = clamp(rand(W * 0.08, W * 0.12), 58, 92);
     const w2 = clamp(rand(W * 0.08, W * 0.12), 58, 92);
     const total = w1 + gap + w2 + EDGE * 2;
@@ -327,12 +422,13 @@ export class Spawner {
 
   private buildWall(world: SpawnWorld, variant: WallVariant): Draft[] | null {
     const W = world.width;
-    const gap =
+    const rawGap =
       variant === 'shrink'
         ? Math.max(220, 260 - 10 * (world.level - 1))
         : variant === 'drift'
           ? clamp(W * 0.4, 220, 320)
           : wallGap(world);
+    const gap = gapAfterModifier(rawGap, modifierForTime(world.time));
     if (gap > W - 110) return null;
     const gcMin = EDGE + gap / 2 + 24;
     const gcMax = W - EDGE - gap / 2 - 24;
@@ -360,7 +456,7 @@ export class Spawner {
   /** Two gaps of at least 220 with a divider of at least 180; the nearest gap is near the orb. */
   private buildDoubleWall(world: SpawnWorld): Draft[] | null {
     const W = world.width;
-    const gap = 220;
+    const gap = gapAfterModifier(220, modifierForTime(world.time));
     const divider = 180;
     if (W < gap * 2 + divider + EDGE * 2) return null;
     const h = rand(38, 50);
@@ -422,7 +518,7 @@ export class Spawner {
   private buildCluster(world: SpawnWorld): Draft[] | null {
     const W = world.width;
     if (world.time < 165) return this.buildPair(world);
-    const gap = 240;
+    const gap = gapAfterModifier(240, modifierForTime(world.time));
     if (W < gap + EDGE * 2 + 80) return null;
     const count = randInt(3, 5);
     const h = rand(40, 52);

@@ -372,9 +372,33 @@ const ZH_REVIVE_STRINGS: Readonly<Record<string, string>> = {
   'revive.cancel': '取消',
 };
 
+export const PATTERN_STRINGS_MAX: Readonly<Record<string, readonly [number, number]>> = Object.freeze({
+  'pat.slowTide': [10, 4],
+  'pat.softStep': [10, 4],
+  'pat.drift': [10, 4],
+  'pat.twinGap': [10, 4],
+  'pat.softEcho': [10, 4],
+});
+
+const EN_PATTERN_STRINGS: Readonly<Record<string, string>> = {
+  'pat.slowTide': 'SLOW TIDE',
+  'pat.softStep': 'SOFT STEP',
+  'pat.drift': 'DRIFT',
+  'pat.twinGap': 'TWIN GAP',
+  'pat.softEcho': 'SOFT ECHO',
+};
+
+const ZH_PATTERN_STRINGS: Readonly<Record<string, string>> = {
+  'pat.slowTide': '慢潮',
+  'pat.softStep': '软阶',
+  'pat.drift': '漂移',
+  'pat.twinGap': '双口',
+  'pat.softEcho': '软回音',
+};
+
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_REVIVE_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_REVIVE_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_REVIVE_STRINGS, ...EN_PATTERN_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_PATTERN_STRINGS }),
 });
 
 export const SKIN_IDS_WITH_STRINGS: readonly string[] = Object.keys(EN_SKIN_NAMES);

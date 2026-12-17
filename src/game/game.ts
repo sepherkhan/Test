@@ -83,7 +83,8 @@ import {
   type SaveState,
   type ShakeMode,
 } from './save';
-import { infiniteMultiplierFor, intervalFor, levelInfo, speedFor } from './spawner';
+import { infiniteMultiplierFor, infiniteSpeedFor, intervalFor, levelInfo, speedFor } from './spawner';
+import { allowedPatternsAtTime, modifierForTime, stepFactorForTime, stepForTime } from './infinitePatterns';
 import { readBool, readString, writeBool, writeString } from './storage';
 import { TapGuard } from './tapGuard';
 import { canOfferRevive, ReviveFlow, REVIVE_COST } from './revive';
@@ -159,6 +160,10 @@ export interface DebugState {
   multiplier: number;
   speed: number;
   interval: number;
+  patternStep: number;
+  patternStepFactor: number;
+  patternModifier: string;
+  patternAllowed: Array<'slowTide' | 'softStep' | 'drift' | 'twinGap' | 'softEcho'>;
   powers: Record<PowerSlot, number>;
   protectLock: number;
   powerTokens: Array<{ id: number; kind: string; x: number; y: number }>;
@@ -1699,7 +1704,7 @@ export class Game {
     this.ui.updateFever(this.engine.feverTime, JUICE.feverDuration);
     if (!level) {
       const info = levelInfo(this.engine.level);
-      this.ui.setLevel(this.engine.level, info.name, infiniteMultiplierFor(this.engine.time), speedFor(this.engine.time));
+      this.ui.setLevel(this.engine.level, info.name, infiniteMultiplierFor(this.engine.time), infiniteSpeedFor(this.engine.time));
     }
     this.ui.setPowers(this.engine.powers);
   }
@@ -4549,8 +4554,12 @@ export class Game {
       flash: e.flash,
       levelName: levelInfo(e.level).name,
       multiplier: e.campaign ? e.campaign.multiplier : infiniteMultiplierFor(e.time),
-      speed: speedFor(e.time),
+      speed: e.campaign ? speedFor(e.time) : infiniteSpeedFor(e.time),
       interval: intervalFor(e.time),
+      patternStep: stepForTime(e.time),
+      patternStepFactor: stepFactorForTime(e.time),
+      patternModifier: modifierForTime(e.time).id,
+      patternAllowed: allowedPatternsAtTime(e.time),
       powers: { ...e.powers },
       protectLock: e.protectLock,
       powerTokens: e.powerTokens.map((t) => ({ id: t.id, kind: t.kind, x: t.x, y: t.y })),

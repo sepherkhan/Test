@@ -12,7 +12,16 @@
 
 import { DIFFICULTY, PLAYER, TUNING } from './config';
 import { circleHitsRect, clamp } from './math';
-import { intervalFor, speedFor } from './spawner';
+import {
+  INFINITE_PATTERNS,
+  buildPatternGeometry,
+  gapAfterModifier,
+  modifierForTime,
+  patternPartIntervalMs,
+  pickAllowedPattern,
+  type InfinitePatternId,
+} from './infinitePatterns';
+import { infiniteSpeedFor, intervalFor } from './spawner';
 import type { ControlState, Obstacle, ObstacleKind, PlayerView } from './types';
 
 export const DUEL = {
@@ -70,6 +79,8 @@ export interface DuelSimState {
   playerVx: number;
   spawnTimer: number;
   stream: DuelStream | null;
+  /** PASS E pattern block in progress (seeded generator advances part by part). */
+  pendingPattern: { id: InfinitePatternId; nextPart: number } | null;
   nextId: number;
   deathStep: number | null;
 }
@@ -134,6 +145,7 @@ export function createDuelState(seed: number): DuelSimState {
     playerVx: 0,
     spawnTimer: TUNING.firstSpawnDelay,
     stream: null,
+    pendingPattern: null,
     nextId: 1,
     deathStep: null,
   };
@@ -324,15 +336,15 @@ export function duelSnapshot(state: DuelSimState): {
 // ---------------------------------------------------------------------------
 
 type Draft = Omit<DuelHazard, 'id' | 'prevX' | 'prevY'> & { linked?: boolean };
-type PatternName = 'basic' | 'wall' | 'stream' | 'advanced';
+type PatternName = 'basic' | 'wall' | 'stream' | 'advanced' | 'infinite';
 type WallVariant = 'plain' | 'shrink' | 'double' | 'drift';
 
 const EDGE = 26;
 const MIX = [
-  { t: 0, basic: 100, wall: 0, stream: 0, advanced: 0 },
-  { t: 60, basic: 50, wall: 22, stream: 18, advanced: 10 },
-  { t: 120, basic: 30, wall: 22, stream: 25, advanced: 23 },
-  { t: 240, basic: 14, wall: 22, stream: 28, advanced: 36 },
+  { t: 0, basic: 65, wall: 0, stream: 0, advanced: 0, infinite: 35 },
+  { t: 60, basic: 35, wall: 15, stream: 14, advanced: 8, infinite: 28 },
+  { t: 120, basic: 22, wall: 16, stream: 20, advanced: 18, infinite: 24 },
+  { t: 240, basic: 10, wall: 18, stream: 22, advanced: 30, infinite: 20 },
 ];
 
 function mixFor(time: number): Array<[PatternName, number]> {
@@ -353,6 +365,7 @@ function mixFor(time: number): Array<[PatternName, number]> {
     ['wall', lerp(a.wall, b.wall)],
     ['stream', lerp(a.stream, b.stream)],
     ['advanced', lerp(a.advanced, b.advanced)],
+    ['infinite', lerp(a.infinite, b.infinite)],
   ];
 }
 
@@ -389,8 +402,9 @@ function draft(
 
 function nextHazardGroup(state: DuelSimState): { hazards: DuelHazard[]; interval: number } {
   const time = state.time;
-  const speed = speedFor(time);
+  const speed = infiniteSpeedFor(time);
   const W = DUEL.worldW;
+  const room = DIFFICULTY.maxHazards - state.hazards.length;
 
   // Active stream: one hazard per spawn call at its own spacing.
   if (state.stream) {
@@ -402,24 +416,73 @@ function nextHazardGroup(state: DuelSimState): { hazards: DuelHazard[]; interval
     s.x += s.step;
     s.remaining -= 1;
     if (s.remaining <= 0) state.stream = null;
+    if (room < 1) return { hazards: [], interval: 0.16 };
     return { hazards: stamp(state, [item]), interval: s.interval };
+  }
+
+  // PASS E pattern blocks keep fixed wall spacing with a >= 600 ms tail.
+  if (state.pendingPattern) {
+    const pending = state.pendingPattern;
+    const def = INFINITE_PATTERNS[pending.id];
+    const drafts = draftInfinitePattern(state, pending.id, pending.nextPart);
+    if (
+      drafts.length > 0 &&
+      drafts.length <= room &&
+      isFair(drafts, state.hazards, W)
+    ) {
+      const part = pending.nextPart;
+      const interval = patternPartIntervalMs(pending.id, part) / 1000;
+      pending.nextPart += 1;
+      if (pending.nextPart >= def.walls) state.pendingPattern = null;
+      return { hazards: stamp(state, drafts), interval };
+    }
+    return { hazards: [], interval: 0.16 };
   }
 
   const table = mixFor(time);
   for (let attempt = 0; attempt < 10; attempt++) {
-    const built = buildPattern(state, weightedPick(state, table), speed);
-    if (built && built.drafts.length > 0 && isFair(built.drafts, state.hazards, W)) {
+    const name = weightedPick(state, table);
+    if (name === 'infinite') {
+      const id = pickAllowedPattern(time, nextRandom(state));
+      const def = INFINITE_PATTERNS[id];
+      const drafts = draftInfinitePattern(state, id, 0);
+      if (drafts.length > 0 && drafts.length <= room && isFair(drafts, state.hazards, W)) {
+        if (def.walls > 1) state.pendingPattern = { id, nextPart: 1 };
+        const interval = def.walls > 1 ? def.spacingMs / 1000 : patternPartIntervalMs(id, 0) / 1000;
+        return { hazards: stamp(state, drafts), interval };
+      }
+      continue;
+    }
+    const built = buildPattern(state, name, speed);
+    if (
+      built &&
+      built.drafts.length > 0 &&
+      built.drafts.length <= room &&
+      isFair(built.drafts, state.hazards, W)
+    ) {
       if (built.stream) state.stream = built.stream;
       return { hazards: stamp(state, built.drafts), interval: nextInterval(state, time) };
     }
   }
   for (let attempt = 0; attempt < 28; attempt++) {
     const group = buildSingle(state, time, speed);
-    if (isFair(group, state.hazards, W)) {
+    if (group.length <= room && isFair(group, state.hazards, W)) {
       return { hazards: stamp(state, group), interval: nextInterval(state, time) };
     }
   }
   return { hazards: [], interval: 0.16 };
+}
+
+/** Draft one wall part of a PASS E pattern from the seeded RNG. */
+function draftInfinitePattern(state: DuelSimState, id: InfinitePatternId, partIndex: number): Draft[] {
+  const idSafe: InfinitePatternId = INFINITE_PATTERNS[id] ? id : 'slowTide';
+  const geom = buildPatternGeometry(idSafe, partIndex, DUEL.worldW, state.time);
+  const speed = infiniteSpeedFor(state.time, INFINITE_PATTERNS[idSafe].speedMul);
+  return geom.segments.map((seg) => ({
+    ...draft(state, 'slab', seg.x, geom.y, seg.w, geom.h, geom.vx, speed),
+    linked: true,
+    bounce: geom.bounce,
+  }));
 }
 
 function weightedPick(state: DuelSimState, table: Array<[PatternName, number]>): PatternName {
@@ -468,6 +531,8 @@ function buildPattern(
       const drafts = buildCluster(state, speed);
       return drafts ? { drafts } : null;
     }
+    case 'infinite':
+      return null;
   }
 }
 
@@ -506,7 +571,7 @@ function buildSingle(state: DuelSimState, time: number, speed: number): Draft[] 
 
 function buildPair(state: DuelSimState, speed: number): Draft[] | null {
   const W = DUEL.worldW;
-  const gap = pairGap(state.time);
+  const gap = gapAfterModifier(pairGap(state.time), modifierForTime(state.time));
   const w1 = clamp(dRand(state, W * 0.08, W * 0.12), 58, 92);
   const w2 = clamp(dRand(state, W * 0.08, W * 0.12), 58, 92);
   const total = w1 + gap + w2 + EDGE * 2;
@@ -539,12 +604,13 @@ function buildWallVariant(state: DuelSimState, speed: number): Draft[] | null {
 
 function buildWall(state: DuelSimState, variant: WallVariant, speed: number): Draft[] | null {
   const W = DUEL.worldW;
-  const gap =
+  const rawGap =
     variant === 'shrink'
       ? Math.max(220, 260 - 10 * (Math.floor(state.time / 25)))
       : variant === 'drift'
         ? clamp(W * 0.4, 220, 320)
         : wallGap(state.time);
+  const gap = gapAfterModifier(rawGap, modifierForTime(state.time));
   if (gap > W - 110) return null;
   const gcMin = EDGE + gap / 2 + 24;
   const gcMax = W - EDGE - gap / 2 - 24;
@@ -578,7 +644,7 @@ function buildWall(state: DuelSimState, variant: WallVariant, speed: number): Dr
 
 function buildDoubleWall(state: DuelSimState, speed: number): Draft[] | null {
   const W = DUEL.worldW;
-  const gap = 220;
+  const gap = gapAfterModifier(220, modifierForTime(state.time));
   const divider = 180;
   if (W < gap * 2 + divider + EDGE * 2) return null;
   const h = dRand(state, 38, 50);
@@ -637,7 +703,7 @@ function buildStream(state: DuelSimState, speed: number): { drafts: Draft[]; str
 function buildCluster(state: DuelSimState, speed: number): Draft[] | null {
   if (state.time < 165) return buildPair(state, speed);
   const W = DUEL.worldW;
-  const gap = 240;
+  const gap = gapAfterModifier(240, modifierForTime(state.time));
   if (W < gap + EDGE * 2 + 80) return null;
   const count = dRandInt(state, 3, 5);
   const h = dRand(state, 40, 52);
