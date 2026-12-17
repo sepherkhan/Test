@@ -167,11 +167,16 @@ describe('level select data and strings', () => {
     expect(lvString('lv.nextstar.short', 'zh', { n: 25 })).toBe('差 25 分');
   });
 
-  it('derives boss ids for the five Pass D bosses plus live gauntlet bosses', () => {
+  it('derives boss ids from real level data plus the five Pass D bosses', () => {
     expect(bossLevelIds()).toEqual([15, 30, 40, 45, 50, 60, 75]);
     for (const level of [15, 30, 45, 60, 75]) {
       expect(bossLevelIds()).toContain(level);
     }
+    const liveBosses = LEVELS_TABLE.filter((d) => d.gauntlet?.boss || d.boss4).map((d) => d.id);
+    for (const id of liveBosses) {
+      expect(bossLevelIds()).toContain(id);
+    }
+    expect(bossLevelIds(LEVELS_TABLE)).toEqual(bossLevelIds());
     const eighty: LevelSelectDef[] = [
       ...LEVELS_TABLE.slice(0, 60),
       { id: 61, name: 'A' },

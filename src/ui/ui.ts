@@ -307,6 +307,7 @@ export class UI {
   private readonly bossPips: HTMLElement[];
   private bossPipCount = -1;
   private bossPhaseIndex = 0;
+  private bossPhaseShown = 0;
   private bossPipTimer = 0;
   private bossCoreTimer = 0;
   private bannerTimer = 0;
@@ -1299,13 +1300,15 @@ export class UI {
     }, 2600);
   }
 
-  /** Fill the intro card for a level. BOSS 05 uses its own copy and best-pip line. */
+  /** Fill the intro card for a level. BOSS 05 and BOSS 04 use their own copy and best-pip line. */
   showIntro(def: LevelDef, best: number, boss?: { first: boolean; bestPips: number }): void {
-    const isBoss = Boolean(def.boss5);
-    this.screenIntro.classList.toggle('is-boss5', isBoss);
-    this.introEyebrow.textContent = isBoss ? `BOSS · LEVEL ${def.id}` : `LEVEL ${def.id}`;
-    this.introTitle.textContent = def.name;
-    if (isBoss) {
+    const isBoss5 = Boolean(def.boss5);
+    const isBoss4 = Boolean(def.boss4);
+    this.screenIntro.classList.toggle('is-boss5', isBoss5);
+    this.screenIntro.classList.toggle('is-boss4', isBoss4);
+    if (isBoss5) {
+      this.introEyebrow.textContent = `BOSS · LEVEL ${def.id}`;
+      this.introTitle.textContent = def.name;
       const first = boss?.first === true;
       this.introBoss.hidden = !first;
       this.introBossLabel.hidden = true;
@@ -1318,11 +1321,48 @@ export class UI {
       this.introStars.hidden = true;
       this.introGoal.hidden = true;
       this.introGoal.textContent = '';
+      this.introPracticeLine.hidden = true;
+      this.introMedals.hidden = true;
+      this.introPracticeTargets.hidden = true;
       const bestPips = boss?.bestPips ?? 0;
       this.introBest.hidden = bestPips <= 0;
       this.introBest.textContent = bestPips > 0 ? t('boss5.best').replace('{n}', String(bestPips)) : '';
+      this.btnIntroPlay.textContent = 'PLAY';
       return;
     }
+    if (isBoss4) {
+      this.introEyebrow.textContent = `LEVEL ${def.id} · BOSS 04`;
+      this.introTitle.textContent = t('boss4.name');
+      this.introGoal.hidden = false;
+      this.introGoal.textContent = t('boss4.intro');
+      this.introBoss.hidden = true;
+      this.introBossLabel.hidden = true;
+      this.introBossSub.hidden = true;
+      this.introBossSub.textContent = '';
+      this.introBossTip.hidden = true;
+      this.introBossTip.textContent = '';
+      this.introNew.hidden = true;
+      this.introGauntlet.hidden = true;
+      this.introStars.hidden = false;
+      this.introStars.textContent = `1 CLEAR · 2 ${formatScore(def.silver)} · 3 ${formatScore(def.gold)}${
+        def.star3Time !== undefined ? ` · ★★★ ${def.star3Time.toFixed(1)} s` : ''
+      }`;
+      this.introPracticeLine.hidden = true;
+      this.introMedals.hidden = true;
+      this.introPracticeTargets.hidden = true;
+      const bestPips = boss?.bestPips ?? 0;
+      this.introBest.hidden = false;
+      this.introBest.textContent =
+        boss && bestPips > 0
+          ? `BOSS BEST ${bestPips}/45`
+          : boss?.first
+            ? t('boss4.intro')
+            : `BEST ${formatScore(best)}`;
+      this.btnIntroPlay.textContent = 'PLAY';
+      return;
+    }
+    this.introEyebrow.textContent = `LEVEL ${def.id}`;
+    this.introTitle.textContent = def.name;
     const bossFlag = isBossLevelDef(def);
     this.introGoal.hidden = false;
     this.introGoal.textContent = `SURVIVE ${def.target} s`;
@@ -1342,7 +1382,7 @@ export class UI {
     } else {
       this.introNew.hidden = true;
     }
-    this.introGauntlet.hidden = !def.gauntlet;
+    this.introGauntlet.hidden = !def.gauntlet || Boolean(def.boss4);
     this.introGauntlet.textContent = def.gauntlet?.boss
       ? 'ENDS WITH A BOSS · LONG TELEGRAPHS'
       : 'ENDS WITH A GAUNTLET · 3 WAVES';
@@ -1433,7 +1473,9 @@ export class UI {
     this.clearFirstTag.textContent = t('first.clear.tag', lang);
     this.clearLevel.textContent = def.boss5
       ? `LEVEL ${def.id} · ${t('boss5.clear')}`
-      : `LEVEL ${def.id} · ${def.name}`;
+      : def.boss4
+        ? `LEVEL ${def.id} · ${t('boss4.clear')}`
+        : `LEVEL ${def.id} · ${def.name}`;
     for (let i = 0; i < this.clearStars.length; i++) {
       this.clearStars[i].classList.toggle('is-on', i < outcome.stars);
     }
@@ -1518,6 +1560,16 @@ export class UI {
       this.failTip.textContent = t('boss5.crash');
       return;
     }
+    if (def.boss4) {
+      const pips = Math.max(0, Math.min(45, Math.floor(bossPips ?? 0)));
+      this.failLevel.textContent = `LEVEL ${def.id} · ${t('boss4.name')} · ${pips}/45`;
+      this.failScore.textContent = `SCORE ${formatScore(score)} · BEST ${formatScore(best)}`;
+      this.failShards.textContent =
+        dailyShards > 0 ? `+${formatScore(dailyShards)} SPARKS · DAILY BONUS` : '';
+      this.failShort.textContent = '';
+      this.failTip.textContent = t('boss4.crash');
+      return;
+    }
     const shown = Math.min(def.target, Math.max(0, Math.floor(time)));
     this.failLevel.textContent = `LEVEL ${def.id} · ${shown} s / ${def.target} s`;
     this.failScore.textContent = `SCORE ${formatScore(score)} · BEST ${formatScore(best)}`;
@@ -1552,9 +1604,30 @@ export class UI {
   /** Show/hide the campaign progress HUD (progress bar, danger hatch, level label, gauntlet pips). */
   setCampaignHud(active: boolean, def?: LevelDef | null, mode: 'campaign' | 'practice' = 'campaign'): void {
     const practice = mode === 'practice';
-    const boss = Boolean(active && def?.boss5);
-    this.app.classList.toggle('is-boss5', boss);
-    if (boss && def) {
+    const boss5 = Boolean(active && def?.boss5);
+    const boss4 = Boolean(active && def?.boss4);
+    this.app.classList.toggle('is-boss5', boss5);
+    this.app.classList.toggle('is-boss4', boss4);
+    if (boss4 && def) {
+      this.campaignHudKey = '';
+      this.campaignHud.hidden = true;
+      this.campaignPips.hidden = true;
+      this.campaignGauntletTag.hidden = true;
+      this.campaignFill.style.width = '0%';
+      this.campaignOrb.style.left = '0%';
+      this.bossHud.hidden = false;
+      this.bossName.textContent = t('boss4.name');
+      this.bossPipCount = -1;
+      this.bossPhaseShown = 0;
+      this.bossBar.setAttribute('aria-valuemax', '45');
+      this.bossBar.setAttribute('aria-valuenow', '45');
+      this.bossPhase.textContent = `${t('boss4.phase').replace('{n}', '1')} · ${t('boss4.p1')}`;
+      for (const pip of this.bossPips) pip.classList.remove('is-lost', 'is-earn');
+      this.practiceChip.hidden = !practice;
+      this.practiceChip.textContent = practice ? t('practice.tag') : '';
+      return;
+    }
+    if (boss5 && def) {
       if (this.campaignHudKey !== '') {
         this.campaignHudKey = '';
         this.campaignHud.hidden = true;
@@ -1606,23 +1679,44 @@ export class UI {
     window.clearTimeout(this.bossCoreTimer);
     this.bossPipCount = -1;
     this.bossPhaseIndex = 0;
-    this.bossPhase.textContent = t('boss5.phase1');
+    this.bossPhaseShown = 0;
+    this.bossBar.setAttribute('aria-valuemax', '48');
     this.bossBar.setAttribute('aria-valuenow', '48');
+    this.bossPhase.textContent = t('boss5.phase1');
     this.bossFinLeft.classList.remove('is-lit');
     this.bossFinRight.classList.remove('is-lit');
     this.bossCore.classList.remove('is-hit');
     for (const pip of this.bossPips) pip.classList.remove('is-lost', 'is-earn');
   }
 
-  /** Update the BOSS 05 HUD from the live engine snapshot. */
+  /** Update the boss HUD from the live engine snapshot (BOSS 05 48 pips or BOSS 04 45 pips). */
   updateBossHud(info: {
+    active?: boolean;
     pips: number;
     phase: number;
-    phasePips: number;
+    phasePips?: number;
     totalPips: number;
-    finSide: 'left' | 'right' | null;
+    finSide?: 'left' | 'right' | null;
   } | null): void {
     if (!info) return;
+    if (this.app.classList.contains('is-boss4')) {
+      const pips = Math.max(0, Math.min(45, Math.floor(info.pips)));
+      if (pips !== this.bossPipCount) {
+        this.bossPipCount = pips;
+        for (let i = 0; i < this.bossPips.length; i++) {
+          this.bossPips[i].classList.toggle('is-lost', i < pips);
+        }
+        this.bossBar.setAttribute('aria-valuemax', '45');
+        this.bossBar.setAttribute('aria-valuenow', String(45 - pips));
+      }
+      const phase = Math.max(1, Math.min(3, Math.floor(info.phase) || 1));
+      if (phase !== this.bossPhaseShown) {
+        this.bossPhaseShown = phase;
+        this.bossPhase.textContent = `${t('boss4.phase').replace('{n}', String(phase))} · ${t(`boss4.p${phase}`)}`;
+      }
+      return;
+    }
+    if (info.active === false) return;
     const phase = clamp(info.phase, 0, 2);
     for (let i = 0; i < this.bossPips.length; i++) {
       this.bossPips[i].classList.toggle('is-lost', i < info.pips);

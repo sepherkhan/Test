@@ -3832,6 +3832,117 @@ svg {
   transform: translate(-50%, -50%) scale(1);
 }
 
+/* BOSS 04 ECHO CORE HUD: 240x12 phone, 480x16 iPad, static (no pulse/flash). */
+#app.is-boss4 .boss-hud {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-top) + 16px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: min(240px, calc(100% - 28px));
+  z-index: 21;
+  pointer-events: none;
+}
+
+#app.is-boss4 .boss-hud__head {
+  display: none;
+}
+
+.boss-hud[hidden] {
+  display: none;
+}
+
+#app.is-boss4 .boss-hud__name {
+  font-size: 15px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  color: #F4F1FF;
+  white-space: nowrap;
+}
+
+#app.is-boss4 .boss-hud__bar {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  border-radius: 0;
+  width: 240px;
+  max-width: 100%;
+  height: 12px;
+  padding: 0;
+  box-sizing: border-box;
+  border: 1px solid #171233;
+  background: #2B2456;
+  overflow: hidden;
+}
+
+#app.is-boss4 .boss-hud__group {
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+}
+
+#app.is-boss4 .boss-hud__group i {
+  position: static;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  max-width: none;
+  background: #38E07B;
+  transition: none;
+}
+
+#app.is-boss4 .boss-hud__group i:nth-child(16) {
+  display: none;
+}
+
+#app.is-boss4 .boss-hud__group i.is-lost {
+  background: #2B2456;
+}
+
+#app.is-boss4 .boss-hud__phase {
+  font-size: 13px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #A9A3C9;
+  white-space: nowrap;
+}
+
+#app.is-boss4 .hud__timer {
+  display: none;
+}
+
+@media (min-width: 680px) {
+  #app.is-boss4 .boss-hud {
+    width: min(480px, calc(100% - 28px));
+  }
+  #app.is-boss4 .boss-hud__bar {
+    width: 480px;
+    height: 16px;
+  }
+}
+
+/* Calm Play: menu fade 160 ms, no glow/pulse on boss HUD. Reduce Motion still wins. */
+#app[data-calm='true'][data-reduce-motion='false'] .screen {
+  transition-duration: 0.16s !important;
+}
+
+#app[data-calm='true'] .boss-hud__bar,
+#app[data-calm='true'] .boss-hud__group i,
+#app[data-reduce-motion='true'] .boss-hud__bar,
+#app[data-reduce-motion='true'] .boss-hud__group i {
+  transition: none !important;
+  animation: none !important;
+}
+
 /* Level select. */
 
 .screen--levels {

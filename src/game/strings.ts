@@ -1026,6 +1026,28 @@ const EN_BADGE_STRINGS: Readonly<Record<string, string>> = {
   'badge.w4_duel_power_50.rule': 'Use 50 duel power-ups.',
 };
 
+const EN_BOSS4_STRINGS: Readonly<Record<string, string>> = {
+  'boss4.name': 'Echo Core',
+  'boss4.p1': 'Pair',
+  'boss4.p2': 'Triple',
+  'boss4.p3': 'Mirror',
+  'boss4.intro': 'Echo Core. Hold the gap for every beat.',
+  'boss4.clear': 'The echo fades.',
+  'boss4.phase': 'Phase {n}',
+  'boss4.crash': 'The beat caught you.',
+};
+
+const ZH_BOSS4_STRINGS: Readonly<Record<string, string>> = {
+  'boss4.name': '回声核心',
+  'boss4.p1': '成双',
+  'boss4.p2': '三连',
+  'boss4.p3': '镜像',
+  'boss4.intro': '回声核心。每一拍都留在缺口里。',
+  'boss4.clear': '回声散去。',
+  'boss4.phase': '第 {n} 阶段',
+  'boss4.crash': '节拍击中了你。',
+};
+
 const ZH_BADGE_STRINGS: Readonly<Record<string, string>> = {
   'badge.ach_col_25.name': '收藏家 I',
   'badge.ach_col_25.rule': '拥有 25 款皮肤。',
@@ -1580,8 +1602,8 @@ const ZH_NEWS_STRINGS: Readonly<Record<string, string>> = {
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS }),
 });
 
 /** Fill {name} placeholders in a translated template. */

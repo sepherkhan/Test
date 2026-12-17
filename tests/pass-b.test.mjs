@@ -224,16 +224,23 @@ test('Pass B: one existing code is added per level and never two at once', () =>
   }
 });
 
-test('Pass B: bosses at L40, L50 and L60 only, with long telegraphs', () => {
+test('Pass B: bosses at L40, L50 (gauntlet) and L60 (BOSS 04 ECHO CORE) only', () => {
   const gauntletIds = levels.LEVELS_TABLE.filter((d) => d.gauntlet).map((d) => d.id);
-  assert.deepEqual(gauntletIds, [10, 20, 30, 40, 50, 60]);
-  assert.deepEqual(Object.keys(levels.GAUNTLETS).map(Number), [10, 20, 30, 40, 50, 60]);
+  assert.deepEqual(gauntletIds, [10, 20, 30, 40, 50]);
+  assert.deepEqual(Object.keys(levels.GAUNTLETS).map(Number), [10, 20, 30, 40, 50]);
   for (const L of [10, 20, 30]) assert.equal(levels.getLevel(L).gauntlet.boss, undefined);
   for (const L of [31, 32, 33, 34, 35, 36, 37, 38, 39, 41, 42, 43, 44, 45, 46, 47, 48, 49, 51, 52, 53, 54, 55, 56, 57, 58, 59]) {
     assert.equal(levels.getLevel(L).gauntlet, null, `L${L} has no gauntlet`);
   }
-  const names = { 40: 'GATEKEEPER', 50: 'WARDEN', 60: 'OVERLORD' };
-  for (const L of [40, 50, 60]) {
+  const boss60 = levels.getLevel(60);
+  assert.equal(boss60.name, 'ECHO CORE');
+  assert.equal(boss60.nameZh, '回声核心');
+  assert.equal(boss60.boss4, true, 'L60 is BOSS 04');
+  assert.equal(boss60.gauntlet, null, 'BOSS 04 replaces the old L60 gauntlet');
+  assert.deepEqual(boss60.bossSlot, levels.BOSS_SLOTS[60]);
+  assert.ok(boss60.allowed.includes('GT'));
+  const names = { 40: 'GATEKEEPER', 50: 'WARDEN' };
+  for (const L of [40, 50]) {
     const d = levels.getLevel(L);
     const g = d.gauntlet;
     assert.equal(g.boss, names[L], `L${L} boss name`);

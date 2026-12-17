@@ -33,6 +33,14 @@ import {
   type LevelDef,
   type MechanicCode,
 } from './levels';
+import {
+  BOSS4,
+  boss4Schedule,
+  type Boss4GateDef,
+  type Boss4GateLogEntry,
+  type Boss4Info,
+  type Boss4Schedule,
+} from './boss4';
 import { circleHitsRect, clamp, rand, smoothFactor, TAU } from './math';
 import { MECH, MechSystem } from './mechanics';
 import { ParticleSystem } from './particles';
@@ -81,6 +89,24 @@ export interface SpawnLogEntry {
   freeLanes?: number[];
   side?: 'left' | 'right';
   safeLane?: number;
+}
+
+export interface Boss4SweeperRuntime {
+  id: number;
+  phase: number;
+  group: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  vx: number;
+  speed: number;
+  side: 'left' | 'right';
+  minX: number;
+  maxX: number;
+  gapCentre: number;
+  gapWidth: number;
+  expiresAt: number;
 }
 
 /** Three campaign lanes shared by the late-level set and the Infinite opening. */
@@ -283,6 +309,10 @@ export class GameEngine {
   banner = '';
   /** Spawns recorded for the deterministic bot and free-span audits. */
   readonly spawnLog: SpawnLogEntry[] = [];
+  /** BOSS 04 gate/sweeper/clear event log. */
+  readonly boss4Log: Boss4GateLogEntry[] = [];
+  /** Live BOSS 04 P3 sweepers (public for rendering and checks). */
+  readonly boss4Sweepers: Boss4SweeperRuntime[] = [];
 
   /** Run counters used for sparks and the debug snapshot. */
   smashes = 0;
@@ -355,6 +385,20 @@ export class GameEngine {
     done: boolean;
     cleared: boolean;
     warned: boolean;
+  } | null = null;
+  private boss4Run: {
+    schedule: Boss4Schedule;
+    gates: Map<number, { def: Boss4GateDef; clean: boolean; hitLogged: boolean }>;
+    nextGate: number;
+    nextSweeper: number;
+    wavesCleared: number;
+    pips: number;
+    clearing: boolean;
+    clearStart: number;
+    fadeLogged: boolean;
+    finished: boolean;
+    active: boolean;
+    coreAlpha: number;
   } | null = null;
   private deepTier = -1;
   private deepMechTimer = 6;
@@ -479,6 +523,10 @@ export class GameEngine {
   }
 
   get calmActive(): boolean {
+    return this.calm;
+  }
+
+  get calmPlay(): boolean {
     return this.calm;
   }
 
@@ -831,6 +879,27 @@ export class GameEngine {
         finished: false,
       };
     }
+    // BOSS 04 ECHO CORE uses its own fixed gate schedule instead of random spawns.
+    this.boss4Log.length = 0;
+    this.boss4Sweepers.length = 0;
+    this.boss4Run = null;
+    if (campaignLevel?.boss4) {
+      const schedule = boss4Schedule('phone', layout.width, layout.height);
+      this.boss4Run = {
+        schedule,
+        gates: new Map(),
+        nextGate: 0,
+        nextSweeper: 0,
+        wavesCleared: 0,
+        pips: 0,
+        clearing: false,
+        clearStart: 0,
+        fadeLogged: false,
+        finished: false,
+        active: true,
+        coreAlpha: 1,
+      };
+    }
 
     this.obstacles.length = 0;
     this.pickups.length = 0;
@@ -1001,10 +1070,10 @@ export class GameEngine {
     this.time += dt;
 
     // Campaign: score per full second alive, then win on the target time.
-    // BOSS 05 has no timer: it wins only when all 48 pips are earned.
+    // BOSS 05 and BOSS 04 have no timer: they win on their own boss end state.
     if (this.campaign) {
       this.updateCampaignScore();
-      if (!this.campaign.boss5 && this.time >= this.campaign.target) {
+      if (!this.campaign.boss5 && !this.campaign.boss4 && this.time >= this.campaign.target) {
         this.time = this.campaign.target;
         this.win();
         return;
@@ -1201,6 +1270,8 @@ export class GameEngine {
     });
     this.updateBoss5(dt);
     if (this.boss5?.finished) return;
+    if (this.boss4Run?.active) this.updateBoss4Tick(dt);
+    if (this.mode !== 'running') return;
     this.moveObstacles(dt);
     this.movePickups(dt);
     this.cull();
@@ -1499,6 +1570,54 @@ export class GameEngine {
     };
   }
 
+  get boss4Pips(): number {
+    return this.boss4Run?.pips ?? 0;
+  }
+
+  get boss4Info(): Boss4Info {
+    const run = this.boss4Run;
+    if (!run) {
+      return {
+        active: false,
+        pips: 0,
+        phase: 1,
+        phaseIndex: 0,
+        phasePips: 0,
+        totalPips: BOSS4.totalPips,
+        pipsPerPhase: BOSS4.pipsPerPhase,
+        wavesSpawned: 0,
+        wavesCleared: 0,
+        finished: false,
+        clearing: false,
+        coreAlpha: 0,
+        nextGateAt: null,
+        nextGateWave: null,
+        sweepers: 0,
+        log: this.boss4Log,
+      };
+    }
+    const phase = run.wavesCleared < 15 ? 1 : run.wavesCleared < 30 ? 2 : 3;
+    const next = run.schedule.gates[run.nextGate];
+    return {
+      active: run.active && !run.finished,
+      pips: run.pips,
+      phase: phase as 1 | 2 | 3,
+      phaseIndex: phase - 1,
+      phasePips: Math.max(0, Math.min(15, run.pips - (phase - 1) * 15)),
+      totalPips: BOSS4.totalPips,
+      pipsPerPhase: BOSS4.pipsPerPhase,
+      wavesSpawned: run.nextGate,
+      wavesCleared: run.wavesCleared,
+      finished: run.finished,
+      clearing: run.clearing,
+      coreAlpha: run.coreAlpha,
+      nextGateAt: next ? next.time : null,
+      nextGateWave: next ? next.wave : null,
+      sweepers: this.boss4Sweepers.length,
+      log: this.boss4Log,
+    };
+  }
+
   private emitBanner(text: string): void {
     this.banner = text;
     this.onEvent({ type: 'banner', text });
@@ -1663,11 +1782,215 @@ export class GameEngine {
     }
   }
 
+  /** BOSS 04: spawn fixed gates and P3 sweepers from the deterministic schedule. */
+  private updateBoss4Spawns(): void {
+    const run = this.boss4Run;
+    if (!run || !run.active || run.finished || run.clearing) return;
+    const gates = run.schedule.gates;
+    while (run.nextGate < gates.length && this.time + 1e-9 >= gates[run.nextGate].time) {
+      const def = gates[run.nextGate];
+      const wall = this.mechs.spawnWall('WG', [{ centre: def.centre, width: def.gapWidth }], def.speed);
+      wall.w = this.world.width;
+      wall.h = BOSS4.gateHeightPhone;
+      wall.y = BOSS4.spawnY;
+      wall.gauntlet = true;
+      run.gates.set(wall.id, { def, clean: true, hitLogged: false });
+      this.boss4Log.push({
+        t: this.time,
+        event: 'gate-spawn',
+        scheduled: def.time,
+        wave: def.wave,
+        phase: def.phase,
+        group: def.group,
+        lane: def.lane,
+        centre: def.centre,
+        gap: def.gapWidth,
+        speed: def.speed,
+      });
+      run.nextGate++;
+    }
+    const sweepers = run.schedule.sweepers;
+    while (run.nextSweeper < sweepers.length && this.time + 1e-9 >= sweepers[run.nextSweeper].spawnTime) {
+      const def = sweepers[run.nextSweeper];
+      const x = def.minX === def.maxX ? def.minX : def.side === 'left' ? def.maxX : def.minX;
+      const vx = def.side === 'left' ? -def.speed : def.speed;
+      this.boss4Sweepers.push({
+        id: def.id,
+        phase: def.phase,
+        group: def.group,
+        x,
+        y: def.y,
+        w: def.w,
+        h: def.h,
+        vx,
+        speed: def.speed,
+        side: def.side,
+        minX: def.minX,
+        maxX: def.maxX,
+        gapCentre: def.gapCentre,
+        gapWidth: def.gapWidth,
+        expiresAt: def.expiresAt,
+      });
+      this.boss4Log.push({
+        t: this.time,
+        event: 'sweeper-spawn',
+        scheduled: def.spawnTime,
+        phase: def.phase,
+        group: def.group,
+        side: def.side,
+        speed: def.speed,
+        x,
+        y: def.y,
+        minX: def.minX,
+        maxX: def.maxX,
+        gap: def.gapWidth,
+        centre: def.gapCentre,
+      });
+      run.nextSweeper++;
+    }
+  }
+
+  /** BOSS 04: move sweepers, score exited gates, run the safe pause and 200 ms core fade. */
+  private updateBoss4Tick(dt: number): void {
+    const run = this.boss4Run;
+    if (!run || !run.active || run.finished) return;
+    const H = this.world.height;
+    const walls = this.mechs.walls;
+
+    // Crossed the bottom edge this frame: count the wave exactly at exit.
+    for (let i = walls.length - 1; i >= 0; i--) {
+      const w = walls[i];
+      const rec = run.gates.get(w.id);
+      if (!rec) continue;
+      if (w.y - w.h / 2 >= H - 1e-9) {
+        walls.splice(i, 1);
+        this.completeBoss4Wave(rec, this.time);
+      }
+    }
+    // Fallback for a wall removed inside MechSystem (large dt).
+    const live = new Set(walls.map((w) => w.id));
+    for (const [wallId, rec] of Array.from(run.gates.entries())) {
+      if (!live.has(wallId)) this.completeBoss4Wave(rec, this.time);
+    }
+
+    if (run.clearing) {
+      const elapsed = this.time - run.clearStart;
+      const fadeElapsed = elapsed - BOSS4.safePause;
+      if (fadeElapsed > 0) run.coreAlpha = Math.max(0, 1 - fadeElapsed / BOSS4.fadeSeconds);
+      if (!run.fadeLogged && fadeElapsed >= -1e-9) {
+        run.fadeLogged = true;
+        this.boss4Log.push({ t: this.time, event: 'core-fade-start', ms: BOSS4.fadeMs });
+      }
+      if (elapsed >= BOSS4.safePause + BOSS4.fadeSeconds - 1e-9) {
+        run.coreAlpha = 0;
+        run.finished = true;
+        run.active = false;
+        this.boss4Log.push({ t: this.time, event: 'boss-clear', pips: run.pips });
+        this.win();
+      }
+      return;
+    }
+
+    // Sweepers: 496 px/s side sweep, outside the gap span, removed when their group is done.
+    for (let i = this.boss4Sweepers.length - 1; i >= 0; i--) {
+      const s = this.boss4Sweepers[i];
+      s.x += s.vx * dt;
+      if (s.x <= s.minX) {
+        s.x = s.minX;
+        s.vx = Math.abs(s.vx);
+      } else if (s.x >= s.maxX) {
+        s.x = s.maxX;
+        s.vx = -Math.abs(s.vx);
+      }
+      if (this.time >= s.expiresAt) {
+        this.boss4Log.push({ t: this.time, event: 'sweeper-despawn', phase: s.phase, group: s.group, x: s.x });
+        this.boss4Sweepers.splice(i, 1);
+      }
+    }
+  }
+
+  private completeBoss4Wave(rec: { def: Boss4GateDef; clean: boolean; hitLogged: boolean }, t: number): void {
+    const run = this.boss4Run;
+    if (!run) return;
+    // Remove by the gate's map key: find the wall id for this record.
+    for (const [wallId, entry] of Array.from(run.gates.entries())) {
+      if (entry !== rec) continue;
+      run.gates.delete(wallId);
+      break;
+    }
+    run.wavesCleared++;
+    if (rec.clean) run.pips++;
+    this.boss4Log.push({
+      t,
+      event: 'gate-exit',
+      wave: rec.def.wave,
+      phase: rec.def.phase,
+      group: rec.def.group,
+      clean: rec.clean,
+      pip: rec.clean ? 1 : 0,
+      pips: run.pips,
+    });
+    if (run.wavesCleared === 15 || run.wavesCleared === 30) {
+      this.boss4Log.push({ t, event: 'phase', phase: run.wavesCleared === 15 ? 2 : 3 });
+    }
+    if (run.wavesCleared >= BOSS4.waves) {
+      run.clearing = true;
+      run.clearStart = t;
+      for (const s of this.boss4Sweepers) {
+        this.boss4Log.push({ t, event: 'sweeper-despawn', phase: s.phase, group: s.group, x: s.x });
+      }
+      this.boss4Sweepers.length = 0;
+      this.boss4Log.push({ t, event: 'safe-pause', pause: BOSS4.safePause });
+    }
+  }
+
+  private boss4MarkWallHit(ref: unknown): void {
+    const run = this.boss4Run;
+    if (!run || !run.active || run.finished) return;
+    const id = (ref as { id?: number } | null)?.id;
+    if (id === undefined) return;
+    const rec = run.gates.get(id);
+    if (!rec || !rec.clean) return;
+    rec.clean = false;
+    this.boss4Log.push({
+      t: this.time,
+      event: 'hit',
+      wave: rec.def.wave,
+      phase: rec.def.phase,
+      group: rec.def.group,
+      sweeper: false,
+    });
+  }
+
+  private boss4MarkGroupHit(group: number): void {
+    const run = this.boss4Run;
+    if (!run || !run.active || run.finished) return;
+    for (const rec of run.gates.values()) {
+      if (rec.def.group !== group || rec.def.phase !== 3) continue;
+      if (rec.clean) rec.clean = false;
+      if (!rec.hitLogged) {
+        rec.hitLogged = true;
+        this.boss4Log.push({
+          t: this.time,
+          event: 'hit',
+          wave: rec.def.wave,
+          phase: rec.def.phase,
+          group: rec.def.group,
+          sweeper: true,
+        });
+      }
+    }
+  }
+
   private updateCampaignSpawns(dt: number, W: number): void {
     const L = this.campaign;
     if (!L) return;
     // BOSS 05 runs its own fixed beat director and has no pickups or power tokens.
     if (L.boss5) return;
+    if (L.boss4) {
+      this.updateBoss4Spawns();
+      return;
+    }
     this.updateStreamQueue(dt, W);
 
     const g = this.gauntletRun;
@@ -2599,6 +2922,7 @@ export class GameEngine {
       } else if (this.graceTime > 0 || this.mercyTime > 0) {
         // Forgiveness window: pass through without damage.
       } else {
+        if (this.boss4Run?.active) this.boss4MarkWallHit(mhit.ref);
         this.dieFrom(mhit.x, mhit.y, mhit.w, mhit.h);
         return;
       }
@@ -2629,6 +2953,28 @@ export class GameEngine {
         return;
       }
     }
+
+    // BOSS 04 P3 sweepers: normal crash; the pair's clean pips are marked lost.
+    if (this.boss4Run?.active && !this.invulnerable && this.powers.ghost <= 0 && !(this.graceTime > 0 || this.mercyTime > 0)) {
+      for (const s of this.boss4Sweepers) {
+        if (
+          circleHitsRect(
+            p.x,
+            p.y,
+            hitR,
+            s.x - s.w / 2 + inset,
+            s.y - s.h / 2 + inset,
+            Math.max(1, s.w - inset * 2),
+            Math.max(1, s.h - inset * 2),
+          )
+        ) {
+          this.boss4MarkGroupHit(s.group);
+          this.dieFrom(s.x, s.y, s.w, s.h);
+          return;
+        }
+      }
+    }
+
 
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const q = this.pickups[i];
@@ -2842,11 +3188,12 @@ export class GameEngine {
     const go = FEEL.gameover;
     const pink = '255,62,165';
     const bossMuted = Boolean(this.boss5) && this.extrasOff;
+    const calmBoss = this.calm && Boolean(this.campaign?.boss4);
     // Pink ring + 16 shards at the hit (all finish inside 400 ms). Reduce Motion keeps a static ring only.
     // BOSS 05 under Calm Play or Reduce Motion has no hit pop at all.
-    if (!bossMuted) this.juiceRing('gameover', p.x, p.y, go.ringR0, go.ringR1, go.ringMs, 6, pink, go.rmRingMs);
-    if (this.calm && !bossMuted) this.hitTint = 0.12;
-    if (!this.extrasOff) {
+    if (!bossMuted && !calmBoss) this.juiceRing('gameover', p.x, p.y, go.ringR0, go.ringR1, go.ringMs, 6, pink, go.rmRingMs);
+    if (this.calm && !bossMuted && !calmBoss) this.hitTint = 0.12;
+    if (!this.extrasOff && !calmBoss) {
       this.particles.emit({
         count: go.shards,
         x: p.x,

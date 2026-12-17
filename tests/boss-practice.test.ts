@@ -66,7 +66,7 @@ describe('boss practice entry and best time', () => {
       'DOUBLE GAP',
       'REDLINE GAUNTLET',
       'OVERCLOCK',
-      'OVERLORD',
+      'ECHO CORE',
       'BOUNCE CORE',
     ]);
     expect(entries.map((e) => e.bossId)).toEqual([1, 2, 3, 4, 5]);

@@ -72,6 +72,7 @@ export interface LevelSelectDef {
   gauntlet?: { boss?: string } | null;
   bossSlot?: { ready?: boolean } | null;
   boss5?: boolean;
+  boss4?: boolean;
 }
 
 export type LevelSelectDefFull = LevelDef;
@@ -197,6 +198,7 @@ const PASS_D_BOSS_LEVEL_SET = new Set<number>(PASS_D_BOSS_LEVEL_IDS);
 export function isBossLevelDef(def: LevelSelectDef): boolean {
   return (
     PASS_D_BOSS_LEVEL_SET.has(def.id) ||
+    def.boss4 === true ||
     def.boss5 === true ||
     def.bossSlot?.ready === true ||
     Boolean(def.gauntlet && def.gauntlet.boss)
