@@ -6,6 +6,13 @@ import { readString, writeString } from '../game/storage';
 import type { AchievementDef } from '../game/achievements';
 import type { CampaignState, CampaignSummary, ClearOutcome } from '../game/campaignSave';
 import { CAMPAIGN_SCORING, getLevel, isLevelOpen, LEVELS_TABLE, MAX_LEVEL, type LevelDef } from '../game/levels';
+import {
+  formatPracticeSeconds,
+  isPracticeBoss,
+  medalCount,
+  medalThresholds,
+  type PracticeMedal,
+} from '../game/bossPractice';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
 import { t } from '../game/strings';
 
@@ -47,6 +54,9 @@ export interface UIHandlers {
   onBadges: () => void;
   onDaily: () => void;
   onLevelPick: (level: number) => void;
+  onPracticePick: (level: number) => void;
+  onPracticeRetry: () => void;
+  onPracticeBack: () => void;
   onIntroPlay: () => void;
   onIntroBack: () => void;
   onClearNext: () => void;
@@ -205,7 +215,26 @@ export class UI {
   private readonly introNewLine: HTMLElement;
   private readonly introGauntlet: HTMLElement;
   private readonly introStars: HTMLElement;
+  private readonly introPracticeLine: HTMLElement;
+  private readonly introMedals: HTMLElement;
+  private readonly introMedalSlots: HTMLElement[];
+  private readonly introPracticeTargets: HTMLElement;
   private readonly introBest: HTMLElement;
+  private readonly btnIntroPlay: HTMLButtonElement;
+  private readonly screenPracticeResult: HTMLElement;
+  private readonly practiceResultTitle: HTMLElement;
+  private readonly practiceResultTime: HTMLElement;
+  private readonly practiceResultBest: HTMLElement;
+  private readonly practiceResultMedalsLabel: HTMLElement;
+  private readonly practiceResultMedalSlots: HTMLElement[];
+  private readonly practiceResultMedalLine: HTMLElement;
+  private readonly practiceResultTimeout: HTMLElement;
+  private readonly practiceResultNoSparks: HTMLElement;
+  private readonly practiceResultNoStars: HTMLElement;
+  private readonly practiceHint: HTMLElement;
+  private readonly btnPracticeRetry: HTMLButtonElement;
+  private readonly btnPracticeBack: HTMLButtonElement;
+  private readonly practiceChip: HTMLElement;
   private readonly clearLevel: HTMLElement;
   private readonly clearStars: HTMLElement[];
   private readonly clearScore: HTMLElement;
@@ -230,6 +259,7 @@ export class UI {
   private bannerTimer = 0;
   private levelsToastTimer = 0;
   private campaignHudKey = '';
+  private practiceActive = false;
 
   private hudScoreText = '';
   private badgesText = '';
@@ -363,7 +393,27 @@ export class UI {
     this.introNewLine = byId('intro-new-line');
     this.introGauntlet = byId('intro-gauntlet');
     this.introStars = byId('intro-stars');
+    this.introPracticeLine = byId('intro-practice-line');
+    this.introMedals = byId('intro-medals');
+    this.introMedalSlots = Array.from(this.introMedals.querySelectorAll<HTMLElement>('.medal-slot'));
+    this.introPracticeTargets = byId('intro-practice-targets');
     this.introBest = byId('intro-best');
+    this.btnIntroPlay = byId<HTMLButtonElement>('btn-intro-play');
+    this.screenPracticeResult = byId('screen-practice-result');
+    this.practiceResultTitle = byId('practice-result-title');
+    this.practiceResultTime = byId('practice-result-time');
+    this.practiceResultBest = byId('practice-result-best');
+    this.practiceResultMedalsLabel = byId('practice-result-medals-label');
+    this.practiceResultMedalSlots = Array.from(
+      byId('practice-result-medals').querySelectorAll<HTMLElement>('.medal-slot'),
+    );
+    this.practiceResultMedalLine = byId('practice-result-medal-line');
+    this.practiceResultTimeout = byId('practice-result-timeout');
+    this.practiceResultNoSparks = byId('practice-result-no-sparks');
+    this.practiceResultNoStars = byId('practice-result-no-stars');
+    this.practiceHint = byId('screen-practice-result').querySelector<HTMLElement>('.practice-hint') as HTMLElement;
+    this.btnPracticeRetry = byId<HTMLButtonElement>('btn-practice-retry');
+    this.btnPracticeBack = byId<HTMLButtonElement>('btn-practice-back');
     this.clearLevel = byId('clear-level');
     this.clearStars = Array.from(byId('clear-stars').querySelectorAll<HTMLElement>('.clear-star'));
     this.clearScore = byId('clear-score');
@@ -384,6 +434,7 @@ export class UI {
     this.campaignPips = byId('campaign-pips');
     this.campaignPipEls = Array.from(byId('campaign-pips').querySelectorAll<HTMLElement>('i'));
     this.campaignGauntletTag = byId('campaign-gauntlet-tag');
+    this.practiceChip = byId('practice-chip');
     this.campaignBanner = byId('campaign-banner');
 
     this.setupReviveLabels();
@@ -437,6 +488,8 @@ export class UI {
     wire('btn-intro-play', () => this.handlers.onIntroPlay());
     wire('btn-intro-back', () => this.handlers.onIntroBack());
     wire('btn-intro-close', () => this.handlers.onIntroBack());
+    wire('btn-practice-retry', () => this.handlers.onPracticeRetry());
+    wire('btn-practice-back', () => this.handlers.onPracticeBack());
     wire('btn-clear-next', () => this.handlers.onClearNext());
     wire('btn-clear-replay', () => this.handlers.onClearReplay());
     wire('btn-clear-levels', () => this.handlers.onClearLevels());
@@ -454,6 +507,14 @@ export class UI {
       'click',
       (e) => {
         const target = e.target as HTMLElement | null;
+        const practiceBtn =
+          target && typeof target.closest === 'function' ? target.closest<HTMLElement>('.level-practice-btn') : null;
+        if (practiceBtn) {
+          e.stopPropagation();
+          const level = Number(practiceBtn.dataset.practiceLevel);
+          if (Number.isInteger(level) && level >= 1 && level <= MAX_LEVEL) this.handlers.onPracticePick(level);
+          return;
+        }
         const tile = target && typeof target.closest === 'function' ? target.closest<HTMLElement>('.level-tile') : null;
         if (!tile) return;
         const level = Number(tile.dataset.level);
@@ -617,6 +678,7 @@ export class UI {
     this.screenIntro.classList.toggle('show', state === 'intro');
     this.screenClear.classList.toggle('show', state === 'clear');
     this.screenFail.classList.toggle('show', state === 'fail');
+    this.screenPracticeResult.classList.toggle('show', state === 'practice-result');
     this.screenSettings.classList.toggle('show', state === 'settings');
     this.screenAchievements.classList.toggle('show', state === 'achievements');
     this.screenBadges.classList.toggle('show', state === 'badges');
@@ -640,6 +702,11 @@ export class UI {
 
   setBest(best: number): void {
     this.menuBest.textContent = formatScore(best);
+  }
+
+  /** Practice must not write any storage key (including first-time power hints). */
+  setPracticeActive(active: boolean): void {
+    this.practiceActive = active;
   }
 
   /** Badges earned / total on the home badge chip. */
@@ -900,7 +967,8 @@ export class UI {
       .split(',')
       .filter(Boolean);
     if (seen.includes(kind)) return;
-    writeString(STORAGE_KEYS.powerHints, [...seen, kind].join(','));
+    // Practice is read-only on storage: show the hint without recording it.
+    if (!this.practiceActive) writeString(STORAGE_KEYS.powerHints, [...seen, kind].join(','));
     this.powerHint.textContent = POWER_HINTS[kind];
     this.powerHint.classList.add('is-on');
     window.clearTimeout(this.powerHintTimer);
@@ -1043,7 +1111,20 @@ export class UI {
       else stateLine.textContent = `SURVIVE ${def.target} s`;
 
       btn.append(top, name, starRow, stateLine);
-      frag.appendChild(btn);
+      const cell = document.createElement('div');
+      cell.className = 'level-cell';
+      cell.appendChild(btn);
+      // Boss practice entry: cleared boss levels only, a small second button under the tile.
+      if (isCleared && isPracticeBoss(def)) {
+        const practice = document.createElement('button');
+        practice.type = 'button';
+        practice.className = 'level-practice-btn';
+        practice.dataset.practiceLevel = String(def.id);
+        practice.textContent = t('practice.tag');
+        practice.setAttribute('aria-label', `Practice ${def.name}`);
+        cell.appendChild(practice);
+      }
+      frag.appendChild(cell);
     }
     this.levelGrid.replaceChildren(frag);
   }
@@ -1072,8 +1153,76 @@ export class UI {
     this.introGauntlet.textContent = def.gauntlet?.boss
       ? 'ENDS WITH A BOSS · LONG TELEGRAPHS'
       : 'ENDS WITH A GAUNTLET · 3 WAVES';
+    this.introStars.hidden = false;
     this.introStars.textContent = `1 CLEAR · 2 ${formatScore(def.silver)} · 3 ${formatScore(def.gold)}`;
+    this.introPracticeLine.hidden = true;
+    this.introMedals.hidden = true;
+    this.introPracticeTargets.hidden = true;
     this.introBest.textContent = `BEST ${formatScore(best)}`;
+    this.btnIntroPlay.textContent = 'PLAY';
+  }
+
+  /** Fill the intro card for a boss practice replay. */
+  showPracticeIntro(def: LevelDef, bestMs: number | null): void {
+    const limits = medalThresholds(Math.round(def.target * 1000));
+    const bossName = def.gauntlet?.boss ?? def.name;
+    this.introEyebrow.textContent = t('practice.mode');
+    this.introTitle.textContent = bossName;
+    this.introGoal.textContent = `CAP ${def.target} s`;
+    this.introNew.hidden = true;
+    this.introGauntlet.hidden = true;
+    this.introStars.hidden = true;
+    this.introPracticeLine.hidden = false;
+    this.introPracticeLine.textContent = t('practice.introLine');
+    this.introMedals.hidden = false;
+    this.introMedals.setAttribute('aria-label', t('practice.medals'));
+    const labels = [t('medal.clear'), t('medal.fast'), t('medal.ace')];
+    const times = [limits.clearMs, limits.fastMs, limits.aceMs];
+    for (let i = 0; i < this.introMedalSlots.length; i++) {
+      const slot = this.introMedalSlots[i];
+      const label = slot.querySelector<HTMLElement>('.medal-slot__label');
+      const time = slot.querySelector<HTMLElement>('.medal-slot__time');
+      if (label) label.textContent = labels[i] ?? '';
+      if (time) time.textContent = `${formatPracticeSeconds(times[i] ?? 0)} s`;
+    }
+    this.introPracticeTargets.hidden = false;
+    this.introPracticeTargets.textContent = t('practice.targets')
+      .replace('{fast}', String(Math.round(limits.fastMs / 1000)))
+      .replace('{ace}', String(Math.round(limits.aceMs / 1000)));
+    this.introBest.textContent =
+      bestMs === null
+        ? t('practice.noBest')
+        : `${t('practice.best')} ${formatPracticeSeconds(bestMs)} s`;
+    this.btnIntroPlay.textContent = t('practice.start');
+  }
+
+  /** Fill the practice result card: time, live best, 3 medals and zero rewards. */
+  showPracticeResult(def: LevelDef, timeMs: number, bestMs: number | null, medals: readonly PracticeMedal[], timeout: boolean): void {
+    this.cancelSequences();
+    const bossName = def.gauntlet?.boss ?? def.name;
+    this.practiceResultTitle.textContent = bossName;
+    this.practiceResultTime.textContent = `${t('practice.time')} ${formatPracticeSeconds(timeMs)} s`;
+    this.practiceResultBest.textContent =
+      bestMs === null
+        ? t('practice.noBest')
+        : `${t('practice.best')} ${formatPracticeSeconds(bestMs)} s`;
+    this.practiceResultMedalsLabel.textContent = t('practice.resultMedals');
+    for (let i = 0; i < this.practiceResultMedalSlots.length; i++) {
+      const slot = this.practiceResultMedalSlots[i];
+      const medal = medals[i];
+      slot.classList.toggle('is-on', Boolean(medal?.reached));
+      const label = slot.querySelector<HTMLElement>('.medal-slot__label');
+      if (label) label.textContent = i === 0 ? t('medal.clear') : i === 1 ? t('medal.fast') : t('medal.ace');
+    }
+    const reached = medalCount(medals);
+    this.practiceResultMedalLine.textContent = reached === 0 ? t('practice.noMedal') : `${reached}/3`;
+    this.practiceResultTimeout.hidden = !timeout;
+    this.practiceResultTimeout.textContent = t('practice.timeout');
+    this.practiceResultNoSparks.textContent = t('practice.noSparks');
+    this.practiceResultNoStars.textContent = t('practice.noStars');
+    this.practiceHint.textContent = t('practice.hint');
+    this.btnPracticeRetry.textContent = t('practice.retry');
+    this.btnPracticeBack.textContent = t('practice.back');
   }
 
   /** Fill the 3-star clear card. */
@@ -1120,27 +1269,33 @@ export class UI {
   }
 
   /** Show/hide the campaign progress HUD (progress bar, danger hatch, level label, gauntlet pips). */
-  setCampaignHud(active: boolean, def?: LevelDef | null): void {
+  setCampaignHud(active: boolean, def?: LevelDef | null, mode: 'campaign' | 'practice' = 'campaign'): void {
     if (!active || !def) {
       if (this.campaignHudKey !== '') {
         this.campaignHudKey = '';
         this.campaignHud.hidden = true;
         this.campaignPips.hidden = true;
         this.campaignGauntletTag.hidden = true;
+        this.practiceChip.hidden = true;
         this.campaignFill.style.width = '0%';
         this.campaignOrb.style.left = '0%';
       }
       return;
     }
-    const key = String(def.id);
+    const key = `${mode}:${def.id}`;
     if (key === this.campaignHudKey) return;
     this.campaignHudKey = key;
     this.campaignHud.hidden = false;
-    this.campaignLevelLabel.textContent = `LEVEL ${def.id} · ${def.name}`;
+    const practice = mode === 'practice';
+    this.campaignLevelLabel.textContent = practice
+      ? `${t('practice.tag')} · ${def.name}`
+      : `LEVEL ${def.id} · ${def.name}`;
     const danger =
       def.id === MAX_LEVEL ? CAMPAIGN_SCORING.dangerSecondsFinal : CAMPAIGN_SCORING.dangerSeconds;
     this.campaignDanger.style.width = `${(clamp(danger / def.target, 0, 1) * 100).toFixed(2)}%`;
-    this.campaignPips.hidden = !def.gauntlet;
+    this.campaignPips.hidden = practice || !def.gauntlet;
+    this.practiceChip.hidden = !practice;
+    this.practiceChip.textContent = practice ? t('practice.tag') : '';
     this.campaignGauntletTag.hidden = true;
     for (const pip of this.campaignPipEls) pip.classList.remove('is-on');
   }

@@ -24,6 +24,14 @@ import { showNearStar3Line, updateHomeNextUnlock } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
 import { BADGES } from './badges';
+import {
+  bossPracticeEntry,
+  isPracticeBoss,
+  medalThresholds,
+  medalsForTime,
+  readBossBestMs,
+  type PracticeMedal,
+} from './bossPractice';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { hubDateKey, msToNextHubDay, type DailyHubClaimId } from './daily';
 import {
@@ -228,6 +236,15 @@ export interface DebugState {
   campaignSummary: CampaignSummary;
   nextLevel: number | null;
   activeLevel: number;
+  practice: {
+    active: boolean;
+    level: number;
+    capMs: number;
+    bestMs: number | null;
+    medals: number;
+    timeout: boolean;
+    lastMs: number;
+  };
   fixedField: boolean;
   fieldRect: { x: number; y: number; w: number; h: number };
   fieldScale: number;
@@ -415,6 +432,8 @@ export class Game {
   // Campaign run state.
   private activeLevel: LevelDef | null = null;
   private pendingLevel = 1;
+  private practiceMode = false;
+  private practiceLast = { level: 0, timeMs: 0, medals: [] as PracticeMedal[], timeout: false };
   private fieldFixed = false;
   private campaignBest = 0;
   /** Public hook for the next pass: called after a campaign level is cleared and saved. */
@@ -547,7 +566,13 @@ export class Game {
       onBadges: () => this.openBadges(),
       onDaily: () => this.openDailyHub(),
       onLevelPick: (level) => this.pickLevel(level),
-      onIntroPlay: () => this.startCampaignLevel(this.pendingLevel),
+      onPracticePick: (level) => this.pickPractice(level),
+      onPracticeRetry: () => this.retryPractice(),
+      onPracticeBack: () => this.openLevels(),
+      onIntroPlay: () => {
+        if (this.practiceMode) this.startPracticeLevel(this.pendingLevel);
+        else this.startCampaignLevel(this.pendingLevel);
+      },
       onIntroBack: () => this.openLevels(),
       onClearNext: () => this.nextFromClear(),
       onClearReplay: () => this.replayLevel(),
@@ -1661,7 +1686,7 @@ export class Game {
         this.audio.play('new-best');
       }
       this.ui.setHudBest(Math.floor(this.engine.score));
-    } else if (level && this.engine.score > this.campaignBest) {
+    } else if (!this.practiceMode && level && this.engine.score > this.campaignBest) {
       if (!this.bestPassed) {
         this.bestPassed = true;
         this.ui.pulseHudBest();
@@ -1689,9 +1714,22 @@ export class Game {
       const left = Math.max(0, Math.ceil(level.target - this.engine.time));
       this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime, `${left} s`, this.engine.shieldCharges);
       const g = this.engine.gauntletInfo;
-      const pips = level.gauntlet ? (g ? (g.active ? Math.max(1, g.wave) : g.done ? 3 : 0) : 0) : null;
+      const pips = this.practiceMode
+        ? null
+        : level.gauntlet
+          ? g
+            ? g.active
+              ? Math.max(1, g.wave)
+              : g.done
+                ? 3
+                : 0
+            : 0
+          : null;
       const tagName = level.gauntlet?.boss ? 'BOSS' : 'GAUNTLET';
-      const tag = level.gauntlet && g && (g.active || g.done) ? `${tagName} ${Math.min(3, Math.max(1, g.wave))}/3` : null;
+      const tag =
+        !this.practiceMode && level.gauntlet && g && (g.active || g.done)
+          ? `${tagName} ${Math.min(3, Math.max(1, g.wave))}/3`
+          : null;
       this.ui.updateCampaignHud(this.engine.time, level.target, pips, tag);
     } else {
       this.ui.updateHud(this.displayScore, this.engine.time, this.engine.shieldTime, null, this.engine.shieldCharges);
@@ -1714,7 +1752,8 @@ export class Game {
 
   private restartFromCard(): void {
     if (this.screen === 'paused' && this.activeLevel) {
-      this.startCampaignLevel(this.activeLevel.id);
+      if (this.practiceMode) this.startPracticeLevel(this.activeLevel.id);
+      else this.startCampaignLevel(this.activeLevel.id);
       return;
     }
     this.startRun();
@@ -1724,6 +1763,8 @@ export class Game {
     this.closeOnboardingView();
     if (this.isDuelScreen()) this.endDuelSession(true);
     this.setFieldMode(false);
+    this.practiceMode = false;
+    this.ui.setPracticeActive(false);
     this.activeLevel = null;
     this.ui.cancelSequences();
     this.ui.setHudNewBest(false);
@@ -1892,6 +1933,8 @@ export class Game {
   private openLevels(): void {
     if (this.screen === 'playing' || this.screen === 'paused') return;
     this.setFieldMode(false);
+    this.practiceMode = false;
+    this.ui.setPracticeActive(false);
     this.activeLevel = null;
     this.audio.stopAll();
     this.audio.play('click');
@@ -1917,11 +1960,51 @@ export class Game {
 
   private openIntro(level: number): void {
     const def = getLevel(level);
+    this.practiceMode = false;
+    this.ui.setPracticeActive(false);
     this.pendingLevel = def.id;
     this.setFieldMode(false);
     this.screen = 'intro';
     this.ui.showIntro(def, this.campaignStore.current.levels[String(def.id)]?.best ?? 0);
     this.ui.setState('intro');
+  }
+
+  /** Practice entry: cleared live boss levels only. */
+  private practiceOpen(level: number): boolean {
+    const def = getLevel(level);
+    if (!isPracticeBoss(def)) return false;
+    return clearedLevelSet(this.campaignStore.current).has(def.id);
+  }
+
+  private pickPractice(level: number): void {
+    if (this.screen !== 'levels') return;
+    const id = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
+    if (!this.practiceOpen(id)) {
+      this.audio.play('click');
+      this.ui.showLevelsToast(`${t('practice.tag')} — ${COPY.lockedTitle}`);
+      return;
+    }
+    this.audio.play('click');
+    const def = getLevel(id);
+    this.practiceMode = true;
+    this.pendingLevel = def.id;
+    this.setFieldMode(false);
+    this.screen = 'intro';
+    this.ui.showPracticeIntro(def, readBossBestMs(def.id));
+    this.ui.setState('intro');
+  }
+
+  private startPracticeLevel(level: number): void {
+    const id = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
+    if (!this.practiceOpen(id)) return;
+    this.pendingLevel = id;
+    this.startCampaignLevel(id, false, false, true);
+  }
+
+  private retryPractice(): void {
+    if (this.screen !== 'practice-result') return;
+    this.audio.play('click');
+    this.startPracticeLevel(this.activeLevel?.id ?? this.pendingLevel);
   }
 
   /** Settings is reachable from the menu, the pause card and the game-over card. */
@@ -2078,9 +2161,11 @@ export class Game {
     this.startCampaignLevel(level);
   }
 
-  private startCampaignLevel(level: number, tutorial = false, quietStart = false): void {
+  private startCampaignLevel(level: number, tutorial = false, quietStart = false, practice = false): void {
     const def = getLevel(level);
     if (!tutorial) this.closeOnboardingView();
+    this.practiceMode = practice;
+    this.ui.setPracticeActive(practice);
     this.pendingLevel = def.id;
     this.activeLevel = def;
     this.setFieldMode(true);
@@ -2115,15 +2200,15 @@ export class Game {
     this.overRankText = '';
     this.lastSubmitOutcome = null;
     this.lastOutcome = null;
-    if (!tutorial) void this.board.startRunTicket();
+    if (!tutorial && !practice) void this.board.startRunTicket();
     this.boardSeq++;
     this.ui.setPadsDimmed(false);
     this.ui.setEdgeGlow(0);
     this.campaignBest = this.campaignStore.current.levels[String(def.id)]?.best ?? 0;
-    this.ui.setHudBest(this.campaignBest);
+    this.ui.setHudBest(practice ? 0 : this.campaignBest);
     this.ui.setPowers({ slow: 0, ghost: 0, magnet: 0, double: 0 });
-    this.ui.setCampaignHud(true, def);
-    this.ui.updateCampaignHud(0, def.target, def.gauntlet ? 0 : null);
+    this.ui.setCampaignHud(true, def, practice ? 'practice' : 'campaign');
+    this.ui.updateCampaignHud(0, def.target, practice ? null : def.gauntlet ? 0 : null);
     this.ui.hideBanner();
     this.ui.updateHud(0, 0, 0, `${def.target} s`);
     if (tutorial) {
@@ -2160,6 +2245,10 @@ export class Game {
   private finishCampaignClear(): void {
     const def = this.activeLevel;
     if (!def || this.screen !== 'playing') return;
+    if (this.practiceMode) {
+      this.finishPracticeResult(true);
+      return;
+    }
     this.engine.cancelFreeze();
     const score = Math.max(0, Math.floor(this.engine.score));
     const stars = starsForScore(def.id, score);
@@ -2202,6 +2291,10 @@ export class Game {
 
   /** Campaign fail: save the level best (no clear, no stars), pay the daily bonus if due, then show the fail card. Never touches Infinite best/board. */
   private finishCampaignFail(def: LevelDef): void {
+    if (this.practiceMode) {
+      this.finishPracticeResult(false);
+      return;
+    }
     this.engine.cancelFreeze();
     const score = Math.max(0, Math.floor(this.engine.score));
     const outcome = this.campaignStore.recordFail(def.id, score, this.todayKey());
@@ -2228,6 +2321,42 @@ export class Game {
     this.audio.play('fail');
   }
 
+  /**
+   * Practice finish: show the time-medal result only. Never writes save keys,
+   * campaign best, stars, sparks, achievements or network state.
+   */
+  private finishPracticeResult(finished: boolean): void {
+    const def = this.activeLevel;
+    if (!def || !this.practiceMode || this.screen !== 'playing') return;
+    this.engine.cancelFreeze();
+    const entry = bossPracticeEntry(def.id);
+    const capMs = entry ? entry.capMs : Math.round(def.target * 1000);
+    const timeMs = Math.max(0, Math.round(this.engine.time * 1000));
+    const limits = medalThresholds(capMs);
+    const timeout = timeMs > limits.clearMs;
+    const medals: PracticeMedal[] = finished
+      ? medalsForTime(capMs, timeMs)
+      : medalsForTime(capMs, Infinity);
+    const bestMs = readBossBestMs(def.id);
+    this.practiceLast = { level: def.id, timeMs, medals, timeout };
+    this.screen = 'practice-result';
+    this.input.setEnabled(false);
+    this.input.releaseAll();
+    this.input.reset(this.engine.player.x);
+    this.ui.setPadsDimmed(false);
+    this.ui.setCampaignHud(false);
+    this.ui.hideBanner();
+    this.ui.setCountdown(null);
+    this.ui.setEdgeGlow(0);
+    this.ui.showPracticeResult(def, timeMs, bestMs, medals, timeout);
+    this.ui.setState('practice-result');
+    this.audio.stopAll();
+  }
+
+  private practiceBestMs(level: number): number {
+    return readBossBestMs(level) ?? 0;
+  }
+
   /** First run only: a short fading drag hint near the orb. */
   private showHintIfNeeded(): void {
     if (this.reducedMotion) return;
@@ -2243,7 +2372,11 @@ export class Game {
     this.screen = 'paused';
     this.input.setEnabled(false);
     this.input.releaseAll();
-    this.ui.setPauseStats(this.engine.score, this.engine.time, this.activeLevel ? this.campaignBest : this.best);
+    this.ui.setPauseStats(
+      this.engine.score,
+      this.engine.time,
+      this.activeLevel ? (this.practiceMode ? this.practiceBestMs(this.activeLevel.id) : this.campaignBest) : this.best,
+    );
     this.ui.setState('paused');
     if (!silent) this.audio.play('click');
   }
@@ -2426,11 +2559,17 @@ export class Game {
     this.ui.setCombo(0);
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(this.activeLevel ? 0 : this.edgeGlowForLevel(this.engine.level));
-    this.ui.setHudBest(this.activeLevel ? this.campaignBest : this.best);
+    this.ui.setHudBest(
+      this.activeLevel ? (this.practiceMode ? this.practiceBestMs(this.activeLevel.id) : this.campaignBest) : this.best,
+    );
     this.ui.setPowers(this.engine.powers);
     if (this.activeLevel) {
-      this.ui.setCampaignHud(true, this.activeLevel);
-      this.ui.updateCampaignHud(this.engine.time, this.activeLevel.target, this.activeLevel.gauntlet ? 0 : null);
+      this.ui.setCampaignHud(true, this.activeLevel, this.practiceMode ? 'practice' : 'campaign');
+      this.ui.updateCampaignHud(
+        this.engine.time,
+        this.activeLevel.target,
+        this.practiceMode ? null : this.activeLevel.gauntlet ? 0 : null,
+      );
     } else {
       this.ui.setCampaignHud(false);
     }
@@ -2505,6 +2644,8 @@ export class Game {
     this.boardSeq++;
     this.board.clearRunTicket();
     this.setFieldMode(false);
+    this.practiceMode = false;
+    this.ui.setPracticeActive(false);
     this.activeLevel = null;
     this.engine.cancelFreeze();
     this.ui.cancelSequences();
@@ -2534,7 +2675,7 @@ export class Game {
     } else if (this.screen === 'daily') this.closeDailyHub();
     else if (this.screen === 'levels') this.goToMenu();
     else if (this.screen === 'intro') this.openLevels();
-    else if (this.screen === 'clear' || this.screen === 'fail') this.openLevels();
+    else if (this.screen === 'clear' || this.screen === 'fail' || this.screen === 'practice-result') this.openLevels();
     else if (this.screen === 'duel-run') this.pauseDuel();
     else if (this.screen === 'duel-paused') this.resumeDuel();
     else if (this.isDuelScreen()) this.duelToMenu();
@@ -2551,7 +2692,10 @@ export class Game {
     if (this.onboardingUI.isOpen) return;
     if (this.screen === 'menu' || this.screen === 'gameover') this.startRun();
     else if (this.screen === 'paused') this.resume();
-    else if (this.screen === 'intro') this.startCampaignLevel(this.pendingLevel);
+    else if (this.screen === 'intro') {
+      if (this.practiceMode) this.startPracticeLevel(this.pendingLevel);
+      else this.startCampaignLevel(this.pendingLevel);
+    }
   }
 
   private toggleSound(): void {
@@ -2566,6 +2710,8 @@ export class Game {
    * racing on the same unlock credit and toast only the winning write.
    */
   private unlockAchievements(ids: AchievementId[]): void {
+    // Practice is read-only: no achievement counters, unlocks, toasts or sparks.
+    if (this.practiceMode) return;
     const pending: Array<{ id: AchievementId; def: AchievementDef; claim: string }> = [];
     const date = this.todayKey();
     const now = Date.now();
@@ -4400,12 +4546,45 @@ export class Game {
     this.startCampaignLevel(Math.max(1, Math.min(MAX_LEVEL, Math.round(level))));
   }
 
+  /** Debug only: open the practice intro for a cleared live boss level. */
+  debugOpenPractice(level: number): boolean {
+    const id = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
+    if (!this.practiceOpen(id)) return false;
+    const def = getLevel(id);
+    this.practiceMode = true;
+    this.pendingLevel = id;
+    this.setFieldMode(false);
+    this.screen = 'intro';
+    this.ui.showPracticeIntro(def, readBossBestMs(id));
+    this.ui.setState('intro');
+    return true;
+  }
+
+  /** Debug only: start a practice replay for a cleared live boss level. */
+  debugStartPractice(level: number): boolean {
+    const id = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
+    if (!this.practiceOpen(id)) return false;
+    this.startPracticeLevel(id);
+    return this.practiceMode && this.screen === 'playing';
+  }
+
+  /** Debug only: finish the active practice run at an exact time in ms. */
+  debugPracticeFinish(timeMs: number, finished = true): boolean {
+    if (this.screen !== 'playing' || !this.activeLevel || !this.practiceMode) return false;
+    if (Number.isFinite(timeMs)) this.engine.time = Math.max(0, timeMs / 1000);
+    this.engine.mode = 'won';
+    this.finishPracticeResult(finished);
+    return (this.screen as GameScreen) === 'practice-result';
+  }
+
   /** Debug only: force the active campaign level to end now with a score and show the clear card. */
-  debugWin(score?: number): void {
+  debugWin(score?: number, timeMs?: number): void {
     if (this.screen !== 'playing' || !this.activeLevel) return;
     if (typeof score === 'number' && Number.isFinite(score)) this.engine.score = Math.max(0, score);
+    if (typeof timeMs === 'number' && Number.isFinite(timeMs)) this.engine.time = Math.max(0, timeMs / 1000);
     this.engine.mode = 'won';
-    this.finishCampaignClear();
+    if (this.practiceMode) this.finishPracticeResult(true);
+    else this.finishCampaignClear();
   }
 
   /** Debug only: force one mechanic to spawn now. */
@@ -4638,6 +4817,15 @@ export class Game {
       campaignSummary: summarizeCampaign(this.campaignStore.current),
       nextLevel: nextLevelFor(clearedLevelSet(this.campaignStore.current)),
       activeLevel: this.activeLevel ? this.activeLevel.id : 0,
+      practice: {
+        active: this.practiceMode,
+        level: this.practiceMode && this.activeLevel ? this.activeLevel.id : this.practiceLast.level,
+        capMs: this.activeLevel ? Math.round(this.activeLevel.target * 1000) : 0,
+        bestMs: this.activeLevel ? readBossBestMs(this.activeLevel.id) : null,
+        medals: this.practiceLast.medals.filter((medal) => medal.reached).length,
+        timeout: this.practiceLast.timeout,
+        lastMs: this.practiceLast.timeMs,
+      },
       fixedField: this.fieldFixed,
       fieldRect: this.renderer.fieldRect,
       fieldScale: this.renderer.scaleFactor,

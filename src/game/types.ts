@@ -12,6 +12,7 @@ export type GameScreen =
   | 'settings'
   | 'clear'
   | 'fail'
+  | 'practice-result'
   | 'achievements'
   | 'badges'
   | 'daily'
