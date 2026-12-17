@@ -10,6 +10,7 @@ import { AchievementsUI } from '../ui/achievements';
 import { BadgesUI } from '../ui/badges';
 import { DailyUI } from '../ui/daily';
 import { SeasonUI } from '../ui/season';
+import { readSeasonHistory } from './seasonHistory';
 import { BoardUI } from '../ui/board';
 import { DuelUI } from '../ui/duel';
 import { DuelLobbyUI } from '../ui/duelLobby';
@@ -2852,7 +2853,7 @@ export class Game {
 
   private refreshSeason(): void {
     if (this.screen !== 'season') return;
-    this.seasonUI.render(this.save.current.season, Date.now());
+    this.seasonUI.render(this.save.current.season, Date.now(), readSeasonHistory());
   }
 
   /** Claim one reached season tier. SaveStore's claimed[] guard makes a second tap pay 0. */

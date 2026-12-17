@@ -17095,6 +17095,48 @@ svg {
   min-height: 44px !important;
 }
 
+.season-history {
+  width: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(125, 211, 252, 0.2);
+  background: rgba(8, 14, 38, 0.62);
+  font-size: 11px;
+  line-height: 1.35;
+  color: #d8e8ff;
+  text-align: left;
+}
+
+.season-history__line,
+.season-history__note {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.season-history__line span,
+.season-history__note span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.season-history [lang='zh-CN'] {
+  color: #9befff;
+  font-size: 10px;
+}
+
+.season-history__note {
+  color: var(--muted);
+}
+
 @media (max-width: 640px) {
   .screen--season {
     padding-top: calc(var(--safe-top) + 10px);

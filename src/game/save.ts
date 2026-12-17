@@ -52,6 +52,7 @@ import {
   type SeasonOpenResult,
   type SeasonState,
 } from './season';
+import { recordSeasonClaim, recordSeasonRollover } from './seasonHistory';
 import type { SparksBreakdown } from './types';
 import type { CampaignState } from './campaignSave';
 import {
@@ -1126,14 +1127,19 @@ export class SaveStore {
     } else {
       this.state = s;
     }
+    if (result.ok && !this.loadFailed) recordSeasonClaim();
     result.balance = s.sparks;
     return result;
   }
 
   /** Apply a rollover/open to a merged save copy and pay any auto-claimed SPARKS once. */
   private applySeasonOpen(s: SaveState, now: number): SeasonOpenResult {
-    const opened = openSeasonState(s.season, now);
+    // History counters read the stored ended season before the reset and are
+    // written only when the stored season really rolls over.
+    const ended = s.season;
+    const opened = openSeasonState(ended, now);
     s.season = opened.season;
+    if (opened.rolled && !this.loadFailed) recordSeasonRollover(ended);
     if (opened.paid > 0) {
       s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + opened.paid);
       s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + opened.paid);
