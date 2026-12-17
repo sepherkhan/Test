@@ -203,8 +203,8 @@ describe('badge catalogue', () => {
     }
   });
 
-  it('boss levels come from the level table (currently 40, 50, 60)', () => {
-    expect(bossLevelIds()).toEqual([40, 50, 60]);
+  it('boss levels come from the single live boss map (L15, L30, L45, L60, L75)', () => {
+    expect(bossLevelIds()).toEqual([15, 30, 45, 60, 75]);
   });
 
   it('previousDateKey walks calendar days across month and year edges', () => {
@@ -239,7 +239,7 @@ describe('badge earn rules', () => {
     expect(save.current.badgePaid.first_run).toBe(true);
   });
 
-  it('level badges follow campaign clears and boss clears need all three bosses', () => {
+  it('level badges follow campaign clears and boss clears need all five live bosses', () => {
     const save = fresh();
     save.syncBadges(null, TODAY, NOW);
     const campaign = new CampaignStore();
@@ -249,18 +249,18 @@ describe('badge earn rules', () => {
     expect(ids(save)).toContain('level_10');
     expect(ids(save)).not.toContain('level_20');
 
-    levelsCleared(campaign, [40, 50]);
+    levelsCleared(campaign, [15, 30, 40, 45, 50, 60]);
     save.checkAchievements(campaign.current, TODAY, NOW);
-    expect(ids(save)).toEqual(expect.arrayContaining(['level_10', 'level_40', 'level_50']));
+    expect(ids(save)).toEqual(expect.arrayContaining(['level_10', 'level_30', 'level_40', 'level_50', 'level_60']));
     expect(ids(save)).not.toContain('boss_clears');
-    expect(badgeProgress('boss_clears', save.current, campaign.current)).toEqual({ value: 2, target: 3 });
+    expect(badgeProgress('boss_clears', save.current, campaign.current)).toEqual({ value: 4, target: 5 });
     expect(badgeRuleMet('boss_clears', save.current, campaign.current)).toBe(false);
 
-    levelsCleared(campaign, [20, 30, 60]);
+    levelsCleared(campaign, [20, 45, 75]);
     const res = save.checkAchievements(campaign.current, TODAY, NOW);
-    expect(res.newly).toEqual(expect.arrayContaining(['level_20', 'level_30', 'level_60', 'boss_clears']));
+    expect(res.newly).toEqual(expect.arrayContaining(['level_20', 'boss_clears']));
     expect(badgeRuleMet('boss_clears', save.current, campaign.current)).toBe(true);
-    expect(badgeProgress('boss_clears', save.current, campaign.current)).toEqual({ value: 3, target: 3 });
+    expect(badgeProgress('boss_clears', save.current, campaign.current)).toEqual({ value: 5, target: 5 });
     expect(ids(save).filter((id) => id.startsWith('level_'))).toHaveLength(6);
   });
 
@@ -474,9 +474,13 @@ describe('migration / backfill on old saves', () => {
         version: 1,
         levels: {
           '10': { cleared: true, stars: 2, best: 900 },
+          '15': { cleared: true, stars: 1, best: 700 },
+          '30': { cleared: true, stars: 1, best: 700 },
           '40': { cleared: true, stars: 1, best: 800 },
+          '45': { cleared: true, stars: 2, best: 850 },
           '50': { cleared: true, stars: 1, best: 700 },
           '60': { cleared: true, stars: 3, best: 1500 },
+          '75': { cleared: true, stars: 1, best: 700 },
         },
         unlockedCosmetics: [],
         achievements: {},
@@ -502,7 +506,7 @@ describe('migration / backfill on old saves', () => {
       expect(record.date).toBe(TODAY);
     }
     for (const missing of [
-      'level_20', 'level_30', 'three_secrets', 'all_crates', 'streak_30',
+      'level_20', 'three_secrets', 'all_crates', 'streak_30',
       'runs_10', 'runs_100', 'first_online', 'wins_10', 'sparks_10k',
       'ach_score_1k', 'ach_daily_1', 'ach_clean_10', 'ach_revive_10',
       'ach_quick_10', 'ach_inf_300', 'ach_ticket_5',

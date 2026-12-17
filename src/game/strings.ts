@@ -1026,6 +1026,29 @@ const EN_BADGE_STRINGS: Readonly<Record<string, string>> = {
   'badge.w4_duel_power_50.rule': 'Use 50 duel power-ups.',
 };
 
+const EN_BOSS3_STRINGS: Readonly<Record<string, string>> = {
+  'boss3.name': 'Lock Core',
+  'boss3.p1': 'Mark',
+  'boss3.p2': 'Wide',
+  'boss3.p3': 'Mix',
+  'boss3.intro': 'Lock Core. Leave the marked lane.',
+  'boss3.clear': 'The core is still.',
+  'boss3.phase': 'Phase {n}',
+  'boss3.crash': 'The lock caught you.',
+};
+
+const ZH_BOSS3_STRINGS: Readonly<Record<string, string>> = {
+  'boss3.name': '锁定核心',
+  'boss3.p1': '标记',
+  'boss3.p2': '宽锁',
+  'boss3.p3': '混合',
+  'boss3.intro': '锁定核心。离开被标记的轨道。',
+  'boss3.clear': '核心已静止。',
+  'boss3.phase': '第 {n} 阶段',
+  'boss3.crash': '锁定击中了。',
+};
+
+
 const EN_BOSS4_STRINGS: Readonly<Record<string, string>> = {
   'boss4.name': 'Echo Core',
   'boss4.p1': 'Pair',
@@ -1552,8 +1575,8 @@ export const NEWS_COPY: Readonly<Record<Locale, NewsLocaleCopy>> = Object.freeze
     ]),
     body: Object.freeze([
       '40 new levels, L61 to L100. Gaps are steadier and fairer.',
-      'New bosses: LOCK CORE, ECHO CORE, BOUNCE CORE.',
-      'Boss levels: L45, L60, L75.',
+      'New bosses: PULSE WARDEN, TWIN TIDE, LOCK CORE, ECHO CORE, BOUNCE CORE.',
+      'Boss levels: L15, L30, L45, L60, L75.',
       '10 new crates: 41 crates, 410 skins, 24 secrets. Older skins replaced.',
       'Daily quests: 2 runs, 60 dodges, 1 clear. 50 SPARKS.',
       'Collection screen: filter crates, see locked skins.',
@@ -1576,8 +1599,8 @@ export const NEWS_COPY: Readonly<Record<Locale, NewsLocaleCopy>> = Object.freeze
     ]),
     body: Object.freeze([
       '新增40个关卡，L61到L100。缺口更公平。',
-      '新首领：锁定核心、回声核心、弹跳核心',
-      '首领关卡：L45、L60、L75',
+      '新首领：脉冲守卫、双子潮汐、锁定核心、回声核心、弹跳核心',
+      '首领关卡：L15、L30、L45、L60、L75',
       '10个新宝箱，共41个、410款皮肤、24个隐藏款，旧皮肤替换',
       '每日任务：2局、60躲避、1通关，得50火花',
       '图鉴：按宝箱筛选，查看未解锁皮肤',
@@ -1602,8 +1625,8 @@ const ZH_NEWS_STRINGS: Readonly<Record<string, string>> = {
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS3_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS3_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS }),
 });
 
 /** Fill {name} placeholders in a translated template. */

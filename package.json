@@ -18,7 +18,10 @@
     "test:vitest": "vitest run",
     "test": "npm run test:unit && npm run test:vitest",
     "bot:check": "node scripts/bot-check.mjs",
-    "boss:check": "node scripts/boss4-check.mjs",
+    "boss:check": "npm run boss3:check && npm run boss4:check && npm run boss5:check",
+    "boss3:check": "node scripts/boss3-check.mjs",
+    "boss4:check": "node scripts/boss4-check.mjs",
+    "boss5:check": "node scripts/boss5-check.mjs",
     "icons": "node scripts/generate-icons.mjs",
     "store:screenshots": "node scripts/generate-store-screenshots.mjs"
   },
