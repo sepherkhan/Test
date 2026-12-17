@@ -613,6 +613,78 @@ describe('P6 install hint', () => {
   });
 });
 
+describe('Q15 Home Screen save note', () => {
+  function stubStandalone(): void {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('standalone'),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+  }
+
+  it('shows one honest note on first standalone launch with no save, then remembers dismissal', () => {
+    stubStandalone();
+    const g = mountGame();
+    expect(g.debugState().screen).toBe('launch');
+    expect(byId('install-save-note').hidden).toBe(true);
+    click('btn-launch-start');
+    expect(g.debugState().screen).toBe('menu');
+    const note = byId('install-save-note');
+    expect(note.hidden).toBe(false);
+    expect(note.textContent).toContain(
+      'Progress from Safari does not move into the Home Screen app. Use Export code / Import code in Settings to bring it over.',
+    );
+    expect(note.textContent).toContain(
+      '浏览器里的进度不会进入主屏幕应用。请在设置里用导出码 / 导入码把进度带过来。',
+    );
+    expect(note.textContent).not.toMatch(/lost|丢失|失去/i);
+    expect(byId('set-export-label').textContent).toContain('Export backup code');
+    expect(byId('set-import-label').textContent).toContain('Import backup code');
+    expect(byId('install-banner').hidden).toBe(true);
+    expect(window.localStorage.getItem(ND_KEYS.installNote)).toBeNull();
+
+    click('btn-install-note-dismiss');
+    expect(note.hidden).toBe(true);
+    expect(window.localStorage.getItem(ND_KEYS.installNote)).toBe('1');
+
+    // A fresh standalone launch with no save still remembers the dismissal.
+    window.localStorage.clear();
+    window.localStorage.setItem(ND_KEYS.installNote, '1');
+    const second = remountGame();
+    click('btn-launch-start');
+    expect(second.debugState().screen).toBe('menu');
+    expect(byId('install-save-note').hidden).toBe(true);
+  });
+
+  it('never shows the note in a Safari tab', () => {
+    const g = mountGame();
+    click('btn-launch-start');
+    expect(g.debugState().screen).toBe('menu');
+    expect(byId('install-save-note').hidden).toBe(true);
+    expect(window.localStorage.getItem(ND_KEYS.installNote)).toBeNull();
+  });
+
+  it('shows nothing when a save is already present in standalone', () => {
+    const seed = new SaveStore();
+    seed.setOnboarded();
+    stubStandalone();
+    const g = mountGame();
+    expect(g.debugState().screen).toBe('menu');
+    expect(byId('install-save-note').hidden).toBe(true);
+    expect(window.localStorage.getItem(ND_KEYS.installNote)).toBeNull();
+  });
+
+  it('keeps the note static with a 160 ms fade and instant Reduce Motion', () => {
+    const noteRule = POLISH_CSS.match(/\.install-save-note\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(noteRule).not.toMatch(/transform|translate/);
+    expect(POLISH_CSS).toContain('install-save-note-fade 160ms');
+    expect(POLISH_CSS).toContain('#screen-menu .menu > .install-save-note.is-show');
+    expect(POLISH_CSS).toMatch(/prefers-reduced-motion: reduce[\s\S]*#screen-menu \.menu > \.install-save-note\.is-show/);
+    expect(POLISH_CSS).toMatch(/#app\[data-reduce-motion='true'\] #screen-menu \.menu > \.install-save-note\.is-show/);
+  });
+});
+
 describe('P7 slow network', () => {
   it('Board waits 300 ms for 3 static placeholder rows, changes at 8 s to Retry, and cancels timers', () => {
     const g = freshMenu();
