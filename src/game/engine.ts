@@ -4,6 +4,7 @@
  */
 
 import { COMBO, DIFFICULTY, FEEL, JUICE, PICKUP, PLAYER, POWER, SCORING, SHIELD, TUNING, WORLD_HEIGHT, comboTier } from './config';
+import { JUICE_PALETTE, JUICE_PASS, confettiCount, hitStopMs, isRedHue, type ConfettiKind, type HitStopKind } from './juice';
 import {
   BOSS5,
   BOSS5_PHASES,
@@ -182,6 +183,11 @@ export interface EngineJuiceSnapshot {
   density: number;
   maxScreenGlow: number;
   flash: number;
+  flashRgb: string;
+  confetti: number;
+  confettiMax: number;
+  lastConfetti: { kind: ConfettiKind; count: number } | null;
+  lastHitStop: { kind: HitStopKind; ms: number } | null;
   bombEvents: number;
   lastRing: { kind: string; r0: number; r1: number; life: number; width: number; rgb: string; static: boolean } | null;
   lastSparks: { kind: string; count: number; rgb: string } | null;
@@ -331,6 +337,8 @@ export class GameEngine {
   lastShake: EngineJuiceSnapshot['lastShake'] = null;
   lastIcon: EngineJuiceSnapshot['lastIcon'] = null;
   lastFreeze: number | null = null;
+  lastConfetti: EngineJuiceSnapshot['lastConfetti'] = null;
+  lastHitStop: EngineJuiceSnapshot['lastHitStop'] = null;
   /** Power tokens on the field (never more than one). */
   readonly powerTokens: PowerToken[] = [];
   private invulnerable = false;
@@ -378,7 +386,7 @@ export class GameEngine {
   shake = 0;
   /** Flash strength 0..1 and its colour as "r, g, b". Kept very subtle. */
   flash = 0;
-  flashRgb = '255,45,85';
+  flashRgb = JUICE_PASS.flash.rgb;
 
   /** Timestamps of recent near misses, used to open a fever. */
   private nearMissTimes: number[] = [];
@@ -445,6 +453,7 @@ export class GameEngine {
       this.freezeTime = 0;
       this.glows.length = 0;
       this.comboTrail.length = 0;
+      this.flash = 0;
       this.resetTrailSamples();
     }
   }
@@ -514,6 +523,60 @@ export class GameEngine {
     this.shakeLeft = ms / 1000;
     this.shakeTotal = this.shakeLeft;
     this.lastShake = { amount, ms };
+  }
+
+  /** Q1 hit-stop: freeze the existing simulation time step for 45-70 ms. Never a DOM timer. */
+  hitStop(kind: HitStopKind = 'death', requested?: number): void {
+    if (this.extrasOff) return;
+    this.freeze(hitStopMs(kind, requested));
+    if (this.freezeTime > 0) this.lastHitStop = { kind, ms: Math.round(this.freezeTime * 1000) };
+  }
+
+  /** Q1 playfield-edge flash (level clear). Skipped with Reduce Motion or Calm Play. */
+  flashEdge(amount = JUICE_PASS.flash.clear, rgb = JUICE_PASS.flash.rgb): void {
+    if (this.extrasOff) return;
+    if (isRedHue(rgb)) return;
+    this.flash = Math.max(0, Math.min(1, Number.isFinite(amount) ? amount : JUICE_PASS.flash.clear));
+    this.flashRgb = rgb;
+  }
+
+  /** Q1 canvas confetti burst (new best, level clear, achievement unlock). */
+  confettiBurst(kind: ConfettiKind): void {
+    if (this.extrasOff) return;
+    const requested = confettiCount(kind);
+    if (requested <= 0) return;
+    const W = this.world.width || 750;
+    const H = this.world.height || WORLD_HEIGHT;
+    this.particles.emit({
+      count: requested,
+      x: W / 2,
+      y: H * 0.32,
+      speedMin: 140,
+      speedMax: 430,
+      lifeMin: 0.62,
+      lifeMax: JUICE_PASS.confetti.maxLife,
+      sizeMin: 6,
+      sizeMax: 11,
+      colors: JUICE_PASS.confetti.palette,
+      shape: 'confetti',
+      drag: 1.5,
+      gravity: 480,
+      rotSpeed: 10,
+      alpha: 0.95,
+      offset: 24,
+    });
+    this.lastConfetti = { kind, count: requested };
+  }
+
+  /** Q1 level-clear canvas flash + confetti. */
+  levelClearFx(): void {
+    this.flashEdge();
+    this.confettiBurst('clear');
+  }
+
+  /** Update transient canvas FX (confetti, flash, shake) while a result card is on screen. */
+  updateOverlay(dt: number): void {
+    this.updateVisuals(dt);
   }
 
   /** +1 combo for a star, near miss, pickup, shield block or bomb. */
@@ -702,6 +765,11 @@ export class GameEngine {
       density: this.particles.density,
       maxScreenGlow: FEEL.maxScreenGlow,
       flash: this.flash,
+      flashRgb: this.flashRgb,
+      confetti: items.filter((q) => q.shape === 'confetti').length,
+      confettiMax: JUICE_PASS.confetti.max,
+      lastConfetti: this.lastConfetti ? { ...this.lastConfetti } : null,
+      lastHitStop: this.lastHitStop ? { ...this.lastHitStop } : null,
       bombEvents: this.bombEvents,
       lastRing: this.lastRing ? { ...this.lastRing } : null,
       lastSparks: this.lastSparks ? { ...this.lastSparks } : null,
@@ -729,6 +797,9 @@ export class GameEngine {
     this.lastShake = null;
     this.lastIcon = null;
     this.lastFreeze = null;
+    this.lastConfetti = null;
+    this.lastHitStop = null;
+    this.flashRgb = JUICE_PASS.flash.rgb;
   }
 
   /** Debug only: set the combo count for chip/trail checks. */
@@ -851,6 +922,8 @@ export class GameEngine {
     this.lastShake = null;
     this.lastIcon = null;
     this.lastFreeze = null;
+    this.lastConfetti = null;
+    this.lastHitStop = null;
     this.spawner.reset();
 
     this.time = 0;
@@ -1509,6 +1582,7 @@ export class GameEngine {
     this.mode = 'won';
     this.feverTime = 0;
     this.onEvent({ type: 'win' });
+    this.levelClearFx();
   }
 
   private updateCampaignScore(): void {
@@ -2840,7 +2914,7 @@ export class GameEngine {
     this.comboTrail.length = 0;
     this.resetTrailSamples();
     const go = FEEL.gameover;
-    const pink = '255,62,165';
+    const pink = JUICE_PALETTE[1];
     const bossMuted = Boolean(this.boss5) && this.extrasOff;
     // Pink ring + 16 shards at the hit (all finish inside 400 ms). Reduce Motion keeps a static ring only.
     // BOSS 05 under Calm Play or Reduce Motion has no hit pop at all.
@@ -2857,7 +2931,7 @@ export class GameEngine {
         lifeMax: 0.34,
         sizeMin: 3,
         sizeMax: 8,
-        colors: [pink, '255,107,129', '255,211,77'],
+        colors: [JUICE_PALETTE[1], JUICE_PALETTE[0], JUICE_PALETTE[3]],
         shape: 'shard',
         drag: 1.8,
         gravity: 200,
@@ -2866,7 +2940,7 @@ export class GameEngine {
       });
       this.logSparks('gameover', go.shards, pink);
       this.shakeWith(go.shake, go.shakeMs);
-      this.freeze(go.freezeMs);
+      this.hitStop('death');
       // Red/mythic box skins get a capped death bloom on top of the normal burst.
       if (this.skin.box?.tier === 'red' || this.skin.box?.tier === 'mythic') {
         this.particles.ring(p.x, p.y, p.radius * 0.8, 420, 0.5, 8, this.skin.glow);
@@ -2930,7 +3004,8 @@ export class GameEngine {
     });
     this.logSparks('shield-hit', FEEL.shieldShards, sh.rgb);
     this.addGlow('local', p.x, p.y, FEEL.shieldGlow.rgb, FEEL.shieldGlow.peak, FEEL.shieldGlow.upMs, FEEL.shieldGlow.downMs);
-    this.freeze(FEEL.shieldFreezeMs);
+    if (this.boss5) this.hitStop('boss');
+    else this.freeze(FEEL.shieldFreezeMs);
     this.shakeWith(FEEL.shieldShake, FEEL.shieldShakeMs);
   }
 
@@ -3279,6 +3354,8 @@ export class GameEngine {
       pips: b.pips,
       phasePips: b.phasePips,
     });
+    this.hitStop('boss');
+    this.shakeWith(JUICE_PASS.shake.boss, JUICE_PASS.shake.bossMs);
     this.onEvent({ type: 'boss-pip', pips: b.pips, kind });
     if (b.phasePips >= BOSS5.pipsPerPhase) {
       if (b.phase >= BOSS5.phases - 1) {

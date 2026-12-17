@@ -289,6 +289,10 @@ export class Renderer {
 
     if (mode === 'menu') {
       this.drawAttract(ctx);
+      // Q1 canvas confetti and level-clear edge flash stay above the attract scene
+      // so they are still visible behind the clear / game-over card.
+      if (engine.particles.items.length > 0) engine.particles.draw(ctx);
+      this.drawEdgeFlash(ctx, engine);
       return;
     }
 
@@ -328,6 +332,26 @@ export class Renderer {
     this.drawGlows(ctx, engine);
     this.drawFloaters(ctx, engine);
     this.drawStarPops(ctx, engine);
+    ctx.restore();
+    this.drawEdgeFlash(ctx, engine);
+  }
+
+  /** Q1 level-clear flash: a short stroke around the playfield edge. Never in calm or Reduce Motion. */
+  private drawEdgeFlash(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    if (this.motionOff || engine.flash <= 0) return;
+    const strength = clamp(engine.flash, 0, 1);
+    const alpha = strength * (this.softer ? 0.4 : 0.68);
+    if (alpha <= 0.01) return;
+    const W = this.worldW;
+    const H = WORLD_HEIGHT;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = `rgba(${engine.flashRgb}, ${alpha.toFixed(3)})`;
+    ctx.lineWidth = 8 + 12 * strength;
+    ctx.strokeRect(0, 0, W, H);
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(3, 3, W - 6, H - 6);
     ctx.restore();
   }
 
