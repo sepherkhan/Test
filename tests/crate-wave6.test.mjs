@@ -147,7 +147,7 @@ const WAVE5 = ['deep_sea', 'big_top', 'robot_lab', 'pirate_crew', 'frost', 'dino
 const ALL_CRATES = [...LIVE12, ...PICKLEBALL, ...WAVE4, ...WAVE4B, ...WAVE5, ...WAVE6];
 
 const EXPECTED_COLORS = {
-  volcano: '#FF3B30',
+  volcano: '#FFA726',
   arcade: '#FF2ED9',
   desert: '#FFD166',
   knight: '#7F9CFF',
@@ -156,7 +156,7 @@ const EXPECTED_COLORS = {
   dream: '#C4A6FF',
   puzzle: '#2EE6D6',
   night_market: '#FF8A3D',
-  fireworks: '#FF5C8A',
+  fireworks: '#C45CFF',
 };
 const EXPECTED_ZH = {
   volcano: '火山',
@@ -336,7 +336,7 @@ test('wave 6: crate order, colours, names, shapes, ids and the single FIREWORKS 
   assert.deepEqual(cratesMod.CRATE_WAVE6_IDS, WAVE6);
   assert.equal(cratesMod.CRATES.length, 41);
   assert.equal(cratesMod.CRATE_IDS.length, 41);
-  assert.equal(cratesMod.getCrate('fireworks').color, '#FF5C8A');
+  assert.equal(cratesMod.getCrate('fireworks').color, '#C45CFF');
   assert.equal(Object.keys(cratesMod.CRATE_SECRET_IDS).length, 24);
   assert.equal(cratesMod.CRATE_SECRET_IDS.fireworks, 'fireworks_eclipse_comet');
   for (const crateId of WAVE6) {

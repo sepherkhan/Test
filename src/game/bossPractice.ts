@@ -35,14 +35,21 @@ export interface PracticeBossSpec {
   name: string;
 }
 
-/** Canonical Pass D boss list used by practice. */
-export const PRACTICE_BOSS_LIST: readonly PracticeBossSpec[] = Object.freeze([
-  { level: 15, bossId: 1, id: 'pulse-warden', name: 'PULSE WARDEN' },
-  { level: 30, bossId: 2, id: 'twin-tide', name: 'TWIN TIDE' },
-  { level: 45, bossId: 3, id: 'lock-core', name: 'LOCK CORE' },
-  { level: 60, bossId: 4, id: 'echo-core', name: 'ECHO CORE' },
-  { level: 75, bossId: 5, id: 'bounce-core', name: 'BOUNCE CORE' },
-]);
+/** Canonical Pass D boss list used by practice; labels come from the live level table. */
+const PRACTICE_BOSS_ROWS = [
+  { level: 15, bossId: 1, id: 'pulse-warden' },
+  { level: 30, bossId: 2, id: 'twin-tide' },
+  { level: 45, bossId: 3, id: 'lock-core' },
+  { level: 60, bossId: 4, id: 'echo-core' },
+  { level: 75, bossId: 5, id: 'bounce-core' },
+] as const;
+
+export const PRACTICE_BOSS_LIST: readonly PracticeBossSpec[] = Object.freeze(
+  PRACTICE_BOSS_ROWS.map((boss) => ({
+    ...boss,
+    name: getLevel(boss.level).name,
+  })),
+);
 
 const PRACTICE_BOSS_BY_LEVEL = new Map(PRACTICE_BOSS_LIST.map((boss) => [boss.level, boss]));
 
@@ -103,7 +110,7 @@ export function bossPracticeEntries(): BossPracticeEntry[] {
     return {
       level: boss.level,
       bossId: boss.bossId,
-      name: boss.name,
+      name: def.name,
       capMs: Math.round(def.target * 1000),
       window: def.gauntlet?.window ?? 0,
       calm: def.gauntlet?.calm ?? 0,

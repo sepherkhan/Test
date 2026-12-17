@@ -65,7 +65,7 @@ try {
     dino_park: '#8BE04E',
     bloom: '#E879F9',
     ghosts: '#B7C8FF',
-    spellbook: '#FF4D6D',
+    spellbook: '#00D8E8',
   };
   const SHAPES = [
     ['common', 'common', 'common', 'common', 'common', 'rare', 'rare', 'rare', 'epic', 'legendary'],
