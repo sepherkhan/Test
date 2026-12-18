@@ -292,7 +292,7 @@ async function runLayout(browser, width, height, lang) {
       const cont = (await measure(page, { c: '#btn-home-continue' })).c;
       if (visible(cont)) {
         ok(cont.y >= height * 0.6 - 2 && cont.b <= height && cont.h >= 48, `${scope} Continue reachable in lower screen`);
-        ok(on.play.b <= cont.y + 1, `${scope} button order Play then Continue`);
+        ok(cont.b <= on.play.y + 1, `${scope} button order Continue then Play (PASS I)`);
       }
     }
 
