@@ -39,6 +39,7 @@ function historyKeys(): Record<string, string | null> {
     seasons: window.localStorage.getItem(SEASON_HISTORY_KEYS.seasons),
     seasonClaims: window.localStorage.getItem(SEASON_HISTORY_KEYS.seasonClaims),
     seasonBest: window.localStorage.getItem(SEASON_HISTORY_KEYS.seasonBest),
+    archive: window.localStorage.getItem(SEASON_HISTORY_KEYS.archive),
   };
 }
 
@@ -57,12 +58,13 @@ describe('season history + claim map keys', () => {
       seasons: 'nd.st.seasons',
       seasonClaims: 'nd.st.seasonClaims',
       seasonBest: 'nd.st.seasonBest',
+      archive: 'nd.st.archive',
     });
     const store = new SaveStore();
-    expect(historyKeys()).toEqual({ seasons: null, seasonClaims: null, seasonBest: null });
+    expect(historyKeys()).toEqual({ seasons: null, seasonClaims: null, seasonBest: null, archive: null });
     const out = store.openSeason(MID_S1);
     expect(out).toMatchObject({ rolled: false, initialized: true });
-    expect(historyKeys()).toEqual({ seasons: null, seasonClaims: null, seasonBest: null });
+    expect(historyKeys()).toEqual({ seasons: null, seasonClaims: null, seasonBest: null, archive: null });
     expect(readSeasonHistory()).toEqual({ seasons: 0, seasonClaims: 0, seasonBest: 0 });
     expect(readSeasonClaimsMap()).toEqual({});
   });
@@ -187,7 +189,7 @@ describe('season history UI and guards', () => {
     expect(document.getElementById('season-history-best-zh')?.textContent).toBe('最佳赛季 5 档');
     expect(document.getElementById('season-history-local-en')?.textContent).toBe('Season history is saved on this device');
     expect(document.getElementById('season-history-local-zh')?.textContent).toBe('赛季记录只保存在本设备');
-    expect(historyKeys()).toEqual({ seasons: null, seasonClaims: null, seasonBest: null });
+    expect(historyKeys()).toEqual({ seasons: null, seasonClaims: null, seasonBest: null, archive: null });
     ui.destroy();
   });
 

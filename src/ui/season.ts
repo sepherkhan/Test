@@ -11,11 +11,14 @@ import {
   type SeasonState,
   type SeasonTierView,
   type SeasonView,
+  seasonDefInfo,
   seasonView,
 } from '../game/season';
 import {
+  readSeasonArchive,
   readSeasonClaimsMap,
   readSeasonHistory,
+  type SeasonArchiveMap,
   type SeasonClaimsMap,
   type SeasonHistory,
 } from '../game/seasonHistory';
@@ -173,6 +176,8 @@ export class SeasonUI {
   private readonly historyBestZh: HTMLElement | null;
   private readonly historyLocalEn: HTMLElement | null;
   private readonly historyLocalZh: HTMLElement | null;
+  private readonly archiveWrap: HTMLElement | null;
+  private readonly archiveList: HTMLElement | null;
   /** Tier whose claim button was just tapped, so focus lands on the next useful button. */
   private focusTier: number | null = null;
   private currentSeasonId = 0;
@@ -219,6 +224,8 @@ export class SeasonUI {
     this.historyBestZh = document.getElementById('season-history-best-zh');
     this.historyLocalEn = document.getElementById('season-history-local-en');
     this.historyLocalZh = document.getElementById('season-history-local-zh');
+    this.archiveWrap = document.getElementById('season-archive');
+    this.archiveList = document.getElementById('season-archive-list');
     const { signal } = this.abort;
 
     for (const btn of [byId<HTMLButtonElement>('btn-season-back'), this.closeBtn]) {
@@ -275,11 +282,13 @@ export class SeasonUI {
     nowMs: number,
     history: SeasonHistory = readSeasonHistory(),
     claims: SeasonClaimsMap = readSeasonClaimsMap(),
+    archive: SeasonArchiveMap = readSeasonArchive(),
   ): SeasonView {
     const view = seasonView(state, nowMs, claims);
     const { info } = view;
     this.currentSeasonId = info.id;
     this.renderHistory(history);
+    this.renderArchive(archive, nowMs);
 
     this.nameEn.textContent = seasonTitleEn(view);
     this.nameZh.textContent = seasonTitleZh(view);
@@ -368,6 +377,42 @@ export class SeasonUI {
 
     this.restoreFocus();
     return view;
+  }
+
+  /** Static read-only finished-season rows, newest first; hidden when empty. */
+  private renderArchive(archive: SeasonArchiveMap, nowMs: number): void {
+    if (!this.archiveWrap || !this.archiveList) return;
+    const entries = Object.values(archive)
+      .filter((entry) => entry && Number.isFinite(entry.id) && entry.id > 0)
+      .sort((a, b) => b.id - a.id);
+    if (entries.length === 0) {
+      this.archiveList.replaceChildren();
+      this.archiveWrap.hidden = true;
+      return;
+    }
+    const frag = document.createDocumentFragment();
+    for (const entry of entries) {
+      const def = seasonDefInfo(entry.id, nowMs);
+      const titleEn =
+        typeof entry.titleEn === 'string' && entry.titleEn.trim() !== ''
+          ? entry.titleEn
+          : def?.titleEn ?? `Season ${entry.id}`;
+      const titleZh =
+        typeof entry.titleZh === 'string' && entry.titleZh.trim() !== ''
+          ? entry.titleZh
+          : def?.titleZh ?? `第 ${entry.id} 赛季`;
+      const earned = Boolean(entry.badgeEarned ?? entry.badge);
+      const li = document.createElement('li');
+      li.className = 'season-archive__row';
+      li.dataset.seasonId = String(entry.id);
+      li.append(
+        span('season-archive__en', `Season ${entry.id}: ${titleEn} · ${earned ? 'Badge earned' : 'No badge'}`),
+        span('season-archive__zh', `第 ${entry.id} 赛季：${titleZh} · ${earned ? '已获得徽章' : '未获得徽章'}`, true),
+      );
+      frag.appendChild(li);
+    }
+    this.archiveList.replaceChildren(frag);
+    this.archiveWrap.hidden = false;
   }
 
   /** Static read-only season history lines (same in normal, Calm and RM). */

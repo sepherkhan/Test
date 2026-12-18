@@ -66,7 +66,7 @@ describe('SEASON_CONFIG is the single source for dates and rewards', () => {
     expect(SEASON_TIER_SPARKS.reduce((a, b) => a + b, 0)).toBe(900);
     const s2 = SEASON_CONFIG.seasons.find((s) => s.id === 2)!;
     expect(s2.badge).toEqual({ id: 'season2_deep_tide', tier: 1600, nameEn: 'Deep Tide', nameZh: '霓虹潮汐' });
-    expect(SAVE_VERSION).toBe(2);
+    expect(SAVE_VERSION).toBe(3);
   });
 
   it('maps boundaries and grace dates from the config', () => {

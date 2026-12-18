@@ -17554,6 +17554,65 @@ svg {
   min-height: 44px !important;
 }
 
+.season-archive {
+  width: 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  margin-top: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(125, 211, 252, 0.2);
+  background: rgba(8, 14, 38, 0.62);
+  font-size: max(11px, 0.6875rem);
+  line-height: 1.35;
+  color: #d8e8ff;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.season-archive[hidden] {
+  display: none !important;
+}
+
+.season-archive__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  width: 100%;
+}
+
+.season-archive__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1px 8px;
+  min-width: 0;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.season-archive__en,
+.season-archive__zh {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.season-archive__en {
+  color: #d8e8ff;
+  font-weight: 700;
+}
+
+.season-archive__zh {
+  color: #9befff;
+  font-size: max(10px, 0.625rem);
+  font-weight: 700;
+}
+
 .season-history {
   width: 100%;
   box-sizing: border-box;

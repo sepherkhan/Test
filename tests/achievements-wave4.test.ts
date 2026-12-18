@@ -190,9 +190,9 @@ describe('W4 count, payout and overlap gates', () => {
 
 describe('W4 save shape, defaults and backfill gate', () => {
   it('bumps SAVE_VERSION, defaults every achPaid entry to false, and missing counters to 0/false', () => {
-    expect(SAVE_VERSION).toBe(2);
+    expect(SAVE_VERSION).toBe(3);
     const fresh = defaultSave();
-    expect(fresh.v).toBe(2);
+    expect(fresh.v).toBe(3);
     expect(fresh.achPaid).toEqual(Object.fromEntries(WAVE4_BADGE_IDS.map((id) => [id, false])));
     expect(fresh.stats).toMatchObject({
       skinsOwned: 0, cratesTouched: 0, epicPlusOwned: 0, fullCrateCount: 0,
@@ -202,7 +202,7 @@ describe('W4 save shape, defaults and backfill gate', () => {
       levelBestCleared: 0, infBestMs: 0, quickRoundsDone: 0, duelPowerupsUsed: 0,
     });
     const raw = sanitizeSave({ v: 1, best: 12, sparks: 34, owned: [STARTER_SKIN_ID] });
-    expect(raw.v).toBe(2);
+    expect(raw.v).toBe(3);
     expect(raw.achPaid).toEqual(fresh.achPaid);
     expect(raw.stats.skinsOwned).toBe(0);
     expect(raw.stats.boss1Cleared).toBe(false);
