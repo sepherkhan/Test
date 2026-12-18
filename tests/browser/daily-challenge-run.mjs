@@ -463,7 +463,11 @@ async function runStandard(browser, width, height, lang) {
     eq(JSON.stringify(st.quests.view), questsBefore, `${scope} daily quest untouched`);
     eq(await page.evaluate(() => localStorage.getItem('neonDodge.campaign')), campaignBefore, `${scope} campaign/badges untouched`);
     eq(await page.evaluate(() => localStorage.getItem('nd.dcbest')), '1234', `${scope} best today stored`);
-    eq(JSON.stringify(await page.evaluate(() => Object.keys(localStorage).sort())), JSON.stringify(keysBefore), `${scope} no extra keys`);
+    const expectedKeys = [...keysBefore];
+    if (!expectedKeys.includes('nd.st.last')) expectedKeys.push('nd.st.last');
+    expectedKeys.sort();
+    eq(JSON.stringify(await page.evaluate(() => Object.keys(localStorage).sort())), JSON.stringify(expectedKeys), `${scope} no extra keys`);
+    eq(await page.evaluate(() => localStorage.getItem('nd.st.last')), 'daily', `${scope} continue key remembers daily`);
     eq(JSON.stringify(st.boardLastSubmit), 'null', `${scope} no leaderboard submit`);
 
     await page.locator('#btn-daily-result-back').click();
