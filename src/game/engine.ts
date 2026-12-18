@@ -610,6 +610,7 @@ export class GameEngine {
 
   /** Calm Play master and Softer effects. Calm hard-gates bursts, pulses, shake and flash. */
   setCalm(calm: boolean, softer = false): void {
+    const wasCalm = this.calm;
     this.calm = Boolean(calm);
     this.softer = Boolean(softer);
     this.softerEffects = Boolean(calm || softer);
@@ -618,11 +619,29 @@ export class GameEngine {
       this.freezeTime = 0;
       this.glows.length = 0;
       this.comboTrail.length = 0;
-      this.trailSamples.length = 0;
+      this.resetTrailSamples();
+      this.refillTrailSamples();
       this.shake = 0;
       this.shakeTotal = 0;
       this.shakeLeft = 0;
       this.flash = 0;
+    } else if (wasCalm || this.trailSamples.length !== 24) {
+      // Calm Play off restores a valid 24-sample trail ring so a live combo can play on safely.
+      this.refillTrailSamples();
+      this.resetTrailSamples();
+    }
+  }
+
+  /** Fill the fixed 24-sample trail ring with the current player position. */
+  private refillTrailSamples(): void {
+    if (this.trailSamples.length !== 24) {
+      this.trailSamples.length = 0;
+      for (let i = 0; i < 24; i++) this.trailSamples.push({ x: this.player.x, y: this.player.y });
+      return;
+    }
+    for (const sample of this.trailSamples) {
+      sample.x = this.player.x;
+      sample.y = this.player.y;
     }
   }
 

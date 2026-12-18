@@ -230,6 +230,28 @@ describe('calm play: exact strings in EN and zh', () => {
 });
 
 describe('calm play: engine gates shake, flash, bursts and pulses', () => {
+  it('keeps a valid combo trail when Calm Play turns on then off mid-run', () => {
+    const engine = new GameEngine({ onEvent: () => {}, reducedMotion: false });
+    engine.reset({ width: 1000, height: 1000, bottomOffset: 150 });
+    engine.mercyTime = 0;
+    engine.graceTime = 0;
+    const idle = { axis: 0, dragTargetX: null, snap: false };
+    engine.debugSetCombo(12);
+    engine.update(1 / 60, idle);
+    expect(engine.comboTrail.length).toBeGreaterThan(0);
+
+    engine.setCalm(true, true);
+    engine.update(1 / 60, idle);
+    expect(engine.comboTrail.length).toBe(0);
+
+    engine.setCalm(false, false);
+    expect(() => {
+      for (let i = 0; i < 12; i++) engine.update(1 / 60, idle);
+    }).not.toThrow();
+    expect(engine.combo).toBeGreaterThan(0);
+    expect(engine.comboTrail.length).toBeGreaterThan(0);
+  });
+
   it('turns off shake, bursts and growth for hit feedback, with one static 6 px ring', () => {
     const engine = new GameEngine({ onEvent: () => {}, reducedMotion: false });
     engine.reset({ width: 1000, height: 1000, bottomOffset: 150 });
