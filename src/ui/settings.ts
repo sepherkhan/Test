@@ -519,10 +519,12 @@ export class SettingsUI {
       if (ok) {
         this.runsEntries = [];
         this.runsClearedShown = true;
+      }
+      this.renderRunHistory();
+      if (ok) {
         announce(this.t('vo.recentCleared'));
         focusElement(this.statsRunsEmpty);
       }
-      this.renderRunHistory();
     }, { signal });
     this.statsRunsConfirmCancel.addEventListener('click', (e) => {
       e.preventDefault();

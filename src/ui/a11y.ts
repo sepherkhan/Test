@@ -329,6 +329,7 @@ function focusableIn(root: HTMLElement): HTMLElement[] {
     if (el.getAttribute('aria-hidden') === 'true') return false;
     const style = window.getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden') return false;
+    if (el.tabIndex < 0) return false;
     return el.getClientRects().length > 0;
   });
 }
@@ -346,12 +347,17 @@ function closeButtonIn(root: HTMLElement): HTMLElement | null {
 
 function focusDialog(entry: DialogEntry): void {
   if (!isElementVisible(entry.el)) return;
-  const close = closeButtonIn(entry.el);
-  let target: HTMLElement | null = close;
-  if (!target) {
-    const id = entry.el.getAttribute('aria-labelledby');
-    target = id ? document.getElementById(id.split(/\s+/)[0] || '') : null;
+  if (entry.el.id === 'screen-over') {
+    const close = document.getElementById('btn-over-close');
+    if (close) {
+      try { close.focus({ preventScroll: true }); } catch { /* focus is best effort */ }
+      return;
+    }
   }
+  const id = entry.el.getAttribute('aria-labelledby');
+  let target: HTMLElement | null = id ? document.getElementById(id.split(/\s+/)[0] || '') : null;
+  if (target && !isElementVisible(target)) target = null;
+  if (!target) target = closeButtonIn(entry.el);
   if (!target || !isElementVisible(target)) {
     // The clear screen's run-end layout hides its title and close button;
     // focus the first visible control (Next level) instead.
@@ -405,7 +411,6 @@ function scanA11yDialogs(): void {
   );
   const nowVisible = candidates.filter(isElementVisible);
   const visibleSet = new Set(nowVisible);
-  const hadStack = dialogStack.length > 0;
   const previously = new Set(dialogStack.map((entry) => entry.el));
 
   const removed: DialogEntry[] = [];
@@ -437,8 +442,9 @@ function scanA11yDialogs(): void {
     const top = dialogStack[dialogStack.length - 1];
     if (top) {
       focusDialog(top);
-      if (top.el.id === 'screen-pause') announceA11yStatus(a11yText('Paused', '已暂停'));
-      else if (top.el.id === 'a11y-error-alert') {
+      if (top.el.id === 'screen-pause' || top.el.id === 'screen-over') {
+        /* PASS I/J: Game/UI announces paused score or end summary; no extra sheet message. */
+      } else if (top.el.id === 'a11y-error-alert') {
         /* error containers use role=alert, not dialog; kept for completeness */
       } else {
         const title = dialogTitle(top.el);
@@ -463,9 +469,8 @@ function scanA11yDialogs(): void {
     } else {
       restoreOpener(lastRemoved);
     }
-    announceA11yStatus(a11yText('Sheet closed', '面板已关闭'));
-    if (hadStack && lastRemoved?.el.id === 'screen-pause') {
-      announceA11yStatus(a11yText('Resumed', '已继续'));
+    if (lastRemoved?.el.id !== 'screen-pause' && lastRemoved?.el.id !== 'screen-over') {
+      announceA11yStatus(a11yText('Sheet closed', '面板已关闭'));
     }
   }
 }
