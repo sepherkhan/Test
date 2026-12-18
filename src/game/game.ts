@@ -1098,6 +1098,7 @@ export class Game {
       onReset: (full) => this.resetProgress(full),
       onDataChanged: () => this.refreshAfterDevAction(),
       onBackupDone: () => this.backupReminderDone(),
+      onBackupRestored: () => this.applyRestoredBackup(),
     });
     this.audio.setOnAudioDead(() => this.applySettings());
     this.achievementsUI = new AchievementsUI(() => this.closeAchievements());
@@ -2012,6 +2013,33 @@ export class Game {
     this.refreshDailyHub();
     this.settingsUI.setView(this.settingsView());
     this.onboardingUI.refreshLanguage();
+  }
+
+  /**
+   * PASS J item 8: a confirmed backup restore already wrote storage once. Reload the live
+   * stores from storage and refresh the interface without any extra write (no badge backfill,
+   * no season push, no campaign reward grant, no language change).
+   */
+  private applyRestoredBackup(): void {
+    this.hideBackupReminderCard();
+    this.suppressSparksGain = true;
+    this.hardSuppressSparksGain = true;
+    try {
+      this.save.reloadFromStorage();
+      this.campaignStore.reloadFromStorage();
+      this.boardSnapshot = null;
+      this.applySave(this.save.current, false, false);
+    } finally {
+      this.suppressSparksGain = false;
+      this.hardSuppressSparksGain = false;
+    }
+    this.ui.clearSparksGain();
+    this.refreshCampaignUI();
+    if (this.screen === 'levels') this.ui.renderLevels(this.campaignStore.current);
+    this.achievementsUI.render(this.campaignStore.current);
+    this.settingsUI.setView(this.settingsView());
+    this.onboardingUI.refreshLanguage();
+    this.refreshHomeContinue();
   }
 
   /** Storage event from another tab: merge in memory, then refresh the interface. */

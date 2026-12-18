@@ -814,9 +814,11 @@ try {
     await page.waitForFunction(() => !document.getElementById('set-import-panel')?.hidden, { timeout: 8_000 });
     await page.locator('#set-import-code').fill(exportedCode);
     await page.locator('#btn-set-import').click();
+    await page.waitForFunction(() => document.getElementById('backup-preview')?.hidden === false, { timeout: 8_000 });
+    await page.locator('#btn-backup-preview-replace').click();
     await page.waitForFunction(() => localStorage.getItem('nd.bk.done') === '1', { timeout: 8_000 });
-    const status = await page.locator('#set-import-status').getAttribute('data-state');
-    ok(status === 'ok', `import: Settings shows import success (${status})`);
+    const loaded = await page.locator('#set-backup-loaded').textContent();
+    ok(loaded === 'Backup loaded. Your progress is now from this backup.', `import: Settings shows loaded line (${loaded})`);
     const raw = await bkRaw(page);
     ok(raw['nd.bk.need'] === '1', 'import: need key restored');
     ok(raw['nd.bk.last'] === '1800000000123', 'import: last key restored');
