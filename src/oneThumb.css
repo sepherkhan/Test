@@ -10,6 +10,27 @@
   display: contents;
 }
 
+/* PASS I keeps Continue before Play in the DOM for Tab order; CSS order restores
+   the visual Play then Continue row with the wrapper still display: contents. */
+#app:not([data-one-thumb='true']) #screen-menu .menu > * {
+  order: 10;
+}
+#app:not([data-one-thumb='true']) #screen-menu .menu > .home-actions > .home-play {
+  order: 10;
+}
+#app:not([data-one-thumb='true']) #screen-menu .menu > .home-actions > .home-continue {
+  order: 11;
+}
+#app:not([data-one-thumb='true']) #screen-menu .menu > .home-actions ~ * {
+  order: 12;
+}
+#app[data-one-thumb='true'] #screen-menu .home-actions > .home-play {
+  order: 1;
+}
+#app[data-one-thumb='true'] #screen-menu .home-actions > .home-continue {
+  order: 2;
+}
+
 /* Home: the main action block (Play, Continue) sits in the lower screen,
    above the safe area. The menu scrolls above it and the install note stays
    in normal flow above the action block. */

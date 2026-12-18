@@ -201,7 +201,7 @@ async function openSeason(page) {
   await page.locator('#btn-season').click();
   await page.waitForFunction(() => document.getElementById('screen-season')?.classList.contains('show'), { timeout: 6000 });
   // Let the 0.4s card-in animation finish before measuring sizes.
-  await page.waitForTimeout(550);
+  await page.waitForTimeout(900);
 }
 
 async function readSeason(page) {
@@ -319,7 +319,7 @@ try {
       ok(m.graceRows.find((r) => r.tier === '300')?.disabled === false && m.graceRows.find((r) => r.tier === '600')?.disabled === false, `${scope}: unclaimed S1 tiers claimable in grace`);
       ok(m.map['1'] && m.map['1'].points === 700 && JSON.stringify(m.map['1'].claimed) === JSON.stringify([50, 150]), `${scope}: S1 claim map kept with claims (${JSON.stringify(m.map)})`);
       ok(m.map['2'] && m.map['2'].points === 0 && m.map['2'].claimed.length === 0, `${scope}: new S2 claim map starts empty`);
-      ok(m.graceRows.every((r) => r.btnH >= 44 && r.right <= vp.width + 0.5 && r.scrollX <= 1), `${scope}: grace rows fit width with >=44px buttons`);
+      ok(m.graceRows.every((r) => r.btnH >= 44 && r.right <= vp.width + 0.5 && r.scrollX <= 1), `${scope}: grace rows fit width with >=44px buttons (${m.graceRows.map((r) => `${r.btnH}/${r.right}/${r.scrollX}`).join(';')})`);
       checkLayout(m, vp, scope);
 
       // Claim one S1 grace tier, then clock back to January: reward stays claimed, no second claim.
