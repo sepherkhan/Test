@@ -165,7 +165,7 @@ describe('duplicate save keys and migration', () => {
     };
   }
 
-  it('loads an old save without the new keys as 0/0 and writes v2 without touching sparks or owned', () => {
+  it('loads an old save without the new keys as 0/0 and writes v3 without touching sparks or owned', () => {
     const storage = memoryStorage();
     vi.stubGlobal('window', { localStorage: storage });
     const raw = oldSave();
@@ -179,7 +179,7 @@ describe('duplicate save keys and migration', () => {
     expect(store.current.owned).toEqual(raw.owned);
 
     const stored = JSON.parse(storage.getItem(SAVE_KEY)!);
-    expect(stored.v).toBe(2);
+    expect(stored.v).toBe(3);
     expect(stored.dupRefundTotal).toBe(0);
     expect(stored.dupCount).toBe(0);
     expect(stored.sparks).toBe(640);

@@ -135,6 +135,8 @@ html[lang^='zh'] .badges-count > span:not([lang='zh-CN']) {
 
 html[lang^='zh'] .help-label-en,
 html[lang^='zh'] .help-title-en,
+html[lang^='zh'] .help-index-title-en,
+html[lang^='zh'] .help-index-link-en,
 html[lang^='zh'] .help-question-en,
 html[lang^='zh'] .help-answer-en,
 html[lang^='zh'] .help-close-en,
@@ -13006,6 +13008,7 @@ svg {
   overflow-x: hidden;
   overscroll-behavior: contain;
   scroll-snap-type: none;
+  scroll-behavior: auto;
   touch-action: pan-y;
   padding-top: calc(var(--safe-top) + 16px);
   padding-right: calc(var(--safe-right) + 12px);
@@ -13025,10 +13028,75 @@ svg {
   margin: 0 0 12px;
   padding: 0;
   font-size: 20px;
+  font-size: 1.25rem;
   font-weight: 700;
   line-height: 1.25;
   color: #F4F1FF;
   text-align: left;
+  overflow-wrap: anywhere;
+}
+.help-index {
+  margin: 0 0 12px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid #2B2456;
+}
+.help-index__title {
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #F4F1FF;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.help-index__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.help-index__list li {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+}
+.help-index__link {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid #2B2456;
+  border-radius: 8px;
+  background: #14102E;
+  color: #F4F1FF;
+  font-size: 13px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.help-index__link:focus-visible {
+  outline: 2px solid #35F2FF;
+  outline-offset: 2px;
+}
+.help-index-link-en,
+.help-index-link-zh {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .help-list {
   display: flex;
@@ -13047,26 +13115,32 @@ svg {
   color: #F4F1FF;
   text-align: left;
   font-style: normal;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 8px;
 }
 .help-question {
   margin: 0 0 4px;
   padding: 0;
   font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 700;
   line-height: 1.35;
   color: #35F2FF;
   text-align: left;
   font-style: normal;
+  overflow-wrap: anywhere;
 }
 .help-answer {
   margin: 0;
   padding: 0;
   font-size: 13px;
+  font-size: 0.8125rem;
   font-weight: 400;
   line-height: 1.4;
   color: #F4F1FF;
   text-align: left;
   font-style: normal;
+  overflow-wrap: anywhere;
 }
 .help-question-en,
 .help-question-zh,
@@ -13101,17 +13175,20 @@ svg {
   justify-content: center;
   gap: 8px;
   width: 100%;
-  height: 48px;
   min-height: 48px;
-  padding: 0 14px;
+  height: auto;
+  padding: 10px 14px;
   border-radius: 12px;
   border: 1px solid #2B2456;
   background: #1F1A42;
   color: #F4F1FF;
   font-size: 16px;
+  font-size: 1rem;
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -13122,9 +13199,9 @@ svg {
 #app[data-calm='true'] .help-sheet {
   animation-duration: 160ms;
 }
-/* Reduce Motion always wins: instant cut, static cards. */
-#app[data-reduce-motion='true'] .help-sheet,
-#app[data-reduce-motion='true'] .help-sheet * {
+/* Reduce Motion always wins: instant cut, static cards. Calm Play alone keeps the 160 ms fade. */
+#app[data-reduce-motion-setting='true'] .help-sheet,
+#app[data-reduce-motion-setting='true'] .help-sheet * {
   animation: none !important;
   transition: none !important;
 }
