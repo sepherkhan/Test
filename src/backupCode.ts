@@ -21,6 +21,14 @@ import {
   type CampaignState,
 } from './game/campaignSave';
 import { SAVE_VERSION, dateKey, SaveStore, defaultSave, sanitizeSave, sameSave, type SaveState } from './game/save';
+import {
+  applyBackupReminderPayload,
+  backupReminderExportData,
+  isBackupReminderPayload,
+  markBackupReminderDone,
+  sanitizeBackupReminderPayload,
+  type BackupReminderExport,
+} from './game/backupReminder';
 import { LANG_KEY } from './i18n';
 /** Prefix of the current backup code format. */
 export const BACKUP_CODE_VERSION = 'ND1';
@@ -141,7 +149,26 @@ export function encodeSaveCode(): string {
     if (required.has(key) || JSON.stringify(value) !== JSON.stringify(defaults[key])) compact[key] = value;
   }
   const campaign = sanitizeCampaign(new CampaignStore().current);
-  const payload = encodeBase64Url(JSON.stringify({ ...compact, campaign, lang: storedLanguage() }));  return `${BACKUP_CODE_VERSION}.${checksumOf(payload)}.${payload}`;
+  // Pass F: include the eight local backup reminder keys when there is reminder state to carry.
+  // Default reminder values stay out of the payload so a default save code keeps its compact size.
+  // Export success sets done=1, so the payload carries the post-export done=1 and stays deterministic.
+  const reminder = backupReminderExportData();
+  const hasReminderState =
+    reminder.need === 1 ||
+    reminder.last > 0 ||
+    reminder.later > 0 ||
+    reminder.got > 0 ||
+    reminder.off === 1 ||
+    reminder.dayCount > 0 ||
+    reminder.dayLast !== '';
+  const backupReminder = hasReminderState ? { ...reminder, done: 1 } : undefined;
+  const payload = encodeBase64Url(
+    JSON.stringify({ ...compact, campaign, lang: storedLanguage(), ...(backupReminder ? { backupReminder } : {}) }),
+  );
+  const code = `${BACKUP_CODE_VERSION}.${checksumOf(payload)}.${payload}`;
+  // Export code success sets nd.bk.done=1 forever.
+  markBackupReminderDone();
+  return code;
 }
 
 /**
@@ -195,6 +222,14 @@ export function importSaveCode(raw: string): ImportSaveCodeResult {
     }
     importedCampaign = sanitizeCampaign(parsed.campaign);
   }
+  let importedBackupReminder: BackupReminderExport | null = null;
+  const rawBackupReminder = (parsed as { backupReminder?: unknown }).backupReminder;
+  if (rawBackupReminder !== undefined) {
+    if (!isBackupReminderPayload(rawBackupReminder)) {
+      return failure('That backup code does not contain a valid NEON DODGE save.');
+    }
+    importedBackupReminder = sanitizeBackupReminderPayload(rawBackupReminder);
+  }
 
   const imported = sanitizeSave(parsed);
   try {
@@ -223,6 +258,12 @@ export function importSaveCode(raw: string): ImportSaveCodeResult {
         /* Language is still applied from storage when available. */
       }
     }
+    // Restore the eight local backup reminder keys from new codes; old codes keep local values.
+    if (importedBackupReminder && !applyBackupReminderPayload(importedBackupReminder)) {
+      return failure('Could not restore the save on this device.');
+    }
+    // Import code success hides the reminder forever, even for old codes without reminder keys.
+    markBackupReminderDone();
     // Run one achievement check after the import. Paid/imported badges never pay again, so
     // importing the same code twice adds 0 SPARKS the second time.
     store.checkAchievements(campaignState, dateKey(), Date.now());

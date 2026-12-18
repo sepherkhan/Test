@@ -72,6 +72,16 @@ import {
 } from './bossChain';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { hubDateKey, mondayWeekKey, mondayWeekKeyAt, msToNextHubDay, type DailyHubClaimId } from './daily';
+import {
+  canShowBackupReminder,
+  dismissBackupReminder,
+  markBackupReminderDone,
+  markBackupReminderShown,
+  readBackupReminder,
+  recordBackupCrateOpened,
+  recordBackupFinishedRunDay as recordBackupRunDay,
+  type BackupReminderState,
+} from './backupReminder';
 import { seasonInfo } from './season';
 import { readSeasonClaimsMap } from './seasonHistory';
 import {
@@ -341,6 +351,7 @@ export interface DebugState {
   runResult: RunCommitResult | null;
   revive: { phase: string; used: boolean; where: 'over' | 'fail' | null };
   today: string;
+  backupReminder: BackupReminderState & { visible: boolean };
   quests: {
     day: string;
     hi: string;
@@ -962,6 +973,10 @@ export class Game {
     document.getElementById('btn-shop-loot')?.addEventListener('click', () => this.openLoot());
     document.getElementById('btn-shop-collection')?.addEventListener('click', () => this.openCollection('shop'));
     document.getElementById('btn-collection')?.addEventListener('click', () => this.openCollection('menu'));
+    document.getElementById('btn-bk-got')?.addEventListener('click', () => this.onBackupReminderAction('got'));
+    document.getElementById('btn-bk-later')?.addEventListener('click', () => this.onBackupReminderAction('later'));
+    document.getElementById('btn-bk-never')?.addEventListener('click', () => this.onBackupReminderAction('never'));
+    document.getElementById('btn-bk-export')?.addEventListener('click', () => this.openBackupExportFromReminder());
     this.shareUI = new SharePreviewUI();
     const wireShare = (id: string, open: () => void): void => {
       document.getElementById(id)?.addEventListener('click', (event) => {
@@ -1009,6 +1024,7 @@ export class Game {
       onName: (raw) => this.saveNameFromSettings(raw),
       onReset: (full) => this.resetProgress(full),
       onDataChanged: () => this.refreshAfterDevAction(),
+      onBackupDone: () => this.backupReminderDone(),
     });
     this.audio.setOnAudioDead(() => this.applySettings());
     this.achievementsUI = new AchievementsUI(() => this.closeAchievements());
@@ -1151,6 +1167,7 @@ export class Game {
     this.resumeTutorialIfNeeded();
     this.maybeShowInstallBanner();
     this.maybeShowNews();
+    this.maybeShowBackupReminder();
   }
 
   /** First launch Start: remember it, save, and open the menu even when storage fails. */
@@ -1167,6 +1184,7 @@ export class Game {
     this.ui.setState('menu');
     this.maybeShowInstallBanner();
     this.maybeShowNews();
+    this.maybeShowBackupReminder();
   }
 
   /** P6: one-time home banner after the second launch, never in standalone mode. */
@@ -1187,6 +1205,59 @@ export class Game {
     this.installNoteSeen = true;
     writeInstallNote();
     this.ui.hideInstallSaveNote();
+  }
+
+  // ------------------------------------------------------------------------
+  // Pass F Backup Reminder (Home card, local only)
+  // ------------------------------------------------------------------------
+
+  /** Hide the Home reminder card without touching its keys. */
+  private hideBackupReminderCard(): void {
+    const el = document.getElementById('backup-reminder');
+    if (el) el.hidden = true;
+  }
+
+  /** Export or import code succeeded: hide the reminder forever. */
+  private backupReminderDone(): void {
+    markBackupReminderDone();
+    this.hideBackupReminderCard();
+  }
+
+  /** Show the card on Home when allowed, and record nd.bk.last at the moment it appears. */
+  private maybeShowBackupReminder(): void {
+    const el = document.getElementById('backup-reminder');
+    if (!el) return;
+    if (this.screen !== 'menu' || this.newsUI.isOpen) {
+      el.hidden = true;
+      return;
+    }
+    if (!el.hidden) return;
+    const now = Date.now();
+    if (!canShowBackupReminder(readBackupReminder(), now)) {
+      el.hidden = true;
+      return;
+    }
+    markBackupReminderShown(now);
+    el.hidden = false;
+  }
+
+  /** Got it (X), Later, Stop reminders: apply at once, no sound and no motion. */
+  private onBackupReminderAction(action: 'got' | 'later' | 'never'): void {
+    if (this.screen !== 'menu') return;
+    dismissBackupReminder(action);
+    this.hideBackupReminderCard();
+  }
+
+  /** Home card Export code: open Settings on the Backup export row and create the code. */
+  private openBackupExportFromReminder(): void {
+    if (this.screen !== 'menu') return;
+    this.hideBackupReminderCard();
+    this.openSettings(true);
+    this.settingsUI.openBackupExport();
+  }
+
+  private recordBackupRunFinishedDay(): void {
+    recordBackupRunDay(this.todayHubKey());
   }
 
   private installAdd(): void {
@@ -1800,6 +1871,7 @@ export class Game {
   }
 
   private enterCrateShop(): void {
+    this.hideBackupReminderCard();
     this.screen = 'loot';
     this.ui.setState('loot');
     this.lootUI.open(this.lootViewState());
@@ -1811,6 +1883,7 @@ export class Game {
     this.screen = this.shopReturn;
     this.renderer.setSkin(getSkin(this.selectedSkinId));
     this.ui.setState(this.shopReturn);
+    if (this.shopReturn === 'menu') this.maybeShowBackupReminder();
     this.audio.play('click');
   }
 
@@ -1935,6 +2008,7 @@ export class Game {
     this.lootUI.close();
     this.screen = this.shopReturn;
     this.ui.setState(this.shopReturn);
+    if (this.shopReturn === 'menu') this.maybeShowBackupReminder();
     this.audio.play('click');
   }
 
@@ -1942,6 +2016,7 @@ export class Game {
     if (from === 'menu' && this.screen !== 'menu') return;
     if (from === 'shop' && this.screen !== 'shop') return;
     if (from === 'loot' && this.screen !== 'loot') return;
+    this.hideBackupReminderCard();
     if (!this.calmPlayOn() && !this.reducedMotion) this.audio.play('click');
     this.collectionReturn = from;
     if (from === 'shop') this.shop.close();
@@ -1961,6 +2036,7 @@ export class Game {
     } else if (this.collectionReturn === 'menu') {
       this.screen = 'menu';
       this.ui.setState('menu');
+      this.maybeShowBackupReminder();
     } else {
       this.screen = 'shop';
       this.ui.setState('shop');
@@ -1996,7 +2072,11 @@ export class Game {
   private performLootOpen(crate: CrateId, count: 1 | 10): void {
     if (this.screen !== 'loot') return;
     const result = this.save.openCrateBox(crate, count, this.lootSeed(), this.todayHubKey());
-    if (result.ok) this.reportBadgeAwards(result.newly);
+    if (result.ok) {
+      this.reportBadgeAwards(result.newly);
+      // Pass F: any successful crate open (paid or free) marks the reminder as needed.
+      recordBackupCrateOpened();
+    }
     this.applySave(this.save.current);
     // A milestone badge can add SPARKS right after the spend; show the real balance.
     const shown =
@@ -2561,6 +2641,7 @@ export class Game {
   private startRun(instant = false): void {
     if (!instant && this.screen === 'menu' && this.openCalmTourIfNeeded()) return;
     this.clearDailyRunState();
+    this.hideBackupReminderCard();
     this.closeOnboardingView();
     this.runEndedAt = 0;
     if (this.isDuelScreen()) this.endDuelSession(true);
@@ -2650,6 +2731,7 @@ export class Game {
   private dismissNewsCard(): void {
     markNewsSeen();
     this.newsSeen = NEWS_SEEN_VALUE;
+    this.maybeShowBackupReminder();
   }
 
   /** Keep the card behind onboarding and any update prompt, and never mid-run or in a modal. */
@@ -2675,6 +2757,7 @@ export class Game {
       bootReady: this.newsBootReady,
     });
     if (!show) return;
+    this.hideBackupReminderCard();
     this.newsUI.setMotion(readCalmPlayMode(this.app), this.reducedMotion);
     this.newsUI.open(readNewsLocale());
   }
@@ -2925,6 +3008,7 @@ export class Game {
 
   private openLevels(mode: 'restore' | 'run' = 'restore'): void {
     if (this.screen === 'playing' || this.screen === 'paused') return;
+    this.hideBackupReminderCard();
     this.setFieldMode(false);
     this.practiceMode = false;
     this.ui.setPracticeActive(false);
@@ -3034,13 +3118,14 @@ export class Game {
   }
 
   /** Settings is reachable from the menu, the pause card and the game-over card. */
-  private openSettings(): void {
+  private openSettings(quiet = false): void {
     if (this.screen === 'menu' || this.screen === 'paused' || this.screen === 'gameover') {
       this.settingsReturn = this.screen;
     } else if (this.screen !== 'settings') {
       return;
     }
-    this.audio.play('click');
+    this.hideBackupReminderCard();
+    if (!quiet) this.audio.play('click');
     this.screen = 'settings';
     this.ui.setState('settings');
     this.settingsUI.open(this.settingsView());
@@ -3052,11 +3137,13 @@ export class Game {
     this.settingsUI.closeResetConfirm();
     this.screen = this.settingsReturn;
     this.ui.setState(this.screen);
+    if (this.screen === 'menu') this.maybeShowBackupReminder();
     this.audio.play('click');
   }
 
   private openAchievements(): void {
     if (this.screen !== 'menu') return;
+    this.hideBackupReminderCard();
     this.audio.play('click');
     this.achievementsUI.render(this.campaignStore.current);
     this.screen = 'achievements';
@@ -3067,11 +3154,13 @@ export class Game {
     if (this.screen !== 'achievements') return;
     this.screen = 'menu';
     this.ui.setState('menu');
+    this.maybeShowBackupReminder();
     this.audio.play('click');
   }
 
   private openBadges(): void {
     if (this.screen !== 'menu') return;
+    this.hideBackupReminderCard();
     this.audio.play('click');
     this.badgesUI.render(this.save.current, this.campaignStore.current);
     this.screen = 'badges';
@@ -3098,6 +3187,7 @@ export class Game {
     this.badgesUI.closeDetail();
     this.screen = 'menu';
     this.ui.setState('menu');
+    this.maybeShowBackupReminder();
     this.audio.play('click');
   }
 
@@ -3185,6 +3275,7 @@ export class Game {
 
   private openDailyHub(): void {
     if (this.screen !== 'menu') return;
+    this.hideBackupReminderCard();
     if (!this.calm) this.audio.play('click');
     this.save.dailyRollover(this.todayHubKey(), Date.now(), this.dailyWeekKey());
     this.syncDailyQuests();
@@ -3229,6 +3320,7 @@ export class Game {
     this.dailyUI.clearStatus();
     this.screen = 'menu';
     this.ui.setState('menu');
+    this.maybeShowBackupReminder();
     updateHomeStreak(this.save.current.dailyHub.streak);
     if (!this.calm) this.audio.play('click');
   }
@@ -3242,6 +3334,7 @@ export class Game {
   private openSeason(from: 'menu' | 'daily'): void {
     if (this.screen !== 'menu' && this.screen !== 'daily') return;
     if (from === 'daily' && this.screen !== 'daily') return;
+    this.hideBackupReminderCard();
     this.audio.play('click');
     this.seasonReturn = from;
     if (from === 'daily') {
@@ -3268,6 +3361,7 @@ export class Game {
       } else {
       this.screen = 'menu';
       this.ui.setState('menu');
+      this.maybeShowBackupReminder();
     }
   }
 
@@ -3346,6 +3440,8 @@ export class Game {
 
   /** Count one finished run and award any badges it unlocked. */
   private noteRunFinished(options: { score?: number; ticketRun?: boolean; seasonScore?: number } = {}): void {
+    // These hooks are idempotent per UTC+8 date, so they also run when commitRunAtDeath already set runNoted.
+    this.recordBackupRunFinishedDay();
     if (this.runNoted) return;
     this.runNoted = true;
     const award = this.save.noteRun(this.todayKey(), this.campaignStore.current, Date.now(), options);
@@ -3380,6 +3476,7 @@ export class Game {
     options: { score?: number; ticketRun?: boolean; hubToday?: string; duel?: boolean; seasonScore?: number; quickRound?: boolean } = {},
   ): void {
     const award = this.save.noteMatch(win, this.todayKey(), this.campaignStore.current, Date.now(), options);
+    this.recordBackupRunFinishedDay();
     this.reportBadgeAwards(award.newly);
 
     this.refreshBadges();
@@ -3411,6 +3508,7 @@ export class Game {
       this.dailyUI.announce(outcome);
       return;
     }
+    if (id === 'free_box' && outcome.ok) recordBackupCrateOpened();
     this.reportBadgeAwards(outcome.newly);
     this.applySave(this.save.current);
     this.maybePlaySparkChime(sparksBefore);
@@ -3675,6 +3773,7 @@ export class Game {
 
   private startCampaignLevel(level: number, tutorial = false, quietStart = false, instant = false, practice = false, inChain = false): void {
     this.clearDailyRunState();
+    this.hideBackupReminderCard();
     if (!inChain && this.screen === 'levels') this.ui.saveLevelScroll();
     const def = getLevel(level);
     if (!inChain) {
@@ -4568,6 +4667,7 @@ export class Game {
     this.ui.setBest(this.best);
     this.refreshCampaignUI();
     this.ui.setState('menu');
+    this.maybeShowBackupReminder();
     this.audio.play('click');
   }
 
@@ -4942,6 +5042,7 @@ export class Game {
 
   private openBoard(from: 'menu' | 'gameover'): void {
     if (this.screen !== 'menu' && this.screen !== 'gameover') return;
+    this.hideBackupReminderCard();
     this.audio.play('click');
     this.boardReturn = from;
     this.screen = 'leaderboard';
@@ -4959,6 +5060,7 @@ export class Game {
     this.boardUI.close();
     this.screen = this.boardReturn;
     this.ui.setState(this.boardReturn);
+    if (this.boardReturn === 'menu') this.maybeShowBackupReminder();
     this.audio.play('click');
   }
 
@@ -5579,6 +5681,7 @@ export class Game {
 
   private onDuelMenu(): void {
     if (this.screen !== 'menu') return;
+    this.hideBackupReminderCard();
     this.openDuelLobby();
   }
 
@@ -6232,6 +6335,7 @@ export class Game {
 
   private onQuickMenu(): void {
     if (this.screen !== 'menu') return;
+    this.hideBackupReminderCard();
     this.prepareQuickScreen();
     this.screen = 'quick';
     this.ui.setState('quick');
@@ -7718,6 +7822,10 @@ export class Game {
       runResult: this.runResult,
       revive: { phase: this.reviveFlow.currentPhase, used: this.reviveFlow.usedThisRun, where: this.reviveWhere },
       today: this.todayKey(),
+      backupReminder: {
+        ...readBackupReminder(),
+        visible: this.screen === 'menu' && document.getElementById('backup-reminder')?.hidden === false,
+      },
       quests: (() => {
         const today = this.todayKey();
         const state = peekQuestState(today);
