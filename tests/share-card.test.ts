@@ -899,7 +899,7 @@ describe('share card V2 result buttons and save keys', () => {
     expect(cardSrc).toContain('STORAGE_KEYS.save');
     expect(cardSrc).not.toMatch(/localStorage\.setItem|writeShareFormat|writeShareHideName/);
     expect(previewSrc).not.toMatch(/localStorage\.setItem|neonDodge\.(save|best|campaign|username)/);
-    expect(saveSrc).toContain('export const SAVE_VERSION = 2;');
+    expect(saveSrc).toContain('export const SAVE_VERSION = 3;');
     expect(saveSrc).not.toContain('nd.shareHideName');
     expect(saveSrc).not.toContain('nd.shareFormat');
     expect(cardSrc).toContain('resolveShareCard');

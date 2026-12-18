@@ -112,6 +112,9 @@ describe('backup code', () => {
     expect(restored.sound).toBe(false);
     expect(restored.music).toBe(false);
     expect(restored.volume).toBe(70);
+    expect(restored.volSfx).toBe(70);
+    expect(restored.volMusic).toBe(70);
+    expect(restored.muted).toBe(false);
     expect(restored.ballSpeed).toBe(125);
     expect(restored.controls).toBe('keys');
     expect(restored.leftHanded).toBe(true);
@@ -120,7 +123,7 @@ describe('backup code', () => {
     expect(restored.haptics).toBe(false);
     expect(restored.onboarded).toBe(true);
     expect(restored.daily).toEqual(['2026-12-13', '2026-12-14']);
-    expect(restored.v).toBe(2);
+    expect(restored.v).toBe(3);
   });
 
   it('round-trip restores campaign levels, stars, unlocks and achievements on a fresh device', () => {

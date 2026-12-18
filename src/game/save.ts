@@ -91,7 +91,7 @@ import {
   type SaveStats,
 } from './badges';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 /** Hard upper bound for a stored balance or best score (1 billion). */
 export const MAX_SAVE_BALANCE = 1_000_000_000;
 /** How many recent paid dates the daily bonus remembers. */
@@ -110,6 +110,13 @@ export const CALM_MIRROR_KEYS = Object.freeze({
   steadyField: 'nd.steadyField',
   volume: 'nd.volume',
   mute: 'nd.mute',
+} as const);
+
+/** Pass F plain keys: separate Sound effects and Music volumes (0..100) plus Mute (bool). */
+export const SOUND_KEYS = Object.freeze({
+  volSfx: 'nd.set.volSfx',
+  volMusic: 'nd.set.volMusic',
+  muted: 'nd.set.muted',
 } as const);
 
 export type ControlsMode = 'drag' | 'pads' | 'keys';
@@ -148,9 +155,15 @@ export interface SaveState {
   /** Background music switch (separate from sound effects). */
   music: boolean;
   musicAt: number;
-  /** Sound volume 0..100. */
+  /** Legacy single Sound volume 0..100 (mirror of volSfx for old saves and backups). */
   volume: number;
   volumeAt: number;
+  /** Sound effects volume 0..100 (Pass F). */
+  volSfx: number;
+  volSfxAt: number;
+  /** Music volume 0..100 (Pass F). */
+  volMusic: number;
+  volMusicAt: number;
   /** Ball left-right move speed as a percent of the default (50..150). Input feel only. */
   ballSpeed: number;
   ballSpeedAt: number;
@@ -168,9 +181,12 @@ export interface SaveState {
   /** Settings page language (English or Simplified Chinese). */
   lang: SettingsLang;
   langAt: number;
-  /** Mute silences effects and music without changing their switches or the volume. */
+  /** Legacy Mute flag (mirror of muted for old saves and backups). */
   mute: boolean;
   muteAt: number;
+  /** Pass F Mute state: silences output and keeps both slider values. */
+  muted: boolean;
+  mutedAt: number;
   /** Calm play master and its three parts. */
   calmPlay: boolean;
   calmPlayAt: number;
@@ -325,6 +341,7 @@ const WATCH_KEYS = new Set<string>([
   STORAGE_KEYS.campaign,
   STORAGE_KEYS.campaignBackup,
   ...LEGACY_KEYS,
+  ...Object.values(SOUND_KEYS),
 ]);
 
 /** True when a `storage` event key can change the save. */
@@ -389,6 +406,18 @@ function saveNeedsCalmMigration(raw: string | null): boolean {
       typeof obj.volume !== 'number' ||
       typeof obj.mute !== 'boolean'
     );
+  } catch {
+    return false;
+  }
+}
+
+/** True when a readable save predates the Pass F separate sound keys and needs a migration write. */
+function saveNeedsSoundMigration(raw: string | null): boolean {
+  if (!raw) return false;
+  try {
+    const obj = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!obj || typeof obj !== 'object') return false;
+    return typeof obj.volSfx !== 'number' || typeof obj.volMusic !== 'number' || typeof obj.muted !== 'boolean';
   } catch {
     return false;
   }
@@ -494,6 +523,10 @@ export function defaultSave(): SaveState {
     musicAt: 0,
     volume: VOLUME_DEFAULT,
     volumeAt: 0,
+    volSfx: VOLUME_DEFAULT,
+    volSfxAt: 0,
+    volMusic: VOLUME_DEFAULT,
+    volMusicAt: 0,
     ballSpeed: BALL_SPEED_DEFAULT,
     ballSpeedAt: 0,
     controls: 'drag',
@@ -510,6 +543,8 @@ export function defaultSave(): SaveState {
     langAt: 0,
     mute: false,
     muteAt: 0,
+    muted: false,
+    mutedAt: 0,
     calmPlay: false,
     calmPlayAt: 0,
     calmSofter: false,
@@ -572,6 +607,14 @@ export function sanitizeSave(raw: unknown): SaveState {
 
   // Older saves predate onboarding: treat them as returning players so they are never blocked.
   const hasOnboarded = typeof r.onboarded === 'boolean';
+  // Pass F: new per-slider fields fall back to the old single volume/mute fields.
+  const legacyVolume = clampInt(r.volume, 0, 100, VOLUME_DEFAULT);
+  const hasNewSfx = r.volSfx !== undefined;
+  const hasNewMusic = r.volMusic !== undefined;
+  const volSfx = clampInt(r.volSfx, 0, 100, legacyVolume);
+  const volMusic = clampInt(r.volMusic, 0, 100, legacyVolume);
+  const hasNewMuted = r.muted !== undefined;
+  const muted = typeof r.muted === 'boolean' ? r.muted : typeof r.mute === 'boolean' ? r.mute : base.muted;
   return {
     v: SAVE_VERSION,
     best: clampInt(r.best, 0, MAX_SAVE_BALANCE, 0),
@@ -592,8 +635,12 @@ export function sanitizeSave(raw: unknown): SaveState {
     soundAt: stamp(r.soundAt),
     music: typeof r.music === 'boolean' ? r.music : true,
     musicAt: stamp(r.musicAt),
-    volume: clampInt(r.volume, 0, 100, base.volume),
-    volumeAt: stamp(r.volumeAt),
+    volume: r.volume === undefined && hasNewSfx ? volSfx : legacyVolume,
+    volumeAt: stamp(r.volumeAt !== undefined ? r.volumeAt : r.volSfxAt),
+    volSfx,
+    volSfxAt: stamp(r.volSfxAt !== undefined ? r.volSfxAt : hasNewSfx ? 0 : r.volumeAt),
+    volMusic,
+    volMusicAt: stamp(r.volMusicAt !== undefined ? r.volMusicAt : hasNewMusic ? 0 : r.volumeAt),
     ballSpeed: clampInt(r.ballSpeed, BALL_SPEED_MIN, BALL_SPEED_MAX, base.ballSpeed),
     ballSpeedAt: stamp(r.ballSpeedAt),
     controls:
@@ -614,8 +661,10 @@ export function sanitizeSave(raw: unknown): SaveState {
     hapticsAt: stamp(r.hapticsAt),
     lang: typeof r.lang === 'string' && (SETTINGS_LANGS as readonly string[]).includes(r.lang) ? (r.lang as SettingsLang) : base.lang,
     langAt: stamp(r.langAt),
-    mute: typeof r.mute === 'boolean' ? r.mute : base.mute,
-    muteAt: stamp(r.muteAt),
+    mute: typeof r.mute === 'boolean' ? r.mute : hasNewMuted ? muted : base.mute,
+    muteAt: stamp(r.muteAt !== undefined ? r.muteAt : r.mutedAt),
+    muted,
+    mutedAt: stamp(r.mutedAt !== undefined ? r.mutedAt : hasNewMuted ? 0 : r.muteAt),
     calmPlay: typeof r.calmPlay === 'boolean' ? r.calmPlay : base.calmPlay,
     calmPlayAt: stamp(r.calmPlayAt),
     calmSofter: typeof r.calmSofter === 'boolean' ? r.calmSofter : base.calmSofter,
@@ -681,6 +730,8 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   const soundSrc = b.soundAt > a.soundAt ? b : a;
   const musicSrc = b.musicAt > a.musicAt ? b : a;
   const volumeSrc = b.volumeAt > a.volumeAt ? b : a;
+  const volSfxSrc = b.volSfxAt > a.volSfxAt ? b : a;
+  const volMusicSrc = b.volMusicAt > a.volMusicAt ? b : a;
   const ballSpeedSrc = b.ballSpeedAt > a.ballSpeedAt ? b : a;
   const controlsSrc = b.controlsAt > a.controlsAt ? b : a;
   const leftHandedSrc = b.leftHandedAt > a.leftHandedAt ? b : a;
@@ -689,6 +740,7 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   const hapticsSrc = b.hapticsAt > a.hapticsAt ? b : a;
   const langSrc = b.langAt > a.langAt ? b : a;
   const muteSrc = b.muteAt > a.muteAt ? b : a;
+  const mutedSrc = b.mutedAt > a.mutedAt ? b : a;
   const calmPlaySrc = b.calmPlayAt > a.calmPlayAt ? b : a;
   const calmSofterSrc = b.calmSofterAt > a.calmSofterAt ? b : a;
   const calmNoBgSrc = b.calmNoBgAt > a.calmNoBgAt ? b : a;
@@ -735,6 +787,10 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     musicAt: musicSrc.musicAt,
     volume: volumeSrc.volume,
     volumeAt: volumeSrc.volumeAt,
+    volSfx: volSfxSrc.volSfx,
+    volSfxAt: volSfxSrc.volSfxAt,
+    volMusic: volMusicSrc.volMusic,
+    volMusicAt: volMusicSrc.volMusicAt,
     ballSpeed: ballSpeedSrc.ballSpeed,
     ballSpeedAt: ballSpeedSrc.ballSpeedAt,
     controls: controlsSrc.controls,
@@ -751,6 +807,8 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     langAt: langSrc.langAt,
     mute: muteSrc.mute,
     muteAt: muteSrc.muteAt,
+    muted: mutedSrc.muted,
+    mutedAt: mutedSrc.mutedAt,
     calmPlay: calmPlaySrc.calmPlay,
     calmPlayAt: calmPlaySrc.calmPlayAt,
     calmSofter: calmSofterSrc.calmSofter,
@@ -802,6 +860,10 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.musicAt !== b.musicAt ||
     a.volume !== b.volume ||
     a.volumeAt !== b.volumeAt ||
+    a.volSfx !== b.volSfx ||
+    a.volSfxAt !== b.volSfxAt ||
+    a.volMusic !== b.volMusic ||
+    a.volMusicAt !== b.volMusicAt ||
     a.ballSpeed !== b.ballSpeed ||
     a.ballSpeedAt !== b.ballSpeedAt ||
     a.controls !== b.controls ||
@@ -818,6 +880,8 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.langAt !== b.langAt ||
     a.mute !== b.mute ||
     a.muteAt !== b.muteAt ||
+    a.muted !== b.muted ||
+    a.mutedAt !== b.mutedAt ||
     a.calmPlay !== b.calmPlay ||
     a.calmPlayAt !== b.calmPlayAt ||
     a.calmSofter !== b.calmSofter ||
@@ -1004,6 +1068,12 @@ export class SaveStore {
     const needsSkinCleanup = saveNeedsSkinCleanup(mainRaw) || saveNeedsSkinCleanup(backupRaw);
     const needsCalmMigration = saveNeedsCalmMigration(mainRaw) || saveNeedsCalmMigration(backupRaw);
     const needsDupMigration = saveNeedsDupMigration(mainRaw) || saveNeedsDupMigration(backupRaw);
+    const needsSoundMigration =
+      saveNeedsSoundMigration(mainRaw) ||
+      saveNeedsSoundMigration(backupRaw) ||
+      safeGet(SOUND_KEYS.volSfx) === null ||
+      safeGet(SOUND_KEYS.volMusic) === null ||
+      safeGet(SOUND_KEYS.muted) === null;
 
     // Keep the raw text of an unreadable save under its own key before anything else.
     const mainRawKept = mainBroken ? this.preserveRaw(mainRaw as string) : true;
@@ -1046,7 +1116,7 @@ export class SaveStore {
     // Main save is readable. Migrate legacy keys, seed or repair the backup slot,
     // and quietly clean retired skin ids out of both slots.
     this.state = this.readStored();
-    if (hadLegacy || backup === null || needsSkinCleanup || needsCalmMigration || needsDupMigration) this.persist(this.state);
+    if (hadLegacy || backup === null || needsSkinCleanup || needsCalmMigration || needsDupMigration || needsSoundMigration) this.persist(this.state);
     else {
       this.persistBestMirror(this.state.best);
       this.persistCalmMirrors(this.state);
@@ -1311,6 +1381,49 @@ export class SaveStore {
       }
     }
 
+    // Pass F keys (nd.set.volSfx, nd.set.volMusic, nd.set.muted) win over old fields.
+    // First load after the update copies the old single volume key (nd.volume) once.
+    const parseVolKey = (raw: string | null): number | null => {
+      if (raw === null) return null;
+      const text = raw.trim();
+      if (text === '') return null;
+      const value = Number(text);
+      return Number.isFinite(value) ? clampInt(value, 0, 100, VOLUME_DEFAULT) : null;
+    };
+    const rawSfx = safeGet(SOUND_KEYS.volSfx);
+    const rawMusic = safeGet(SOUND_KEYS.volMusic);
+    const rawMuted = safeGet(SOUND_KEYS.muted);
+    const sfxKeyValue = parseVolKey(rawSfx);
+    const musicKeyValue = parseVolKey(rawMusic);
+    const mutedKeyValue = boolKey(rawMuted);
+    if (rawSfx === null && rawMusic === null) {
+      const oldVolume = parseVolKey(safeGet(CALM_MIRROR_KEYS.volume));
+      const migrated = oldVolume !== null ? oldVolume : clampInt(out.volume, 0, 100, VOLUME_DEFAULT);
+      out.volSfx = migrated;
+      out.volMusic = migrated;
+      out.volSfxAt = out.volSfxAt || out.volumeAt;
+      out.volMusicAt = out.volMusicAt || out.volumeAt;
+    } else {
+      if (sfxKeyValue !== null) out.volSfx = sfxKeyValue;
+      if (musicKeyValue !== null) out.volMusic = musicKeyValue;
+    }
+    if (mutedKeyValue !== null) out.muted = mutedKeyValue;
+    out.volume = out.volSfx;
+    out.mute = out.muted;
+    // Persist the new keys once when missing or out of range, so later loads read them.
+    const writeSfx = rawSfx === null || sfxKeyValue === null || sfxKeyValue !== Number(rawSfx);
+    const writeMusic = rawMusic === null || musicKeyValue === null || musicKeyValue !== Number(rawMusic);
+    const writeMuted = rawMuted === null || mutedKeyValue === null;
+    if (writeSfx || writeMusic || writeMuted) {
+      try {
+        if (writeSfx) window.localStorage.setItem(SOUND_KEYS.volSfx, String(out.volSfx));
+        if (writeMusic) window.localStorage.setItem(SOUND_KEYS.volMusic, String(out.volMusic));
+        if (writeMuted) window.localStorage.setItem(SOUND_KEYS.muted, String(out.muted));
+      } catch {
+        /* Storage blocked: the save object still holds the values. */
+      }
+    }
+
     // New best key (neonDodge.best) is a plain mirror of the best score.
     const mirror = readNumberish(STORAGE_KEYS.best);
     if (Number.isFinite(mirror)) out.best = Math.max(out.best, clampInt(mirror, 0, MAX_SAVE_BALANCE, 0));
@@ -1350,8 +1463,19 @@ export class SaveStore {
       window.localStorage.setItem(CALM_MIRROR_KEYS.softerFx, String(state.softerFx));
       window.localStorage.setItem(CALM_MIRROR_KEYS.stillBg, String(state.stillBg));
       window.localStorage.setItem(CALM_MIRROR_KEYS.steadyField, String(state.steadyField));
-      window.localStorage.setItem(CALM_MIRROR_KEYS.volume, String(state.volume));
-      window.localStorage.setItem(CALM_MIRROR_KEYS.mute, String(state.mute));
+      window.localStorage.setItem(CALM_MIRROR_KEYS.volume, String(state.volSfx));
+      window.localStorage.setItem(CALM_MIRROR_KEYS.mute, String(state.muted));
+    } catch {
+      /* Storage full or blocked: the save object still holds the values. */
+    }
+  }
+
+  /** Write the three Pass F sound keys. Never throws. */
+  private persistSoundKeys(state: SaveState): void {
+    try {
+      window.localStorage.setItem(SOUND_KEYS.volSfx, String(state.volSfx));
+      window.localStorage.setItem(SOUND_KEYS.volMusic, String(state.volMusic));
+      window.localStorage.setItem(SOUND_KEYS.muted, String(state.muted));
     } catch {
       /* Storage full or blocked: the save object still holds the values. */
     }
@@ -1384,6 +1508,7 @@ export class SaveStore {
       }
       this.persistBestMirror(state.best);
       this.persistCalmMirrors(state);
+      this.persistSoundKeys(state);
       for (const key of LEGACY_KEYS) {
         try {
           window.localStorage.removeItem(key);
@@ -1406,6 +1531,12 @@ export class SaveStore {
   mergeWrite(incoming: Partial<SaveState>): SaveState {
     const stored = this.readStored();
     const patch: Partial<SaveState> = { ...incoming };
+    // Old single-volume/mute callers still work: mirror them into the new fields.
+    if (patch.volume !== undefined) {
+      if (patch.volSfx === undefined) patch.volSfx = patch.volume;
+      if (patch.volMusic === undefined) patch.volMusic = patch.volume;
+    }
+    if (patch.mute !== undefined && patch.muted === undefined) patch.muted = patch.mute;
     // A patched field without an explicit timestamp counts as the newest write; pass an old
     // timestamp (for example 0) to simulate a stale snapshot that must not win.
     if (patch.sparks !== undefined && patch.sparksAt === undefined) patch.sparksAt = nextStamp(stored.sparksAt);
@@ -1414,8 +1545,11 @@ export class SaveStore {
     if (patch.sound !== undefined && patch.soundAt === undefined) patch.soundAt = nextStamp(stored.soundAt);
     if (patch.music !== undefined && patch.musicAt === undefined) patch.musicAt = nextStamp(stored.musicAt);
     if (patch.volume !== undefined && patch.volumeAt === undefined) patch.volumeAt = nextStamp(stored.volumeAt);
+    if (patch.volSfx !== undefined && patch.volSfxAt === undefined) patch.volSfxAt = nextStamp(stored.volSfxAt);
+    if (patch.volMusic !== undefined && patch.volMusicAt === undefined) patch.volMusicAt = nextStamp(stored.volMusicAt);
     if (patch.lang !== undefined && patch.langAt === undefined) patch.langAt = nextStamp(stored.langAt);
     if (patch.mute !== undefined && patch.muteAt === undefined) patch.muteAt = nextStamp(stored.muteAt);
+    if (patch.muted !== undefined && patch.mutedAt === undefined) patch.mutedAt = nextStamp(stored.mutedAt);
     if (patch.calmPlay !== undefined && patch.calmPlayAt === undefined) patch.calmPlayAt = nextStamp(stored.calmPlayAt);
     if (patch.calmSofter !== undefined && patch.calmSofterAt === undefined) patch.calmSofterAt = nextStamp(stored.calmSofterAt);
     if (patch.calmNoBg !== undefined && patch.calmNoBgAt === undefined) patch.calmNoBgAt = nextStamp(stored.calmNoBgAt);
@@ -2545,8 +2679,46 @@ export class SaveStore {
   /** Settings setters. Each one read-merge-writes its own timestamped field. */
   setVolume(percentRaw: number): void {
     const s = this.base();
-    s.volume = clampInt(percentRaw, 0, 100, VOLUME_DEFAULT);
+    const value = clampInt(percentRaw, 0, 100, VOLUME_DEFAULT);
+    s.volume = value;
     s.volumeAt = nextStamp(s.volumeAt);
+    s.volSfx = value;
+    s.volSfxAt = nextStamp(s.volSfxAt);
+    s.volMusic = value;
+    s.volMusicAt = nextStamp(s.volMusicAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  /** Save the Sound effects slider (0..100) at once; Mute keeps this value. */
+  setVolSfx(percentRaw: number): void {
+    const s = this.base();
+    const value = clampInt(percentRaw, 0, 100, VOLUME_DEFAULT);
+    s.volSfx = value;
+    s.volSfxAt = nextStamp(s.volSfxAt);
+    s.volume = value;
+    s.volumeAt = nextStamp(s.volumeAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  /** Save the Music slider (0..100) at once; Mute keeps this value. */
+  setVolMusic(percentRaw: number): void {
+    const s = this.base();
+    const value = clampInt(percentRaw, 0, 100, VOLUME_DEFAULT);
+    s.volMusic = value;
+    s.volMusicAt = nextStamp(s.volMusicAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  /** Mute audio output without changing either slider value. */
+  setMuted(on: boolean): void {
+    const s = this.base();
+    s.muted = Boolean(on);
+    s.mutedAt = nextStamp(s.mutedAt);
+    s.mute = s.muted;
+    s.muteAt = nextStamp(s.muteAt);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
   }
@@ -2613,7 +2785,9 @@ export class SaveStore {
 
   setMute(on: boolean): void {
     const s = this.base();
-    s.mute = Boolean(on);
+    s.muted = Boolean(on);
+    s.mutedAt = nextStamp(s.mutedAt);
+    s.mute = s.muted;
     s.muteAt = nextStamp(s.muteAt);
     s.updatedAt = nextStamp(s.updatedAt);
     this.persist(s);
@@ -2798,6 +2972,10 @@ export class SaveStore {
       musicAt: cur.musicAt,
       volume: cur.volume,
       volumeAt: cur.volumeAt,
+      volSfx: cur.volSfx,
+      volSfxAt: cur.volSfxAt,
+      volMusic: cur.volMusic,
+      volMusicAt: cur.volMusicAt,
       ballSpeed: cur.ballSpeed,
       ballSpeedAt: cur.ballSpeedAt,
       controls: cur.controls,
@@ -2814,6 +2992,8 @@ export class SaveStore {
       langAt: cur.langAt,
       mute: cur.mute,
       muteAt: cur.muteAt,
+      muted: cur.muted,
+      mutedAt: cur.mutedAt,
       calmPlay: cur.calmPlay,
       calmPlayAt: cur.calmPlayAt,
       calmSofter: cur.calmSofter,

@@ -1039,58 +1039,37 @@
               <h3 class="set-group__title" id="set-g-sound" data-i18n="set.group.sound">Sound</h3>
               <div class="set-group__rows">
                 <div class="set-row-group">
-                  <div class="set-row" data-adaptive>
+                  <div class="set-row set-row--slider" data-adaptive>
                     <div class="set-row__text">
-                      <label class="set-row__label" for="set-sound" data-i18n="set.soundEffects">Sound effects</label>
+                      <label class="set-row__label" for="set-vol-sfx" data-i18n="set.soundEffects">Sound effects</label>
                       <span class="set-row__desc" data-i18n="set.soundEffects.desc">Hits, pickups and buttons.</span>
-                      <span class="set-row__state" id="settings-sound-state">On</span>
                     </div>
-                    <div class="set-row__control">
-                      <label class="set-switch">
-                        <input id="set-sound" type="checkbox" checked aria-label="Sound effects" data-i18n-aria="set.soundEffects" />
-                        <span class="set-switch__track" aria-hidden="true"></span>
-                      </label>
-                    </div>
-                  </div>
-                </div>
-                <div class="set-row-group">
-                  <div class="set-row" data-adaptive>
-                    <div class="set-row__text">
-                      <label class="set-row__label" for="set-music" data-i18n="set.music">Music</label>
-                      <span class="set-row__desc" data-i18n="set.music.desc">Quiet background loops.</span>
-                      <span class="set-row__state" id="settings-music-state">On</span>
-                    </div>
-                    <div class="set-row__control">
-                      <label class="set-switch">
-                        <input id="set-music" type="checkbox" checked aria-label="Music" data-i18n-aria="set.music" />
-                        <span class="set-switch__track" aria-hidden="true"></span>
-                      </label>
+                    <div class="set-row__control set-slider">
+                      <input id="set-vol-sfx" type="range" min="0" max="100" step="1" value="70" aria-label="Sound effects" data-i18n-aria="set.soundEffects" />
+                      <output id="set-vol-sfx-value" for="set-vol-sfx">70</output>
                     </div>
                   </div>
                 </div>
                 <div class="set-row-group">
                   <div class="set-row set-row--slider" data-adaptive>
                     <div class="set-row__text">
-                      <label class="set-row__label" for="set-volume" data-i18n="set.volume">Volume</label>
-                      <span class="set-row__desc" data-i18n="set.volume.desc">0 to 100. Default 70.</span>
+                      <label class="set-row__label" for="set-vol-music" data-i18n="set.music">Music</label>
+                      <span class="set-row__desc" data-i18n="set.music.desc">Quiet background loops.</span>
                     </div>
                     <div class="set-row__control set-slider">
-                      <input id="set-volume" type="range" min="0" max="100" step="1" value="70" aria-label="Volume" data-i18n-aria="set.volume" />
-                      <output id="set-volume-value" for="set-volume">70</output>
+                      <input id="set-vol-music" type="range" min="0" max="100" step="1" value="70" aria-label="Music" data-i18n-aria="set.music" />
+                      <output id="set-vol-music-value" for="set-vol-music">70</output>
                     </div>
                   </div>
                 </div>
                 <div class="set-row-group">
                   <div class="set-row" data-adaptive>
                     <div class="set-row__text">
-                      <label class="set-row__label" for="set-mute" data-i18n="set.mute">Mute</label>
+                      <span class="set-row__label" id="set-mute-label" data-i18n="set.mute">Mute</span>
                       <span class="set-row__desc" data-i18n="set.mute.desc">Silences sound and music. Your volume stays.</span>
                     </div>
                     <div class="set-row__control">
-                      <label class="set-switch">
-                        <input id="set-mute" type="checkbox" aria-label="Mute" data-i18n-aria="set.mute" />
-                        <span class="set-switch__track" aria-hidden="true"></span>
-                      </label>
+                      <button id="set-mute" class="set-mute-btn" type="button" aria-pressed="false" aria-labelledby="set-mute-label" data-i18n="set.mute">Mute</button>
                     </div>
                   </div>
                 </div>

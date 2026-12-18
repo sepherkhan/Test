@@ -180,7 +180,7 @@ function playCueWith(sound: boolean, volume: number, cue: SoundName): void {
 
 /** Short sound cue, gated by the saved sound setting and volume. Never breaks a cheat. */
 function playCue(save: SaveStore, cue: SoundName): void {
-  playCueWith(save.current.sound, save.current.volume, cue);
+  playCueWith(save.current.sound && !save.current.muted, save.current.volSfx, cue);
 }
 
 /** Cue for a rejected code: read the sound preference only, never create or write a save. */
@@ -190,9 +190,11 @@ function playStoredCue(cue: SoundName): void {
   try {
     const raw = readString(STORAGE_KEYS.save, '');
     if (raw) {
-      const parsed = JSON.parse(raw) as { sound?: unknown; volume?: unknown };
+      const parsed = JSON.parse(raw) as { sound?: unknown; volSfx?: unknown; volume?: unknown; muted?: unknown; mute?: unknown };
       if (typeof parsed.sound === 'boolean') sound = parsed.sound;
-      if (typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)) volume = parsed.volume;
+      if (parsed.muted === true || parsed.mute === true) sound = false;
+      if (typeof parsed.volSfx === 'number' && Number.isFinite(parsed.volSfx)) volume = parsed.volSfx;
+      else if (typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)) volume = parsed.volume;
     }
   } catch {
     /* Corrupt save: use the defaults for the cue only. */
