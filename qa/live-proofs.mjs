@@ -764,8 +764,8 @@ try {
       tiers: Array.from(document.querySelectorAll('#season-list .season-tier')).map((t) => Number(t.dataset.tier)),
       buttons: Array.from(document.querySelectorAll('#season-list .season-claim')).length,
     }));
-    assert(/^Season\s+\d+$/i.test(info.nameEn), `season title "${info.nameEn}" is not "Season N"`);
-    assert(/^第\s*\d+\s*赛季$/.test(info.nameZh), `season zh title "${info.nameZh}" is not "第 N 赛季"`);
+    assert(/^Season\s+\d+\s+·\s+\S/.test(info.nameEn), `season title "${info.nameEn}" is not "Season N · Title"`);
+    assert(/^第\s*\d+\s*赛季\s*·\s*\S/.test(info.nameZh), `season zh title "${info.nameZh}" is not "第 N 赛季 · 标题"`);
     assert(
       JSON.stringify(info.tiers) === JSON.stringify([50, 150, 300, 600, 1000, 1600]),
       `season tiers ${info.tiers.join(', ')}, expected 50, 150, 300, 600, 1000, 1600`,

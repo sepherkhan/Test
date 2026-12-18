@@ -1,18 +1,22 @@
 /**
- * SEASON HISTORY counters. Pure rules plus three localStorage keys.
+ * SEASON HISTORY + SEASON CLAIM MAP. Pure rules plus the three nd.st.* keys.
  *
- * Keys (written only at real season events):
- *   nd.st.seasons      completed past seasons where the player earned 1+ points
- *   nd.st.seasonClaims total season tiers claimed, all seasons
- *   nd.st.seasonBest   most tiers claimed in one season, max at rollover
+ * Keys:
+ *   nd.st.seasons      seasons-played counter for the current season (resets fresh)
+ *   nd.st.seasonBest   best tier count for the current season (resets fresh)
+ *   nd.st.seasonClaims JSON map: seasonId -> { points, claimed[] }
  *
- * The season clock and save.season are unchanged. The UI only reads these
- * values. No timer, no message push, no currency or items are tied to them.
+ * The map keeps the ended season's claim entry until its grace window ends.
+ * After grace the ended season's entry is removed, so unclaimed tiers are gone.
+ * Old numeric values stay readable without crashing and are never rewritten on read.
  */
 
 import {
+  SEASON_LAST_ID,
   SEASON_TIERS,
   sanitizeSeason,
+  seasonDefInfo,
+  seasonInfo,
   unclaimedReachedTiers,
   type SeasonState,
 } from './season';
@@ -29,9 +33,22 @@ export interface SeasonHistory {
   seasonBest: number;
 }
 
+export interface SeasonClaimEntry {
+  points: number;
+  claimed: number[];
+}
+
+export type SeasonClaimsMap = Record<string, SeasonClaimEntry>;
+
 const MAX_COUNTER = 1_000_000_000;
 
 function toCounter(value: unknown): number {
+  const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.min(MAX_COUNTER, Math.trunc(n));
+}
+
+function toInt(value: unknown): number {
   const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
   if (!Number.isFinite(n) || n <= 0) return 0;
   return Math.min(MAX_COUNTER, Math.trunc(n));
@@ -46,33 +63,124 @@ function storageOrNull(): Storage | null {
   return null;
 }
 
-/** Missing keys read as 0; no key is created by reading. */
-export function readSeasonHistory(storage: Storage | null = storageOrNull()): SeasonHistory {
-  if (!storage) return { seasons: 0, seasonClaims: 0, seasonBest: 0 };
-  const get = (key: string): string | null => {
-    try {
-      return storage.getItem(key);
-    } catch {
-      return null;
-    }
-  };
-  return {
-    seasons: toCounter(get(SEASON_HISTORY_KEYS.seasons)),
-    seasonClaims: toCounter(get(SEASON_HISTORY_KEYS.seasonClaims)),
-    seasonBest: toCounter(get(SEASON_HISTORY_KEYS.seasonBest)),
-  };
-}
-
-function writeCounter(storage: Storage | null, key: string, value: number): void {
-  if (!storage) return;
+function readRaw(storage: Storage | null, key: string): string | null {
+  if (!storage) return null;
   try {
-    storage.setItem(key, String(toCounter(value)));
+    return storage.getItem(key);
   } catch {
-    /* Storage blocked or full: counters stay at the stored value. */
+    return null;
   }
 }
 
-/** Pure: history after one real tier claim. */
+function writeRaw(storage: Storage | null, key: string, value: string): void {
+  if (!storage) return;
+  try {
+    storage.setItem(key, value);
+  } catch {
+    /* Storage blocked or full: values stay at the stored value. */
+  }
+}
+
+function removeRaw(storage: Storage | null, key: string): void {
+  if (!storage) return;
+  try {
+    storage.removeItem(key);
+  } catch {
+    /* Storage blocked. */
+  }
+}
+
+/** Missing keys read as 0; no key is created by reading. */
+export function readSeasonHistory(storage: Storage | null = storageOrNull()): SeasonHistory {
+  if (!storage) return { seasons: 0, seasonClaims: 0, seasonBest: 0 };
+  const rawClaims = readRaw(storage, SEASON_HISTORY_KEYS.seasonClaims);
+  let seasonClaims = 0;
+  if (rawClaims !== null && rawClaims.trim() !== '') {
+    try {
+      const parsed: unknown = JSON.parse(rawClaims);
+      if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+        seasonClaims = Object.values(parsed as Record<string, unknown>).reduce<number>((sum, entry) => {
+          if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return sum;
+          const claimed = (entry as Record<string, unknown>).claimed;
+          return sum + (Array.isArray(claimed) ? new Set<unknown>(claimed).size : 0);
+        }, 0);
+      } else {
+        // Old key stored a plain total count; keep it readable.
+        seasonClaims = toCounter(parsed);
+      }
+    } catch {
+      seasonClaims = toCounter(rawClaims);
+    }
+  }
+  return {
+    seasons: toCounter(readRaw(storage, SEASON_HISTORY_KEYS.seasons)),
+    seasonClaims: Math.min(MAX_COUNTER, seasonClaims),
+    seasonBest: toCounter(readRaw(storage, SEASON_HISTORY_KEYS.seasonBest)),
+  };
+}
+
+/** Read the season claim map. Old scalar values read as an empty map. */
+export function readSeasonClaimsMap(storage: Storage | null = storageOrNull()): SeasonClaimsMap {
+  const raw = readRaw(storage, SEASON_HISTORY_KEYS.seasonClaims);
+  if (raw === null || raw.trim() === '') return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return {};
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+  const out: SeasonClaimsMap = {};
+  const keys = Object.keys(parsed as Record<string, unknown>)
+    .map((key) => toInt(key))
+    .filter((id) => id > 0)
+    .sort((a, b) => a - b);
+  for (const id of keys) {
+    const entry = (parsed as Record<string, unknown>)[String(id)];
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const r = entry as Record<string, unknown>;
+    const valid = new Set<number>();
+    if (Array.isArray(r.claimed)) {
+      for (const item of r.claimed) {
+        if (typeof item === 'number' && SEASON_TIERS.some((tier) => tier.points === item)) valid.add(item);
+      }
+    }
+    out[String(id)] = {
+      points: toInt(r.points),
+      claimed: Array.from(valid).sort((a, b) => a - b),
+    };
+  }
+  return out;
+}
+
+/** Write the claim map in sorted season-id order. An empty map removes the key. */
+export function writeSeasonClaimsMap(map: SeasonClaimsMap, storage: Storage | null = storageOrNull()): void {
+  if (!storage) return;
+  const ids = Object.keys(map)
+    .map((key) => toInt(key))
+    .filter((id) => id > 0)
+    .sort((a, b) => a - b);
+  if (ids.length === 0) {
+    removeRaw(storage, SEASON_HISTORY_KEYS.seasonClaims);
+    return;
+  }
+  const out: SeasonClaimsMap = {};
+  for (const id of ids) {
+    const entry = map[String(id)];
+    if (!entry) continue;
+    const valid = new Set<number>();
+    for (const item of entry.claimed) {
+      if (typeof item === 'number' && SEASON_TIERS.some((tier) => tier.points === item)) valid.add(item);
+    }
+    out[String(id)] = {
+      points: Math.max(0, toInt(entry.points)),
+      claimed: Array.from(valid).sort((a, b) => a - b),
+    };
+  }
+  writeRaw(storage, SEASON_HISTORY_KEYS.seasonClaims, JSON.stringify(out));
+}
+
+/** Pure: counters after one successful tier claim (legacy helper kept readable). */
 export function claimSeasonHistory(current: SeasonHistory): SeasonHistory {
   return {
     seasons: toCounter(current.seasons),
@@ -81,7 +189,7 @@ export function claimSeasonHistory(current: SeasonHistory): SeasonHistory {
   };
 }
 
-/** Pure: history after one real rollover from the ended stored season. */
+/** Pure: counters after one rollover from an ended season (legacy helper). */
 export function rolloverSeasonHistory(current: SeasonHistory, endedRaw: SeasonState): SeasonHistory {
   const ended = sanitizeSeason(endedRaw);
   const base: SeasonHistory = {
@@ -103,27 +211,143 @@ export function rolloverSeasonHistory(current: SeasonHistory, endedRaw: SeasonSt
   };
 }
 
-/** Record one real rollover. Missing keys stay missing when nothing happened. */
-export function recordSeasonRollover(
-  ended: SeasonState,
-  storage: Storage | null = storageOrNull(),
-): SeasonHistory {
+/** Legacy helper: record one rollover counter row. Kept for old callers; new flow uses resetHistoryForNewSeason. */
+export function recordSeasonRollover(ended: SeasonState, storage: Storage | null = storageOrNull()): SeasonHistory {
   const current = readSeasonHistory(storage);
   const next = rolloverSeasonHistory(current, ended);
-  if (next.seasons !== current.seasons) writeCounter(storage, SEASON_HISTORY_KEYS.seasons, next.seasons);
+  if (next.seasons !== current.seasons) writeRaw(storage, SEASON_HISTORY_KEYS.seasons, String(next.seasons));
   if (next.seasonClaims !== current.seasonClaims) {
-    writeCounter(storage, SEASON_HISTORY_KEYS.seasonClaims, next.seasonClaims);
+    writeRaw(storage, SEASON_HISTORY_KEYS.seasonClaims, String(next.seasonClaims));
   }
-  if (next.seasonBest !== current.seasonBest) writeCounter(storage, SEASON_HISTORY_KEYS.seasonBest, next.seasonBest);
+  if (next.seasonBest !== current.seasonBest) writeRaw(storage, SEASON_HISTORY_KEYS.seasonBest, String(next.seasonBest));
   return next;
 }
 
-/** Record one real tier claim. */
+/** Legacy helper: record one tier claim in the old counters. */
 export function recordSeasonClaim(storage: Storage | null = storageOrNull()): SeasonHistory {
   const current = readSeasonHistory(storage);
   const next = claimSeasonHistory(current);
   if (next.seasonClaims !== current.seasonClaims) {
-    writeCounter(storage, SEASON_HISTORY_KEYS.seasonClaims, next.seasonClaims);
+    writeRaw(storage, SEASON_HISTORY_KEYS.seasonClaims, String(next.seasonClaims));
   }
   return next;
+}
+
+/**
+ * First open of a new season:
+ * - reset nd.st.seasons and nd.st.seasonBest fresh for the new season;
+ * - start a new nd.st.seasonClaims entry for the new season;
+ * - keep the previous season's entry only while its grace window is open.
+ */
+export function resetHistoryForNewSeason(
+  previousRaw: SeasonState,
+  newId: number,
+  nowMs: number,
+  storage: Storage | null = storageOrNull(),
+): void {
+  if (!storage) return;
+  const previous = sanitizeSeason(previousRaw);
+  const map = readSeasonClaimsMap(storage);
+  const prevDef = seasonDefInfo(previous.id, nowMs);
+  const now = Number.isFinite(nowMs) ? Math.trunc(nowMs) : 0;
+
+  // Drop entries that are neither the new active season nor the previous grace season.
+  for (const key of Object.keys(map)) {
+    const id = toInt(key);
+    if (id !== previous.id && id !== newId) delete map[key];
+  }
+
+  if (prevDef && now < prevDef.graceEndMs) {
+    const existing = map[String(previous.id)];
+    const claimed = Array.from(new Set([...(existing?.claimed ?? []), ...previous.claimed])).sort((a, b) => a - b);
+    map[String(previous.id)] = {
+      points: Math.max(existing?.points ?? 0, previous.points),
+      claimed,
+    };
+  } else {
+    delete map[String(previous.id)];
+  }
+  map[String(newId)] = { points: 0, claimed: [] };
+
+  writeRaw(storage, SEASON_HISTORY_KEYS.seasons, '0');
+  writeRaw(storage, SEASON_HISTORY_KEYS.seasonBest, '0');
+  writeSeasonClaimsMap(map, storage);
+}
+
+/** Remove ended-season claim entries once their grace window has closed. */
+export function cleanupExpiredSeasonClaims(
+  activeId: number,
+  nowMs: number,
+  storage: Storage | null = storageOrNull(),
+): boolean {
+  if (!storage) return false;
+  const now = Number.isFinite(nowMs) ? Math.trunc(nowMs) : 0;
+  const map = readSeasonClaimsMap(storage);
+  let changed = false;
+  for (const key of Object.keys(map)) {
+    const id = toInt(key);
+    if (id === activeId || id <= 0) continue;
+    if (id > SEASON_LAST_ID) {
+      delete map[key];
+      changed = true;
+      continue;
+    }
+    const def = seasonDefInfo(id, now);
+    if (def && now >= def.graceEndMs) {
+      delete map[key];
+      changed = true;
+    }
+  }
+  if (changed) writeSeasonClaimsMap(map, storage);
+  return changed;
+}
+
+/**
+ * Save one successful claim into the map. The active season's fresh best
+ * counter follows its claim count. Grace-season claims do not change the new
+ * season's best.
+ */
+export function recordSeasonClaimInMap(
+  seasonId: number,
+  points: number,
+  claimed: readonly number[],
+  activeId: number,
+  storage: Storage | null = storageOrNull(),
+): void {
+  if (!storage) return;
+  const map = readSeasonClaimsMap(storage);
+  const key = String(seasonId);
+  const existing = map[key];
+  const merged = Array.from(new Set([...(existing?.claimed ?? []), ...claimed])).sort((a, b) => a - b);
+  map[key] = {
+    points: Math.max(existing?.points ?? 0, Math.max(0, toInt(points))),
+    claimed: merged,
+  };
+  writeSeasonClaimsMap(map, storage);
+  if (seasonId === activeId) {
+    const currentBest = toCounter(readRaw(storage, SEASON_HISTORY_KEYS.seasonBest));
+    const nextBest = Math.min(MAX_COUNTER, Math.max(currentBest, merged.length));
+    if (nextBest !== currentBest) writeRaw(storage, SEASON_HISTORY_KEYS.seasonBest, String(nextBest));
+  }
+}
+
+/** Remove one season's claim entry (test/cleanup helper). */
+export function removeSeasonClaimEntry(seasonId: number, storage: Storage | null = storageOrNull()): void {
+  const map = readSeasonClaimsMap(storage);
+  if (!map[String(seasonId)]) return;
+  delete map[String(seasonId)];
+  writeSeasonClaimsMap(map, storage);
+}
+
+/** Read a single season's claim entry, or null when absent. */
+export function readSeasonClaimEntry(
+  seasonId: number,
+  storage: Storage | null = storageOrNull(),
+): SeasonClaimEntry | null {
+  return readSeasonClaimsMap(storage)[String(seasonId)] ?? null;
+}
+
+/** Current active configured season id for callers without a timestamp. */
+export function activeSeasonId(nowMs?: number): number {
+  return seasonInfo(nowMs ?? 0).id;
 }

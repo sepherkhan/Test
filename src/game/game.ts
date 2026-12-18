@@ -64,6 +64,7 @@ import {
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import { hubDateKey, mondayWeekKey, mondayWeekKeyAt, msToNextHubDay, type DailyHubClaimId } from './daily';
 import { seasonInfo } from './season';
+import { readSeasonClaimsMap } from './seasonHistory';
 import {
   addQuestDodge,
   claimQuest,
@@ -421,6 +422,11 @@ export interface DebugState {
   seasonIndex: number;
   seasonDaysLeft: number;
   seasonResetNotice: boolean;
+  seasonId: number;
+  seasonPhase: string;
+  seasonTitleEn: string;
+  seasonTitleZh: string;
+  seasonPoints: number;
   lobby: Record<string, unknown>;
   quick: {
     active: boolean;
@@ -620,6 +626,7 @@ export class Game {
   private runTicketUsed = false;
   /** Debug only: overrides the date key used for the daily bonus. */
   private todayOverride: string | null = null;
+  private seasonNowOverride: number | null = null;
   /** Daily Hub: one quiet wake-up at the next UTC+8 or local midnight while the screen is open. */
   private dailyBoundaryTimer = 0;
   /** Daily quests: id of the current solo run, used to block double counting. */
@@ -908,7 +915,7 @@ export class Game {
       onBack: () => this.closeDailyHub(),
     });
     this.seasonUI = new SeasonUI({
-      onClaim: (tier) => this.claimSeasonTier(tier),
+      onClaim: (tier, seasonId) => this.claimSeasonTier(tier, seasonId),
       onBack: () => this.closeSeason(),
     });
     this.quickUI = new QuickMatchUI({
@@ -987,8 +994,8 @@ export class Game {
     this.hardSuppressSparksGain = true;
     let badgeLoad;
     try {
-      // Season Track: initialize old saves and auto-claim a finished season once, on first open.
-      this.save.openSeason(Date.now());
+      // Season Track: initialize old saves, reset on the first open of a new season.
+      this.save.openSeason(this.seasonNow());
       this.applySave(this.save.current, true);
       this.applyCampaignRewards();
       // Daily quests: reset on a new local day and pay reached unclaimed quests once.
@@ -1540,7 +1547,7 @@ export class Game {
     this.hardSuppressSparksGain = true;
     try {
       this.save.reloadFromStorage();
-      this.save.openSeason(Date.now());
+      this.save.openSeason(this.seasonNow());
       this.campaignStore.reloadFromStorage();
       // Level-only rewards from a restored or cheated campaign can grant skins into the save.
       this.applyCampaignRewards();
@@ -2897,7 +2904,7 @@ export class Game {
   /** App became visible: rollover, season recompute and redraw, with no timers. */
   private onAppVisible(): void {
     const rolled = this.save.dailyRollover(this.todayHubKey(), Date.now(), this.dailyWeekKey());
-    const seasonOpened = this.save.openSeason(Date.now());
+    const seasonOpened = this.save.openSeason(this.seasonNow());
     if (rolled.changed || seasonOpened.changed) this.applySave(this.save.current, false, false);
     this.syncDailyQuests();
     if (this.screen === 'daily') this.refreshDailyHub();
@@ -2980,6 +2987,10 @@ export class Game {
 
   // Season Track (UTC+8 28-day seasons; opened from Home or the Daily Hub; never a popup)
 
+  private seasonNow(): number {
+    return this.seasonNowOverride ?? Date.now();
+  }
+
   private openSeason(from: 'menu' | 'daily'): void {
     if (this.screen !== 'menu' && this.screen !== 'daily') return;
     if (from === 'daily' && this.screen !== 'daily') return;
@@ -2988,7 +2999,7 @@ export class Game {
     if (from === 'daily') {
       this.dailyUI.clearStatus();
     }
-    const res = this.save.openSeason(Date.now());
+    const res = this.save.openSeason(this.seasonNow());
     if (res.changed) this.applySave(this.save.current);
     this.screen = 'season';
     this.ui.setState('season');
@@ -3014,13 +3025,18 @@ export class Game {
 
   private refreshSeason(): void {
     if (this.screen !== 'season') return;
-    this.seasonUI.render(this.save.current.season, Date.now(), readSeasonHistory());
+    this.seasonUI.render(
+      this.save.current.season,
+      this.seasonNow(),
+      readSeasonHistory(),
+      readSeasonClaimsMap(),
+    );
   }
 
-  /** Claim one reached season tier. SaveStore's claimed[] guard makes a second tap pay 0. */
-  private claimSeasonTier(tier: number): void {
+  /** Claim one reached season tier. Claimed[] and the claim map guard against a second pay. */
+  private claimSeasonTier(tier: number, seasonId?: number): void {
     if (this.screen !== 'season') return;
-    const outcome = this.save.claimSeasonTier(tier, Date.now());
+    const outcome = this.save.claimSeasonTier(tier, this.seasonNow(), seasonId);
     this.applySave(this.save.current);
     this.audio.play(outcome.ok ? 'bonus' : 'click');
     this.seasonUI.announce(outcome);
@@ -6552,6 +6568,15 @@ export class Game {
     this.todayOverride = key && /^\d{4}-\d{2}-\d{2}$/.test(key) ? key : null;
   }
 
+  /** Debug only (?debug): override the season clock with a timestamp or ISO date (null = real time). */
+  debugSetNow(value: number | string | null): void {
+    const parsed = typeof value === 'number' ? value : typeof value === 'string' ? Date.parse(value) : Number.NaN;
+    this.seasonNowOverride = Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : null;
+    const res = this.save.openSeason(this.seasonNow());
+    if (res.changed) this.applySave(this.save.current, false, false);
+    if (this.screen === 'season') this.refreshSeason();
+  }
+
   // ------------------------------------------------------------------------
   // Duel debug hooks (?debug only)
   // ------------------------------------------------------------------------
@@ -6833,6 +6858,7 @@ export class Game {
   /** Read-only snapshot used by automated checks (available with ?debug in the URL). */
   debugState(): DebugState {
     const e = this.engine;
+    const season = seasonInfo(this.seasonNow());
     return {
       screen: this.screen,
       onboarding: {
@@ -6920,9 +6946,14 @@ export class Game {
           }
         : null,
       overRank: this.overRankText,
-      seasonIndex: seasonInfo(Date.now()).index,
-      seasonDaysLeft: seasonInfo(Date.now()).daysLeft,
+      seasonIndex: season.index,
+      seasonDaysLeft: season.daysLeft,
       seasonResetNotice: false,
+      seasonId: season.id,
+      seasonPhase: season.phase,
+      seasonTitleEn: season.titleEn,
+      seasonTitleZh: season.titleZh,
+      seasonPoints: this.save.current.season.points,
       save: this.save.current,
       saveStored: this.save.readStored(),
       saveHealth: {

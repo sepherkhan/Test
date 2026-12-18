@@ -17596,6 +17596,80 @@ svg {
   color: var(--muted);
 }
 
+.season-new,
+.season-ended,
+.season-closed {
+  width: 100%;
+  min-width: 0;
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(125, 211, 252, 0.28);
+  background: rgba(8, 14, 38, 0.72);
+  font-size: 11px;
+  line-height: 1.35;
+  color: #d8e8ff;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.season-new {
+  border-color: rgba(46, 230, 214, 0.42);
+  color: #c9fffb;
+}
+
+.season-new span,
+.season-ended span,
+.season-closed span {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.season-new [lang='zh-CN'],
+.season-ended [lang='zh-CN'],
+.season-closed [lang='zh-CN'] {
+  margin-top: 2px;
+  color: #9befff;
+  font-size: 10px;
+}
+
+.season-new:empty,
+.season-ended[hidden],
+.season-closed[hidden],
+.season-grace[hidden] {
+  display: none !important;
+}
+
+.season-ended__line,
+.season-ended__grace,
+.season-closed__line,
+.season-grace__title {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.season-ended__grace,
+.season-grace__title {
+  margin-top: 4px;
+  color: #ffe7a8;
+}
+
+.season-grace {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(125, 211, 252, 0.22);
+}
+
+.season-list--grace {
+  margin-top: 4px;
+}
+
+.season-tier--grace {
+  border-color: rgba(255, 209, 102, 0.34);
+}
+
 @media (max-width: 640px) {
   .screen--season {
     padding-top: calc(var(--safe-top) + 10px);
