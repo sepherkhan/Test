@@ -490,6 +490,10 @@
                   <span lang="zh-CN">对战需要联网。离线时可以玩关卡和无尽模式。</span>
                 </p>
                 <button id="btn-duel-create" class="duel-lobby__primary" type="button" data-i18n="duel.create">Create room</button>
+                <div id="duel-lobby-invite" class="duel-lobby__invite" hidden>
+                  <label class="duel-lobby__label" for="duel-invite-text" data-i18n="duel.inviteLabel">Invite text</label>
+                  <textarea id="duel-invite-text" class="duel-lobby__invite-text" rows="2" readonly spellcheck="false" autocomplete="off" aria-label="Invite text 邀请文字"></textarea>
+                </div>
                 <div class="duel-lobby__divider" role="separator"></div>
                 <div class="duel-lobby__join">
                   <label id="duel-lobby-code-label" class="duel-lobby__label" for="duel-lobby-code-input">
@@ -528,6 +532,10 @@
                   <input id="duel-lobby-copy-fallback" class="duel-lobby__copy-fallback" type="text" readonly hidden spellcheck="false" autocomplete="off" aria-label="Room code 房间代码" />
                 </div>
                 <p id="duel-lobby-copied" class="duel-lobby__copied" role="status" aria-live="polite"></p>
+                <div id="duel-wait-invite" class="duel-lobby__invite" hidden>
+                  <label class="duel-lobby__label" for="duel-wait-invite-text" data-i18n="duel.inviteLabel">Invite text</label>
+                  <textarea id="duel-wait-invite-text" class="duel-lobby__invite-text" rows="2" readonly spellcheck="false" autocomplete="off" aria-label="Invite text 邀请文字"></textarea>
+                </div>
                 <p id="duel-lobby-waiting-status" class="duel-lobby__status" data-i18n="duel.waiting">Waiting for a player.</p>
                 <p id="duel-lobby-no-player" class="duel-lobby__wait" data-i18n="duel.wait">No player yet.</p>
                 <div class="duel-slots" role="list">
@@ -852,9 +860,9 @@
               </div>
             </div>
             <div id="duel-result-actions" class="duel-result__actions" hidden>
-              <p id="duel-result-rematch-status" class="duel-result__rematch-status" role="status" hidden></p>
               <button id="btn-duel-result-rematch" class="duel-result__btn duel-result__btn--rematch" type="button" data-i18n="rematch.button" hidden>REMATCH</button>
               <button id="btn-duel-result-back" class="duel-result__btn duel-result__btn--back" type="button" data-i18n="duel.back">Back</button>
+              <p id="duel-result-rematch-status" class="duel-result__rematch-status" role="status" hidden></p>
             </div>
           </div>
         </div>

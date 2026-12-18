@@ -52,7 +52,7 @@ describe('Pass F item 6: recent room codes storage', () => {
 
   it('saves a valid code at the top and does not save invalid codes', () => {
     expect(rememberRecentRoom('ABCD')).toEqual(['ABCD']);
-    expect(window.localStorage.getItem('nd.rec.rooms')).toBe(JSON.stringify(['ABCD']));
+    expect(window.localStorage.getItem('nd.rec.rooms')).toBe(JSON.stringify([{ code: 'ABCD', name: '' }]));
 
     const before = window.localStorage.getItem('nd.rec.rooms');
     for (const bad of ['ABC', 'ABCDE', 'AB0D', 'A!CD', 'abcd', null, 42, '']) {
@@ -74,7 +74,7 @@ describe('Pass F item 6: recent room codes storage', () => {
     expect(rooms).not.toContain('ABCD');
     expect(new Set(rooms).size).toBe(5);
     expect(readRecentRooms()).toEqual(rooms);
-    expect(JSON.parse(window.localStorage.getItem('nd.rec.rooms')!)).toEqual(rooms);
+    expect(JSON.parse(window.localStorage.getItem('nd.rec.rooms')!)).toEqual(rooms.map((code) => ({ code, name: '' })));
   });
 
   it('moves a repeated code to the top with no duplicate', () => {
@@ -103,7 +103,10 @@ describe('Pass F item 6: recent room codes storage', () => {
     window.localStorage.setItem('nd.rec.rooms', '{broken');
     expect(readRecentRooms()).toEqual([]);
     expect(writeRecentRooms(['ABCD', 'BAD', 'ABCD', 'EFGH'])).toEqual(['ABCD', 'EFGH']);
-    expect(JSON.parse(window.localStorage.getItem('nd.rec.rooms')!)).toEqual(['ABCD', 'EFGH']);
+    expect(JSON.parse(window.localStorage.getItem('nd.rec.rooms')!)).toEqual([
+      { code: 'ABCD', name: '' },
+      { code: 'EFGH', name: '' },
+    ]);
   });
 
   it('rejects invalid codes in addRecentRoom without changing existing valid codes', () => {
@@ -140,34 +143,36 @@ describe('Pass F item 6: recent rooms UI contract', () => {
     expect(HTML.indexOf('id="duel-recent-rooms"')).toBeLessThan(HTML.indexOf('id="btn-duel-join"'));
   });
 
-  it('styles the header and rows at 48 px and the copy button at 48 x 48 px with an 8 px gap', () => {
+  it('styles the header and rows at 48 px with one 48 px action button per row and an 8 px gap', () => {
     const title = CSS.match(/\.duel-recent__title\s*\{[^}]*height:\s*48px/s);
     expect(title).not.toBeNull();
     const row = CSS.match(/\.duel-recent__row\s*\{[^}]*gap:\s*8px[^}]*height:\s*48px/s);
     expect(row).not.toBeNull();
-    const copy = CSS.match(/\.duel-recent__copy\s*\{[^}]*width:\s*48px[^}]*height:\s*48px/s);
-    expect(copy).not.toBeNull();
-    expect(CSS).toMatch(/\.duel-recent__join\s*\{[^}]*height:\s*48px/s);
-    expect(CSS).toMatch(/\.duel-recent__copy\s*\{[^}]*min-width:\s*48px[^}]*min-height:\s*48px/s);
-    expect(CSS).toContain('.duel-recent__copy svg');
+    expect(CSS).toMatch(/\.duel-recent__action\s*\{[^}]*min-height:\s*48px[^}]*height:\s*48px/s);
+    expect(CSS).not.toMatch(/\.duel-recent__action\s*\{[^}]*min-height:\s*(?:[0-3]?\d)px/s);
+    expect(CSS).toMatch(/\.duel-recent__fallback\s*\{[^}]*min-height:\s*48px/s);
   });
 
-  it('renders up to 5 rows, fills the code field on join, and copies with a separate button', () => {
-    expect(LOBBY_SOURCE).toContain('readRecentRooms');
-    expect(LOBBY_SOURCE).toContain("closest<HTMLButtonElement>('button[data-recent-copy]')");
-    expect(LOBBY_SOURCE).toContain("closest<HTMLButtonElement>('button[data-recent-join]')");
+  it('renders up to 5 rows with one lookup action per row: Copy code or New room, never auto-join', () => {
+    expect(LOBBY_SOURCE).toContain('readRecentRoomEntries');
+    expect(LOBBY_SOURCE).toContain("closest<HTMLButtonElement>('button[data-recent-action]')");
+    expect(LOBBY_SOURCE).not.toContain('data-recent-join');
+    expect(LOBBY_SOURCE).not.toContain('joinRecentCode');
     expect(LOBBY_SOURCE).toContain('this.recentBox.hidden = rooms.length === 0');
-    expect(LOBBY_SOURCE).toContain("this.codeInput.value = code");
-    expect(LOBBY_SOURCE).toContain("t('duel.recentCopied', getLang())");
-    expect(LOBBY_SOURCE).toContain("copyBtn.className = 'duel-recent__copy'");
-    expect(LOBBY_SOURCE).toContain('<svg viewBox="0 0 24 24"');
+    expect(LOBBY_SOURCE).toContain("btn.dataset.recentAction = 'copy'");
+    expect(LOBBY_SOURCE).toContain("btn.dataset.recentAction = 'new'");
+    expect(LOBBY_SOURCE).toContain("t('duel.copy', getLang())");
+    expect(LOBBY_SOURCE).toContain("t('duel.newRoom', getLang())");
+    expect(LOBBY_SOURCE).toContain("t('duel.copied', getLang())");
+    expect(LOBBY_SOURCE).toContain("actionBtn.className = 'duel-recent__action'");
+    expect(LOBBY_SOURCE).toContain("fallback.className = 'duel-recent__fallback'");
   });
 
   it('saves a code only in successful create and join paths, keeping save version and DEV tools unchanged', () => {
     // Keep the integration save version at 3 for this local-only feature.
     expect(SAVE_VERSION).toBe(3);
     expect(DEV_TOOLS_ENABLED).toBe(true);
-    expect(GAME_SOURCE.match(/rememberRecentRoom\(res\.room\.code\)/g)).toHaveLength(2);
+    expect(GAME_SOURCE.match(/rememberRecentRoomEntry\(res\.room\.code/g)).toHaveLength(2);
     expect(GAME_SOURCE).toContain("this.duelLobbyUI.showErrorKey('duel.errNet');");
   });
 });

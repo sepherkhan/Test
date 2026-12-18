@@ -23,7 +23,12 @@ import { LootUI } from '../ui/loot';
 import { CollectionUI, readCalmPlayEnabled } from '../ui/collection';
 import { QuickApiError, QuickClient, QuickPoller, type QuickMatchJson, type QuickResponse } from '../net/quickClient';
 import { RoomApiError, RoomClient, roomErrorKey, type RoomBotTier, type RoomJson } from '../net/roomClient';
-import { readRecentRooms, rememberRecentRoom } from './recentRooms';
+import {
+  isRecentRoomLookupValid,
+  readRecentRooms,
+  rememberRecentRoomEntry,
+  setRecentRoomName,
+} from './recentRooms';
 import type { DuelPowerStateJson } from '../net/duelPowerState';
 import { LobbyRequestLock, ROOM_BOT_WAIT_MS } from '../ui/duelLobbyState';
 import { initialQuickState, quickReducer, type QuickState } from '../ui/quickState';
@@ -864,6 +869,7 @@ export class Game {
   // DUEL LOBBY state (live 4-character room; never saved to history).
   private duelLobbyRoom: RoomJson | null = null;
   private duelLobbyCode = '';
+  private duelInviteName = '';
   private duelLobbyPollTimer = 0;
   private duelLobbyPollSeq = 0;
   private duelLobbyPolling = false;
@@ -1133,6 +1139,10 @@ export class Game {
       onBot: () => void this.lobbyAddBot(),
       onTier: (tier) => void this.lobbySetTier(tier),
       onStart: () => void this.lobbyStart(),
+      onLookupRecent: (code) => this.lookupRecentRoom(code),
+      onNewRoom: (name) => {
+        this.duelInviteName = name.trim();
+      },
     });
     this.duelUI = new DuelUI({
       onBack: () => this.duelToMenu(),
@@ -5769,6 +5779,7 @@ export class Game {
     }
     this.duelLobbyRoom = null;
     this.duelLobbyCode = '';
+    this.duelInviteName = '';
     this.duelLobbyEnteringRace = false;
     this.lobbyOpLock.release();
     this.lobbyBotLock.release();
@@ -5838,6 +5849,7 @@ export class Game {
         return;
       }
       this.duelLobbyRoom = room;
+      this.rememberRoomOpponent(room);
       if (room.status === 'racing' && room.match) {
         this.enterDuelLobbyRace(room);
         return;
@@ -5867,9 +5879,42 @@ export class Game {
     }
   }
 
+  /** Past friend opponent name for a room, taken from this player's point of view. */
+  private lobbyOpponentName(room: RoomJson): string {
+    if (room.bot || room.opponent?.kind === 'bot' || room.opponent?.bot) return '';
+    const raw = room.you.isOwner
+      ? room.guestName || (room.opponent && room.opponent.kind === 'player' ? room.opponent.name : '')
+      : room.owner?.name ||
+        room.hostName ||
+        (room.opponent && room.opponent.kind === 'player' ? room.opponent.name : '');
+    return typeof raw === 'string' ? raw.trim() : '';
+  }
+
+  private rememberRoomOpponent(room: RoomJson): void {
+    const name = this.lobbyOpponentName(room);
+    if (name) setRecentRoomName(room.code, name);
+  }
+
+  /** Existing read-only room lookup for recent rows. Expired or gone codes are not valid. */
+  private async lookupRecentRoom(code: string): Promise<boolean> {
+    if (!/^[A-Z0-9]{4}$/.test(code)) return false;
+    try {
+      const res = await this.roomClient.pollRoom(code);
+      return isRecentRoomLookupValid(res);
+    } catch (err) {
+      if (err instanceof RoomApiError) {
+        const expired = ['not_found', 'ended', 'expired', 'closed', 'ROOM_CLOSED', 'WINDOW_CLOSED'];
+        if (expired.includes(err.code)) return false;
+      }
+      // Existing room that needs membership, or a network drop: keep Copy code useful.
+      return true;
+    }
+  }
+
   private applyLobbyRoom(room: RoomJson): void {
     this.duelLobbyRoom = room;
     this.duelLobbyCode = room.code;
+    this.rememberRoomOpponent(room);
     this.duelLobbyUI.showWaiting(room);
     if (room.status === 'racing' && room.match) {
       this.enterDuelLobbyRace(room);
@@ -5888,6 +5933,7 @@ export class Game {
     if (token === null) return;
     this.duelLobbyUI.clearError();
     this.duelLobbyUI.setCreateBusy(true);
+    const inviteName = this.duelInviteName;
     try {
       const res = await this.roomClient.createRoom(this.lobbyDisplayName());
       if (!this.lobbyOpLock.isCurrent(token)) return;
@@ -5899,7 +5945,7 @@ export class Game {
         return;
       }
       // Save the real code only after the server created the room.
-      rememberRecentRoom(res.room.code);
+      rememberRecentRoomEntry(res.room.code, inviteName);
       this.applyLobbyRoom(res.room);
     } catch {
       if (!this.lobbyOpLock.isCurrent(token)) return;
@@ -5936,7 +5982,7 @@ export class Game {
         return;
       }
       // Save the real code only after the server accepted the join.
-      rememberRecentRoom(res.room.code);
+      rememberRecentRoomEntry(res.room.code, this.lobbyOpponentName(res.room));
       this.applyLobbyRoom(res.room);
     } catch (err) {
       if (!this.lobbyOpLock.isCurrent(token)) return;
@@ -5969,6 +6015,7 @@ export class Game {
     if (code) void this.roomClient.leaveRoom(code).catch(() => undefined);
     this.duelLobbyRoom = null;
     this.duelLobbyCode = '';
+    this.duelInviteName = '';
     this.lobbyLeaveLock.release(token);
     this.duelLobbyUI.setLeaveBusy(false);
     // Return to the lobby start at once; host close is confirmed by the server request above.
@@ -6165,6 +6212,7 @@ export class Game {
     this.quickResultSending = false;
     this.quickResultSubmitted = false;
     this.quickGoLeft = 0;
+    this.duelInviteName = '';
     this.quickRoomCode = room.code;
     this.quickRoomRematchStarting = false;
     this.quickRoomRematchClosed = false;
@@ -6194,6 +6242,10 @@ export class Game {
         powerUps: schedule,
       });
     }
+    if (!botMatch) {
+      const oppName = roomMatch.opponent?.name || this.lobbyOpponentName(room);
+      if (oppName) setRecentRoomName(room.code, oppName);
+    }
     this.quickState = { ...initialQuickState };
     this.applyQuickState({ ...initialQuickState, view: 'racing', match: roomMatch }, true);
     this.quickUI.showRacing();
@@ -6210,6 +6262,7 @@ export class Game {
     this.prepareDuelScreen();
     this.duelLobbyRoom = null;
     this.duelLobbyCode = '';
+    this.duelInviteName = '';
     this.duelLobbyEnteringRace = false;
     this.enterDuelScreen('duel-lobby');
     this.duelLobbyUI.showStart();
@@ -7000,6 +7053,12 @@ export class Game {
       if (matchChanged || prev.view === 'bot_race') {
         this.quickPoller.configure('match', nextId, false);
       }
+    }
+    {
+      const m = next.match;
+      const code = m?.roomCode || this.quickRoomCode;
+      const oppName = m && m.room && !m.roomBot && !this.isBotMatch(m) ? m.opponent?.name ?? '' : '';
+      if (code && oppName) setRecentRoomName(code, oppName);
     }
     if (matchChanged) {
       this.quickRun = next.match ? createQuickRun(next.match.seed) : null;

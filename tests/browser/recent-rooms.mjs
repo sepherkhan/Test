@@ -276,6 +276,7 @@ async function openDuel(page) {
     { timeout: 10_000 },
   );
   await page.waitForTimeout(350);
+  await waitActionsReady(page);
 }
 
 async function backToStart(page) {
@@ -289,6 +290,20 @@ async function backToStart(page) {
     { timeout: 10_000 },
   );
   await page.waitForTimeout(120);
+  await waitActionsReady(page);
+}
+
+async function waitActionsReady(page) {
+  await page.waitForFunction(
+    () => {
+      const rows = [...document.querySelectorAll('#duel-recent-list .duel-recent__row')];
+      return rows.every((r) => {
+        const btn = r.querySelector('.duel-recent__action');
+        return btn && !btn.disabled && btn.dataset.recentAction && btn.dataset.recentAction !== 'checking';
+      });
+    },
+    { timeout: 8_000 },
+  );
 }
 
 async function typeCode(page, code) {
@@ -306,7 +321,8 @@ async function waitStoredRooms(page, expected) {
     try {
       got = raw === null ? null : JSON.parse(raw);
     } catch {}
-    if (expected === null ? raw === null : JSON.stringify(got) === JSON.stringify(expected)) return got;
+    const codes = Array.isArray(got) ? got.map((item) => (typeof item === 'string' ? item : item && item.code)) : got;
+    if (expected === null ? raw === null : JSON.stringify(codes) === JSON.stringify(expected)) return codes;
     await page.waitForTimeout(75);
   }
   const raw = await page.evaluate(() => localStorage.getItem('nd.rec.rooms'));
@@ -340,17 +356,15 @@ async function inspect(page) {
       legend: rect(document.getElementById('duel-lobby-legend')),
       contentAnim: getComputedStyle(document.querySelector('.duel-lobby__content')).animationName,
       rows: rows.map((r) => {
-        const join = r.querySelector('.duel-recent__join');
-        const copy = r.querySelector('.duel-recent__copy');
+        const codeEl = r.querySelector('.duel-recent__code');
+        const action = r.querySelector('.duel-recent__action');
         return {
-          code: join ? join.textContent.trim() : '',
+          code: codeEl ? codeEl.textContent.trim() : '',
           rowRect: rect(r),
-          joinRect: rect(join),
-          copyRect: rect(copy),
-          copyLabel: copy ? copy.getAttribute('aria-label') : '',
-          hasSvg: Boolean(copy && copy.querySelector('svg')),
-          joinTransition: getComputedStyle(join).transitionDuration,
-          copyTransition: getComputedStyle(copy).transitionDuration,
+          actionRect: rect(action),
+          actionLabel: action ? action.textContent.trim() : '',
+          actionKind: action ? action.dataset.recentAction || '' : '',
+          actionTransition: action ? getComputedStyle(action).transitionDuration : '',
         };
       }),
       debug: {
@@ -363,6 +377,14 @@ async function inspect(page) {
       copiedText: document.getElementById('duel-recent-copied').textContent,
       copiedHidden: document.getElementById('duel-recent-copied').hidden,
       key: localStorage.getItem('nd.rec.rooms'),
+      keyCodes: (() => {
+        try {
+          const parsed = JSON.parse(localStorage.getItem('nd.rec.rooms') || 'null');
+          return Array.isArray(parsed) ? parsed.map((item) => (typeof item === 'string' ? item : item && item.code)) : null;
+        } catch {
+          return null;
+        }
+      })(),
       clipboard: window.__copied,
       startVisible: !document.getElementById('duel-lobby-start').hidden,
       waitingVisible: !document.getElementById('duel-lobby-waiting').hidden,
@@ -407,7 +429,7 @@ try {
       try {
         await openDuel(page);
         let s = await inspect(page);
-        eq(state.roomCalls.length, 0, `${scope}: recent list is local only (no room API calls)`);
+        ok(state.roomCalls.every((c) => c.method === 'GET'), `${scope}: recent lookup is read-only GET, never POST`);
         eq(s.hidden, false, `${scope}: recent block visible with saved rooms`);
         eq(s.title.text, tx.title, `${scope}: header text`);
         deepEq(s.rows.map((r) => r.code), SEEDED, `${scope}: newest first, no duplicates`);
@@ -420,14 +442,12 @@ try {
         for (const row of s.rows) {
           near(row.rowRect.height, 48, 0.6, `${scope}: row 48 px high`);
           near(row.rowRect.width, s.listRect.width, 0.8, `${scope}: row fills block width`);
-          near(row.joinRect.height, 48, 0.6, `${scope}: join target 48 px high`);
-          near(row.copyRect.width, 48, 0.6, `${scope}: copy button 48 px wide`);
-          near(row.copyRect.height, 48, 0.6, `${scope}: copy button 48 px high`);
-          near(row.copyRect.left - row.joinRect.right, 8, 0.6, `${scope}: 8 px gap before copy button`);
-          near(row.copyRect.right, row.rowRect.right, 0.8, `${scope}: copy button on the right`);
+          near(row.actionRect.height, 48, 0.6, `${scope}: action button 48 px high`);
+          ok(row.actionRect.width >= 96, `${scope}: action button at least 96 px wide`);
+          near(row.actionRect.right, row.rowRect.right, 0.8, `${scope}: action button on the right`);
           ok(row.rowRect.left >= 0 && row.rowRect.right <= s.vw + 0.5, `${scope}: row inside viewport`);
-          ok(row.hasSvg, `${scope}: copy button has an icon`);
-          eq(row.copyLabel, tx.copyLabel, `${scope}: copy button label`);
+          eq(row.actionKind, 'copy', `${scope}: valid code gets Copy action`);
+          eq(row.actionLabel, tx.copyLabel, `${scope}: copy button label`);
         }
         eq(errors.length, 0, `${scope}: no page/console errors (${errors.join('; ')})`);
         console.log(`  PASS ${scope} layout`);
@@ -503,7 +523,7 @@ try {
       await page.waitForTimeout(100);
       s = await inspect(page);
       ok(s.errorText.length > 0, 'behaviour: bad code shows error');
-      eq(s.key, JSON.stringify(['WXYZ']), 'behaviour: bad code is not saved');
+      deepEq(s.keyCodes, ['WXYZ'], 'behaviour: bad code is not saved');
 
       // Valid-looking code that the server rejects is not saved.
       state.joinFailCodes.add('ZZZZ');
@@ -513,7 +533,8 @@ try {
       await page.waitForFunction(() => document.getElementById('duel-lobby-error').textContent.includes('No room'), {
         timeout: 8_000,
       });
-      eq(await page.evaluate(() => localStorage.getItem('nd.rec.rooms')), JSON.stringify(['WXYZ']), 'behaviour: failed join is not saved');
+      s = await inspect(page);
+      deepEq(s.keyCodes, ['WXYZ'], 'behaviour: failed join is not saved');
 
       // 6 successful joins keep only 5; newest first.
       for (const code of VALID_CODES) {
@@ -525,7 +546,8 @@ try {
             const raw = localStorage.getItem('nd.rec.rooms');
             if (!raw) return false;
             try {
-              return JSON.parse(raw)[0] === c;
+              const first = JSON.parse(raw)[0];
+              return (typeof first === 'string' ? first : first && first.code) === c;
             } catch {
               return false;
             }
@@ -541,50 +563,33 @@ try {
       deepEq(s.rows.map((r) => r.code), expectedFive, 'behaviour: 6 joins keep only 5, newest first');
       eq(s.rows.length, 5, 'behaviour: list shows max 5');
       ok(!s.rows.some((r) => r.code === 'ABCD'), 'behaviour: oldest code dropped');
-      eq(s.key, JSON.stringify(expectedFive), 'behaviour: storage keeps max 5');
+      deepEq(s.keyCodes, expectedFive, 'behaviour: storage keeps max 5');
 
-      // Tap a recent row: fills the code field, joins, and moves the code to the top.
+      // Recent row action is Copy code: copies the code and does not join or fill the field.
       eq(s.inputValue, '', 'behaviour: code field empty before list tap');
-      const tapCode = 'JKMN';
-      await page.locator(`#duel-recent-list button[data-recent-join="${tapCode}"]`).click();
-      await page.waitForFunction(
-        (c) => {
-          const d = window.__neonDodge.debugState();
-          return d.lobby.room?.code === c || d.lobby.ui.code === c;
-        },
-        tapCode,
-        { timeout: 8_000 },
-      );
-      s = await inspect(page);
-      eq(s.inputValue, tapCode, 'behaviour: tapping a recent row fills the code field');
-      eq(s.debug.code, tapCode, 'behaviour: list tap uses the code');
-      deepEq(s.debug.boxes, ['J', 'K', 'M', 'N'], 'behaviour: code boxes show the tapped code');
-      await waitStoredRooms(page, ['JKMN', 'XY23', 'TUVW', 'PQRS', 'EFGH']);
-      await backToStart(page);
-      s = await inspect(page);
-      deepEq(s.rows.map((r) => r.code), ['JKMN', 'XY23', 'TUVW', 'PQRS', 'EFGH'], 'behaviour: repeat code moves to top, no duplicate');
-      eq(s.inputValue, '', 'behaviour: code field resets at start');
-
-      // Copy icon copies the code and does not join or fill the field.
+      const copyCode = 'JKMN';
+      eq(s.rows[2].actionKind, 'copy', 'behaviour: valid recent row gets Copy action');
       const callsBeforeCopy = state.roomCalls.length;
       await page.locator('#duel-recent-list button[data-recent-copy="JKMN"]').click();
       await page.waitForFunction(() => window.__copied === 'JKMN', null, { timeout: 4_000 });
       s = await inspect(page);
-      eq(s.clipboard, 'JKMN', 'behaviour: copy icon copies the row code');
+      eq(s.clipboard, copyCode, 'behaviour: copy action copies the row code');
       eq(s.copiedText, 'Code copied', 'behaviour: EN copied status');
       eq(s.copiedHidden, false, 'behaviour: copied status visible');
       eq(s.inputValue, '', 'behaviour: copy does not fill the code field');
+      eq(s.debug.code, '', 'behaviour: copy does not join');
       eq(state.roomCalls.length, callsBeforeCopy, 'behaviour: copy does not call the room API');
+      deepEq(s.keyCodes, expectedFive, 'behaviour: copy keeps the stored list order');
       eq(errors.length, 0, `behaviour: no page/console errors (${errors.join('; ')})`);
 
       // Values survive reload; block still shows newest first.
       await reloadMenu(page);
       await openDuel(page);
       s = await inspect(page);
-      deepEq(s.rows.map((r) => r.code), ['JKMN', 'XY23', 'TUVW', 'PQRS', 'EFGH'], 'behaviour: list survives reload');
+      deepEq(s.rows.map((r) => r.code), expectedFive, 'behaviour: list survives reload');
       eq(s.hidden, false, 'behaviour: block visible after reload');
-      eq(s.key, JSON.stringify(['JKMN', 'XY23', 'TUVW', 'PQRS', 'EFGH']), 'behaviour: storage survives reload');
-      console.log('  PASS behaviour 343-en (create/join/save/reject/6 joins/tap/copy/reload)');
+      deepEq(s.keyCodes, expectedFive, 'behaviour: storage survives reload');
+      console.log('  PASS behaviour 343-en (create/join/save/reject/6 joins/copy/reload)');
     } finally {
       await context.close();
     }
@@ -614,6 +619,7 @@ try {
       await openDuel(page);
       let s = await inspect(page);
       eq(s.title.text, '最近房间', 'zh: header text');
+      await waitActionsReady(page);
       await page.locator('#duel-recent-list button[data-recent-copy="JKMN"]').click();
       await page.waitForFunction(() => window.__copied === 'JKMN', null, { timeout: 4_000 });
       s = await inspect(page);
@@ -649,26 +655,17 @@ try {
       ok(s.docSW <= s.vw, `${combo.name}: no overflow (${s.docSW} <= ${s.vw})`);
       eq(s.contentAnim, 'none', `${combo.name}: no enter animation in Reduce Motion`);
       for (const row of s.rows) {
-        eq(row.joinTransition, '0s', `${combo.name}: join row static`);
-        eq(row.copyTransition, '0s', `${combo.name}: copy button static`);
-        near(row.copyRect.width, 48, 0.6, `${combo.name}: copy 48 px`);
-        near(row.copyRect.height, 48, 0.6, `${combo.name}: copy 48 px high`);
+        eq(row.actionTransition, '0s', `${combo.name}: action button static`);
+        ok(row.actionRect.width >= 96, `${combo.name}: action >= 96 px wide`);
+        near(row.actionRect.height, 48, 0.6, `${combo.name}: action 48 px high`);
         near(row.rowRect.height, 48, 0.6, `${combo.name}: row 48 px high`);
       }
-      // Join from list works in Calm/RM and still fills the code field.
-      await page.locator('#duel-recent-list button[data-recent-join="EFGH"]').click();
-      await page.waitForFunction(() => window.__copied !== undefined && window.__neonDodge.debugState().lobby.ui.code === 'EFGH', null, {
-        timeout: 8_000,
-      });
-      await waitStoredRooms(page, ['EFGH', 'JKMN', 'ABCD']);
-      s = await inspect(page);
-      eq(s.inputValue, 'EFGH', `${combo.name}: list join fills the code field`);
-      // Copy still works in Calm/RM.
-      await backToStart(page);
+      // Copy action works in Calm/RM and does not join or fill the code field.
       await page.locator('#duel-recent-list button[data-recent-copy="EFGH"]').click();
       await page.waitForFunction(() => window.__copied === 'EFGH', null, { timeout: 4_000 });
       s = await inspect(page);
       eq(s.clipboard, 'EFGH', `${combo.name}: copy works`);
+      eq(s.inputValue, '', `${combo.name}: copy does not fill the code field`);
       ok(s.copiedText === TEXT[combo.lang].copied, `${combo.name}: copied text locale (${s.copiedText})`);
       eq(errors.length, 0, `${combo.name}: no errors (${errors.join('; ')})`);
       console.log(`  PASS ${combo.name}`);
@@ -677,7 +674,7 @@ try {
     }
   }
 
-  console.log(`\nRECENT ROOM CODES BROWSER CHECK (343/1024, EN/zh, empty/migration/reject/6 joins/tap/copy/Calm/RM): PASS (${checks} assertions)`);
+  console.log(`\nRECENT ROOM CODES BROWSER CHECK (343/1024, EN/zh, empty/migration/reject/6 joins/copy/Calm/RM): PASS (${checks} assertions)`);
 } finally {
   await browser.close();
   server.kill();

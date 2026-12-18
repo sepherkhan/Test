@@ -141,8 +141,8 @@ const initScript = (lang) => `(() => { try {
 } catch (e) {} })();`;
 
 const TEXT = {
-  en: { button: 'REMATCH', starting: 'STARTING…', waiting: 'WAITING FOR START', closed: 'ROOM CLOSED' },
-  zh: { button: '再来一局', starting: '即将开始…', waiting: '等待开始', closed: '房间已关闭' },
+  en: { button: 'REMATCH', starting: 'STARTING…', waiting: 'WAITING FOR START', closed: 'ROOM CLOSED', note: 'Room ended' },
+  zh: { button: '再来一局', starting: '即将开始…', waiting: '等待开始', closed: '房间已关闭', note: '房间已结束' },
 };
 
 function player(side, { score = 0, tMs = 0, final = 0, finished = 0, name = side === 'a' ? 'ALICE' : 'BOB' } = {}) {
@@ -587,8 +587,11 @@ try {
           state.pollMode = 'new_finished_closed';
           await waitResultCard(page);
           const closed = await resultStyle(page);
-          ok(closed.btnHidden === false && closed.btnDisabled === true, `${scope}: closed owner button disabled`);
-          ok(closed.btnText === t.closed && closed.btnState === 'closed', `${scope}: closed shows ${t.closed} (${closed.btnText})`);
+          ok(closed.btnHidden === true && closed.btnDisabled === true, `${scope}: closed owner button hidden and disabled`);
+          ok(
+            closed.statusHidden === false && closed.statusText.trim() === t.note && closed.statusState === 'closed',
+            `${scope}: closed shows calm ${t.note} note (${closed.statusText})`,
+          );
           ok(closed.red.length === 0, `${scope}: closed card has no red`);
         } finally {
           await context.close();
