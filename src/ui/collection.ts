@@ -1068,23 +1068,16 @@ export class CollectionUI {
   private applyTileLabel(item: CollectionItem, owned: boolean, secretMissing: boolean): void {
     const tile = this.tiles.get(item.skin.id);
     if (!tile) return;
-    const selected = this.state.selected === item.skin.id;
-    const stateKind: 'locked' | 'owned' | 'selected' = selected ? 'selected' : owned ? 'owned' : 'locked';
-    const stateText = t(`col.state.${stateKind}`, this.locale);
-    const sep = this.locale === 'zh' ? '，' : ', ';
     if (secretMissing) {
-      const label = `${t('col.secret', this.locale)}, ${t('col.secret.tag', this.locale)}, ${stateText}`;
-      tile.setAttribute('aria-label', label);
-      const openBtn = tile.querySelector<HTMLButtonElement>('.col-tile__open');
-      if (openBtn) openBtn.setAttribute('aria-label', label);
+      tile.setAttribute('aria-label', `${t('col.secret', this.locale)}, ${t('col.secret.tag', this.locale)}`);
       return;
     }
     const parts: string[] = [owned ? t('vo.owned', this.locale) : t('vo.notOwned', this.locale)];
-    if (owned && selected) parts.push(t('vo.equipped', this.locale));
+    if (owned && this.state.selected === item.skin.id) parts.push(t('vo.equipped', this.locale));
     if (owned && this.favorites.has(item.skin.id)) parts.push(t('vo.favourite', this.locale));
+    const sep = this.locale === 'zh' ? '，' : ', ';
     const name = skinLabel(item.skin, this.locale);
-    const base = t('vo.skinState', this.locale).replace('{name}', name).replace('{states}', parts.join(sep));
-    const label = `${base}${sep}${stateText}`;
+    const label = t('vo.skinState', this.locale).replace('{name}', name).replace('{states}', parts.join(sep));
     tile.setAttribute('aria-label', label);
     const openBtn = tile.querySelector<HTMLButtonElement>('.col-tile__open');
     if (openBtn) openBtn.setAttribute('aria-label', label);

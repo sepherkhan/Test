@@ -26,18 +26,8 @@ import { setRetentionLine } from './retention';
 import { controlLine, getLang, type ControlMode } from '../game/firstRun';
 import { isBossLevelDef, lvString } from '../game/levelSelect';
 import { LevelSelectUI } from './levelSelect';
-import {
-  a11yText,
-  announceA11yStatus,
-  announce,
-  consolidateLiveRegions,
-  focusElement,
-  getLastOpener,
-  installA11yRuntime,
-  refreshA11yDialogs,
-  restoreScopedLiveRegions,
-  showVisualCue,
-} from './a11y';
+import { a11yText, announceA11yStatus, consolidateLiveRegions, focusElement, getLastOpener, installA11yRuntime, refreshA11yDialogs, restoreScopedLiveRegions, showVisualCue } from './a11y';
+import { cardHasNewBestMarker, clearEndSummary, presentEndSummary } from './endSummary';
 
 const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
 const POWER_DURATIONS: Record<PowerSlot, number> = {
@@ -747,9 +737,15 @@ export class UI {
       return;
     }
     if (state === 'gameover') {
-      const menu = document.getElementById('btn-menu');
-      const visibleMenu = menu && menu.getClientRects().length > 0 ? menu : null;
-      focusElement(visibleMenu ?? document.getElementById('btn-over-close'));
+      const title = document.getElementById('over-title');
+      if (title) {
+        if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
+        focusElement(title);
+      } else {
+        const menu = document.getElementById('btn-menu');
+        const visibleMenu = menu && menu.getClientRects().length > 0 ? menu : null;
+        focusElement(visibleMenu ?? document.getElementById('btn-over-close'));
+      }
       return;
     }
     if (state === 'playing' || state === 'launch') return;
@@ -773,6 +769,20 @@ export class UI {
           // Drop focus so Space/Enter never re-trigger a clicked button.
           btn.blur();
           fn();
+        },
+        { signal },
+      );
+    };
+
+    const wireNewRun = (id: string, fn: () => void) => {
+      const btn = byId<HTMLButtonElement>(id);
+      btn.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          btn.blur();
+          fn();
+          clearEndSummary();
         },
         { signal },
       );
@@ -843,13 +853,13 @@ export class UI {
     wire('btn-restart-pause', () => this.openPauseRestartConfirm());
     wire('btn-restart-cancel', () => this.closePauseRestartConfirm());
     wire('pause-confirm-backdrop', () => this.closePauseRestartConfirm());
-    wire('btn-restart-confirm', () => this.confirmPauseRestart());
+    wireNewRun('btn-restart-confirm', () => this.confirmPauseRestart());
     wire('btn-menu-pause', () => (this.handlers.onQuit ? this.handlers.onQuit() : this.handlers.onMenu()));
     wire('btn-settings-pause', () => this.handlers.onSettings());
     wire('btn-sound-pause', () => this.handlers.onSoundToggle());
-    wire('btn-restart', () => this.handlers.onRestart());
+    wireNewRun('btn-restart', () => this.handlers.onRestart());
     wire('btn-menu', () => this.handlers.onMenu());
-    wire('btn-fail-retry', () => this.handlers.onFailRetry());
+    wireNewRun('btn-fail-retry', () => this.handlers.onFailRetry());
     wire('btn-fail-levels', () => this.handlers.onFailLevels());
     wire('btn-sound', () => this.handlers.onSoundToggle());
     wire('btn-sound-hud', () => this.handlers.onSoundToggle());
@@ -878,13 +888,13 @@ export class UI {
     wire('btn-intro-play', () => this.handlers.onIntroPlay());
     wire('btn-intro-back', () => this.handlers.onIntroBack());
     wire('btn-intro-close', () => this.handlers.onIntroBack());
-    wire('btn-practice-retry', () => this.handlers.onPracticeRetry());
+    wireNewRun('btn-practice-retry', () => this.handlers.onPracticeRetry());
     wire('btn-practice-back', () => this.handlers.onPracticeBack());
     wire('btn-chain-start', () => this.handlers.onChainStart());
     wire('btn-chain-retry', () => this.handlers.onChainRetry());
     wire('btn-chain-back', () => this.handlers.onChainBack());
-    wire('btn-clear-next', () => this.handlers.onClearNext());
-    wire('btn-clear-replay', () => this.handlers.onClearReplay());
+    wireNewRun('btn-clear-next', () => this.handlers.onClearNext());
+    wireNewRun('btn-clear-replay', () => this.handlers.onClearReplay());
     wire('btn-clear-levels', () => this.handlers.onClearLevels());
     wire('btn-clear-close', () => this.handlers.onClearLevels());
     wire('btn-fail-close', () => this.handlers.onFailLevels());
@@ -893,7 +903,7 @@ export class UI {
     wire('btn-revive-cancel-over', () => this.handlers.onReviveCancel('over'));
     wire('btn-revive-cancel-fail', () => this.handlers.onReviveCancel('fail'));
     wire('btn-over-close', () => this.handlers.onMenu());
-    wire('btn-daily-result-play', () => this.handlers.onDailyResultPlay?.());
+    wireNewRun('btn-daily-result-play', () => this.handlers.onDailyResultPlay?.());
     wire('btn-daily-result-back', () => this.handlers.onDailyResultBack?.());
 
 
@@ -1088,6 +1098,17 @@ export class UI {
   setState(state: GameScreen): void {
     const prevState = this.currentState;
     const changed = prevState !== state;
+    if (
+      changed &&
+      (prevState === 'settings' ||
+        (state !== 'gameover' &&
+          state !== 'fail' &&
+          state !== 'clear' &&
+          state !== 'practice-result' &&
+          state !== 'daily-result'))
+    ) {
+      clearEndSummary();
+    }
     if (changed && (prevState === 'menu' || prevState === 'paused' || prevState === 'gameover')) {
       const op = getLastOpener();
       if (op) this.lastScreenOpener = op;
@@ -1854,7 +1875,16 @@ export class UI {
   }
 
   /** Fill the practice result card: time, live best, 3 medals and zero rewards. */
-  showPracticeResult(def: LevelDef, timeMs: number, bestMs: number | null, medals: readonly PracticeMedal[], timeout: boolean): void {
+  showPracticeResult(
+    def: LevelDef,
+    timeMs: number,
+    bestMs: number | null,
+    medals: readonly PracticeMedal[],
+    timeout: boolean,
+    runId = '',
+    score = 0,
+    best = 0,
+  ): void {
     this.cancelSequences();
     const sec = t('practice.seconds', getLang());
     const bossName = bossPracticeEntry(def.id)?.name ?? def.bossSlot?.name ?? def.gauntlet?.boss ?? def.name;
@@ -1881,10 +1911,19 @@ export class UI {
     this.practiceHint.textContent = t('practice.hint');
     this.btnPracticeRetry.textContent = t('practice.retry');
     this.btnPracticeBack.textContent = t('practice.back');
+    presentEndSummary({
+      runId: runId || `practice:${def.id}:${formatPracticeSeconds(timeMs)}`,
+      mode: 'practice',
+      level: null,
+      score,
+      best,
+      newBest: false,
+      locale: getLang(),
+    });
   }
 
   /** Fill the clear card and its run-end breakdown. The first clear of level 1 keeps one Next level button. */
-  showClear(def: LevelDef, outcome: ClearOutcome, nextDef: LevelDef | null, timeSec = 0): void {
+  showClear(def: LevelDef, outcome: ClearOutcome, nextDef: LevelDef | null, timeSec = 0, runId = ''): void {
     this.cancelSequences();
     const lang = getLang();
     const firstRunClear = def.id === 1 && outcome.firstClear;
@@ -1958,6 +1997,15 @@ export class UI {
         this.btnClearLevels.classList.add('run-end__button');
       }
     }
+    presentEndSummary({
+      runId: runId || `clear:${def.id}:${outcome.score}:${outcome.newBest ? '1' : '0'}`,
+      mode: 'campaign',
+      level: def.id,
+      score: outcome.score,
+      best: Math.max(outcome.previousBest, outcome.score),
+      newBest: Boolean(outcome.newBest) && cardHasNewBestMarker(clearCard),
+      locale: lang,
+    });
   }
 
   private audioCue(): void {
@@ -1975,8 +2023,21 @@ export class UI {
     dailyShards = 0,
     isNewBest = false,
     bossPips?: number,
+    runId = '',
   ): void {
     this.cancelSequences();
+    const summaryRunId = runId || `fail:${def.id}:${score}:${best}:${isNewBest ? '1' : '0'}`;
+    const finishSummary = (): void => {
+      presentEndSummary({
+        runId: summaryRunId,
+        mode: 'campaign',
+        level: def.id,
+        score,
+        best,
+        newBest: Boolean(isNewBest) && cardHasNewBestMarker(document.querySelector('.card--fail')),
+        locale: getLang(),
+      });
+    };
     if (def.boss3) {
       const pips = Math.max(0, Math.min(36, Math.floor(bossPips ?? 0)));
       this.failLevel.textContent = `LEVEL ${def.id} · ${def.bossSlot?.name ?? t('boss3.name')} · ${pips}/36`;
@@ -1985,6 +2046,7 @@ export class UI {
         dailyShards > 0 ? `+${formatScore(dailyShards)} SPARKS · DAILY BONUS` : '';
       this.failShort.textContent = '';
       this.failTip.textContent = t('boss3.crash');
+      finishSummary();
       return;
     }
     if (def.boss5) {
@@ -1994,6 +2056,7 @@ export class UI {
         dailyShards > 0 ? `+${formatScore(dailyShards)} SPARKS · DAILY BONUS` : '';
       this.failShort.textContent = '';
       this.failTip.textContent = t('boss5.crash');
+      finishSummary();
       return;
     }
     if (def.boss4) {
@@ -2004,6 +2067,7 @@ export class UI {
         dailyShards > 0 ? `+${formatScore(dailyShards)} SPARKS · DAILY BONUS` : '';
       this.failShort.textContent = '';
       this.failTip.textContent = t('boss4.crash');
+      finishSummary();
       return;
     }
     const shown = Math.min(def.target, Math.max(0, Math.floor(time)));
@@ -2038,6 +2102,7 @@ export class UI {
         retry.classList.add('run-end__button');
       }
     }
+    finishSummary();
   }
 
   /** Show/hide the campaign progress HUD (or the live boss HUD). */
@@ -2350,15 +2415,7 @@ export class UI {
     if (actions) actions.classList.toggle('is-revive-visible', text.length > 0);
   }
 
-  showGameOver(result: RunResult): void {
-    const lang = getLang();
-    announce(
-      formatString(t('vo.endSummary', lang), {
-        level: result.level,
-        score: formatScore(result.score),
-        best: formatScore(result.best),
-      }),
-    );
+  showGameOver(result: RunResult, runId = ''): void {
     this.cancelSequences();
     this.clearConfetti();
     cancelAnimationFrame(this.counterRaf);
@@ -2391,10 +2448,19 @@ export class UI {
         restart.classList.add('run-end__button');
       }
     }
+    presentEndSummary({
+      runId: runId || `infinite:${result.score}:${result.best}:${result.isRecord ? '1' : '0'}`,
+      mode: 'infinite',
+      level: null,
+      score: result.score,
+      best: result.best,
+      newBest: Boolean(result.isRecord) && cardHasNewBestMarker(this.overCard),
+      locale: getLang(),
+    });
   }
 
   /** Daily Challenge result: best today only; static in Reduce Motion and Calm Play. */
-  showDailyResult(result: DailyChallengeResultView): void {
+  showDailyResult(result: DailyChallengeResultView, runId = ''): void {
     this.cancelDailyResultRoll();
     const score = Math.max(0, Math.floor(result.score));
     this.dailyResultScore.dataset.final = String(score);
@@ -2415,6 +2481,15 @@ export class UI {
     const triesEn = result.triesLeft > 0 ? formatString(t('dc.tries', 'en'), { n: result.triesLeft }) : t('dc.done', 'en');
     const triesZh = result.triesLeft > 0 ? formatString(t('dc.tries', 'zh'), { n: result.triesLeft }) : t('dc.done', 'zh');
     line(this.dailyResultTries, triesEn, triesZh);
+    presentEndSummary({
+      runId: runId || `daily:${score}:${result.best}:${result.triesLeft}`,
+      mode: 'daily',
+      level: null,
+      score,
+      best: result.best,
+      newBest: false,
+      locale: getLang(),
+    });
     const playEn = result.triesLeft > 0 ? t('dc.play', 'en') : t('dc.done', 'en');
     const playZh = result.triesLeft > 0 ? t('dc.play', 'zh') : t('dc.done', 'zh');
     this.btnDailyResultPlay.disabled = result.triesLeft <= 0;

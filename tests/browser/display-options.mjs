@@ -217,7 +217,7 @@ async function readDisplay(page) {
     const app = document.getElementById('app');
     const sample = document.getElementById('set-text-sample');
     const label = document.querySelector('#settings-display .set-row__label');
-    const segs = Array.from(document.querySelectorAll('.set-textsize__btn')).map((b) => ({
+    const segs = Array.from(document.querySelectorAll('#settings-display .set-textsize__btn')).map((b) => ({
       id: b.id,
       small: b.dataset.size,
       pressed: b.getAttribute('aria-pressed'),

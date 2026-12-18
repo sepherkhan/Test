@@ -1,6 +1,7 @@
 /** Lightweight particle system for trails, sparks, shards and shockwaves. */
 
 import { TUNING } from './config';
+import { lowFxParticleLimit } from './lowFx';
 import { JUICE_PASS } from './juice';
 import { clamp, pick, rand, TAU } from './math';
 import type { Particle, ParticleShape } from './types';
@@ -44,17 +45,43 @@ export class ParticleSystem {
   private budget = 1;
   /** Calm Play: no particle bursts; static rings still draw. */
   private calm = false;
+  /** PASS K item 6: low-end mode caps live particles without touching calm. */
+  private lowFx = false;
 
   get density(): number {
     return this.budget;
   }
 
+  /** Current active particle limit after density and low-end caps. */
+  get maxActive(): number {
+    return this.limitFor(this.budget);
+  }
+
+  get isLowFx(): boolean {
+    return this.lowFx;
+  }
+
+  private limitFor(budget: number): number {
+    return lowFxParticleLimit(TUNING.maxParticles * budget, this.lowFx);
+  }
+
   /** Lower the particle budget during heavy phases without changing the visual style. */
   setDensity(factor: number): void {
     const next = Math.max(0.35, Math.min(1, Number.isFinite(factor) ? factor : 1));
-    if (next === this.budget) return;
+    const prevLimit = this.limitFor(this.budget);
+    if (next === this.budget) {
+      if (this.items.length > prevLimit) this.dropOldest(this.items.length - prevLimit);
+      return;
+    }
     this.budget = next;
-    const limit = Math.max(1, Math.round(TUNING.maxParticles * next));
+    const limit = this.limitFor(next);
+    if (this.items.length > limit) this.dropOldest(this.items.length - limit);
+  }
+
+  /** Low-end mode caps the live count at 60 while keeping any lower current count. */
+  setLowFx(value: boolean): void {
+    this.lowFx = Boolean(value);
+    const limit = this.limitFor(this.budget);
     if (this.items.length > limit) this.dropOldest(this.items.length - limit);
   }
 
@@ -274,7 +301,7 @@ export class ParticleSystem {
         confetti--;
       }
     }
-    const limit = Math.max(1, Math.round(TUNING.maxParticles * this.budget));
+    const limit = this.limitFor(this.budget);
     if (this.items.length >= limit) {
       // Recycle the oldest particle(s) to keep the frame cost bounded.
       this.dropOldest(this.items.length - limit + 1);

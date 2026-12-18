@@ -75,7 +75,9 @@ export function runEndModel(input: RunEndInput, locale: Locale = 'en'): RunEndMo
   if (input.mode === 'campaign' && input.level && input.level > 0) bits.push(`Level ${input.level}`);
   if (Number.isFinite(input.timeSec)) bits.push(formatRunTime(input.timeSec as number));
   const metaLine = bits.join(' · ');
-  const bitsZh = [modeName(input.mode, 'zh')];
+  const bitsZh = [
+    input.mode === 'infinite' ? t('vo.runStartInfinite', 'zh').replace(/。$/, '') : modeName(input.mode, 'zh'),
+  ];
   if (input.mode === 'campaign' && input.level && input.level > 0) bitsZh.push(`关卡 ${input.level}`);
   if (Number.isFinite(input.timeSec)) bitsZh.push(formatRunTime(input.timeSec as number));
   const metaLineZh = bitsZh.join(' · ');

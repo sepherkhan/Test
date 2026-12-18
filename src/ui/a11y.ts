@@ -14,7 +14,8 @@
 import { getLang } from '../i18n';
 import { formatString, t, type Locale } from '../game/strings';
 
-const STATUS_ID = 'sr-live';
+export const LIVE_REGION_ID = 'sr-live';
+const STATUS_ID = LIVE_REGION_ID;
 const VISUAL_CUE_ID = 'a11y-visual';
 const ERROR_ALERT_ID = 'a11y-error-alert';
 const ERROR_TEXT_ID = 'a11y-error-text';
@@ -112,7 +113,7 @@ function ensureErrorAlert(): { root: HTMLElement; text: HTMLElement; close: HTML
     root.hidden = true;
     (document.getElementById('app') || document.body).appendChild(root);
   }
-  root.setAttribute('role', 'alert');
+  root.setAttribute('role', 'group');
   let text = document.getElementById(ERROR_TEXT_ID) as HTMLElement | null;
   if (!text) {
     text = document.createElement('p');
@@ -148,6 +149,7 @@ export function showA11yErrorAlert(en: string, zh: string): void {
   close.textContent = a11yText('Dismiss', '关闭');
   close.setAttribute('aria-label', a11yText('Dismiss error', '关闭错误提示'));
   root.hidden = false;
+  announce(`${en} · ${zh}`);
   showVisualCue('error', en, zh);
 }
 
@@ -266,7 +268,6 @@ function setupStaticDialogs(): void {
 /** Refresh localized labels for the canvas, HUD icon buttons and hidden help text. */
 export function refreshA11yLabels(): void {
   if (typeof document === 'undefined') return;
-  // PASS I: the playfield canvas stays hidden/presentation for screen readers.
   const canvas = document.getElementById('game') as HTMLCanvasElement | null;
   if (canvas) {
     canvas.setAttribute('aria-hidden', 'true');
@@ -281,7 +282,8 @@ export function refreshA11yLabels(): void {
     help.id = 'game-help';
     help.className = 'sr-only';
     const host = document.getElementById('app') || document.body;
-    host.appendChild(help);
+    const canvasHost = canvas?.parentElement || host;
+    canvasHost.appendChild(help);
   }
   help.className = 'sr-only';
   help.innerHTML =
@@ -325,9 +327,9 @@ function focusableIn(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(selector)).filter((el) => {
     if (el.closest('[hidden]')) return false;
     if (el.getAttribute('aria-hidden') === 'true') return false;
-    if (el.getAttribute('tabindex') === '-1') return false;
     const style = window.getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden') return false;
+    if (el.tabIndex < 0) return false;
     return el.getClientRects().length > 0;
   });
 }
@@ -345,10 +347,10 @@ function closeButtonIn(root: HTMLElement): HTMLElement | null {
 
 function focusDialog(entry: DialogEntry): void {
   if (!isElementVisible(entry.el)) return;
-  // PASS I: screens and sheets open with focus on their title; fall back to the close control.
   const id = entry.el.getAttribute('aria-labelledby');
   let target: HTMLElement | null = id ? document.getElementById(id.split(/\s+/)[0] || '') : null;
-  if (!target || !isElementVisible(target)) target = closeButtonIn(entry.el);
+  if (target && !isElementVisible(target)) target = null;
+  if (!target) target = closeButtonIn(entry.el);
   if (!target || !isElementVisible(target)) {
     // The clear screen's run-end layout hides its title and close button;
     // focus the first visible control (Next level) instead.
@@ -431,7 +433,9 @@ function scanA11yDialogs(): void {
       dialogStack.push(entry);
     }
     const top = dialogStack[dialogStack.length - 1];
-    if (top) focusDialog(top);
+    if (top) {
+      focusDialog(top);
+    }
     return;
   }
 
@@ -643,11 +647,6 @@ export function destroyA11yForTests(): void {
   initialized = false;
 }
 
-// PASS I: shared screen-reader helpers.
-// One polite live region; focus trap for open sheets; opener memory; labels.
-// No storage keys, no network, no timers that change gameplay.
-export const LIVE_REGION_ID = 'sr-live';
-
 export function readA11yLang(): Locale {
   try {
     const v = window.localStorage.getItem('nd.lang');
@@ -691,8 +690,7 @@ export function consolidateLiveRegions(): void {
     if (el.id === LIVE_REGION_ID) continue;
     if (el.getAttribute('aria-live') === 'off') continue;
     el.setAttribute('aria-live', 'off');
-    // PASS H persistent error alerts keep role=alert; only stray status roles are removed.
-    if (el.getAttribute('role') === 'status') el.removeAttribute('role');
+    if (el.getAttribute('role') === 'status' || el.getAttribute('role') === 'alert') el.removeAttribute('role');
   }
 }
 
@@ -706,20 +704,7 @@ export function focusElement(el: HTMLElement | null | undefined): void {
 }
 
 export function isVisible(el: HTMLElement): boolean {
-  if (
-    el.hidden ||
-    el.getAttribute('aria-hidden') === 'true' ||
-    el.closest('[hidden]') ||
-    el.closest('[aria-hidden="true"]') ||
-    el.closest('[inert]')
-  ) {
-    return false;
-  }
-  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
-    const cs = window.getComputedStyle(el);
-    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
-  }
-  return el.getClientRects().length > 0;
+  return !el.hidden && el.getAttribute('aria-hidden') !== 'true' && !el.closest('[hidden]') && !el.closest('[aria-hidden="true"]');
 }
 
 export function getFocusable(root: HTMLElement): HTMLElement[] {
@@ -796,18 +781,6 @@ export function installA11yRuntime(): void {
       const target = e.target as Element | null;
       const control = target?.closest<HTMLElement>('button, a[href], [role="button"], input');
       if (control) lastOpener = control;
-    },
-    { capture: true },
-  );
-  document.addEventListener(
-    'keydown',
-    (e) => {
-      if (e.key !== 'Tab') return;
-      const modal = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]'))
-        .filter((el) => isVisible(el))
-        .pop();
-      if (!modal) return;
-      trapFocus(modal, e);
     },
     { capture: true },
   );

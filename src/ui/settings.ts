@@ -18,6 +18,7 @@ import { applyCheatCode, CHEAT_CODES } from '../cheats';
 import { PRIVACY_POLICY_URL, SUPPORT_URL, TERMS_URL } from '../config/appLinks';
 import { DEV_TOOLS_ENABLED } from '../config/flags';
 import type { SettingsLang } from '../game/save';
+import { normalizeDragScale, type DragScale } from '../game/dragTuning';
 import { t as translate } from '../game/strings';
 import { normalizeTextSize, type TextSize } from '../game/displayOptions';
 import { isBgThemeId, normalizeBgTheme, type BgThemeId } from '../game/backgroundThemes';
@@ -32,7 +33,6 @@ import {
 import { readBlockedNames, unblockName } from '../moderation';
 import { HelpUI } from './help';
 import {
-  clearRecentRuns,
   clearRunHistory,
   formatRunDate,
   formatRunMode,
@@ -41,6 +41,7 @@ import {
   type RunHistoryEntry,
 } from '../game/runHistory';
 import { announce, focusElement } from './a11y';
+import { isEndSummaryEnabled, setEndSummaryEnabled } from './endSummary';
 
 export interface SettingsStatsView {
   runs: number;
@@ -64,6 +65,8 @@ export interface SettingsView {
   calmSteady: boolean;
   /** PASS H one-thumb layout switch. */
   oneThumb?: boolean;
+  /** PASS K drag sensitivity (0.8 Slow, 1.0 Normal, 1.25 Fast). */
+  dragScale?: DragScale;
   /** True while the OS/browser Reduce Motion setting is on. */
   systemReducedMotion: boolean;
   /** Quiet Daily Hub switch (nd.set.quietHub, default false). */
@@ -73,6 +76,8 @@ export interface SettingsView {
   /** Pass F item 9: display text size and higher contrast. Missing values mean medium / off. */
   textSize?: TextSize;
   contrast?: boolean;
+  /** PASS K item 6: low-end visual effects switch. Missing means off. */
+  lowFx?: boolean;
   /** PASS H item 9: selected playfield background and live unlocked theme ids. */
   bgTheme?: BgThemeId;
   bgUnlocked?: BgThemeId[];
@@ -91,9 +96,13 @@ export interface SettingsHandlers {
   /** Pass F item 9: display text size (Small / Medium / Large) and higher contrast. */
   onTextSize?: (size: TextSize) => void;
   onContrast?: (on: boolean) => void;
+  /** PASS K item 6: low-end visual effects switch (writes only nd.set.lowFx). */
+  onLowFx?: (on: boolean) => void;
   /** Quiet Daily Hub switch; writes only nd.set.quietHub. */
   onQuietHub?: (on: boolean) => void;
   onOneThumb?: (on: boolean) => void;
+  /** PASS K drag sensitivity; saves nd.set.dragScale and applies to the next drag move. */
+  onDragScale?: (scale: DragScale) => void;
   /** PASS H item 9: select an unlocked background; returns false when locked or unwritable. */
   onBgTheme?: (id: BgThemeId) => boolean | void;
   /** Returns a short error key ('empty' | 'long' | 'chars' | 'blocked'), or '' on success. */
@@ -186,6 +195,7 @@ export class SettingsUI {
   private readonly inputVolMusic: HTMLInputElement;
   private readonly outputVolMusic: HTMLOutputElement;
   private readonly btnMute: HTMLButtonElement;
+  private readonly inputEndSummary: HTMLInputElement;
 
   private readonly inputCalmPlay: HTMLInputElement;
   private readonly inputCalmSofter: HTMLInputElement;
@@ -196,6 +206,7 @@ export class SettingsUI {
   private readonly rmNote: HTMLElement;
 
   private readonly textSizeBtns: HTMLButtonElement[];
+  private readonly dragScaleBtns: HTMLButtonElement[];
   private readonly inputContrast: HTMLInputElement;
   private readonly bgBtn: HTMLButtonElement;
   private readonly bgValue: HTMLElement;
@@ -204,8 +215,12 @@ export class SettingsUI {
   private readonly bgOptions: HTMLButtonElement[];
   private readonly bgToast: HTMLElement;
   private readonly contrastState: HTMLElement;
+  private readonly inputLowFx: HTMLInputElement;
+  private readonly lowFxState: HTMLElement;
   private textSize: TextSize = 'm';
+  private dragScale: DragScale = 1;
   private contrast = false;
+  private lowFx = false;
 
   private readonly langBtn: HTMLButtonElement;
   private readonly langValue: HTMLElement;
@@ -380,6 +395,7 @@ export class SettingsUI {
     this.inputVolMusic = byId<HTMLInputElement>('set-vol-music');
     this.outputVolMusic = byId<HTMLOutputElement>('set-vol-music-value');
     this.btnMute = byId<HTMLButtonElement>('set-mute');
+    this.inputEndSummary = byId<HTMLInputElement>('set-end-summary');
 
     this.inputCalmPlay = byId<HTMLInputElement>('set-calm-play');
     this.inputCalmSofter = byId<HTMLInputElement>('set-calm-softer');
@@ -394,8 +410,15 @@ export class SettingsUI {
       byId<HTMLButtonElement>('set-text-m'),
       byId<HTMLButtonElement>('set-text-l'),
     ];
+    this.dragScaleBtns = [
+      byId<HTMLButtonElement>('set-drag-slow'),
+      byId<HTMLButtonElement>('set-drag-normal'),
+      byId<HTMLButtonElement>('set-drag-fast'),
+    ];
     this.inputContrast = byId<HTMLInputElement>('set-contrast');
     this.contrastState = byId('settings-contrast-state');
+    this.inputLowFx = byId<HTMLInputElement>('set-low-fx');
+    this.lowFxState = byId('settings-low-fx-state');
 
     this.bgBtn = byId<HTMLButtonElement>('set-bg-btn');
     this.bgValue = byId('set-bg-value');
@@ -563,15 +586,16 @@ export class SettingsUI {
     this.statsRunsConfirmClear.addEventListener('click', (e) => {
       e.preventDefault();
       const ok = clearRunHistory();
-      clearRecentRuns();
       this.runsConfirmOpen = false;
       if (ok) {
         this.runsEntries = [];
         this.runsClearedShown = true;
       }
       this.renderRunHistory();
-      announce(this.t('vo.recentCleared'));
-      focusElement(this.statsRunsEmpty);
+      if (ok) {
+        announce(this.t('vo.recentCleared'));
+        focusElement(this.statsRunsEmpty);
+      }
     }, { signal });
     this.statsRunsConfirmCancel.addEventListener('click', (e) => {
       e.preventDefault();
@@ -615,6 +639,15 @@ export class SettingsUI {
       },
       { signal },
     );
+    this.inputEndSummary.addEventListener(
+      'change',
+      () => {
+        setEndSummaryEnabled(this.inputEndSummary.checked);
+        this.renderToggleLabels();
+        announce(this.inputEndSummary.getAttribute('aria-label') ?? '');
+      },
+      { signal },
+    );
 
     // Display group: text size segments and higher contrast save at once.
     for (const btn of this.textSizeBtns) {
@@ -642,6 +675,30 @@ export class SettingsUI {
       },
       { signal },
     );
+    this.inputLowFx.addEventListener(
+      'change',
+      () => {
+        this.lowFx = this.inputLowFx.checked;
+        this.renderLowFxState();
+        this.handlers.onLowFx?.(this.lowFx);
+      },
+      { signal },
+    );
+
+    // Controls group: drag sensitivity segments save at once.
+    for (const btn of this.dragScaleBtns) {
+      btn.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          const scale = normalizeDragScale(btn.dataset.dragScale);
+          this.setDragScaleState(scale);
+          this.handlers.onDragScale?.(scale);
+          this.scheduleLayout();
+        },
+        { signal },
+      );
+    }
 
     // Appearance group: background picker sheet.
     this.bgBtn.addEventListener(
@@ -1012,6 +1069,7 @@ export class SettingsUI {
     this.langEn.setAttribute('aria-pressed', String(this.lang === 'en'));
     this.langZh.setAttribute('aria-pressed', String(this.lang === 'zh'));
     this.renderContrastState();
+    this.renderLowFxState();
     this.applySoundState();
     this.renderToggleLabels();
     this.applySliderLabels();
@@ -1077,8 +1135,21 @@ export class SettingsUI {
     this.inputVolMusic.setAttribute('aria-valuetext', `${music}%`);
   }
 
+  private setDragScaleState(scale: DragScale): void {
+    this.dragScale = normalizeDragScale(scale);
+    for (const btn of this.dragScaleBtns) {
+      const on = normalizeDragScale(btn.dataset.dragScale) === this.dragScale;
+      btn.classList.toggle('is-selected', on);
+      btn.setAttribute('aria-pressed', String(on));
+    }
+  }
+
   private renderContrastState(): void {
     this.contrastState.textContent = this.contrast ? this.t('common.on') : this.t('common.off');
+  }
+
+  private renderLowFxState(): void {
+    this.lowFxState.textContent = this.lowFx ? this.t('common.on') : this.t('common.off');
   }
 
   private bgThemeName(id: BgThemeId): string {
@@ -1365,6 +1436,7 @@ export class SettingsUI {
     this.inputVolMusic.value = String(music);
     this.outputVolMusic.textContent = String(music);
     this.inputVolMusic.setAttribute('aria-valuetext', `${music}%`);
+    this.inputEndSummary.checked = isEndSummaryEnabled();
     this.inputCalmPlay.checked = view.calmPlay;
     this.inputCalmSofter.checked = view.calmSofter;
     this.inputCalmNoBg.checked = view.calmNoBg;
@@ -1385,9 +1457,13 @@ export class SettingsUI {
       : { runs: 0, bestScore: 0, bestLevel: 0, sparksEarned: 0, dayCount: 0, sinceUpdate: false };
     this.renderStats();
     this.setTextSizeState(normalizeTextSize(view.textSize));
+    this.setDragScaleState(normalizeDragScale(view.dragScale));
     this.contrast = Boolean(view.contrast);
     this.inputContrast.checked = this.contrast;
     this.renderContrastState();
+    this.lowFx = Boolean(view.lowFx);
+    this.inputLowFx.checked = this.lowFx;
+    this.renderLowFxState();
     this.bgTheme = normalizeBgTheme(view.bgTheme);
     this.bgUnlocked = Array.isArray(view.bgUnlocked) ? view.bgUnlocked.filter(isBgThemeId) : ['default'];
     this.renderBg();
@@ -1419,7 +1495,9 @@ export class SettingsUI {
       name: this.currentName,
       stats: { ...this.statsValues },
       textSize: this.textSize,
+      dragScale: this.dragScale,
       contrast: this.contrast,
+      lowFx: this.lowFx,
       bgTheme: this.bgTheme,
       bgUnlocked: [...this.bgUnlocked],
     };
