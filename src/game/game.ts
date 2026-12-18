@@ -41,7 +41,7 @@ import {
   type DuelBotRun,
 } from './duelBot';
 import { OnboardingUI } from '../ui/onboarding';
-import { CalmTourUI } from '../ui/calmTour';
+import { CalmTourUI, type CalmTourFinishReason } from '../ui/calmTour';
 import { isCalmTourDone, markCalmTourDone, shouldShowCalmTour } from './calmTour';
 import { NameActions } from '../ui/nameActions';
 import { NameDialog } from '../ui/nameDialog';
@@ -623,6 +623,7 @@ export class Game {
   private readonly ui: UI;
   private readonly onboardingUI: OnboardingUI;
   private readonly calmTourUI: CalmTourUI;
+  private firstRunGuideShown = false;
   private onboardingActive = false;
   private controlMode: ControlMode = 'touch';
   private usernameExplicit = false;
@@ -1037,7 +1038,8 @@ export class Game {
     });
 
     this.calmTourUI = new CalmTourUI({
-      onFinish: () => this.finishCalmTour(),
+      onStart: () => this.finishCalmTour('start'),
+      onSkip: () => this.finishCalmTour('skip'),
     });
 
     this.newsUI = new NewsUI({
@@ -1272,6 +1274,7 @@ export class Game {
     if (showLaunch && this.screen === 'launch') {
       return;
     }
+    this.openCalmTourIfNeeded();
     this.resumeTutorialIfNeeded();
     this.maybeShowInstallBanner();
     this.maybeShowNews();
@@ -1290,6 +1293,7 @@ export class Game {
     }
     this.screen = 'menu';
     this.ui.setState('menu');
+    this.openCalmTourIfNeeded();
     this.maybeShowInstallBanner();
     this.maybeShowNews();
     this.maybeShowBackupReminder();
@@ -1335,7 +1339,7 @@ export class Game {
   private maybeShowBackupReminder(): void {
     const el = document.getElementById('backup-reminder');
     if (!el) return;
-    if (this.screen !== 'menu' || this.newsUI.isOpen) {
+    if (this.screen !== 'menu' || this.newsUI.isOpen || this.calmTourUI.isOpen || this.onboardingUI.isOpen) {
       el.hidden = true;
       return;
     }
@@ -3020,7 +3024,6 @@ export class Game {
   }
 
   private startRun(instant = false): void {
-    if (!instant && this.screen === 'menu' && this.openCalmTourIfNeeded()) return;
     this.applyBgThemeForRun();
     writeModeContinue('inf');
     this.clearDailyRunState();
@@ -3137,7 +3140,7 @@ export class Game {
     const show = canShowNews({
       seen: this.newsSeen === NEWS_SEEN_VALUE,
       onHome: this.screen === 'menu',
-      onboardingOpen: this.onboardingUI.isOpen,
+      onboardingOpen: this.onboardingUI.isOpen || this.calmTourUI.isOpen,
       onboardingActive: this.onboardingActive,
       duelRoute: window.location.hash.startsWith('#d/'),
       updatePrompt: updatePrompt !== null && !updatePrompt.hidden,
@@ -3208,6 +3211,7 @@ export class Game {
 
   /** Reload mid-tutorial: resume the saved beat behind the splash. Fresh saves stay on Home. */
   private resumeTutorialIfNeeded(): void {
+    if (this.calmTourUI.isOpen) return;
     if (window.location.hash.startsWith('#d/')) return;
     if (isTutorialDone(this.save.current)) return;
     if (!hasSeenIntro()) return;
@@ -3216,30 +3220,35 @@ export class Game {
     this.startTutorial(this.tutorialBeat, true);
   }
 
-  /** First-run calm tour gate: existing saves and done saves continue without showing it. */
+  /** First-run guide gate: only a fresh save without nd.tour.done sees it, on first Home arrival. */
   private openCalmTourIfNeeded(): boolean {
-    if (this.screen !== 'menu') return false;
     if (this.calmTourUI.isOpen) return true;
-    if (!shouldShowCalmTour(this.hadSaveAtLaunch)) return false;
+    if (this.firstRunGuideShown) return false;
+    if (this.screen !== 'menu') return false;
+    if (this.overlayDialogOpen() || this.newsUI.isOpen || this.shareUI.openState) return false;
+    const freshSave = !isTutorialDone(this.save.current);
+    if (!shouldShowCalmTour(freshSave)) return false;
+    this.firstRunGuideShown = true;
     this.calmTourUI.open();
     return true;
   }
 
-  /** Skip or the last card both write nd.tour.done = 1; the tour closes back to Home. */
-  private finishCalmTour(): void {
+  /** Start writes the flag once, closes the guide and starts the first run; Skip writes it once and stays on Home. */
+  private finishCalmTour(reason: CalmTourFinishReason): void {
+    this.calmTourUI.close();
+    this.firstRunGuideShown = true;
     markCalmTourDone();
+    if (reason === 'start') {
+      this.startCampaignLevel(ONBOARDING_LEVEL);
+    }
   }
 
-  /** Home Play: fresh saves enter the tutorial; returning saves skip straight to level 1. */
+  /** Home Play: the guide is the single first-run entry; Home Play starts level 1 directly. */
   private startHomePlay(): void {
-    if (this.screen !== 'menu') return;
+    if (this.screen !== 'menu' || this.calmTourUI.isOpen) return;
     if (this.openCalmTourIfNeeded()) return;
     this.audio.play('click');
-    if (isTutorialDone(this.save.current)) {
-      this.startCampaignLevel(ONBOARDING_LEVEL);
-      return;
-    }
-    this.startTutorial(readTutorialBeat(), false);
+    this.startCampaignLevel(ONBOARDING_LEVEL);
   }
 
   /** PASS G item 1: refresh the Home Continue button from nd.st.last and current unlocks. */

@@ -1,17 +1,26 @@
 /**
- * Pass F item 3: FIRST-RUN CALM TOUR overlay.
+ * PASS J item 5: FIRST-RUN GUIDE REFRESH overlay.
  *
- * Four static cards (no timers, no motion). Next advances or finishes card 4;
- * Skip is available on card 1 only. The Game controller owns the done key.
+ * Three static cards (no timers, no motion, no sound). The primary button is
+ * Next on cards 1-2 and Start First Run on card 3. Skip stays in the same place
+ * on every card. Focus moves to the title on each card change. The Game
+ * controller owns the done key; this view writes no storage.
  */
 
-import { CALM_TOUR_CARDS, calmTourButtonCopy, calmTourCardCopy } from '../game/calmTour';
+import {
+  CALM_TOUR_CARDS,
+  calmTourButtonCopy,
+  calmTourCardCopy,
+  calmTourProgress,
+  calmTourVisualWord,
+} from '../game/calmTour';
 import { getLang } from '../i18n';
 
-export type CalmTourFinishReason = 'skip' | 'complete';
+export type CalmTourFinishReason = 'start' | 'skip';
 
 export interface CalmTourHandlers {
-  onFinish: (reason: CalmTourFinishReason) => void;
+  onStart: () => void;
+  onSkip: () => void;
 }
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -25,6 +34,9 @@ export class CalmTourUI {
   private readonly card: HTMLElement;
   private readonly title: HTMLElement;
   private readonly text: HTMLElement;
+  private readonly progress: HTMLElement;
+  private readonly word: HTMLElement;
+  private readonly visuals: Record<string, HTMLElement>;
   private readonly skipBtn: HTMLButtonElement;
   private readonly nextBtn: HTMLButtonElement;
   private readonly host: HTMLElement | null;
@@ -39,21 +51,47 @@ export class CalmTourUI {
     this.card = byId<HTMLElement>('calm-tour-card');
     this.title = byId<HTMLElement>('calm-tour-title');
     this.text = byId<HTMLElement>('calm-tour-text');
+    this.progress = byId<HTMLElement>('calm-tour-progress');
+    this.word = byId<HTMLElement>('calm-tour-visual-word');
+    this.visuals = {
+      move: byId<HTMLElement>('calm-tour-visual-move'),
+      calm: byId<HTMLElement>('calm-tour-visual-calm'),
+      thumb: byId<HTMLElement>('calm-tour-visual-thumb'),
+    };
     this.skipBtn = byId<HTMLButtonElement>('btn-calm-tour-skip');
     this.nextBtn = byId<HTMLButtonElement>('btn-calm-tour-next');
     this.host = document.getElementById('app');
 
     const options = { signal: this.abort.signal };
-    this.nextBtn.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      this.next();
-    }, options);
-    this.skipBtn.addEventListener('click', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      this.skip();
-    }, options);
+    this.nextBtn.addEventListener(
+      'click',
+      (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.primary();
+      },
+      options,
+    );
+    this.skipBtn.addEventListener(
+      'click',
+      (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        this.skip();
+      },
+      options,
+    );
+    window.addEventListener(
+      'keydown',
+      (event) => {
+        if (!this.isOpenFlag) return;
+        if (event.key !== 'Escape' && event.key !== 'Esc') return;
+        event.preventDefault();
+        event.stopPropagation();
+        this.close();
+      },
+      options,
+    );
     window.addEventListener('nd-langchange', () => this.refreshLanguage(), options);
   }
 
@@ -71,7 +109,7 @@ export class CalmTourUI {
     this.root.hidden = false;
     this.host?.setAttribute('data-calm-tour', 'open');
     this.render();
-    this.focusNext();
+    this.focusTitle();
   }
 
   close(): void {
@@ -95,41 +133,47 @@ export class CalmTourUI {
     const card = CALM_TOUR_CARDS[this.index] ?? CALM_TOUR_CARDS[0];
     const copy = calmTourCardCopy(this.index, locale);
     const buttons = calmTourButtonCopy(locale);
+    const isLast = this.index >= CALM_TOUR_CARDS.length - 1;
     const step = String(this.index + 1);
     this.title.textContent = copy.title;
     this.text.textContent = copy.body;
-    this.nextBtn.textContent = buttons.next;
+    this.progress.textContent = calmTourProgress(this.index, locale);
+    this.word.textContent = calmTourVisualWord(locale);
+    this.nextBtn.textContent = isLast ? buttons.start : buttons.next;
     this.skipBtn.textContent = buttons.skip;
-    this.skipBtn.hidden = this.index !== 0;
+    this.skipBtn.hidden = false;
+    for (const [id, visual] of Object.entries(this.visuals)) {
+      visual.hidden = id !== card.id;
+    }
     this.card.dataset.card = card.id;
     this.card.dataset.step = step;
     this.root.dataset.card = card.id;
     this.root.dataset.step = step;
   }
 
-  private focusNext(): void {
+  private focusTitle(): void {
     try {
-      this.nextBtn.focus({ preventScroll: true });
+      this.title.focus({ preventScroll: true });
     } catch {
       /* Focus is an enhancement only. */
     }
   }
 
-  private next(): void {
+  private primary(): void {
     if (!this.isOpenFlag) return;
     if (this.index >= CALM_TOUR_CARDS.length - 1) {
       this.close();
-      this.handlers.onFinish('complete');
+      this.handlers.onStart();
       return;
     }
     this.index++;
     this.render();
-    this.focusNext();
+    this.focusTitle();
   }
 
   private skip(): void {
-    if (!this.isOpenFlag || this.index !== 0) return;
+    if (!this.isOpenFlag) return;
     this.close();
-    this.handlers.onFinish('skip');
+    this.handlers.onSkip();
   }
 }

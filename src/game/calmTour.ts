@@ -1,9 +1,10 @@
 /**
- * Pass F item 3: FIRST-RUN CALM TOUR state and copy.
+ * PASS J item 5: FIRST-RUN GUIDE REFRESH state and copy.
  *
- * Four static cards are shown once, on the first play. Returning players
- * (any save data at launch) never see the tour. The only key written is
- * `nd.tour.done = 1`, set on Skip (card 1) or after the last card.
+ * One three-card static guide replaces the old calm tour and the old three-beat
+ * tutorial entry. Only `nd.tour.done` is written, and only after the player acts
+ * (Skip or Start First Run). Showing the guide and moving between cards write
+ * nothing. Old saves never see the guide and keep their flag untouched.
  */
 
 import { t, type Locale } from './strings';
@@ -14,9 +15,9 @@ export const CALM_TOUR_KEYS = Object.freeze({
   done: CALM_TOUR_KEY,
 });
 
-export const CALM_TOUR_CARD_COUNT = 4;
+export const CALM_TOUR_CARD_COUNT = 3;
 
-export type CalmTourCardId = 'move' | 'dodge' | 'pause' | 'calm';
+export type CalmTourCardId = 'move' | 'calm' | 'thumb';
 
 export interface CalmTourCard {
   id: CalmTourCardId;
@@ -26,13 +27,14 @@ export interface CalmTourCard {
 
 export const CALM_TOUR_CARDS: readonly CalmTourCard[] = Object.freeze([
   { id: 'move', titleKey: 'tour.move.title', bodyKey: 'tour.move.body' },
-  { id: 'dodge', titleKey: 'tour.dodge.title', bodyKey: 'tour.dodge.body' },
-  { id: 'pause', titleKey: 'tour.pause.title', bodyKey: 'tour.pause.body' },
   { id: 'calm', titleKey: 'tour.calm.title', bodyKey: 'tour.calm.body' },
+  { id: 'thumb', titleKey: 'tour.thumb.title', bodyKey: 'tour.thumb.body' },
 ]);
 
 export const CALM_TOUR_NEXT_KEY = 'tour.next';
+export const CALM_TOUR_START_KEY = 'tour.start';
 export const CALM_TOUR_SKIP_KEY = 'tour.skip';
+export const CALM_TOUR_DRAG_KEY = 'tour.drag';
 
 export interface CalmTourCardCopy {
   id: CalmTourCardId;
@@ -42,6 +44,7 @@ export interface CalmTourCardCopy {
 
 export interface CalmTourButtonCopy {
   next: string;
+  start: string;
   skip: string;
 }
 
@@ -80,37 +83,52 @@ export function calmTourCardCopy(index: number, locale: Locale = 'en'): CalmTour
 export function calmTourButtonCopy(locale: Locale = 'en'): CalmTourButtonCopy {
   return {
     next: t(CALM_TOUR_NEXT_KEY, locale),
+    start: t(CALM_TOUR_START_KEY, locale),
     skip: t(CALM_TOUR_SKIP_KEY, locale),
   };
 }
 
-/** True after Skip or after the last card. Only the exact saved marker counts. */
+export function calmTourVisualWord(locale: Locale = 'en'): string {
+  return t(CALM_TOUR_DRAG_KEY, locale);
+}
+
+/** Plain progress text (not a live region). EN "1 of 3", zh "1/3". */
+export function calmTourProgress(index: number, locale: Locale = 'en'): string {
+  const step = clampCardIndex(index) + 1;
+  return locale === 'zh' ? `${step}/${CALM_TOUR_CARDS.length}` : `${step} of ${CALM_TOUR_CARDS.length}`;
+}
+
+/** True after Skip or Start First Run. Only exact saved markers count. */
 export function isCalmTourDone(storage: CalmTourStorage | null = defaultStorage()): boolean {
   if (!storage) return false;
   try {
     const raw = storage.getItem(CALM_TOUR_KEY);
-    return raw === '1' || raw === 'true' || raw === 'yes';
+    return raw === 'true' || raw === '1' || raw === 'yes';
   } catch {
     return false;
   }
 }
 
-/** Write `nd.tour.done = 1`. Returns false only when storage throws. */
+/** Write `nd.tour.done = true` once. Returns false only when storage throws. */
 export function markCalmTourDone(storage: CalmTourStorage | null = defaultStorage()): boolean {
   if (!storage) return false;
   try {
-    storage.setItem(CALM_TOUR_KEY, '1');
+    if (isCalmTourDone(storage)) return true;
+    storage.setItem(CALM_TOUR_KEY, 'true');
     return true;
   } catch {
     return false;
   }
 }
 
-/** Existing players with any save data skip the tour, even without the key. */
+/**
+ * Fresh save means the tutorial/guide flow has not been completed yet.
+ * Old saves (tutorial done) and any save with a done flag never see the guide.
+ */
 export function shouldShowCalmTour(
-  hadSaveData: boolean,
+  freshSave: boolean,
   storage: CalmTourStorage | null = defaultStorage(),
 ): boolean {
-  if (hadSaveData) return false;
+  if (!freshSave) return false;
   return !isCalmTourDone(storage);
 }
