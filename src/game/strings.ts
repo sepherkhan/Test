@@ -833,6 +833,8 @@ const EN_PRACTICE_STRINGS: Readonly<Record<string, string>> = {
   'practice.resultMedals': 'MEDALS',
   'practice.noMedal': 'NO MEDAL',
   'practice.hint': 'NO REWARDS. BEST IS FROM CAMPAIGN.',
+  'practice.halfway': 'From halfway',
+  'practice.noRewards': 'Practice, no rewards',
 };
 
 const ZH_PRACTICE_STRINGS: Readonly<Record<string, string>> = {
@@ -857,6 +859,8 @@ const ZH_PRACTICE_STRINGS: Readonly<Record<string, string>> = {
   'practice.resultMedals': '奖章',
   'practice.noMedal': '未获奖章',
   'practice.hint': '无奖励。最佳成绩来自闯关。',
+  'practice.halfway': '从中点开始',
+  'practice.noRewards': '练习模式，无奖励',
 };
 
 const EN_CHAIN_STRINGS: Readonly<Record<string, string>> = {
