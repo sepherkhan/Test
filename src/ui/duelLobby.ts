@@ -13,6 +13,7 @@ import {
   isValidRoomCode,
   lobbyBotButtonVisible,
   lobbyBotWaitRemaining,
+  lobbyCopyCode,
   lobbyTierEditable,
   normalizeRoomCodeInput,
   roomCodeCells,
@@ -78,7 +79,9 @@ export class DuelLobbyUI {
   private readonly waitError: HTMLElement;
   private readonly waitCode: HTMLElement;
   private readonly waitCodeCells: HTMLElement[];
+  private readonly copySlot: HTMLElement;
   private readonly btnCopy: HTMLButtonElement;
+  private readonly copyFallback: HTMLInputElement;
   private readonly copiedLine: HTMLElement;
   private readonly waitingStatus: HTMLElement;
   private readonly noPlayer: HTMLElement;
@@ -131,7 +134,9 @@ export class DuelLobbyUI {
     this.waitError = byId('duel-lobby-wait-error');
     this.waitCode = byId('duel-lobby-code-display');
     this.waitCodeCells = Array.from(this.waitCode.querySelectorAll<HTMLElement>('.duel-wait-code__cell'));
+    this.copySlot = byId('duel-lobby-copy-slot');
     this.btnCopy = byId<HTMLButtonElement>('btn-duel-copy');
+    this.copyFallback = byId<HTMLInputElement>('duel-lobby-copy-fallback');
     this.copiedLine = byId('duel-lobby-copied');
     this.waitingStatus = byId('duel-lobby-waiting-status');
     this.noPlayer = byId('duel-lobby-no-player');
@@ -321,7 +326,24 @@ export class DuelLobbyUI {
   suspend(): void {
     this.clearTimers();
     this.copiedLine.textContent = '';
+    this.copiedLine.classList.remove('is-on');
+    this.hideCopyFallback();
     this.hideRecentCopied();
+  }
+
+  private hideCopyFallback(): void {
+    this.copySlot.classList.remove('is-fallback');
+    this.copyFallback.hidden = true;
+    this.copyFallback.value = '';
+  }
+
+  private clearCopiedToast(): void {
+    if (this.copiedTimer) {
+      window.clearTimeout(this.copiedTimer);
+      this.copiedTimer = 0;
+    }
+    this.copiedLine.textContent = '';
+    this.copiedLine.classList.remove('is-on');
   }
 
   private checkIntro(): void {
@@ -361,7 +383,9 @@ export class DuelLobbyUI {
     this.waitErrorKey = '';
     this.waitError.textContent = '';
     this.waitError.classList.remove('is-on');
-    this.copiedLine.textContent = '';
+    this.clearCopiedToast();
+    this.btnCopy.hidden = true;
+    this.hideCopyFallback();
     if (opts.errorKey) this.showErrorKey(opts.errorKey);
     else this.clearError();
   }
@@ -372,7 +396,9 @@ export class DuelLobbyUI {
     this.room = null;
     this.lobby.hidden = true;
     this.screen.classList.remove('is-lobby');
-    this.copiedLine.textContent = '';
+    this.btnCopy.hidden = true;
+    this.clearCopiedToast();
+    this.hideCopyFallback();
     this.waitError.textContent = '';
     this.hideRecentCopied();
     this.clearError();
@@ -518,7 +544,6 @@ export class DuelLobbyUI {
     } catch {
       ok = false;
     }
-    if (!ok) ok = this.fallbackCopy(code);
     if (!ok) {
       this.hideRecentCopied();
       return;
@@ -575,7 +600,8 @@ export class DuelLobbyUI {
     if (this.view !== 'waiting') {
       this.setLobbyView('waiting');
       this.checkIntro();
-      this.copiedLine.textContent = '';
+      this.clearCopiedToast();
+      this.hideCopyFallback();
       this.clearError();
       this.clearWaitError();
     }
@@ -589,6 +615,8 @@ export class DuelLobbyUI {
       this.waitCodeCells[i].textContent = cells[i] ?? '';
     }
     this.waitCode.dataset.code = room.code;
+    const copyCode = lobbyCopyCode(room);
+    this.btnCopy.hidden = copyCode.length === 0;
     this.btnCopy.disabled = false;
     this.btnCopy.removeAttribute('aria-disabled');
 
@@ -737,10 +765,11 @@ export class DuelLobbyUI {
     this.botNote.hidden = !showBlock;
   }
 
+  /** Copy the room code only: no request, no room-state change. Closed or expired codes still copy. */
   private async copyCode(): Promise<void> {
-    const room = this.room;
-    if (!room || room.status === 'closed') return;
-    const code = room.code;
+    const code = lobbyCopyCode(this.room);
+    if (!code) return;
+    this.hideCopyFallback();
     let ok = false;
     try {
       if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
@@ -750,57 +779,36 @@ export class DuelLobbyUI {
     } catch {
       ok = false;
     }
-    if (!ok) ok = this.fallbackCopy(code);
     if (ok) {
-      this.copiedLine.textContent = t('duel.copied', 'en');
-      this.copiedLine.dataset.i18n = 'duel.copied';
-      this.copiedLine.classList.add('is-on');
-      if (this.copiedTimer) window.clearTimeout(this.copiedTimer);
-      this.copiedTimer = window.setTimeout(() => {
-        this.copiedTimer = 0;
-        this.copiedLine.textContent = '';
-        this.copiedLine.classList.remove('is-on');
-      }, 1600);
-    } else {
-      // Copy failed: select the code for manual copy and show no Copied text.
-      if (this.copiedTimer) {
-        window.clearTimeout(this.copiedTimer);
-        this.copiedTimer = 0;
-      }
+      this.showCopiedToast();
+      return;
+    }
+    // Clipboard denied or missing: show the code in a selectable text field.
+    this.clearCopiedToast();
+    this.showCopyFallback(code);
+  }
+
+  private showCopiedToast(): void {
+    this.copiedLine.textContent = t('duel.copied', 'en');
+    this.copiedLine.dataset.i18n = 'duel.copied';
+    this.copiedLine.classList.add('is-on');
+    if (this.copiedTimer) window.clearTimeout(this.copiedTimer);
+    this.copiedTimer = window.setTimeout(() => {
+      this.copiedTimer = 0;
       this.copiedLine.textContent = '';
       this.copiedLine.classList.remove('is-on');
-      this.selectCode();
-    }
+    }, 1600);
   }
 
-  private fallbackCopy(text: string): boolean {
+  private showCopyFallback(code: string): void {
+    this.copyFallback.value = code;
+    this.copyFallback.hidden = false;
+    this.copySlot.classList.add('is-fallback');
     try {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.left = '-9999px';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = typeof document.execCommand === 'function' ? document.execCommand('copy') : false;
-      ta.remove();
-      return ok;
+      this.copyFallback.focus({ preventScroll: true });
+      this.copyFallback.select();
     } catch {
-      return false;
-    }
-  }
-
-  private selectCode(): void {
-    try {
-      const selection = window.getSelection();
-      if (!selection) return;
-      const range = document.createRange();
-      range.selectNodeContents(this.waitCode);
-      selection.removeAllRanges();
-      selection.addRange(range);
-    } catch {
-      /* ignore */
+      /* Selection is best-effort; the field stays selectable. */
     }
   }
 
@@ -834,6 +842,10 @@ export class DuelLobbyUI {
       recentVisible: !this.recentBox.hidden,
       recentRooms: readRecentRooms(),
       recentCopied: this.recentCopied.hidden ? '' : this.recentCopied.textContent ?? '',
+      copyVisible: !this.btnCopy.hidden,
+      copyDisabled: this.btnCopy.disabled,
+      copyFallbackVisible: !this.copyFallback.hidden,
+      copyFallbackCode: this.copyFallback.value,
       introVisible: !this.intro.hidden,
       createBusy: this.createBusy,
       joinBusy: this.joinBusy,

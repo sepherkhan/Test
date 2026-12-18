@@ -380,7 +380,7 @@ async function reloadMenu(page) {
 
 const TEXT = {
   en: { title: 'Recent rooms', copied: 'Code copied', copyLabel: 'Copy code' },
-  zh: { title: '最近房间', copied: '已复制房间码', copyLabel: '复制代码' },
+  zh: { title: '最近房间', copied: '已复制房间码', copyLabel: '复制房间码' },
 };
 
 const chromium = await loadPlaywright();
