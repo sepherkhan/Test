@@ -14,6 +14,15 @@ import { t as translate } from '../game/strings';
 import { readBlockedNames, unblockName } from '../moderation';
 import { HelpUI } from './help';
 
+export interface SettingsStatsView {
+  runs: number;
+  bestScore: number;
+  bestLevel: number;
+  sparksEarned: number;
+  dayCount: number;
+  sinceUpdate: boolean;
+}
+
 export interface SettingsView {
   sound: boolean;
   music: boolean;
@@ -29,6 +38,7 @@ export interface SettingsView {
   /** True while the OS/browser Reduce Motion setting is on. */
   systemReducedMotion: boolean;
   name: string;
+  stats?: SettingsStatsView;
 }
 
 export interface SettingsHandlers {
@@ -186,6 +196,26 @@ export class SettingsUI {
   private readonly btnResetConfirm: HTMLButtonElement;
   private readonly resetStatus: HTMLElement;
 
+  // Stats page (local numbers only).
+  private readonly statsPage: HTMLElement;
+  private readonly statsBtn: HTMLButtonElement;
+  private readonly statsClose: HTMLButtonElement;
+  private readonly statsBestScore: HTMLElement;
+  private readonly statsBestLevel: HTMLElement;
+  private readonly statsTotalRuns: HTMLElement;
+  private readonly statsSparksEarned: HTMLElement;
+  private readonly statsPlayDays: HTMLElement;
+  private readonly statsSinceUpdate: HTMLElement;
+  private statsOpenState = false;
+  private statsValues: SettingsStatsView = {
+    runs: 0,
+    bestScore: 0,
+    bestLevel: 0,
+    sparksEarned: 0,
+    dayCount: 0,
+    sinceUpdate: false,
+  };
+
   // Hidden DEV panel.
   private readonly devPanel: HTMLElement;
   private readonly btnDevClose: HTMLButtonElement;
@@ -224,6 +254,16 @@ export class SettingsUI {
     this.body = byId('set-body');
     this.btnClose = byId<HTMLButtonElement>('btn-settings-close');
     this.helpUI = new HelpUI();
+
+    this.statsPage = byId('stats-page');
+    this.statsBtn = byId<HTMLButtonElement>('set-stats-btn');
+    this.statsClose = byId<HTMLButtonElement>('btn-stats-close');
+    this.statsBestScore = byId('stats-best-score');
+    this.statsBestLevel = byId('stats-best-level');
+    this.statsTotalRuns = byId('stats-total-runs');
+    this.statsSparksEarned = byId('stats-sparks-earned');
+    this.statsPlayDays = byId('stats-play-days');
+    this.statsSinceUpdate = byId('stats-since-update');
 
     this.inputSound = byId<HTMLInputElement>('set-sound');
     this.soundState = byId('settings-sound-state');
@@ -338,6 +378,17 @@ export class SettingsUI {
       },
       { signal },
     );
+
+    this.statsBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.statsBtn.blur();
+      this.openStats();
+    }, { signal });
+    this.statsClose.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.statsClose.blur();
+      this.closeStatsIfOpen();
+    }, { signal });
 
     // Sound group: every change saves at once.
     this.inputSound.addEventListener(
@@ -616,6 +667,7 @@ export class SettingsUI {
     this.renderNameError();
     this.renderExportStatus();
     this.renderImportStatus();
+    this.renderStats();
     this.resetStatus.textContent = this.resetStatusKey ? this.t(this.resetStatusKey) : '';
   }
 
@@ -695,6 +747,7 @@ export class SettingsUI {
   /** Fresh open: collapse every subpanel, clear transient messages and show current values. */
   open(view: SettingsView): void {
     this.helpUI.close();
+    this.closeStats();
     this.body.scrollTop = 0;
     for (let i = 0; i < this.panels.length; i++) this.closePanel(this.panels[i], this.triggers[i]);
     this.closeResetConfirm();
@@ -728,6 +781,18 @@ export class SettingsUI {
     this.inputCalmNoBg.checked = view.calmNoBg;
     this.inputCalmSteady.checked = view.calmSteady;
     this.rmNote.hidden = !view.systemReducedMotion;
+    const stats = view.stats;
+    this.statsValues = stats
+      ? {
+          runs: stats.runs,
+          bestScore: stats.bestScore,
+          bestLevel: stats.bestLevel,
+          sparksEarned: stats.sparksEarned,
+          dayCount: stats.dayCount,
+          sinceUpdate: stats.sinceUpdate === true,
+        }
+      : { runs: 0, bestScore: 0, bestLevel: 0, sparksEarned: 0, dayCount: 0, sinceUpdate: false };
+    this.renderStats();
     this.applySoundState();
     this.renderName();
     this.scheduleLayout();
@@ -753,6 +818,7 @@ export class SettingsUI {
       calmSteady: this.inputCalmSteady.checked,
       systemReducedMotion: !this.rmNote.hidden,
       name: this.currentName,
+      stats: { ...this.statsValues },
     };
   }
 
@@ -917,6 +983,53 @@ export class SettingsUI {
 
   get helpOpen(): boolean {
     return this.helpUI.isOpen;
+  }
+
+  get statsOpen(): boolean {
+    return this.statsOpenState;
+  }
+
+  private openStats(): void {
+    if (this.statsOpenState) return;
+    this.closeHelp();
+    for (let i = 0; i < this.panels.length; i++) this.closePanel(this.panels[i], this.triggers[i]);
+    this.closeResetConfirm();
+    this.statsOpenState = true;
+    this.renderStats();
+    this.statsPage.hidden = false;
+    try {
+      this.statsClose.focus();
+    } catch {
+      /* Focus is best effort only. */
+    }
+  }
+
+  closeStats(): void {
+    this.statsOpenState = false;
+    this.statsPage.hidden = true;
+  }
+
+  /** Close Stats (if open) without closing Settings. */
+  closeStatsIfOpen(): boolean {
+    if (!this.statsOpenState) return false;
+    this.closeStats();
+    try {
+      this.statsBtn.focus();
+    } catch {
+      /* Focus is best effort only. */
+    }
+    return true;
+  }
+
+  private renderStats(): void {
+    const v = this.statsValues;
+    const count = (value: number): string => String(Math.max(0, Math.trunc(Number.isFinite(value) ? value : 0)));
+    this.statsBestScore.textContent = count(v.bestScore);
+    this.statsBestLevel.textContent = count(v.bestLevel);
+    this.statsTotalRuns.textContent = count(v.runs);
+    this.statsSparksEarned.textContent = count(v.sparksEarned);
+    this.statsPlayDays.textContent = count(v.dayCount);
+    this.statsSinceUpdate.hidden = v.sinceUpdate !== true;
   }
 
   closeResetConfirm(): void {

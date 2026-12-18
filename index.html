@@ -1330,6 +1330,18 @@
               <h3 class="set-group__title" id="set-g-about" data-i18n="set.group.about">About</h3>
               <div class="set-group__rows">
                 <div class="set-row-group">
+                  <button id="set-stats-btn" class="set-row set-row--link set-stats-btn" type="button" aria-labelledby="set-stats-label">
+                    <span class="set-row__text">
+                      <span class="set-row__label" id="set-stats-label" data-i18n="stats.title">Stats</span>
+                    </span>
+                    <span class="set-row__control set-link-control" aria-hidden="true">
+                      <span class="set-chevron">
+                        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+                      </span>
+                    </span>
+                  </button>
+                </div>
+                <div class="set-row-group">
                   <div class="set-row set-row--static" id="set-version-row">
                     <div class="set-row__text">
                       <span class="set-row__label" id="btn-settings-version" data-i18n="set.version">Version 1.0.0 (1)</span>
@@ -1414,6 +1426,45 @@
                 </div>
               </div>
             </section>
+          </div>
+
+          <!-- Stats page: local numbers only, opened from Settings > Stats. -->
+          <div id="stats-page" class="stats-page" role="dialog" aria-modal="true" aria-labelledby="stats-title" hidden>
+            <div class="set-head">
+              <div class="set-head__titles">
+                <h2 id="stats-title" class="set-title" data-i18n="stats.title">Stats</h2>
+              </div>
+              <button id="btn-stats-close" class="set-close" type="button" aria-label="Close stats" data-i18n-aria="common.close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+              </button>
+            </div>
+            <div class="stats-body">
+              <div class="stats-list" role="list">
+                <div class="stats-row" id="stats-row-best-score" role="listitem">
+                  <span class="stats-row__label" data-i18n="stats.bestScore">Best score</span>
+                  <span class="stats-row__value" id="stats-best-score">0</span>
+                </div>
+                <div class="stats-row" id="stats-row-best-level" role="listitem">
+                  <span class="stats-row__label" data-i18n="stats.bestLevel">Best level</span>
+                  <span class="stats-row__value" id="stats-best-level">0</span>
+                </div>
+                <div class="stats-row" id="stats-row-total-runs" role="listitem">
+                  <span class="stats-row__label" data-i18n="stats.totalRuns">Total runs</span>
+                  <span class="stats-row__value" id="stats-total-runs">0</span>
+                </div>
+                <div class="stats-row" id="stats-row-sparks-earned" role="listitem">
+                  <span class="stats-row__label" data-i18n="stats.sparksEarned">SPARKS earned on this device</span>
+                  <span class="stats-row__end">
+                    <span class="stats-row__value" id="stats-sparks-earned">0</span>
+                    <span class="stats-row__note" id="stats-since-update" data-i18n="stats.sinceUpdate" hidden>Since this update</span>
+                  </span>
+                </div>
+                <div class="stats-row" id="stats-row-play-days" role="listitem">
+                  <span class="stats-row__label" data-i18n="stats.playDays">Play days</span>
+                  <span class="stats-row__value" id="stats-play-days">0</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- DEV panel: hidden until the version line is tapped 7 times (DEV_TOOLS_ENABLED). -->

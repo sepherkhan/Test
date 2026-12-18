@@ -28,6 +28,7 @@ import {
   claimDailyHub,
   DAILY_HUB_QUEST_IDS,
   emptyDailyHub,
+  hubDateKey,
   isHubDateKey,
   markDailyActivity,
   mondayWeekKeyAt,
@@ -90,8 +91,15 @@ import {
   type BadgeRecord,
   type SaveStats,
 } from './badges';
+import {
+  applyLocalStatsWrite,
+  rawSaveHasSparksTotal,
+  readLocalStatsDisplay,
+  readStoredCampaignBestLevel,
+  type LocalStatsDisplay,
+} from './localStats';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 /** Hard upper bound for a stored balance or best score (1 billion). */
 export const MAX_SAVE_BALANCE = 1_000_000_000;
 /** How many recent paid dates the daily bonus remembers. */
@@ -250,6 +258,8 @@ export interface RunProgressOptions extends CalmRunFlags {
   campaign?: CampaignState | null;
   ticketRun?: boolean;
   now?: number;
+  /** UTC+8 calendar date for LOCAL RUN STATS play days. */
+  statsDay?: string;
   /** Calm Play steady field run: keeps bestSteady separate from best. */
   steady?: boolean;
   score?: number;
@@ -980,6 +990,8 @@ export class SaveStore {
   private blocked = false;
   /** True when the last persist wrote the main save slot. */
   private lastWriteOk = false;
+  /** False for a legacy save with no total-earned counter: sparksEarned starts at 0. */
+  private localSparksCanSum = true;
 
   constructor() {
     const hadLegacy = LEGACY_KEYS.some((key) => safeGet(key) !== null);
@@ -1004,6 +1016,9 @@ export class SaveStore {
     const needsSkinCleanup = saveNeedsSkinCleanup(mainRaw) || saveNeedsSkinCleanup(backupRaw);
     const needsCalmMigration = saveNeedsCalmMigration(mainRaw) || saveNeedsCalmMigration(backupRaw);
     const needsDupMigration = saveNeedsDupMigration(mainRaw) || saveNeedsDupMigration(backupRaw);
+    const sparkSourceRaw = main ? mainRaw : backup ? backupRaw : null;
+    this.localSparksCanSum =
+      sparkSourceRaw !== null && sparkSourceRaw !== '' ? rawSaveHasSparksTotal(sparkSourceRaw) : !hadLegacy;
 
     // Keep the raw text of an unreadable save under its own key before anything else.
     const mainRawKept = mainBroken ? this.preserveRaw(mainRaw as string) : true;
@@ -1060,10 +1075,11 @@ export class SaveStore {
    */
   openSeason(now: number = Date.now()): SeasonOpenOutcome {
     const s = this.base();
+    const sparksBefore = s.stats.sparksEarned;
     const opened = this.applySeasonOpen(s, now);
     if (opened.changed) {
       s.updatedAt = nextStamp(s.updatedAt);
-      this.persist(s);
+      this.persist(s, { statsSparksDelta: Math.max(0, s.stats.sparksEarned - sparksBefore) });
     } else {
       this.state = s;
     }
@@ -1080,10 +1096,11 @@ export class SaveStore {
   /** Add season points from real play to the current season (with rollover first). */
   addSeasonPlay(pointsRaw: number, now: number = Date.now()): SeasonPlayOutcome {
     const s = this.base();
+    const sparksBefore = s.stats.sparksEarned;
     const play = this.addSeasonScore(s, pointsRaw, now);
     if (play.changed) {
       s.updatedAt = nextStamp(s.updatedAt);
-      this.persist(s);
+      this.persist(s, { statsSparksDelta: Math.max(0, s.stats.sparksEarned - sparksBefore) });
     } else {
       this.state = s;
     }
@@ -1102,6 +1119,7 @@ export class SaveStore {
    */
   claimSeasonTier(tierRaw: number, now: number = Date.now()): SeasonClaimResult {
     const s = this.base();
+    const sparksBefore = s.stats.sparksEarned;
     const opened = this.applySeasonOpen(s, now);
     const tier = SEASON_TIERS.find((item) => item.points === tierRaw);
     let result: SeasonClaimResult;
@@ -1123,7 +1141,7 @@ export class SaveStore {
     }
     if (opened.changed || result.ok) {
       s.updatedAt = nextStamp(s.updatedAt);
-      this.persist(s);
+      this.persist(s, { statsSparksDelta: Math.max(0, s.stats.sparksEarned - sparksBefore) });
     } else {
       this.state = s;
     }
@@ -1357,7 +1375,56 @@ export class SaveStore {
     }
   }
 
-  private persist(state: SaveState): SaveState {
+  private localStatsSeed(state: SaveState, campaignBestLevel = 0) {
+    return {
+      bestScore: Math.max(state.best, state.stats.bestScore ?? 0),
+      bestLevel: Math.max(state.stats.levelBestCleared ?? 0, campaignBestLevel, readStoredCampaignBestLevel()),
+      sparksEarned: state.stats.sparksEarned ?? 0,
+      canSumSparks: this.localSparksCanSum,
+    };
+  }
+
+  /** Values for the Stats page; missing nd.stats shows the seeded preview without writing it. */
+  localStatsDisplay(campaignBestLevel = 0): LocalStatsDisplay {
+    return readLocalStatsDisplay(this.localStatsSeed(this.state, campaignBestLevel));
+  }
+
+  private localDay(options: { statsDay?: string }, now: number): string {
+    return isHubDateKey(options.statsDay) ? options.statsDay : hubDateKey(now);
+  }
+
+  private recordLocalStats(
+    state: SaveState,
+    local: {
+      finishedRun?: boolean;
+      day?: string;
+      statsSparksDelta?: number;
+      extraSparks?: number;
+      touchBest?: boolean;
+      bestLevel?: number;
+    },
+  ): void {
+    applyLocalStatsWrite({
+      finishedRun: local.finishedRun === true,
+      day: local.day,
+      statsSparksDelta: local.statsSparksDelta ?? 0,
+      extraSparks: local.extraSparks ?? 0,
+      touchBest: local.touchBest === true,
+      seed: this.localStatsSeed(state, local.bestLevel ?? 0),
+    });
+  }
+
+  private persist(
+    state: SaveState,
+    local?: {
+      finishedRun?: boolean;
+      day?: string;
+      statsSparksDelta?: number;
+      extraSparks?: number;
+      touchBest?: boolean;
+      bestLevel?: number;
+    },
+  ): SaveState {
     this.state = state;
     // A load failure must never be replaced by defaults (or any new in-memory state).
     if (this.loadFailed) {
@@ -1391,6 +1458,7 @@ export class SaveStore {
           /* Ignore. */
         }
       }
+      if (local) this.recordLocalStats(state, local);
     }
     this.blocked = !mainOk || !backupOk;
     this.lastWriteOk = mainOk;
@@ -1489,6 +1557,7 @@ export class SaveStore {
     const score = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
     const smashes = clampInt(smashesRaw, 0, 1_000_000, 0);
     const s = this.base();
+    const sparksBefore = s.stats.sparksEarned;
     const previousBest = steady ? s.bestSteady : s.best;
     const isRecord = score > previousBest;
 
@@ -1528,7 +1597,13 @@ export class SaveStore {
     const award = this.applyAchievementRules(s, options.campaign ?? null, date, now, false);
     s.sparksAt = nextStamp(s.sparksAt);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, {
+      finishedRun: true,
+      day: this.localDay(options, now),
+      statsSparksDelta: Math.max(0, s.stats.sparksEarned - sparksBefore),
+      extraSparks: award.sparks,
+      bestLevel: options.campaign ? highestClearedLevel(options.campaign) : 0,
+    });
     return {
       score,
       best: steady ? s.bestSteady : s.best,
@@ -1561,6 +1636,7 @@ export class SaveStore {
     const score = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
     const smashes = clampInt(smashesRaw, 0, 1_000_000, 0);
     const s = this.base();
+    const sparksBefore = s.stats.sparksEarned;
     const originalBest = previous.isRecord
       ? Math.max(0, previous.best - previous.overBest)
       : previous.best;
@@ -1628,7 +1704,12 @@ export class SaveStore {
     if (award.dirty) changed = true;
     if (changed) {
       s.updatedAt = nextStamp(s.updatedAt);
-      this.persist(s);
+      this.persist(s, {
+        statsSparksDelta: Math.max(0, s.stats.sparksEarned - sparksBefore),
+        extraSparks: award.sparks,
+        touchBest: true,
+        bestLevel: options.campaign ? highestClearedLevel(options.campaign) : 0,
+      });
     } else {
       this.state = s;
     }
@@ -1666,9 +1747,9 @@ export class SaveStore {
     if (!s.owned.includes(id)) s.owned.push(id);
     s.skin = id;
     s.skinAt = nextStamp(s.skinAt);
-    this.applyAchievementRules(s, null, dateKey(), Date.now(), false);
+    const award = this.applyAchievementRules(s, null, dateKey(), Date.now(), false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: award.sparks });
     return true;
   }
 
@@ -1708,7 +1789,7 @@ export class SaveStore {
     s.newSeen = { ...(s.newSeen ?? {}), [crateId]: true };
     const award = this.applyAchievementRules(s, null, dateKey(), Date.now(), false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: award.sparks });
     // A failed save write rolls back the whole open: no free skin and no refund.
     if (!this.lastWriteOk) {
       this.state = snapshot;
@@ -1740,9 +1821,9 @@ export class SaveStore {
       this.state = s;
       return false;
     }
-    this.applyAchievementRules(s, null, dateKey(), Date.now(), false);
+    const award = this.applyAchievementRules(s, null, dateKey(), Date.now(), false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: award.sparks });
     return true;
   }
 
@@ -1809,7 +1890,7 @@ export class SaveStore {
       ? this.applyAchievementRules(s, campaign, today, now, false)
       : { newly: [] as BadgeId[], sparks: 0, dirty: false };
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: award.sparks });
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
@@ -1829,6 +1910,7 @@ export class SaveStore {
     const campaign =
       typeof weekKeyOrCampaign === 'string' ? campaignArg : (weekKeyOrCampaign ?? null);
     const s = this.base();
+    const sparksBefore = s.stats.sparksEarned;
     // Rollover runs at the start of every claim, before any claim check or payout.
     const key = weekKey && isHubDateKey(weekKey) ? weekKey : mondayWeekKeyAt(now);
     const rollover = rolloverDailyHub(s.dailyHub, today, key);
@@ -1866,7 +1948,10 @@ export class SaveStore {
     }
     s.sparksAt = nextStamp(s.sparksAt);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, {
+      statsSparksDelta: Math.max(0, s.stats.sparksEarned - sparksBefore),
+      extraSparks: award.sparks,
+    });
     return { ...outcome, newly: award.newly, badgeSparks: award.sparks };
   }
 
@@ -1884,7 +1969,17 @@ export class SaveStore {
 
   /** Add SPARKS from a crate milestone claim without counting as lifetime earned. */
   grantCrateMilestoneSparks(amountRaw: number): number {
-    return this.refundSparks(amountRaw);
+    const amount = clampInt(amountRaw, 0, MAX_SAVE_BALANCE, 0);
+    const s = this.base();
+    if (amount <= 0) {
+      this.state = s;
+      return s.sparks;
+    }
+    s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + amount);
+    s.sparksAt = nextStamp(s.sparksAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s, { extraSparks: amount });
+    return s.sparks;
   }
 
   /** Add shards (sparks) from a campaign clear, on top of the merged balance. */
@@ -1895,11 +1990,12 @@ export class SaveStore {
       this.state = s;
       return s.sparks;
     }
+    const sparksBefore = s.stats.sparksEarned;
     s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + amount);
     s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + amount);
     s.sparksAt = nextStamp(s.sparksAt);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { statsSparksDelta: Math.max(0, s.stats.sparksEarned - sparksBefore) });
     return s.sparks;
   }
 
@@ -1941,9 +2037,10 @@ export class SaveStore {
     today: string,
     campaignOrSeasonScore: CampaignState | number | null = null,
     now: number = Date.now(),
-    options: CalmRunFlags & { score?: number; ticketRun?: boolean; durationSeconds?: number; durationMs?: number; seasonScore?: number } = {},
+    options: CalmRunFlags & { score?: number; ticketRun?: boolean; durationSeconds?: number; durationMs?: number; seasonScore?: number; statsDay?: string } = {},
   ): BadgeAwardResult {
     const s = this.base();
+    const sparksBefore = s.stats.sparksEarned;
     const date = isDateKey(today) ? today : dateKey(new Date(now));
     const campaign = typeof campaignOrSeasonScore === 'number' ? null : campaignOrSeasonScore;
     const seasonScore =
@@ -1958,7 +2055,13 @@ export class SaveStore {
     addCalmRun(s, options);
     const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, {
+      finishedRun: true,
+      day: this.localDay(options, now),
+      statsSparksDelta: Math.max(0, s.stats.sparksEarned - sparksBefore),
+      extraSparks: award.sparks,
+      bestLevel: campaign ? highestClearedLevel(campaign) : 0,
+    });
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
@@ -1972,6 +2075,7 @@ export class SaveStore {
       score?: number;
       ticketRun?: boolean;
       hubToday?: string;
+      statsDay?: string;
       duel?: boolean;
       seasonScore?: number;
       /** Wave 4: true when a Quick Match round ended (default true for non-duel calls). */
@@ -1979,6 +2083,7 @@ export class SaveStore {
     } = {},
   ): BadgeAwardResult {
     const s = this.base();
+    const sparksBefore = s.stats.sparksEarned;
     const date = isDateKey(today) ? today : dateKey(new Date(now));
     const campaign = typeof campaignOrSeasonScore === 'number' ? null : campaignOrSeasonScore;
     const seasonScore =
@@ -2001,7 +2106,13 @@ export class SaveStore {
     if (options.hubToday) markDailyActivity(s, 'quick', options.hubToday);
     const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, {
+      finishedRun: true,
+      day: this.localDay(options, now),
+      statsSparksDelta: Math.max(0, s.stats.sparksEarned - sparksBefore),
+      extraSparks: award.sparks,
+      bestLevel: campaign ? highestClearedLevel(campaign) : 0,
+    });
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
@@ -2016,7 +2127,7 @@ export class SaveStore {
     s.stats.revivesUsed = Math.min(1_000_000_000, s.stats.revivesUsed + 1);
     const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: award.sparks });
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
@@ -2037,7 +2148,7 @@ export class SaveStore {
     s.stats.infiniteBestTime = seconds;
     const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: award.sparks });
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
@@ -2058,7 +2169,7 @@ export class SaveStore {
     s.stats.infBestMs = ms;
     const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: award.sparks });
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
@@ -2074,7 +2185,7 @@ export class SaveStore {
     s.stats.calmRuns = Math.min(MAX_SAVE_BALANCE, (s.stats.calmRuns ?? 0) + 1);
     const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: award.sparks });
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
@@ -2093,7 +2204,7 @@ export class SaveStore {
     }
     const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: award.sparks });
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
@@ -2108,7 +2219,7 @@ export class SaveStore {
     s.stats.duelPowerupsUsed = Math.min(MAX_BADGE_COUNTER, (s.stats.duelPowerupsUsed ?? 0) + 1);
     const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: award.sparks });
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
@@ -2128,7 +2239,7 @@ export class SaveStore {
     s.stats.ticketRuns = Math.min(1_000_000_000, s.stats.ticketRuns + 1);
     const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: award.sparks });
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
@@ -2155,11 +2266,13 @@ export class SaveStore {
       maxCombo?: number;
       today?: string;
       now?: number;
+      statsDay?: string;
     } & CalmRunFlags = {},
   ): BadgeAwardResult {
     const now = options.now ?? Date.now();
     const date = isDateKey(options.today) ? options.today : dateKey(new Date(now));
     const s = this.base();
+    const sparksBefore = s.stats.sparksEarned;
     const paid = clampInt((options.shards ?? 0) + (options.dailyShards ?? 0), 0, MAX_SAVE_BALANCE, 0);
     if (paid > 0) {
       s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + paid);
@@ -2202,7 +2315,13 @@ export class SaveStore {
     }
     const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, {
+      finishedRun: options.countRun !== false,
+      day: this.localDay(options, now),
+      statsSparksDelta: Math.max(0, s.stats.sparksEarned - sparksBefore),
+      extraSparks: award.sparks,
+      bestLevel: Math.max(options.level ?? 0, highestClearedLevel(campaign)),
+    });
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
@@ -2218,11 +2337,13 @@ export class SaveStore {
       maxCombo?: number;
       today?: string;
       now?: number;
+      statsDay?: string;
     } & CalmRunFlags = {},
   ): BadgeAwardResult {
     const now = options.now ?? Date.now();
     const date = isDateKey(options.today) ? options.today : dateKey(new Date(now));
     const s = this.base();
+    const sparksBefore = s.stats.sparksEarned;
     const daily = clampInt(options.dailyShards ?? 0, 0, MAX_SAVE_BALANCE, 0);
     if (daily > 0) {
       s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + daily);
@@ -2240,7 +2361,13 @@ export class SaveStore {
     this.addRunProgress(s, options);
     const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, {
+      finishedRun: options.countRun !== false,
+      day: this.localDay(options, now),
+      statsSparksDelta: Math.max(0, s.stats.sparksEarned - sparksBefore),
+      extraSparks: award.sparks,
+      bestLevel: highestClearedLevel(campaign),
+    });
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
@@ -2267,7 +2394,7 @@ export class SaveStore {
     s.stats.seasonBestTier = Math.max(s.stats.seasonBestTier ?? 0, seasonTierForPoints(points));
     const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: award.sparks });
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
@@ -2299,7 +2426,7 @@ export class SaveStore {
     if (top1Delta > 0) s.stats.weeklyTop1Count = Math.min(MAX_BADGE_COUNTER, (s.stats.weeklyTop1Count ?? 0) + top1Delta);
     const award = this.applyAchievementRules(s, campaign, date, now, false);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: award.sparks });
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
@@ -2423,7 +2550,7 @@ export class SaveStore {
       return { newly: [], sparks: 0, changed: false };
     }
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: award.sparks });
     return { newly: award.newly, sparks: award.sparks, changed: true };
   }
 
@@ -2515,7 +2642,7 @@ export class SaveStore {
       if (isWave4BadgeId(record.id) || isWave5BadgeId(record.id)) s.achPaid[record.id] = true;
     }
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: sparks });
     if (sparks > 0) {
       return wave4BackfillSummary
         ? { newly, sparks, changed: true, backfill: wave4BackfillSummary }
@@ -2707,7 +2834,7 @@ export class SaveStore {
     s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + reward);
     if (reward > 0) s.sparksAt = nextStamp(s.sparksAt);
     s.updatedAt = nextStamp(s.updatedAt);
-    this.persist(s);
+    this.persist(s, { extraSparks: reward });
     return { ok: true, id, paid: reward, sparks: reward, reward, changed: true, reason: 'claimed' };
   }
 
