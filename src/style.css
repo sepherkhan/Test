@@ -22676,6 +22676,480 @@ input[type='radio']:focus-visible + span {
   position: relative;
 }
 
+/* ==========================================================================
+   PASS H item 10: SPARKS-only crate bundles
+   ========================================================================== */
+
+.shop-sheet--bundles {
+  overflow-y: auto;
+}
+
+.shop-bundles {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 358px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shop-bundles__title {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 16px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #93A0B8;
+}
+
+.shop-bundles__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.shop-bundle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 2px 2px 2px 12px;
+  border-radius: 12px;
+  border: 1px solid #232D42;
+  background: #0C111B;
+  box-sizing: border-box;
+}
+
+.shop-bundle-row__label {
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 16px;
+  color: #F2F6FF;
+  overflow-wrap: anywhere;
+}
+
+.shop-bundle-row__open {
+  flex: none;
+  min-width: 72px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--sheet-crate-color, #39E6FF);
+  border-radius: 10px;
+  background: var(--sheet-crate-color, #39E6FF);
+  color: #0B0F17;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none;
+  touch-action: manipulation;
+}
+
+.shop-bundle-row__open:active {
+  transform: none;
+}
+
+.shop-bundle-row__open.is-short {
+  background: #1A2030;
+  border-color: #2A344A;
+  color: #93A0B8;
+}
+
+.shop-sheet--bundles .shop-open-row {
+  top: 548px;
+  height: 56px;
+}
+
+.shop-open-row--single .shop-open-btn {
+  flex: 1 1 100%;
+}
+
+/* Confirm sheet */
+.loot-bundle-confirm[hidden] {
+  display: none !important;
+}
+
+.loot-bundle-confirm {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(2, 6, 16, 0.76);
+}
+
+.loot-bundle-confirm__sheet {
+  width: min(100%, 430px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  box-sizing: border-box;
+  padding: 16px 16px calc(16px + var(--safe-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 213, 74, 0.34);
+  background: #10151F;
+  color: #F2F6FF;
+  text-align: left;
+}
+
+.loot-bundle-confirm__sheet .eyebrow {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 14px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #93A0B8;
+}
+
+.loot-bundle-confirm__sheet .loot-summary__title {
+  font-size: 20px;
+  line-height: 24px;
+}
+
+.loot-bundle-confirm__crate,
+.loot-bundle-confirm__current {
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+  color: #93A0B8;
+}
+
+.loot-bundle-confirm__price {
+  margin: 2px 0 0;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 20px;
+  color: #F2F6FF;
+}
+
+.loot-bundle-confirm__left {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 18px;
+  color: #FFD54A;
+}
+
+.loot-bundle-confirm__odds {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #0B0F17;
+  border: 1px solid #1E2739;
+}
+
+.loot-bundle-confirm__odds-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.loot-bundle-confirm__odds-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 28px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.loot-bundle-confirm__odds-row span {
+  color: #B8C3D8;
+}
+
+.loot-bundle-confirm__odds-row b {
+  color: #F2F6FF;
+  font-weight: 800;
+}
+
+.loot-bundle-confirm__short {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 18px;
+  color: #FFB15C;
+}
+
+.loot-bundle-confirm__short[hidden] {
+  display: none !important;
+}
+
+.loot-bundle-confirm__actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 2px;
+}
+
+.loot-bundle-confirm__actions .btn {
+  flex: 1 1 0;
+  min-height: 48px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: none;
+}
+
+/* Calm reveal list */
+.screen--loot .loot-view--bundle-reveal,
+.screen--loot .loot-view--bundle-summary {
+  align-items: center;
+  padding: 8px 0 calc(16px + var(--safe-bottom));
+  overflow-y: auto;
+}
+
+.loot-bundle-reveal,
+.loot-bundle-summary {
+  width: min(100%, 343px);
+  margin: 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: #F2F6FF;
+}
+
+.loot-bundle-reveal__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 16px;
+  letter-spacing: 0.06em;
+  color: #93A0B8;
+  text-align: center;
+}
+
+.loot-bundle-reveal__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.loot-bundle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 6px 10px;
+  border-radius: 12px;
+  border: 1px solid #1E2739;
+  background: #10151F;
+  color: #F2F6FF;
+}
+
+.loot-bundle-row__swatch {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #0B0F17;
+  border: 1px solid #232D42;
+}
+
+.loot-bundle-row__body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.loot-bundle-row__name {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 17px;
+  color: #F2F6FF;
+  overflow-wrap: anywhere;
+}
+
+.loot-bundle-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.loot-bundle-row__tier {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 15px;
+  letter-spacing: 0.04em;
+  color: #93A0B8;
+}
+
+.loot-bundle-row__refund {
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 15px;
+  color: #FFD54A;
+  overflow-wrap: anywhere;
+}
+
+.loot-bundle-reveal__list.is-static .loot-bundle-row {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Summary */
+.loot-bundle-summary {
+  align-items: stretch;
+  padding: 4px 0 0;
+}
+
+.loot-bundle-summary .loot-summary__title {
+  margin: 0;
+  font-size: 20px;
+  line-height: 24px;
+  text-align: center;
+}
+
+.loot-bundle-summary__line {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 18px;
+  color: #F2F6FF;
+  text-align: center;
+}
+
+.loot-bundle-summary__rarities {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  padding: 6px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1px solid #1E2739;
+  background: #10151F;
+}
+
+.loot-bundle-summary__rarity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 32px;
+  padding: 0 6px;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.loot-bundle-summary__rarity span {
+  color: #B8C3D8;
+}
+
+.loot-bundle-summary__rarity b {
+  color: #F2F6FF;
+  font-weight: 800;
+}
+
+.loot-bundle-summary__refund,
+.loot-bundle-summary__balance {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+  color: #FFD54A;
+}
+
+.loot-bundle-summary__balance {
+  color: #93A0B8;
+}
+
+.loot-bundle-summary__close {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 2px;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 800;
+  box-shadow: none;
+}
+
+@media (min-width: 600px) {
+  .shop-sheet.shop-sheet--bundles {
+    height: 640px;
+  }
+  .shop-sheet--bundles .shop-bundles {
+    left: 20px;
+    right: 20px;
+    top: 364px;
+  }
+  .shop-sheet--bundles .shop-open-row {
+    left: 20px;
+    right: 20px;
+    top: 552px;
+    height: 60px;
+  }
+  .shop-bundle-row__label {
+    font-size: 14px;
+  }
+  .loot-bundle-confirm {
+    align-items: center;
+    padding: 24px;
+  }
+  .loot-bundle-confirm__sheet {
+    padding: 20px 20px 20px;
+  }
+  .loot-bundle-reveal,
+  .loot-bundle-summary {
+    width: min(100%, 720px);
+  }
+  .loot-bundle-summary__rarities {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .loot-bundle-summary__rarity {
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    min-height: 48px;
+  }
+}
+
+@media (max-width: 420px) {
+  .loot-bundle-row__body {
+    flex: 1 1 auto;
+  }
+}
+
+#app[data-reduce-motion='true'] .loot-bundle-row,
+#app[data-reduce-motion='true'] .shop-bundle-row__open,
+#app[data-reduce-motion='true'] .loot-bundle-summary__close {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loot-bundle-row,
+  .shop-bundle-row__open,
+  .loot-bundle-summary__close {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
 /* PASS F BACKUP REMINDER (feature/backup-reminder): static Home card. */
 #backup-reminder[hidden] {
   display: none !important;
