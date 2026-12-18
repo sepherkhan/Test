@@ -32,6 +32,7 @@ import {
   readRunHistory,
   type RunHistoryEntry,
 } from '../game/runHistory';
+import { announce, focusElement } from './a11y';
 
 export interface SettingsStatsView {
   runs: number;
@@ -520,6 +521,10 @@ export class SettingsUI {
         this.runsClearedShown = true;
       }
       this.renderRunHistory();
+      if (ok) {
+        announce(this.t('vo.recentCleared'));
+        focusElement(this.statsRunsEmpty);
+      }
     }, { signal });
     this.statsRunsConfirmCancel.addEventListener('click', (e) => {
       e.preventDefault();
@@ -536,20 +541,20 @@ export class SettingsUI {
     const commitSfx = (): void => {
       const value = this.clampPercent(Number(this.inputVolSfx.value));
       this.outputVolSfx.textContent = String(value);
-      this.inputVolSfx.setAttribute('aria-valuetext', String(value));
-      if (value === this.sfxValue) return;
+      const changed = value !== this.sfxValue;
       this.sfxValue = value;
-      this.handlers.onVolSfx(value);
+      this.applySliderLabels();
+      if (changed) this.handlers.onVolSfx(value);
     };
     this.inputVolSfx.addEventListener('input', commitSfx, { signal });
     this.inputVolSfx.addEventListener('change', commitSfx, { signal });
     const commitMusic = (): void => {
       const value = this.clampPercent(Number(this.inputVolMusic.value));
       this.outputVolMusic.textContent = String(value);
-      this.inputVolMusic.setAttribute('aria-valuetext', String(value));
-      if (value === this.musicValue) return;
+      const changed = value !== this.musicValue;
       this.musicValue = value;
-      this.handlers.onVolMusic(value);
+      this.applySliderLabels();
+      if (changed) this.handlers.onVolMusic(value);
     };
     this.inputVolMusic.addEventListener('input', commitMusic, { signal });
     this.inputVolMusic.addEventListener('change', commitMusic, { signal });
@@ -574,6 +579,7 @@ export class SettingsUI {
           this.setTextSizeState(size);
           this.handlers.onTextSize?.(size);
           this.scheduleLayout();
+          announce(btn.getAttribute('aria-label') ?? '');
         },
         { signal },
       );
@@ -583,7 +589,9 @@ export class SettingsUI {
       () => {
         this.contrast = this.inputContrast.checked;
         this.renderContrastState();
+        this.renderToggleLabels();
         this.handlers.onContrast?.(this.contrast);
+        announce(this.inputContrast.getAttribute('aria-label') ?? '');
       },
       { signal },
     );
@@ -640,6 +648,8 @@ export class SettingsUI {
       'change',
       () => {
         this.handlers.onCalmPlay(this.inputCalmPlay.checked);
+        this.renderToggleLabels();
+        announce(this.inputCalmPlay.getAttribute('aria-label') ?? '');
       },
       { signal },
     );
@@ -647,6 +657,8 @@ export class SettingsUI {
       'change',
       () => {
         this.handlers.onCalmSofter(this.inputCalmSofter.checked);
+        this.renderToggleLabels();
+        announce(this.inputCalmSofter.getAttribute('aria-label') ?? '');
       },
       { signal },
     );
@@ -654,6 +666,8 @@ export class SettingsUI {
       'change',
       () => {
         this.handlers.onCalmNoBg(this.inputCalmNoBg.checked);
+        this.renderToggleLabels();
+        announce(this.inputCalmNoBg.getAttribute('aria-label') ?? '');
       },
       { signal },
     );
@@ -661,6 +675,8 @@ export class SettingsUI {
       'change',
       () => {
         this.handlers.onCalmSteady(this.inputCalmSteady.checked);
+        this.renderToggleLabels();
+        announce(this.inputCalmSteady.getAttribute('aria-label') ?? '');
       },
       { signal },
     );
@@ -668,6 +684,8 @@ export class SettingsUI {
       'change',
       () => {
         if (this.inputQuietHub) this.handlers.onQuietHub?.(this.inputQuietHub.checked);
+        this.renderToggleLabels();
+        if (this.inputQuietHub) announce(this.inputQuietHub.getAttribute('aria-label') ?? '');
       },
       { signal },
     );
@@ -675,6 +693,8 @@ export class SettingsUI {
       'change',
       () => {
         this.handlers.onOneThumb?.(this.inputOneThumb.checked);
+        this.renderToggleLabels();
+        announce(this.inputOneThumb.getAttribute('aria-label') ?? '');
       },
       { signal },
     );
@@ -913,6 +933,8 @@ export class SettingsUI {
     this.langZh.setAttribute('aria-pressed', String(this.lang === 'zh'));
     this.renderContrastState();
     this.applySoundState();
+    this.renderToggleLabels();
+    this.applySliderLabels();
     this.renderName();
     this.renderBlocked();
     this.renderNameError();
@@ -931,11 +953,46 @@ export class SettingsUI {
 
   private setTextSizeState(size: TextSize): void {
     this.textSize = normalizeTextSize(size);
+    const names: Record<string, string> = { s: 'set.textSize.small', m: 'set.textSize.medium', l: 'set.textSize.large' };
     for (const btn of this.textSizeBtns) {
       const on = btn.dataset.size === this.textSize;
       btn.classList.toggle('is-selected', on);
       btn.setAttribute('aria-pressed', String(on));
+      const sizeName = this.t(names[btn.dataset.size || 'm'] || 'set.textSize.medium');
+      btn.setAttribute('aria-label', this.t('vo.textSize').replace('{size}', sizeName));
     }
+  }
+
+  /** PASS I: toggles read "Name, on/off" (exact Calm Play copy from the brief). */
+  private renderToggleLabels(): void {
+    const inputs = this.screen.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+    for (const input of inputs) {
+      if (input.getAttribute('aria-hidden') === 'true' || input.tabIndex < 0) continue;
+      if (input.id === 'set-calm-play') {
+        input.setAttribute('aria-label', this.t(input.checked ? 'vo.calmOn' : 'vo.calmOff'));
+        continue;
+      }
+      // Existing Quiet Daily Hub test keeps its exact base name; state stays in aria-checked.
+      if (input.id === 'set-quiet-hub') {
+        input.setAttribute('aria-label', this.t('set.quietHub'));
+        continue;
+      }
+      const key = input.dataset.i18nAria;
+      const base = key ? this.t(key) : (input.getAttribute('aria-label') ?? '').replace(/(, (on|off)|，(开|关))$/, '');
+      const state = this.lang === 'zh' ? (input.checked ? '开' : '关') : input.checked ? 'on' : 'off';
+      const sep = this.lang === 'zh' ? '，' : ', ';
+      input.setAttribute('aria-label', `${base}${sep}${state}`);
+    }
+  }
+
+  /** PASS I: sliders read the exact "SFX {n}%" / "Music {n}%" name and value. */
+  private applySliderLabels(): void {
+    const sfx = Math.max(0, Math.min(100, Math.round(this.sfxValue)));
+    const music = Math.max(0, Math.min(100, Math.round(this.musicValue)));
+    this.inputVolSfx.setAttribute('aria-label', this.t('vo.sfx').replace('{n}', String(sfx)));
+    this.inputVolSfx.setAttribute('aria-valuetext', `${sfx}%`);
+    this.inputVolMusic.setAttribute('aria-label', this.t('vo.music').replace('{n}', String(music)));
+    this.inputVolMusic.setAttribute('aria-valuetext', `${music}%`);
   }
 
   private renderContrastState(): void {
@@ -1182,7 +1239,10 @@ export class SettingsUI {
     this.resetDev();
     this.setView(view);
     this.renderBlocked();
+    this.renderToggleLabels();
+    this.applySliderLabels();
     this.scheduleLayout();
+    focusElement(document.getElementById('set-title'));
   }
 
   /** Pass F: open the backup export panel from the Home reminder card and create the code. */
@@ -1214,10 +1274,10 @@ export class SettingsUI {
     this.mutedValue = Boolean(view.muted);
     this.inputVolSfx.value = String(sfx);
     this.outputVolSfx.textContent = String(sfx);
-    this.inputVolSfx.setAttribute('aria-valuetext', String(sfx));
+    this.inputVolSfx.setAttribute('aria-valuetext', `${sfx}%`);
     this.inputVolMusic.value = String(music);
     this.outputVolMusic.textContent = String(music);
-    this.inputVolMusic.setAttribute('aria-valuetext', String(music));
+    this.inputVolMusic.setAttribute('aria-valuetext', `${music}%`);
     this.inputCalmPlay.checked = view.calmPlay;
     this.inputCalmSofter.checked = view.calmSofter;
     this.inputCalmNoBg.checked = view.calmNoBg;
@@ -1462,11 +1522,7 @@ export class SettingsUI {
     this.statsOpenState = true;
     this.renderStats();
     this.statsPage.hidden = false;
-    try {
-      this.statsClose.focus();
-    } catch {
-      /* Focus is best effort only. */
-    }
+    focusElement(document.getElementById('stats-title'));
   }
 
   closeStats(): void {

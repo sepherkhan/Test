@@ -17,6 +17,7 @@ import {
   type SkinDef,
 } from '../game/skins';
 import { CRATES, getCrate } from '../game/crates';
+import { focusElement } from './a11y';
 import {
   CRATE_MILESTONE_SKINS,
   crateMilestoneProgress,
@@ -1058,8 +1059,28 @@ export class CollectionUI {
     else this.favorites.add(skinId);
     this.persistFavorites();
     this.syncTileStar(item, true);
+    this.applyTileLabel(item, true, false);
     this.applyFilters();
     this.playUiClick();
+  }
+
+  /** PASS I: keep the tile and its open button label in sync with owned/equipped/favourite state. */
+  private applyTileLabel(item: CollectionItem, owned: boolean, secretMissing: boolean): void {
+    const tile = this.tiles.get(item.skin.id);
+    if (!tile) return;
+    if (secretMissing) {
+      tile.setAttribute('aria-label', `${t('col.secret', this.locale)}, ${t('col.secret.tag', this.locale)}`);
+      return;
+    }
+    const parts: string[] = [owned ? t('vo.owned', this.locale) : t('vo.notOwned', this.locale)];
+    if (owned && this.state.selected === item.skin.id) parts.push(t('vo.equipped', this.locale));
+    if (owned && this.favorites.has(item.skin.id)) parts.push(t('vo.favourite', this.locale));
+    const sep = this.locale === 'zh' ? '，' : ', ';
+    const name = skinLabel(item.skin, this.locale);
+    const label = t('vo.skinState', this.locale).replace('{name}', name).replace('{states}', parts.join(sep));
+    tile.setAttribute('aria-label', label);
+    const openBtn = tile.querySelector<HTMLButtonElement>('.col-tile__open');
+    if (openBtn) openBtn.setAttribute('aria-label', label);
   }
 
   private syncTileStar(item: CollectionItem, owned: boolean): void {
@@ -1209,16 +1230,7 @@ export class CollectionUI {
         tierLine.hidden = !secretMissing;
         tierLine.textContent = secretMissing ? t('col.secret.tag', this.locale) : '';
       }
-      if (secretMissing) {
-        tile.setAttribute('aria-label', `${t('col.secret', this.locale)}, ${t('col.secret.tag', this.locale)}, ${stateText}`);
-      } else {
-        const status = owned ? t('col.detail.owned', this.locale) : t('col.detail.missing', this.locale);
-        const equippedLabel = equipped ? `, ${t('col.equipped', this.locale)}` : '';
-        tile.setAttribute(
-          'aria-label',
-          `${skinLabel(item.skin, this.locale)}, ${tierLabel(item.tier, this.locale)}, ${status}${equippedLabel}, ${stateText}`,
-        );
-      }
+      this.applyTileLabel(item, owned, secretMissing);
 
       const canvas = this.tileCanvases.get(item.skin.id);
       if (canvas) {
@@ -1261,17 +1273,22 @@ export class CollectionUI {
     this.dragDy = 0;
     this.detail.classList.add('is-open');
     this.detail.setAttribute('aria-hidden', 'false');
+    focusElement(this.detailName);
     if (!this.calmPlay && !this.state.reduceMotion) this.handlers.onSound('click');
   }
 
   private closeDetail(): void {
     if (!this.detailId) return;
+    const closedId = this.detailId;
     this.detailId = null;
     this.detail.classList.remove('is-open');
     this.detail.setAttribute('aria-hidden', 'true');
     this.sheet.style.transform = '';
     this.dragStartY = null;
     this.dragDy = 0;
+    const tile = this.tiles.get(closedId);
+    const openBtn = tile?.querySelector<HTMLButtonElement>('.col-tile__open');
+    if (tile && !tile.hidden && openBtn) focusElement(openBtn);
     this.playUiClick();
   }
 

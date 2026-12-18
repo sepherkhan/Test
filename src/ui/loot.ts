@@ -32,7 +32,8 @@ import { playCrateCue, wheelTierFor, type SoundName } from '../game/cues';
 import { CRATE_SECRET_IDS } from '../game/crates';
 import { crateSkins, drawOrbArt, getSkin, isSkinId, type SkinDef } from '../game/skins';
 import { TapGuard } from '../game/tapGuard';
-import { t } from '../game/strings';
+import { formatString, t } from '../game/strings';
+import { announce, focusElement, getLastOpener } from './a11y';
 import { getLang } from '../i18n';
 import { startWave3Reveal, stopWave3Reveal } from './crateWave3Reveal';
 
@@ -198,6 +199,8 @@ export class LootUI {
   private readonly shopOpenOneBtn: HTMLButtonElement;
   private readonly shopOpenTenBtn: HTMLButtonElement;
   private readonly shopFilterBtns: HTMLButtonElement[];
+  private sheetOpener: HTMLElement | null = null;
+  private confirmOpener: HTMLElement | null = null;
 
   private readonly wheels: HTMLElement;
   private readonly singleWheel: HTMLElement;
@@ -392,6 +395,7 @@ export class LootUI {
     byId('btn-loot-cancel').addEventListener('click', () => {
       this.confirmCallback = null;
       this.confirm.hidden = true;
+      focusElement(this.confirmOpener);
     });
     // Tapping the secret reveal skips to the final state.
     this.viewReveal.addEventListener('click', (event) => {
@@ -620,6 +624,7 @@ export class LootUI {
 
   private openSheet(crateId: CrateId): void {
     if (!CRATES.some((crate) => crate.id === crateId)) return;
+    this.sheetOpener = getLastOpener();
     this.sheetCrate = crateId;
     this.previewSkinId = null;
     this.state = { ...this.state, crate: crateId };
@@ -628,9 +633,12 @@ export class LootUI {
     this.shopBackdrop.hidden = false;
     this.shopSheet.hidden = false;
     this.shopGridScroll.classList.add('is-locked');
+    this.applyVoiceoverLabels();
+    focusElement(this.shopSheetTitle);
   }
 
   private closeSheet(): void {
+    const wasOpen = !this.shopSheet.hidden;
     this.sheetCrate = null;
     this.previewSkinId = null;
     this.shopSheet.hidden = true;
@@ -640,6 +648,7 @@ export class LootUI {
     this.shopGridScroll.classList.remove('is-locked');
     this.shopConfirmLine.classList.remove('is-error');
     this.shopConfirmLine.textContent = 'Tap Open to spend SPARKS now.';
+    if (wasOpen) focusElement(this.sheetOpener);
   }
 
   private showChips(): void {
@@ -731,6 +740,7 @@ export class LootUI {
     this.confirmCallback = null;
     this.confirm.hidden = true;
     this.status.hidden = true;
+    this.applyVoiceoverLabels();
     this.wheels.replaceChildren();
     this.singleWheel.replaceChildren();
     this.singleWheel.hidden = true;
@@ -797,7 +807,21 @@ export class LootUI {
   }
 
   /** Ask before an open that would leave fewer than 100 SPARKS. */
+  /** PASS I: crate/odds control names from the exact EN/zh label table. */
+  private applyVoiceoverLabels(): void {
+    const lang = getLang();
+    const openLabel = (n: number): string => formatString(t('vo.openCrates', lang), { n });
+    this.shopOpenOneBtn.setAttribute('aria-label', openLabel(1));
+    this.shopOpenTenBtn.setAttribute('aria-label', openLabel(10));
+    const odds = t('vo.odds', lang);
+    for (const id of ['shop-odds-panel', 'loot-view-odds', 'loot-spin-odds', 'loot-odds-title']) {
+      const el = document.getElementById(id);
+      if (el) el.setAttribute('aria-label', odds);
+    }
+  }
+
   confirmOpen(count: 1 | 10, balanceAfter: number, onConfirm: () => void, crate: CrateId = this.state.crate): void {
+    this.confirmOpener = getLastOpener();
     this.currentCount = count;
     this.currentCrate = crate;
     const cost = count === 10 ? LOOT_TEN_COST : LOOT_COST;
@@ -806,6 +830,10 @@ export class LootUI {
     this.confirmText.textContent = `OPEN ${count} ${crateName} CRATE${count === 10 ? 'S' : ''} FOR ${formatNumber(cost)} SPARKS?\nBALANCE AFTER: ${formatNumber(balanceAfter)} SPARKS`;
     this.confirmCallback = onConfirm;
     this.confirm.hidden = false;
+    const lang = getLang();
+    const confirmBtn = document.getElementById('btn-loot-confirm');
+    if (confirmBtn) confirmBtn.setAttribute('aria-label', formatString(t('vo.openCrates', lang), { n: count }));
+    focusElement(document.getElementById('loot-confirm-title'));
   }
 
   /** Present an already-decided result. */
@@ -833,6 +861,7 @@ export class LootUI {
         this.showView('open');
         this.status.textContent = 'COULD NOT SAVE · NOTHING CHANGED';
         this.status.hidden = false;
+        announce(this.status.textContent);
         return;
       }
       this.showInsufficient(this.currentCount === 10 ? LOOT_TEN_COST : LOOT_COST);
@@ -1131,6 +1160,7 @@ export class LootUI {
     this.showView('open');
     this.status.textContent = `NOT ENOUGH SPARKS · NEED ${formatNumber(cost)}`;
     this.status.hidden = false;
+    announce(this.status.textContent);
     if (this.sheetCrate) {
       const short = Math.max(0, cost - this.state.balance);
       this.shopConfirmLine.classList.add('is-error');

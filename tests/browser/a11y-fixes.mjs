@@ -274,6 +274,7 @@ try {
           const shareBtns = [...document.querySelectorAll('button[id*="share"]')].filter((b) => b.getAttribute('aria-label'));
           return {
             role: document.getElementById('game')?.getAttribute('role'),
+            hidden: document.getElementById('game')?.getAttribute('aria-hidden'),
             label: document.getElementById('game')?.getAttribute('aria-label'),
             describedBy: document.getElementById('game')?.getAttribute('aria-describedby'),
             tabIndex: document.getElementById('game')?.getAttribute('tabindex'),
@@ -286,15 +287,16 @@ try {
             soundPressed: document.getElementById('btn-sound')?.getAttribute('aria-pressed'),
             soundHudPressed: document.getElementById('btn-sound-hud')?.getAttribute('aria-pressed'),
             shares: shareBtns.map((b) => b.getAttribute('aria-label')),
-            statusCount: document.querySelectorAll('#a11y-status[role="status"][aria-live="polite"]').length,
-            hudInLive: !!document.getElementById('hud-score')?.closest('[aria-live]'),
-            statusText: document.getElementById('a11y-status')?.textContent || '',
+            statusCount: document.querySelectorAll('#sr-live[role="status"][aria-live="polite"]').length,
+            hudInLive: !!document.getElementById('hud-score')?.closest('[aria-live="polite"], [aria-live="assertive"]'),
+            statusText: document.getElementById('sr-live')?.textContent || '',
           };
         });
-        eq(labels.role, 'img', `${scope}: canvas role img`);
-        eq(labels.label, t.canvas, `${scope}: canvas aria-label`);
-        eq(labels.describedBy, 'game-help', `${scope}: canvas describedby hidden help`);
-        eq(labels.tabIndex, '0', `${scope}: canvas focusable`);
+        eq(labels.hidden, 'true', `${scope}: canvas hidden from screen readers`);
+        eq(labels.role, 'presentation', `${scope}: canvas role presentation`);
+        eq(labels.label, null, `${scope}: canvas has no aria-label`);
+        eq(labels.describedBy, null, `${scope}: canvas has no describedby`);
+        eq(labels.tabIndex, null, `${scope}: canvas not focusable`);
         ok(labels.helpText.includes(lang === 'en' ? 'arrow keys' : '方向键'), `${scope}: hidden help text`);
         eq(labels.helpClass, 'sr-only', `${scope}: help is visually hidden`);
         ok(labels.helpW <= 2 && labels.helpH <= 2, `${scope}: help is 1px hidden (${labels.helpW}x${labels.helpH})`);
@@ -342,7 +344,7 @@ try {
         await wait(100);
         const afterClose = await page.evaluate(() => ({
           active: document.activeElement?.id || '',
-          status: document.getElementById('a11y-status')?.textContent || '',
+          status: document.getElementById('sr-live')?.textContent || '',
         }));
         eq(afterClose.active, 'btn-settings', `${scope}: focus restored to settings opener`);
         eq(afterClose.status, t.closed, `${scope}: status announces sheet closed`);
@@ -411,7 +413,7 @@ try {
         ok(colStates.locked.svg, `${scope}: Locked lock icon`);
         eq(colStates.locked.pressed, 'false', `${scope}: locked card aria-pressed false`);
         ok(colStates.grayVisible && colStates.grayText === t.selected, `${scope}: grayscale keeps state cue`);
-        ok(colStates.selected.tileLabel.includes(t.selected), `${scope}: tile label includes state`);
+        ok(colStates.selected.tileLabel.includes(lang === 'zh' ? '已拥有' : 'owned') && colStates.selected.tileLabel.includes(lang === 'zh' ? '已装备' : 'equipped'), `${scope}: tile label includes owned and equipped state`);
         // Skin detail sheet: focus, focus trap, Escape closes only the top sheet, focus returns to the tile.
         await page.locator(`.col-tile[data-skin="${OWNED_A}"] .col-tile__open`).click();
         await page.waitForFunction(() => document.getElementById('collection-detail')?.classList.contains('is-open'));
@@ -469,10 +471,10 @@ try {
         await page.keyboard.press('Space');
         await waitState(page, 'paused');
         let st = await page.evaluate(() => ({
-          status: document.getElementById('a11y-status')?.textContent || '',
+          status: document.getElementById('sr-live')?.textContent || '',
           paused: window.__neonDodge.debugA11y().pausedScreen,
         }));
-        ok(st.paused && st.status === t.paused, `${scope}: Space pauses and status says paused (${st.status})`);
+        ok(st.paused && (lang === 'zh' ? /^分数 [\d,]+$/ : /^Score [\d,]+$/).test(st.status), `${scope}: Space pauses and announces score (${st.status})`);
         // Esc closes pause same as Resume button.
         await page.keyboard.press('Escape');
         await waitState(page, 'playing');
@@ -480,8 +482,8 @@ try {
         // ---- 5. Focus loss pauses, never auto-resumes ----
         await page.evaluate(() => window.dispatchEvent(new Event('blur')));
         await waitState(page, 'paused');
-        st = await page.evaluate(() => ({ status: document.getElementById('a11y-status')?.textContent || '', paused: window.__neonDodge.debugA11y().pausedScreen }));
-        ok(st.paused && st.status === t.paused, `${scope}: blur pauses with status (${st.status})`);
+        st = await page.evaluate(() => ({ status: document.getElementById('sr-live')?.textContent || '', paused: window.__neonDodge.debugA11y().pausedScreen }));
+        ok(st.paused && (lang === 'zh' ? /^分数 [\d,]+$/ : /^Score [\d,]+$/).test(st.status), `${scope}: blur pauses with score status (${st.status})`);
         await wait(400);
         eq(await page.evaluate(() => window.__neonDodge.debugState().screen), 'paused', `${scope}: never auto-resumes after focus loss`);
         await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -550,7 +552,7 @@ try {
           fontSize: parseFloat(cs.fontSize),
         };
       });
-      eq(alertInfo.role, 'alert', `${scope}: post alert role`);
+      eq(alertInfo.role, 'group', `${scope}: post alert visual role (single #sr-live)`);
       ok(alertInfo.text.length > 0, `${scope}: post alert text`);
       ok(alertInfo.color === 'rgb(244, 241, 255)', `${scope}: post alert text #F4F1FF (${alertInfo.color})`);
       ok(alertInfo.bg === 'rgb(11, 8, 32)' || alertInfo.bg === 'rgb(20, 16, 46)', `${scope}: post alert bg dark (${alertInfo.bg})`);
@@ -593,7 +595,7 @@ try {
         };
       });
       eq(warn.hidden, false, `${scope}: save warning visible`);
-      eq(warn.role, 'alert', `${scope}: save warning role alert`);
+      eq(warn.role, 'group', `${scope}: save warning visual role (single #sr-live)`);
       ok(warn.text.trim().length > 0, `${scope}: save warning text`);
       ok(warn.color === 'rgb(244, 241, 255)', `${scope}: save warning text #F4F1FF (${warn.color})`);
       ok(warn.bg === 'rgb(11, 8, 32)' || warn.bg === 'rgb(20, 16, 46)', `${scope}: save warning bg dark (${warn.bg})`);
