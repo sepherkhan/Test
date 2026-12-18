@@ -381,7 +381,8 @@ describe('calm play: steady field board rules and UI', () => {
     const calmAt = HTML.indexOf('id="settings-calm"');
     expect(soundAt).toBeGreaterThan(0);
     expect(calmAt).toBeGreaterThan(soundAt);
-    expect(HTML).toContain('id="set-volume"');
+    expect(HTML).toContain('id="set-vol-sfx"');
+    expect(HTML).toContain('id="set-vol-music"');
     expect(HTML).toContain('id="set-mute"');
     expect(HTML).toContain('id="set-calm-play"');
     expect(HTML).toContain('id="set-softer-fx"');
@@ -389,7 +390,8 @@ describe('calm play: steady field board rules and UI', () => {
     expect(HTML).toContain('id="set-steady-field"');
     expect(HTML).toContain('id="settings-calm-rm-note"');
     expect(HTML).toContain('max="100"');
-    expect(HTML).toMatch(/id="set-volume"[^>]*value="70"/);
+    expect(HTML).toMatch(/id="set-vol-sfx"[^>]*value="70"/);
+    expect(HTML).toMatch(/id="set-vol-music"[^>]*value="70"/);
     expect(CSS).toMatch(/\.settings-row--calm-master\s*\{[^}]*min-height:\s*76px/s);
     expect(CSS).toMatch(/\.settings-row--sub\s*\{[^}]*padding-left:\s*16px/s);
     expect(CSS).toMatch(/\.switch--calm \.switch__track\s*\{[^}]*width:\s*52px[^}]*height:\s*32px/s);

@@ -15,12 +15,11 @@ import { readBlockedNames, unblockName } from '../moderation';
 import { HelpUI } from './help';
 
 export interface SettingsView {
-  sound: boolean;
-  music: boolean;
-  /** True after one audio resume timeout: show Sound as off but keep it tappable. */
+  /** True after one audio resume timeout (kept for debug / state). */
   audioDead?: boolean;
-  volume: number;
-  mute: boolean;
+  volSfx: number;
+  volMusic: number;
+  muted: boolean;
   lang: SettingsLang;
   calmPlay: boolean;
   calmSofter: boolean;
@@ -33,9 +32,8 @@ export interface SettingsView {
 
 export interface SettingsHandlers {
   onBack: () => void;
-  onSound: (on: boolean) => void;
-  onMusic: (on: boolean) => void;
-  onVolume: (value: number) => void;
+  onVolSfx: (value: number) => void;
+  onVolMusic: (value: number) => void;
   onMute: (on: boolean) => void;
   onLang: (lang: SettingsLang) => void;
   onCalmPlay: (on: boolean) => void;
@@ -123,13 +121,11 @@ export class SettingsUI {
   private readonly body: HTMLElement;
   private readonly btnClose: HTMLButtonElement;
 
-  private readonly inputSound: HTMLInputElement;
-  private readonly soundState: HTMLElement;
-  private readonly inputMusic: HTMLInputElement;
-  private readonly musicState: HTMLElement;
-  private readonly inputVolume: HTMLInputElement;
-  private readonly outputVolume: HTMLOutputElement;
-  private readonly inputMute: HTMLInputElement;
+  private readonly inputVolSfx: HTMLInputElement;
+  private readonly outputVolSfx: HTMLOutputElement;
+  private readonly inputVolMusic: HTMLInputElement;
+  private readonly outputVolMusic: HTMLOutputElement;
+  private readonly btnMute: HTMLButtonElement;
 
   private readonly inputCalmPlay: HTMLInputElement;
   private readonly inputCalmSofter: HTMLInputElement;
@@ -207,6 +203,9 @@ export class SettingsUI {
 
   private lang: SettingsLang = 'en';
   private audioDead = false;
+  private sfxValue = 70;
+  private musicValue = 70;
+  private mutedValue = false;
   private currentName = '';
   private nameErrorKey = '';
   private exportStatusKey = '';
@@ -225,13 +224,11 @@ export class SettingsUI {
     this.btnClose = byId<HTMLButtonElement>('btn-settings-close');
     this.helpUI = new HelpUI();
 
-    this.inputSound = byId<HTMLInputElement>('set-sound');
-    this.soundState = byId('settings-sound-state');
-    this.inputMusic = byId<HTMLInputElement>('set-music');
-    this.musicState = byId('settings-music-state');
-    this.inputVolume = byId<HTMLInputElement>('set-volume');
-    this.outputVolume = byId<HTMLOutputElement>('set-volume-value');
-    this.inputMute = byId<HTMLInputElement>('set-mute');
+    this.inputVolSfx = byId<HTMLInputElement>('set-vol-sfx');
+    this.outputVolSfx = byId<HTMLOutputElement>('set-vol-sfx-value');
+    this.inputVolMusic = byId<HTMLInputElement>('set-vol-music');
+    this.outputVolMusic = byId<HTMLOutputElement>('set-vol-music-value');
+    this.btnMute = byId<HTMLButtonElement>('set-mute');
 
     this.inputCalmPlay = byId<HTMLInputElement>('set-calm-play');
     this.inputCalmSofter = byId<HTMLInputElement>('set-calm-softer');
@@ -339,38 +336,34 @@ export class SettingsUI {
       { signal },
     );
 
-    // Sound group: every change saves at once.
-    this.inputSound.addEventListener(
-      'change',
-      () => {
-        this.handlers.onSound(this.inputSound.checked);
+    // Sound group: both sliders and the Mute button save at once.
+    const commitSfx = (): void => {
+      const value = this.clampPercent(Number(this.inputVolSfx.value));
+      this.outputVolSfx.textContent = String(value);
+      this.inputVolSfx.setAttribute('aria-valuetext', String(value));
+      if (value === this.sfxValue) return;
+      this.sfxValue = value;
+      this.handlers.onVolSfx(value);
+    };
+    this.inputVolSfx.addEventListener('input', commitSfx, { signal });
+    this.inputVolSfx.addEventListener('change', commitSfx, { signal });
+    const commitMusic = (): void => {
+      const value = this.clampPercent(Number(this.inputVolMusic.value));
+      this.outputVolMusic.textContent = String(value);
+      this.inputVolMusic.setAttribute('aria-valuetext', String(value));
+      if (value === this.musicValue) return;
+      this.musicValue = value;
+      this.handlers.onVolMusic(value);
+    };
+    this.inputVolMusic.addEventListener('input', commitMusic, { signal });
+    this.inputVolMusic.addEventListener('change', commitMusic, { signal });
+    this.btnMute.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        this.mutedValue = !this.mutedValue;
+        this.handlers.onMute(this.mutedValue);
         this.applySoundState();
-      },
-      { signal },
-    );
-    this.inputMusic.addEventListener(
-      'change',
-      () => {
-        this.handlers.onMusic(this.inputMusic.checked);
-        this.applySoundState();
-      },
-      { signal },
-    );
-    this.inputMute.addEventListener(
-      'change',
-      () => {
-        this.handlers.onMute(this.inputMute.checked);
-        this.applySoundState();
-      },
-      { signal },
-    );
-    this.inputVolume.addEventListener(
-      'input',
-      () => {
-        const value = Math.max(0, Math.min(100, Math.round(Number(this.inputVolume.value) || 0)));
-        this.outputVolume.textContent = String(value);
-        this.inputVolume.setAttribute('aria-valuetext', String(value));
-        this.handlers.onVolume(value);
       },
       { signal },
     );
@@ -619,13 +612,17 @@ export class SettingsUI {
     this.resetStatus.textContent = this.resetStatusKey ? this.t(this.resetStatusKey) : '';
   }
 
+  private clampPercent(value: number): number {
+    if (!Number.isFinite(value)) return 70;
+    return Math.max(0, Math.min(100, Math.round(value)));
+  }
+
   private applySoundState(): void {
-    if (this.audioDead) {
-      this.inputSound.checked = false;
-      this.inputMusic.checked = false;
-    }
-    this.soundState.textContent = this.inputSound.checked ? this.t('common.on') : this.t('common.off');
-    this.musicState.textContent = this.inputMusic.checked ? this.t('common.on') : this.t('common.off');
+    // Mute never changes the slider values; it only marks the output as muted.
+    this.btnMute.setAttribute('aria-pressed', String(this.mutedValue));
+    this.btnMute.classList.toggle('is-active', this.mutedValue);
+    this.screen.dataset.muted = String(this.mutedValue);
+    this.screen.dataset.audioDead = String(this.audioDead);
   }
 
   private renderName(): void {
@@ -717,12 +714,17 @@ export class SettingsUI {
     this.audioDead = Boolean(view.audioDead);
     this.currentName = view.name;
     this.applyLanguage();
-    this.inputSound.checked = view.sound;
-    this.inputMusic.checked = view.music;
-    this.inputMute.checked = view.mute;
-    this.inputVolume.value = String(view.volume);
-    this.outputVolume.textContent = String(view.volume);
-    this.inputVolume.setAttribute('aria-valuetext', String(view.volume));
+    const sfx = this.clampPercent(view.volSfx);
+    const music = this.clampPercent(view.volMusic);
+    this.sfxValue = sfx;
+    this.musicValue = music;
+    this.mutedValue = Boolean(view.muted);
+    this.inputVolSfx.value = String(sfx);
+    this.outputVolSfx.textContent = String(sfx);
+    this.inputVolSfx.setAttribute('aria-valuetext', String(sfx));
+    this.inputVolMusic.value = String(music);
+    this.outputVolMusic.textContent = String(music);
+    this.inputVolMusic.setAttribute('aria-valuetext', String(music));
     this.inputCalmPlay.checked = view.calmPlay;
     this.inputCalmSofter.checked = view.calmSofter;
     this.inputCalmNoBg.checked = view.calmNoBg;
@@ -741,11 +743,10 @@ export class SettingsUI {
 
   private currentView(): SettingsView {
     return {
-      sound: this.inputSound.checked,
-      music: this.inputMusic.checked,
       audioDead: this.audioDead,
-      volume: Number(this.inputVolume.value),
-      mute: this.inputMute.checked,
+      volSfx: this.sfxValue,
+      volMusic: this.musicValue,
+      muted: this.mutedValue,
       lang: this.lang,
       calmPlay: this.inputCalmPlay.checked,
       calmSofter: this.inputCalmSofter.checked,

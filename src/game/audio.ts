@@ -45,6 +45,8 @@ export interface AudioDebugStats {
   suppressed: boolean;
   calmSoundMaxPeak: number;
   volume: number;
+  sfxVolume: number;
+  musicVolume: number;
   played: number;
   blockedRetrigger: number;
   blockedRate: number;
@@ -71,8 +73,10 @@ export class AudioEngine {
   private master: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
   private enabled = true;
-  /** Player volume 0..1, applied on top of the master volume. */
+  /** Sound effects volume 0..1, applied on top of the master volume. */
   private volume = 1;
+  /** Music volume 0..1, separate from the sound effects volume. */
+  private musicVolume = 1;
   private muted = false;
   private calm = false;
   private suppressed = false;
@@ -132,7 +136,7 @@ export class AudioEngine {
 
   private targetMusicGain(): number {
     if (this.suppressed) return 0.0001;
-    const gain = musicGainTarget(this.musicEnabled, this.musicPaused, this.musicDucking, this.volume);
+    const gain = musicGainTarget(this.musicEnabled, this.musicPaused, this.musicDucking, this.musicVolume);
     return this.muted ? 0.0001 : gain;
   }
 
@@ -253,16 +257,41 @@ export class AudioEngine {
     this.reducedMotion = Boolean(enabled);
   }
 
-  /** Set the player volume 0..100 (percent). Applied live and persisted by the save layer. */
+  /** Set both volumes 0..100 (percent). Kept for older callers and tests. */
   setVolume(percentRaw: number): void {
-    const pct = Number.isFinite(percentRaw) ? Math.max(0, Math.min(100, percentRaw)) : 70;
+    const pct = this.clampPercent(percentRaw);
     this.volume = pct / 100;
+    this.musicVolume = pct / 100;
     this.applyGain();
     this.applyMusicGain();
   }
 
+  /** Set the Sound effects volume 0..100 (percent). Applied live. */
+  setSfxVolume(percentRaw: number): void {
+    this.volume = this.clampPercent(percentRaw) / 100;
+    this.applyGain();
+  }
+
+  /** Set the Music volume 0..100 (percent). Applied live. */
+  setMusicVolume(percentRaw: number): void {
+    this.musicVolume = this.clampPercent(percentRaw) / 100;
+    this.applyMusicGain();
+  }
+
+  private clampPercent(percentRaw: number): number {
+    return Number.isFinite(percentRaw) ? Math.max(0, Math.min(100, percentRaw)) : 70;
+  }
+
   getVolume(): number {
     return Math.round(this.volume * 100);
+  }
+
+  getSfxVolume(): number {
+    return Math.round(this.volume * 100);
+  }
+
+  getMusicVolume(): number {
+    return Math.round(this.musicVolume * 100);
   }
 
   private applyGain(): void {
@@ -475,6 +504,8 @@ export class AudioEngine {
       suppressed: this.suppressed,
       calmSoundMaxPeak: this.calm ? UI_CLICK_PEAK : Math.max(UI_CLICK_PEAK, 0.26),
       volume: this.getVolume(),
+      sfxVolume: this.getSfxVolume(),
+      musicVolume: this.getMusicVolume(),
       maxOneshotsPerSecond: MAX_ONESHOTS_PER_SECOND,
       minRetriggerMs: MIN_RETRIGGER_MS,
       soundEnabled: this.enabled,
@@ -563,7 +594,8 @@ export class AudioEngine {
     if (this.calm && name === 'wheel-tick') return;
     if (!this.admit(name)) return;
     this.calmVoicesThisPlay = 0;
-    this.unlock();
+    // Audio starts only after the first user gesture unlocks the context; a cue
+    // before that is counted but makes no sound and creates no AudioContext.
     if (!this.ctx || !this.master) return;
     if (this.ctx.state === 'suspended') {
       this.resumeContext();
@@ -747,7 +779,6 @@ export class AudioEngine {
     if (!this.enabled || this.audioDead || this.suppressed) return;
     try {
       if (!this.admit('combo')) return;
-      this.unlock();
       if (!this.ctx || !this.master) return;
       if (this.ctx.state === 'suspended') this.resumeContext();
       const safe = Math.max(1, Math.min(12, Math.floor(step)));

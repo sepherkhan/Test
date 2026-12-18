@@ -39,6 +39,8 @@ type StampKey =
   | 'soundAt'
   | 'musicAt'
   | 'volumeAt'
+  | 'volSfxAt'
+  | 'volMusicAt'
   | 'ballSpeedAt'
   | 'controlsAt'
   | 'leftHandedAt'
@@ -47,6 +49,7 @@ type StampKey =
   | 'hapticsAt'
   | 'langAt'
   | 'muteAt'
+  | 'mutedAt'
   | 'calmPlayAt'
   | 'calmSofterAt'
   | 'calmNoBgAt'
@@ -93,7 +96,7 @@ function looksLikeSave(value: unknown): value is SaveState & { campaign?: unknow
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const r = value as Record<string, unknown>;
   return (
-    (r.v === 1 || r.v === SAVE_VERSION) &&
+    (r.v === 1 || r.v === 2 || r.v === SAVE_VERSION) &&
     typeof r.best === 'number' &&
     Number.isFinite(r.best) &&
     typeof r.sparks === 'number' &&
@@ -250,6 +253,8 @@ function restorePatch(imported: SaveState, stored: SaveState): Partial<SaveState
   force('soundAt', imported.soundAt, stored.soundAt, imported.sound === stored.sound);
   force('musicAt', imported.musicAt, stored.musicAt, imported.music === stored.music);
   force('volumeAt', imported.volumeAt, stored.volumeAt, imported.volume === stored.volume);
+  force('volSfxAt', imported.volSfxAt, stored.volSfxAt, imported.volSfx === stored.volSfx);
+  force('volMusicAt', imported.volMusicAt, stored.volMusicAt, imported.volMusic === stored.volMusic);
   force('ballSpeedAt', imported.ballSpeedAt, stored.ballSpeedAt, imported.ballSpeed === stored.ballSpeed);
   force('controlsAt', imported.controlsAt, stored.controlsAt, imported.controls === stored.controls);
   force('leftHandedAt', imported.leftHandedAt, stored.leftHandedAt, imported.leftHanded === stored.leftHanded);
@@ -263,6 +268,7 @@ function restorePatch(imported: SaveState, stored: SaveState): Partial<SaveState
   force('hapticsAt', imported.hapticsAt, stored.hapticsAt, imported.haptics === stored.haptics);
   force('langAt', imported.langAt, stored.langAt, imported.lang === stored.lang);
   force('muteAt', imported.muteAt, stored.muteAt, imported.mute === stored.mute);
+  force('mutedAt', imported.mutedAt, stored.mutedAt, imported.muted === stored.muted);
   force('calmPlayAt', imported.calmPlayAt, stored.calmPlayAt, imported.calmPlay === stored.calmPlay);
   force('calmSofterAt', imported.calmSofterAt, stored.calmSofterAt, imported.calmSofter === stored.calmSofter);
   force('calmNoBgAt', imported.calmNoBgAt, stored.calmNoBgAt, imported.calmNoBg === stored.calmNoBg);

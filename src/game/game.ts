@@ -564,7 +564,6 @@ export class Game {
   private readonly perf = new PerfProbe();
 
   private best = 0;
-  private soundOn = true;
   private reducedMotion = false;
   private calm = false;
   private systemReducedMotion = false;
@@ -982,9 +981,8 @@ export class Game {
 
     this.settingsUI = new SettingsUI({
       onBack: () => this.closeSettings(),
-      onSound: (on) => this.changeSound(on),
-      onMusic: (on) => this.changeMusic(on),
-      onVolume: (value) => this.changeVolume(value),
+      onVolSfx: (value) => this.changeVolSfx(value),
+      onVolMusic: (value) => this.changeVolMusic(value),
       onMute: (on) => this.changeMute(on),
       onLang: (lang) => this.changeLang(lang),
       onCalmPlay: (on) => this.changeCalmPlay(on),
@@ -1280,6 +1278,8 @@ export class Game {
     const unlock = () => this.audio.unlock();
     window.addEventListener('pointerdown', unlock, { signal, passive: true });
     window.addEventListener('keydown', unlock, { signal, passive: true });
+    window.addEventListener('click', unlock, { signal, passive: true });
+    window.addEventListener('touchend', unlock, { signal, passive: true });
 
     document.addEventListener(
       'visibilitychange',
@@ -1406,18 +1406,20 @@ export class Game {
   private applySettings(): void {
     const state = this.save.current;
     const audioDead = this.audio.isAudioDead();
-    const audible = state.sound && !state.mute && !audioDead;
-    this.soundOn = audible;
-    this.audio.setEnabled(audible);
-    this.ui.setSound(audible);
-    this.audio.setMusicEnabled(state.music && !state.mute && !audioDead);
-    this.audio.setVolume(state.volume);
+    const muted = state.muted;
+    const sfxAudible = state.sound && !muted && !audioDead && state.volSfx > 0;
+    const musicAudible = state.music && !muted && !audioDead && state.volMusic > 0;
+    this.audio.setEnabled(sfxAudible);
+    this.ui.setSound(sfxAudible);
+    this.audio.setMusicEnabled(musicAudible);
+    this.audio.setSfxVolume(state.volSfx);
+    this.audio.setMusicVolume(state.volMusic);
     this.input.setSpeedScale(state.ballSpeed / 100);
     this.input.setControlsMode(state.controls);
     this.app.dataset.controls = state.controls;
     this.app.classList.toggle('left-handed', state.leftHanded);
     this.hapticsOn = state.haptics;
-    this.tapHaptics?.setEnabled(state.haptics && !state.mute);
+    this.tapHaptics?.setEnabled(state.haptics && !muted);
     // OS Reduce Motion always keeps motion calm. Calm play adds the same full calm mode,
     // and each calm row can be turned on by itself.
     const baseReduced = state.reduceMotion === true || this.systemReducedMotion;
@@ -1427,7 +1429,7 @@ export class Game {
     this.softerFx = state.softerFx;
     this.stillBg = state.stillBg;
     this.steadyField = state.steadyField;
-    this.mute = state.mute;
+    this.mute = muted;
     const softer = calmMaster || state.calmSofter || state.softerFx || this.systemReducedMotion;
     const noBg = calmMaster || state.calmNoBg || state.stillBg || this.systemReducedMotion;
     const steady = calmMaster || state.calmSteady || this.systemReducedMotion;
@@ -1470,11 +1472,10 @@ export class Game {
   private settingsView(): SettingsView {
     const state = this.save.current;
     return {
-      sound: state.sound,
-      music: state.music,
       audioDead: this.audio.isAudioDead(),
-      volume: state.volume,
-      mute: state.mute,
+      volSfx: state.volSfx,
+      volMusic: state.volMusic,
+      muted: state.muted,
       lang: state.lang,
       calmPlay: state.calmPlay,
       calmSofter: state.calmSofter,
@@ -1507,26 +1508,18 @@ export class Game {
   }
 
   // Settings handlers: save through the safe layer, then apply live.
-  private changeSound(on: boolean): void {
-    this.save.setSound(on);
+  private changeVolSfx(value: number): void {
+    this.save.setVolSfx(value);
     this.applySave(this.save.current);
-    this.audio.play('click');
   }
 
-  private changeMusic(on: boolean): void {
-    this.save.setMusic(on);
-    this.applySave(this.save.current);
-    if (on) this.audio.unlock();
-    if (this.soundOn) this.audio.play('click');
-  }
-
-  private changeVolume(value: number): void {
-    this.save.setVolume(value);
+  private changeVolMusic(value: number): void {
+    this.save.setVolMusic(value);
     this.applySave(this.save.current);
   }
 
   private changeMute(on: boolean): void {
-    this.save.setMute(on);
+    this.save.setMuted(on);
     this.applySave(this.save.current);
   }
 
@@ -4563,8 +4556,8 @@ export class Game {
   }
 
   private toggleSound(): void {
-    if (this.save.current.mute) {
-      this.save.setMute(false);
+    if (this.save.current.muted) {
+      this.save.setMuted(false);
       this.save.setSound(true);
     } else {
       this.save.setSound(!this.save.current.sound);

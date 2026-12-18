@@ -286,8 +286,9 @@ describe('Pass D: background music and saved switch', () => {
 
   it('has a MUSIC switch in Settings HTML, default on, and AudioEngine tracks its own switch', () => {
     const html = read('index.html');
-    expect(html).toMatch(/<input id="set-music"[^>]*checked/);
-    expect(html).toContain('id="settings-music-state"');
+    expect(html).toMatch(/<input id="set-vol-music"[^>]*value="70"/);
+    expect(html).toContain('data-i18n="set.music">Music</label>');
+    expect(html).toContain('id="set-vol-music-value"');
 
     const audio = new AudioEngine();
     expect(audio.isMusicEnabled()).toBe(true);

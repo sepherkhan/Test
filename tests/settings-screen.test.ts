@@ -27,10 +27,9 @@ function el<T extends HTMLElement>(id: string): T {
 
 function view(overrides: Partial<SettingsView> = {}): SettingsView {
   return {
-    sound: true,
-    music: true,
-    volume: 70,
-    mute: false,
+    volSfx: 70,
+    volMusic: 70,
+    muted: false,
     lang: 'en',
     calmPlay: false,
     calmSofter: false,
@@ -120,20 +119,32 @@ describe('settings screen: static markup and copy', () => {
     expect(t('common.cancel', 'zh')).toBe('取消');
   });
 
-  it('renders the live sound rows, volume slider 0..100 default 70, and the calm rows', () => {
+  it('renders the two sound sliders 0..100 default 70, the Mute button and the calm rows', () => {
+    expect(t('set.soundEffects', 'en')).toBe('Sound effects');
+    expect(t('set.soundEffects', 'zh')).toBe('音效');
+    expect(t('set.music', 'en')).toBe('Music');
+    expect(t('set.music', 'zh')).toBe('音乐');
+    expect(t('set.mute', 'en')).toBe('Mute');
+    expect(t('set.mute', 'zh')).toBe('静音');
     const doc = parsedSettings();
     const sound = doc.querySelector('.set-group[data-group="sound"]')!;
-    expect(sound.querySelector('#set-sound')).not.toBeNull();
-    expect(sound.querySelector('#set-music')).not.toBeNull();
-    expect(sound.querySelector('#settings-sound-state')?.textContent).toBe('On');
-    expect(sound.querySelector('#settings-music-state')?.textContent).toBe('On');
-    const slider = sound.querySelector<HTMLInputElement>('#set-volume')!;
-    expect(slider.getAttribute('min')).toBe('0');
-    expect(slider.getAttribute('max')).toBe('100');
-    expect(slider.getAttribute('value')).toBe('70');
-    expect(slider.getAttribute('type')).toBe('range');
-    expect(sound.querySelector('#set-volume-value')?.textContent).toBe('70');
-    expect(sound.querySelector<HTMLInputElement>('#set-mute')!.checked).toBe(false);
+    const sfx = sound.querySelector<HTMLInputElement>('#set-vol-sfx')!;
+    const music = sound.querySelector<HTMLInputElement>('#set-vol-music')!;
+    for (const slider of [sfx, music]) {
+      expect(slider).not.toBeNull();
+      expect(slider.getAttribute('min')).toBe('0');
+      expect(slider.getAttribute('max')).toBe('100');
+      expect(slider.getAttribute('value')).toBe('70');
+      expect(slider.getAttribute('type')).toBe('range');
+    }
+    expect(sound.querySelector('label[for="set-vol-sfx"]')?.textContent).toBe('Sound effects');
+    expect(sound.querySelector('label[for="set-vol-music"]')?.textContent).toBe('Music');
+    expect(sound.querySelector('#set-vol-sfx-value')?.textContent).toBe('70');
+    expect(sound.querySelector('#set-vol-music-value')?.textContent).toBe('70');
+    const mute = sound.querySelector<HTMLButtonElement>('#set-mute')!;
+    expect(mute.tagName).toBe('BUTTON');
+    expect(mute.getAttribute('aria-pressed')).toBe('false');
+    expect(mute.textContent?.trim()).toBe('Mute');
 
     const calm = doc.querySelector('.set-group[data-group="calm"]')!;
     for (const id of ['set-calm-play', 'set-calm-softer', 'set-calm-nobg', 'set-calm-steady']) {
@@ -248,10 +259,13 @@ describe('settings save: new saves, old saves, reload persistence and reset', ()
     window.localStorage.clear();
   });
 
-  it('new saves get volume 70, mute off, lang en, calm off, sound and music on', () => {
+  it('new saves get volume 70 for both sliders, mute off, lang en, calm off, sound and music on', () => {
     expect(VOLUME_DEFAULT).toBe(70);
     expect(defaultSave()).toMatchObject({
       volume: 70,
+      volSfx: 70,
+      volMusic: 70,
+      muted: false,
       mute: false,
       lang: 'en',
       calmPlay: false,
@@ -263,9 +277,15 @@ describe('settings save: new saves, old saves, reload persistence and reset', ()
     });
     const save = new SaveStore();
     expect(save.current.volume).toBe(70);
+    expect(save.current.volSfx).toBe(70);
+    expect(save.current.volMusic).toBe(70);
+    expect(save.current.muted).toBe(false);
     expect(save.current.mute).toBe(false);
     expect(save.current.lang).toBe('en');
     expect(save.current.calmPlay).toBe(false);
+    expect(window.localStorage.getItem('nd.set.volSfx')).toBe('70');
+    expect(window.localStorage.getItem('nd.set.volMusic')).toBe('70');
+    expect(window.localStorage.getItem('nd.set.muted')).toBe('false');
     expect(save.storageIssue).toBe('none');
   });
 
@@ -293,6 +313,9 @@ describe('settings save: new saves, old saves, reload persistence and reset', ()
       best: 4321,
       sparks: 88,
       volume: 85,
+      volSfx: 85,
+      volMusic: 85,
+      muted: false,
       sound: false,
       volumeAt: 0,
       lang: 'en',
@@ -309,7 +332,10 @@ describe('settings save: new saves, old saves, reload persistence and reset', ()
       calmSteadyAt: 0,
       reduceMotion: true,
     });
-    expect(sanitizeSave(old)).toMatchObject({ lang: 'en', mute: false, calmPlay: false, volume: 85 });
+    expect(sanitizeSave(old)).toMatchObject({ lang: 'en', mute: false, calmPlay: false, volume: 85, volSfx: 85, volMusic: 85, muted: false });
+    expect(window.localStorage.getItem('nd.set.volSfx')).toBe('85');
+    expect(window.localStorage.getItem('nd.set.volMusic')).toBe('85');
+    expect(window.localStorage.getItem('nd.set.muted')).toBe('false');
   });
 
   it('every setting persists across reloads with timestamps', () => {
@@ -334,7 +360,10 @@ describe('settings save: new saves, old saves, reload persistence and reset', ()
       sound: false,
       music: false,
       volume: 33,
+      volSfx: 33,
+      volMusic: 33,
       mute: true,
+      muted: true,
       lang: 'zh',
       calmPlay: true,
       calmSofter: true,
@@ -343,6 +372,8 @@ describe('settings save: new saves, old saves, reload persistence and reset', ()
     });
     expect(sanitizeSave({ volume: 999 }).volume).toBe(100);
     expect(sanitizeSave({ volume: -5 }).volume).toBe(0);
+    expect(sanitizeSave({ volSfx: 999 }).volSfx).toBe(100);
+    expect(sanitizeSave({ volMusic: -5 }).volMusic).toBe(0);
     expect(sanitizeSave({ lang: 'fr' }).lang).toBe('en');
   });
 
@@ -368,7 +399,10 @@ describe('settings save: new saves, old saves, reload persistence and reset', ()
     expect(reset.owned).toEqual(expect.arrayContaining(['ship-starhopper', 'animal-tabby-cat', 'alien-xeno-queen']));
     expect(reset).toMatchObject({
       volume: 44,
+      volSfx: 44,
+      volMusic: 44,
       mute: true,
+      muted: true,
       lang: 'zh',
       calmPlay: true,
       calmSofter: true,
@@ -377,7 +411,7 @@ describe('settings save: new saves, old saves, reload persistence and reset', ()
       sound: false,
     });
     const reloaded = new SaveStore().current;
-    expect(reloaded).toMatchObject({ volume: 44, mute: true, lang: 'zh', calmPlay: true, calmSteady: true, sound: false });
+    expect(reloaded).toMatchObject({ volume: 44, volSfx: 44, volMusic: 44, mute: true, muted: true, lang: 'zh', calmPlay: true, calmSteady: true, sound: false });
     expect(reloaded.owned).toEqual(expect.arrayContaining(['animal-tabby-cat', 'alien-xeno-queen']));
   });
 });
@@ -399,9 +433,8 @@ describe('settings screen: interactive behaviour', () => {
     const make = () => vi.fn();
     handlers = {
       onBack: make(),
-      onSound: make(),
-      onMusic: make(),
-      onVolume: make(),
+      onVolSfx: make(),
+      onVolMusic: make(),
       onMute: make(),
       onLang: vi.fn((lang: 'en' | 'zh') => {
         viewState = { ...viewState, lang };
@@ -427,24 +460,29 @@ describe('settings screen: interactive behaviour', () => {
   });
 
   it('saves every change at once without a Save action', () => {
-    const sound = el<HTMLInputElement>('set-sound');
-    sound.click();
-    expect(handlers.onSound).toHaveBeenCalledWith(false);
-    expect(el('settings-sound-state').textContent).toBe('Off');
+    const sfx = el<HTMLInputElement>('set-vol-sfx');
+    sfx.value = '35';
+    sfx.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(handlers.onVolSfx).toHaveBeenCalledWith(35);
+    expect(el('set-vol-sfx-value').textContent).toBe('35');
+    sfx.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(handlers.onVolSfx).toHaveBeenCalledTimes(1);
 
-    const music = el<HTMLInputElement>('set-music');
-    music.click();
-    expect(handlers.onMusic).toHaveBeenCalledWith(false);
-    expect(el('settings-music-state').textContent).toBe('Off');
+    const music = el<HTMLInputElement>('set-vol-music');
+    music.value = '80';
+    music.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(handlers.onVolMusic).toHaveBeenCalledWith(80);
+    expect(el('set-vol-music-value').textContent).toBe('80');
 
-    const volume = el<HTMLInputElement>('set-volume');
-    volume.value = '55';
-    volume.dispatchEvent(new Event('input', { bubbles: true }));
-    expect(handlers.onVolume).toHaveBeenCalledWith(55);
-    expect(el('set-volume-value').textContent).toBe('55');
-
-    el<HTMLInputElement>('set-mute').click();
+    const mute = el<HTMLButtonElement>('set-mute');
+    mute.click();
     expect(handlers.onMute).toHaveBeenCalledWith(true);
+    expect(mute.getAttribute('aria-pressed')).toBe('true');
+    // Mute keeps both slider values and their outputs.
+    expect(sfx.value).toBe('35');
+    expect(music.value).toBe('80');
+    expect(el('set-vol-sfx-value').textContent).toBe('35');
+    expect(el('set-vol-music-value').textContent).toBe('80');
 
     el<HTMLInputElement>('set-calm-play').click();
     expect(handlers.onCalmPlay).toHaveBeenCalledWith(true);
@@ -456,26 +494,23 @@ describe('settings screen: interactive behaviour', () => {
     expect(handlers.onCalmSteady).toHaveBeenCalledWith(true);
   });
 
-  it('shows the Sound row off and keeps it tappable when audio is dead', () => {
-    ui!.setView(view({ sound: true, music: true, audioDead: true }));
-    const sound = el<HTMLInputElement>('set-sound');
-    const music = el<HTMLInputElement>('set-music');
-    expect(el('settings-sound-state').textContent).toBe('Off');
-    expect(el('settings-music-state').textContent).toBe('Off');
-    expect(sound.checked).toBe(false);
-    expect(music.checked).toBe(false);
-    expect(sound.disabled).toBe(false);
+  it('keeps both sliders editable when audio is dead and shows the muted button state', () => {
+    ui!.setView(view({ volSfx: 40, volMusic: 90, muted: true, audioDead: true }));
+    const sfx = el<HTMLInputElement>('set-vol-sfx');
+    const music = el<HTMLInputElement>('set-vol-music');
+    const mute = el<HTMLButtonElement>('set-mute');
+    expect(sfx.value).toBe('40');
+    expect(music.value).toBe('90');
+    expect(el('set-vol-sfx-value').textContent).toBe('40');
+    expect(el('set-vol-music-value').textContent).toBe('90');
+    expect(mute.getAttribute('aria-pressed')).toBe('true');
+    expect(sfx.disabled).toBe(false);
     expect(music.disabled).toBe(false);
+    expect(el('screen-settings').dataset.audioDead).toBe('true');
 
-    sound.click();
-    expect(handlers.onSound).toHaveBeenCalledWith(true);
-    expect(el('settings-sound-state').textContent).toBe('Off');
-    expect(sound.checked).toBe(false);
-
-    music.click();
-    expect(handlers.onMusic).toHaveBeenCalledWith(true);
-    expect(el('settings-music-state').textContent).toBe('Off');
-    expect(music.checked).toBe(false);
+    mute.click();
+    expect(handlers.onMute).toHaveBeenCalledWith(false);
+    expect(mute.getAttribute('aria-pressed')).toBe('false');
   });
 
   it('localizes the page in English and Chinese and switches language through the handler', () => {
@@ -544,7 +579,7 @@ describe('settings screen: interactive behaviour', () => {
     vi.stubGlobal('fetch', fetchSpy);
     const save = new SaveStore();
     save.mergeWrite({ best: 123, sparks: 456, owned: ['ship-starhopper', 'animal-tabby-cat'] });
-    viewState = view({ sound: save.current.sound, music: save.current.music, volume: save.current.volume });
+    viewState = view({ volSfx: save.current.volSfx, volMusic: save.current.volMusic, muted: save.current.muted });
     ui!.setView(viewState);
 
     el('set-export-btn').click();
