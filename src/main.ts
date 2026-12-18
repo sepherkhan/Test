@@ -16,7 +16,11 @@ import { registerServiceWorker } from './pwa/registerServiceWorker';
 const game = new Game({ waitForUpdateCheck: true });
 game.start();
 
-registerServiceWorker(() => game.releaseNewsAfterUpdateCheck());
+if ('serviceWorker' in navigator) {
+  registerServiceWorker(() => game.releaseNewsAfterUpdateCheck());
+} else {
+  game.releaseNewsAfterUpdateCheck();
+}
 
 // Development-only debug handle for automated checks: index.html?debug
 // Production builds have DEBUG_URL_HOOKS_ENABLED = false, so this hook is gone.

@@ -79,6 +79,9 @@ export class QuickMatchUI {
 
   private readonly panelSearch: HTMLElement;
   private readonly panelOffline: HTMLElement;
+  private readonly offlineHeading: HTMLElement | null;
+  private readonly offlineBody: HTMLElement | null;
+  private readonly offlineNote: HTMLElement | null;
   private readonly panelReady: HTMLElement;
   private readonly panelWaiting: HTMLElement;
   private readonly panelResult: HTMLElement;
@@ -138,6 +141,9 @@ export class QuickMatchUI {
 
     this.panelSearch = byId('quick-panel-search');
     this.panelOffline = byId('quick-panel-offline');
+    this.offlineHeading = document.getElementById('quick-offline-heading');
+    this.offlineBody = document.getElementById('quick-offline-body');
+    this.offlineNote = document.getElementById('quick-offline-note');
     this.panelReady = byId('quick-panel-ready');
     this.panelWaiting = byId('quick-panel-waiting');
     this.panelResult = byId('quick-panel-result');
@@ -334,7 +340,7 @@ export class QuickMatchUI {
     this.searchBotNote.hidden = !show;
   }
 
-  showSearching(opts: { elapsedMs: number; timedOut: boolean; lookingAgain: boolean }): void {
+  showSearching(opts: { elapsedMs: number; timedOut: boolean; lookingAgain: boolean; offline?: boolean }): void {
     this.setView('searching');
     this.setBotOut(false);
     this.setCountdown(null);
@@ -344,8 +350,12 @@ export class QuickMatchUI {
     this.searchBot.hidden = true;
     this.searchBotNote.hidden = true;
     if (opts.timedOut) {
+      const offline = Boolean(opts.offline);
       this.panelOffline.hidden = false;
       this.actionsOffline.hidden = false;
+      if (this.offlineHeading) this.offlineHeading.hidden = offline;
+      if (this.offlineBody) this.offlineBody.hidden = offline;
+      if (this.offlineNote) this.offlineNote.hidden = !offline;
     } else {
       this.panelSearch.hidden = false;
       this.actionsSearch.hidden = false;
@@ -539,6 +549,7 @@ export class QuickMatchUI {
       panels: {
         search: vis(this.panelSearch),
         offline: vis(this.panelOffline),
+        offlineNote: this.offlineNote ? vis(this.offlineNote) : false,
         ready: vis(this.panelReady),
         waiting: vis(this.panelWaiting),
         result: vis(this.panelResult),

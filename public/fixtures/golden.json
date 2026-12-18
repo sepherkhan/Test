@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "kind": "golden-fixture",
+  "seed": 12345,
+  "score": 100,
+  "steady": false
+}

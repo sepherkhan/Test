@@ -350,6 +350,10 @@
               <b id="menu-coins" class="coin-chip__value">0</b>
               <span class="spark-gain" data-spark-gain aria-live="polite"></span>
             </div>
+            <div id="offline-chip" class="offline-chip" role="status" hidden>
+              <span class="i18n-en">Offline</span>
+              <span lang="zh-CN">离线</span>
+            </div>
           </div>
 
           <button id="btn-home-play" class="btn btn--primary home-play" type="button" style="--i: 4">Play</button>
@@ -469,6 +473,10 @@
               <p id="duel-lobby-live-notes" class="duel-lobby__live" hidden></p>
 
               <div id="duel-lobby-start" class="duel-lobby__start">
+                <p id="duel-offline-note" class="offline-note duel-lobby__offline-note" role="status" hidden>
+                  <span class="i18n-en">Duels need a connection. You can play levels and Infinite offline.</span>
+                  <span lang="zh-CN">对战需要联网。离线时可以玩关卡和无尽模式。</span>
+                </p>
                 <button id="btn-duel-create" class="duel-lobby__primary" type="button" data-i18n="duel.create">Create room</button>
                 <div class="duel-lobby__divider" role="separator"></div>
                 <div class="duel-lobby__join">
@@ -743,8 +751,12 @@
 
           <div id="quick-panel-offline" class="quick-panel" hidden>
             <p class="eyebrow">QUICK MATCH</p>
-            <h2 class="quick-heading">NO ONE IS ONLINE</h2>
-            <p class="quick-body">Add a computer player or try again.</p>
+            <h2 id="quick-offline-heading" class="quick-heading">NO ONE IS ONLINE</h2>
+            <p id="quick-offline-body" class="quick-body">Add a computer player or try again.</p>
+            <p id="quick-offline-note" class="offline-note quick-offline-note" role="status" hidden>
+              <span class="i18n-en">Duels need a connection. You can play levels and Infinite offline.</span>
+              <span lang="zh-CN">对战需要联网。离线时可以玩关卡和无尽模式。</span>
+            </p>
           </div>
 
           <div id="quick-panel-ready" class="quick-panel" hidden>
@@ -2266,6 +2278,10 @@
             <button id="board-tab-steady" class="board-tab" type="button" role="tab" aria-selected="false" aria-label="Steady field · 稳定场">Steady field</button>
           </div>
           <span id="board-offline" class="board-offline" hidden>OFFLINE</span>
+          <p id="board-offline-note" class="offline-note board-offline-note" role="status" hidden>
+            <span class="i18n-en">Leaderboard needs a connection. Your scores are saved on this device.</span>
+            <span lang="zh-CN">排行榜需要联网。你的分数已保存在此设备上。</span>
+          </p>
 
           <div class="board-cols" aria-hidden="true">
             <span>#</span><span>PLAYER</span><span>SCORE</span><span></span>

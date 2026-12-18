@@ -53,6 +53,7 @@ export class BoardUI {
   private readonly bestRow: HTMLElement;
   private readonly bestScore: HTMLElement;
   private readonly offlineTag: HTMLElement;
+  private readonly offlineNote: HTMLElement | null;
   private readonly meLine: HTMLElement;
   private readonly rivalLineEl: HTMLElement;
   private readonly usernameLine: HTMLElement;
@@ -66,6 +67,7 @@ export class BoardUI {
   private lastSnap: BoardSnapshot | null = null;
   private notice = '';
   private loadingActive = false;
+  private offline = false;
   private loadShowTimer = 0;
   private loadSlowTimer = 0;
 
@@ -81,6 +83,7 @@ export class BoardUI {
     this.bestRow = byId('board-best-row');
     this.bestScore = byId('board-best-score');
     this.offlineTag = byId('board-offline');
+    this.offlineNote = document.getElementById('board-offline-note');
     this.meLine = byId('board-me');
     this.rivalLineEl = byId('board-rival');
     this.usernameLine = byId('board-username');
@@ -140,6 +143,8 @@ export class BoardUI {
     this.setFilter(filter);
     this.setUsername(name, displayName);
     this.offlineTag.hidden = true;
+    this.offline = false;
+    if (this.offlineNote) this.offlineNote.hidden = true;
     this.clearLoadTimers();
     this.loadingActive = false;
     this.loading.hidden = true;
@@ -152,8 +157,16 @@ export class BoardUI {
     this.notice = '';
   }
 
+  /** Calm static offline note; never an error card or animation. */
+  setOffline(offline: boolean): void {
+    this.offline = Boolean(offline);
+    if (this.offlineNote) this.offlineNote.hidden = !this.offline;
+  }
+
   close(): void {
     this.clearLoadTimers();
+    this.offline = false;
+    if (this.offlineNote) this.offlineNote.hidden = true;
     this.loadingActive = false;
     this.loading.hidden = true;
     this.loading.classList.remove('is-slow');
@@ -256,6 +269,8 @@ export class BoardUI {
     this.loading.hidden = true;
     this.empty.hidden = true;
     this.offlineTag.hidden = true;
+    this.offline = false;
+    if (this.offlineNote) this.offlineNote.hidden = true;
     this.list.hidden = true;
     this.list.replaceChildren();
     this.meLine.textContent = '';
@@ -283,6 +298,7 @@ export class BoardUI {
     const lang = getLang();
     this.empty.textContent = snap.filter === 'week' ? t('board.empty.week', lang) : t('board.empty', lang);
     this.offlineTag.hidden = snap.source !== 'local';
+    if (this.offlineNote) this.offlineNote.hidden = !this.offline;
 
     const mineKey = foldName(this.name.trim());
     const isMine = (row: BoardRow): boolean => mineKey.length > 0 && foldName(row.username) === mineKey;

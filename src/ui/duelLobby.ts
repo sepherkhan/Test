@@ -76,6 +76,7 @@ export class DuelLobbyUI {
   private readonly btnCreate: HTMLButtonElement;
   private readonly btnJoin: HTMLButtonElement;
   private readonly errorLine: HTMLElement;
+  private readonly offlineNote: HTMLElement | null;
   private readonly waitError: HTMLElement;
   private readonly waitCode: HTMLElement;
   private readonly waitCodeCells: HTMLElement[];
@@ -118,6 +119,7 @@ export class DuelLobbyUI {
   private botTimer = 0;
   private errorKey = '';
   private waitErrorKey = '';
+  private offline = false;
 
   constructor(handlers: DuelLobbyUIHandlers) {
     this.handlers = handlers;
@@ -131,6 +133,7 @@ export class DuelLobbyUI {
     this.btnCreate = byId<HTMLButtonElement>('btn-duel-create');
     this.btnJoin = byId<HTMLButtonElement>('btn-duel-join');
     this.errorLine = byId('duel-lobby-error');
+    this.offlineNote = document.getElementById('duel-offline-note');
     this.waitError = byId('duel-lobby-wait-error');
     this.waitCode = byId('duel-lobby-code-display');
     this.waitCodeCells = Array.from(this.waitCode.querySelectorAll<HTMLElement>('.duel-wait-code__cell'));
@@ -363,10 +366,22 @@ export class DuelLobbyUI {
     this.waiting.hidden = view !== 'waiting';
   }
 
+  /** Calm offline note on the lobby; no error card, no animation. */
+  setOffline(offline: boolean): void {
+    this.offline = Boolean(offline);
+    if (this.offlineNote) this.offlineNote.hidden = !this.offline;
+    this.screen.dataset.offline = this.offline ? 'true' : 'false';
+    if (this.offline) {
+      this.clearError();
+      this.clearWaitError();
+    }
+  }
+
   /** Show the lobby start panel (fresh visit or host/guest return). */
   showStart(opts: { errorKey?: string } = {}): void {
     this.clearTimers();
     this.setLobbyView('start');
+    if (this.offlineNote) this.offlineNote.hidden = !this.offline;
     this.checkIntro();
     this.room = null;
     this.codeValue = '';
@@ -386,7 +401,8 @@ export class DuelLobbyUI {
     this.clearCopiedToast();
     this.btnCopy.hidden = true;
     this.hideCopyFallback();
-    if (opts.errorKey) this.showErrorKey(opts.errorKey);
+    if (this.offline) this.clearError();
+    else if (opts.errorKey) this.showErrorKey(opts.errorKey);
     else this.clearError();
   }
 
@@ -395,6 +411,7 @@ export class DuelLobbyUI {
     this.view = 'hidden';
     this.room = null;
     this.lobby.hidden = true;
+    if (this.offlineNote) this.offlineNote.hidden = true;
     this.screen.classList.remove('is-lobby');
     this.btnCopy.hidden = true;
     this.clearCopiedToast();
@@ -822,6 +839,8 @@ export class DuelLobbyUI {
       joinDisabled: this.btnJoin.disabled,
       error: this.errorLine.textContent ?? '',
       errorKey: this.errorKey,
+      offline: this.offline,
+      offlineNoteVisible: this.offlineNote ? !this.offlineNote.hidden : false,
       waitingError: this.waitError.textContent ?? '',
       waitingErrorKey: this.waitErrorKey,
       roomCode: this.room?.code ?? '',

@@ -392,6 +392,7 @@ class ApiProvider {
   }
 
   private async request(url: string, init: RequestInit): Promise<Response> {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('offline');
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), this.timeoutMs);
     try {
