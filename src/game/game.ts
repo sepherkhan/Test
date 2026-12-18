@@ -1577,6 +1577,7 @@ export class Game {
       calmSteady: state.calmSteady,
       systemReducedMotion: this.systemReducedMotion,
       name: this.username,
+      stats: this.save.localStatsDisplay(),
     };
   }
 
@@ -3173,6 +3174,7 @@ export class Game {
 
   private closeSettings(): void {
     if (this.screen !== 'settings') return;
+    this.settingsUI.closeStats();
     this.settingsUI.closeHelp();
     this.settingsUI.closeResetConfirm();
     this.screen = this.settingsReturn;
@@ -3484,7 +3486,7 @@ export class Game {
     this.recordBackupRunFinishedDay();
     if (this.runNoted) return;
     this.runNoted = true;
-    const award = this.save.noteRun(this.todayKey(), this.campaignStore.current, Date.now(), options);
+    const award = this.save.noteRun(this.todayKey(), this.campaignStore.current, Date.now(), { ...options, statsDay: this.todayHubKey() });
     this.reportBadgeAwards(award.newly);
     this.refreshBadges();
   }
@@ -3515,7 +3517,7 @@ export class Game {
     win: boolean,
     options: { score?: number; ticketRun?: boolean; hubToday?: string; duel?: boolean; seasonScore?: number; quickRound?: boolean } = {},
   ): void {
-    const award = this.save.noteMatch(win, this.todayKey(), this.campaignStore.current, Date.now(), options);
+    const award = this.save.noteMatch(win, this.todayKey(), this.campaignStore.current, Date.now(), { ...options, statsDay: this.todayHubKey() });
     this.recordBackupRunFinishedDay();
     this.reportBadgeAwards(award.newly);
 
@@ -3985,6 +3987,7 @@ export class Game {
       bossId: def.boss4 ? 4 : undefined,
       ...this.runProgressPayload(),
       today: this.todayKey(),
+      statsDay: this.todayHubKey(),
     });
     this.reportBadgeAwards(award.newly);
     this.applySave(this.save.current);
@@ -4070,6 +4073,7 @@ export class Game {
       ticketRun: this.consumeTicketRun(),
       ...this.runProgressPayload(),
       today: this.todayKey(),
+      statsDay: this.todayHubKey(),
     });
     this.reportBadgeAwards(award.newly);
     this.applySave(this.save.current);
@@ -4416,6 +4420,7 @@ export class Game {
             ticketRun: this.runTicketUsed,
             ...this.runProgressPayload(),
             now: Date.now(),
+            statsDay: this.todayHubKey(),
           },
         );
         this.runResult = result;
@@ -4455,6 +4460,7 @@ export class Game {
       ticketRun,
       ...this.runProgressPayload(),
       now: Date.now(),
+      statsDay: this.todayHubKey(),
     });
     this.runResult = result;
     this.lastSparks = result.sparks;
@@ -4740,7 +4746,7 @@ export class Game {
     else if (this.screen === 'loot') this.closeLoot();
     else if (this.screen === 'leaderboard') this.closeBoard();
     else if (this.screen === 'settings') {
-      if (!this.settingsUI.closeHelpIfOpen()) this.closeSettings();
+      if (!this.settingsUI.closeStatsIfOpen() && !this.settingsUI.closeHelpIfOpen()) this.closeSettings();
     }
     else if (this.screen === 'achievements') this.closeAchievements();
     else if (this.screen === 'badges') {
@@ -7432,6 +7438,14 @@ export class Game {
   /** Debug only (?debug): override the date used for the daily bonus (null = real date). */
   debugSetToday(key: string | null): void {
     this.todayOverride = key && /^\d{4}-\d{2}-\d{2}$/.test(key) ? key : null;
+  }
+
+  /** Debug only (?debug): grant SPARKS through the normal earned counter. */
+  debugGrantSparks(amount: number): number {
+    const balance = this.save.earnSparks(amount);
+    this.applySave(this.save.current, false, false);
+    if (this.screen === 'settings') this.settingsUI.setView(this.settingsView());
+    return balance;
   }
 
   /** Debug only (?debug): open the Daily Hub from the menu. */
