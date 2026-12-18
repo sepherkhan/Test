@@ -26,7 +26,7 @@ import { setRetentionLine } from './retention';
 import { controlLine, getLang, type ControlMode } from '../game/firstRun';
 import { isBossLevelDef, lvString } from '../game/levelSelect';
 import { LevelSelectUI } from './levelSelect';
-import { a11yText, announce, announceA11yStatus, focusElement, getLastOpener, installA11yRuntime, refreshA11yDialogs, showVisualCue } from './a11y';
+import { a11yText, announceA11yStatus, focusElement, getLastOpener, installA11yRuntime, refreshA11yDialogs, showVisualCue } from './a11y';
 import { cardHasNewBestMarker, clearEndSummary, presentEndSummary } from './endSummary';
 
 const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];

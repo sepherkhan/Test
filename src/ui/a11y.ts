@@ -347,13 +347,6 @@ function closeButtonIn(root: HTMLElement): HTMLElement | null {
 
 function focusDialog(entry: DialogEntry): void {
   if (!isElementVisible(entry.el)) return;
-  if (entry.el.id === 'screen-over') {
-    const close = document.getElementById('btn-over-close');
-    if (close) {
-      try { close.focus({ preventScroll: true }); } catch { /* focus is best effort */ }
-      return;
-    }
-  }
   const id = entry.el.getAttribute('aria-labelledby');
   let target: HTMLElement | null = id ? document.getElementById(id.split(/\s+/)[0] || '') : null;
   if (target && !isElementVisible(target)) target = null;
@@ -442,18 +435,6 @@ function scanA11yDialogs(): void {
     const top = dialogStack[dialogStack.length - 1];
     if (top) {
       focusDialog(top);
-      if (top.el.id === 'screen-pause' || top.el.id === 'screen-over') {
-        /* PASS I/J: Game/UI announces paused score or end summary; no extra sheet message. */
-      } else if (top.el.id === 'a11y-error-alert') {
-        /* error containers use role=alert, not dialog; kept for completeness */
-      } else {
-        const title = dialogTitle(top.el);
-        announceA11yStatus(
-          title
-            ? a11yText(`Sheet opened: ${title}`, `已打开面板：${title}`)
-            : a11yText('Sheet opened', '已打开面板'),
-        );
-      }
     }
     return;
   }
@@ -468,9 +449,6 @@ function scanA11yDialogs(): void {
       if (!current.el.contains(document.activeElement)) focusDialog(current);
     } else {
       restoreOpener(lastRemoved);
-    }
-    if (lastRemoved?.el.id !== 'screen-pause' && lastRemoved?.el.id !== 'screen-over') {
-      announceA11yStatus(a11yText('Sheet closed', '面板已关闭'));
     }
   }
 }
