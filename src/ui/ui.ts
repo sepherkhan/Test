@@ -26,7 +26,16 @@ import { setRetentionLine } from './retention';
 import { controlLine, getLang, type ControlMode } from '../game/firstRun';
 import { isBossLevelDef, lvString } from '../game/levelSelect';
 import { LevelSelectUI } from './levelSelect';
-import { a11yText, announceA11yStatus, refreshA11yDialogs, showVisualCue } from './a11y';
+import {
+  a11yText,
+  announceA11yStatus,
+  announce,
+  focusElement,
+  getLastOpener,
+  installA11yRuntime,
+  refreshA11yDialogs,
+  showVisualCue,
+} from './a11y';
 
 const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
 const POWER_DURATIONS: Record<PowerSlot, number> = {
@@ -375,6 +384,7 @@ export class UI {
   private practiceActive = false;
 
   private hudScoreText = '';
+  private lastScreenOpener: HTMLElement | null = null;
   private badgesText = '';
   private hudBestText = '';
   private hudTimeText = '';
@@ -635,15 +645,30 @@ export class UI {
     // Keep any Home Continue button inside the shared action block when present.
     const homeActions = document.getElementById('home-actions');
     const homeContinue = document.getElementById('btn-home-continue');
-    if (homeActions && homeContinue && homeContinue.parentElement !== homeActions) {
-      homeActions.appendChild(homeContinue);
+    if (homeActions && homeContinue) {
+      if (homeContinue.parentElement !== homeActions) homeActions.appendChild(homeContinue);
+      // PASS I focus order: Continue is the first Home action, then Play/modes.
+      if (this.btnHomePlay && homeContinue.compareDocumentPosition(this.btnHomePlay) & Node.DOCUMENT_POSITION_PRECEDING) {
+        homeActions.insertBefore(homeContinue, this.btnHomePlay);
+      }
     }
+    // PASS I focus order: top utility toggles are positioned; keep them last in Tab order after the main Home flow.
+    const menuScreen = document.getElementById('screen-menu');
+    if (menuScreen) {
+      for (const id of ['btn-sound', 'btn-lang']) {
+        const utility = document.getElementById(id);
+        if (utility && utility.parentElement === menuScreen) menuScreen.appendChild(utility);
+      }
+    }
+    installA11yRuntime();
     this.bind();
     this.refreshFirstRunCopy();
+    this.refreshVoiceoverLabels();
     window.addEventListener(
       'nd-langchange',
       () => {
         this.refreshFirstRunCopy();
+        this.refreshVoiceoverLabels();
         if (this.practiceHalfwayActive) this.practiceBadge.textContent = t('practice.noRewards', getLang());
       },
       { signal: this.abort.signal },
@@ -666,6 +691,73 @@ export class UI {
     const zh = lang === 'zh';
     this.btnLang.textContent = zh ? '中文 / EN' : 'EN / 中文';
     this.btnLang.setAttribute('aria-label', zh ? '切换语言' : 'Language switch');
+  }
+
+  /** PASS I: translated screen-reader names that are not visible text. */
+  refreshVoiceoverLabels(): void {
+    const lang = getLang();
+    for (const el of Array.from(document.querySelectorAll<HTMLElement>('[data-i18n-aria]'))) {
+      if (el.id === 'btn-home-continue') continue;
+      const key = el.dataset.i18nAria;
+      if (!key || !key.startsWith('vo.')) continue;
+      let label = t(key, lang);
+      if (key === 'vo.openCrates') {
+        const n = Number(el.dataset.voCrates || '1') || 1;
+        label = formatString(t('vo.openCrates', lang), { n });
+      }
+      el.setAttribute('aria-label', label);
+    }
+    const today = document.getElementById('btn-daily');
+    if (today) today.setAttribute('aria-label', t('vo.today', lang));
+  }
+
+  /** PASS I: focus the title when a screen opens; restore Continue/opener on Home return. */
+  private applyA11yFocus(prev: GameScreen | '', state: GameScreen): void {
+    if (state === 'menu') {
+      const returning = Boolean(prev && prev !== 'launch' && prev !== 'menu');
+      if (returning) {
+        const cont = this.btnHomeContinue;
+        if (!cont.hidden) {
+          focusElement(cont);
+          return;
+        }
+        const opener = this.lastScreenOpener ?? getLastOpener();
+        if (opener && opener.isConnected && !opener.closest('[hidden]') && opener.offsetParent !== null) {
+          focusElement(opener);
+          return;
+        }
+        focusElement(this.btnHomePlay);
+        return;
+      }
+      const logo = this.screenMenu.querySelector<HTMLElement>('.logo');
+      if (logo) {
+        if (!logo.hasAttribute('tabindex')) logo.setAttribute('tabindex', '-1');
+        focusElement(logo);
+      }
+      return;
+    }
+    if (state === 'paused') {
+      if (prev === 'settings' && this.lastScreenOpener && this.lastScreenOpener.isConnected) {
+        focusElement(this.lastScreenOpener);
+      } else {
+        focusElement(document.getElementById('pause-title'));
+      }
+      return;
+    }
+    if (state === 'gameover') {
+      const menu = document.getElementById('btn-menu');
+      const visibleMenu = menu && menu.getClientRects().length > 0 ? menu : null;
+      focusElement(visibleMenu ?? document.getElementById('btn-over-close'));
+      return;
+    }
+    if (state === 'playing' || state === 'launch') return;
+    const screen = document.querySelector<HTMLElement>(`#app .screen.show`);
+    if (!screen) return;
+    const title = screen.querySelector<HTMLElement>('h1, h2');
+    if (title) {
+      if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
+      focusElement(title);
+    }
   }
 
   private bind(): void {
@@ -940,7 +1032,6 @@ export class UI {
     const el = document.createElement('div');
     el.className = 'ach-toast';
     el.dataset.ach = item.id;
-    el.setAttribute('role', 'status');
 
     const badge = document.createElement('span');
     badge.className = 'ach-toast__badge';
@@ -993,6 +1084,12 @@ export class UI {
 
   /** Show exactly one screen (or none, during gameplay). */
   setState(state: GameScreen): void {
+    const prevState = this.currentState;
+    const changed = prevState !== state;
+    if (changed && (prevState === 'menu' || prevState === 'paused' || prevState === 'gameover')) {
+      const op = getLastOpener();
+      if (op) this.lastScreenOpener = op;
+    }
     this.currentState = state;
     setUpdatePromptScreen(state);
     if (state !== 'paused') {
@@ -1002,6 +1099,10 @@ export class UI {
     // Leaving a celebration screen ends its sequence cleanly (no timers or FX left behind).
     if (state !== 'clear' && state !== 'gameover') this.cancelSequences();
     this.app.dataset.state = state;
+    for (const id of ['hud', 'touch-controls']) {
+      const layer = document.getElementById(id);
+      if (layer) layer.inert = state !== 'playing';
+    }
     this.screenLaunch.classList.toggle('show', state === 'launch');
     this.screenMenu.classList.toggle('show', state === 'menu');
     this.screenPause.classList.toggle('show', state === 'paused');
@@ -1027,6 +1128,10 @@ export class UI {
     this.screenSeason.classList.toggle('show', state === 'season');
     this.screenDuel.classList.toggle('show', state.startsWith('duel'));
     this.screenQuick.classList.toggle('show', state === 'quick');
+    // Hidden screens stay out of the Tab order even while their fade-out transition runs.
+    for (const screen of Array.from(document.querySelectorAll<HTMLElement>('.screen'))) {
+      screen.inert = !screen.classList.contains('show');
+    }
     if (state !== 'levels') this.levelsToast.textContent = '';
     if (state !== 'playing') {
       this.setCountdown(null);
@@ -1042,6 +1147,7 @@ export class UI {
     else this.clearAchievementToasts();
     if (state === 'paused' || state === 'duel-paused') announceA11yStatus(a11yText('Paused', '已暂停'));
     refreshA11yDialogs();
+    if (changed) this.applyA11yFocus(prevState, state);
   }
 
   setBest(best: number): void {
@@ -1266,6 +1372,7 @@ export class UI {
     if (scoreText !== this.hudScoreText) {
       this.hudScoreText = scoreText;
       this.hudScore.textContent = scoreText;
+      this.hudScore.setAttribute('aria-label', formatString(t('vo.score', getLang()), { n: scoreText }));
     }
     const timeText = campaignTime ?? formatTime(time);
     if (timeText !== this.hudTimeText) {
@@ -2240,6 +2347,14 @@ export class UI {
   }
 
   showGameOver(result: RunResult): void {
+    const lang = getLang();
+    announce(
+      formatString(t('vo.endSummary', lang), {
+        level: result.level,
+        score: formatScore(result.score),
+        best: formatScore(result.best),
+      }),
+    );
     this.cancelSequences();
     this.clearConfetti();
     cancelAnimationFrame(this.counterRaf);

@@ -274,6 +274,7 @@ try {
           const shareBtns = [...document.querySelectorAll('button[id*="share"]')].filter((b) => b.getAttribute('aria-label'));
           return {
             role: document.getElementById('game')?.getAttribute('role'),
+            hidden: document.getElementById('game')?.getAttribute('aria-hidden'),
             label: document.getElementById('game')?.getAttribute('aria-label'),
             describedBy: document.getElementById('game')?.getAttribute('aria-describedby'),
             tabIndex: document.getElementById('game')?.getAttribute('tabindex'),
@@ -286,15 +287,17 @@ try {
             soundPressed: document.getElementById('btn-sound')?.getAttribute('aria-pressed'),
             soundHudPressed: document.getElementById('btn-sound-hud')?.getAttribute('aria-pressed'),
             shares: shareBtns.map((b) => b.getAttribute('aria-label')),
-            statusCount: document.querySelectorAll('#a11y-status[role="status"][aria-live="polite"]').length,
-            hudInLive: !!document.getElementById('hud-score')?.closest('[aria-live]'),
-            statusText: document.getElementById('a11y-status')?.textContent || '',
+            statusCount: document.querySelectorAll('#sr-live[role="status"][aria-live="polite"]').length,
+            hudInLive: !!document.getElementById('hud-score')?.closest('[aria-live="polite"], [aria-live="assertive"]'),
+            hudScoreLive: document.getElementById('hud-score')?.getAttribute('aria-live'),
+            statusText: document.getElementById('sr-live')?.textContent || '',
           };
         });
-        eq(labels.role, 'img', `${scope}: canvas role img`);
-        eq(labels.label, t.canvas, `${scope}: canvas aria-label`);
-        eq(labels.describedBy, 'game-help', `${scope}: canvas describedby hidden help`);
-        eq(labels.tabIndex, '0', `${scope}: canvas focusable`);
+        eq(labels.role, 'presentation', `${scope}: canvas hidden/presentation role`);
+        eq(labels.hidden, 'true', `${scope}: canvas aria-hidden`);
+        eq(labels.label, null, `${scope}: canvas has no accessible name`);
+        eq(labels.describedBy, null, `${scope}: canvas not describedby`);
+        eq(labels.tabIndex, null, `${scope}: canvas not in Tab order`);
         ok(labels.helpText.includes(lang === 'en' ? 'arrow keys' : '方向键'), `${scope}: hidden help text`);
         eq(labels.helpClass, 'sr-only', `${scope}: help is visually hidden`);
         ok(labels.helpW <= 2 && labels.helpH <= 2, `${scope}: help is 1px hidden (${labels.helpW}x${labels.helpH})`);
@@ -304,7 +307,7 @@ try {
         eq(labels.soundHudPressed, 'false', `${scope}: HUD Sound aria-pressed false`);
         ok(labels.shares.length > 0 && labels.shares.every((x) => x === t.share), `${scope}: Share labels (${labels.shares.join(',')})`);
         ok(labels.statusCount === 1, `${scope}: one polite status node (${labels.statusCount})`);
-        ok(!labels.hudInLive, `${scope}: live score not in aria-live`);
+        ok(!labels.hudInLive && labels.hudScoreLive === 'off', `${scope}: live score not in aria-live`);
         ok(!/\d/.test(labels.statusText), `${scope}: status node has no score`);
 
         // ---- 2. Sheet dialog semantics, focus, trap, Escape restore ----
@@ -342,10 +345,8 @@ try {
         await wait(100);
         const afterClose = await page.evaluate(() => ({
           active: document.activeElement?.id || '',
-          status: document.getElementById('a11y-status')?.textContent || '',
         }));
         eq(afterClose.active, 'btn-settings', `${scope}: focus restored to settings opener`);
-        eq(afterClose.status, t.closed, `${scope}: status announces sheet closed`);
         ok(errors.length === 0, `${scope}: no console errors (${errors.join(' | ')})`);
 
         // ---- 3. Collection state icons, text, aria-pressed, grayscale ----
@@ -469,10 +470,10 @@ try {
         await page.keyboard.press('Space');
         await waitState(page, 'paused');
         let st = await page.evaluate(() => ({
-          status: document.getElementById('a11y-status')?.textContent || '',
+          status: document.getElementById('sr-live')?.textContent || '',
           paused: window.__neonDodge.debugA11y().pausedScreen,
         }));
-        ok(st.paused && st.status === t.paused, `${scope}: Space pauses and status says paused (${st.status})`);
+        ok(st.paused && (lang === 'zh' ? /^分数 [\d,]+$/ : /^Score [\d,]+$/).test(st.status), `${scope}: Space pauses and announces score (${st.status})`);
         // Esc closes pause same as Resume button.
         await page.keyboard.press('Escape');
         await waitState(page, 'playing');
@@ -480,8 +481,8 @@ try {
         // ---- 5. Focus loss pauses, never auto-resumes ----
         await page.evaluate(() => window.dispatchEvent(new Event('blur')));
         await waitState(page, 'paused');
-        st = await page.evaluate(() => ({ status: document.getElementById('a11y-status')?.textContent || '', paused: window.__neonDodge.debugA11y().pausedScreen }));
-        ok(st.paused && st.status === t.paused, `${scope}: blur pauses with status (${st.status})`);
+        st = await page.evaluate(() => ({ status: document.getElementById('sr-live')?.textContent || '', paused: window.__neonDodge.debugA11y().pausedScreen }));
+        ok(st.paused && (lang === 'zh' ? /^分数 [\d,]+$/ : /^Score [\d,]+$/).test(st.status), `${scope}: blur pauses and announces score (${st.status})`);
         await wait(400);
         eq(await page.evaluate(() => window.__neonDodge.debugState().screen), 'paused', `${scope}: never auto-resumes after focus loss`);
         await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));

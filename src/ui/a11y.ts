@@ -12,8 +12,9 @@
  */
 
 import { getLang } from '../i18n';
+import { formatString, t, type Locale } from '../game/strings';
 
-const STATUS_ID = 'a11y-status';
+const STATUS_ID = 'sr-live';
 const VISUAL_CUE_ID = 'a11y-visual';
 const ERROR_ALERT_ID = 'a11y-error-alert';
 const ERROR_TEXT_ID = 'a11y-error-text';
@@ -265,15 +266,14 @@ function setupStaticDialogs(): void {
 /** Refresh localized labels for the canvas, HUD icon buttons and hidden help text. */
 export function refreshA11yLabels(): void {
   if (typeof document === 'undefined') return;
+  // PASS I: the playfield canvas stays hidden/presentation for screen readers.
   const canvas = document.getElementById('game') as HTMLCanvasElement | null;
   if (canvas) {
-    canvas.setAttribute('role', 'img');
-    canvas.setAttribute(
-      'aria-label',
-      a11yText('Play area. Use arrow keys or drag to move.', '游戏区域。用方向键或拖动来移动。'),
-    );
-    canvas.setAttribute('aria-describedby', 'game-help');
-    if (!canvas.hasAttribute('tabindex')) canvas.setAttribute('tabindex', '0');
+    canvas.setAttribute('aria-hidden', 'true');
+    canvas.setAttribute('role', 'presentation');
+    canvas.removeAttribute('aria-label');
+    canvas.removeAttribute('aria-describedby');
+    canvas.removeAttribute('tabindex');
   }
   let help = document.getElementById('game-help');
   if (!help) {
@@ -281,8 +281,7 @@ export function refreshA11yLabels(): void {
     help.id = 'game-help';
     help.className = 'sr-only';
     const host = document.getElementById('app') || document.body;
-    const canvasHost = canvas?.parentElement || host;
-    canvasHost.appendChild(help);
+    host.appendChild(help);
   }
   help.className = 'sr-only';
   help.innerHTML =
@@ -326,6 +325,7 @@ function focusableIn(root: HTMLElement): HTMLElement[] {
   return Array.from(root.querySelectorAll<HTMLElement>(selector)).filter((el) => {
     if (el.closest('[hidden]')) return false;
     if (el.getAttribute('aria-hidden') === 'true') return false;
+    if (el.getAttribute('tabindex') === '-1') return false;
     const style = window.getComputedStyle(el);
     if (style.display === 'none' || style.visibility === 'hidden') return false;
     return el.getClientRects().length > 0;
@@ -345,12 +345,10 @@ function closeButtonIn(root: HTMLElement): HTMLElement | null {
 
 function focusDialog(entry: DialogEntry): void {
   if (!isElementVisible(entry.el)) return;
-  const close = closeButtonIn(entry.el);
-  let target: HTMLElement | null = close;
-  if (!target) {
-    const id = entry.el.getAttribute('aria-labelledby');
-    target = id ? document.getElementById(id.split(/\s+/)[0] || '') : null;
-  }
+  // PASS I: screens and sheets open with focus on their title; fall back to the close control.
+  const id = entry.el.getAttribute('aria-labelledby');
+  let target: HTMLElement | null = id ? document.getElementById(id.split(/\s+/)[0] || '') : null;
+  if (!target || !isElementVisible(target)) target = closeButtonIn(entry.el);
   if (!target || !isElementVisible(target)) {
     // The clear screen's run-end layout hides its title and close button;
     // focus the first visible control (Next level) instead.
@@ -404,7 +402,6 @@ function scanA11yDialogs(): void {
   );
   const nowVisible = candidates.filter(isElementVisible);
   const visibleSet = new Set(nowVisible);
-  const hadStack = dialogStack.length > 0;
   const previously = new Set(dialogStack.map((entry) => entry.el));
 
   const removed: DialogEntry[] = [];
@@ -434,20 +431,7 @@ function scanA11yDialogs(): void {
       dialogStack.push(entry);
     }
     const top = dialogStack[dialogStack.length - 1];
-    if (top) {
-      focusDialog(top);
-      if (top.el.id === 'screen-pause') announceA11yStatus(a11yText('Paused', '已暂停'));
-      else if (top.el.id === 'a11y-error-alert') {
-        /* error containers use role=alert, not dialog; kept for completeness */
-      } else {
-        const title = dialogTitle(top.el);
-        announceA11yStatus(
-          title
-            ? a11yText(`Sheet opened: ${title}`, `已打开面板：${title}`)
-            : a11yText('Sheet opened', '已打开面板'),
-        );
-      }
-    }
+    if (top) focusDialog(top);
     return;
   }
 
@@ -461,10 +445,6 @@ function scanA11yDialogs(): void {
       if (!current.el.contains(document.activeElement)) focusDialog(current);
     } else {
       restoreOpener(lastRemoved);
-    }
-    announceA11yStatus(a11yText('Sheet closed', '面板已关闭'));
-    if (hadStack && lastRemoved?.el.id === 'screen-pause') {
-      announceA11yStatus(a11yText('Resumed', '已继续'));
     }
   }
 }
@@ -660,4 +640,178 @@ export function destroyA11yForTests(): void {
   focusTrail = [];
   scanScheduled = false;
   initialized = false;
+}
+
+// PASS I: shared screen-reader helpers.
+// One polite live region; focus trap for open sheets; opener memory; labels.
+// No storage keys, no network, no timers that change gameplay.
+export const LIVE_REGION_ID = 'sr-live';
+
+export function readA11yLang(): Locale {
+  try {
+    const v = window.localStorage.getItem('nd.lang');
+    if (v === 'zh') return 'zh';
+    if (v === 'en') return 'en';
+  } catch {
+    /* Storage blocked: use document language. */
+  }
+  if (typeof document !== 'undefined' && document.documentElement.lang.toLowerCase().startsWith('zh')) return 'zh';
+  return 'en';
+}
+
+export function vo(key: string, vars: Readonly<Record<string, string | number>> = {}, locale: Locale = readA11yLang()): string {
+  return formatString(t(key, locale), vars);
+}
+
+function liveEl(): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
+  return document.getElementById(LIVE_REGION_ID);
+}
+
+/** Replace the one polite live message. Never append. Same text is re-written to re-announce. */
+export function announce(message: string): void {
+  const el = liveEl();
+  if (!el || !message) return;
+  const next = String(message);
+  if (el.textContent === next) el.textContent = '';
+  el.textContent = next;
+}
+
+export function clearAnnouncement(): void {
+  const el = liveEl();
+  if (el) el.textContent = '';
+}
+
+/** Keep exactly one polite live region: disable every other live/status/alert element. */
+export function consolidateLiveRegions(): void {
+  if (typeof document === 'undefined') return;
+  const all = Array.from(document.querySelectorAll<HTMLElement>('[aria-live], [role="status"], [role="alert"]'));
+  for (const el of all) {
+    if (el.id === LIVE_REGION_ID) continue;
+    if (el.getAttribute('aria-live') === 'off') continue;
+    el.setAttribute('aria-live', 'off');
+    // PASS H persistent error alerts keep role=alert; only stray status roles are removed.
+    if (el.getAttribute('role') === 'status') el.removeAttribute('role');
+  }
+}
+
+export function focusElement(el: HTMLElement | null | undefined): void {
+  if (!el || !el.isConnected || typeof el.focus !== 'function') return;
+  try {
+    el.focus({ preventScroll: true });
+  } catch {
+    /* Focus is best effort. */
+  }
+}
+
+export function isVisible(el: HTMLElement): boolean {
+  if (
+    el.hidden ||
+    el.getAttribute('aria-hidden') === 'true' ||
+    el.closest('[hidden]') ||
+    el.closest('[aria-hidden="true"]') ||
+    el.closest('[inert]')
+  ) {
+    return false;
+  }
+  if (typeof window !== 'undefined' && typeof window.getComputedStyle === 'function') {
+    const cs = window.getComputedStyle(el);
+    if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+  }
+  return el.getClientRects().length > 0;
+}
+
+export function getFocusable(root: HTMLElement): HTMLElement[] {
+  const sel =
+    'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  return Array.from(root.querySelectorAll<HTMLElement>(sel)).filter(
+    (el) =>
+      isVisible(el) &&
+      el.getAttribute('aria-hidden') !== 'true' &&
+      el.tabIndex >= 0 &&
+      !el.closest('[aria-hidden="true"]') &&
+      (el.offsetParent !== null || el.getClientRects().length > 0),
+  );
+}
+
+/** Trap Tab inside one visible sheet. */
+export function trapFocus(container: HTMLElement, e: KeyboardEvent): void {
+  if (e.key !== 'Tab') return;
+  const items = getFocusable(container);
+  if (items.length === 0) {
+    e.preventDefault();
+    return;
+  }
+  const first = items[0];
+  const last = items[items.length - 1];
+  const active = document.activeElement as HTMLElement | null;
+  if (e.shiftKey) {
+    if (!active || active === first || !container.contains(active) || active === container) {
+      e.preventDefault();
+      last.focus();
+    }
+  } else if (!active || active === last || !container.contains(active) || active === container) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
+let lastOpener: HTMLElement | null = null;
+let installed = false;
+
+export function getLastOpener(): HTMLElement | null {
+  return lastOpener && lastOpener.isConnected ? lastOpener : null;
+}
+
+/** Capture the control that opened a sheet/screen, before click handlers blur it. */
+export function installA11yRuntime(): void {
+  if (typeof document === 'undefined' || installed) return;
+  installed = true;
+  consolidateLiveRegions();
+  document.addEventListener(
+    'click',
+    (e) => {
+      const target = e.target as Element | null;
+      const control = target?.closest<HTMLElement>('button, a[href], [role="button"], input');
+      if (control && !control.closest('#sr-live')) lastOpener = control;
+    },
+    { capture: true },
+  );
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      const target = e.target as Element | null;
+      const control = target?.closest<HTMLElement>('button, a[href], [role="button"], input');
+      if (control) lastOpener = control;
+    },
+    { capture: true },
+  );
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key !== 'Tab') return;
+      const modal = Array.from(document.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"], [role="alertdialog"][aria-modal="true"]'))
+        .filter((el) => isVisible(el))
+        .pop();
+      if (!modal) return;
+      trapFocus(modal, e);
+    },
+    { capture: true },
+  );
+}
+
+/** ARIA-disabled controls stay focusable for screen readers and ignore activation. */
+export function setDisabled(el: HTMLElement, disabled: boolean): void {
+  if (disabled) {
+    el.setAttribute('aria-disabled', 'true');
+    el.setAttribute('data-a11y-disabled', 'true');
+  } else {
+    el.removeAttribute('aria-disabled');
+    el.removeAttribute('data-a11y-disabled');
+  }
+  if (el instanceof HTMLButtonElement) el.disabled = false;
+}
+
+export function isAriaDisabled(el: Element | null): boolean {
+  return Boolean(el && el.closest('[aria-disabled="true"]'));
 }
