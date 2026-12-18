@@ -85,6 +85,14 @@ import {
   recordChainCounters,
   type ChainBoss,
 } from './bossChain';
+import {
+  clearPracticeReview,
+  hasPracticeReview,
+  PracticeReviewRecorder,
+  readPracticeReview,
+  savePracticeReview,
+  type PracticeReviewRun,
+} from './practiceReview';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
 import {
   applyDisplayOptions,
@@ -469,6 +477,10 @@ export interface DebugState {
     timeout: boolean;
     lastMs: number;
   };
+  practiceReview: {
+    available: boolean;
+    stored: PracticeReviewRun | null;
+  };
   chain: {
     active: boolean;
     countdown: boolean;
@@ -748,6 +760,10 @@ export class Game {
   private practiceHalfway = false;
   private introFromLevelSelect = false;
   private practiceLast = { level: 0, timeMs: 0, medals: [] as PracticeMedal[], timeout: false };
+  // PASS L item 6: in-memory recorder for the active practice run (never saved on abort/quit).
+  private practiceReviewRecorder: PracticeReviewRecorder | null = null;
+  private practiceReviewReturn: 'practice-result' | 'chain-result' | 'intro' | 'levels' = 'levels';
+  private chainElapsedMs = 0;
   // Boss Chain Practice state (client-only, no rewards).
   private chainMode = false;
   private chainPool: ChainBoss[] = [];
@@ -993,6 +1009,9 @@ export class Game {
       onPracticePick: (level) => this.pickPractice(level),
       onPracticeRetry: () => this.retryPractice(),
       onPracticeBack: () => this.openLevels(),
+      onPracticeReview: (from) => this.openPracticeReview(from),
+      onPracticeReviewBack: () => this.closePracticeReview(),
+      onPracticeReviewClear: () => this.clearPracticeReviewFromScreen(),
       onChainStart: () => this.startBossChain(),
       onChainRetry: () => this.retryBossChain(),
       onChainBack: () => this.chainBackToLevels(),
@@ -2813,6 +2832,9 @@ export class Game {
     this.engine.update(dt, control);
     // A campaign win switches to the clear card inside the event handler.
     if (this.screen !== 'playing') return;
+    if (this.practiceMode && !this.practiceHalfway) {
+      this.recordPracticeReviewAt(this.practiceReviewElapsedMs());
+    }
     // Boss Chain: a live fight that runs past its live practice cap fails at once.
     if (this.chainMode && this.activeLevel && this.engine.mode === 'running') {
       const capMs = bossPracticeEntry(this.activeLevel.id)?.capMs ?? Math.round(this.activeLevel.target * 1000);
@@ -3408,6 +3430,8 @@ export class Game {
     if (this.screen === 'playing' || this.screen === 'paused') return;
     this.hideBackupReminderCard();
     this.setFieldMode(false);
+    this.practiceReviewRecorder = null;
+    this.chainElapsedMs = 0;
     this.practiceMode = false;
     this.ui.setPracticeActive(false);
     this.practiceHalfway = false;
@@ -3501,6 +3525,9 @@ export class Game {
     const id = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
     if (!this.halfwayOpen(id)) return;
     this.pendingLevel = id;
+    // Halfway practice stays read-only: never records a replay review.
+    this.practiceReviewRecorder = null;
+    this.chainElapsedMs = 0;
     this.startCampaignLevel(id, false, false, true, true, false, true);
   }
 
@@ -3536,6 +3563,9 @@ export class Game {
     const id = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
     if (!this.practiceOpen(id)) return;
     this.pendingLevel = id;
+    this.chainElapsedMs = 0;
+    this.practiceReviewRecorder = new PracticeReviewRecorder();
+    this.practiceReviewRecorder.startSegment(0, id);
     this.startCampaignLevel(id, false, false, false, true);
   }
 
@@ -4251,6 +4281,10 @@ export class Game {
       this.chainMode = false;
       this.clearChainTimer();
     }
+    if (!inChain && !practice) {
+      this.practiceReviewRecorder = null;
+      this.chainElapsedMs = 0;
+    }
     // Wave 5a: remember the highest level reached in the level select (never in Boss Chain or practice).
     if (!inChain && !practice) this.save.noteLevelSelectReach(def.id);
     if (!tutorial) this.closeOnboardingView();
@@ -4554,6 +4588,14 @@ export class Game {
     this.engine.cancelFreeze();
     // Halfway practice stays read-only; normal finished practice counts with its level.
     if (!this.practiceHalfway) this.recordRunHistory('practice', def.id, Math.max(0, Math.floor(this.engine.score)));
+    const elapsedMs = Math.max(0, Math.round(this.engine.time * 1000));
+    if (!this.practiceHalfway && this.practiceReviewRecorder) {
+      this.recordPracticeReviewAt(elapsedMs);
+      savePracticeReview(this.practiceReviewRecorder.finish(elapsedMs));
+    }
+    this.practiceReviewRecorder = null;
+    this.chainElapsedMs = 0;
+    this.ui.setPracticeReviewAvailable(hasPracticeReview());
     const entry = bossPracticeEntry(def.id);
     const capMs = entry ? entry.capMs : Math.round(def.target * 1000);
     const timeMs = Math.max(0, Math.round(this.engine.time * 1000));
@@ -4585,9 +4627,13 @@ export class Game {
   // Boss Chain Practice (client-only, no rewards)
   // ------------------------------------------------------------------------
 
-  /** Calm Play Boss Chain is silent on the live fights, countdown card and result card. */
+  /** Calm Play Boss Chain is silent on the live fights, countdown card, result card and review. */
   private syncChainAudio(): void {
-    const inChain = this.chainMode || this.screen === 'chain-countdown' || this.screen === 'chain-result';
+    const inChain =
+      this.chainMode ||
+      this.screen === 'chain-countdown' ||
+      this.screen === 'chain-result' ||
+      this.screen === 'practice-review';
     this.audio.setSuppressed(inChain && this.calmPlayOn());
   }
 
@@ -4604,6 +4650,9 @@ export class Game {
     if (pool.length === 0) return false;
     this.setFieldMode(false);
     this.chainMode = true;
+    this.chainElapsedMs = 0;
+    this.practiceReviewRecorder = new PracticeReviewRecorder();
+    this.practiceReviewRecorder.startSegment(0, pool[0].level);
     this.chainPool = pool;
     this.chainIndex = 0;
     this.chainDefeated = 0;
@@ -4620,6 +4669,7 @@ export class Game {
     if (!boss) return false;
     this.chainIndex = index;
     this.pendingLevel = boss.level;
+    this.practiceReviewRecorder?.startSegment(this.chainElapsedMs, boss.level);
     this.startCampaignLevel(boss.level, false, false, true, true, true);
     return this.chainMode && this.screen === 'playing' && this.activeLevel?.id === boss.level;
   }
@@ -4639,6 +4689,7 @@ export class Game {
   /** A boss was cleared in the chain: advance or show ALL CLEARED. */
   private finishChainBossClear(): void {
     if (!this.chainMode) return;
+    this.chainElapsedMs += Math.max(0, Math.round(this.engine.time * 1000));
     this.chainDefeated = Math.min(this.chainPool.length, this.chainDefeated + 1);
     const nextIndex = this.chainIndex + 1;
     const nextBoss = this.chainPool[nextIndex];
@@ -4675,7 +4726,7 @@ export class Game {
     this.finishChainResult(false, reason);
   }
 
-  /** Show the static chain result and write only nd.st.pracRuns / nd.st.pracBosses. */
+  /** Show the static chain result, write counters and save the practice review (never on quit). */
   private finishChainResult(cleared: boolean, reason: string): void {
     if (!this.chainMode) return;
     const total = this.chainPool.length;
@@ -4688,6 +4739,15 @@ export class Game {
     this.chainMode = false;
     this.engine.cancelFreeze();
     recordChainCounters(defeated);
+    // Abort or quit mid-run discards the active recorder; an earlier saved review stays.
+    if (reason !== 'quit' && this.practiceReviewRecorder) {
+      const elapsed = cleared ? this.chainElapsedMs : this.chainElapsedMs + Math.max(0, Math.round(this.engine.time * 1000));
+      this.recordPracticeReviewAt(elapsed);
+      savePracticeReview(this.practiceReviewRecorder.finish(elapsed));
+    }
+    this.practiceReviewRecorder = null;
+    this.chainElapsedMs = 0;
+    this.ui.setPracticeReviewAvailable(hasPracticeReview());
     this.input.setEnabled(false);
     this.input.releaseAll();
     this.input.reset(this.engine.player.x);
@@ -4706,6 +4766,52 @@ export class Game {
     this.ui.showChainResult({ defeated, total, cleared, failedAt, failedLevel });
     this.ui.setState('chain-result');
     this.syncChainAudio();
+  }
+
+  /** Absolute practice-run time in ms: chain sums boss fight time, never countdown time. */
+  private practiceReviewElapsedMs(): number {
+    const engineMs = Math.max(0, Math.round(this.engine.time * 1000));
+    return this.chainMode ? this.chainElapsedMs + engineMs : engineMs;
+  }
+
+  private recordPracticeReviewAt(tMs: number): void {
+    if (!this.practiceReviewRecorder || !this.practiceMode || this.practiceHalfway) return;
+    this.practiceReviewRecorder.sample(tMs, this.engine.player.x, this.engine.player.y);
+  }
+
+  private recordPracticeReviewHit(): void {
+    if (!this.practiceReviewRecorder || !this.practiceMode || this.practiceHalfway) return;
+    this.practiceReviewRecorder.addHit(this.practiceReviewElapsedMs(), this.engine.player.x, this.engine.player.y);
+  }
+
+  /** Open the static review from a result card or practice entry. Never calls the network. */
+  private openPracticeReview(from: 'practice-result' | 'chain-result' | 'intro' | 'levels'): void {
+    if (this.screen === 'playing' || this.screen === 'paused') return;
+    this.practiceReviewReturn = from;
+    this.audio.play('click');
+    this.screen = 'practice-review';
+    this.syncChainAudio();
+    this.ui.showPracticeReview(readPracticeReview());
+    this.ui.setState('practice-review');
+  }
+
+  /** Back from the static review to the card or entry that opened it. */
+  private closePracticeReview(): void {
+    if (this.screen !== 'practice-review') return;
+    const target = this.practiceReviewReturn;
+    this.audio.play('click');
+    this.screen = target;
+    this.syncChainAudio();
+    this.ui.setState(target);
+  }
+
+  /** Clear removes only nd.st.pracLast and leaves the empty review screen open. */
+  private clearPracticeReviewFromScreen(): void {
+    if (this.screen !== 'practice-review') return;
+    clearPracticeReview();
+    this.ui.showPracticeReview(null);
+    this.ui.setPracticeReviewAvailable(false);
+    this.audio.play('click');
   }
 
   private practiceBestMs(level: number): number {
@@ -4780,6 +4886,9 @@ export class Game {
       return;
     }
     this.engine.cancelFreeze();
+    // QUIT mid-run discards the active practice replay recorder.
+    this.practiceReviewRecorder = null;
+    this.chainElapsedMs = 0;
     this.input.setEnabled(false);
     this.input.releaseAll();
     this.input.reset(this.engine.player.x);
@@ -5127,6 +5236,8 @@ export class Game {
 
   private goToMenu(): void {
     if (this.screen === 'levels') this.ui.saveLevelScroll();
+    this.practiceReviewRecorder = null;
+    this.chainElapsedMs = 0;
     this.chainMode = false;
     this.clearChainTimer();
     this.chainResult = null;
@@ -5194,6 +5305,7 @@ export class Game {
     else if (this.screen === 'intro') this.openLevels('restore');
     else if (this.screen === 'clear' || this.screen === 'fail') this.openLevels('run');
     else if (this.screen === 'practice-result') this.openLevels('restore');
+    else if (this.screen === 'practice-review') this.closePracticeReview();
     else if (this.screen === 'chain-result') this.chainBackToLevels();
     else if (this.screen === 'chain-countdown') return;
     else if (this.screen === 'duel-run') this.pauseDuel();
@@ -5431,6 +5543,7 @@ export class Game {
       case 'smash':
         // A shield smash counts as a hit; a campaign clear with 0 hits needs none.
         this.runTookHit = true;
+        if (this.practiceMode && !this.practiceHalfway) this.recordPracticeReviewHit();
         sfx('shield-hit');
         this.ui.bumpScore();
         this.showScoreCue();
@@ -5495,6 +5608,7 @@ export class Game {
         break;
       case 'death':
         this.runTookHit = true;
+        if (this.practiceMode && !this.practiceHalfway) this.recordPracticeReviewHit();
         if (this.chainMode) {
           // Boss Chain: any hit ends the chain at once (no death animation delay).
           this.finishChainFail('hit');
@@ -8322,6 +8436,16 @@ export class Game {
     return this.startBossChain();
   }
 
+  /** Debug only: open the static practice review (empty state when nothing is stored). */
+  debugOpenPracticeReview(): boolean {
+    this.practiceReviewReturn = 'levels';
+    this.screen = 'practice-review';
+    this.syncChainAudio();
+    this.ui.showPracticeReview(readPracticeReview());
+    this.ui.setState('practice-review');
+    return true;
+  }
+
   /** Debug only: skip the rest of the 3,000 ms between-boss countdown card. */
   debugSkipChainCountdown(): boolean {
     if (this.screen !== 'chain-countdown' || !this.chainMode) return false;
@@ -8690,6 +8814,10 @@ export class Game {
         medals: this.practiceLast.medals.filter((medal) => medal.reached).length,
         timeout: this.practiceLast.timeout,
         lastMs: this.practiceLast.timeMs,
+      },
+      practiceReview: {
+        available: hasPracticeReview(),
+        stored: readPracticeReview(),
       },
       chain: {
         active: this.chainMode,

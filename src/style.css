@@ -21275,6 +21275,314 @@ svg {
   transform: none !important;
 }
 
+/* ===================================================================   PASS L ITEM 6: PRACTICE REPLAY REVIEW (feature/practice-replay-review)
+   Static last-run path and hit markers. Practice only, no rewards, no red.
+   Same static screen in Calm Play and Reduce Motion; no animation or transition.
+   ========================================================================== */
+
+.practice-review-row {
+  flex: 0 0 auto;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.practice-review-row--levels {
+  width: calc(100% - 32px);
+  max-width: 956px;
+  margin: 0 auto calc(10px + var(--safe-bottom));
+}
+
+.practice-review-row[hidden] {
+  display: none !important;
+}
+
+.practice-review-link {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+  min-height: 48px;
+  height: 48px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(46, 230, 214, 0.55);
+  background: #0B0F1A;
+  color: #2EE6D6;
+  font-size: 13px;
+  font-size: calc(0.8125rem * var(--text-scale));
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  touch-action: manipulation;
+  cursor: pointer;
+  transition: none !important;
+  animation: none !important;
+  transform: none !important;
+}
+
+.practice-review-link[hidden] {
+  display: none !important;
+}
+
+.practice-review-link:focus-visible {
+  outline: 2px solid #F5F7FF;
+  outline-offset: 2px;
+}
+
+.practice-review-link:active {
+  transform: none !important;
+}
+
+.screen--practice-review,
+.screen--practice-review.show {
+  z-index: 38;
+  background: #0B0F1A;
+  transition: none !important;
+  animation: none !important;
+  transform: none !important;
+}
+
+.practice-review-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: min(100%, 520px);
+  max-width: 100%;
+  max-height: calc(100% - 8px);
+  margin: 0;
+  padding: 18px 16px;
+  overflow-y: auto;
+  border-radius: 16px;
+  border: 1px solid rgba(46, 230, 214, 0.55);
+  background: #0B0F1A;
+  color: #F5F7FF;
+  text-align: center;
+  transition: none !important;
+  animation: none !important;
+  transform: none !important;
+}
+
+.practice-review-card .card__title {
+  margin: 0;
+  color: #2EE6D6;
+  font-size: 20px;
+  font-size: calc(1.25rem * var(--text-scale));
+  line-height: 1.2;
+}
+
+.practice-review-body[hidden],
+.practice-review-empty[hidden],
+.practice-review-cut[hidden],
+.practice-review-confirm[hidden],
+.practice-review-actions[hidden] {
+  display: none !important;
+}
+
+.practice-review-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.practice-review-canvas {
+  display: block;
+  align-self: center;
+  width: min(100%, 260px);
+  height: auto;
+  max-height: 28vh;
+  aspect-ratio: 1 / 1;
+  object-fit: contain;
+  border-radius: 12px;
+  border: 1px solid rgba(245, 247, 255, 0.18);
+  background: #0B0F1A;
+}
+
+.practice-review-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 2px;
+  font-size: 12px;
+  font-size: calc(0.75rem * var(--text-scale));
+  font-weight: 700;
+  color: rgba(245, 247, 255, 0.82);
+}
+
+.practice-review-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.practice-review-swatch {
+  display: inline-block;
+  flex: 0 0 auto;
+}
+
+.practice-review-swatch--path {
+  width: 18px;
+  height: 4px;
+  border-radius: 2px;
+  background: #2EE6D6;
+}
+
+.practice-review-swatch--hit {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #FFD166;
+  box-shadow: 0 0 0 2px #0B0F1A, 0 0 0 3px #FFD166;
+}
+
+.practice-review-stat {
+  margin: 0;
+  font-size: 15px;
+  font-size: calc(0.9375rem * var(--text-scale));
+  font-weight: 800;
+  line-height: 1.3;
+  color: #F5F7FF;
+}
+
+.practice-review-cut {
+  margin: 0;
+  font-size: 13px;
+  font-size: calc(0.8125rem * var(--text-scale));
+  font-weight: 700;
+  line-height: 1.3;
+  color: #FFD166;
+}
+
+.practice-review-hit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  font-size: calc(0.8125rem * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.35;
+  color: rgba(245, 247, 255, 0.86);
+}
+
+.practice-review-hit {
+  margin: 0;
+}
+
+.practice-review-empty {
+  margin: 10px 0;
+  font-size: 15px;
+  font-size: calc(0.9375rem * var(--text-scale));
+  font-weight: 700;
+  line-height: 1.4;
+  color: #F5F7FF;
+}
+
+.practice-review-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.practice-review-actions .btn,
+.practice-review-confirm__actions .btn {
+  width: 100%;
+  min-height: 48px;
+  transition: none !important;
+  animation: none !important;
+}
+
+.practice-review-link::before,
+.practice-review-link::after,
+.practice-review-actions .btn::before,
+.practice-review-actions .btn::after,
+.practice-review-confirm__actions .btn::before,
+.practice-review-confirm__actions .btn::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+.practice-review-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.practice-review-confirm__text {
+  margin: 0;
+  font-size: 14px;
+  font-size: calc(0.875rem * var(--text-scale));
+  font-weight: 800;
+  line-height: 1.35;
+  color: #F5F7FF;
+}
+
+.practice-review-confirm__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+@media (min-width: 600px) {
+  .practice-review-row--levels {
+    width: calc(100% - 64px);
+  }
+
+  .practice-review-card {
+    padding: 24px 28px;
+  }
+
+  .practice-review-actions {
+    flex-direction: row;
+    justify-content: center;
+  }
+
+  .practice-review-actions .btn {
+    width: 160px;
+  }
+
+  .practice-review-confirm__actions {
+    flex-direction: row;
+    justify-content: center;
+  }
+
+  .practice-review-confirm__actions .btn {
+    width: 160px;
+  }
+}
+
+#app[data-reduce-motion='true'] .screen--practice-review,
+#app[data-reduce-motion='true'] .screen--practice-review.show,
+#app[data-reduce-motion='true'] .practice-review-card,
+#app[data-reduce-motion='true'] .practice-review-link,
+#app[data-reduce-motion='true'] .practice-review-actions .btn,
+#app[data-reduce-motion='true'] .practice-review-confirm__actions .btn,
+#app[data-calm='true'] .screen--practice-review,
+#app[data-calm='true'] .screen--practice-review.show,
+#app[data-calm='true'] .practice-review-card,
+#app[data-calm='true'] .practice-review-link,
+#app[data-calm='true'] .practice-review-actions .btn,
+#app[data-calm='true'] .practice-review-confirm__actions .btn {
+  transition: none !important;
+  animation: none !important;
+  transform: none !important;
+}
+
 /* ===================================================================   SHOP SCREEN (21-CRATE GRID + SHEET)
    ========================================================================== */
 

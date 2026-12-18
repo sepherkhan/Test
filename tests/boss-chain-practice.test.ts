@@ -7,6 +7,7 @@ import { bossPracticeEntries } from '../src/game/bossPractice';
 import { getLevel } from '../src/game/levels';
 import { STRINGS, t } from '../src/game/strings';
 import { WAVE5B_COUNTER_KEYS } from '../src/game/wave5bCounters';
+import { PRACTICE_REVIEW_KEY } from '../src/game/practiceReview';
 
 const ROOT = path.resolve(__dirname, '..');
 const HTML = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -16,7 +17,7 @@ const BODY = HTML.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1] ?? '';
 const MARKUP = BODY.replace(/<script[\s\S]*?<\/script>/g, '');
 const CHAIN_CSS_RAW = CSS.slice(
   CSS.indexOf('BOSS CHAIN PRACTICE (feature/boss-chain-practice)'),
-  CSS.indexOf('SHOP SCREEN (21-CRATE GRID + SHEET)'),
+  CSS.indexOf('PASS L ITEM 6: PRACTICE REPLAY REVIEW'),
 );
 const CHAIN_CSS = CHAIN_CSS_RAW.slice(CHAIN_CSS_RAW.indexOf('*/') + 2).replace(/\/\*[\s\S]*?\*\//g, '');
 
@@ -341,9 +342,9 @@ describe('boss chain real game flow', () => {
     expect(g.debugState().save.saveVersion).toBe(JSON.parse(saveBefore).saveVersion);
     const after = storageSnapshot();
     const changedKeys = Object.keys({ ...savedBefore, ...after }).filter((key) => savedBefore[key] !== after[key]);
-    expect(changedKeys.sort()).toEqual([WAVE5B_COUNTER_KEYS.pracBosses, WAVE5B_COUNTER_KEYS.pracRuns].sort());
+    expect(changedKeys.sort()).toEqual([WAVE5B_COUNTER_KEYS.pracBosses, WAVE5B_COUNTER_KEYS.pracRuns, PRACTICE_REVIEW_KEY].sort());
     expect(new Set(allWrites.map((write) => write.key))).toEqual(
-      new Set([WAVE5B_COUNTER_KEYS.pracRuns, WAVE5B_COUNTER_KEYS.pracBosses]),
+      new Set([WAVE5B_COUNTER_KEYS.pracRuns, WAVE5B_COUNTER_KEYS.pracBosses, PRACTICE_REVIEW_KEY]),
     );
     expect(fetchCalls).toBe(0);
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -388,9 +389,9 @@ describe('boss chain real game flow', () => {
     const changedAfterFail = Object.keys({ ...savedBefore, ...storageSnapshot() }).filter(
       (key) => savedBefore[key] !== storageSnapshot()[key],
     );
-    expect(changedAfterFail.sort()).toEqual([WAVE5B_COUNTER_KEYS.pracBosses, WAVE5B_COUNTER_KEYS.pracRuns].sort());
+    expect(changedAfterFail.sort()).toEqual([WAVE5B_COUNTER_KEYS.pracBosses, WAVE5B_COUNTER_KEYS.pracRuns, PRACTICE_REVIEW_KEY].sort());
     expect(new Set(allWrites.map((write) => write.key))).toEqual(
-      new Set([WAVE5B_COUNTER_KEYS.pracRuns, WAVE5B_COUNTER_KEYS.pracBosses]),
+      new Set([WAVE5B_COUNTER_KEYS.pracRuns, WAVE5B_COUNTER_KEYS.pracBosses, PRACTICE_REVIEW_KEY]),
     );
     vi.advanceTimersByTime(10000);
     expect(g.debugState().screen).toBe('chain-result');

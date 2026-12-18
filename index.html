@@ -893,6 +893,9 @@
             </div>
             <button id="btn-chain-start" class="chain-entry__start" type="button">START CHAIN</button>
           </section>
+          <div id="levels-practice-review" class="practice-review-row practice-review-row--levels" hidden>
+            <button id="btn-levels-practice-review" class="practice-review-link" type="button">Review last run</button>
+          </div>
           <p id="levels-toast" class="levels-toast" role="status" aria-live="polite"></p>
         </div>
       </section>
@@ -954,6 +957,9 @@
           </div>
           <p id="intro-practice-targets" class="intro-practice-targets" hidden>FAST 48 s · ACE 35 s</p>
           <p id="intro-best" class="intro-best">BEST 0</p>
+          <div id="practice-review-row" class="practice-review-row" hidden>
+            <button id="btn-practice-review-intro" class="practice-review-link" type="button">Review last run</button>
+          </div>
           <div class="card__actions">
             <button id="btn-intro-play" class="btn btn--primary btn--lg" type="button">PLAY</button>
             <button id="btn-intro-back" class="btn btn--ghost btn--lg" type="button">BACK</button>
@@ -1056,6 +1062,7 @@
             <button id="btn-practice-retry" class="btn btn--primary btn--lg" type="button">RETRY</button>
             <button id="btn-practice-back" class="btn btn--ghost btn--lg" type="button">BACK</button>
           </div>
+          <button id="btn-practice-review" class="btn btn--ghost btn--lg practice-review-link" type="button" hidden>Review last run</button>
         </div>
       </section>
 
@@ -1079,6 +1086,39 @@
           <div class="chain-card__actions">
             <button id="btn-chain-retry" class="chain-btn chain-btn--primary" type="button">RETRY CHAIN</button>
             <button id="btn-chain-back" class="chain-btn chain-btn--back" type="button">BACK</button>
+          </div>
+          <button id="btn-chain-review" class="chain-btn chain-btn--back practice-review-link" type="button" hidden>Review last run</button>
+        </div>
+      </section>
+
+      <!-- Practice review: static last-run path and hit markers (practice only) -->
+      <section id="screen-practice-review" class="screen screen--overlay screen--practice-review" aria-label="Practice review">
+        <div class="card practice-review-card">
+          <h2 id="practice-review-title" class="card__title card__title--cyan">Practice review</h2>
+          <div id="practice-review-body" class="practice-review-body">
+            <canvas id="practice-review-canvas" class="practice-review-canvas" width="640" height="640" aria-hidden="true" role="presentation"></canvas>
+            <div class="practice-review-legend">
+              <span class="practice-review-legend__item"><i class="practice-review-swatch practice-review-swatch--path" aria-hidden="true"></i><span id="practice-review-legend-path">Your path</span></span>
+              <span class="practice-review-legend__item"><i class="practice-review-swatch practice-review-swatch--hit" aria-hidden="true"></i><span id="practice-review-legend-hit">Hit here</span></span>
+            </div>
+            <p id="practice-review-time" class="practice-review-stat">Run time: 00:00</p>
+            <p id="practice-review-hits" class="practice-review-stat">Hits: 0</p>
+            <p id="practice-review-best" class="practice-review-stat">Best reach: 0</p>
+            <p id="practice-review-cut" class="practice-review-cut" hidden>Replay cut at 3:00.</p>
+            <ol id="practice-review-hit-list" class="practice-review-hit-list"></ol>
+            <p id="practice-review-sr" class="sr-only">Practice review.</p>
+          </div>
+          <p id="practice-review-empty" class="practice-review-empty" hidden>No practice run to review yet.</p>
+          <div id="practice-review-actions" class="practice-review-actions">
+            <button id="btn-practice-review-clear" class="btn btn--ghost btn--lg" type="button">Clear review</button>
+            <button id="btn-practice-review-back" class="btn btn--primary btn--lg" type="button">Back</button>
+          </div>
+          <div id="practice-review-confirm" class="practice-review-confirm" hidden>
+            <p id="practice-review-confirm-text" class="practice-review-confirm__text">Clear this practice review?</p>
+            <div class="practice-review-confirm__actions">
+              <button id="btn-practice-review-clear-confirm" class="btn btn--ghost btn--lg" type="button">Clear review</button>
+              <button id="btn-practice-review-clear-cancel" class="btn btn--ghost btn--lg" type="button">Cancel</button>
+            </div>
           </div>
         </div>
       </section>

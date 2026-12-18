@@ -375,4 +375,6 @@ export const STORAGE_KEYS = {
   errorLog: 'nd.err.log',
   /** PASS I item 5: local last 20 finished runs, newest first. No write until first run. */
   runHistory: 'nd.st.history',
+  /** PASS L item 6: local last finished practice run for the static review. */
+  practiceReview: 'nd.st.pracLast',
 } as const;

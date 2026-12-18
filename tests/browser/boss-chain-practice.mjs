@@ -176,6 +176,7 @@ const initScript = ({ lang, save, calmPlay = false }) => `(() => { try {
     localStorage.removeItem('nd.st.pracRuns');
     localStorage.removeItem('nd.st.pracBosses');
     localStorage.removeItem('nd.st.pracBossRecord');
+    localStorage.removeItem('nd.st.pracLast');
     localStorage.setItem('nd.newsSeen', 'passD-1');
   }
 } catch (e) {} })();`;
@@ -564,7 +565,7 @@ try {
           ok(stored['nd.st.pracBosses'] === '5', `${scope}: nd.st.pracBosses 5 after full clear (${stored['nd.st.pracBosses']})`);
           ok(stored['nd.st.pracBossRecord'] === undefined, `${scope}: no nd.st.pracBossRecord written`);
           const changed = Object.keys({ ...before, ...stored }).filter((k) => before[k] !== stored[k]).sort();
-          ok(JSON.stringify(changed) === JSON.stringify(['nd.st.pracBosses', 'nd.st.pracRuns']), `${scope}: only counters keys changed after clear (${JSON.stringify(changed)})`);
+          ok(JSON.stringify(changed) === JSON.stringify(['nd.st.pracBosses', 'nd.st.pracLast', 'nd.st.pracRuns']), `${scope}: only counters and review keys changed after clear (${JSON.stringify(changed)})`);
           ok(JSON.stringify(dbgAfter.save) === JSON.stringify(beforeState.save), `${scope}: save object unchanged (0 SPARKS/stars/flags)`);
           ok(dbgAfter.saveVersion === beforeState.saveVersion, `${scope}: saveVersion unchanged`);
           ok(JSON.stringify(dbgAfter.campaign) === JSON.stringify(beforeState.campaign), `${scope}: campaign flags/best unchanged`);
@@ -599,7 +600,7 @@ try {
           ok(stored['nd.st.pracBosses'] === '6', `${scope}: nd.st.pracBosses 6 after retry fail (${stored['nd.st.pracBosses']})`);
           ok(stored['nd.st.pracBossRecord'] === undefined, `${scope}: retry fail still writes no pracBossRecord`);
           const changedFail = Object.keys({ ...before, ...stored }).filter((k) => before[k] !== stored[k]).sort();
-          ok(JSON.stringify(changedFail) === JSON.stringify(['nd.st.pracBosses', 'nd.st.pracRuns']), `${scope}: only counters keys changed after fail (${JSON.stringify(changedFail)})`);
+          ok(JSON.stringify(changedFail) === JSON.stringify(['nd.st.pracBosses', 'nd.st.pracLast', 'nd.st.pracRuns']), `${scope}: only counters and review keys changed after fail (${JSON.stringify(changedFail)})`);
           ok(JSON.stringify(dbgAfter.save) === JSON.stringify(beforeState.save), `${scope}: save still unchanged after fail`);
           ok(JSON.stringify(dbgAfter.campaign) === JSON.stringify(beforeState.campaign), `${scope}: campaign still unchanged after fail`);
 
@@ -685,7 +686,7 @@ try {
           const stored = await storageSnapshot(page);
           ok(stored['nd.st.pracRuns'] === '1' && stored['nd.st.pracBosses'] === '1', `${scope} calm: 1 boss defeated -> counters 1/1 (${stored['nd.st.pracRuns']}, ${stored['nd.st.pracBosses']})`);
           const changed = Object.keys({ ...before, ...stored }).filter((k) => before[k] !== stored[k]).sort();
-          ok(JSON.stringify(changed) === JSON.stringify(['nd.st.pracBosses', 'nd.st.pracRuns']), `${scope} calm: only counters keys written (${JSON.stringify(changed)})`);
+          ok(JSON.stringify(changed) === JSON.stringify(['nd.st.pracBosses', 'nd.st.pracLast', 'nd.st.pracRuns']), `${scope} calm: only counters and review keys written (${JSON.stringify(changed)})`);
           ok(stored['nd.st.pracBossRecord'] === undefined, `${scope} calm: no pracBossRecord`);
           ok(JSON.stringify(dbg.save) === JSON.stringify(beforeState.save), `${scope} calm: save object unchanged`);
           ok(dbg.saveVersion === beforeState.saveVersion, `${scope} calm: saveVersion unchanged`);
