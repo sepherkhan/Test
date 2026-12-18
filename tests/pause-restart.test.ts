@@ -39,6 +39,7 @@ function disposeGame(): void {
 
 function freshMenu(): Game {
   window.localStorage.clear();
+  window.localStorage.setItem('nd.tour.done', '1');
   document.body.innerHTML = MARKUP;
   game = new Game();
   if (game.debugState().screen === 'launch') click('btn-launch-start');

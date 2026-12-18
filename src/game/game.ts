@@ -35,6 +35,8 @@ import {
   type DuelBotRun,
 } from './duelBot';
 import { OnboardingUI } from '../ui/onboarding';
+import { CalmTourUI } from '../ui/calmTour';
+import { isCalmTourDone, markCalmTourDone, shouldShowCalmTour } from './calmTour';
 import { NameActions } from '../ui/nameActions';
 import { NameDialog } from '../ui/nameDialog';
 import {
@@ -236,6 +238,7 @@ const COUNTDOWN_LABELS = ['1', '2', '3'];
 export interface DebugState {
   screen: GameScreen;
   onboarding: { phase: string; beat: number; active: boolean };
+  calmTour: { open: boolean; card: number; done: boolean };
   mode: string;
   time: number;
   score: number;
@@ -536,6 +539,7 @@ export class Game {
   private readonly renderer: Renderer;
   private readonly ui: UI;
   private readonly onboardingUI: OnboardingUI;
+  private readonly calmTourUI: CalmTourUI;
   private onboardingActive = false;
   private controlMode: ControlMode = 'touch';
   private usernameExplicit = false;
@@ -923,6 +927,10 @@ export class Game {
       onSkip: () => this.skipOnboarding(),
     });
 
+    this.calmTourUI = new CalmTourUI({
+      onFinish: () => this.finishCalmTour(),
+    });
+
     this.newsUI = new NewsUI({
       onDismiss: () => this.dismissNewsCard(),
     });
@@ -1220,6 +1228,7 @@ export class Game {
     this.observer?.disconnect();
     this.input.destroy();
     this.onboardingUI.destroy();
+    this.calmTourUI.destroy();
     this.newsUI.destroy();
     this.audio.destroy();
     this.ui.destroy();
@@ -2549,6 +2558,7 @@ export class Game {
   }
 
   private startRun(instant = false): void {
+    if (!instant && this.screen === 'menu' && this.openCalmTourIfNeeded()) return;
     this.clearDailyRunState();
     this.closeOnboardingView();
     this.runEndedAt = 0;
@@ -2735,9 +2745,24 @@ export class Game {
     this.startTutorial(this.tutorialBeat, true);
   }
 
+  /** First-run calm tour gate: existing saves and done saves continue without showing it. */
+  private openCalmTourIfNeeded(): boolean {
+    if (this.screen !== 'menu') return false;
+    if (this.calmTourUI.isOpen) return true;
+    if (!shouldShowCalmTour(this.hadSaveAtLaunch)) return false;
+    this.calmTourUI.open();
+    return true;
+  }
+
+  /** Skip or the last card both write nd.tour.done = 1; the tour closes back to Home. */
+  private finishCalmTour(): void {
+    markCalmTourDone();
+  }
+
   /** Home Play: fresh saves enter the tutorial; returning saves skip straight to level 1. */
   private startHomePlay(): void {
     if (this.screen !== 'menu') return;
+    if (this.openCalmTourIfNeeded()) return;
     this.audio.play('click');
     if (isTutorialDone(this.save.current)) {
       this.startCampaignLevel(ONBOARDING_LEVEL);
@@ -4547,6 +4572,7 @@ export class Game {
 
   private handlePauseKey(): void {
     if (this.newsUI.isOpen) return;
+    if (this.calmTourUI.isOpen) return;
     if (this.onboardingActive) return;
     if (this.screen === 'shop') this.closeShop();
     else if (this.screen === 'loot') this.closeLoot();
@@ -4581,6 +4607,7 @@ export class Game {
   private confirm(): void {
     if (this.newsUI.isOpen) return;
     if (this.onboardingUI.isOpen) return;
+    if (this.calmTourUI.isOpen) return;
     if (this.screen === 'menu' && !isTutorialDone(this.save.current)) this.startHomePlay();
     else if (this.screen === 'menu' || this.screen === 'gameover') this.startRun();
     else if (this.screen === 'daily-result') this.retryDailyChallenge();
@@ -7575,6 +7602,11 @@ export class Game {
         phase: this.onboardingUI.currentPhase,
         beat: this.onboardingUI.currentBeat,
         active: this.onboardingActive,
+      },
+      calmTour: {
+        open: this.calmTourUI.isOpen,
+        card: this.calmTourUI.currentCard,
+        done: isCalmTourDone(),
       },
       mode: e.mode,
       time: e.time,

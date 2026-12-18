@@ -72,6 +72,8 @@ function dispose(): void {
 
 function freshMenu(): Game {
   window.localStorage.clear();
+  // These counter hooks test returning players: skip the first-run calm tour.
+  window.localStorage.setItem('nd.tour.done', '1');
   document.body.innerHTML = MARKUP;
   game = new Game();
   click('btn-launch-start');

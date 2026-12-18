@@ -2278,6 +2278,20 @@
         <button id="btn-onboarding-skip" class="onboarding__skip" type="button">Skip</button>
       </section>
 
+      <!-- Pass F item 3: first-run calm tour: four static cards over a full-screen scrim. -->
+      <section id="calm-tour" class="calm-tour" hidden>
+        <div id="calm-tour-card" class="calm-tour__card" role="dialog" aria-modal="true" aria-labelledby="calm-tour-title" aria-describedby="calm-tour-body" data-card="move" data-step="1">
+          <button id="btn-calm-tour-skip" class="calm-tour__skip" type="button">Skip</button>
+          <h2 id="calm-tour-title" class="calm-tour__title"></h2>
+          <div id="calm-tour-body" class="calm-tour__body" aria-live="polite">
+            <p id="calm-tour-text" class="calm-tour__text"></p>
+          </div>
+          <div class="calm-tour__actions">
+            <button id="btn-calm-tour-next" class="calm-tour__next" type="button">Next</button>
+          </div>
+        </div>
+      </section>
+
       <!-- UGC names: rename dialog, report/block sheet, report confirm, blocked list, status line. -->
       <div id="name-dialog" class="ugc-overlay" hidden>
         <div class="name-dialog" role="dialog" aria-modal="true" aria-labelledby="name-dialog-title">
