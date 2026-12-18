@@ -6,6 +6,9 @@
  */
 
 import { t } from '../game/strings';
+import { getLang } from '../i18n';
+import { focusElement } from './a11y';
+import { clearEndSummary, presentEndSummary } from './endSummary';
 import type { DuelRematchRole, DuelResultModel } from './duelResultState';
 
 export interface DuelResultUIHandlers {
@@ -179,6 +182,7 @@ export class DuelResultUI {
 
   showPending(): void {
     this.showRoot();
+    clearEndSummary();
     this.mode = 'pending';
     this.model = { status: 'pending' };
     this.card.dataset.state = 'pending';
@@ -190,11 +194,12 @@ export class DuelResultUI {
     this.hideRematchControls();
   }
 
-  showResult(model: Extract<DuelResultModel, { status: 'result' }>): void {
+  showResult(model: Extract<DuelResultModel, { status: 'result' }>, runId = ''): void {
     if (model.status !== 'result') {
       this.showPending();
       return;
     }
+    const fresh = this.mode !== 'result';
     this.showRoot();
     this.mode = 'result';
     this.model = model;
@@ -219,6 +224,20 @@ export class DuelResultUI {
     this.btnBack.disabled = false;
     this.btnBack.removeAttribute('aria-disabled');
     this.renderRematchControls();
+    if (fresh) {
+      if (!this.word.hasAttribute('tabindex')) this.word.setAttribute('tabindex', '-1');
+      focusElement(this.word);
+    }
+    const youScore = Math.max(0, Number(you.score) || 0);
+    presentEndSummary({
+      runId: runId || `duel:${model.outcome}:${model.rows[0].score}:${model.rows[1].score}:${model.word}`,
+      mode: 'duel',
+      level: null,
+      score: youScore,
+      best: youScore,
+      newBest: false,
+      locale: getLang(),
+    });
   }
 
   /** Owner tap: disable at once and show STARTING… until the poll answers. */
@@ -243,6 +262,7 @@ export class DuelResultUI {
   }
 
   hide(): void {
+    clearEndSummary();
     if (this.mode === 'hidden' && this.root.hidden) return;
     this.mode = 'hidden';
     this.model = { status: 'pending' };
