@@ -12,6 +12,7 @@ import { MECH, wallSegments } from './mechanics';
 import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
 import { GLOW_PALETTE, glowCache } from './glowCache';
 import { getTheme, type ThemeDef } from './themes';
+import { drawHazardMark, hazardMarkLayout, type HazardTypeId } from './hazardMarks';
 import type { GameEngine } from './engine';
 import type { DuelView } from './duelSim';
 import type { Obstacle, ObstacleKind, PickupKind, PlayerView, PowerKind } from './types';
@@ -104,8 +105,8 @@ export class Renderer {
   private readonly powerHalos = new Map<string, HTMLCanvasElement>();
   private readonly glowHalos = new Map<string, HTMLCanvasElement>();
   private readonly rgbFills = new Map<string, string>();
-  private readonly slabSprites = new Map<number, HTMLCanvasElement>();
-  private obstacleSpriteCache = new WeakMap<object, { w: number; h: number; kind: string; warm: number; sprite: HTMLCanvasElement }>();
+  private readonly slabSprites = new Map<string, HTMLCanvasElement>();
+  private obstacleSpriteCache = new WeakMap<object, { w: number; h: number; kind: string; warm: number; typeId: HazardTypeId; boss: boolean; contrast: boolean; sprite: HTMLCanvasElement }>();
   private mirrorGhostCache = new WeakMap<object, { from: readonly number[]; width: number; segs: ReturnType<typeof wallSegments> }>();
   private readonly slabStub: Obstacle = { id: 0, kind: 'slab', x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0, phase: 0 };
   private readonly blockStub: Obstacle = { id: 0, kind: 'block', x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0, phase: 0 };
@@ -126,6 +127,7 @@ export class Renderer {
   private clock = 0;
   private speedNow = 0.35;
   private reducedMotion = false;
+  private contrast = false;
   private noMovingBackground = false;
   private softerEffects = false;
   private calm = false;
@@ -149,6 +151,24 @@ export class Renderer {
 
   setReducedMotion(value: boolean): void {
     this.reducedMotion = value;
+  }
+
+  /**
+   * Higher contrast changes only hazard mark ink (#000000) and adds 1 px to the
+   * mark stroke. Hazard fills, glows, sizes and hitboxes stay unchanged.
+   */
+  setContrast(value: boolean): void {
+    const next = Boolean(value);
+    if (next === this.contrast) return;
+    this.contrast = next;
+    this.sprites.clear();
+    this.slabSprites.clear();
+    this.obstacleSpriteCache = new WeakMap();
+  }
+
+  /** Current higher-contrast flag used by hazard marks (read-only for tests). */
+  get contrastMarkState(): boolean {
+    return this.contrast;
   }
 
   /** Calm play: draw the grid, stars and colour drift without movement. */
@@ -398,6 +418,7 @@ export class Renderer {
     const fy = band.y + (band.h - H * scale) / 2;
 
     const prevWorldW = this.worldW;
+    const prevScale = this.scale;
     this.worldW = W;
     const targetSpeed = clamp(0.55 + view.time * 0.05, 0.55, 2.4);
     this.clock += dt;
@@ -414,6 +435,7 @@ export class Renderer {
     ctx.clip();
     this.drawBackground(ctx);
     for (const o of view.hazards) {
+      this.scale = scale;
       const sprite = this.obstacleSprite(o, view.level);
       const x = o.x - o.w / 2;
       const y = o.y - o.h / 2;
@@ -423,6 +445,7 @@ export class Renderer {
     if (view.player.alive && powerCue) this.drawDuelPowerCue(ctx, view.player, powerCue);
     ctx.restore();
     this.worldW = prevWorldW;
+    this.scale = prevScale;
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.strokeStyle = 'rgba(125, 211, 252, 0.22)';
@@ -788,16 +811,27 @@ export class Renderer {
     return font;
   }
 
-  private obstacleSprite(o: Obstacle, level = 1): HTMLCanvasElement {
+  private obstacleSprite(o: Obstacle, level = 1, markType?: HazardTypeId, boss = false): HTMLCanvasElement {
     const w = Math.max(16, Math.round(o.w));
     const h = Math.max(16, Math.round(o.h));
+    const typeId: HazardTypeId =
+      markType ?? (o.kind === 'drifter' ? 'drifter' : o.kind === 'pillar' ? 'pillar' : o.kind === 'slab' ? 'slab' : 'block');
     // Hazards turn slightly warmer as the level rises.
     const warmStep = clamp(Math.round(level) - 1, 0, 5);
     const cached = this.obstacleSpriteCache.get(o);
-    if (cached && cached.w === w && cached.h === h && cached.kind === o.kind && cached.warm === warmStep) {
+    if (
+      cached &&
+      cached.w === w &&
+      cached.h === h &&
+      cached.kind === o.kind &&
+      cached.warm === warmStep &&
+      cached.typeId === typeId &&
+      cached.boss === boss &&
+      cached.contrast === this.contrast
+    ) {
       return cached.sprite;
     }
-    const key = `o:${o.kind}:${w}:${h}:${warmStep}`;
+    const key = `o:${typeId}:${w}:${h}:${warmStep}:${this.contrast ? 1 : 0}:${boss ? 1 : 0}`;
     const sprite = this.makeSprite(key, w + OBSTACLE_PAD * 2, h + OBSTACLE_PAD * 2, (c) => {
       c.translate(OBSTACLE_PAD, OBSTACLE_PAD);
       const radius = o.kind === 'slab' ? 7 : o.kind === 'drifter' ? 16 : o.kind === 'pillar' ? 12 : 10;
@@ -897,9 +931,38 @@ export class Renderer {
         c.fillRect(0, 0, w, h);
         c.restore();
       }
+
+      // PASS J item 2: static cut-out shape mark after the hazard fill, in this
+      // same sprite transform. Hitboxes and hazard geometry do not change.
+      this.drawHazardMarks(c, w / 2, h / 2, w, h, typeId, isDrifter ? '#ff2d8a' : '#ff3059', boss);
     });
-    this.obstacleSpriteCache.set(o, { w, h, kind: o.kind, warm: warmStep, sprite });
+    this.obstacleSpriteCache.set(o, { w, h, kind: o.kind, warm: warmStep, typeId, boss, contrast: this.contrast, sprite });
     return sprite;
+  }
+
+  /**
+   * Draw the fixed hazard mark layout around (cx, cy) in world units. Mark sizes
+   * are CSS pixels so they follow each hazard from 8 px to 28 px at any viewport.
+   * No timers, pulses, spins, fades, flashes or sound: marks are static.
+   */
+  private drawHazardMarks(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    wWorld: number,
+    hWorld: number,
+    typeId: HazardTypeId,
+    fill: string,
+    boss = false,
+  ): void {
+    const scale = this.scale > 0 ? this.scale : 1;
+    const marks = hazardMarkLayout(wWorld * scale, hWorld * scale, typeId, this.contrast, { fill, boss });
+    if (marks.length === 0) return;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1 / scale, 1 / scale);
+    for (const mark of marks) drawHazardMark(ctx, mark);
+    ctx.restore();
   }
 
   /** Power tokens: one clear shape and colour per effect. */
@@ -1179,6 +1242,7 @@ export class Renderer {
       ctx.lineWidth = BOSS5.orbOutline;
       ctx.strokeStyle = BOSS5.orbOutlineColor;
       ctx.stroke();
+      this.drawHazardMarks(ctx, orb.x, orb.y, orb.radius * 2, orb.radius * 2, 'boss5Orb', BOSS5.orbFill, true);
     }
     ctx.restore();
   }
@@ -1187,16 +1251,22 @@ export class Renderer {
   // Campaign mechanics
   // ------------------------------------------------------------------------
 
-  private slabSprite(w: number, h: number, level: number): HTMLCanvasElement {
+  private slabSprite(
+    w: number,
+    h: number,
+    level: number,
+    markType: HazardTypeId = 'wall',
+    boss = false,
+  ): HTMLCanvasElement {
     const ww = Math.max(8, Math.round(w));
     const hh = Math.max(8, Math.round(h));
     const warm = clamp(Math.round(level) - 1, 0, 5);
-    const key = ww * 1_000_000 + hh * 8 + warm;
+    const key = `${markType}:${ww}:${hh}:${warm}:${this.contrast ? 1 : 0}:${boss ? 1 : 0}`;
     const cached = this.slabSprites.get(key);
     if (cached) return cached;
     this.slabStub.w = ww;
     this.slabStub.h = hh;
-    const sprite = this.obstacleSprite(this.slabStub, level);
+    const sprite = this.obstacleSprite(this.slabStub, level, markType, boss);
     if (this.slabSprites.size >= MAX_SLAB_SPRITES) {
       const oldest = this.slabSprites.keys().next().value;
       if (oldest !== undefined) this.slabSprites.delete(oldest);
@@ -1205,9 +1275,18 @@ export class Renderer {
     return sprite;
   }
 
-  private drawWallRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, level: number): void {
+  private drawWallRect(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    level: number,
+    markType: HazardTypeId = 'wall',
+    boss = false,
+  ): void {
     if (w < 1) return;
-    const sprite = this.slabSprite(Math.max(8, Math.round(w)), Math.max(8, Math.round(h)), level);
+    const sprite = this.slabSprite(Math.max(8, Math.round(w)), Math.max(8, Math.round(h)), level, markType, boss);
     ctx.drawImage(sprite, x - OBSTACLE_PAD, y - OBSTACLE_PAD, w + OBSTACLE_PAD * 2, h + OBSTACLE_PAD * 2);
   }
 
@@ -1288,6 +1367,17 @@ export class Renderer {
       if (h.blockWidth > 2 && height > 2) {
         ctx.strokeRect(h.blockX + 1, top + 1, h.blockWidth - 2, height - 2);
       }
+      // Boss 3 lock and gate are the same gold block; the gate gets a double mark.
+      this.drawHazardMarks(
+        ctx,
+        h.blockX + h.blockWidth / 2,
+        top + height / 2,
+        h.blockWidth,
+        height,
+        h.kind === 'lock' ? 'boss3Lock' : 'boss3Gate',
+        BOSS3.theme,
+        true,
+      );
       if (!h.resolved) {
         if (h.kind === 'lock') {
           // 2 px outline marks the locked lane; static, never pulsing or blinking.
@@ -1358,6 +1448,7 @@ export class Renderer {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      this.drawHazardMarks(ctx, s.x, s.y, s.w, s.h, 'boss4Sweeper', '#FFB84D', true);
       ctx.restore();
     }
   }
@@ -1367,6 +1458,7 @@ export class Renderer {
     const H = WORLD_HEIGHT;
     const t = this.motionOff ? 0 : this.clock;
     const boss = engine.boss4Info.active;
+    const bossWalls = boss || engine.boss5Active;
     const bossStill = boss && (this.reducedMotion || this.calm);
     const trailOn = boss && !bossStill;
     for (const w of engine.mechs.walls) {
@@ -1386,7 +1478,7 @@ export class Renderer {
         ctx.restore();
       }
       for (const seg of segments) {
-        this.drawWallRect(ctx, seg.x, top, seg.w, w.h, engine.level);
+        this.drawWallRect(ctx, seg.x, top, seg.w, w.h, engine.level, 'wall', bossWalls);
       }
       // Gap markers.
       ctx.save();
@@ -1513,7 +1605,7 @@ export class Renderer {
       ctx.restore();
       this.blockStub.w = b.w;
       this.blockStub.h = b.h;
-      const sprite = this.obstacleSprite(this.blockStub, engine.level);
+      const sprite = this.obstacleSprite(this.blockStub, engine.level, 'bouncer', false);
       ctx.drawImage(sprite, b.x - b.w / 2 - OBSTACLE_PAD, top - OBSTACLE_PAD, b.w + OBSTACLE_PAD * 2, b.h + OBSTACLE_PAD * 2);
       // Up arrow while it is rising.
       if (b.state === 'rise' || b.state === 'pause1') {
@@ -1554,8 +1646,8 @@ export class Renderer {
       const offset = MECH.splitter.childOffset * eased;
       const segW = lerp(MECH.splitter.w, MECH.splitter.childW, eased);
       if (segW >= 1) {
-        this.drawWallRect(ctx, s.x - offset - segW / 2, top, segW, s.h, engine.level);
-        this.drawWallRect(ctx, s.x + offset - segW / 2, top, segW, s.h, engine.level);
+        this.drawWallRect(ctx, s.x - offset - segW / 2, top, segW, s.h, engine.level, 'splitter', false);
+        this.drawWallRect(ctx, s.x + offset - segW / 2, top, segW, s.h, engine.level, 'splitter', false);
       }
     }
   }
@@ -1598,7 +1690,7 @@ export class Renderer {
       ctx.restore();
       this.pillarStub.w = h.w;
       this.pillarStub.h = h.h;
-      const sprite = this.obstacleSprite(this.pillarStub, engine.level);
+      const sprite = this.obstacleSprite(this.pillarStub, engine.level, 'homing', false);
       ctx.drawImage(sprite, h.x - h.w / 2 - OBSTACLE_PAD, top - OBSTACLE_PAD, h.w + OBSTACLE_PAD * 2, h.h + OBSTACLE_PAD * 2);
     }
   }
@@ -1668,6 +1760,7 @@ export class Renderer {
         ctx.strokeStyle = 'rgba(255,200,80,0.95)';
         ctx.lineWidth = 2.4;
         ctx.strokeRect(l.x - half + 2, 0, MECH.laser.width - 4, WORLD_HEIGHT);
+        this.drawHazardMarks(ctx, l.x, WORLD_HEIGHT / 2, MECH.laser.width, WORLD_HEIGHT, 'laser', '#FFF5D2', false);
       }
       ctx.restore();
     }
@@ -1748,6 +1841,8 @@ export class Renderer {
         ctx.lineWidth = 2.6;
         ctx.stroke();
       }
+      ctx.globalAlpha = 1;
+      this.drawHazardMarks(ctx, f.x, f.y, MECH.fan.armW, MECH.fan.armW, 'fan', '#FFB84D', false);
       ctx.restore();
     }
   }

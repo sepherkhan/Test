@@ -181,6 +181,7 @@ import {
 } from './firstRun';
 import { NEWS_SEEN_VALUE, canShowNews, markNewsSeen, readNewsSeen } from './news';
 import { Renderer } from './renderer';
+import type { ObstacleKind } from './types';
 import { PerfProbe } from './perfProbe';
 import { clearUnlockLine, rivalLine, sparkChimeApplies, type RetentionLine } from './retention';
 import {
@@ -1618,12 +1619,14 @@ export class Game {
     this.app.dataset.stillBg = String(effectiveStill);
     this.app.dataset.mute = String(this.mute);
     // Pass F item 9: display text size and higher contrast change CSS flags only.
-    // No engine, renderer, timer or hitbox values read these options.
+    // No engine, timer or hitbox values read these options. The renderer reads
+    // contrast only for the hazard mark cut-out colour and stroke width.
     applyDisplayOptions(
       { textSize: normalizeTextSize(state.textSize), contrast: Boolean(state.contrast) },
       typeof document !== 'undefined' ? document.documentElement : null,
       this.app,
     );
+    this.renderer.setContrast(Boolean(state.contrast));
     this.app.dataset.oneThumb = String(state.oneThumb === true);
     this.collectionUI.setCalmPlay(this.calmPlayOn());
     this.shareUI.setReducedMotion(this.reducedMotion);
@@ -7755,6 +7758,23 @@ export class Game {
   /** Debug only (?debug): drop a block right on the orb. */
   debugBlockOnOrb(): void {
     this.engine.debugBlockOnOrb();
+  }
+
+  /** Debug only (?debug): add one static obstacle for hazard marker checks. */
+  debugAddObstacle(kind: ObstacleKind, x: number, y: number, w: number, h: number): void {
+    if (kind !== 'block' && kind !== 'pillar' && kind !== 'slab' && kind !== 'drifter') return;
+    if (![x, y, w, h].every((n) => Number.isFinite(n))) return;
+    this.engine.obstacles.push({
+      id: 9_000_000 + this.engine.obstacles.length,
+      kind,
+      x,
+      y,
+      w: Math.max(1, w),
+      h: Math.max(1, h),
+      vx: 0,
+      vy: 0,
+      phase: 0,
+    });
   }
 
   /** Debug only (?debug): send a block past the orb for a near miss. */
