@@ -15,6 +15,7 @@ export type GameScreen =
   | 'clear'
   | 'fail'
   | 'practice-result'
+  | 'practice-review'
   | 'chain-countdown'
   | 'chain-result'
   | 'achievements'

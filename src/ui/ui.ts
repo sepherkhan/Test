@@ -17,6 +17,13 @@ import {
   type PracticeMedal,
 } from '../game/bossPractice';
 import { bossChainPool, type ChainBoss } from '../game/bossChain';
+import {
+  buildPracticeReviewSr,
+  formatReviewClock,
+  hasPracticeReview,
+  levelAtTime,
+  type PracticeReviewRun,
+} from '../game/practiceReview';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
 import type { RetentionLine } from '../game/retention';
 import { formatString, t } from '../game/strings';
@@ -96,6 +103,10 @@ export interface UIHandlers {
   onPracticePick: (level: number) => void;
   onPracticeRetry: () => void;
   onPracticeBack: () => void;
+  /** PASS L item 6: open the static practice review from a result card or entry. */
+  onPracticeReview: (from: 'practice-result' | 'chain-result' | 'intro' | 'levels') => void;
+  onPracticeReviewBack: () => void;
+  onPracticeReviewClear: () => void;
   onChainStart: () => void;
   onChainRetry: () => void;
   onChainBack: () => void;
@@ -342,6 +353,35 @@ export class UI {
   private readonly practiceHint: HTMLElement;
   private readonly btnPracticeRetry: HTMLButtonElement;
   private readonly btnPracticeBack: HTMLButtonElement;
+  private readonly screenPracticeReview: HTMLElement;
+  private readonly practiceReviewTitle: HTMLElement;
+  private readonly practiceReviewBody: HTMLElement;
+  private readonly practiceReviewCanvas: HTMLCanvasElement;
+  private readonly practiceReviewLegendPath: HTMLElement;
+  private readonly practiceReviewLegendHit: HTMLElement;
+  private readonly practiceReviewTime: HTMLElement;
+  private readonly practiceReviewHits: HTMLElement;
+  private readonly practiceReviewBest: HTMLElement;
+  private readonly practiceReviewCut: HTMLElement;
+  private readonly practiceReviewHitList: HTMLElement;
+  private readonly practiceReviewSr: HTMLElement;
+  private readonly practiceReviewEmpty: HTMLElement;
+  private readonly practiceReviewActions: HTMLElement;
+  private readonly practiceReviewConfirm: HTMLElement;
+  private readonly practiceReviewConfirmText: HTMLElement;
+  private readonly btnPracticeReviewClear: HTMLButtonElement;
+  private readonly btnPracticeReviewBack: HTMLButtonElement;
+  private readonly btnPracticeReviewClearConfirm: HTMLButtonElement;
+  private readonly btnPracticeReviewClearCancel: HTMLButtonElement;
+  private readonly btnPracticeReview: HTMLButtonElement;
+  private readonly btnChainReview: HTMLButtonElement;
+  private readonly levelsPracticeReview: HTMLElement;
+  private readonly btnLevelsPracticeReview: HTMLButtonElement;
+  private readonly practiceReviewRow: HTMLElement;
+  private readonly btnPracticeReviewIntro: HTMLButtonElement;
+  private practiceReviewAvailable = false;
+  private practiceIntroActive = false;
+  private practiceClearArmed = false;
   private readonly practiceChip: HTMLElement;
   private readonly practiceBadge: HTMLElement;
   private practiceHalfwayActive = false;
@@ -611,6 +651,34 @@ export class UI {
     this.practiceHint = byId('screen-practice-result').querySelector<HTMLElement>('.practice-hint') as HTMLElement;
     this.btnPracticeRetry = byId<HTMLButtonElement>('btn-practice-retry');
     this.btnPracticeBack = byId<HTMLButtonElement>('btn-practice-back');
+    this.screenPracticeReview = byId('screen-practice-review');
+    this.practiceReviewTitle = byId('practice-review-title');
+    this.practiceReviewBody = byId('practice-review-body');
+    this.practiceReviewCanvas = byId<HTMLCanvasElement>('practice-review-canvas');
+    this.practiceReviewLegendPath = byId('practice-review-legend-path');
+    this.practiceReviewLegendHit = byId('practice-review-legend-hit');
+    this.practiceReviewTime = byId('practice-review-time');
+    this.practiceReviewHits = byId('practice-review-hits');
+    this.practiceReviewBest = byId('practice-review-best');
+    this.practiceReviewCut = byId('practice-review-cut');
+    this.practiceReviewHitList = byId('practice-review-hit-list');
+    this.practiceReviewSr = byId('practice-review-sr');
+    this.practiceReviewEmpty = byId('practice-review-empty');
+    this.practiceReviewActions = byId('practice-review-actions');
+    this.practiceReviewConfirm = byId('practice-review-confirm');
+    this.practiceReviewConfirmText = byId('practice-review-confirm-text');
+    this.btnPracticeReviewClear = byId<HTMLButtonElement>('btn-practice-review-clear');
+    this.btnPracticeReviewBack = byId<HTMLButtonElement>('btn-practice-review-back');
+    this.btnPracticeReviewClearConfirm = byId<HTMLButtonElement>('btn-practice-review-clear-confirm');
+    this.btnPracticeReviewClearCancel = byId<HTMLButtonElement>('btn-practice-review-clear-cancel');
+    this.btnPracticeReview = byId<HTMLButtonElement>('btn-practice-review');
+    this.btnChainReview = byId<HTMLButtonElement>('btn-chain-review');
+    this.levelsPracticeReview = byId('levels-practice-review');
+    this.btnLevelsPracticeReview = byId<HTMLButtonElement>('btn-levels-practice-review');
+    this.practiceReviewRow = byId('practice-review-row');
+    this.btnPracticeReviewIntro = byId<HTMLButtonElement>('btn-practice-review-intro');
+    this.practiceReviewAvailable = hasPracticeReview();
+    this.updatePracticeReviewButtons();
     this.clearLevel = byId('clear-level');
     this.clearStars = Array.from(byId('clear-stars').querySelectorAll<HTMLElement>('.clear-star'));
     this.clearScore = byId('clear-score');
@@ -880,6 +948,17 @@ export class UI {
     wire('btn-intro-close', () => this.handlers.onIntroBack());
     wire('btn-practice-retry', () => this.handlers.onPracticeRetry());
     wire('btn-practice-back', () => this.handlers.onPracticeBack());
+    wire('btn-practice-review', () => this.handlers.onPracticeReview('practice-result'));
+    wire('btn-chain-review', () => this.handlers.onPracticeReview('chain-result'));
+    wire('btn-levels-practice-review', () => this.handlers.onPracticeReview('levels'));
+    wire('btn-practice-review-intro', () => this.handlers.onPracticeReview('intro'));
+    wire('btn-practice-review-back', () => this.handlers.onPracticeReviewBack());
+    wire('btn-practice-review-clear', () => this.armPracticeReviewClear());
+    wire('btn-practice-review-clear-cancel', () => this.resetPracticeReviewClear());
+    wire('btn-practice-review-clear-confirm', () => {
+      this.resetPracticeReviewClear();
+      this.handlers.onPracticeReviewClear();
+    });
     wire('btn-chain-start', () => this.handlers.onChainStart());
     wire('btn-chain-retry', () => this.handlers.onChainRetry());
     wire('btn-chain-back', () => this.handlers.onChainBack());
@@ -1119,6 +1198,7 @@ export class UI {
     this.screenClear.classList.toggle('show', state === 'clear');
     this.screenFail.classList.toggle('show', state === 'fail');
     this.screenPracticeResult.classList.toggle('show', state === 'practice-result');
+    this.screenPracticeReview.classList.toggle('show', state === 'practice-review');
     this.screenChainCountdown.classList.toggle('show', state === 'chain-countdown');
     this.screenChainResult.classList.toggle('show', state === 'chain-result');
     this.screenSettings.classList.toggle('show', state === 'settings');
@@ -1648,6 +1728,8 @@ export class UI {
   /** Static end card: CHAIN a OF b plus FAILED AT name or ALL CLEARED. No count-up. */
   showChainResult(result: ChainResultView): void {
     const lang = getLang();
+    this.practiceIntroActive = false;
+    this.setPracticeReviewAvailable(hasPracticeReview());
     const failedName =
       result.failedLevel && result.failedLevel > 0
         ? this.chainBossName(result.failedLevel, result.failedAt)
@@ -1812,6 +1894,8 @@ export class UI {
     this.introPracticeTargets.hidden = true;
     this.introBest.textContent = `BEST ${formatScore(best)}`;
     this.btnIntroPlay.textContent = 'PLAY';
+    this.practiceIntroActive = false;
+    this.setPracticeReviewAvailable(hasPracticeReview());
   }
 
   /** Fill the intro card for a boss practice replay. */
@@ -1851,6 +1935,8 @@ export class UI {
         ? t('practice.noBest', getLang())
         : `${t('practice.best', getLang())} ${formatPracticeSeconds(bestMs)} ${sec}`;
     this.btnIntroPlay.textContent = t('practice.start');
+    this.practiceIntroActive = true;
+    this.setPracticeReviewAvailable(hasPracticeReview());
   }
 
   /** Fill the practice result card: time, live best, 3 medals and zero rewards. */
@@ -1881,6 +1967,170 @@ export class UI {
     this.practiceHint.textContent = t('practice.hint');
     this.btnPracticeRetry.textContent = t('practice.retry');
     this.btnPracticeBack.textContent = t('practice.back');
+    this.practiceIntroActive = false;
+    this.setPracticeReviewAvailable(hasPracticeReview());
+  }
+
+  /** PASS L item 6: show/hide every Review last run entry from the stored run. */
+  setPracticeReviewAvailable(available: boolean): void {
+    this.practiceReviewAvailable = available;
+    this.updatePracticeReviewButtons();
+  }
+
+  private updatePracticeReviewButtons(): void {
+    const lang = getLang();
+    const label = t('practice.review.button', lang);
+    for (const btn of [
+      this.btnPracticeReview,
+      this.btnChainReview,
+      this.btnLevelsPracticeReview,
+      this.btnPracticeReviewIntro,
+    ]) {
+      btn.textContent = label;
+    }
+    this.btnPracticeReview.hidden = !this.practiceReviewAvailable;
+    this.btnChainReview.hidden = !this.practiceReviewAvailable;
+    this.levelsPracticeReview.hidden = !this.practiceReviewAvailable;
+    this.btnLevelsPracticeReview.hidden = !this.practiceReviewAvailable;
+    this.practiceReviewRow.hidden = !(this.practiceReviewAvailable && this.practiceIntroActive);
+    this.btnPracticeReviewIntro.hidden = !(this.practiceReviewAvailable && this.practiceIntroActive);
+  }
+
+  private armPracticeReviewClear(): void {
+    if (!this.practiceReviewAvailable || this.practiceClearArmed) return;
+    this.practiceClearArmed = true;
+    this.practiceReviewConfirmText.textContent = t('practice.review.confirm', getLang());
+    this.practiceReviewConfirm.hidden = false;
+    this.practiceReviewActions.hidden = true;
+  }
+
+  private resetPracticeReviewClear(): void {
+    this.practiceClearArmed = false;
+    this.practiceReviewConfirm.hidden = true;
+    this.practiceReviewActions.hidden = false;
+  }
+
+  /** Static drawing at open only: no autoplay, no moving trail, no rAF loop. */
+  private drawPracticeReviewCanvas(run: PracticeReviewRun | null): void {
+    const canvas = this.practiceReviewCanvas;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.globalAlpha = 1;
+    ctx.setLineDash([]);
+    ctx.lineCap = 'butt';
+    ctx.lineJoin = 'miter';
+    ctx.fillStyle = '#0B0F1A';
+    ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = '#1A2233';
+    ctx.lineWidth = 1;
+    for (let i = 1; i < 4; i += 1) {
+      const gx = Math.round((w * i) / 4) + 0.5;
+      const gy = Math.round((h * i) / 4) + 0.5;
+      ctx.beginPath();
+      ctx.moveTo(gx, 0);
+      ctx.lineTo(gx, h);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, gy);
+      ctx.lineTo(w, gy);
+      ctx.stroke();
+    }
+    if (!run) return;
+    const pad = 26;
+    const sx = (w - pad * 2) / 1000;
+    const sy = (h - pad * 2) / 1000;
+    const px = (x: number) => pad + x * sx;
+    const py = (y: number) => pad + y * sy;
+    const path = run.path;
+    if (path.length > 0) {
+      ctx.strokeStyle = '#2EE6D6';
+      ctx.lineWidth = 4;
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(px(path[0][1]), py(path[0][2]));
+      for (let i = 1; i < path.length; i += 1) {
+        ctx.lineTo(px(path[i][1]), py(path[i][2]));
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#2EE6D6';
+      ctx.beginPath();
+      ctx.arc(px(path[0][1]), py(path[0][2]), 5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    for (const hit of run.hits) {
+      const hx = px(hit.x);
+      const hy = py(hit.y);
+      ctx.fillStyle = '#FFD166';
+      ctx.strokeStyle = '#0B0F1A';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(hx, hy, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = '#FFD166';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(hx - 4, hy);
+      ctx.lineTo(hx + 4, hy);
+      ctx.moveTo(hx, hy - 4);
+      ctx.lineTo(hx, hy + 4);
+      ctx.stroke();
+    }
+  }
+
+  /** Fill the static practice review screen. Null shows the empty state. */
+  showPracticeReview(run: PracticeReviewRun | null): void {
+    const lang = getLang();
+    this.resetPracticeReviewClear();
+    this.setPracticeReviewAvailable(run !== null);
+    this.screenPracticeReview.setAttribute('aria-label', t('practice.review.title', lang));
+    this.practiceReviewTitle.textContent = t('practice.review.title', lang);
+    this.practiceReviewLegendPath.textContent = t('practice.review.legendPath', lang);
+    this.practiceReviewLegendHit.textContent = t('practice.review.legendHit', lang);
+    this.btnPracticeReviewBack.textContent = t('practice.back', lang);
+    this.btnPracticeReviewClear.textContent = t('practice.review.clear', lang);
+    this.btnPracticeReviewClearConfirm.textContent = t('practice.review.clear', lang);
+    this.btnPracticeReviewClearCancel.textContent = t('common.cancel', lang);
+    this.practiceReviewConfirmText.textContent = t('practice.review.confirm', lang);
+    this.practiceReviewEmpty.textContent = t('practice.review.empty', lang);
+    this.practiceReviewCut.textContent = t('practice.review.cut', lang);
+    this.practiceReviewHitList.replaceChildren();
+    if (!run) {
+      this.practiceReviewBody.hidden = true;
+      this.practiceReviewEmpty.hidden = false;
+      this.btnPracticeReviewClear.hidden = true;
+      this.practiceReviewSr.textContent = t('practice.review.empty', lang);
+      return;
+    }
+    this.practiceReviewBody.hidden = false;
+    this.practiceReviewEmpty.hidden = true;
+    this.btnPracticeReviewClear.hidden = false;
+    this.practiceReviewTime.textContent = formatString(t('practice.review.time', lang), {
+      time: formatReviewClock(run.timeMs),
+    });
+    this.practiceReviewHits.textContent = formatString(t('practice.review.hits', lang), {
+      n: String(run.hits.length),
+    });
+    this.practiceReviewBest.textContent = formatString(t('practice.review.bestReach', lang), {
+      n: String(run.bestReach),
+    });
+    this.practiceReviewCut.hidden = !run.cut;
+    run.hits.forEach((hit, idx) => {
+      const li = document.createElement('li');
+      li.className = 'practice-review-hit';
+      li.textContent = formatString(t('practice.review.hitAt', lang), {
+        i: String(idx + 1),
+        time: formatReviewClock(hit.t),
+      });
+      li.dataset.level = String(levelAtTime(run.segments, hit.t));
+      this.practiceReviewHitList.appendChild(li);
+    });
+    this.practiceReviewSr.textContent = buildPracticeReviewSr(run, lang);
+    this.drawPracticeReviewCanvas(run);
   }
 
   /** Fill the clear card and its run-end breakdown. The first clear of level 1 keeps one Next level button. */
