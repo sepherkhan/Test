@@ -525,6 +525,8 @@ const STATIC_PAIRS: readonly Pair[] = [
   ['SHARE', '分享'],
   ['Share', '分享'],
   ['SHARE CARD', '分享卡片'],
+  ['Save result image', '保存成绩图片'],
+  ['Could not save the image. Your result is still on this screen.', '无法保存图片。本局成绩仍显示在此页面。'],
   ['BACKUP CODE', '备份代码'],
   ['SPARK BALANCE', '火花余额'],
   ['SIGNAL LOST', '信号中断'],
