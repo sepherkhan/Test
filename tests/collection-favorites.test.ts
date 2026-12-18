@@ -78,12 +78,6 @@ function starFor(skinId: string): HTMLButtonElement | null {
   return tileFor(skinId).querySelector<HTMLButtonElement>('.col-tile__star');
 }
 
-function filterButton(filter: string): HTMLButtonElement {
-  const button = el('collection-filters').querySelector<HTMLButtonElement>(`[data-filter="${filter}"]`);
-  if (!button) throw new Error(`missing filter ${filter}`);
-  return button;
-}
-
 function favKey(): string | null {
   return window.localStorage.getItem(COLLECTION_STORAGE_KEYS.fav);
 }
@@ -170,7 +164,7 @@ describe('Skin Favorites: star mark, tap and locked tiles', () => {
   it('only owned tiles get a star with a 48 px tap area, 32 px mark and 4 px inset', () => {
     mount().open(state({ owned: new Set([STARTER_SKIN_ID, OWNED_A, OWNED_B, OWNED_C]) }));
     expect(tiles()).toHaveLength(410);
-    expect(visibleTiles()).toHaveLength(410);
+    expect(visibleTiles()).toHaveLength(24);
     expect(tiles().filter((tile) => tile.querySelector('.col-tile__star'))).toHaveLength(4);
     expect(starFor(STARTER_SKIN_ID)).not.toBeNull();
     expect(starFor(OWNED_A)).not.toBeNull();
@@ -233,10 +227,8 @@ describe('Skin Favorites: star mark, tap and locked tiles', () => {
     expect(el('collection-detail').classList.contains('is-open')).toBe(false);
   });
 
-  it('shows zh labels on the filter chip and star state', () => {
+  it('shows zh labels on the star state', () => {
     mount().open(state({ owned: new Set([STARTER_SKIN_ID, OWNED_A]), locale: 'zh' }));
-    expect(filterButton('fav').querySelector('.col-filter__pill')?.textContent).toBe('收藏');
-    expect(filterButton('fav').getAttribute('aria-label')).toBe('收藏');
     expect(starFor(OWNED_A)!.getAttribute('aria-label')).toBe('收藏');
     starFor(OWNED_A)!.click();
     expect(starFor(OWNED_A)!.getAttribute('aria-label')).toBe('已收藏');
@@ -249,50 +241,42 @@ describe('Skin Favorites: star mark, tap and locked tiles', () => {
     screen.open(state({ owned: new Set([STARTER_SKIN_ID, OWNED_A]) }));
     starFor(OWNED_A)!.click();
     screen.update(state({ owned: new Set([STARTER_SKIN_ID, OWNED_A]), locale: 'zh' }));
-    expect(filterButton('fav').querySelector('.col-filter__pill')?.textContent).toBe('收藏');
     expect(starFor(OWNED_A)!.getAttribute('aria-label')).toBe('已收藏');
     screen.update(state({ owned: new Set([STARTER_SKIN_ID, OWNED_A]), locale: 'en' }));
-    expect(filterButton('fav').querySelector('.col-filter__pill')?.textContent).toBe('Favorites');
     expect(starFor(OWNED_A)!.getAttribute('aria-label')).toBe('Starred');
   });
 });
 
 describe('Skin Favorites: filter, edge cases and reload', () => {
-  it('places All, Favorites, then the existing chips, and the 44 px Favorites chip filters only starred owned skins', () => {
+  it('keeps stars outside the filters: starring does not filter or write filter keys', () => {
     mount().open(state({ owned: new Set([STARTER_SKIN_ID, OWNED_A, OWNED_B]) }));
-    const filters = Array.from(el('collection-filters').querySelectorAll<HTMLButtonElement>('[data-filter]'));
-    expect(filters.map((b) => b.dataset.filter)).toEqual(['all', 'fav', 'own', 'miss']);
-    expect(filters.map((b) => b.querySelector('.col-filter__pill')?.textContent)).toEqual([
-      'All', 'Favorites', 'Owned', 'Missing',
-    ]);
-    expect(CSS_BLOCK).toContain('height: 44px;');
-    expect(CSS_BLOCK).not.toContain('height: 40px;');
+    expect(document.getElementById('collection-filters')).toBeNull();
+    expect(CSS_BLOCK).toContain('min-height: 48px;');
 
     starFor(OWNED_A)!.click();
     starFor(OWNED_B)!.click();
-    filterButton('fav').click();
-    expect(filterButton('fav').getAttribute('aria-pressed')).toBe('true');
-    expect(window.localStorage.getItem('nd.colFilter')).toBe('fav');
-    expect(visibleTiles().map((tile) => tile.dataset.skin)).toEqual([OWNED_A, OWNED_B]);
-    expect(tileFor(LOCKED).hidden).toBe(true);
+    expect(visibleTiles()).toHaveLength(24);
+    expect(tileFor(OWNED_A).hidden).toBe(false);
+    expect(favIds()).toEqual([OWNED_A, OWNED_B]);
+    expect(window.localStorage.getItem('nd.colFilter')).toBeNull();
+    expect(window.localStorage.getItem('nd.colCrate')).toBeNull();
 
-    // Unstar while Favorites is active: the tile hides at once.
-    starFor(OWNED_A)!.click();
-    expect(visibleTiles().map((tile) => tile.dataset.skin)).toEqual([OWNED_B]);
-    expect(favIds()).toEqual([OWNED_B]);
+    // A search hides a starred tile; its star state stays and returns when the search clears.
+    const search = el<HTMLInputElement>('collection-search');
+    search.value = 'RED COMET';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(visibleTiles()).toHaveLength(1);
+    expect(visibleTiles()[0].dataset.skin).toBe(OWNED_A);
+    expect(tileFor(OWNED_A).querySelector('.col-tile__star')?.getAttribute('aria-pressed')).toBe('true');
+    expect(favIds()).toEqual([OWNED_A, OWNED_B]);
 
-    // Unstar the last one: empty state appears.
-    starFor(OWNED_B)!.click();
-    expect(visibleTiles()).toHaveLength(0);
-    expect(el('collection-empty').hidden).toBe(false);
-    expect(el('collection-empty').textContent).toBe('Nothing here yet.');
-    expect(favIds()).toEqual([]);
-
-    filterButton('all').click();
-    expect(visibleTiles()).toHaveLength(410);
+    (el('btn-collection-search-clear') as HTMLButtonElement).click();
+    expect(visibleTiles()).toHaveLength(24);
+    expect(tileFor(OWNED_B).hidden).toBe(false);
+    expect(tileFor(OWNED_B).querySelector('.col-tile__star')?.getAttribute('aria-pressed')).toBe('true');
   });
 
-  it('ignores unknown ids, removes duplicates and hides a starred skin that is locked', () => {
+  it('ignores unknown ids and removes duplicates; a locked favourite has no star', () => {
     window.localStorage.setItem(
       COLLECTION_STORAGE_KEYS.fav,
       JSON.stringify([OWNED_A, LOCKED, 'unknown-skin-id', OWNED_A]),
@@ -302,37 +286,32 @@ describe('Skin Favorites: filter, edge cases and reload', () => {
     expect(starFor(OWNED_A)!.getAttribute('aria-pressed')).toBe('true');
     expect(starFor(LOCKED)).toBeNull();
     expect(starFor(STARTER_SKIN_ID)!.getAttribute('aria-pressed')).toBe('false');
-
-    filterButton('fav').click();
-    expect(visibleTiles().map((tile) => tile.dataset.skin)).toEqual([OWNED_A]);
-    expect(tileFor(LOCKED).hidden).toBe(true);
-    expect(starFor(LOCKED)).toBeNull();
   });
 
-  it('hides a starred skin if ownership is removed later, and shows it again only when owned', () => {
+  it('hides a starred skin if ownership is removed later, and shows its star again only when owned', () => {
     const screen = mount();
     screen.open(state({ owned: new Set([STARTER_SKIN_ID, OWNED_A]) }));
     starFor(OWNED_A)!.click();
-    filterButton('fav').click();
-    expect(visibleTiles().map((tile) => tile.dataset.skin)).toEqual([OWNED_A]);
+    expect(visibleTiles()).toHaveLength(24);
 
     screen.update(state({ owned: new Set([STARTER_SKIN_ID]) }));
     expect(starFor(OWNED_A)).toBeNull();
-    expect(visibleTiles()).toHaveLength(0);
     expect(favIds()).toEqual([OWNED_A]);
 
     screen.update(state({ owned: new Set([STARTER_SKIN_ID, OWNED_A]) }));
     expect(starFor(OWNED_A)!.getAttribute('aria-pressed')).toBe('true');
-    expect(visibleTiles().map((tile) => tile.dataset.skin)).toEqual([OWNED_A]);
+    expect(visibleTiles()).toHaveLength(24);
   });
 
-  it('reload keeps stars, labels and the Favorites filter', () => {
+  it('reload keeps stars and labels, and resets the in-memory filters', () => {
     const owned = new Set([STARTER_SKIN_ID, OWNED_A, OWNED_B]);
     mount().open(state({ owned }));
     starFor(OWNED_A)!.click();
     starFor(OWNED_B)!.click();
-    filterButton('fav').click();
-    expect(visibleTiles().map((tile) => tile.dataset.skin)).toEqual([OWNED_A, OWNED_B]);
+    const search = el<HTMLInputElement>('collection-search');
+    search.value = 'STAR';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    expect(el('collection-showing').textContent).not.toBe('Showing 410 of 410');
     ui!.close();
     ui = null;
     document.body.innerHTML = SECTION;
@@ -340,8 +319,9 @@ describe('Skin Favorites: filter, edge cases and reload', () => {
     mount().open(state({ owned }));
     expect(starFor(OWNED_A)!.getAttribute('aria-pressed')).toBe('true');
     expect(starFor(OWNED_B)!.getAttribute('aria-label')).toBe('Starred');
-    expect(filterButton('fav').getAttribute('aria-pressed')).toBe('true');
-    expect(visibleTiles().map((tile) => tile.dataset.skin)).toEqual([OWNED_A, OWNED_B]);
+    expect(el<HTMLInputElement>('collection-search').value).toBe('');
+    expect(el('collection-showing').textContent).toBe('Showing 410 of 410');
+    expect(visibleTiles()).toHaveLength(24);
     expect(JSON.parse(favKey()!)).toEqual([OWNED_A, OWNED_B]);
   });
 

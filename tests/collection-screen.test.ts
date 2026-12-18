@@ -172,7 +172,8 @@ describe('collection screen: live ownership and secret hiding', () => {
     const owned = new Set([...fresh.current.owned, 'not-a-live-skin']);
     mount().open(state({ owned, selected: fresh.current.skin }));
     expect(el('collection-count').textContent).toBe(`Collected 1 of ${ALL_SKINS.length}`);
-    expect(visibleTiles()).toHaveLength(ALL_SKINS.length);
+    expect(visibleTiles()).toHaveLength(24);
+    expect(el('collection-showing').textContent).toBe('Showing 410 of 410');
     expect(tileFor(STARTER_SKIN_ID).classList.contains('is-owned')).toBe(true);
     expect(tileFor(MISSING_NON_SECRET.id).classList.contains('is-missing')).toBe(true);
     expect(tileFor(STARTER_SKIN_ID).style.getPropertyValue('--tier-color')).toBe(COLLECTION_TIER_COLORS.common);
@@ -226,44 +227,44 @@ describe('collection screen: live ownership and secret hiding', () => {
   });
 });
 
-describe('collection screen: filters, crate chips, empty state and save restore', () => {
-  it('combines filter and crate, shows empty state, writes keys and restores on open', () => {
+describe('collection screen: filters, crate sheet, empty state and reset', () => {
+  it('opens with 24 cards per page, filters in memory and resets on reopen', () => {
     mount().open(state());
-    expect(visibleTiles()).toHaveLength(ALL_SKINS.length);
+    expect(visibleTiles()).toHaveLength(24);
+    expect(el('collection-showing').textContent).toBe('Showing 410 of 410');
     expect((el('collection-crate-progress') as HTMLParagraphElement).hidden).toBe(true);
 
-    (el('collection-filters').querySelector('[data-filter="own"]') as HTMLButtonElement).click();
-    expect(visibleTiles()).toHaveLength(1);
-    expect(window.localStorage.getItem('nd.colFilter')).toBe('own');
+    const ownedChips = Array.from(el('collection-owned-filters').querySelectorAll<HTMLButtonElement>('.col-chip'));
+    expect(ownedChips.map((chip) => chip.textContent)).toEqual(['All', 'Not owned']);
+    (ownedChips[1] as HTMLButtonElement).click();
+    expect(el('collection-showing').textContent).toBe('Showing 409 of 410');
+    expect(window.localStorage.getItem('nd.colFilter')).toBeNull();
+    expect(window.localStorage.getItem('nd.colCrate')).toBeNull();
 
-    // Every live crate has a chip, built from live data, and only one chip row is allowed.
-    const chips = Array.from(el('collection-crate-filters').querySelectorAll<HTMLButtonElement>('.col-crate-chip'));
-    expect(chips[0].textContent).toBe('All crates');
-    expect(chips).toHaveLength(CRATES.length + 1);
-    for (const crate of CRATES) expect(chips.some((chip) => chip.dataset.crate === crate.id)).toBe(true);
+    // Crate opens a sheet with All crates + 41 live crate rows.
+    (el('collection-crate-button') as HTMLButtonElement).click();
+    const rows = Array.from(el('collection-crate-list').querySelectorAll<HTMLButtonElement>('.col-crate-row'));
+    expect(rows[0].textContent).toBe('All crates');
+    expect(rows).toHaveLength(CRATES.length + 1);
+    for (const crate of CRATES) expect(rows.some((row) => row.dataset.crate === crate.id)).toBe(true);
+
+    (el('collection-crate-list').querySelector('[data-crate="animal"]') as HTMLButtonElement).click();
+    expect(visibleTiles()).toHaveLength(10);
+    expect(el('collection-showing').textContent).toBe('Showing 10 of 410');
+    expect(window.localStorage.getItem('nd.colCrate')).toBeNull();
+
+    // Close and reopen: filters reset; ownership still comes from the live save only.
+    const ownedBefore = new Set([STARTER_SKIN_ID, OWNED_NON_STARTER.id]);
+    ui!.close();
+    ui!.open(state({ owned: ownedBefore }));
+    expect(el('collection-showing').textContent).toBe('Showing 410 of 410');
+    expect(el('collection-owned-filters').querySelector('[data-owned="not-owned"]')?.getAttribute('aria-pressed')).toBe('false');
+    expect(el('collection-crate-button-label').textContent).toBe('All crates');
+    expect(visibleTiles()).toHaveLength(24);
 
     const animal = getCrate('animal');
-    (el('collection-crate-filters').querySelector('[data-crate="animal"]') as HTMLButtonElement).click();
-    expect(window.localStorage.getItem('nd.colCrate')).toBe('animal');
-    expect(visibleTiles()).toHaveLength(0);
-    expect((el('collection-empty') as HTMLParagraphElement).hidden).toBe(false);
-    expect(el('collection-empty').textContent).toBe('Nothing here yet.');
-    expect(el('collection-crate-progress').textContent).toBe(`${animal.name} · 0/10`);
-    expect((el('collection-crate-progress') as HTMLParagraphElement).hidden).toBe(false);
-
-    // Close and reopen: saved filter and crate restore; ownership still comes from the live save only.
-    ui!.close();
-    ui!.open(state({ owned: new Set([STARTER_SKIN_ID, OWNED_NON_STARTER.id]) }));
-    expect(el('collection-filters').querySelector('[data-filter="own"]')?.getAttribute('aria-pressed')).toBe('true');
-    expect(el('collection-crate-filters').querySelector('[data-crate="animal"]')?.getAttribute('aria-pressed')).toBe('true');
-    expect(visibleTiles()).toHaveLength(0);
-    expect((el('collection-empty') as HTMLParagraphElement).hidden).toBe(false);
-
-    // All + animal shows the 10 live animal skins; Owned + animal shows only the owned one.
-    (el('collection-filters').querySelector('[data-filter="all"]') as HTMLButtonElement).click();
-    expect(visibleTiles()).toHaveLength(10);
-    (el('collection-crate-filters').querySelector('[data-crate="all"]') as HTMLButtonElement).click();
-    expect(visibleTiles()).toHaveLength(ALL_SKINS.length);
+    expect(animal).toBeTruthy();
+    expect(CRATES).toHaveLength(41);
   });
 
   it('records the last opened skin id for scroll restore only', () => {

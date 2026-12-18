@@ -2208,19 +2208,56 @@
 
           <p id="collection-left" class="retention-line collection-left" hidden></p>
 
-          <div id="collection-filters" class="col-filters" role="group" aria-label="Filter collection">
-            <button class="col-filter is-on is-selected" type="button" data-filter="all" aria-pressed="true"><span class="col-filter__pill">All</span></button>
-            <button class="col-filter" type="button" data-filter="fav" aria-pressed="false"><span class="col-filter__pill">Favorites</span></button>
-            <button class="col-filter" type="button" data-filter="own" aria-pressed="false"><span class="col-filter__pill">Owned</span></button>
-            <button class="col-filter" type="button" data-filter="miss" aria-pressed="false"><span class="col-filter__pill">Missing</span></button>
-          </div>
+          <div id="collection-controls" class="col-controls">
+            <div id="collection-search-field" class="col-search">
+              <input
+                id="collection-search"
+                class="col-search__input"
+                type="search"
+                autocomplete="off"
+                spellcheck="false"
+                enterkeyhint="search"
+                placeholder="Search skins"
+                aria-label="Search skins"
+                aria-controls="collection-grid"
+              />
+              <button id="btn-collection-search-clear" class="col-search__clear" type="button" aria-label="Clear">Clear</button>
+            </div>
 
-          <div id="collection-crate-filters" class="col-crates" role="group" aria-label="Filter by crate"></div>
+            <div id="collection-crate-filters" class="col-chip-row col-chip-row--crate" role="group" aria-labelledby="collection-crate-label">
+              <span id="collection-crate-label" class="col-chip-row__label">Crate</span>
+              <div class="col-chips">
+                <button
+                  id="collection-crate-button"
+                  class="col-chip col-chip--select is-selected"
+                  type="button"
+                  aria-haspopup="dialog"
+                  aria-expanded="false"
+                  aria-controls="collection-crate-sheet"
+                >
+                  <span id="collection-crate-button-label" class="col-chip__text">All crates</span>
+                  <svg class="col-chip__chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
+              </div>
+            </div>
+
+            <div id="collection-rarity-filters" class="col-chip-row col-chip-row--rarity" role="group" aria-labelledby="collection-rarity-label">
+              <span id="collection-rarity-label" class="col-chip-row__label">Rarity</span>
+              <div id="collection-rarity-chips" class="col-chips"></div>
+            </div>
+
+            <div id="collection-owned-filters" class="col-chip-row col-chip-row--owned" role="group" aria-labelledby="collection-owned-label">
+              <span id="collection-owned-label" class="col-chip-row__label">Owned</span>
+              <div id="collection-owned-chips" class="col-chips"></div>
+            </div>
+
+            <p id="collection-showing" class="col-showing" data-matched="410" data-total="410">Showing 410 of 410</p>
+          </div>
           <p id="collection-crate-progress" class="col-crate-progress" hidden></p>
 
-          <div class="col-grid-wrap">
+          <div id="collection-grid-wrap" class="col-grid-wrap">
+            <p id="collection-empty" class="col-empty" hidden>No skins match these filters. Try another filter or clear search.</p>
             <div id="collection-crate-tiles" class="col-crate-tiles" role="list" aria-label="Crate milestones"></div>
-            <p id="collection-empty" class="col-empty" hidden>Nothing here yet.</p>
             <div id="collection-grid" class="col-grid" role="list" aria-label="Skins"></div>
           </div>
         </div>
@@ -2239,6 +2276,18 @@
             <p id="collection-detail-status" class="col-sheet__status"></p>
             <button id="btn-collection-equip" class="col-sheet__equip" type="button">Equip</button>
             <button id="btn-collection-share" class="btn btn--ghost share-entry" type="button">SHARE CARD</button>
+          </div>
+        </div>
+
+        <div id="collection-crate-sheet-wrap" class="col-crate-sheet-wrap" aria-hidden="true" hidden>
+          <button id="collection-crate-backdrop" class="col-detail__backdrop" type="button" aria-label="Close crate list"></button>
+          <div id="collection-crate-sheet" class="col-sheet col-crate-sheet" role="dialog" aria-modal="true" aria-labelledby="collection-crate-sheet-title">
+            <span class="col-sheet__handle" aria-hidden="true"></span>
+            <button id="btn-collection-crate-close" class="col-sheet__close" type="button" aria-label="Close crate list">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
+            </button>
+            <h3 id="collection-crate-sheet-title" class="col-sheet__name">Crate</h3>
+            <div id="collection-crate-list" class="col-crate-list" role="group" aria-label="Crate"></div>
           </div>
         </div>
       </section>

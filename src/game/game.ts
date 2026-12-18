@@ -409,6 +409,16 @@ export interface DebugState {
     ownedOnly: boolean;
     sort: string;
     visibleCount: number;
+    search: string;
+    crate: string;
+    filter: string;
+    rarity: string;
+    ownedFilter: string;
+    matched: number;
+    showing: number;
+    page: number;
+    pageSize: number;
+    crateSheetOpen: boolean;
     detailOpen: boolean;
     detailAnimated: boolean;
     milestones: number;

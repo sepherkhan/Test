@@ -52,6 +52,27 @@ export interface CollectionViewState {
 
 export type CollectionFilter = 'all' | 'fav' | 'own' | 'miss';
 export type CollectionCrateFilter = 'all' | CrateId;
+export type CollectionRarityFilter = 'all' | 'common' | 'rare' | 'epic' | 'legendary' | 'secret';
+export type CollectionOwnedFilter = 'all' | 'not-owned';
+
+export interface CollectionQueryState {
+  search: string;
+  crate: CollectionCrateFilter;
+  rarity: CollectionRarityFilter;
+  owned: CollectionOwnedFilter;
+}
+
+/** Cards shown per page; the list loads the next 24 when the player scrolls down. */
+export const COLLECTION_PAGE_SIZE = 24;
+export const COLLECTION_RARITIES: readonly CollectionRarityFilter[] = [
+  'all',
+  'common',
+  'rare',
+  'epic',
+  'legendary',
+  'secret',
+];
+export const COLLECTION_OWNED_FILTERS: readonly CollectionOwnedFilter[] = ['all', 'not-owned'];
 
 export const COLLECTION_STORAGE_KEYS = Object.freeze({
   filter: 'nd.colFilter',
@@ -60,6 +81,7 @@ export const COLLECTION_STORAGE_KEYS = Object.freeze({
   fav: 'nd.col.fav',
 });
 
+/** Kept for older imports; the live filter row uses rarity + owned + crate + search. */
 export const COLLECTION_FILTERS: readonly CollectionFilter[] = ['all', 'fav', 'own', 'miss'];
 /** Maximum number of saved favorite skin ids (one per live skin). */
 export const COLLECTION_FAVORITES_MAX = COLLECTION_SKINS.length;
@@ -72,10 +94,21 @@ interface CollectionItem {
   crateId: CrateId | null;
 }
 
-interface CollectionPrefs {
-  filter: CollectionFilter;
-  crate: CollectionCrateFilter;
-}
+const DEFAULT_QUERY: CollectionQueryState = Object.freeze({
+  search: '',
+  crate: 'all',
+  rarity: 'all',
+  owned: 'all',
+});
+
+/** The five live rarity chips. Uncommon shares the Common bucket so the counts sum to 410. */
+const RARITY_TIERS: Readonly<Record<Exclude<CollectionRarityFilter, 'all'>, readonly CollectionTier[]>> = Object.freeze({
+  common: ['common', 'uncommon'],
+  rare: ['rare'],
+  epic: ['epic'],
+  legendary: ['legendary'],
+  secret: ['secret'],
+});
 
 interface CrateTileEls {
   root: HTMLElement;
@@ -83,8 +116,6 @@ interface CrateTileEls {
   progress: HTMLElement;
   claim: HTMLButtonElement;
 }
-
-const DEFAULT_PREFS: CollectionPrefs = { filter: 'all', crate: 'all' };
 
 /** Tier colours fixed by the collection spec. Secret shares the pink top tier. */
 export const COLLECTION_TIER_COLORS: Readonly<Record<TierName, string>> = Object.freeze({
@@ -127,10 +158,6 @@ function writeKey(key: string, value: string): void {
   }
 }
 
-function isFilter(value: unknown): value is CollectionFilter {
-  return value === 'all' || value === 'fav' || value === 'own' || value === 'miss';
-}
-
 function sanitizeFavoriteIds(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const out: string[] = [];
@@ -164,18 +191,16 @@ function isCrateFilter(value: unknown): value is CollectionCrateFilter {
   return value === 'all' || (typeof value === 'string' && LIVE_CRATES.includes(value as CrateId));
 }
 
-function loadPrefs(): CollectionPrefs {
-  const filter = readKey(COLLECTION_STORAGE_KEYS.filter);
-  const crate = readKey(COLLECTION_STORAGE_KEYS.crate);
-  return {
-    filter: isFilter(filter) ? filter : DEFAULT_PREFS.filter,
-    crate: isCrateFilter(crate) ? crate : DEFAULT_PREFS.crate,
-  };
+function isRarityFilter(value: unknown): value is CollectionRarityFilter {
+  return value === 'all' || RARITY_TIERS[value as Exclude<CollectionRarityFilter, 'all'>] !== undefined;
 }
 
-function savePrefs(prefs: CollectionPrefs): void {
-  writeKey(COLLECTION_STORAGE_KEYS.filter, prefs.filter);
-  writeKey(COLLECTION_STORAGE_KEYS.crate, prefs.crate);
+function isOwnedFilter(value: unknown): value is CollectionOwnedFilter {
+  return value === 'all' || value === 'not-owned';
+}
+
+function tierMatchesRarity(tier: CollectionTier, rarity: CollectionRarityFilter): boolean {
+  return rarity === 'all' || RARITY_TIERS[rarity].includes(tier);
 }
 
 function loadLastSkinId(): string | null {
@@ -244,12 +269,23 @@ export class CollectionUI {
   private readonly progressFill: HTMLElement;
   private readonly progressBar: HTMLElement;
   private readonly milestonesEl: HTMLElement;
-  private readonly filters: HTMLElement;
-  private readonly crates: HTMLElement;
+  private readonly searchInput: HTMLInputElement;
+  private readonly clearButton: HTMLButtonElement;
+  private readonly crateButton: HTMLButtonElement;
+  private readonly crateButtonLabel: HTMLElement;
+  private readonly rarityRow: HTMLElement;
+  private readonly ownedRow: HTMLElement;
+  private readonly showingEl: HTMLElement;
   private readonly crateTilesEl: HTMLElement;
   private readonly crateProgress: HTMLElement;
   private readonly empty: HTMLElement;
   private readonly grid: HTMLElement;
+  private readonly gridWrap: HTMLElement;
+  private readonly crateSheetWrap: HTMLElement;
+  private readonly crateSheetTitle: HTMLElement;
+  private readonly crateSheetClose: HTMLButtonElement;
+  private readonly crateBackdrop: HTMLButtonElement;
+  private readonly crateList: HTMLElement;
   private readonly detail: HTMLElement;
   private readonly sheet: HTMLElement;
   private readonly detailBackdrop: HTMLButtonElement;
@@ -270,8 +306,10 @@ export class CollectionUI {
   private readonly tileCanvases = new Map<string, HTMLCanvasElement>();
   private readonly tileNames = new Map<string, HTMLElement>();
   private readonly tileTierLines = new Map<string, HTMLElement>();
-  private readonly filterButtons: HTMLButtonElement[] = [];
-  private readonly crateButtons = new Map<CollectionCrateFilter, HTMLButtonElement>();
+  private readonly tileEquipped = new Map<string, HTMLElement>();
+  private readonly rarityButtons = new Map<CollectionRarityFilter, HTMLButtonElement>();
+  private readonly ownedButtons = new Map<CollectionOwnedFilter, HTMLButtonElement>();
+  private readonly crateRows = new Map<CollectionCrateFilter, HTMLButtonElement>();
   private readonly crateTiles = new Map<CrateId, CrateTileEls>();
 
   private state: CollectionViewState = {
@@ -279,14 +317,18 @@ export class CollectionUI {
     selected: '',
     reduceMotion: false,
   };
-  private prefs: CollectionPrefs = loadPrefs();
+  private query: CollectionQueryState = { ...DEFAULT_QUERY };
+  private visiblePage = 1;
+  private matchedCount = 0;
+  private shownCount = 0;
+  private crateSheetOpen = false;
+  private crateSheetOpener: HTMLElement | null = null;
   private favorites = new Set<string>();
   private detailId: string | null = null;
   private lastOpenedId: string | null = loadLastSkinId();
   private isOpen = false;
   private calmPlay = false;
   private locale: Locale = 'en';
-  private lastVisibleCount = 0;
   private drawnTiles = 0;
   private drawCalls = 0;
   private dragStartY: number | null = null;
@@ -300,12 +342,23 @@ export class CollectionUI {
     this.progressFill = byId('collection-progress-fill');
     this.progressBar = byId('collection-progress');
     this.milestonesEl = byId('collection-milestones');
-    this.filters = byId('collection-filters');
-    this.crates = byId('collection-crate-filters');
+    this.searchInput = byId<HTMLInputElement>('collection-search');
+    this.clearButton = byId<HTMLButtonElement>('btn-collection-search-clear');
+    this.crateButton = byId<HTMLButtonElement>('collection-crate-button');
+    this.crateButtonLabel = byId('collection-crate-button-label');
+    this.rarityRow = byId('collection-rarity-filters');
+    this.ownedRow = byId('collection-owned-filters');
+    this.showingEl = byId('collection-showing');
     this.crateTilesEl = byId('collection-crate-tiles');
     this.crateProgress = byId('collection-crate-progress');
     this.empty = byId('collection-empty');
     this.grid = byId('collection-grid');
+    this.gridWrap = byId('collection-grid-wrap');
+    this.crateSheetWrap = byId('collection-crate-sheet-wrap');
+    this.crateSheetTitle = byId('collection-crate-sheet-title');
+    this.crateSheetClose = byId<HTMLButtonElement>('btn-collection-crate-close');
+    this.crateBackdrop = byId<HTMLButtonElement>('collection-crate-backdrop');
+    this.crateList = byId('collection-crate-list');
     this.detail = byId('collection-detail');
     this.sheet = byId('collection-detail-sheet');
     this.detailBackdrop = byId<HTMLButtonElement>('collection-detail-backdrop');
@@ -323,12 +376,16 @@ export class CollectionUI {
     this.calmPlay = readCalmPlayEnabled();
     this.favorites = new Set(loadFavoriteIds());
     this.buildTiles();
-    this.buildFilterButtons();
-    this.buildCrateChips();
+    this.buildRarityChips();
+    this.buildOwnedChips();
+    this.buildCrateRows();
     this.buildCrateTiles();
     this.bind();
     this.applyMode();
+    this.resetQuery();
+    this.syncLabels();
     this.syncControls();
+    this.applyFilters(true);
     this.renderHeader();
     this.updateLeft();
   }
@@ -347,8 +404,7 @@ export class CollectionUI {
     this.state = state;
     this.locale = state.locale ?? 'en';
     this.calmPlay = state.calmPlay ?? readCalmPlayEnabled();
-    this.isOpen = true;
-    this.prefs = loadPrefs();
+        this.isOpen = true;
     this.favorites = new Set(loadFavoriteIds());
     this.lastOpenedId = loadLastSkinId();
     this.detailId = null;
@@ -357,9 +413,12 @@ export class CollectionUI {
     this.sheet.style.transform = '';
     this.dragStartY = null;
     this.dragDy = 0;
+    this.closeCrateSheet(false);
+    this.resetQuery();
     this.applyMode();
+    this.syncLabels();
     this.syncControls();
-    this.applyFilters();
+    this.applyFilters(true);
     this.renderHeader();
     this.renderTileState();
     this.updateLeft();
@@ -374,6 +433,10 @@ export class CollectionUI {
     this.sheet.style.transform = '';
     this.dragStartY = null;
     this.dragDy = 0;
+    this.closeCrateSheet(false);
+    this.resetQuery();
+    this.syncControls();
+    this.applyFilters(true);
   }
 
   update(state: CollectionViewState): void {
@@ -413,6 +476,14 @@ export class CollectionUI {
     calmPlay: boolean;
     crate: CollectionCrateFilter;
     filter: CollectionFilter;
+    search: string;
+    rarity: CollectionRarityFilter;
+    ownedFilter: CollectionOwnedFilter;
+    matched: number;
+    showing: number;
+    page: number;
+    pageSize: number;
+    crateSheetOpen: boolean;
     favoriteIds: string[];
     favorites: number;
     last: string | null;
@@ -435,19 +506,27 @@ export class CollectionUI {
       drawnTiles: this.drawnTiles,
       drawCalls: this.drawCalls,
       liveAnimated: 0,
-      visibleTiles: this.lastVisibleCount,
+      visibleTiles: this.shownCount,
       scrollPaused: false,
       reduceMotion: this.state.reduceMotion,
       calmPlay: this.calmPlay,
-      crate: this.prefs.crate,
-      filter: this.prefs.filter,
+      crate: this.query.crate,
+      filter: 'all',
+      search: this.query.search,
+      rarity: this.query.rarity,
+      ownedFilter: this.query.owned,
+      matched: this.matchedCount,
+      showing: this.shownCount,
+      page: this.visiblePage,
+      pageSize: COLLECTION_PAGE_SIZE,
+      crateSheetOpen: this.crateSheetOpen,
       favoriteIds: this.sortedFavoriteIds(),
       favorites: this.favorites.size,
       last: this.lastOpenedId,
       tier: 'all',
       ownedOnly: false,
       sort: 'live',
-      visibleCount: this.lastVisibleCount,
+      visibleCount: this.matchedCount,
       detailOpen: Boolean(this.detailId),
       detailSkin: this.detailId,
       detailAnimated: false,
@@ -506,28 +585,56 @@ export class CollectionUI {
     this.grid.replaceChildren(fragment);
   }
 
-  private buildFilterButtons(): void {
-    const buttons = Array.from(this.filters.querySelectorAll<HTMLButtonElement>('[data-filter]'));
-    this.filterButtons.push(...buttons);
-  }
-
-  private buildCrateChips(): void {
+  private buildRarityChips(): void {
+    const holder = byId('collection-rarity-chips');
     const fragment = document.createDocumentFragment();
-    const addChip = (id: CollectionCrateFilter, label: string): void => {
+    for (const rarity of COLLECTION_RARITIES) {
       const chip = document.createElement('button');
       chip.type = 'button';
-      chip.className = 'col-crate-chip';
-      chip.dataset.crate = id;
-      chip.textContent = label;
-      chip.setAttribute('aria-pressed', 'false');
+      chip.className = 'col-chip';
+      chip.dataset.rarity = rarity;
+      chip.setAttribute('aria-pressed', String(rarity === 'all'));
       fragment.appendChild(chip);
-      this.crateButtons.set(id, chip);
-    };
-    addChip('all', t('col.crate.all', this.locale));
-    for (const crate of CRATES) {
-      addChip(crate.id, crateLabel(crate.id, this.locale));
+      this.rarityButtons.set(rarity, chip);
     }
-    this.crates.replaceChildren(fragment);
+    holder.replaceChildren(fragment);
+  }
+
+  private buildOwnedChips(): void {
+    const holder = byId('collection-owned-chips');
+    const fragment = document.createDocumentFragment();
+    for (const owned of COLLECTION_OWNED_FILTERS) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'col-chip';
+      chip.dataset.owned = owned;
+      chip.setAttribute('aria-pressed', String(owned === 'all'));
+      fragment.appendChild(chip);
+      this.ownedButtons.set(owned, chip);
+    }
+    holder.replaceChildren(fragment);
+  }
+
+  private buildCrateRows(): void {
+    const fragment = document.createDocumentFragment();
+    const addRow = (id: CollectionCrateFilter, label: string): void => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'col-crate-row';
+      row.dataset.crate = id;
+      row.setAttribute('aria-pressed', 'false');
+      const text = document.createElement('span');
+      text.className = 'col-crate-row__label';
+      text.textContent = label;
+      row.appendChild(text);
+      fragment.appendChild(row);
+      this.crateRows.set(id, row);
+    };
+    addRow('all', t('col.crate.all', this.locale));
+    for (const crate of CRATES) {
+      addRow(crate.id, crateLabel(crate.id, this.locale));
+    }
+    this.crateList.replaceChildren(fragment);
   }
 
   private buildCrateTiles(): void {
@@ -566,33 +673,56 @@ export class CollectionUI {
   }
 
   private bind(): void {
-    this.filters.addEventListener('click', (event) => {
-      const target = event.target as HTMLElement | null;
-      const button = target?.closest<HTMLButtonElement>('[data-filter]');
-      if (!button || !this.filters.contains(button)) return;
-      const filter = button.dataset.filter;
-      if (!isFilter(filter)) return;
-      this.prefs = { ...this.prefs, filter };
-      savePrefs(this.prefs);
-      this.syncControls();
-      this.applyFilters();
-      this.renderTileStateHead();
+    this.searchInput.addEventListener('input', () => {
+      this.query = { ...this.query, search: this.searchInput.value };
+      this.applyFilters(true);
+    });
+    this.searchInput.addEventListener('search', () => {
+      this.query = { ...this.query, search: this.searchInput.value };
+      this.applyFilters(true);
+    });
+    this.clearButton.addEventListener('click', () => {
+      this.searchInput.value = '';
+      this.query = { ...this.query, search: '' };
+      this.applyFilters(true);
       this.playUiClick();
     });
-
-    this.crates.addEventListener('click', (event) => {
+    this.rarityRow.addEventListener('click', (event) => {
       const target = event.target as HTMLElement | null;
-      const button = target?.closest<HTMLButtonElement>('[data-crate]');
-      if (!button || !this.crates.contains(button)) return;
-      const crate = button.dataset.crate;
+      const button = target?.closest<HTMLButtonElement>('[data-rarity]');
+      if (!button || !this.rarityRow.contains(button)) return;
+      const rarity = button.dataset.rarity;
+      if (!isRarityFilter(rarity)) return;
+      this.query = { ...this.query, rarity };
+      this.applyFilters(true);
+      this.playUiClick();
+    });
+    this.ownedRow.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement | null;
+      const button = target?.closest<HTMLButtonElement>('[data-owned]');
+      if (!button || !this.ownedRow.contains(button)) return;
+      const owned = button.dataset.owned;
+      if (!isOwnedFilter(owned)) return;
+      this.query = { ...this.query, owned };
+      this.applyFilters(true);
+      this.playUiClick();
+    });
+    this.crateButton.addEventListener('click', () => this.openCrateSheet());
+    byId('collection-crate-label').addEventListener('click', () => this.openCrateSheet());
+    this.crateSheetClose.addEventListener('click', () => this.closeCrateSheet(true));
+    this.crateBackdrop.addEventListener('click', () => this.closeCrateSheet(true));
+    this.crateList.addEventListener('click', (event) => {
+      const target = event.target as HTMLElement | null;
+      const row = target?.closest<HTMLButtonElement>('.col-crate-row');
+      if (!row || !this.crateList.contains(row)) return;
+      const crate = row.dataset.crate;
       if (!isCrateFilter(crate)) return;
-      this.prefs = { ...this.prefs, crate };
-      savePrefs(this.prefs);
-      this.syncControls();
-      this.applyFilters();
-      this.renderTileStateHead();
+      this.query = { ...this.query, crate };
+      this.closeCrateSheet(true);
+      this.applyFilters(true);
       this.playUiClick();
     });
+    this.gridWrap.addEventListener('scroll', () => this.maybeLoadNextPage(), { passive: true });
 
     this.crateTilesEl.addEventListener('click', (event) => {
       const target = event.target as HTMLElement | null;
@@ -661,7 +791,16 @@ export class CollectionUI {
     this.sheet.addEventListener('touchcancel', () => this.cancelDrag(), { passive: true });
 
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape' && this.isOpen && this.detailId) this.closeDetail();
+      if (!this.isOpen) return;
+      if (event.key === 'Escape') {
+        if (this.detailId) this.closeDetail();
+        else if (this.crateSheetOpen) {
+          event.preventDefault();
+          this.closeCrateSheet(true);
+        }
+        return;
+      }
+      if (event.key === 'Tab' && this.crateSheetOpen) this.trapCrateSheetFocus(event);
     });
   }
 
@@ -688,38 +827,40 @@ export class CollectionUI {
     return count;
   }
 
-  private ownedInCrate(crate: CrateId): number {
-    let count = 0;
-    for (const item of this.items) {
-      if (item.crateId === crate && this.state.owned.has(item.skin.id)) count += 1;
-    }
-    return count;
-  }
-
-  private crateTotal(crate: CrateId): number {
-    let count = 0;
-    for (const item of this.items) if (item.crateId === crate) count += 1;
-    return count;
-  }
-
   private syncLabels(): void {
     this.titleEl.textContent = t('col.title', this.locale);
-    for (const button of this.filterButtons) {
-      const filter = button.dataset.filter;
-      const pill = button.querySelector<HTMLElement>('.col-filter__pill');
-      if (!isFilter(filter)) continue;
-      const label = t(`col.f.${filter}`, this.locale);
-      if (pill) pill.textContent = label;
-      else button.textContent = label;
-      button.setAttribute('aria-label', label);
+    const searchLabel = t('col.search.placeholder', this.locale);
+    this.searchInput.placeholder = searchLabel;
+    this.searchInput.setAttribute('aria-label', searchLabel);
+    const clearLabel = t('col.search.clear', this.locale);
+    this.clearButton.textContent = clearLabel;
+    this.clearButton.setAttribute('aria-label', clearLabel);
+    byId('collection-crate-label').textContent = t('col.filter.crate', this.locale);
+    byId('collection-rarity-label').textContent = t('col.filter.rarity', this.locale);
+    byId('collection-owned-label').textContent = t('col.filter.owned', this.locale);
+    this.crateSheetTitle.textContent = t('col.filter.crate', this.locale);
+    const closeCrateLabel = t('col.crate.close', this.locale);
+    this.crateSheetClose.setAttribute('aria-label', closeCrateLabel);
+    this.crateBackdrop.setAttribute('aria-label', closeCrateLabel);
+    this.crateList.setAttribute('aria-label', t('col.filter.crate', this.locale));
+    for (const [rarity, chip] of this.rarityButtons) {
+      const label = rarity === 'all' ? t('col.filter.all', this.locale) : t(`col.filter.rarity.${rarity}`, this.locale);
+      chip.textContent = label;
+      chip.setAttribute('aria-label', label);
     }
-    const allChip = this.crateButtons.get('all');
-    if (allChip) allChip.textContent = t('col.crate.all', this.locale);
-    for (const crate of CRATES) {
-      const chip = this.crateButtons.get(crate.id);
-      if (chip) chip.textContent = crateLabel(crate.id, this.locale);
+    for (const [owned, chip] of this.ownedButtons) {
+      const label =
+        owned === 'all' ? t('col.filter.owned.all', this.locale) : t('col.filter.owned.notOwned', this.locale);
+      chip.textContent = label;
+      chip.setAttribute('aria-label', label);
     }
-    this.empty.textContent = t('col.empty', this.locale);
+    for (const [id, row] of this.crateRows) {
+      const label = id === 'all' ? t('col.crate.all', this.locale) : crateLabel(id, this.locale);
+      const span = row.querySelector<HTMLElement>('.col-crate-row__label');
+      if (span) span.textContent = label;
+      else row.textContent = label;
+    }
+    this.empty.textContent = t('col.empty.filter', this.locale);
     this.syncCrateTiles();
   }
 
@@ -751,32 +892,113 @@ export class CollectionUI {
 
   private syncControls(): void {
     this.syncLabels();
-    for (const button of this.filterButtons) {
-      const on = button.dataset.filter === this.prefs.filter;
-      button.classList.toggle('is-on', on);
-      button.classList.toggle('is-selected', on);
-      button.setAttribute('aria-pressed', String(on));
-    }
-    for (const [id, chip] of this.crateButtons) {
-      const on = id === this.prefs.crate;
+    for (const [rarity, chip] of this.rarityButtons) {
+      const on = rarity === this.query.rarity;
       chip.classList.toggle('is-on', on);
       chip.classList.toggle('is-selected', on);
       chip.setAttribute('aria-pressed', String(on));
     }
-    if (this.prefs.crate === 'all') {
-      this.crateProgress.hidden = true;
-      this.crateProgress.textContent = '';
-    } else {
-      const crate = this.prefs.crate;
-      const total = this.crateTotal(crate);
-      const owned = this.ownedInCrate(crate);
-      const template = t('col.crate.prog', this.locale).replace('{n}/10', `{n}/${total}`);
-      this.crateProgress.hidden = false;
-      this.crateProgress.textContent = format(template, {
-        crate: crateLabel(crate, this.locale),
-        n: owned,
-      });
+    for (const [owned, chip] of this.ownedButtons) {
+      const on = owned === this.query.owned;
+      chip.classList.toggle('is-on', on);
+      chip.classList.toggle('is-selected', on);
+      chip.setAttribute('aria-pressed', String(on));
     }
+    const crateName =
+      this.query.crate === 'all' ? t('col.crate.all', this.locale) : crateLabel(this.query.crate, this.locale);
+    this.crateButtonLabel.textContent = crateName;
+    this.crateButton.classList.add('is-selected');
+    this.crateButton.dataset.crate = this.query.crate;
+    this.crateButton.setAttribute('aria-expanded', String(this.crateSheetOpen));
+    for (const [id, row] of this.crateRows) {
+      const on = id === this.query.crate;
+      row.classList.toggle('is-selected', on);
+      row.setAttribute('aria-pressed', String(on));
+    }
+    this.crateProgress.hidden = true;
+    this.crateProgress.textContent = '';
+  }
+
+  private resetQuery(): void {
+    this.query = { ...DEFAULT_QUERY };
+    this.visiblePage = 1;
+    this.searchInput.value = '';
+  }
+
+  private queryActive(): boolean {
+    return (
+      this.query.crate !== 'all' ||
+      this.query.rarity !== 'all' ||
+      this.query.owned !== 'all' ||
+      this.query.search.trim() !== ''
+    );
+  }
+
+  private openCrateSheet(): void {
+    if (this.crateSheetOpen) return;
+    this.crateSheetOpener = this.crateButton;
+    this.crateSheetOpen = true;
+    this.crateSheetWrap.hidden = false;
+    this.crateSheetWrap.setAttribute('aria-hidden', 'false');
+    this.crateSheetWrap.classList.add('is-open');
+    this.syncControls();
+    try {
+      this.crateSheetClose.focus();
+    } catch {
+      /* Focus is optional in non-browser DOMs. */
+    }
+    this.playUiClick();
+  }
+
+  private closeCrateSheet(restoreFocus: boolean): void {
+    const wasOpen = this.crateSheetOpen;
+    this.crateSheetOpen = false;
+    this.crateSheetWrap.hidden = true;
+    this.crateSheetWrap.setAttribute('aria-hidden', 'true');
+    this.crateSheetWrap.classList.remove('is-open');
+    this.crateButton.setAttribute('aria-expanded', 'false');
+    const opener = this.crateSheetOpener;
+    this.crateSheetOpener = null;
+    if (restoreFocus && wasOpen) {
+      const target = opener && opener.isConnected ? opener : this.crateButton;
+      try {
+        target.focus();
+      } catch {
+        /* Focus is optional in non-browser DOMs. */
+      }
+    }
+  }
+
+  private trapCrateSheetFocus(event: KeyboardEvent): void {
+    const focusables = Array.from(
+      this.crateSheetWrap.querySelectorAll<HTMLElement>(
+        'button:not([disabled]), [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      ),
+    ).filter((el) => !el.hidden);
+    if (focusables.length === 0) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    if (event.shiftKey) {
+      if (!active || active === first || !this.crateSheetWrap.contains(active)) {
+        event.preventDefault();
+        last.focus();
+      }
+    } else if (!active || active === last || !this.crateSheetWrap.contains(active)) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  private maybeLoadNextPage(): void {
+    if (!this.isOpen) return;
+    const el = this.gridWrap;
+    if (el.clientHeight <= 0 || el.scrollHeight <= el.clientHeight) return;
+    if (el.scrollTop + el.clientHeight < el.scrollHeight - 120) return;
+    const maxPages = Math.max(1, Math.ceil(this.matchedCount / COLLECTION_PAGE_SIZE));
+    if (this.visiblePage >= maxPages) return;
+    this.visiblePage += 1;
+    this.applyFilters();
   }
 
   /** Live total-left line for the whole collection (retention wave 2). */
@@ -811,13 +1033,18 @@ export class CollectionUI {
   }
 
   private visibleItems(): CollectionItem[] {
-    const { filter, crate } = this.prefs;
+    const { crate, rarity, owned: ownedFilter } = this.query;
+    const q = this.query.search.trim().toLowerCase();
     return this.items.filter((item) => {
-      const owned = this.state.owned.has(item.skin.id);
-      if (filter === 'fav' && (!owned || !this.favorites.has(item.skin.id))) return false;
-      if (filter === 'own' && !owned) return false;
-      if (filter === 'miss' && owned) return false;
       if (crate !== 'all' && item.crateId !== crate) return false;
+      if (!tierMatchesRarity(item.tier, rarity)) return false;
+      const owned = this.state.owned.has(item.skin.id);
+      if (ownedFilter === 'not-owned' && owned) return false;
+      if (q) {
+        const en = item.skin.name.toLowerCase();
+        const zh = t(`skin.${item.skin.id}.name`, 'zh').toLowerCase();
+        if (!en.includes(q) && !zh.includes(q)) return false;
+      }
       return true;
     });
   }
@@ -876,21 +1103,37 @@ export class CollectionUI {
     if (labelEl) labelEl.textContent = text;
   }
 
-  private applyFilters(): void {
+  private applyFilters(resetPage = false): void {
+    if (resetPage) {
+      this.visiblePage = 1;
+      try {
+        this.gridWrap.scrollTop = 0;
+      } catch {
+        /* Scroll reset is optional in non-browser DOMs. */
+      }
+    }
     const visible = this.visibleItems();
-    const visibleIds = new Set(visible.map((item) => item.skin.id));
+    const matched = visible.length;
+    const page = Math.max(1, this.visiblePage);
+    const shown = visible.slice(0, page * COLLECTION_PAGE_SIZE);
+    const visibleIds = new Set(shown.map((item) => item.skin.id));
     for (const [id, tile] of this.tiles) {
       tile.hidden = !visibleIds.has(id);
     }
-    this.lastVisibleCount = visible.length;
-    this.empty.hidden = visible.length > 0;
-    this.grid.hidden = visible.length === 0;
+    this.visiblePage = page;
+    this.matchedCount = matched;
+    this.shownCount = shown.length;
+    this.showingEl.textContent = format(t('col.showing', this.locale), {
+      n: matched,
+      total: this.items.length,
+    });
+    this.showingEl.dataset.matched = String(matched);
+    this.showingEl.dataset.total = String(this.items.length);
+    this.showingEl.dataset.showing = String(shown.length);
+    this.empty.hidden = matched > 0;
+    this.grid.hidden = matched === 0;
+    this.crateTilesEl.hidden = this.queryActive() || matched === 0;
     this.syncControls();
-  }
-
-  private renderTileStateHead(): void {
-    // Ownership does not change on filter taps, so only the header/crate line needs a refresh.
-    this.renderHeader();
   }
 
   private renderTileState(): void {
@@ -910,6 +1153,28 @@ export class CollectionUI {
       tile.style.setProperty('--tier-color', tierColor(item.tier));
       this.syncTileStar(item, owned);
 
+      const equipped = owned && this.state.selected === item.skin.id;
+      tile.classList.toggle('is-equipped', equipped);
+      tile.dataset.equipped = String(equipped);
+      // The equipped mark exists only for the selected skin so the other 409 tiles stay light.
+      if (equipped) {
+        let equippedMark = this.tileEquipped.get(item.skin.id);
+        if (!equippedMark) {
+          equippedMark = document.createElement('span');
+          equippedMark.className = 'col-tile__equipped';
+          tile.appendChild(equippedMark);
+          this.tileEquipped.set(item.skin.id, equippedMark);
+        }
+        equippedMark.hidden = false;
+        equippedMark.textContent = `✓ ${t('col.equipped', this.locale)}`;
+      } else {
+        const equippedMark = this.tileEquipped.get(item.skin.id);
+        if (equippedMark) {
+          equippedMark.remove();
+          this.tileEquipped.delete(item.skin.id);
+        }
+      }
+
       const nameEl = this.tileNames.get(item.skin.id);
       const tierLine = this.tileTierLines.get(item.skin.id);
       if (nameEl) nameEl.textContent = secretMissing ? t('col.secret', this.locale) : skinLabel(item.skin, this.locale);
@@ -921,7 +1186,11 @@ export class CollectionUI {
         tile.setAttribute('aria-label', `${t('col.secret', this.locale)}, ${t('col.secret.tag', this.locale)}`);
       } else {
         const status = owned ? t('col.detail.owned', this.locale) : t('col.detail.missing', this.locale);
-        tile.setAttribute('aria-label', `${skinLabel(item.skin, this.locale)}, ${tierLabel(item.tier, this.locale)}, ${status}`);
+        const equippedLabel = equipped ? `, ${t('col.equipped', this.locale)}` : '';
+        tile.setAttribute(
+          'aria-label',
+          `${skinLabel(item.skin, this.locale)}, ${tierLabel(item.tier, this.locale)}, ${status}${equippedLabel}`,
+        );
       }
 
       const canvas = this.tileCanvases.get(item.skin.id);
