@@ -251,6 +251,7 @@ describe('wave 5b real event hooks', () => {
     // Pause retry starts gameplay again, but it is not a level-select start.
     click('btn-pause');
     click('btn-restart-pause');
+    click('btn-restart-confirm');
     expect(g.debugState().screen).toBe('playing');
     expect(readWave5bCounters().lvReplay).toBe(1);
     click('btn-pause');
@@ -317,6 +318,7 @@ describe('wave 5b real event hooks', () => {
     // Restart from pause is a real new Infinite run.
     click('btn-pause');
     click('btn-restart-pause');
+    click('btn-restart-confirm');
     expect(readWave5bCounters().modRuns).toBe(2);
   });
 
