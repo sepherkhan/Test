@@ -1429,12 +1429,40 @@ export class Game {
       { signal },
     );
 
+    window.addEventListener('online', () => this.refreshConnectivityUi(), { signal });
+    window.addEventListener('offline', () => this.refreshConnectivityUi(), { signal });
+    this.refreshConnectivityUi();
+
     const onMotionChange = (event: MediaQueryListEvent) => {
       this.systemReducedMotion = event.matches;
       this.applySettings();
     };
     if (typeof this.motionQuery.addEventListener === 'function') {
       this.motionQuery.addEventListener('change', onMotionChange, { signal });
+    }
+  }
+
+  /** True unless the browser clearly reports no connection. */
+  private isOnline(): boolean {
+    return typeof navigator === 'undefined' || navigator.onLine !== false;
+  }
+
+  /** Static offline chip and calm notes; never starts a run or changes save data. */
+  private refreshConnectivityUi(): void {
+    const online = this.isOnline();
+    this.app.dataset.offline = online ? 'false' : 'true';
+    const chip = document.getElementById('offline-chip');
+    if (chip) chip.hidden = online;
+    if (this.screen === 'leaderboard') {
+      this.boardUI.setOffline(!online);
+      void this.refreshBoard();
+    }
+    if (this.screen === 'daily') this.refreshDailyHub();
+    if (this.screen === 'duel-lobby') this.duelLobbyUI.setOffline(!online);
+    if (this.screen === 'quick' && !online && this.quickState.view === 'searching') {
+      this.quickJoining = false;
+      this.quickPoller.stop();
+      this.applyQuickState({ ...this.quickState, view: 'searching', timedOut: true, error: 'offline' }, true);
     }
   }
 
@@ -3270,6 +3298,7 @@ export class Game {
       peekQuestView(this.todayKey()),
       dailyChallenge,
       weekly,
+      !this.isOnline(),
     );
   }
 
@@ -3292,6 +3321,11 @@ export class Game {
   /** Claim one daily quest: instant pay, soft chime, no popup. Double taps pay once. */
   private claimDailyQuest(id: QuestId): void {
     if (this.screen !== 'daily') return;
+    if (!this.isOnline()) {
+      // Quest rewards wait for a connection; the hub shows the calm note.
+      this.refreshDailyHub();
+      return;
+    }
     const outcome = claimQuest(id, this.todayKey());
     // A local day counts toward 3 QUEST DAYS on its first claimed daily quest.
     if (outcome.ok && outcome.state.claims.length === 1) {
@@ -3306,6 +3340,10 @@ export class Game {
   /** Claim the weekly personal goal once: nd.wgclaim is written before paying SPARKS. No sound in Calm. */
   private claimWeeklyGoal(): void {
     if (this.screen !== 'daily') return;
+    if (!this.isOnline()) {
+      this.refreshDailyHub();
+      return;
+    }
     const outcome = claimWeeklyGoalAndPay(this.weeklyGoalKeyNow(), (amount) => {
       this.awardQuestSparks(amount);
     });
@@ -5051,6 +5089,7 @@ export class Game {
     this.ui.setState('leaderboard');
     this.boardUI.open(this.boardFilter, this.username, this.usernameRaw || this.username);
     this.boardUI.setRival(this.rivalLine);
+    this.boardUI.setOffline(!this.isOnline());
     void this.refreshBoard();
   }
 
@@ -5075,7 +5114,9 @@ export class Game {
     const seq = ++this.boardSeq;
     const filter = this.boardFilter;
     const name = this.username;
-    this.boardUI.setLoading(true);
+    const offline = !this.isOnline();
+    this.boardUI.setOffline(offline);
+    if (!offline) this.boardUI.setLoading(true);
     let snap: BoardSnapshot | null = null;
     try {
       snap = await this.board.board(filter, name);
@@ -5083,15 +5124,20 @@ export class Game {
       snap = null;
     }
     if (seq !== this.boardSeq || this.screen !== 'leaderboard') return;
-    if (!snap || snap.failed) {
+    if (!snap || (snap.failed && !offline)) {
       this.boardUI.setLoading(false);
-      this.boardSnapshot = snap && !snap.failed ? snap : null;
+      if (offline) {
+        this.boardUI.setOffline(true);
+        return;
+      }
+      this.boardSnapshot = null;
       const best = Math.max(this.best, snap?.me?.score ?? 0);
       this.boardUI.showError(best > 0 ? best : null);
       return;
     }
     this.boardUI.setLoading(false);
     this.boardSnapshot = snap;
+    this.boardUI.setOffline(offline);
     this.boardUI.render(snap);
   }
 
@@ -5303,6 +5349,7 @@ export class Game {
     this.duelLobbyUI.suspend();
     this.endDuelLobby(true);
     this.duelLobbyUI.showStart();
+    this.duelLobbyUI.setOffline(!this.isOnline());
   }
 
   private scheduleDuelLobbyPoll(delayMs = 500): void {
@@ -5323,6 +5370,11 @@ export class Game {
 
   private async pollDuelLobby(seq: number): Promise<void> {
     if (seq !== this.duelLobbyPollSeq || this.screen !== 'duel-lobby' || !this.duelLobbyCode) return;
+    if (!this.isOnline()) {
+      this.stopDuelLobbyPoll();
+      this.duelLobbyUI.setOffline(true);
+      return;
+    }
     if (this.duelLobbyPolling) return;
     const code = this.duelLobbyCode;
     this.duelLobbyPolling = true;
@@ -5363,6 +5415,12 @@ export class Game {
         this.duelLobbyUI.showStart({ errorKey: key });
         return;
       }
+      if (!this.isOnline()) {
+        // Offline drop: show the calm note and stop polling until back online.
+        this.stopDuelLobbyPoll();
+        this.duelLobbyUI.setOffline(true);
+        return;
+      }
       // Network drop: keep the room code on screen and retry quietly.
       this.duelLobbyUI.showWaitErrorKey('duel.errNet');
       this.scheduleDuelLobbyPoll(1200);
@@ -5382,6 +5440,10 @@ export class Game {
 
   private async lobbyCreate(): Promise<void> {
     if (this.screen !== 'duel-lobby') return;
+    if (!this.isOnline()) {
+      this.duelLobbyUI.setOffline(true);
+      return;
+    }
     const token = this.lobbyOpLock.acquire();
     if (token === null) return;
     this.duelLobbyUI.clearError();
@@ -5404,6 +5466,10 @@ export class Game {
       this.lobbyOpLock.release(token);
       if (this.screen !== 'duel-lobby') return;
       this.duelLobbyUI.setCreateBusy(false);
+      if (!this.isOnline()) {
+        this.duelLobbyUI.setOffline(true);
+        return;
+      }
       // Never show a fake code on failure.
       this.duelLobbyUI.showErrorKey('duel.errNet');
     }
@@ -5411,6 +5477,10 @@ export class Game {
 
   private async lobbyJoin(code: string): Promise<void> {
     if (this.screen !== 'duel-lobby') return;
+    if (!this.isOnline()) {
+      this.duelLobbyUI.setOffline(true);
+      return;
+    }
     const token = this.lobbyOpLock.acquire();
     if (token === null) return;
     this.duelLobbyUI.clearError();
@@ -5433,12 +5503,24 @@ export class Game {
       this.lobbyOpLock.release(token);
       if (this.screen !== 'duel-lobby') return;
       this.duelLobbyUI.setJoinBusy(false);
+      if (!this.isOnline()) {
+        this.duelLobbyUI.setOffline(true);
+        return;
+      }
       this.duelLobbyUI.showErrorKey(roomErrorKey(err));
     }
   }
 
   private lobbyLeave(): void {
     if (this.screen !== 'duel-lobby') return;
+    if (!this.isOnline()) {
+      this.stopDuelLobbyPoll();
+      this.duelLobbyRoom = null;
+      this.duelLobbyCode = '';
+      this.duelLobbyUI.showStart();
+      this.duelLobbyUI.setOffline(true);
+      return;
+    }
     const token = this.lobbyLeaveLock.acquire();
     if (token === null) return;
     const code = this.duelLobbyCode;
@@ -5455,6 +5537,10 @@ export class Game {
 
   private async lobbyAddBot(): Promise<void> {
     if (this.screen !== 'duel-lobby' || !this.duelLobbyRoom || !this.duelLobbyCode) return;
+    if (!this.isOnline()) {
+      this.duelLobbyUI.setOffline(true);
+      return;
+    }
     if (this.duelLobbyRoom.bot) return;
     if (!this.duelLobbyRoom.you.isOwner) return;
     if (this.duelLobbyRoom.botTier === 'none') return;
@@ -5478,12 +5564,20 @@ export class Game {
       this.lobbyBotLock.release(token);
       if (this.screen !== 'duel-lobby' || this.duelLobbyCode !== code) return;
       this.duelLobbyUI.setBotBusy(false);
+      if (!this.isOnline()) {
+        this.duelLobbyUI.setOffline(true);
+        return;
+      }
       this.duelLobbyUI.showWaitErrorKey(roomErrorKey(err));
     }
   }
 
   private async lobbySetTier(tier: RoomBotTier): Promise<void> {
     if (this.screen !== 'duel-lobby' || !this.duelLobbyRoom || !this.duelLobbyCode) return;
+    if (!this.isOnline()) {
+      this.duelLobbyUI.setOffline(true);
+      return;
+    }
     if (!this.duelLobbyRoom.you.isOwner) return;
     if (this.duelLobbyRoom.status !== 'open') return;
     const token = this.lobbyTierLock.acquire();
@@ -5506,12 +5600,20 @@ export class Game {
       this.lobbyTierLock.release(token);
       if (this.screen !== 'duel-lobby' || this.duelLobbyCode !== code) return;
       this.duelLobbyUI.setTierBusy(false);
+      if (!this.isOnline()) {
+        this.duelLobbyUI.setOffline(true);
+        return;
+      }
       this.duelLobbyUI.showWaitErrorKey(roomErrorKey(err));
     }
   }
 
   private async lobbyStart(): Promise<void> {
     if (this.screen !== 'duel-lobby' || !this.duelLobbyRoom || !this.duelLobbyCode) return;
+    if (!this.isOnline()) {
+      this.duelLobbyUI.setOffline(true);
+      return;
+    }
     if (!this.duelLobbyRoom.you.isOwner) {
       this.duelLobbyUI.showWaitErrorKey('duel.ownerOnly');
       return;
@@ -5537,6 +5639,10 @@ export class Game {
       this.lobbyStartLock.release(token);
       if (this.screen !== 'duel-lobby' || this.duelLobbyCode !== code) return;
       this.duelLobbyUI.setStartBusy(false);
+      if (!this.isOnline()) {
+        this.duelLobbyUI.setOffline(true);
+        return;
+      }
       this.duelLobbyUI.showWaitErrorKey(roomErrorKey(err));
     }
   }
@@ -5667,6 +5773,7 @@ export class Game {
     this.duelLobbyEnteringRace = false;
     this.enterDuelScreen('duel-lobby');
     this.duelLobbyUI.showStart();
+    this.duelLobbyUI.setOffline(!this.isOnline());
     this.layout();
   }
 
@@ -6360,12 +6467,26 @@ export class Game {
     this.input.releaseAll();
     const now = this.quickClient.clock.estNow();
     const next = quickReducer(this.quickState, { type: 'start_search', now, lookingAgain });
+    if (!this.isOnline()) {
+      this.quickJoining = false;
+      this.quickPoller.stop();
+      this.applyQuickState({ ...next, view: 'searching', timedOut: true, error: 'offline' }, true);
+      return;
+    }
     this.applyQuickState(next, true);
     void this.joinQuick(++this.quickJoinSeq);
   }
 
   private async joinQuick(seq: number): Promise<void> {
     const name = this.username || 'PLAYER';
+    if (!this.isOnline()) {
+      this.quickJoining = false;
+      if (seq !== this.quickJoinSeq) return;
+      if (this.screen !== 'quick') return;
+      this.quickPoller.stop();
+      this.applyQuickState({ ...this.quickState, view: 'searching', timedOut: true, error: 'offline' }, true);
+      return;
+    }
     try {
       const res = await this.quickClient.join(name);
       if (seq !== this.quickJoinSeq) return;
@@ -6380,8 +6501,9 @@ export class Game {
       this.quickJoining = false;
       if (this.screen !== 'quick') return;
       this.quickPoller.stop();
-      this.applyQuickState({ ...this.quickState, view: 'searching', timedOut: true, error: 'connect' }, true);
-      this.audio.play('fail');
+      const offline = !this.isOnline();
+      this.applyQuickState({ ...this.quickState, view: 'searching', timedOut: true, error: offline ? 'offline' : 'connect' }, true);
+      if (!offline) this.audio.play('fail');
     }
   }
 
@@ -6550,6 +6672,7 @@ export class Game {
           elapsedMs: Math.max(0, now - st.searchingSince),
           timedOut: st.timedOut,
           lookingAgain: st.lookingAgain,
+          offline: st.error === 'offline' || !this.isOnline(),
         });
         break;
       }

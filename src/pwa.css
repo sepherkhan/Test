@@ -212,3 +212,77 @@ html[lang^='zh'] .sw-update__btn {
   animation: none !important;
   transition: none !important;
 }
+
+
+/* Offline chip and calm static notes: no red, no animation, no layout jump. */
+.offline-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(11, 28, 48, 0.72);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  animation: none !important;
+  transition: none !important;
+}
+
+.offline-chip[hidden],
+.offline-note[hidden] {
+  display: none !important;
+}
+
+.offline-note {
+  margin: 8px 0;
+  padding: 0;
+  color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-align: center;
+  animation: none !important;
+  transition: none !important;
+}
+
+.board-offline-note {
+  margin: 8px 0 10px;
+}
+
+.quick-offline-note {
+  margin: 12px 0;
+}
+
+.duel-lobby__offline-note {
+  margin: 0 0 12px;
+}
+
+.daily-quest-offline-note {
+  margin: 6px 0 10px;
+  text-align: left;
+}
+
+.dq-claim.is-offline,
+.dq-claim:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .offline-chip,
+  .offline-note {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+#app[data-reduce-motion='true'] .offline-chip,
+#app[data-reduce-motion='true'] .offline-note {
+  animation: none !important;
+  transition: none !important;
+}

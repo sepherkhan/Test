@@ -5,6 +5,7 @@ export default defineConfig({
   base: './',
   plugins: [pwaOfflinePlugin()],
   build: {
+    manifest: true,
     target: 'es2020',
     sourcemap: false,
   },

@@ -325,6 +325,7 @@ export class DailyUI {
     quests?: QuestHubView,
     dailyChallengeOrWeekly?: DailyChallengeCardView | WeeklyGoalView,
     weekly?: WeeklyGoalView,
+    offline = false,
   ): DailyHubView {
     const view = dailyHubView(hub, today);
     const questView = quests ?? peekQuestView(today);
@@ -342,10 +343,17 @@ export class DailyUI {
       if (row.id === 'challenge') {
         // Card order: hub rows -> [7-day login card slot] -> weekly goal -> daily quests.
         frag.appendChild(weeklyGoalSectionElement(weeklyView));
-        frag.appendChild(questSectionElement(questView));
+        frag.appendChild(questSectionElement(questView, offline));
       }
     }
     this.list.replaceChildren(frag);
+    if (offline) {
+      // Quest rewards wait for a connection; buttons stay visible but disabled.
+      this.list.querySelectorAll<HTMLButtonElement>('button.dq-claim, button#btn-weekly-goal-claim').forEach((btn) => {
+        btn.disabled = true;
+        btn.setAttribute('aria-disabled', 'true');
+      });
+    }
     this.restoreFocus();
     return view;
   }
@@ -505,7 +513,7 @@ const QUEST_KEYS: Record<QuestId, { title: string; note: string }> = {
   level: { title: 'quest.q3', note: 'quest.q3.note' },
 };
 
-function questRowElement(row: QuestRowView): HTMLLIElement {
+function questRowElement(row: QuestRowView, offline = false): HTMLLIElement {
   const keys = QUEST_KEYS[row.id];
   const titleEn = t(keys.title, 'en');
   const titleZh = t(keys.title, 'zh');
@@ -588,6 +596,11 @@ function questRowElement(row: QuestRowView): HTMLLIElement {
     btn.type = 'button';
     btn.className = 'dq-claim';
     btn.dataset.questId = row.id;
+    btn.disabled = offline;
+    if (offline) {
+      btn.setAttribute('aria-disabled', 'true');
+      btn.classList.add('is-offline');
+    }
     btn.setAttribute('aria-label', `${claimEn} ${titleEn} · ${claimZh}${titleZh}`);
     const en = document.createElement('span');
     en.className = 'dq-claim__en';
@@ -666,7 +679,7 @@ function questStreakElement(streak: QuestHubView['streak']): HTMLDivElement | nu
   return row;
 }
 
-function questSectionElement(view: QuestHubView): HTMLLIElement {
+function questSectionElement(view: QuestHubView, offline = false): HTMLLIElement {
   const section = document.createElement('li');
   section.className = 'daily-quests';
   section.id = 'daily-quests';
@@ -688,15 +701,28 @@ function questSectionElement(view: QuestHubView): HTMLLIElement {
   title.append(en, zh);
   head.appendChild(title);
 
+  const offlineNote = document.createElement('p');
+  offlineNote.id = 'daily-quest-offline-note';
+  offlineNote.className = 'offline-note daily-quest-offline-note';
+  offlineNote.setAttribute('role', 'status');
+  offlineNote.hidden = !offline;
+  const offlineEn = document.createElement('span');
+  offlineEn.className = 'i18n-en';
+  offlineEn.textContent = t('offline.quest', 'en');
+  const offlineZh = document.createElement('span');
+  offlineZh.lang = 'zh-CN';
+  offlineZh.textContent = t('offline.quest', 'zh');
+  offlineNote.append(offlineEn, offlineZh);
+
   const list = document.createElement('ul');
   list.className = 'daily-quests__list';
   list.setAttribute('aria-label', `${t('quest.title', 'en')} · ${t('quest.title', 'zh')}`);
   for (const id of QUEST_IDS) {
     const row = view.rows.find((item) => item.id === id);
-    if (row) list.appendChild(questRowElement(row));
+    if (row) list.appendChild(questRowElement(row, offline));
   }
 
-  section.append(head, list);
+  section.append(head, offlineNote, list);
   const streakRow = questStreakElement(view.streak);
   if (streakRow) section.appendChild(streakRow);
   return section;

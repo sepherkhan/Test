@@ -220,7 +220,9 @@ export class QuickClient {
     path: string,
     init: { method: 'GET' | 'POST'; body?: Record<string, unknown> },
   ): Promise<T> {
-    if (!this.fetchImpl) throw new QuickApiError('offline', 0);
+    if (!this.fetchImpl || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      throw new QuickApiError('offline', 0);
+    }
     const sentAt = this.clock.localNow();
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer =

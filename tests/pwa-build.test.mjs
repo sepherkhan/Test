@@ -37,17 +37,23 @@ test('service worker precaches exactly the build files and changes version with 
 
     const files = await listFiles(outDir);
     assert.ok(files.includes(SW_FILENAME), 'dist/sw.js is generated');
+    assert.ok(files.includes('.vite/manifest.json'), 'build.manifest writes dist/.vite/manifest.json');
     assert.ok(files.includes('index.html'));
     const sw = await readFile(path.join(outDir, SW_FILENAME), 'utf8');
 
     const precacheMatch = sw.match(/const PRECACHE = (\[[\s\S]*?\]);/);
     assert.ok(precacheMatch, 'sw.js has a PRECACHE array');
     const precache = JSON.parse(precacheMatch[1]);
-    const expected = files.filter((file) => file !== SW_FILENAME && !file.startsWith('splash/'));
+    const expected = files.filter(
+      (file) => file !== SW_FILENAME && !file.startsWith('splash/') && !file.startsWith('.vite/'),
+    );
 
     assert.deepEqual(precache, expected, 'cache list matches every built file except sw.js and launch images');
     assert.ok(files.some((file) => file.startsWith('splash/')), 'iOS launch images are built');
     assert.ok(precache.every((file) => !file.startsWith('splash/')), 'iOS launch images stay out of the web precache');
+    assert.ok(precache.every((file) => !file.startsWith('.vite/')), 'the build manifest itself is not cached');
+    assert.ok(precache.every((file) => !/(^|\/)api(\/|$)/.test(file)), 'no API path enters the precache');
+    assert.ok(precache.includes('fixtures/golden.json'), 'the golden fixture is precached');
     for (const file of precache) {
       const info = await stat(path.join(outDir, file));
       assert.ok(info.isFile());
@@ -74,14 +80,15 @@ test('service worker precaches exactly the build files and changes version with 
       oldHash.update('\0');
     }
     assert.notEqual(version1, oldHash.digest('hex').slice(0, 16), 'SW cache version is bumped');
-    assert.match(sw, /neon-dodge-precache-\$\{VERSION\}/);
+    assert.match(sw, /nd-shell-\$\{VERSION\}/);
+    assert.match(sw, /const CACHE_NAME = `nd-shell-\$\{VERSION\}`;/);
     assert.match(sw, /cache\.addAll\(/);
     assert.match(sw, /self\.skipWaiting\(\)/);
     assert.match(sw, /SKIP_WAITING/);
     assert.match(sw, /self\.clients\.claim\(\)/);
     assert.match(sw, /NEON_DODGE_UPDATE_WAITING/);
     assert.match(sw, /matchAll\(/);
-    assert.match(sw, /key\.startsWith\(CACHE_PREFIX\) && key !== CACHE_NAME/);
+    assert.match(sw, /key !== CACHE_NAME/);
     const builtScripts = await Promise.all(
       precache.filter((file) => file.endsWith('.js')).map((file) => readFile(path.join(outDir, file), 'utf8')),
     );
@@ -108,7 +115,7 @@ test('service worker precaches exactly the build files and changes version with 
 
     const sw2 = await readFile(path.join(outDir, SW_FILENAME), 'utf8');
     assert.match(sw2, new RegExp(`const VERSION = '${version2}';`));
-    assert.match(sw2, new RegExp(`neon-dodge-precache-`));
+    assert.match(sw2, /nd-shell-/);
   } finally {
     await rm(outDir, { recursive: true, force: true });
   }
