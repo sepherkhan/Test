@@ -1391,6 +1391,7 @@
             <!-- G5 Backup -->
             <section class="set-group" data-group="backup" aria-labelledby="set-g-backup">
               <h3 class="set-group__title" id="set-g-backup" data-i18n="set.group.backup">Backup</h3>
+              <p id="set-backup-loaded" class="set-backup-loaded" role="status" aria-live="polite" hidden></p>
               <div class="set-group__rows">
                 <div class="set-row-group">
                   <div class="set-row" data-adaptive>
@@ -1907,6 +1908,37 @@
           </div>
         </div>
         <p id="bg-toast" class="bg-toast" role="status" aria-live="polite" hidden></p>
+        <!-- PASS J item 8: Backup restore preview -->
+        <div id="backup-preview" class="backup-preview" hidden>
+          <div id="backup-preview-backdrop" class="backup-preview__backdrop" aria-hidden="true"></div>
+          <div id="backup-preview-sheet" class="backup-preview__sheet" role="dialog" aria-modal="true" aria-labelledby="backup-preview-title" aria-describedby="backup-preview-note">
+            <h2 id="backup-preview-title" class="backup-preview__title" tabindex="-1" data-i18n="set.backup.preview.title">Check this backup</h2>
+            <div class="backup-preview__rows">
+              <div class="backup-preview__row" data-backup-row="version" role="group" aria-labelledby="backup-preview-version-label backup-preview-version-value">
+                <span class="backup-preview__label" id="backup-preview-version-label">Save version:</span> <span class="backup-preview__value" id="backup-preview-version-value">3</span>
+              </div>
+              <div class="backup-preview__row" data-backup-row="sparks" role="group" aria-labelledby="backup-preview-sparks-label backup-preview-sparks-value">
+                <span class="backup-preview__label" id="backup-preview-sparks-label">SPARKS:</span> <span class="backup-preview__value" id="backup-preview-sparks-value">0</span>
+              </div>
+              <div class="backup-preview__row" data-backup-row="crates" role="group" aria-labelledby="backup-preview-crates-label backup-preview-crates-value">
+                <span class="backup-preview__label" id="backup-preview-crates-label">Crates opened:</span> <span class="backup-preview__value" id="backup-preview-crates-value">0</span>
+              </div>
+              <div class="backup-preview__row" data-backup-row="skins" role="group" aria-labelledby="backup-preview-skins-label backup-preview-skins-value">
+                <span class="backup-preview__label" id="backup-preview-skins-label">Skins owned:</span> <span class="backup-preview__value" id="backup-preview-skins-value">0</span>
+              </div>
+              <div class="backup-preview__row" data-backup-row="badges" role="group" aria-labelledby="backup-preview-badges-label backup-preview-badges-value">
+                <span class="backup-preview__label" id="backup-preview-badges-label">Badges:</span> <span class="backup-preview__value" id="backup-preview-badges-value">0</span>
+              </div>
+            </div>
+            <p id="backup-preview-no-progress" class="backup-preview__no-progress" data-i18n="set.backup.preview.empty" hidden>This backup has no progress yet. Loading it will clear your current progress.</p>
+            <p id="backup-preview-note" class="backup-preview__note" data-i18n="set.backup.preview.note">This replaces your current progress on this device. Your current save is not kept.</p>
+            <p id="backup-preview-error" class="backup-preview__error" role="status" aria-live="polite" hidden></p>
+            <div class="backup-preview__actions">
+              <button id="btn-backup-preview-replace" class="btn btn--primary" type="button" data-i18n="set.backup.preview.replace">Replace save</button>
+              <button id="btn-backup-preview-cancel" class="btn btn--ghost" type="button" data-i18n="set.backup.preview.cancel">Cancel</button>
+            </div>
+          </div>
+        </div>
       </section>
 
       <!-- Achievements -->

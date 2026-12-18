@@ -498,6 +498,7 @@ function escapeCloseTarget(el: HTMLElement): HTMLElement | null {
   if (el.id === 'badge-detail') return byId('btn-badge-detail-close');
   if (el.id === 'share-card') return byId('share-close-top') || byId('share-close');
   if (el.id === 'calm-tour-card') return null;
+  if (el.id === 'backup-preview-sheet') return byId('btn-backup-preview-cancel');
   const screenMap: Record<string, string> = {
     'screen-settings': 'btn-settings-close',
     'screen-board': 'btn-board-close',
@@ -764,6 +765,18 @@ export function getLastOpener(): HTMLElement | null {
 }
 
 /** Capture the control that opened a sheet/screen, before click handlers blur it. */
+/** PASS J: scoped Backup status lines keep their own polite live region while Settings is open. */
+export function restoreScopedLiveRegions(): void {
+  if (typeof document === 'undefined') return;
+  for (const id of ['set-import-status', 'backup-preview-error', 'set-backup-loaded']) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.setAttribute('aria-atomic', 'true');
+  }
+}
+
 export function installA11yRuntime(): void {
   if (typeof document === 'undefined' || installed) return;
   installed = true;

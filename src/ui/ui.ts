@@ -30,10 +30,12 @@ import {
   a11yText,
   announceA11yStatus,
   announce,
+  consolidateLiveRegions,
   focusElement,
   getLastOpener,
   installA11yRuntime,
   refreshA11yDialogs,
+  restoreScopedLiveRegions,
   showVisualCue,
 } from './a11y';
 
@@ -1128,6 +1130,8 @@ export class UI {
     this.screenSeason.classList.toggle('show', state === 'season');
     this.screenDuel.classList.toggle('show', state.startsWith('duel'));
     this.screenQuick.classList.toggle('show', state === 'quick');
+    consolidateLiveRegions();
+    if (state === 'settings') restoreScopedLiveRegions();
     // Hidden screens stay out of the Tab order even while their fade-out transition runs.
     for (const screen of Array.from(document.querySelectorAll<HTMLElement>('.screen'))) {
       screen.inert = !screen.classList.contains('show');

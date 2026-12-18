@@ -461,6 +461,8 @@ describe('settings screen: interactive behaviour', () => {
       onName: vi.fn((raw: string) => (raw.trim() === '' ? 'empty' : '')),
       onReset: make(),
       onDataChanged: make(),
+      onBackupDone: make(),
+      onBackupRestored: make(),
     } as SettingsHandlers & Record<string, ReturnType<typeof vi.fn>>;
     ui = new SettingsUI(handlers);
     ui.open(viewState);
@@ -613,11 +615,28 @@ describe('settings screen: interactive behaviour', () => {
 
     const input = el<HTMLTextAreaElement>('set-import-code');
     input.value = code;
+    const beforeImportRaw = window.localStorage.getItem('neonDodge.save');
     el('btn-set-import').click();
-    expect(el('set-import-status').textContent).toBe('Save restored from backup code.');
-    expect(el('set-import-status').dataset.state).toBe('ok');
-    expect(handlers.onDataChanged).toHaveBeenCalledTimes(1);
+    // PASS J item 8: valid code opens the preview sheet without writing anything yet.
+    expect(el('backup-preview').hidden).toBe(false);
+    expect(el('backup-preview-title').textContent).toBe('Check this backup');
+    expect(el('backup-preview-sparks-value').textContent).toBe('456');
+    expect(el('backup-preview-version-value').textContent).toBe('3');
+    expect(el('btn-backup-preview-replace').textContent).toBe('Replace save');
+    expect(el('btn-backup-preview-cancel').textContent).toBe('Cancel');
+    expect(document.activeElement?.id).toBe('backup-preview-title');
+    expect(window.localStorage.getItem('neonDodge.save')).toBe(beforeImportRaw);
+    expect(handlers.onBackupRestored).not.toHaveBeenCalled();
+    expect(input.value).toBe(code);
+
+    el('btn-backup-preview-replace').click();
+    expect(el('backup-preview').hidden).toBe(true);
+    expect(el('set-backup-loaded').textContent).toBe('Backup loaded. Your progress is now from this backup.');
+    expect(el('set-backup-loaded').hidden).toBe(false);
+    expect(handlers.onBackupRestored).toHaveBeenCalledTimes(1);
+    expect(handlers.onDataChanged).not.toHaveBeenCalled();
     expect(input.value).toBe('');
+    expect(document.activeElement?.id).toBe('btn-set-import');
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
