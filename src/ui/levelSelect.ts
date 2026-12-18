@@ -36,6 +36,7 @@ import {
 export interface LevelSelectUIHandlers {
   onPick: (level: number) => void;
   onPractice?: (level: number) => void;
+  onHalfway?: (level: number) => void;
 }
 
 export interface LevelSelectElements {
@@ -215,6 +216,13 @@ export class LevelSelectUI {
         const cell = el('div', 'level-cell');
         cell.appendChild(this.buildTile(def, this.progress));
         const cleared = this.state?.levels[String(def.id)]?.cleared === true;
+        if (cleared && this.handlers.onHalfway) {
+          const halfway = el('button', 'level-halfway-btn', t('practice.halfway', this.lang));
+          halfway.type = 'button';
+          halfway.dataset.halfwayLevel = String(def.id);
+          halfway.setAttribute('aria-label', `${t('practice.halfway', this.lang)} — ${def.name}`);
+          cell.appendChild(halfway);
+        }
         if (cleared && isPracticeBoss(def) && this.handlers.onPractice) {
           const practice = el('button', 'level-practice-btn', t('practice.tag'));
           practice.type = 'button';
@@ -436,6 +444,13 @@ export class LevelSelectUI {
 
   private onClick = (event: MouseEvent): void => {
     const target = event.target as Element | null;
+    const halfway =
+      target && typeof target.closest === 'function' ? target.closest<HTMLElement>('.level-halfway-btn') : null;
+    if (halfway) {
+      const level = Number(halfway.dataset.halfwayLevel);
+      if (this.handlers.onHalfway && Number.isInteger(level) && level >= 1) this.handlers.onHalfway(level);
+      return;
+    }
     const practice =
       target && typeof target.closest === 'function' ? target.closest<HTMLElement>('.level-practice-btn') : null;
     if (practice) {

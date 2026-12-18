@@ -4084,13 +4084,41 @@ svg {
 .level-cell {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 12px;
   min-width: 0;
 }
 
 .level-cell .level-tile {
   flex: 1 1 auto;
   width: 100%;
+}
+
+/* Halfway practice entry: 48 px button under Play, above Practice, 12 px gaps. */
+.level-halfway-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 0 var(--s1);
+  border-radius: var(--r-sm);
+  border: 1px solid rgba(53, 242, 255, 0.62);
+  background: rgba(8, 26, 50, 0.88);
+  color: #35f2ff;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.level-halfway-btn:focus-visible {
+  outline: 2px solid #9be8ff;
+  outline-offset: 2px;
 }
 
 /* Boss practice entry: a small second button under a cleared boss tile. */
@@ -21409,5 +21437,49 @@ html[lang^='zh'] .dc-en {
 
   #backup-reminder .bk-card__btn--primary {
     grid-column: auto;
+  }
+}
+
+/* HALFWAY PRACTICE: fixed no-rewards badge at the top of the run view. */
+.practice-badge {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--safe-top) + 58px);
+  transform: translateX(-50%);
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: calc(100% - 24px);
+  padding: 6px 14px;
+  border-radius: var(--r-pill);
+  border: 2px solid #ffd166;
+  background: rgba(40, 24, 4, 0.88);
+  color: #ffd166;
+  font-size: 14px;
+  line-height: 1.15;
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.practice-badge[hidden] {
+  display: none;
+}
+
+#app.is-practice-halfway .campaign-hud,
+#app.is-practice-halfway .boss-hud,
+#app.is-practice-halfway.is-boss3 .boss-hud,
+#app.is-practice-halfway.is-boss4 .boss-hud {
+  top: calc(var(--safe-top) + 106px);
+}
+
+@media (min-width: 680px) {
+  .level-halfway-btn {
+    max-width: 128px;
+  }
+}
   }
 }

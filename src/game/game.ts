@@ -240,6 +240,7 @@ import {
   themeRewardKey,
   type LevelDef,
 } from './levels';
+import { halfwayPracticeAvailable, halfwayTimeSeconds } from './halfwayPractice';
 import type { GameEvent, GameScreen, PowerKind, PowerSlot, SparksBreakdown } from './types';
 
 const COUNTDOWN_STEP = TUNING.resumeCountdown / 3;
@@ -408,6 +409,8 @@ export interface DebugState {
   activeLevel: number;
   practice: {
     active: boolean;
+    halfway: boolean;
+    halfwaySeconds: number;
     level: number;
     capMs: number;
     bestMs: number | null;
@@ -686,6 +689,7 @@ export class Game {
   private activeLevel: LevelDef | null = null;
   private pendingLevel = 1;
   private practiceMode = false;
+  private practiceHalfway = false;
   private introFromLevelSelect = false;
   private practiceLast = { level: 0, timeMs: 0, medals: [] as PracticeMedal[], timeout: false };
   // Boss Chain Practice state (client-only, no rewards).
@@ -913,6 +917,7 @@ export class Game {
       onDaily: () => this.openDailyHub(),
       onSeason: (from) => this.openSeason(from),
       onLevelPick: (level) => this.pickLevel(level),
+      onHalfwayPick: (level) => this.pickHalfwayPractice(level),
       onPracticePick: (level) => this.pickPractice(level),
       onPracticeRetry: () => this.retryPractice(),
       onPracticeBack: () => this.openLevels(),
@@ -2631,7 +2636,8 @@ export class Game {
       return;
     }
     if (this.screen === 'paused' && this.activeLevel) {
-      if (this.practiceMode) this.startPracticeLevel(this.activeLevel.id);
+      if (this.practiceMode && this.practiceHalfway) this.startHalfwayPractice(this.activeLevel.id);
+      else if (this.practiceMode) this.startPracticeLevel(this.activeLevel.id);
       else this.startCampaignLevel(this.activeLevel.id, false, false, true);
       return;
     }
@@ -2650,6 +2656,8 @@ export class Game {
     this.clearChainTimer();
     this.practiceMode = false;
     this.ui.setPracticeActive(false);
+    this.practiceHalfway = false;
+    this.ui.setPracticeHalfway(false);
     this.activeLevel = null;
     this.ui.cancelSequences();
     this.ui.setHudNewBest(false);
@@ -3012,6 +3020,8 @@ export class Game {
     this.setFieldMode(false);
     this.practiceMode = false;
     this.ui.setPracticeActive(false);
+    this.practiceHalfway = false;
+    this.ui.setPracticeHalfway(false);
     this.activeLevel = null;
     this.chainMode = false;
     this.clearChainTimer();
@@ -3055,6 +3065,8 @@ export class Game {
     this.introFromLevelSelect = fromLevelSelect;
     this.practiceMode = false;
     this.ui.setPracticeActive(false);
+    this.practiceHalfway = false;
+    this.ui.setPracticeHalfway(false);
     this.pendingLevel = def.id;
     this.setFieldMode(false);
     this.screen = 'intro';
@@ -3078,6 +3090,30 @@ export class Game {
     this.ui.setState('intro');
   }
 
+  /** Half-way practice entry: any level in the cleared-level list. */
+  private halfwayOpen(level: number): boolean {
+    return halfwayPracticeAvailable(clearedLevelSet(this.campaignStore.current), level);
+  }
+
+  private pickHalfwayPractice(level: number): void {
+    if (this.screen !== 'levels') return;
+    const id = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
+    if (!this.halfwayOpen(id)) {
+      this.audio.play('click');
+      this.ui.showLevelsToast(`${t('practice.halfway', getLang())} — ${COPY.lockedTitle}`);
+      return;
+    }
+    this.audio.play('click');
+    this.startHalfwayPractice(id);
+  }
+
+  private startHalfwayPractice(level: number): void {
+    const id = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
+    if (!this.halfwayOpen(id)) return;
+    this.pendingLevel = id;
+    this.startCampaignLevel(id, false, false, true, true, false, true);
+  }
+
   /** Practice entry: cleared live boss levels only. */
   private practiceOpen(level: number): boolean {
     const def = getLevel(level);
@@ -3097,6 +3133,8 @@ export class Game {
     const def = getLevel(id);
     this.introFromLevelSelect = false;
     this.practiceMode = true;
+    this.practiceHalfway = false;
+    this.ui.setPracticeHalfway(false);
     this.pendingLevel = def.id;
     this.setFieldMode(false);
     this.screen = 'intro';
@@ -3114,7 +3152,9 @@ export class Game {
   private retryPractice(): void {
     if (this.screen !== 'practice-result') return;
     this.audio.play('click');
-    this.startPracticeLevel(this.activeLevel?.id ?? this.pendingLevel);
+    const id = this.activeLevel?.id ?? this.pendingLevel;
+    if (this.practiceHalfway) this.startHalfwayPractice(id);
+    else this.startPracticeLevel(id);
   }
 
   /** Settings is reachable from the menu, the pause card and the game-over card. */
@@ -3459,7 +3499,7 @@ export class Game {
 
   /** One dodged hazard from the live hazard loop. Never called while paused. */
   private noteQuestDodge(): void {
-    if (this.chainMode) return;
+    if (this.chainMode || this.practiceMode) return;
     const res = addQuestDodge(1, this.todayKey());
     if (res.payout > 0) this.awardQuestSparks(res.payout);
   }
@@ -3577,6 +3617,8 @@ export class Game {
     this.setFieldMode(false);
     this.practiceMode = false;
     this.ui.setPracticeActive(false);
+    this.practiceHalfway = false;
+    this.ui.setPracticeHalfway(false);
     this.activeLevel = null;
     this.ui.cancelSequences();
     this.ui.setHudNewBest(false);
@@ -3771,7 +3813,15 @@ export class Game {
     };
   }
 
-  private startCampaignLevel(level: number, tutorial = false, quietStart = false, instant = false, practice = false, inChain = false): void {
+  private startCampaignLevel(
+    level: number,
+    tutorial = false,
+    quietStart = false,
+    instant = false,
+    practice = false,
+    inChain = false,
+    halfwayPractice = false,
+  ): void {
     this.clearDailyRunState();
     this.hideBackupReminderCard();
     if (!inChain && this.screen === 'levels') this.ui.saveLevelScroll();
@@ -3780,15 +3830,16 @@ export class Game {
       this.chainMode = false;
       this.clearChainTimer();
     }
-    // Wave 5a: remember the highest level reached in the level select (never in Boss Chain).
-    if (!inChain) this.save.noteLevelSelectReach(def.id);
+    // Wave 5a: remember the highest level reached in the level select (never in Boss Chain or practice).
+    if (!inChain && !practice) this.save.noteLevelSelectReach(def.id);
     if (!tutorial) this.closeOnboardingView();
     this.practiceMode = practice || inChain;
+    this.practiceHalfway = this.practiceMode && halfwayPractice && !inChain;
     this.ui.setPracticeActive(this.practiceMode);
     this.runEndedAt = 0;
     this.pendingLevel = def.id;
     this.activeLevel = def;
-    this.questRunId = inChain ? '' : this.nextQuestRunId();
+    this.questRunId = inChain || practice ? '' : this.nextQuestRunId();
     this.setFieldMode(true);
     this.ui.cancelSequences();
     this.ui.setHudNewBest(false);
@@ -3801,7 +3852,9 @@ export class Game {
     this.ui.setState('playing');
 
     this.runSteady = this.save.current.steadyField;
-    this.engine.reset({ width: 1000, height: 1000, bottomOffset: 150 }, def, this.runSteady);
+    const startSec = this.practiceHalfway ? halfwayTimeSeconds(def.id) : 0;
+    this.engine.reset({ width: 1000, height: 1000, bottomOffset: 150 }, def, this.runSteady, startSec);
+    this.ui.setPracticeHalfway(this.practiceHalfway);
     this.displayScore = 0;
     this.deathTimer = 0;
     this.readyTimer = 0;
@@ -3843,10 +3896,15 @@ export class Game {
     } else if (def.boss4) {
       this.ui.updateBossHud(this.engine.boss4Info);
     } else {
-      this.ui.updateCampaignHud(0, def.target, practice ? null : def.gauntlet ? 0 : null);
+      this.ui.updateCampaignHud(startSec, def.target, practice ? null : def.gauntlet ? 0 : null);
     }
     this.ui.hideBanner();
-    this.ui.updateHud(0, 0, 0, def.boss3 || def.boss5 || def.boss4 ? '' : `${def.target} s`);
+    this.ui.updateHud(
+      0,
+      startSec,
+      0,
+      def.boss3 || def.boss5 || def.boss4 ? '' : `${Math.max(0, Math.ceil(def.target - startSec))} s`,
+    );
     if (tutorial || instant || this.reducedMotion || def.boss4 || def.boss3) {
       this.cueTimer = 0;
       this.cueStage = 2;
@@ -4074,8 +4132,8 @@ export class Game {
       ? medalsForTime(capMs, timeMs)
       : medalsForTime(capMs, Infinity);
     const bestMs = readBossBestMs(def.id);
-    // Wave 5b: one finished practice run for this live boss (any result).
-    if (entry) recordPracticeFinish(entry.bossId);
+    // Wave 5b: one finished practice run for this live boss (any result). Half-way practice writes nothing.
+    if (entry && !this.practiceHalfway) recordPracticeFinish(entry.bossId);
     this.practiceLast = { level: def.id, timeMs, medals, timeout };
     this.screen = 'practice-result';
     this.input.setEnabled(false);
@@ -4083,6 +4141,7 @@ export class Game {
     this.input.reset(this.engine.player.x);
     this.ui.setPadsDimmed(false);
     this.ui.setCampaignHud(false);
+    this.ui.setPracticeHalfway(false);
     this.ui.hideBanner();
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(0);
@@ -4650,6 +4709,8 @@ export class Game {
     this.setFieldMode(false);
     this.practiceMode = false;
     this.ui.setPracticeActive(false);
+    this.practiceHalfway = false;
+    this.ui.setPracticeHalfway(false);
     this.activeLevel = null;
     this.engine.cancelFreeze();
     this.ui.cancelSequences();
@@ -7568,6 +7629,14 @@ export class Game {
     return this.practiceMode && this.screen === 'playing';
   }
 
+  /** Debug only: start half-way practice for any cleared level. */
+  debugStartHalfwayPractice(level: number): boolean {
+    const id = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
+    if (!this.halfwayOpen(id)) return false;
+    this.startHalfwayPractice(id);
+    return this.practiceHalfway && this.screen === 'playing';
+  }
+
   /** Debug only: start a Boss Chain from the current cleared live bosses. */
   debugStartChain(): boolean {
     return this.startBossChain();
@@ -7886,6 +7955,8 @@ export class Game {
       activeLevel: this.activeLevel ? this.activeLevel.id : 0,
       practice: {
         active: this.practiceMode,
+        halfway: this.practiceHalfway,
+        halfwaySeconds: this.practiceHalfway && this.activeLevel ? halfwayTimeSeconds(this.activeLevel.id) : 0,
         level: this.practiceMode && this.activeLevel ? this.activeLevel.id : this.practiceLast.level,
         capMs: this.activeLevel ? Math.round(this.activeLevel.target * 1000) : 0,
         bestMs: this.activeLevel ? readBossBestMs(this.activeLevel.id) : null,

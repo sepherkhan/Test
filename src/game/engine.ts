@@ -61,6 +61,7 @@ import {
   type Boss4Schedule,
 } from './boss4';
 import { circleHitsRect, clamp, rand, smoothFactor, TAU } from './math';
+import { halfwayBossSpawnTime } from './halfwayPractice';
 import { dailyChallengeSpeedFor, mulberry32 } from './dailyChallenge';
 import { MECH, MechSystem } from './mechanics';
 import { ParticleSystem } from './particles';
@@ -98,6 +99,49 @@ import type {
 } from './types';
 
 type BoxTrailWord = NonNullable<SkinDef['box']>['trail'];
+
+function shiftBoss3ScheduleForStart(schedule: Boss3Schedule, startTime: number): Boss3Schedule {
+  const first = schedule.waves[0]?.time ?? schedule.lastWaveAt;
+  const spawnAt = halfwayBossSpawnTime(startTime, first);
+  const delta = spawnAt - first;
+  if (delta === 0) return schedule;
+  return {
+    ...schedule,
+    waves: schedule.waves.map((wave) => ({
+      ...wave,
+      time: wave.time + delta,
+      impactAt: wave.impactAt + delta,
+    })),
+    lastWaveAt: schedule.lastWaveAt + delta,
+    lastImpactAt: schedule.lastImpactAt + delta,
+    clearAt: schedule.clearAt + delta,
+  };
+}
+
+function shiftBoss4ScheduleForStart(schedule: Boss4Schedule, startTime: number): Boss4Schedule {
+  const first = schedule.gates[0]?.time ?? schedule.lastGateAt;
+  const spawnAt = halfwayBossSpawnTime(startTime, first);
+  const delta = spawnAt - first;
+  if (delta === 0) return schedule;
+  const sweepers = schedule.sweepers.map((sweeper) => ({
+    ...sweeper,
+    spawnTime: sweeper.spawnTime + delta,
+    expiresAt: sweeper.expiresAt + delta,
+  }));
+  const sweeperById = new Map(sweepers.map((sweeper) => [sweeper.id, sweeper]));
+  return {
+    gates: schedule.gates.map((gate) => ({ ...gate, time: gate.time + delta })),
+    groups: schedule.groups.map((group) => ({
+      ...group,
+      startTime: group.startTime + delta,
+      sweeper: group.sweeper ? (sweeperById.get(group.sweeper.id) ?? group.sweeper) : null,
+    })),
+    sweepers,
+    lastGateAt: schedule.lastGateAt + delta,
+    lastGateExitAt: schedule.lastGateExitAt + delta,
+    clearAt: schedule.clearAt + delta,
+  };
+}
 
 interface Boss3RunState {
   schedule: Boss3Schedule;
@@ -927,7 +971,8 @@ export class GameEngine {
   }
 
   /** Start a fresh run in the given layout (campaignLevel = null starts Infinite). */
-  reset(layout: WorldLayout, campaignLevel: LevelDef | null = null, steady = false): void {
+  reset(layout: WorldLayout, campaignLevel: LevelDef | null = null, steady = false, startTime = 0): void {
+    const start = campaignLevel && Number.isFinite(startTime) && startTime > 0 ? startTime : 0;
     this.world.width = layout.width;
     this.world.height = layout.height;
     this.bottomOffset = layout.bottomOffset;
@@ -944,7 +989,7 @@ export class GameEngine {
     this.banner = '';
     this.streamQueue = [];
     this.prevGapCentre = layout.width / 2;
-    this.campaignSecond = 0;
+    this.campaignSecond = campaignLevel ? Math.floor(start) : 0;
     this.starsTimer = CAMPAIGN_SCORING.starInterval;
     this.lastMGAt = -99;
     this.lastFanAt = -99;
@@ -969,13 +1014,13 @@ export class GameEngine {
     this.lateLaserAt = -99;
     this.lateOuterCursor = 0;
     this.lateStairCursor = 0;
-    this.lateExtraWall = false;
+    this.lateExtraWall = campaignLevel?.id === 70 && start >= 45;
     this.gauntletRun = null;
     if (campaignLevel?.gauntlet) {
       const def = campaignLevel.gauntlet;
       this.gauntletRun = {
         def,
-        start: def.start(campaignLevel.target),
+        start: halfwayBossSpawnTime(start, def.start(campaignLevel.target)),
         fired: def.entries.map(() => false),
         wave: 0,
         active: false,
@@ -995,7 +1040,7 @@ export class GameEngine {
         typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth > 0;
       const arena = hasViewport ? boss3ArenaFor(window.innerWidth) : BOSS3_ARENAS.phone;
       this.boss3Run = {
-        schedule: boss3Schedule(arena),
+        schedule: shiftBoss3ScheduleForStart(boss3Schedule(arena), start),
         arena,
         arenaId: arena.id,
         nextWave: 0,
@@ -1035,7 +1080,7 @@ export class GameEngine {
         volleyLaunched: 0,
         volleyExited: 0,
         launchQueue: [],
-        nextBeatAt: 0,
+        nextBeatAt: halfwayBossSpawnTime(start, 0),
         inPause: false,
         lastPipAt: -99,
         lastPipKind: null,
@@ -1048,7 +1093,10 @@ export class GameEngine {
     this.boss4Sweepers.length = 0;
     this.boss4Run = null;
     if (campaignLevel?.boss4) {
-      const schedule = boss4Schedule('phone', layout.width, layout.height);
+      const schedule = shiftBoss4ScheduleForStart(
+        boss4Schedule('phone', layout.width, layout.height),
+        start,
+      );
       this.boss4Run = {
         schedule,
         gates: new Map(),
@@ -1088,7 +1136,7 @@ export class GameEngine {
     this.lastHitStop = null;
     this.spawner.reset(this.dailyMode ? this.dailySeed : null);
 
-    this.time = 0;
+    this.time = start;
     this.score = 0;
     this.bombEvents = 0;
     this.level = campaignLevel ? campaignLevel.id : 1;
@@ -1127,7 +1175,7 @@ export class GameEngine {
     this.powerTimer = campaignLevel ? CAMPAIGN_SCORING.tokenFirst : POWER.firstDelay;
     this.nextPowerId = 1;
 
-    this.spawnTimer = campaignLevel ? (campaignLevel.opening ? 1.5 : 0.8) : INFINITE_OPENING_START;
+    this.spawnTimer = campaignLevel ? (campaignLevel.opening && start === 0 ? 1.5 : 0.8) : INFINITE_OPENING_START;
     this.bonusTimer = campaignLevel ? CAMPAIGN_SCORING.starInterval : TUNING.firstBonusDelay;
     this.patternStarTimer = 0;
     this.shieldTimer = TUNING.firstShieldDelay;

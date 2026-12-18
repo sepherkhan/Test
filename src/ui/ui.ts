@@ -76,6 +76,7 @@ export interface UIHandlers {
   onDaily: () => void;
   onSeason: (from: 'menu' | 'daily') => void;
   onLevelPick: (level: number) => void;
+  onHalfwayPick: (level: number) => void;
   onPracticePick: (level: number) => void;
   onPracticeRetry: () => void;
   onPracticeBack: () => void;
@@ -322,6 +323,8 @@ export class UI {
   private readonly btnPracticeRetry: HTMLButtonElement;
   private readonly btnPracticeBack: HTMLButtonElement;
   private readonly practiceChip: HTMLElement;
+  private readonly practiceBadge: HTMLElement;
+  private practiceHalfwayActive = false;
   private readonly clearLevel: HTMLElement;
   private readonly clearStars: HTMLElement[];
   private readonly clearScore: HTMLElement;
@@ -538,6 +541,7 @@ export class UI {
       },
       {
         onPick: (level) => this.handlers.onLevelPick(level),
+        onHalfway: (level) => this.handlers.onHalfwayPick(level),
         onPractice: (level) => this.handlers.onPracticePick(level),
       },
       { isReducedMotion: () => this.reducedMotion },
@@ -602,6 +606,7 @@ export class UI {
     this.campaignPipEls = Array.from(byId('campaign-pips').querySelectorAll<HTMLElement>('i'));
     this.campaignGauntletTag = byId('campaign-gauntlet-tag');
     this.practiceChip = byId('practice-chip');
+    this.practiceBadge = byId('practice-badge');
     this.campaignBanner = byId('campaign-banner');
     this.bossHud = byId('boss-hud');
     this.bossName = byId('boss-name');
@@ -615,7 +620,14 @@ export class UI {
     this.setupReviveLabels();
     this.bind();
     this.refreshFirstRunCopy();
-    window.addEventListener('nd-langchange', () => this.refreshFirstRunCopy(), { signal: this.abort.signal });
+    window.addEventListener(
+      'nd-langchange',
+      () => {
+        this.refreshFirstRunCopy();
+        if (this.practiceHalfwayActive) this.practiceBadge.textContent = t('practice.noRewards', getLang());
+      },
+      { signal: this.abort.signal },
+    );
   }
 
   /** Text and control hint for first-run Home, pause and name fields. */
@@ -1006,6 +1018,14 @@ export class UI {
   /** Practice must not write any storage key (including first-time power hints). */
   setPracticeActive(active: boolean): void {
     this.practiceActive = active;
+  }
+
+  /** Fixed "Practice, no rewards" badge shown at the top of a half-way practice run. */
+  setPracticeHalfway(active: boolean): void {
+    this.practiceHalfwayActive = active;
+    this.practiceBadge.hidden = !active;
+    this.practiceBadge.textContent = active ? t('practice.noRewards', getLang()) : '';
+    this.app.classList.toggle('is-practice-halfway', active);
   }
 
   /** Badges earned / total on the home badge chip. */
