@@ -1000,6 +1000,51 @@
           </div>
 
           <div id="set-body" class="set-body">
+            <!-- G0 Display -->
+            <section id="settings-display" class="set-group" data-group="display" aria-labelledby="set-g-display">
+              <h3 class="set-group__title" id="set-g-display" data-i18n="set.group.display">Display</h3>
+              <div class="set-group__rows">
+                <div class="set-row-group">
+                  <div class="set-row set-row--textsize" data-adaptive>
+                    <div class="set-row__text">
+                      <span class="set-row__label" id="set-text-size-label" data-i18n="set.textSize">Text size</span>
+                    </div>
+                    <div class="set-row__control set-textsize" role="group" aria-labelledby="set-text-size-label">
+                      <button id="set-text-s" class="set-textsize__btn" type="button" data-size="s" aria-pressed="false">
+                        <span data-i18n="set.textSize.small">Small</span>
+                      </button>
+                      <button id="set-text-m" class="set-textsize__btn is-selected" type="button" data-size="m" aria-pressed="true">
+                        <span data-i18n="set.textSize.medium">Medium</span>
+                      </button>
+                      <button id="set-text-l" class="set-textsize__btn" type="button" data-size="l" aria-pressed="false">
+                        <span data-i18n="set.textSize.large">Large</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <div class="set-row-group">
+                  <div class="set-row set-row--sample" data-adaptive>
+                    <p id="set-text-sample" class="set-sample" data-i18n="set.textSize.sample" aria-live="polite">Sample text: clear and easy to read.</p>
+                  </div>
+                </div>
+                <div class="set-row-group">
+                  <div class="set-row" data-adaptive>
+                    <div class="set-row__text">
+                      <label class="set-row__label" for="set-contrast" data-i18n="set.contrast">Higher contrast</label>
+                      <span class="set-row__desc" data-i18n="set.contrast.desc">Stronger text and panel contrast. No red.</span>
+                      <span class="set-row__state" id="settings-contrast-state">Off</span>
+                    </div>
+                    <div class="set-row__control">
+                      <label class="set-switch">
+                        <input id="set-contrast" type="checkbox" aria-label="Higher contrast" data-i18n-aria="set.contrast" />
+                        <span class="set-switch__track" aria-hidden="true"></span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
             <!-- G1 Language -->
             <section class="set-group" data-group="language" aria-labelledby="set-g-lang">
               <h3 class="set-group__title" id="set-g-lang" data-i18n="set.group.lang">Language</h3>

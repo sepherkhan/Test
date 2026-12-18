@@ -36,7 +36,9 @@
   background: rgba(23, 18, 51, 0.8);
   color: #f4f1ff;
   font-size: 18px;
+  font-size: calc((18px) * var(--text-scale));
   font-size: 1.125rem;
+  font-size: calc((1.125rem) * var(--text-scale));
   line-height: 1.35;
   font-weight: 700;
   text-align: center;
@@ -112,7 +114,9 @@
   background: rgba(10, 16, 42, 0.82);
   color: #f4f1ff;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-size: 0.9375rem;
+  font-size: calc((0.9375rem) * var(--text-scale));
   font-weight: 800;
   line-height: 1;
   letter-spacing: 0;

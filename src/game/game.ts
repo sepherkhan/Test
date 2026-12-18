@@ -68,6 +68,13 @@ import {
   type ChainBoss,
 } from './bossChain';
 import { DIFFICULTY, JUICE, PLAYER, STORAGE_KEYS, TUNING, WORLD_HEIGHT } from './config';
+import {
+  applyDisplayOptions,
+  normalizeTextSize,
+  writeStoredContrast,
+  writeStoredTextSize,
+  type TextSize,
+} from './displayOptions';
 import { hubDateKey, mondayWeekKey, mondayWeekKeyAt, msToNextHubDay, type DailyHubClaimId } from './daily';
 import { seasonInfo } from './season';
 import {
@@ -991,6 +998,8 @@ export class Game {
       onCalmSofter: (on) => this.changeCalmPart('softer', on),
       onCalmNoBg: (on) => this.changeCalmPart('nobg', on),
       onCalmSteady: (on) => this.changeCalmPart('steady', on),
+      onTextSize: (size) => this.changeTextSize(size),
+      onContrast: (on) => this.changeContrast(on),
       onName: (raw) => this.saveNameFromSettings(raw),
       onReset: (full) => this.resetProgress(full),
       onDataChanged: () => this.refreshAfterDevAction(),
@@ -1460,6 +1469,13 @@ export class Game {
     this.app.dataset.softer = String(effectiveSofter);
     this.app.dataset.stillBg = String(effectiveStill);
     this.app.dataset.mute = String(this.mute);
+    // Pass F item 9: display text size and higher contrast change CSS flags only.
+    // No engine, renderer, timer or hitbox values read these options.
+    applyDisplayOptions(
+      { textSize: normalizeTextSize(state.textSize), contrast: Boolean(state.contrast) },
+      typeof document !== 'undefined' ? document.documentElement : null,
+      this.app,
+    );
     this.collectionUI.setCalmPlay(this.calmPlayOn());
     this.shareUI.setReducedMotion(this.reducedMotion);
     this.newsUI.setMotion(readCalmPlayMode(this.app), this.reducedMotion);
@@ -1482,6 +1498,8 @@ export class Game {
       calmSteady: state.calmSteady,
       systemReducedMotion: this.systemReducedMotion,
       name: this.username,
+      textSize: normalizeTextSize(state.textSize),
+      contrast: Boolean(state.contrast),
     };
   }
 
@@ -1528,6 +1546,38 @@ export class Game {
   private changeMute(on: boolean): void {
     this.save.setMute(on);
     this.applySave(this.save.current);
+  }
+
+  /** Display text size. A storage write failure keeps the old value and view. */
+  private changeTextSize(size: TextSize): void {
+    const next = normalizeTextSize(size);
+    if (next === normalizeTextSize(this.save.current.textSize)) {
+      this.settingsUI.setView(this.settingsView());
+      return;
+    }
+    if (!writeStoredTextSize(next)) {
+      this.settingsUI.setView(this.settingsView());
+      return;
+    }
+    this.save.setTextSize(next);
+    this.applySave(this.save.current, false, false);
+    this.settingsUI.setView(this.settingsView());
+  }
+
+  /** Higher contrast. A storage write failure keeps the old value and view. */
+  private changeContrast(on: boolean): void {
+    const next = Boolean(on);
+    if (next === Boolean(this.save.current.contrast)) {
+      this.settingsUI.setView(this.settingsView());
+      return;
+    }
+    if (!writeStoredContrast(next)) {
+      this.settingsUI.setView(this.settingsView());
+      return;
+    }
+    this.save.setContrast(next);
+    this.applySave(this.save.current, false, false);
+    this.settingsUI.setView(this.settingsView());
   }
 
   private changeLang(lang: 'en' | 'zh'): void {
