@@ -23864,3 +23864,158 @@ input[type='radio']:focus-visible + span {
     max-width: 128px;
   }
 }
+
+/* PASS K item 3: TODAY CARD (feature/today-card): static Home card. */
+#today-card[hidden] {
+  display: none !important;
+}
+
+#today-card {
+  box-sizing: border-box;
+  width: min(100%, 720px, calc(100vw - 32px));
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  border: 1px solid #35F2FF;
+  border-radius: 16px;
+  background: #14102E;
+  color: #F4F1FF;
+  font-family: var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+  text-align: left;
+  box-shadow: none;
+  text-shadow: none;
+  opacity: 1;
+  transform: none;
+  touch-action: manipulation;
+  animation: none !important;
+  transition: none !important;
+}
+
+#today-card .today-card__title {
+  margin: 0;
+  color: #F4F1FF;
+  font-size: calc(18px * var(--text-scale));
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0;
+  text-transform: none;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+#today-card .today-card__line {
+  margin: 0;
+  font-size: calc(14px * var(--text-scale));
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+
+#today-card .today-card__line--daily {
+  color: #F4F1FF;
+}
+
+#today-card .today-card__line--login {
+  color: #A9A3C9;
+  font-weight: 600;
+}
+
+#today-card .today-card__play {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 48px;
+  min-height: 48px;
+  height: auto;
+  margin: 4px 0 0;
+  padding: 10px 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #35F2FF;
+  border-radius: 12px;
+  background: #35F2FF;
+  color: #14102E;
+  font: inherit;
+  font-size: calc(15px * var(--text-scale));
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0;
+  text-transform: none;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+  opacity: 1;
+  transform: none;
+  animation: none !important;
+  transition: none !important;
+}
+
+#today-card .today-card__play:hover,
+#today-card .today-card__play:active {
+  background: #35F2FF;
+  color: #14102E;
+  transform: none;
+}
+
+#today-card .today-card__play:focus-visible {
+  outline: 2px solid #F4F1FF;
+  outline-offset: 2px;
+}
+
+#today-card .today-card__play:disabled {
+  border-color: #A9A3C9;
+  background: #14102E;
+  color: #A9A3C9;
+  cursor: default;
+  opacity: 1;
+}
+
+#today-card,
+#today-card *,
+#today-card *::before,
+#today-card *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+#app[data-calm='true'] #today-card,
+#app[data-calm='true'] #today-card *,
+#app[data-calm='true'] #today-card *::before,
+#app[data-calm='true'] #today-card *::after {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+}
+
+#app[data-reduce-motion='true'] #today-card,
+#app[data-reduce-motion='true'] #today-card *,
+#app[data-reduce-motion='true'] #today-card *::before,
+#app[data-reduce-motion='true'] #today-card *::after {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #today-card,
+  #today-card *,
+  #today-card *::before,
+  #today-card *::after {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}

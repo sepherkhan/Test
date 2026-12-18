@@ -96,6 +96,7 @@ import {
   type BackupReminderState,
 } from './backupReminder';
 import { QUIET_HUB_KEY, QUIET_HUB_READ_KEYS, quietHubVisibility, readQuietHub, writeQuietHub } from './quietHub';
+import { readTodayCard, TODAY_CARD_READ_KEYS, type TodayCardView } from './todayCard';
 import { seasonInfo } from './season';
 import { readSeasonClaimsMap } from './seasonHistory';
 import {
@@ -382,6 +383,7 @@ export interface DebugState {
   revive: { phase: string; used: boolean; where: 'over' | 'fail' | null };
   today: string;
   backupReminder: BackupReminderState & { visible: boolean };
+  todayCard: TodayCardView & { visible: boolean };
   quests: {
     day: string;
     hi: string;
@@ -1000,6 +1002,7 @@ export class Game {
       onReviveCancel: () => this.cancelRevive('cancel'),
       onDailyResultPlay: () => this.retryDailyChallenge(),
       onDailyResultBack: () => this.leaveDailyResult(),
+      onTodayPlay: () => this.startTodayDailyChallenge(),
     });
 
     this.onboardingUI = new OnboardingUI({
@@ -1239,12 +1242,14 @@ export class Game {
     this.attachEvents();
     this.handleDuelBootRoute();
     if (showLaunch && this.screen === 'launch') {
+      this.refreshTodayCard();
       return;
     }
     this.resumeTutorialIfNeeded();
     this.maybeShowInstallBanner();
     this.maybeShowNews();
     this.maybeShowBackupReminder();
+    this.refreshTodayCard();
   }
 
   /** First launch Start: remember it, save, and open the menu even when storage fails. */
@@ -1262,6 +1267,7 @@ export class Game {
     this.maybeShowInstallBanner();
     this.maybeShowNews();
     this.maybeShowBackupReminder();
+    this.refreshTodayCard();
   }
 
   /** P6: one-time home banner after the second launch, never in standalone mode. */
@@ -1503,7 +1509,9 @@ export class Game {
       (event) => {
         if (event.key === STORAGE_KEYS.campaign || event.key === STORAGE_KEYS.campaignBackup || event.key === null) this.onCampaignStorageChange();
         const quietKeys = [QUIET_HUB_KEY, ...Object.values(QUIET_HUB_READ_KEYS)].filter((key) => key !== QUIET_HUB_READ_KEYS.questClaims);
+        const todayKeys: string[] = Object.values(TODAY_CARD_READ_KEYS);
         if (event.key === STORAGE_KEYS.bgTheme || event.key === null) this.onBgThemeStorageChange();
+        if (event.key === null || (event.key !== null && todayKeys.includes(event.key))) this.refreshTodayCard();
         if (isSaveStorageKey(event.key) || event.key === null || (event.key !== null && quietKeys.includes(event.key))) this.onStorageChange();
       },
       { signal },
@@ -1580,6 +1588,7 @@ export class Game {
     updateHomeStreak(state.dailyHub.streak);
     this.refreshHomeContinue();
     this.refreshQuietHubDots();
+    this.refreshTodayCard();
     this.updateSaveWarning();
     if (!initial && !this.suppressSparksGain) {
       const gain = state.sparks - previousCoins;
@@ -1719,6 +1728,7 @@ export class Game {
     if (this.screen === 'collection') this.collectionUI.update(this.collectionViewState());
     this.onboardingUI.refreshLanguage();
     this.refreshHomeContinue();
+    this.refreshTodayCard();
   }
 
   /** Best-effort haptic tap; ignored when haptics are off or no plugin exists. */
@@ -2012,12 +2022,14 @@ export class Game {
     this.refreshDailyHub();
     this.settingsUI.setView(this.settingsView());
     this.onboardingUI.refreshLanguage();
+    this.refreshTodayCard();
   }
 
   /** Storage event from another tab: merge in memory, then refresh the interface. */
   private onStorageChange(): void {
     const changed = this.save.syncFromStorage();
     this.refreshQuietHubDots();
+    this.refreshTodayCard();
     this.settingsUI.setView(this.settingsView());
     if (!changed) return;
     this.suppressSparksGain = true;
@@ -2131,7 +2143,10 @@ export class Game {
     this.screen = this.shopReturn;
     this.renderer.setSkin(getSkin(this.selectedSkinId));
     this.ui.setState(this.shopReturn);
-    if (this.shopReturn === 'menu') this.maybeShowBackupReminder();
+    if (this.shopReturn === 'menu') {
+      this.maybeShowBackupReminder();
+      this.refreshTodayCard();
+    }
     this.audio.play('click');
   }
 
@@ -2256,7 +2271,10 @@ export class Game {
     this.lootUI.close();
     this.screen = this.shopReturn;
     this.ui.setState(this.shopReturn);
-    if (this.shopReturn === 'menu') this.maybeShowBackupReminder();
+    if (this.shopReturn === 'menu') {
+      this.maybeShowBackupReminder();
+      this.refreshTodayCard();
+    }
     this.audio.play('click');
   }
 
@@ -2285,6 +2303,7 @@ export class Game {
       this.screen = 'menu';
       this.ui.setState('menu');
       this.maybeShowBackupReminder();
+      this.refreshTodayCard();
     } else {
       this.screen = 'shop';
       this.ui.setState('shop');
@@ -3132,6 +3151,7 @@ export class Game {
   /** Skip or the last card both write nd.tour.done = 1; the tour closes back to Home. */
   private finishCalmTour(): void {
     markCalmTourDone();
+    this.refreshTodayCard();
   }
 
   /** Home Play: fresh saves enter the tutorial; returning saves skip straight to level 1. */
@@ -3144,6 +3164,15 @@ export class Game {
       return;
     }
     this.startTutorial(readTutorialBeat(), false);
+  }
+
+  /** PASS K item 3: refresh Today card visibility and real state on Home. Read-only. */
+  private refreshTodayCard(): void {
+    if (this.screen !== 'menu') {
+      this.ui.setTodayCard(null);
+      return;
+    }
+    this.ui.setTodayCard(readTodayCard(this.dailyLocalToday()), getLang());
   }
 
   /** PASS G item 1: refresh the Home Continue button from nd.st.last and current unlocks. */
@@ -3206,6 +3235,7 @@ export class Game {
     this.screen = 'menu';
     this.ui.setState('menu');
     this.refreshHomeContinue();
+    this.refreshTodayCard();
     if (!this.calm) this.audio.play('click');
   }
 
@@ -3522,7 +3552,10 @@ export class Game {
     this.settingsUI.closeResetConfirm();
     this.screen = this.settingsReturn;
     this.ui.setState(this.screen);
-    if (this.screen === 'menu') this.maybeShowBackupReminder();
+    if (this.screen === 'menu') {
+      this.maybeShowBackupReminder();
+      this.refreshTodayCard();
+    }
     this.audio.play('click');
   }
 
@@ -3540,6 +3573,7 @@ export class Game {
     this.screen = 'menu';
     this.ui.setState('menu');
     this.maybeShowBackupReminder();
+    this.refreshTodayCard();
     this.audio.play('click');
   }
 
@@ -3573,6 +3607,7 @@ export class Game {
     this.screen = 'menu';
     this.ui.setState('menu');
     this.maybeShowBackupReminder();
+    this.refreshTodayCard();
     this.audio.play('click');
   }
 
@@ -3608,6 +3643,7 @@ export class Game {
     else if (this.screen === 'season') this.refreshSeason();
     else if (this.screen === 'menu') updateHomeStreak(this.save.current.dailyHub.streak);
     this.refreshQuietHubDots();
+    this.refreshTodayCard();
   }
 
   /** Cancel the open Daily Hub midnight wake-up timer. */
@@ -3723,6 +3759,7 @@ export class Game {
     updateHomeStreak(this.save.current.dailyHub.streak);
     this.refreshHomeContinue();
     this.refreshQuietHubDots();
+    this.refreshTodayCard();
     if (!this.calm) this.audio.play('click');
   }
 
@@ -3763,6 +3800,7 @@ export class Game {
       this.screen = 'menu';
       this.ui.setState('menu');
       this.maybeShowBackupReminder();
+      this.refreshTodayCard();
     }
   }
 
@@ -3966,12 +4004,26 @@ export class Game {
     this.engine.setDailyChallengeSeed(null);
   }
 
+  /** Today card Play: start today's Daily Challenge from Home through the existing run path. */
+  private startTodayDailyChallenge(): void {
+    if (this.screen !== 'menu') return;
+    const view = readTodayCard(this.dailyLocalToday());
+    if (!view.visible || view.daily.done) return;
+    this.startDailyChallengeRun(true);
+    this.refreshTodayCard();
+  }
+
   /** Start one try from the Daily Hub card (or from the result card retry button). */
-  private startDailyChallengeRun(): void {
-    if (this.screen !== 'daily' && this.screen !== 'daily-result') return;
+  private startDailyChallengeRun(allowFromMenu = false): void {
+    const allowed = this.screen === 'daily' || this.screen === 'daily-result' || (allowFromMenu && this.screen === 'menu');
+    if (!allowed) return;
     const attempt = consumeDailyChallengeTry(this.dailyLocalToday());
     if (!attempt.ok) {
       if (!this.calm) this.audio.play('click');
+      if (allowFromMenu && this.screen === 'menu') {
+        this.refreshTodayCard();
+        return;
+      }
       if (this.screen === 'daily-result') this.leaveDailyResult();
       else this.refreshDailyHub();
       return;
@@ -5111,6 +5163,7 @@ export class Game {
     this.refreshCampaignUI();
     this.ui.setState('menu');
     this.maybeShowBackupReminder();
+    this.refreshTodayCard();
     this.audio.play('click');
   }
 
@@ -5574,7 +5627,10 @@ export class Game {
     this.boardUI.close();
     this.screen = this.boardReturn;
     this.ui.setState(this.boardReturn);
-    if (this.boardReturn === 'menu') this.maybeShowBackupReminder();
+    if (this.boardReturn === 'menu') {
+      this.maybeShowBackupReminder();
+      this.refreshTodayCard();
+    }
     this.audio.play('click');
   }
 
@@ -8029,6 +8085,7 @@ export class Game {
   debugSetToday(key: string | null): void {
     this.todayOverride = key && /^\d{4}-\d{2}-\d{2}$/.test(key) ? key : null;
     this.refreshQuietHubDots();
+    this.refreshTodayCard();
   }
 
   /** Debug only (?debug): grant SPARKS through the normal earned counter. */
@@ -8544,6 +8601,10 @@ export class Game {
       backupReminder: {
         ...readBackupReminder(),
         visible: this.screen === 'menu' && document.getElementById('backup-reminder')?.hidden === false,
+      },
+      todayCard: {
+        ...readTodayCard(this.dailyLocalToday()),
+        visible: this.screen === 'menu' && document.getElementById('today-card')?.hidden === false,
       },
       quests: (() => {
         const today = this.todayKey();

@@ -2219,6 +2219,30 @@ const ZH_BK_STRINGS: Readonly<Record<string, string>> = {
   'bk.never': '不再提醒',
 };
 
+const EN_TODAY_CARD_STRINGS: Readonly<Record<string, string>> = {
+  'today.title': 'Today',
+  'today.sr': 'Today card',
+  'today.daily.notPlayed': 'Daily Challenge: not played yet',
+  'today.daily.best': 'Daily Challenge: best {score}',
+  'today.daily.calm': 'Daily Challenge: ready when you are',
+  'today.login.day': '7-Day Login: day {n}',
+  'today.login.claimed': '7-Day Login: claimed today',
+  'today.login.calm': '7-Day Login: open Daily Hub to check',
+  'today.play': 'Play Daily Challenge',
+};
+
+const ZH_TODAY_CARD_STRINGS: Readonly<Record<string, string>> = {
+  'today.title': '今日',
+  'today.sr': '今日卡片',
+  'today.daily.notPlayed': '每日挑战：今日未玩',
+  'today.daily.best': '每日挑战：最佳 {score}',
+  'today.daily.calm': '每日挑战：随时可玩',
+  'today.login.day': '7 日登录：第 {n} 天',
+  'today.login.claimed': '7 日登录：今日已领取',
+  'today.login.calm': '7 日登录：打开每日中心查看',
+  'today.play': '开始每日挑战',
+};
+
 const EN_OFFLINE_STRINGS: Readonly<Record<string, string>> = {
   'offline.chip': 'Offline',
   'offline.board': 'Leaderboard needs a connection. Your scores are saved on this device.',
@@ -2234,8 +2258,8 @@ const ZH_OFFLINE_STRINGS: Readonly<Record<string, string>> = {
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_QUEST_STRINGS, ...EN_WGOAL_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_CHAIN_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS3_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS, ...EN_HELP_STRINGS, ...EN_DUEL_STRINGS, ...EN_DC_STRINGS, ...EN_CALM_TOUR_STRINGS, ...EN_BK_STRINGS, ...EN_OFFLINE_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_QUEST_STRINGS, ...ZH_WGOAL_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_CHAIN_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS3_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS, ...ZH_HELP_STRINGS, ...ZH_DUEL_STRINGS, ...ZH_DC_STRINGS, ...ZH_CALM_TOUR_STRINGS, ...ZH_BK_STRINGS, ...ZH_OFFLINE_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_QUEST_STRINGS, ...EN_WGOAL_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_CHAIN_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS3_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS, ...EN_HELP_STRINGS, ...EN_DUEL_STRINGS, ...EN_DC_STRINGS, ...EN_CALM_TOUR_STRINGS, ...EN_BK_STRINGS, ...EN_TODAY_CARD_STRINGS, ...EN_OFFLINE_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_QUEST_STRINGS, ...ZH_WGOAL_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_CHAIN_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS3_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS, ...ZH_HELP_STRINGS, ...ZH_DUEL_STRINGS, ...ZH_DC_STRINGS, ...ZH_CALM_TOUR_STRINGS, ...ZH_BK_STRINGS, ...ZH_TODAY_CARD_STRINGS, ...ZH_OFFLINE_STRINGS }),
 });
 
 /** Fill {name} placeholders in a translated template. */

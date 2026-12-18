@@ -19,7 +19,8 @@ import {
 import { bossChainPool, type ChainBoss } from '../game/bossChain';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
 import type { RetentionLine } from '../game/retention';
-import { formatString, t } from '../game/strings';
+import { formatString, t, type Locale } from '../game/strings';
+import { todayCardCopy, type TodayCardView } from '../game/todayCard';
 import type { DailyChallengeResultView } from '../game/dailyChallenge';
 import { setUpdatePromptScreen } from '../pwa/updatePrompt';
 import { setRetentionLine } from './retention';
@@ -100,6 +101,8 @@ export interface UIHandlers {
   /** Daily Challenge Run result card: next try or back to the Daily Hub. */
   onDailyResultPlay?: () => void;
   onDailyResultBack?: () => void;
+  /** PASS K Today card: start today's Daily Challenge from Home. */
+  onTodayPlay?: () => void;
 }
 
 const CONFETTI_COLORS = ['#22d3ee', '#3b82f6', '#8b5cf6', '#f472b6', '#ffc53d', '#fff3c4', '#ff2d55'];
@@ -243,6 +246,12 @@ export class UI {
   private readonly btnHomeContinue: HTMLButtonElement;
   private readonly homeContinueTitle: HTMLElement;
   private readonly homeContinueSub: HTMLElement;
+  private readonly todayCard: HTMLElement;
+  private readonly todayCardTitle: HTMLElement;
+  private readonly todayDaily: HTMLElement;
+  private readonly todayLogin: HTMLElement;
+  private readonly btnTodayPlay: HTMLButtonElement;
+  private todayCardView: TodayCardView | null = null;
   private readonly btnLang: HTMLButtonElement;
   private readonly homeControlLine: HTMLElement;
   private readonly pauseControlLine: HTMLElement;
@@ -502,6 +511,11 @@ export class UI {
     this.btnHomeContinue = byId<HTMLButtonElement>('btn-home-continue');
     this.homeContinueTitle = byId('home-continue-title');
     this.homeContinueSub = byId('home-continue-sub');
+    this.todayCard = byId('today-card');
+    this.todayCardTitle = byId('today-card-title');
+    this.todayDaily = byId('today-daily');
+    this.todayLogin = byId('today-login');
+    this.btnTodayPlay = byId<HTMLButtonElement>('btn-today-play');
     this.btnLang = byId<HTMLButtonElement>('btn-lang');
     this.homeControlLine = byId('home-control-line');
     this.pauseControlLine = byId('pause-control-line');
@@ -645,6 +659,7 @@ export class UI {
       () => {
         this.refreshFirstRunCopy();
         if (this.practiceHalfwayActive) this.practiceBadge.textContent = t('practice.noRewards', getLang());
+        if (this.todayCardView) this.renderTodayCard(this.todayCardView, getLang());
       },
       { signal: this.abort.signal },
     );
@@ -801,6 +816,7 @@ export class UI {
     wire('btn-over-close', () => this.handlers.onMenu());
     wire('btn-daily-result-play', () => this.handlers.onDailyResultPlay?.());
     wire('btn-daily-result-back', () => this.handlers.onDailyResultBack?.());
+    wire('btn-today-play', () => this.handlers.onTodayPlay?.());
 
 
     // Inline name prompt on the game-over card. It never blocks the card buttons.
@@ -1058,6 +1074,31 @@ export class UI {
     this.homeContinueSub.textContent = view.sub;
     this.btnHomeContinue.setAttribute('aria-label', view.ariaLabel);
     this.btnHomeContinue.hidden = false;
+  }
+
+  /** PASS K Today card: show/hide and render real state copy in the active language. */
+  setTodayCard(view: TodayCardView | null, lang: Locale = getLang()): void {
+    if (!view || !view.visible) {
+      this.todayCardView = null;
+      this.todayCard.hidden = true;
+      return;
+    }
+    this.todayCardView = view;
+    this.renderTodayCard(view, lang);
+    this.todayCard.hidden = false;
+  }
+
+  private renderTodayCard(view: TodayCardView, lang: Locale): void {
+    const copy = todayCardCopy(view, lang);
+    this.todayCardTitle.textContent = copy.title;
+    this.todayDaily.textContent = copy.daily;
+    this.todayLogin.textContent = copy.login;
+    this.btnTodayPlay.textContent = copy.play;
+    this.btnTodayPlay.disabled = view.daily.done;
+    this.todayCard.setAttribute('aria-label', copy.ariaLabel);
+    this.todayCard.dataset.dailyKind = view.daily.kind;
+    this.todayCard.dataset.loginKind = view.login.kind;
+    this.todayCard.dataset.dailyDone = String(view.daily.done);
   }
 
   /** Practice must not write any storage key (including first-time power hints). */
