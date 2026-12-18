@@ -348,6 +348,15 @@
             </div>
           </aside>
 
+          <aside id="daily-reminder" class="dr-card" aria-label="Daily Challenge reminder" hidden>
+            <p id="daily-reminder-next" class="dr-card__next">Next Daily Challenge: 00:00</p>
+            <p id="daily-reminder-ready" class="dr-card__ready" hidden>A new Daily Challenge is ready.</p>
+            <div id="daily-reminder-actions" class="dr-card__actions" hidden>
+              <button id="btn-daily-reminder-open" class="dr-card__btn dr-card__btn--primary" type="button">Open Daily Challenge</button>
+              <button id="btn-daily-reminder-notnow" class="dr-card__btn" type="button">Not now</button>
+            </div>
+          </aside>
+
           <div class="menu-chips" style="--i: 3">
             <div class="best-chip">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9L12 2.6Z" /></svg>
@@ -1320,6 +1329,22 @@
                     <div class="set-row__control">
                       <label class="set-switch">
                         <input id="set-quiet-hub" type="checkbox" aria-label="Quiet Daily Hub" data-i18n-aria="set.quietHub" />
+                        <span class="set-switch__track" aria-hidden="true"></span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+                <div class="set-row-group">
+                  <div id="set-remind-row" class="set-row set-row--remind" data-adaptive>
+                    <div class="set-row__text">
+                      <label class="set-row__label" for="set-remind" data-i18n="set.remind">Daily Challenge reminder</label>
+                      <span class="set-row__desc" data-i18n="set.remind.desc">Shows the next Daily Challenge time and a note when a new one is ready.</span>
+                      <span id="set-remind-note" class="set-row__desc set-remind__note" data-i18n="set.remind.note">Shows in the app only. The app does not send alerts when it is closed.</span>
+                      <span id="set-remind-next" class="set-remind__next" hidden>Next Daily Challenge: 00:00</span>
+                    </div>
+                    <div class="set-row__control">
+                      <label class="set-switch">
+                        <input id="set-remind" type="checkbox" aria-label="Daily Challenge reminder" data-i18n-aria="set.remind" />
                         <span class="set-switch__track" aria-hidden="true"></span>
                       </label>
                     </div>

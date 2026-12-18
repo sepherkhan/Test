@@ -18,8 +18,9 @@ import { applyCheatCode, CHEAT_CODES } from '../cheats';
 import { PRIVACY_POLICY_URL, SUPPORT_URL, TERMS_URL } from '../config/appLinks';
 import { DEV_TOOLS_ENABLED } from '../config/flags';
 import type { SettingsLang } from '../game/save';
-import { t as translate } from '../game/strings';
+import { formatString, t as translate } from '../game/strings';
 import { normalizeTextSize, type TextSize } from '../game/displayOptions';
+import { formatNextDailyChallengeTime } from '../game/dailyReminder';
 import { isBgThemeId, normalizeBgTheme, type BgThemeId } from '../game/backgroundThemes';
 import {
   clearErrorLog,
@@ -68,6 +69,8 @@ export interface SettingsView {
   systemReducedMotion: boolean;
   /** Quiet Daily Hub switch (nd.set.quietHub, default false). */
   quietHub?: boolean;
+  /** PASS L item 2: daily reminder switch (nd.set.remind, default false). */
+  reminder?: boolean;
   name: string;
   stats?: SettingsStatsView;
   /** Pass F item 9: display text size and higher contrast. Missing values mean medium / off. */
@@ -93,6 +96,8 @@ export interface SettingsHandlers {
   onContrast?: (on: boolean) => void;
   /** Quiet Daily Hub switch; writes only nd.set.quietHub. */
   onQuietHub?: (on: boolean) => void;
+  /** PASS L item 2: daily reminder switch; writes only nd.set.remind. */
+  onReminder?: (on: boolean) => void;
   onOneThumb?: (on: boolean) => void;
   /** PASS H item 9: select an unlocked background; returns false when locked or unwritable. */
   onBgTheme?: (id: BgThemeId) => boolean | void;
@@ -192,6 +197,9 @@ export class SettingsUI {
   private readonly inputCalmNoBg: HTMLInputElement;
   private readonly inputCalmSteady: HTMLInputElement;
   private readonly inputQuietHub: HTMLInputElement | null;
+  private readonly inputReminder: HTMLInputElement | null;
+  private readonly reminderNext: HTMLElement | null;
+  private reminder = false;
   private readonly inputOneThumb: HTMLInputElement;
   private readonly rmNote: HTMLElement;
 
@@ -386,6 +394,8 @@ export class SettingsUI {
     this.inputCalmNoBg = byId<HTMLInputElement>('set-calm-nobg');
     this.inputCalmSteady = byId<HTMLInputElement>('set-calm-steady');
     this.inputQuietHub = document.getElementById('set-quiet-hub') as HTMLInputElement | null;
+    this.inputReminder = document.getElementById('set-remind') as HTMLInputElement | null;
+    this.reminderNext = document.getElementById('set-remind-next');
     this.inputOneThumb = byId<HTMLInputElement>('set-one-thumb');
     this.rmNote = byId('settings-rm-note');
 
@@ -736,6 +746,15 @@ export class SettingsUI {
       },
       { signal },
     );
+    this.inputReminder?.addEventListener(
+      'change',
+      () => {
+        if (this.inputReminder) this.handlers.onReminder?.(this.inputReminder.checked);
+        this.renderToggleLabels();
+        if (this.inputReminder) announce(this.inputReminder.getAttribute('aria-label') ?? '');
+      },
+      { signal },
+    );
     this.inputOneThumb.addEventListener(
       'change',
       () => {
@@ -1014,6 +1033,7 @@ export class SettingsUI {
     this.renderContrastState();
     this.applySoundState();
     this.renderToggleLabels();
+    this.renderReminderState();
     this.applySliderLabels();
     this.renderName();
     this.renderBlocked();
@@ -1079,6 +1099,15 @@ export class SettingsUI {
 
   private renderContrastState(): void {
     this.contrastState.textContent = this.contrast ? this.t('common.on') : this.t('common.off');
+  }
+
+  /** PASS L item 2: show the real next reset time only while the switch is on. */
+  private renderReminderState(): void {
+    if (!this.reminderNext) return;
+    this.reminderNext.textContent = formatString(this.t('set.remind.next'), {
+      time: formatNextDailyChallengeTime(),
+    });
+    this.reminderNext.hidden = !this.reminder;
   }
 
   private bgThemeName(id: BgThemeId): string {
@@ -1353,6 +1382,8 @@ export class SettingsUI {
     this.lang = view.lang;
     this.audioDead = Boolean(view.audioDead);
     this.currentName = view.name;
+    this.reminder = view.reminder === true;
+    if (this.inputReminder) this.inputReminder.checked = this.reminder;
     this.applyLanguage();
     const sfx = this.clampPercent(view.volSfx);
     const music = this.clampPercent(view.volMusic);
@@ -1370,6 +1401,7 @@ export class SettingsUI {
     this.inputCalmNoBg.checked = view.calmNoBg;
     this.inputCalmSteady.checked = view.calmSteady;
     if (this.inputQuietHub) this.inputQuietHub.checked = Boolean(view.quietHub);
+    if (this.inputReminder) this.inputReminder.checked = this.reminder;
     this.inputOneThumb.checked = view.oneThumb === true;
     this.rmNote.hidden = !view.systemReducedMotion;
     const stats = view.stats;
@@ -1414,6 +1446,7 @@ export class SettingsUI {
       calmNoBg: this.inputCalmNoBg.checked,
       calmSteady: this.inputCalmSteady.checked,
       quietHub: Boolean(this.inputQuietHub?.checked),
+      reminder: Boolean(this.inputReminder?.checked),
       oneThumb: this.inputOneThumb.checked,
       systemReducedMotion: !this.rmNote.hidden,
       name: this.currentName,
