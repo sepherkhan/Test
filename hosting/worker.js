@@ -17,6 +17,7 @@ import {
   DUEL_REMATCH_START_DELAY_MS,
   DUEL_REMATCH_WINDOW_MS,
   DUEL_SCHEDULE,
+  KNOWN_MODES,
   QUICK,
   ROOM_BOT_TIERS,
   ROOM_BOT_WAIT_MS,
@@ -52,19 +53,41 @@ const RUN_ID_MAX_LENGTH = 128;
 const SCORE_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
 const MATCH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const REPORT_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
+const LEADERBOARD_REPORT_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+const UTC8_OFFSET_MS = 8 * 60 * 60 * 1000;
 const RATE_LIMIT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const CORS_PRODUCTION_ORIGIN = 'https://neon-dodge-2xp8rz.freebuff.site';
+const CORS_LOCALHOST_RE = /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
 export const RATE_LIMIT_WINDOW_MS = 60_000;
 export const RATE_LIMIT_LIMITS = Object.freeze({
   score: 20,
   run: 20,
   report: 6,
   duel: 60,
+  room_create: 20,
+  room_join: 20,
+  room_poll: 180,
+  room_rematch: 20,
+  quick_poll: 180,
+  quick_ready: 30,
+  quick_progress: 60,
+  quick_start: 30,
+  quick_cancel: 30,
 });
 const RATE_LIMIT_DEBOUNCE_MS = Object.freeze({
   score: SERVER_RATE_LIMIT_MS,
   run: SERVER_RATE_LIMIT_MS,
   report: REPORT_RATE_LIMIT_MS,
   duel: 0,
+  room_create: 0,
+  room_join: 0,
+  room_poll: 0,
+  room_rematch: 0,
+  quick_poll: 0,
+  quick_ready: 0,
+  quick_progress: 0,
+  quick_start: 0,
+  quick_cancel: 0,
 });
 export const SCORES_CACHE_TTL_SECONDS = 30;
 
@@ -205,7 +228,25 @@ function json(body, status = 200, extraHeaders = {}) {
   });
 }
 
-/** CORS headers for API routes. `CORS_ORIGINS` is an optional comma list; default `*`. */
+/**
+ * Default CORS allow list when `CORS_ORIGINS` is not set: the production site,
+ * the Capacitor wrapper, and local dev servers on localhost/127.0.0.1. Requests
+ * without an Origin header are allowed (they get no CORS header). Same-origin is
+ * compared against the request URL. `CORS_ORIGINS` replaces this list when set.
+ */
+function isDefaultAllowedOrigin(origin, request) {
+  if (!origin) return false;
+  if (origin === CORS_PRODUCTION_ORIGIN) return true;
+  if (origin === 'capacitor://localhost') return true;
+  if (CORS_LOCALHOST_RE.test(origin)) return true;
+  try {
+    return origin === new URL(request.url).origin;
+  } catch {
+    return false;
+  }
+}
+
+/** CORS headers for API routes. `CORS_ORIGINS` is an optional comma list. */
 function corsHeaders(request, env) {
   const raw = env && typeof env.CORS_ORIGINS === 'string' ? env.CORS_ORIGINS : '';
   const allowed = raw
@@ -218,13 +259,17 @@ function corsHeaders(request, env) {
     'access-control-allow-headers': 'content-type',
     'access-control-max-age': '86400',
   };
-  if (allowed.length === 0) {
-    headers['access-control-allow-origin'] = '*';
+  if (allowed.length > 0) {
+    if (allowed.includes('*')) {
+      headers['access-control-allow-origin'] = '*';
+      return headers;
+    }
+    headers.vary = 'Origin';
+    if (origin && allowed.includes(origin)) headers['access-control-allow-origin'] = origin;
     return headers;
   }
   headers.vary = 'Origin';
-  if (allowed.includes('*')) headers['access-control-allow-origin'] = '*';
-  else if (origin && allowed.includes(origin)) headers['access-control-allow-origin'] = origin;
+  if (isDefaultAllowedOrigin(origin, request)) headers['access-control-allow-origin'] = origin;
   return headers;
 }
 
@@ -240,6 +285,19 @@ function preflight(request, env) {
 
 function utcDay(ms) {
   return new Date(ms).toISOString().slice(0, 10);
+}
+
+/** Day key (YYYY-MM-DD) in UTC+8, matching the client report day key. */
+function utc8Day(ms) {
+  return new Date(ms + UTC8_OFFSET_MS).toISOString().slice(0, 10);
+}
+
+/** Strict real calendar date in YYYY-MM-DD form. */
+function isStrictDay(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = Date.parse(`${value}T00:00:00Z`);
+  if (!Number.isFinite(parsed)) return false;
+  return new Date(parsed).toISOString().slice(0, 10) === value;
 }
 
 function ensureSchema(env) {
@@ -565,6 +623,17 @@ async function handlePost(request, env) {
     run = await db.prepare('SELECT * FROM runs WHERE id = ?').bind(runId).first();
     if (!run) return json({ ok: false, error: 'unknown_run' }, 400);
     if (Number(run.used) === 1) return json({ ok: false, error: 'run_used' }, 409);
+    // Stopgap: the submit must echo the ticket seed and sim version returned by /api/runs/start.
+    const submitSeed = body.seed;
+    const submitSimVersion = body.simVersion !== undefined ? body.simVersion : body.sim_version;
+    if (
+      !Number.isInteger(submitSeed) ||
+      submitSeed !== Number(run.seed) ||
+      !Number.isInteger(submitSimVersion) ||
+      submitSimVersion !== Number(run.sim_version)
+    ) {
+      return json({ ok: false, error: 'run_mismatch' }, 400);
+    }
     const elapsed = now - Number(run.started_at ?? now);
     if (elapsed < durationMs - RUN_TICKET_SLACK_MS) {
       return json({ ok: false, error: 'too_fast' }, 400);
@@ -656,7 +725,7 @@ async function handleRunStart(request, env) {
     .prepare('INSERT INTO runs (id, name, started_at, seed, sim_version, used) VALUES (?, ?, ?, ?, ?, 0)')
     .bind(runId, name, now, seed, RUN_TICKET_SIM_VERSION)
     .run();
-  return json({ ok: true, runId, id: runId, seed });
+  return json({ ok: true, runId, id: runId, seed, simVersion: RUN_TICKET_SIM_VERSION });
 }
 
 async function handleScores(request, env) {
@@ -670,26 +739,44 @@ async function handleScores(request, env) {
 // REPORTS (name moderation)
 // ---------------------------------------------------------------------------
 
-/** New leaderboard name report: stores name, day and count only. No IP is stored. */
-async function recordLeaderboardReport(body, env) {
+/** Validate a leaderboard name report body: real mode, day is today or yesterday in UTC+8. */
+function validateLeaderboardReportBody(body, now) {
   const name = stripBadChars(body.name);
   const length = countCodePoints(name);
   if (length < NAME_MIN || length > NAME_MAX) {
-    return json({ ok: false, error: 'invalid_name', code: length === 0 ? 'empty' : 'too_long' }, 400);
+    return { ok: false, error: 'invalid_name', code: length === 0 ? 'empty' : 'too_long', status: 400 };
   }
-  const rawMode = typeof body.mode === 'string' ? body.mode.trim() : '';
-  const mode = /^[A-Za-z0-9_]{1,16}$/.test(rawMode) ? rawMode.toLowerCase() : 'infinite';
+  const rawMode = typeof body.mode === 'string' ? body.mode.trim().toLowerCase() : '';
+  if (!KNOWN_MODES.includes(rawMode)) return { ok: false, error: 'invalid_mode', status: 400 };
   const rawDay = typeof body.day === 'string' ? body.day.trim() : '';
-  const day = /^\d{4}-\d{2}-\d{2}$/.test(rawDay) ? rawDay : utcDay(Date.now());
-  void mode;
+  const today = utc8Day(now);
+  const yesterday = utc8Day(now - 24 * 60 * 60 * 1000);
+  if (!isStrictDay(rawDay) || (rawDay !== today && rawDay !== yesterday)) {
+    return { ok: false, error: 'invalid_day', status: 400 };
+  }
+  return { ok: true, name, mode: rawMode, day: rawDay };
+}
+
+/** New leaderboard name report: validates, rate-limits, then stores name, day and count only. */
+async function submitLeaderboardReport(body, request, env, now) {
+  const validated = validateLeaderboardReportBody(body, now);
+  if (!validated.ok) {
+    const payload = { ok: false, error: validated.error };
+    if (validated.code) payload.code = validated.code;
+    return json(payload, validated.status);
+  }
   await ensureSchema(env);
   const db = env.DB;
+  const waitSeconds = await rateLimitWait(db, 'report', clientIp(request), now);
+  if (waitSeconds > 0) {
+    return json({ ok: false, error: 'rate_limited' }, 429, { 'retry-after': String(waitSeconds) });
+  }
   await db
     .prepare(
       'INSERT INTO leaderboard_reports (name, day, count) VALUES (?, ?, 1) ' +
         'ON CONFLICT(name, day) DO UPDATE SET count = count + 1',
     )
-    .bind(name, day)
+    .bind(validated.name, validated.day)
     .run();
   return json({ ok: true });
 }
@@ -702,7 +789,7 @@ async function handleLeaderboardReport(request, env) {
   const parsed = await readQuickBody(request);
   if (parsed.error) return json({ ok: false, error: parsed.error.error }, parsed.error.status);
   const body = parsed.body;
-  return recordLeaderboardReport(body, env);
+  return submitLeaderboardReport(body, request, env, Date.now());
 }
 
 async function handleReport(request, env) {
@@ -713,7 +800,10 @@ async function handleReport(request, env) {
   const parsed = await readQuickBody(request);
   if (parsed.error) return json({ ok: false, error: parsed.error.error }, parsed.error.status);
   const body = parsed.body;
-  if (body.mode !== undefined || body.day !== undefined) return recordLeaderboardReport(body, env);
+  const now = Date.now();
+  if (body.mode !== undefined || body.day !== undefined) {
+    return submitLeaderboardReport(body, request, env, now);
+  }
   const rawName = typeof body.name === 'string' ? body.name.trim() : '';
   const nameLength = Array.from(rawName).length;
   if (nameLength < 1 || nameLength > 24 || /[\u0000-\u001f\u007f]/.test(rawName)) {
@@ -724,7 +814,6 @@ async function handleReport(request, env) {
     return json({ ok: false, error: 'invalid_reason' }, 400);
   }
   const source = ['leaderboard', 'quick', 'other'].includes(body.source) ? body.source : 'other';
-  const now = Date.now();
   const ip = clientIp(request);
   await ensureSchema(env);
   const db = env.DB;
@@ -1102,6 +1191,8 @@ async function handleQuickPoll(request, env) {
   await ensureSchema(env);
   const db = env.DB;
   const now = Date.now();
+  const waitSeconds = await rateLimitWait(db, 'quick_poll', clientIp(request), now);
+  if (waitSeconds > 0) return quickError(now, 'rate_limited', 429, { 'retry-after': String(waitSeconds) });
 
   if (!matchId) {
     const q = await db.prepare('SELECT * FROM queue WHERE player_id = ?').bind(playerId).first();
@@ -1218,6 +1309,8 @@ async function handleQuickCancel(request, env) {
   await ensureSchema(env);
   const db = env.DB;
   const now = Date.now();
+  const waitSeconds = await rateLimitWait(db, 'quick_cancel', clientIp(request), now);
+  if (waitSeconds > 0) return quickError(now, 'rate_limited', 429, { 'retry-after': String(waitSeconds) });
   const q = await db.prepare('SELECT * FROM queue WHERE player_id = ?').bind(playerId).first();
   if (!q) return quickJson(now, { ok: true, cancelled: true, match: null });
   if (q.state === 'waiting') {
@@ -1250,6 +1343,8 @@ async function handleQuickReady(request, env) {
   await ensureSchema(env);
   const db = env.DB;
   const now = Date.now();
+  const waitSeconds = await rateLimitWait(db, 'quick_ready', clientIp(request), now);
+  if (waitSeconds > 0) return quickError(now, 'rate_limited', 429, { 'retry-after': String(waitSeconds) });
   let row = await getMatchRow(db, matchId);
   if (!row) return quickError(now, 'not_found', 404);
   const side = matchSide(row, playerId);
@@ -1316,6 +1411,8 @@ async function handleQuickStart(request, env) {
   await ensureSchema(env);
   const db = env.DB;
   const now = Date.now();
+  const waitSeconds = await rateLimitWait(db, 'quick_start', clientIp(request), now);
+  if (waitSeconds > 0) return quickError(now, 'rate_limited', 429, { 'retry-after': String(waitSeconds) });
   const row = await getMatchRow(db, matchId);
   if (!row) return quickError(now, 'not_found', 404);
   const side = matchSide(row, playerId);
@@ -1364,6 +1461,8 @@ async function handleQuickProgress(request, env) {
   await ensureSchema(env);
   const db = env.DB;
   const now = Date.now();
+  const waitSeconds = await rateLimitWait(db, 'quick_progress', clientIp(request), now);
+  if (waitSeconds > 0) return quickError(now, 'rate_limited', 429, { 'retry-after': String(waitSeconds) });
   const row = await getMatchRow(db, matchId);
   if (!row) return quickError(now, 'not_found', 404);
   if (!matchSide(row, playerId)) return quickError(now, 'not_side', 403);
@@ -1908,6 +2007,8 @@ async function handleRoomCreate(request, env) {
   await ensureSchema(env);
   const db = env.DB;
   const now = Date.now();
+  const waitSeconds = await rateLimitWait(db, 'room_create', clientIp(request), now);
+  if (waitSeconds > 0) return quickError(now, 'rate_limited', 429, { 'retry-after': String(waitSeconds) });
   const code = await findFreeRoomCode(db);
   const seed = newSeed();
   await db
@@ -1933,6 +2034,8 @@ async function handleRoomJoin(request, env) {
   await ensureSchema(env);
   const db = env.DB;
   const now = Date.now();
+  const waitSeconds = await rateLimitWait(db, 'room_join', clientIp(request), now);
+  if (waitSeconds > 0) return quickError(now, 'rate_limited', 429, { 'retry-after': String(waitSeconds) });
   let row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
   if (!row) return quickError(now, 'not_found', 404);
   row = await expireRoomIfNeeded(db, row, now);
@@ -1966,6 +2069,8 @@ async function handleRoomPoll(request, env) {
   await ensureSchema(env);
   const db = env.DB;
   const now = Date.now();
+  const waitSeconds = await rateLimitWait(db, 'room_poll', clientIp(request), now);
+  if (waitSeconds > 0) return quickError(now, 'rate_limited', 429, { 'retry-after': String(waitSeconds) });
   let row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
   if (!row) return quickJson(now, { ok: true, room: null, closed: true, ended: true });
   row = await expireRoomIfNeeded(db, row, now);
@@ -2355,6 +2460,8 @@ async function handleDuelRematch(request, env) {
   await ensureSchema(env);
   const db = env.DB;
   const now = Date.now();
+  const waitSeconds = await rateLimitWait(db, 'room_rematch', clientIp(request), now);
+  if (waitSeconds > 0) return quickError(now, 'rate_limited', 429, { 'retry-after': String(waitSeconds) });
   const initial = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
   if (!initial) return quickError(now, 'ROOM_CLOSED', 404);
   let row = initial;
@@ -2441,6 +2548,7 @@ async function runQuickCron(db, now) {
     oldDeleted: 0,
     scoresDeleted: 0,
     reportsDeleted: 0,
+    leaderboardReportsDeleted: 0,
     roomsDeleted: 0,
   };
 
@@ -2514,6 +2622,12 @@ async function runQuickCron(db, now) {
   const reportCutoff = now - REPORT_MAX_AGE_MS;
   const oldReports = await db.prepare('DELETE FROM reports WHERE created_at < ?').bind(reportCutoff).run();
   summary.reportsDeleted = Number(oldReports?.meta?.changes ?? 0);
+  const leaderboardReportCutoff = utc8Day(now - LEADERBOARD_REPORT_MAX_AGE_MS);
+  const oldLeaderboardReports = await db
+    .prepare('DELETE FROM leaderboard_reports WHERE day < ?')
+    .bind(leaderboardReportCutoff)
+    .run();
+  summary.leaderboardReportsDeleted = Number(oldLeaderboardReports?.meta?.changes ?? 0);
   const rateCutoff = now - RATE_LIMIT_MAX_AGE_MS;
   await db.prepare('DELETE FROM rate_limits WHERE last_at < ?').bind(rateCutoff).run();
   await db.prepare('DELETE FROM report_rate_limits WHERE last_at < ?').bind(rateCutoff).run();

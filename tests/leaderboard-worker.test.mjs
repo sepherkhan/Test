@@ -269,7 +269,7 @@ test('POST /api/scores: validates and inserts a Chinese name, returns only allow
   const before = Date.now();
   const res = await worker.fetch(
     postBody(
-      { name: '  小笼包_01  ', score: 6000, mode: 'infinite', durationMs: 120_000, runId: run.runId, extra: 'ignored' },
+      { name: '  小笼包_01  ', score: 6000, mode: 'infinite', durationMs: 120_000, runId: run.runId, seed: run.seed, simVersion: 1, extra: 'ignored' },
       '203.0.113.10',
     ),
     env,
@@ -432,7 +432,7 @@ test('POST anti-cheat: impossible scores are rejected with score_too_high, hones
   const honestRun = await startRun('198.51.100.43', 300_000);
   const honest = await worker.fetch(
     postBody(
-      { name: 'HONEST', score: 60_000, mode: 'infinite', durationMs: 300_000, runId: honestRun.runId },
+      { name: 'HONEST', score: 60_000, mode: 'infinite', durationMs: 300_000, runId: honestRun.runId, seed: honestRun.seed, simVersion: 1 },
       '198.51.100.43',
     ),
     env,
@@ -474,7 +474,7 @@ test('rank and best are computed against real rows', async () => {
   const run = await startRun('203.0.113.88', 60_000);
   const res = await worker.fetch(
     postBody(
-      { name: 'ace', score: 5000, mode: 'infinite', durationMs: 60_000, runId: run.runId },
+      { name: 'ace', score: 5000, mode: 'infinite', durationMs: 60_000, runId: run.runId, seed: run.seed, simVersion: 1 },
       '203.0.113.88',
     ),
     env,
@@ -524,56 +524,10 @@ test('static assets and SPA routes keep their cache headers', async () => {
   assert.ok(env.assetsCalls.some((u) => u.includes('/assets/index-abc123.js')));
 });
 
-test('CORS: OPTIONS preflight and API responses work from another origin', async () => {
-  const preflight = await worker.fetch(
-    req('/api/quick/join', {
-      method: 'OPTIONS',
-      headers: {
-        origin: 'https://wrapper.example',
-        'access-control-request-method': 'POST',
-        'access-control-request-headers': 'content-type',
-      },
-    }),
-    env,
-  );
-  assert.equal(preflight.status, 204);
-  assert.equal(preflight.headers.get('access-control-allow-origin'), '*');
-  assert.match(preflight.headers.get('access-control-allow-methods'), /POST/);
-  assert.match(preflight.headers.get('access-control-allow-headers'), /content-type/i);
-
-  const reportPreflight = await worker.fetch(
-    req('/api/report', { method: 'OPTIONS', headers: { origin: 'https://wrapper.example' } }),
-    env,
-  );
-  assert.equal(reportPreflight.status, 204);
-  assert.equal(reportPreflight.headers.get('access-control-allow-origin'), '*');
-
-  const getRes = await worker.fetch(
-    req('/api/scores?period=all', { headers: { origin: 'https://wrapper.example' } }),
-    env,
-  );
-  assert.equal(getRes.status, 200);
-  assert.equal(getRes.headers.get('access-control-allow-origin'), '*');
-
-  const post = await worker.fetch(
-    req('/api/report', {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        origin: 'https://wrapper.example',
-        'cf-connecting-ip': '203.0.113.120',
-      },
-      body: JSON.stringify({ name: 'RUDE', source: 'leaderboard' }),
-    }),
-    env,
-  );
-  assert.equal(post.status, 200);
-  assert.equal(post.headers.get('access-control-allow-origin'), '*');
-
-  // Capacitor wrapper origins: iOS capacitor://localhost and local http://localhost.
-  for (const origin of ['capacitor://localhost', 'http://localhost']) {
-    const capPreflight = await worker.fetch(
-      req('/api/scores', {
+test('CORS: default allowlist, same-origin, Capacitor, localhost and CORS_ORIGINS override', async () => {
+  const preflight = (origin, envOverride = env) =>
+    worker.fetch(
+      req('/api/quick/join', {
         method: 'OPTIONS',
         headers: {
           origin,
@@ -581,12 +535,58 @@ test('CORS: OPTIONS preflight and API responses work from another origin', async
           'access-control-request-headers': 'content-type',
         },
       }),
-      env,
+      envOverride,
     );
-    assert.equal(capPreflight.status, 204);
-    assert.equal(capPreflight.headers.get('access-control-allow-origin'), '*');
-    assert.match(capPreflight.headers.get('access-control-allow-methods'), /POST/);
+
+  // Unknown origins get no CORS allow header by default (no wildcard).
+  for (const origin of ['https://wrapper.example', 'https://evil.example', 'http://localhost.evil.example']) {
+    const res = await preflight(origin);
+    assert.equal(res.status, 204);
+    assert.equal(res.headers.get('access-control-allow-origin'), null);
+    assert.match(res.headers.get('access-control-allow-methods'), /POST/);
+    assert.match(res.headers.get('access-control-allow-headers'), /content-type/i);
   }
+
+  const allowedOrigins = [
+    'https://neon-dodge-2xp8rz.freebuff.site',
+    'capacitor://localhost',
+    'http://localhost',
+    'http://localhost:5173',
+    'http://127.0.0.1',
+    'http://127.0.0.1:4173',
+    'https://neon-dodge.test', // same-origin as the request URL
+  ];
+  for (const origin of allowedOrigins) {
+    const capPreflight = await preflight(origin);
+    assert.equal(capPreflight.status, 204);
+    assert.equal(capPreflight.headers.get('access-control-allow-origin'), origin);
+    assert.equal(capPreflight.headers.get('vary'), 'Origin');
+    assert.match(capPreflight.headers.get('access-control-allow-methods'), /POST/);
+    const getRes = await worker.fetch(req('/api/scores?period=all', { headers: { origin } }), env);
+    assert.equal(getRes.status, 200);
+    assert.equal(getRes.headers.get('access-control-allow-origin'), origin);
+  }
+
+  // No Origin header is allowed and gets no CORS header.
+  const noOrigin = await worker.fetch(req('/api/scores?period=all'), env);
+  assert.equal(noOrigin.status, 200);
+  assert.equal(noOrigin.headers.get('access-control-allow-origin'), null);
+
+  // A POST from a disallowed origin is still answered, without a CORS allow header.
+  const post = await worker.fetch(
+    req('/api/report', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'https://evil.example',
+        'cf-connecting-ip': '203.0.113.120',
+      },
+      body: JSON.stringify({ name: 'RUDE', source: 'leaderboard' }),
+    }),
+    env,
+  );
+  assert.equal(post.status, 200);
+  assert.equal(post.headers.get('access-control-allow-origin'), null);
 
   // Optional allow list via CORS_ORIGINS, including explicit Capacitor origins.
   const capEnv = { ...env, CORS_ORIGINS: 'capacitor://localhost, http://localhost' };
@@ -610,6 +610,12 @@ test('CORS: OPTIONS preflight and API responses work from another origin', async
     allowEnv,
   );
   assert.equal(blocked.headers.get('access-control-allow-origin'), null);
+  const wildcardEnv = { ...env, CORS_ORIGINS: '*' };
+  const wildcard = await worker.fetch(
+    req('/api/scores?period=all', { headers: { origin: 'https://anything.example' } }),
+    wildcardEnv,
+  );
+  assert.equal(wildcard.headers.get('access-control-allow-origin'), '*');
 });
 
 test('POST /api/report records a report, validates and rate-limits per IP', async () => {
@@ -656,6 +662,7 @@ test('POST /api/runs/start creates a run ticket, returns id and seed, and rate-l
   assert.match(body.runId, /^run_[0-9a-f]{32}$/);
   assert.equal(body.id, body.runId);
   assert.ok(Number.isInteger(body.seed) && body.seed >= 0 && body.seed <= 65535);
+  assert.equal(body.simVersion, 1);
   const row = env.DB.db.prepare('SELECT * FROM runs WHERE id = ?').get(body.runId);
   assert.equal(row.name, null);
   assert.ok(row.started_at >= before && row.started_at <= Date.now());
@@ -702,7 +709,7 @@ test('run tickets reject unknown_run, run_used, too_fast, score_too_high and ove
   const run = await startRun('198.51.100.102');
   const fast = await worker.fetch(
     postBody(
-      { name: 'TICK', score: 100, mode: 'infinite', durationMs: 10_000, runId: run.runId },
+      { name: 'TICK', score: 100, mode: 'infinite', durationMs: 10_000, runId: run.runId, seed: run.seed, simVersion: 1 },
       '198.51.100.102',
     ),
     env,
@@ -716,7 +723,7 @@ test('run tickets reject unknown_run, run_used, too_fast, score_too_high and ove
   env.DB.db.prepare('UPDATE runs SET started_at = started_at - ? WHERE id = ?').run(10_000, run.runId);
   const accepted = await worker.fetch(
     postBody(
-      { name: 'TICK', score: 100, mode: 'infinite', durationMs: 10_000, runId: run.runId },
+      { name: 'TICK', score: 100, mode: 'infinite', durationMs: 10_000, runId: run.runId, seed: run.seed, simVersion: 1 },
       '198.51.100.102',
     ),
     env,
@@ -729,7 +736,7 @@ test('run tickets reject unknown_run, run_used, too_fast, score_too_high and ove
   // run_used: one score per run, ever.
   const again = await worker.fetch(
     postBody(
-      { name: 'TICK2', score: 100, mode: 'infinite', durationMs: 10_000, runId: run.runId },
+      { name: 'TICK2', score: 100, mode: 'infinite', durationMs: 10_000, runId: run.runId, seed: run.seed, simVersion: 1 },
       '198.51.100.103',
     ),
     env,
@@ -744,7 +751,7 @@ test('run tickets reject unknown_run, run_used, too_fast, score_too_high and ove
   const cap = maxLeaderboardScoreAt(10_000);
   const tooHigh = await worker.fetch(
     postBody(
-      { name: 'HIGH', score: cap + 1, mode: 'infinite', durationMs: 10_000, runId: highRun.runId },
+      { name: 'HIGH', score: cap + 1, mode: 'infinite', durationMs: 10_000, runId: highRun.runId, seed: highRun.seed, simVersion: 1 },
       '198.51.100.104',
     ),
     env,
@@ -764,11 +771,41 @@ test('run tickets reject unknown_run, run_used, too_fast, score_too_high and ove
   assert.equal(countRows(), 1);
 });
 
+test('run tickets reject missing or mismatched seed and sim_version (400) without consuming the ticket', async () => {
+  const run = await startRun('198.51.100.160', 10_000);
+  const cases = [
+    { name: 'NOSEED', score: 100, mode: 'infinite', durationMs: 10_000, runId: run.runId, simVersion: 1 },
+    { name: 'NOSIM', score: 100, mode: 'infinite', durationMs: 10_000, runId: run.runId, seed: run.seed },
+    { name: 'BADSEED', score: 100, mode: 'infinite', durationMs: 10_000, runId: run.runId, seed: run.seed + 1, simVersion: 1 },
+    { name: 'BADSIM', score: 100, mode: 'infinite', durationMs: 10_000, runId: run.runId, seed: run.seed, simVersion: 2 },
+    { name: 'STRSEED', score: 100, mode: 'infinite', durationMs: 10_000, runId: run.runId, seed: String(run.seed), simVersion: 1 },
+  ];
+  let index = 0;
+  for (const body of cases) {
+    const res = await worker.fetch(postBody(body, `198.51.100.${161 + index++}`), env);
+    assert.equal(res.status, 400, JSON.stringify(body));
+    assert.deepEqual(await jsonBody(res), { ok: false, error: 'run_mismatch' });
+  }
+  assert.equal(env.DB.db.prepare('SELECT used FROM runs WHERE id = ?').get(run.runId).used, 0);
+  assert.equal(countRows(), 0);
+
+  // snake_case sim_version is accepted and the ticket still scores once.
+  const ok = await worker.fetch(
+    postBody(
+      { name: 'SNAKE', score: 100, mode: 'infinite', durationMs: 10_000, runId: run.runId, seed: run.seed, sim_version: 1 },
+      '198.51.100.170',
+    ),
+    env,
+  );
+  assert.equal(ok.status, 200);
+  assert.equal(countRows(), 1);
+});
+
 test('verified happy path: run ticket score enters the top 20 with the same response shape', async () => {
   const run = await startRun('198.51.100.110', 90_000);
   const res = await worker.fetch(
     postBody(
-      { name: 'VERIFIED', score: 5000, mode: 'infinite', durationMs: 90_000, runId: run.runId },
+      { name: 'VERIFIED', score: 5000, mode: 'infinite', durationMs: 90_000, runId: run.runId, seed: run.seed, simVersion: 1 },
       '198.51.100.110',
     ),
     env,
@@ -804,11 +841,11 @@ test('double submit with the same run id can only score once', async () => {
   const run = await startRun('198.51.100.120', 60_000);
   const [a, b] = await Promise.all([
     worker.fetch(
-      postBody({ name: 'D1', score: 1000, mode: 'infinite', durationMs: 60_000, runId: run.runId }, '198.51.100.121'),
+      postBody({ name: 'D1', score: 1000, mode: 'infinite', durationMs: 60_000, runId: run.runId, seed: run.seed, simVersion: 1 }, '198.51.100.121'),
       env,
     ),
     worker.fetch(
-      postBody({ name: 'D2', score: 1000, mode: 'infinite', durationMs: 60_000, runId: run.runId }, '198.51.100.122'),
+      postBody({ name: 'D2', score: 1000, mode: 'infinite', durationMs: 60_000, runId: run.runId, seed: run.seed, simVersion: 1 }, '198.51.100.122'),
       env,
     ),
   ]);
@@ -850,7 +887,7 @@ test('unverified path: cached client without run id is accepted but kept out of 
   const run = await startRun('198.51.100.131', 120_000);
   const verified = await worker.fetch(
     postBody(
-      { name: 'NEWCLIENT', score: 5000, mode: 'infinite', durationMs: 120_000, runId: run.runId },
+      { name: 'NEWCLIENT', score: 5000, mode: 'infinite', durationMs: 120_000, runId: run.runId, seed: run.seed, simVersion: 1 },
       '198.51.100.131',
     ),
     env,
@@ -941,7 +978,13 @@ test('UGC names: old invalid rows read as Player and submit errors include a cod
   assert.deepEqual(await jsonBody(blocked), { ok: false, error: 'invalid_name', code: 'blocked' });
 });
 
-test('UGC report endpoint stores name, day and count only, with no IP and no rate limit', async () => {
+test('leaderboard report validates mode and UTC+8 day, counts, and rate-limits before writing', async () => {
+  const UTC8 = 8 * 60 * 60 * 1000;
+  const dayKey = (ms) => new Date(ms + UTC8).toISOString().slice(0, 10);
+  const now = Date.now();
+  const today = dayKey(now);
+  const yesterday = dayKey(now - 24 * 60 * 60 * 1000);
+  const oldDay = dayKey(now - 2 * 24 * 60 * 60 * 1000);
   const report = (body, path = '/api/report', ip = '203.0.113.150') =>
     worker.fetch(
       req(path, {
@@ -952,25 +995,62 @@ test('UGC report endpoint stores name, day and count only, with no IP and no rat
       env,
     );
 
-  const first = await report({ name: 'ACE', mode: 'quick', day: '2026-12-16' });
+  const first = await report({ name: 'ACE', mode: 'infinite', day: today }, '/api/report', '203.0.113.150');
   assert.equal(first.status, 200);
   assert.deepEqual(await jsonBody(first), { ok: true });
-  const second = await report({ name: 'ACE', mode: 'quick', day: '2026-12-16' });
+  const second = await report({ name: 'ACE', mode: 'infinite', day: today }, '/api/report', '203.0.113.151');
   assert.equal(second.status, 200);
   assert.deepEqual(await jsonBody(second), { ok: true });
-  const alias = await report({ name: 'BOB', mode: 'infinite', day: '2026-12-16' }, '/api/leaderboard/report');
+  const alias = await report({ name: 'BOB', mode: 'campaign', day: yesterday }, '/api/leaderboard/report', '203.0.113.152');
   assert.equal(alias.status, 200);
   assert.deepEqual(await jsonBody(alias), { ok: true });
 
+  // The alias route is rate-limited inside its handler; a rejected report writes nothing.
+  const limited = await report({ name: 'RATE', mode: 'duel', day: today }, '/api/leaderboard/report', '203.0.113.150');
+  assert.equal(limited.status, 429);
+  assert.deepEqual(await jsonBody(limited), { ok: false, error: 'rate_limited' });
+  assert.ok(Number(limited.headers.get('retry-after')) >= 1);
+  assert.equal(Number(env.DB.db.prepare("SELECT COUNT(*) AS n FROM leaderboard_reports WHERE name = 'RATE'").get().n), 0);
+
   const row = env.DB.db.prepare("SELECT name, day, count FROM leaderboard_reports WHERE name = 'ACE'").get();
-  assert.deepEqual({ ...row }, { name: 'ACE', day: '2026-12-16', count: 2 });
+  assert.deepEqual({ ...row }, { name: 'ACE', day: today, count: 2 });
   const columns = env.DB.db.prepare('PRAGMA table_info(leaderboard_reports)').all().map((c) => c.name);
   assert.deepEqual(columns.sort(), ['count', 'day', 'name']);
   assert.equal(Number(env.DB.db.prepare("SELECT COUNT(*) AS n FROM reports WHERE name = 'ACE'").get().n), 0);
 
-  const bad = await report({ name: '', mode: 'quick', day: '2026-12-16' });
+  // Only real modes and today/yesterday in UTC+8 are accepted.
+  const badMode = await report({ name: 'BAD1', mode: 'quick', day: today }, '/api/report', '203.0.113.153');
+  assert.equal(badMode.status, 400);
+  assert.deepEqual(await jsonBody(badMode), { ok: false, error: 'invalid_mode' });
+  const missingMode = await report({ name: 'BAD2', day: today }, '/api/leaderboard/report', '203.0.113.154');
+  assert.equal(missingMode.status, 400);
+  assert.deepEqual(await jsonBody(missingMode), { ok: false, error: 'invalid_mode' });
+  const old = await report({ name: 'BAD3', mode: 'infinite', day: oldDay }, '/api/report', '203.0.113.155');
+  assert.equal(old.status, 400);
+  assert.deepEqual(await jsonBody(old), { ok: false, error: 'invalid_day' });
+  const badDate = await report({ name: 'BAD4', mode: 'infinite', day: '2026-02-31' }, '/api/leaderboard/report', '203.0.113.156');
+  assert.equal(badDate.status, 400);
+  assert.deepEqual(await jsonBody(badDate), { ok: false, error: 'invalid_day' });
+  const missingDay = await report({ name: 'BAD5', mode: 'infinite' }, '/api/report', '203.0.113.157');
+  assert.equal(missingDay.status, 400);
+  assert.deepEqual(await jsonBody(missingDay), { ok: false, error: 'invalid_day' });
+  const bad = await report({ name: '', mode: 'infinite', day: today }, '/api/report', '203.0.113.158');
   assert.equal(bad.status, 400);
   assert.deepEqual(await jsonBody(bad), { ok: false, error: 'invalid_name', code: 'empty' });
+  assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM leaderboard_reports').get().n), 2);
+});
+
+test('cron purges leaderboard_reports older than 90 days and keeps recent ones', async () => {
+  const UTC8 = 8 * 60 * 60 * 1000;
+  const dayKey = (ms) => new Date(ms + UTC8).toISOString().slice(0, 10);
+  const now = Date.now();
+  const insert = env.DB.db.prepare('INSERT INTO leaderboard_reports (name, day, count) VALUES (?, ?, ?)');
+  insert.run('OLD', dayKey(now - 91 * 24 * 60 * 60 * 1000), 1);
+  insert.run('EDGE', dayKey(now - 89 * 24 * 60 * 60 * 1000), 1);
+  const summary = await worker.scheduled({}, env);
+  assert.equal(summary.leaderboardReportsDeleted, 1);
+  assert.equal(Number(env.DB.db.prepare("SELECT COUNT(*) AS n FROM leaderboard_reports WHERE name = 'OLD'").get().n), 0);
+  assert.equal(Number(env.DB.db.prepare("SELECT COUNT(*) AS n FROM leaderboard_reports WHERE name = 'EDGE'").get().n), 1);
 });
 
 async function ensureSchemaTestReady() {
