@@ -369,4 +369,6 @@ export const STORAGE_KEYS = {
   /** Pass F item 9: display text size ("s" | "m" | "l") and higher contrast ("true" | "false"). */
   textSize: 'nd.set.textSize',
   contrast: 'nd.set.contrast',
+  /** PASS I item 5: local last 20 finished runs, newest first. No write until first run. */
+  runHistory: 'nd.st.history',
 } as const;

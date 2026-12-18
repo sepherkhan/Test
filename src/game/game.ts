@@ -229,6 +229,7 @@ import {
 import { markBoss5IntroSeen, readBoss5Best, readBoss5IntroSeen, recordBoss5Best } from './boss5';
 import { TapGuard } from './tapGuard';
 import { canOfferRevive, ReviveFlow, REVIVE_COST } from './revive';
+import { appendRunHistory, type RunHistoryMode } from './runHistory';
 import { t } from './strings';
 import {
   recordInfiniteModifierRun,
@@ -730,6 +731,8 @@ export class Game {
   private reviveFinalCommitted = false;
   /** One run-count/badge note per run, even after a revive. */
   private runNoted = false;
+  /** One local run-history entry per finished run. */
+  private runHistoryAdded = false;
   /** True once the current campaign run took a hit (shield smash or death); 0-hit clears only. */
   private runTookHit = false;
   /** Next live Infinite survival-time stat checkpoint (every 30 s alive). */
@@ -2805,6 +2808,7 @@ export class Game {
     this.runResult = null;
     this.runSubmitted = false;
     this.runNoted = false;
+    this.runHistoryAdded = false;
     this.runTookHit = false;
     this.infiniteTimeNext = 30;
     this.resetReviveState();
@@ -3668,6 +3672,13 @@ export class Game {
     this.refreshBadges();
   }
 
+  /** Save one finished solo run in nd.st.history (newest first, max 20). Never called for duels or aborted runs. */
+  private recordRunHistory(mode: RunHistoryMode, level: number, score: number): void {
+    if (this.runHistoryAdded) return;
+    this.runHistoryAdded = true;
+    appendRunHistory({ mode, level, score });
+  }
+
   /** Count one finished solo run at the run-end screen. A run id blocks double counts. */
   private noteQuestRunEnd(levelCleared: boolean): void {
     if (!this.questRunId) return;
@@ -3846,6 +3857,7 @@ export class Game {
     this.runResult = null;
     this.runSubmitted = false;
     this.runNoted = false;
+    this.runHistoryAdded = false;
     this.runTookHit = false;
     this.infiniteTimeNext = 30;
     this.resetReviveState();
@@ -3892,6 +3904,7 @@ export class Game {
     creditWeeklyGoalRun({ dateKey: run.dateKey, score, timeMs, ended });
     const result = dailyChallengeResultView(state, score, ended, newBest);
     this.dailyChallengeResult = result;
+    this.recordRunHistory('daily', 0, score);
     this.dailyChallengeMode = false;
     this.engine.setDailyChallengeSeed(null);
     this.engine.cancelFreeze();
@@ -4053,6 +4066,7 @@ export class Game {
     this.runResult = null;
     this.runSubmitted = false;
     this.runNoted = false;
+    this.runHistoryAdded = false;
     this.runTookHit = false;
     this.infiniteTimeNext = 30;
     this.resetReviveState();
@@ -4208,6 +4222,7 @@ export class Game {
     this.refreshCampaignUI();
     this.noteQuestRunEnd(true);
     if (isPracticeBoss(def)) recordWeeklyBoss(this.weeklyGoalKeyNow());
+    this.recordRunHistory('campaign', def.id, score);
     this.noteRunFinished({ seasonScore: score });
     this.evaluateClearAchievements(def, outcome);
     this.audio.stopAll();
@@ -4292,6 +4307,7 @@ export class Game {
     this.offerRevive('fail', 'campaign', score, Boolean(def.gauntlet));
     this.refreshCampaignUI();
     this.noteQuestRunEnd(false);
+    this.recordRunHistory('campaign', def.id, score);
     this.noteRunFinished({ seasonScore: score });
     this.audio.stopAll();
     this.audio.play('fail');
@@ -4306,6 +4322,8 @@ export class Game {
     const def = this.activeLevel;
     if (!def || !this.practiceMode || this.screen !== 'playing') return;
     this.engine.cancelFreeze();
+    // Halfway practice stays read-only; normal finished practice counts with its level.
+    if (!this.practiceHalfway) this.recordRunHistory('practice', def.id, Math.max(0, Math.floor(this.engine.score)));
     const entry = bossPracticeEntry(def.id);
     const capMs = entry ? entry.capMs : Math.round(def.target * 1000);
     const timeMs = Math.max(0, Math.round(this.engine.time * 1000));
@@ -4693,6 +4711,7 @@ export class Game {
       overBest: result.overBest,
     });
     this.ui.setState('gameover');
+    this.recordRunHistory('infinite', 0, finalScore);
     this.resultGuardUntil = performance.now() + 150;
     this.runEndedAt = performance.now();
     if (result.sparks > 0) this.ui.showSparksGain(result.sparks);
@@ -6001,6 +6020,7 @@ export class Game {
     this.duelTargetCs = role === 'chaser' ? targetCs : null;
     this.duelSim = createDuelState(this.duelSeed);
     this.runNoted = false;
+    this.runHistoryAdded = false;
     this.armRunTicket();
     this.duelAccumulator = 0;
     this.duelCountdownLeftMs = DUEL.countdownSteps * DUEL.countdownStepMs;

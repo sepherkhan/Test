@@ -1566,6 +1566,23 @@
                   <span class="stats-row__value" id="stats-play-days">0</span>
                 </div>
               </div>
+              <section class="stats-recent" aria-labelledby="stats-recent-title">
+                <h3 id="stats-recent-title" class="stats-recent__title" data-i18n="stats.recentRuns">Recent runs</h3>
+                <p class="stats-recent__sub" data-i18n="stats.recentRunsSub">Last 20 finished runs on this device.</p>
+                <p id="stats-runs-empty" class="stats-recent__empty" data-i18n="stats.recentRunsEmpty">No runs yet. Finish a run to see it here.</p>
+                <div id="stats-runs-list" class="runs-list" role="list" aria-labelledby="stats-recent-title" hidden></div>
+                <p id="stats-runs-cleared" class="stats-recent__done" role="status" aria-live="polite" data-i18n="stats.runsCleared" hidden>Runs cleared.</p>
+                <div id="stats-runs-clear-row" class="stats-recent__actions" hidden>
+                  <button id="btn-runs-clear" class="btn btn--ghost runs-clear-btn" type="button" data-i18n="stats.clearRuns">Clear runs</button>
+                </div>
+                <div id="runs-clear-confirm" class="runs-confirm" hidden>
+                  <p class="runs-confirm__prompt" data-i18n="stats.clearRunsConfirm">Clear all runs?</p>
+                  <div class="runs-confirm__actions">
+                    <button id="btn-runs-clear-confirm" class="btn btn--ghost runs-confirm__btn" type="button" data-i18n="stats.clear">Clear</button>
+                    <button id="btn-runs-clear-cancel" class="btn btn--ghost runs-confirm__btn" type="button" data-i18n="common.cancel">Cancel</button>
+                  </div>
+                </div>
+              </section>
             </div>
           </div>
 

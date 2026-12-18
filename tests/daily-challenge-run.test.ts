@@ -300,8 +300,11 @@ describe('Daily Challenge Run game flow', () => {
     expect(JSON.stringify(st.quests.view)).toBe(questsBefore);
     expect(window.localStorage.getItem('neonDodge.campaign')).toBe(campaignBefore);
     expect(JSON.stringify(st.boardLastSubmit)).toBe('null');
-    // PASS G item 1: a started daily run records nd.st.last, and no other new key.
-    expect(Object.keys(window.localStorage).sort()).toEqual([...keysBefore, 'nd.st.last'].sort());
+    // PASS G item 1 + PASS I item 5: a finished daily run records nd.st.last and the local history entry.
+    expect(Object.keys(window.localStorage).sort()).toEqual([...keysBefore, 'nd.st.last', 'nd.st.history'].sort());
+    expect(JSON.parse(window.localStorage.getItem('nd.st.history') ?? '[]')).toMatchObject([
+      { mode: 'daily', level: 0, score: 1234 },
+    ]);
     expect(window.localStorage.getItem('nd.st.last')).toBe('daily');
     expect(st.dailyChallenge.weeklyGoalRuns).toBe(1);
     expect(document.getElementById('daily-result-score')?.getAttribute('data-final')).toBe('1234');

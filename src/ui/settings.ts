@@ -14,6 +14,14 @@ import { t as translate } from '../game/strings';
 import { normalizeTextSize, type TextSize } from '../game/displayOptions';
 import { readBlockedNames, unblockName } from '../moderation';
 import { HelpUI } from './help';
+import {
+  clearRunHistory,
+  formatRunDate,
+  formatRunMode,
+  formatRunScore,
+  readRunHistory,
+  type RunHistoryEntry,
+} from '../game/runHistory';
 
 export interface SettingsStatsView {
   runs: number;
@@ -222,6 +230,17 @@ export class SettingsUI {
   private readonly statsSparksEarned: HTMLElement;
   private readonly statsPlayDays: HTMLElement;
   private readonly statsSinceUpdate: HTMLElement;
+  private readonly statsRunsList: HTMLElement;
+  private readonly statsRunsEmpty: HTMLElement;
+  private readonly statsRunsCleared: HTMLElement;
+  private readonly statsRunsClearRow: HTMLElement;
+  private readonly statsRunsClear: HTMLButtonElement;
+  private readonly statsRunsConfirm: HTMLElement;
+  private readonly statsRunsConfirmClear: HTMLButtonElement;
+  private readonly statsRunsConfirmCancel: HTMLButtonElement;
+  private runsEntries: RunHistoryEntry[] = [];
+  private runsConfirmOpen = false;
+  private runsClearedShown = false;
   private statsOpenState = false;
   private statsValues: SettingsStatsView = {
     runs: 0,
@@ -283,6 +302,14 @@ export class SettingsUI {
     this.statsSparksEarned = byId('stats-sparks-earned');
     this.statsPlayDays = byId('stats-play-days');
     this.statsSinceUpdate = byId('stats-since-update');
+    this.statsRunsList = byId('stats-runs-list');
+    this.statsRunsEmpty = byId('stats-runs-empty');
+    this.statsRunsCleared = byId('stats-runs-cleared');
+    this.statsRunsClearRow = byId('stats-runs-clear-row');
+    this.statsRunsClear = byId<HTMLButtonElement>('btn-runs-clear');
+    this.statsRunsConfirm = byId('runs-clear-confirm');
+    this.statsRunsConfirmClear = byId<HTMLButtonElement>('btn-runs-clear-confirm');
+    this.statsRunsConfirmCancel = byId<HTMLButtonElement>('btn-runs-clear-cancel');
 
     this.inputVolSfx = byId<HTMLInputElement>('set-vol-sfx');
     this.outputVolSfx = byId<HTMLOutputElement>('set-vol-sfx-value');
@@ -414,6 +441,40 @@ export class SettingsUI {
       e.preventDefault();
       this.statsClose.blur();
       this.closeStatsIfOpen();
+    }, { signal });
+
+    // Recent runs: inline two-tap clear. First tap asks; only the confirm tap clears.
+    this.statsRunsClear.addEventListener('click', (e) => {
+      e.preventDefault();
+      if (this.runsEntries.length === 0) return;
+      this.runsConfirmOpen = true;
+      this.runsClearedShown = false;
+      this.renderRunHistory();
+      try {
+        this.statsRunsConfirmClear.focus();
+      } catch {
+        /* Focus is best effort only. */
+      }
+    }, { signal });
+    this.statsRunsConfirmClear.addEventListener('click', (e) => {
+      e.preventDefault();
+      const ok = clearRunHistory();
+      this.runsConfirmOpen = false;
+      if (ok) {
+        this.runsEntries = [];
+        this.runsClearedShown = true;
+      }
+      this.renderRunHistory();
+    }, { signal });
+    this.statsRunsConfirmCancel.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.runsConfirmOpen = false;
+      this.renderRunHistory();
+      try {
+        this.statsRunsClear.focus();
+      } catch {
+        /* Focus is best effort only. */
+      }
     }, { signal });
 
     // Sound group: both sliders and the Mute button save at once.
@@ -1095,6 +1156,8 @@ export class SettingsUI {
     this.closeHelp();
     for (let i = 0; i < this.panels.length; i++) this.closePanel(this.panels[i], this.triggers[i]);
     this.closeResetConfirm();
+    this.runsConfirmOpen = false;
+    this.runsClearedShown = false;
     this.statsOpenState = true;
     this.renderStats();
     this.statsPage.hidden = false;
@@ -1108,6 +1171,10 @@ export class SettingsUI {
   closeStats(): void {
     this.statsOpenState = false;
     this.statsPage.hidden = true;
+    // Leaving Stats cancels a pending clear and ends the one-visit done note.
+    this.runsConfirmOpen = false;
+    this.runsClearedShown = false;
+    this.renderRunHistory();
   }
 
   /** Close Stats (if open) without closing Settings. */
@@ -1131,6 +1198,45 @@ export class SettingsUI {
     this.statsSparksEarned.textContent = count(v.sparksEarned);
     this.statsPlayDays.textContent = count(v.dayCount);
     this.statsSinceUpdate.hidden = v.sinceUpdate !== true;
+    this.renderRunHistory();
+  }
+
+  /** Recent runs list (newest first), empty state, inline confirm and one-visit done note. */
+  private renderRunHistory(): void {
+    const entries = readRunHistory();
+    this.runsEntries = entries;
+    const hasRuns = entries.length > 0;
+    this.statsRunsList.replaceChildren();
+    this.statsRunsList.hidden = !hasRuns;
+    this.statsRunsEmpty.hidden = hasRuns;
+    for (const entry of entries) {
+      const row = document.createElement('div');
+      row.className = 'run-row';
+      row.setAttribute('role', 'listitem');
+      row.dataset.mode = entry.mode;
+      row.dataset.date = entry.date;
+      const top = document.createElement('div');
+      top.className = 'run-row__top';
+      const mode = document.createElement('span');
+      mode.className = 'run-row__mode';
+      mode.textContent = formatRunMode(entry, this.lang);
+      const score = document.createElement('span');
+      score.className = 'run-row__score';
+      score.textContent = formatRunScore(entry.score);
+      top.append(mode, score);
+      const bottom = document.createElement('div');
+      bottom.className = 'run-row__bottom';
+      const date = document.createElement('span');
+      date.className = 'run-row__date';
+      date.textContent = formatRunDate(entry.date);
+      bottom.append(date);
+      row.append(top, bottom);
+      this.statsRunsList.append(row);
+    }
+    this.statsRunsClearRow.hidden = !hasRuns || this.runsConfirmOpen;
+    this.statsRunsClear.hidden = !hasRuns || this.runsConfirmOpen;
+    this.statsRunsConfirm.hidden = !hasRuns || !this.runsConfirmOpen;
+    this.statsRunsCleared.hidden = !this.runsClearedShown;
   }
 
   closeResetConfirm(): void {
