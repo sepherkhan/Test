@@ -564,6 +564,19 @@ export class UI {
         grid: this.levelGrid,
         allClear: byId('levels-allclear'),
         summary: this.levelsSummary,
+        mastery: {
+          card: byId<HTMLButtonElement>('level-mastery-card'),
+          cardTitle: byId('level-mastery-card-title'),
+          clearedLine: byId('level-mastery-cleared'),
+          starsLine: byId('level-mastery-stars'),
+          masteredLine: byId('level-mastery-mastered'),
+          sheet: byId('level-mastery-sheet'),
+          title: byId('level-mastery-title'),
+          close: byId<HTMLButtonElement>('btn-level-mastery-close'),
+          empty: byId('level-mastery-empty'),
+          all: byId('level-mastery-all'),
+          list: byId('level-mastery-list'),
+        },
       },
       {
         onPick: (level) => this.handlers.onLevelPick(level),
@@ -1136,7 +1149,10 @@ export class UI {
     for (const screen of Array.from(document.querySelectorAll<HTMLElement>('.screen'))) {
       screen.inert = !screen.classList.contains('show');
     }
-    if (state !== 'levels') this.levelsToast.textContent = '';
+    if (state !== 'levels') {
+      this.levelsToast.textContent = '';
+      this.levelSelect.closeMastery();
+    }
     if (state !== 'playing') {
       this.setCountdown(null);
       this.setEdgeGlow(0);

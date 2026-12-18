@@ -222,6 +222,7 @@ function setupStaticDialogs(): void {
   ];
   for (const [id, titleSel] of screens) setupDialog(document.getElementById(id), titleSel);
 
+  setupDialog(document.getElementById('level-mastery-sheet'), '#level-mastery-title');
   setupDialog(document.getElementById('help-sheet'), '#help-title');
   setupDialog(document.getElementById('shop-sheet'), '#shop-sheet-title');
   setupDialog(document.getElementById('badge-detail'), '#badge-detail-name');
@@ -494,6 +495,7 @@ function escapeCloseTarget(el: HTMLElement): HTMLElement | null {
   if (el.closest('#report-confirm')) return byId('btn-report-cancel');
   if (el.classList.contains('blocked-dialog')) return byId('btn-blocked-close');
   if (el.id === 'help-sheet') return byId('btn-help-close');
+  if (el.id === 'level-mastery-sheet') return byId('btn-level-mastery-close');
   if (el.closest('#collection-detail-sheet')) return byId('btn-collection-detail-close');
   if (el.id === 'badge-detail') return byId('btn-badge-detail-close');
   if (el.id === 'share-card') return byId('share-close-top') || byId('share-close');
