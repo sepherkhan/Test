@@ -13,6 +13,8 @@ import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
 import { GLOW_PALETTE, glowCache } from './glowCache';
 import { getTheme, type ThemeDef } from './themes';
 import { drawBgTheme, getBgTheme, type BgThemeDef } from './backgroundThemes';
+import { drawHazardMark, hazardMarkLayout, type HazardTypeId } from './hazardMarks';
+import { LOW_FX_LIMITS, lowFxAmbientLimit } from './lowFx';
 import type { GameEngine } from './engine';
 import type { DuelView } from './duelSim';
 import type { Obstacle, ObstacleKind, PickupKind, PlayerView, PowerKind } from './types';
@@ -44,6 +46,21 @@ const DASH_8_7: number[] = [8, 7];
 const DASH_12_9: number[] = [12, 9];
 const DASH_14_10: number[] = [14, 10];
 const DASH_10_8: number[] = [10, 8];
+/** Half-size of the cached lowFx orb sprite in world units (art radius 24 plus pad). */
+const LOW_FX_ORB_HALF = 78;
+/** Reserve headroom for any offscreen sprite cache build so all canvases stay within 40 calls. */
+const LOW_FX_OFFSCREEN_RESERVE = 8;
+const LOW_FX_MAIN_DRAW_BUDGET = LOW_FX_LIMITS.drawCalls - LOW_FX_OFFSCREEN_RESERVE;
+const DRAW_CALL_METHODS = new Set<string>([
+  'fill',
+  'stroke',
+  'fillRect',
+  'strokeRect',
+  'fillText',
+  'strokeText',
+  'drawImage',
+  'putImageData',
+]);
 
 /** Power token colours as "r, g, b". */
 const POWER_RGB: Record<PowerKind, string> = {
@@ -105,8 +122,15 @@ export class Renderer {
   private readonly powerHalos = new Map<string, HTMLCanvasElement>();
   private readonly glowHalos = new Map<string, HTMLCanvasElement>();
   private readonly rgbFills = new Map<string, string>();
-  private readonly slabSprites = new Map<number, HTMLCanvasElement>();
-  private obstacleSpriteCache = new WeakMap<object, { w: number; h: number; kind: string; warm: number; sprite: HTMLCanvasElement }>();
+  private readonly slabSprites = new Map<string, HTMLCanvasElement>();
+  private obstacleSpriteCache = new WeakMap<object, { w: number; h: number; kind: string; warm: number; typeId: HazardTypeId; boss: boolean; contrast: boolean; lowFx: boolean; sprite: HTMLCanvasElement }>();
+  /** PASS K item 6: low-end visual caps and 40-draw-call frame budget. */
+  private lowFx = false;
+  private readonly lowFxBudget = { calls: 0, limit: LOW_FX_MAIN_DRAW_BUDGET };
+  private lowFxDrawCalls = 0;
+  private lowFxOrbSprite: HTMLCanvasElement | null = null;
+  private lowFxOrbSkinId = '';
+  private readonly lowFxWrappedCtx: CanvasRenderingContext2D;
   private mirrorGhostCache = new WeakMap<object, { from: readonly number[]; width: number; segs: ReturnType<typeof wallSegments> }>();
   private readonly slabStub: Obstacle = { id: 0, kind: 'slab', x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0, phase: 0 };
   private readonly blockStub: Obstacle = { id: 0, kind: 'block', x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0, phase: 0 };
@@ -125,6 +149,7 @@ export class Renderer {
   private readonly attractHero: PlayerView = { x: 0, y: 0, radius: PLAYER.radius * 1.25, vx: 0, tilt: 0, pulse: 0, alive: true };
   private clock = 0;
   private reducedMotion = false;
+  private contrast = false;
   private noMovingBackground = false;
   private calm = false;
   private softer = false;
@@ -145,10 +170,84 @@ export class Renderer {
     if (!ctx) throw new Error('Canvas 2D is not supported in this browser.');
     this.ctx = ctx;
     this.reducedMotion = reducedMotion;
+    this.lowFxWrappedCtx = this.makeBudgetContext(ctx);
   }
 
   setReducedMotion(value: boolean): void {
     this.reducedMotion = value;
+  }
+
+  /**
+   * Higher contrast changes only hazard mark ink (#000000) and adds 1 px to the
+   * mark stroke. Hazard fills, glows, sizes and hitboxes stay unchanged.
+   */
+  setContrast(value: boolean): void {
+    const next = Boolean(value);
+    if (next === this.contrast) return;
+    this.contrast = next;
+    this.sprites.clear();
+    this.slabSprites.clear();
+    this.obstacleSpriteCache = new WeakMap();
+  }
+
+  /** Current higher-contrast flag used by hazard marks (read-only for tests). */
+  get contrastMarkState(): boolean {
+    return this.contrast;
+  }
+
+  /** PASS K item 6: lighter visual effects only; simulation is never read here. */
+  setLowFx(value: boolean): void {
+    const next = Boolean(value);
+    if (next === this.lowFx) return;
+    this.lowFx = next;
+    this.sprites.clear();
+    this.slabSprites.clear();
+    this.obstacleSpriteCache = new WeakMap();
+    this.lowFxOrbSprite = null;
+    this.lowFxOrbSkinId = '';
+    this.initStars();
+    if (next) this.prewarmLowFxSprites();
+  }
+
+  get lowFxActive(): boolean {
+    return this.lowFx;
+  }
+
+  get lowFxFrameDrawCalls(): number {
+    return this.lowFxDrawCalls;
+  }
+
+  get lowFxAmbientCount(): number {
+    return this.lowFx ? lowFxAmbientLimit(this.stars.length, true) : this.stars.length;
+  }
+
+  private makeBudgetContext(target: CanvasRenderingContext2D): CanvasRenderingContext2D {
+    const budget = this.lowFxBudget;
+    const cache = new Map<PropertyKey, (...args: unknown[]) => unknown>();
+    return new Proxy(target as unknown as Record<PropertyKey, unknown>, {
+      get(t, prop) {
+        const value = Reflect.get(t, prop);
+        if (typeof value !== 'function') return value;
+        let fn = cache.get(prop);
+        if (!fn) {
+          if (typeof prop === 'string' && DRAW_CALL_METHODS.has(prop)) {
+            fn = (...args: unknown[]) => {
+              if (budget.calls >= budget.limit) return undefined;
+              budget.calls++;
+              return value.apply(t, args);
+            };
+          } else {
+            fn = (...args: unknown[]) => value.apply(t, args);
+          }
+          cache.set(prop, fn);
+        }
+        return fn;
+      },
+      set(t, prop, value) {
+        Reflect.set(t, prop, value);
+        return true;
+      },
+    }) as unknown as CanvasRenderingContext2D;
   }
 
   /** Calm play: draw the grid, stars and colour drift without movement. */
@@ -209,6 +308,11 @@ export class Renderer {
   /** Change the orb look (also used by the shop preview to show a skin on the menu hero). */
   setSkin(skin: SkinDef): void {
     this.skin = skin;
+    if (this.lowFx) {
+      this.lowFxOrbSprite = null;
+      this.lowFxOrbSkinId = '';
+      this.ensureLowFxOrbSprite();
+    }
   }
 
   /** Id of the skin currently drawn for the player orb. */
@@ -244,7 +348,7 @@ export class Renderer {
   }
 
   private bgThemeStatic(): boolean {
-    return this.reducedMotion || this.calm || this.stillBg || this.noMovingBackground;
+    return this.reducedMotion || this.calm || this.stillBg || this.noMovingBackground || this.lowFx;
   }
 
   private advanceBgThemeClock(dt: number): void {
@@ -276,11 +380,19 @@ export class Renderer {
     this.mirrorGhostCache = new WeakMap();
     this.spritePx = clamp(this.dpr * this.scale, 1, 2);
     this.initStars();
+    if (this.lowFx) {
+      this.lowFxOrbSprite = null;
+      this.prewarmLowFxSprites();
+    }
   }
 
   render(dt: number, mode: RenderMode, engine: GameEngine): void {
-    const ctx = this.ctx;
+    const ctx = this.lowFx ? this.lowFxWrappedCtx : this.ctx;
     const canvas = this.canvas;
+    if (this.lowFx) {
+      this.lowFxBudget.calls = 0;
+      this.lowFxDrawCalls = 0;
+    }
 
     // Clear in device pixels.
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -307,6 +419,13 @@ export class Renderer {
       // so they are still visible behind the clear / game-over card.
       if (engine.particles.items.length > 0) engine.particles.draw(ctx);
       this.drawEdgeFlash(ctx, engine);
+      if (this.lowFx) this.lowFxDrawCalls = this.lowFxBudget.calls;
+      return;
+    }
+
+    if (this.lowFx) {
+      this.renderLowFxScene(ctx, engine);
+      this.lowFxDrawCalls = this.lowFxBudget.calls;
       return;
     }
 
@@ -355,6 +474,68 @@ export class Renderer {
     this.drawStillEdgeCue(ctx, engine);
   }
 
+  /** Low-end play frame: critical objects first, optional effects last within the 40-draw budget. */
+  private renderLowFxScene(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const shake = engine.shake * this.shakeScale;
+    ctx.save();
+    if (shake > 0.05) {
+      ctx.translate((Math.random() * 2 - 1) * shake, (Math.random() * 2 - 1) * shake);
+    }
+    this.drawZones(ctx, engine);
+    this.drawFans(ctx, engine);
+    this.drawBoss4Core(ctx, engine);
+    this.drawPickups(ctx, engine);
+    this.drawPowerTokens(ctx, engine);
+    this.drawWalls(ctx, engine);
+    this.drawBoss5(ctx, engine);
+    this.drawBoss4Sweepers(ctx, engine);
+    this.drawObstacles(ctx, engine);
+    this.drawSplitters(ctx, engine);
+    this.drawBouncers(ctx, engine);
+    this.drawHomings(ctx, engine);
+    this.drawLasers(ctx, engine);
+    this.drawBoss3Core(ctx, engine);
+    this.drawBoss3Hazards(ctx, engine);
+    this.drawPlayer(ctx, engine.player, this.clock, engine.time, engine.powers.ghost > 0);
+    if ((this.calm || this.reducedMotion) && engine.hitTint > 0 && engine.player.alive) {
+      ctx.save();
+      ctx.strokeStyle = '#35F2FF';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(engine.player.x, engine.player.y, engine.player.radius + 5, 0, TAU);
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (engine.shieldTime > 0 && engine.player.alive) {
+      this.drawShield(ctx, engine.player, engine.shieldTime, this.clock);
+    }
+    // Optional effects last: the budget can only trim these, never hazards or the orb.
+    const bossQuiet = (engine.boss4Info.active || engine.boss3Info.active) && (this.reducedMotion || this.calm);
+    if (!bossQuiet && engine.particles.items.length > 0) engine.particles.draw(ctx);
+    this.drawFloaters(ctx, engine);
+    this.drawStarPops(ctx, engine);
+    ctx.restore();
+    this.drawEdgeFlash(ctx, engine);
+    this.drawStillEdgeCue(ctx, engine);
+  }
+
+  /** Pre-build lowFx sprites while toggling/resizing so frame budgets never pay cache builds. */
+  private prewarmLowFxSprites(): void {
+    if (!this.lowFx || typeof document === 'undefined') return;
+    this.ensureLowFxOrbSprite();
+    this.pickupSprite('bonus');
+    this.pickupSprite('shield');
+    for (const [stub, w, h, typeId] of [
+      [this.blockStub, 60, 60, 'block'],
+      [this.slabStub, 132, 40, 'slab'],
+      [this.pillarStub, 48, 104, 'pillar'],
+    ] as const) {
+      stub.w = w;
+      stub.h = h;
+      this.obstacleSprite(stub, 1, typeId as HazardTypeId, false);
+    }
+  }
+
   /** Reduce Motion level-clear cue: a still cyan border, never a flash. */
   private drawStillEdgeCue(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
     if (!this.motionOff || engine.stillFlash <= 0) return;
@@ -394,8 +575,12 @@ export class Renderer {
     band: { x: number; y: number; w: number; h: number },
     powerCue: { kind: string; color: string; alpha: number } | null = null,
   ): void {
-    const ctx = this.ctx;
+    const ctx = this.lowFx ? this.lowFxWrappedCtx : this.ctx;
     const canvas = this.canvas;
+    if (this.lowFx) {
+      this.lowFxBudget.calls = 0;
+      this.lowFxDrawCalls = 0;
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = 'source-over';
@@ -408,6 +593,7 @@ export class Renderer {
     const fy = band.y + (band.h - H * scale) / 2;
 
     const prevWorldW = this.worldW;
+    const prevScale = this.scale;
     this.worldW = W;
     this.clock += dt;
     this.advanceBgThemeClock(dt);
@@ -419,6 +605,7 @@ export class Renderer {
     ctx.clip();
     this.drawBackground(ctx);
     for (const o of view.hazards) {
+      this.scale = scale;
       const sprite = this.obstacleSprite(o, view.level);
       const x = o.x - o.w / 2;
       const y = o.y - o.h / 2;
@@ -428,11 +615,13 @@ export class Renderer {
     if (view.player.alive && powerCue) this.drawDuelPowerCue(ctx, view.player, powerCue);
     ctx.restore();
     this.worldW = prevWorldW;
+    this.scale = prevScale;
 
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.strokeStyle = 'rgba(125, 211, 252, 0.22)';
     ctx.lineWidth = 1;
     ctx.strokeRect(fx + 0.5, fy + 0.5, W * scale - 1, H * scale - 1);
+    if (this.lowFx) this.lowFxDrawCalls = this.lowFxBudget.calls;
   }
 
   /** Debug only (?debug): reset animated backdrop state for a deterministic still frame. */
@@ -474,6 +663,8 @@ export class Renderer {
     this.obstacleSpriteCache = new WeakMap();
     this.mirrorGhostCache = new WeakMap();
     this.stars.length = 0;
+    this.lowFxOrbSprite = null;
+    this.lowFxOrbSkinId = '';
   }
 
   // ------------------------------------------------------------------------
@@ -481,7 +672,8 @@ export class Renderer {
   // ------------------------------------------------------------------------
 
   private initStars(): void {
-    const count = clamp(Math.round((this.worldW * WORLD_HEIGHT) / 8800), 70, 130);
+    const baseCount = clamp(Math.round((this.worldW * WORLD_HEIGHT) / 8800), 70, 130);
+    const count = this.lowFx ? lowFxAmbientLimit(baseCount, true) : baseCount;
     this.stars = [];
     for (let i = 0; i < count; i++) {
       this.stars.push(this.makeStar(rand(0, WORLD_HEIGHT + 24), true));
@@ -508,6 +700,48 @@ export class Renderer {
     const W = this.worldW;
     const H = WORLD_HEIGHT;
     drawBgTheme(ctx, this.bgTheme.id, this.bgThemeClock, W, H, this.bgThemeStatic());
+    if (this.lowFx) this.drawLowFxAmbient(ctx);
+  }
+
+  /** Low-end ambient dots: at most 12, static, no drift, one batched fill call. */
+  private drawLowFxAmbient(ctx: CanvasRenderingContext2D): void {
+    const count = lowFxAmbientLimit(this.stars.length, true);
+    if (count <= 0) return;
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = '#35F2FF';
+    ctx.beginPath();
+    for (let i = 0; i < count; i++) {
+      const s = this.stars[i];
+      const x = clamp(s.x, 0, this.worldW);
+      const y = clamp(s.y, 0, WORLD_HEIGHT);
+      const r = 0.9 + (s.size - 0.9) * 0.6;
+      ctx.moveTo(x + r, y);
+      ctx.arc(x, y, r, 0, TAU);
+    }
+    ctx.fill();
+    ctx.restore();
+  }
+
+  /** Low-end orb art cached once per skin and scale; drawn as one drawImage per frame. */
+  private ensureLowFxOrbSprite(): HTMLCanvasElement | null {
+    if (!this.lowFx) return null;
+    if (this.lowFxOrbSprite && this.lowFxOrbSkinId === this.skin.id) return this.lowFxOrbSprite;
+    if (typeof document === 'undefined') return null;
+    const px = Math.max(1, this.spritePx);
+    const size = LOW_FX_ORB_HALF * 2;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(2, Math.ceil(size * px));
+    canvas.height = Math.max(2, Math.ceil(size * px));
+    const c = canvas.getContext('2d');
+    if (!c) return null;
+    c.setTransform(px, 0, 0, px, 0, 0);
+    c.translate(LOW_FX_ORB_HALF, LOW_FX_ORB_HALF);
+    drawOrbArt(c, this.skin, 0, PLAYER.radius, 0, 0, { reducedMotion: true, runTime: 0 });
+    this.lowFxOrbSprite = canvas;
+    this.lowFxOrbSkinId = this.skin.id;
+    return canvas;
   }
 
   /** Ambient decorative scene behind the main menu (and the shop, which previews the orb here). */
@@ -680,118 +914,183 @@ export class Renderer {
     return font;
   }
 
-  private obstacleSprite(o: Obstacle, level = 1): HTMLCanvasElement {
+  private obstacleSprite(o: Obstacle, level = 1, markType?: HazardTypeId, boss = false): HTMLCanvasElement {
     const w = Math.max(16, Math.round(o.w));
     const h = Math.max(16, Math.round(o.h));
+    const typeId: HazardTypeId =
+      markType ?? (o.kind === 'drifter' ? 'drifter' : o.kind === 'pillar' ? 'pillar' : o.kind === 'slab' ? 'slab' : 'block');
     // Hazards turn slightly warmer as the level rises.
     const warmStep = clamp(Math.round(level) - 1, 0, 5);
     const cached = this.obstacleSpriteCache.get(o);
-    if (cached && cached.w === w && cached.h === h && cached.kind === o.kind && cached.warm === warmStep) {
+    if (
+      cached &&
+      cached.w === w &&
+      cached.h === h &&
+      cached.kind === o.kind &&
+      cached.warm === warmStep &&
+      cached.typeId === typeId &&
+      cached.boss === boss &&
+      cached.contrast === this.contrast &&
+      cached.lowFx === this.lowFx
+    ) {
       return cached.sprite;
     }
-    const key = `o:${o.kind}:${w}:${h}:${warmStep}`;
+    const key = `o:${typeId}:${w}:${h}:${warmStep}:${this.contrast ? 1 : 0}:${boss ? 1 : 0}:${this.lowFx ? 'lf' : 'std'}`;
     const sprite = this.makeSprite(key, w + OBSTACLE_PAD * 2, h + OBSTACLE_PAD * 2, (c) => {
-      c.translate(OBSTACLE_PAD, OBSTACLE_PAD);
-      const radius = o.kind === 'slab' ? 7 : o.kind === 'drifter' ? 16 : o.kind === 'pillar' ? 12 : 10;
-      const isDrifter = o.kind === 'drifter';
+      this.paintObstacleSprite(c, o.kind, w, h, warmStep, typeId, boss);
+    });
+    this.obstacleSpriteCache.set(o, {
+      w,
+      h,
+      kind: o.kind,
+      warm: warmStep,
+      typeId,
+      boss,
+      contrast: this.contrast,
+      lowFx: this.lowFx,
+      sprite,
+    });
+    return sprite;
+  }
 
-      // Outer bloom: three stacked translucent rounded rects (no blur filter).
-      const bloomRgb = isDrifter ? GLOW_PALETTE.pink : '255,45,85';
+  private paintObstacleSprite(
+    c: CanvasRenderingContext2D,
+    kind: string,
+    w: number,
+    h: number,
+    warmStep: number,
+    typeId: HazardTypeId,
+    boss = false,
+  ): void {
+    c.translate(OBSTACLE_PAD, OBSTACLE_PAD);
+    const radius = kind === 'slab' ? 7 : kind === 'drifter' ? 16 : kind === 'pillar' ? 12 : 10;
+    const isDrifter = kind === 'drifter';
+
+    // Outer bloom: three stacked translucent rounded rects (no blur filter). LowFx turns it off.
+    const bloomRgb = isDrifter ? GLOW_PALETTE.pink : '255,45,85';
+    if (!this.lowFx) {
       for (const [pad, alpha] of [[12, 0.08], [7, 0.14], [3, 0.22]] as const) {
         c.fillStyle = `rgba(${bloomRgb},${alpha})`;
         roundRectPath(c, -pad, -pad, w + pad * 2, h + pad * 2, radius + pad);
         c.fill();
       }
+    }
 
-      // Body gradient (cached linear sprite, clipped to the rounded body).
-      const body = glowCache.get(
-        `obs-body:${isDrifter ? 'pink' : 'red'}`,
-        isDrifter ? GLOW_PALETTE.pink : '255,45,85',
-        64,
-        (g, size) => {
-          const grad = g.createLinearGradient(0, 0, 0, size);
-          if (isDrifter) {
-            grad.addColorStop(0, '#ff9be4');
-            grad.addColorStop(0.34, '#ff2d8a');
-            grad.addColorStop(0.8, '#c21462');
-            grad.addColorStop(1, '#7c0b3c');
-          } else {
-            grad.addColorStop(0, '#ff8296');
-            grad.addColorStop(0.3, '#ff3059');
-            grad.addColorStop(0.76, '#d4133f');
-            grad.addColorStop(1, '#8a0b2b');
-          }
-          g.fillStyle = grad;
-          g.fillRect(0, 0, size, size);
-        },
-      );
-      c.save();
-      roundRectPath(c, 0, 0, w, h, radius);
-      c.clip();
-      c.drawImage(body, 0, 0, w, h);
-      c.restore();
-
-      // Glossy inner glass (cached linear sprite).
-      const gloss = glowCache.get('obs-gloss', GLOW_PALETTE.white, 64, (g, size) => {
+    // Body gradient (cached linear sprite, clipped to the rounded body).
+    const body = glowCache.get(
+      `obs-body:${isDrifter ? 'pink' : 'red'}`,
+      isDrifter ? GLOW_PALETTE.pink : '255,45,85',
+      64,
+      (g, size) => {
         const grad = g.createLinearGradient(0, 0, 0, size);
-        grad.addColorStop(0, 'rgba(255,255,255,0.46)');
-        grad.addColorStop(0.28, 'rgba(255,220,226,0.14)');
-        grad.addColorStop(0.62, 'rgba(70,0,18,0.06)');
-        grad.addColorStop(1, 'rgba(36,0,10,0.42)');
-        g.fillStyle = grad;
-        g.fillRect(0, 0, size, size);
-      });
-      c.save();
-      roundRectPath(c, 2.6, 2.6, w - 5.2, h - 5.2, Math.max(3, radius - 2));
-      c.clip();
-      c.drawImage(gloss, 2.6, 2.6, w - 5.2, h - 5.2);
-      c.restore();
-
-      // Bright neon core bar (cached linear sprite).
-      const core = glowCache.get('obs-core', GLOW_PALETTE.white, 64, (g, size) => {
-        const grad = g.createLinearGradient(0, 0, 0, size);
-        grad.addColorStop(0, 'rgba(255,255,255,0)');
-        grad.addColorStop(0.5, 'rgba(255,240,243,0.92)');
-        grad.addColorStop(1, 'rgba(255,255,255,0)');
-        g.fillStyle = grad;
-        g.fillRect(0, 0, size, size);
-      });
-      c.save();
-      roundRectPath(c, 6, h * 0.3, w - 12, h * 0.4, 3);
-      c.clip();
-      c.drawImage(core, 6, h * 0.3, w - 12, h * 0.4);
-      c.restore();
-
-      // Drifter chevrons.
-      if (isDrifter && w > 34) {
-        c.fillStyle = 'rgba(255,235,250,0.85)';
-        for (const offset of [-w * 0.16, w * 0.16]) {
-          c.beginPath();
-          c.moveTo(w / 2 + offset - 7, h / 2);
-          c.lineTo(w / 2 + offset + 2, h / 2 - 6);
-          c.lineTo(w / 2 + offset + 2, h / 2 + 6);
-          c.closePath();
-          c.fill();
+        if (isDrifter) {
+          grad.addColorStop(0, '#ff9be4');
+          grad.addColorStop(0.34, '#ff2d8a');
+          grad.addColorStop(0.8, '#c21462');
+          grad.addColorStop(1, '#7c0b3c');
+        } else {
+          grad.addColorStop(0, '#ff8296');
+          grad.addColorStop(0.3, '#ff3059');
+          grad.addColorStop(0.76, '#d4133f');
+          grad.addColorStop(1, '#8a0b2b');
         }
-      }
+        g.fillStyle = grad;
+        g.fillRect(0, 0, size, size);
+      },
+    );
+    c.save();
+    roundRectPath(c, 0, 0, w, h, radius);
+    c.clip();
+    c.drawImage(body, 0, 0, w, h);
+    c.restore();
 
-      // Rim light.
-      c.lineWidth = 1.6;
-      c.strokeStyle = isDrifter ? 'rgba(255,205,240,0.9)' : 'rgba(255,196,206,0.9)';
-      roundRectPath(c, 0.9, 0.9, w - 1.8, h - 1.8, Math.max(2, radius - 0.9));
-      c.stroke();
-
-      // Warm tint with the level, kept inside the hazard colours.
-      if (warmStep > 0) {
-        c.save();
-        c.globalCompositeOperation = 'source-atop';
-        c.fillStyle = `rgba(255,140,0,${(warmStep * 0.05).toFixed(3)})`;
-        c.fillRect(0, 0, w, h);
-        c.restore();
-      }
+    // Glossy inner glass (cached linear sprite).
+    const gloss = glowCache.get('obs-gloss', GLOW_PALETTE.white, 64, (g, size) => {
+      const grad = g.createLinearGradient(0, 0, 0, size);
+      grad.addColorStop(0, 'rgba(255,255,255,0.46)');
+      grad.addColorStop(0.28, 'rgba(255,220,226,0.14)');
+      grad.addColorStop(0.62, 'rgba(70,0,18,0.06)');
+      grad.addColorStop(1, 'rgba(36,0,10,0.42)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, size, size);
     });
-    this.obstacleSpriteCache.set(o, { w, h, kind: o.kind, warm: warmStep, sprite });
-    return sprite;
+    c.save();
+    roundRectPath(c, 2.6, 2.6, w - 5.2, h - 5.2, Math.max(3, radius - 2));
+    c.clip();
+    c.drawImage(gloss, 2.6, 2.6, w - 5.2, h - 5.2);
+    c.restore();
+
+    // Bright neon core bar (cached linear sprite).
+    const core = glowCache.get('obs-core', GLOW_PALETTE.white, 64, (g, size) => {
+      const grad = g.createLinearGradient(0, 0, 0, size);
+      grad.addColorStop(0, 'rgba(255,255,255,0)');
+      grad.addColorStop(0.5, 'rgba(255,240,243,0.92)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, size, size);
+    });
+    c.save();
+    roundRectPath(c, 6, h * 0.3, w - 12, h * 0.4, 3);
+    c.clip();
+    c.drawImage(core, 6, h * 0.3, w - 12, h * 0.4);
+    c.restore();
+
+    // Drifter chevrons.
+    if (isDrifter && w > 34) {
+      c.fillStyle = 'rgba(255,235,250,0.85)';
+      for (const offset of [-w * 0.16, w * 0.16]) {
+        c.beginPath();
+        c.moveTo(w / 2 + offset - 7, h / 2);
+        c.lineTo(w / 2 + offset + 2, h / 2 - 6);
+        c.lineTo(w / 2 + offset + 2, h / 2 + 6);
+        c.closePath();
+        c.fill();
+      }
+    }
+
+    // Rim light.
+    c.lineWidth = 1.6;
+    c.strokeStyle = isDrifter ? 'rgba(255,205,240,0.9)' : 'rgba(255,196,206,0.9)';
+    roundRectPath(c, 0.9, 0.9, w - 1.8, h - 1.8, Math.max(2, radius - 0.9));
+    c.stroke();
+
+    // Warm tint with the level, kept inside the hazard colours.
+    if (warmStep > 0) {
+      c.save();
+      c.globalCompositeOperation = 'source-atop';
+      c.fillStyle = `rgba(255,140,0,${(warmStep * 0.05).toFixed(3)})`;
+      c.fillRect(0, 0, w, h);
+      c.restore();
+    }
+
+    // PASS J item 2: static cut-out shape mark after the hazard fill, in this
+    // same sprite transform. Hitboxes and hazard geometry do not change.
+    this.drawHazardMarks(c, w / 2, h / 2, w, h, typeId, isDrifter ? '#ff2d8a' : '#ff3059', boss);
+  }
+
+  /**
+   * Draw the fixed hazard mark layout around (cx, cy) in world units. Mark sizes
+   * are CSS pixels so they follow each hazard from 8 px to 28 px at any viewport.
+   * No timers, pulses, spins, fades, flashes or sound: marks are static.
+   */
+  private drawHazardMarks(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    wWorld: number,
+    hWorld: number,
+    typeId: HazardTypeId,
+    fill: string,
+    boss = false,
+  ): void {
+    const scale = this.scale > 0 ? this.scale : 1;
+    const marks = hazardMarkLayout(wWorld * scale, hWorld * scale, typeId, this.contrast, { fill, boss });
+    if (marks.length === 0) return;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1 / scale, 1 / scale);
+    for (const mark of marks) drawHazardMark(ctx, mark);
+    ctx.restore();
   }
 
   /** Power tokens: one clear shape and colour per effect. */
@@ -804,22 +1103,24 @@ export class Renderer {
       ctx.save();
       ctx.translate(t.x, t.y + bob);
 
-      // Halo (offscreen-cached radial sprite, same colours). It matches the collect glow.
-      ctx.globalCompositeOperation = 'lighter';
-      const haloR = r * POWER.haloScale;
-      const halo = this.powerHalo(t.kind, rgb);
-      ctx.drawImage(halo, -haloR, -haloR, haloR * 2, haloR * 2);
-      ctx.globalCompositeOperation = 'source-over';
+      if (!this.lowFx) {
+        // Halo (offscreen-cached radial sprite, same colours). It matches the collect glow.
+        ctx.globalCompositeOperation = 'lighter';
+        const haloR = r * POWER.haloScale;
+        const halo = this.powerHalo(t.kind, rgb);
+        ctx.drawImage(halo, -haloR, -haloR, haloR * 2, haloR * 2);
+        ctx.globalCompositeOperation = 'source-over';
 
-      // Rotating dashed orbit.
-      ctx.strokeStyle = `rgba(${rgb},0.6)`;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([r * 0.5, r * 0.4]);
-      ctx.lineDashOffset = this.motionOff ? 0 : -t.phase * 24;
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 1.4, 0, TAU);
-      ctx.stroke();
-      ctx.setLineDash(EMPTY_DASH);
+        // Rotating dashed orbit.
+        ctx.strokeStyle = `rgba(${rgb},0.6)`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([r * 0.5, r * 0.4]);
+        ctx.lineDashOffset = this.motionOff ? 0 : -t.phase * 24;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.4, 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash(EMPTY_DASH);
+      }
 
       // Dark disc so the shape reads on any backdrop.
       ctx.fillStyle = 'rgba(6,10,24,0.82)';
@@ -930,32 +1231,34 @@ export class Renderer {
   private pickupSprite(kind: PickupKind): HTMLCanvasElement {
     const R = PICKUP_SPRITE_R;
     const pad = PICKUP_PAD;
-    return this.makeSprite(`p:${kind}`, (R + pad) * 2, (R + pad) * 2, (c) => {
+    return this.makeSprite(`p:${kind}${this.lowFx ? ':lf' : ''}`, (R + pad) * 2, (R + pad) * 2, (c) => {
       c.translate(R + pad, R + pad);
 
-      // Baked halo (cached radial sprite).
-      const halo = glowCache.get('pickup-baked-halo', GLOW_PALETTE.gold, 128, (g, size) => {
-        const half = size / 2;
-        const grad = g.createRadialGradient(half, half, half * (0.4 / 2.3), half, half, half);
-        grad.addColorStop(0, 'rgba(255,197,61,0.6)');
-        grad.addColorStop(0.42, 'rgba(255,170,30,0.24)');
-        grad.addColorStop(1, 'rgba(255,170,30,0)');
-        g.fillStyle = grad;
-        g.fillRect(0, 0, size, size);
-      });
-      c.drawImage(halo, -R * 2.3, -R * 2.3, R * 4.6, R * 4.6);
+      if (!this.lowFx) {
+        // Baked halo (cached radial sprite).
+        const halo = glowCache.get('pickup-baked-halo', GLOW_PALETTE.gold, 128, (g, size) => {
+          const half = size / 2;
+          const grad = g.createRadialGradient(half, half, half * (0.4 / 2.3), half, half, half);
+          grad.addColorStop(0, 'rgba(255,197,61,0.6)');
+          grad.addColorStop(0.42, 'rgba(255,170,30,0.24)');
+          grad.addColorStop(1, 'rgba(255,170,30,0)');
+          g.fillStyle = grad;
+          g.fillRect(0, 0, size, size);
+        });
+        c.drawImage(halo, -R * 2.3, -R * 2.3, R * 4.6, R * 4.6);
 
-      // Tight gold glow behind the coin (cached radial sprite, replaces the blur).
-      const glow = glowCache.get('pickup-glow', GLOW_PALETTE.gold, 64, (g, size) => {
-        const half = size / 2;
-        const grad = g.createRadialGradient(half, half, 0, half, half, half);
-        grad.addColorStop(0, 'rgba(255,190,60,0.55)');
-        grad.addColorStop(0.55, 'rgba(255,190,60,0.18)');
-        grad.addColorStop(1, 'rgba(255,190,60,0)');
-        g.fillStyle = grad;
-        g.fillRect(0, 0, size, size);
-      });
-      c.drawImage(glow, -R * 1.5, -R * 1.5, R * 3, R * 3);
+        // Tight gold glow behind the coin (cached radial sprite, replaces the blur).
+        const glow = glowCache.get('pickup-glow', GLOW_PALETTE.gold, 64, (g, size) => {
+          const half = size / 2;
+          const grad = g.createRadialGradient(half, half, 0, half, half, half);
+          grad.addColorStop(0, 'rgba(255,190,60,0.55)');
+          grad.addColorStop(0.55, 'rgba(255,190,60,0.18)');
+          grad.addColorStop(1, 'rgba(255,190,60,0)');
+          g.fillStyle = grad;
+          g.fillRect(0, 0, size, size);
+        });
+        c.drawImage(glow, -R * 1.5, -R * 1.5, R * 3, R * 3);
+      }
 
       // Gold coin gradient (cached linear sprite).
       const gold = glowCache.get('pickup-gold', GLOW_PALETTE.gold, 64, (g, size) => {
@@ -1045,7 +1348,7 @@ export class Renderer {
     ctx.beginPath();
     ctx.rect(0, 0, W, H);
     ctx.clip();
-    const trailOn = !this.reducedMotion && !this.calm;
+    const trailOn = !this.reducedMotion && !this.calm && !this.lowFx;
     for (const orb of engine.boss5Orbs) {
       if (trailOn) {
         const speed = Math.hypot(orb.vx, orb.vy) || 1;
@@ -1071,6 +1374,7 @@ export class Renderer {
       ctx.lineWidth = BOSS5.orbOutline;
       ctx.strokeStyle = BOSS5.orbOutlineColor;
       ctx.stroke();
+      this.drawHazardMarks(ctx, orb.x, orb.y, orb.radius * 2, orb.radius * 2, 'boss5Orb', BOSS5.orbFill, true);
     }
     ctx.restore();
   }
@@ -1079,16 +1383,22 @@ export class Renderer {
   // Campaign mechanics
   // ------------------------------------------------------------------------
 
-  private slabSprite(w: number, h: number, level: number): HTMLCanvasElement {
+  private slabSprite(
+    w: number,
+    h: number,
+    level: number,
+    markType: HazardTypeId = 'wall',
+    boss = false,
+  ): HTMLCanvasElement {
     const ww = Math.max(8, Math.round(w));
     const hh = Math.max(8, Math.round(h));
     const warm = clamp(Math.round(level) - 1, 0, 5);
-    const key = ww * 1_000_000 + hh * 8 + warm;
+    const key = `${markType}:${ww}:${hh}:${warm}:${this.contrast ? 1 : 0}:${boss ? 1 : 0}:${this.lowFx ? 'lf' : 'std'}`;
     const cached = this.slabSprites.get(key);
     if (cached) return cached;
     this.slabStub.w = ww;
     this.slabStub.h = hh;
-    const sprite = this.obstacleSprite(this.slabStub, level);
+    const sprite = this.obstacleSprite(this.slabStub, level, markType, boss);
     if (this.slabSprites.size >= MAX_SLAB_SPRITES) {
       const oldest = this.slabSprites.keys().next().value;
       if (oldest !== undefined) this.slabSprites.delete(oldest);
@@ -1097,9 +1407,18 @@ export class Renderer {
     return sprite;
   }
 
-  private drawWallRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, level: number): void {
+  private drawWallRect(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    level: number,
+    markType: HazardTypeId = 'wall',
+    boss = false,
+  ): void {
     if (w < 1) return;
-    const sprite = this.slabSprite(Math.max(8, Math.round(w)), Math.max(8, Math.round(h)), level);
+    const sprite = this.slabSprite(Math.max(8, Math.round(w)), Math.max(8, Math.round(h)), level, markType, boss);
     ctx.drawImage(sprite, x - OBSTACLE_PAD, y - OBSTACLE_PAD, w + OBSTACLE_PAD * 2, h + OBSTACLE_PAD * 2);
   }
 
@@ -1180,6 +1499,17 @@ export class Renderer {
       if (h.blockWidth > 2 && height > 2) {
         ctx.strokeRect(h.blockX + 1, top + 1, h.blockWidth - 2, height - 2);
       }
+      // Boss 3 lock and gate are the same gold block; the gate gets a double mark.
+      this.drawHazardMarks(
+        ctx,
+        h.blockX + h.blockWidth / 2,
+        top + height / 2,
+        h.blockWidth,
+        height,
+        h.kind === 'lock' ? 'boss3Lock' : 'boss3Gate',
+        BOSS3.theme,
+        true,
+      );
       if (!h.resolved) {
         if (h.kind === 'lock') {
           // 2 px outline marks the locked lane; static, never pulsing or blinking.
@@ -1250,6 +1580,7 @@ export class Renderer {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      this.drawHazardMarks(ctx, s.x, s.y, s.w, s.h, 'boss4Sweeper', '#FFB84D', true);
       ctx.restore();
     }
   }
@@ -1259,8 +1590,9 @@ export class Renderer {
     const H = WORLD_HEIGHT;
     const t = this.motionOff ? 0 : this.clock;
     const boss = engine.boss4Info.active;
+    const bossWalls = boss || engine.boss5Active;
     const bossStill = boss && (this.reducedMotion || this.calm);
-    const trailOn = boss && !bossStill;
+    const trailOn = boss && !bossStill && !this.lowFx;
     for (const w of engine.mechs.walls) {
       const top = w.y - w.h / 2;
       const segments = wallSegments(w, W);
@@ -1278,7 +1610,7 @@ export class Renderer {
         ctx.restore();
       }
       for (const seg of segments) {
-        this.drawWallRect(ctx, seg.x, top, seg.w, w.h, engine.level);
+        this.drawWallRect(ctx, seg.x, top, seg.w, w.h, engine.level, 'wall', bossWalls);
       }
       // Gap markers.
       ctx.save();
@@ -1405,7 +1737,7 @@ export class Renderer {
       ctx.restore();
       this.blockStub.w = b.w;
       this.blockStub.h = b.h;
-      const sprite = this.obstacleSprite(this.blockStub, engine.level);
+      const sprite = this.obstacleSprite(this.blockStub, engine.level, 'bouncer', false);
       ctx.drawImage(sprite, b.x - b.w / 2 - OBSTACLE_PAD, top - OBSTACLE_PAD, b.w + OBSTACLE_PAD * 2, b.h + OBSTACLE_PAD * 2);
       // Up arrow while it is rising.
       if (b.state === 'rise' || b.state === 'pause1') {
@@ -1446,8 +1778,8 @@ export class Renderer {
       const offset = MECH.splitter.childOffset * eased;
       const segW = lerp(MECH.splitter.w, MECH.splitter.childW, eased);
       if (segW >= 1) {
-        this.drawWallRect(ctx, s.x - offset - segW / 2, top, segW, s.h, engine.level);
-        this.drawWallRect(ctx, s.x + offset - segW / 2, top, segW, s.h, engine.level);
+        this.drawWallRect(ctx, s.x - offset - segW / 2, top, segW, s.h, engine.level, 'splitter', false);
+        this.drawWallRect(ctx, s.x + offset - segW / 2, top, segW, s.h, engine.level, 'splitter', false);
       }
     }
   }
@@ -1490,7 +1822,7 @@ export class Renderer {
       ctx.restore();
       this.pillarStub.w = h.w;
       this.pillarStub.h = h.h;
-      const sprite = this.obstacleSprite(this.pillarStub, engine.level);
+      const sprite = this.obstacleSprite(this.pillarStub, engine.level, 'homing', false);
       ctx.drawImage(sprite, h.x - h.w / 2 - OBSTACLE_PAD, top - OBSTACLE_PAD, h.w + OBSTACLE_PAD * 2, h.h + OBSTACLE_PAD * 2);
     }
   }
@@ -1560,6 +1892,7 @@ export class Renderer {
         ctx.strokeStyle = 'rgba(255,200,80,0.95)';
         ctx.lineWidth = 2.4;
         ctx.strokeRect(l.x - half + 2, 0, MECH.laser.width - 4, WORLD_HEIGHT);
+        this.drawHazardMarks(ctx, l.x, WORLD_HEIGHT / 2, MECH.laser.width, WORLD_HEIGHT, 'laser', '#FFF5D2', false);
       }
       ctx.restore();
     }
@@ -1640,6 +1973,8 @@ export class Renderer {
         ctx.lineWidth = 2.6;
         ctx.stroke();
       }
+      ctx.globalAlpha = 1;
+      this.drawHazardMarks(ctx, f.x, f.y, MECH.fan.armW, MECH.fan.armW, 'fan', '#FFB84D', false);
       ctx.restore();
     }
   }
@@ -1708,23 +2043,25 @@ export class Renderer {
       ctx.save();
       ctx.translate(q.x, q.y + bob);
 
-      // Pulsing halo (offscreen-cached radial sprite, pulse quantised to 5%).
-      ctx.globalCompositeOperation = 'lighter';
-      const haloR = r * (2.4 + pulse * 0.5);
-      const pQ = Math.round(pulse * 20) / 20;
-      const halo = this.pickupHalo(pQ);
-      ctx.drawImage(halo, -haloR, -haloR, haloR * 2, haloR * 2);
-      ctx.globalCompositeOperation = 'source-over';
+      if (!this.lowFx) {
+        // Pulsing halo (offscreen-cached radial sprite, pulse quantised to 5%).
+        ctx.globalCompositeOperation = 'lighter';
+        const haloR = r * (2.4 + pulse * 0.5);
+        const pQ = Math.round(pulse * 20) / 20;
+        const halo = this.pickupHalo(pQ);
+        ctx.drawImage(halo, -haloR, -haloR, haloR * 2, haloR * 2);
+        ctx.globalCompositeOperation = 'source-over';
 
-      // Rotating dashed orbit.
-      ctx.strokeStyle = `rgba(255,222,140,${(0.35 + 0.3 * pulse).toFixed(3)})`;
-      ctx.lineWidth = 2.2;
-      ctx.setLineDash([r * 0.5, r * 0.42]);
-      ctx.lineDashOffset = this.motionOff ? 0 : -this.clock * 26;
-      ctx.beginPath();
-      ctx.arc(0, 0, r * 1.48, 0, TAU);
-      ctx.stroke();
-      ctx.setLineDash(EMPTY_DASH);
+        // Rotating dashed orbit.
+        ctx.strokeStyle = `rgba(255,222,140,${(0.35 + 0.3 * pulse).toFixed(3)})`;
+        ctx.lineWidth = 2.2;
+        ctx.setLineDash([r * 0.5, r * 0.42]);
+        ctx.lineDashOffset = this.motionOff ? 0 : -this.clock * 26;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.48, 0, TAU);
+        ctx.stroke();
+        ctx.setLineDash(EMPTY_DASH);
+      }
 
       const sprite = this.pickupSprite(q.kind);
       if (q.kind === 'bonus' && !this.motionOff) ctx.rotate(Math.sin(q.phase + this.clock * 2.4) * 0.3);
@@ -1747,6 +2084,23 @@ export class Renderer {
     ctx.translate(p.x, p.y);
     // Ghost: the orb turns half transparent for 4 s.
     if (ghost) ctx.globalAlpha = 0.5;
+    if (this.lowFx) {
+      const sprite = this.ensureLowFxOrbSprite();
+      if (sprite) {
+        const half = LOW_FX_ORB_HALF * (r / PLAYER.radius);
+        if (!(this.reducedMotion || this.calm) && p.tilt) {
+          ctx.rotate(clamp(p.tilt * 0.22, -0.14, 0.14));
+        }
+        ctx.drawImage(sprite, -half, -half, half * 2, half * 2);
+      } else {
+        ctx.fillStyle = '#35F2FF';
+        ctx.beginPath();
+        ctx.arc(0, 0, r, 0, TAU);
+        ctx.fill();
+      }
+      ctx.restore();
+      return;
+    }
     drawOrbArt(ctx, this.skin, time, r, p.tilt, p.pulse, {
       runTime,
       reducedMotion: this.reducedMotion || this.calm,
@@ -1764,7 +2118,7 @@ export class Renderer {
 
   /** Combo orb trail: up to 6 nodes, alpha 0.22 (newest) to 0.06 (oldest). No trail with Reduce Motion. */
   private drawComboTrail(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    if (this.motionOff || engine.comboTrail.length === 0) return;
+    if (this.motionOff || this.lowFx || engine.comboTrail.length === 0) return;
     ctx.save();
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = 'rgb(53,242,255)';
@@ -1780,7 +2134,7 @@ export class Renderer {
 
   /** One-shot glows: local radial (shield) or whole-screen fill (bomb), capped at 0.18 and never pulsing. */
   private drawGlows(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
-    if (this.motionOff || engine.glows.length === 0) return;
+    if (this.motionOff || this.lowFx || engine.glows.length === 0) return;
     ctx.save();
     for (const g of engine.glows) {
       let opacity = 0;
