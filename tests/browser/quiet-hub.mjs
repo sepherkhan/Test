@@ -289,7 +289,7 @@ try {
     ok(s0.desc.top >= s0.label.top && s0.desc.top >= s0.label.bottom - 2, `${width}: helper line sits under label`);
     ok(s0.desc.bottom <= s0.row.bottom + 1, `${width}: helper stays inside row`);
     ok(s0.row.right <= width + 1 && s0.row.left >= -1, `${width}: row fits viewport width`);
-    eq(s0.rowOrder.join(','), 'set-calm-play,set-calm-softer,set-calm-nobg,set-calm-steady,set-quiet-hub-row', `${width}: row order in Calm play`);
+    eq(s0.rowOrder.join(','), 'set-calm-play,set-calm-softer,set-calm-nobg,set-calm-steady,set-one-thumb,set-quiet-hub-row', `${width}: row order in Calm play`);
 
     // Toggle on: save key written, read-only keys unchanged.
     await page.locator('#set-quiet-hub').click({ force: true });

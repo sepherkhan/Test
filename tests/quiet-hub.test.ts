@@ -155,6 +155,7 @@ describe('quiet daily hub: settings row, strings and styles', () => {
       'set-calm-softer',
       'set-calm-nobg',
       'set-calm-steady',
+      'set-one-thumb',
       'set-quiet-hub-row',
     ]);
     const row = calm.querySelector<HTMLElement>('#set-quiet-hub-row')!;

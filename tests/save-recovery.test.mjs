@@ -248,7 +248,8 @@ test('M1 save shape loads with every field after pass A and seeds the backup', (
     calmNoBgAt: 0,
     calmSteady: false,
     calmSteadyAt: 0,
-
+    oneThumb: false,
+    oneThumbAt: 0,
   };
   assert.deepEqual(store.current, expected);
   assert.equal(store.storageIssue, 'none');
@@ -394,7 +395,8 @@ test('a corrupted main save keeps its raw text and loads from the backup (both s
     calmNoBgAt: 0,
     calmSteady: false,
     calmSteadyAt: 0,
-
+    oneThumb: false,
+    oneThumbAt: 0,
   });
   assert.equal(campaign.recovered, true);
   assert.deepEqual(campaign.current.levels, goodCampaign.levels);

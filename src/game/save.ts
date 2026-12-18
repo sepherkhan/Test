@@ -146,6 +146,10 @@ export const SOUND_KEYS = Object.freeze({
   muted: 'nd.set.muted',
 } as const);
 
+/** PASS H plain key: One-thumb layout switch (bool, default false). */
+export const ONE_THUMB_KEY = 'nd.set.oneThumb';
+export const ONE_THUMB_KEYS = Object.freeze({ oneThumb: ONE_THUMB_KEY } as const);
+
 export type ControlsMode = 'drag' | 'pads' | 'keys';
 export type ShakeMode = 'off' | 'low' | 'full';
 export type SettingsLang = 'en' | 'zh';
@@ -236,6 +240,9 @@ export interface SaveState {
   stillBgAt: number;
   steadyField: boolean;
   steadyFieldAt: number;
+  /** PASS H one-thumb layout switch (default OFF). */
+  oneThumb: boolean;
+  oneThumbAt: number;
   /** PASS C: premium opens since the last epic+ result (0..9). Missing in old saves = 0. */
   premiumPity: number;
   premiumPityAt: number;
@@ -379,6 +386,7 @@ const WATCH_KEYS = new Set<string>([
   STORAGE_KEYS.campaignBackup,
   ...LEGACY_KEYS,
   ...Object.values(SOUND_KEYS),
+  ...Object.values(ONE_THUMB_KEYS),
 ]);
 
 /** True when a `storage` event key can change the save. */
@@ -600,6 +608,8 @@ export function defaultSave(): SaveState {
     stillBgAt: 0,
     steadyField: false,
     steadyFieldAt: 0,
+    oneThumb: false,
+    oneThumbAt: 0,
     premiumPity: 0,
     premiumPityAt: 0,
     onboarded: false,
@@ -724,6 +734,8 @@ export function sanitizeSave(raw: unknown): SaveState {
     stillBgAt: stamp(r.stillBgAt),
     steadyField: typeof r.steadyField === 'boolean' ? r.steadyField : base.steadyField,
     steadyFieldAt: stamp(r.steadyFieldAt),
+    oneThumb: typeof r.oneThumb === 'boolean' ? r.oneThumb : base.oneThumb,
+    oneThumbAt: stamp(r.oneThumbAt),
     premiumPity: clampInt(r.premiumPity, 0, 9, 0),
     premiumPityAt: stamp(r.premiumPityAt),
     onboarded: hasOnboarded ? (r.onboarded as boolean) : true,
@@ -795,6 +807,7 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   const softerFxSrc = b.softerFxAt > a.softerFxAt ? b : a;
   const stillBgSrc = b.stillBgAt > a.stillBgAt ? b : a;
   const steadyFieldSrc = b.steadyFieldAt > a.steadyFieldAt ? b : a;
+  const oneThumbSrc = b.oneThumbAt > a.oneThumbAt ? b : a;
   const premiumPitySrc = b.premiumPityAt > a.premiumPityAt ? b : b.premiumPityAt === a.premiumPityAt ? b : a;
 
   const newSeen: Record<string, boolean> = {};
@@ -874,6 +887,8 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     stillBgAt: stillBgSrc.stillBgAt,
     steadyField: steadyFieldSrc.steadyField,
     steadyFieldAt: steadyFieldSrc.steadyFieldAt,
+    oneThumb: oneThumbSrc.oneThumb,
+    oneThumbAt: oneThumbSrc.oneThumbAt,
     premiumPity: Math.max(0, Math.min(9, premiumPitySrc.premiumPity)),
     premiumPityAt: premiumPitySrc.premiumPityAt,
     // Onboarding completion is one-way: a stale tab never brings the tutorial back.
@@ -951,6 +966,8 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.steadyFieldAt !== b.steadyFieldAt ||
     a.calmSteady !== b.calmSteady ||
     a.calmSteadyAt !== b.calmSteadyAt ||
+    a.oneThumb !== b.oneThumb ||
+    a.oneThumbAt !== b.oneThumbAt ||
     a.premiumPity !== b.premiumPity ||
     a.premiumPityAt !== b.premiumPityAt ||
     a.onboarded !== b.onboarded ||
@@ -1564,17 +1581,22 @@ export class SaveStore {
       if (musicKeyValue !== null) out.volMusic = musicKeyValue;
     }
     if (mutedKeyValue !== null) out.muted = mutedKeyValue;
+    const rawOneThumb = safeGet(ONE_THUMB_KEY);
+    const oneThumbKeyValue = boolKey(rawOneThumb);
+    if (oneThumbKeyValue !== null) out.oneThumb = oneThumbKeyValue;
     out.volume = out.volSfx;
     out.mute = out.muted;
     // Persist the new keys once when missing or out of range, so later loads read them.
     const writeSfx = rawSfx === null || sfxKeyValue === null || sfxKeyValue !== Number(rawSfx);
     const writeMusic = rawMusic === null || musicKeyValue === null || musicKeyValue !== Number(rawMusic);
     const writeMuted = rawMuted === null || mutedKeyValue === null;
-    if (writeSfx || writeMusic || writeMuted) {
+    const writeOneThumb = rawOneThumb === null || oneThumbKeyValue === null;
+    if (writeSfx || writeMusic || writeMuted || writeOneThumb) {
       try {
         if (writeSfx) window.localStorage.setItem(SOUND_KEYS.volSfx, String(out.volSfx));
         if (writeMusic) window.localStorage.setItem(SOUND_KEYS.volMusic, String(out.volMusic));
         if (writeMuted) window.localStorage.setItem(SOUND_KEYS.muted, String(out.muted));
+        if (writeOneThumb) window.localStorage.setItem(ONE_THUMB_KEY, String(out.oneThumb));
       } catch {
         /* Storage blocked: the save object still holds the values. */
       }
@@ -1685,6 +1707,15 @@ export class SaveStore {
     });
   }
 
+  /** Write the PASS H one-thumb key. Never throws. */
+  private persistOneThumbKey(state: SaveState): void {
+    try {
+      window.localStorage.setItem(ONE_THUMB_KEY, String(state.oneThumb));
+    } catch {
+      /* Storage full or blocked: the save object still holds the values. */
+    }
+  }
+
   private persist(
     state: SaveState,
     local?: {
@@ -1723,6 +1754,7 @@ export class SaveStore {
       this.persistBestMirror(state.best);
       this.persistCalmMirrors(state);
       this.persistSoundKeys(state);
+      this.persistOneThumbKey(state);
       for (const key of LEGACY_KEYS) {
         try {
           window.localStorage.removeItem(key);
@@ -1771,6 +1803,7 @@ export class SaveStore {
     if (patch.calmSofter !== undefined && patch.calmSofterAt === undefined) patch.calmSofterAt = nextStamp(stored.calmSofterAt);
     if (patch.calmNoBg !== undefined && patch.calmNoBgAt === undefined) patch.calmNoBgAt = nextStamp(stored.calmNoBgAt);
     if (patch.calmSteady !== undefined && patch.calmSteadyAt === undefined) patch.calmSteadyAt = nextStamp(stored.calmSteadyAt);
+    if (patch.oneThumb !== undefined && patch.oneThumbAt === undefined) patch.oneThumbAt = nextStamp(stored.oneThumbAt);
     if (patch.softerFx !== undefined && patch.softerFxAt === undefined) patch.softerFxAt = nextStamp(stored.softerFxAt);
     if (patch.stillBg !== undefined && patch.stillBgAt === undefined) patch.stillBgAt = nextStamp(stored.stillBgAt);
     if (patch.steadyField !== undefined && patch.steadyFieldAt === undefined) patch.steadyFieldAt = nextStamp(stored.steadyFieldAt);
@@ -3129,6 +3162,15 @@ export class SaveStore {
     this.persist(s);
   }
 
+  /** PASS H one-thumb layout switch. Saves at once and mirrors nd.set.oneThumb. */
+  setOneThumb(on: boolean): void {
+    const s = this.base();
+    s.oneThumb = Boolean(on);
+    s.oneThumbAt = nextStamp(s.oneThumbAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
   setSofterFx(on: boolean): void {
     const s = this.base();
     s.softerFx = Boolean(on);
@@ -3316,6 +3358,8 @@ export class SaveStore {
       stillBgAt: cur.stillBgAt,
       steadyField: cur.steadyField,
       steadyFieldAt: cur.steadyFieldAt,
+      oneThumb: cur.oneThumb,
+      oneThumbAt: cur.oneThumbAt,
       // Resetting progress never brings the first-run onboarding back.
       onboarded: true,
       onboardedAt: nextStamp(cur.onboardedAt),

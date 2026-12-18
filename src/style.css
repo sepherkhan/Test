@@ -22322,7 +22322,8 @@ html[data-text-size='l'] .btn {
    One 343 px column directly under Home Play. Static, calm and never red.
    ========================================================================== */
 
-#screen-menu .menu > .home-continue {
+#screen-menu .menu > .home-continue,
+#screen-menu .menu > .home-actions > .home-continue {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -22347,17 +22348,21 @@ html[data-text-size='l'] .btn {
   transition: none !important;
 }
 
-#screen-menu .menu > .home-continue[hidden] {
+#screen-menu .menu > .home-continue,
+#screen-menu .menu > .home-actions > .home-continue[hidden] {
   display: none !important;
 }
 
-#screen-menu .menu > .home-continue:hover,
-#screen-menu .menu > .home-continue:focus-visible {
+#screen-menu .menu > .home-continue,
+#screen-menu .menu > .home-actions > .home-continue:hover,
+#screen-menu .menu > .home-continue,
+#screen-menu .menu > .home-actions > .home-continue:focus-visible {
   border-color: rgba(148, 224, 255, 0.8);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 22px -10px rgba(56, 189, 248, 0.7);
 }
 
-#screen-menu .menu > .home-continue:focus-visible {
+#screen-menu .menu > .home-continue,
+#screen-menu .menu > .home-actions > .home-continue:focus-visible {
   outline: 2px solid #9be8ff;
   outline-offset: 3px;
 }
@@ -22406,7 +22411,9 @@ html[data-text-size='l'] .btn {
 }
 
 #app[data-calm='true'] #screen-menu .menu > .home-continue,
+#screen-menu .menu > .home-actions > .home-continue,
 #app[data-reduce-motion='true'] #screen-menu .menu > .home-continue,
+#screen-menu .menu > .home-actions > .home-continue,
 #app[data-reduce-motion='true'] .home-continue__title,
 #app[data-reduce-motion='true'] .home-continue__sub {
   animation: none !important;
@@ -22415,6 +22422,7 @@ html[data-text-size='l'] .btn {
 
 @media (prefers-reduced-motion: reduce) {
   #screen-menu .menu > .home-continue,
+#screen-menu .menu > .home-actions > .home-continue,
   .home-continue__title,
   .home-continue__sub {
     animation: none !important;

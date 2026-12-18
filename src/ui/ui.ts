@@ -630,6 +630,12 @@ export class UI {
     this.bossPips = Array.from(byId('boss-bar').querySelectorAll<HTMLElement>('.boss-hud__group i'));
 
     this.setupReviveLabels();
+    // Keep any Home Continue button inside the shared action block when present.
+    const homeActions = document.getElementById('home-actions');
+    const homeContinue = document.getElementById('btn-home-continue');
+    if (homeActions && homeContinue && homeContinue.parentElement !== homeActions) {
+      homeActions.appendChild(homeContinue);
+    }
     this.bind();
     this.refreshFirstRunCopy();
     window.addEventListener(

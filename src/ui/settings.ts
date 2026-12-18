@@ -35,6 +35,8 @@ export interface SettingsView {
   calmSofter: boolean;
   calmNoBg: boolean;
   calmSteady: boolean;
+  /** PASS H one-thumb layout switch. */
+  oneThumb?: boolean;
   /** True while the OS/browser Reduce Motion setting is on. */
   systemReducedMotion: boolean;
   /** Quiet Daily Hub switch (nd.set.quietHub, default false). */
@@ -61,6 +63,7 @@ export interface SettingsHandlers {
   onContrast?: (on: boolean) => void;
   /** Quiet Daily Hub switch; writes only nd.set.quietHub. */
   onQuietHub?: (on: boolean) => void;
+  onOneThumb?: (on: boolean) => void;
   /** Returns a short error key ('empty' | 'long' | 'chars' | 'blocked'), or '' on success. */
   onName: (raw: string) => string;
   /** Reset progress. Settings never call this with true from the page. */
@@ -155,6 +158,7 @@ export class SettingsUI {
   private readonly inputCalmNoBg: HTMLInputElement;
   private readonly inputCalmSteady: HTMLInputElement;
   private readonly inputQuietHub: HTMLInputElement | null;
+  private readonly inputOneThumb: HTMLInputElement;
   private readonly rmNote: HTMLElement;
 
   private readonly textSizeBtns: HTMLButtonElement[];
@@ -295,6 +299,7 @@ export class SettingsUI {
     this.inputCalmNoBg = byId<HTMLInputElement>('set-calm-nobg');
     this.inputCalmSteady = byId<HTMLInputElement>('set-calm-steady');
     this.inputQuietHub = document.getElementById('set-quiet-hub') as HTMLInputElement | null;
+    this.inputOneThumb = byId<HTMLInputElement>('set-one-thumb');
     this.rmNote = byId('settings-rm-note');
 
     this.textSizeBtns = [
@@ -505,6 +510,13 @@ export class SettingsUI {
       'change',
       () => {
         if (this.inputQuietHub) this.handlers.onQuietHub?.(this.inputQuietHub.checked);
+      },
+      { signal },
+    );
+    this.inputOneThumb.addEventListener(
+      'change',
+      () => {
+        this.handlers.onOneThumb?.(this.inputOneThumb.checked);
       },
       { signal },
     );
@@ -873,6 +885,7 @@ export class SettingsUI {
     this.inputCalmNoBg.checked = view.calmNoBg;
     this.inputCalmSteady.checked = view.calmSteady;
     if (this.inputQuietHub) this.inputQuietHub.checked = Boolean(view.quietHub);
+    this.inputOneThumb.checked = view.oneThumb === true;
     this.rmNote.hidden = !view.systemReducedMotion;
     const stats = view.stats;
     this.statsValues = stats
@@ -913,6 +926,7 @@ export class SettingsUI {
       calmNoBg: this.inputCalmNoBg.checked,
       calmSteady: this.inputCalmSteady.checked,
       quietHub: Boolean(this.inputQuietHub?.checked),
+      oneThumb: this.inputOneThumb.checked,
       systemReducedMotion: !this.rmNote.hidden,
       name: this.currentName,
       stats: { ...this.statsValues },
