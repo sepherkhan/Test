@@ -1919,7 +1919,7 @@
               <p id="shop-empty" class="shop-empty" data-zh="这里没有盲盒。" hidden>No crates here.</p>
             </div>
             <div id="shop-sheet-backdrop" class="shop-sheet-backdrop" hidden></div>
-            <div id="shop-sheet" class="shop-sheet" role="dialog" aria-modal="true" aria-labelledby="shop-sheet-title" hidden>
+            <div id="shop-sheet" class="shop-sheet shop-sheet--bundles" role="dialog" aria-modal="true" aria-labelledby="shop-sheet-title" hidden>
               <div class="shop-sheet__head">
                 <h3 id="shop-sheet-title" class="shop-sheet__title">CRATE</h3>
                 <button id="btn-shop-sheet-close" class="shop-sheet__close" type="button" aria-label="Close crate">
@@ -1944,9 +1944,25 @@
               </div>
               <p id="shop-balance" class="shop-balance">SPARKS 0</p>
               <p id="shop-confirm-line" class="shop-confirm-line" data-zh="点击开启即扣除 SPARKS。">Tap Open to spend SPARKS now.</p>
-              <div class="shop-open-row">
+              <div id="shop-bundles" class="shop-bundles" role="group" aria-labelledby="shop-bundles-title">
+                <p id="shop-bundles-title" class="shop-bundles__title" data-zh="礼包">Bundles</p>
+                <div class="shop-bundles__rows">
+                  <div class="shop-bundle-row" data-bundle-row="3">
+                    <span class="shop-bundle-row__label" data-zh="3 个宝箱 · 150 火花">3 crates · 150 SPARKS</span>
+                    <button id="btn-loot-bundle-3" class="shop-bundle-row__open" type="button" data-bundle-open="3" data-zh="打开">Open</button>
+                  </div>
+                  <div class="shop-bundle-row" data-bundle-row="10">
+                    <span class="shop-bundle-row__label" data-zh="10 个宝箱 · 500 火花">10 crates · 500 SPARKS</span>
+                    <button id="btn-loot-open-ten" class="shop-bundle-row__open" type="button" data-bundle-open="10" data-zh="打开">Open</button>
+                  </div>
+                  <div class="shop-bundle-row" data-bundle-row="25">
+                    <span class="shop-bundle-row__label" data-zh="25 个宝箱 · 1,250 火花">25 crates · 1,250 SPARKS</span>
+                    <button id="btn-loot-bundle-25" class="shop-bundle-row__open" type="button" data-bundle-open="25" data-zh="打开">Open</button>
+                  </div>
+                </div>
+              </div>
+              <div class="shop-open-row shop-open-row--single">
                 <button id="btn-loot-open-one" class="shop-open-btn shop-open-btn--one" type="button" data-zh="开启 1 次 · 50">OPEN 1 · 50</button>
-                <button id="btn-loot-open-ten" class="shop-open-btn shop-open-btn--ten" type="button" data-zh="开启 10 次 · 500">OPEN 10 · 500</button>
               </div>
             </div>
           </div>
@@ -2026,6 +2042,44 @@
             <div id="loot-odds-body" class="loot-odds-body"></div>
             <p id="loot-odds-refunds" class="loot-odds__note">DUPLICATE REFUNDS: COMMON +5 · RARE +10 · EPIC +20 · LEGENDARY +40 · SECRET +50 SPARKS</p>
             <p class="loot-odds__note">Odds are fixed. Every open uses one roll out of 1,000,000. Secret is the top tier.</p>
+          </div>
+
+          <div id="loot-view-bundle-reveal" class="loot-view loot-view--bundle-reveal" hidden>
+            <div class="loot-bundle-reveal">
+              <p id="loot-bundle-reveal-title" class="eyebrow loot-bundle-reveal__title"></p>
+              <ul id="loot-bundle-reveal-list" class="loot-bundle-reveal__list" aria-live="polite" aria-label="Bundle results"></ul>
+            </div>
+          </div>
+
+          <div id="loot-view-bundle-summary" class="loot-view loot-view--bundle-summary" hidden>
+            <div id="loot-bundle-summary" class="loot-bundle-summary">
+              <h3 class="loot-summary__title" data-zh="宝箱汇总">Bundle summary</h3>
+              <p id="loot-bundle-summary-total" class="loot-bundle-summary__line"></p>
+              <div id="loot-bundle-summary-rarities" class="loot-bundle-summary__rarities"></div>
+              <p id="loot-bundle-summary-refund" class="loot-bundle-summary__refund"></p>
+              <p id="loot-bundle-summary-balance" class="loot-bundle-summary__balance"></p>
+              <button id="btn-loot-bundle-close" class="btn btn--primary loot-bundle-summary__close" type="button" data-zh="关闭">Close</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="loot-bundle-confirm" class="loot-bundle-confirm" role="dialog" aria-modal="true" aria-labelledby="loot-bundle-confirm-title" hidden>
+          <div class="loot-bundle-confirm__sheet">
+            <p class="eyebrow">CONFIRM</p>
+            <h3 id="loot-bundle-confirm-title" class="loot-summary__title"></h3>
+            <p id="loot-bundle-confirm-crate" class="loot-bundle-confirm__crate"></p>
+            <p id="loot-bundle-confirm-total" class="loot-bundle-confirm__price"></p>
+            <p id="loot-bundle-confirm-left" class="loot-bundle-confirm__left"></p>
+            <p id="loot-bundle-confirm-current" class="loot-bundle-confirm__current"></p>
+            <div class="loot-bundle-confirm__odds">
+              <p class="eyebrow" data-zh="每个宝箱的概率">Odds per crate</p>
+              <div id="loot-bundle-confirm-odds" class="loot-bundle-confirm__odds-body"></div>
+            </div>
+            <p id="loot-bundle-confirm-short" class="loot-bundle-confirm__short" role="status" hidden></p>
+            <div class="loot-bundle-confirm__actions">
+              <button id="btn-loot-bundle-open" class="btn btn--primary" type="button">Open 3 crates</button>
+              <button id="btn-loot-bundle-cancel" class="btn btn--ghost" type="button">Cancel</button>
+            </div>
           </div>
         </div>
       </section>

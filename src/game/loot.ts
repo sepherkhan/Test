@@ -25,6 +25,27 @@ export const LOOT_ODDS_TOTAL = 1_000_000;
 export const LOOT_COST = 50;
 export const LOOT_TEN_COST = 500;
 
+/**
+ * PASS H item 10: SPARKS-only crate bundles. Every crate costs the same 50
+ * SPARKS as a single open; there is no discount, no better odds and no
+ * real-money path.
+ */
+export const CRATE_BUNDLES = Object.freeze([
+  Object.freeze({ count: 3, price: 150 }),
+  Object.freeze({ count: 10, price: 500 }),
+  Object.freeze({ count: 25, price: 1250 }),
+] as const);
+export type CrateBundleCount = (typeof CRATE_BUNDLES)[number]['count'];
+export type LootOpenCount = 1 | CrateBundleCount;
+export const BUNDLE_REVEAL_GAP_MS = 1200;
+
+/** Price in SPARKS for a supported open count, or null for an unknown count. */
+export function lootCostFor(count: number): number | null {
+  if (count === 1) return LOOT_COST;
+  const bundle = CRATE_BUNDLES.find((entry) => entry.count === count);
+  return bundle ? bundle.price : null;
+}
+
 /** Secret reveal timeline in milliseconds (calm, tap to skip, fade-only under Reduce Motion). */
 export const SECRET_REVEAL_TIMING = Object.freeze({
   singleMs: 5100,
@@ -310,6 +331,10 @@ export type LootOpenResult =
       newly?: string[];
       /** SPARKS paid by those badges. */
       badgeSparks?: number;
+      /** Crates completed by a bundle grant and settled once at grant. */
+      completedCrates?: string[];
+      /** One-time crate milestone SPARKS included in balanceAfter at grant. */
+      milestoneSparks?: number;
     }
   | { ok: false; reason: 'insufficient' | 'save' };
 
@@ -377,12 +402,13 @@ export function pickLootSkin<T extends LootCatalogueEntry>(
 export function resolveLootOpen(input: {
   balance: number;
   owned: readonly string[];
-  count: 1 | 10;
+  count: LootOpenCount;
   seed: number;
   catalogue: readonly LootCatalogueEntry[];
 }): LootOpenResult {
-  const count = input.count === 10 ? 10 : 1;
-  const cost = count === 10 ? LOOT_TEN_COST : LOOT_COST;
+  const cost = lootCostFor(input.count);
+  if (cost === null) return { ok: false, reason: 'insufficient' };
+  const count = input.count;
   const balance = Number.isFinite(input.balance) ? Math.max(0, Math.floor(input.balance)) : 0;
   if (balance < cost) return { ok: false, reason: 'insufficient' };
 
@@ -441,4 +467,38 @@ export function simulateLoot(
     counts[tier]++;
   }
   return { total, counts };
+}
+
+
+export interface LootBundleSummary {
+  total: number;
+  spent: number;
+  refunds: number;
+  duplicates: number;
+  rarityCounts: Record<LootTier, number>;
+}
+
+/** Totals for the bundle summary. Works for any result list, including all Secret. */
+export function summarizeLootBundle(results: readonly LootResult[], spent: number): LootBundleSummary {
+  const rarityCounts: Record<LootTier, number> = {
+    common: 0,
+    rare: 0,
+    epic: 0,
+    legendary: 0,
+    secret: 0,
+  };
+  let refunds = 0;
+  let duplicates = 0;
+  for (const item of results) {
+    if (item.tier in rarityCounts) rarityCounts[item.tier] += 1;
+    refunds += item.refund;
+    if (item.duplicate) duplicates += 1;
+  }
+  return {
+    total: results.length,
+    spent: Math.max(0, Math.floor(spent)),
+    refunds,
+    duplicates,
+    rarityCounts,
+  };
 }

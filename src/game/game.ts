@@ -186,7 +186,7 @@ import { CRATES, CRATE_SECRET_IDS, isCrateId } from './crates';
 import { claimCrateMilestone, loadCrateMilestones, writeCratePaid } from './crateMilestones';
 import { SharePreviewUI } from '../share/sharePreview';
 import type { ShareCardData } from '../share/shareCard';
-import { DUPLICATE_REFUND, LOOT_COST, LOOT_ODDS, LOOT_TEN_COST, type LootOpenResult } from './loot';
+import { CRATE_BUNDLES, DUPLICATE_REFUND, LOOT_COST, LOOT_ODDS, LOOT_TEN_COST, type CrateBundleCount, type LootOpenResult } from './loot';
 import { dateKey, isSaveStorageKey, SaveStore, type RunCommitResult, type SaveState } from './save';
 import { infiniteMultiplierFor, infiniteSpeedFor, intervalFor, levelInfo, speedFor } from './spawner';
 import { allowedPatternsAtTime, modifierForTime, stepFactorForTime, stepForTime } from './infinitePatterns';
@@ -369,6 +369,7 @@ export interface DebugState {
     refunds: Record<string, number>;
     cost: number;
     tenCost: number;
+    bundles: Array<{ count: number; price: number }>;
     balance: number;
     owned: number;
     total: number;
@@ -378,6 +379,7 @@ export interface DebugState {
     lastSpent: number;
     lastRefund: number;
     lastBadgeSparks: number;
+    lastMilestoneSparks: number;
     lastResults: Array<{ skinId: string; crate: string | null; tier: string; duplicate: boolean; refund: number }>;
   };
   collection: {
@@ -959,6 +961,7 @@ export class Game {
     this.lootUI = new LootUI({
       onClose: () => this.closeLoot(),
       onOpen: (count, crate) => this.openLootBox(crate, count),
+      onOpenBundle: (count, crate) => this.openLootBundle(crate, count),
       onCrate: (crate) => this.selectLootCrate(crate),
       onCollection: () => this.openCollection('loot'),
       onSound: (name) => this.audio.play(name),
@@ -2084,6 +2087,42 @@ export class Game {
     this.lastLoot = shown;
     this.lastLootCrate = crate;
     this.lootUI.play(shown, this.lootViewState());
+  }
+
+  /**
+   * PASS H item 10: confirm one Sparks-only bundle. The full price is charged
+   * once at start, all results are granted and saved before the reveal starts,
+   * and the bundle state itself lives only in memory. Double taps are blocked
+   * by the UI confirm lock and the shared risky-tap guard.
+   */
+  private openLootBundle(crate: CrateId, count: CrateBundleCount): void {
+    if (this.screen !== 'loot') return;
+    if (!isCrateId(crate)) return;
+    const offer = CRATE_BUNDLES.find((entry) => entry.count === count);
+    if (!offer) return;
+    if (this.coins < offer.price) return;
+    if (!this.lootTapGuard.allow()) return;
+    this.lootCrate = crate;
+    const result = this.save.openCrateBundle(crate, count, this.lootSeed(), this.todayHubKey());
+    if (result.ok) {
+      this.reportBadgeAwards(result.newly);
+      // Pass F: a successful bundle open marks the backup reminder as needed.
+      recordBackupCrateOpened();
+      if (result.completedCrates && result.completedCrates.length > 0) {
+        const paid = new Set(this.cratePaid);
+        for (const id of result.completedCrates) {
+          if (isCrateId(id)) paid.add(id);
+        }
+        this.cratePaid = paid;
+      }
+    }
+    this.applySave(this.save.current);
+    // Badge or one-time milestone SPARKS can raise the saved balance after the spend.
+    const shown =
+      result.ok && this.coins !== result.balanceAfter ? { ...result, balanceAfter: this.coins } : result;
+    this.lastLoot = shown;
+    this.lastLootCrate = crate;
+    this.lootUI.playBundle(shown, this.lootViewState());
   }
 
   /** Claim a full crate's one-time 40 SPARKS milestone; repeats pay 0. */
@@ -7849,6 +7888,7 @@ export class Game {
         refunds: { ...DUPLICATE_REFUND },
         cost: LOOT_COST,
         tenCost: LOOT_TEN_COST,
+        bundles: CRATE_BUNDLES.map((entry) => ({ ...entry })),
         balance: this.coins,
         owned: CRATE_SKINS.reduce((count, skin) => count + (this.owned.has(skin.id) ? 1 : 0), 0),
         total: CRATE_SKINS.length,
@@ -7864,6 +7904,7 @@ export class Game {
         lastSpent: this.lastLoot?.ok ? this.lastLoot.spent : 0,
         lastRefund: this.lastLoot?.ok ? this.lastLoot.refund : 0,
         lastBadgeSparks: this.lastLoot?.ok ? (this.lastLoot.badgeSparks ?? 0) : 0,
+        lastMilestoneSparks: this.lastLoot?.ok ? (this.lastLoot.milestoneSparks ?? 0) : 0,
         lastResults: this.lastLoot?.ok
           ? this.lastLoot.results.map((item) => ({
               skinId: item.skinId,

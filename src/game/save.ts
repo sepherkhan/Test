@@ -22,7 +22,8 @@
 import { SHOP, STORAGE_KEYS } from './config';
 import { ALL_SKINS, CRATE_LOOT_CATALOGUES, getSkin, isSkinId, STARTER_SKIN_ID, type CrateId } from './skins';
 import { isCrateId } from './crates';
-import { resolveLootOpen, type LootOpenResult } from './loot';
+import { completedCrateIds, CRATE_MILESTONE_SPARKS, readCratePaid, writeCratePaid } from './crateMilestones';
+import { resolveLootOpen, type CrateBundleCount, type LootOpenCount, type LootOpenResult } from './loot';
 import { getTheme, isThemeId } from './themes';
 import {
   claimDailyHub,
@@ -1915,6 +1916,27 @@ export class SaveStore {
    * order, and duplicate refunds are added back.
    */
   openCrateBox(crateId: CrateId, count: 1 | 10, seed: number, hubToday?: string): LootOpenResult {
+    return this.grantCrateOpen(crateId, count, seed, hubToday, false);
+  }
+
+  /**
+   * PASS H item 10: open a Sparks-only bundle of 3, 10 or 25 crates from the
+   * selected crate. One read-merge-write charges the full price once, grants
+   * every result at once (refunds included) and settles any newly completed
+   * crate milestone once in `nd.st.cratePaid` (40 SPARKS each). Bundle state
+   * is memory only; no new save key is written.
+   */
+  openCrateBundle(crateId: CrateId, count: CrateBundleCount, seed: number, hubToday?: string): LootOpenResult {
+    return this.grantCrateOpen(crateId, count, seed, hubToday, true);
+  }
+
+  private grantCrateOpen(
+    crateId: CrateId,
+    count: LootOpenCount,
+    seed: number,
+    hubToday: string | undefined,
+    settleBundleMilestones: boolean,
+  ): LootOpenResult {
     if (!isCrateId(crateId)) return { ok: false, reason: 'insufficient' };
     const s = this.base();
     const snapshot: SaveState = JSON.parse(JSON.stringify(s)) as SaveState;
@@ -1936,10 +1958,28 @@ export class SaveStore {
     s.dupRefundTotal = Math.min(MAX_SAVE_BALANCE, s.dupRefundTotal + result.refund);
     s.dupCount = Math.min(MAX_SAVE_BALANCE, s.dupCount + duplicates);
     s.owned = result.ownedAfter.filter(isSkinId);
-    // Wave 3: paid crate opens only (1x adds 1, 10x adds 10); free Daily Hub boxes never count.
+    // Wave 3: paid crate opens only (bundle counts add 3/10/25 at grant); free Daily Hub boxes never count.
     s.stats.cratesOpened = Math.min(1_000_000_000, s.stats.cratesOpened + count);
     // Wave 4: unique new skins claimed from this crate open drive the crate counters.
     applyCrateOwnedDelta(s, ownedBefore, s.owned);
+    let completedCrates: string[] = [];
+    let milestoneSparks = 0;
+    let paidAfter: CrateId[] | null = null;
+    if (settleBundleMilestones) {
+      const before = new Set(ownedBefore);
+      const beforeComplete = new Set(completedCrateIds(before));
+      const paid = readCratePaid();
+      for (const id of completedCrateIds(new Set(s.owned))) {
+        if (beforeComplete.has(id) || paid.has(id)) continue;
+        paid.add(id);
+        completedCrates.push(id);
+        milestoneSparks += CRATE_MILESTONE_SPARKS;
+      }
+      if (completedCrates.length > 0) {
+        s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + milestoneSparks);
+        paidAfter = Array.from(paid);
+      }
+    }
     if (hubToday) markDailyActivity(s, 'crate', hubToday);
     // Clear the crate NEW pill in the same save write as the first paid open.
     s.newSeen = { ...(s.newSeen ?? {}), [crateId]: true };
@@ -1951,7 +1991,14 @@ export class SaveStore {
       this.state = snapshot;
       return { ok: false, reason: 'save' };
     }
-    return { ...result, balanceAfter: s.sparks, newly: award.newly, badgeSparks: award.sparks };
+    if (paidAfter) writeCratePaid(paidAfter);
+    return {
+      ...result,
+      balanceAfter: s.sparks,
+      newly: award.newly,
+      badgeSparks: award.sparks,
+      ...(settleBundleMilestones ? { completedCrates, milestoneSparks } : {}),
+    };
   }
 
   /** Default crate path kept for older callers: opens the SPACESHIP crate. */
