@@ -342,7 +342,10 @@ describe('Daily Hub quest rows', () => {
     const challenge = list.querySelector('.daily-row--challenge')!;
     const section = document.getElementById('daily-quests')!;
     expect(section.tagName).toBe('LI');
-    expect(challenge.nextElementSibling).toBe(section);
+    const weekly = document.getElementById('weekly-goal')!;
+    expect(weekly.tagName).toBe('LI');
+    expect(challenge.nextElementSibling).toBe(weekly);
+    expect(weekly.nextElementSibling).toBe(section);
     const rows = Array.from(section.querySelectorAll<HTMLElement>('.dq-row'));
     expect(rows.map((el) => el.dataset.quest)).toEqual(['run', 'dodge', 'level']);
     expect(section.querySelector('#daily-quests-title')?.textContent).toContain('Daily quests');

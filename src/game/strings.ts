@@ -12,6 +12,7 @@
 
 import { UI_EN, UI_ZH } from './uiStrings';
 import { LEVELS_TABLE } from './levels';
+import { WEEKLY_GOAL_REWARD } from './weeklyGoal';
 import {
   WAVE5_EN_CRATE_DESCS,
   WAVE5_EN_CRATE_NAMES,
@@ -922,6 +923,28 @@ const ZH_QUEST_STRINGS: Readonly<Record<string, string>> = {
   'quest.best': '最长连续 {n} 天',
   'quest.done': '今日任务完成',
   'quest.help': '连续天数用于成就计数',
+};
+
+const EN_WGOAL_STRINGS: Readonly<Record<string, string>> = {
+  'wgoal.title': 'WEEKLY GOALS',
+  'wgoal.week': 'THIS WEEK',
+  'wgoal.runs': 'PLAY 3 RUNS',
+  'wgoal.boss': 'CLEAR 1 BOSS',
+  'wgoal.qdays': '3 QUEST DAYS',
+  'wgoal.claim': `CLAIM ${WEEKLY_GOAL_REWARD} SPARKS`,
+  'wgoal.claimed': 'CLAIMED',
+  'wgoal.done': 'ALL DONE',
+};
+
+const ZH_WGOAL_STRINGS: Readonly<Record<string, string>> = {
+  'wgoal.title': '每周目标',
+  'wgoal.week': '本周',
+  'wgoal.runs': '完成 3 局',
+  'wgoal.boss': '击败 1 个首领',
+  'wgoal.qdays': '完成 3 天任务',
+  'wgoal.claim': `领取 ${WEEKLY_GOAL_REWARD} 火花`,
+  'wgoal.claimed': '已领取',
+  'wgoal.done': '全部完成',
 };
 
 const EN_REVIVE_STRINGS: Readonly<Record<string, string>> = {
@@ -1973,8 +1996,8 @@ const ZH_DC_STRINGS: Readonly<Record<string, string>> = Object.freeze({
 });
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_QUEST_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_CHAIN_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS3_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS, ...EN_HELP_STRINGS, ...EN_DUEL_STRINGS, ...EN_DC_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_QUEST_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_CHAIN_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS3_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS, ...ZH_HELP_STRINGS, ...ZH_DUEL_STRINGS, ...ZH_DC_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_QUEST_STRINGS, ...EN_WGOAL_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_CHAIN_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS3_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS, ...EN_HELP_STRINGS, ...EN_DUEL_STRINGS, ...EN_DC_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_QUEST_STRINGS, ...ZH_WGOAL_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_CHAIN_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS3_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS, ...ZH_HELP_STRINGS, ...ZH_DUEL_STRINGS, ...ZH_DC_STRINGS }),
 });
 
 /** Fill {name} placeholders in a translated template. */
