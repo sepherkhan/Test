@@ -133,6 +133,10 @@
   border-top: 1px solid rgba(130, 165, 255, 0.14);
 }
 
+#set-low-fx-row {
+  border-top: 1px solid rgba(130, 165, 255, 0.14);
+}
+
 .set-row {
   display: flex;
   flex-wrap: wrap;
