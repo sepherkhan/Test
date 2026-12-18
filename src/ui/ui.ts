@@ -643,6 +643,14 @@ export class UI {
         homeActions.insertBefore(homeContinue, this.btnHomePlay);
       }
     }
+    // PASS I focus order: top utility toggles are positioned; keep them last in Tab order after the main Home flow.
+    const menuScreen = document.getElementById('screen-menu');
+    if (menuScreen) {
+      for (const id of ['btn-sound', 'btn-lang']) {
+        const utility = document.getElementById(id);
+        if (utility && utility.parentElement === menuScreen) menuScreen.appendChild(utility);
+      }
+    }
     installA11yRuntime();
     this.bind();
     this.refreshFirstRunCopy();
@@ -1082,6 +1090,10 @@ export class UI {
     // Leaving a celebration screen ends its sequence cleanly (no timers or FX left behind).
     if (state !== 'clear' && state !== 'gameover') this.cancelSequences();
     this.app.dataset.state = state;
+    for (const id of ['hud', 'touch-controls']) {
+      const layer = document.getElementById(id);
+      if (layer) layer.inert = state !== 'playing';
+    }
     this.screenLaunch.classList.toggle('show', state === 'launch');
     this.screenMenu.classList.toggle('show', state === 'menu');
     this.screenPause.classList.toggle('show', state === 'paused');
