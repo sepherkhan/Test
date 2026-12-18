@@ -270,6 +270,7 @@ export class CollectionUI {
   private readonly tileCanvases = new Map<string, HTMLCanvasElement>();
   private readonly tileNames = new Map<string, HTMLElement>();
   private readonly tileTierLines = new Map<string, HTMLElement>();
+  private readonly tileStates = new Map<string, HTMLElement>();
   private readonly filterButtons: HTMLButtonElement[] = [];
   private readonly crateButtons = new Map<CollectionCrateFilter, HTMLButtonElement>();
   private readonly crateTiles = new Map<CrateId, CrateTileEls>();
@@ -893,6 +894,16 @@ export class CollectionUI {
     this.renderHeader();
   }
 
+  private stateIcon(kind: 'locked' | 'owned' | 'selected'): string {
+    if (kind === 'locked') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></svg>';
+    }
+    if (kind === 'selected') {
+      return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none" /></svg>';
+    }
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.2 4.4 4.3L19 7" /></svg>';
+  }
+
   private renderTileState(): void {
     let drawn = 0;
     let calls = 0;
@@ -900,14 +911,30 @@ export class CollectionUI {
       const tile = this.tiles.get(item.skin.id);
       if (!tile) continue;
       const owned = this.state.owned.has(item.skin.id);
+      const selected = this.state.selected === item.skin.id;
+      const stateKind: 'locked' | 'owned' | 'selected' = selected ? 'selected' : owned ? 'owned' : 'locked';
+      const stateText = t(`col.state.${stateKind}`, this.locale);
       const secret = isSecretTier(item.tier);
       const secretMissing = secret && !owned;
       tile.classList.toggle('is-owned', owned);
+      tile.classList.toggle('is-selected', selected);
       tile.classList.toggle('is-missing', !owned);
       tile.classList.toggle('is-secret', secret);
       tile.classList.toggle('is-secret-missing', secretMissing);
       tile.dataset.owned = String(owned);
+      tile.dataset.state = stateKind;
       tile.style.setProperty('--tier-color', tierColor(item.tier));
+      const openButton = tile.querySelector<HTMLButtonElement>('.col-tile__open');
+      if (openButton) openButton.setAttribute('aria-pressed', String(selected));
+      let stateBadge = this.tileStates.get(item.skin.id);
+      if (!stateBadge) {
+        stateBadge = document.createElement('span');
+        stateBadge.className = 'col-tile__state';
+        openButton?.appendChild(stateBadge);
+        this.tileStates.set(item.skin.id, stateBadge);
+      }
+      stateBadge.dataset.kind = stateKind;
+      stateBadge.innerHTML = `${this.stateIcon(stateKind)}<span class="col-tile__state-text">${stateText}</span>`;
       this.syncTileStar(item, owned);
 
       const nameEl = this.tileNames.get(item.skin.id);
@@ -918,10 +945,9 @@ export class CollectionUI {
         tierLine.textContent = secretMissing ? t('col.secret.tag', this.locale) : '';
       }
       if (secretMissing) {
-        tile.setAttribute('aria-label', `${t('col.secret', this.locale)}, ${t('col.secret.tag', this.locale)}`);
+        tile.setAttribute('aria-label', `${t('col.secret', this.locale)}, ${t('col.secret.tag', this.locale)}, ${stateText}`);
       } else {
-        const status = owned ? t('col.detail.owned', this.locale) : t('col.detail.missing', this.locale);
-        tile.setAttribute('aria-label', `${skinLabel(item.skin, this.locale)}, ${tierLabel(item.tier, this.locale)}, ${status}`);
+        tile.setAttribute('aria-label', `${skinLabel(item.skin, this.locale)}, ${tierLabel(item.tier, this.locale)}, ${stateText}`);
       }
 
       const canvas = this.tileCanvases.get(item.skin.id);

@@ -807,6 +807,7 @@ export class SettingsUI {
     this.exportStatus.textContent = this.exportStatusKey ? this.t(this.exportStatusKey) : '';
     if (this.exportStatusState) this.exportStatus.dataset.state = this.exportStatusState;
     else delete this.exportStatus.dataset.state;
+    this.exportStatus.setAttribute('role', this.exportStatusState === 'error' ? 'alert' : 'status');
   }
 
   private setExportStatus(key: string, state: DevMessageState = ''): void {
@@ -819,6 +820,7 @@ export class SettingsUI {
     this.importStatus.textContent = this.importStatusKey ? this.t(this.importStatusKey) : '';
     if (this.importStatusState) this.importStatus.dataset.state = this.importStatusState;
     else delete this.importStatus.dataset.state;
+    this.importStatus.setAttribute('role', this.importStatusState === 'error' ? 'alert' : 'status');
   }
 
   private setImportStatus(key: string, state: DevMessageState = ''): void {
