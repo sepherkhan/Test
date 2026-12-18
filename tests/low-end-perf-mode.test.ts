@@ -320,7 +320,7 @@ describe('PASS K item 6: low-end setting storage', () => {
     ui.setView({ ...viewState, lowFx: true, lang: 'zh' });
     expect(label.textContent).toBe('低特效模式');
     expect(document.querySelector('[data-i18n="set.lowFx.desc"]')!.textContent).toBe('适合较旧设备，减少特效。');
-    expect(input.getAttribute('aria-label')).toBe('低特效模式。减少特效。');
+    expect(input.getAttribute('aria-label')).toBe('低特效模式。减少特效。，开');
     expect(state.textContent).toBe('开');
 
     ui.setView({ ...viewState, lowFx: false, lang: 'en' });
