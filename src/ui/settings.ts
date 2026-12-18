@@ -11,6 +11,7 @@ import { applyCheatCode, CHEAT_CODES } from '../cheats';
 import { PRIVACY_POLICY_URL, SUPPORT_URL, TERMS_URL } from '../config/appLinks';
 import { DEV_TOOLS_ENABLED } from '../config/flags';
 import type { SettingsLang } from '../game/save';
+import { normalizeDragScale, type DragScale } from '../game/dragTuning';
 import { t as translate } from '../game/strings';
 import { normalizeTextSize, type TextSize } from '../game/displayOptions';
 import { isBgThemeId, normalizeBgTheme, type BgThemeId } from '../game/backgroundThemes';
@@ -55,6 +56,8 @@ export interface SettingsView {
   calmSteady: boolean;
   /** PASS H one-thumb layout switch. */
   oneThumb?: boolean;
+  /** PASS K drag sensitivity (0.8 Slow, 1.0 Normal, 1.25 Fast). */
+  dragScale?: DragScale;
   /** True while the OS/browser Reduce Motion setting is on. */
   systemReducedMotion: boolean;
   /** Quiet Daily Hub switch (nd.set.quietHub, default false). */
@@ -85,6 +88,8 @@ export interface SettingsHandlers {
   /** Quiet Daily Hub switch; writes only nd.set.quietHub. */
   onQuietHub?: (on: boolean) => void;
   onOneThumb?: (on: boolean) => void;
+  /** PASS K drag sensitivity; saves nd.set.dragScale and applies to the next drag move. */
+  onDragScale?: (scale: DragScale) => void;
   /** PASS H item 9: select an unlocked background; returns false when locked or unwritable. */
   onBgTheme?: (id: BgThemeId) => boolean | void;
   /** Returns a short error key ('empty' | 'long' | 'chars' | 'blocked'), or '' on success. */
@@ -185,6 +190,7 @@ export class SettingsUI {
   private readonly rmNote: HTMLElement;
 
   private readonly textSizeBtns: HTMLButtonElement[];
+  private readonly dragScaleBtns: HTMLButtonElement[];
   private readonly inputContrast: HTMLInputElement;
   private readonly bgBtn: HTMLButtonElement;
   private readonly bgValue: HTMLElement;
@@ -194,6 +200,7 @@ export class SettingsUI {
   private readonly bgToast: HTMLElement;
   private readonly contrastState: HTMLElement;
   private textSize: TextSize = 'm';
+  private dragScale: DragScale = 1;
   private contrast = false;
 
   private readonly langBtn: HTMLButtonElement;
@@ -367,6 +374,11 @@ export class SettingsUI {
       byId<HTMLButtonElement>('set-text-s'),
       byId<HTMLButtonElement>('set-text-m'),
       byId<HTMLButtonElement>('set-text-l'),
+    ];
+    this.dragScaleBtns = [
+      byId<HTMLButtonElement>('set-drag-slow'),
+      byId<HTMLButtonElement>('set-drag-normal'),
+      byId<HTMLButtonElement>('set-drag-fast'),
     ];
     this.inputContrast = byId<HTMLInputElement>('set-contrast');
     this.contrastState = byId('settings-contrast-state');
@@ -587,6 +599,21 @@ export class SettingsUI {
       },
       { signal },
     );
+
+    // Controls group: drag sensitivity segments save at once.
+    for (const btn of this.dragScaleBtns) {
+      btn.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          const scale = normalizeDragScale(btn.dataset.dragScale);
+          this.setDragScaleState(scale);
+          this.handlers.onDragScale?.(scale);
+          this.scheduleLayout();
+        },
+        { signal },
+      );
+    }
 
     // Appearance group: background picker sheet.
     this.bgBtn.addEventListener(
@@ -938,6 +965,15 @@ export class SettingsUI {
     }
   }
 
+  private setDragScaleState(scale: DragScale): void {
+    this.dragScale = normalizeDragScale(scale);
+    for (const btn of this.dragScaleBtns) {
+      const on = normalizeDragScale(btn.dataset.dragScale) === this.dragScale;
+      btn.classList.toggle('is-selected', on);
+      btn.setAttribute('aria-pressed', String(on));
+    }
+  }
+
   private renderContrastState(): void {
     this.contrastState.textContent = this.contrast ? this.t('common.on') : this.t('common.off');
   }
@@ -1238,6 +1274,7 @@ export class SettingsUI {
       : { runs: 0, bestScore: 0, bestLevel: 0, sparksEarned: 0, dayCount: 0, sinceUpdate: false };
     this.renderStats();
     this.setTextSizeState(normalizeTextSize(view.textSize));
+    this.setDragScaleState(normalizeDragScale(view.dragScale));
     this.contrast = Boolean(view.contrast);
     this.inputContrast.checked = this.contrast;
     this.renderContrastState();
@@ -1272,6 +1309,7 @@ export class SettingsUI {
       name: this.currentName,
       stats: { ...this.statsValues },
       textSize: this.textSize,
+      dragScale: this.dragScale,
       contrast: this.contrast,
       bgTheme: this.bgTheme,
       bgUnlocked: [...this.bgUnlocked],

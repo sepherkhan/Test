@@ -1148,7 +1148,8 @@ html[data-text-size='l'] #screen-settings .runs-confirm__btn {
 }
 
 /* Display group: text size segments (44 px high), live sample and contrast toggle. */
-.set-row--textsize .set-row__control.set-textsize {
+.set-row--textsize .set-row__control.set-textsize,
+.set-row--dragscale .set-row__control.set-textsize {
   display: grid;
   flex: 1 1 180px;
   grid-template-columns: repeat(3, minmax(0, 1fr));
