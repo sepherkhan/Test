@@ -64,6 +64,8 @@ export interface SettingsView {
   /** Pass F item 9: display text size and higher contrast. Missing values mean medium / off. */
   textSize?: TextSize;
   contrast?: boolean;
+  /** PASS K item 6: low-end visual effects switch. Missing means off. */
+  lowFx?: boolean;
   /** PASS H item 9: selected playfield background and live unlocked theme ids. */
   bgTheme?: BgThemeId;
   bgUnlocked?: BgThemeId[];
@@ -82,6 +84,8 @@ export interface SettingsHandlers {
   /** Pass F item 9: display text size (Small / Medium / Large) and higher contrast. */
   onTextSize?: (size: TextSize) => void;
   onContrast?: (on: boolean) => void;
+  /** PASS K item 6: low-end visual effects switch (writes only nd.set.lowFx). */
+  onLowFx?: (on: boolean) => void;
   /** Quiet Daily Hub switch; writes only nd.set.quietHub. */
   onQuietHub?: (on: boolean) => void;
   onOneThumb?: (on: boolean) => void;
@@ -193,8 +197,11 @@ export class SettingsUI {
   private readonly bgOptions: HTMLButtonElement[];
   private readonly bgToast: HTMLElement;
   private readonly contrastState: HTMLElement;
+  private readonly inputLowFx: HTMLInputElement;
+  private readonly lowFxState: HTMLElement;
   private textSize: TextSize = 'm';
   private contrast = false;
+  private lowFx = false;
 
   private readonly langBtn: HTMLButtonElement;
   private readonly langValue: HTMLElement;
@@ -370,6 +377,8 @@ export class SettingsUI {
     ];
     this.inputContrast = byId<HTMLInputElement>('set-contrast');
     this.contrastState = byId('settings-contrast-state');
+    this.inputLowFx = byId<HTMLInputElement>('set-low-fx');
+    this.lowFxState = byId('settings-low-fx-state');
 
     this.bgBtn = byId<HTMLButtonElement>('set-bg-btn');
     this.bgValue = byId('set-bg-value');
@@ -584,6 +593,15 @@ export class SettingsUI {
         this.contrast = this.inputContrast.checked;
         this.renderContrastState();
         this.handlers.onContrast?.(this.contrast);
+      },
+      { signal },
+    );
+    this.inputLowFx.addEventListener(
+      'change',
+      () => {
+        this.lowFx = this.inputLowFx.checked;
+        this.renderLowFxState();
+        this.handlers.onLowFx?.(this.lowFx);
       },
       { signal },
     );
@@ -912,6 +930,7 @@ export class SettingsUI {
     this.langEn.setAttribute('aria-pressed', String(this.lang === 'en'));
     this.langZh.setAttribute('aria-pressed', String(this.lang === 'zh'));
     this.renderContrastState();
+    this.renderLowFxState();
     this.applySoundState();
     this.renderName();
     this.renderBlocked();
@@ -940,6 +959,10 @@ export class SettingsUI {
 
   private renderContrastState(): void {
     this.contrastState.textContent = this.contrast ? this.t('common.on') : this.t('common.off');
+  }
+
+  private renderLowFxState(): void {
+    this.lowFxState.textContent = this.lowFx ? this.t('common.on') : this.t('common.off');
   }
 
   private bgThemeName(id: BgThemeId): string {
@@ -1241,6 +1264,9 @@ export class SettingsUI {
     this.contrast = Boolean(view.contrast);
     this.inputContrast.checked = this.contrast;
     this.renderContrastState();
+    this.lowFx = Boolean(view.lowFx);
+    this.inputLowFx.checked = this.lowFx;
+    this.renderLowFxState();
     this.bgTheme = normalizeBgTheme(view.bgTheme);
     this.bgUnlocked = Array.isArray(view.bgUnlocked) ? view.bgUnlocked.filter(isBgThemeId) : ['default'];
     this.renderBg();
@@ -1273,6 +1299,7 @@ export class SettingsUI {
       stats: { ...this.statsValues },
       textSize: this.textSize,
       contrast: this.contrast,
+      lowFx: this.lowFx,
       bgTheme: this.bgTheme,
       bgUnlocked: [...this.bgUnlocked],
     };

@@ -214,7 +214,7 @@ async function openApp(browser, cfg) {
 
 /** Render a controlled list of hazards and analyze their marker pixels. */
 const SAMPLE_JS = (payload) => {
-  const { samples, calmClockDiff, offline } = payload;
+  const { samples, calmClockDiff, offline, lowFx = false } = payload;
   const g = window.__neonDodge;
   const e = g.engine;
   const canvas = document.getElementById('game');
@@ -237,6 +237,7 @@ const SAMPLE_JS = (payload) => {
   function renderObstacle(kind, w, h, clock) {
     e.obstacles.length = 0;
     e.pickups.length = 0;
+    g.renderer.setLowFx(Boolean(lowFx));
     g.debugAddObstacle(kind, cxWorld, cyWorld, w, h);
     g.debugFreeze(clock);
   }
@@ -560,6 +561,20 @@ try {
         near(large.cornerTopLeft.w, large.expectedSize, 4.0, `${scope}: large corner mark width follows 28 px cap (${large.cornerTopLeft.w})`);
         near(large.cornerTopLeft.h, large.expectedSize * (12 / 14), 4.0, `${scope}: large corner triangle height (${large.cornerTopLeft.h})`);
 
+        // Test 3b: hazard marks still draw and follow contrast under low-end performance mode.
+        const lowFx = await page.evaluate(SAMPLE_JS, {
+          samples: MAIN_SAMPLES,
+          calmClockDiff: false,
+          offline: false,
+          lowFx: true,
+        });
+        for (const s of lowFx.samples) {
+          ok(s.count > 5, `${scope}: lowFx ${s.kind} still draws marker pixels (${s.count})`);
+          ok(s.offInk > 0, `${scope}: lowFx ${s.kind} has dark cut-out pixels (${s.offInk})`);
+          ok(s.onInk > 0, `${scope}: lowFx ${s.kind} has contrast ink pixels (${s.onInk})`);
+          ok(s.brightRed === 0, `${scope}: lowFx ${s.kind} mark adds no bright red pixel (${s.brightRed})`);
+        }
+
         // Test 4 (static markers under Calm Play + Reduce Motion): fixed hazard crop is identical at clock 0 and 1.
         const calm = await page.evaluate(SAMPLE_JS, {
           samples: [],
@@ -576,17 +591,18 @@ try {
           const seed = 20261218;
           // Each trace starts from a fresh engine so no state (and no Calm Play
           // trail state) leaks between the normal, Calm/RM and edge checks.
-          function freshEngine(calm) {
+          function freshEngine(calm, lowFx) {
             const eng = new e.constructor(calm ? { reducedMotion: true } : {});
             eng.setDailyChallengeSeed(seed);
             eng.setReducedMotion(Boolean(calm));
             eng.setCalm(Boolean(calm), Boolean(calm));
             if (calm) eng.setSofterEffects(true);
+            eng.setLowFx(Boolean(lowFx));
             eng.reset({ width: 1000, height: 1000, bottomOffset: 150 }, null, false, 0);
             return eng;
           }
-          function runTrace(frames, god, calm) {
-            const eng = freshEngine(calm);
+          function runTrace(frames, god, calm, lowFx = false) {
+            const eng = freshEngine(calm, lowFx);
             if (god) eng.debugGod();
             let hash = 2166136261 >>> 0;
             const mix = (v) => {
@@ -617,6 +633,10 @@ try {
           const fullCalm = runTrace(3600, true, true);
           const hit = runTrace(3600, false, false);
           const hitCalm = runTrace(3600, false, true);
+          const fullLowFx = runTrace(3600, true, false, true);
+          const fullCalmLowFx = runTrace(3600, true, true, true);
+          const hitLowFx = runTrace(3600, false, false, true);
+          const hitCalmLowFx = runTrace(3600, false, true, true);
 
           // Edge collision with markers on: circle bottom overlaps inset hazard top by 0.5.
           const edge = freshEngine(false);
@@ -635,11 +655,13 @@ try {
           const edgeHit = { mode: edge.mode, obstacles: edge.obstacles.length };
 
           // Also drop a block on the orb in the live run (debug hook, then frames run).
-          return { full, fullCalm, hit, hitCalm, edgeHit };
+          return { full, fullCalm, hit, hitCalm, fullLowFx, fullCalmLowFx, hitLowFx, hitCalmLowFx, edgeHit };
         });
         for (const [label, r] of [
           ['normal trace', trace.full],
           ['calm/RM trace', trace.fullCalm],
+          ['lowFx trace', trace.fullLowFx],
+          ['lowFx + calm/RM trace', trace.fullCalmLowFx],
         ]) {
           eq(r.mode, 'running', `${scope}: ${label} survives 60 s with markers on`);
           near(r.time, 60, 0.001, `${scope}: ${label} runs 60 s at 60 Hz`);
@@ -650,6 +672,8 @@ try {
         for (const [label, r] of [
           ['normal hit', trace.hit],
           ['calm/RM hit', trace.hitCalm],
+          ['lowFx hit', trace.hitLowFx],
+          ['lowFx + calm/RM hit', trace.hitCalmLowFx],
         ]) {
           eq(r.mode, 'dying', `${scope}: ${label} reaches the same hit`);
           near(r.time, 145 / 60, 0.001, `${scope}: ${label} timing equals baseline d4e31b3 (frame 145)`);

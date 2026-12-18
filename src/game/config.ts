@@ -371,6 +371,8 @@ export const STORAGE_KEYS = {
   contrast: 'nd.set.contrast',
   /** PASS H item 9: playfield background selection only. */
   bgTheme: 'nd.set.bgTheme',
+  /** PASS K item 6: low-end visual effects switch only. */
+  lowFx: 'nd.set.lowFx',
   /** PASS H item 7: local error log (last 20 errors on this device only). */
   errorLog: 'nd.err.log',
   /** PASS I item 5: local last 20 finished runs, newest first. No write until first run. */

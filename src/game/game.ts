@@ -84,6 +84,7 @@ import {
   writeStoredTextSize,
   type TextSize,
 } from './displayOptions';
+import { LOW_FX_KEY, LOW_FX_LIMITS, readStoredLowFx, writeStoredLowFx } from './lowFx';
 import { hubDateKey, mondayWeekKey, mondayWeekKeyAt, msToNextHubDay, type DailyHubClaimId } from './daily';
 import {
   canShowBackupReminder,
@@ -517,6 +518,20 @@ export interface DebugState {
   moveSpeed: number;
   audioVolume: number;
   runStars: number;
+  lowFx: boolean;
+  lowFxInfo: {
+    enabled: boolean;
+    engine: boolean;
+    renderer: boolean;
+    particleCap: number;
+    particleCount: number;
+    particleHardCap: number;
+    trailCap: number;
+    ambientCap: number;
+    ambientCount: number;
+    maxDrawCalls: number;
+    frameDrawCalls: number;
+  };
   bgTheme: BgThemeId;
   bgThemeApplied: BgThemeId;
   bgThemeOffset: number;
@@ -664,6 +679,8 @@ export class Game {
   private themeId: string = getTheme(null).id;
   private bgThemeId: BgThemeId = 'default';
   private bgThemeApplied: BgThemeId = 'default';
+  /** PASS K item 6: low-end visual effects; stored only in nd.set.lowFx. */
+  private lowFx = false;
   private lastSparks = 0;
   private lastBreakdown: SparksBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
   /** True once the live score has passed the stored best in this run. */
@@ -927,6 +944,7 @@ export class Game {
     this.systemReducedMotion = this.motionQuery.matches;
     this.reducedMotion = this.systemReducedMotion;
     this.renderer = new Renderer(canvas, this.reducedMotion);
+    this.lowFx = readStoredLowFx();
     this.bgThemeId = readBgTheme();
     const bootUnlocked = unlockedBgThemes(this.save.current, this.campaignStore.current);
     this.bgThemeApplied = bootUnlocked.includes(this.bgThemeId) ? this.bgThemeId : 'default';
@@ -1092,6 +1110,7 @@ export class Game {
       onCalmSteady: (on) => this.changeCalmPart('steady', on),
       onTextSize: (size) => this.changeTextSize(size),
       onContrast: (on) => this.changeContrast(on),
+      onLowFx: (on) => this.changeLowFx(on),
       onQuietHub: (on) => this.changeQuietHub(on),
       onOneThumb: (on) => this.changeOneThumb(on),
       onBgTheme: (id) => this.changeBgTheme(id),
@@ -1505,6 +1524,7 @@ export class Game {
         if (event.key === STORAGE_KEYS.campaign || event.key === STORAGE_KEYS.campaignBackup || event.key === null) this.onCampaignStorageChange();
         const quietKeys = [QUIET_HUB_KEY, ...Object.values(QUIET_HUB_READ_KEYS)].filter((key) => key !== QUIET_HUB_READ_KEYS.questClaims);
         if (event.key === STORAGE_KEYS.bgTheme || event.key === null) this.onBgThemeStorageChange();
+        if (event.key === LOW_FX_KEY || event.key === null) this.onLowFxStorageChange();
         if (isSaveStorageKey(event.key) || event.key === null || (event.key !== null && quietKeys.includes(event.key))) this.onStorageChange();
       },
       { signal },
@@ -1651,6 +1671,9 @@ export class Game {
     this.engine.setCalm(this.calmPlay, effectiveSofter);
     this.renderer.setReducedMotion(this.reducedMotion);
     this.renderer.setCalm(this.calmPlay, effectiveSofter, effectiveStill);
+    // Lower-effects mode adds caps only. Calm Play and Reduce Motion keep their rules.
+    this.engine.setLowFx(this.lowFx);
+    this.renderer.setLowFx(this.lowFx);
     this.ui.setReducedMotion(this.reducedMotion);
     this.ui.setCalm(this.calmPlay, effectiveSofter);
     this.lootUI.setReducedMotion(this.reducedMotion);
@@ -1663,6 +1686,7 @@ export class Game {
     this.app.dataset.calm = String(this.calmPlay);
     this.app.dataset.softer = String(effectiveSofter);
     this.app.dataset.stillBg = String(effectiveStill);
+    this.app.dataset.lowFx = String(this.lowFx);
     this.app.dataset.mute = String(this.mute);
     this.bgThemeId = readBgTheme();
     this.app.dataset.bgTheme = this.bgThemeId;
@@ -1702,6 +1726,7 @@ export class Game {
       stats: this.save.localStatsDisplay(),
       textSize: normalizeTextSize(state.textSize),
       contrast: Boolean(state.contrast),
+      lowFx: this.lowFx,
       bgTheme: readBgTheme(),
       bgUnlocked: unlockedBgThemes(state, this.campaignStore.current),
     };
@@ -1760,6 +1785,32 @@ export class Game {
     this.save.setTextSize(next);
     this.applySave(this.save.current, false, false);
     this.settingsUI.setView(this.settingsView());
+  }
+
+  /** Low-end visual effects: writes only nd.set.lowFx and applies live. */
+  private changeLowFx(on: boolean): void {
+    const next = Boolean(on);
+    if (next === this.lowFx) {
+      this.settingsUI.setView(this.settingsView());
+      return;
+    }
+    if (!writeStoredLowFx(next)) {
+      this.settingsUI.setView(this.settingsView());
+      return;
+    }
+    this.lowFx = next;
+    this.applySettings();
+  }
+
+  /** Another tab changed nd.set.lowFx: apply live without touching the save. */
+  private onLowFxStorageChange(): void {
+    const next = readStoredLowFx();
+    if (next === this.lowFx) {
+      this.settingsUI.setView(this.settingsView());
+      return;
+    }
+    this.lowFx = next;
+    this.applySettings();
   }
 
   /** Higher contrast. A storage write failure keeps the old value and view. */
@@ -8673,6 +8724,20 @@ export class Game {
       moveSpeed: PLAYER.padSpeed * (this.save.current.ballSpeed / 100),
       audioVolume: this.audio.getVolume(),
       runStars: this.runStars,
+      lowFx: this.lowFx,
+      lowFxInfo: {
+        enabled: this.lowFx,
+        engine: e.lowFxActive,
+        renderer: this.renderer.lowFxActive,
+        particleCap: e.particles.maxActive,
+        particleCount: e.particles.items.length,
+        particleHardCap: LOW_FX_LIMITS.particles,
+        trailCap: LOW_FX_LIMITS.trail,
+        ambientCap: LOW_FX_LIMITS.ambient,
+        ambientCount: this.renderer.lowFxAmbientCount,
+        maxDrawCalls: LOW_FX_LIMITS.drawCalls,
+        frameDrawCalls: this.renderer.lowFxFrameDrawCalls,
+      },
       bgTheme: this.bgThemeId,
       bgThemeApplied: this.bgThemeApplied,
       bgThemeOffset: this.renderer.currentBgThemeOffset(),
