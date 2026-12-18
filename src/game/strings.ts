@@ -2016,11 +2016,35 @@ const ZH_NEWS_STRINGS: Readonly<Record<string, string>> = {
 const EN_HELP_STRINGS: Readonly<Record<string, string>> = {
   'help.title': 'Help',
   'help.close': 'Close',
+  'help.calmPlay.lowEndMode':
+    'Low-end mode. Fewer effects for older devices. Find it in Settings > Display options. It is off by default. Turn it off again to undo.',
+  'help.controls.dragSensitivity':
+    'Drag sensitivity. Changes how far your drag moves the player. Find it in Settings > Controls. Choose Slow, Normal or Fast. Normal is the default. Choose Normal to undo.',
+  'help.basics.spokenEndSummary':
+    'Spoken end summary. Reads your result after a run. Find it in Settings > Sound. It is off by default. Turn it off again to undo.',
+  'help.basics.hazardShapeMarkers':
+    'Hazard shape markers. Hazards show shapes as well as color. No setup is needed. Default is on. There is nothing to undo.',
+  'help.cratesAndSparks.collectionSearchAndHelper':
+    'Collection search and helper. Collection has search and rarity filters. A helper line shows the next crate price (50 SPARKS). It only reads, and it never buys.',
+  'help.calmPlay.calmPlayAndReduceMotion':
+    'Calm Play and Reduce Motion. Calm Play keeps the screen still. Reduce Motion also keeps it still, and it wins if both are on. The new settings do not change this. Turn both off to undo.',
+  'help.saveAndBackup.shareResult':
+    'Share result. On the end card, tap Share result. The game makes a 1080x1350 picture. Nothing is sent until you choose to share. To undo, delete the picture on your phone.',
+  'help.saveAndBackup.backupPreview':
+    'Backup preview. After you enter a backup code, the game shows it before you tap Replace. Tap Cancel to keep your save. Your save does not change until you tap Replace.',
 };
 
 const ZH_HELP_STRINGS: Readonly<Record<string, string>> = {
   'help.title': '帮助',
   'help.close': '关闭',
+  'help.calmPlay.lowEndMode': '低特效模式。适合较旧设备，减少特效。在“设置 > 显示选项”开启。默认关闭。再次关闭即可恢复。',
+  'help.controls.dragSensitivity': '拖动灵敏度。调整拖动时玩家移动的距离。在“设置 > 控制”选择慢、标准或快。默认标准。选“标准”即可恢复。',
+  'help.basics.spokenEndSummary': '朗读成绩总结。每局后朗读成绩。在“设置 > 声音”开启。默认关闭。再次关闭即可恢复。',
+  'help.basics.hazardShapeMarkers': '障碍物形状标记。障碍物同时显示形状和颜色。无需设置。默认开启。无需撤销。',
+  'help.cratesAndSparks.collectionSearchAndHelper': '图鉴搜索与提示。图鉴有搜索和稀有度筛选。提示行显示下一个宝箱的价格（50 火花）。只读，不会自动购买。',
+  'help.calmPlay.calmPlayAndReduceMotion': '平静模式与减少动态效果。平静模式让画面保持静止。减少动态效果也保持静止，两者都开时以减少动态效果为准。新设置不改变这一点。两个都关闭即可恢复。',
+  'help.saveAndBackup.shareResult': '分享成绩。在结算页点“分享成绩”。游戏生成一张 1080x1350 图片。你选择分享前不会发出。删除手机里的图片即可撤销。',
+  'help.saveAndBackup.backupPreview': '存档预览。输入存档码后，游戏在点“替换”前显示这份存档。点“取消”保留当前存档。点“替换”前存档不会改变。',
 };
 
 const EN_DUEL_STRINGS: Readonly<Record<string, string>> = {

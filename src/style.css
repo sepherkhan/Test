@@ -182,6 +182,7 @@ html[lang^='zh'] .help-index-title-en,
 html[lang^='zh'] .help-index-link-en,
 html[lang^='zh'] .help-question-en,
 html[lang^='zh'] .help-answer-en,
+html[lang^='zh'] .help-entry-en,
 html[lang^='zh'] .help-close-en,
 html[lang^='zh'] .duel-lobby__en {
   display: none !important;
@@ -13690,12 +13691,35 @@ svg {
 .help-question-en,
 .help-question-zh,
 .help-answer-en,
-.help-answer-zh {
+.help-answer-zh,
+.help-entry-en,
+.help-entry-zh {
   display: block;
 }
 .help-question-zh,
-.help-answer-zh {
+.help-answer-zh,
+.help-entry-zh {
   margin-top: 2px;
+}
+.help-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 0 0;
+  padding: 0 0 0 14px;
+  list-style: disc;
+}
+.help-entry {
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-size: calc(0.8125rem * var(--text-scale));
+  font-weight: 400;
+  line-height: 1.4;
+  color: #F4F1FF;
+  text-align: left;
+  font-style: normal;
+  overflow-wrap: anywhere;
 }
 .help-footer {
   flex: 0 0 auto;
@@ -22751,8 +22775,10 @@ html[data-contrast='true'] .card::before,
 }
 
 html[data-contrast='true'] .help-answer,
+html[data-contrast='true'] .help-entry,
 html[data-contrast='true'] .help-sheet__title,
 #app[data-contrast='true'] .help-answer,
+#app[data-contrast='true'] .help-entry,
 #app[data-contrast='true'] .help-sheet__title {
   color: #D8D4EC;
 }
@@ -22777,6 +22803,7 @@ html[data-text-size='l'] .duel-lobby__secondary,
 html[data-text-size='l'] .duel-lobby__tier-btn,
 html[data-text-size='l'] .help-question,
 html[data-text-size='l'] .help-answer,
+html[data-text-size='l'] .help-entry,
 html[data-text-size='l'] .help-close {
   white-space: normal;
   overflow-wrap: anywhere;
