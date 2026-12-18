@@ -21,6 +21,7 @@ import {
   sameDailyHub,
   sanitizeDailyHub,
   sparksForStreakDay,
+  nextStreakDay,
   type DailyHubClaimId,
   type DailyHubState,
 } from '../src/game/daily';
@@ -90,7 +91,7 @@ describe('rewards fixed by the brief', () => {
     expect(DAILY_REWARD.questCrate).toBe(35);
     expect(DAILY_REWARD.questQuick).toBe(55);
     expect(DAILY_REWARD.questBonus).toBe(150);
-    expect([1, 2, 3, 4, 5, 6, 7, 8, 30].map((d) => sparksForStreakDay(d))).toEqual([10, 20, 30, 40, 50, 60, 80, 80, 80]);
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 14, 15, 21, 30].map((d) => sparksForStreakDay(d))).toEqual([10, 20, 30, 40, 50, 60, 80, 20, 20, 20, 20, 20]);
   });
 
   it('rotates the free box crate across every crate, one per UTC+8 day', () => {
@@ -233,18 +234,22 @@ describe('claim idempotence', () => {
 });
 
 describe('Daily SPARKS streak', () => {
-  it('pays 10/20/30/40/50/60/80/80/80 and shows streak and today amount', () => {
+  it('pays 1..7 unchanged, then 20 for 8..14 and wraps 14 to 8, showing streak and today amount', () => {
     const store = new SaveStore();
-    const days = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09'];
+    const days = Array.from({ length: 21 }, (_, i) => addHubDays('2026-12-01', i));
     const paid: number[] = [];
+    const storedDays: number[] = [];
+    const expectedDays = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 8, 9, 10, 11, 12, 13, 14];
     let balance = 0;
     for (let i = 0; i < days.length; i++) {
       const day = days[i];
+      const prevStored = i === 0 ? 0 : expectedDays[i - 1];
+      const nextDay = i === 0 ? 1 : nextStreakDay(prevStored);
       const before = dailyHubView(store.current.dailyHub, day);
       expect(before.sparks.claimed).toBe(false);
-      expect(before.sparks.streak).toBe(Math.min(i, 7));
-      expect(before.sparks.day).toBe(Math.min(i + 1, 7));
-      expect(before.sparks.amount).toBe(sparksForStreakDay(i + 1));
+      expect(before.sparks.streak).toBe(prevStored);
+      expect(before.sparks.day).toBe(nextDay);
+      expect(before.sparks.amount).toBe(sparksForStreakDay(nextDay));
       const out = store.dailyClaim('sparks', day, 1, 1000 + i);
       expect(out.ok).toBe(true);
       paid.push(out.sparks);
@@ -254,16 +259,18 @@ describe('Daily SPARKS streak', () => {
       if (i === 0) balance += 20;
       if (i === 6) balance += 30 + 40;
       expect(store.current.sparks).toBe(balance);
-      expect(out.streak).toBe(Math.min(i + 1, 7));
+      expect(out.streak).toBe(expectedDays[i]);
+      storedDays.push(store.current.dailyHub.streak);
       const after = dailyHubView(store.current.dailyHub, day);
       expect(after.sparks.claimed).toBe(true);
-      expect(after.sparks.streak).toBe(Math.min(i + 1, 7));
+      expect(after.sparks.streak).toBe(expectedDays[i]);
       expect(after.sparks.amount).toBe(out.sparks);
     }
-    expect(paid).toEqual([10, 20, 30, 40, 50, 60, 80, 80, 80]);
-    // Streak schedule plus ach_daily_1 (20), ach_daily_7 (30) and wave-3 ach_streak7 (40) badge SPARKS.
-    expect(balance).toBe(540);
-    expect(store.current.dailyHub.streak).toBe(7);
+    expect(paid).toEqual([10, 20, 30, 40, 50, 60, 80, ...Array(14).fill(20)]);
+    expect(storedDays).toEqual(expectedDays);
+    // 570 streak SPARKS plus ach_daily_1 (20), ach_daily_7 (30) and wave-3 ach_streak7 (40) badge SPARKS.
+    expect(balance).toBe(660);
+    expect(store.current.dailyHub.streak).toBe(14);
     expect(store.current.dailyHub.lastStreakDate).toBe(days[days.length - 1]);
   });
 
