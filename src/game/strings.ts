@@ -2113,28 +2113,36 @@ const ZH_DC_STRINGS: Readonly<Record<string, string>> = Object.freeze({
 
 const EN_CALM_TOUR_STRINGS: Readonly<Record<string, string>> = Object.freeze({
   'tour.move.title': 'Move',
-  'tour.move.body': 'Hold left or right to move.',
+  'tour.move.body': 'Drag anywhere to move your ship. Dodge the shapes. Hard parts slow down first, so you can read them.',
   'tour.dodge.title': 'Dodge',
   'tour.dodge.body': 'Stay clear of the glow blocks.',
   'tour.pause.title': 'Pause',
   'tour.pause.body': 'Tap pause to stop the run at any time.',
   'tour.calm.title': 'Calm Play',
-  'tour.calm.body': 'Turn on Calm Play in Settings for still, quiet play.',
+  'tour.calm.body': 'Calm Play keeps the screen still. Turn it on any time in Settings. The game never starts by itself.',
+  'tour.thumb.title': 'One-thumb',
+  'tour.thumb.body': 'All buttons sit near the bottom of the screen. You can play with one thumb.',
   'tour.next': 'Next',
+  'tour.start': 'Start First Run',
   'tour.skip': 'Skip',
+  'tour.drag': 'Drag',
 });
 
 const ZH_CALM_TOUR_STRINGS: Readonly<Record<string, string>> = Object.freeze({
   'tour.move.title': '移动',
-  'tour.move.body': '按住左或右移动。',
+  'tour.move.body': '在屏幕上拖动来移动飞船。躲开障碍。难点会先慢下来，让你看清再通过。',
   'tour.dodge.title': '躲避',
   'tour.dodge.body': '避开发光方块。',
   'tour.pause.title': '暂停',
   'tour.pause.body': '点暂停可随时停止本局。',
   'tour.calm.title': '平静模式',
-  'tour.calm.body': '在设置中开启平静模式，获得安静画面。',
+  'tour.calm.body': '平静模式让画面保持静止。随时可以在设置中开启。游戏不会自己开始。',
+  'tour.thumb.title': '单手玩',
+  'tour.thumb.body': '所有按钮都在屏幕下方。用一只手的大拇指就能玩。',
   'tour.next': '下一步',
+  'tour.start': '开始第一局',
   'tour.skip': '跳过',
+  'tour.drag': '拖动',
 });
 
 const EN_BK_STRINGS: Readonly<Record<string, string>> = {
