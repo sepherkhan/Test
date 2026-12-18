@@ -20973,6 +20973,270 @@ svg {
   color: #FFD36B;
 }
 
+/* PASS L item 3: static read-only Level mastery card and list sheet. */
+.screen--levels .card--levels {
+  position: relative;
+}
+
+.screen--levels .level-mastery-card {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  box-sizing: border-box;
+  width: calc(100% - 32px);
+  min-height: 44px;
+  height: auto;
+  margin: 6px 16px 0;
+  padding: 8px 10px;
+  border: 1px solid #2B2456;
+  border-radius: 10px;
+  background: #14102E;
+  color: #F4F1FF;
+  font-family: inherit;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: none !important;
+  transition: none !important;
+}
+
+.screen--levels .level-mastery-card:active {
+  transform: none;
+}
+
+.screen--levels .level-mastery-card:focus-visible {
+  outline: 2px solid #35F2FF;
+  outline-offset: 2px;
+}
+
+.screen--levels .level-mastery-card__title {
+  display: block;
+  margin: 0;
+  padding: 0;
+  font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
+  font-weight: 700;
+  line-height: 1.3;
+  color: #35F2FF;
+}
+
+.screen--levels .level-mastery-card__lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin: 0;
+  padding: 0;
+}
+
+.screen--levels .level-mastery-card__line {
+  display: block;
+  margin: 0;
+  padding: 0;
+  font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.3;
+  color: #F4F1FF;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.screen--levels .level-mastery-sheet {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #0B0A1F;
+  color: #F4F1FF;
+  animation: none !important;
+  transition: none !important;
+}
+
+.screen--levels .level-mastery-sheet[hidden],
+.screen--levels .level-mastery-empty[hidden],
+.screen--levels .level-mastery-all[hidden],
+.screen--levels .level-mastery-list[hidden] {
+  display: none !important;
+}
+
+.screen--levels .level-mastery-sheet * {
+  animation: none !important;
+  transition: none !important;
+}
+
+.screen--levels .level-mastery-sheet__panel {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding-top: calc(var(--safe-top) + 8px);
+}
+
+.screen--levels .level-mastery-sheet__head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0 16px 8px;
+  border-bottom: 1px solid #2B2456;
+}
+
+.screen--levels .level-mastery-title {
+  margin: 0;
+  padding: 0;
+  font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
+  font-weight: 700;
+  line-height: 1.3;
+  color: #35F2FF;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.screen--levels .level-mastery-close {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  height: auto;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #2B2456;
+  border-radius: 8px;
+  background: #1F1A42;
+  color: #F4F1FF;
+  font-family: inherit;
+  font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.screen--levels .level-mastery-close:focus-visible {
+  outline: 2px solid #35F2FF;
+  outline-offset: 2px;
+}
+
+.screen--levels .level-mastery-sheet__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  box-sizing: border-box;
+  padding: 10px 16px calc(20px + var(--safe-bottom));
+}
+
+.screen--levels .level-mastery-empty,
+.screen--levels .level-mastery-all {
+  margin: 0 0 10px;
+  padding: 0;
+  font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
+  line-height: 1.4;
+  color: #F4F1FF;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.screen--levels .level-mastery-all {
+  color: #FFD36B;
+  font-weight: 700;
+}
+
+.screen--levels .level-mastery-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.screen--levels .level-mastery-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #2B2456;
+  border-radius: 8px;
+  background: #14102E;
+  color: #F4F1FF;
+  font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.screen--levels .level-mastery-row__label {
+  font-weight: 700;
+  color: #F4F1FF;
+  font-variant-numeric: tabular-nums;
+}
+
+.screen--levels .level-mastery-row__stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+}
+
+.screen--levels .level-mastery-row__star {
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  flex: 0 0 12px;
+}
+
+.screen--levels .level-mastery-row__star-svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
+
+.screen--levels .level-mastery-row__stars-text,
+.screen--levels .level-mastery-row__status {
+  color: #A9A3C9;
+  font-weight: 600;
+}
+
+.screen--levels .level-mastery-row__tag {
+  display: inline-flex;
+  align-items: center;
+  margin: 0;
+  padding: 2px 6px;
+  border: 1px solid #FFD36B;
+  border-radius: 999px;
+  color: #FFD36B;
+  font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
+  font-weight: 700;
+  line-height: 1.2;
+}
+
 .screen--levels .levels-allclear {
   margin: 20px 0 4px;
   padding: 0;

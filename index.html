@@ -894,6 +894,14 @@
             </button>
           </div>
           <p id="levels-summary" class="levels-summary">0/100 CLEARED · 0/300 ★ · 0%</p>
+          <button id="level-mastery-card" class="level-mastery-card" type="button" aria-label="Level mastery" aria-haspopup="dialog" aria-expanded="false" aria-controls="level-mastery-sheet">
+            <span id="level-mastery-card-title" class="level-mastery-card__title">Level mastery</span>
+            <span class="level-mastery-card__lines">
+              <span id="level-mastery-cleared" class="level-mastery-card__line">Levels cleared: 0 of 100</span>
+              <span id="level-mastery-stars" class="level-mastery-card__line">Stars: 0 of 300</span>
+              <span id="level-mastery-mastered" class="level-mastery-card__line">Mastered: 0</span>
+            </span>
+          </button>
           <div id="levels-scroll" class="levels-scroll">
             <div id="level-grid" class="levels-chapters" aria-label="100 campaign levels"></div>
             <p id="levels-allclear" class="levels-allclear" role="status" hidden>All levels cleared</p>
@@ -910,6 +918,19 @@
             <button id="btn-levels-practice-review" class="practice-review-link" type="button">Review last run</button>
           </div>
           <p id="levels-toast" class="levels-toast" role="status" aria-live="polite"></p>
+          <div id="level-mastery-sheet" class="level-mastery-sheet" role="dialog" aria-modal="true" aria-labelledby="level-mastery-title" hidden>
+            <div class="level-mastery-sheet__panel">
+              <div class="level-mastery-sheet__head">
+                <h2 id="level-mastery-title" class="level-mastery-title">Level mastery</h2>
+                <button id="btn-level-mastery-close" class="level-mastery-close" type="button">Close</button>
+              </div>
+              <div class="level-mastery-sheet__scroll">
+                <p id="level-mastery-empty" class="level-mastery-empty" hidden>Play a level to start your mastery list.</p>
+                <p id="level-mastery-all" class="level-mastery-all" role="status" hidden>All levels mastered.</p>
+                <ul id="level-mastery-list" class="level-mastery-list"></ul>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 

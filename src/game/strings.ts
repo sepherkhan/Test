@@ -762,6 +762,21 @@ const EN_LEVEL_SELECT_STRINGS: Readonly<Record<string, string>> = {
   'lv.locked': 'Locked',
   'lv.allclear': 'All levels cleared',
   'lv.boss': 'Boss',
+  'mastery.title': 'Level mastery',
+  'mastery.cleared': 'Levels cleared: {n} of {m}',
+  'mastery.stars': 'Stars: {n} of {m}',
+  'mastery.mastered': 'Mastered: {n}',
+  'mastery.row': 'Level {n}',
+  'mastery.row.stars': '{n} of 3 stars',
+  'mastery.row.cleared': 'Cleared',
+  'mastery.row.notCleared': 'Not cleared yet',
+  'mastery.masteredTag': 'Mastered',
+  'mastery.empty': 'Play a level to start your mastery list.',
+  'mastery.allMastered': 'All levels mastered.',
+  'mastery.sr.card': 'Level mastery. Levels cleared {c} of {m}. Stars {s} of {sm}. Mastered {k}.',
+  'mastery.sr.row': 'Level {n}, {s} of 3 stars, cleared.',
+  'mastery.sr.rowNot': 'Level {n}, {s} of 3 stars, not cleared yet.',
+  'mastery.sr.mastered': 'Mastered.',
 };
 
 const ZH_LEVEL_SELECT_STRINGS: Readonly<Record<string, string>> = {
@@ -772,6 +787,21 @@ const ZH_LEVEL_SELECT_STRINGS: Readonly<Record<string, string>> = {
   'lv.locked': '未解锁',
   'lv.allclear': '全部关卡已通关',
   'lv.boss': '首领',
+  'mastery.title': '关卡掌握',
+  'mastery.cleared': '已通关：{n} / {m}',
+  'mastery.stars': '星星：{n} / {m}',
+  'mastery.mastered': '已精通：{n}',
+  'mastery.row': '第 {n} 关',
+  'mastery.row.stars': '{n} / 3 颗星',
+  'mastery.row.cleared': '已通关',
+  'mastery.row.notCleared': '尚未通关',
+  'mastery.masteredTag': '已精通',
+  'mastery.empty': '玩一个关卡，开始你的掌握记录。',
+  'mastery.allMastered': '全部关卡已精通。',
+  'mastery.sr.card': '关卡掌握。已通关 {c} / {m}。星星 {s} / {sm}。已精通 {k}。',
+  'mastery.sr.row': '第 {n} 关，{s} / 3 颗星，已通关。',
+  'mastery.sr.rowNot': '第 {n} 关，{s} / 3 颗星，尚未通关。',
+  'mastery.sr.mastered': '已精通。',
 };
 
 

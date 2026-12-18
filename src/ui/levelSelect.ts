@@ -5,6 +5,7 @@
 
 import type { CampaignState } from '../game/campaignSave';
 import { bossPracticeEntry, isPracticeBoss } from '../game/bossPractice';
+import { LevelMasteryUI, type LevelMasteryElements } from './levelMastery';
 import { LEVELS_TABLE, type LevelDef } from '../game/levels';
 import { formatString, t } from '../game/strings';
 import {
@@ -44,6 +45,7 @@ export interface LevelSelectElements {
   grid: HTMLElement;
   allClear: HTMLElement;
   summary: HTMLElement;
+  mastery?: LevelMasteryElements | null;
 }
 
 export interface LevelSelectOptions {
@@ -106,6 +108,7 @@ export class LevelSelectUI {
   private readonly allClearEl: HTMLElement;
   private readonly summaryEl: HTMLElement;
   private readonly handlers: LevelSelectUIHandlers;
+  private readonly mastery: LevelMasteryUI | null;
   private readonly defs: readonly LevelSelectDef[];
   private readonly isReducedMotion: () => boolean;
   private readonly getLang: () => ReturnType<typeof getLevelSelectLang>;
@@ -145,6 +148,9 @@ export class LevelSelectUI {
     this.getLang = options.getLang ?? getLevelSelectLang;
     this.now = options.now ?? (() => performance.now());
     this.lang = this.getLang();
+    this.mastery = elements.mastery
+      ? new LevelMasteryUI(elements.mastery, { defs: this.defs, getLang: this.getLang })
+      : null;
 
     const { signal } = this.abort;
     this.grid.addEventListener('click', this.onClick, { signal });
@@ -179,7 +185,13 @@ export class LevelSelectUI {
     window.clearTimeout(this.suppressTimer);
     this.detachPointerListeners();
     this.resizeObserver?.disconnect();
+    this.mastery?.destroy();
     this.abort.abort();
+  }
+
+  /** Close the read-only mastery list when leaving the level screen. */
+  closeMastery(): void {
+    this.mastery?.close();
   }
 
   /** Rebuild chapters and tiles. Keeps the current offset when refreshing in place. */
@@ -202,6 +214,8 @@ export class LevelSelectUI {
     this.summaryEl.textContent = `${cleared}/${total} CLEARED · ${stars}/${total * 3} ★ · ${percent}%`;
     this.grid.setAttribute('aria-label', `${total} campaign levels`);
     this.grid.dataset.total = String(total);
+    if (!preserve) this.mastery?.close();
+    this.mastery?.render(state, this.lang);
 
     const frag = document.createDocumentFragment();
     for (const chapter of this.chapters) {
