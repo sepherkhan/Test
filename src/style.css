@@ -178,6 +178,8 @@ html[lang^='zh'] .badges-count > span:not([lang='zh-CN']) {
 
 html[lang^='zh'] .help-label-en,
 html[lang^='zh'] .help-title-en,
+html[lang^='zh'] .help-index-title-en,
+html[lang^='zh'] .help-index-link-en,
 html[lang^='zh'] .help-question-en,
 html[lang^='zh'] .help-answer-en,
 html[lang^='zh'] .help-close-en,
@@ -4116,7 +4118,7 @@ svg {
 
 #app.is-boss4 .boss-hud__phase {
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -4381,7 +4383,7 @@ svg {
   margin-top: 4px;
   text-align: center;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.25;
   font-weight: 600;
   color: #a9a3c9;
@@ -5225,7 +5227,7 @@ svg {
 
 .revive-count__line b {
   font-size: 20px;
-  font-size: calc((20px) * var(--text-scale));
+  font-size: calc(1.25rem * var(--text-scale));
   color: #ffd166;
 }
 
@@ -5859,7 +5861,7 @@ svg {
   color: #f2f7ff;
   font: inherit;
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   letter-spacing: 0.02em;
 }
 
@@ -5869,7 +5871,7 @@ svg {
   resize: vertical;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.4;
   word-break: break-all;
 }
@@ -5952,7 +5954,7 @@ svg {
 .dev-code__code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 800;
   color: #9befff;
   overflow-wrap: anywhere;
@@ -6427,7 +6429,7 @@ svg {
 
 #app.is-boss3 .boss-hud__phase {
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -8696,7 +8698,7 @@ svg {
   border: 1px solid rgba(125, 211, 252, 0.38);
   background: rgba(10, 18, 44, 0.8);
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.06em;
   color: #bfe9ff;
@@ -8894,7 +8896,7 @@ svg {
 .duel-max-msg {
   margin: 0;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #ffd34d;
@@ -9033,7 +9035,7 @@ svg {
 .duel-code-form__label {
   flex: 0 0 auto;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.04em;
   color: #cfe3ff;
@@ -9087,7 +9089,7 @@ svg {
   min-height: 44px;
   padding: 0 12px;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
 }
 
 /* Mode menu: three mode cards (Infinite, Campaign, Duel a friend). */
@@ -9142,7 +9144,7 @@ svg {
 .mode-cards .mode-card__title,
 .mode-card-quick .mode-card__title {
   font-size: 20px;
-  font-size: calc((20px) * var(--text-scale));
+  font-size: calc(1.25rem * var(--text-scale));
 }
 
 .mode-card-quick {
@@ -12015,7 +12017,7 @@ svg {
     gap: 3px;
     min-width: 0;
     font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   }
 
   .board-row__name-text {
@@ -12097,7 +12099,7 @@ svg {
 
 .blocked-item__name {
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 700;
   color: #cfe3ff;
   overflow-wrap: anywhere;
@@ -12860,7 +12862,7 @@ svg {
 .calm-rm-note {
   margin: 0 0 6px;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.35;
   font-weight: 600;
   color: #A9A3C9;
@@ -12930,7 +12932,7 @@ svg {
 
 .settings-row--calm .settings-row__label b {
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   line-height: 1.25;
   font-weight: 800;
   letter-spacing: 0;
@@ -12952,7 +12954,7 @@ svg {
   overflow: hidden;
   max-width: 100%;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.22;
   font-weight: 500;
   letter-spacing: 0;
@@ -12968,7 +12970,7 @@ svg {
 
 .settings-row--calm-master .settings-row__label b {
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   color: #F4F1FF;
 }
 
@@ -13094,7 +13096,7 @@ svg {
   min-width: 34px;
   padding: 2px 4px;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.2;
 }
 
@@ -13497,6 +13499,7 @@ svg {
   overflow-x: hidden;
   overscroll-behavior: contain;
   scroll-snap-type: none;
+  scroll-behavior: auto;
   touch-action: pan-y;
   padding-top: calc(var(--safe-top) + 16px);
   padding-right: calc(var(--safe-right) + 12px);
@@ -13516,11 +13519,75 @@ svg {
   margin: 0 0 12px;
   padding: 0;
   font-size: 20px;
-  font-size: calc((20px) * var(--text-scale));
+  font-size: calc(1.25rem * var(--text-scale));
   font-weight: 700;
   line-height: 1.25;
   color: #F4F1FF;
   text-align: left;
+  overflow-wrap: anywhere;
+}
+.help-index {
+  margin: 0 0 12px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid #2B2456;
+}
+.help-index__title {
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  font-size: calc(0.8125rem * var(--text-scale));
+  font-weight: 700;
+  line-height: 1.35;
+  color: #F4F1FF;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.help-index__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.help-index__list li {
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+}
+.help-index__link {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 10px;
+  border: 1px solid #2B2456;
+  border-radius: 8px;
+  background: #14102E;
+  color: #F4F1FF;
+  font-size: 13px;
+  font-size: calc(0.8125rem * var(--text-scale));
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  text-decoration: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.help-index__link:focus-visible {
+  outline: 2px solid #35F2FF;
+  outline-offset: 2px;
+}
+.help-index-link-en,
+.help-index-link-zh {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .help-list {
   display: flex;
@@ -13539,28 +13606,32 @@ svg {
   color: #F4F1FF;
   text-align: left;
   font-style: normal;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 8px;
 }
 .help-question {
   margin: 0 0 4px;
   padding: 0;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 700;
   line-height: 1.35;
   color: #35F2FF;
   text-align: left;
   font-style: normal;
+  overflow-wrap: anywhere;
 }
 .help-answer {
   margin: 0;
   padding: 0;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 400;
   line-height: 1.4;
   color: #F4F1FF;
   text-align: left;
   font-style: normal;
+  overflow-wrap: anywhere;
 }
 .help-question-en,
 .help-question-zh,
@@ -13595,18 +13666,20 @@ svg {
   justify-content: center;
   gap: 8px;
   width: 100%;
-  height: 48px;
   min-height: 48px;
-  padding: 0 14px;
+  height: auto;
+  padding: 10px 14px;
   border-radius: 12px;
   border: 1px solid #2B2456;
   background: #1F1A42;
   color: #F4F1FF;
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
   cursor: pointer;
   touch-action: manipulation;
 }
@@ -13617,9 +13690,9 @@ svg {
 #app[data-calm='true'] .help-sheet {
   animation-duration: 160ms;
 }
-/* Reduce Motion always wins: instant cut, static cards. */
-#app[data-reduce-motion='true'] .help-sheet,
-#app[data-reduce-motion='true'] .help-sheet * {
+/* Reduce Motion always wins: instant cut, static cards. Calm Play alone keeps the 160 ms fade. */
+#app[data-reduce-motion-setting='true'] .help-sheet,
+#app[data-reduce-motion-setting='true'] .help-sheet * {
   animation: none !important;
   transition: none !important;
 }
@@ -13807,7 +13880,7 @@ svg {
   padding: 0 14px;
   border-radius: 12px;
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
@@ -13899,7 +13972,7 @@ svg {
   color: transparent;
   caret-color: transparent;
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   cursor: text;
 }
 .duel-lobby__hint {
@@ -14002,7 +14075,7 @@ svg {
   min-height: 20px;
   margin: 0;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 20px;
   color: #FFD36B;
   opacity: 0;
@@ -14055,7 +14128,7 @@ svg {
   min-height: 20px;
   margin: 0;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 20px;
   color: #38E07B;
   text-align: center;
@@ -14118,7 +14191,7 @@ svg {
   min-width: 0;
   margin-left: auto;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 700;
   line-height: 1.25;
   color: #F4F1FF;
@@ -14143,7 +14216,7 @@ svg {
   background: #1F1A42;
   color: #F4F1FF;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 700;
   line-height: 1.25;
   text-align: center;
@@ -14163,7 +14236,7 @@ svg {
 .duel-lobby__bot-join {
   margin: 0;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.35;
   color: #38E07B;
   text-align: center;
@@ -14193,7 +14266,7 @@ svg {
 .duel-lobby__owner-only {
   margin: 0;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.4;
   color: #FFD36B;
   text-align: center;
@@ -14207,7 +14280,7 @@ svg {
 .duel-lobby__intro {
   margin: 0 0 10px;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.45;
   color: #A9A3C9;
 }
@@ -14410,7 +14483,7 @@ svg {
   margin: 0;
   padding: 8px 0;
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   font-weight: 700;
   line-height: 1.4;
   color: #A9A3C9;
@@ -14437,7 +14510,7 @@ svg {
   gap: 12px;
   min-height: 24px;
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   line-height: 1.35;
   color: #F4F1FF;
 }
@@ -14446,14 +14519,14 @@ svg {
   overflow-wrap: anywhere;
   text-align: left;
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   line-height: 1.35;
   color: #F4F1FF;
 }
 .duel-result__score {
   flex: 0 0 auto;
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   font-weight: 700;
   line-height: 1.35;
   color: #F4F1FF;
@@ -14476,7 +14549,7 @@ svg {
   align-items: center;
   justify-content: center;
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: 0.02em;
@@ -14493,7 +14566,7 @@ svg {
   padding: 0 10px;
   border-radius: 12px;
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
@@ -14513,7 +14586,7 @@ svg {
   background: transparent;
   color: #F4F1FF;
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.02em;
   transition: transform 110ms ease;
@@ -14699,7 +14772,7 @@ svg {
 .col-milestones {
   margin: 4px 0 0;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.3;
   font-weight: 800;
   color: #A9A3C9;
@@ -14743,7 +14816,7 @@ svg {
   background: transparent;
   color: #A9A3C9;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.1;
   font-weight: 800;
   letter-spacing: 0;
@@ -14812,7 +14885,7 @@ svg {
 .col-crate-progress {
   margin: -2px 0 0;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.3;
   font-weight: 600;
   color: #A9A3C9;
@@ -15270,7 +15343,7 @@ svg {
 .col-sheet__name {
   margin: 0;
   font-size: 20px;
-  font-size: calc((20px) * var(--text-scale));
+  font-size: calc(1.25rem * var(--text-scale));
   line-height: 1.2;
   font-weight: 900;
   color: #F4F1FF;
@@ -15281,7 +15354,7 @@ svg {
   display: block;
   margin: 0;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.2;
   font-weight: 800;
   color: #A9A3C9;
@@ -15292,7 +15365,7 @@ svg {
 .col-sheet__status {
   margin: 0;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.3;
   color: #A9A3C9;
   text-align: center;
@@ -16388,7 +16461,7 @@ svg {
   flex-wrap: wrap;
   gap: 0 6px;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 800;
   line-height: 1.2;
   color: #F4F1FF;
@@ -16479,7 +16552,7 @@ svg {
 
 .dq-title__en {
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   line-height: 17px;
   font-weight: 800;
   color: #F4F1FF;
@@ -16499,7 +16572,7 @@ svg {
   gap: 4px;
   min-width: 0;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 12px;
   color: #A9A3C9;
 }
@@ -16515,7 +16588,7 @@ svg {
 .dq-goal__en {
   display: block;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 12px;
   color: #A9A3C9;
 }
@@ -16531,7 +16604,7 @@ svg {
 .dq-prog {
   flex: 0 0 auto;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 700;
   line-height: 13px;
   color: #A9A3C9;
@@ -16782,7 +16855,7 @@ svg {
   gap: 4px;
   min-width: 0;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: 0.08em;
@@ -17005,7 +17078,7 @@ svg {
     justify-self: end;
     align-self: center;
     font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   }
 }
 
@@ -18208,14 +18281,14 @@ svg {
   flex: 0 0 auto;
   padding: 0 4px;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.2;
 }
 
 .menu-streak .retention-line__en,
 .menu-streak .retention-line__zh {
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.2;
   white-space: nowrap;
   max-width: 100%;
@@ -18277,14 +18350,14 @@ svg {
   padding-top: 2px;
   border-top: 1px solid rgba(125, 211, 252, 0.16);
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
 .daily-row__streak-save-en {
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 800;
   line-height: 1.15;
   color: #ffe3a3;
@@ -18292,7 +18365,7 @@ svg {
 
 .daily-row__streak-save-zh {
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 800;
   line-height: 1.15;
   color: #9befff;
@@ -18422,7 +18495,7 @@ svg {
   flex: none;
   color: #9befff;
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   font-weight: 900;
   line-height: 1;
 }
@@ -18488,7 +18561,7 @@ svg {
 
 .season-title-zh {
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.04em;
   color: #9befff;
@@ -18751,7 +18824,7 @@ svg {
 
 .season-tier__points-en {
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 900;
   color: #f2f7ff;
   overflow-wrap: anywhere;
@@ -19400,7 +19473,7 @@ svg {
   justify-content: center;
   gap: 6px;
   font-size: 20px;
-  font-size: calc((20px) * var(--text-scale));
+  font-size: calc(1.25rem * var(--text-scale));
   font-weight: 900;
   text-align: center;
   color: #f2f7ff;
@@ -19439,7 +19512,7 @@ svg {
   align-items: center;
   gap: 1px;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.3;
   font-weight: 800;
   color: #9befff;
@@ -19502,7 +19575,7 @@ svg {
   justify-content: center;
   gap: 5px;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   white-space: nowrap;
   flex: none;
 }
@@ -19548,7 +19621,7 @@ svg {
 
 .report-confirm__text .ugc-zh {
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   color: #cfe0ff;
 }
 
@@ -19570,7 +19643,7 @@ svg {
   justify-content: center;
   gap: 5px;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
 }
 
 .blocked-dialog__close {
@@ -19584,7 +19657,7 @@ svg {
   align-items: center;
   gap: 2px;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   line-height: 1.35;
   font-weight: 600;
   color: var(--muted);
@@ -19628,7 +19701,7 @@ svg {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 700;
   color: #cfe3ff;
 }
@@ -19913,7 +19986,7 @@ svg {
   margin: 0;
   padding: 0;
   font-size: 20px;
-  font-size: calc((20px) * var(--text-scale));
+  font-size: calc(1.25rem * var(--text-scale));
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0;
@@ -20226,7 +20299,7 @@ svg {
     left: 12px;
     right: 12px;
     font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   }
 
   .screen--levels .level-tile__body {
@@ -20312,7 +20385,7 @@ svg {
 .chain-entry__title {
   margin: 0;
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: 0.01em;
@@ -20430,7 +20503,7 @@ svg {
 .chain-card__next {
   margin: 0;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: 0.06em;
@@ -20508,7 +20581,7 @@ svg {
   padding: 0 12px;
   border-radius: 12px;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 800;
   line-height: 1;
   letter-spacing: 0.04em;
@@ -20553,7 +20626,7 @@ svg {
     min-width: 160px;
     height: 48px;
     font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   }
 
   #boss-chain-entry:not([hidden]) ~ #levels-toast {
@@ -20731,7 +20804,7 @@ svg {
   background: #151B28;
   color: #9AA4B8;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   font-weight: 700;
   line-height: 1;
   display: inline-flex;
@@ -20901,7 +20974,7 @@ svg {
   margin: 80px 16px 0;
   text-align: center;
   font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   color: #8A94A8;
 }
 .shop-empty[hidden] { display: none !important; }
@@ -21027,7 +21100,7 @@ svg {
   top: 26px;
   max-width: calc(100% - 116px);
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   font-weight: 700;
   line-height: 20px;
   color: #F2F6FF;
@@ -21217,7 +21290,7 @@ svg {
   .shop-group-header {
     height: 32px;
     font-size: 13px;
-  font-size: calc((13px) * var(--text-scale));
+  font-size: calc(0.8125rem * var(--text-scale));
   }
   .shop-tile {
     height: 132px;
@@ -21225,7 +21298,7 @@ svg {
   }
   .shop-tile__band { height: 10px; border-radius: 13px 13px 0 0; }
   .shop-tile__name { top: 29px; font-size: 16px;
-  font-size: calc((16px) * var(--text-scale)); line-height: 20px; height: 20px; }
+  font-size: calc(1rem * var(--text-scale)); line-height: 20px; height: 20px; }
   .shop-tile__owned { top: 53px; font-size: 12px;
   font-size: calc((12px) * var(--text-scale)); line-height: 15px; height: 15px; }
   .shop-tile__divider { top: 84px; }
@@ -21246,7 +21319,7 @@ svg {
     border-radius: 20px;
   }
   .shop-sheet__title { left: 20px; top: 22px; font-size: 20px;
-  font-size: calc((20px) * var(--text-scale)); line-height: 22px; }
+  font-size: calc(1.25rem * var(--text-scale)); line-height: 22px; }
   .shop-sheet__close { top: 16px; right: 20px; }
   .shop-skin-area { top: 72px; height: 112px; }
   .shop-chip-grid {
@@ -21267,16 +21340,16 @@ svg {
   .shop-odds__title { font-size: 12px;
   font-size: calc((12px) * var(--text-scale)); line-height: 14px; }
   .shop-odds-row { font-size: 13px;
-  font-size: calc((13px) * var(--text-scale)); line-height: 15px; }
+  font-size: calc(0.8125rem * var(--text-scale)); line-height: 15px; }
   .shop-odds__secret { font-size: 12px;
   font-size: calc((12px) * var(--text-scale)); line-height: 14px; }
   .shop-balance { left: 20px; right: 20px; top: 316px; font-size: 15px;
   font-size: calc((15px) * var(--text-scale)); line-height: 19px; }
   .shop-confirm-line { left: 20px; right: 20px; top: 344px; font-size: 13px;
-  font-size: calc((13px) * var(--text-scale)); line-height: 17px; }
+  font-size: calc(0.8125rem * var(--text-scale)); line-height: 17px; }
   .shop-open-row { left: 20px; right: 20px; top: 376px; height: 60px; gap: 16px; }
   .shop-open-btn { height: 60px; font-size: 16px;
-  font-size: calc((16px) * var(--text-scale)); }
+  font-size: calc(1rem * var(--text-scale)); }
 }
 
 
@@ -21317,7 +21390,7 @@ svg {
 
 .run-end__best {
   font-size: 20px;
-  font-size: calc((20px) * var(--text-scale));
+  font-size: calc(1.25rem * var(--text-scale));
   line-height: 1.3;
   color: #a9a3c9;
   font-variant-numeric: tabular-nums;
@@ -21330,7 +21403,7 @@ svg {
 
 .run-end__new-best {
   font-size: 20px;
-  font-size: calc((20px) * var(--text-scale));
+  font-size: calc(1.25rem * var(--text-scale));
   line-height: 1.3;
   font-weight: 800;
 }
@@ -21376,7 +21449,7 @@ svg {
 
 .run-end__stars-label {
   font-size: 20px;
-  font-size: calc((20px) * var(--text-scale));
+  font-size: calc(1.25rem * var(--text-scale));
   line-height: 1.3;
   color: #a9a3c9;
   max-width: 100%;
@@ -21421,7 +21494,7 @@ svg {
 
 .run-end__reason {
   font-size: 20px;
-  font-size: calc((20px) * var(--text-scale));
+  font-size: calc(1.25rem * var(--text-scale));
   line-height: 1.3;
   color: #a9a3c9;
   max-width: 100%;
@@ -21766,7 +21839,7 @@ html[lang^='zh'] .run-end__sep {
 .dc-card__title {
   margin: 0;
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   font-weight: 900;
   line-height: 1.25;
   letter-spacing: 0.04em;
@@ -21776,7 +21849,7 @@ html[lang^='zh'] .run-end__sep {
 .dc-card__title-en,
 .dc-card__title-zh {
   font-size: 16px;
-  font-size: calc((16px) * var(--text-scale));
+  font-size: calc(1rem * var(--text-scale));
   font-weight: 900;
   line-height: 1.25;
 }

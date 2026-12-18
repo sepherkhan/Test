@@ -1537,6 +1537,8 @@ export class Game {
     const noBg = calmMaster || state.calmNoBg || state.stillBg || this.systemReducedMotion;
     const steady = calmMaster || state.calmSteady || this.systemReducedMotion;
     this.reducedMotion = baseReduced || calmMaster;
+    // Actual Reduce Motion source (user setting or OS); Calm Play alone keeps the 160 ms Help fade.
+    this.app.dataset.reduceMotionSetting = String(baseReduced);
     this.renderer.setShakeMode(steady ? 'off' : state.shake);
     this.engine.setSofterEffects(softer);
     this.renderer.setSofterEffects(softer);
