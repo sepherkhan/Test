@@ -269,7 +269,7 @@ async function homeMetrics(page) {
       savePresent: Boolean(save),
       installInMenu: Boolean(install && menu && menu.contains(install)),
       saveInMenu: Boolean(save && menu && menu.contains(save)),
-      playBeforeContinue: order(play, btn),
+      continueBeforePlay: order(btn, play),
       continueBeforeControl: order(btn, control),
       continueBeforeDaily: order(btn, daily),
       continueBeforeSeason: order(btn, season),
@@ -297,11 +297,11 @@ function checkLayout(m, scope, vp) {
   const expectedW = Math.min(343, m.vw - 24);
   ok(m.btn.w >= expectedW - 4, `${scope}: Continue full width in its single column (${m.btn.w} vs ${expectedW})`);
   ok(Math.abs(m.btn.x + m.btn.w / 2 - m.vw / 2) <= 1.5, `${scope}: Continue centered in one column`);
-  ok(m.btn.bottom <= m.control.y + 0.5, `${scope}: Continue sits under Play and before the control line`);
-  ok(m.play.bottom <= m.btn.y + 1, `${scope}: Continue is directly under the main Play button`);
+  ok(m.btn.bottom <= m.control.y + 0.5, `${scope}: Continue sits before the control line`);
+  ok(m.btn.bottom <= m.play.y + 1, `${scope}: Play is directly under Continue (PASS I focus order)`);
   ok(m.scrollW <= vp.width + 1, `${scope}: no horizontal overflow (${m.scrollW} > ${vp.width})`);
   ok(m.textRed.length === 0, `${scope}: Continue uses no red (${m.textRed.join(', ')})`);
-  ok(m.playBeforeContinue && m.continueBeforeControl, `${scope}: Play / Continue / control order kept`);
+  ok(m.continueBeforePlay && m.continueBeforeControl, `${scope}: Continue / Play / control order kept (PASS I)`);
   ok(m.continueBeforeDaily && m.continueBeforeSeason, `${scope}: Daily and Season rows remain after Home Play`);
   ok(m.installPresent && m.savePresent && m.installInMenu && m.saveInMenu, `${scope}: install note and save notice remain in Home`);
   ok(m.daily && m.daily.w > 0 && m.season && m.season.w > 0, `${scope}: Daily Hub and Season cards stay present`);
