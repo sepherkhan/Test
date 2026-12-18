@@ -1,5 +1,5 @@
 /* ===================================================================
-   SETTINGS SCREEN — one page, eight groups in fixed order
+   SETTINGS SCREEN — one page, nine groups in fixed order (Display first)
    =================================================================== */
 
 .screen--settings {
@@ -45,6 +45,7 @@
 .set-title {
   margin: 0;
   font-size: 1.5rem;
+  font-size: calc((1.5rem) * var(--text-scale));
   line-height: 1.15;
   font-weight: 900;
   letter-spacing: 0.02em;
@@ -111,6 +112,7 @@
   margin: 0;
   padding: 18px 12px 6px;
   font-size: 0.78rem;
+  font-size: calc((0.78rem) * var(--text-scale));
   line-height: 1.25;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -156,6 +158,7 @@
 
 .set-row__label {
   font-size: 0.95rem;
+  font-size: calc((0.95rem) * var(--text-scale));
   line-height: 1.28;
   font-weight: 800;
   letter-spacing: 0.01em;
@@ -167,6 +170,7 @@
 
 .set-row__desc {
   font-size: 0.8125rem;
+  font-size: calc((0.8125rem) * var(--text-scale));
   line-height: 1.36;
   font-weight: 500;
   letter-spacing: 0;
@@ -178,6 +182,7 @@
 
 .set-row__state {
   font-size: 0.6875rem;
+  font-size: calc((0.6875rem) * var(--text-scale));
   line-height: 1.2;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -216,6 +221,7 @@
 .set-value {
   min-width: 0;
   font-size: 0.875rem;
+  font-size: calc((0.875rem) * var(--text-scale));
   line-height: 1.3;
   font-weight: 700;
   color: #bfe9ff;
@@ -487,6 +493,7 @@
   border: 1px solid rgba(130, 165, 255, 0.2);
   background: rgba(10, 16, 42, 0.72);
   font-size: 0.875rem;
+  font-size: calc((0.875rem) * var(--text-scale));
   line-height: 1.35;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -564,6 +571,7 @@
   color: #e6eeff;
   font: inherit;
   font-size: 0.9375rem;
+  font-size: calc((0.9375rem) * var(--text-scale));
   line-height: 1.3;
   font-weight: 700;
   text-align: left;
@@ -583,6 +591,7 @@
   content: '✓';
   flex: 0 0 auto;
   font-size: 0.9375rem;
+  font-size: calc((0.9375rem) * var(--text-scale));
   font-weight: 900;
   color: #9befff;
 }
@@ -596,6 +605,7 @@
 
 .set-field-label {
   font-size: 0.8125rem;
+  font-size: calc((0.8125rem) * var(--text-scale));
   line-height: 1.3;
   font-weight: 700;
   color: #cfe0ff;
@@ -614,6 +624,7 @@
   color: #f2f7ff;
   font: inherit;
   font-size: 0.9375rem;
+  font-size: calc((0.9375rem) * var(--text-scale));
   line-height: 1.35;
   -webkit-user-select: text;
   user-select: text;
@@ -625,6 +636,7 @@
   resize: vertical;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.75rem;
+  font-size: calc((0.75rem) * var(--text-scale));
   line-height: 1.45;
   word-break: break-all;
   overflow-wrap: anywhere;
@@ -639,6 +651,7 @@
 .set-field-note {
   margin: 0;
   font-size: 0.8125rem;
+  font-size: calc((0.8125rem) * var(--text-scale));
   line-height: 1.36;
   color: #93a3c8;
   overflow-wrap: anywhere;
@@ -647,6 +660,7 @@
 .set-field-error {
   margin: 0;
   font-size: 0.8125rem;
+  font-size: calc((0.8125rem) * var(--text-scale));
   line-height: 1.36;
   font-weight: 700;
   color: #ffb3bd;
@@ -656,6 +670,7 @@
 .set-status {
   margin: 0;
   font-size: 0.8125rem;
+  font-size: calc((0.8125rem) * var(--text-scale));
   line-height: 1.36;
   font-weight: 700;
   color: #7deaff;
@@ -693,6 +708,7 @@
   color: #9befff;
   font: inherit;
   font-size: 0.875rem;
+  font-size: calc((0.875rem) * var(--text-scale));
   font-weight: 800;
   cursor: pointer;
   touch-action: manipulation;
@@ -725,6 +741,7 @@
 .set-blocked__name {
   min-width: 0;
   font-size: 0.875rem;
+  font-size: calc((0.875rem) * var(--text-scale));
   font-weight: 700;
   color: #e6eeff;
   overflow-wrap: anywhere;
@@ -739,6 +756,7 @@
 .set-group__note {
   margin: 8px 12px 0;
   font-size: 0.8125rem;
+  font-size: calc((0.8125rem) * var(--text-scale));
   line-height: 1.4;
   color: #93a3c8;
   overflow-wrap: anywhere;
@@ -781,6 +799,7 @@
 .set-reset__title {
   margin: 0;
   font-size: 0.9375rem;
+  font-size: calc((0.9375rem) * var(--text-scale));
   line-height: 1.3;
   font-weight: 900;
   letter-spacing: 0;
@@ -792,6 +811,7 @@
 .set-reset__body {
   margin: 0;
   font-size: 0.8125rem;
+  font-size: calc((0.8125rem) * var(--text-scale));
   line-height: 1.4;
   color: #cfe0ff;
   overflow-wrap: anywhere;
@@ -821,6 +841,7 @@
 .set-reset__list-title {
   margin: 0 0 4px;
   font-size: 0.75rem;
+  font-size: calc((0.75rem) * var(--text-scale));
   line-height: 1.25;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -842,6 +863,7 @@
 
 .set-reset__list li {
   font-size: 0.8125rem;
+  font-size: calc((0.8125rem) * var(--text-scale));
   line-height: 1.4;
   color: #dbe7ff;
   overflow-wrap: anywhere;
@@ -877,6 +899,249 @@
   border: 1px solid rgba(178, 107, 255, 0.42);
   background: linear-gradient(180deg, rgba(22, 16, 52, 0.98), rgba(7, 9, 26, 0.98));
   scrollbar-width: thin;
+}
+
+/* Display group: text size segments (44 px high), live sample and contrast toggle. */
+.set-row--textsize .set-row__control.set-textsize {
+  display: grid;
+  flex: 1 1 180px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  width: 100%;
+  max-width: 100%;
+  margin-left: 0;
+}
+
+.set-textsize__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  min-height: 44px;
+  padding: 4px 6px;
+  border: 1px solid rgba(130, 165, 255, 0.24);
+  border-radius: 12px;
+  background: rgba(10, 16, 42, 0.66);
+  color: #e6eeff;
+  font: inherit;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.set-textsize__btn.is-selected,
+.set-textsize__btn[aria-pressed='true'] {
+  border-color: rgba(125, 211, 252, 0.9);
+  background: rgba(18, 34, 74, 0.9);
+  color: #9befff;
+}
+
+.set-textsize__btn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.set-row--sample {
+  align-items: flex-start;
+}
+
+.set-sample {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  font-size: 0.875rem;
+  font-size: calc((0.875rem) * var(--text-scale));
+  line-height: 1.4;
+  font-weight: 600;
+  color: #dbe7ff;
+  overflow-wrap: anywhere;
+}
+
+/* Large text: allow wrapping instead of clipped labels or buttons. */
+html[data-text-size='l'] #screen-settings .set-row__label,
+html[data-text-size='l'] #screen-settings .set-row__desc,
+html[data-text-size='l'] #screen-settings .set-row__state,
+html[data-text-size='l'] #screen-settings .set-value,
+html[data-text-size='l'] #screen-settings .set-option,
+html[data-text-size='l'] #screen-settings .set-textsize__btn,
+html[data-text-size='l'] #screen-settings .btn,
+html[data-text-size='l'] #screen-settings .set-group__note,
+html[data-text-size='l'] #screen-settings .set-field-label,
+html[data-text-size='l'] #screen-settings .set-field-note,
+html[data-text-size='l'] #screen-settings .set-field-error,
+html[data-text-size='l'] #screen-settings .set-status {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-size='l'] #screen-settings .btn,
+html[data-text-size='l'] #screen-settings .set-option,
+html[data-text-size='l'] #screen-settings .set-row__go {
+  height: auto;
+  min-height: 44px;
+}
+
+html[data-text-size='l'] #screen-settings .set-row__text {
+  flex-basis: 100%;
+}
+
+html[data-text-size='l'] #screen-settings .set-row__control {
+  flex: 1 1 100%;
+  justify-content: flex-start;
+  margin-left: 0;
+}
+
+/* Higher contrast in Settings: token colours only, no red. */
+html[data-contrast='true'] #screen-settings .set-card,
+#app[data-contrast='true'] #screen-settings .set-card,
+html[data-contrast='true'] #screen-settings .set-head,
+#app[data-contrast='true'] #screen-settings .set-head,
+html[data-contrast='true'] #screen-settings .set-group__rows,
+#app[data-contrast='true'] #screen-settings .set-group__rows,
+html[data-contrast='true'] #screen-settings .set-subpanel,
+#app[data-contrast='true'] #screen-settings .set-subpanel,
+html[data-contrast='true'] #screen-settings .set-reset-panel,
+#app[data-contrast='true'] #screen-settings .set-reset-panel,
+html[data-contrast='true'] #screen-settings .set-reset__list,
+#app[data-contrast='true'] #screen-settings .set-reset__list,
+html[data-contrast='true'] #screen-settings .set-dev__sheet,
+#app[data-contrast='true'] #screen-settings .set-dev__sheet {
+  background: #1F1A42;
+  color: #F4F1FF;
+  border-color: rgba(53, 242, 255, 0.45);
+}
+
+html[data-contrast='true'] #screen-settings .set-title,
+#app[data-contrast='true'] #screen-settings .set-title,
+html[data-contrast='true'] #screen-settings .set-row__label,
+#app[data-contrast='true'] #screen-settings .set-row__label,
+html[data-contrast='true'] #screen-settings .set-reset__title,
+#app[data-contrast='true'] #screen-settings .set-reset__title,
+html[data-contrast='true'] #screen-settings .set-reset__list-title,
+#app[data-contrast='true'] #screen-settings .set-reset__list-title,
+html[data-contrast='true'] #screen-settings .set-blocked__name,
+#app[data-contrast='true'] #screen-settings .set-blocked__name {
+  color: #F4F1FF;
+}
+
+html[data-contrast='true'] #screen-settings .set-group__title,
+#app[data-contrast='true'] #screen-settings .set-group__title,
+html[data-contrast='true'] #screen-settings .set-row__desc,
+#app[data-contrast='true'] #screen-settings .set-row__desc,
+html[data-contrast='true'] #screen-settings .set-group__note,
+#app[data-contrast='true'] #screen-settings .set-group__note,
+html[data-contrast='true'] #screen-settings .set-field-note,
+#app[data-contrast='true'] #screen-settings .set-field-note,
+html[data-contrast='true'] #screen-settings .set-reset__body,
+#app[data-contrast='true'] #screen-settings .set-reset__body,
+html[data-contrast='true'] #screen-settings .set-reset__list li,
+#app[data-contrast='true'] #screen-settings .set-reset__list li {
+  color: #D8D4EC;
+}
+
+html[data-contrast='true'] #screen-settings .set-row__state,
+#app[data-contrast='true'] #screen-settings .set-row__state,
+html[data-contrast='true'] #screen-settings .set-value,
+#app[data-contrast='true'] #screen-settings .set-value,
+html[data-contrast='true'] #screen-settings .set-textsize__btn.is-selected,
+#app[data-contrast='true'] #screen-settings .set-textsize__btn.is-selected,
+html[data-contrast='true'] #screen-settings .set-option.is-selected,
+#app[data-contrast='true'] #screen-settings .set-option.is-selected,
+html[data-contrast='true'] #screen-settings .set-text-btn,
+#app[data-contrast='true'] #screen-settings .set-text-btn,
+html[data-contrast='true'] #screen-settings .set-status,
+#app[data-contrast='true'] #screen-settings .set-status {
+  color: #35F2FF;
+}
+
+html[data-contrast='true'] #screen-settings .set-textsize__btn,
+#app[data-contrast='true'] #screen-settings .set-textsize__btn,
+html[data-contrast='true'] #screen-settings .set-option,
+#app[data-contrast='true'] #screen-settings .set-option,
+html[data-contrast='true'] #screen-settings .set-input,
+#app[data-contrast='true'] #screen-settings .set-input,
+html[data-contrast='true'] #screen-settings .set-textarea,
+#app[data-contrast='true'] #screen-settings .set-textarea {
+  background: #1F1A42;
+  border-color: rgba(53, 242, 255, 0.45);
+  color: #F4F1FF;
+}
+
+html[data-contrast='true'] #screen-settings .set-textsize__btn.is-selected,
+#app[data-contrast='true'] #screen-settings .set-textsize__btn.is-selected,
+html[data-contrast='true'] #screen-settings .set-option.is-selected,
+#app[data-contrast='true'] #screen-settings .set-option.is-selected {
+  border-color: #35F2FF;
+  background: #0B0A1F;
+}
+
+html[data-contrast='true'] #screen-settings .set-sample,
+#app[data-contrast='true'] #screen-settings .set-sample {
+  color: #F4F1FF;
+}
+
+html[data-contrast='true'] #screen-settings .set-switch__track,
+#app[data-contrast='true'] #screen-settings .set-switch__track {
+  background: #0B0A1F;
+  border-color: #D8D4EC;
+}
+
+html[data-contrast='true'] #screen-settings .set-switch input:checked + .set-switch__track,
+#app[data-contrast='true'] #screen-settings .set-switch input:checked + .set-switch__track {
+  background: #35F2FF;
+  border-color: #35F2FF;
+}
+
+html[data-contrast='true'] #screen-settings .set-switch input:checked + .set-switch__track::after,
+#app[data-contrast='true'] #screen-settings .set-switch input:checked + .set-switch__track::after {
+  background: #0B0A1F;
+}
+
+/* Danger zone and error text use accent/text instead of red in higher contrast. */
+html[data-contrast='true'] #screen-settings .set-group--danger .set-group__title,
+#app[data-contrast='true'] #screen-settings .set-group--danger .set-group__title,
+html[data-contrast='true'] #screen-settings .set-row__go--danger .set-chevron,
+#app[data-contrast='true'] #screen-settings .set-row__go--danger .set-chevron,
+html[data-contrast='true'] #screen-settings .set-field-error,
+#app[data-contrast='true'] #screen-settings .set-field-error,
+html[data-contrast='true'] #screen-settings .set-status[data-state='error'],
+#app[data-contrast='true'] #screen-settings .set-status[data-state='error'] {
+  color: #F4F1FF;
+}
+
+html[data-contrast='true'] #screen-settings .set-group--danger .set-group__rows,
+#app[data-contrast='true'] #screen-settings .set-group--danger .set-group__rows,
+html[data-contrast='true'] #screen-settings .set-reset__list--danger,
+#app[data-contrast='true'] #screen-settings .set-reset__list--danger {
+  border-color: rgba(53, 242, 255, 0.45);
+}
+
+html[data-contrast='true'] #screen-settings .set-danger-btn,
+#app[data-contrast='true'] #screen-settings .set-danger-btn {
+  border-color: #35F2FF !important;
+  background: #35F2FF !important;
+  color: #0B0A1F !important;
+}
+
+html[data-contrast='true'] #screen-settings .set-rm-note,
+#app[data-contrast='true'] #screen-settings .set-rm-note {
+  background: #0B0A1F;
+  border-color: #35F2FF;
+  color: #D8D4EC;
+}
+
+/* Primary actions in higher contrast: accent fill with dark text. */
+html[data-contrast='true'] .btn--primary,
+#app[data-contrast='true'] .btn--primary {
+  background: #35F2FF;
+  color: #0B0A1F;
+  border-color: #35F2FF;
 }
 
 /* Chinese labels: never uppercase, never nowrap, never clipped. */
@@ -929,4 +1194,367 @@
 #app[data-reduce-motion='true'] #screen-settings .set-switch__track,
 #app[data-reduce-motion='true'] #screen-settings .set-switch__track::after {
   transition: none !important;
+}
+
+/* Pass F item 9: higher contrast neutralizes every red/pink rule in style.css (tokens only). */
+
+html[data-contrast='true'] .duel-legend-swatch,
+#app[data-contrast='true'] .duel-legend-swatch {
+  background: #35F2FF !important;
+}
+html[data-contrast='true'] .fever-glow, #app[data-contrast='true'] .fever-glow {
+  box-shadow: none !important;
+}
+
+html[data-contrast='true'] .fever-pill, #app[data-contrast='true'] .fever-pill {
+  border-color: #35F2FF !important;
+  box-shadow: none !important;
+}
+
+html[data-contrast='true'] .fever-pill__label, #app[data-contrast='true'] .fever-pill__label {
+  color: #35F2FF !important;
+  text-shadow: none !important;
+}
+
+html[data-contrast='true'] .fever-pill__bar, #app[data-contrast='true'] .fever-pill__bar {
+  background: #35F2FF !important;
+}
+
+html[data-contrast='true'] .fever-pill__bar i, #app[data-contrast='true'] .fever-pill__bar i {
+  background: #35F2FF !important;
+}
+
+html[data-contrast='true'] .power-pill--double, #app[data-contrast='true'] .power-pill--double {
+  border-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .eyebrow--danger, #app[data-contrast='true'] .eyebrow--danger {
+  text-shadow: none !important;
+}
+
+html[data-contrast='true'] .logo__dodge, #app[data-contrast='true'] .logo__dodge {
+  background-image: none !important;
+  color: #35F2FF !important;
+  filter: none !important;
+}
+
+html[data-contrast='true'] .howto__icon--red, #app[data-contrast='true'] .howto__icon--red {
+  background: #1F1A42 !important;
+  box-shadow: none !important;
+}
+
+html[data-contrast='true'] .howto__icon--red svg, #app[data-contrast='true'] .howto__icon--red svg {
+  fill: #35F2FF !important;
+  stroke: #35F2FF !important;
+}
+
+html[data-contrast='true'] .card__title--red, #app[data-contrast='true'] .card__title--red {
+  background-image: none !important;
+  color: #35F2FF !important;
+  filter: none !important;
+}
+
+html[data-contrast='true'] .shop-preview__need, #app[data-contrast='true'] .shop-preview__need {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .campaign-hud__danger, #app[data-contrast='true'] .campaign-hud__danger {
+  background: #35F2FF !important;
+}
+
+html[data-contrast='true'] .boss-hud__core, #app[data-contrast='true'] .boss-hud__core {
+  border-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .boss-hud__fin--left.is-lit, #app[data-contrast='true'] .boss-hud__fin--left.is-lit {
+  border-right-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .boss-hud__fin--right.is-lit, #app[data-contrast='true'] .boss-hud__fin--right.is-lit {
+  border-left-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .boss-hud__group i, #app[data-contrast='true'] .boss-hud__group i {
+  background: #35F2FF !important;
+}
+
+html[data-contrast='true'] .campaign-banner.banner--boss, #app[data-contrast='true'] .campaign-banner.banner--boss {
+  border-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .level-tile.is-locked .level-tile__state, #app[data-contrast='true'] .level-tile.is-locked .level-tile__state {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .level-tile__tag--lock, #app[data-contrast='true'] .level-tile__tag--lock {
+  color: #35F2FF !important;
+  border-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .levels-toast, #app[data-contrast='true'] .levels-toast {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .practice-result-timeout, #app[data-contrast='true'] .practice-result-timeout {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .screen--intro.is-boss5 .intro-boss, #app[data-contrast='true'] .screen--intro.is-boss5 .intro-boss {
+  border-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .skin-tile[data-level-locked='true'] .skin-tile__price, #app[data-contrast='true'] .skin-tile[data-level-locked='true'] .skin-tile__price {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .theme-tile__need, #app[data-contrast='true'] .theme-tile__need {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .revive-status, #app[data-contrast='true'] .revive-status {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .settings-group--danger, #app[data-contrast='true'] .settings-group--danger {
+  border-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .settings-reset-btn, #app[data-contrast='true'] .settings-reset-btn {
+  border-color: #35F2FF !important;
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .reset-confirm, #app[data-contrast='true'] .reset-confirm {
+  border-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .reset-confirm__title, #app[data-contrast='true'] .reset-confirm__title {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .reset-confirm__body b, #app[data-contrast='true'] .reset-confirm__body b {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .reset-full-btn, #app[data-contrast='true'] .reset-full-btn {
+  border-color: #35F2FF !important;
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .dev-msg[data-state='error'], #app[data-contrast='true'] .dev-msg[data-state='error'] {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .combo-chip[data-tier='4'], #app[data-contrast='true'] .combo-chip[data-tier='4'] {
+  color: #35F2FF !important;
+  border-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .mode-card-quick, #app[data-contrast='true'] .mode-card-quick {
+  border-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .mode-card-quick::after, #app[data-contrast='true'] .mode-card-quick::after {
+  background: none !important;
+}
+
+html[data-contrast='true'] .mode-card-quick .mode-card__eyebrow, #app[data-contrast='true'] .mode-card-quick .mode-card__eyebrow {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .mode-card-quick .mode-card__title, #app[data-contrast='true'] .mode-card-quick .mode-card__title {
+  text-shadow: none !important;
+}
+
+html[data-contrast='true'] .mode-card-quick:hover, #app[data-contrast='true'] .mode-card-quick:hover {
+  border-color: #35F2FF !important;
+  box-shadow: none !important;
+}
+
+html[data-contrast='true'] .mode-card-quick:focus-visible, #app[data-contrast='true'] .mode-card-quick:focus-visible {
+  outline-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .quick-hud, #app[data-contrast='true'] .quick-hud {
+  border-bottom-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .quick-hud__tag, #app[data-contrast='true'] .quick-hud__tag {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .quick-hud__rival, #app[data-contrast='true'] .quick-hud__rival {
+  color: #35F2FF !important;
+  text-shadow: none !important;
+}
+
+html[data-contrast='true'] .quick-bars__rival, #app[data-contrast='true'] .quick-bars__rival {
+  background: #35F2FF !important;
+}
+
+html[data-contrast='true'] .quick-panel, #app[data-contrast='true'] .quick-panel {
+  border-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .quick-heading, #app[data-contrast='true'] .quick-heading {
+  text-shadow: none !important;
+}
+
+html[data-contrast='true'] .quick-names, #app[data-contrast='true'] .quick-names {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .quick-result-note.is-closed, #app[data-contrast='true'] .quick-result-note.is-closed {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .quick-dots i, #app[data-contrast='true'] .quick-dots i {
+  background: #35F2FF !important;
+}
+
+html[data-contrast='true'] .quick-actionbar, #app[data-contrast='true'] .quick-actionbar {
+  border-top-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-tile.tier-red, #app[data-contrast='true'] .loot-tile.tier-red {
+  border-top-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-tile.tier-red .loot-tile__tier, #app[data-contrast='true'] .loot-tile.tier-red .loot-tile__tier {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-quick-card.tier-red, #app[data-contrast='true'] .loot-quick-card.tier-red,
+html[data-contrast='true'] .loot-summary-card.tier-red, #app[data-contrast='true'] .loot-summary-card.tier-red {
+  border-top-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-odds-row.tier-red .loot-odds-row__dot, #app[data-contrast='true'] .loot-odds-row.tier-red .loot-odds-row__dot {
+  background: #35F2FF !important;
+}
+
+html[data-contrast='true'] .collection-tile.tier-red, #app[data-contrast='true'] .collection-tile.tier-red,
+html[data-contrast='true'] .collection-tile[data-tier='red'], #app[data-contrast='true'] .collection-tile[data-tier='red'] {
+  border-top-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .collection-detail__tier[data-tier='red'], #app[data-contrast='true'] .collection-detail__tier[data-tier='red'] {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-tile.loot-tile--red, #app[data-contrast='true'] .loot-tile.loot-tile--red {
+  border-top-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-tile.loot-tile--red .loot-tile__tier, #app[data-contrast='true'] .loot-tile.loot-tile--red .loot-tile__tier {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-card.loot-card--red, #app[data-contrast='true'] .loot-card.loot-card--red {
+  border-top-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-tier--red, #app[data-contrast='true'] .loot-tier--red {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-odds-row[data-tier='red'], #app[data-contrast='true'] .loot-odds-row[data-tier='red'] {
+  border-left-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .collection-tile__source--event, #app[data-contrast='true'] .collection-tile__source--event {
+  color: #35F2FF !important;
+  border-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .collection-detail__source[data-source='event'], #app[data-contrast='true'] .collection-detail__source[data-source='event'] {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-spin-odds .loot-odds-row[data-tier='secret'], #app[data-contrast='true'] .loot-spin-odds .loot-odds-row[data-tier='secret'],
+html[data-contrast='true'] .loot-spin-odds .loot-odds-row[data-tier='red'], #app[data-contrast='true'] .loot-spin-odds .loot-odds-row[data-tier='red'] {
+  border-left-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-roster-card--secret .loot-roster-card__tier, #app[data-contrast='true'] .loot-roster-card--secret .loot-roster-card__tier {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-odds-row[data-tier='secret'], #app[data-contrast='true'] .loot-odds-row[data-tier='secret'] {
+  border-left-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-tier--secret, #app[data-contrast='true'] .loot-tier--secret {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-card.loot-card--secret, #app[data-contrast='true'] .loot-card.loot-card--secret {
+  border-top-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-card.loot-card--secret .loot-card__tier, #app[data-contrast='true'] .loot-card.loot-card--secret .loot-card__tier {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-wheel--secret .loot-wheel__frame, #app[data-contrast='true'] .loot-wheel--secret .loot-wheel__frame {
+  border-top-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-wheel--secret .loot-wheel__tier, #app[data-contrast='true'] .loot-wheel--secret .loot-wheel__tier {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .collection-tile[data-tier='secret'], #app[data-contrast='true'] .collection-tile[data-tier='secret'] {
+  border-top-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .collection-detail__tier[data-tier='secret'], #app[data-contrast='true'] .collection-detail__tier[data-tier='secret'] {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .collection-tile[data-crate='camping'] .collection-tile__source, #app[data-contrast='true'] .collection-tile[data-crate='camping'] .collection-tile__source {
+  color: #35F2FF !important;
+  border-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .collection-detail__source[data-source='crate'][data-crate='camping'], #app[data-contrast='true'] .collection-detail__source[data-source='crate'][data-crate='camping'] {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-near-miss, #app[data-contrast='true'] .loot-near-miss {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-reveal__near, #app[data-contrast='true'] .loot-reveal__near {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-wheel__cell.is-secret-tile, #app[data-contrast='true'] .loot-wheel__cell.is-secret-tile {
+  border-top-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .loot-wheel__near, #app[data-contrast='true'] .loot-wheel__near {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] [data-power='surge'], #app[data-contrast='true'] [data-power='surge'] {
+  --pu-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .screen--levels .level-tile__boss-bar, #app[data-contrast='true'] .screen--levels .level-tile__boss-bar {
+  background: #35F2FF !important;
+}
+
+html[data-contrast='true'] .screen--levels .level-tile__boss-burst, #app[data-contrast='true'] .screen--levels .level-tile__boss-burst {
+  color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .screen--levels .levels-toast, #app[data-contrast='true'] .screen--levels .levels-toast {
+  border-color: #35F2FF !important;
+}
+
+html[data-contrast='true'] .intro-boss, #app[data-contrast='true'] .intro-boss {
+  border-color: #35F2FF !important;
+  background: #35F2FF !important;
+  color: #35F2FF !important;
 }

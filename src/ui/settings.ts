@@ -1,5 +1,5 @@
 /**
- * Settings screen: one page with eight groups in fixed order (Language, Sound, Calm play,
+ * Settings screen: one page with nine groups in fixed order (Display, Language, Sound, Calm play,
  * Names and leaderboard, Backup, Legal, About, Danger zone). Every control saves at once.
  * Backup export/import and the hidden DEV panel (7 taps on the version line while
  * DEV_TOOLS_ENABLED is true) live behind their own rows.
@@ -11,6 +11,7 @@ import { PRIVACY_POLICY_URL, SUPPORT_URL, TERMS_URL } from '../config/appLinks';
 import { DEV_TOOLS_ENABLED } from '../config/flags';
 import type { SettingsLang } from '../game/save';
 import { t as translate } from '../game/strings';
+import { normalizeTextSize, type TextSize } from '../game/displayOptions';
 import { readBlockedNames, unblockName } from '../moderation';
 import { HelpUI } from './help';
 
@@ -38,6 +39,9 @@ export interface SettingsView {
   systemReducedMotion: boolean;
   name: string;
   stats?: SettingsStatsView;
+  /** Pass F item 9: display text size and higher contrast. Missing values mean medium / off. */
+  textSize?: TextSize;
+  contrast?: boolean;
 }
 
 export interface SettingsHandlers {
@@ -50,6 +54,9 @@ export interface SettingsHandlers {
   onCalmSofter: (on: boolean) => void;
   onCalmNoBg: (on: boolean) => void;
   onCalmSteady: (on: boolean) => void;
+  /** Pass F item 9: display text size (Small / Medium / Large) and higher contrast. */
+  onTextSize?: (size: TextSize) => void;
+  onContrast?: (on: boolean) => void;
   /** Returns a short error key ('empty' | 'long' | 'chars' | 'blocked'), or '' on success. */
   onName: (raw: string) => string;
   /** Reset progress. Settings never call this with true from the page. */
@@ -144,6 +151,12 @@ export class SettingsUI {
   private readonly inputCalmNoBg: HTMLInputElement;
   private readonly inputCalmSteady: HTMLInputElement;
   private readonly rmNote: HTMLElement;
+
+  private readonly textSizeBtns: HTMLButtonElement[];
+  private readonly inputContrast: HTMLInputElement;
+  private readonly contrastState: HTMLElement;
+  private textSize: TextSize = 'm';
+  private contrast = false;
 
   private readonly langBtn: HTMLButtonElement;
   private readonly langValue: HTMLElement;
@@ -277,6 +290,14 @@ export class SettingsUI {
     this.inputCalmNoBg = byId<HTMLInputElement>('set-calm-nobg');
     this.inputCalmSteady = byId<HTMLInputElement>('set-calm-steady');
     this.rmNote = byId('settings-rm-note');
+
+    this.textSizeBtns = [
+      byId<HTMLButtonElement>('set-text-s'),
+      byId<HTMLButtonElement>('set-text-m'),
+      byId<HTMLButtonElement>('set-text-l'),
+    ];
+    this.inputContrast = byId<HTMLInputElement>('set-contrast');
+    this.contrastState = byId('settings-contrast-state');
 
     this.langBtn = byId<HTMLButtonElement>('set-lang-btn');
     this.langValue = byId('set-lang-value');
@@ -417,6 +438,30 @@ export class SettingsUI {
         this.mutedValue = !this.mutedValue;
         this.handlers.onMute(this.mutedValue);
         this.applySoundState();
+      },
+      { signal },
+    );
+
+    // Display group: text size segments and higher contrast save at once.
+    for (const btn of this.textSizeBtns) {
+      btn.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          const size = normalizeTextSize(btn.dataset.size);
+          this.setTextSizeState(size);
+          this.handlers.onTextSize?.(size);
+          this.scheduleLayout();
+        },
+        { signal },
+      );
+    }
+    this.inputContrast.addEventListener(
+      'change',
+      () => {
+        this.contrast = this.inputContrast.checked;
+        this.renderContrastState();
+        this.handlers.onContrast?.(this.contrast);
       },
       { signal },
     );
@@ -656,6 +701,7 @@ export class SettingsUI {
     this.langZh.classList.toggle('is-selected', this.lang === 'zh');
     this.langEn.setAttribute('aria-pressed', String(this.lang === 'en'));
     this.langZh.setAttribute('aria-pressed', String(this.lang === 'zh'));
+    this.renderContrastState();
     this.applySoundState();
     this.renderName();
     this.renderBlocked();
@@ -669,6 +715,19 @@ export class SettingsUI {
   private clampPercent(value: number): number {
     if (!Number.isFinite(value)) return 70;
     return Math.max(0, Math.min(100, Math.round(value)));
+  }
+
+  private setTextSizeState(size: TextSize): void {
+    this.textSize = normalizeTextSize(size);
+    for (const btn of this.textSizeBtns) {
+      const on = btn.dataset.size === this.textSize;
+      btn.classList.toggle('is-selected', on);
+      btn.setAttribute('aria-pressed', String(on));
+    }
+  }
+
+  private renderContrastState(): void {
+    this.contrastState.textContent = this.contrast ? this.t('common.on') : this.t('common.off');
   }
 
   private applySoundState(): void {
@@ -813,6 +872,10 @@ export class SettingsUI {
         }
       : { runs: 0, bestScore: 0, bestLevel: 0, sparksEarned: 0, dayCount: 0, sinceUpdate: false };
     this.renderStats();
+    this.setTextSizeState(normalizeTextSize(view.textSize));
+    this.contrast = Boolean(view.contrast);
+    this.inputContrast.checked = this.contrast;
+    this.renderContrastState();
     this.applySoundState();
     this.renderName();
     this.scheduleLayout();
@@ -838,6 +901,8 @@ export class SettingsUI {
       systemReducedMotion: !this.rmNote.hidden,
       name: this.currentName,
       stats: { ...this.statsValues },
+      textSize: this.textSize,
+      contrast: this.contrast,
     };
   }
 

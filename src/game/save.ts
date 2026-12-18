@@ -25,6 +25,15 @@ import { isCrateId } from './crates';
 import { resolveLootOpen, type LootOpenResult } from './loot';
 import { getTheme, isThemeId } from './themes';
 import {
+  DISPLAY_KEYS,
+  normalizeTextSize,
+  readStoredContrast,
+  readStoredTextSize,
+  writeStoredContrast,
+  writeStoredTextSize,
+  type TextSize,
+} from './displayOptions';
+import {
   claimDailyHub,
   DAILY_HUB_QUEST_IDS,
   emptyDailyHub,
@@ -109,6 +118,7 @@ import {
 } from './localStats';
 
 export const SAVE_VERSION = 3;
+export type { TextSize } from './displayOptions';
 /** Hard upper bound for a stored balance or best score (1 billion). */
 export const MAX_SAVE_BALANCE = 1_000_000_000;
 /** How many recent paid dates the daily bonus remembers. */
@@ -204,6 +214,12 @@ export interface SaveState {
   /** Pass F Mute state: silences output and keeps both slider values. */
   muted: boolean;
   mutedAt: number;
+  /** Pass F item 9: display text size ("s" | "m" | "l"); unknown values become "m". */
+  textSize: TextSize;
+  textSizeAt: number;
+  /** Pass F item 9: higher contrast switch (tokens swap, no red). */
+  contrast: boolean;
+  contrastAt: number;
   /** Calm play master and its three parts. */
   calmPlay: boolean;
   calmPlayAt: number;
@@ -566,6 +582,10 @@ export function defaultSave(): SaveState {
     muteAt: 0,
     muted: false,
     mutedAt: 0,
+    textSize: 'm',
+    textSizeAt: 0,
+    contrast: false,
+    contrastAt: 0,
     calmPlay: false,
     calmPlayAt: 0,
     calmSofter: false,
@@ -686,6 +706,10 @@ export function sanitizeSave(raw: unknown): SaveState {
     muteAt: stamp(r.muteAt !== undefined ? r.muteAt : r.mutedAt),
     muted,
     mutedAt: stamp(r.mutedAt !== undefined ? r.mutedAt : hasNewMuted ? 0 : r.muteAt),
+    textSize: normalizeTextSize(r.textSize),
+    textSizeAt: stamp(r.textSizeAt),
+    contrast: typeof r.contrast === 'boolean' ? r.contrast : base.contrast,
+    contrastAt: stamp(r.contrastAt),
     calmPlay: typeof r.calmPlay === 'boolean' ? r.calmPlay : base.calmPlay,
     calmPlayAt: stamp(r.calmPlayAt),
     calmSofter: typeof r.calmSofter === 'boolean' ? r.calmSofter : base.calmSofter,
@@ -762,6 +786,8 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
   const langSrc = b.langAt > a.langAt ? b : a;
   const muteSrc = b.muteAt > a.muteAt ? b : a;
   const mutedSrc = b.mutedAt > a.mutedAt ? b : a;
+  const textSizeSrc = b.textSizeAt > a.textSizeAt ? b : a;
+  const contrastSrc = b.contrastAt > a.contrastAt ? b : a;
   const calmPlaySrc = b.calmPlayAt > a.calmPlayAt ? b : a;
   const calmSofterSrc = b.calmSofterAt > a.calmSofterAt ? b : a;
   const calmNoBgSrc = b.calmNoBgAt > a.calmNoBgAt ? b : a;
@@ -830,6 +856,10 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     muteAt: muteSrc.muteAt,
     muted: mutedSrc.muted,
     mutedAt: mutedSrc.mutedAt,
+    textSize: normalizeTextSize(textSizeSrc.textSize),
+    textSizeAt: textSizeSrc.textSizeAt,
+    contrast: contrastSrc.contrast,
+    contrastAt: contrastSrc.contrastAt,
     calmPlay: calmPlaySrc.calmPlay,
     calmPlayAt: calmPlaySrc.calmPlayAt,
     calmSofter: calmSofterSrc.calmSofter,
@@ -903,6 +933,10 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.muteAt !== b.muteAt ||
     a.muted !== b.muted ||
     a.mutedAt !== b.mutedAt ||
+    a.textSize !== b.textSize ||
+    a.textSizeAt !== b.textSizeAt ||
+    a.contrast !== b.contrast ||
+    a.contrastAt !== b.contrastAt ||
     a.calmPlay !== b.calmPlay ||
     a.calmPlayAt !== b.calmPlayAt ||
     a.calmSofter !== b.calmSofter ||
@@ -1544,6 +1578,9 @@ export class SaveStore {
         /* Storage blocked: the save object still holds the values. */
       }
     }
+    // Pass F item 9 display keys: nd.set.* win when present. Unknown text size = "m".
+    out.textSize = readStoredTextSize(out.textSize);
+    out.contrast = readStoredContrast(out.contrast);
 
     // New best key (neonDodge.best) is a plain mirror of the best score.
     const mirror = readNumberish(STORAGE_KEYS.best);
@@ -1577,7 +1614,7 @@ export class SaveStore {
     }
   }
 
-  /** Write the six nd.* plain mirrors. Never throws. */
+  /** Write the six nd.* plain mirrors plus the two display keys. Never throws. */
   private persistCalmMirrors(state: SaveState): void {
     try {
       window.localStorage.setItem(CALM_MIRROR_KEYS.calmPlay, String(state.calmPlay));
@@ -1588,6 +1625,12 @@ export class SaveStore {
       window.localStorage.setItem(CALM_MIRROR_KEYS.mute, String(state.muted));
     } catch {
       /* Storage full or blocked: the save object still holds the values. */
+    }
+    try {
+      window.localStorage.setItem(DISPLAY_KEYS.textSize, normalizeTextSize(state.textSize));
+      window.localStorage.setItem(DISPLAY_KEYS.contrast, String(Boolean(state.contrast)));
+    } catch {
+      /* Display keys are best-effort mirrors; the save object still holds the values. */
     }
   }
 
@@ -1721,6 +1764,8 @@ export class SaveStore {
     if (patch.lang !== undefined && patch.langAt === undefined) patch.langAt = nextStamp(stored.langAt);
     if (patch.mute !== undefined && patch.muteAt === undefined) patch.muteAt = nextStamp(stored.muteAt);
     if (patch.muted !== undefined && patch.mutedAt === undefined) patch.mutedAt = nextStamp(stored.mutedAt);
+    if (patch.textSize !== undefined && patch.textSizeAt === undefined) patch.textSizeAt = nextStamp(stored.textSizeAt);
+    if (patch.contrast !== undefined && patch.contrastAt === undefined) patch.contrastAt = nextStamp(stored.contrastAt);
     if (patch.calmPlay !== undefined && patch.calmPlayAt === undefined) patch.calmPlayAt = nextStamp(stored.calmPlayAt);
     if (patch.calmSofter !== undefined && patch.calmSofterAt === undefined) patch.calmSofterAt = nextStamp(stored.calmSofterAt);
     if (patch.calmNoBg !== undefined && patch.calmNoBgAt === undefined) patch.calmNoBgAt = nextStamp(stored.calmNoBgAt);
@@ -3023,6 +3068,34 @@ export class SaveStore {
     this.persist(s);
   }
 
+  /** Display text size. Unknown values become Medium ("m"). A write failure keeps the old value. */
+  setTextSize(value: TextSize): void {
+    const next = normalizeTextSize(value);
+    if (!writeStoredTextSize(next)) {
+      this.state = this.base();
+      return;
+    }
+    const s = this.base();
+    s.textSize = next;
+    s.textSizeAt = nextStamp(s.textSizeAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
+  /** Higher contrast switch. A write failure keeps the old value. */
+  setContrast(on: boolean): void {
+    const next = Boolean(on);
+    if (!writeStoredContrast(next)) {
+      this.state = this.base();
+      return;
+    }
+    const s = this.base();
+    s.contrast = next;
+    s.contrastAt = nextStamp(s.contrastAt);
+    s.updatedAt = nextStamp(s.updatedAt);
+    this.persist(s);
+  }
+
   setCalmPlay(on: boolean): void {
     const s = this.base();
     s.calmPlay = Boolean(on);
@@ -3224,6 +3297,10 @@ export class SaveStore {
       muteAt: cur.muteAt,
       muted: cur.muted,
       mutedAt: cur.mutedAt,
+      textSize: cur.textSize,
+      textSizeAt: cur.textSizeAt,
+      contrast: cur.contrast,
+      contrastAt: cur.contrastAt,
       calmPlay: cur.calmPlay,
       calmPlayAt: cur.calmPlayAt,
       calmSofter: cur.calmSofter,

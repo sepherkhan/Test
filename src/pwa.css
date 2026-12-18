@@ -75,12 +75,14 @@
   gap: 2px;
   min-width: 0;
   font-size: 11.5px;
+  font-size: calc((11.5px) * var(--text-scale));
   line-height: 1.35;
   letter-spacing: 0.01em;
 }
 
 .install-hint__title {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   color: #ffffff;
 }
@@ -128,6 +130,7 @@ html[lang^='zh'] .sw-update__btn {
   color: #cfe3ff;
   font: inherit;
   font-size: 22px;
+  font-size: calc((22px) * var(--text-scale));
   line-height: 1;
   touch-action: manipulation;
 }
@@ -161,6 +164,7 @@ html[lang^='zh'] .sw-update__btn {
   color: #A9A3C9;
   font: inherit;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: 0.02em;
@@ -180,6 +184,7 @@ html[lang^='zh'] .sw-update__btn {
   display: block;
   color: #A9A3C9;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   line-height: 1.25;
 }
 

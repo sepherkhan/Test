@@ -366,4 +366,7 @@ export const STORAGE_KEYS = {
   /** Pass E Daily Challenge Run: local day tries and best score today only. */
   dcDay: 'nd.dcday',
   dcBest: 'nd.dcbest',
+  /** Pass F item 9: display text size ("s" | "m" | "l") and higher contrast ("true" | "false"). */
+  textSize: 'nd.set.textSize',
+  contrast: 'nd.set.contrast',
 } as const;

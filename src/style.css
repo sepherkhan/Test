@@ -48,6 +48,11 @@
   --h-btn: 48px;
   --h-primary: 56px;
 
+  /* Pass F item 9: text scaling is font-size only. Higher contrast swaps tokens. */
+  --text-scale: 1;
+  --panel: rgba(10, 16, 42, 0.62);
+  --accent: #22d3ee;
+
   /* Safe areas: one source for the notch and the home indicator. */
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
@@ -56,6 +61,44 @@
 
   --font: 'Avenir Next', 'Avenir', 'SF Pro Display', -apple-system, BlinkMacSystemFont, 'Segoe UI',
     Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* Pass F item 9: Small / Medium / Large scale font sizes only (max +15%). */
+html[data-text-size='s'] {
+  --text-scale: 0.92;
+}
+
+html[data-text-size='m'] {
+  --text-scale: 1;
+}
+
+html[data-text-size='l'] {
+  --text-scale: 1.15;
+}
+
+/* Higher contrast: swap colour tokens only. No red in this palette. */
+html[data-contrast='true'],
+#app[data-contrast='true'] {
+  --bg-0: #0B0A1F;
+  --bg-1: #0B0A1F;
+  --bg-2: #1F1A42;
+  --panel: #1F1A42;
+  --text: #F4F1FF;
+  --muted: #D8D4EC;
+  --dim: #D8D4EC;
+  --accent: #35F2FF;
+  --cyan: #35F2FF;
+  --cyan-hi: #F4F1FF;
+  --blue: #35F2FF;
+  --violet: #35F2FF;
+  --pink: #35F2FF;
+  --red: #35F2FF;
+  --red-hi: #F4F1FF;
+  --gold: #F4F1FF;
+  --gold-hi: #F4F1FF;
+  --glass: #1F1A42;
+  --line: rgba(53, 242, 255, 0.45);
+  color-scheme: dark;
 }
 
 /* iOS standalone: WebKit can report a zero top inset while a system bar covers
@@ -162,6 +205,7 @@ html[lang^='zh'] #season-history-local-en {
 html[lang^='zh'] .daily-title-zh {
   display: inline !important;
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.04em;
 }
@@ -189,6 +233,7 @@ html[lang] .seg--language .seg__opt span {
 
   html[lang] .seg--language .seg__opt span {
     font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
     padding-inline: 8px;
   }
 }
@@ -459,6 +504,7 @@ svg {
 
 .hud__label {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.32em;
   color: var(--cyan-hi);
@@ -468,6 +514,7 @@ svg {
 
 .hud__value {
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   font-weight: 800;
   line-height: var(--lh-tight);
   letter-spacing: 0.02em;
@@ -495,6 +542,7 @@ svg {
 
 .hud__best {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.16em;
   color: rgba(255, 236, 179, 0.82);
@@ -533,6 +581,7 @@ svg {
   border: 1px solid var(--line);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
   font-size: var(--fs-num);
+  font-size: calc((var(--fs-num)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.06em;
   font-variant-numeric: tabular-nums;
@@ -640,6 +689,7 @@ svg {
 
 .shield-pill__label {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.22em;
   color: var(--gold-hi);
@@ -653,6 +703,7 @@ svg {
   border: 1px solid rgba(45, 226, 166, 0.7);
   color: #7bffd0;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.04em;
 }
@@ -664,6 +715,7 @@ svg {
 .shield-pill__time {
   min-width: 40px;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
@@ -714,6 +766,7 @@ svg {
 
 .fever-pill__label {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.24em;
   color: #ffe1f2;
@@ -722,6 +775,7 @@ svg {
 
 .fever-pill__x {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   color: #ffd166;
 }
@@ -729,6 +783,7 @@ svg {
 .fever-pill__time {
   min-width: 38px;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
@@ -876,6 +931,7 @@ svg {
 
 .drag-hint__label {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.2em;
   text-shadow: 0 0 12px rgba(34, 211, 238, 0.6);
@@ -929,6 +985,7 @@ svg {
 
 .level-chip__line {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.1em;
   color: rgba(224, 242, 254, 0.9);
@@ -964,6 +1021,7 @@ svg {
   border: 1px solid rgba(125, 211, 252, 0.3);
   background: rgba(6, 10, 24, 0.6);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.14em;
 }
@@ -1036,6 +1094,7 @@ svg {
   border: 1px solid rgba(255, 214, 102, 0.5);
   background: rgba(6, 10, 24, 0.6);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.16em;
   color: var(--gold-hi);
@@ -1062,6 +1121,7 @@ svg {
   border: 1px solid rgba(125, 211, 252, 0.3);
   background: rgba(6, 10, 24, 0.82);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.04em;
   text-align: center;
@@ -1085,6 +1145,7 @@ svg {
   justify-content: center;
   pointer-events: none;
   font-size: var(--fs-hero);
+  font-size: calc((var(--fs-hero)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.02em;
   color: #ffffff;
@@ -1266,6 +1327,7 @@ svg {
   background: rgba(255, 197, 61, 0.12);
   color: #ffe9a8;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.06em;
   line-height: 1.35;
@@ -1295,6 +1357,7 @@ svg {
 .eyebrow {
   margin: 0;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.46em;
   text-indent: 0.46em;
@@ -1317,6 +1380,7 @@ svg {
   gap: 0 0.26em;
   margin: 0;
   font-size: var(--fs-hero);
+  font-size: calc((var(--fs-hero)) * var(--text-scale));
   font-weight: 900;
   line-height: var(--lh-tight);
   letter-spacing: 0.03em;
@@ -1345,6 +1409,7 @@ svg {
 .tagline {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 500;
   letter-spacing: 0.04em;
   color: #b9c7e6;
@@ -1370,6 +1435,7 @@ svg {
 
 .best-chip__label {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.26em;
   color: var(--gold-hi);
@@ -1377,6 +1443,7 @@ svg {
 
 .best-chip__value {
   font-size: var(--fs-num);
+  font-size: calc((var(--fs-num)) * var(--text-scale));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
@@ -1410,6 +1477,7 @@ svg {
 
 .coin-chip__label {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.26em;
   color: var(--cyan-hi);
@@ -1417,6 +1485,7 @@ svg {
 
 .coin-chip__value {
   font-size: var(--fs-num);
+  font-size: calc((var(--fs-num)) * var(--text-scale));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
@@ -1520,6 +1589,7 @@ svg {
 
 .howto b {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.16em;
   color: #e6eeff;
@@ -1527,6 +1597,7 @@ svg {
 
 .howto small {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
   color: var(--muted);
 }
@@ -1562,6 +1633,7 @@ svg {
   border-radius: var(--r-md);
   border: 1px solid transparent;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -1669,6 +1741,7 @@ svg {
   min-height: 48px;
   padding: 0 var(--s5);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   letter-spacing: 0.16em;
 }
 
@@ -1682,6 +1755,7 @@ svg {
   max-width: 340px;
   border-radius: var(--r-xl);
   font-size: var(--fs-action);
+  font-size: calc((var(--fs-action)) * var(--text-scale));
   letter-spacing: 0.16em;
 }
 
@@ -1749,6 +1823,7 @@ svg {
 .card__title {
   margin: -2px 0 0;
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   font-weight: 900;
   line-height: var(--lh-tight);
   letter-spacing: 0.05em;
@@ -1775,6 +1850,7 @@ svg {
 .card__sub {
   margin: -2px 0 4px;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   color: var(--muted);
   letter-spacing: 0.02em;
 }
@@ -1818,6 +1894,7 @@ svg {
   padding: var(--s2) var(--s4);
   border-radius: var(--r-pill);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.24em;
   text-indent: 0.24em;
@@ -1841,6 +1918,7 @@ svg {
 .record-over {
   margin: -2px 0 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.12em;
   color: var(--gold-hi);
@@ -1877,6 +1955,7 @@ svg {
 
 .final__label {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.34em;
   text-indent: 0.34em;
@@ -1885,6 +1964,7 @@ svg {
 
 .final__value {
   font-size: var(--fs-hero);
+  font-size: calc((var(--fs-hero)) * var(--text-scale));
   font-weight: 900;
   line-height: var(--lh-tight);
   font-variant-numeric: tabular-nums;
@@ -1940,6 +2020,7 @@ svg {
 
 .stat span {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.24em;
   text-indent: 0.24em;
@@ -1949,6 +2030,7 @@ svg {
 
 .stat b {
   font-size: var(--fs-num);
+  font-size: calc((var(--fs-num)) * var(--text-scale));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
@@ -1984,6 +2066,7 @@ svg {
 
 .sparks-earned span {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.24em;
   color: var(--cyan-hi);
@@ -1992,6 +2075,7 @@ svg {
 
 .sparks-earned b {
   font-size: var(--fs-num);
+  font-size: calc((var(--fs-num)) * var(--text-scale));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
@@ -2000,6 +2084,7 @@ svg {
 .sparks-detail {
   margin: 6px 0 0;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.08em;
   text-align: center;
@@ -2020,6 +2105,7 @@ svg {
 
 .balance-chip span {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.22em;
   color: rgba(255, 236, 179, 0.8);
@@ -2027,6 +2113,7 @@ svg {
 
 .balance-chip b {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   color: var(--gold-hi);
   font-variant-numeric: tabular-nums;
@@ -2072,6 +2159,7 @@ svg {
 .shop-title {
   margin: 0;
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   font-weight: 900;
   line-height: var(--lh-tight);
   letter-spacing: 0.06em;
@@ -2116,6 +2204,7 @@ svg {
 
 .shop-coins__label {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.24em;
   color: var(--cyan-hi);
@@ -2127,6 +2216,7 @@ svg {
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: var(--fs-num);
+  font-size: calc((var(--fs-num)) * var(--text-scale));
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
@@ -2224,6 +2314,7 @@ svg {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.03em;
   color: #e6eeff;
@@ -2234,6 +2325,7 @@ svg {
   align-items: center;
   gap: var(--s1);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--gold);
@@ -2258,6 +2350,7 @@ svg {
 /* Shortfall on a locked tile: "120 more". */
 .skin-tile__more {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.04em;
   color: rgba(255, 180, 180, 0.85);
@@ -2297,6 +2390,7 @@ svg {
   background: linear-gradient(180deg, #ffe08a, #ffb020);
   color: #2a1a00;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   line-height: var(--lh-tight);
   box-shadow: 0 0 10px rgba(255, 197, 61, 0.7);
@@ -2337,6 +2431,7 @@ svg {
 
 .shop-preview__name {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.02em;
   color: #ffffff;
@@ -2345,6 +2440,7 @@ svg {
 .shop-preview__blurb {
   min-height: 2.7em;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
   color: var(--muted);
 }
@@ -2352,6 +2448,7 @@ svg {
 .shop-preview__need {
   min-height: 1.25em;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 700;
   color: #ffb4b4;
 }
@@ -2363,6 +2460,7 @@ svg {
   padding: 0 var(--s3);
   border-radius: var(--r-md);
   font-size: var(--fs-action);
+  font-size: calc((var(--fs-action)) * var(--text-scale));
   letter-spacing: 0.1em;
 }
 
@@ -2375,6 +2473,7 @@ svg {
 
 .shop-themes__label {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.26em;
   color: var(--cyan-hi);
@@ -2399,6 +2498,7 @@ svg {
   background: rgba(10, 16, 42, 0.66);
   color: #dbeafe;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.04em;
   touch-action: manipulation;
@@ -2455,6 +2555,7 @@ svg {
   padding: 0 var(--s3) 0 var(--s2);
   gap: var(--s2);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   letter-spacing: 0.14em;
   color: #b9c7e6;
 }
@@ -2467,6 +2568,7 @@ svg {
 .shop-hint {
   min-width: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
   color: var(--dim);
   text-align: right;
@@ -2555,6 +2657,7 @@ svg {
   min-width: 0;
   padding: 0 var(--s3);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   letter-spacing: 0.12em;
 }
 
@@ -2591,6 +2694,7 @@ svg {
 .board-title {
   margin: 0;
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   font-weight: 900;
   line-height: var(--lh-tight);
   letter-spacing: 0.06em;
@@ -2615,6 +2719,7 @@ svg {
   border: 1px solid rgba(255, 197, 61, 0.4);
   background: rgba(40, 26, 0, 0.5);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.14em;
   color: var(--gold-hi);
@@ -2656,6 +2761,7 @@ svg {
   border: 1px solid transparent;
   background: transparent;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.16em;
   color: var(--muted);
@@ -2681,6 +2787,7 @@ svg {
 .board-cols {
   padding: 0 var(--s3);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.2em;
   color: var(--dim);
@@ -2730,6 +2837,7 @@ svg {
 
 .board-row__rank {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   color: var(--muted);
   text-align: center;
@@ -2741,6 +2849,7 @@ svg {
   gap: var(--s2);
   min-width: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.03em;
   color: #f1f6ff;
@@ -2756,6 +2865,7 @@ svg {
   flex: none;
   font-style: normal;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.16em;
   padding: var(--s1) var(--s2);
@@ -2767,6 +2877,7 @@ svg {
 
 .board-row__level {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   color: var(--muted);
   text-align: right;
@@ -2775,6 +2886,7 @@ svg {
 
 .board-row__score {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   color: #ffffff;
   text-align: right;
@@ -2818,6 +2930,7 @@ svg {
   padding: var(--s4);
   text-align: center;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.1em;
   color: var(--muted);
@@ -2844,6 +2957,7 @@ svg {
   border: 1px solid rgba(125, 211, 252, 0.28);
   background: rgba(8, 13, 34, 0.62);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.1em;
   text-align: center;
@@ -2864,6 +2978,7 @@ svg {
 
 .board-who__name {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.14em;
   color: var(--muted);
@@ -2877,6 +2992,7 @@ svg {
   min-height: 28px;
   font-family: inherit;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.16em;
   color: var(--cyan);
@@ -2906,6 +3022,7 @@ svg {
 
 .name-form__label {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.18em;
   text-align: center;
@@ -2930,6 +3047,7 @@ svg {
   color: #ffffff;
   font-family: inherit;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.06em;
   outline: none;
@@ -2952,6 +3070,7 @@ svg {
 .name-form__error {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--red-hi);
@@ -2968,6 +3087,7 @@ svg {
   padding: 0 var(--s4);
   border-radius: var(--r-sm);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   letter-spacing: 0.12em;
 }
 
@@ -2985,6 +3105,7 @@ svg {
   border: 1px solid rgba(125, 211, 252, 0.32);
   background: rgba(8, 13, 34, 0.62);
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.12em;
   text-align: center;
@@ -3018,10 +3139,12 @@ svg {
 
   .card--over .card__title {
     font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   }
 
   .card--over .final__value {
     font-size: var(--fs-hero);
+  font-size: calc((var(--fs-hero)) * var(--text-scale));
   }
 
   .card--over .stat {
@@ -3066,6 +3189,7 @@ svg {
 
   .logo {
     font-size: var(--fs-hero);
+  font-size: calc((var(--fs-hero)) * var(--text-scale));
   }
 
   .howto li {
@@ -3088,6 +3212,7 @@ svg {
 
   .final__value {
     font-size: var(--fs-hero);
+  font-size: calc((var(--fs-hero)) * var(--text-scale));
   }
 
   .card__actions {
@@ -3108,6 +3233,7 @@ svg {
     height: 38px;
     padding: 0 var(--s3) 0 var(--s3);
     font-size: var(--fs-num);
+  font-size: calc((var(--fs-num)) * var(--text-scale));
   }
 
   .hud__pills {
@@ -3126,11 +3252,13 @@ svg {
 
   .howto b {
     font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
     letter-spacing: 0.1em;
   }
 
   .howto small {
     font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   }
 
   .howto li {
@@ -3170,6 +3298,7 @@ svg {
     min-height: 0;
     overflow: hidden;
     font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   }
 
   .shop-preview__need {
@@ -3227,6 +3356,7 @@ svg {
 
   .shop-preview__name {
     font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   }
 
   .shop-preview__blurb,
@@ -3332,6 +3462,7 @@ svg {
 
 .campaign-progress__pct {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.16em;
   color: var(--cyan-hi);
@@ -3341,6 +3472,7 @@ svg {
   padding: var(--s1) var(--s3);
   border-radius: var(--r-pill);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.12em;
   color: #062033;
@@ -3391,6 +3523,7 @@ svg {
 
 .campaign-progress__label {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--muted);
@@ -3457,6 +3590,7 @@ svg {
 
 .mode-card__eyebrow {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.22em;
   color: var(--cyan-hi);
@@ -3471,6 +3605,7 @@ svg {
   position: relative;
   z-index: 1;
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.08em;
   line-height: var(--lh-tight);
@@ -3486,6 +3621,7 @@ svg {
   position: relative;
   z-index: 1;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 600;
   color: #dbe7ff;
 }
@@ -3494,6 +3630,7 @@ svg {
   position: relative;
   z-index: 1;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--muted);
@@ -3514,6 +3651,7 @@ svg {
   gap: var(--s2);
   border-radius: var(--r-md);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   letter-spacing: 0.1em;
 }
 
@@ -3589,6 +3727,7 @@ svg {
 
 .campaign-hud__level {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.12em;
   color: rgba(224, 242, 254, 0.92);
@@ -3606,6 +3745,7 @@ svg {
 
 .campaign-gauntlet-tag {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.12em;
   color: #ffd166;
@@ -3721,6 +3861,7 @@ svg {
 
 .boss-hud__name {
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.1em;
   color: #f4f1ff;
@@ -3729,6 +3870,7 @@ svg {
 
 .boss-hud__phase {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 600;
   letter-spacing: 0.05em;
   color: #a9a3c9;
@@ -3855,6 +3997,7 @@ svg {
   background: rgba(40, 24, 4, 0.78);
   color: #ffd166;
   font-size: 18px;
+  font-size: calc((18px) * var(--text-scale));
   line-height: 1;
   font-weight: 900;
   letter-spacing: 0.12em;
@@ -3874,6 +4017,7 @@ svg {
   padding: var(--s2) var(--s5);
   border-radius: var(--r-pill);
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.16em;
   color: #fff7dc;
@@ -3919,6 +4063,7 @@ svg {
 
 #app.is-boss4 .boss-hud__name {
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   line-height: 1;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -3971,6 +4116,7 @@ svg {
 
 #app.is-boss4 .boss-hud__phase {
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -4037,6 +4183,7 @@ svg {
 .levels-title {
   margin: 0;
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   font-weight: 900;
   line-height: var(--lh-tight);
   letter-spacing: 0.06em;
@@ -4051,6 +4198,7 @@ svg {
 .levels-summary {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.12em;
   color: var(--cyan-hi);
@@ -4130,6 +4278,7 @@ svg {
   background: rgba(36, 24, 6, 0.82);
   color: #ffd166;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.12em;
   line-height: var(--lh-label);
@@ -4192,6 +4341,7 @@ svg {
 
 .level-tile__num {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.04em;
   color: #eef6ff;
@@ -4204,6 +4354,7 @@ svg {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.07em;
   color: #b9c9ea;
@@ -4213,6 +4364,7 @@ svg {
   display: inline-flex;
   gap: var(--s1);
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: var(--lh-tight);
   color: rgba(125, 211, 252, 0.25);
 }
@@ -4229,6 +4381,7 @@ svg {
   margin-top: 4px;
   text-align: center;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.25;
   font-weight: 600;
   color: #a9a3c9;
@@ -4250,11 +4403,13 @@ svg {
   .level-tile__next-star {
     margin-top: 6px;
     font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   }
 }
 
 .level-tile__state {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.1em;
   color: var(--muted);
@@ -4269,6 +4424,7 @@ svg {
   padding: var(--s1) var(--s2);
   border-radius: var(--r-pill);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.12em;
   color: #062033;
@@ -4318,6 +4474,7 @@ svg {
   min-height: 20px;
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #ffd4d9;
@@ -4333,6 +4490,7 @@ svg {
 .practice-result-medals-label {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.14em;
   color: #ffd166;
@@ -4352,6 +4510,7 @@ svg {
 .practice-hint {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.1em;
   color: #dbe7ff;
@@ -4384,12 +4543,14 @@ svg {
 
 .medal-slot__icon {
   font-size: 28px;
+  font-size: calc((28px) * var(--text-scale));
   line-height: 1;
   color: rgba(125, 211, 252, 0.25);
 }
 
 .medal-slot__label {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.1em;
   color: #dbe7ff;
@@ -4397,6 +4558,7 @@ svg {
 
 .medal-slot__time {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -4427,6 +4589,7 @@ svg {
 .practice-result-timeout {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.14em;
   color: #ff8a8a;
@@ -4473,11 +4636,13 @@ svg {
 
 .intro-title {
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
 }
 
 .intro-goal {
   margin: 0;
   font-size: var(--fs-action);
+  font-size: calc((var(--fs-action)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.16em;
   color: #ffffff;
@@ -4500,6 +4665,7 @@ svg {
 
 .intro-new b {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.14em;
   color: #ffd166;
@@ -4507,6 +4673,7 @@ svg {
 
 .intro-new span {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   color: #f2e9d6;
 }
 
@@ -4534,6 +4701,7 @@ svg {
 .intro-boss__sub {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   color: #f4f1ff;
 }
@@ -4541,6 +4709,7 @@ svg {
 .intro-boss__tip {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   color: #a9a3c9;
 }
 
@@ -4578,6 +4747,7 @@ svg {
   padding: var(--s2) var(--s3);
   border-radius: var(--r-pill);
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.12em;
   color: #ffd166;
@@ -4592,6 +4762,7 @@ svg {
 .intro-stars {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #dbe7ff;
@@ -4601,6 +4772,7 @@ svg {
 .intro-best {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.14em;
   color: var(--gold-hi);
@@ -4609,12 +4781,14 @@ svg {
 
 .clear-level {
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
 }
 
 .clear-stars {
   display: inline-flex;
   gap: var(--s3);
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   line-height: var(--lh-tight);
 }
 
@@ -4632,6 +4806,7 @@ svg {
 .fail-score {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #eaf2ff;
@@ -4641,6 +4816,7 @@ svg {
 .clear-unlock {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #9bf3ff;
@@ -4653,6 +4829,7 @@ svg {
 .clear-shards {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.12em;
   color: var(--gold-hi);
@@ -4663,6 +4840,7 @@ svg {
   padding: var(--s2) var(--s4);
   border-radius: var(--r-pill);
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.12em;
   color: #fff3c4;
@@ -4697,6 +4875,7 @@ svg {
 .fail-shards {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: var(--lh-meta);
   font-weight: 900;
   letter-spacing: 0.12em;
@@ -4710,6 +4889,7 @@ svg {
 .fail-short {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.1em;
   color: #ff9fb0;
@@ -4723,6 +4903,7 @@ svg {
   margin: 0;
   max-width: 34ch;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
   color: var(--muted);
 }
@@ -4730,6 +4911,7 @@ svg {
 .settings-note {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   color: var(--muted);
 }
 
@@ -4748,6 +4930,7 @@ svg {
   padding: var(--s2) var(--s3);
   border-radius: var(--r-sm);
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #cfe0ff;
@@ -4766,6 +4949,7 @@ svg {
   color: #ffb3bd;
   letter-spacing: 0.03em;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4781,12 +4965,14 @@ svg {
   background: none;
   box-shadow: none;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
 }
 
 .skin-tile[data-level-only='true'] .skin-tile__price {
   color: #c4b5fd;
   letter-spacing: 0.03em;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -4800,6 +4986,7 @@ svg {
 
 .theme-tile__need {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.04em;
   color: #ffb3bd;
@@ -4821,6 +5008,7 @@ svg {
 
   .mode-card__title {
     font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   }
 
   .menu {
@@ -4829,6 +5017,7 @@ svg {
 
   .logo {
     font-size: var(--fs-hero);
+  font-size: calc((var(--fs-hero)) * var(--text-scale));
   }
 
   .campaign-hud {
@@ -4857,6 +5046,7 @@ svg {
 
   .mode-card__line {
     font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   }
 }
 
@@ -4890,6 +5080,7 @@ svg {
   padding: 0 var(--s1);
   gap: var(--s1);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   letter-spacing: 0.05em;
   white-space: nowrap;
 }
@@ -4902,6 +5093,7 @@ svg {
 
 .menu-bottom .btn.menu-shop--wide {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   letter-spacing: 0.03em;
 }
 
@@ -4938,6 +5130,7 @@ svg {
 .card--over .card__actions.has-revive #btn-restart {
   padding: 0 var(--s2);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   letter-spacing: 0.08em;
 }
 
@@ -4990,6 +5183,7 @@ svg {
 
 .btn--revive .revive__title {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.08em;
   white-space: nowrap;
@@ -4998,6 +5192,7 @@ svg {
 .btn--revive .revive__cost {
   max-width: 100%;
   font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
   font-weight: 600;
   line-height: 1.15;
   overflow-wrap: anywhere;
@@ -5022,6 +5217,7 @@ svg {
 .revive-count__line {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.06em;
   color: #fff7dc;
@@ -5029,6 +5225,7 @@ svg {
 
 .revive-count__line b {
   font-size: 20px;
+  font-size: calc((20px) * var(--text-scale));
   color: #ffd166;
 }
 
@@ -5056,6 +5253,7 @@ svg {
 .revive-status {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 700;
   text-align: center;
   color: #ff8fa3;
@@ -5088,6 +5286,7 @@ svg {
   padding: 0 var(--s2);
   gap: var(--s2);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   letter-spacing: 0.07em;
 }
 
@@ -5154,6 +5353,7 @@ svg {
   margin: 0;
   text-align: left;
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   line-height: var(--lh-tight);
 }
 
@@ -5218,6 +5418,7 @@ svg {
 .settings-group__title {
   margin: 0 0 2px;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   line-height: 1.2;
   font-weight: 800;
   letter-spacing: 0.18em;
@@ -5251,6 +5452,7 @@ svg {
 
 .settings-row__label b {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.1em;
   color: #f2f7ff;
@@ -5259,6 +5461,7 @@ svg {
 .settings-row__label small,
 .settings-hint {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -5301,6 +5504,7 @@ svg {
   border: 1px solid var(--line);
   background: rgba(10, 16, 42, 0.72);
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   color: var(--cyan-hi);
@@ -5344,6 +5548,7 @@ svg {
   border: 1px solid var(--line);
   background: rgba(10, 16, 42, 0.66);
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.1em;
   color: #cfe0ff;
@@ -5438,6 +5643,7 @@ svg {
   border-color: rgba(255, 90, 110, 0.45) !important;
   color: #ffd4d9 !important;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
 }
 
 .reset-confirm {
@@ -5463,6 +5669,7 @@ svg {
 .reset-confirm__title {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.12em;
   color: #ffd4d9;
@@ -5476,6 +5683,7 @@ svg {
   flex-direction: column;
   gap: var(--s1);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
   color: var(--muted);
   text-align: left;
@@ -5501,6 +5709,7 @@ svg {
   width: 100%;
   min-height: 48px !important;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
 }
 
 .reset-confirm__actions .btn--text {
@@ -5515,6 +5724,7 @@ svg {
 .settings-status {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   line-height: var(--lh-meta);
   letter-spacing: 0.02em;
@@ -5551,6 +5761,7 @@ svg {
   color: rgba(147, 163, 200, 0.68);
   font: inherit;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.14em;
   cursor: pointer;
@@ -5581,6 +5792,7 @@ svg {
   margin: -4px 0 0;
   color: #A9A3C9;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0.04em;
@@ -5619,6 +5831,7 @@ svg {
 .dev-label {
   display: block;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.1em;
   color: #f2f7ff;
@@ -5646,6 +5859,7 @@ svg {
   color: #f2f7ff;
   font: inherit;
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   letter-spacing: 0.02em;
 }
 
@@ -5655,6 +5869,7 @@ svg {
   resize: vertical;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.4;
   word-break: break-all;
 }
@@ -5682,6 +5897,7 @@ svg {
 .dev-msg {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -5729,12 +5945,14 @@ svg {
 
 .dev-code--empty {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   color: var(--muted);
 }
 
 .dev-code__code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 800;
   color: #9befff;
   overflow-wrap: anywhere;
@@ -5743,6 +5961,7 @@ svg {
 
 .dev-code__desc {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
   color: var(--muted);
   text-align: left;
@@ -5777,6 +5996,7 @@ svg {
 
 .ach-count b {
   font-size: var(--fs-num);
+  font-size: calc((var(--fs-num)) * var(--text-scale));
   line-height: var(--lh-tight);
   font-weight: 900;
   font-variant-numeric: tabular-nums;
@@ -5785,6 +6005,7 @@ svg {
 
 .ach-count span {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.14em;
   color: var(--muted);
@@ -5879,6 +6100,7 @@ svg {
 
 .ach-item__name {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.03em;
   color: #f2f7ff;
@@ -5892,6 +6114,7 @@ svg {
 .ach-item__shards {
   flex: 0 0 auto;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.05em;
   color: #ffd166;
@@ -5905,6 +6128,7 @@ svg {
 .ach-item__rule {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-label);
   color: #cfe0ff;
   overflow-wrap: anywhere;
@@ -5913,6 +6137,7 @@ svg {
 .ach-item__meta {
   margin: 0;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-meta);
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -6026,6 +6251,7 @@ svg {
 
 .ach-toast__eyebrow {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.14em;
   color: #ffd166;
@@ -6041,6 +6267,7 @@ svg {
 
 .ach-toast__name {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.02em;
   color: #f4f8ff;
@@ -6053,6 +6280,7 @@ svg {
 .ach-toast__shards {
   flex: 0 0 auto;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 900;
   color: #ffd166;
   white-space: nowrap;
@@ -6077,6 +6305,7 @@ svg {
 
   .menu-bottom .btn.menu-shop {
     font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   }
 }
 
@@ -6145,6 +6374,7 @@ svg {
 
 #app.is-boss3 .boss-hud__name {
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   line-height: 1;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -6197,6 +6427,7 @@ svg {
 
 #app.is-boss3 .boss-hud__phase {
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -6254,6 +6485,7 @@ svg {
 .shop-coins__label,
 .shop-themes__label {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
 }
 
 .eyebrow,
@@ -6543,6 +6775,7 @@ svg {
 .ach-head .eyebrow {
   margin: 0;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
   letter-spacing: 0.3em;
   text-indent: 0;
@@ -6556,6 +6789,7 @@ svg {
 .ach-title {
   margin: 0;
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   line-height: var(--lh-tight);
   font-weight: 900;
   text-align: left;
@@ -6577,6 +6811,7 @@ svg {
   gap: var(--s2);
   border-radius: var(--r-md);
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -6584,6 +6819,7 @@ svg {
   min-height: var(--h-primary);
   border-radius: var(--r-md);
   font-size: var(--fs-action);
+  font-size: calc((var(--fs-action)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -6593,6 +6829,7 @@ svg {
   max-width: none;
   border-radius: var(--r-md);
   font-size: var(--fs-action);
+  font-size: calc((var(--fs-action)) * var(--text-scale));
   letter-spacing: 0.12em;
 }
 
@@ -6608,6 +6845,7 @@ svg {
   padding: 0 var(--s3);
   border-radius: var(--r-sm);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   letter-spacing: 0.12em;
 }
 
@@ -6616,6 +6854,7 @@ svg {
   padding: 0 var(--s4);
   border-radius: var(--r-sm);
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: var(--lh-label);
   letter-spacing: 0.08em;
 }
@@ -6626,6 +6865,7 @@ svg {
   gap: var(--s1);
   border-radius: var(--r-md);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   letter-spacing: 0.1em;
 }
 
@@ -6634,6 +6874,7 @@ svg {
   padding: 0 var(--s4);
   border-radius: var(--r-md);
   font-size: var(--fs-action);
+  font-size: calc((var(--fs-action)) * var(--text-scale));
   letter-spacing: 0.1em;
 }
 
@@ -6668,6 +6909,7 @@ svg {
   padding: 0 var(--s1);
   gap: var(--s1);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
   letter-spacing: 0.04em;
 }
@@ -6715,12 +6957,14 @@ svg {
 .card__title {
   margin: 0;
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   line-height: var(--lh-tight);
 }
 
 .card__sub {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: var(--lh-body);
   color: var(--muted);
 }
@@ -6746,6 +6990,7 @@ svg {
   padding: 0 var(--s2);
   gap: var(--s1);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   letter-spacing: 0.06em;
 }
 
@@ -6767,6 +7012,7 @@ svg {
 
 .stat span {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
   letter-spacing: 0.16em;
   text-indent: 0.16em;
@@ -6775,6 +7021,7 @@ svg {
 
 .stat b {
   font-size: var(--fs-num);
+  font-size: calc((var(--fs-num)) * var(--text-scale));
   line-height: var(--lh-tight);
 }
 
@@ -6784,6 +7031,7 @@ svg {
 
 .final__label {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
   color: var(--muted);
 }
@@ -6853,15 +7101,18 @@ svg {
 
 .mode-card__title {
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   line-height: var(--lh-tight);
 }
 
 .mode-card__line {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
 }
 
 .mode-card__sub {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
   color: var(--muted);
 }
@@ -6894,17 +7145,20 @@ svg {
 
 .hud__label {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
   letter-spacing: 0.24em;
 }
 
 .hud__value {
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   line-height: var(--lh-tight);
 }
 
 .hud__best {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -6914,6 +7168,7 @@ svg {
   gap: var(--s2);
   border-radius: var(--r-pill);
   font-size: var(--fs-num);
+  font-size: calc((var(--fs-num)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -6968,6 +7223,7 @@ svg {
 .shield-pill__label,
 .fever-pill__label {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
   letter-spacing: 0.16em;
 }
@@ -6977,6 +7233,7 @@ svg {
 .fever-pill__time {
   min-width: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -6996,6 +7253,7 @@ svg {
   gap: var(--s1);
   border-radius: var(--r-pill);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
   letter-spacing: 0.04em;
 }
@@ -7018,6 +7276,7 @@ svg {
   gap: var(--s1);
   border-radius: var(--r-pill);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
   letter-spacing: 0.06em;
   opacity: 1;
@@ -7049,6 +7308,7 @@ svg {
 
 .level-chip__line {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -7083,6 +7343,7 @@ svg {
 .campaign-hud__level,
 .campaign-gauntlet-tag {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -7098,6 +7359,7 @@ svg {
   top: max(254px, 27%);
   padding: var(--s2) var(--s5);
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   line-height: var(--lh-tight);
 }
 
@@ -7140,6 +7402,7 @@ svg {
   padding: 0 var(--s2);
   border-radius: var(--r-pill);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -7157,6 +7420,7 @@ svg {
   min-height: var(--h-sm);
   border-radius: var(--r-sm);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -7169,6 +7433,7 @@ svg {
 .board-cols {
   padding: 0 var(--s2);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
   color: var(--muted);
 }
@@ -7200,26 +7465,31 @@ svg {
 
 .board-row__rank {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
 }
 
 .board-row__name {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   gap: var(--s1);
 }
 
 .board-row__you {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
   padding: 0 var(--s1);
 }
 
 .board-row__level {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   color: var(--muted);
 }
 
 .board-row__score {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
 }
 
 .board-foot {
@@ -7230,6 +7500,7 @@ svg {
   padding: var(--s2) var(--s3);
   border-radius: var(--r-sm);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
 }
 
@@ -7245,6 +7516,7 @@ svg {
   padding: 0 var(--s2);
   border-radius: var(--r-sm);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -7254,6 +7526,7 @@ svg {
 
 .name-form__label {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
   color: var(--muted);
 }
@@ -7268,6 +7541,7 @@ svg {
   padding: 0 var(--s3);
   border-radius: var(--r-sm);
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
 }
 
 .name-input::placeholder {
@@ -7276,6 +7550,7 @@ svg {
 
 .name-form__error {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
 }
 
@@ -7283,6 +7558,7 @@ svg {
   padding: var(--s1) var(--s3);
   border-radius: var(--r-pill);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
 }
 
@@ -7328,6 +7604,7 @@ svg {
   justify-content: center;
   row-gap: 0;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
   letter-spacing: 0.02em;
   white-space: normal;
@@ -7378,11 +7655,13 @@ svg {
   gap: var(--s2);
   border-radius: var(--r-pill);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
 .theme-tile__need {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -7402,6 +7681,7 @@ svg {
 .shop-hint {
   display: block;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
   color: var(--muted);
   text-align: right;
@@ -7417,6 +7697,7 @@ svg {
 .levels-summary {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
   color: var(--cyan-hi);
 }
@@ -7444,6 +7725,7 @@ svg {
 .level-tile__state,
 .level-tile__tag {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -7459,17 +7741,20 @@ svg {
 
 .levels-toast {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
 }
 
 /* ---------- Intro, clear and fail cards ---------- */
 .intro-title {
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   line-height: var(--lh-tight);
 }
 
 .intro-goal {
   font-size: var(--fs-action);
+  font-size: calc((var(--fs-action)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -7482,6 +7767,7 @@ svg {
 .intro-new b,
 .intro-new span {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: var(--lh-meta);
 }
 
@@ -7489,25 +7775,30 @@ svg {
   padding: var(--s1) var(--s3);
   border-radius: var(--r-pill);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
 .intro-stars {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
 }
 
 .intro-best {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
 }
 
 .clear-level {
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   line-height: var(--lh-tight);
 }
 
 .clear-stars {
   gap: var(--s3);
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   line-height: var(--lh-tight);
 }
 
@@ -7519,11 +7810,13 @@ svg {
 .fail-short,
 .fail-tip {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: var(--lh-meta);
 }
 
 .clear-unlock {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
 }
 
@@ -7558,12 +7851,14 @@ svg {
 
 .settings-row__label b {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
 .settings-row__label small,
 .settings-hint {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
   color: var(--muted);
 }
@@ -7576,6 +7871,7 @@ svg {
   padding: var(--s1) var(--s2);
   border-radius: var(--r-sm);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -7591,12 +7887,14 @@ svg {
 .seg__opt span {
   border-radius: var(--r-sm);
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
 .settings-reset-btn {
   min-height: var(--h-btn) !important;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: var(--lh-label);
   border-radius: var(--r-md);
 }
@@ -7609,11 +7907,13 @@ svg {
 
 .reset-confirm__title {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
 .reset-confirm__body {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
 }
 
@@ -7624,6 +7924,7 @@ svg {
 .reset-confirm__actions .btn {
   min-height: var(--h-btn) !important;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -7633,6 +7934,7 @@ svg {
 
 .settings-status {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
 }
 
@@ -7654,11 +7956,13 @@ svg {
 
 .ach-count b {
   font-size: var(--fs-num);
+  font-size: calc((var(--fs-num)) * var(--text-scale));
   line-height: var(--lh-tight);
 }
 
 .ach-count span {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -7679,37 +7983,44 @@ svg {
 
 .ach-item__name {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
 .ach-item__shards {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
 .ach-item__rule {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
 }
 
 .ach-item__meta {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
   color: var(--muted);
 }
 
 .ach-toast__eyebrow {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
 .ach-toast__name {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
 .ach-toast__shards {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-label);
 }
 
@@ -8076,6 +8387,7 @@ svg {
   background: rgba(42, 26, 0, 0.85);
   color: #ffd166;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   line-height: 1.2;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -8175,6 +8487,7 @@ svg {
   opacity: 1;
   color: #35f2ff;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   line-height: 1.2;
   letter-spacing: 0.06em;
   pointer-events: none;
@@ -8189,6 +8502,7 @@ svg {
 
 .combo-chip__label {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
   white-space: nowrap;
 }
@@ -8346,6 +8660,7 @@ svg {
 
 .duel-hud__tag {
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.2em;
   line-height: 1.2;
@@ -8366,6 +8681,7 @@ svg {
 
 .duel-hud__you {
   font-size: 17px;
+  font-size: calc((17px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.04em;
   color: #ffffff;
@@ -8380,6 +8696,7 @@ svg {
   border: 1px solid rgba(125, 211, 252, 0.38);
   background: rgba(10, 18, 44, 0.8);
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.06em;
   color: #bfe9ff;
@@ -8395,6 +8712,7 @@ svg {
 
 .duel-hud__max {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #ffd34d;
@@ -8473,6 +8791,7 @@ svg {
 .duel-heading {
   margin: 0;
   font-size: clamp(26px, 4.6vw, 42px);
+  font-size: calc((clamp(26px, 4.6vw, 42px)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.06em;
   line-height: 1.05;
@@ -8482,6 +8801,7 @@ svg {
 
 .duel-heading--score {
   font-size: clamp(24px, 4.2vw, 38px);
+  font-size: calc((clamp(24px, 4.2vw, 38px)) * var(--text-scale));
   letter-spacing: 0.02em;
   text-transform: none;
   font-variant-numeric: tabular-nums;
@@ -8490,12 +8810,14 @@ svg {
 .duel-body {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: 1.45;
   color: #cfe3ff;
 }
 
 .duel-result-line {
   font-size: clamp(18px, 2.6vw, 24px);
+  font-size: calc((clamp(18px, 2.6vw, 24px)) * var(--text-scale));
   font-weight: 800;
   color: #ffffff;
   font-variant-numeric: tabular-nums;
@@ -8504,6 +8826,7 @@ svg {
 .duel-target-big {
   margin-top: 4px;
   font-size: clamp(44px, 8vw, 84px);
+  font-size: calc((clamp(44px, 8vw, 84px)) * var(--text-scale));
   font-weight: 900;
   line-height: 1;
   letter-spacing: 0.01em;
@@ -8535,6 +8858,7 @@ svg {
 .duel-code-label {
   flex: 0 0 auto;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.18em;
   color: var(--cyan-hi);
@@ -8543,6 +8867,7 @@ svg {
 .duel-code-value {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 24px;
+  font-size: calc((24px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.12em;
   color: #ffffff;
@@ -8553,6 +8878,7 @@ svg {
   overflow-wrap: anywhere;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.35;
   color: #9fc7ff;
 }
@@ -8560,6 +8886,7 @@ svg {
 .duel-short {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   color: #ffd34d;
 }
@@ -8567,6 +8894,7 @@ svg {
 .duel-max-msg {
   margin: 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #ffd34d;
@@ -8584,6 +8912,7 @@ svg {
   background: rgba(6, 34, 20, 0.92);
   color: #4ade80;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.06em;
   white-space: nowrap;
@@ -8634,6 +8963,7 @@ svg {
   transform: translateX(-50%);
   margin: 0;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #4ade80;
@@ -8703,6 +9033,7 @@ svg {
 .duel-code-form__label {
   flex: 0 0 auto;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.04em;
   color: #cfe3ff;
@@ -8721,6 +9052,7 @@ svg {
   background: rgba(4, 9, 26, 0.86);
   color: #ffffff;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.02em;
 }
@@ -8736,6 +9068,7 @@ svg {
   padding: 0 14px;
   border-radius: var(--r-md);
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.01em;
   line-height: 1.2;
@@ -8746,6 +9079,7 @@ svg {
 .btn--primary.duel-btn {
   min-height: 46px;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   letter-spacing: 0.01em;
 }
 
@@ -8753,6 +9087,7 @@ svg {
   min-height: 44px;
   padding: 0 12px;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
 }
 
 /* Mode menu: three mode cards (Infinite, Campaign, Duel a friend). */
@@ -8807,6 +9142,7 @@ svg {
 .mode-cards .mode-card__title,
 .mode-card-quick .mode-card__title {
   font-size: 20px;
+  font-size: calc((20px) * var(--text-scale));
 }
 
 .mode-card-quick {
@@ -8858,6 +9194,7 @@ svg {
   position: relative;
   z-index: 1;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 600;
   color: #dbe7ff;
 }
@@ -8866,6 +9203,7 @@ svg {
   position: relative;
   z-index: 1;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
   color: var(--muted);
 }
@@ -8975,6 +9313,7 @@ svg {
 
 .quick-hud__tag {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.2em;
   line-height: var(--lh-label);
@@ -8996,6 +9335,7 @@ svg {
 .quick-hud__you,
 .quick-hud__rival {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.04em;
   line-height: var(--lh-tight);
@@ -9018,6 +9358,7 @@ svg {
   border: 1px solid rgba(125, 211, 252, 0.38);
   background: rgba(10, 18, 44, 0.8);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.06em;
   line-height: var(--lh-tight);
@@ -9091,6 +9432,7 @@ svg {
 .quick-heading {
   margin: 0;
   font-size: clamp(28px, 4.6vmin, 36px);
+  font-size: calc((clamp(28px, 4.6vmin, 36px)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.06em;
   line-height: 1.05;
@@ -9101,6 +9443,7 @@ svg {
 .quick-body {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: 1.45;
   color: #cfe3ff;
 }
@@ -9108,6 +9451,7 @@ svg {
 .quick-elapsed {
   margin: 0;
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   font-weight: 900;
   line-height: var(--lh-tight);
   color: #ffffff;
@@ -9121,6 +9465,7 @@ svg {
   border: 1px solid rgba(74, 222, 128, 0.6);
   background: rgba(8, 36, 22, 0.85);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   line-height: var(--lh-tight);
@@ -9135,6 +9480,7 @@ svg {
   justify-content: center;
   gap: 8px;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: 1.35;
   color: #f9a8d4;
   word-break: break-word;
@@ -9143,12 +9489,14 @@ svg {
 .quick-names b {
   color: #ffffff;
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   font-weight: 900;
 }
 
 .quick-result-line {
   margin: 0;
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   font-weight: 900;
   line-height: 1.2;
   color: #ffffff;
@@ -9158,6 +9506,7 @@ svg {
 .quick-result-note {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   line-height: var(--lh-tight);
@@ -9256,6 +9605,7 @@ svg {
   padding: 0 12px;
   border-radius: var(--r-md);
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.01em;
   line-height: 1.2;
@@ -9300,6 +9650,7 @@ svg {
   .btn.quick-btn {
     padding: 0 8px;
     font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
     letter-spacing: 0;
   }
 }
@@ -9352,6 +9703,7 @@ svg {
 .collection-title {
   margin: 0;
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   font-weight: 900;
   line-height: var(--lh-tight);
   letter-spacing: 0.06em;
@@ -9390,6 +9742,7 @@ svg {
 
 .loot-balance span {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.18em;
   color: rgba(255, 236, 179, 0.82);
@@ -9397,6 +9750,7 @@ svg {
 
 .loot-balance b {
   font-size: var(--fs-num);
+  font-size: calc((var(--fs-num)) * var(--text-scale));
   font-weight: 900;
   color: var(--gold-hi);
   font-variant-numeric: tabular-nums;
@@ -9511,6 +9865,7 @@ svg {
 .loot-lead {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.16em;
   color: var(--muted);
@@ -9528,6 +9883,7 @@ svg {
   width: 100%;
   padding: 0 var(--s3);
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   letter-spacing: 0.08em;
 }
 
@@ -9538,12 +9894,14 @@ svg {
 .btn.loot-btn--small {
   min-height: 48px;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
 }
 
 .loot-status {
   min-height: 20px;
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 700;
   color: var(--gold-hi);
   text-align: center;
@@ -9562,6 +9920,7 @@ svg {
 .loot-confirm__text {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: var(--lh-body);
   color: #f8fafc;
 }
@@ -9584,6 +9943,7 @@ svg {
 .loot-spin-label {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.2em;
   color: var(--gold-hi);
@@ -9646,6 +10006,7 @@ svg {
   -webkit-box-orient: vertical;
   overflow: hidden;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: 0.02em;
@@ -9654,6 +10015,7 @@ svg {
 
 .loot-tile__tier {
   font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.12em;
   color: var(--muted);
@@ -9748,6 +10110,7 @@ svg {
 .loot-reveal__tier {
   margin: 0;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.24em;
   color: var(--gold-hi);
@@ -9756,6 +10119,7 @@ svg {
 .loot-reveal__name {
   margin: 0;
   font-size: clamp(22px, 4vmin, 30px);
+  font-size: calc((clamp(22px, 4vmin, 30px)) * var(--text-scale));
   font-weight: 900;
   line-height: 1.1;
   color: #ffffff;
@@ -9765,6 +10129,7 @@ svg {
   margin: 0;
   min-height: 20px;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   color: var(--muted);
 }
@@ -9782,6 +10147,7 @@ svg {
   min-height: 50px;
   padding: 0 var(--s3);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
 }
 
 .loot-reveal__actions .btn--text,
@@ -9840,6 +10206,7 @@ svg {
   -webkit-box-orient: vertical;
   overflow: hidden;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.15;
   text-transform: uppercase;
@@ -9848,6 +10215,7 @@ svg {
 .loot-quick-card__tier,
 .loot-summary-card__tier {
   font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.1em;
   color: var(--muted);
@@ -9855,6 +10223,7 @@ svg {
 
 .loot-summary-card__refund {
   font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
   font-weight: 900;
   color: var(--gold-hi);
 }
@@ -9879,6 +10248,7 @@ svg {
 .loot-summary__title {
   margin: 0;
   font-size: var(--fs-title);
+  font-size: calc((var(--fs-title)) * var(--text-scale));
   font-weight: 900;
   line-height: var(--lh-tight);
   color: #ffffff;
@@ -9891,6 +10261,7 @@ svg {
   gap: var(--s3);
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--muted);
@@ -9904,6 +10275,7 @@ svg {
   margin: 0;
   text-align: center;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   color: var(--gold-hi);
 }
@@ -9957,12 +10329,14 @@ svg {
 
 .loot-odds-row__name {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.1em;
 }
 
 .loot-odds-row__pct {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   font-weight: 900;
   color: #ffffff;
   font-variant-numeric: tabular-nums;
@@ -9970,6 +10344,7 @@ svg {
 
 .loot-odds-row__count {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   color: var(--dim);
   font-variant-numeric: tabular-nums;
 }
@@ -9977,6 +10352,7 @@ svg {
 .loot-odds__note {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: var(--lh-meta);
   color: var(--dim);
 }
@@ -10005,6 +10381,7 @@ svg {
 
 .shop-loot-entry__title {
   font-size: var(--fs-num);
+  font-size: calc((var(--fs-num)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.08em;
   color: #ffffff;
@@ -10013,6 +10390,7 @@ svg {
 .shop-loot-entry__line,
 .shop-loot-entry__count {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--muted);
@@ -10033,12 +10411,14 @@ svg {
   min-height: 46px;
   padding: 0 var(--s4);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   letter-spacing: 0.08em;
 }
 
 /* Collection */
 .collection-count {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.12em;
   color: var(--gold-hi);
@@ -10063,6 +10443,7 @@ svg {
   background: rgba(10, 16, 42, 0.66);
   color: var(--muted);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.1em;
   touch-action: manipulation;
@@ -10133,6 +10514,7 @@ svg {
   -webkit-box-orient: vertical;
   overflow: hidden;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.15;
   text-transform: uppercase;
@@ -10140,6 +10522,7 @@ svg {
 
 .collection-tile__tier {
   font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.1em;
   color: var(--muted);
@@ -10214,6 +10597,7 @@ svg {
 .collection-detail__tier {
   margin: 0;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.22em;
   color: var(--gold-hi);
@@ -10229,6 +10613,7 @@ svg {
 .collection-detail__name {
   margin: 0;
   font-size: clamp(24px, 4vmin, 34px);
+  font-size: calc((clamp(24px, 4vmin, 34px)) * var(--text-scale));
   font-weight: 900;
   line-height: 1.05;
   color: #ffffff;
@@ -10237,6 +10622,7 @@ svg {
 .collection-detail__meta {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--muted);
@@ -10258,6 +10644,7 @@ svg {
 .collection-detail__owned {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   color: var(--gold-hi);
 }
@@ -10426,6 +10813,7 @@ svg {
   -webkit-box-orient: vertical;
   overflow: hidden;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.15;
   text-transform: uppercase;
@@ -10433,6 +10821,7 @@ svg {
 
 .loot-card__tier {
   font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.1em;
   color: var(--muted);
@@ -10449,6 +10838,7 @@ svg {
   background: #0C111B;
   color: #F4F1FF;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.2;
   letter-spacing: 0.02em;
@@ -10487,6 +10877,7 @@ svg {
 .loot-tier {
   margin: 0;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.24em;
   color: var(--gold-hi);
@@ -10554,6 +10945,7 @@ svg {
 
 .shop-loot-entry__title {
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: 1.2;
 }
 
@@ -10593,6 +10985,7 @@ svg {
   align-items: center;
   gap: 6px;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.12em;
   color: var(--muted);
@@ -10607,6 +11000,7 @@ svg {
   color: var(--text);
   font: inherit;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 800;
 }
 
@@ -10617,6 +11011,7 @@ svg {
   border-radius: var(--r-md);
   text-align: center;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.12em;
   color: var(--muted);
@@ -10678,6 +11073,7 @@ svg {
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   font-size: 7px;
+  font-size: calc((7px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.08em;
   line-height: 1.4;
@@ -10703,6 +11099,7 @@ svg {
   border: 1px solid rgba(255, 255, 255, 0.18);
   color: var(--muted);
   font-size: 6px;
+  font-size: calc((6px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.08em;
 }
@@ -10757,6 +11154,7 @@ svg {
   left: 6px;
   z-index: 1;
   font-size: 7px;
+  font-size: calc((7px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.14em;
   color: rgba(186, 230, 253, 0.8);
@@ -10765,6 +11163,7 @@ svg {
 .collection-detail__source {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.12em;
   color: #ffe08a;
@@ -10777,6 +11176,7 @@ svg {
 .collection-detail__hint {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 700;
   color: var(--muted);
 }
@@ -10821,6 +11221,7 @@ svg {
 .loot-pity {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #fde68a;
@@ -11008,6 +11409,7 @@ svg {
   -webkit-box-orient: vertical;
   overflow: hidden;
   font-size: 7.5px;
+  font-size: calc((7.5px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.1;
   text-align: center;
@@ -11016,13 +11418,16 @@ svg {
 
 .loot-wheel__tier {
   font-size: 6.5px;
+  font-size: calc((6.5px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.08em;
   color: var(--tier-color, #94a3b8);
 }
 
-.loot-wheel--single .loot-wheel__name { font-size: 11px; }
-.loot-wheel--single .loot-wheel__tier { font-size: 9px; }
+.loot-wheel--single .loot-wheel__name { font-size: 11px;
+  font-size: calc((11px) * var(--text-scale)); }
+.loot-wheel--single .loot-wheel__tier { font-size: 9px;
+  font-size: calc((9px) * var(--text-scale)); }
 .loot-wheel--single .loot-wheel__meta { min-height: 34px; }
 
 .loot-wheel--strip {
@@ -11127,6 +11532,7 @@ svg {
   bottom: 8px;
   transform: translateX(-50%);
   font-size: 7px;
+  font-size: calc((7px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.08em;
   color: #fff;
@@ -11147,6 +11553,7 @@ svg {
 .loot-spin-odds .eyebrow {
   margin: 0 0 4px;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
 }
 
 .loot-spin-odds .loot-odds-body {
@@ -11162,6 +11569,7 @@ svg {
   border-left: 3px solid #94a3b8;
   border-radius: 6px;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
 }
 
 .loot-spin-odds .loot-odds-row[data-tier='common'] { border-left-color: #94a3b8; }
@@ -11174,6 +11582,7 @@ svg {
 
 .loot-spin-odds .loot-odds-row > span {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   line-height: 1.25;
   letter-spacing: 0.02em;
 }
@@ -11191,6 +11600,7 @@ svg {
 .loot-spin-odds .loot-odds__note {
   margin-top: 5px;
   font-size: 8.5px;
+  font-size: calc((8.5px) * var(--text-scale));
   line-height: 1.3;
 }
 
@@ -11320,8 +11730,10 @@ svg {
   background: var(--crate-accent, #38bdf8);
   box-shadow: 0 0 10px var(--crate-accent, #38bdf8);
 }
-.loot-crate-tab__name { font-size: 9px; font-weight: 900; letter-spacing: 0.08em; }
-.loot-crate-tab__count { font-size: 8px; font-weight: 800; color: #94a3b8; }
+.loot-crate-tab__name { font-size: 9px;
+  font-size: calc((9px) * var(--text-scale)); font-weight: 900; letter-spacing: 0.08em; }
+.loot-crate-tab__count { font-size: 8px;
+  font-size: calc((8px) * var(--text-scale)); font-weight: 800; color: #94a3b8; }
 .loot-crate-tab.is-active {
   border-color: var(--crate-accent, #38bdf8);
   background: color-mix(in srgb, var(--crate-accent, #38bdf8) 16%, rgba(8, 14, 32, 0.9));
@@ -11345,6 +11757,7 @@ svg {
 .loot-crate-name {
   margin: 0;
   font-size: clamp(15px, 2.2vmin, 20px);
+  font-size: calc((clamp(15px, 2.2vmin, 20px)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.14em;
   color: var(--crate-accent, #38bdf8);
@@ -11352,6 +11765,7 @@ svg {
 .loot-crate-tagline {
   margin: 2px 0 0;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.12em;
   color: #94a3b8;
@@ -11359,6 +11773,7 @@ svg {
 .loot-crate-count {
   margin: 3px 0 0;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.1em;
   color: #e2e8f0;
@@ -11394,12 +11809,14 @@ svg {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.04em;
   color: #f1f5f9;
 }
 .loot-roster-card__tier {
   font-size: 7px;
+  font-size: calc((7px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.08em;
   color: var(--tier-color, #94a3b8);
@@ -11414,6 +11831,7 @@ svg {
   border: 1px solid rgba(74, 222, 128, 0.5);
   color: #86efac;
   font-size: 6px;
+  font-size: calc((6px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.05em;
 }
@@ -11504,7 +11922,8 @@ svg {
 @media (max-width: 640px) {
   .loot-crate-roster { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
   .loot-roster-card__art { width: 40px; height: 40px; }
-  .loot-crate-tab__name { font-size: 7px; }
+  .loot-crate-tab__name { font-size: 7px;
+  font-size: calc((7px) * var(--text-scale)); }
 }
 
 #app[data-reduce-motion='true'] .loot-wheel--secret.is-revealed .loot-wheel__glow {
@@ -11534,6 +11953,7 @@ svg {
   color: #cfe3ff;
   font: inherit;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.06em;
   line-height: 1;
@@ -11558,6 +11978,7 @@ svg {
 
   .board-title {
     font-size: clamp(24px, 7vw, 28px);
+  font-size: calc((clamp(24px, 7vw, 28px)) * var(--text-scale));
     letter-spacing: 0.04em;
   }
 
@@ -11594,6 +12015,7 @@ svg {
     gap: 3px;
     min-width: 0;
     font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   }
 
   .board-row__name-text {
@@ -11604,6 +12026,7 @@ svg {
   .board-row__you {
     padding: 0 3px;
     font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
     letter-spacing: 0.08em;
   }
 
@@ -11614,6 +12037,7 @@ svg {
   .board-row__score {
     grid-area: score;
     font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
     white-space: nowrap;
   }
 
@@ -11673,6 +12097,7 @@ svg {
 
 .blocked-item__name {
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 700;
   color: #cfe3ff;
   overflow-wrap: anywhere;
@@ -11689,6 +12114,7 @@ svg {
   min-height: 36px;
   padding: 0 12px;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
 }
 
 .quick-btn[hidden],
@@ -11753,6 +12179,7 @@ svg {
 
 .loot-crate-card__name {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.08em;
   color: #ffffff;
@@ -11768,6 +12195,7 @@ svg {
   overflow: hidden;
   min-height: 3.2em;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.25;
   color: #a9b8d6;
@@ -11821,6 +12249,7 @@ svg {
 
 .loot-crate-card__progress {
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.04em;
   color: #cbd5e1;
@@ -11835,6 +12264,7 @@ svg {
   padding: 0 6px;
   border-radius: 999px;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
@@ -11849,6 +12279,7 @@ svg {
 .loot-need-sparks {
   margin: 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   color: #ffd166;
@@ -11886,6 +12317,7 @@ svg {
   overflow-wrap: anywhere;
   word-break: break-word;
   font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
   line-height: 1.1;
   letter-spacing: 0.01em;
   text-align: center;
@@ -11893,6 +12325,7 @@ svg {
 
 .loot-roster-card__tier {
   font-size: 7px;
+  font-size: calc((7px) * var(--text-scale));
   line-height: 1.1;
   text-align: center;
 }
@@ -11901,6 +12334,7 @@ svg {
   top: 2px;
   right: 2px;
   font-size: 6px;
+  font-size: calc((6px) * var(--text-scale));
   padding: 0 2px;
 }
 
@@ -12000,6 +12434,7 @@ svg {
 
   .loot-crate-card__name {
     font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   }
 }
 
@@ -12115,12 +12550,14 @@ svg {
 
   .shop-loot-entry__title {
     font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
     line-height: 1.25;
   }
 
   .shop-loot-entry__line,
   .shop-loot-entry__count {
     font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
     line-height: 1.3;
   }
 
@@ -12173,10 +12610,12 @@ svg {
 
   .shop-preview__name {
     font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   }
 
   .shop-preview__blurb {
     font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
     line-height: 1.25;
   }
 
@@ -12209,6 +12648,7 @@ svg {
     min-height: 36px;
     padding: 0 10px 0 6px;
     font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   }
 
   .card__actions.shop-actions {
@@ -12218,6 +12658,7 @@ svg {
 
   .shop-hint {
     font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
     line-height: 1.3;
   }
 }
@@ -12290,6 +12731,7 @@ svg {
   margin: 0 0 4px;
   text-align: center;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.06em;
   color: #ffd7fb;
@@ -12304,6 +12746,7 @@ svg {
   margin: 2px 0 0;
   text-align: center;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.08em;
   color: #ffb3f4;
@@ -12332,6 +12775,7 @@ svg {
   background: rgba(15, 6, 28, 0.72);
   color: #ffd166;
   font-size: 6.5px;
+  font-size: calc((6.5px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.12em;
   line-height: 1.2;
@@ -12342,12 +12786,14 @@ svg {
   margin-top: 6px;
   padding: 2px 7px;
   font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
 }
 
 .loot-wheel__near {
   display: block;
   margin-top: 1px;
   font-size: 6.5px;
+  font-size: calc((6.5px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.05em;
   color: #ffb3f4;
@@ -12358,6 +12804,7 @@ svg {
 
 .loot-wheel--single .loot-wheel__near {
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
 }
 
 .loot-wheel--near-miss.is-revealed .loot-wheel__near {
@@ -12402,6 +12849,7 @@ svg {
 #settings-calm .settings-group__title {
   margin: 0 0 6px;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   line-height: 1.25;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -12412,6 +12860,7 @@ svg {
 .calm-rm-note {
   margin: 0 0 6px;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.35;
   font-weight: 600;
   color: #A9A3C9;
@@ -12425,6 +12874,7 @@ svg {
 .calm-steady-note {
   margin-top: 2px;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.3;
   font-weight: 600;
   color: #A9A3C9;
@@ -12480,6 +12930,7 @@ svg {
 
 .settings-row--calm .settings-row__label b {
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   line-height: 1.25;
   font-weight: 800;
   letter-spacing: 0;
@@ -12488,6 +12939,7 @@ svg {
 
 .settings-row--calm .settings-row__state {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.15;
   font-weight: 700;
   color: #A9A3C9;
@@ -12500,6 +12952,7 @@ svg {
   overflow: hidden;
   max-width: 100%;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.22;
   font-weight: 500;
   letter-spacing: 0;
@@ -12515,6 +12968,7 @@ svg {
 
 .settings-row--calm-master .settings-row__label b {
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   color: #F4F1FF;
 }
 
@@ -12640,17 +13094,20 @@ svg {
   min-width: 34px;
   padding: 2px 4px;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.2;
 }
 
 .settings-row--volume .settings-row__label b {
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   white-space: nowrap;
 }
 
 .settings-row--mute .settings-row__state,
 #settings-mute-state {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.25;
   color: #A9A3C9;
 }
@@ -12767,6 +13224,7 @@ svg {
   border: 1px solid #2B2456;
   background: rgba(53, 242, 255, 0.08);
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   line-height: 1.1;
   font-style: normal;
   font-weight: 700;
@@ -12792,6 +13250,7 @@ svg {
 
 #board-tab-steady {
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   letter-spacing: 0.02em;
 }
 
@@ -12803,6 +13262,7 @@ svg {
   }
   .board-cols {
     font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
     letter-spacing: 0.04em;
   }
   .board-row {
@@ -12813,12 +13273,14 @@ svg {
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   }
   .board-row__action {
     min-height: 26px;
     padding: 2px 3px;
     border-width: 1px;
     font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
     letter-spacing: 0;
   }
 }
@@ -12980,6 +13442,7 @@ svg {
   background: #14102E;
   color: #F4F1FF;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 700;
   text-align: left;
   cursor: pointer;
@@ -13053,6 +13516,7 @@ svg {
   margin: 0 0 12px;
   padding: 0;
   font-size: 20px;
+  font-size: calc((20px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.25;
   color: #F4F1FF;
@@ -13080,6 +13544,7 @@ svg {
   margin: 0 0 4px;
   padding: 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.35;
   color: #35F2FF;
@@ -13090,6 +13555,7 @@ svg {
   margin: 0;
   padding: 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 400;
   line-height: 1.4;
   color: #F4F1FF;
@@ -13137,6 +13603,7 @@ svg {
   background: #1F1A42;
   color: #F4F1FF;
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
@@ -13187,6 +13654,7 @@ svg {
   width: min(100%, 280px);
   min-height: 50px;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   white-space: normal;
 }
 .quick-bot-out {
@@ -13200,6 +13668,7 @@ svg {
   border-radius: 8px;
   background: rgba(11, 10, 31, 0.78);
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.35;
   color: #FFD36B;
   text-align: center;
@@ -13212,6 +13681,7 @@ svg {
   margin: 6px 0 0;
   max-width: 280px;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.35;
   color: #A9A3C9;
   text-align: center;
@@ -13311,6 +13781,7 @@ svg {
 .duel-lobby__title {
   margin: 0;
   font-size: 24px;
+  font-size: calc((24px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.2;
   color: #F4F1FF;
@@ -13318,6 +13789,7 @@ svg {
 .duel-lobby__live {
   margin: 0 0 10px;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.4;
   color: #A9A3C9;
 }
@@ -13335,6 +13807,7 @@ svg {
   padding: 0 14px;
   border-radius: 12px;
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
@@ -13376,6 +13849,7 @@ svg {
 }
 .duel-lobby__label {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.3;
   color: #A9A3C9;
 }
@@ -13403,6 +13877,7 @@ svg {
   background: #1F1A42;
   color: #F4F1FF;
   font-size: 24px;
+  font-size: calc((24px) * var(--text-scale));
   font-weight: 700;
   line-height: 1;
   text-transform: uppercase;
@@ -13424,11 +13899,13 @@ svg {
   color: transparent;
   caret-color: transparent;
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   cursor: text;
 }
 .duel-lobby__hint {
   margin: 0;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.35;
   color: #A9A3C9;
   text-align: center;
@@ -13525,6 +14002,7 @@ svg {
   min-height: 20px;
   margin: 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 20px;
   color: #FFD36B;
   opacity: 0;
@@ -13541,6 +14019,7 @@ svg {
 }
 .duel-lobby__wait-label {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   color: #A9A3C9;
 }
 .duel-wait-code {
@@ -13564,6 +14043,7 @@ svg {
   background: #14102E;
   color: #F4F1FF;
   font-size: 32px;
+  font-size: calc((32px) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 8px;
   text-indent: 8px;
@@ -13575,6 +14055,7 @@ svg {
   min-height: 20px;
   margin: 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 20px;
   color: #38E07B;
   text-align: center;
@@ -13587,6 +14068,7 @@ svg {
 .duel-lobby__status {
   margin: 0;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   line-height: 1.35;
   color: #F4F1FF;
   text-align: center;
@@ -13594,6 +14076,7 @@ svg {
 .duel-lobby__wait {
   margin: -4px 0 0;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.35;
   color: #A9A3C9;
   text-align: center;
@@ -13617,6 +14100,7 @@ svg {
 .duel-slot__label {
   flex: 0 0 auto;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   line-height: 1.2;
   color: #A9A3C9;
 }
@@ -13627,12 +14111,14 @@ svg {
   border: 1px solid #2B2456;
   background: #14102E;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   color: #A9A3C9;
 }
 .duel-slot__name {
   min-width: 0;
   margin-left: auto;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.25;
   color: #F4F1FF;
@@ -13657,6 +14143,7 @@ svg {
   background: #1F1A42;
   color: #F4F1FF;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.25;
   text-align: center;
@@ -13676,6 +14163,7 @@ svg {
 .duel-lobby__bot-join {
   margin: 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.35;
   color: #38E07B;
   text-align: center;
@@ -13697,6 +14185,7 @@ svg {
 .duel-lobby__bot-note {
   margin: 0;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.4;
   color: #A9A3C9;
   text-align: center;
@@ -13704,6 +14193,7 @@ svg {
 .duel-lobby__owner-only {
   margin: 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.4;
   color: #FFD36B;
   text-align: center;
@@ -13717,12 +14207,14 @@ svg {
 .duel-lobby__intro {
   margin: 0 0 10px;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.45;
   color: #A9A3C9;
 }
 .duel-lobby__legend-title {
   margin: 0 0 4px;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.3;
   color: #F4F1FF;
@@ -13730,6 +14222,7 @@ svg {
 .duel-lobby__legend-note {
   margin: 0 0 8px;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.4;
   color: #A9A3C9;
 }
@@ -13755,12 +14248,14 @@ svg {
 }
 .duel-legend-text b {
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.2;
   color: #F4F1FF;
 }
 .duel-legend-text small {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.25;
   color: #A9A3C9;
 }
@@ -13896,6 +14391,7 @@ svg {
 .duel-result__word {
   margin: 0;
   font-size: 24px;
+  font-size: calc((24px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: 0.04em;
@@ -13914,6 +14410,7 @@ svg {
   margin: 0;
   padding: 8px 0;
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.4;
   color: #A9A3C9;
@@ -13928,6 +14425,7 @@ svg {
   display: flex;
   justify-content: flex-end;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.2;
   color: #A9A3C9;
@@ -13939,6 +14437,7 @@ svg {
   gap: 12px;
   min-height: 24px;
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   line-height: 1.35;
   color: #F4F1FF;
 }
@@ -13947,12 +14446,14 @@ svg {
   overflow-wrap: anywhere;
   text-align: left;
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   line-height: 1.35;
   color: #F4F1FF;
 }
 .duel-result__score {
   flex: 0 0 auto;
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.35;
   color: #F4F1FF;
@@ -13975,6 +14476,7 @@ svg {
   align-items: center;
   justify-content: center;
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: 0.02em;
@@ -13991,6 +14493,7 @@ svg {
   padding: 0 10px;
   border-radius: 12px;
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.2;
   text-align: center;
@@ -14010,6 +14513,7 @@ svg {
   background: transparent;
   color: #F4F1FF;
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.02em;
   transition: transform 110ms ease;
@@ -14158,6 +14662,7 @@ svg {
   margin: 0;
   padding: 0 48px;
   font-size: 22px;
+  font-size: calc((22px) * var(--text-scale));
   line-height: 1.2;
   font-weight: 900;
   letter-spacing: 0.02em;
@@ -14167,6 +14672,7 @@ svg {
 .col-total {
   margin: 4px 0 8px;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   line-height: 1.3;
   font-weight: 600;
   color: #A9A3C9;
@@ -14193,6 +14699,7 @@ svg {
 .col-milestones {
   margin: 4px 0 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.3;
   font-weight: 800;
   color: #A9A3C9;
@@ -14236,6 +14743,7 @@ svg {
   background: transparent;
   color: #A9A3C9;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.1;
   font-weight: 800;
   letter-spacing: 0;
@@ -14286,6 +14794,7 @@ svg {
   color: #A9A3C9;
   font-family: inherit;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.1;
   font-weight: 800;
   letter-spacing: 0;
@@ -14303,6 +14812,7 @@ svg {
 .col-crate-progress {
   margin: -2px 0 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.3;
   font-weight: 600;
   color: #A9A3C9;
@@ -14367,6 +14877,7 @@ svg {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   line-height: 1.2;
   font-weight: 900;
   letter-spacing: 0.02em;
@@ -14376,6 +14887,7 @@ svg {
 .col-crate-tile__progress {
   flex: 0 0 auto;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.2;
   font-weight: 800;
   color: #A9A3C9;
@@ -14403,6 +14915,7 @@ svg {
   color: #F4F1FF;
   font-family: inherit;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   line-height: 1.1;
   font-weight: 900;
   letter-spacing: 0.02em;
@@ -14456,6 +14969,7 @@ svg {
   margin: 24px 0;
   padding: 0;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   line-height: 1.4;
   font-weight: 600;
   color: #A9A3C9;
@@ -14609,6 +15123,7 @@ svg {
   display: block;
   width: 100%;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -14625,6 +15140,7 @@ svg {
 .col-tile__tierline {
   display: block;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   line-height: 1.1;
   font-weight: 700;
   color: #A9A3C9;
@@ -14754,6 +15270,7 @@ svg {
 .col-sheet__name {
   margin: 0;
   font-size: 20px;
+  font-size: calc((20px) * var(--text-scale));
   line-height: 1.2;
   font-weight: 900;
   color: #F4F1FF;
@@ -14764,6 +15281,7 @@ svg {
   display: block;
   margin: 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.2;
   font-weight: 800;
   color: #A9A3C9;
@@ -14774,6 +15292,7 @@ svg {
 .col-sheet__status {
   margin: 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.3;
   color: #A9A3C9;
   text-align: center;
@@ -14793,6 +15312,7 @@ svg {
   color: #0B0A1F;
   font-family: inherit;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   line-height: 1.1;
   font-weight: 900;
   letter-spacing: 0.01em;
@@ -14836,6 +15356,7 @@ svg {
   background: #14102E;
   color: #F4F1FF;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   line-height: 1.1;
   letter-spacing: 0;
   white-space: nowrap;
@@ -14855,11 +15376,13 @@ svg {
 
 .menu-collection-label {
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 800;
 }
 
 .menu-collection-zh {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   line-height: 1;
   color: #A9A3C9;
 }
@@ -14881,6 +15404,7 @@ svg {
   color: #F4F1FF;
   font-family: inherit;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   line-height: 1.1;
   font-weight: 800;
   text-align: left;
@@ -14896,6 +15420,7 @@ svg {
 
 .shop-collection-row__zh {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 700;
   color: #A9A3C9;
 }
@@ -14903,6 +15428,7 @@ svg {
 .shop-collection-row__count {
   flex: none;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   color: #35F2FF;
   font-variant-numeric: tabular-nums;
@@ -15059,6 +15585,7 @@ svg {
   background: rgba(5, 9, 26, 0.92);
   color: #f2f7ff;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.2;
   pointer-events: none;
   overflow: hidden;
@@ -15095,6 +15622,7 @@ svg {
 
 .duel-pu-name {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.04em;
   color: var(--pu-color);
@@ -15114,6 +15642,7 @@ svg {
 
 .duel-pu-status {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.05em;
   color: #ffffff;
@@ -15121,6 +15650,7 @@ svg {
 
 .duel-pu-hint {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.03em;
   color: #cfe0ff;
@@ -15151,6 +15681,7 @@ svg {
 
 .duel-pu-next__label {
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.08em;
   color: #9befff;
@@ -15158,12 +15689,14 @@ svg {
 
 .duel-pu-next__name {
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 900;
   color: #ffffff;
 }
 
 .duel-pu-next__time {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 800;
   color: #cfe0ff;
   font-variant-numeric: tabular-nums;
@@ -15190,6 +15723,7 @@ svg {
 
 .duel-pu-foe__label {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.02em;
   color: #ffffff;
@@ -15199,6 +15733,7 @@ svg {
 
 .duel-pu-foe__time {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 800;
   color: var(--pu-color);
   font-variant-numeric: tabular-nums;
@@ -15249,6 +15784,7 @@ svg {
   color: #ffffff;
   font-family: inherit;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.15;
   text-align: center;
   overflow: hidden;
@@ -15279,6 +15815,7 @@ svg {
   display: block;
   max-width: 100%;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -15324,6 +15861,7 @@ svg {
     gap: 4px;
     padding-right: 4px;
     font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   }
 
   .duel-pu-name,
@@ -15337,6 +15875,7 @@ svg {
   .duel-pu-trigger__label,
   .duel-pu-trigger__time {
     font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   }
 
   .duel-pu-trigger {
@@ -15498,6 +16037,7 @@ svg {
 .daily-head .eyebrow {
   margin: 0;
   font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
   letter-spacing: 0.1em;
   text-indent: 0;
   white-space: nowrap;
@@ -15507,6 +16047,7 @@ svg {
   margin: 0;
   text-align: left;
   font-size: clamp(22px, 4vmin, 30px);
+  font-size: calc((clamp(22px, 4vmin, 30px)) * var(--text-scale));
   line-height: var(--lh-tight);
   white-space: nowrap;
 }
@@ -15521,6 +16062,7 @@ svg {
 
 .daily-title-zh {
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.12em;
   color: #9befff;
@@ -15535,6 +16077,7 @@ svg {
   border: 1px solid var(--line);
   background: rgba(10, 16, 42, 0.66);
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.06em;
   line-height: 1.25;
@@ -15651,6 +16194,7 @@ svg {
 
 .daily-row__en {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 900;
   line-height: var(--lh-label);
   letter-spacing: 0.02em;
@@ -15659,6 +16203,7 @@ svg {
 
 .daily-row__zh {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: 0.02em;
@@ -15667,6 +16212,7 @@ svg {
 
 .daily-row__rule {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   line-height: 1.3;
   font-weight: 700;
   color: #cfe0ff;
@@ -15675,6 +16221,7 @@ svg {
 
 .daily-row__rule-zh {
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   line-height: 1.3;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -15683,6 +16230,7 @@ svg {
 .daily-row__note,
 .daily-row__note-zh {
   font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
   line-height: 1.3;
   color: var(--dim);
   overflow-wrap: anywhere;
@@ -15702,6 +16250,7 @@ svg {
   background: rgba(16, 26, 62, 0.72);
   color: #c3cfe6;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.15;
   letter-spacing: 0.05em;
@@ -15712,6 +16261,7 @@ svg {
 
 .daily-btn__zh {
   font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0;
   text-transform: none;
@@ -15747,6 +16297,7 @@ svg {
   flex: 0 0 auto;
   text-align: center;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-meta);
   color: var(--muted);
 }
@@ -15837,6 +16388,7 @@ svg {
   flex-wrap: wrap;
   gap: 0 6px;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.2;
   color: #F4F1FF;
@@ -15844,6 +16396,7 @@ svg {
 
 .daily-quests__title-zh {
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 700;
   color: #A9A3C9;
 }
@@ -15926,6 +16479,7 @@ svg {
 
 .dq-title__en {
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   line-height: 17px;
   font-weight: 800;
   color: #F4F1FF;
@@ -15933,6 +16487,7 @@ svg {
 
 .dq-title__zh {
   font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
   line-height: 17px;
   font-weight: 700;
   color: #A9A3C9;
@@ -15944,6 +16499,7 @@ svg {
   gap: 4px;
   min-width: 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 12px;
   color: #A9A3C9;
 }
@@ -15959,6 +16515,7 @@ svg {
 .dq-goal__en {
   display: block;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 12px;
   color: #A9A3C9;
 }
@@ -15966,6 +16523,7 @@ svg {
 .dq-goal__zh {
   display: block;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   line-height: 11px;
   color: #A9A3C9;
 }
@@ -15973,6 +16531,7 @@ svg {
 .dq-prog {
   flex: 0 0 auto;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 700;
   line-height: 13px;
   color: #A9A3C9;
@@ -16031,6 +16590,7 @@ svg {
 
 .dq-reward__count {
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 700;
   color: #F4F1FF;
   font-variant-numeric: tabular-nums;
@@ -16050,6 +16610,7 @@ svg {
   background: #38E07B;
   color: #0B0A1F;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 700;
   line-height: 15px;
   animation: none;
@@ -16069,6 +16630,7 @@ svg {
 .dq-claim__en,
 .dq-claim__zh {
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 700;
   color: #0B0A1F;
 }
@@ -16085,10 +16647,12 @@ svg {
 
 .dq-claimed__en {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
 }
 
 .dq-claimed__zh {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
 }
 
 .dq-streak {
@@ -16100,6 +16664,7 @@ svg {
   min-width: 0;
   padding: 0 4px;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.3;
   color: #A9A3C9;
@@ -16127,6 +16692,7 @@ svg {
 .dq-streak__best-zh,
 .dq-streak__current-zh {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 700;
   color: #A9A3C9;
 }
@@ -16162,6 +16728,7 @@ svg {
 @media (min-width: 641px) {
   .dq-title__zh {
     font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   }
 
   .dq-goal__en {
@@ -16170,6 +16737,7 @@ svg {
 
   .dq-goal__zh {
     font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
     line-height: 13px;
   }
 }
@@ -16214,6 +16782,7 @@ svg {
   gap: 4px;
   min-width: 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: 0.08em;
@@ -16233,6 +16802,7 @@ svg {
   display: inline-flex;
   align-items: baseline;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: 0.08em;
@@ -16247,6 +16817,7 @@ svg {
   border: 1px solid rgba(46, 230, 214, 0.45);
   border-radius: 999px;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.2;
   letter-spacing: 0.04em;
@@ -16279,6 +16850,7 @@ svg {
   background: rgba(46, 230, 214, 0.05);
   color: #F5F7FF;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   line-height: 1.2;
   animation: none;
   transition: none;
@@ -16295,6 +16867,7 @@ svg {
   flex: 1 1 auto;
   min-width: 0;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.2;
   color: #F5F7FF;
@@ -16304,6 +16877,7 @@ svg {
 .wgoal-row__progress {
   flex: 0 0 auto;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.2;
   color: #2EE6D6;
@@ -16319,6 +16893,7 @@ svg {
   width: 14px;
   height: 14px;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 800;
   line-height: 1;
   color: #2EE6D6;
@@ -16344,6 +16919,7 @@ svg {
   background: #2EE6D6;
   color: #0B0F1A;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: 0.04em;
@@ -16429,6 +17005,7 @@ svg {
     justify-self: end;
     align-self: center;
     font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   }
 }
 
@@ -16480,6 +17057,7 @@ svg {
 
 .menu-badges-label {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.04em;
   color: inherit;
@@ -16493,6 +17071,7 @@ svg {
 
 .menu-badges-count {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
@@ -16560,6 +17139,7 @@ svg {
 .badges-subtitle {
   margin: 2px 0 0;
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: 1.4;
   font-weight: 700;
   color: #cfe0ff;
@@ -16585,6 +17165,7 @@ svg {
 
 .badges-count b {
   font-size: var(--fs-num);
+  font-size: calc((var(--fs-num)) * var(--text-scale));
   line-height: var(--lh-tight);
   font-weight: 900;
   font-variant-numeric: tabular-nums;
@@ -16593,6 +17174,7 @@ svg {
 
 .badges-count span {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: var(--lh-label);
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -16658,6 +17240,7 @@ svg {
   gap: 6px;
   margin: 0;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.14em;
   color: #cfe0ff;
@@ -16665,6 +17248,7 @@ svg {
 
 .badges-group__zh {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: 0.04em;
   color: var(--muted);
@@ -16672,6 +17256,7 @@ svg {
 
 .badges-group__count {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
@@ -16736,6 +17321,7 @@ svg {
 
 .badge-tile__name {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   line-height: 1.25;
   font-weight: 900;
   letter-spacing: 0.02em;
@@ -16749,6 +17335,7 @@ svg {
 
 .badge-tile__name-zh {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: 1.35;
   font-weight: 700;
   color: #b6c6e8;
@@ -16757,6 +17344,7 @@ svg {
 .badge-tile__rule,
 .badge-tile__rule-zh {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   line-height: 1.4;
   color: #b6c6e8;
   overflow-wrap: anywhere;
@@ -16789,6 +17377,7 @@ svg {
 
 .badge-tile__progress {
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: 1.35;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -16863,6 +17452,7 @@ svg {
 .badge-detail__group {
   margin: 4px 0 0;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.14em;
   color: var(--muted);
@@ -16871,6 +17461,7 @@ svg {
 .badge-detail__name {
   margin: 0;
   font-size: var(--fs-num);
+  font-size: calc((var(--fs-num)) * var(--text-scale));
   line-height: 1.2;
   font-weight: 900;
   color: #f2f7ff;
@@ -16880,6 +17471,7 @@ svg {
 .badge-detail__name-zh {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: 1.4;
   font-weight: 800;
   color: #cfe0ff;
@@ -16889,6 +17481,7 @@ svg {
 .badge-detail__rule-zh {
   margin: 0;
   font-size: var(--fs-body);
+  font-size: calc((var(--fs-body)) * var(--text-scale));
   line-height: 1.45;
   color: #d8e8ff;
   overflow-wrap: anywhere;
@@ -16917,6 +17510,7 @@ svg {
   justify-content: space-between;
   gap: var(--s2);
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.08em;
   color: var(--muted);
@@ -16924,6 +17518,7 @@ svg {
 
 .badge-detail__progress-head b {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
   color: #f2f7ff;
@@ -16947,6 +17542,7 @@ svg {
 .badge-detail__state {
   margin: 6px 0 0;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.1em;
   color: var(--muted);
@@ -16990,6 +17586,7 @@ svg {
 
   .badges-title {
     font-size: 26px;
+  font-size: calc((26px) * var(--text-scale));
     letter-spacing: 0.03em;
   }
 
@@ -17044,6 +17641,7 @@ svg {
   display: block;
   margin-top: 4px;
   font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
   line-height: 1.25;
   font-weight: 900;
   letter-spacing: 0.04em;
@@ -17130,6 +17728,7 @@ svg {
   width: 100%;
   padding: 0 4px;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
 }
 
 .menu-next-unlock .retention-line__en {
@@ -17138,6 +17737,7 @@ svg {
 
 .menu-next-unlock .retention-line__zh {
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   color: #cbd5e1;
   letter-spacing: 0;
 }
@@ -17145,6 +17745,7 @@ svg {
 .clear-near,
 .fail-near {
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
 }
 
 .clear-near .retention-line__en,
@@ -17156,6 +17757,7 @@ svg {
 .clear-near .retention-line__zh,
 .fail-near .retention-line__zh {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   color: #ffe9b0;
   letter-spacing: 0.02em;
 }
@@ -17164,6 +17766,7 @@ svg {
 .over-rival,
 .board-rival {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
 }
 
 .clear-crate-unlock .retention-line__en,
@@ -17177,6 +17780,7 @@ svg {
 .over-rival .retention-line__zh,
 .board-rival .retention-line__zh {
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   color: #cbd5e1;
   letter-spacing: 0.02em;
 }
@@ -17186,6 +17790,7 @@ svg {
   text-align: left;
   margin-top: 2px;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
 }
 
 .collection-left .retention-line__en {
@@ -17195,6 +17800,7 @@ svg {
 
 .collection-left .retention-line__zh {
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   color: #cbd5e1;
   letter-spacing: 0;
 }
@@ -17211,6 +17817,7 @@ svg {
 .collection-filter__left {
   gap: 0;
   font-size: 7.5px;
+  font-size: calc((7.5px) * var(--text-scale));
   letter-spacing: 0;
   line-height: 1.1;
   color: #bae6fd;
@@ -17219,6 +17826,7 @@ svg {
 .collection-filter__left .retention-line__en,
 .collection-filter__left .retention-line__zh {
   font-size: 7.5px;
+  font-size: calc((7.5px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0;
   line-height: 1.1;
@@ -17272,6 +17880,7 @@ svg {
 
 .loot-crate-card__featured b {
   font-size: 7.5px;
+  font-size: calc((7.5px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.1em;
   color: #fff3c4;
@@ -17280,6 +17889,7 @@ svg {
 
 .loot-crate-card__featured span {
   font-size: 7.5px;
+  font-size: calc((7.5px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.02em;
   color: #ffd166;
@@ -17308,6 +17918,7 @@ svg {
 
 .loot-crate-card__secret-left b {
   font-size: 8.5px;
+  font-size: calc((8.5px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.03em;
   color: #ffe08a;
@@ -17315,6 +17926,7 @@ svg {
 
 .loot-crate-card__secret-left span {
   font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
   font-weight: 800;
   color: #ffd166;
   letter-spacing: 0;
@@ -17368,6 +17980,7 @@ svg {
   min-height: 76px;
   padding: 0 3px;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   line-height: 1.15;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -17393,6 +18006,7 @@ svg {
 .menu-bottom .menu-badges-label,
 .menu-bottom .menu-badges-count {
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   line-height: 1.1;
 }
 
@@ -17421,15 +18035,18 @@ svg {
 
   .screen--menu .menu > .eyebrow {
     font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
     line-height: 1.2;
   }
 
   .screen--menu .menu > .logo {
     font-size: clamp(28px, 10.4vw, 40px);
+  font-size: calc((clamp(28px, 10.4vw, 40px)) * var(--text-scale));
   }
 
   .screen--menu .menu > .tagline {
     font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
     line-height: 1.2;
   }
 
@@ -17454,12 +18071,14 @@ svg {
   .screen--menu .menu-chips .best-chip__label,
   .screen--menu .menu-chips .coin-chip__label {
     font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
     letter-spacing: 0.1em;
   }
 
   .screen--menu .menu-chips .best-chip__value,
   .screen--menu .menu-chips .coin-chip__value {
     font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
     letter-spacing: 0;
   }
 
@@ -17470,12 +18089,14 @@ svg {
 
   .screen--menu .campaign-progress__pct {
     font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
     letter-spacing: 0.08em;
   }
 
   .screen--menu .campaign-next {
     padding: 2px 8px;
     font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
     letter-spacing: 0.06em;
   }
 
@@ -17485,21 +18106,25 @@ svg {
 
   .screen--menu .campaign-progress__label {
     font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
     letter-spacing: 0.04em;
   }
 
   .screen--menu .menu-next-unlock {
     padding: 0 2px;
     font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
     line-height: 1.2;
   }
 
   .screen--menu .menu-next-unlock .retention-line__en {
     font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   }
 
   .screen--menu .menu-next-unlock .retention-line__zh {
     font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
   }
 
   .screen--menu .mode-cards {
@@ -17517,6 +18142,7 @@ svg {
   .screen--menu .mode-card__eyebrow,
   .screen--menu .mode-card-quick .mode-card__eyebrow {
     font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
     line-height: 1.15;
     letter-spacing: 0.12em;
   }
@@ -17524,18 +18150,21 @@ svg {
   .screen--menu .mode-card__title,
   .screen--menu .mode-card-quick .mode-card__title {
     font-size: 18px;
+  font-size: calc((18px) * var(--text-scale));
     letter-spacing: 0.03em;
   }
 
   .screen--menu .mode-card__line,
   .screen--menu .mode-card-quick .mode-card__line {
     font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
     line-height: 1.25;
   }
 
   .screen--menu .mode-card__sub,
   .screen--menu .mode-card-quick .mode-card__sub {
     font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
     line-height: 1.2;
     letter-spacing: 0.02em;
   }
@@ -17546,6 +18175,7 @@ svg {
     min-height: 54px;
     padding: 0 2px;
     font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
     letter-spacing: 0;
   }
 
@@ -17564,6 +18194,7 @@ svg {
   .screen--menu .menu-bottom .menu-badges-label,
   .screen--menu .menu-bottom .menu-badges-count {
     font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   }
 }
 
@@ -17577,12 +18208,14 @@ svg {
   flex: 0 0 auto;
   padding: 0 4px;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.2;
 }
 
 .menu-streak .retention-line__en,
 .menu-streak .retention-line__zh {
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.2;
   white-space: nowrap;
   max-width: 100%;
@@ -17619,11 +18252,13 @@ svg {
 
 .daily-row--sparks .daily-row__rule {
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   line-height: 1.2;
 }
 
 .daily-row--sparks .daily-row__rule-zh {
   font-size: 8.5px;
+  font-size: calc((8.5px) * var(--text-scale));
   line-height: 1.2;
 }
 
@@ -17642,12 +18277,14 @@ svg {
   padding-top: 2px;
   border-top: 1px solid rgba(125, 211, 252, 0.16);
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
 .daily-row__streak-save-en {
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.15;
   color: #ffe3a3;
@@ -17655,6 +18292,7 @@ svg {
 
 .daily-row__streak-save-zh {
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.15;
   color: #9befff;
@@ -17676,6 +18314,7 @@ svg {
     padding-left: 1px;
     padding-right: 1px;
     font-size: 7.5px;
+  font-size: calc((7.5px) * var(--text-scale));
   }
 }
 
@@ -17750,6 +18389,7 @@ svg {
   align-items: baseline;
   gap: 2px 6px;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.04em;
   color: #f2f7ff;
@@ -17760,6 +18400,7 @@ svg {
   color: #9befff;
   letter-spacing: 0;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
 }
 
 .season-entry__line {
@@ -17767,6 +18408,7 @@ svg {
   flex-wrap: wrap;
   gap: 1px 5px;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   line-height: 1.3;
   color: #cfe0ff;
   overflow-wrap: anywhere;
@@ -17780,6 +18422,7 @@ svg {
   flex: none;
   color: #9befff;
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   font-weight: 900;
   line-height: 1;
 }
@@ -17824,6 +18467,7 @@ svg {
 .season-head .eyebrow {
   margin: 0;
   font-size: 8px;
+  font-size: calc((8px) * var(--text-scale));
   letter-spacing: 0.1em;
   text-indent: 0;
   overflow-wrap: anywhere;
@@ -17837,12 +18481,14 @@ svg {
   gap: 2px 8px;
   text-align: left;
   font-size: clamp(20px, 4vmin, 28px);
+  font-size: calc((clamp(20px, 4vmin, 28px)) * var(--text-scale));
   line-height: var(--lh-tight);
   overflow-wrap: anywhere;
 }
 
 .season-title-zh {
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.04em;
   color: #9befff;
@@ -17890,6 +18536,7 @@ svg {
 .season-day {
   margin: 0;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   line-height: 1.25;
   font-weight: 700;
   color: #dff6ff;
@@ -17904,6 +18551,7 @@ svg {
 .season-day span[lang='zh-CN'] {
   color: #9befff;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
 }
 
 .season-meta {
@@ -17917,6 +18565,7 @@ svg {
 
 .season-points {
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.25;
   color: #f2f7ff;
@@ -17925,6 +18574,7 @@ svg {
 
 .season-points-zh {
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 800;
   color: #9befff;
   overflow-wrap: anywhere;
@@ -17936,6 +18586,7 @@ svg {
   flex-direction: column;
   gap: 0;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   line-height: 1.25;
   color: #cfe0ff;
   overflow-wrap: anywhere;
@@ -17949,6 +18600,7 @@ svg {
 .season-best span[lang='zh-CN'] {
   color: var(--muted);
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
 }
 
 .season-rollover {
@@ -17961,6 +18613,7 @@ svg {
   background: rgba(40, 28, 4, 0.5);
   color: #ffe9a8;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   line-height: 1.3;
   font-weight: 800;
   overflow-wrap: anywhere;
@@ -17974,6 +18627,7 @@ svg {
 .season-rollover span[lang='zh-CN'] {
   color: #ffd36b;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
 }
 
 .season-rollover[hidden] {
@@ -18022,6 +18676,7 @@ svg {
   flex-direction: column;
   gap: 0;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   line-height: 1.3;
   font-weight: 800;
   color: #dff6ff;
@@ -18035,6 +18690,7 @@ svg {
 
 .season-next span[lang='zh-CN'] {
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   color: #9befff;
   font-weight: 700;
 }
@@ -18095,6 +18751,7 @@ svg {
 
 .season-tier__points-en {
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 900;
   color: #f2f7ff;
   overflow-wrap: anywhere;
@@ -18102,6 +18759,7 @@ svg {
 
 .season-tier__points-zh {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 800;
   color: #9befff;
   overflow-wrap: anywhere;
@@ -18109,6 +18767,7 @@ svg {
 
 .season-tier__reward-en {
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 800;
   color: #cfe0ff;
   overflow-wrap: anywhere;
@@ -18116,6 +18775,7 @@ svg {
 
 .season-tier__reward-zh {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 700;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -18138,6 +18798,7 @@ svg {
   color: #c3cfe6;
   font: inherit;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.15;
   letter-spacing: 0.04em;
@@ -18171,6 +18832,7 @@ svg {
   flex: 0 0 auto;
   text-align: center;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   line-height: 1.3;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -18202,6 +18864,7 @@ svg {
   border: 1px solid rgba(125, 211, 252, 0.2);
   background: rgba(8, 14, 38, 0.62);
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   line-height: 1.35;
   color: #d8e8ff;
   text-align: left;
@@ -18226,6 +18889,7 @@ svg {
 .season-history [lang='zh-CN'] {
   color: #9befff;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
 }
 
 .season-history__note {
@@ -18358,6 +19022,7 @@ svg {
   margin: 0;
   min-width: 0;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   line-height: 1.2;
   font-weight: 700;
   text-align: left;
@@ -18372,6 +19037,7 @@ svg {
   justify-content: center;
   gap: 4px;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   letter-spacing: 0;
   white-space: nowrap;
 }
@@ -18407,6 +19073,7 @@ svg {
   color: #dff6ff;
   font: inherit;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.01em;
   line-height: 1;
@@ -18455,6 +19122,7 @@ svg {
   grid-area: auto;
   width: 28px;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
 }
 
 .board-row__name {
@@ -18462,6 +19130,7 @@ svg {
   min-width: 0;
   gap: 4px;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   line-height: 1.2;
 }
 
@@ -18475,6 +19144,7 @@ svg {
 .board-row__score {
   grid-area: auto;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   text-align: right;
   white-space: nowrap;
 }
@@ -18562,6 +19232,7 @@ svg {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 800;
   text-align: left;
   color: #dff6ff;
@@ -18569,6 +19240,7 @@ svg {
 
 .quick-result-row__score {
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 900;
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -18603,11 +19275,13 @@ svg {
 
 .settings-name-row .settings-row__label small {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   letter-spacing: 0.02em;
 }
 
 .settings-row__chevron {
   font-size: 22px;
+  font-size: calc((22px) * var(--text-scale));
   line-height: 1;
   color: var(--muted);
 }
@@ -18656,6 +19330,7 @@ svg {
   justify-content: center;
   gap: 6px;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.06em;
   color: var(--muted);
@@ -18677,6 +19352,7 @@ svg {
   color: #eef7ff;
   font: inherit;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 800;
   touch-action: manipulation;
 }
@@ -18724,6 +19400,7 @@ svg {
   justify-content: center;
   gap: 6px;
   font-size: 20px;
+  font-size: calc((20px) * var(--text-scale));
   font-weight: 900;
   text-align: center;
   color: #f2f7ff;
@@ -18732,6 +19409,7 @@ svg {
 .name-dialog__title .ugc-zh,
 .blocked-dialog__title .ugc-zh {
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   color: #b6c6e8;
 }
 
@@ -18747,6 +19425,7 @@ svg {
   flex-direction: column;
   gap: 2px;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   line-height: 1.35;
   font-weight: 600;
   color: var(--muted);
@@ -18760,6 +19439,7 @@ svg {
   align-items: center;
   gap: 1px;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.3;
   font-weight: 800;
   color: #9befff;
@@ -18768,6 +19448,7 @@ svg {
 
 .name-dialog__preview .ugc-zh {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   color: #cfe0ff;
 }
 
@@ -18779,6 +19460,7 @@ svg {
   align-items: center;
   gap: 1px;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.35;
   font-weight: 700;
   text-align: center;
@@ -18820,6 +19502,7 @@ svg {
   justify-content: center;
   gap: 5px;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   white-space: nowrap;
   flex: none;
 }
@@ -18856,6 +19539,7 @@ svg {
   align-items: center;
   gap: 4px;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   line-height: 1.35;
   font-weight: 700;
   text-align: center;
@@ -18864,6 +19548,7 @@ svg {
 
 .report-confirm__text .ugc-zh {
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   color: #cfe0ff;
 }
 
@@ -18885,6 +19570,7 @@ svg {
   justify-content: center;
   gap: 5px;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
 }
 
 .blocked-dialog__close {
@@ -18898,6 +19584,7 @@ svg {
   align-items: center;
   gap: 2px;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   line-height: 1.35;
   font-weight: 600;
   color: var(--muted);
@@ -18941,6 +19628,7 @@ svg {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 700;
   color: #cfe3ff;
 }
@@ -18954,6 +19642,7 @@ svg {
   justify-content: center;
   gap: 4px;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   letter-spacing: 0;
   white-space: nowrap;
 }
@@ -18977,6 +19666,7 @@ svg {
   background: rgba(8, 14, 34, 0.96);
   color: #f2f7ff;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 1.3;
   font-weight: 800;
   text-align: center;
@@ -19010,6 +19700,7 @@ svg {
 
   .board-title {
     font-size: clamp(14px, 4.6vw, 22px);
+  font-size: calc((clamp(14px, 4.6vw, 22px)) * var(--text-scale));
     letter-spacing: 0.01em;
     white-space: nowrap;
   }
@@ -19069,6 +19760,7 @@ svg {
 .screen--levels .levels-head .eyebrow {
   margin: 0;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   line-height: 1.2;
   letter-spacing: 0.12em;
   text-indent: 0;
@@ -19076,6 +19768,7 @@ svg {
 
 .screen--levels .levels-title {
   font-size: clamp(24px, 4vmin, 30px);
+  font-size: calc((clamp(24px, 4vmin, 30px)) * var(--text-scale));
   line-height: 1.05;
 }
 
@@ -19084,6 +19777,7 @@ svg {
   margin: 2px 0 0;
   padding: 0 16px;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   line-height: 1.2;
   letter-spacing: 0.08em;
 }
@@ -19132,6 +19826,7 @@ svg {
   border-bottom: 4px solid #2B2456;
   box-sizing: border-box;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 600;
   line-height: 32px;
   letter-spacing: 0;
@@ -19218,6 +19913,7 @@ svg {
   margin: 0;
   padding: 0;
   font-size: 20px;
+  font-size: calc((20px) * var(--text-scale));
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0;
@@ -19255,6 +19951,7 @@ svg {
   text-overflow: clip;
   white-space: nowrap;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: 0;
@@ -19316,6 +20013,7 @@ svg {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: 0;
@@ -19330,6 +20028,7 @@ svg {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   font-weight: 600;
   line-height: 1.15;
   letter-spacing: 0;
@@ -19407,6 +20106,7 @@ svg {
   margin: 20px 0 4px;
   padding: 0;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 600;
   line-height: 1.3;
   letter-spacing: 0;
@@ -19431,6 +20131,7 @@ svg {
   background: rgba(7, 11, 30, 0.92);
   border: 1px solid rgba(255, 90, 110, 0.4);
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   line-height: 1.3;
   letter-spacing: 0.04em;
   text-align: center;
@@ -19453,6 +20154,7 @@ svg {
   background: rgba(255, 62, 165, 0.12);
   color: #FF3EA5;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.2;
   letter-spacing: 0.04em;
@@ -19471,6 +20173,7 @@ svg {
   .screen--levels .levels-summary {
     padding: 0 24px;
     font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   }
 
   .screen--levels .levels-scroll {
@@ -19506,6 +20209,7 @@ svg {
     top: 12px;
     left: 12px;
     font-size: 22px;
+  font-size: calc((22px) * var(--text-scale));
   }
 
   .screen--levels .level-tile.is-boss:not(.is-locked) .level-tile__num {
@@ -19522,6 +20226,7 @@ svg {
     left: 12px;
     right: 12px;
     font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   }
 
   .screen--levels .level-tile__body {
@@ -19532,10 +20237,12 @@ svg {
 
   .screen--levels .level-tile__best {
     font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   }
 
   .screen--levels .level-tile__next {
     font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   }
 
   .screen--levels .level-tile__boss-bar {
@@ -19605,6 +20312,7 @@ svg {
 .chain-entry__title {
   margin: 0;
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: 0.01em;
@@ -19617,6 +20325,7 @@ svg {
 .chain-entry__count {
   margin: 0;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.15;
   color: #2EE6D6;
@@ -19628,6 +20337,7 @@ svg {
 .chain-entry__intro {
   margin: 0;
   font-size: 9px;
+  font-size: calc((9px) * var(--text-scale));
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0.06em;
@@ -19650,6 +20360,7 @@ svg {
   background: #2EE6D6;
   color: #0B0F1A;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 900;
   line-height: 1;
   letter-spacing: 0.04em;
@@ -19709,6 +20420,7 @@ svg {
 .chain-card__eyebrow {
   margin: 0;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: 0.12em;
@@ -19718,6 +20430,7 @@ svg {
 .chain-card__next {
   margin: 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: 0.06em;
@@ -19732,6 +20445,7 @@ svg {
   margin: 0;
   max-width: 100%;
   font-size: clamp(24px, 7vw, 32px);
+  font-size: calc((clamp(24px, 7vw, 32px)) * var(--text-scale));
   font-weight: 900;
   line-height: 1.1;
   letter-spacing: 0.04em;
@@ -19747,6 +20461,7 @@ svg {
   margin: 0;
   max-width: 100%;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.25;
   letter-spacing: 0.05em;
@@ -19765,6 +20480,7 @@ svg {
 .chain-card__note {
   margin: 0;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: 0.08em;
@@ -19792,6 +20508,7 @@ svg {
   padding: 0 12px;
   border-radius: 12px;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 800;
   line-height: 1;
   letter-spacing: 0.04em;
@@ -19836,6 +20553,7 @@ svg {
     min-width: 160px;
     height: 48px;
     font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   }
 
   #boss-chain-entry:not([hidden]) ~ #levels-toast {
@@ -19919,6 +20637,7 @@ svg {
 .screen--loot .shop-topbar__title {
   margin: 0;
   font-size: 18px;
+  font-size: calc((18px) * var(--text-scale));
   font-weight: 800;
   line-height: 20px;
   letter-spacing: 0.04em;
@@ -19939,11 +20658,13 @@ svg {
 }
 .screen--loot .shop-topbar .loot-balance span {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   letter-spacing: 0.08em;
   color: #8A94A8;
 }
 .screen--loot .shop-topbar .loot-balance b {
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   color: #FFD54A;
 }
 .screen--loot .shop-topbar .panel-close {
@@ -19977,6 +20698,7 @@ svg {
   background: #0B0F1A;
   color: #eef4ff;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 800;
   line-height: 1;
   letter-spacing: 0.06em;
@@ -20009,6 +20731,7 @@ svg {
   background: #151B28;
   color: #9AA4B8;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 700;
   line-height: 1;
   display: inline-flex;
@@ -20057,6 +20780,7 @@ svg {
   padding: 0 4px;
   color: #8A94A8;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 700;
   line-height: 1;
   letter-spacing: 0.02em;
@@ -20098,6 +20822,7 @@ svg {
   height: 18px;
   line-height: 18px;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 700;
   color: #F2F6FF;
   white-space: nowrap;
@@ -20113,6 +20838,7 @@ svg {
   height: 14px;
   line-height: 14px;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 700;
   color: #93A0B8;
   text-align: center;
@@ -20138,6 +20864,7 @@ svg {
   justify-content: center;
   gap: 4px;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 700;
   color: #FFD54A;
   text-align: center;
@@ -20160,6 +20887,7 @@ svg {
   background: #FFFFFF;
   color: #0B0F17;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 700;
   line-height: 16px;
   display: inline-flex;
@@ -20173,6 +20901,7 @@ svg {
   margin: 80px 16px 0;
   text-align: center;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   color: #8A94A8;
 }
 .shop-empty[hidden] { display: none !important; }
@@ -20213,6 +20942,7 @@ svg {
   top: 22px;
   margin: 0;
   font-size: 18px;
+  font-size: calc((18px) * var(--text-scale));
   font-weight: 700;
   line-height: 20px;
   color: #F2F6FF;
@@ -20297,6 +21027,7 @@ svg {
   top: 26px;
   max-width: calc(100% - 116px);
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   font-weight: 700;
   line-height: 20px;
   color: #F2F6FF;
@@ -20309,6 +21040,7 @@ svg {
   left: 100px;
   top: 48px;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 700;
   line-height: 14px;
   color: var(--tier-color, #93A0B8);
@@ -20355,6 +21087,7 @@ svg {
 .shop-odds__title {
   display: block;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 700;
   line-height: 13px;
   color: #8A94A8;
@@ -20368,6 +21101,7 @@ svg {
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 14px;
 }
 .shop-odds-row span:first-child { color: #93A0B8; }
@@ -20377,6 +21111,7 @@ svg {
   display: flex;
   justify-content: space-between;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   line-height: 13px;
   color: #93A0B8;
 }
@@ -20388,6 +21123,7 @@ svg {
   top: 312px;
   margin: 0;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 700;
   line-height: 18px;
   color: #FFD54A;
@@ -20399,6 +21135,7 @@ svg {
   top: 338px;
   margin: 0;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   line-height: 16px;
   color: #8A94A8;
   white-space: nowrap;
@@ -20422,6 +21159,7 @@ svg {
   padding: 0 8px;
   border-radius: 14px;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 700;
   line-height: 1;
   display: inline-flex;
@@ -20467,6 +21205,7 @@ svg {
     min-width: 72px;
     border-radius: 18px;
     font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   }
   .shop-share-row { margin: 0 26px 10px; }
   .shop-grid-scroll { top: calc(158px + var(--safe-top)); }
@@ -20478,18 +21217,23 @@ svg {
   .shop-group-header {
     height: 32px;
     font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   }
   .shop-tile {
     height: 132px;
     border-radius: 14px;
   }
   .shop-tile__band { height: 10px; border-radius: 13px 13px 0 0; }
-  .shop-tile__name { top: 29px; font-size: 16px; line-height: 20px; height: 20px; }
-  .shop-tile__owned { top: 53px; font-size: 12px; line-height: 15px; height: 15px; }
+  .shop-tile__name { top: 29px; font-size: 16px;
+  font-size: calc((16px) * var(--text-scale)); line-height: 20px; height: 20px; }
+  .shop-tile__owned { top: 53px; font-size: 12px;
+  font-size: calc((12px) * var(--text-scale)); line-height: 15px; height: 15px; }
   .shop-tile__divider { top: 84px; }
-  .shop-tile__price { bottom: 8px; font-size: 17px; }
+  .shop-tile__price { bottom: 8px; font-size: 17px;
+  font-size: calc((17px) * var(--text-scale)); }
   .shop-tile__spark { width: 9px; height: 9px; }
-  .shop-tile__new { top: 2px; right: 8px; height: 18px; padding: 0 6px; border-radius: 9px; font-size: 11px; line-height: 18px; }
+  .shop-tile__new { top: 2px; right: 8px; height: 18px; padding: 0 6px; border-radius: 9px; font-size: 11px;
+  font-size: calc((11px) * var(--text-scale)); line-height: 18px; }
   .shop-sheet {
     left: 50%;
     top: 50%;
@@ -20501,7 +21245,8 @@ svg {
     transform: translate(-50%, -50%);
     border-radius: 20px;
   }
-  .shop-sheet__title { left: 20px; top: 22px; font-size: 20px; line-height: 22px; }
+  .shop-sheet__title { left: 20px; top: 22px; font-size: 20px;
+  font-size: calc((20px) * var(--text-scale)); line-height: 22px; }
   .shop-sheet__close { top: 16px; right: 20px; }
   .shop-skin-area { top: 72px; height: 112px; }
   .shop-chip-grid {
@@ -20513,17 +21258,25 @@ svg {
   .shop-chip { width: 48px; height: 48px; border-radius: 10px; }
   .shop-chip canvas { width: 36px; height: 36px; }
   .shop-preview > .shop-preview__icon { left: 20px; top: 8px; width: 84px; height: 84px; }
-  .shop-preview__name { left: 116px; top: 26px; font-size: 18px; line-height: 22px; }
-  .shop-preview__rarity { left: 116px; top: 52px; font-size: 12px; line-height: 15px; }
+  .shop-preview__name { left: 116px; top: 26px; font-size: 18px;
+  font-size: calc((18px) * var(--text-scale)); line-height: 22px; }
+  .shop-preview__rarity { left: 116px; top: 52px; font-size: 12px;
+  font-size: calc((12px) * var(--text-scale)); line-height: 15px; }
   .shop-preview__close { left: 496px; top: 4px; width: 44px; height: 44px; border-radius: 22px; }
   .shop-odds { left: 20px; right: 20px; top: 200px; height: 104px; padding: 8px 14px; }
-  .shop-odds__title { font-size: 12px; line-height: 14px; }
-  .shop-odds-row { font-size: 13px; line-height: 15px; }
-  .shop-odds__secret { font-size: 12px; line-height: 14px; }
-  .shop-balance { left: 20px; right: 20px; top: 316px; font-size: 15px; line-height: 19px; }
-  .shop-confirm-line { left: 20px; right: 20px; top: 344px; font-size: 13px; line-height: 17px; }
+  .shop-odds__title { font-size: 12px;
+  font-size: calc((12px) * var(--text-scale)); line-height: 14px; }
+  .shop-odds-row { font-size: 13px;
+  font-size: calc((13px) * var(--text-scale)); line-height: 15px; }
+  .shop-odds__secret { font-size: 12px;
+  font-size: calc((12px) * var(--text-scale)); line-height: 14px; }
+  .shop-balance { left: 20px; right: 20px; top: 316px; font-size: 15px;
+  font-size: calc((15px) * var(--text-scale)); line-height: 19px; }
+  .shop-confirm-line { left: 20px; right: 20px; top: 344px; font-size: 13px;
+  font-size: calc((13px) * var(--text-scale)); line-height: 17px; }
   .shop-open-row { left: 20px; right: 20px; top: 376px; height: 60px; gap: 16px; }
-  .shop-open-btn { height: 60px; font-size: 16px; }
+  .shop-open-btn { height: 60px; font-size: 16px;
+  font-size: calc((16px) * var(--text-scale)); }
 }
 
 
@@ -20544,6 +21297,7 @@ svg {
 
 .run-end__score {
   font-size: 56px;
+  font-size: calc((56px) * var(--text-scale));
   line-height: 1;
   font-weight: 900;
   letter-spacing: -0.02em;
@@ -20563,6 +21317,7 @@ svg {
 
 .run-end__best {
   font-size: 20px;
+  font-size: calc((20px) * var(--text-scale));
   line-height: 1.3;
   color: #a9a3c9;
   font-variant-numeric: tabular-nums;
@@ -20575,12 +21330,14 @@ svg {
 
 .run-end__new-best {
   font-size: 20px;
+  font-size: calc((20px) * var(--text-scale));
   line-height: 1.3;
   font-weight: 800;
 }
 
 .run-end__meta {
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   line-height: 1.35;
   color: #a9a3c9;
   max-width: 100%;
@@ -20605,6 +21362,7 @@ svg {
 .run-end__star {
   display: inline-block;
   font-size: 44px;
+  font-size: calc((44px) * var(--text-scale));
   line-height: 1;
   color: transparent;
   -webkit-text-stroke: 3px #2b2456;
@@ -20618,6 +21376,7 @@ svg {
 
 .run-end__stars-label {
   font-size: 20px;
+  font-size: calc((20px) * var(--text-scale));
   line-height: 1.3;
   color: #a9a3c9;
   max-width: 100%;
@@ -20649,6 +21408,7 @@ svg {
 
 .run-end__sparks {
   font-size: 28px;
+  font-size: calc((28px) * var(--text-scale));
   line-height: 1.2;
   font-weight: 800;
   color: #35f2ff;
@@ -20661,6 +21421,7 @@ svg {
 
 .run-end__reason {
   font-size: 20px;
+  font-size: calc((20px) * var(--text-scale));
   line-height: 1.3;
   color: #a9a3c9;
   max-width: 100%;
@@ -20713,6 +21474,7 @@ html[lang^='zh'] .run-end__sep {
   border-color: #35f2ff;
   color: #0b0a1f;
   font-size: 18px;
+  font-size: calc((18px) * var(--text-scale));
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0;
@@ -20791,6 +21553,7 @@ html[lang^='zh'] .run-end__sep {
   border-color: #35f2ff;
   color: #0b0a1f;
   font-size: 18px;
+  font-size: calc((18px) * var(--text-scale));
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
@@ -20799,11 +21562,13 @@ html[lang^='zh'] .run-end__sep {
 @media (max-width: 360px) {
   .run-end__score {
     font-size: 48px;
+  font-size: calc((48px) * var(--text-scale));
   }
 
   .run-end__reason,
   .run-end__stars-label {
     font-size: 18px;
+  font-size: calc((18px) * var(--text-scale));
   }
 }
 
@@ -20874,6 +21639,7 @@ html[lang^='zh'] .run-end__sep {
 @media (max-width: 640px) {
   .screen--menu .menu > .logo {
     font-size: clamp(20px, 6.2vw, 32px);
+  font-size: calc((clamp(20px, 6.2vw, 32px)) * var(--text-scale));
   }
 
   .screen--menu .lang-btn {
@@ -20883,6 +21649,7 @@ html[lang^='zh'] .run-end__sep {
     min-height: 40px;
     padding: 0 8px;
     font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   }
 
   .screen--menu .sound-btn {
@@ -20915,6 +21682,7 @@ html[lang^='zh'] .run-end__sep {
 
   .ach-title {
     font-size: clamp(22px, 7vw, 30px);
+  font-size: calc((clamp(22px, 7vw, 30px)) * var(--text-scale));
     letter-spacing: 0.03em;
   }
 }
@@ -20931,6 +21699,7 @@ html[lang^='zh'] .run-end__sep {
     min-width: 0;
     padding: 0 5px;
     font-size: clamp(11px, 3.5vw, 13px);
+  font-size: calc((clamp(11px, 3.5vw, 13px)) * var(--text-scale));
   }
 }
 
@@ -20997,6 +21766,7 @@ html[lang^='zh'] .run-end__sep {
 .dc-card__title {
   margin: 0;
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.25;
   letter-spacing: 0.04em;
@@ -21006,6 +21776,7 @@ html[lang^='zh'] .run-end__sep {
 .dc-card__title-en,
 .dc-card__title-zh {
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.25;
 }
@@ -21013,6 +21784,7 @@ html[lang^='zh'] .run-end__sep {
 .dc-card__note {
   margin: 2px 0 0;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: 0.04em;
@@ -21029,6 +21801,7 @@ html[lang^='zh'] .run-end__sep {
 .dc-card__stat {
   margin: 0;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.4;
   color: #F5F7FF;
@@ -21052,6 +21825,7 @@ html[lang^='zh'] .run-end__sep {
   background: #2EE6D6;
   color: #0B0F1A;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.2;
   letter-spacing: 0.04em;
@@ -21064,6 +21838,7 @@ html[lang^='zh'] .run-end__sep {
 .dc-start__en,
 .dc-start__zh {
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.2;
 }
@@ -21136,12 +21911,14 @@ html[lang^='zh'] .dc-en {
   margin: 0;
   color: #2EE6D6;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   letter-spacing: 0.1em;
 }
 
 .dc-result-title {
   margin: 0;
   font-size: 22px;
+  font-size: calc((22px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.2;
   letter-spacing: 0.04em;
@@ -21157,6 +21934,7 @@ html[lang^='zh'] .dc-en {
 
 .dc-result-score__label {
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.16em;
   color: #2EE6D6;
@@ -21164,6 +21942,7 @@ html[lang^='zh'] .dc-en {
 
 .dc-result-score__value {
   font-size: 42px;
+  font-size: calc((42px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.05;
   color: #F5F7FF;
@@ -21173,6 +21952,7 @@ html[lang^='zh'] .dc-en {
 .dc-result-line {
   margin: 0;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.4;
   color: #F5F7FF;
@@ -21199,6 +21979,7 @@ html[lang^='zh'] .dc-en {
   padding: 0 12px;
   border-radius: 12px;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -21230,6 +22011,89 @@ html[lang^='zh'] .dc-en {
 .dc-result-btn:focus-visible {
   outline: 2px solid #2EE6D6;
   outline-offset: 2px;
+}
+
+/* --------------------------------------------------------------------------
+   Pass F item 9: higher contrast (tokens only, no red) and large text wrap
+   -------------------------------------------------------------------------- */
+
+html[data-contrast='true'] body,
+#app[data-contrast='true'] {
+  background: #0B0A1F;
+  color: #F4F1FF;
+}
+
+html[data-contrast='true'] #app,
+html[data-contrast='true'] #app[data-theme],
+#app[data-contrast='true'][data-theme] {
+  background: #0B0A1F;
+}
+
+html[data-contrast='true'] #app::before,
+html[data-contrast='true'] #app::after,
+#app[data-contrast='true']::before,
+#app[data-contrast='true']::after {
+  background: none;
+}
+
+html[data-contrast='true'] .screen--menu,
+html[data-contrast='true'] .screen--overlay,
+#app[data-contrast='true'] .screen--menu,
+#app[data-contrast='true'] .screen--overlay {
+  background: #0B0A1F;
+}
+
+html[data-contrast='true'] .card,
+#app[data-contrast='true'] .card,
+html[data-contrast='true'] .help-sheet__content,
+#app[data-contrast='true'] .help-sheet__content,
+html[data-contrast='true'] .help-footer,
+#app[data-contrast='true'] .help-footer {
+  background: #1F1A42;
+  color: #F4F1FF;
+  border-color: rgba(53, 242, 255, 0.45);
+}
+
+html[data-contrast='true'] .card::before,
+#app[data-contrast='true'] .card::before {
+  background: none;
+}
+
+html[data-contrast='true'] .help-answer,
+html[data-contrast='true'] .help-sheet__title,
+#app[data-contrast='true'] .help-answer,
+#app[data-contrast='true'] .help-sheet__title {
+  color: #D8D4EC;
+}
+
+html[data-contrast='true'] .btn--ghost,
+html[data-contrast='true'] .btn--text,
+#app[data-contrast='true'] .btn--ghost,
+#app[data-contrast='true'] .btn--text {
+  background: #1F1A42;
+  color: #F4F1FF;
+  border-color: rgba(53, 242, 255, 0.45);
+}
+
+/* Large text: allow labels and buttons to wrap; never clip text. */
+html[data-text-size='l'] .btn,
+html[data-text-size='l'] .mode-card,
+html[data-text-size='l'] .mode-card-quick,
+html[data-text-size='l'] .menu-shop,
+html[data-text-size='l'] .seg__opt span,
+html[data-text-size='l'] .duel-lobby__primary,
+html[data-text-size='l'] .duel-lobby__secondary,
+html[data-text-size='l'] .duel-lobby__tier-btn,
+html[data-text-size='l'] .help-question,
+html[data-text-size='l'] .help-answer,
+html[data-text-size='l'] .help-close {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-size='l'] .btn {
+  height: auto;
+  min-height: var(--h-btn);
 }
 
 /* PASS F BACKUP REMINDER (feature/backup-reminder): static Home card. */
@@ -21479,7 +22343,5 @@ html[lang^='zh'] .dc-en {
 @media (min-width: 680px) {
   .level-halfway-btn {
     max-width: 128px;
-  }
-}
   }
 }

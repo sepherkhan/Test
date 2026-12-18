@@ -35,6 +35,7 @@
 .launch-card__eyebrow {
   margin: 0;
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.3em;
   text-indent: 0.3em;
@@ -44,6 +45,7 @@
 .launch-card__lead {
   margin: 0;
   font-size: 22px;
+  font-size: calc((22px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.2;
   color: #eef4ff;
@@ -54,6 +56,7 @@
   display: block;
   margin-top: 4px;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.3;
   color: #cfe3ff;
@@ -62,6 +65,7 @@
 .launch-card__sub {
   margin: 0;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.3;
   color: var(--muted);
@@ -69,6 +73,7 @@
 
 .launch-card__sub span {
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 700;
   color: var(--muted);
 }
@@ -81,6 +86,7 @@
   margin-top: 6px;
   padding: 0 12px;
   font-size: 16px;
+  font-size: calc((16px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.1;
   display: inline-flex;
@@ -128,6 +134,7 @@
   padding: 0 8px;
   border-radius: 14px;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.1;
   letter-spacing: 0.03em;
@@ -145,6 +152,7 @@
 #screen-over .result-row .result-btn span,
 #screen-fail .result-row .result-btn span {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   opacity: 0.82;
 }
@@ -273,6 +281,7 @@
 .pause-title {
   margin: 0;
   font-size: 24px;
+  font-size: calc((24px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.1;
   letter-spacing: 0.04em;
@@ -286,6 +295,7 @@
   display: block;
   margin-top: 2px;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.04em;
   color: #93a3c8;
@@ -306,6 +316,7 @@
   padding: 0 12px;
   border-radius: 12px;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.1;
   letter-spacing: 0.03em;
@@ -321,6 +332,7 @@
 
 .pause-card .pause-row-btn span {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   opacity: 0.82;
 }
@@ -374,6 +386,7 @@
   justify-content: center;
   gap: 5px;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.1;
   letter-spacing: 0.03em;
@@ -387,6 +400,7 @@
 
 .loot-skip span {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   opacity: 0.88;
 }
@@ -399,6 +413,7 @@
 #btn-loot-reveal-done span,
 #btn-loot-summary-done span {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   opacity: 0.82;
 }
@@ -414,6 +429,7 @@
 @media (max-width: 480px) {
   .card--loot.is-skipping .loot-title {
     font-size: 22px;
+  font-size: calc((22px) * var(--text-scale));
     letter-spacing: 0.04em;
   }
 
@@ -430,6 +446,7 @@
   border: 1px solid rgba(255, 211, 107, 0.55);
   background: rgba(255, 211, 107, 0.14);
   font-size: 10px;
+  font-size: calc((10px) * var(--text-scale));
   font-weight: 900;
   letter-spacing: 0.14em;
   color: #ffd36b;
@@ -443,6 +460,7 @@
   min-width: 102px;
   height: 30px;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: 0;
@@ -457,6 +475,7 @@
 .spark-gain__zh {
   display: block;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: 0;
@@ -478,7 +497,8 @@
 .spark-gain .spark-gain__en,
 .spark-gain .spark-gain__zh {
   display: block !important;
-  font-size: 14px !important;
+  font-size: 14px;
+  font-size: calc((14px) * var(--text-scale)) !important;
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: 0 !important;
@@ -491,6 +511,7 @@
 .shop-coins .spark-gain,
 .coin-chip .spark-gain {
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   letter-spacing: 0;
   color: #ffd36b;
 }
@@ -540,6 +561,7 @@
 .install-banner__text {
   margin: 0;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.25;
   color: #eef4ff;
@@ -548,6 +570,7 @@
 .install-banner__text span {
   display: block;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 700;
   color: #b8c8e6;
 }
@@ -555,6 +578,7 @@
 .install-banner__line {
   margin: 0;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.25;
   color: #ffd36b;
@@ -563,6 +587,7 @@
 .install-banner__line span {
   display: block;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 700;
   color: #ffe9ad;
 }
@@ -589,6 +614,7 @@
   background-image: none;
   color: #eef4ff;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.1;
   display: inline-flex;
@@ -601,6 +627,7 @@
 
 .install-banner__btn span {
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   opacity: 0.85;
 }
 
@@ -653,6 +680,7 @@
   flex: 1 1 auto;
   margin: 0;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 700;
   line-height: 1.35;
   color: #eef4ff;
@@ -683,6 +711,7 @@ html[lang^='zh'] .install-save-note__en {
   color: #cfe3ff;
   font: inherit;
   font-size: 20px;
+  font-size: calc((20px) * var(--text-scale));
   line-height: 1;
   touch-action: manipulation;
 }
@@ -727,6 +756,7 @@ html[lang^='zh'] .install-save-note__en {
 .load-slow {
   margin: 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 800;
   line-height: 1.35;
   text-align: center;
@@ -738,6 +768,7 @@ html[lang^='zh'] .install-save-note__en {
   display: block;
   margin-top: 2px;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 700;
   color: #93a3c8;
 }
@@ -768,12 +799,14 @@ html[lang^='zh'] .install-save-note__en {
   justify-content: center;
   gap: 5px;
   font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.1;
 }
 
 .btn.load-retry span {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   opacity: 0.88;
 }
@@ -798,6 +831,7 @@ html[lang^='zh'] .install-save-note__en {
   pointer-events: auto;
   color: var(--muted);
   font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
   font-weight: 700;
   letter-spacing: normal;
 }
@@ -822,6 +856,7 @@ html[lang^='zh'] .install-save-note__en {
 .board-error__title {
   margin: 0;
   font-size: 18px;
+  font-size: calc((18px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.25;
   color: #eef4ff;
@@ -831,6 +866,7 @@ html[lang^='zh'] .install-save-note__en {
   display: block;
   margin-top: 2px;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 800;
   color: #cfe3ff;
 }
@@ -838,6 +874,7 @@ html[lang^='zh'] .install-save-note__en {
 .board-error__line {
   margin: 0;
   font-size: 13px;
+  font-size: calc((13px) * var(--text-scale));
   font-weight: 600;
   line-height: 1.35;
   color: #93a3c8;
@@ -847,6 +884,7 @@ html[lang^='zh'] .install-save-note__en {
   display: block;
   margin-top: 2px;
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   color: #93a3c8;
 }
 
@@ -868,12 +906,14 @@ html[lang^='zh'] .install-save-note__en {
   justify-content: center;
   gap: 5px;
   font-size: 15px;
+  font-size: calc((15px) * var(--text-scale));
   font-weight: 900;
   line-height: 1.1;
 }
 
 .btn.board-retry span {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   opacity: 0.82;
 }
@@ -900,6 +940,7 @@ html[lang^='zh'] .install-save-note__en {
 
 .board-best-row__label {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.05em;
   color: #cfe3ff;
@@ -908,12 +949,14 @@ html[lang^='zh'] .install-save-note__en {
 .board-best-row__label span {
   display: block;
   font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
   font-weight: 700;
   color: #93a3c8;
 }
 
 .board-best-row b {
   font-size: 18px;
+  font-size: calc((18px) * var(--text-scale));
   font-weight: 900;
   color: #ffd36b;
   font-variant-numeric: tabular-nums;

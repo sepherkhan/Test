@@ -37,16 +37,19 @@ function view(overrides: Partial<SettingsView> = {}): SettingsView {
     calmSteady: false,
     systemReducedMotion: false,
     name: '',
+    textSize: 'm',
+    contrast: false,
     ...overrides,
   };
 }
 
 describe('settings screen: static markup and copy', () => {
-  it('has the eight groups in the required order with the danger zone alone at the bottom', () => {
+  it('has the nine groups in the required order with Display first and the danger zone alone at the bottom', () => {
     const doc = parsedSettings();
     const screen = doc.getElementById('screen-settings')!;
     const groups = Array.from(screen.querySelectorAll<HTMLElement>('.set-group'));
     expect(groups.map((g) => g.dataset.group)).toEqual([
+      'display',
       'language',
       'sound',
       'calm',
@@ -57,6 +60,7 @@ describe('settings screen: static markup and copy', () => {
       'danger',
     ]);
     expect(groups.map((g) => g.querySelector('.set-group__title')?.textContent?.trim())).toEqual([
+      'Display',
       'Language',
       'Sound',
       'Calm play',
@@ -66,13 +70,14 @@ describe('settings screen: static markup and copy', () => {
       'About',
       'Danger zone',
     ]);
-    expect(screen.querySelector('#set-body')!.lastElementChild).toBe(groups[7]);
-    expect(groups[7].classList.contains('set-group--danger')).toBe(true);
+    expect(screen.querySelector('#set-body')!.lastElementChild).toBe(groups[8]);
+    expect(groups[8].classList.contains('set-group--danger')).toBe(true);
     expect(CSS).toMatch(/\.set-group--danger\s*\{[^}]*margin-top:\s*48px;/);
   });
 
   it('has the exact EN and ZH group headers and row strings from the spec', () => {
     const expectedGroups: Array<[string, string, string]> = [
+      ['set.group.display', 'Display', '显示'],
       ['set.group.lang', 'Language', '语言'],
       ['set.group.sound', 'Sound', '声音'],
       ['set.group.calm', 'Calm play', '平静游玩'],
@@ -444,6 +449,8 @@ describe('settings screen: interactive behaviour', () => {
       onCalmSofter: make(),
       onCalmNoBg: make(),
       onCalmSteady: make(),
+      onTextSize: make(),
+      onContrast: make(),
       onName: vi.fn((raw: string) => (raw.trim() === '' ? 'empty' : '')),
       onReset: make(),
       onDataChanged: make(),
