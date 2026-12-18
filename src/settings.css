@@ -390,6 +390,11 @@
   touch-action: manipulation;
 }
 
+#set-one-thumb-row .set-switch {
+  height: 48px;
+  min-height: 48px;
+}
+
 .set-switch input {
   position: absolute;
   inset: 0;

@@ -352,7 +352,9 @@
             </div>
           </div>
 
-          <button id="btn-home-play" class="btn btn--primary home-play" type="button" style="--i: 4">Play</button>
+          <div id="home-actions" class="home-actions" style="--i: 4">
+            <button id="btn-home-play" class="btn btn--primary home-play" type="button" style="--i: 4">Play</button>
+          </div>
           <p id="home-control-line" class="home-control-line" style="--i: 4"></p>
 
           <div class="campaign-progress" style="--i: 4" aria-label="Campaign progress">
@@ -1212,6 +1214,20 @@
                     <div class="set-row__control">
                       <label class="set-switch">
                         <input id="set-calm-steady" type="checkbox" aria-label="Steady field" data-i18n-aria="calm.steadyField" />
+                        <span class="set-switch__track" aria-hidden="true"></span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+                <div class="set-row-group" id="set-one-thumb-row">
+                  <div class="set-row" data-adaptive>
+                    <div class="set-row__text">
+                      <label class="set-row__label" for="set-one-thumb" data-i18n="set.oneThumb">One-thumb layout</label>
+                      <span class="set-row__desc" data-i18n="set.oneThumb.desc">Moves main buttons to the lower screen.</span>
+                    </div>
+                    <div class="set-row__control">
+                      <label class="set-switch">
+                        <input id="set-one-thumb" type="checkbox" aria-label="One-thumb layout" data-i18n-aria="set.oneThumb" />
                         <span class="set-switch__track" aria-hidden="true"></span>
                       </label>
                     </div>
@@ -2192,8 +2208,10 @@
             <p id="collection-detail-tier" class="col-sheet__tier"></p>
             <p id="collection-detail-crate" class="col-sheet__crate"></p>
             <p id="collection-detail-status" class="col-sheet__status"></p>
-            <button id="btn-collection-equip" class="col-sheet__equip" type="button">Equip</button>
-            <button id="btn-collection-share" class="btn btn--ghost share-entry" type="button">SHARE CARD</button>
+            <div class="col-sheet__actions">
+              <button id="btn-collection-equip" class="col-sheet__equip" type="button">Equip</button>
+              <button id="btn-collection-share" class="btn btn--ghost share-entry" type="button">SHARE CARD</button>
+            </div>
           </div>
         </div>
       </section>

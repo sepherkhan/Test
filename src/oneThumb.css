@@ -1,0 +1,259 @@
+/* ==========================================================================
+   PASS H item 4: ONE-THUMB LAYOUT
+   Off by default. Only #app[data-one-thumb='true'] changes the layout.
+   Static layout rules only; Calm Play and Reduce Motion stay static.
+   ========================================================================== */
+
+/* Default off: preserve the exact existing layout and action behaviour. */
+.home-actions,
+.col-sheet__actions {
+  display: contents;
+}
+
+/* Home: the main action block (Play, Continue) sits in the lower screen,
+   above the safe area. The menu scrolls above it and the install note stays
+   in normal flow above the action block. */
+#app[data-one-thumb='true'] #screen-menu .menu {
+  width: min(100%, 720px);
+  max-width: 720px;
+  max-height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-bottom: 0;
+}
+
+#app[data-one-thumb='true'] #screen-menu .home-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  order: 90;
+  position: sticky;
+  bottom: 0;
+  z-index: 7;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 14px 0 calc(env(safe-area-inset-bottom, 0px) + 2px);
+  background: linear-gradient(to top, rgba(5, 7, 20, 0.98) 72%, rgba(5, 7, 20, 0));
+}
+
+#app[data-one-thumb='true'] #screen-menu .home-actions .btn {
+  flex: 0 0 auto;
+  min-height: 48px;
+}
+
+#app[data-one-thumb='true'] #screen-menu .home-actions .btn[hidden] {
+  display: none !important;
+}
+
+#app[data-one-thumb='true'] #screen-menu .menu > .home-actions ~ #home-control-line,
+#app[data-one-thumb='true'] #screen-menu .menu > #home-control-line {
+  flex-shrink: 0;
+}
+
+/* End cards: action rows sit at the bottom, above the Home indicator. */
+#app[data-one-thumb='true'] #screen-over,
+#app[data-one-thumb='true'] #screen-fail,
+#app[data-one-thumb='true'] #screen-clear,
+#app[data-one-thumb='true'] #screen-practice-result,
+#app[data-one-thumb='true'] #screen-chain-result,
+#app[data-one-thumb='true'] #screen-daily-result {
+  align-items: flex-end;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+}
+
+#app[data-one-thumb='true'] #screen-over .card--over,
+#app[data-one-thumb='true'] #screen-fail .card--fail,
+#app[data-one-thumb='true'] #screen-clear .card--clear,
+#app[data-one-thumb='true'] #screen-practice-result .card--practice-result,
+#app[data-one-thumb='true'] #screen-chain-result .chain-card,
+#app[data-one-thumb='true'] #screen-daily-result .dc-result-card {
+  max-width: 720px;
+  max-height: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Game over: keep the breakdown and score lines in order, then the action
+   row at the bottom. Share stays after Restart, as in the existing DOM. */
+#app[data-one-thumb='true'] #screen-over .card--over.has-run-end > .run-end {
+  order: 10;
+}
+
+#app[data-one-thumb='true'] #screen-over .card--over > .result-row,
+#app[data-one-thumb='true'] #screen-over .card--over.has-run-end > .result-row {
+  display: flex !important;
+  order: 20;
+  margin-top: 8px;
+}
+
+#app[data-one-thumb='true'] #screen-over .card--over > #btn-over-share,
+#app[data-one-thumb='true'] #screen-over .card--over.has-run-end > #btn-over-share {
+  display: inline-flex !important;
+  order: 30;
+}
+
+#app[data-one-thumb='true'] #screen-over .card--over > .card__actions:not(.is-revive-visible),
+#app[data-one-thumb='true'] #screen-over .card--over.has-run-end > .card__actions:not(.is-revive-visible) {
+  display: none !important;
+}
+
+#app[data-one-thumb='true'] #screen-fail .card--fail.has-run-end > #btn-fail-share,
+#app[data-one-thumb='true'] #screen-fail .card--fail.has-run-end > .result-row {
+  margin-bottom: 0;
+}
+
+#app[data-one-thumb='true'] #screen-fail .card--fail.has-run-end > .result-row,
+#app[data-one-thumb='true'] #screen-clear .card--clear > .card__actions,
+#app[data-one-thumb='true'] #screen-daily-result .dc-result-actions {
+  padding-bottom: 0;
+}
+
+#app[data-one-thumb='true'] #screen-over .result-row .result-btn,
+#app[data-one-thumb='true'] #screen-fail .result-row .result-btn,
+#app[data-one-thumb='true'] #screen-clear .card__actions .btn,
+#app[data-one-thumb='true'] #screen-clear #btn-clear-share,
+#app[data-one-thumb='true'] #screen-fail #btn-fail-share,
+#app[data-one-thumb='true'] #screen-over #btn-over-share,
+#app[data-one-thumb='true'] #screen-practice-result .card__actions .btn,
+#app[data-one-thumb='true'] #screen-chain-result .chain-btn,
+#app[data-one-thumb='true'] #screen-daily-result .dc-result-btn {
+  min-height: 48px;
+  height: auto;
+}
+
+#app[data-one-thumb='true'] #screen-over #btn-over-share,
+#app[data-one-thumb='true'] #screen-fail #btn-fail-share,
+#app[data-one-thumb='true'] #screen-clear #btn-clear-share {
+  height: 72px;
+  min-height: 48px;
+}
+
+#app[data-one-thumb='true'] #screen-fail .card--fail.has-run-end > #btn-fail-share,
+#app[data-one-thumb='true'] #screen-over .card--over.has-run-end > #btn-over-share {
+  align-self: center;
+}
+
+/* Bottom sheets: body scrolls above a pinned action row. */
+
+/* Help sheet already has a scrolling body + pinned footer; cap the inner
+   column at 720 px and keep the Close action above the Home indicator. */
+#app[data-one-thumb='true'] .help-sheet__content,
+#app[data-one-thumb='true'] .help-footer__inner {
+  width: min(100%, 720px);
+  max-width: 720px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+#app[data-one-thumb='true'] .help-sheet__scroll {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+}
+
+#app[data-one-thumb='true'] .help-footer {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+}
+
+/* Collection detail bottom sheet: the sheet scrolls, the Equip/Share action
+   row is sticky at the bottom above the Home indicator. */
+#app[data-one-thumb='true'] .col-detail {
+  padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 8px);
+}
+
+#app[data-one-thumb='true'] .col-sheet {
+  max-width: 720px;
+  max-height: 82%;
+  padding-bottom: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+#app[data-one-thumb='true'] .col-sheet::-webkit-scrollbar {
+  display: none;
+}
+
+#app[data-one-thumb='true'] .col-sheet__actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: calc(100% + 32px);
+  margin: 4px -16px 0;
+  padding: 10px 16px 12px;
+  border-top: 1px solid #2B2456;
+  background: #171233;
+}
+
+#app[data-one-thumb='true'] .col-sheet__actions .btn {
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+}
+
+#app[data-one-thumb='true'] .col-sheet__actions #btn-collection-equip {
+  height: 48px;
+  min-height: 48px;
+}
+
+#app[data-one-thumb='true'] .col-sheet__actions #btn-collection-share {
+  height: 48px;
+  min-height: 48px;
+}
+
+/* Shop bottom sheet: action row pinned to the bottom, long odds body can
+   scroll above it, and the sheet stays centered/capped on wide screens. */
+#app[data-one-thumb='true'] .shop-sheet {
+  max-width: 720px;
+}
+
+#app[data-one-thumb='true'] .shop-odds {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#app[data-one-thumb='true'] .shop-open-btn {
+  min-height: 48px;
+}
+
+/* Pause confirm bottom sheet: action row stays at the bottom above safe area. */
+#app[data-one-thumb='true'] .pause-confirm {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 16px);
+}
+
+#app[data-one-thumb='true'] .pause-confirm__sheet {
+  max-width: 720px;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+#app[data-one-thumb='true'] .pause-confirm__actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: #171233;
+  padding-top: 4px;
+}
+
+#app[data-one-thumb='true'] .pause-confirm__btn {
+  min-height: 48px;
+}
+
+/* Name options bottom sheet: capped and centered, action rows stay 48 px. */
+#app[data-one-thumb='true'] .name-sheet {
+  max-width: 720px;
+}
+
+#app[data-one-thumb='true'] .name-sheet__row {
+  min-height: 48px;
+}
+

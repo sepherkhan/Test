@@ -1035,6 +1035,7 @@ export class Game {
       onCalmSteady: (on) => this.changeCalmPart('steady', on),
       onTextSize: (size) => this.changeTextSize(size),
       onContrast: (on) => this.changeContrast(on),
+      onOneThumb: (on) => this.changeOneThumb(on),
       onName: (raw) => this.saveNameFromSettings(raw),
       onReset: (full) => this.resetProgress(full),
       onDataChanged: () => this.refreshAfterDevAction(),
@@ -1574,6 +1575,7 @@ export class Game {
       typeof document !== 'undefined' ? document.documentElement : null,
       this.app,
     );
+    this.app.dataset.oneThumb = String(state.oneThumb === true);
     this.collectionUI.setCalmPlay(this.calmPlayOn());
     this.shareUI.setReducedMotion(this.reducedMotion);
     this.newsUI.setMotion(readCalmPlayMode(this.app), this.reducedMotion);
@@ -1593,6 +1595,7 @@ export class Game {
       calmSofter: state.calmSofter,
       calmNoBg: state.calmNoBg,
       calmSteady: state.calmSteady,
+      oneThumb: state.oneThumb === true,
       systemReducedMotion: this.systemReducedMotion,
       name: this.username,
       stats: this.save.localStatsDisplay(),
@@ -1687,6 +1690,13 @@ export class Game {
     this.save.setStillBg(on);
     this.save.setSteadyField(on);
     this.applySave(this.save.current, false, false);
+  }
+
+  /** PASS H one-thumb layout: save at once and apply live with no motion. */
+  private changeOneThumb(on: boolean): void {
+    this.save.setOneThumb(on);
+    this.applySave(this.save.current, false, false);
+    this.settingsUI.setView(this.settingsView());
   }
 
   /** A calm part changed: the master stays on only while all three parts are on. */
