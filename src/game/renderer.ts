@@ -12,6 +12,7 @@ import { MECH, wallSegments } from './mechanics';
 import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
 import { GLOW_PALETTE, glowCache } from './glowCache';
 import { getTheme, type ThemeDef } from './themes';
+import { drawBgTheme, getBgTheme, type BgThemeDef } from './backgroundThemes';
 import type { GameEngine } from './engine';
 import type { DuelView } from './duelSim';
 import type { Obstacle, ObstacleKind, PickupKind, PlayerView, PowerKind } from './types';
@@ -122,18 +123,17 @@ export class Renderer {
     phase: 0,
   }));
   private readonly attractHero: PlayerView = { x: 0, y: 0, radius: PLAYER.radius * 1.25, vx: 0, tilt: 0, pulse: 0, alive: true };
-  private gridPhase = 0;
   private clock = 0;
-  private speedNow = 0.35;
   private reducedMotion = false;
   private noMovingBackground = false;
-  private softerEffects = false;
   private calm = false;
   private softer = false;
   private stillBg = false;
   private shakeMode: 'off' | 'low' | 'full' = 'full';
   private skin: SkinDef = getSkin(null);
   private theme: ThemeDef = getTheme(null);
+  private bgTheme: BgThemeDef = getBgTheme(null);
+  private bgThemeClock = 0;
   // Campaign uses a fixed 1000 x 1000 field, centered in the canvas.
   private fixedField = false;
   private fieldX = 0;
@@ -155,15 +155,10 @@ export class Renderer {
   setNoMovingBackground(value: boolean): void {
     this.noMovingBackground = Boolean(value);
     this.stillBg = Boolean(value);
-    if (this.noMovingBackground) {
-      this.speedNow = 0;
-      this.gridPhase = 0;
-    }
   }
 
   /** Calm play: lower the brightness of decorative background effects. */
   setSofterEffects(value: boolean): void {
-    this.softerEffects = Boolean(value);
     this.softer = Boolean(value);
   }
 
@@ -171,7 +166,6 @@ export class Renderer {
   setCalm(calm: boolean, softer: boolean, stillBg: boolean): void {
     this.calm = Boolean(calm);
     this.softer = Boolean(softer);
-    this.softerEffects = Boolean(softer);
     this.stillBg = Boolean(stillBg);
     this.noMovingBackground = Boolean(stillBg);
   }
@@ -233,6 +227,32 @@ export class Renderer {
     return this.theme.id;
   }
 
+  /** Change the flat playfield background theme (selected at run start). */
+  setBgTheme(id: string | null | undefined): void {
+    const next = getBgTheme(id);
+    if (next.id === this.bgTheme.id) return;
+    this.bgTheme = next;
+  }
+
+  currentBgThemeId(): string {
+    return this.bgTheme.id;
+  }
+
+  /** Elapsed theme-shape clock; frozen at 0 under Calm Play, Reduce Motion or a hidden tab. */
+  currentBgThemeOffset(): number {
+    return this.bgThemeStatic() ? 0 : this.bgThemeClock;
+  }
+
+  private bgThemeStatic(): boolean {
+    return this.reducedMotion || this.calm || this.stillBg || this.noMovingBackground;
+  }
+
+  private advanceBgThemeClock(dt: number): void {
+    if (this.bgThemeStatic()) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (Number.isFinite(dt) && dt > 0) this.bgThemeClock += dt;
+  }
+
   resize(cssW: number, cssH: number, dpr: number): void {
     const w = Math.max(1, cssW);
     const h = Math.max(1, cssH);
@@ -268,18 +288,8 @@ export class Renderer {
     ctx.globalCompositeOperation = 'source-over';
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Background speed target: idle drift in menus, faster as the run heats up.
-    let targetSpeed = 0.35;
-    if (mode === 'playing') targetSpeed = clamp(0.55 + engine.time * 0.05, 0.55, 2.4);
-    else if (mode === 'paused') targetSpeed = 0.05;
-    else if (mode === 'gameover') targetSpeed = 0.22;
-
     this.clock += dt;
-    if (!(this.noMovingBackground || this.stillBg || this.reducedMotion || this.calm)) {
-      this.speedNow += (targetSpeed - this.speedNow) * (1 - Math.exp(-3.2 * dt));
-      this.gridPhase = (this.gridPhase + dt * this.speedNow * 0.36) % 10000;
-      this.updateStars(dt);
-    }
+    this.advanceBgThemeClock(dt);
 
     ctx.setTransform(
       this.dpr * this.scale,
@@ -389,13 +399,8 @@ export class Renderer {
 
     const prevWorldW = this.worldW;
     this.worldW = W;
-    const targetSpeed = clamp(0.55 + view.time * 0.05, 0.55, 2.4);
     this.clock += dt;
-    if (!this.noMovingBackground) {
-      this.speedNow += (targetSpeed - this.speedNow) * (1 - Math.exp(-3.2 * dt));
-      this.gridPhase = (this.gridPhase + dt * this.speedNow * 0.36) % 10000;
-      this.updateStars(dt);
-    }
+    this.advanceBgThemeClock(dt);
 
     ctx.setTransform(this.dpr * scale, 0, 0, this.dpr * scale, this.dpr * fx, this.dpr * fy);
     ctx.save();
@@ -423,25 +428,7 @@ export class Renderer {
   /** Debug only (?debug): reset animated backdrop state for a deterministic still frame. */
   debugResetVisual(clock: number): void {
     this.clock = clock;
-    this.gridPhase = 0;
-    this.speedNow = 0.35;
-    const count = clamp(Math.round((this.worldW * WORLD_HEIGHT) / 8800), 70, 130);
-    const palette = this.theme.stars;
-    this.stars = [];
-    for (let i = 0; i < count; i++) {
-      const z = 0.22 + (((i * 37) % 100) / 100) * 0.78;
-      const rgb = palette[i % palette.length];
-      this.stars.push({
-        x: (((i * 97) % 1000) / 1000) * this.worldW,
-        y: (((i * 53) % 1000) / 1000) * (WORLD_HEIGHT + 24),
-        z,
-        size: 0.9 + z * 2.1,
-        phase: (i * 1.7) % TAU,
-        twinkle: 0.6 + (((i * 13) % 100) / 100) * 2,
-        alpha: 0.3 + (((i * 29) % 100) / 100) * 0.55,
-        fill: `rgb(${rgb})`,
-      });
-    }
+    this.bgThemeClock = clock;
   }
 
   /** Solid, static duel power-up cue. Additive alpha is capped at 0.25 (0.12 in Calm/RM). */
@@ -507,105 +494,10 @@ export class Renderer {
     };
   }
 
-  private updateStars(dt: number): void {
-    const fall = 12 + this.speedNow * 58;
-    const limit = WORLD_HEIGHT + 26;
-    for (let i = 0; i < this.stars.length; i++) {
-      const s = this.stars[i];
-      s.y += s.z * fall * dt;
-      if (s.y > limit) {
-        // Respawn above the top edge at a new column.
-        this.stars[i] = this.makeStar(-rand(4, 26), false);
-      }
-    }
-  }
-
   private drawBackground(ctx: CanvasRenderingContext2D): void {
     const W = this.worldW;
     const H = WORLD_HEIGHT;
-    if (this.noMovingBackground || this.stillBg || this.reducedMotion || this.calm) {
-      // No moving background / Reduce Motion: one cached static gradient sprite.
-      const grid = this.theme.grid;
-      const bg = glowCache.get(`bg-static:${this.theme.id}`, `bg:${this.theme.id}`, 64, (c, size) => {
-        const grad = c.createLinearGradient(0, 0, 0, size);
-        grad.addColorStop(0, 'rgba(6,10,30,0.18)');
-        grad.addColorStop(0.45, `rgba(${grid[1]},0.12)`);
-        grad.addColorStop(1, `rgba(${grid[2]},0.2)`);
-        c.fillStyle = grad;
-        c.fillRect(0, 0, size, size);
-      });
-      ctx.save();
-      ctx.drawImage(bg, 0, 0, W, H);
-      ctx.restore();
-      return;
-    }
-    const horizon = H * 0.2;
-    const vpx = W / 2;
-    const grid = this.theme.grid;
-
-    // Slow hue drift inside the theme colours. Quantised to 20 steps and cached, so the
-    // gradient and its colour strings are not rebuilt every frame.
-    const bgTime = this.noMovingBackground || this.stillBg ? 0 : this.clock;
-    const soft = this.softerEffects || this.softer ? 0.55 : 1;
-    const driftStep = Math.round((0.5 + 0.5 * Math.sin(bgTime * 0.05)) * 20);
-    const gradKey = `${this.theme.id}:${driftStep}`;
-    let grad = this.bgGradients.get(gradKey);
-    if (!grad) {
-      if (this.bgGradients.size >= 48) this.bgGradients.clear();
-      const drift = driftStep / 20;
-      const gridA = mixRgb(grid[0], grid[1], drift);
-      const gridB = mixRgb(grid[1], grid[2], drift);
-      grad = ctx.createLinearGradient(0, horizon, 0, H);
-      grad.addColorStop(0, `rgba(${gridA},0)`);
-      grad.addColorStop(0.22, `rgba(${gridA},0.2)`);
-      grad.addColorStop(0.6, `rgba(${gridB},0.2)`);
-      grad.addColorStop(1, `rgba(${gridB},0.32)`);
-      this.bgGradients.set(gradKey, grad);
-    }
-
-    // Perspective floor grid, tinted by the theme.
-    ctx.save();
-    ctx.strokeStyle = grad;
-    ctx.lineWidth = 1.1;
-
-    // Vertical rays converging on the horizon.
-    ctx.beginPath();
-    const rays = 8;
-    for (let i = -rays; i <= rays; i++) {
-      const xb = vpx + (i / rays) * W * 1.0;
-      ctx.moveTo(vpx, horizon);
-      ctx.lineTo(xb, H);
-    }
-    ctx.stroke();
-
-    // Horizontal rungs with perspective spacing, scrolling toward the viewer.
-    const N = 11;
-    for (let k = 0; k < N; k++) {
-      const u = ((k + this.gridPhase) % N) / N;
-      const y = horizon + (H - horizon) * Math.pow(u, 2.4);
-      if (y < horizon + 3) continue;
-      const t = (y - horizon) / (H - horizon);
-      const half = W * t;
-      ctx.globalAlpha = clamp(u * 2.2, 0, 1) * 0.9 * soft;
-      ctx.beginPath();
-      ctx.moveTo(vpx - half, y);
-      ctx.lineTo(vpx + half, y);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // Starfield.
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
-    for (const s of this.stars) {
-      const tw = 0.55 + 0.45 * Math.sin(bgTime * s.twinkle + s.phase);
-      ctx.globalAlpha = s.alpha * tw * soft;
-      ctx.fillStyle = s.fill;
-      const size = s.size * (0.8 + 0.35 * tw);
-      const streak = s.z * this.speedNow * 3.4;
-      ctx.fillRect(s.x - size / 2, s.y - size / 2, size, size + streak);
-    }
-    ctx.restore();
+    drawBgTheme(ctx, this.bgTheme.id, this.bgThemeClock, W, H, this.bgThemeStatic());
   }
 
   /** Ambient decorative scene behind the main menu (and the shop, which previews the orb here). */
@@ -1953,15 +1845,6 @@ export class Renderer {
 // --------------------------------------------------------------------------
 // Path helpers
 // --------------------------------------------------------------------------
-
-/** Blend two "r, g, b" colour strings. */
-function mixRgb(a: string, b: string, k: number): string {
-  const pa = a.split(',').map(Number);
-  const pb = b.split(',').map(Number);
-  if (pa.length < 3 || pb.length < 3) return a;
-  const mix = (i: number) => Math.round(pa[i] + (pb[i] - pa[i]) * k);
-  return `${mix(0)},${mix(1)},${mix(2)}`;
-}
 
 function roundRectPath(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   const radius = Math.min(r, w / 2, h / 2);

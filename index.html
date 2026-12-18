@@ -1102,6 +1102,26 @@
               </div>
             </section>
 
+            <!-- G0b Appearance -->
+            <section id="settings-appearance" class="set-group" data-group="appearance" aria-labelledby="set-g-appearance">
+              <h3 class="set-group__title" id="set-g-appearance" data-i18n="set.group.appearance">Appearance</h3>
+              <div class="set-group__rows">
+                <div class="set-row-group">
+                  <div class="set-row" id="set-bg-row" data-adaptive>
+                    <div class="set-row__text">
+                      <span class="set-row__label" id="set-bg-label" data-i18n="set.background">Background</span>
+                    </div>
+                    <button id="set-bg-btn" class="set-row__go" type="button" aria-labelledby="set-bg-label set-bg-value" aria-haspopup="dialog" aria-expanded="false">
+                      <span class="set-value" id="set-bg-value">Deep Night</span>
+                      <span class="set-chevron" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
             <!-- G1 Language -->
             <section class="set-group" data-group="language" aria-labelledby="set-g-lang">
               <h3 class="set-group__title" id="set-g-lang" data-i18n="set.group.lang">Language</h3>
@@ -1727,6 +1747,58 @@
             </div>
           </div>
         </div>
+        <div id="bg-sheet" class="bg-sheet" role="dialog" aria-modal="true" aria-labelledby="bg-sheet-title" hidden>
+          <div class="bg-sheet__panel">
+            <div class="bg-sheet__head">
+              <h2 id="bg-sheet-title" class="bg-sheet__title" data-i18n="set.background.title">Choose background</h2>
+              <button id="btn-bg-close" class="bg-sheet__close" type="button" aria-label="Close" data-i18n-aria="bgTheme.close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+                <span data-i18n="bgTheme.close">Close</span>
+              </button>
+            </div>
+            <div id="bg-sheet-list" class="bg-sheet__list" role="group" aria-label="Choose background" data-i18n-aria="set.background.title">
+              <button class="bg-option is-selected" type="button" data-bg-theme="default" data-locked="false" aria-pressed="true" aria-disabled="false">
+                <span class="bg-option__text">
+                  <span class="bg-option__name" data-i18n="bgTheme.default">Deep Night</span>
+                </span>
+                <span class="bg-option__meta">
+                  <span class="bg-option__check" aria-hidden="true">✓</span>
+                </span>
+              </button>
+              <button class="bg-option is-locked" type="button" data-bg-theme="first_light" data-locked="true" aria-pressed="false" aria-disabled="true">
+                <span class="bg-option__text">
+                  <span class="bg-option__name" data-i18n="bgTheme.first_light">First Light</span>
+                  <span class="bg-option__hint" data-i18n="bgTheme.hint.first_light">Earn a season badge.</span>
+                </span>
+                <span class="bg-option__meta">
+                  <span class="bg-option__lock" data-i18n="bgTheme.locked">Locked</span>
+                  <span class="bg-option__check" aria-hidden="true">✓</span>
+                </span>
+              </button>
+              <button class="bg-option is-locked" type="button" data-bg-theme="aurora" data-locked="true" aria-pressed="false" aria-disabled="true">
+                <span class="bg-option__text">
+                  <span class="bg-option__name" data-i18n="bgTheme.aurora">Aurora</span>
+                  <span class="bg-option__hint" data-i18n="bgTheme.hint.aurora">Earn 25 badges.</span>
+                </span>
+                <span class="bg-option__meta">
+                  <span class="bg-option__lock" data-i18n="bgTheme.locked">Locked</span>
+                  <span class="bg-option__check" aria-hidden="true">✓</span>
+                </span>
+              </button>
+              <button class="bg-option is-locked" type="button" data-bg-theme="echo_field" data-locked="true" aria-pressed="false" aria-disabled="true">
+                <span class="bg-option__text">
+                  <span class="bg-option__name" data-i18n="bgTheme.echo_field">Echo Field</span>
+                  <span class="bg-option__hint" data-i18n="bgTheme.hint.echo_field">Finish level 60.</span>
+                </span>
+                <span class="bg-option__meta">
+                  <span class="bg-option__lock" data-i18n="bgTheme.locked">Locked</span>
+                  <span class="bg-option__check" aria-hidden="true">✓</span>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <p id="bg-toast" class="bg-toast" role="status" aria-live="polite" hidden></p>
       </section>
 
       <!-- Achievements -->
