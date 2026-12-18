@@ -11,6 +11,7 @@
 import {
   COLLECTION_SKINS,
   drawOrbArt,
+  isSkinId,
   type CollectionTier,
   type CrateId,
   type SkinDef,
@@ -40,16 +41,19 @@ export interface CollectionViewState {
   clearedLevels?: ReadonlySet<number>;
 }
 
-export type CollectionFilter = 'all' | 'own' | 'miss';
+export type CollectionFilter = 'all' | 'fav' | 'own' | 'miss';
 export type CollectionCrateFilter = 'all' | CrateId;
 
 export const COLLECTION_STORAGE_KEYS = Object.freeze({
   filter: 'nd.colFilter',
   crate: 'nd.colCrate',
   last: 'nd.colLast',
+  fav: 'nd.col.fav',
 });
 
-export const COLLECTION_FILTERS: readonly CollectionFilter[] = ['all', 'own', 'miss'];
+export const COLLECTION_FILTERS: readonly CollectionFilter[] = ['all', 'fav', 'own', 'miss'];
+/** Maximum number of saved favorite skin ids (one per live skin). */
+export const COLLECTION_FAVORITES_MAX = COLLECTION_SKINS.length;
 
 type TierName = CollectionTier | 'uncommon' | 'mythic';
 
@@ -108,7 +112,36 @@ function writeKey(key: string, value: string): void {
 }
 
 function isFilter(value: unknown): value is CollectionFilter {
-  return value === 'all' || value === 'own' || value === 'miss';
+  return value === 'all' || value === 'fav' || value === 'own' || value === 'miss';
+}
+
+function sanitizeFavoriteIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of value) {
+    if (typeof raw !== 'string' || seen.has(raw) || !isSkinId(raw)) continue;
+    seen.add(raw);
+    out.push(raw);
+    if (out.length >= COLLECTION_FAVORITES_MAX) break;
+  }
+  return out;
+}
+
+/** Read `nd.col.fav`, drop unknown/duplicate ids and clean the stored list on load. */
+export function loadFavoriteIds(): string[] {
+  const raw = readKey(COLLECTION_STORAGE_KEYS.fav);
+  if (raw === null) return [];
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = null;
+  }
+  const clean = sanitizeFavoriteIds(parsed);
+  const serialized = JSON.stringify(clean);
+  if (serialized !== raw) writeKey(COLLECTION_STORAGE_KEYS.fav, serialized);
+  return clean;
 }
 
 function isCrateFilter(value: unknown): value is CollectionCrateFilter {
@@ -214,7 +247,8 @@ export class CollectionUI {
 
   private readonly items: readonly CollectionItem[] = buildItems();
   private readonly itemById = new Map<string, CollectionItem>();
-  private readonly tiles = new Map<string, HTMLButtonElement>();
+  private readonly tiles = new Map<string, HTMLElement>();
+  private readonly tileStars = new Map<string, HTMLButtonElement>();
   private readonly tileCanvases = new Map<string, HTMLCanvasElement>();
   private readonly tileNames = new Map<string, HTMLElement>();
   private readonly tileTierLines = new Map<string, HTMLElement>();
@@ -227,6 +261,7 @@ export class CollectionUI {
     reduceMotion: false,
   };
   private prefs: CollectionPrefs = loadPrefs();
+  private favorites = new Set<string>();
   private detailId: string | null = null;
   private lastOpenedId: string | null = loadLastSkinId();
   private isOpen = false;
@@ -265,6 +300,7 @@ export class CollectionUI {
 
     for (const item of this.items) this.itemById.set(item.skin.id, item);
     this.calmPlay = readCalmPlayEnabled();
+    this.favorites = new Set(loadFavoriteIds());
     this.buildTiles();
     this.buildFilterButtons();
     this.buildCrateChips();
@@ -291,6 +327,7 @@ export class CollectionUI {
     this.calmPlay = state.calmPlay ?? readCalmPlayEnabled();
     this.isOpen = true;
     this.prefs = loadPrefs();
+    this.favorites = new Set(loadFavoriteIds());
     this.lastOpenedId = loadLastSkinId();
     this.detailId = null;
     this.detail.classList.remove('is-open');
@@ -354,6 +391,8 @@ export class CollectionUI {
     calmPlay: boolean;
     crate: CollectionCrateFilter;
     filter: CollectionFilter;
+    favoriteIds: string[];
+    favorites: number;
     last: string | null;
     tier: 'all';
     ownedOnly: boolean;
@@ -377,6 +416,8 @@ export class CollectionUI {
       calmPlay: this.calmPlay,
       crate: this.prefs.crate,
       filter: this.prefs.filter,
+      favoriteIds: this.sortedFavoriteIds(),
+      favorites: this.favorites.size,
       last: this.lastOpenedId,
       tier: 'all',
       ownedOnly: false,
@@ -396,14 +437,18 @@ export class CollectionUI {
     const fragment = document.createDocumentFragment();
     for (const item of this.items) {
       const { skin } = item;
-      const tile = document.createElement('button');
-      tile.type = 'button';
+      const tile = document.createElement('div');
       tile.className = 'col-tile';
       tile.dataset.skin = skin.id;
       tile.dataset.tier = item.tier;
       if (item.crateId) tile.dataset.crate = item.crateId;
       tile.setAttribute('role', 'listitem');
       tile.style.setProperty('--tier-color', tierColor(item.tier));
+
+      // The tile open control is a real button; the star sits beside it, so no button nests inside a button.
+      const openButton = document.createElement('button');
+      openButton.type = 'button';
+      openButton.className = 'col-tile__open';
 
       const box = document.createElement('span');
       box.className = 'col-tile__box';
@@ -422,7 +467,8 @@ export class CollectionUI {
       tierLine.className = 'col-tile__tierline';
       tierLine.hidden = true;
 
-      tile.append(box, name, tierLine);
+      openButton.append(box, name, tierLine);
+      tile.append(openButton);
       fragment.appendChild(tile);
       this.tiles.set(skin.id, tile);
       this.tileCanvases.set(skin.id, canvas);
@@ -486,8 +532,13 @@ export class CollectionUI {
     });
 
     this.grid.addEventListener('click', (event) => {
-      const target = event.target as HTMLElement | null;
-      const tile = target?.closest<HTMLButtonElement>('.col-tile');
+      const target = event.target as Element | null;
+      const star = target?.closest<HTMLButtonElement>('.col-tile__star');
+      if (star && this.grid.contains(star)) {
+        if (!star.disabled && star.dataset.skin) this.toggleFavorite(star.dataset.skin);
+        return;
+      }
+      const tile = target?.closest<HTMLElement>('.col-tile');
       if (!tile || !this.grid.contains(tile)) return;
       const id = tile.dataset.skin;
       if (!id) return;
@@ -582,7 +633,7 @@ export class CollectionUI {
       const filter = button.dataset.filter;
       const pill = button.querySelector<HTMLElement>('.col-filter__pill');
       if (!isFilter(filter)) continue;
-      const label = t(`col.f.${filter === 'all' ? 'all' : filter === 'own' ? 'own' : 'miss'}`, this.locale);
+      const label = t(`col.f.${filter}`, this.locale);
       if (pill) pill.textContent = label;
       else button.textContent = label;
       button.setAttribute('aria-label', label);
@@ -643,15 +694,81 @@ export class CollectionUI {
     this.progressBar.setAttribute('aria-valuenow', String(owned));
   }
 
+  private sortedFavoriteIds(): string[] {
+    return this.items
+      .filter((item) => this.favorites.has(item.skin.id))
+      .map((item) => item.skin.id)
+      .slice(0, COLLECTION_FAVORITES_MAX);
+  }
+
+  private persistFavorites(): void {
+    writeKey(COLLECTION_STORAGE_KEYS.fav, JSON.stringify(this.sortedFavoriteIds()));
+  }
+
   private visibleItems(): CollectionItem[] {
     const { filter, crate } = this.prefs;
     return this.items.filter((item) => {
       const owned = this.state.owned.has(item.skin.id);
+      if (filter === 'fav' && (!owned || !this.favorites.has(item.skin.id))) return false;
       if (filter === 'own' && !owned) return false;
       if (filter === 'miss' && owned) return false;
       if (crate !== 'all' && item.crateId !== crate) return false;
       return true;
     });
+  }
+
+  /** Toggle one owned skin's local favorite state without animation. */
+  private toggleFavorite(skinId: string): void {
+    const item = this.itemById.get(skinId);
+    if (!item || !this.state.owned.has(skinId)) return;
+    if (this.favorites.has(skinId)) this.favorites.delete(skinId);
+    else this.favorites.add(skinId);
+    this.persistFavorites();
+    this.syncTileStar(item, true);
+    this.applyFilters();
+    this.playUiClick();
+  }
+
+  private syncTileStar(item: CollectionItem, owned: boolean): void {
+    const tile = this.tiles.get(item.skin.id);
+    if (!tile) return;
+    let star = this.tileStars.get(item.skin.id);
+    if (!owned) {
+      if (star) {
+        star.remove();
+        this.tileStars.delete(item.skin.id);
+      }
+      return;
+    }
+    if (!star) {
+      star = document.createElement('button');
+      star.type = 'button';
+      star.className = 'col-tile__star';
+      star.dataset.skin = item.skin.id;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('class', 'col-tile__star-mark');
+      svg.setAttribute('aria-hidden', 'true');
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', 'M12 2.5l2.94 6.36 6.96.67-5.27 4.63 1.57 6.82L12 17.4l-6.2 3.58 1.57-6.82L2.1 9.53l6.96-.67L12 2.5z');
+      svg.appendChild(path);
+      const label = document.createElement('span');
+      label.className = 'col-tile__star-label';
+      star.append(svg, label);
+      tile.appendChild(star);
+      this.tileStars.set(item.skin.id, star);
+    }
+    const starred = this.favorites.has(item.skin.id);
+    const text = starred ? t('col.starred', this.locale) : t('col.f.fav', this.locale);
+    star.hidden = false;
+    star.disabled = false;
+    star.classList.toggle('is-starred', starred);
+    star.dataset.starred = String(starred);
+    star.setAttribute('aria-pressed', String(starred));
+    star.setAttribute('aria-label', text);
+    star.title = text;
+    const labelEl = star.querySelector<HTMLElement>('.col-tile__star-label');
+    if (labelEl) labelEl.textContent = text;
   }
 
   private applyFilters(): void {
@@ -686,6 +803,7 @@ export class CollectionUI {
       tile.classList.toggle('is-secret-missing', secretMissing);
       tile.dataset.owned = String(owned);
       tile.style.setProperty('--tier-color', tierColor(item.tier));
+      this.syncTileStar(item, owned);
 
       const nameEl = this.tileNames.get(item.skin.id);
       const tierLine = this.tileTierLines.get(item.skin.id);

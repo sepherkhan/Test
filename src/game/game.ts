@@ -1782,6 +1782,7 @@ export class Game {
     balance: number;
     clearedLevels: ReadonlySet<number>;
     haptics: boolean;
+    locale: 'en' | 'zh';
   } {
     return {
       owned: this.owned,
@@ -1791,6 +1792,7 @@ export class Game {
       balance: this.coins,
       clearedLevels: clearedLevelSet(this.campaignStore.current),
       haptics: this.save.current.haptics,
+      locale: getLang(),
     };
   }
 

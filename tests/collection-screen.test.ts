@@ -116,8 +116,8 @@ describe('collection screen: grid math and fixed layout', () => {
     expect(CSS_BLOCK).toContain('height: 48px;');
     expect(CSS_BLOCK).toContain('top: calc(var(--safe-top) + 12px);');
     expect(CSS_BLOCK).toContain('left: calc(var(--safe-left) + 12px);');
-    // Filter control visual height 40, hit target 44.
-    expect(CSS_BLOCK).toContain('height: 40px;');
+    // Filter chips are 44 px high.
+    expect(CSS_BLOCK).toContain('height: 44px;');
     expect(CSS_BLOCK).toContain('min-height: 44px;');
     // ID overrides keep the detail preview square and the Equip button full width / 48 high.
     expect(CSS_BLOCK).toContain('#collection-detail-canvas');
@@ -130,6 +130,8 @@ describe('collection screen: grid math and fixed layout', () => {
       ['col.title', 'Collection', '图鉴', 10, 2],
       ['col.total', '{n}/{total}', '{n}/{total}', 5, 5],
       ['col.f.all', 'All', '全部', 3, 2],
+      ['col.f.fav', 'Favorites', '收藏', 12, 4],
+      ['col.starred', 'Starred', '已收藏', 12, 4],
       ['col.f.own', 'Owned', '已拥有', 5, 3],
       ['col.f.miss', 'Missing', '未拥有', 7, 3],
       ['col.crate.all', 'All crates', '全部宝箱', 10, 4],
@@ -160,7 +162,7 @@ describe('collection screen: grid math and fixed layout', () => {
     expect(t('col.total.full', 'zh').replace('{n}', '1').replace('{total}', '120').length).toBeLessThanOrEqual(10);
     expect(STRINGS.en['col.tier.uncommon']).toBe('Uncommon');
     expect(STRINGS.zh['col.tier.mythic']).toBe('神话');
-    expect(COLLECTION_STORAGE_KEYS).toEqual({ filter: 'nd.colFilter', crate: 'nd.colCrate', last: 'nd.colLast' });
+    expect(COLLECTION_STORAGE_KEYS).toEqual({ filter: 'nd.colFilter', crate: 'nd.colCrate', last: 'nd.colLast', fav: 'nd.col.fav' });
   });
 });
 

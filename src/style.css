@@ -14046,7 +14046,7 @@ svg {
   align-items: center;
   gap: 2px;
   width: 100%;
-  height: 40px;
+  height: 44px;
   padding: 0;
   overflow: visible;
 }
@@ -14059,7 +14059,7 @@ svg {
   min-width: 0;
   height: 44px;
   min-height: 44px;
-  margin: -2px 0;
+  margin: 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -14072,7 +14072,7 @@ svg {
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 40px;
+  height: 44px;
   border-radius: 12px;
   background: transparent;
   color: #A9A3C9;
@@ -14196,10 +14196,10 @@ svg {
 }
 
 .col-tile {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
   width: 97px;
   margin: 0;
   padding: 0;
@@ -14211,6 +14211,97 @@ svg {
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
+}
+
+.col-tile__open {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.col-tile__open:focus-visible {
+  outline: 2px solid #35F2FF;
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+
+/* Favorites: 32 px star mark inside a 48 px tap area, 4 px inset, no animation. */
+.col-tile__star {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #A9A3C9;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  box-sizing: border-box;
+  animation: none;
+  transition: none;
+}
+
+.col-tile__star[hidden] {
+  display: none !important;
+}
+
+.col-tile__star-mark {
+  display: block;
+  width: 32px;
+  height: 32px;
+  pointer-events: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+}
+
+.col-tile__star.is-starred {
+  color: #FFD36B;
+}
+
+.col-tile__star.is-starred .col-tile__star-mark {
+  fill: #FFD36B;
+  stroke: #FFD36B;
+}
+
+.col-tile__star:focus-visible {
+  outline: 2px solid #35F2FF;
+  outline-offset: -2px;
+}
+
+.col-tile__star-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .col-tile__box {
