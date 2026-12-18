@@ -444,6 +444,11 @@
                     <input id="duel-lobby-code-input" class="duel-code-hidden" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="24" enterkeyhint="go" aria-label="Enter 4-character code 输入 4 位房间代码" placeholder="" />
                   </div>
                   <p id="duel-lobby-code-hint" class="duel-lobby__hint" data-i18n="duel.codeHint">Enter 4-character code</p>
+                  <div id="duel-recent-rooms" class="duel-recent" hidden>
+                    <h3 id="duel-recent-title" class="duel-recent__title" data-i18n="duel.recentRooms">Recent rooms</h3>
+                    <div id="duel-recent-list" class="duel-recent__list" role="list"></div>
+                    <p id="duel-recent-copied" class="duel-recent__copied" role="status" aria-live="polite" hidden></p>
+                  </div>
                   <button id="btn-duel-join" class="duel-lobby__primary duel-lobby__join-btn" type="button" disabled aria-disabled="true" data-i18n="duel.join">Join with code</button>
                   <p id="duel-lobby-error" class="duel-lobby__error" role="status" aria-live="polite"></p>
                 </div>

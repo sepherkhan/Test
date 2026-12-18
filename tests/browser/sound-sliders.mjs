@@ -208,7 +208,7 @@ async function openSettings(page) {
     { timeout: 10_000 },
   );
   // Let the settings card enter animation finish before measuring sizes.
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(700);
 }
 
 async function inspect(page) {

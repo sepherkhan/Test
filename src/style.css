@@ -13405,6 +13405,94 @@ svg {
   color: #A9A3C9;
   text-align: center;
 }
+.duel-recent {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.duel-recent__title {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: 48px;
+  margin: 0;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #A9A3C9;
+}
+.duel-recent__list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+}
+.duel-recent__row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+}
+.duel-recent__join {
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 48px;
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid #2B2456;
+  background: #1F1A42;
+  color: #F4F1FF;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 90ms ease;
+}
+.duel-recent__copy {
+  box-sizing: border-box;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid #2B2456;
+  background: #1F1A42;
+  color: #F4F1FF;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 90ms ease;
+}
+.duel-recent__copy svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.duel-recent__copied {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: #38E07B;
+  text-align: center;
+}
 .duel-lobby__error {
   min-height: 20px;
   margin: 0;

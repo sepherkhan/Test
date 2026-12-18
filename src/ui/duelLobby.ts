@@ -6,6 +6,8 @@
 
 import type { RoomBotTier, RoomJson } from '../net/roomClient';
 import { t } from '../game/strings';
+import { getLang } from '../i18n';
+import { readRecentRooms } from '../game/recentRooms';
 import {
   ROOM_BOT_WAIT_MS,
   isValidRoomCode,
@@ -96,6 +98,9 @@ export class DuelLobbyUI {
   private readonly ownerOnly: HTMLElement;
   private readonly btnStart: HTMLButtonElement;
   private readonly btnLeave: HTMLButtonElement;
+  private readonly recentBox: HTMLElement;
+  private readonly recentList: HTMLElement;
+  private readonly recentCopied: HTMLElement;
 
   private view: 'start' | 'waiting' | 'hidden' = 'hidden';
   private room: RoomJson | null = null;
@@ -106,6 +111,7 @@ export class DuelLobbyUI {
   private tierBusy = false;
   private startBusy = false;
   private copiedTimer = 0;
+  private recentCopiedTimer = 0;
   private botTimer = 0;
   private errorKey = '';
   private waitErrorKey = '';
@@ -148,6 +154,9 @@ export class DuelLobbyUI {
     this.ownerOnly = byId('duel-lobby-owner-only');
     this.btnStart = byId<HTMLButtonElement>('btn-duel-lobby-start');
     this.btnLeave = byId<HTMLButtonElement>('btn-duel-lobby-leave');
+    this.recentBox = byId('duel-recent-rooms');
+    this.recentList = byId('duel-recent-list');
+    this.recentCopied = byId('duel-recent-copied');
     this.bind();
   }
 
@@ -264,6 +273,28 @@ export class DuelLobbyUI {
     );
     this.codeInput.addEventListener('focus', () => this.renderCodeBoxes(), { signal });
     this.codeInput.addEventListener('blur', () => this.renderCodeBoxes(), { signal });
+
+    // Recent rooms: tap the row to join, or the separate copy button to copy the code.
+    this.recentList.addEventListener(
+      'click',
+      (e) => {
+        if (!(e.target instanceof Element)) return;
+        const copyBtn = e.target.closest<HTMLButtonElement>('button[data-recent-copy]');
+        if (copyBtn) {
+          e.preventDefault();
+          copyBtn.blur();
+          void this.copyRecentCode(copyBtn.dataset.recentCopy ?? '');
+          return;
+        }
+        const joinBtn = e.target.closest<HTMLButtonElement>('button[data-recent-join]');
+        if (joinBtn) {
+          e.preventDefault();
+          joinBtn.blur();
+          this.joinRecentCode(joinBtn.dataset.recentJoin ?? '');
+        }
+      },
+      { signal },
+    );
   }
 
   destroy(): void {
@@ -276,6 +307,10 @@ export class DuelLobbyUI {
       window.clearTimeout(this.copiedTimer);
       this.copiedTimer = 0;
     }
+    if (this.recentCopiedTimer) {
+      window.clearTimeout(this.recentCopiedTimer);
+      this.recentCopiedTimer = 0;
+    }
     if (this.botTimer) {
       window.clearTimeout(this.botTimer);
       this.botTimer = 0;
@@ -286,6 +321,7 @@ export class DuelLobbyUI {
   suspend(): void {
     this.clearTimers();
     this.copiedLine.textContent = '';
+    this.hideRecentCopied();
   }
 
   private checkIntro(): void {
@@ -315,6 +351,8 @@ export class DuelLobbyUI {
     this.codeInput.value = '';
     this.renderCodeBoxes();
     this.updateJoinEnabled();
+    this.renderRecentRooms();
+    this.hideRecentCopied();
     this.createBusy = false;
     this.joinBusy = false;
     this.tierBusy = false;
@@ -336,6 +374,7 @@ export class DuelLobbyUI {
     this.screen.classList.remove('is-lobby');
     this.copiedLine.textContent = '';
     this.waitError.textContent = '';
+    this.hideRecentCopied();
     this.clearError();
   }
 
@@ -418,6 +457,83 @@ export class DuelLobbyUI {
       return;
     }
     this.handlers.onJoin(this.codeValue);
+  }
+
+  /** Render saved recent rooms from this device. Empty list hides the whole block. */
+  private renderRecentRooms(): void {
+    const rooms = readRecentRooms();
+    this.recentList.replaceChildren();
+    this.recentBox.hidden = rooms.length === 0;
+    for (const code of rooms) {
+      const row = document.createElement('div');
+      row.className = 'duel-recent__row';
+      row.setAttribute('role', 'listitem');
+      const joinBtn = document.createElement('button');
+      joinBtn.type = 'button';
+      joinBtn.className = 'duel-recent__join';
+      joinBtn.dataset.recentJoin = code;
+      joinBtn.textContent = code;
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'duel-recent__copy';
+      copyBtn.dataset.recentCopy = code;
+      copyBtn.setAttribute('aria-label', t('duel.copy', getLang()));
+      copyBtn.innerHTML =
+        '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="9" width="10" height="10" rx="2"></rect><path d="M5 15V7a2 2 0 0 1 2-2h8"></path></svg>';
+      row.append(joinBtn, copyBtn);
+      this.recentList.append(row);
+    }
+  }
+
+  /** Tap a recent code: fill the room code field, then join with it. */
+  private joinRecentCode(code: string): void {
+    if (this.joinBusy || !isValidRoomCode(code)) return;
+    this.codeValue = code;
+    this.codeInput.value = code;
+    this.renderCodeBoxes();
+    this.updateJoinEnabled();
+    this.clearError();
+    this.handlers.onEdit();
+    this.onJoinTap();
+  }
+
+  private hideRecentCopied(): void {
+    if (this.recentCopiedTimer) {
+      window.clearTimeout(this.recentCopiedTimer);
+      this.recentCopiedTimer = 0;
+    }
+    this.recentCopied.textContent = '';
+    this.recentCopied.classList.remove('is-on');
+    this.recentCopied.hidden = true;
+  }
+
+  private async copyRecentCode(code: string): Promise<void> {
+    if (!isValidRoomCode(code)) return;
+    let ok = false;
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(code);
+        ok = true;
+      }
+    } catch {
+      ok = false;
+    }
+    if (!ok) ok = this.fallbackCopy(code);
+    if (!ok) {
+      this.hideRecentCopied();
+      return;
+    }
+    this.recentCopied.textContent = t('duel.recentCopied', getLang());
+    this.recentCopied.dataset.i18n = 'duel.recentCopied';
+    this.recentCopied.hidden = false;
+    this.recentCopied.classList.add('is-on');
+    if (this.recentCopiedTimer) window.clearTimeout(this.recentCopiedTimer);
+    this.recentCopiedTimer = window.setTimeout(() => {
+      this.recentCopiedTimer = 0;
+      this.recentCopied.textContent = '';
+      this.recentCopied.classList.remove('is-on');
+      this.recentCopied.hidden = true;
+    }, 1600);
   }
 
   private clearErrorEl(el: HTMLElement): void {
@@ -715,6 +831,9 @@ export class DuelLobbyUI {
       startVisible: !this.btnStart.hidden,
       startDisabled: this.btnStart.disabled,
       copied: this.copiedLine.textContent ?? '',
+      recentVisible: !this.recentBox.hidden,
+      recentRooms: readRecentRooms(),
+      recentCopied: this.recentCopied.hidden ? '' : this.recentCopied.textContent ?? '',
       introVisible: !this.intro.hidden,
       createBusy: this.createBusy,
       joinBusy: this.joinBusy,

@@ -23,6 +23,7 @@ import { LootUI } from '../ui/loot';
 import { CollectionUI, readCalmPlayEnabled } from '../ui/collection';
 import { QuickApiError, QuickClient, QuickPoller, type QuickMatchJson, type QuickResponse } from '../net/quickClient';
 import { RoomApiError, RoomClient, roomErrorKey, type RoomBotTier, type RoomJson } from '../net/roomClient';
+import { rememberRecentRoom } from './recentRooms';
 import type { DuelPowerStateJson } from '../net/duelPowerState';
 import { LobbyRequestLock, ROOM_BOT_WAIT_MS } from '../ui/duelLobbyState';
 import { initialQuickState, quickReducer, type QuickState } from '../ui/quickState';
@@ -5293,6 +5294,8 @@ export class Game {
         this.duelLobbyUI.showErrorKey('duel.errNet');
         return;
       }
+      // Save the real code only after the server created the room.
+      rememberRecentRoom(res.room.code);
       this.applyLobbyRoom(res.room);
     } catch {
       if (!this.lobbyOpLock.isCurrent(token)) return;
@@ -5320,6 +5323,8 @@ export class Game {
         this.duelLobbyUI.showErrorKey('duel.errNet');
         return;
       }
+      // Save the real code only after the server accepted the join.
+      rememberRecentRoom(res.room.code);
       this.applyLobbyRoom(res.room);
     } catch (err) {
       if (!this.lobbyOpLock.isCurrent(token)) return;
