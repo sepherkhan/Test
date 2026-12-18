@@ -27,6 +27,7 @@ import {
   type QuestRowView,
 } from '../game/quests';
 import { formatString, t } from '../game/strings';
+import { announce as announceLive } from './a11y';
 import {
   peekWeeklyGoal,
   weeklyGoalWeekKey,
@@ -139,7 +140,7 @@ function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubStat
     flag: false,
     button: sp.claimed
       ? claimedButton('Claimed', '已领取', 'Daily SPARKS claimed today · 今日火花已领取')
-      : claimButton('Claim', '领取', 'Claim Daily SPARKS · 领取每日火花', true),
+      : claimButton('Claim', '领取', formatString(t('vo.claim', 'en'), { n: sp.amount }) + ' · ' + formatString(t('vo.claim', 'zh'), { n: sp.amount }), true),
   });
 
   // 3. Daily challenge.
@@ -154,7 +155,7 @@ function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubStat
   } else if (ch.cleared) {
     chRule = `Cleared today. Claim +${DAILY_REWARD.challenge} SPARKS.`;
     chRuleZh = `今日已通关，可领 ${DAILY_REWARD.challenge} 火花。`;
-    chButton = claimButton('Claim', '领取', 'Claim Daily Challenge reward · 领取每日挑战奖励', true);
+    chButton = claimButton('Claim', '领取', formatString(t('vo.claim', 'en'), { n: DAILY_REWARD.challenge }) + ' · Daily Challenge · 每日挑战 · ' + formatString(t('vo.claim', 'zh'), { n: DAILY_REWARD.challenge }), true);
   } else {
     chRule = `Clear any 1 campaign level · +${DAILY_REWARD.challenge} SPARKS, once a day.`;
     chRuleZh = `通关任意 1 个战役关卡 · +${DAILY_REWARD.challenge} 火花，每天 1 次。`;
@@ -379,6 +380,14 @@ export class DailyUI {
       text = 'Finish the task first · 请先完成任务';
     }
     this.status.textContent = text;
+    if (outcome.ok && (outcome.id === 'sparks' || outcome.id === 'challenge')) {
+      const n = Math.max(0, Math.floor(outcome.sparks));
+      announceLive(
+        formatString(t('vo.claimedSparks', getTriesLang()), { n }).trim(),
+      );
+    } else {
+      announceLive(text);
+    }
   }
 
   /** Screen-reader announcement after one weekly goal claim attempt. */
@@ -391,7 +400,10 @@ export class DailyUI {
     } else if (outcome.reason === 'not_ready') {
       text = 'Finish all 3 weekly goals first · 请先完成全部 3 项每周目标';
     }
-    if (text) this.status.textContent = text;
+    if (text) {
+      this.status.textContent = text;
+      announceLive(text);
+    }
   }
 
   private restoreFocus(): void {
@@ -409,12 +421,27 @@ export class DailyUI {
     if (row) target = buttons.find((b) => !b.disabled && b.dataset.dailyId === row);
     if (!target && quest) target = buttons.find((b) => !b.disabled && b.dataset.questId === quest);
     if (!target && weekly) target = buttons.find((b) => !b.disabled && b.classList.contains('wgoal-claim'));
+    if (!target && row) {
+      const rowEl = this.list.querySelector<HTMLElement>(`[data-row="${row}"]`);
+      if (rowEl) {
+        rowEl.focus({ preventScroll: true });
+        return;
+      }
+    }
     if (!target) target = buttons.find((b) => !b.disabled) ?? this.closeBtn;
     try {
       target.focus({ preventScroll: true });
     } catch {
       /* Focus is a nicety only. */
     }
+  }
+}
+
+function getTriesLang(): 'en' | 'zh' {
+  try {
+    return window.localStorage.getItem('nd.lang') === 'zh' ? 'zh' : 'en';
+  } catch {
+    return 'en';
   }
 }
 
@@ -493,7 +520,8 @@ function dailyChallengeCardElement(view: DailyChallengeCardView): HTMLLIElement 
   btn.className = 'dc-start';
   btn.dataset.dailyChallengeStart = '1';
   btn.disabled = view.done;
-  btn.setAttribute('aria-label', `${titleEn} · ${titleZh}: ${playEn} · ${playZh}`);
+  if (view.done) btn.setAttribute('aria-disabled', 'true');
+  btn.setAttribute('aria-label', `${formatString(t('vo.triesLeft', 'en'), { n: view.triesLeft })} · ${formatString(t('vo.triesLeft', 'zh'), { n: view.triesLeft })}`);
   const btnEn = document.createElement('span');
   btnEn.className = 'dc-start__en dc-en i18n-en';
   btnEn.textContent = playEn;
@@ -704,7 +732,6 @@ function questSectionElement(view: QuestHubView, offline = false): HTMLLIElement
   const offlineNote = document.createElement('p');
   offlineNote.id = 'daily-quest-offline-note';
   offlineNote.className = 'offline-note daily-quest-offline-note';
-  offlineNote.setAttribute('role', 'status');
   offlineNote.hidden = !offline;
   const offlineEn = document.createElement('span');
   offlineEn.className = 'i18n-en';
@@ -838,6 +865,7 @@ function rowElement(row: RowModel): HTMLLIElement {
   let rowSave: HTMLElement | null = null;
   li.className = `daily-row daily-row--${row.id}${row.done ? ' is-done' : ''}${row.ready ? ' is-ready' : ''}`;
   li.dataset.row = row.id;
+  li.setAttribute('tabindex', '-1');
 
   const icon = document.createElement('span');
   icon.className = 'daily-row__icon';
@@ -900,6 +928,7 @@ function rowElement(row: RowModel): HTMLLIElement {
   btn.dataset.dailyAction = row.button.action;
   btn.dataset.dailyId = row.id;
   btn.disabled = row.button.disabled;
+  if (row.button.disabled) btn.setAttribute('aria-disabled', 'true');
   btn.setAttribute('aria-label', row.button.aria);
   const en = document.createElement('span');
   en.className = 'daily-btn__en';

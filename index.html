@@ -107,11 +107,11 @@
       <span class="splash__wordmark">NEON DODGE</span>
     </div>
     <div id="app" data-state="menu" data-theme="midnight">
-      <canvas id="game" role="img" aria-label="Play area. Use arrow keys or drag to move." aria-describedby="game-help" tabindex="0"></canvas>
+      <canvas id="game" aria-hidden="true" role="presentation"></canvas>
+      <div id="sr-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
       <p id="game-help" class="sr-only"><span class="i18n-en">Play area. Use arrow keys or drag to move. Arrow keys move, Space pauses, Enter activates the focused button, Esc closes the top sheet.</span> <span lang="zh-CN">游戏区域。用方向键或拖动来移动。方向键移动，空格键暂停，Enter 激活当前按钮，Esc 关闭最上层页面。</span></p>
-      <p id="a11y-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
       <p id="a11y-visual" class="a11y-visual" aria-hidden="true" hidden></p>
-      <div id="a11y-error-alert" class="a11y-alert" role="alert" hidden>
+      <div id="a11y-error-alert" class="a11y-alert" role="group" hidden>
         <p id="a11y-error-text" class="a11y-alert__text"></p>
         <button id="btn-a11y-error-close" class="btn btn--ghost btn--sm a11y-alert__close" type="button">Dismiss</button>
       </div>
@@ -125,7 +125,7 @@
         <div class="hud__bar">
           <div class="hud__score">
             <span class="hud__label">SCORE</span>
-            <span id="hud-score" class="hud__value">0</span>
+            <span id="hud-score" class="hud__value" aria-label="Score 0" aria-live="off">0</span>
             <span id="hud-best" class="hud__best">BEST 0</span>
             <span id="hud-newbest" class="hud-newbest" aria-live="off">NEW BEST!</span>
           </div>
@@ -144,7 +144,7 @@
                 <path d="m15.6 9.4 4.8 5.2m0-5.2-4.8 5.2" />
               </svg>
             </button>
-            <button id="btn-pause" class="icon-btn pause-control" type="button" aria-label="Pause">
+            <button id="btn-pause" class="icon-btn pause-control" type="button" aria-label="Pause" data-i18n-aria="vo.pause">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4" /><rect x="13.5" y="5" width="4" height="14" rx="1.4" /></svg>
             </button>
           </div>
@@ -368,7 +368,7 @@
 
           <div id="home-actions" class="home-actions" style="--i: 4">
             <button id="btn-home-play" class="btn btn--primary home-play" type="button" style="--i: 4">Play</button>
-            <button id="btn-home-continue" class="btn home-continue" type="button" hidden>
+            <button id="btn-home-continue" class="btn home-continue" type="button" hidden aria-label="Continue" data-i18n-aria="common.continue">
               <span id="home-continue-title" class="home-continue__title">Continue</span>
               <span id="home-continue-sub" class="home-continue__sub"></span>
             </button>
@@ -418,7 +418,7 @@
           </div>
 
           <div class="menu-bottom" style="--i: 6">
-            <button id="btn-daily" class="btn btn--ghost btn--lg menu-shop menu-shop--daily" type="button" aria-label="Daily Hub · 每日中心">
+            <button id="btn-daily" class="btn btn--ghost btn--lg menu-shop menu-shop--daily today-card" type="button" aria-label="Today" data-i18n-aria="vo.today" data-home-card="today">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.8v2.4m0 13.6v2.4M2.8 12h2.4m13.6 0h2.4M5.5 5.5l1.7 1.7m9.6 9.6 1.7 1.7m0-13-1.7 1.7m-9.6 9.6-1.7 1.7" /></svg>
               <span>DAILY</span>
               <span id="daily-hub-dots" class="home-daily-dots" aria-hidden="true">
@@ -1088,9 +1088,9 @@
         <div class="card card--settings set-card">
           <div class="set-head">
             <div class="set-head__titles">
-              <h2 class="set-title" data-i18n="set.title">Settings</h2>
+              <h2 id="set-title" class="set-title" tabindex="-1" data-i18n="set.title">Settings</h2>
             </div>
-            <button id="btn-settings-close" class="set-close" type="button" aria-label="Close settings" data-i18n-aria="common.close">
+            <button id="btn-settings-close" class="set-close" type="button" aria-label="Back" data-i18n-aria="vo.back">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
             </button>
           </div>
@@ -1206,7 +1206,7 @@
                       <span class="set-row__desc" data-i18n="set.soundEffects.desc">Hits, pickups and buttons.</span>
                     </div>
                     <div class="set-row__control set-slider">
-                      <input id="set-vol-sfx" type="range" min="0" max="100" step="1" value="70" aria-label="Sound effects" data-i18n-aria="set.soundEffects" />
+                      <input id="set-vol-sfx" type="range" min="0" max="100" step="1" value="70" aria-label="SFX 70%" aria-valuetext="70%" data-vo-slider="sfx" />
                       <output id="set-vol-sfx-value" for="set-vol-sfx">70</output>
                     </div>
                   </div>
@@ -1218,7 +1218,7 @@
                       <span class="set-row__desc" data-i18n="set.music.desc">Quiet background loops.</span>
                     </div>
                     <div class="set-row__control set-slider">
-                      <input id="set-vol-music" type="range" min="0" max="100" step="1" value="70" aria-label="Music" data-i18n-aria="set.music" />
+                      <input id="set-vol-music" type="range" min="0" max="100" step="1" value="70" aria-label="Music 70%" aria-valuetext="70%" data-vo-slider="music" />
                       <output id="set-vol-music-value" for="set-vol-music">70</output>
                     </div>
                   </div>
@@ -1398,7 +1398,7 @@
                       <span class="set-row__label" id="set-export-label" data-i18n="set.export">Export backup code</span>
                       <span class="set-row__desc" data-i18n="set.export.desc">Copy a code that saves your progress.</span>
                     </div>
-                    <button id="set-export-btn" class="set-row__go" type="button" aria-labelledby="set-export-label" aria-expanded="false">
+                    <button id="set-export-btn" class="set-row__go" type="button" aria-label="Export backup code" data-i18n-aria="set.export" aria-labelledby="set-export-label" aria-expanded="false">
                       <span class="set-chevron" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
                       </span>
@@ -1420,7 +1420,7 @@
                       <span class="set-row__label" id="set-import-label" data-i18n="set.import">Import backup code</span>
                       <span class="set-row__desc" data-i18n="set.import.desc">Paste a code to bring your progress back.</span>
                     </div>
-                    <button id="set-import-btn" class="set-row__go" type="button" aria-labelledby="set-import-label" aria-expanded="false">
+                    <button id="set-import-btn" class="set-row__go" type="button" aria-label="Import backup code" data-i18n-aria="set.import" aria-labelledby="set-import-label" aria-expanded="false">
                       <span class="set-chevron" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
                       </span>
@@ -1530,7 +1530,7 @@
                       <span class="set-row__label" id="set-reset-label" data-i18n="set.reset">Reset progress</span>
                       <span class="set-row__desc" data-i18n="set.reset.desc">Clears progress but keeps SPARKS, skins, backup code and settings.</span>
                     </div>
-                    <button id="btn-reset-progress" class="set-row__go set-row__go--danger" type="button" aria-labelledby="set-reset-label" aria-expanded="false">
+                    <button id="btn-reset-progress" class="set-row__go set-row__go--danger" type="button" aria-label="Reset progress" data-i18n-aria="set.reset" aria-labelledby="set-reset-label" aria-expanded="false">
                       <span class="set-chevron" aria-hidden="true">
                         <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
                       </span>
@@ -1623,9 +1623,9 @@
           <div id="stats-page" class="stats-page" role="dialog" aria-modal="true" aria-labelledby="stats-title" hidden>
             <div class="set-head">
               <div class="set-head__titles">
-                <h2 id="stats-title" class="set-title" data-i18n="stats.title">Stats</h2>
+                <h2 id="stats-title" class="set-title" tabindex="-1" data-i18n="stats.title">Stats</h2>
               </div>
-              <button id="btn-stats-close" class="set-close" type="button" aria-label="Close stats" data-i18n-aria="common.close">
+              <button id="btn-stats-close" class="set-close" type="button" aria-label="Back" data-i18n-aria="vo.back">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
               </button>
             </div>
@@ -1656,7 +1656,7 @@
                 </div>
               </div>
               <section class="stats-recent" aria-labelledby="stats-recent-title">
-                <h3 id="stats-recent-title" class="stats-recent__title" data-i18n="stats.recentRuns">Recent runs</h3>
+                <h3 id="stats-recent-title" class="stats-recent__title" tabindex="-1" data-i18n="stats.recentRuns">Recent runs</h3>
                 <p class="stats-recent__sub" data-i18n="stats.recentRunsSub">Last 20 finished runs on this device.</p>
                 <p id="stats-runs-empty" class="stats-recent__empty" data-i18n="stats.recentRunsEmpty">No runs yet. Finish a run to see it here.</p>
                 <div id="stats-runs-list" class="runs-list" role="list" aria-labelledby="stats-recent-title" hidden></div>
@@ -1719,12 +1719,12 @@
         <div id="help-sheet" class="help-sheet" role="dialog" aria-modal="true" aria-labelledby="help-title" aria-hidden="true" hidden>
           <div id="help-scroll" class="help-sheet__scroll">
             <div class="help-sheet__content">
-              <h2 id="help-title" class="help-sheet__title">
+              <h2 id="help-title" class="help-sheet__title" tabindex="-1">
                 <span class="help-title-en">Help</span>
                 <span class="help-title-zh" lang="zh-CN">帮助</span>
               </h2>
               <nav class="help-index" aria-labelledby="help-index-title">
-                <h3 id="help-index-title" class="help-index__title">
+                <h3 id="help-index-title" class="help-index__title" tabindex="-1">
                   <span class="help-index-title-en">Topics</span>
                   <span class="help-index-title-zh" lang="zh-CN">目录</span>
                 </h3>
@@ -1847,6 +1847,7 @@
           </div>
           <div class="help-footer">
             <div class="help-footer__inner">
+              <button id="btn-help-back-topics" class="help-close help-back-topics" type="button" hidden>Back to Topics</button>
               <button id="btn-help-close" class="help-close" type="button">
                 <span class="help-close-en">Close</span>
                 <span class="help-close-zh" lang="zh-CN">关闭</span>
@@ -1990,7 +1991,7 @@
           <div class="daily-head">
                         <div class="daily-head__titles">
               <p class="eyebrow">TODAY'S REWARDS · 每日奖励</p>
-              <h2 class="card__title card__title--cyan daily-title">DAILY HUB</h2>
+              <h2 id="daily-title" class="card__title card__title--cyan daily-title" tabindex="-1">DAILY HUB</h2>
               <div class="daily-head__sub">
                 <span class="daily-title-zh" lang="zh-CN">每日中心</span>
                 <span id="daily-today" class="daily-today"><span class="i18n-en">Today</span> <span lang="zh-CN">今天</span></span>
@@ -2002,7 +2003,7 @@
                 <b id="daily-coins">0</b>
                 <span class="spark-gain" data-spark-gain aria-live="polite"></span>
               </div>
-              <button id="btn-daily-close" class="icon-btn panel-close" type="button" aria-label="Close Daily Hub · 关闭每日中心">
+              <button id="btn-daily-close" class="icon-btn panel-close" type="button" aria-label="Close" data-i18n-aria="vo.close">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
               </button>
             </div>
@@ -2023,7 +2024,7 @@
           </div>
           <p class="daily-foot"><span class="i18n-en">New items tomorrow. No rush.</span> <span lang="zh-CN">明天更新，不用着急。</span></p>
           <div class="card__actions daily-actions">
-            <button id="btn-daily-back" class="btn btn--ghost btn--lg" type="button">BACK · 返回</button>
+            <button id="btn-daily-back" class="btn btn--ghost btn--lg" type="button" aria-label="Back" data-i18n-aria="vo.back">BACK · 返回</button>
           </div>
         </div>
       </section>
@@ -2139,7 +2140,7 @@
           <div class="shop-head">
             <div class="shop-head__titles">
               <p class="eyebrow">CUSTOMIZE</p>
-              <h2 class="shop-title">SHOP</h2>
+              <h2 id="shop-title" class="shop-title" tabindex="-1">SHOP</h2>
             </div>
             <div class="shop-head__right">
               <div class="shop-coins" aria-label="Sparks">
@@ -2162,7 +2163,7 @@
               <small id="shop-loot-count" class="shop-loot-entry__count">0 / 410 CRATE SKINS OWNED</small>
             </div>
             <div class="shop-loot-entry__actions">
-              <button id="btn-shop-loot" class="btn btn--ghost shop-loot-entry__open" type="button">OPEN CRATES</button>
+              <button id="btn-shop-loot" class="btn btn--ghost shop-loot-entry__open" type="button" aria-label="Open 1 crates" data-i18n-aria="vo.openCrates" data-vo-crates="1">OPEN CRATES</button>
             </div>
           </div>
 
@@ -2208,7 +2209,7 @@
           <div class="loot-head shop-topbar">
             <div class="loot-head__titles">
               <p class="eyebrow">CRATES</p>
-              <h2 class="loot-title shop-topbar__title">SHOP</h2>
+              <h2 id="loot-title" class="loot-title shop-topbar__title" tabindex="-1">SHOP</h2>
             </div>
             <div class="loot-head__right">
               <div class="loot-balance" aria-label="Sparks">
@@ -2239,7 +2240,7 @@
             <div id="shop-sheet-backdrop" class="shop-sheet-backdrop" hidden></div>
             <div id="shop-sheet" class="shop-sheet shop-sheet--bundles" role="dialog" aria-modal="true" aria-labelledby="shop-sheet-title" hidden>
               <div class="shop-sheet__head">
-                <h3 id="shop-sheet-title" class="shop-sheet__title">CRATE</h3>
+                <h3 id="shop-sheet-title" class="shop-sheet__title" tabindex="-1">CRATE</h3>
                 <button id="btn-shop-sheet-close" class="shop-sheet__close" type="button" aria-label="Close crate">
                   <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
                 </button>
@@ -2255,7 +2256,7 @@
                   </button>
                 </div>
               </div>
-              <div id="shop-odds-panel" class="shop-odds">
+              <div id="shop-odds-panel" class="shop-odds" aria-label="Odds per crate" data-i18n-aria="vo.odds">
                 <b class="shop-odds__title" data-zh="概率">ODDS</b>
                 <div id="shop-odds-body" class="shop-odds__body"></div>
                 <p id="shop-odds-secret" class="shop-odds__secret"></p>
@@ -2287,11 +2288,11 @@
 
           <p id="loot-status" class="loot-status" role="status" aria-live="polite" hidden></p>
 
-          <div id="loot-confirm" class="loot-confirm" hidden>
-            <p class="eyebrow">CHECK BALANCE</p>
+          <div id="loot-confirm" class="loot-confirm" role="dialog" aria-modal="true" aria-labelledby="loot-confirm-title" hidden>
+            <h3 id="loot-confirm-title" class="eyebrow" tabindex="-1">CHECK BALANCE</h3>
             <p id="loot-confirm-text" class="loot-confirm__text"></p>
             <div class="loot-confirm__actions">
-              <button id="btn-loot-confirm" class="btn btn--primary" type="button">CONFIRM</button>
+              <button id="btn-loot-confirm" class="btn btn--primary" type="button" aria-label="Open crates">CONFIRM</button>
               <button id="btn-loot-cancel" class="btn btn--ghost" type="button">CANCEL</button>
             </div>
           </div>
@@ -2301,7 +2302,7 @@
             <p id="loot-near-miss" class="loot-near-miss" role="status" hidden><span class="i18n-en">So close!</span> <span lang="zh-CN">就差一点！</span></p>
             <div id="loot-wheels" class="loot-wheels" aria-live="polite"></div>
             <div id="loot-single-wheel" class="loot-single-wheel" hidden></div>
-            <div id="loot-spin-odds" class="loot-spin-odds" aria-label="Real odds">
+            <div id="loot-spin-odds" class="loot-spin-odds" aria-label="Odds per crate" data-i18n-aria="vo.odds">
               <p class="eyebrow">REAL ODDS</p>
               <div id="loot-spin-odds-body" class="loot-odds-body"></div>
               <p id="loot-spin-odds-refunds" class="loot-odds__note"></p>
@@ -2346,11 +2347,11 @@
             </div>
           </div>
 
-          <div id="loot-view-odds" class="loot-view loot-view--odds" hidden>
+          <div id="loot-view-odds" class="loot-view loot-view--odds" aria-label="Odds per crate" data-i18n-aria="vo.odds" hidden>
             <div class="loot-odds__head">
               <div>
                 <p class="eyebrow">REAL ODDS</p>
-                <h3 class="loot-summary__title">PER OPEN</h3>
+                <h3 id="loot-odds-title" class="loot-summary__title" tabindex="-1" aria-label="Odds per crate">PER OPEN</h3>
               </div>
               <button id="btn-loot-odds-close" class="icon-btn panel-close" type="button" aria-label="Close odds">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
@@ -2410,7 +2411,7 @@
 
         <div class="card card--collection col-card">
           <header class="col-head">
-            <h2 id="collection-title" class="col-title">Collection</h2>
+            <h2 id="collection-title" class="col-title" tabindex="-1">Collection</h2>
             <p id="collection-count" class="col-total">Collected 0 of 0</p>
             <div id="collection-progress" class="col-progress" role="progressbar" aria-label="Collection progress" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0">
               <i id="collection-progress-fill" class="col-progress__fill"></i>
@@ -2482,7 +2483,7 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
             </button>
             <div class="col-sheet__preview"><canvas id="collection-detail-canvas" aria-hidden="true"></canvas></div>
-            <h3 id="collection-detail-name" class="col-sheet__name">Skin</h3>
+            <h3 id="collection-detail-name" class="col-sheet__name" tabindex="-1">Skin</h3>
             <p id="collection-detail-tier" class="col-sheet__tier"></p>
             <p id="collection-detail-crate" class="col-sheet__crate"></p>
             <p id="collection-detail-status" class="col-sheet__status"></p>
@@ -2572,10 +2573,10 @@
       <!-- Pause screen -->
       <section id="screen-pause" class="screen screen--overlay screen--pause" aria-label="Paused">
         <div class="card pause-card">
-          <button id="btn-pause-close" class="icon-btn panel-close card-close pause-control" type="button" aria-label="Resume game">
+          <button id="btn-pause-close" class="icon-btn panel-close card-close pause-control" type="button" aria-label="Resume" data-i18n-aria="vo.resume" tabindex="-1">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
           </button>
-          <h2 class="card__title card__title--cyan pause-title"><span class="i18n-en">Paused</span> <span lang="zh-CN">已暂停</span></h2>
+          <h2 id="pause-title" class="card__title card__title--cyan pause-title" tabindex="-1"><span class="i18n-en">Paused</span> <span lang="zh-CN">已暂停</span></h2>
           <p class="card__sub">Your run is safe.</p>
           <p id="pause-control-line" class="pause-control-line"></p>
           <div class="stats pause-stats">
@@ -2593,9 +2594,9 @@
             </div>
           </div>
           <div class="card__actions pause-actions">
-            <button id="btn-resume" class="btn btn--primary pause-row-btn pause-row-btn--gold" type="button"><span class="i18n-en">Resume</span> <span lang="zh-CN">继续</span></button>
-            <button id="btn-restart-pause" class="btn btn--ghost pause-row-btn pause-row-btn--restart" type="button" hidden><span class="i18n-en">Restart</span> <span lang="zh-CN">重新开始</span></button>
-            <button id="btn-menu-pause" class="btn btn--ghost pause-row-btn pause-row-btn--quit" type="button">QUIT<span hidden>Quit</span> <span lang="zh-CN">退出</span></button>
+            <button id="btn-resume" class="btn btn--primary pause-row-btn pause-row-btn--gold" type="button" aria-label="Resume" data-i18n-aria="vo.resume"><span class="i18n-en">Resume</span> <span lang="zh-CN">继续</span></button>
+            <button id="btn-restart-pause" class="btn btn--ghost pause-row-btn pause-row-btn--restart" type="button" aria-label="Restart" data-i18n-aria="vo.restart" hidden><span class="i18n-en">Restart</span> <span lang="zh-CN">重新开始</span></button>
+            <button id="btn-menu-pause" class="btn btn--ghost pause-row-btn pause-row-btn--quit" type="button" aria-label="Quit" data-i18n-aria="vo.quit">QUIT<span hidden>Quit</span> <span lang="zh-CN">退出</span></button>
             <div class="pause-utility-row">
               <button id="btn-shop-pause" class="btn btn--ghost pause-sound pause-utility-btn" type="button">SHOP</button>
               <button id="btn-settings-pause" class="btn btn--ghost pause-utility-btn" type="button">SETTINGS</button>
@@ -2628,7 +2629,7 @@
           <p id="daily-result-best" class="dc-result-line"></p>
           <p id="daily-result-tries" class="dc-result-line"></p>
           <div class="dc-result-actions">
-            <button id="btn-daily-result-play" class="dc-result-btn dc-result-btn--primary" type="button"></button>
+            <button id="btn-daily-result-play" class="dc-result-btn dc-result-btn--primary" type="button" aria-label="Play Daily Challenge · 开始每日挑战"></button>
             <button id="btn-daily-result-back" class="dc-result-btn dc-result-btn--ghost" type="button"><span class="i18n-en">BACK</span> <span lang="zh-CN">返回</span></button>
           </div>
         </div>
@@ -2638,7 +2639,7 @@
       <section id="screen-over" class="screen screen--overlay" aria-label="Game over">
         <div id="over-dim" class="seq-dim" aria-hidden="true"></div>
         <div id="over-card" class="card card--over">
-          <button id="btn-over-close" class="icon-btn panel-close card-close" type="button" aria-label="Return to menu">
+          <button id="btn-over-close" class="icon-btn panel-close card-close" type="button" aria-label="Close" data-i18n-aria="vo.close">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
           </button>
           <div id="record-badge" class="record-badge">
@@ -2648,14 +2649,14 @@
           </div>
           <p id="record-over" class="record-over"></p>
           <p class="eyebrow eyebrow--danger">SIGNAL LOST</p>
-          <h2 class="card__title card__title--red">GAME OVER</h2>
+          <h2 id="over-title" class="card__title card__title--red" tabindex="-1">GAME OVER</h2>
           <div class="final">
             <span class="final__label">FINAL SCORE</span>
             <span id="final-score" class="final__value">0</span>
           </div>
           <div class="result-row" role="group" aria-label="Result actions">
             <button id="btn-restart" class="btn result-btn result-btn--gold" type="button">Retry <span lang="zh-CN">重试</span></button>
-            <button id="btn-menu" class="btn result-btn result-btn--ghost" type="button">Menu <span lang="zh-CN">菜单</span></button>
+            <button id="btn-menu" class="btn result-btn result-btn--ghost" type="button" aria-label="Close" data-i18n-aria="vo.close">Menu <span lang="zh-CN">菜单</span></button>
           </div>
           <div class="stats">
             <div class="stat">

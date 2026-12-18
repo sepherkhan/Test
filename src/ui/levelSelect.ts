@@ -239,7 +239,6 @@ export class LevelSelectUI {
 
     this.allClearEl.textContent = lvString('lv.allclear', this.lang);
     this.allClearEl.hidden = !this.progress.allClear;
-    this.allClearEl.setAttribute('role', 'status');
 
     if (preserve) {
       this.scroll.scrollTop = clampScrollTop(previousTop, this.scroll.scrollHeight, this.scroll.clientHeight);
