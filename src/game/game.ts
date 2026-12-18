@@ -442,6 +442,12 @@ export interface DebugState {
     milestones: number;
     milestonePaid: number;
     crateTiles: number;
+    nextCrateVisible: boolean;
+    nextCrateNext: number;
+    nextCrateGap: number;
+    nextCrateReady: boolean;
+    nextCrateText: string;
+    nextCrateLabel: string;
     sources: Record<string, number>;
   };
   // Campaign state.
@@ -1040,6 +1046,7 @@ export class Game {
       onClose: () => this.closeCollection(),
       onEquip: (skinId) => this.equipBoxSkin(skinId),
       onClaimCrate: (crateId) => this.claimCrateMilestone(crateId),
+      onOpenCollection: () => this.openCollectionFromNextCrate(),
       onSound: (name) => this.audio.play(name),
     });
     document.getElementById('btn-shop-loot')?.addEventListener('click', () => this.openLoot());
@@ -2313,6 +2320,12 @@ export class Game {
     this.screen = 'collection';
     this.ui.setState('collection');
     this.collectionUI.open(this.collectionViewState());
+  }
+
+  /** Next-crate helper tap: reopen the existing Collection view only. No spend, no sound. */
+  private openCollectionFromNextCrate(): void {
+    if (this.screen !== 'collection') return;
+    this.collectionUI.openExistingView();
   }
 
   private closeCollection(): void {
