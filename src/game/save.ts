@@ -1350,17 +1350,18 @@ export class SaveStore {
     const opened = openSeasonState(ended, now);
     s.season = opened.season;
     if (!this.loadFailed) {
+      const badgeIds = s.badges.map((record) => record.id);
       if (opened.rolled) {
         if (ended.id > SEASON_LAST_ID) {
           // Old season numbering from an earlier build: start the new season clean.
-          resetHistoryForNewSeason(emptySeasonState(opened.season.id), opened.season.id, now);
+          resetHistoryForNewSeason(emptySeasonState(opened.season.id), opened.season.id, now, undefined, badgeIds);
         } else if (ended.id >= 1) {
-          resetHistoryForNewSeason(ended, opened.season.id, now);
+          resetHistoryForNewSeason(ended, opened.season.id, now, undefined, badgeIds);
         } else {
-          resetHistoryForNewSeason(emptySeasonState(opened.season.id), opened.season.id, now);
+          resetHistoryForNewSeason(emptySeasonState(opened.season.id), opened.season.id, now, undefined, badgeIds);
         }
       } else if (!opened.initialized) {
-        cleanupExpiredSeasonClaims(opened.season.id, now);
+        cleanupExpiredSeasonClaims(opened.season.id, now, undefined, badgeIds);
       }
     }
     return { ...opened, paid: 0, paidSeason: 0 };

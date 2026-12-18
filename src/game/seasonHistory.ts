@@ -1,14 +1,17 @@
 /**
- * SEASON HISTORY + SEASON CLAIM MAP. Pure rules plus the three nd.st.* keys.
+ * SEASON HISTORY + SEASON CLAIM MAP + SEASON ARCHIVE. Pure rules plus the
+ * four nd.st.* keys.
  *
  * Keys:
  *   nd.st.seasons      seasons-played counter for the current season (resets fresh)
  *   nd.st.seasonBest   best tier count for the current season (resets fresh)
  *   nd.st.seasonClaims JSON map: seasonId -> { points, claimed[] }
+ *   nd.st.archive      JSON map: seasonId -> finished season result
  *
  * The map keeps the ended season's claim entry until its grace window ends.
- * After grace the ended season's entry is removed, so unclaimed tiers are gone.
- * Old numeric values stay readable without crashing and are never rewritten on read.
+ * After grace the ended season's entry is archived and removed, so unclaimed
+ * tiers are gone. Old numeric values stay readable without crashing and are
+ * never rewritten on read.
  */
 
 import {
@@ -25,6 +28,7 @@ export const SEASON_HISTORY_KEYS = Object.freeze({
   seasons: 'nd.st.seasons',
   seasonClaims: 'nd.st.seasonClaims',
   seasonBest: 'nd.st.seasonBest',
+  archive: 'nd.st.archive',
 } as const);
 
 export interface SeasonHistory {
@@ -40,7 +44,22 @@ export interface SeasonClaimEntry {
 
 export type SeasonClaimsMap = Record<string, SeasonClaimEntry>;
 
+export interface SeasonArchiveEntry {
+  id: number;
+  titleEn: string;
+  titleZh: string;
+  points: number;
+  best: number;
+  claimed: number[];
+  badge: boolean;
+  badgeEarned: boolean;
+}
+
+export type SeasonArchiveMap = Record<string, SeasonArchiveEntry>;
+
 const MAX_COUNTER = 1_000_000_000;
+const MAX_SEASON_ID = 1_000_000_000;
+const TOP_TIER_POINTS = SEASON_TIERS[SEASON_TIERS.length - 1]?.points ?? 1600;
 
 function toCounter(value: unknown): number {
   const n = typeof value === 'number' ? value : typeof value === 'string' && value.trim() !== '' ? Number(value) : NaN;
@@ -88,6 +107,183 @@ function removeRaw(storage: Storage | null, key: string): void {
   } catch {
     /* Storage blocked. */
   }
+}
+
+function seasonTitleFor(id: number, nowMs: number): { titleEn: string; titleZh: string } {
+  const info = seasonDefInfo(id, nowMs);
+  return {
+    titleEn: info?.titleEn ?? `Season ${id}`,
+    titleZh: info?.titleZh ?? `第 ${id} 赛季`,
+  };
+}
+
+function badgeIdsForSeason(id: number, badgeIds: readonly string[]): boolean {
+  const prefix = `season${id}_`;
+  return badgeIds.some((badgeId) => typeof badgeId === 'string' && badgeId.startsWith(prefix));
+}
+
+function badgeEarnedFor(
+  id: number,
+  points: number,
+  claimed: readonly number[],
+  badgeIds: readonly string[],
+  nowMs: number,
+): boolean {
+  const def = seasonDefInfo(id, nowMs);
+  const defBadge = def?.badge ?? null;
+  if (defBadge && badgeIds.includes(defBadge.id)) return true;
+  if (badgeIdsForSeason(id, badgeIds)) return true;
+  if (defBadge) return claimed.includes(defBadge.tier);
+  return points >= TOP_TIER_POINTS || claimed.includes(TOP_TIER_POINTS);
+}
+
+function normalizeArchiveEntry(
+  id: number,
+  raw: unknown,
+  nowMs: number = 0,
+): SeasonArchiveEntry | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const rawId = r.id ?? r.seasonId ?? r.season;
+  const parsedId = typeof rawId === 'number' && Number.isFinite(rawId) ? Math.trunc(rawId) : id;
+  if (parsedId <= 0 || parsedId > MAX_SEASON_ID) return null;
+  const defaults = seasonTitleFor(parsedId, nowMs);
+  const titleEn = typeof r.titleEn === 'string' && r.titleEn.trim() !== '' ? r.titleEn : defaults.titleEn;
+  const titleZh = typeof r.titleZh === 'string' && r.titleZh.trim() !== '' ? r.titleZh : defaults.titleZh;
+  const points = Math.max(0, toInt(r.points));
+  const best = Math.max(points, toInt(r.best));
+  const valid = new Set<number>();
+  if (Array.isArray(r.claimed)) {
+    for (const item of r.claimed) {
+      if (typeof item === 'number' && SEASON_TIERS.some((tier) => tier.points === item)) valid.add(item);
+    }
+  }
+  const claimed = Array.from(valid).sort((a, b) => a - b);
+  let earned = false;
+  for (const key of ['badgeEarned', 'earnedBadge', 'hasBadge', 'badge'] as const) {
+    const v = r[key];
+    if (typeof v === 'boolean') earned = earned || v;
+    else if (typeof v === 'number') earned = earned || v > 0;
+    else if (typeof v === 'string' && v.trim() !== '') earned = true;
+    else if (v && typeof v === 'object') earned = true;
+  }
+  if (!earned) {
+    const badgeId = typeof r.badgeId === 'string' ? r.badgeId : '';
+    const badges = Array.isArray(r.badges) ? r.badges : [];
+    earned =
+      (badgeId !== '' && badgeId.startsWith(`season${parsedId}_`)) ||
+      badges.some((item) => typeof item === 'string' && item.startsWith(`season${parsedId}_`)) ||
+      points >= TOP_TIER_POINTS ||
+      claimed.includes(TOP_TIER_POINTS);
+  }
+  return {
+    id: parsedId,
+    titleEn,
+    titleZh,
+    points,
+    best,
+    claimed,
+    badge: earned,
+    badgeEarned: earned,
+  };
+}
+
+/** Read the finished-season archive. Missing or malformed data reads as an empty map. */
+export function readSeasonArchive(storage: Storage | null = storageOrNull()): SeasonArchiveMap {
+  const raw = readRaw(storage, SEASON_HISTORY_KEYS.archive);
+  if (raw === null || raw.trim() === '') return {};
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return {};
+  }
+  const out: SeasonArchiveMap = {};
+  const ingest = (id: number, value: unknown): void => {
+    const entry = normalizeArchiveEntry(id, value);
+    if (!entry) return;
+    out[String(entry.id)] = entry;
+  };
+  if (Array.isArray(parsed)) {
+    for (const item of parsed) ingest(0, item);
+  } else if (parsed && typeof parsed === 'object') {
+    const record = parsed as Record<string, unknown>;
+    for (const [key, value] of Object.entries(record)) {
+      const keyId = toInt(key);
+      if (keyId > 0) ingest(keyId, value);
+      else if (value && typeof value === 'object' && !Array.isArray(value)) ingest(0, value);
+    }
+  }
+  return out;
+}
+
+/** Write the archive map newest-first by season id. An empty map removes the key. */
+export function writeSeasonArchiveMap(
+  map: SeasonArchiveMap,
+  storage: Storage | null = storageOrNull(),
+): void {
+  if (!storage) return;
+  const ids = Object.keys(map)
+    .map((key) => toInt(key))
+    .filter((id) => id > 0 && id <= MAX_SEASON_ID)
+    .sort((a, b) => b - a);
+  if (ids.length === 0) {
+    removeRaw(storage, SEASON_HISTORY_KEYS.archive);
+    return;
+  }
+  const out: SeasonArchiveMap = {};
+  for (const id of ids) {
+    const entry = map[String(id)];
+    if (!entry) continue;
+    const normalized = normalizeArchiveEntry(id, entry);
+    if (!normalized) continue;
+    out[String(id)] = normalized;
+  }
+  if (Object.keys(out).length === 0) {
+    removeRaw(storage, SEASON_HISTORY_KEYS.archive);
+    return;
+  }
+  writeRaw(storage, SEASON_HISTORY_KEYS.archive, JSON.stringify(out));
+}
+
+/** Return archived seasons in display order: newest season first. */
+export function archivedSeasonsNewestFirst(
+  storage: Storage | null = storageOrNull(),
+): SeasonArchiveEntry[] {
+  const map = readSeasonArchive(storage);
+  return Object.values(map).sort((a, b) => b.id - a.id);
+}
+
+/** Save one finished season snapshot, preserving earlier archive rows. */
+export function archiveSeasonResult(
+  id: number,
+  snapshot: SeasonClaimEntry,
+  nowMs: number,
+  storage: Storage | null = storageOrNull(),
+  badgeIds: readonly string[] = [],
+  bestRaw: number = snapshot.points,
+): void {
+  if (!storage) return;
+  const seasonId = toInt(id);
+  if (seasonId <= 0 || seasonId > MAX_SEASON_ID) return;
+  const map = readSeasonArchive(storage);
+  const existing = map[String(seasonId)];
+  const points = Math.max(existing?.points ?? 0, Math.max(0, toInt(snapshot.points)));
+  const claimedSet = new Set<number>([...(existing?.claimed ?? []), ...snapshot.claimed]);
+  const claimed = Array.from(claimedSet).sort((a, b) => a - b);
+  const titles = seasonTitleFor(seasonId, nowMs);
+  const earned = badgeEarnedFor(seasonId, points, claimed, badgeIds, nowMs) || Boolean(existing?.badgeEarned);
+  map[String(seasonId)] = {
+    id: seasonId,
+    titleEn: existing?.titleEn && existing.titleEn !== `Season ${seasonId}` ? existing.titleEn : titles.titleEn,
+    titleZh: existing?.titleZh && existing.titleZh !== `第 ${seasonId} 赛季` ? existing.titleZh : titles.titleZh,
+    points,
+    best: Math.max(points, existing?.best ?? 0, toInt(bestRaw)),
+    claimed,
+    badge: earned,
+    badgeEarned: earned,
+  };
+  writeSeasonArchiveMap(map, storage);
 }
 
 /** Missing keys read as 0; no key is created by reading. */
@@ -244,6 +440,7 @@ export function resetHistoryForNewSeason(
   newId: number,
   nowMs: number,
   storage: Storage | null = storageOrNull(),
+  badgeIds: readonly string[] = [],
 ): void {
   if (!storage) return;
   const previous = sanitizeSeason(previousRaw);
@@ -265,6 +462,21 @@ export function resetHistoryForNewSeason(
       claimed,
     };
   } else {
+    const existing = map[String(previous.id)];
+    if (previous.id > 0 && previous.id <= SEASON_LAST_ID) {
+      const claimed = Array.from(new Set([...(existing?.claimed ?? []), ...previous.claimed])).sort((a, b) => a - b);
+      archiveSeasonResult(
+        previous.id,
+        {
+          points: Math.max(existing?.points ?? 0, previous.points),
+          claimed,
+        },
+        now,
+        storage,
+        badgeIds,
+        Math.max(existing?.points ?? 0, previous.best),
+      );
+    }
     delete map[String(previous.id)];
   }
   map[String(newId)] = { points: 0, claimed: [] };
@@ -279,24 +491,39 @@ export function cleanupExpiredSeasonClaims(
   activeId: number,
   nowMs: number,
   storage: Storage | null = storageOrNull(),
+  badgeIds: readonly string[] = [],
 ): boolean {
   if (!storage) return false;
   const now = Number.isFinite(nowMs) ? Math.trunc(nowMs) : 0;
   const map = readSeasonClaimsMap(storage);
+  const activeInfo = seasonInfo(now);
   let changed = false;
   for (const key of Object.keys(map)) {
     const id = toInt(key);
-    if (id === activeId || id <= 0) continue;
+    if (id <= 0) continue;
     if (id > SEASON_LAST_ID) {
       delete map[key];
       changed = true;
       continue;
     }
     const def = seasonDefInfo(id, now);
-    if (def && now >= def.graceEndMs) {
-      delete map[key];
-      changed = true;
-    }
+    if (!def || now < def.graceEndMs) continue;
+    // The active season stays in the map while it is active or in grace;
+    // the final configured season is archived once it is closed past grace.
+    if (id === activeId && activeInfo.id === id && activeInfo.phase !== 'closed') continue;
+    archiveSeasonResult(
+      id,
+      {
+        points: map[key].points,
+        claimed: map[key].claimed,
+      },
+      now,
+      storage,
+      badgeIds,
+      map[key].points,
+    );
+    delete map[key];
+    changed = true;
   }
   if (changed) writeSeasonClaimsMap(map, storage);
   return changed;
