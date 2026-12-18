@@ -373,6 +373,8 @@ export const STORAGE_KEYS = {
   bgTheme: 'nd.set.bgTheme',
   /** PASS K item 6: low-end visual effects switch only. */
   lowFx: 'nd.set.lowFx',
+  /** PASS K item 7: drag sensitivity scale (0.8 | 1 | 1.25). */
+  dragScale: 'nd.set.dragScale',
   /** PASS H item 7: local error log (last 20 errors on this device only). */
   errorLog: 'nd.err.log',
   /** PASS I item 5: local last 20 finished runs, newest first. No write until first run. */

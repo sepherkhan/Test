@@ -85,6 +85,7 @@ import {
   type TextSize,
 } from './displayOptions';
 import { LOW_FX_KEY, LOW_FX_LIMITS, readStoredLowFx, writeStoredLowFx } from './lowFx';
+import { DRAG_SCALE_KEY, normalizeDragScale, readDragScale, writeDragScale, type DragScale } from './dragTuning';
 import { hubDateKey, mondayWeekKey, mondayWeekKeyAt, msToNextHubDay, type DailyHubClaimId } from './daily';
 import {
   canShowBackupReminder,
@@ -295,6 +296,8 @@ export interface DebugState {
   playerY: number;
   playerR: number;
   targetX: number;
+  dragScale: number;
+  dragging: boolean;
   bottomOffset: number;
   obstacles: Array<{ id: number; x: number; y: number; w: number; h: number; kind: string; vx: number; vy: number }>;
   pickups: Array<{ id: number; x: number; y: number; kind: string }>;
@@ -1115,6 +1118,7 @@ export class Game {
       onLowFx: (on) => this.changeLowFx(on),
       onQuietHub: (on) => this.changeQuietHub(on),
       onOneThumb: (on) => this.changeOneThumb(on),
+      onDragScale: (scale) => this.changeDragScale(scale),
       onBgTheme: (id) => this.changeBgTheme(id),
       onName: (raw) => this.saveNameFromSettings(raw),
       onReset: (full) => this.resetProgress(full),
@@ -1527,6 +1531,7 @@ export class Game {
         const quietKeys = [QUIET_HUB_KEY, ...Object.values(QUIET_HUB_READ_KEYS)].filter((key) => key !== QUIET_HUB_READ_KEYS.questClaims);
         if (event.key === STORAGE_KEYS.bgTheme || event.key === null) this.onBgThemeStorageChange();
         if (event.key === LOW_FX_KEY || event.key === null) this.onLowFxStorageChange();
+        if (event.key === DRAG_SCALE_KEY || event.key === null) this.onDragScaleStorageChange();
         if (isSaveStorageKey(event.key) || event.key === null || (event.key !== null && quietKeys.includes(event.key))) this.onStorageChange();
       },
       { signal },
@@ -1638,6 +1643,9 @@ export class Game {
     this.audio.setMusicVolume(state.volMusic);
     this.input.setSpeedScale(state.ballSpeed / 100);
     this.input.setControlsMode(state.controls);
+    const dragScale = readDragScale();
+    this.input.setDragScale(dragScale);
+    this.app.dataset.dragScale = String(dragScale);
     this.app.dataset.controls = state.controls;
     this.app.classList.toggle('left-handed', state.leftHanded);
     this.hapticsOn = state.haptics;
@@ -1722,6 +1730,7 @@ export class Game {
       calmNoBg: state.calmNoBg,
       calmSteady: state.calmSteady,
       oneThumb: state.oneThumb === true,
+      dragScale: readDragScale(),
       systemReducedMotion: this.systemReducedMotion,
       quietHub: readQuietHub(),
       name: this.username,
@@ -1828,6 +1837,33 @@ export class Game {
     }
     this.save.setContrast(next);
     this.applySave(this.save.current, false, false);
+    this.settingsUI.setView(this.settingsView());
+  }
+
+  /** PASS K drag sensitivity: stores only nd.set.dragScale, applies to the next drag move. */
+  private changeDragScale(scale: DragScale): void {
+    const next = normalizeDragScale(scale);
+    if (next === readDragScale()) {
+      this.input.setDragScale(next);
+      this.app.dataset.dragScale = String(next);
+      this.settingsUI.setView(this.settingsView());
+      return;
+    }
+    if (!writeDragScale(next)) {
+      this.settingsUI.setView(this.settingsView());
+      return;
+    }
+    // Input mapping only: never restart, pause or reset the active run.
+    this.input.setDragScale(next);
+    this.app.dataset.dragScale = String(next);
+    this.settingsUI.setView(this.settingsView());
+  }
+
+  /** Another tab changed nd.set.dragScale: apply to the next drag move, no restart. */
+  private onDragScaleStorageChange(): void {
+    const scale = readDragScale();
+    this.input.setDragScale(scale);
+    this.app.dataset.dragScale = String(scale);
     this.settingsUI.setView(this.settingsView());
   }
 
@@ -8555,6 +8591,8 @@ export class Game {
       playerY: e.player.y,
       playerR: e.player.radius,
       targetX: this.input.worldX,
+      dragScale: this.input.getDragScale(),
+      dragging: this.input.dragging,
       bottomOffset: this.bottomOffset,
       obstacles: e.obstacles.map((o) => ({ id: o.id, x: o.x, y: o.y, w: o.w, h: o.h, kind: o.kind, vx: o.vx, vy: o.vy })),
       pickups: e.pickups.map((q) => ({ id: q.id, x: q.x, y: q.y, kind: q.kind })),
