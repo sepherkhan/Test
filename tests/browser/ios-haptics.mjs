@@ -68,8 +68,11 @@ const server = http.createServer((req, res) => {
     }
     let body = fs.readFileSync(file);
     if (path.basename(file) === 'index.html') {
-      // The examples of optional future claim buttons must be a safe no-op/wrap target.
-      body = Buffer.from(body.toString('utf8').replace('</body>', '<div style="display:none"><button id="btn-badge-claim" type="button">CLAIM</button></div></body>'));
+      const html = body.toString('utf8');
+      // Older builds had no badge claim button; keep a safe no-op/wrap fallback only then.
+      if (!html.includes('id="btn-badge-claim"')) {
+        body = Buffer.from(html.replace('</body>', '<div style="display:none"><button id="btn-badge-claim" type="button">CLAIM</button></div></body>'));
+      }
     }
     res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
     res.end(body);
@@ -98,6 +101,7 @@ const INIT = `(() => { try {
   localStorage.setItem('neonDodge.installHint.v1', '1');
   localStorage.setItem('nd.seenIntro', 'true');
   localStorage.setItem('nd.tutDone', 'true');
+  localStorage.setItem('nd.newsSeen', 'passD-1');
   if (!localStorage.getItem('neonDodge.save')) {
     const s = ${JSON.stringify(SEED)};
     localStorage.setItem('neonDodge.save', JSON.stringify(s));
