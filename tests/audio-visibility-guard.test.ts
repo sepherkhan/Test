@@ -371,6 +371,7 @@ describe('audio visibility guard', () => {
     }));
     stubCanvas();
 
+    window.localStorage.setItem('nd.tour.done', '1');
     const game = new Game();
     try {
       document.getElementById('btn-launch-start')!.click();

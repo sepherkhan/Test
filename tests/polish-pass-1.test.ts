@@ -67,6 +67,8 @@ function remountGame(): Game {
 
 function freshMenu(): Game {
   window.localStorage.clear();
+  // Play-path tests exercise returning players: skip the first-run calm tour.
+  window.localStorage.setItem('nd.tour.done', '1');
   const g = mountGame();
   click('btn-launch-start');
   expect(g.debugState().screen).toBe('menu');

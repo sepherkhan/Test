@@ -1995,9 +1995,35 @@ const ZH_DC_STRINGS: Readonly<Record<string, string>> = Object.freeze({
   'dc.note': '今日固定路线',
 });
 
+const EN_CALM_TOUR_STRINGS: Readonly<Record<string, string>> = Object.freeze({
+  'tour.move.title': 'Move',
+  'tour.move.body': 'Hold left or right to move.',
+  'tour.dodge.title': 'Dodge',
+  'tour.dodge.body': 'Stay clear of the glow blocks.',
+  'tour.pause.title': 'Pause',
+  'tour.pause.body': 'Tap pause to stop the run at any time.',
+  'tour.calm.title': 'Calm Play',
+  'tour.calm.body': 'Turn on Calm Play in Settings for still, quiet play.',
+  'tour.next': 'Next',
+  'tour.skip': 'Skip',
+});
+
+const ZH_CALM_TOUR_STRINGS: Readonly<Record<string, string>> = Object.freeze({
+  'tour.move.title': '移动',
+  'tour.move.body': '按住左或右移动。',
+  'tour.dodge.title': '躲避',
+  'tour.dodge.body': '避开发光方块。',
+  'tour.pause.title': '暂停',
+  'tour.pause.body': '点暂停可随时停止本局。',
+  'tour.calm.title': '平静模式',
+  'tour.calm.body': '在设置中开启平静模式，获得安静画面。',
+  'tour.next': '下一步',
+  'tour.skip': '跳过',
+});
+
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_QUEST_STRINGS, ...EN_WGOAL_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_CHAIN_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS3_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS, ...EN_HELP_STRINGS, ...EN_DUEL_STRINGS, ...EN_DC_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_QUEST_STRINGS, ...ZH_WGOAL_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_CHAIN_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS3_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS, ...ZH_HELP_STRINGS, ...ZH_DUEL_STRINGS, ...ZH_DC_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_QUEST_STRINGS, ...EN_WGOAL_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_CHAIN_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS3_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS, ...EN_HELP_STRINGS, ...EN_DUEL_STRINGS, ...EN_DC_STRINGS, ...EN_CALM_TOUR_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_QUEST_STRINGS, ...ZH_WGOAL_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_CHAIN_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS3_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS, ...ZH_HELP_STRINGS, ...ZH_DUEL_STRINGS, ...ZH_DC_STRINGS, ...ZH_CALM_TOUR_STRINGS }),
 });
 
 /** Fill {name} placeholders in a translated template. */

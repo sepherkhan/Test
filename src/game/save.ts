@@ -91,7 +91,7 @@ import {
   type SaveStats,
 } from './badges';
 
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 /** Hard upper bound for a stored balance or best score (1 billion). */
 export const MAX_SAVE_BALANCE = 1_000_000_000;
 /** How many recent paid dates the daily bonus remembers. */
