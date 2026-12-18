@@ -417,6 +417,19 @@
             </button>
           </div>
 
+          <aside id="quiet-recap" class="quiet-recap" hidden>
+            <div class="quiet-recap__visual" aria-hidden="true">
+              <h2 id="quiet-recap-title" class="quiet-recap__title">This week</h2>
+              <p id="quiet-recap-empty" class="quiet-recap__empty">No runs yet this week.</p>
+              <div id="quiet-recap-rows" class="quiet-recap__rows" hidden>
+                <p id="quiet-recap-runs" class="quiet-recap__row">Runs: 0</p>
+                <p id="quiet-recap-crates" class="quiet-recap__row" hidden>Crates opened: 0</p>
+                <p id="quiet-recap-best" class="quiet-recap__row">Best level: none yet</p>
+              </div>
+            </div>
+            <p id="quiet-recap-sr" class="sr-only">This week. No runs yet this week.</p>
+          </aside>
+
           <div class="menu-bottom" style="--i: 6">
             <button id="btn-daily" class="btn btn--ghost btn--lg menu-shop menu-shop--daily today-card" type="button" aria-label="Today" data-i18n-aria="vo.today" data-home-card="today">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.8v2.4m0 13.6v2.4M2.8 12h2.4m13.6 0h2.4M5.5 5.5l1.7 1.7m9.6 9.6 1.7 1.7m0-13-1.7 1.7m-9.6 9.6-1.7 1.7" /></svg>
