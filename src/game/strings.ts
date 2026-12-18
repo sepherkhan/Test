@@ -1954,9 +1954,27 @@ const ZH_DUEL_STRINGS: Readonly<Record<string, string>> = {
   'pu.tapUse': '点击使用',
 };
 
+const EN_BK_STRINGS: Readonly<Record<string, string>> = {
+  'bk.title': 'Back up your progress',
+  'bk.body': 'Keep a copy of your save. Export your code in Settings, then use it on a new device.',
+  'bk.export': 'Export code',
+  'bk.got': 'Got it',
+  'bk.later': 'Later',
+  'bk.never': 'Stop reminders',
+};
+
+const ZH_BK_STRINGS: Readonly<Record<string, string>> = {
+  'bk.title': '备份你的进度',
+  'bk.body': '请保存一份存档。在设置中导出代码，即可在新设备上使用。',
+  'bk.export': '导出码',
+  'bk.got': '知道了',
+  'bk.later': '稍后',
+  'bk.never': '不再提醒',
+};
+
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_QUEST_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_CHAIN_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS3_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS, ...EN_HELP_STRINGS, ...EN_DUEL_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_QUEST_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_CHAIN_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS3_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS, ...ZH_HELP_STRINGS, ...ZH_DUEL_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_QUEST_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_CHAIN_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS3_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS, ...EN_HELP_STRINGS, ...EN_DUEL_STRINGS, ...EN_BK_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_QUEST_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_CHAIN_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS3_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS, ...ZH_HELP_STRINGS, ...ZH_DUEL_STRINGS, ...ZH_BK_STRINGS }),
 });
 
 /** Fill {name} placeholders in a translated template. */

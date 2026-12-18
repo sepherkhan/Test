@@ -48,6 +48,8 @@ export interface SettingsHandlers {
   onReset: (full: boolean) => void;
   /** A DEV cheat or a backup import changed saved data in storage; refresh live state. */
   onDataChanged: () => void;
+  /** Pass F: export or import code succeeded; hide the Home backup reminder forever. */
+  onBackupDone?: () => void;
 }
 
 interface CheatListEntry {
@@ -711,6 +713,22 @@ export class SettingsUI {
     this.scheduleLayout();
   }
 
+  /** Pass F: open the backup export panel from the Home reminder card and create the code. */
+  openBackupExport(): void {
+    for (let i = 0; i < this.panels.length; i++) {
+      if (this.panels[i] !== this.exportPanel) this.closePanel(this.panels[i], this.triggers[i]);
+    }
+    this.exportPanel.hidden = false;
+    this.exportBtn.setAttribute('aria-expanded', 'true');
+    this.doExportCode();
+    try {
+      this.exportPanel.scrollIntoView({ block: 'nearest' });
+    } catch {
+      /* Scroll is best effort only. */
+    }
+    this.scheduleLayout();
+  }
+
   /** Update every control from the saved state (no change events fire). */
   setView(view: SettingsView): void {
     this.lang = view.lang;
@@ -806,6 +824,7 @@ export class SettingsUI {
     this.exportCode.value = code;
     this.exportCopy.disabled = false;
     this.setExportStatus('set.backup.ready', 'ok');
+    this.handlers.onBackupDone?.();
     this.scheduleLayout();
   }
 
@@ -862,6 +881,7 @@ export class SettingsUI {
     if (result && result.ok) {
       this.importInput.value = '';
       this.setImportStatus('set.backup.importOk', 'ok');
+      this.handlers.onBackupDone?.();
       this.handlers.onDataChanged();
       this.setView(this.currentView());
       this.renderBlocked();
@@ -1074,6 +1094,7 @@ export class SettingsUI {
     this.devExportCode.value = code;
     this.devExportWrap.hidden = false;
     this.setDevMessage(this.devCopyMsg, 'Backup code ready. Copy it and keep it safe.', 'ok');
+    this.handlers.onBackupDone?.();
     this.devExportWrap.scrollIntoView({ block: 'nearest' });
   }
 
@@ -1104,6 +1125,7 @@ export class SettingsUI {
     this.setDevMessage(this.devImportMsg, message, ok ? 'ok' : 'error');
     if (ok) {
       this.devImportInput.value = '';
+      this.handlers.onBackupDone?.();
       this.handlers.onDataChanged();
     }
   }

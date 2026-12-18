@@ -307,6 +307,36 @@
             </button>
           </aside>
 
+          <aside id="backup-reminder" class="bk-card" aria-labelledby="bk-title" hidden>
+            <div class="bk-card__top">
+              <h2 id="bk-title" class="bk-card__title">
+                <span class="bk-en i18n-en">Back up your progress</span>
+                <span class="bk-zh" lang="zh-CN">备份你的进度</span>
+              </h2>
+              <button id="btn-bk-got" class="bk-card__close" type="button" aria-label="Got it">
+                <span aria-hidden="true">×</span>
+              </button>
+            </div>
+            <p class="bk-card__body">
+              <span class="bk-en i18n-en">Keep a copy of your save. Export your code in Settings, then use it on a new device.</span>
+              <span class="bk-zh" lang="zh-CN">请保存一份存档。在设置中导出代码，即可在新设备上使用。</span>
+            </p>
+            <div class="bk-card__actions">
+              <button id="btn-bk-export" class="bk-card__btn bk-card__btn--primary" type="button">
+                <span class="bk-en i18n-en">Export code</span>
+                <span class="bk-zh" lang="zh-CN">导出码</span>
+              </button>
+              <button id="btn-bk-later" class="bk-card__btn" type="button">
+                <span class="bk-en i18n-en">Later</span>
+                <span class="bk-zh" lang="zh-CN">稍后</span>
+              </button>
+              <button id="btn-bk-never" class="bk-card__btn" type="button">
+                <span class="bk-en i18n-en">Stop reminders</span>
+                <span class="bk-zh" lang="zh-CN">不再提醒</span>
+              </button>
+            </div>
+          </aside>
+
           <div class="menu-chips" style="--i: 3">
             <div class="best-chip">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.4l6.5-.9L12 2.6Z" /></svg>
