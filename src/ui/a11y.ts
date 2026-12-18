@@ -518,6 +518,7 @@ function escapeCloseTarget(el: HTMLElement): HTMLElement | null {
   if (el.id === 'badge-detail') return byId('btn-badge-detail-close');
   if (el.id === 'share-card') return byId('share-close-top') || byId('share-close');
   if (el.id === 'calm-tour-card') return null;
+  if (el.id === 'backup-preview-sheet') return byId('btn-backup-preview-cancel');
   const screenMap: Record<string, string> = {
     'screen-settings': 'btn-settings-close',
     'screen-board': 'btn-board-close',

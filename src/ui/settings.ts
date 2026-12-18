@@ -5,7 +5,14 @@
  * DEV_TOOLS_ENABLED is true) live behind their own rows.
  */
 
-import { encodeSaveCode, importSaveCode } from '../backupCode';
+import {
+  confirmBackupRestore,
+  encodeSaveCode,
+  importSaveCode,
+  previewBackupCode,
+  type BackupPreviewCounts,
+  type BackupRestorePlan,
+} from '../backupCode';
 import { applyCheatCode, CHEAT_CODES } from '../cheats';
 import { PRIVACY_POLICY_URL, SUPPORT_URL, TERMS_URL } from '../config/appLinks';
 import { DEV_TOOLS_ENABLED } from '../config/flags';
@@ -72,6 +79,8 @@ export interface SettingsHandlers {
   onDataChanged: () => void;
   /** Pass F: export or import code succeeded; hide the Home backup reminder forever. */
   onBackupDone?: () => void;
+  /** PASS J item 8: the preview committed a full backup replace; reload live state without writes. */
+  onBackupRestored?: () => void;
 }
 
 interface CheatListEntry {
@@ -202,6 +211,21 @@ export class SettingsUI {
   private readonly importSubmit: HTMLButtonElement;
   private readonly importClose: HTMLButtonElement;
   private readonly importStatus: HTMLElement;
+  private readonly backupLoaded: HTMLElement;
+
+  private readonly previewEl: HTMLElement;
+  private readonly previewBackdrop: HTMLElement;
+  private readonly previewSheet: HTMLElement;
+  private readonly previewTitle: HTMLElement;
+  private readonly previewNoProgress: HTMLElement;
+  private readonly previewError: HTMLElement;
+  private readonly previewReplace: HTMLButtonElement;
+  private readonly previewCancel: HTMLButtonElement;
+  private readonly previewLabels: Record<'version' | 'sparks' | 'crates' | 'skins' | 'badges', HTMLElement>;
+  private readonly previewValues: Record<'version' | 'sparks' | 'crates' | 'skins' | 'badges', HTMLElement>;
+  private pendingBackup: BackupRestorePlan | null = null;
+  private previewCounts: BackupPreviewCounts | null = null;
+  private backupLoadedShown = false;
 
   private readonly versionRow: HTMLElement;
 
@@ -345,6 +369,30 @@ export class SettingsUI {
     this.importSubmit = byId<HTMLButtonElement>('btn-set-import');
     this.importClose = byId<HTMLButtonElement>('btn-set-import-close');
     this.importStatus = byId('set-import-status');
+    this.backupLoaded = byId('set-backup-loaded');
+
+    this.previewEl = byId('backup-preview');
+    this.previewBackdrop = byId('backup-preview-backdrop');
+    this.previewSheet = byId('backup-preview-sheet');
+    this.previewTitle = byId('backup-preview-title');
+    this.previewNoProgress = byId('backup-preview-no-progress');
+    this.previewError = byId('backup-preview-error');
+    this.previewReplace = byId<HTMLButtonElement>('btn-backup-preview-replace');
+    this.previewCancel = byId<HTMLButtonElement>('btn-backup-preview-cancel');
+    this.previewLabels = {
+      version: byId('backup-preview-version-label'),
+      sparks: byId('backup-preview-sparks-label'),
+      crates: byId('backup-preview-crates-label'),
+      skins: byId('backup-preview-skins-label'),
+      badges: byId('backup-preview-badges-label'),
+    };
+    this.previewValues = {
+      version: byId('backup-preview-version-value'),
+      sparks: byId('backup-preview-sparks-value'),
+      crates: byId('backup-preview-crates-value'),
+      skins: byId('backup-preview-skins-value'),
+      badges: byId('backup-preview-badges-value'),
+    };
 
     this.versionRow = byId('set-version-row');
 
@@ -616,11 +664,44 @@ export class SettingsUI {
     this.importInput.addEventListener('input', () => this.setImportStatus(''), { signal });
     this.importSubmit.addEventListener('click', (e) => {
       e.preventDefault();
-      this.doImportCode();
+      this.doImportPreview();
     }, { signal });
     this.importClose.addEventListener('click', (e) => {
       e.preventDefault();
       this.closePanel(this.importPanel, this.importBtn);
+    }, { signal });
+
+    // PASS J item 8: backup restore preview. Cancel or tap outside writes nothing.
+    this.previewCancel.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.closePreview(true);
+    }, { signal });
+    this.previewReplace.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.doReplaceBackup();
+    }, { signal });
+    this.previewEl.addEventListener('click', (e) => {
+      const target = e.target as Node | null;
+      if (target === this.previewEl || target === this.previewBackdrop) this.closePreview(true);
+    }, { signal });
+    this.previewEl.addEventListener('keydown', (e) => {
+      if (e.defaultPrevented) return;
+      if (e.key === 'Escape' || e.key === 'Esc') {
+        e.preventDefault();
+        this.closePreview(true);
+        return;
+      }
+      if (e.key !== 'Tab') return;
+      const focusables = [this.previewReplace, this.previewCancel];
+      const index = focusables.indexOf(document.activeElement as HTMLButtonElement);
+      e.preventDefault();
+      if (e.shiftKey) {
+        const next = index <= 0 ? focusables.length - 1 : index - 1;
+        focusables[next].focus();
+      } else {
+        const next = index === -1 || index === focusables.length - 1 ? 0 : index + 1;
+        focusables[next].focus();
+      }
     }, { signal });
 
     // Version row: static in release. While DEV_TOOLS_ENABLED, 7 taps open the DEV panel.
@@ -733,6 +814,8 @@ export class SettingsUI {
     this.renderNameError();
     this.renderExportStatus();
     this.renderImportStatus();
+    this.renderPreviewChrome();
+    this.renderBackupLoaded();
     this.renderStats();
     this.resetStatus.textContent = this.resetStatusKey ? this.t(this.resetStatusKey) : '';
   }
@@ -820,7 +903,8 @@ export class SettingsUI {
     this.importStatus.textContent = this.importStatusKey ? this.t(this.importStatusKey) : '';
     if (this.importStatusState) this.importStatus.dataset.state = this.importStatusState;
     else delete this.importStatus.dataset.state;
-    this.importStatus.setAttribute('role', this.importStatusState === 'error' ? 'alert' : 'status');
+    this.importStatus.setAttribute('role', 'status');
+    this.importStatus.setAttribute('aria-live', 'polite');
   }
 
   private setImportStatus(key: string, state: DevMessageState = ''): void {
@@ -833,6 +917,10 @@ export class SettingsUI {
   open(view: SettingsView): void {
     this.helpUI.close();
     this.closeStats();
+    this.closePreview(false);
+    this.backupLoadedShown = false;
+    this.backupLoaded.textContent = '';
+    this.backupLoaded.hidden = true;
     this.body.scrollTop = 0;
     for (let i = 0; i < this.panels.length; i++) this.closePanel(this.panels[i], this.triggers[i]);
     this.closeResetConfirm();
@@ -1033,36 +1121,139 @@ export class SettingsUI {
     return copied;
   }
 
-  private doImportCode(): void {
+  /** Parse the whole backup in memory first. Error: calm line, no write, focus back to the field. */
+  private doImportPreview(): void {
     const raw = this.importInput.value;
-    let result: { ok: boolean; message: string };
+    let result: ReturnType<typeof previewBackupCode>;
     try {
-      result = importSaveCode(raw);
+      result = previewBackupCode(raw);
     } catch {
-      result = { ok: false, message: 'Could not restore the save on this device.' };
+      result = {
+        ok: false,
+        reason: 'invalid',
+        message: 'This backup code is not valid. Your save was not changed.',
+      };
     }
-    if (result && result.ok) {
-      this.importInput.value = '';
-      this.setImportStatus('set.backup.importOk', 'ok');
-      this.handlers.onBackupDone?.();
-      this.handlers.onDataChanged();
-      this.setView(this.currentView());
-      this.renderBlocked();
-    } else {
-      this.setImportStatus(this.importErrorKey(String(result?.message ?? '')), 'error');
+    if (!result.ok) {
+      this.pendingBackup = null;
+      const key =
+        result.reason === 'empty'
+          ? 'set.backup.importEmpty'
+          : result.reason === 'newer'
+            ? 'set.backup.newer'
+            : 'set.backup.invalid';
+      this.setImportStatus(key, 'error');
+      try {
+        this.importInput.focus({ preventScroll: true });
+      } catch {
+        /* Focus is best effort. */
+      }
+      return;
+    }
+    this.setImportStatus('');
+    this.openPreview(result.plan);
+  }
+
+  private openPreview(plan: BackupRestorePlan): void {
+    this.pendingBackup = plan;
+    this.previewCounts = plan.preview;
+    this.previewError.textContent = '';
+    this.previewError.hidden = true;
+    this.renderPreviewChrome();
+    this.renderPreviewCounts(plan.preview);
+    this.previewSheet.scrollTop = 0;
+    this.previewEl.hidden = false;
+    try {
+      this.previewTitle.focus({ preventScroll: true });
+    } catch {
+      /* Focus is best effort. */
     }
   }
 
-  private importErrorKey(message: string): string {
-    if (message === 'Enter a backup code first.') return 'set.backup.importEmpty';
-    if (message === 'That is not a NEON DODGE backup code.') return 'set.backup.importBad';
-    if (message.toLowerCase().includes('cut off')) return 'set.backup.importCut';
-    if (message.toLowerCase().includes('damaged') || message.toLowerCase().includes('changed')) {
-      return 'set.backup.importDamaged';
+  private closePreview(returnFocus: boolean): void {
+    this.previewEl.hidden = true;
+    this.pendingBackup = null;
+    this.previewCounts = null;
+    this.previewError.textContent = '';
+    this.previewError.hidden = true;
+    if (returnFocus) {
+      try {
+        this.importSubmit.focus({ preventScroll: true });
+      } catch {
+        /* Focus is best effort. */
+      }
     }
-    if (message.toLowerCase().includes('version')) return 'set.backup.importVersion';
-    if (message.toLowerCase().includes('valid')) return 'set.backup.importInvalid';
-    return 'set.backup.importFailed';
+  }
+
+  private renderPreviewChrome(): void {
+    const templates = {
+      version: 'set.backup.preview.version',
+      sparks: 'set.backup.preview.sparks',
+      crates: 'set.backup.preview.crates',
+      skins: 'set.backup.preview.skins',
+      badges: 'set.backup.preview.badges',
+    } as const;
+    for (const key of Object.keys(templates) as Array<keyof typeof templates>) {
+      const template = this.t(templates[key]);
+      const label = template.split('{n}')[0]?.trim() ?? template.trim();
+      this.previewLabels[key].textContent = label;
+    }
+    if (this.previewCounts) this.renderPreviewCounts(this.previewCounts);
+  }
+
+  private renderPreviewCounts(counts: BackupPreviewCounts): void {
+    const fmt = (value: number): string => {
+      const safe = Number.isFinite(value) ? Math.max(0, Math.trunc(value)) : 0;
+      return safe.toLocaleString('en-US');
+    };
+    this.previewValues.version.textContent = fmt(counts.version);
+    this.previewValues.sparks.textContent = fmt(counts.sparks);
+    this.previewValues.crates.textContent = fmt(counts.cratesOpened);
+    this.previewValues.skins.textContent = fmt(counts.skinsOwned);
+    this.previewValues.badges.textContent = fmt(counts.badges);
+    this.previewNoProgress.hidden = !counts.noProgress;
+  }
+
+  private renderBackupLoaded(): void {
+    if (!this.backupLoadedShown) {
+      this.backupLoaded.textContent = '';
+      this.backupLoaded.hidden = true;
+      return;
+    }
+    this.backupLoaded.textContent = this.t('set.backup.loaded');
+    this.backupLoaded.hidden = false;
+  }
+
+  private showBackupLoaded(): void {
+    this.backupLoadedShown = true;
+    this.backupLoaded.textContent = this.t('set.backup.loaded');
+    this.backupLoaded.hidden = false;
+  }
+
+  private doReplaceBackup(): void {
+    const plan = this.pendingBackup;
+    if (!plan) return;
+    let result: ReturnType<typeof confirmBackupRestore>;
+    try {
+      result = confirmBackupRestore(plan);
+    } catch {
+      result = { ok: false, message: 'Could not restore the save on this device.' };
+    }
+    if (!result.ok) {
+      this.previewError.textContent = this.t('set.backup.importFailed');
+      this.previewError.hidden = false;
+      return;
+    }
+    this.closePreview(false);
+    this.importInput.value = '';
+    this.setImportStatus('');
+    this.handlers.onBackupRestored?.();
+    this.showBackupLoaded();
+    try {
+      this.importSubmit.focus({ preventScroll: true });
+    } catch {
+      /* Focus is best effort. */
+    }
   }
 
   // ------------------------------------------------------------------------
