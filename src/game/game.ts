@@ -113,6 +113,7 @@ import {
   type BackupReminderState,
 } from './backupReminder';
 import { QUIET_HUB_KEY, QUIET_HUB_READ_KEYS, quietHubVisibility, readQuietHub, writeQuietHub } from './quietHub';
+import { readWeeklyRecap, weeklyRecapText } from './weeklyRecap';
 import { seasonInfo } from './season';
 import { readSeasonClaimsMap } from './seasonHistory';
 import {
@@ -1751,6 +1752,7 @@ export class Game {
     if (this.screen === 'collection') this.collectionUI.update(this.collectionViewState());
     this.onboardingUI.refreshLanguage();
     this.refreshHomeContinue();
+    this.refreshWeeklyRecap();
   }
 
   /** Best-effort haptic tap; ignored when haptics are off or no plugin exists. */
@@ -1906,6 +1908,37 @@ export class Game {
     }
     this.setQuietHubDot('daily-quest-dot', visibility.quest);
     this.setQuietHubDot('daily-login-dot', visibility.login);
+    this.refreshWeeklyRecap();
+  }
+
+  /** PASS L item 10: static Quiet Hub weekly recap. Reads only; writes nothing. */
+  private refreshWeeklyRecap(): void {
+    const card = document.getElementById('quiet-recap');
+    if (!card) return;
+    const quietOn = readQuietHub();
+    card.hidden = !quietOn;
+    if (!quietOn) return;
+    const data = readWeeklyRecap(this.weeklyGoalKeyNow());
+    const text = weeklyRecapText(data, getLang());
+    const setText = (id: string, value: string): void => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = value;
+    };
+    setText('quiet-recap-title', text.heading);
+    setText('quiet-recap-runs', data.empty ? '' : text.runs);
+    setText('quiet-recap-best', data.empty ? '' : text.best);
+    setText('quiet-recap-empty', data.empty ? text.empty : '');
+    const emptyEl = document.getElementById('quiet-recap-empty');
+    const rowsEl = document.getElementById('quiet-recap-rows');
+    const cratesEl = document.getElementById('quiet-recap-crates');
+    const srEl = document.getElementById('quiet-recap-sr');
+    if (emptyEl) emptyEl.hidden = !data.empty;
+    if (rowsEl) rowsEl.hidden = data.empty;
+    if (cratesEl) {
+      cratesEl.hidden = data.empty || text.crates === null;
+      cratesEl.textContent = data.empty || text.crates === null ? '' : text.crates;
+    }
+    if (srEl) srEl.textContent = text.sr;
   }
 
   private setQuietHubDot(id: string, visible: boolean): void {
@@ -3598,7 +3631,10 @@ export class Game {
     this.settingsUI.closeResetConfirm();
     this.screen = this.settingsReturn;
     this.ui.setState(this.screen);
-    if (this.screen === 'menu') this.maybeShowBackupReminder();
+    if (this.screen === 'menu') {
+      this.refreshWeeklyRecap();
+      this.maybeShowBackupReminder();
+    }
     this.audio.play('click');
   }
 
@@ -5279,6 +5315,7 @@ export class Game {
     this.ui.setBest(this.best);
     this.refreshCampaignUI();
     this.ui.setState('menu');
+    this.refreshWeeklyRecap();
     this.maybeShowBackupReminder();
     this.audio.play('click');
   }
