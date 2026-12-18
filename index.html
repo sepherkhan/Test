@@ -1586,6 +1586,29 @@
                 </div>
               </div>
             </section>
+
+            <!-- Last section below Help: local Error log (this device only). -->
+            <section id="settings-error-log" class="set-group set-group--errorlog" data-group="errorlog" aria-labelledby="set-g-errorlog">
+              <h3 class="set-group__title" id="set-g-errorlog" data-i18n="set.group.errorLog">Error log</h3>
+              <div class="set-group__rows">
+                <div class="set-row-group">
+                  <p id="error-log-empty" class="errorlog-empty" data-i18n="set.errorLog.empty">No errors on this device.</p>
+                  <ul id="error-log-list" class="errorlog-list" role="list" aria-label="Error log" data-i18n-aria="set.errorLog.title" hidden></ul>
+                  <div id="error-log-confirm" class="errorlog-confirm" role="alertdialog" aria-labelledby="error-log-confirm-text" hidden>
+                    <p id="error-log-confirm-text" class="errorlog-confirm__text" data-i18n="set.errorLog.clearConfirm">Clear the error log?</p>
+                    <div class="errorlog-confirm__actions">
+                      <button id="btn-error-log-clear-cancel" class="btn btn--ghost btn--sm errorlog-btn" type="button" data-i18n="common.cancel">Cancel</button>
+                      <button id="btn-error-log-clear-confirm" class="btn btn--primary btn--sm errorlog-btn" type="button" data-i18n="set.errorLog.clear">Clear</button>
+                    </div>
+                  </div>
+                  <div id="error-log-actions" class="errorlog-actions">
+                    <button id="btn-error-log-copy" class="btn btn--ghost btn--sm errorlog-btn" type="button" data-i18n="set.errorLog.copy">Copy</button>
+                    <button id="btn-error-log-clear" class="btn btn--ghost btn--sm errorlog-btn" type="button" data-i18n="set.errorLog.clear">Clear</button>
+                  </div>
+                  <p class="set-group__note errorlog-note" data-i18n="set.errorLog.note">Stored on this device only.</p>
+                </div>
+              </div>
+            </section>
           </div>
 
           <!-- Stats page: local numbers only, opened from Settings > Stats. -->

@@ -5,6 +5,7 @@ import './polish.css';
 import './firstRun.css';
 import './share.css';
 import './settings.css';
+import './errorLog.css';
 import './news.css';
 import './calmTour.css';
 import './oneThumb.css';
@@ -12,10 +13,16 @@ import './backgroundThemes.css';
 import { Game } from './game/game';
 import { DEBUG_URL_HOOKS_ENABLED } from './config/flags';
 import { registerServiceWorker } from './pwa/registerServiceWorker';
+import { installErrorLogCapture } from './game/errorLog';
 
 // Hold the What's New card until the update-prompt check settles: onboarding, then
 // any update prompt, then the card.
-const game = new Game({ waitForUpdateCheck: true });
+let game: Game | null = null;
+// Local-only error log capture: no network, no pause or screen changes.
+installErrorLogCapture({
+  resolveContext: () => (game ? game.errorLogContext() : { screen: 'boot' }),
+});
+game = new Game({ waitForUpdateCheck: true });
 game.start();
 
 if ('serviceWorker' in navigator) {

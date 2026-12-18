@@ -1,6 +1,7 @@
 /**
- * Settings screen: one page with nine groups in fixed order (Display, Language, Sound, Calm play,
- * Names and leaderboard, Backup, Legal, About, Danger zone). Every control saves at once.
+ * Settings screen: one page with ten groups in fixed order (Display, Language, Sound, Calm play,
+ * Names and leaderboard, Backup, Legal, About, Danger zone, and the last local Error log section).
+ * Every control saves at once.
  * Backup export/import and the hidden DEV panel (7 taps on the version line while
  * DEV_TOOLS_ENABLED is true) live behind their own rows.
  */
@@ -13,6 +14,14 @@ import type { SettingsLang } from '../game/save';
 import { t as translate } from '../game/strings';
 import { normalizeTextSize, type TextSize } from '../game/displayOptions';
 import { isBgThemeId, normalizeBgTheme, type BgThemeId } from '../game/backgroundThemes';
+import {
+  clearErrorLog,
+  ERROR_LOG_EVENT,
+  formatErrorLog,
+  formatErrorLogTime,
+  readErrorLog,
+  type ErrorLogEntry,
+} from '../game/errorLog';
 import { readBlockedNames, unblockName } from '../moderation';
 import { HelpUI } from './help';
 
@@ -228,6 +237,17 @@ export class SettingsUI {
   private readonly btnResetConfirm: HTMLButtonElement;
   private readonly resetStatus: HTMLElement;
 
+  // Local Error log (this device only; last section below Help).
+  private readonly errorLogList: HTMLUListElement;
+  private readonly errorLogEmpty: HTMLElement;
+  private readonly errorLogActions: HTMLElement;
+  private readonly errorLogConfirm: HTMLElement;
+  private readonly errorLogCopy: HTMLButtonElement;
+  private readonly errorLogClear: HTMLButtonElement;
+  private readonly errorLogClearConfirm: HTMLButtonElement;
+  private readonly errorLogClearCancel: HTMLButtonElement;
+  private errorLogEntries: ErrorLogEntry[] = [];
+
   // Stats page (local numbers only).
   private readonly statsPage: HTMLElement;
   private readonly statsBtn: HTMLButtonElement;
@@ -378,6 +398,15 @@ export class SettingsUI {
     this.btnResetCancel2 = byId<HTMLButtonElement>('btn-reset-cancel-2');
     this.btnResetConfirm = byId<HTMLButtonElement>('btn-reset-confirm');
     this.resetStatus = byId('settings-status');
+
+    this.errorLogList = byId<HTMLUListElement>('error-log-list');
+    this.errorLogEmpty = byId('error-log-empty');
+    this.errorLogActions = byId('error-log-actions');
+    this.errorLogConfirm = byId('error-log-confirm');
+    this.errorLogCopy = byId<HTMLButtonElement>('btn-error-log-copy');
+    this.errorLogClear = byId<HTMLButtonElement>('btn-error-log-clear');
+    this.errorLogClearConfirm = byId<HTMLButtonElement>('btn-error-log-clear-confirm');
+    this.errorLogClearCancel = byId<HTMLButtonElement>('btn-error-log-clear-cancel');
 
     this.devPanel = byId('dev-panel');
     this.btnDevClose = byId<HTMLButtonElement>('btn-dev-close');
@@ -754,6 +783,33 @@ export class SettingsUI {
       this.handlers.onReset(false);
     }, { signal });
 
+    // Error log: local only. Clear asks first; Copy writes plain text only (no network).
+    this.errorLogCopy.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.errorLogCopy.blur();
+      void this.copyErrorLog();
+    }, { signal });
+    this.errorLogClear.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.errorLogClear.blur();
+      this.openErrorLogConfirm();
+    }, { signal });
+    this.errorLogClearCancel.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.errorLogClearCancel.blur();
+      this.closeErrorLogConfirm();
+      this.errorLogClear.focus();
+    }, { signal });
+    this.errorLogClearConfirm.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.errorLogClearConfirm.blur();
+      clearErrorLog();
+      this.closeErrorLogConfirm();
+      this.renderErrorLog();
+      this.errorLogClear.focus();
+    }, { signal });
+    window.addEventListener(ERROR_LOG_EVENT, () => this.renderErrorLog(), { signal });
+
     window.addEventListener('resize', () => this.scheduleLayout(), { signal });
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', () => this.scheduleLayout(), { signal });
@@ -803,6 +859,7 @@ export class SettingsUI {
     this.renderImportStatus();
     this.renderStats();
     this.renderBg();
+    this.renderErrorLog();
     this.resetStatus.textContent = this.resetStatusKey ? this.t(this.resetStatusKey) : '';
   }
 
@@ -895,6 +952,80 @@ export class SettingsUI {
     this.showBgToast(id);
   }
 
+  private renderErrorLog(): void {
+    const entries = readErrorLog();
+    this.errorLogEntries = entries;
+    this.errorLogList.replaceChildren();
+    for (const entry of entries) {
+      const row = document.createElement('li');
+      row.className = 'errorlog-row';
+      row.setAttribute('role', 'listitem');
+      const meta = document.createElement('div');
+      meta.className = 'errorlog-row__meta';
+      const time = document.createElement('span');
+      time.className = 'errorlog-row__time';
+      time.textContent = formatErrorLogTime(entry.t);
+      const screen = document.createElement('span');
+      screen.className = 'errorlog-row__screen';
+      screen.textContent = entry.screen;
+      meta.append(time, screen);
+      const msg = document.createElement('span');
+      msg.className = 'errorlog-row__msg';
+      msg.textContent = entry.msg;
+      row.append(meta, msg);
+      this.errorLogList.appendChild(row);
+    }
+    this.errorLogList.hidden = entries.length === 0;
+    this.errorLogEmpty.hidden = entries.length > 0;
+  }
+
+  private openErrorLogConfirm(): void {
+    if (!this.errorLogConfirm.hidden) return;
+    this.errorLogConfirm.hidden = false;
+    this.errorLogActions.hidden = true;
+    this.scheduleLayout();
+  }
+
+  private closeErrorLogConfirm(): void {
+    if (this.errorLogConfirm.hidden) return;
+    this.errorLogConfirm.hidden = true;
+    this.errorLogActions.hidden = false;
+    this.scheduleLayout();
+  }
+
+  /** Plain-text copy for a bug report. Clipboard only: no network calls. */
+  private async copyErrorLog(): Promise<boolean> {
+    const text = formatErrorLog(this.errorLogEntries.length ? this.errorLogEntries : readErrorLog());
+    let copied = false;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied) {
+      try {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.setAttribute('aria-hidden', 'true');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.focus();
+        area.select();
+        area.setSelectionRange(0, text.length);
+        copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+        area.remove();
+      } catch {
+        copied = false;
+      }
+    }
+    return copied;
+  }
+
   private applySoundState(): void {
     // Mute never changes the slider values; it only marks the output as muted.
     this.btnMute.setAttribute('aria-pressed', String(this.mutedValue));
@@ -979,6 +1110,7 @@ export class SettingsUI {
     this.body.scrollTop = 0;
     for (let i = 0; i < this.panels.length; i++) this.closePanel(this.panels[i], this.triggers[i]);
     this.closeResetConfirm();
+    this.closeErrorLogConfirm();
     this.resetStatusKey = '';
     this.resetStatus.textContent = '';
     this.setNameError('');
