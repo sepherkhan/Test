@@ -20,7 +20,10 @@ import type { SaveState } from './save';
 
 /** Same balance cap as MAX_SAVE_BALANCE in save.ts (kept local to avoid an import cycle). */
 const HUB_SPARKS_CAP = 1_000_000_000;
-const MAX_STREAK = 100_000;
+/** Stored streak day range: 0 = none, 1..7 normal week, 8..14 repeating bonus loop. */
+export const STREAK_MAX_DAY = 14;
+export const STREAK_BONUS_START_DAY = 8;
+export const STREAK_BONUS_REWARD = 20;
 const MAX_STAMP = 8_640_000_000_000_000;
 
 export const HUB_DAY_MS = 86_400_000;
@@ -29,14 +32,17 @@ export const HUB_UTC8_OFFSET_MS = 8 * 60 * 60 * 1000;
 
 /** Reward values fixed by the Daily Hub brief. No existing reward value is changed. */
 export const DAILY_REWARD = Object.freeze({
-  /** SPARKS streak: days 1 to 7 pay 10/20/30/40/50/60/80; 7 and after pay 80. */
+  /** SPARKS streak: days 1 to 7 stay 10/20/30/40/50/60/80. */
   sparksDay1: 10,
   sparksDay2: 20,
   sparksDay3: 30,
   sparksDay4: 40,
   sparksDay5: 50,
   sparksDay6: 60,
+  /** Day 7 keeps its 80 SPARKS; kept for older callers. */
   sparksDay7plus: 80,
+  /** Bonus loop days 8 to 14 (and each wrap back to day 8) pay 20 SPARKS. */
+  sparksBonus: STREAK_BONUS_REWARD,
   /** Kept for older callers; the active schedule is the day 1..7 list above. */
   sparksDay1to2: 10,
   sparksDay3to4: 20,
@@ -176,9 +182,14 @@ export function msToNextHubDay(nowMs: number = Date.now()): number {
 // Rewards and crate rotation
 // ---------------------------------------------------------------------------
 
-/** SPARKS paid for claiming on the given streak day (1 = first day). */
+/**
+ * SPARKS paid for claiming on the given streak day (1 = first day).
+ * Days 1..7 keep the original schedule. Days 8..14 pay 20 SPARKS, and any
+ * larger day wraps through the same 8..14 bonus loop at 20 SPARKS.
+ */
 export function sparksForStreakDay(day: number): number {
   const d = Math.max(1, Math.trunc(Number.isFinite(day) ? day : 1));
+  if (d >= STREAK_BONUS_START_DAY) return DAILY_REWARD.sparksBonus;
   const schedule = [
     DAILY_REWARD.sparksDay1,
     DAILY_REWARD.sparksDay2,
@@ -188,14 +199,32 @@ export function sparksForStreakDay(day: number): number {
     DAILY_REWARD.sparksDay6,
     DAILY_REWARD.sparksDay7plus,
   ];
-  return schedule[Math.min(d, 7) - 1];
+  return schedule[d - 1];
 }
 
-/** Home line under the Daily button. `streak` is the current stored streak (0..). */
+/** A stored streak day is valid only inside 0..14; anything else reads as no streak. */
+export function normalizeStoredStreak(raw: unknown): number {
+  const n = typeof raw === 'number' ? raw : typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : NaN;
+  if (!Number.isFinite(n)) return 0;
+  const day = Math.trunc(n);
+  if (day < 0 || day > STREAK_MAX_DAY) return 0;
+  return day;
+}
+
+/** Next claim day for a stored streak: 0 -> 1, 1..6 -> +1, 7 -> 8, 8..13 -> +1, 14 -> 8. */
+export function nextStreakDay(streakRaw: number): number {
+  const streak = normalizeStoredStreak(streakRaw);
+  if (streak === 0) return 1;
+  if (streak >= STREAK_BONUS_START_DAY && streak < STREAK_MAX_DAY) return streak + 1;
+  if (streak === STREAK_MAX_DAY) return STREAK_BONUS_START_DAY;
+  return streak + 1;
+}
+
+/** Home line under the Daily button. `streak` is the current stored streak (0..14). */
 export function homeStreakLine(streakRaw: number): { en: string; zh: string } {
-  const streak = Math.max(0, Math.floor(Number.isFinite(streakRaw) ? streakRaw : 0));
+  const streak = normalizeStoredStreak(streakRaw);
   if (streak === 0) return { en: 'Start a streak today.', zh: '今天开始连胜。' };
-  const nextDay = Math.min(streak + 1, 7);
+  const nextDay = nextStreakDay(streak);
   const reward = sparksForStreakDay(nextDay);
   return {
     en: `Day ${streak} streak. Next: +${reward} SPARKS.`,
@@ -320,11 +349,11 @@ export function sanitizeDailyHub(raw: unknown): DailyHubState {
     out.claims = Array.from(kept.values()).sort(compareClaims);
   }
 
-  // A streak is only kept when it names a real last-claim date. Nothing is inferred
-  // from old saves or from the SPARKS balance.
+  // A streak is only kept when it names a real last-claim date and a valid day
+  // inside 0..14. Missing or out-of-range day values fall back to day 1 (0).
   const last = isHubDateKey(r.lastStreakDate) ? r.lastStreakDate : '';
   out.lastStreakDate = last;
-  out.streak = last === '' ? 0 : clampInt(r.streak, 0, MAX_STREAK, 0);
+  out.streak = last === '' ? 0 : normalizeStoredStreak(r.streak);
 
   const act = r.activity && typeof r.activity === 'object' && !Array.isArray(r.activity) ? (r.activity as Record<string, unknown>) : {};
   out.activity = {
@@ -360,7 +389,7 @@ export function mergeDailyHub(a: DailyHubState, b: DailyHubState): DailyHubState
   const saveWeek = latest(a.saveWeek, b.saveWeek);
   return {
     claims,
-    streak: streakSrc.lastStreakDate === '' ? 0 : Math.max(0, Math.min(MAX_STREAK, streakSrc.streak)),
+    streak: streakSrc.lastStreakDate === '' ? 0 : normalizeStoredStreak(streakSrc.streak),
     lastStreakDate: streakSrc.lastStreakDate,
     activity: {
       level: latest(a.activity.level, b.activity.level),
@@ -428,19 +457,20 @@ export function dailyHubView(hub: DailyHubState, today: string): DailyHubView {
   const freeClaim = claimOn(hub, 'free_box', today);
   const crate = freeBoxCrateFor(today);
   const claimedSparks = hasHubClaim(hub, 'sparks', today);
+  const storedStreak = normalizeStoredStreak(hub.streak);
   let streak: number;
   let day: number;
   if (claimedSparks) {
-    const doneDay = hub.lastStreakDate === today && hub.streak > 0 ? hub.streak : 1;
+    const doneDay = hub.lastStreakDate === today && storedStreak > 0 ? storedStreak : 1;
     streak = doneDay;
-    day = Math.min(doneDay, 7);
+    day = doneDay;
   } else if (
-    hub.streak > 0 &&
+    storedStreak > 0 &&
     (hub.lastStreakDate === previousHubDay(today) || hub.lastStreakDate === today || hub.date === today)
   ) {
     // Consecutive day (or a run kept by this week's save): today's claim extends it.
-    streak = hub.streak;
-    day = Math.min(hub.streak + 1, 7);
+    streak = storedStreak;
+    day = nextStreakDay(storedStreak);
   } else {
     // First claim ever, or a missed day with no save: the streak starts again at day 1.
     streak = 0;
@@ -599,7 +629,11 @@ export function claimDailyHub(
     // The free box counts as opening a crate for the crate quest.
     hub.activity.crate = today;
   } else if (id === 'sparks') {
-    const day = Math.min(Math.max(0, hub.streak) + 1, 7);
+    // Same clock guard as rolloverDailyHub: a date earlier than the stored day
+    // anchor never resets or pays. A forward or same day can claim normally.
+    const anchor = isHubDateKey(hub.date) ? hub.date : isHubDateKey(hub.lastStreakDate) ? hub.lastStreakDate : '';
+    if (anchor !== '' && hubDayNumber(today) < hubDayNumber(anchor)) return fail('not_ready');
+    const day = nextStreakDay(hub.streak);
     hub.streak = day;
     hub.lastStreakDate = today;
     hub.graceUsed = false;

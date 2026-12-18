@@ -265,6 +265,50 @@ describe('Daily Hub screen', () => {
     expect(button('sparks').disabled).toBe(true);
   });
 
+  it('shows the day 8 bonus copy, wraps to day 8 after day 14 and keeps claimed copy', () => {
+    const save = new SaveStore();
+    save.mergeWrite({
+      dailyHub: {
+        ...save.current.dailyHub,
+        streak: 7,
+        lastStreakDate: DAY1,
+        date: DAY1,
+      },
+    });
+    const { ui } = mount(save);
+    ui.render(save.current.dailyHub, DAY2);
+    expect(row('sparks').dataset.streakDay).toBe('8');
+    expect(row('sparks').textContent).toContain('Streak 7 days');
+    expect(row('sparks').textContent).toContain('+20 SPARKS');
+    expect(button('sparks').textContent).toContain('Claim 20 SPARKS');
+    expect(button('sparks').textContent).toContain('领取 20 火花');
+    const out = save.dailyClaim('sparks', DAY2, 1, 2000);
+    expect(out).toMatchObject({ ok: true, sparks: 20, streak: 8 });
+    ui.render(save.current.dailyHub, DAY2);
+    expect(button('sparks').disabled).toBe(true);
+    expect(button('sparks').textContent).toContain('Claimed');
+    expect(button('sparks').textContent).toContain('已领取');
+    expect(row('sparks').textContent).toContain("Today's reward is claimed.");
+    expect(row('sparks').textContent).toContain('今日奖励已领取。');
+
+    window.localStorage.clear();
+    const wrapSave = new SaveStore();
+    wrapSave.mergeWrite({
+      dailyHub: {
+        ...emptyDailyHub(),
+        streak: 14,
+        lastStreakDate: DAY1,
+        date: DAY1,
+        claims: [],
+      },
+    });
+    ui.render(wrapSave.current.dailyHub, DAY2);
+    expect(row('sparks').dataset.streakDay).toBe('8');
+    expect(row('sparks').textContent).toContain('Streak 14 days');
+    const wrapped = wrapSave.dailyClaim('sparks', DAY2, 1, 3000);
+    expect(wrapped).toMatchObject({ ok: true, sparks: 20, streak: 8 });
+  });
+
   it('back and close call the back handler; empty hub renders the same as a fresh save', () => {
     const save = new SaveStore();
     const { onBack, ui } = mount(save);

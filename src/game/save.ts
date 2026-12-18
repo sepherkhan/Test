@@ -648,6 +648,14 @@ export function sanitizeSave(raw: unknown): SaveState {
   while (daily.length > DAILY_KEEP) daily.shift();
 
   const dailyHub = sanitizeDailyHub(r.dailyHub);
+  // Legacy streakBest seeding still reads the raw pre-bonus counter for old saves,
+  // while the sanitized dailyHub itself defaults out-of-range days to day 1.
+  const rawHub = r.dailyHub && typeof r.dailyHub === 'object' && !Array.isArray(r.dailyHub)
+    ? (r.dailyHub as Record<string, unknown>)
+    : null;
+  const legacyHubStreak = rawHub && isHubDateKey(rawHub.lastStreakDate)
+    ? clampInt(rawHub.streak, 0, 100_000, 0)
+    : 0;
   const badges = sanitizeBadges(r.badges);
   // Old earned badges are marked paid at migration with no SPARKS, so they can never pay later.
   const badgePaid = sanitizeBadgePaid(r.badgePaid);
@@ -745,7 +753,7 @@ export function sanitizeSave(raw: unknown): SaveState {
     badges,
     badgePaid,
     achPaid,
-    stats: sanitizeStats(r.stats, dailyHub.streak),
+    stats: sanitizeStats(r.stats, legacyHubStreak),
     badgeMigration: r.badgeMigration === 1 ? 1 : 0,
     badgeAchBackfill: r.badgeAchBackfill === 1 ? 1 : 0,
     badgeWave3Backfill: r.badgeWave3Backfill === 1 ? 1 : 0,

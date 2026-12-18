@@ -154,7 +154,7 @@ describe('streak rollover gap rules', () => {
     expect(newWeek.graceUsed).toBe(true);
   });
 
-  it('a bonus claim caps streak at 7, clears graceUsed and leaves saveWeek unchanged', () => {
+  it('a day 8 bonus claim continues past day 7, clears graceUsed and leaves saveWeek unchanged', () => {
     const store = new SaveStore();
     const now = new Date(2026, 11, 15, 12).getTime();
     const week = mondayWeekKeyAt(now);
@@ -171,9 +171,9 @@ describe('streak rollover gap rules', () => {
     });
     const out = store.dailyClaim('sparks', TUE, 1, now);
     expect(out.ok).toBe(true);
-    expect(out.streak).toBe(7);
-    expect(out.sparks).toBe(80);
-    expect(store.current.dailyHub.streak).toBe(7);
+    expect(out.streak).toBe(8);
+    expect(out.sparks).toBe(20);
+    expect(store.current.dailyHub.streak).toBe(8);
     expect(store.current.dailyHub.graceUsed).toBe(false);
     expect(store.current.dailyHub.saveWeek).toBe(week);
   });
@@ -206,12 +206,16 @@ describe('streak save lines', () => {
       zh: '连胜第 6 天，下次 +80 火花。',
     });
     expect(homeStreakLine(7)).toEqual({
-      en: 'Day 7 streak. Next: +80 SPARKS.',
-      zh: '连胜第 7 天，下次 +80 火花。',
+      en: 'Day 7 streak. Next: +20 SPARKS.',
+      zh: '连胜第 7 天，下次 +20 火花。',
     });
     expect(homeStreakLine(10)).toEqual({
-      en: 'Day 10 streak. Next: +80 SPARKS.',
-      zh: '连胜第 10 天，下次 +80 火花。',
+      en: 'Day 10 streak. Next: +20 SPARKS.',
+      zh: '连胜第 10 天，下次 +20 火花。',
+    });
+    expect(homeStreakLine(14)).toEqual({
+      en: 'Day 14 streak. Next: +20 SPARKS.',
+      zh: '连胜第 14 天，下次 +20 火花。',
     });
   });
 });

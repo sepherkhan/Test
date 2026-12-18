@@ -8,6 +8,7 @@
 
 import {
   DAILY_REWARD,
+  STREAK_BONUS_START_DAY,
   dailyHubView,
   mondayWeekKey,
   streakSaveLine,
@@ -66,6 +67,7 @@ interface RowModel {
   note?: string;
   zhNote?: string;
   streakSave?: { en: string; zh: string };
+  streakDay?: number;
   done: boolean;
   ready: boolean;
   flag: boolean;
@@ -121,26 +123,37 @@ function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubStat
       : claimButton('Claim', '领取', 'Claim daily free box · 领取每日免费箱', true),
   });
 
-  // 2. Daily SPARKS streak.
+  // 2. Daily SPARKS streak. Days 1..7 keep the existing row copy. Bonus loop
+  // days 8..14 use the bonus claim copy and the claimed-today line.
   const sp = view.sparks;
   const dayWord = sp.streak === 1 ? 'day' : 'days';
+  const bonusDay = sp.day >= STREAK_BONUS_START_DAY;
+  const bonusClaimEn = formatString(t('daily.claimSparks', 'en'), { n: sp.amount });
+  const bonusClaimZh = formatString(t('daily.claimSparks', 'zh'), { n: sp.amount });
   rows.push({
     id: 'sparks',
     title: 'Daily SPARKS',
     zhTitle: '每日火花',
     rule: sp.claimed
-      ? `Streak ${sp.streak} ${dayWord}. Today: +${sp.amount} SPARKS claimed.`
+      ? bonusDay
+        ? `Streak ${sp.streak} ${dayWord}. +${sp.amount} SPARKS. ${t('daily.todayClaimed', 'en')}`
+        : `Streak ${sp.streak} ${dayWord}. Today: +${sp.amount} SPARKS claimed.`
       : `Streak ${sp.streak} ${dayWord}. Today pays +${sp.amount} SPARKS.`,
     zhRule: sp.claimed
-      ? `连续 ${sp.streak} 天，今日已领 +${sp.amount} 火花。`
+      ? bonusDay
+        ? `连续 ${sp.streak} 天，+${sp.amount} 火花。${t('daily.todayClaimed', 'zh')}`
+        : `连续 ${sp.streak} 天，今日已领 +${sp.amount} 火花。`
       : `连续 ${sp.streak} 天，今日可领 +${sp.amount} 火花。`,
     streakSave: streakSaveLine(hubForSave, weekKey),
+    streakDay: sp.day,
     done: sp.claimed,
     ready: !sp.claimed,
     flag: false,
     button: sp.claimed
-      ? claimedButton('Claimed', '已领取', 'Daily SPARKS claimed today · 今日火花已领取')
-      : claimButton('Claim', '领取', formatString(t('vo.claim', 'en'), { n: sp.amount }) + ' · ' + formatString(t('vo.claim', 'zh'), { n: sp.amount }), true),
+      ? claimedButton(t('daily.claimed', 'en'), t('daily.claimed', 'zh'), 'Daily SPARKS claimed today · 今日火花已领取')
+      : bonusDay
+        ? claimButton(bonusClaimEn, bonusClaimZh, `${bonusClaimEn} · ${bonusClaimZh}`, true)
+        : claimButton('Claim', '领取', formatString(t('vo.claim', 'en'), { n: sp.amount }) + ' · ' + formatString(t('vo.claim', 'zh'), { n: sp.amount }), true),
   });
 
   // 3. Daily challenge.
@@ -865,6 +878,7 @@ function rowElement(row: RowModel): HTMLLIElement {
   let rowSave: HTMLElement | null = null;
   li.className = `daily-row daily-row--${row.id}${row.done ? ' is-done' : ''}${row.ready ? ' is-ready' : ''}`;
   li.dataset.row = row.id;
+  if (row.streakDay !== undefined) li.dataset.streakDay = String(row.streakDay);
   li.setAttribute('tabindex', '-1');
 
   const icon = document.createElement('span');
