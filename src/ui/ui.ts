@@ -26,6 +26,7 @@ import { setRetentionLine } from './retention';
 import { controlLine, getLang, type ControlMode } from '../game/firstRun';
 import { isBossLevelDef, lvString } from '../game/levelSelect';
 import { LevelSelectUI } from './levelSelect';
+import { a11yText, announceA11yStatus, refreshA11yDialogs, showVisualCue } from './a11y';
 
 const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
 const POWER_DURATIONS: Record<PowerSlot, number> = {
@@ -356,6 +357,7 @@ export class UI {
   private bossPhaseShown = 0;
   private bossPipTimer = 0;
   private bossCoreTimer = 0;
+  private bossFlashTimes: number[] = [];
   private bannerTimer = 0;
   private levelsToastTimer = 0;
   private campaignHudKey = '';
@@ -723,6 +725,12 @@ export class UI {
     wire('btn-fail-levels', () => this.handlers.onFailLevels());
     wire('btn-sound', () => this.handlers.onSoundToggle());
     wire('btn-sound-hud', () => this.handlers.onSoundToggle());
+    wire('btn-save-warning-close', () => {
+      this.saveWarning.hidden = true;
+    });
+    this.saveWarning.addEventListener('click', () => {
+      this.saveWarning.hidden = true;
+    }, { signal });
     wire('btn-board', () => this.handlers.onBoard('menu'));
     wire('btn-over-board', () => this.handlers.onBoard('gameover'));
 
@@ -997,6 +1005,8 @@ export class UI {
     // Toasts must never draw over a card: hold them while any card is open and flush on menu/play.
     if (state === 'menu' || state === 'playing') this.flushAchievementToasts();
     else this.clearAchievementToasts();
+    if (state === 'paused' || state === 'duel-paused') announceA11yStatus(a11yText('Paused', '已暂停'));
+    refreshA11yDialogs();
   }
 
   setBest(best: number): void {
@@ -1024,9 +1034,12 @@ export class UI {
         : issue === 'unreadable'
           ? 'SAVE UNREADABLE · Your old save is kept. Progress is not saved this session.'
           : '';
-    if (this.saveWarning.textContent === text) return;
-    this.saveWarning.textContent = text;
+    if (this.saveWarning.dataset.issue === issue) return;
+    this.saveWarning.dataset.issue = issue;
+    const textEl = document.getElementById('save-warning-text') || this.saveWarning;
+    textEl.textContent = text;
     this.saveWarning.hidden = text === '';
+    if (text) showVisualCue('error', 'Progress not saved', '进度未保存');
   }
 
   /** Update the spark balance on the start screen and in the shop. */
@@ -1103,13 +1116,18 @@ export class UI {
 
   /** Menu, HUD and pause sound toggles share one state. */
   setSound(on: boolean): void {
-    const label = on ? 'Mute sound' : 'Turn sound on';
+    const label = a11yText('Sound', '声音');
     for (const btn of [this.btnSound, this.btnSoundHud, this.btnSoundPause]) {
       btn.setAttribute('aria-pressed', String(on));
       btn.setAttribute('aria-label', label);
       btn.title = label;
     }
     this.btnSoundPause.textContent = on ? 'SOUND: ON' : 'SOUND: OFF';
+  }
+
+  /** Visible twin for a muted audio cue (score / quest / boss / crate). */
+  showA11yVisual(kind: string, en: string, zh: string): void {
+    showVisualCue(kind, en, zh);
   }
 
   /** Pause card summary: score, run time and best. */
@@ -2029,10 +2047,20 @@ export class UI {
     }
   }
 
+  /** Cap boss hit flashes at 3 per rolling second. */
+  private allowBossFlash(): boolean {
+    const now = performance.now();
+    this.bossFlashTimes = this.bossFlashTimes.filter((t) => now - t < 1000);
+    if (this.bossFlashTimes.length >= 3) return false;
+    this.bossFlashTimes.push(now);
+    return true;
+  }
+
   /** One pip earned: 120 ms top-edge marker + core hit reaction (calm / Reduce Motion: none). */
   bossPipEarned(pips: number): void {
     const idx = Math.max(0, Math.min(this.bossPips.length - 1, pips - 1));
     if (this.reducedMotion || this.app.dataset.calm === 'true') return;
+    if (!this.allowBossFlash()) return;
     window.clearTimeout(this.bossPipTimer);
     window.clearTimeout(this.bossCoreTimer);
     this.bossPips.forEach((p) => p.classList.remove('is-earn'));

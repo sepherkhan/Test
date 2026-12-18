@@ -50,6 +50,7 @@ import { NewsUI, readCalmPlayMode, readNewsLocale } from '../ui/news';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
+import { destroyA11yForTests, initA11y, refreshA11yLabels, showA11yErrorAlert } from '../ui/a11y';
 import { setRetentionLine, showNearWinLine, updateHomeNextUnlock, updateHomeStreak } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
@@ -547,7 +548,6 @@ export class Game {
   private tutorialBeat = 0;
   private tutorialHold = 0;
   private tutorialBeatStartX = 0;
-  private tutorialSuspended = false;
   private runEndedAt = 0;
   private readonly newsUI: NewsUI;
   private newsSeen = '';
@@ -854,6 +854,7 @@ export class Game {
     }
     this.app = app;
     this.safeProbe = safeProbe;
+    initA11y();
 
     this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.systemReducedMotion = this.motionQuery.matches;
@@ -868,6 +869,7 @@ export class Game {
 
     this.input = new InputController(canvas, leftBtn, rightBtn, {
       onPauseToggle: () => this.handlePauseKey(),
+      onSpaceToggle: () => this.handleSpaceKey(),
       onConfirm: () => this.confirm(),
       onGesture: () => this.audio.unlock(),
       onTouchDetected: () => this.enableTouchPads(),
@@ -1218,6 +1220,7 @@ export class Game {
     if (this.destroyed) return;
     if (this.reviveFlow.isCountingDown) this.cancelRevive('hide');
     this.destroyed = true;
+    destroyA11yForTests();
     cancelAnimationFrame(this.raf);
     if (this.reviveRaf) cancelAnimationFrame(this.reviveRaf);
     this.reviveRaf = 0;
@@ -1306,25 +1309,25 @@ export class Game {
         if (document.hidden) {
           if (this.screen === 'levels') this.ui.saveLevelScroll();
           if (this.reviveFlow.isCountingDown) this.cancelRevive('hide');
-          if (this.onboardingActive) {
-            this.tutorialSuspended = true;
+          if (this.screen === 'duel-lobby') this.backgroundDuelLobby();
+          else if (this.screen === 'duel-run') this.pauseDuel(true);
+          else if (this.screen === 'playing') this.pause(true);
+          else if (this.onboardingActive) {
             this.input.releaseAll();
             this.input.setEnabled(false);
-          } else if (this.screen === 'duel-lobby') this.backgroundDuelLobby();
-          else if (this.screen === 'duel-run') this.pauseDuel(true);
-          else this.pause(true);
+          }
+          this.lastNow = 0;
         } else {
+          // Never auto-resume: a hidden tab or lost focus waits for a tap.
           this.lastNow = 0;
           this.onAppVisible();
-          if (this.onboardingActive && this.tutorialSuspended) {
-            this.tutorialSuspended = false;
-            this.input.reset(this.engine.player.x);
-            this.input.setEnabled(true);
-          }
         }
       },
       { signal },
     );
+
+    // Focus loss (window blur) pauses the run and drops accumulated frame delta; never auto-resumes.
+    window.addEventListener('blur', () => this.handleFocusLoss(), { signal });
 
     // Run-end screens ignore taps for 300 ms (death/finish tap cannot skip or restart).
     const guardRunEndTap = (event: Event): void => {
@@ -1508,6 +1511,7 @@ export class Game {
   private changeLanguage(lang: Locale): void {
     setLang(lang);
     this.app.dataset.lang = lang;
+    refreshA11yLabels();
     this.settingsUI.setView(this.settingsView());
     this.shareUI.setLocale(getLang());
     if (this.screen === 'levels') this.ui.renderLevels(this.campaignStore.current);
@@ -2003,6 +2007,7 @@ export class Game {
       result.ok && this.coins !== result.balanceAfter ? { ...result, balanceAfter: this.coins } : result;
     this.lastLoot = shown;
     this.lastLootCrate = crate;
+    if (shown.ok) this.ui.showA11yVisual('crate', 'Crate opened', '宝箱已开启');
     this.lootUI.play(shown, this.lootViewState());
   }
 
@@ -2776,7 +2781,6 @@ export class Game {
   private startTutorial(beat = 0, quiet = false): void {
     this.startCampaignLevel(ONBOARDING_LEVEL, true, quiet);
     this.onboardingActive = true;
-    this.tutorialSuspended = false;
     this.tutorialBeat = Math.max(0, Math.min(TUTORIAL_BEATS.length - 1, Math.trunc(beat)));
     this.tutorialHold = 0;
     this.tutorialBeatStartX = this.engine.player.x;
@@ -2852,7 +2856,6 @@ export class Game {
   private finishOnboarding(): void {
     if (!this.onboardingActive) return;
     this.onboardingActive = false;
-    this.tutorialSuspended = false;
     this.onboardingUI.close();
     delete this.app.dataset.onboarding;
     delete this.app.dataset.tutorialBeat;
@@ -2889,7 +2892,6 @@ export class Game {
 
   private closeOnboardingView(): void {
     this.onboardingActive = false;
-    this.tutorialSuspended = false;
     this.onboardingUI.close();
     delete this.app.dataset.onboarding;
     delete this.app.dataset.tutorialBeat;
@@ -3167,6 +3169,8 @@ export class Game {
     if (!(amount > 0)) return;
     this.save.earnSparks(amount);
     this.refreshBadges();
+    // Visual twin for the quest chime, including muted play.
+    this.ui.showA11yVisual('quest', `Quest done · +${amount} SPARKS`, `任务完成 · +${amount} 火花`);
   }
 
   private refreshDailyHub(): void {
@@ -4157,7 +4161,6 @@ export class Game {
     this.input.setEnabled(false);
     this.input.releaseAll();
     this.lastNow = 0;
-    if (this.onboardingActive) this.tutorialSuspended = true;
     this.ui.setPauseStats(
       this.engine.score,
       this.engine.time,
@@ -4209,8 +4212,7 @@ export class Game {
     this.screen = 'playing';
     this.ui.setState('playing');
     if (this.onboardingActive) {
-      this.tutorialSuspended = false;
-      this.input.reset(this.engine.player.x);
+        this.input.reset(this.engine.player.x);
       this.input.setEnabled(true);
       this.lastNow = performance.now();
       this.audio.play('click');
@@ -4575,6 +4577,7 @@ export class Game {
     if (this.newsUI.isOpen) return;
     if (this.calmTourUI.isOpen) return;
     if (this.onboardingActive) return;
+    if (this.overlayDialogOpen()) return;
     if (this.screen === 'shop') this.closeShop();
     else if (this.screen === 'loot') this.closeLoot();
     else if (this.screen === 'leaderboard') this.closeBoard();
@@ -4605,10 +4608,64 @@ export class Game {
     else if (this.screen === 'paused') this.resume();
   }
 
+  /** Space pauses/resumes only; it never confirms a sheet or starts a run. */
+  private handleSpaceKey(): void {
+    if (this.newsUI.isOpen || this.onboardingUI.isOpen || this.calmTourUI.isOpen || this.shareUI.openState) return;
+    if (this.overlayDialogOpen()) return;
+    if (this.screen === 'playing') this.pause();
+    else if (this.screen === 'paused') this.resume();
+    else if (this.screen === 'duel-run') this.pauseDuel();
+    else if (this.screen === 'duel-paused') this.resumeDuel();
+  }
+
+  /** Window blur / tab hide: pause the active run, drop accumulated delta, stay paused. */
+  private handleFocusLoss(): void {
+    if (this.destroyed) return;
+    if (this.reviveFlow.isCountingDown) this.cancelRevive('hide');
+    if (this.screen === 'duel-run') {
+      this.pauseDuel(true);
+      this.lastNow = 0;
+      return;
+    }
+    if (this.screen === 'playing') this.pause(true);
+    this.lastNow = 0;
+  }
+
+  /** True while a modal sheet or confirm card sits above the current screen. */
+  private overlayDialogOpen(): boolean {
+    const selectors = [
+      '#pause-confirm',
+      '#loot-confirm',
+      '#shop-sheet',
+      '.name-dialog',
+      '.name-sheet',
+      '.report-confirm',
+      '.blocked-dialog',
+      '#share-card',
+      '#help-sheet',
+      '#collection-detail-sheet',
+      '#badge-detail',
+    ];
+    for (const selector of selectors) {
+      const el = document.querySelector<HTMLElement>(selector);
+      if (!el || el.hidden || el.closest('[hidden]')) continue;
+      const style = window.getComputedStyle(el);
+      if (style.display === 'none' || style.visibility === 'hidden') continue;
+      if (el.getClientRects().length === 0) continue;
+      if (selector === '#collection-detail-sheet') {
+        const detail = el.closest('.col-detail');
+        if (detail && !detail.classList.contains('is-open')) continue;
+      }
+      return true;
+    }
+    return false;
+  }
+
   private confirm(): void {
     if (this.newsUI.isOpen) return;
     if (this.onboardingUI.isOpen) return;
     if (this.calmTourUI.isOpen) return;
+    if (this.overlayDialogOpen()) return;
     if (this.screen === 'menu' && !isTutorialDone(this.save.current)) this.startHomePlay();
     else if (this.screen === 'menu' || this.screen === 'gameover') this.startRun();
     else if (this.screen === 'daily-result') this.retryDailyChallenge();
@@ -4747,6 +4804,11 @@ export class Game {
     }
   }
 
+  private showScoreCue(): void {
+    const value = Math.max(0, Math.floor(this.engine.score));
+    this.ui.showA11yVisual('score', `Score ${value}`, `得分 ${value}`);
+  }
+
   private handleEvent(event: GameEvent): void {
     const silentDaily = this.dailyChallengeMode && this.calm;
     const sfx = (name: Parameters<AudioEngine['play']>[0]): void => {
@@ -4761,6 +4823,7 @@ export class Game {
         } else {
           sfx('star');
           this.ui.bumpScore();
+          this.showScoreCue();
           this.runStars++;
           if (this.runStars === 25 && !this.dailyChallengeMode) this.unlockAchievements(['star_hunter']);
         }
@@ -4770,6 +4833,7 @@ export class Game {
         this.runTookHit = true;
         sfx('shield-hit');
         this.ui.bumpScore();
+        this.showScoreCue();
         this.haptic(6);
         break;
       case 'ghost-pass':
@@ -4782,13 +4846,16 @@ export class Game {
         sfx('levelup');
         this.ui.setEdgeGlow(this.dailyChallengeMode ? 0 : this.edgeGlowForLevel(event.level));
         this.ui.bumpScore();
+        this.showScoreCue();
         break;
       case 'milestone':
         sfx('milestone');
         this.ui.bumpScore();
+        this.showScoreCue();
         break;
       case 'near-miss':
         this.ui.bumpScore();
+        this.showScoreCue();
         sfx('near-miss');
         break;
       case 'dodge':
@@ -4819,6 +4886,7 @@ export class Game {
           this.ui.showPowerPickup('bomb');
         }
         this.ui.bumpScore();
+        this.showScoreCue();
         this.ui.showPowerHint('bomb');
         if (event.cleared >= 5 && !this.dailyChallengeMode) this.unlockAchievements(['bombardier']);
         break;
@@ -4850,7 +4918,10 @@ export class Game {
         break;
       case 'banner':
         this.ui.showBanner(event.text);
-        if (event.text === 'BOSS INCOMING') this.audio.play('boss-warning');
+        if (event.text === 'BOSS INCOMING') {
+          this.audio.play('boss-warning');
+          this.ui.showA11yVisual('boss', 'Boss incoming', '首领即将出现');
+        }
         break;
       case 'gauntlet':
         this.audio.play('gauntlet');
@@ -5025,6 +5096,10 @@ export class Game {
       outcome = { ok: false };
     }
     this.lastSubmitOutcome = { ...outcome };
+    const postFailed = !outcome.ok || (outcome.source === 'local' && this.board.hasRemote && this.board.online);
+    if (postFailed) {
+      showA11yErrorAlert('Score not posted. Saved on this device.', '成绩未上传。已保存在本机。');
+    }
     // Wave 5a: one accepted board post counts toward the weekly post badges (no auto-pay).
     if (outcome.ok) {
       this.save.noteWeeklyPost();
@@ -5862,6 +5937,8 @@ export class Game {
     this.screen = 'duel-paused';
     this.input.setEnabled(false);
     this.input.releaseAll();
+    this.duelAccumulator = 0;
+    this.lastNow = 0;
     this.ui.setState('duel-paused');
     this.duelUI.setPaused(true);
     this.duelUI.showBeaten(false);
@@ -7594,6 +7671,24 @@ export class Game {
       homings: json(m.homings),
       fans: json(m.fans),
       zones: json(m.zones),
+    };
+  }
+
+  /** Read-only accessibility snapshot for browser checks. */
+  debugA11y(): {
+    flashes: ReturnType<GameEngine['a11yFlashSnapshot']>;
+    pausedScreen: boolean;
+    status: string;
+    activeElement: string;
+  } {
+    return {
+      flashes: this.engine.a11yFlashSnapshot(),
+      pausedScreen: this.screen === 'paused' || this.screen === 'duel-paused',
+      status: document.getElementById('a11y-status')?.textContent ?? '',
+      activeElement:
+        document.activeElement instanceof HTMLElement
+          ? `${document.activeElement.tagName.toLowerCase()}${document.activeElement.id ? `#${document.activeElement.id}` : ''}`
+          : '',
     };
   }
 

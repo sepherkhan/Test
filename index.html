@@ -107,7 +107,14 @@
       <span class="splash__wordmark">NEON DODGE</span>
     </div>
     <div id="app" data-state="menu" data-theme="midnight">
-      <canvas id="game" aria-label="Neon Dodge playfield"></canvas>
+      <canvas id="game" role="img" aria-label="Play area. Use arrow keys or drag to move." aria-describedby="game-help" tabindex="0"></canvas>
+      <p id="game-help" class="sr-only"><span class="i18n-en">Play area. Use arrow keys or drag to move. Arrow keys move, Space pauses, Enter activates the focused button, Esc closes the top sheet.</span> <span lang="zh-CN">游戏区域。用方向键或拖动来移动。方向键移动，空格键暂停，Enter 激活当前按钮，Esc 关闭最上层页面。</span></p>
+      <p id="a11y-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+      <p id="a11y-visual" class="a11y-visual" aria-hidden="true" hidden></p>
+      <div id="a11y-error-alert" class="a11y-alert" role="alert" hidden>
+        <p id="a11y-error-text" class="a11y-alert__text"></p>
+        <button id="btn-a11y-error-close" class="btn btn--ghost btn--sm a11y-alert__close" type="button">Dismiss</button>
+      </div>
 
       <!-- Soft overlays: level edge glow and fever border glow -->
       <div id="edge-glow" class="edge-glow" aria-hidden="true"></div>
@@ -127,7 +134,7 @@
             <span id="hud-time">0:00</span>
           </div>
           <div class="hud__actions">
-            <button id="btn-sound-hud" class="icon-btn sound-toggle" type="button" aria-label="Mute sound" aria-pressed="true">
+            <button id="btn-sound-hud" class="icon-btn sound-toggle" type="button" aria-label="Sound" aria-pressed="true">
               <svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M4 9.5h3.4L12 5.6v12.8L7.4 14.5H4z" />
                 <path d="M15.4 9.2a4 4 0 0 1 0 5.6M17.9 6.7a7.5 7.5 0 0 1 0 10.6" />
@@ -137,7 +144,7 @@
                 <path d="m15.6 9.4 4.8 5.2m0-5.2-4.8 5.2" />
               </svg>
             </button>
-            <button id="btn-pause" class="icon-btn pause-control" type="button" aria-label="Pause game · 暂停游戏">
+            <button id="btn-pause" class="icon-btn pause-control" type="button" aria-label="Pause">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4" /><rect x="13.5" y="5" width="4" height="14" rx="1.4" /></svg>
             </button>
           </div>
@@ -262,7 +269,7 @@
 
       <!-- Start screen -->
       <section id="screen-menu" class="screen screen--menu" aria-label="Main menu">
-        <button id="btn-sound" class="sound-btn" type="button" aria-label="Toggle sound" aria-pressed="true">
+        <button id="btn-sound" class="sound-btn" type="button" aria-label="Sound" aria-pressed="true">
           <svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 9.5h3.4L12 5.6v12.8L7.4 14.5H4z" />
             <path d="M15.4 9.2a4 4 0 0 1 0 5.6M17.9 6.7a7.5 7.5 0 0 1 0 10.6" />
@@ -282,7 +289,10 @@
             <span class="logo__dodge">DODGE</span>
           </h1>
           <p class="tagline" style="--i: 2">DODGE. SURVIVE. REPEAT.</p>
-          <p id="save-warning" class="save-warning" role="alert" hidden></p>
+          <div id="save-warning" class="save-warning" role="alert" hidden>
+            <span id="save-warning-text"></span>
+            <button id="btn-save-warning-close" class="save-warning__close" type="button" aria-label="Dismiss">×</button>
+          </div>
           <div id="name-required" class="name-required" role="status" hidden>
             <p class="name-required__text"><span>Choose a new name.</span> <span lang="zh-CN">请重新设置昵称。</span></p>
             <button id="btn-name-required" class="btn btn--ghost btn--sm name-required__btn" type="button"><span>Change name</span> <span lang="zh-CN">修改昵称</span></button>
@@ -450,7 +460,7 @@
                     <p id="duel-recent-copied" class="duel-recent__copied" role="status" aria-live="polite" hidden></p>
                   </div>
                   <button id="btn-duel-join" class="duel-lobby__primary duel-lobby__join-btn" type="button" disabled aria-disabled="true" data-i18n="duel.join">Join with code</button>
-                  <p id="duel-lobby-error" class="duel-lobby__error" role="status" aria-live="polite"></p>
+                  <p id="duel-lobby-error" class="duel-lobby__error" role="alert"></p>
                 </div>
               </div>
 
@@ -492,7 +502,7 @@
                 <p id="duel-lobby-owner-only" class="duel-lobby__owner-only" role="status" hidden data-i18n="duel.ownerOnly">Only the host can start.</p>
                 <button id="btn-duel-lobby-start" class="duel-lobby__primary" type="button" hidden disabled aria-disabled="true" data-i18n="duel.start">Start duel</button>
                 <button id="btn-duel-lobby-leave" class="duel-lobby__secondary" type="button" data-i18n="duel.leave">Leave</button>
-                <p id="duel-lobby-wait-error" class="duel-lobby__error" role="status" aria-live="polite"></p>
+                <p id="duel-lobby-wait-error" class="duel-lobby__error" role="alert"></p>
               </div>
 
               <section id="duel-lobby-legend" class="duel-lobby__legend" aria-label="Power-ups 道具">
@@ -534,7 +544,7 @@
             <button id="btn-duel-menu" class="icon-btn duel-hud__btn" type="button" aria-label="Back to menu">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
             </button>
-            <button id="btn-duel-pause" class="icon-btn duel-hud__btn duel-pause" type="button" aria-label="Pause run">
+            <button id="btn-duel-pause" class="icon-btn duel-hud__btn duel-pause" type="button" aria-label="Pause">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4" /><rect x="13.5" y="5" width="4" height="14" rx="1.4" /></svg>
             </button>
           </div>
@@ -608,7 +618,7 @@
             </div>
             <div id="duel-actions-setter" class="duel-actions" hidden>
               <button id="btn-duel-copy-link" class="btn btn--primary duel-btn" type="button">Copy link</button>
-              <button id="btn-duel-share" class="btn btn--ghost duel-btn" type="button" hidden>Share…</button>
+              <button id="btn-duel-share" class="btn btn--ghost duel-btn" type="button" aria-label="Share" hidden>Share…</button>
               <button id="btn-duel-ipad" class="btn btn--ghost duel-btn" type="button">Let them try on this iPad</button>
               <button id="btn-duel-short-retry" class="btn btn--primary duel-btn" type="button" hidden>Try again</button>
               <button id="btn-duel-newfield" class="btn btn--ghost duel-btn duel-btn--small" type="button">New field</button>
@@ -895,7 +905,7 @@
             <button id="btn-clear-replay" class="btn btn--ghost btn--lg" type="button">REPLAY</button>
             <button id="btn-clear-levels" class="btn btn--text" type="button">LEVELS</button>
           </div>
-          <button id="btn-clear-share" class="btn share-result" type="button">SHARE CARD</button>
+          <button id="btn-clear-share" class="btn share-result" type="button" aria-label="Share">SHARE CARD</button>
         </div>
       </section>
 
@@ -930,7 +940,7 @@
             </div>
             <p id="revive-fail-status" class="revive-status" role="status" hidden></p>
           </div>
-          <button id="btn-fail-share" class="btn share-result" type="button">SHARE CARD</button>
+          <button id="btn-fail-share" class="btn share-result" type="button" aria-label="Share">SHARE CARD</button>
         </div>
       </section>
 
@@ -1172,7 +1182,7 @@
                       <label class="set-field-label" for="set-name-input" data-i18n="set.name.label">Leaderboard name</label>
                       <input id="set-name-input" class="set-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter name" data-i18n-ph="set.name.placeholder" aria-label="Leaderboard name" data-i18n-aria="set.name.label" />
                       <p id="set-name-public" class="set-field-note" data-i18n="set.name.public">Shown on the leaderboard and Quick Match.</p>
-                      <p id="set-name-error" class="set-field-error" role="status" hidden></p>
+                      <p id="set-name-error" class="set-field-error" role="alert" hidden></p>
                       <div class="set-subpanel__actions">
                         <button id="set-name-cancel" class="btn btn--ghost btn--sm" type="button" data-i18n="common.cancel">Cancel</button>
                         <button id="btn-set-name-save" class="btn btn--primary btn--sm" type="submit" data-i18n="set.name.use">Use name</button>
@@ -1835,7 +1845,7 @@
                 <small id="shop-skin-need" class="shop-preview__need"></small>
               </div>
               <button id="btn-shop-action" class="btn btn--primary shop-action" type="button">EQUIPPED</button>
-              <button id="btn-shop-share" class="btn btn--ghost share-entry" type="button">SHARE CARD</button>
+              <button id="btn-shop-share" class="btn btn--ghost share-entry" type="button" aria-label="Share">SHARE CARD</button>
             </div>
           </div>
 
@@ -1876,7 +1886,7 @@
 
           <div id="loot-view-open" class="loot-view loot-view--open shop-view">
             <div class="shop-share-row">
-              <button id="btn-loot-share" class="btn share-entry shop-loot-share" type="button">SHARE CARD</button>
+              <button id="btn-loot-share" class="btn share-entry shop-loot-share" type="button" aria-label="Share">SHARE CARD</button>
             </div>
             <div id="shop-filters" class="shop-filters" role="group" aria-label="Filter crates">
               <button class="shop-filter is-selected" type="button" data-filter="all" data-zh="全部" aria-pressed="true">All</button>
@@ -2048,7 +2058,7 @@
             <p id="collection-detail-crate" class="col-sheet__crate"></p>
             <p id="collection-detail-status" class="col-sheet__status"></p>
             <button id="btn-collection-equip" class="col-sheet__equip" type="button">Equip</button>
-            <button id="btn-collection-share" class="btn btn--ghost share-entry" type="button">SHARE CARD</button>
+            <button id="btn-collection-share" class="btn btn--ghost share-entry" type="button" aria-label="Share">SHARE CARD</button>
           </div>
         </div>
       </section>
@@ -2088,7 +2098,7 @@
               <p id="board-slow-line" class="load-slow" hidden>Still loading. Check your connection.<span lang="zh-CN">仍在加载，请检查网络。</span></p>
               <button id="btn-board-slow-retry" class="btn btn--primary load-retry" type="button" hidden>Retry <span lang="zh-CN">重试</span></button>
             </div>
-            <div id="board-error" class="board-error" hidden>
+            <div id="board-error" class="board-error" role="alert" hidden>
               <p class="board-error__title">Can't load the board.<span lang="zh-CN">无法加载排行榜。</span></p>
               <p class="board-error__line">Check your connection and try again.<span lang="zh-CN">请检查网络后重试。</span></p>
               <button id="btn-board-retry" class="btn btn--primary board-retry" type="button">Retry <span lang="zh-CN">重试</span></button>
@@ -2118,7 +2128,7 @@
           <button id="btn-pause-close" class="icon-btn panel-close card-close pause-control" type="button" aria-label="Resume game">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
           </button>
-          <h2 class="card__title card__title--cyan pause-title">PAUSED</h2>
+          <h2 class="card__title card__title--cyan pause-title"><span class="i18n-en">Paused</span> <span lang="zh-CN">已暂停</span></h2>
           <p class="card__sub">Your run is safe.</p>
           <p id="pause-control-line" class="pause-control-line"></p>
           <div class="stats pause-stats">
@@ -2225,7 +2235,7 @@
                 <input id="over-name-input" class="name-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter name" aria-label="Leaderboard username" />
                 <button id="over-name-save" class="btn btn--ghost btn--sm" type="submit">SAVE</button>
               </div>
-              <p id="over-name-error" class="name-form__error" role="status"></p>
+              <p id="over-name-error" class="name-form__error" role="alert"></p>
               <button id="over-name-skip" class="link-btn" type="button">SKIP</button>
             </form>
           </div>
@@ -2265,7 +2275,7 @@
               <span>SETTINGS</span>
             </button>
           </div>
-          <button id="btn-over-share" class="btn share-result" type="button">SHARE CARD</button>
+          <button id="btn-over-share" class="btn share-result" type="button" aria-label="Share">SHARE CARD</button>
         </div>
         <div id="confetti" class="confetti" aria-hidden="true"></div>
       </section>
@@ -2305,7 +2315,7 @@
           <input id="name-dialog-input" class="name-input name-dialog__input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Player" aria-label="Change name / 修改昵称" />
           <p id="name-dialog-hint" class="name-dialog__hint"><span>Shown on the leaderboard. 12 characters max.</span><span lang="zh-CN">昵称会显示在排行榜上，最多 12 个字符。</span></p>
           <p id="name-dialog-preview" class="name-dialog__preview" aria-live="polite"></p>
-          <p id="name-dialog-error" class="name-dialog__error" role="status"></p>
+          <p id="name-dialog-error" class="name-dialog__error" role="alert"></p>
           <p id="name-dialog-used" class="name-dialog__used" hidden><span>You can change your name again next week.</span><span lang="zh-CN">下周可以再次修改昵称。</span></p>
           <div class="name-dialog__actions">
             <button id="btn-name-save" class="btn btn--primary name-dialog__save" type="button"><span>Save</span><span lang="zh-CN">保存</span></button>

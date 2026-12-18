@@ -324,12 +324,11 @@ export class Renderer {
     this.drawBoss3Core(ctx, engine);
     this.drawBoss3Hazards(ctx, engine);
     this.drawPlayer(ctx, engine.player, this.clock, engine.time, engine.powers.ghost > 0);
-    if (this.calm && engine.hitTint > 0 && engine.player.alive) {
-      // Hit feedback under Calm Play: 1 px border tint for 120 ms, static.
+    if ((this.calm || this.reducedMotion) && engine.hitTint > 0 && engine.player.alive) {
+      // Hit feedback under Calm Play / Reduce Motion: still cyan border cue, no flash and no red.
       ctx.save();
-      ctx.globalAlpha = this.softer ? 0.4 : 1;
-      ctx.strokeStyle = 'rgb(255,107,129)';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = '#35F2FF';
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(engine.player.x, engine.player.y, engine.player.radius + 5, 0, TAU);
       ctx.stroke();
@@ -343,6 +342,17 @@ export class Renderer {
     this.drawStarPops(ctx, engine);
     ctx.restore();
     this.drawEdgeFlash(ctx, engine);
+    this.drawStillEdgeCue(ctx, engine);
+  }
+
+  /** Reduce Motion level-clear cue: a still cyan border, never a flash. */
+  private drawStillEdgeCue(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    if (!this.motionOff || engine.stillFlash <= 0) return;
+    ctx.save();
+    ctx.strokeStyle = '#35F2FF';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(4, 4, this.worldW - 8, WORLD_HEIGHT - 8);
+    ctx.restore();
   }
 
   /** Q1 level-clear flash: a short stroke around the playfield edge. Never in calm or Reduce Motion. */
