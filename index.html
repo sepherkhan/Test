@@ -2124,15 +2124,24 @@
             </div>
           </div>
           <div class="card__actions pause-actions">
-            <button id="btn-resume" class="btn btn--primary pause-row-btn pause-row-btn--gold" type="button">Resume <span lang="zh-CN">继续</span></button>
-            <div class="pause-row">
-              <button id="btn-restart-pause" class="btn btn--ghost pause-row-btn" type="button">Restart <span lang="zh-CN">重试</span></button>
-              <button id="btn-shop-pause" class="btn btn--ghost pause-sound" type="button">SHOP</button>
+            <button id="btn-resume" class="btn btn--primary pause-row-btn pause-row-btn--gold" type="button"><span class="i18n-en">Resume</span> <span lang="zh-CN">继续</span></button>
+            <button id="btn-restart-pause" class="btn btn--ghost pause-row-btn pause-row-btn--restart" type="button" hidden><span class="i18n-en">Restart</span> <span lang="zh-CN">重新开始</span></button>
+            <button id="btn-menu-pause" class="btn btn--ghost pause-row-btn pause-row-btn--quit" type="button">QUIT<span hidden>Quit</span> <span lang="zh-CN">退出</span></button>
+            <div class="pause-utility-row">
+              <button id="btn-shop-pause" class="btn btn--ghost pause-sound pause-utility-btn" type="button">SHOP</button>
+              <button id="btn-settings-pause" class="btn btn--ghost pause-utility-btn" type="button">SETTINGS</button>
+              <button id="btn-sound-pause" class="btn btn--text pause-sound pause-utility-btn" type="button" aria-pressed="true">SOUND: ON</button>
             </div>
-            <button id="btn-settings-pause" class="btn btn--ghost pause-wide" type="button">SETTINGS</button>
-            <div class="pause-quiet-row">
-              <button id="btn-sound-pause" class="btn btn--text pause-sound" type="button" aria-pressed="true">SOUND: ON</button>
-              <button id="btn-menu-pause" class="btn btn--text" type="button">QUIT<span hidden>Quit</span> <span lang="zh-CN">退出</span></button>
+          </div>
+        </div>
+        <div id="pause-confirm" class="pause-confirm" hidden>
+          <button id="pause-confirm-backdrop" class="pause-confirm__backdrop" type="button" aria-label="Cancel"></button>
+          <div class="pause-confirm__sheet" role="alertdialog" aria-modal="true" aria-labelledby="pause-confirm-title">
+            <h3 id="pause-confirm-title" class="pause-confirm__title"><span class="i18n-en">Restart run?</span> <span lang="zh-CN">重新开始本局？</span></h3>
+            <p id="pause-confirm-note" class="pause-confirm__note"><span class="i18n-en">Restarting loses this run's score.</span> <span lang="zh-CN">重新开始将放弃本局分数。</span></p>
+            <div class="pause-confirm__actions">
+              <button id="btn-restart-cancel" class="btn btn--ghost pause-confirm__btn" type="button"><span class="i18n-en">Cancel</span> <span lang="zh-CN">取消</span></button>
+              <button id="btn-restart-confirm" class="btn btn--primary pause-confirm__btn" type="button"><span class="i18n-en">Restart</span> <span lang="zh-CN">重新开始</span></button>
             </div>
           </div>
         </div>

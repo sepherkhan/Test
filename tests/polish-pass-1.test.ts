@@ -396,6 +396,9 @@ describe('P3 pause', () => {
 
     const writesBefore = writes.length;
     click('btn-restart-pause');
+    expect(g.debugState().screen).toBe('paused');
+    expect(byId('pause-confirm').hidden).toBe(false);
+    click('btn-restart-confirm');
     expect(g.debugState().screen).toBe('playing');
     expect(writes.length).toBe(writesBefore);
     click('btn-pause');

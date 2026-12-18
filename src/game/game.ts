@@ -873,6 +873,7 @@ export class Game {
       onPause: () => this.pause(),
       onResume: () => this.resume(),
       onRestart: () => this.restartFromCard(),
+      onRestartPause: () => this.restartFromPause(),
       onMenu: () => this.goToMenu(),
       onQuit: () => this.quitFromPause(),
       onSoundToggle: () => this.toggleSound(),
@@ -4096,6 +4097,24 @@ export class Game {
     this.ui.showDragHint();
   }
 
+  /** Campaign (not practice/chain/daily/tutorial) and Infinite only; never during a revive. */
+  private canPauseRestart(): boolean {
+    if (this.practiceMode || this.chainMode || this.dailyChallengeMode || this.onboardingActive) return false;
+    const revivePhase = this.reviveFlow.currentPhase;
+    if (revivePhase === 'offered' || revivePhase === 'countdown' || this.reviveWhere !== null) return false;
+    return true;
+  }
+
+  /** Confirm sheet accepted: abandon the old run ticket, then start a clean run with no countdown. */
+  private restartFromPause(): void {
+    if (this.screen !== 'paused') return;
+    if (!this.canPauseRestart()) return;
+    this.board.clearRunTicket();
+    this.clearTicketRun();
+    if (this.activeLevel) this.startCampaignLevel(this.activeLevel.id, false, false, true);
+    else this.startRun(true);
+  }
+
   private pause(silent = false): void {
     if (this.screen !== 'playing' || this.engine.mode === 'dying') return;
     this.engine.cancelFreeze();
@@ -4115,6 +4134,7 @@ export class Game {
             : this.campaignBest
           : this.best,
     );
+    this.ui.setPauseRestartVisible(this.canPauseRestart());
     this.ui.setState('paused');
     if (!silent && !(this.dailyChallengeMode && this.calm)) this.audio.play('click');
   }

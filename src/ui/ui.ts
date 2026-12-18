@@ -54,6 +54,8 @@ export interface UIHandlers {
   onPause: () => void;
   onResume: () => void;
   onRestart: () => void;
+  /** Pause-menu Restart after the confirm sheet is accepted. */
+  onRestartPause?: () => void;
   onMenu: () => void;
   /** Pause panel QUIT: one tap returns to the level screen. */
   onQuit?: () => void;
@@ -218,6 +220,9 @@ export class UI {
   private readonly btnSound: HTMLButtonElement;
   private readonly btnSoundHud: HTMLButtonElement;
   private readonly btnSoundPause: HTMLButtonElement;
+  private readonly btnRestartPause: HTMLButtonElement;
+  private readonly pauseConfirm: HTMLElement;
+  private pauseConfirmOpen = false;
   private readonly pauseScore: HTMLElement;
   private readonly pauseTime: HTMLElement;
   private readonly pauseBest: HTMLElement;
@@ -472,6 +477,8 @@ export class UI {
     this.btnSound = byId<HTMLButtonElement>('btn-sound');
     this.btnSoundHud = byId<HTMLButtonElement>('btn-sound-hud');
     this.btnSoundPause = byId<HTMLButtonElement>('btn-sound-pause');
+    this.btnRestartPause = byId<HTMLButtonElement>('btn-restart-pause');
+    this.pauseConfirm = byId('pause-confirm');
 
     this.screenLevels = byId('screen-levels');
     this.screenIntro = byId('screen-intro');
@@ -695,9 +702,18 @@ export class UI {
       },
       { signal },
     );
-    wire('btn-resume', () => this.handlers.onResume());
-    wire('btn-pause-close', () => this.handlers.onResume());
-    wire('btn-restart-pause', () => this.handlers.onRestart());
+    wire('btn-resume', () => {
+      this.closePauseRestartConfirm();
+      this.handlers.onResume();
+    });
+    wire('btn-pause-close', () => {
+      this.closePauseRestartConfirm();
+      this.handlers.onResume();
+    });
+    wire('btn-restart-pause', () => this.openPauseRestartConfirm());
+    wire('btn-restart-cancel', () => this.closePauseRestartConfirm());
+    wire('pause-confirm-backdrop', () => this.closePauseRestartConfirm());
+    wire('btn-restart-confirm', () => this.confirmPauseRestart());
     wire('btn-menu-pause', () => (this.handlers.onQuit ? this.handlers.onQuit() : this.handlers.onMenu()));
     wire('btn-settings-pause', () => this.handlers.onSettings());
     wire('btn-sound-pause', () => this.handlers.onSoundToggle());
@@ -937,6 +953,10 @@ export class UI {
   setState(state: GameScreen): void {
     this.currentState = state;
     setUpdatePromptScreen(state);
+    if (state !== 'paused') {
+      this.closePauseRestartConfirm();
+      this.btnRestartPause.hidden = true;
+    }
     // Leaving a celebration screen ends its sequence cleanly (no timers or FX left behind).
     if (state !== 'clear' && state !== 'gameover') this.cancelSequences();
     this.app.dataset.state = state;
@@ -1097,6 +1117,39 @@ export class UI {
     this.pauseScore.textContent = formatScore(score);
     this.pauseTime.textContent = formatTime(time);
     this.pauseBest.textContent = formatScore(best);
+  }
+
+  /** Show the pause-menu Restart action only for campaign and Infinite runs. */
+  setPauseRestartVisible(visible: boolean): void {
+    this.btnRestartPause.hidden = !visible;
+    if (!visible) this.closePauseRestartConfirm();
+  }
+
+  /** Restart opens a confirm sheet; double taps while it is open do nothing. */
+  private openPauseRestartConfirm(): void {
+    if (this.currentState !== 'paused') return;
+    if (this.btnRestartPause.hidden) return;
+    if (this.pauseConfirmOpen) return;
+    this.pauseConfirmOpen = true;
+    this.pauseConfirm.hidden = false;
+    this.screenPause.classList.add('is-confirming');
+  }
+
+  private closePauseRestartConfirm(): void {
+    const wasOpen = this.pauseConfirmOpen || !this.pauseConfirm.hidden;
+    this.pauseConfirmOpen = false;
+    this.pauseConfirm.hidden = true;
+    this.screenPause.classList.remove('is-confirming');
+    return void wasOpen;
+  }
+
+  /** One accepted confirm starts the restart; later taps are ignored until the next pause. */
+  private confirmPauseRestart(): void {
+    if (!this.pauseConfirmOpen) return;
+    this.closePauseRestartConfirm();
+    if (this.btnRestartPause.hidden) return;
+    const run = this.handlers.onRestartPause ?? this.handlers.onRestart;
+    run();
   }
 
   /** Small BEST chip under the HUD score. */
