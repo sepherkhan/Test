@@ -344,8 +344,11 @@ describe('Daily Hub quest rows', () => {
     expect(section.tagName).toBe('LI');
     const weekly = document.getElementById('weekly-goal')!;
     expect(weekly.tagName).toBe('LI');
+    const missions = document.getElementById('weekly-missions')!;
+    expect(missions.tagName).toBe('LI');
     expect(challenge.nextElementSibling).toBe(weekly);
-    expect(weekly.nextElementSibling).toBe(section);
+    expect(weekly.nextElementSibling).toBe(missions);
+    expect(missions.nextElementSibling).toBe(section);
     const rows = Array.from(section.querySelectorAll<HTMLElement>('.dq-row'));
     expect(rows.map((el) => el.dataset.quest)).toEqual(['run', 'dodge', 'level']);
     expect(section.querySelector('#daily-quests-title')?.textContent).toContain('Daily quests');

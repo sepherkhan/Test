@@ -128,6 +128,15 @@ import {
   weeklyGoalWeekKey,
 } from './weeklyGoal';
 import {
+  claimWeeklyMissionAndPay,
+  recordWeeklyMissionClear,
+  recordWeeklyMissionDailyChallenge,
+  recordWeeklyMissionStars,
+  syncWeeklyMissions,
+  weeklyMissionWeekKey,
+  type WeeklyMissionId,
+} from './weeklyMissions';
+import {
   DUEL_TARGET_MAX,
   DUEL_TARGET_MIN,
   buildDuelLink,
@@ -1120,6 +1129,7 @@ export class Game {
       onClaim: (id) => this.claimDaily(id),
       onQuestClaim: (id) => this.claimDailyQuest(id),
       onWeeklyClaim: () => this.claimWeeklyGoal(),
+      onWeeklyMissionClaim: (id) => this.claimWeeklyMission(id),
       onGo: () => this.startDailyChallenge(),
       onBack: () => this.closeDailyHub(),
       onDailyChallengeStart: () => this.startDailyChallengeRun(),
@@ -1222,6 +1232,8 @@ export class Game {
       this.cratePaid = loadCrateMilestones(this.owned);
       // Weekly personal goal: reconcile the UTC+8 week key quietly, no payout on boot.
       syncWeeklyGoal(this.weeklyGoalKeyNow());
+      // Weekly missions: same UTC+8 week key; old progress resets quietly, no payout.
+      syncWeeklyMissions(this.weeklyMissionKeyNow());
       // Badges: one-time old-save + provable wave-2 backfill. No SPARKS at migration for old badges.
       badgeLoad = this.save.syncBadges(this.campaignStore.current, this.todayKey());
       this.applySave(this.save.current, true, false);
@@ -3643,6 +3655,12 @@ export class Game {
     return weeklyGoalWeekKey();
   }
 
+  /** Monday date key for the UTC+8 device week, same rule as the weekly board and weekly goal. */
+  private weeklyMissionKeyNow(): string {
+    if (this.todayOverride) return mondayWeekKey(this.todayHubKey());
+    return weeklyMissionWeekKey();
+  }
+
   /** App became visible: rollover, season recompute and redraw, with no timers. */
   private onAppVisible(): void {
     const rolled = this.save.dailyRollover(this.todayHubKey(), Date.now(), this.dailyWeekKey());
@@ -3650,6 +3668,7 @@ export class Game {
     if (rolled.changed || seasonOpened.changed) this.applySave(this.save.current, false, false);
     this.syncDailyQuests();
     syncWeeklyGoal(this.weeklyGoalKeyNow());
+    syncWeeklyMissions(this.weeklyMissionKeyNow());
     if (this.screen === 'daily') this.refreshDailyHub();
     else if (this.screen === 'season') this.refreshSeason();
     else if (this.screen === 'menu') updateHomeStreak(this.save.current.dailyHub.streak);
@@ -3674,6 +3693,7 @@ export class Game {
       if (this.destroyed || this.screen !== 'daily') return;
       this.syncDailyQuests();
       syncWeeklyGoal(this.weeklyGoalKeyNow());
+      syncWeeklyMissions(this.weeklyMissionKeyNow());
       this.refreshDailyHub();
       this.scheduleDailyBoundary();
     }, wait);
@@ -3697,6 +3717,7 @@ export class Game {
     if (this.screen !== 'daily') return;
     const dailyChallenge = this.dailyChallengeCardState();
     const weekly = syncWeeklyGoal(this.weeklyGoalKeyNow()).view;
+    const missions = syncWeeklyMissions(this.weeklyMissionKeyNow()).view;
     this.dailyUI.render(
       this.save.current.dailyHub,
       this.todayHubKey(),
@@ -3705,6 +3726,7 @@ export class Game {
       dailyChallenge,
       weekly,
       !this.isOnline(),
+      missions,
     );
   }
 
@@ -3715,6 +3737,7 @@ export class Game {
     this.save.dailyRollover(this.todayHubKey(), Date.now(), this.dailyWeekKey());
     this.syncDailyQuests();
     this.syncDailyChallenge();
+    syncWeeklyMissions(this.weeklyMissionKeyNow());
     this.quietHubRevealed = true;
     this.screen = 'daily';
     this.ui.setState('daily');
@@ -3757,6 +3780,27 @@ export class Game {
     if (!this.calmPlayOn()) this.audio.play(outcome.ok ? 'bonus' : 'click');
     this.refreshDailyHub();
     this.dailyUI.announceWeeklyGoal(outcome);
+  }
+
+  /** Claim one weekly mission once: nd.wmclaim is written before paying 20 SPARKS. No sound in Calm. */
+  private claimWeeklyMission(id: WeeklyMissionId): void {
+    if (this.screen !== 'daily') return;
+    if (!this.isOnline()) {
+      this.refreshDailyHub();
+      return;
+    }
+    const outcome = claimWeeklyMissionAndPay(id, this.weeklyMissionKeyNow(), (amount) => {
+      this.awardWeeklyMissionSparks(amount);
+    });
+    if (!this.calmPlayOn()) this.audio.play(outcome.ok ? 'bonus' : 'click');
+    this.refreshDailyHub();
+    this.dailyUI.announceWeeklyMission(outcome);
+  }
+
+  private awardWeeklyMissionSparks(amount: number): void {
+    if (!(amount > 0)) return;
+    this.save.earnSparks(amount);
+    this.refreshBadges();
   }
 
   private closeDailyHub(): void {
@@ -4128,6 +4172,8 @@ export class Game {
     const state = recordDailyChallengeBest(run.dateKey, run.tryNumber, score);
     const newBest = score > run.bestAtStart;
     creditWeeklyGoalRun({ dateKey: run.dateKey, score, timeMs, ended });
+    // Weekly mission dc3 uses the same real finished-try event (hit or cap).
+    recordWeeklyMissionDailyChallenge(this.weeklyMissionKeyNow());
     const result = dailyChallengeResultView(state, score, ended, newBest);
     this.dailyChallengeResult = result;
     this.recordRunHistory('daily', 0, score);
@@ -4451,6 +4497,10 @@ export class Game {
     this.ui.setBest(this.best);
     this.refreshCampaignUI();
     this.noteQuestRunEnd(true);
+    // Weekly missions: real campaign clear event, real newly earned stars only.
+    const missionWeek = this.weeklyMissionKeyNow();
+    recordWeeklyMissionClear(1, missionWeek);
+    if (outcome.newStars > 0) recordWeeklyMissionStars(outcome.newStars, missionWeek);
     if (isPracticeBoss(def)) recordWeeklyBoss(this.weeklyGoalKeyNow());
     this.recordRunHistory('campaign', def.id, score);
     this.noteRunFinished({ seasonScore: score });

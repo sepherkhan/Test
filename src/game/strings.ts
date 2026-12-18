@@ -13,6 +13,7 @@
 import { UI_EN, UI_ZH } from './uiStrings';
 import { LEVELS_TABLE } from './levels';
 import { WEEKLY_GOAL_REWARD } from './weeklyGoal';
+import { WEEKLY_MISSION_REWARD } from './weeklyMissions';
 import {
   WAVE5_EN_CRATE_DESCS,
   WAVE5_EN_CRATE_NAMES,
@@ -949,6 +950,24 @@ const ZH_WGOAL_STRINGS: Readonly<Record<string, string>> = {
   'wgoal.claim': `领取 ${WEEKLY_GOAL_REWARD} 火花`,
   'wgoal.claimed': '已领取',
   'wgoal.done': '全部完成',
+};
+
+const EN_WMISSION_STRINGS: Readonly<Record<string, string>> = {
+  'wmission.title': 'Weekly Missions',
+  'wmission.clear5': 'Clear 5 levels this week.',
+  'wmission.star15': 'Earn 15 stars this week.',
+  'wmission.dc3': 'Play 3 Daily Challenge runs this week.',
+  'wmission.claim': `Claim ${WEEKLY_MISSION_REWARD} SPARKS`,
+  'wmission.claimed': 'Claimed',
+};
+
+const ZH_WMISSION_STRINGS: Readonly<Record<string, string>> = {
+  'wmission.title': '每周任务',
+  'wmission.clear5': '本周通关 5 个关卡',
+  'wmission.star15': '本周获得 15 颗星星',
+  'wmission.dc3': '本周游玩 3 次每日挑战',
+  'wmission.claim': `领取 ${WEEKLY_MISSION_REWARD} 火花`,
+  'wmission.claimed': '已领取',
 };
 
 const EN_REVIVE_STRINGS: Readonly<Record<string, string>> = {
@@ -2355,8 +2374,8 @@ const ZH_VOICEOVER_STRINGS: Readonly<Record<string, string>> = {
 };
 
 export const STRINGS: Readonly<Record<Locale, Readonly<Record<string, string>>>> = Object.freeze({
-  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_QUEST_STRINGS, ...EN_WGOAL_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_CHAIN_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS3_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS, ...EN_HELP_STRINGS, ...EN_DUEL_STRINGS, ...EN_DC_STRINGS, ...EN_CALM_TOUR_STRINGS, ...EN_BK_STRINGS, ...EN_OFFLINE_STRINGS, ...EN_VOICEOVER_STRINGS }),
-  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_QUEST_STRINGS, ...ZH_WGOAL_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_CHAIN_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS3_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS, ...ZH_HELP_STRINGS, ...ZH_DUEL_STRINGS, ...ZH_DC_STRINGS, ...ZH_CALM_TOUR_STRINGS, ...ZH_BK_STRINGS, ...ZH_OFFLINE_STRINGS, ...ZH_VOICEOVER_STRINGS }),
+  en: Object.freeze({ ...buildLocale(EN_SKIN_NAMES, EN_CRATE_NAMES, EN_CRATE_DESCS), ...EN_LOOT_STRINGS, ...EN_QUEST_STRINGS, ...EN_WGOAL_STRINGS, ...EN_WMISSION_STRINGS, ...EN_BOARD_STRINGS, ...EN_LEVEL_SELECT_STRINGS, ...EN_PRACTICE_STRINGS, ...EN_CHAIN_STRINGS, ...EN_REVIVE_STRINGS, ...EN_BADGE_STRINGS, ...EN_BOSS3_STRINGS, ...EN_BOSS4_STRINGS, ...EN_BOSS5_STRINGS, ...UI_EN, ...EN_FIRST_RUN_STRINGS, ...EN_SETTINGS_STRINGS, ...EN_CALM_STRINGS, ...EN_RUN_END_STRINGS, ...EN_LEVEL_STRINGS , ...EN_COLLECTION_STRINGS, ...EN_PATTERN_STRINGS, ...EN_NEWS_STRINGS, ...EN_HELP_STRINGS, ...EN_DUEL_STRINGS, ...EN_DC_STRINGS, ...EN_CALM_TOUR_STRINGS, ...EN_BK_STRINGS, ...EN_OFFLINE_STRINGS, ...EN_VOICEOVER_STRINGS }),
+  zh: Object.freeze({ ...buildLocale(ZH_SKIN_NAMES, ZH_CRATE_NAMES, ZH_CRATE_DESCS), ...ZH_LOOT_STRINGS, ...ZH_QUEST_STRINGS, ...ZH_WGOAL_STRINGS, ...ZH_WMISSION_STRINGS, ...ZH_BOARD_STRINGS, ...ZH_LEVEL_SELECT_STRINGS, ...ZH_PRACTICE_STRINGS, ...ZH_CHAIN_STRINGS, ...ZH_REVIVE_STRINGS, ...ZH_BADGE_STRINGS, ...ZH_BOSS3_STRINGS, ...ZH_BOSS4_STRINGS, ...ZH_BOSS5_STRINGS, ...UI_ZH, ...ZH_FIRST_RUN_STRINGS, ...ZH_SETTINGS_STRINGS, ...ZH_CALM_STRINGS, ...ZH_RUN_END_STRINGS, ...ZH_LEVEL_STRINGS , ...ZH_COLLECTION_STRINGS, ...ZH_PATTERN_STRINGS, ...ZH_NEWS_STRINGS, ...ZH_HELP_STRINGS, ...ZH_DUEL_STRINGS, ...ZH_DC_STRINGS, ...ZH_CALM_TOUR_STRINGS, ...ZH_BK_STRINGS, ...ZH_OFFLINE_STRINGS, ...ZH_VOICEOVER_STRINGS }),
 });
 
 /** Fill {name} placeholders in a translated template. */

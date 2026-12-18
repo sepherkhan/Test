@@ -92,13 +92,14 @@ describe('Weekly goal Daily Hub card', () => {
     mount();
     const list = document.getElementById('daily-list')!;
     const children = Array.from(list.children);
-    expect(children).toHaveLength(5);
+    expect(children).toHaveLength(6);
     expect(children.slice(0, 3).every((el) => el.classList.contains('daily-row'))).toBe(true);
     expect(children[3]).toBe(card());
-    expect(children[4]?.id).toBe('daily-quests');
+    expect(children[4]?.id).toBe('weekly-missions');
+    expect(children[5]?.id).toBe('daily-quests');
     expect(card().tagName).toBe('LI');
     expect(card().previousElementSibling?.classList.contains('daily-row--challenge')).toBe(true);
-    expect(card().nextElementSibling?.id).toBe('daily-quests');
+    expect(card().nextElementSibling?.id).toBe('weekly-missions');
     expect(document.querySelectorAll('#daily-list .daily-row')).toHaveLength(3);
     expect(document.querySelectorAll('#daily-list .daily-flag')).toHaveLength(1);
   });
