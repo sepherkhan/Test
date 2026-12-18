@@ -27,6 +27,8 @@ export interface SettingsView {
   calmSteady: boolean;
   /** True while the OS/browser Reduce Motion setting is on. */
   systemReducedMotion: boolean;
+  /** Quiet Daily Hub switch (nd.set.quietHub, default false). */
+  quietHub?: boolean;
   name: string;
 }
 
@@ -40,6 +42,8 @@ export interface SettingsHandlers {
   onCalmSofter: (on: boolean) => void;
   onCalmNoBg: (on: boolean) => void;
   onCalmSteady: (on: boolean) => void;
+  /** Quiet Daily Hub switch; writes only nd.set.quietHub. */
+  onQuietHub?: (on: boolean) => void;
   /** Returns a short error key ('empty' | 'long' | 'chars' | 'blocked'), or '' on success. */
   onName: (raw: string) => string;
   /** Reset progress. Settings never call this with true from the page. */
@@ -133,6 +137,7 @@ export class SettingsUI {
   private readonly inputCalmSofter: HTMLInputElement;
   private readonly inputCalmNoBg: HTMLInputElement;
   private readonly inputCalmSteady: HTMLInputElement;
+  private readonly inputQuietHub: HTMLInputElement | null;
   private readonly rmNote: HTMLElement;
 
   private readonly langBtn: HTMLButtonElement;
@@ -236,6 +241,7 @@ export class SettingsUI {
     this.inputCalmSofter = byId<HTMLInputElement>('set-calm-softer');
     this.inputCalmNoBg = byId<HTMLInputElement>('set-calm-nobg');
     this.inputCalmSteady = byId<HTMLInputElement>('set-calm-steady');
+    this.inputQuietHub = document.getElementById('set-quiet-hub') as HTMLInputElement | null;
     this.rmNote = byId('settings-rm-note');
 
     this.langBtn = byId<HTMLButtonElement>('set-lang-btn');
@@ -396,6 +402,13 @@ export class SettingsUI {
       'change',
       () => {
         this.handlers.onCalmSteady(this.inputCalmSteady.checked);
+      },
+      { signal },
+    );
+    this.inputQuietHub?.addEventListener(
+      'change',
+      () => {
+        if (this.inputQuietHub) this.handlers.onQuietHub?.(this.inputQuietHub.checked);
       },
       { signal },
     );
@@ -747,6 +760,7 @@ export class SettingsUI {
     this.inputCalmSofter.checked = view.calmSofter;
     this.inputCalmNoBg.checked = view.calmNoBg;
     this.inputCalmSteady.checked = view.calmSteady;
+    if (this.inputQuietHub) this.inputQuietHub.checked = Boolean(view.quietHub);
     this.rmNote.hidden = !view.systemReducedMotion;
     this.applySoundState();
     this.renderName();
@@ -770,6 +784,7 @@ export class SettingsUI {
       calmSofter: this.inputCalmSofter.checked,
       calmNoBg: this.inputCalmNoBg.checked,
       calmSteady: this.inputCalmSteady.checked,
+      quietHub: Boolean(this.inputQuietHub?.checked),
       systemReducedMotion: !this.rmNote.hidden,
       name: this.currentName,
     };

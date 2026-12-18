@@ -780,6 +780,22 @@
   scrollbar-width: thin;
 }
 
+/* Quiet Daily Hub: sits in Calm play after the sound sliders, never below 48px. */
+.set-row--quiet-hub {
+  min-height: 48px;
+  align-items: center;
+}
+
+.set-row--quiet-hub .set-switch {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.set-row--quiet-hub .set-row__desc {
+  display: block;
+  margin-top: 0;
+}
+
 /* Chinese labels: never uppercase, never nowrap, never clipped. */
 #screen-settings[data-lang='zh'] .set-title,
 #screen-settings[data-lang='zh'] .set-group__title,

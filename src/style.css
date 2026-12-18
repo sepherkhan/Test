@@ -3517,6 +3517,60 @@ svg {
   letter-spacing: 0.1em;
 }
 
+/* QUIET DAILY HUB (feature/quiet-hub): static badge dots on the Home Daily Hub card. */
+#btn-daily.menu-shop--daily {
+  position: relative;
+  overflow: visible;
+}
+
+.home-daily-dots {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+}
+
+.daily-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(5, 8, 20, 0.9);
+  box-shadow: none;
+  transition: none;
+  animation: none;
+}
+
+.daily-dot[hidden] {
+  display: none !important;
+}
+
+.daily-dot--quest {
+  background: #ffd36b;
+}
+
+.daily-dot--login {
+  background: #35f2ff;
+}
+
+/* Calm play stays static; Reduce Motion has no fade or slide on the dots. */
+#app[data-calm-play='true'] .daily-dot,
+#app[data-reduce-motion='true'] .daily-dot,
+#app[data-quiet-hub='true'] .daily-dot {
+  transition: none;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .daily-dot {
+    transition: none;
+    animation: none;
+  }
+}
+
 /* Campaign in-play HUD. */
 
 .campaign-hud {
