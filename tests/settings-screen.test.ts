@@ -44,7 +44,7 @@ function view(overrides: Partial<SettingsView> = {}): SettingsView {
 }
 
 describe('settings screen: static markup and copy', () => {
-  it('has the eleven groups in the required order with Display first, Appearance second, and the danger zone then Error log at the bottom', () => {
+  it('has the twelve groups in the required order with Display first, Appearance second, and the danger zone then Error log at the bottom', () => {
     const doc = parsedSettings();
     const screen = doc.getElementById('screen-settings')!;
     const groups = Array.from(screen.querySelectorAll<HTMLElement>('.set-group'));
@@ -53,6 +53,7 @@ describe('settings screen: static markup and copy', () => {
       'appearance',
       'language',
       'sound',
+      'controls',
       'calm',
       'names',
       'backup',
@@ -66,6 +67,7 @@ describe('settings screen: static markup and copy', () => {
       'Appearance',
       'Language',
       'Sound',
+      'Controls',
       'Calm play',
       'Names and leaderboard',
       'Backup',
@@ -74,9 +76,9 @@ describe('settings screen: static markup and copy', () => {
       'Danger zone',
       'Error log',
     ]);
-    expect(screen.querySelector('#set-body')!.lastElementChild).toBe(groups[10]);
-    expect(groups[9].classList.contains('set-group--danger')).toBe(true);
-    expect(groups[10].dataset.group).toBe('errorlog');
+    expect(screen.querySelector('#set-body')!.lastElementChild).toBe(groups[11]);
+    expect(groups[10].classList.contains('set-group--danger')).toBe(true);
+    expect(groups[11].dataset.group).toBe('errorlog');
     expect(CSS).toMatch(/\.set-group--danger\s*\{[^}]*margin-top:\s*48px;/);
   });
 
@@ -86,6 +88,7 @@ describe('settings screen: static markup and copy', () => {
       ['set.group.appearance', 'Appearance', '外观'],
       ['set.group.lang', 'Language', '语言'],
       ['set.group.sound', 'Sound', '声音'],
+      ['set.group.controls', 'Controls', '操作'],
       ['set.group.calm', 'Calm play', '平静游玩'],
       ['set.group.names', 'Names and leaderboard', '昵称与排行榜'],
       ['set.group.backup', 'Backup', '备份'],

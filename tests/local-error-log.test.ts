@@ -342,6 +342,7 @@ describe('local error log: Settings section, copy and clear', () => {
       'appearance',
       'language',
       'sound',
+      'controls',
       'calm',
       'names',
       'backup',
@@ -350,10 +351,10 @@ describe('local error log: Settings section, copy and clear', () => {
       'danger',
       'errorlog',
     ]);
-    expect(body.lastElementChild).toBe(groups[10]);
-    expect(groups[10].id).toBe('settings-error-log');
+    expect(body.lastElementChild).toBe(groups[11]);
+    expect(groups[11].id).toBe('settings-error-log');
     const help = screen.querySelector('.settings-group--help')!;
-    expect(help.compareDocumentPosition(groups[10]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(help.compareDocumentPosition(groups[11]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(groups[0].dataset.group).toBe('display');
     expect(el('set-g-errorlog').textContent).toBe('Error log');
     expect(el('error-log-empty').textContent).toBe('No errors on this device.');

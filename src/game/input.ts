@@ -9,6 +9,7 @@
  */
 
 import { PLAYER } from './config';
+import { normalizeDragScale, type DragScale } from './dragTuning';
 import { clamp } from './math';
 import { BALL_SPEED_MAX, BALL_SPEED_MIN, type ControlsMode } from './save';
 import type { ControlState } from './types';
@@ -58,6 +59,9 @@ export class InputController {
   // Settings: control scheme and input-speed scale. Keyboard steering always works.
   private controlsMode: ControlsMode = 'drag';
   private speedScale = 1;
+  // PASS K: drag delta scale only. The raw anchor keeps the touch start point exact.
+  private dragScale: DragScale = 1;
+  private dragRawX = 0;
 
   // One active drag pointer only.
   private dragPointer: number | null = null;
@@ -143,6 +147,15 @@ export class InputController {
 
   getSpeedScale(): number {
     return this.speedScale;
+  }
+
+  /** Drag sensitivity (0.8 Slow, 1.0 Normal, 1.25 Fast). Applies to the next drag move. */
+  setDragScale(scale: number): void {
+    this.dragScale = normalizeDragScale(scale);
+  }
+
+  getDragScale(): DragScale {
+    return this.dragScale;
   }
 
   /** Follow the player position (used after steering with keys/pads or after a reset). */
@@ -264,6 +277,7 @@ export class InputController {
 
   private clearPointer(): void {
     this.dragPointer = null;
+    this.dragRawX = 0;
     this.targetX = null;
     this.snapPending = false;
     this.grabUntil = 0;
@@ -289,14 +303,24 @@ export class InputController {
     }, 350);
   }
 
-  /** Map clientX to field units and store it as the drag target. */
-  private setTargetFromClientX(clientX: number, force: boolean): void {
+  /** Map clientX to unclamped field units (the drag anchor). */
+  private rawWorldXFromClientX(clientX: number): number {
     const screenFrac = (clientX - this.dragRectLeft) / Math.max(1, this.dragRectWidth);
-    const worldX = ((screenFrac - this.fieldLeftFrac) / this.fieldWidthFrac) * this.worldWidth;
-    const next = clamp(worldX, this.minX, this.maxX);
+    return ((screenFrac - this.fieldLeftFrac) / this.fieldWidthFrac) * this.worldWidth;
+  }
+
+  /** Clamp a raw drag position to the playfield and apply the small-move dead zone. */
+  private setTargetFromRawX(rawX: number, force: boolean): void {
+    const next = clamp(rawX, this.minX, this.maxX);
     // Dead zone: ignore tiny finger jitter unless this move must snap.
     if (!force && this.targetX !== null && Math.abs(next - this.targetX) < PLAYER.dragDeadZone) return;
     this.targetX = next;
+  }
+
+  /** Start a drag at clientX: the touch start point is never scaled. */
+  private setTargetFromClientX(clientX: number, force: boolean): void {
+    this.dragRawX = this.rawWorldXFromClientX(clientX);
+    this.setTargetFromRawX(this.dragRawX, force);
   }
 
   private attach(): void {
@@ -431,13 +455,16 @@ export class InputController {
         const dt = Math.max(0.001, (now - this.lastPointerTime) / 1000);
         const dxWorld =
           ((e.clientX - this.lastPointerX) / Math.max(1, this.dragRectWidth) / this.fieldWidthFrac) * this.worldWidth;
-        const speed = Math.abs(dxWorld) / dt;
+        // PASS K: only the move delta is scaled. The touch start/anchor stays unscaled.
+        const scaledDx = dxWorld * this.dragScale;
+        const speed = Math.abs(scaledDx) / dt;
         this.lastPointerX = e.clientX;
         this.lastPointerTime = now;
+        this.dragRawX += scaledDx;
         const snap =
-          Math.abs(dxWorld) > PLAYER.snapDistance || speed > PLAYER.snapSpeed || now < this.grabUntil;
+          Math.abs(scaledDx) > PLAYER.snapDistance || speed > PLAYER.snapSpeed || now < this.grabUntil;
         if (snap) this.snapPending = true;
-        this.setTargetFromClientX(e.clientX, snap);
+        this.setTargetFromRawX(this.dragRawX, snap);
       },
       { signal },
     );
