@@ -284,7 +284,7 @@ async function checkBadges(page, vp) {
   record(vp, 'badges', b.tiles === 115 && b.groups === 9, '115 badge tiles in 9 groups', `tiles=${b.tiles} groups=${b.groups}`);
   const titleFits = b.titleText === 'BADGES' && b.titleSW <= b.titleCW + 1 && b.titleRect && b.countRect && b.titleRect.right <= b.countRect.x - 2;
   record(vp, 'badges', !!titleFits, 'BADGES title is complete and clear of the count box', `titleSW=${b.titleSW}/${b.titleCW} titleRight=${b.titleRect?.right} countX=${b.countRect?.x}`);
-  record(vp, 'badges', b.earned >= 1 && b.sparks10 === 'true' && b.countText === `${b.earned} / 115`, 'earned badges render, including sparks_10k', `earned=${b.earned} sparks10=${b.sparks10} count=${b.countText}`);
+  record(vp, 'badges', b.earned >= 1 && b.sparks10 === 'true' && b.countText === `${b.earned} / 116`, 'earned badges render, including sparks_10k', `earned=${b.earned} sparks10=${b.sparks10} count=${b.countText}`);
   record(vp, 'badges', b.overflowY === 'auto' && b.scrollCH > 0 && b.scrollSH > 0, 'badge wall scroll container is active', `overflowY=${b.overflowY} clientH=${b.scrollCH} scrollH=${b.scrollSH}`);
   const noHScroll = b.docSW <= b.vw + 1 && b.screenSW <= b.vw + 1 && b.cardSW <= b.cardCW + 1;
   record(vp, 'badges', noHScroll, 'no horizontal overflow on badges screen', `docSW=${b.docSW} screenSW=${b.screenSW} cardSW=${b.cardSW}/${b.cardCW}`);

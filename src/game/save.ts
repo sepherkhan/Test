@@ -42,6 +42,8 @@ import {
   type DailyRolloverResult,
 } from './daily';
 import {
+  SEASON_LAST_ID,
+  SEASON_SEASONS,
   SEASON_TIERS,
   addSeasonPoints,
   emptySeasonState,
@@ -49,10 +51,17 @@ import {
   openSeasonState,
   sameSeason,
   sanitizeSeason,
+  seasonDefInfo,
+  seasonInfo,
   type SeasonOpenResult,
   type SeasonState,
 } from './season';
-import { recordSeasonClaim, recordSeasonRollover } from './seasonHistory';
+import {
+  cleanupExpiredSeasonClaims,
+  readSeasonClaimsMap,
+  recordSeasonClaimInMap,
+  resetHistoryForNewSeason,
+} from './seasonHistory';
 import type { SparksBreakdown } from './types';
 import type { CampaignState } from './campaignSave';
 import {
@@ -305,10 +314,12 @@ export interface SeasonClaimResult {
   ok: boolean;
   tier: number;
   sparks: number;
-  reason?: 'already' | 'not_ready' | 'invalid';
+  reason?: 'already' | 'not_ready' | 'invalid' | 'closed' | 'expired';
   balance: number;
   rolloverPaid: number;
   rolled: boolean;
+  /** Season whose tier was claimed (0 on invalid). */
+  seasonId: number;
 }
 
 export interface SeasonPlayOutcome {
@@ -1125,8 +1136,8 @@ export class SaveStore {
 
   /**
    * Open the Season Track for one timestamp: initialize old/no-season saves,
-   * auto-claim a finished season's reached tiers once, reset the season state.
-   * Read-merge-write keeps a double open, reload or second tab from paying twice.
+   * reset on the first open of a new season, keep the previous claim map through
+   * its grace window, and remove it after grace. Never auto-pays tiers.
    */
   openSeason(now: number = Date.now()): SeasonOpenOutcome {
     const s = this.base();
@@ -1141,8 +1152,8 @@ export class SaveStore {
       season: s.season,
       rolled: opened.rolled,
       initialized: opened.initialized,
-      paid: opened.paid,
-      paidSeason: opened.paidSeason,
+      paid: 0,
+      paidSeason: 0,
       changed: opened.changed,
     };
   }
@@ -1167,29 +1178,109 @@ export class SaveStore {
   }
 
   /**
-   * Claim one reached season tier (read-merge-write). The claimed[] array is the
-   * guard: a second tap, reload or second tab returns `already` and pays 0 SPARKS.
+   * Claim one reached season tier (read-merge-write). The saved claimed[] array
+   * and the season claim map are the guard: a second tap, reload or second tab
+   * returns `already` and pays 0 SPARKS. Grace-season claims pass their season id
+   * explicitly; without one the active season is preferred, then the grace season.
    */
-  claimSeasonTier(tierRaw: number, now: number = Date.now()): SeasonClaimResult {
+  claimSeasonTier(tierRaw: number, now: number = Date.now(), seasonIdRaw?: number): SeasonClaimResult {
     const s = this.base();
     const opened = this.applySeasonOpen(s, now);
     const tier = SEASON_TIERS.find((item) => item.points === tierRaw);
-    let result: SeasonClaimResult;
+    const activeInfo = seasonInfo(now);
+    const storedId = s.season.id;
+    const map = this.loadFailed ? {} : readSeasonClaimsMap();
+    const baseResult = (ok: boolean, points: number, sparks: number, reason: SeasonClaimResult['reason'], seasonId: number): SeasonClaimResult => ({
+      ok,
+      tier: points,
+      sparks,
+      reason,
+      balance: s.sparks,
+      rolloverPaid: 0,
+      rolled: opened.rolled,
+      seasonId,
+    });
     if (!tier) {
-      result = { ok: false, tier: 0, sparks: 0, reason: 'invalid', balance: s.sparks, rolloverPaid: opened.paid, rolled: opened.rolled };
-    } else if (s.season.claimed.includes(tier.points)) {
-      result = { ok: false, tier: tier.points, sparks: 0, reason: 'already', balance: s.sparks, rolloverPaid: opened.paid, rolled: opened.rolled };
-    } else if (s.season.points < tier.points) {
-      result = { ok: false, tier: tier.points, sparks: 0, reason: 'not_ready', balance: s.sparks, rolloverPaid: opened.paid, rolled: opened.rolled };
+      const result = baseResult(false, 0, 0, 'invalid', 0);
+      if (opened.changed) {
+        s.updatedAt = nextStamp(s.updatedAt);
+        this.persist(s);
+      }
+      return result;
+    }
+
+    let targetId = 0;
+    if (seasonIdRaw !== undefined) {
+      if (seasonDefInfo(seasonIdRaw, now)) targetId = seasonIdRaw;
     } else {
-      s.season = {
-        ...s.season,
-        claimed: [...s.season.claimed, tier.points].sort((a, b) => a - b),
-      };
+      const storedClaimed = s.season.claimed.includes(tier.points);
+      const storedReached = s.season.points >= tier.points;
+      if (storedClaimed || storedReached) targetId = storedId;
+      else {
+        for (const def of SEASON_SEASONS) {
+          const entry = map[String(def.id)];
+          if (!entry || def.id === storedId) continue;
+          if (entry.claimed.includes(tier.points) || entry.points >= tier.points) {
+            targetId = def.id;
+            break;
+          }
+        }
+        if (targetId === 0) targetId = storedId;
+      }
+    }
+
+    if (targetId === 0) {
+      const result = baseResult(false, tier.points, 0, 'invalid', 0);
+      if (opened.changed) {
+        s.updatedAt = nextStamp(s.updatedAt);
+        this.persist(s);
+      }
+      return result;
+    }
+
+    const targetDef = seasonDefInfo(targetId, now);
+    const targetEntry = map[String(targetId)];
+    const isStored = targetId === storedId;
+    const targetPoints = isStored ? s.season.points : (targetEntry?.points ?? 0);
+    const targetClaimed = isStored ? s.season.claimed : (targetEntry?.claimed ?? []);
+
+    let phase = seasonDefInfo(targetId, now)?.phase ?? 'closed';
+    if (isStored) {
+      if (storedId > activeInfo.id && storedId <= SEASON_LAST_ID) phase = 'active';
+      else if (storedId === activeInfo.id) phase = activeInfo.phase;
+      else phase = seasonDefInfo(storedId, now)?.phase ?? 'closed';
+    }
+    let refusal: SeasonClaimResult['reason'] | null = null;
+    let failTier = tier.points;
+    if (targetDef && phase === 'closed') refusal = 'closed';
+    else if (!targetDef) refusal = 'invalid';
+    else if (!isStored && !targetEntry) refusal = targetDef.phase === 'closed' || now >= targetDef.graceEndMs ? 'closed' : 'not_ready';
+    else if (targetClaimed.includes(tier.points)) refusal = 'already';
+    else if (phase === 'upcoming') refusal = 'not_ready';
+    else if (phase === 'grace' && targetDef && now >= targetDef.graceEndMs) refusal = 'closed';
+    else if (targetPoints < tier.points) refusal = 'not_ready';
+
+    let result: SeasonClaimResult;
+    if (refusal) {
+      result = baseResult(false, failTier, 0, refusal, targetId);
+    } else {
+      const claimed = [...targetClaimed, tier.points].sort((a, b) => a - b);
+      const pointsForMap = isStored ? s.season.points : targetPoints;
+      // Claim guard and claim map are written before SPARKS are added.
+      if (isStored) s.season = { ...s.season, claimed };
+      if (!this.loadFailed) recordSeasonClaimInMap(targetId, pointsForMap, claimed, activeInfo.id);
       s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + tier.sparks);
       s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + tier.sparks);
+      s.stats.seasonClaims = Math.min(MAX_SAVE_BALANCE, Math.max(0, Math.trunc(s.stats.seasonClaims ?? 0)) + 1);
       s.sparksAt = nextStamp(s.sparksAt);
-      result = { ok: true, tier: tier.points, sparks: tier.sparks, balance: s.sparks, rolloverPaid: opened.paid, rolled: opened.rolled };
+      // Season 2 tier 6 gives one free cosmetic badge (0 SPARKS, no crate value).
+      const badge = targetDef?.badge && targetDef.badge.tier === tier.points ? targetDef.badge : null;
+      if (badge && !s.badges.some((record) => record.id === badge.id)) {
+        s.badges.push({ id: badge.id as BadgeId, at: Math.max(1, Math.trunc(now)), date: dateKey(new Date(now)) });
+        s.badges = sortBadges(s.badges);
+        s.badgePaid[badge.id] = true;
+      }
+      result = baseResult(true, tier.points, tier.sparks, undefined, targetId);
     }
     if (opened.changed || result.ok) {
       s.updatedAt = nextStamp(s.updatedAt);
@@ -1197,28 +1288,33 @@ export class SaveStore {
     } else {
       this.state = s;
     }
-    if (result.ok && !this.loadFailed) recordSeasonClaim();
     result.balance = s.sparks;
     return result;
   }
 
-  /** Apply a rollover/open to a merged save copy and pay any auto-claimed SPARKS once. */
+  /** Apply a rollover/open to a merged save copy, reset history for a new season, and clean grace maps. */
   private applySeasonOpen(s: SaveState, now: number): SeasonOpenResult {
-    // History counters read the stored ended season before the reset and are
-    // written only when the stored season really rolls over.
-    const ended = s.season;
+    const ended = sanitizeSeason(s.season);
     const opened = openSeasonState(ended, now);
     s.season = opened.season;
-    if (opened.rolled && !this.loadFailed) recordSeasonRollover(ended);
-    if (opened.paid > 0) {
-      s.sparks = Math.min(MAX_SAVE_BALANCE, s.sparks + opened.paid);
-      s.stats.sparksEarned = Math.min(MAX_SAVE_BALANCE, s.stats.sparksEarned + opened.paid);
-      s.sparksAt = nextStamp(s.sparksAt);
+    if (!this.loadFailed) {
+      if (opened.rolled) {
+        if (ended.id > SEASON_LAST_ID) {
+          // Old season numbering from an earlier build: start the new season clean.
+          resetHistoryForNewSeason(emptySeasonState(opened.season.id), opened.season.id, now);
+        } else if (ended.id >= 1) {
+          resetHistoryForNewSeason(ended, opened.season.id, now);
+        } else {
+          resetHistoryForNewSeason(emptySeasonState(opened.season.id), opened.season.id, now);
+        }
+      } else if (!opened.initialized) {
+        cleanupExpiredSeasonClaims(opened.season.id, now);
+      }
     }
-    return opened;
+    return { ...opened, paid: 0, paidSeason: 0 };
   }
 
-  /** Normalize the season for now, then add real-play points to it. */
+  /** Normalize the season for now, then add real-play points only while the season is active. */
   private addSeasonScore(
     s: SaveState,
     scoreRaw: number,
@@ -1226,7 +1322,14 @@ export class SaveStore {
     bestRaw: number = scoreRaw,
   ): SeasonOpenResult & { added: number } {
     const opened = this.applySeasonOpen(s, now);
+    const info = seasonInfo(now);
+    const clockBehind = s.season.id > info.id && s.season.id <= SEASON_LAST_ID;
+    const counting = !clockBehind && s.season.id === info.id && info.phase === 'active';
+    if (!counting) {
+      return { ...opened, added: 0, changed: opened.changed };
+    }
     const points = clampInt(scoreRaw, 0, MAX_SAVE_BALANCE, 0);
+    if (points <= 0) return { ...opened, added: 0, changed: opened.changed };
     const bestCandidate = clampInt(bestRaw, 0, MAX_SAVE_BALANCE, points);
     let next = addSeasonPoints(s.season, points);
     if (bestCandidate > next.best) next = { ...next, best: bestCandidate };

@@ -149,7 +149,8 @@ export type BadgeId =
   | 'w5_lv10'
   | 'w5_inf1'
   | 'w5_inf10'
-  | 'w5_s2';
+  | 'w5_s2'
+  | 'season2_deep_tide';
 
 export type BadgeShape =
   | 'flag'
@@ -607,6 +608,17 @@ export const BADGES: readonly BadgeDef[] = [
   wave5Badge('w5_inf1', 'play', 'bolt', '#7dd3fc', '#1e40af', 30, 'bronze'),
   wave5Badge('w5_inf10', 'play', 'star', '#c4b5fd', '#6d28d9', 80, 'gold'),
   wave5Badge('w5_s2', 'progress', 'gem', '#fda4af', '#be123c', 60, 'silver'),
+  {
+    id: 'season2_deep_tide',
+    group: 'progress',
+    name: t('badge.season2_deep_tide.name'),
+    nameZh: t('badge.season2_deep_tide.name', 'zh'),
+    rule: t('badge.season2_deep_tide.rule'),
+    ruleZh: t('badge.season2_deep_tide.rule', 'zh'),
+    shape: 'gem',
+    colors: ['#2EE6D6', '#063a42'],
+    reward: 0,
+  },
 ];
 
 /** Wave-3 badge ids in fixed catalogue order (spec ach_skins100 dropped as a wave-2 duplicate). */
@@ -1431,7 +1443,9 @@ export function badgeCounterValue(id: BadgeId, save: SaveState, campaign: Campai
     case 'w5_inf10':
       return readWave5bBadgeCounter('nd.st.modRuns');
     case 'w5_s2':
-      return readWave5bBadgeCounter('nd.st.seasons');
+      return Math.max(readWave5bBadgeCounter('nd.st.seasons'), save.season.id >= 2 ? 2 : 0);
+    case 'season2_deep_tide':
+      return save.season.id === 2 && save.season.claimed.includes(1600) ? 1 : 0;
     default:
       return 0;
   }
@@ -1730,6 +1744,8 @@ export function badgeProgress(id: BadgeId, save: SaveState, campaign: CampaignSt
       return { value: Math.min(badgeCounterValue(id, save, campaign), 10), target: 10 };
     case 'w5_s2':
       return { value: Math.min(badgeCounterValue(id, save, campaign), 2), target: 2 };
+    case 'season2_deep_tide':
+      return { value: badgeCounterValue(id, save, campaign), target: 1 };
     default:
       return null;
   }
@@ -1979,6 +1995,8 @@ export function badgeRuleMet(id: BadgeId, save: SaveState, campaign: CampaignSta
       return badgeCounterValue(id, save, campaign) >= 10;
     case 'w5_s2':
       return badgeCounterValue(id, save, campaign) >= 2;
+    case 'season2_deep_tide':
+      return save.season.id === 2 && save.season.claimed.includes(1600);
     default:
       return false;
   }

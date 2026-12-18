@@ -392,7 +392,7 @@
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4 14.6 8.7l5.8.8-4.2 4.1 1 5.8L12 16.7 6.8 19.4l1-5.8L3.6 9.5l5.8-.8L12 3.4Z" /></svg>
               <span class="menu-badges-text">
                 <span class="menu-badges-label"><span class="i18n-en">BADGES</span> <span class="menu-badges-zh" lang="zh-CN">徽章</span></span>
-                <b id="menu-badges-count" class="menu-badges-count">0 / 115</b>
+                <b id="menu-badges-count" class="menu-badges-count">0 / 116</b>
               </span>
             </button>
             <button id="btn-board" class="btn btn--ghost btn--lg menu-shop" type="button">
@@ -1596,7 +1596,7 @@
             </div>
             <div class="badges-head__right">
               <div class="badges-count" aria-label="Badges earned · 已获得徽章">
-                <b id="badges-count">0 / 115</b>
+                <b id="badges-count">0 / 116</b>
                 <span class="i18n-en">EARNED</span>
                 <span lang="zh-CN">已获得</span>
               </div>
@@ -1685,8 +1685,8 @@
             <div class="season-head__titles">
               <p class="eyebrow"><span class="i18n-en">SEASON TRACK</span> <span class="i18n-en">·</span> <span lang="zh-CN">赛季进度</span></p>
               <h2 class="card__title card__title--cyan season-title">
-                <span id="season-name-en">Season 1</span>
-                <span id="season-name-zh" class="season-title-zh" lang="zh-CN">第 1 赛季</span>
+                <span id="season-name-en">Season 1 · First Light</span>
+                <span id="season-name-zh" class="season-title-zh" lang="zh-CN">第 1 赛季 · 霓虹初光</span>
               </h2>
             </div>
             <button id="btn-season-close" class="icon-btn panel-close" type="button" aria-label="Close Season Track · 关闭赛季进度">
@@ -1697,8 +1697,12 @@
           <div id="season-scroll" class="season-scroll">
             <div class="season-summary">
               <p class="season-day">
-                <span id="season-day-en">Day 1 of 28 · Ends 2026-02-02 (UTC+8) · 28 days left</span>
-                <span id="season-day-zh" lang="zh-CN">第 1 天 / 共 28 天 · 结束日期 2026-02-02（UTC+8）· 剩余 28 天</span>
+                <span id="season-day-en">Day 1 of 28 · Ends 2027-02-02 (UTC+8) · 28 days left</span>
+                <span id="season-day-zh" lang="zh-CN">第 1 天 / 共 28 天 · 结束日期 2027-02-02（UTC+8）· 剩余 28 天</span>
+              </p>
+              <p class="season-new">
+                <span id="season-new-en">First Light is here. Play to earn season rewards.</span>
+                <span id="season-new-zh" lang="zh-CN">霓虹初光 已开始。游玩即可获得赛季奖励。</span>
               </p>
               <div class="season-meta">
                 <b id="season-points-en" class="season-points">Season points: 0</b>
@@ -1724,6 +1728,29 @@
               <p class="season-next">
                 <span id="season-next-en">Next tier: 50 more points for +40 SPARKS</span>
                 <span id="season-next-zh" lang="zh-CN">下一档：还差 50 分，可领 +40 火花</span>
+              </p>
+            </div>
+            <div id="season-ended" class="season-ended" hidden>
+              <p class="season-ended__line">
+                <span id="season-ended-en"></span>
+                <span id="season-ended-zh" lang="zh-CN"></span>
+              </p>
+              <p class="season-ended__grace">
+                <span id="season-grace-line-en"></span>
+                <span id="season-grace-line-zh" lang="zh-CN"></span>
+              </p>
+              <div id="season-grace" class="season-grace" hidden>
+                <p class="season-grace__title">
+                  <span id="season-grace-title-en"></span>
+                  <span id="season-grace-title-zh" lang="zh-CN"></span>
+                </p>
+                <ul id="season-grace-list" class="season-list season-list--grace" aria-label="Grace season tiers · 宽限期档位"></ul>
+              </div>
+            </div>
+            <div id="season-closed" class="season-closed" hidden>
+              <p class="season-closed__line">
+                <span id="season-closed-en">The claim window is closed.</span>
+                <span id="season-closed-zh" lang="zh-CN">领取时间已结束。</span>
               </p>
             </div>
             <ul id="season-list" class="season-list" aria-label="Season tiers · 赛季档位"></ul>

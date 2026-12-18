@@ -116,7 +116,7 @@ beforeEach(() => {
 
 describe('W3 catalogue, strings and wave-2 overlap check', () => {
   it('ships 21 wave-3 badges (1,115 SPARKS), 90 total after wave 4, and drops the wave-2 duplicate', () => {
-    expect(BADGES).toHaveLength(115);
+    expect(BADGES).toHaveLength(116);
     expect(WAVE3_BADGE_IDS).toEqual(Object.keys(WAVE3_REWARDS));
     expect(WAVE3_BADGE_IDS).toHaveLength(21);
     expect(WAVE3_REWARD_TOTAL).toBe(1115);

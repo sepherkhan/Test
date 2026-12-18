@@ -642,13 +642,13 @@ describe('T10 catalogue totals and EN/ZH parity', () => {
     expect(wave2).toHaveLength(23);
     expect(wave3).toHaveLength(21);
     expect(wave4).toHaveLength(25);
-    expect(new Set(BADGES.map((b) => b.id)).size).toBe(115);
+    expect(new Set(BADGES.map((b) => b.id)).size).toBe(116);
     expect(wave2.reduce((sum, b) => sum + (b.reward ?? 0), 0)).toBe(1030);
     expect(wave3.reduce((sum, b) => sum + (b.reward ?? 0), 0)).toBe(1115);
     expect(wave4.reduce((sum, b) => sum + (b.reward ?? 0), 0)).toBe(1450);
     expect(WAVE3_REWARD_TOTAL).toBe(1115);
     expect(BADGE_REWARD_TOTAL).toBe(4995);
-    expect(BADGES).toHaveLength(115);
+    expect(BADGES).toHaveLength(116);
     for (const def of [...wave2, ...wave3, ...wave4]) {
       for (const suffix of ['name', 'rule']) {
         const key = `badge.${def.id}.${suffix}`;

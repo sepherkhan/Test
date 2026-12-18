@@ -12,10 +12,10 @@ const HTML = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const CSS = readFileSync(path.join(ROOT, 'src/style.css'), 'utf8');
 
 const MARKUP = `
-<button id="btn-badges" type="button"><b id="menu-badges-count">0 / 115</b></button>
+<button id="btn-badges" type="button"><b id="menu-badges-count">0 / 116</b></button>
 <section id="screen-badges" class="screen screen--overlay screen--badges">
   <div class="card card--badges">
-    <b id="badges-count">0 / 115</b>
+    <b id="badges-count">0 / 116</b>
     <button id="btn-badges-close" type="button"></button>
     <div id="badges-scroll" class="badges-scroll"></div>
     <button id="btn-badges-back" type="button"></button>
@@ -109,11 +109,11 @@ describe('badges wall render', () => {
     });
     ui!.render(save, null);
 
-    expect(el('badges-count').textContent).toBe('3 / 115');
+    expect(el('badges-count').textContent).toBe('3 / 116');
     const groups = Array.from(el('badges-scroll').querySelectorAll<HTMLElement>('.badges-group'));
     expect(groups.map((g) => g.dataset.group)).toEqual(BADGE_GROUPS.map((g) => g.id));
     const tiles = Array.from(el('badges-scroll').querySelectorAll<HTMLButtonElement>('.badge-tile'));
-    expect(tiles).toHaveLength(115);
+    expect(tiles).toHaveLength(116);
 
     // Every tile shows its rule in English and simplified Chinese, locked or not.
     for (const def of BADGES) {
@@ -143,7 +143,7 @@ describe('badges wall render', () => {
     expect(locked.querySelector('.badge-tile__icon')!.innerHTML).not.toContain(lockDef.colors[0]);
 
     // Group tally: first three progress badges earned here are first_run and level_10.
-    expect(groups[0].querySelector('.badges-group__count')!.textContent).toBe('2/17');
+    expect(groups[0].querySelector('.badges-group__count')!.textContent).toBe('2/18');
     expect(groups[1].querySelector('.badges-group__count')!.textContent).toBe('1/10');
     expect(groups[2].querySelector('.badges-group__count')!.textContent).toBe('0/12');
     expect(groups[3].querySelector('.badges-group__count')!.textContent).toBe('0/7');
@@ -239,7 +239,7 @@ describe('badges wall render', () => {
 
   it('re-rendering updates the count and closes an open popup', () => {
     ui!.render(state(), null);
-    expect(el('badges-count').textContent).toBe('0 / 115');
+    expect(el('badges-count').textContent).toBe('0 / 116');
     tile('first_run').click();
     expect(el('badge-detail').hidden).toBe(false);
 
@@ -249,7 +249,7 @@ describe('badges wall render', () => {
       stats: { ...base.stats, runs: 1, streak: 1, bestStreak: 1, lastPlayDate: '2026-12-10' },
     });
     ui!.render(save, null);
-    expect(el('badges-count').textContent).toBe('1 / 115');
+    expect(el('badges-count').textContent).toBe('1 / 116');
     expect(el('badge-detail').hidden).toBe(true);
   });
 });
@@ -352,7 +352,7 @@ describe('badges wall markup and calm styling', () => {
     expect(HTML).toContain('id="screen-badges"');
     expect(HTML).toContain('id="badges-scroll"');
     expect(HTML).toContain('id="badge-detail"');
-    expect(HTML).toContain('<b id="badges-count">0 / 115</b>');
+    expect(HTML).toContain('<b id="badges-count">0 / 116</b>');
     expect(HTML).toContain('lang="zh-CN"');
     expect(HTML).toContain('徽章墙');
     expect(HTML).toContain('关闭徽章墙');

@@ -63,6 +63,23 @@ function toCounter(raw: string | null): number {
 /** Read one nd.st.* counter. Missing, malformed and negative values are 0. */
 export function readWave5bBadgeCounter(key: string, storage: Storage | null = storageOrNull()): number {
   const raw = readRaw(storage, key);
+  // Season claims moved to a per-season map. Old numeric values stay readable.
+  if (key === 'nd.st.seasonClaims' && raw !== null && raw.trim().startsWith('{')) {
+    try {
+      const parsed: unknown = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const total = Object.values(parsed as Record<string, unknown>).reduce<number>((sum, entry) => {
+          if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return sum;
+          const claimed = (entry as Record<string, unknown>).claimed;
+          return sum + (Array.isArray(claimed) ? new Set<unknown>(claimed).size : 0);
+        }, 0);
+        return Math.min(MAX_COUNTER, total);
+      }
+    } catch {
+      /* Malformed map reads as 0. */
+    }
+    return 0;
+  }
   const own = toCounter(raw);
   // Distinct practice bosses can also be counted from the internal finish record
   // when nd.st.pracBosses is missing. A present counter stays authoritative.

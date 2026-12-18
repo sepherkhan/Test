@@ -111,14 +111,14 @@ describe('wave 5b catalogue', () => {
     }
     expect(byTier).toEqual(WAVE5B_TIER_TOTALS);
     expect(WAVE5B_TIER_TOTALS).toEqual({ bronze: 120, silver: 240, gold: 300 });
-    expect(BADGES).toHaveLength(115);
+    expect(BADGES).toHaveLength(116);
     expect(BADGES.filter((def) => def.claimTap).map((def) => def.id)).toEqual([...WAVE5A_BADGE_IDS, ...WAVE5B_BADGE_IDS]);
   });
 
   it('has one exact id per badge and zero overlap with old or wave 5a ids', () => {
     const oldIds = BADGES.filter((def) => !def.claimTap).map((def) => def.id);
     expect(new Set(WAVE5B_BADGE_IDS).size).toBe(11);
-    expect(oldIds).toHaveLength(90);
+    expect(oldIds).toHaveLength(91);
     for (const id of WAVE5B_BADGE_IDS) {
       expect(oldIds).not.toContain(id);
       expect(WAVE5A_BADGE_IDS).not.toContain(id);
@@ -137,7 +137,7 @@ describe('wave 5b catalogue', () => {
     expect(WAVE5_REWARD_TOTAL).toBe(1400);
     expect(BADGE_REWARD_TOTAL).toBe(4995);
     // Waves 2-4 on pass-d-integration: 90 badges / 3,595 SPARKS.
-    expect(90 + WAVE5_BADGE_COUNT).toBe(115);
+    expect(91 + WAVE5_BADGE_COUNT).toBe(116);
     expect(3595 + WAVE5_REWARD_TOTAL).toBe(4995);
   });
 });

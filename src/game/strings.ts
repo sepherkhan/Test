@@ -1165,6 +1165,8 @@ const EN_BADGE_STRINGS: Readonly<Record<string, string>> = {
   'badge.w5_inf10.rule': 'Start 10 Infinite runs with a modifier on.',
   'badge.w5_s2.name': 'Season Two',
   'badge.w5_s2.rule': 'Play in 2 seasons.',
+  'badge.season2_deep_tide.name': 'Deep Tide',
+  'badge.season2_deep_tide.rule': 'Reach tier 6 in Season 2.',
 };
 
 const EN_BOSS3_STRINGS: Readonly<Record<string, string>> = {
@@ -1414,6 +1416,8 @@ const ZH_BADGE_STRINGS: Readonly<Record<string, string>> = {
   'badge.w5_inf10.rule': '在开启 1 个以上改装的无限模式中开始 10 局。',
   'badge.w5_s2.name': '两个赛季',
   'badge.w5_s2.rule': '参与 2 个赛季。',
+  'badge.season2_deep_tide.name': '霓虹潮汐',
+  'badge.season2_deep_tide.rule': '在第 2 赛季达到第 6 档。',
 };
 
 const EN_SETTINGS_STRINGS: Readonly<Record<string, string>> = {

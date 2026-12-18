@@ -1,44 +1,149 @@
 /**
  * SEASON TRACK rules. Pure logic: no DOM, no storage, no timers.
  *
- * Fixed values (do not change):
- *   - 28-day seasons in UTC+8.
- *   - Season 1 starts 2026-01-05 00:00 +08:00.
- *   - End = start + 28 days, exclusive.
- *   - Tier points 50 / 150 / 300 / 600 / 1000 / 1600 ->
- *     SPARKS 40 / 60 / 100 / 150 / 220 / 330 (900 SPARKS per season max).
+ * ONE tuning object: SEASON_CONFIG. Change dates, titles, grace days and the
+ * tier/reward table there only. The track, claim checks, history and UI all
+ * read from it.
  *
- * Season points come only from real play. A finished play adds its real score
- * as season points (Duel adds one point per 0.1 s of real survival time).
- * Nothing in this module can buy points or award a tier without a claim.
+ * Rules:
+ *   - Dates are UTC+8 local dates at the configured time (00:00 by default).
+ *   - Tiers: 50 / 150 / 300 / 600 / 1000 / 1600 ->
+ *     SPARKS 40 / 60 / 100 / 150 / 220 / 330 (900 SPARKS per season max).
+ *   - Season ends are exclusive. Counts stop at endAt.
+ *   - Earned unclaimed rewards stay claimable during the grace window
+ *     (graceDays after endAt). Copy shows dates only, never an hour countdown.
+ *   - After grace ends the claim window is closed and unclaimed rewards are gone.
+ *   - Season 2 adds one free cosmetic badge at tier 6 (0 SPARKS, no crate value).
+ *
+ * Season points come only from real play. Nothing here can buy points or award
+ * a tier without a claim.
  */
-
-export const SEASON_LENGTH_DAYS = 28;
-export const SEASON_DAY_MS = 86_400_000;
-export const SEASON_LENGTH_MS = SEASON_LENGTH_DAYS * SEASON_DAY_MS;
-export const SEASON_UTC8_OFFSET_MS = 8 * 60 * 60 * 1000;
-
-/** 2026-01-05 00:00:00 UTC+8 = 2026-01-04 16:00:00 UTC. */
-export const SEASON_EPOCH_MS = Date.UTC(2026, 0, 4, 16, 0, 0);
 
 export interface SeasonTierDef {
   readonly points: number;
   readonly sparks: number;
 }
 
-export const SEASON_TIERS: readonly SeasonTierDef[] = Object.freeze([
-  Object.freeze({ points: 50, sparks: 40 }),
-  Object.freeze({ points: 150, sparks: 60 }),
-  Object.freeze({ points: 300, sparks: 100 }),
-  Object.freeze({ points: 600, sparks: 150 }),
-  Object.freeze({ points: 1000, sparks: 220 }),
-  Object.freeze({ points: 1600, sparks: 330 }),
-]);
+export interface SeasonBadgeConfig {
+  readonly id: string;
+  readonly tier: number;
+  readonly nameEn: string;
+  readonly nameZh: string;
+}
 
+export interface SeasonConfigEntry {
+  readonly id: number;
+  readonly titleEn: string;
+  readonly titleZh: string;
+  /** Inclusive start, ISO date-time with the UTC+8 offset. */
+  readonly start: string;
+  /** Exclusive end, ISO date-time with the UTC+8 offset. */
+  readonly end: string;
+  readonly badge: SeasonBadgeConfig | null;
+}
+
+export const SEASON_CONFIG = Object.freeze({
+  timezone: 'UTC+8',
+  utcOffsetMinutes: 8 * 60,
+  /** Default local time of day for season boundaries. */
+  timeOfDay: '00:00',
+  /** Days after endAt when earned unclaimed rewards can still be claimed. */
+  graceDays: 7,
+  /** One shared reward table for every season. */
+  tiers: Object.freeze([
+    Object.freeze({ points: 50, sparks: 40 }),
+    Object.freeze({ points: 150, sparks: 60 }),
+    Object.freeze({ points: 300, sparks: 100 }),
+    Object.freeze({ points: 600, sparks: 150 }),
+    Object.freeze({ points: 1000, sparks: 220 }),
+    Object.freeze({ points: 1600, sparks: 330 }),
+  ] as const satisfies readonly SeasonTierDef[]),
+  seasons: Object.freeze([
+    Object.freeze({
+      id: 1,
+      titleEn: 'First Light',
+      titleZh: '霓虹初光',
+      start: '2027-01-05T00:00:00+08:00',
+      end: '2027-02-02T00:00:00+08:00',
+      badge: null,
+    }),
+    Object.freeze({
+      id: 2,
+      titleEn: 'Deep Tide',
+      titleZh: '霓虹潮汐',
+      start: '2027-02-02T00:00:00+08:00',
+      end: '2027-03-02T00:00:00+08:00',
+      badge: Object.freeze({
+        id: 'season2_deep_tide',
+        tier: 1600,
+        nameEn: 'Deep Tide',
+        nameZh: '霓虹潮汐',
+      }),
+    }),
+  ] as const satisfies readonly SeasonConfigEntry[]),
+});
+
+export const SEASON_DAY_MS = 86_400_000;
+export const SEASON_UTC8_OFFSET_MS = SEASON_CONFIG.utcOffsetMinutes * 60_000;
+
+export interface SeasonDefRuntime extends SeasonConfigEntry {
+  readonly index: number;
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly graceEndMs: number;
+  readonly startDate: string;
+  readonly endDate: string;
+  readonly graceEndDate: string;
+  readonly lastDate: string;
+  readonly lengthDays: number;
+}
+
+function formatUtc8Date(ms: number): string {
+  const d = new Date(ms + SEASON_UTC8_OFFSET_MS);
+  const month = `${d.getUTCMonth() + 1}`.padStart(2, '0');
+  const day = `${d.getUTCDate()}`.padStart(2, '0');
+  return `${d.getUTCFullYear()}-${month}-${day}`;
+}
+
+const GRACE_MS = SEASON_CONFIG.graceDays * SEASON_DAY_MS;
+
+/** Resolved season definitions from SEASON_CONFIG (no copied dates). */
+export const SEASON_SEASONS: readonly SeasonDefRuntime[] = Object.freeze(
+  SEASON_CONFIG.seasons.map((entry, index) => {
+    const startMs = Date.parse(entry.start);
+    const endMs = Date.parse(entry.end);
+    const graceEndMs = endMs + GRACE_MS;
+    return Object.freeze({
+      ...entry,
+      index,
+      startMs,
+      endMs,
+      graceEndMs,
+      startDate: formatUtc8Date(startMs),
+      endDate: formatUtc8Date(endMs),
+      graceEndDate: formatUtc8Date(graceEndMs),
+      lastDate: formatUtc8Date(endMs - 1),
+      lengthDays: Math.max(1, Math.round((endMs - startMs) / SEASON_DAY_MS)),
+    });
+  }),
+);
+
+const FIRST_SEASON = SEASON_SEASONS[0];
+const LAST_SEASON = SEASON_SEASONS[SEASON_SEASONS.length - 1];
+const SEASON_BY_ID: ReadonlyMap<number, SeasonDefRuntime> = new Map(SEASON_SEASONS.map((s) => [s.id, s]));
+
+export const SEASON_LENGTH_DAYS = FIRST_SEASON.lengthDays;
+export const SEASON_LENGTH_MS = FIRST_SEASON.endMs - FIRST_SEASON.startMs;
+/** Season 1 start timestamp (kept for readers that import the epoch). */
+export const SEASON_EPOCH_MS = FIRST_SEASON.startMs;
+
+export const SEASON_TIERS: readonly SeasonTierDef[] = SEASON_CONFIG.tiers;
 export const SEASON_TIER_POINTS: readonly number[] = Object.freeze(SEASON_TIERS.map((t) => t.points));
 export const SEASON_TIER_SPARKS: readonly number[] = Object.freeze(SEASON_TIERS.map((t) => t.sparks));
-export const SEASON_MAX_POINTS = 1600;
-export const SEASON_MAX_SPARKS = 900;
+export const SEASON_MAX_POINTS = SEASON_TIER_POINTS[SEASON_TIER_POINTS.length - 1] ?? 0;
+export const SEASON_MAX_SPARKS = SEASON_TIER_SPARKS.reduce((sum, value) => sum + value, 0);
+export const SEASON_LAST_ID = LAST_SEASON.id;
+export const SEASON_FIRST_ID = FIRST_SEASON.id;
 
 /** Same balance cap as MAX_SAVE_BALANCE in save.ts (kept local to avoid an import cycle). */
 const MAX_SEASON_VALUE = 1_000_000_000;
@@ -54,77 +159,116 @@ function clampInt(value: unknown, min: number, max: number, fallback = 0): numbe
   return Math.max(min, Math.min(max, toInt(value, fallback)));
 }
 
-function formatUtc8Date(ms: number): string {
-  const d = new Date(ms + SEASON_UTC8_OFFSET_MS);
-  const month = `${d.getUTCMonth() + 1}`.padStart(2, '0');
-  const day = `${d.getUTCDate()}`.padStart(2, '0');
-  return `${d.getUTCFullYear()}-${month}-${day}`;
-}
+export type SeasonPhase = 'upcoming' | 'active' | 'grace' | 'closed';
 
 export interface SeasonInfo {
-  /** 1-based season number: floor((now - epoch) / 28 days) + 1, clamped to 1. */
+  /** 1-based configured season id. */
   id: number;
-  /** 0-based season index (id - 1). */
   index: number;
+  titleEn: string;
+  titleZh: string;
   startMs: number;
-  /** Exclusive end timestamp (start + 28 days). */
+  /** Exclusive end timestamp. */
   endMs: number;
-  /** Start date in UTC+8, YYYY-MM-DD. */
+  /** End of the 7-day grace claim window. */
+  graceEndMs: number;
   startDate: string;
-  /** Exclusive end date in UTC+8, YYYY-MM-DD. */
   endDate: string;
-  /** Last playable day in UTC+8, YYYY-MM-DD (one day before the exclusive end). */
+  graceEndDate: string;
   lastDate: string;
-  /** 1-based day inside the season (1..28). */
+  /** 1-based day inside the season (1..length). */
   day: number;
-  /** 0-based day inside the season (0..27). */
   dayIndex: number;
-  /** Days left, always 1..28 (28 on day 0 / after a rollover). */
+  /** Days left while upcoming/active; 0 after the season ended. */
   daysLeft: number;
+  phase: SeasonPhase;
+  lengthDays: number;
+  badge: SeasonBadgeConfig | null;
 }
 
-function buildInfo(id: number, nowMs: number): SeasonInfo {
-  const safeId = Math.max(1, Math.trunc(Number.isFinite(id) ? id : 1));
-  const index = safeId - 1;
-  const startMs = SEASON_EPOCH_MS + index * SEASON_LENGTH_MS;
-  const endMs = startMs + SEASON_LENGTH_MS;
+function buildInfo(def: SeasonDefRuntime, nowMs: number, forceActive = false): SeasonInfo {
   const safeNow = Number.isFinite(nowMs) ? Math.trunc(nowMs) : Date.now();
-  // A wrong device clock before the season start keeps Day 1 and 28 days left.
-  const effective = Math.min(endMs - 1, Math.max(startMs, safeNow));
-  const dayIndex = Math.max(0, Math.min(SEASON_LENGTH_DAYS - 1, Math.floor((effective - startMs) / SEASON_DAY_MS)));
+  const phase: SeasonPhase = forceActive
+    ? 'active'
+    : safeNow < def.startMs
+      ? 'upcoming'
+      : safeNow < def.endMs
+        ? 'active'
+        : safeNow < def.graceEndMs
+          ? 'grace'
+          : 'closed';
+  const effective =
+    phase === 'upcoming'
+      ? def.startMs
+      : phase === 'active'
+        ? Math.min(def.endMs - 1, Math.max(def.startMs, safeNow))
+        : def.endMs - 1;
+  const dayIndex = Math.max(0, Math.min(def.lengthDays - 1, Math.floor((effective - def.startMs) / SEASON_DAY_MS)));
   const day = dayIndex + 1;
-  const daysLeft = Math.max(1, Math.min(SEASON_LENGTH_DAYS, Math.ceil((endMs - effective) / SEASON_DAY_MS)));
+  const daysLeft =
+    phase === 'active' || phase === 'upcoming'
+      ? Math.max(1, Math.min(def.lengthDays, Math.ceil((def.endMs - effective) / SEASON_DAY_MS)))
+      : 0;
   return {
-    id: safeId,
-    index,
-    startMs,
-    endMs,
-    startDate: formatUtc8Date(startMs),
-    endDate: formatUtc8Date(endMs),
-    lastDate: formatUtc8Date(endMs - 1),
+    id: def.id,
+    index: def.index,
+    titleEn: def.titleEn,
+    titleZh: def.titleZh,
+    startMs: def.startMs,
+    endMs: def.endMs,
+    graceEndMs: def.graceEndMs,
+    startDate: def.startDate,
+    endDate: def.endDate,
+    graceEndDate: def.graceEndDate,
+    lastDate: def.lastDate,
     day,
     dayIndex,
     daysLeft,
+    phase,
+    lengthDays: def.lengthDays,
+    badge: def.badge,
   };
 }
 
-/** Season number and day line source for a real timestamp. */
+function seasonDefById(id: number): SeasonDefRuntime {
+  return SEASON_BY_ID.get(id) ?? (id <= FIRST_SEASON.id ? FIRST_SEASON : LAST_SEASON);
+}
+
+/** Current configured season for a real timestamp. */
 export function seasonInfo(nowMs: number = Date.now()): SeasonInfo {
   const safeNow = Number.isFinite(nowMs) ? Math.trunc(nowMs) : Date.now();
-  const rawIndex = Math.floor((safeNow - SEASON_EPOCH_MS) / SEASON_LENGTH_MS);
-  // Clock before Season 1: clamp to Season 1, Day 1, 28 days left.
-  const index = Math.max(0, rawIndex);
-  return buildInfo(index + 1, safeNow);
+  let def = FIRST_SEASON;
+  for (const item of SEASON_SEASONS) {
+    if (safeNow >= item.startMs) def = item;
+  }
+  return buildInfo(def, safeNow);
 }
 
-/** Info for one stored season id, clamped to its own bounds (guards a clock moved backwards). */
+/** Info for one stored season id, clamped to its own bounds. */
 export function seasonInfoForId(id: number, nowMs: number = Date.now()): SeasonInfo {
-  return buildInfo(id, nowMs);
+  const safeId = Math.max(SEASON_FIRST_ID, Math.trunc(Number.isFinite(id) ? id : SEASON_FIRST_ID));
+  return buildInfo(seasonDefById(safeId), nowMs);
 }
 
-/** Season points as a 0..100 percent of the 1600-point bar. */
+/** Info for one configured season id, or null when the id is unknown. */
+export function seasonDefInfo(id: number, nowMs: number = Date.now()): SeasonInfo | null {
+  const def = SEASON_BY_ID.get(id);
+  return def ? buildInfo(def, nowMs) : null;
+}
+
+/** Previous configured season before the current one, or null for Season 1. */
+export function previousSeasonInfo(nowMs: number = Date.now()): SeasonInfo | null {
+  const current = seasonInfo(nowMs);
+  const index = SEASON_SEASONS.findIndex((s) => s.id === current.id);
+  if (index <= 0) return null;
+  const prev = SEASON_SEASONS[index - 1];
+  return buildInfo(prev, nowMs);
+}
+
+/** Season points as a 0..100 percent of the max-point bar. */
 export function seasonPercent(points: number): number {
   const safe = Math.max(0, Math.min(MAX_SEASON_VALUE, Number.isFinite(points) ? points : 0));
+  if (SEASON_MAX_POINTS <= 0) return 0;
   return Math.max(0, Math.min(100, (safe / SEASON_MAX_POINTS) * 100));
 }
 
@@ -144,7 +288,7 @@ export interface SeasonState {
   best: number;
   /** Claimed tier thresholds (values from SEASON_TIER_POINTS), sorted and unique. */
   claimed: number[];
-  /** Previous-season auto-claim paid line; null when there was no rollover. */
+  /** Legacy auto-claim line from older saves; new rollovers do not pay it. */
   rollover: SeasonRollover | null;
 }
 
@@ -232,13 +376,13 @@ export function unclaimedReachedSparks(points: number, claimed: readonly number[
 
 export interface SeasonOpenResult {
   season: SeasonState;
-  /** True when a past season was auto-claimed and the state reset to the new season. */
+  /** True when a previous season reset to a new season. No SPARKS are auto-paid. */
   rolled: boolean;
   /** True when an old/no-season save was initialized for the current season. */
   initialized: boolean;
-  /** SPARKS paid by this rollover (0 when nothing was reached/owed). */
+  /** Always 0 now: grace claims pay only on explicit claim. Kept for callers. */
   paid: number;
-  /** Previous season that was paid, or 0. */
+  /** Always 0 now. Kept for callers. */
   paidSeason: number;
   changed: boolean;
 }
@@ -246,9 +390,11 @@ export interface SeasonOpenResult {
 /**
  * Normalize season state for the current time.
  * - Old save without season data: start at 0 points in the current season, no payout.
- * - Season ended: auto-claim every reached tier not in claimed[], pay once, show the
- *   pending line, then reset points/best/claimed for the new season.
+ * - Stored season behind the current configured season: reset points/best/claimed
+ *   for the new season. No auto-claim and no auto-pay; the old season's earned
+ *   rewards are kept in the claim map by SaveStore for the grace window.
  * - Clock behind the stored season: keep the stored progress (never erase rewards).
+ * - Unknown legacy ids above the configured seasons reset cleanly to the active season.
  */
 export function openSeasonState(state: SeasonState, nowMs: number = Date.now()): SeasonOpenResult {
   const info = seasonInfo(nowMs);
@@ -263,16 +409,23 @@ export function openSeasonState(state: SeasonState, nowMs: number = Date.now()):
       changed: true,
     };
   }
-  if (clean.id < info.id) {
-    const paid = unclaimedReachedSparks(clean.points, clean.claimed);
-    const next = emptySeasonState(info.id);
-    next.rollover = { season: clean.id, sparks: paid };
+  if (clean.id > SEASON_LAST_ID) {
     return {
-      season: next,
+      season: emptySeasonState(info.id),
       rolled: true,
       initialized: false,
-      paid,
-      paidSeason: clean.id,
+      paid: 0,
+      paidSeason: 0,
+      changed: true,
+    };
+  }
+  if (clean.id < info.id) {
+    return {
+      season: emptySeasonState(info.id),
+      rolled: true,
+      initialized: false,
+      paid: 0,
+      paidSeason: 0,
       changed: true,
     };
   }
@@ -313,6 +466,22 @@ export interface SeasonNextTier {
   remaining: number;
 }
 
+export interface SeasonClaimSnapshot {
+  points: number;
+  claimed: readonly number[];
+}
+
+export interface SeasonGraceView {
+  /** Ended season id. */
+  seasonId: number;
+  info: SeasonInfo;
+  points: number;
+  claimed: number[];
+  tiers: SeasonTierView[];
+  /** 'grace' until graceEndMs, then 'closed'. */
+  status: 'grace' | 'closed';
+}
+
 export interface SeasonView {
   info: SeasonInfo;
   points: number;
@@ -320,35 +489,100 @@ export interface SeasonView {
   percent: number;
   next: SeasonNextTier | null;
   tiers: SeasonTierView[];
+  /** Legacy pending line; null on new rollovers. */
   rollover: SeasonRollover | null;
+  /** True when the displayed season is past its end (grace or closed). */
+  ended: boolean;
+  /** True when the displayed season is past its grace window. */
+  closed: boolean;
+  /** True when the device clock is behind the stored season. */
+  clockBehind: boolean;
+  /** Previous ended season kept for the grace window / closed copy. */
+  grace: SeasonGraceView | null;
 }
 
-/** Everything the Season Track screen shows for one timestamp and state. Pure. */
-export function seasonView(state: SeasonState, nowMs: number = Date.now()): SeasonView {
-  const now = Number.isFinite(nowMs) ? Math.trunc(nowMs) : Date.now();
-  const current = seasonInfo(now);
-  const clean = sanitizeSeason(state);
-  const clockBehind = clean.id > current.id;
-  const info = clockBehind ? seasonInfoForId(clean.id, now) : current;
-  const active = clean.id === info.id ? clean : emptySeasonState(info.id);
-  const points = active.points;
-  const claimed = new Set(active.claimed);
-  const tiers: SeasonTierView[] = SEASON_TIERS.map((tier, index) => {
+function tierViews(points: number, claimed: readonly number[], claimablePhase: boolean): SeasonTierView[] {
+  const claimedSet = new Set(claimed);
+  return SEASON_TIERS.map((tier, index) => {
     const reached = points >= tier.points;
-    const wasClaimed = claimed.has(tier.points);
+    const wasClaimed = claimedSet.has(tier.points);
     return {
       points: tier.points,
       sparks: tier.sparks,
       index,
       reached,
       claimed: wasClaimed,
-      claimable: reached && !wasClaimed,
+      claimable: claimablePhase && reached && !wasClaimed,
     };
   });
-  const nextDef = SEASON_TIERS.find((tier) => points < tier.points) ?? null;
+}
+
+/**
+ * Everything the Season Track screen shows for one timestamp, save state and
+ * optional season claim map. Pure.
+ */
+export function seasonView(
+  state: SeasonState,
+  nowMs: number = Date.now(),
+  claims: Readonly<Record<string, SeasonClaimSnapshot>> = {},
+): SeasonView {
+  const now = Number.isFinite(nowMs) ? Math.trunc(nowMs) : Date.now();
+  const current = seasonInfo(now);
+  const clean = sanitizeSeason(state);
+  const storedKnown = clean.id >= SEASON_FIRST_ID && clean.id <= SEASON_LAST_ID;
+  const clockBehind = storedKnown && clean.id > current.id;
+  const displayId = clean.id === 0 || clean.id < current.id || !storedKnown ? current.id : clean.id;
+
+  let info: SeasonInfo;
+  let active: SeasonState;
+  if (clockBehind) {
+    const def = seasonDefById(displayId);
+    info = buildInfo(def, now, true);
+    active = clean;
+  } else {
+    info = current.id === displayId ? current : seasonInfoForId(displayId, now);
+    active = clean.id === displayId ? clean : emptySeasonState(displayId);
+  }
+
+  const mapEntry = claims[String(displayId)];
+  const points = active.points;
+  const claimed = Array.from(new Set([...active.claimed, ...(mapEntry?.claimed ?? [])])).sort((a, b) => a - b);
+  const ended = info.phase === 'grace' || info.phase === 'closed';
+  const closed = info.phase === 'closed';
+  const canClaimNow = info.phase === 'active' || info.phase === 'grace' || clockBehind;
+  const tiers = tierViews(points, claimed, canClaimNow && !closed);
+  const nextDef = info.phase === 'active' || info.phase === 'upcoming' ? (SEASON_TIERS.find((tier) => points < tier.points) ?? null) : null;
   const next: SeasonNextTier | null = nextDef
     ? { points: nextDef.points, sparks: nextDef.sparks, remaining: Math.max(0, nextDef.points - points) }
     : null;
+
+  let grace: SeasonGraceView | null = null;
+  const prevDefIndex = SEASON_SEASONS.findIndex((s) => s.id === displayId) - 1;
+  const prevDef = prevDefIndex >= 0 ? SEASON_SEASONS[prevDefIndex] : null;
+  if (prevDef && !ended) {
+    const prevEntry = claims[String(prevDef.id)];
+    const prevEndedByClock = now >= prevDef.endMs;
+    // Clock-back case: the stored season is ahead, but the preserved claim map
+    // still shows the ended season's grace/closed state.
+    const prevPreserved = clockBehind && Boolean(prevEntry);
+    if (prevEndedByClock || prevPreserved) {
+      const effectivePrevNow = clockBehind && prevPreserved ? Math.max(now, prevDef.endMs) : now;
+      const prevInfo = buildInfo(prevDef, effectivePrevNow);
+      const prevStatus: 'grace' | 'closed' = prevInfo.phase === 'closed' ? 'closed' : 'grace';
+      const prevPoints = prevEntry?.points ?? 0;
+      const prevClaimed = Array.from(new Set(prevEntry?.claimed ?? [])).sort((a, b) => a - b);
+      const prevTiers = tierViews(prevPoints, prevClaimed, prevStatus === 'grace');
+      grace = {
+        seasonId: prevDef.id,
+        info: prevInfo,
+        points: prevPoints,
+        claimed: prevClaimed,
+        tiers: prevTiers,
+        status: prevStatus,
+      };
+    }
+  }
+
   return {
     info,
     points,
@@ -357,5 +591,9 @@ export function seasonView(state: SeasonState, nowMs: number = Date.now()): Seas
     next,
     tiers,
     rollover: active.id === info.id ? active.rollover : null,
+    ended,
+    closed,
+    clockBehind,
+    grace,
   };
 }

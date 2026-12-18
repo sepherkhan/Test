@@ -1,8 +1,9 @@
 /**
- * SEASON TRACK screen: season name/number, day line, points bar with six fixed
+ * SEASON TRACK screen: season title, day/status line, points bar with six fixed
  * tier marks, true next-tier line, six one-tap claim rows and season best.
  * Calm static layout: no popup, no notification, no countdown timer, no motion.
  * Every label is shown in English and simplified Chinese and wraps at 200% text.
+ * Grace claims for the ended season use a separate static list.
  */
 
 import {
@@ -12,10 +13,15 @@ import {
   type SeasonView,
   seasonView,
 } from '../game/season';
-import { readSeasonHistory, type SeasonHistory } from '../game/seasonHistory';
+import {
+  readSeasonClaimsMap,
+  readSeasonHistory,
+  type SeasonClaimsMap,
+  type SeasonHistory,
+} from '../game/seasonHistory';
 
 export interface SeasonUIHandlers {
-  onClaim: (tierPoints: number) => void;
+  onClaim: (tierPoints: number, seasonId?: number) => void;
   onBack: () => void;
 }
 
@@ -23,7 +29,8 @@ export interface SeasonClaimOutcome {
   ok: boolean;
   tier: number;
   sparks: number;
-  reason?: 'already' | 'not_ready' | 'invalid';
+  seasonId?: number;
+  reason?: 'already' | 'not_ready' | 'invalid' | 'closed' | 'expired';
 }
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -44,37 +51,109 @@ function span(className: string, text: string, zh = false): HTMLSpanElement {
   return el;
 }
 
+function seasonTitleEn(view: SeasonView): string {
+  return `Season ${view.info.id} · ${view.info.titleEn}`;
+}
+
+function seasonTitleZh(view: SeasonView): string {
+  return `第 ${view.info.id} 赛季 · ${view.info.titleZh}`;
+}
+
 function dayLineEn(view: SeasonView): string {
   const { info } = view;
+  if (info.phase === 'upcoming') {
+    return `Starts ${info.startDate} (UTC+8) · ${SEASON_LENGTH_DAYS} days`;
+  }
+  if (view.ended || view.closed) {
+    return `Season ended on ${info.endDate} (UTC+8)`;
+  }
   const left = `${info.daysLeft} ${info.daysLeft === 1 ? 'day' : 'days'} left`;
-  return `Day ${info.day} of ${SEASON_LENGTH_DAYS} · Ends ${info.endDate} (UTC+8) · ${left}`;
+  return `Day ${info.day} of ${info.lengthDays} · Ends ${info.endDate} (UTC+8) · ${left}`;
 }
 
 function dayLineZh(view: SeasonView): string {
   const { info } = view;
-  return `第 ${info.day} 天 / 共 ${SEASON_LENGTH_DAYS} 天 · 结束日期 ${info.endDate}（UTC+8）· 剩余 ${info.daysLeft} 天`;
+  if (info.phase === 'upcoming') {
+    return `开始日期 ${info.startDate}（UTC+8）· 共 ${SEASON_LENGTH_DAYS} 天`;
+  }
+  if (view.ended || view.closed) {
+    return `赛季已于 ${info.endDate} 结束（UTC+8）`;
+  }
+  return `第 ${info.day} 天 / 共 ${info.lengthDays} 天 · 结束日期 ${info.endDate}（UTC+8）· 剩余 ${info.daysLeft} 天`;
 }
 
 function nextLineEn(view: SeasonView): string {
+  if (view.ended || view.closed) {
+    return view.grace && view.grace.status === 'grace'
+      ? 'Season ended. Claim your earned rewards above.'
+      : 'The claim window is closed.';
+  }
+  if (view.info.phase === 'upcoming') return 'Season has not started yet.';
   if (!view.next) return 'All tiers reached this season.';
   return `Next tier: ${view.next.remaining} more points for +${view.next.sparks} SPARKS`;
 }
 
 function nextLineZh(view: SeasonView): string {
+  if (view.ended || view.closed) {
+    return view.grace && view.grace.status === 'grace'
+      ? '赛季已结束。请领取已获得的奖励。'
+      : '领取时间已结束。';
+  }
+  if (view.info.phase === 'upcoming') return '赛季尚未开始。';
   if (!view.next) return '本赛季所有档位已达成。';
   return `下一档：还差 ${view.next.remaining} 分，可领 +${view.next.sparks} 火花`;
+}
+
+function endedLine(date: string): { en: string; zh: string } {
+  return {
+    en: `Season ended on ${date}. Claim your earned rewards.`,
+    zh: `赛季已于 ${date} 结束。请领取已获得的奖励。`,
+  };
+}
+
+function graceLine(date: string): { en: string; zh: string } {
+  return {
+    en: `Unclaimed rewards can be claimed until ${date}.`,
+    zh: `未领取的奖励可在 ${date} 前领取。`,
+  };
+}
+
+const CLOSED_LINE = {
+  en: 'The claim window is closed.',
+  zh: '领取时间已结束。',
+} as const;
+
+function newSeasonLine(titleEn: string, titleZh: string): { en: string; zh: string } {
+  return {
+    en: `${titleEn} is here. Play to earn season rewards.`,
+    zh: `${titleZh} 已开始。游玩即可获得赛季奖励。`,
+  };
 }
 
 export class SeasonUI {
   private readonly handlers: SeasonUIHandlers;
   private readonly abort = new AbortController();
   private readonly list: HTMLElement;
+  private readonly graceList: HTMLElement | null;
+  private readonly graceWrap: HTMLElement | null;
+  private readonly graceTitleEn: HTMLElement | null;
+  private readonly graceTitleZh: HTMLElement | null;
   private readonly status: HTMLElement;
   private readonly closeBtn: HTMLButtonElement;
   private readonly nameEn: HTMLElement;
   private readonly nameZh: HTMLElement;
   private readonly dayEn: HTMLElement;
   private readonly dayZh: HTMLElement;
+  private readonly newEn: HTMLElement | null;
+  private readonly newZh: HTMLElement | null;
+  private readonly endedWrap: HTMLElement | null;
+  private readonly endedEn: HTMLElement | null;
+  private readonly endedZh: HTMLElement | null;
+  private readonly graceEn: HTMLElement | null;
+  private readonly graceZh: HTMLElement | null;
+  private readonly closedWrap: HTMLElement | null;
+  private readonly closedEn: HTMLElement | null;
+  private readonly closedZh: HTMLElement | null;
   private readonly pointsEn: HTMLElement;
   private readonly pointsZh: HTMLElement;
   private readonly bestEn: HTMLElement;
@@ -96,16 +175,31 @@ export class SeasonUI {
   private readonly historyLocalZh: HTMLElement | null;
   /** Tier whose claim button was just tapped, so focus lands on the next useful button. */
   private focusTier: number | null = null;
+  private currentSeasonId = 0;
 
   constructor(handlers: SeasonUIHandlers) {
     this.handlers = handlers;
     this.list = byId('season-list');
+    this.graceList = document.getElementById('season-grace-list');
+    this.graceWrap = document.getElementById('season-grace');
+    this.graceTitleEn = document.getElementById('season-grace-title-en');
+    this.graceTitleZh = document.getElementById('season-grace-title-zh');
     this.status = byId('season-status');
     this.closeBtn = byId<HTMLButtonElement>('btn-season-close');
     this.nameEn = byId('season-name-en');
     this.nameZh = byId('season-name-zh');
     this.dayEn = byId('season-day-en');
     this.dayZh = byId('season-day-zh');
+    this.newEn = document.getElementById('season-new-en');
+    this.newZh = document.getElementById('season-new-zh');
+    this.endedWrap = document.getElementById('season-ended');
+    this.endedEn = document.getElementById('season-ended-en');
+    this.endedZh = document.getElementById('season-ended-zh');
+    this.graceEn = document.getElementById('season-grace-line-en');
+    this.graceZh = document.getElementById('season-grace-line-zh');
+    this.closedWrap = document.getElementById('season-closed');
+    this.closedEn = document.getElementById('season-closed-en');
+    this.closedZh = document.getElementById('season-closed-zh');
     this.pointsEn = byId('season-points-en');
     this.pointsZh = byId('season-points-zh');
     this.bestEn = byId('season-best-en');
@@ -140,24 +234,27 @@ export class SeasonUI {
       );
     }
 
-    this.list.addEventListener(
-      'click',
-      (e) => {
-        const target = e.target as HTMLElement | null;
-        const btn =
-          target && typeof target.closest === 'function'
-            ? target.closest<HTMLButtonElement>('button.season-claim')
-            : null;
-        if (!btn || btn.disabled) return;
-        e.preventDefault();
-        const tier = Number(btn.dataset.seasonTier);
-        if (!Number.isFinite(tier)) return;
-        btn.blur();
-        this.focusTier = tier;
+    const onListClick = (e: Event): void => {
+      const target = e.target as HTMLElement | null;
+      const btn =
+        target && typeof target.closest === 'function'
+          ? target.closest<HTMLButtonElement>('button.season-claim')
+          : null;
+      if (!btn || btn.disabled) return;
+      e.preventDefault();
+      const tier = Number(btn.dataset.seasonTier);
+      if (!Number.isFinite(tier)) return;
+      btn.blur();
+      this.focusTier = tier;
+      const seasonId = Number(btn.dataset.seasonId);
+      if (Number.isFinite(seasonId) && seasonId > 0 && seasonId !== this.currentSeasonId) {
+        this.handlers.onClaim(tier, seasonId);
+      } else {
         this.handlers.onClaim(tier);
-      },
-      { signal },
-    );
+      }
+    };
+    this.list.addEventListener('click', onListClick, { signal });
+    this.graceList?.addEventListener('click', onListClick, { signal });
   }
 
   destroy(): void {
@@ -177,13 +274,15 @@ export class SeasonUI {
     state: SeasonState,
     nowMs: number,
     history: SeasonHistory = readSeasonHistory(),
+    claims: SeasonClaimsMap = readSeasonClaimsMap(),
   ): SeasonView {
-    const view = seasonView(state, nowMs);
+    const view = seasonView(state, nowMs, claims);
     const { info } = view;
+    this.currentSeasonId = info.id;
     this.renderHistory(history);
 
-    this.nameEn.textContent = `Season ${info.id}`;
-    this.nameZh.textContent = `第 ${info.id} 赛季`;
+    this.nameEn.textContent = seasonTitleEn(view);
+    this.nameZh.textContent = seasonTitleZh(view);
     this.dayEn.textContent = dayLineEn(view);
     this.dayZh.textContent = dayLineZh(view);
     this.pointsEn.textContent = `Season points: ${view.points}`;
@@ -205,9 +304,68 @@ export class SeasonUI {
       this.rolloverZh.textContent = '';
     }
 
+    const activeNew = view.info.phase === 'active' && !view.closed;
+    if (this.newEn && this.newZh) {
+      const line = newSeasonLine(info.titleEn, info.titleZh);
+      this.newEn.textContent = activeNew ? line.en : '';
+      this.newZh.textContent = activeNew ? line.zh : '';
+    }
+
+    const previousGrace = view.grace;
+    const graceOpen = Boolean(previousGrace && previousGrace.status === 'grace');
+    const endedInfo = view.ended ? view.info : previousGrace && graceOpen ? previousGrace.info : null;
+    const closedNow = view.closed || Boolean(previousGrace && previousGrace.status === 'closed');
+    if (this.endedWrap) {
+      this.endedWrap.hidden = !endedInfo || closedNow;
+      if (this.endedEn && this.endedZh && endedInfo) {
+        const copy = endedLine(endedInfo.endDate);
+        this.endedEn.textContent = copy.en;
+        this.endedZh.textContent = copy.zh;
+      }
+    }
+    const graceDate =
+      closedNow || !graceOpen && !view.ended
+        ? ''
+        : view.ended
+          ? info.graceEndDate
+          : previousGrace && graceOpen
+            ? previousGrace.info.graceEndDate
+            : '';
+    if (this.graceEn && this.graceZh) {
+      const copy = graceDate ? graceLine(graceDate) : { en: '', zh: '' };
+      this.graceEn.textContent = copy.en;
+      this.graceZh.textContent = copy.zh;
+    }
+    if (this.closedWrap) this.closedWrap.hidden = !closedNow;
+    if (this.closedEn && this.closedZh) {
+      this.closedEn.textContent = closedNow ? CLOSED_LINE.en : '';
+      this.closedZh.textContent = closedNow ? CLOSED_LINE.zh : '';
+    }
+
     const frag = document.createDocumentFragment();
-    for (const tier of view.tiers) frag.appendChild(tierElement(tier));
+    for (const tier of view.tiers) frag.appendChild(tierElement(tier, info.id, false));
     this.list.replaceChildren(frag);
+
+    if (this.graceWrap && this.graceList) {
+      const showGraceRows = Boolean(previousGrace && previousGrace.status === 'grace' && !view.ended);
+      this.graceWrap.hidden = !showGraceRows;
+      this.graceList.replaceChildren();
+      if (showGraceRows && previousGrace) {
+        if (this.graceTitleEn) {
+          this.graceTitleEn.textContent = `Season ${previousGrace.seasonId} · ${previousGrace.info.titleEn}`;
+        }
+        if (this.graceTitleZh) {
+          this.graceTitleZh.textContent = `第 ${previousGrace.seasonId} 赛季 · ${previousGrace.info.titleZh}`;
+        }
+        const gfrag = document.createDocumentFragment();
+        for (const tier of previousGrace.tiers) {
+          if (!tier.reached && !tier.claimed) continue;
+          gfrag.appendChild(tierElement(tier, previousGrace.seasonId, true));
+        }
+        this.graceList.replaceChildren(gfrag);
+      }
+    }
+
     this.restoreFocus();
     return view;
   }
@@ -231,6 +389,8 @@ export class SeasonUI {
       text = `+${outcome.sparks} SPARKS claimed · 已领取 +${outcome.sparks} 火花`;
     } else if (outcome.reason === 'already') {
       text = 'Already claimed this season · 本赛季已领取';
+    } else if (outcome.reason === 'closed' || outcome.reason === 'expired') {
+      text = 'The claim window is closed. · 领取时间已结束。';
     } else {
       text = `Reach ${outcome.tier} points first · 请先达到 ${outcome.tier} 分`;
     }
@@ -241,7 +401,10 @@ export class SeasonUI {
     const tier = this.focusTier;
     if (tier === null) return;
     this.focusTier = null;
-    const buttons = Array.from(this.list.querySelectorAll<HTMLButtonElement>('button.season-claim'));
+    const containers = [this.list, this.graceList].filter((el): el is HTMLElement => Boolean(el));
+    const buttons = containers.flatMap((el) =>
+      Array.from(el.querySelectorAll<HTMLButtonElement>('button.season-claim')),
+    );
     const target =
       buttons.find((b) => !b.disabled && Number(b.dataset.seasonTier) === tier) ??
       buttons.find((b) => !b.disabled) ??
@@ -254,12 +417,13 @@ export class SeasonUI {
   }
 }
 
-function tierElement(tier: SeasonTierView): HTMLLIElement {
+function tierElement(tier: SeasonTierView, seasonId: number, grace: boolean): HTMLLIElement {
   const li = document.createElement('li');
   li.className = `season-tier${tier.claimed ? ' is-claimed' : ''}${tier.claimable ? ' is-claimable' : ''}${
     tier.reached ? ' is-reached' : ' is-locked'
-  }`;
+  }${grace ? ' season-tier--grace' : ''}`;
   li.dataset.tier = String(tier.points);
+  li.dataset.seasonId = String(seasonId);
 
   const body = document.createElement('span');
   body.className = 'season-tier__body';
@@ -284,6 +448,7 @@ function tierElement(tier: SeasonTierView): HTMLLIElement {
   btn.type = 'button';
   btn.className = `season-claim${tier.claimable ? ' is-claim' : ''}`;
   btn.dataset.seasonTier = String(tier.points);
+  btn.dataset.seasonId = String(seasonId);
   btn.disabled = !tier.claimable;
   let en: string;
   let zh: string;

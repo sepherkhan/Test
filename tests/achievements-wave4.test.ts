@@ -106,8 +106,8 @@ describe('W4 count, payout and overlap gates', () => {
     expect(WAVE4_BADGE_IDS).toEqual(Object.keys(SPEC));
     const wave4 = BADGES.filter((b) => isWave4BadgeId(b.id));
     expect(wave4).toHaveLength(25);
-    expect(new Set(BADGES.map((b) => b.id)).size).toBe(115);
-    expect(BADGES).toHaveLength(115);
+    expect(new Set(BADGES.map((b) => b.id)).size).toBe(116);
+    expect(BADGES).toHaveLength(116);
     expect(BADGE_REWARD_TOTAL).toBe(4995); // live wave 2 (1,030) + wave 3 (1,115) + wave 4 (1,450) + wave 5a (740)
     expect(WAVE4_REWARD_TOTAL).toBe(1450);
     const tiers: Record<string, number> = { bronze: 0, silver: 0, gold: 0 };
