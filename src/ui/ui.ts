@@ -50,6 +50,10 @@ export interface UIHandlers {
   onInstallNoteDismiss: () => void;
   onStart: () => void;
   onHomePlay: () => void;
+  /** PASS G item 1: open the last mode or level setup, never start a run. */
+  onHomeContinue: () => void;
+  onInfiniteStart: () => void;
+  onInfiniteBack: () => void;
   onLangToggle: () => void;
   onPause: () => void;
   onResume: () => void;
@@ -231,9 +235,13 @@ export class UI {
 
   // Campaign elements.
   private readonly screenLevels: HTMLElement;
+  private readonly screenInfinite: HTMLElement;
   private readonly screenIntro: HTMLElement;
   private readonly screenClear: HTMLElement;
   private readonly btnHomePlay: HTMLButtonElement;
+  private readonly btnHomeContinue: HTMLButtonElement;
+  private readonly homeContinueTitle: HTMLElement;
+  private readonly homeContinueSub: HTMLElement;
   private readonly btnLang: HTMLButtonElement;
   private readonly homeControlLine: HTMLElement;
   private readonly pauseControlLine: HTMLElement;
@@ -484,10 +492,14 @@ export class UI {
     this.pauseConfirm = byId('pause-confirm');
 
     this.screenLevels = byId('screen-levels');
+    this.screenInfinite = byId('screen-infinite');
     this.screenIntro = byId('screen-intro');
     this.screenClear = byId('screen-clear');
     this.clearCard = this.screenClear.querySelector('.card') as HTMLElement;
     this.btnHomePlay = byId<HTMLButtonElement>('btn-home-play');
+    this.btnHomeContinue = byId<HTMLButtonElement>('btn-home-continue');
+    this.homeContinueTitle = byId('home-continue-title');
+    this.homeContinueSub = byId('home-continue-sub');
     this.btnLang = byId<HTMLButtonElement>('btn-lang');
     this.homeControlLine = byId('home-control-line');
     this.pauseControlLine = byId('pause-control-line');
@@ -670,6 +682,10 @@ export class UI {
     wire('btn-install-note-dismiss', () => this.handlers.onInstallNoteDismiss());
     wire('btn-start', () => this.handlers.onStart());
     wire('btn-home-play', () => this.handlers.onHomePlay());
+    wire('btn-home-continue', () => this.handlers.onHomeContinue());
+    wire('btn-infinite-start', () => this.handlers.onInfiniteStart());
+    wire('btn-infinite-back', () => this.handlers.onInfiniteBack());
+    wire('btn-infinite-close', () => this.handlers.onInfiniteBack());
     wire('btn-lang', () => this.handlers.onLangToggle());
     wire('btn-shop', () => this.handlers.onShop());
     wire('btn-shop-over', () => this.handlers.onShop());
@@ -981,6 +997,7 @@ export class UI {
     this.screenCollection.classList.toggle('show', state === 'collection');
     this.screenBoard.classList.toggle('show', state === 'leaderboard');
     this.screenLevels.classList.toggle('show', state === 'levels');
+    this.screenInfinite.classList.toggle('show', state === 'infinite');
     this.screenIntro.classList.toggle('show', state === 'intro');
     this.screenClear.classList.toggle('show', state === 'clear');
     this.screenFail.classList.toggle('show', state === 'fail');
@@ -1013,6 +1030,18 @@ export class UI {
 
   setBest(best: number): void {
     this.menuBest.textContent = formatScore(best);
+  }
+
+  /** PASS G item 1: show or hide the Home Continue button and refresh its copy. */
+  setHomeContinue(view: { title: string; sub: string; ariaLabel: string } | null): void {
+    if (!view) {
+      this.btnHomeContinue.hidden = true;
+      return;
+    }
+    this.homeContinueTitle.textContent = view.title;
+    this.homeContinueSub.textContent = view.sub;
+    this.btnHomeContinue.setAttribute('aria-label', view.ariaLabel);
+    this.btnHomeContinue.hidden = false;
   }
 
   /** Practice must not write any storage key (including first-time power hints). */

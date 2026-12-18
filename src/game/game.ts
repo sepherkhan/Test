@@ -217,6 +217,14 @@ import {
   type DailyChallengeState,
 } from './dailyChallenge';
 import { readBool, readString, writeBool, writeString } from './storage';
+import {
+  homeContinueSub,
+  homeContinueTitle,
+  readHomeContinueRaw,
+  resolveHomeContinue,
+  writeCampaignContinue,
+  writeModeContinue,
+} from './homeContinue';
 import { markBoss5IntroSeen, readBoss5Best, readBoss5IntroSeen, recordBoss5Best } from './boss5';
 import { TapGuard } from './tapGuard';
 import { canOfferRevive, ReviveFlow, REVIVE_COST } from './revive';
@@ -902,6 +910,9 @@ export class Game {
       onInstallNoteDismiss: () => this.installNoteDismiss(),
       onStart: () => this.startRun(),
       onHomePlay: () => this.startHomePlay(),
+      onHomeContinue: () => this.openHomeContinue(),
+      onInfiniteStart: () => this.startInfiniteFromSetup(),
+      onInfiniteBack: () => this.closeInfiniteSetup(),
       onLangToggle: () => this.toggleLanguage(),
       onPause: () => this.pause(),
       onResume: () => this.resume(),
@@ -1484,6 +1495,7 @@ export class Game {
     if (allowShardCheck) this.checkShardSaver();
     updateHomeNextUnlock(this.campaignStore.current, this.coins);
     updateHomeStreak(state.dailyHub.streak);
+    this.refreshHomeContinue();
     this.updateSaveWarning();
     if (!initial && !this.suppressSparksGain) {
       const gain = state.sparks - previousCoins;
@@ -1614,6 +1626,7 @@ export class Game {
     if (this.screen === 'shop') this.shop.update(this.shopState());
     if (this.screen === 'collection') this.collectionUI.update(this.collectionViewState());
     this.onboardingUI.refreshLanguage();
+    this.refreshHomeContinue();
   }
 
   /** Best-effort haptic tap; ignored when haptics are off or no plugin exists. */
@@ -1880,6 +1893,7 @@ export class Game {
     const next = nextLevelFor(clearedLevelSet(state), state.lateUnlocked === true);
     this.ui.setCampaignSummary(summary, next);
     updateHomeNextUnlock(state, this.coins);
+    this.refreshHomeContinue();
     if (this.screen === 'levels') this.ui.renderLevels(state);
     if (this.screen === 'shop') this.shop.update(this.shopState());
     this.updateSaveWarning();
@@ -2699,6 +2713,7 @@ export class Game {
 
   private startRun(instant = false): void {
     if (!instant && this.screen === 'menu' && this.openCalmTourIfNeeded()) return;
+    writeModeContinue('inf');
     this.clearDailyRunState();
     this.hideBackupReminderCard();
     this.closeOnboardingView();
@@ -2916,6 +2931,69 @@ export class Game {
     this.startTutorial(readTutorialBeat(), false);
   }
 
+  /** PASS G item 1: refresh the Home Continue button from nd.st.last and current unlocks. */
+  private refreshHomeContinue(): void {
+    const target = resolveHomeContinue(readHomeContinueRaw(), this.campaignStore.current);
+    if (!target) {
+      this.ui.setHomeContinue(null);
+      return;
+    }
+    const lang = getLang();
+    const title = homeContinueTitle(lang);
+    const sub = homeContinueSub(target, lang);
+    this.ui.setHomeContinue({ title, sub, ariaLabel: `${title} · ${sub}` });
+  }
+
+  /** Home Continue: open the stored mode or level setup screen, never start a run. */
+  private openHomeContinue(): void {
+    if (this.screen !== 'menu') return;
+    const target = resolveHomeContinue(readHomeContinueRaw(), this.campaignStore.current);
+    if (!target) {
+      this.refreshHomeContinue();
+      return;
+    }
+    if (target.kind === 'camp') {
+      if (!this.calm) this.audio.play('click');
+      this.openIntro(target.level, false);
+      return;
+    }
+    if (target.kind === 'inf') {
+      if (!this.calm) this.audio.play('click');
+      this.openInfiniteSetup();
+      return;
+    }
+    if (target.kind === 'daily') {
+      this.openDailyHub();
+      return;
+    }
+    if (!this.calm) this.audio.play('click');
+    this.openDuelLobby();
+  }
+
+  /** Infinite setup opened from Continue: shows the mode card without starting a run. */
+  private openInfiniteSetup(): void {
+    if (this.screen !== 'menu') return;
+    this.setFieldMode(false);
+    this.activeLevel = null;
+    this.audio.stopAll();
+    this.screen = 'infinite';
+    this.ui.setState('infinite');
+    this.layout();
+  }
+
+  private startInfiniteFromSetup(): void {
+    if (this.screen !== 'infinite') return;
+    this.startRun();
+  }
+
+  private closeInfiniteSetup(): void {
+    if (this.screen !== 'infinite') return;
+    this.screen = 'menu';
+    this.ui.setState('menu');
+    this.refreshHomeContinue();
+    if (!this.calm) this.audio.play('click');
+  }
+
   /** Load level 1 behind the tutorial and show the saved beat. No cover, no intro card. */
   private startTutorial(beat = 0, quiet = false): void {
     this.startCampaignLevel(ONBOARDING_LEVEL, true, quiet);
@@ -3044,6 +3122,7 @@ export class Game {
     const next = getLang() === 'en' ? 'zh' : 'en';
     this.save.setLang(next);
     this.changeLanguage(next);
+    this.refreshHomeContinue();
     if (!this.usernameExplicit && isDefaultName(this.username)) {
       this.username = defaultName(next);
       saveStoredName(this.username);
@@ -3416,6 +3495,7 @@ export class Game {
     this.ui.setState('menu');
     this.maybeShowBackupReminder();
     updateHomeStreak(this.save.current.dailyHub.streak);
+    this.refreshHomeContinue();
     if (!this.calm) this.audio.play('click');
   }
 
@@ -3664,6 +3744,7 @@ export class Game {
     }
     const state = attempt.state;
     const seed = dailyChallengeSeed(state.dateKey);
+    writeModeContinue('daily');
     this.clearDailyBoundary();
     this.closeOnboardingView();
     this.runEndedAt = 0;
@@ -3880,6 +3961,7 @@ export class Game {
     this.hideBackupReminderCard();
     if (!inChain && this.screen === 'levels') this.ui.saveLevelScroll();
     const def = getLevel(level);
+    if (!tutorial && !practice && !inChain) writeCampaignContinue(def.id);
     if (!inChain) {
       this.chainMode = false;
       this.clearChainTimer();
@@ -4807,6 +4889,7 @@ export class Game {
     else if (this.screen === 'daily') this.closeDailyHub();
     else if (this.screen === 'daily-result') this.leaveDailyResult();
     else if (this.screen === 'levels') this.goToMenu();
+    else if (this.screen === 'infinite') this.closeInfiniteSetup();
     else if (this.screen === 'intro') this.openLevels('restore');
     else if (this.screen === 'clear' || this.screen === 'fail') this.openLevels('run');
     else if (this.screen === 'practice-result') this.openLevels('restore');
@@ -5862,6 +5945,7 @@ export class Game {
   }
 
   private startDuelRun(role: DuelRole, seed: number, targetCs: number | null = null): void {
+    writeModeContinue('duel');
     window.clearTimeout(this.duelLockTimer);
     this.duelLockTimer = 0;
     this.duelActionLockUntil = 0;

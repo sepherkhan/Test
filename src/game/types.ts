@@ -9,6 +9,7 @@ export type GameScreen =
   | 'shop'
   | 'leaderboard'
   | 'levels'
+  | 'infinite'
   | 'intro'
   | 'settings'
   | 'clear'

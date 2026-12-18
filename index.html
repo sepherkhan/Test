@@ -353,6 +353,10 @@
           </div>
 
           <button id="btn-home-play" class="btn btn--primary home-play" type="button" style="--i: 4">Play</button>
+          <button id="btn-home-continue" class="btn home-continue" type="button" hidden>
+            <span id="home-continue-title" class="home-continue__title">Continue</span>
+            <span id="home-continue-sub" class="home-continue__sub"></span>
+          </button>
           <p id="home-control-line" class="home-control-line" style="--i: 4"></p>
 
           <div class="campaign-progress" style="--i: 4" aria-label="Campaign progress">
@@ -851,6 +855,23 @@
             <button id="btn-chain-start" class="chain-entry__start" type="button">START CHAIN</button>
           </section>
           <p id="levels-toast" class="levels-toast" role="status" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <!-- Infinite mode setup (Continue opens this, never starts a run) -->
+      <section id="screen-infinite" class="screen screen--overlay screen--infsetup" aria-label="Infinite mode">
+        <div class="card card--infsetup">
+          <button id="btn-infinite-close" class="icon-btn panel-close card-close" type="button" aria-label="Back to menu">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+          </button>
+          <p class="eyebrow">MODE 01</p>
+          <h2 class="card__title card__title--cyan">INFINITE</h2>
+          <p class="card__sub">Play until you get hit.</p>
+          <p class="card__sub">Gets faster the longer you last.</p>
+          <div class="card__actions">
+            <button id="btn-infinite-start" class="btn btn--primary btn--lg" type="button">START RUN</button>
+            <button id="btn-infinite-back" class="btn btn--ghost btn--lg" type="button">BACK</button>
+          </div>
         </div>
       </section>
 
