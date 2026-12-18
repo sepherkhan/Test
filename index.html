@@ -405,6 +405,10 @@
             <button id="btn-daily" class="btn btn--ghost btn--lg menu-shop menu-shop--daily" type="button" aria-label="Daily Hub · 每日中心">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.2" /><path d="M12 2.8v2.4m0 13.6v2.4M2.8 12h2.4m13.6 0h2.4M5.5 5.5l1.7 1.7m9.6 9.6 1.7 1.7m0-13-1.7 1.7m-9.6 9.6-1.7 1.7" /></svg>
               <span>DAILY</span>
+              <span id="daily-hub-dots" class="home-daily-dots" aria-hidden="true">
+                <span id="daily-quest-dot" class="daily-dot badge-dot daily-hub-dot quest-dot daily-dot--quest" data-daily-dot="quest" data-badge-dot="quest" data-dot="quest" aria-hidden="true" hidden></span>
+                <span id="daily-login-dot" class="daily-dot badge-dot daily-hub-dot login-dot daily-dot--login" data-daily-dot="login" data-badge-dot="login" data-dot="login" aria-hidden="true" hidden></span>
+              </span>
             </button>
             <button id="btn-season" class="btn btn--ghost btn--lg menu-shop menu-shop--season" type="button" aria-label="Season · 赛季">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6z" /><path d="M9 8h6M9 12h6M9 16h4" /></svg>
@@ -1236,6 +1240,20 @@
                     <div class="set-row__control">
                       <label class="set-switch">
                         <input id="set-calm-steady" type="checkbox" aria-label="Steady field" data-i18n-aria="calm.steadyField" />
+                        <span class="set-switch__track" aria-hidden="true"></span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+                <div class="set-row-group">
+                  <div id="set-quiet-hub-row" class="set-row set-row--quiet-hub" data-adaptive>
+                    <div class="set-row__text">
+                      <label class="set-row__label" for="set-quiet-hub" data-i18n="set.quietHub">Quiet Daily Hub</label>
+                      <span class="set-row__desc" data-i18n="set.quietHub.desc">Rewards still count while dots are hidden.</span>
+                    </div>
+                    <div class="set-row__control">
+                      <label class="set-switch">
+                        <input id="set-quiet-hub" type="checkbox" aria-label="Quiet Daily Hub" data-i18n-aria="set.quietHub" />
                         <span class="set-switch__track" aria-hidden="true"></span>
                       </label>
                     </div>

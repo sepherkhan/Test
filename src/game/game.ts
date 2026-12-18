@@ -89,6 +89,7 @@ import {
   recordBackupFinishedRunDay as recordBackupRunDay,
   type BackupReminderState,
 } from './backupReminder';
+import { QUIET_HUB_KEY, QUIET_HUB_READ_KEYS, quietHubVisibility, readQuietHub, writeQuietHub } from './quietHub';
 import { seasonInfo } from './season';
 import { readSeasonClaimsMap } from './seasonHistory';
 import {
@@ -757,6 +758,8 @@ export class Game {
   private seasonNowOverride: number | null = null;
   /** Daily Hub: one quiet wake-up at the next UTC+8 or local midnight while the screen is open. */
   private dailyBoundaryTimer = 0;
+  /** Quiet Daily Hub: true after Daily Hub opens once in this launch. */
+  private quietHubRevealed = false;
   /** Daily quests: id of the current solo run, used to block double counting. */
   private questRunId = '';
   private questRunSeq = 0;
@@ -1046,6 +1049,7 @@ export class Game {
       onCalmSteady: (on) => this.changeCalmPart('steady', on),
       onTextSize: (size) => this.changeTextSize(size),
       onContrast: (on) => this.changeContrast(on),
+      onQuietHub: (on) => this.changeQuietHub(on),
       onName: (raw) => this.saveNameFromSettings(raw),
       onReset: (full) => this.resetProgress(full),
       onDataChanged: () => this.refreshAfterDevAction(),
@@ -1449,7 +1453,8 @@ export class Game {
       'storage',
       (event) => {
         if (event.key === STORAGE_KEYS.campaign || event.key === STORAGE_KEYS.campaignBackup || event.key === null) this.onCampaignStorageChange();
-        if (isSaveStorageKey(event.key)) this.onStorageChange();
+        const quietKeys = [QUIET_HUB_KEY, ...Object.values(QUIET_HUB_READ_KEYS)].filter((key) => key !== QUIET_HUB_READ_KEYS.questClaims);
+        if (isSaveStorageKey(event.key) || event.key === null || (event.key !== null && quietKeys.includes(event.key))) this.onStorageChange();
       },
       { signal },
     );
@@ -1496,6 +1501,7 @@ export class Game {
     updateHomeNextUnlock(this.campaignStore.current, this.coins);
     updateHomeStreak(state.dailyHub.streak);
     this.refreshHomeContinue();
+    this.refreshQuietHubDots();
     this.updateSaveWarning();
     if (!initial && !this.suppressSparksGain) {
       const gain = state.sparks - previousCoins;
@@ -1606,6 +1612,7 @@ export class Game {
       calmNoBg: state.calmNoBg,
       calmSteady: state.calmSteady,
       systemReducedMotion: this.systemReducedMotion,
+      quietHub: readQuietHub(),
       name: this.username,
       stats: this.save.localStatsDisplay(),
       textSize: normalizeTextSize(state.textSize),
@@ -1718,6 +1725,39 @@ export class Game {
     const allOn = state.calmSofter && state.calmNoBg && state.calmSteady;
     if (state.calmPlay !== allOn) this.save.setCalmPlay(allOn);
     this.applySave(this.save.current, false, false);
+  }
+
+  /** Quiet Daily Hub: writes only nd.set.quietHub; progress and claim keys stay untouched. */
+  private changeQuietHub(on: boolean): void {
+    const enabled = writeQuietHub(on);
+    if (enabled) this.quietHubRevealed = false;
+    this.refreshQuietHubDots();
+    this.settingsUI.setView(this.settingsView());
+  }
+
+  /** Refresh the two static Home badge dots from read-only storage keys. */
+  private refreshQuietHubDots(): void {
+    const quietOn = readQuietHub();
+    this.app.dataset.quietHub = String(quietOn);
+    const visibility = quietHubVisibility(quietOn, this.quietHubRevealed, this.todayKey());
+    const card = document.getElementById('btn-daily');
+    if (card) {
+      card.dataset.quietHub = String(quietOn);
+      card.dataset.quietHubHidden = String(visibility.hiddenByQuiet);
+      card.dataset.questDot = String(visibility.quest);
+      card.dataset.loginDot = String(visibility.login);
+    }
+    this.setQuietHubDot('daily-quest-dot', visibility.quest);
+    this.setQuietHubDot('daily-login-dot', visibility.login);
+  }
+
+  private setQuietHubDot(id: string, visible: boolean): void {
+    const dot = document.getElementById(id);
+    if (!dot) return;
+    dot.hidden = !visible;
+    dot.dataset.visible = String(visible);
+    dot.classList.toggle('is-visible', visible);
+    dot.classList.toggle('is-hidden', !visible);
   }
 
   /** Change name from Settings. Returns an error key, or '' on success. */
@@ -1844,6 +1884,8 @@ export class Game {
   /** Storage event from another tab: merge in memory, then refresh the interface. */
   private onStorageChange(): void {
     const changed = this.save.syncFromStorage();
+    this.refreshQuietHubDots();
+    this.settingsUI.setView(this.settingsView());
     if (!changed) return;
     this.suppressSparksGain = true;
     this.hardSuppressSparksGain = true;
@@ -3395,6 +3437,7 @@ export class Game {
     if (this.screen === 'daily') this.refreshDailyHub();
     else if (this.screen === 'season') this.refreshSeason();
     else if (this.screen === 'menu') updateHomeStreak(this.save.current.dailyHub.streak);
+    this.refreshQuietHubDots();
   }
 
   /** Cancel the open Daily Hub midnight wake-up timer. */
@@ -3453,6 +3496,7 @@ export class Game {
     this.save.dailyRollover(this.todayHubKey(), Date.now(), this.dailyWeekKey());
     this.syncDailyQuests();
     this.syncDailyChallenge();
+    this.quietHubRevealed = true;
     this.screen = 'daily';
     this.ui.setState('daily');
     this.dailyUI.clearStatus();
@@ -3496,6 +3540,7 @@ export class Game {
     this.maybeShowBackupReminder();
     updateHomeStreak(this.save.current.dailyHub.streak);
     this.refreshHomeContinue();
+    this.refreshQuietHubDots();
     if (!this.calm) this.audio.play('click');
   }
 
@@ -7574,6 +7619,7 @@ export class Game {
   /** Debug only (?debug): override the date used for the daily bonus (null = real date). */
   debugSetToday(key: string | null): void {
     this.todayOverride = key && /^\d{4}-\d{2}-\d{2}$/.test(key) ? key : null;
+    this.refreshQuietHubDots();
   }
 
   /** Debug only (?debug): grant SPARKS through the normal earned counter. */
