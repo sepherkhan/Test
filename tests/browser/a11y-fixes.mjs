@@ -347,7 +347,7 @@ try {
           status: document.getElementById('sr-live')?.textContent || '',
         }));
         eq(afterClose.active, 'btn-settings', `${scope}: focus restored to settings opener`);
-        eq(afterClose.status, t.closed, `${scope}: status announces sheet closed`);
+        eq(afterClose.status, '', `${scope}: closing sheet clears the live region`);
         ok(errors.length === 0, `${scope}: no console errors (${errors.join(' | ')})`);
 
         // ---- 3. Collection state icons, text, aria-pressed, grayscale ----
