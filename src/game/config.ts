@@ -373,4 +373,6 @@ export const STORAGE_KEYS = {
   bgTheme: 'nd.set.bgTheme',
   /** PASS H item 7: local error log (last 20 errors on this device only). */
   errorLog: 'nd.err.log',
+  /** PASS I item 5: local last 20 finished runs, newest first. No write until first run. */
+  runHistory: 'nd.st.history',
 } as const;

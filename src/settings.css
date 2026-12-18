@@ -377,6 +377,247 @@
   display: none !important;
 }
 
+/* PASS I item 5: Recent runs under the Stats numbers. Static local list. */
+.stats-recent {
+  width: 100%;
+  max-width: 720px;
+  margin: 16px auto 0;
+  box-sizing: border-box;
+}
+
+.stats-recent [hidden] {
+  display: none !important;
+}
+
+.stats-recent__title {
+  margin: 0;
+  font-size: 1rem;
+  font-size: calc(1rem * var(--text-scale));
+  line-height: 1.25;
+  font-weight: 800;
+  color: #c7f8ff;
+  text-align: left;
+}
+
+.stats-recent__sub,
+.stats-recent__empty,
+.stats-recent__done,
+.runs-confirm__prompt {
+  margin: 4px 0 0;
+  font-size: 0.8125rem;
+  font-size: calc(0.8125rem * var(--text-scale));
+  line-height: 1.35;
+  color: #A9A3C9;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.stats-recent__empty {
+  margin-top: 10px;
+  padding: 12px 4px;
+  color: #A9A3C9;
+}
+
+.stats-recent__done {
+  color: #bfe9ff;
+  font-weight: 700;
+}
+
+.runs-list {
+  margin-top: 10px;
+  border-radius: 12px;
+  border: 1px solid #2B2456;
+  background: #1F1A42;
+  overflow: hidden;
+}
+
+.run-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  padding: 7px 12px;
+  box-sizing: border-box;
+  background: #1F1A42;
+  color: #f2f7ff;
+}
+
+.run-row + .run-row {
+  border-top: 1px solid #2B2456;
+}
+
+.run-row__top {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  width: 100%;
+  min-width: 0;
+}
+
+.run-row__bottom {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+}
+
+.run-row__mode {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.875rem;
+  font-size: calc(0.875rem * var(--text-scale));
+  line-height: 1.25;
+  font-weight: 700;
+  color: #f2f7ff;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.run-row__score {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-size: 0.875rem;
+  font-size: calc(0.875rem * var(--text-scale));
+  line-height: 1.25;
+  font-weight: 800;
+  color: #bfe9ff;
+  text-align: right;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.run-row__date {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.75rem;
+  font-size: calc(0.75rem * var(--text-scale));
+  line-height: 1.25;
+  color: #A9A3C9;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-recent__actions {
+  margin-top: 10px;
+}
+
+.runs-clear-btn {
+  display: flex;
+  width: 100%;
+  min-height: 48px !important;
+  height: auto;
+  padding: 8px 14px;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  animation: none !important;
+  transition: none !important;
+}
+
+.runs-confirm {
+  margin-top: 10px;
+}
+
+.runs-confirm__prompt {
+  margin: 0 0 8px;
+  color: #f2f7ff;
+  font-weight: 700;
+}
+
+.runs-confirm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.runs-confirm__btn {
+  flex: 1 1 120px;
+  width: 100%;
+  min-height: 48px !important;
+  height: auto;
+  padding: 8px 12px;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  animation: none !important;
+  transition: none !important;
+}
+
+.run-row,
+.runs-list,
+.stats-recent,
+.stats-recent__empty,
+.stats-recent__done {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* Large text: row grows, mode wraps, score drops to its own right-aligned line. */
+html[data-text-size='l'] #screen-settings .run-row__top {
+  flex-wrap: wrap;
+}
+
+html[data-text-size='l'] #screen-settings .run-row__mode,
+html[data-text-size='l'] #screen-settings .run-row__score {
+  flex: 1 1 100%;
+  white-space: normal;
+}
+
+html[data-text-size='l'] #screen-settings .run-row__score {
+  text-align: right;
+}
+
+html[data-text-size='l'] #screen-settings .run-row__date {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+html[data-text-size='l'] #screen-settings .runs-clear-btn,
+html[data-text-size='l'] #screen-settings .runs-confirm__btn {
+  min-height: 48px !important;
+  height: auto;
+  white-space: normal;
+}
+
+#screen-settings[data-lang='zh'] .stats-recent__title,
+#screen-settings[data-lang='zh'] .stats-recent__sub,
+#screen-settings[data-lang='zh'] .stats-recent__empty,
+#screen-settings[data-lang='zh'] .stats-recent__done,
+#screen-settings[data-lang='zh'] .run-row__mode,
+#screen-settings[data-lang='zh'] .run-row__score,
+#screen-settings[data-lang='zh'] .run-row__date,
+#screen-settings[data-lang='zh'] .runs-confirm__prompt {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+#app[data-reduce-motion='true'] #screen-settings .run-row,
+#app[data-reduce-motion='true'] #screen-settings .runs-list,
+#app[data-reduce-motion='true'] #screen-settings .stats-recent,
+#app[data-reduce-motion='true'] #screen-settings .stats-recent__empty,
+#app[data-reduce-motion='true'] #screen-settings .stats-recent__done,
+#app[data-reduce-motion='true'] #screen-settings .runs-clear-btn,
+#app[data-reduce-motion='true'] #screen-settings .runs-confirm__btn,
+#app[data-calm='true'] #screen-settings .run-row,
+#app[data-calm='true'] #screen-settings .runs-list,
+#app[data-calm='true'] #screen-settings .stats-recent,
+#app[data-calm='true'] #screen-settings .stats-recent__empty,
+#app[data-calm='true'] #screen-settings .stats-recent__done,
+#app[data-calm='true'] #screen-settings .runs-clear-btn,
+#app[data-calm='true'] #screen-settings .runs-confirm__btn {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+}
+
 /* Toggles: visible 52 x 32 track inside a 44 px tall hit area. */
 .set-switch {
   position: relative;

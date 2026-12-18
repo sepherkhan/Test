@@ -465,6 +465,7 @@ async function runStandard(browser, width, height, lang) {
     eq(await page.evaluate(() => localStorage.getItem('nd.dcbest')), '1234', `${scope} best today stored`);
     const expectedKeys = [...keysBefore];
     if (!expectedKeys.includes('nd.st.last')) expectedKeys.push('nd.st.last');
+    if (!expectedKeys.includes('nd.st.history')) expectedKeys.push('nd.st.history');
     expectedKeys.sort();
     eq(JSON.stringify(await page.evaluate(() => Object.keys(localStorage).sort())), JSON.stringify(expectedKeys), `${scope} no extra keys`);
     eq(await page.evaluate(() => localStorage.getItem('nd.st.last')), 'daily', `${scope} continue key remembers daily`);
