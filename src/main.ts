@@ -8,6 +8,7 @@ import './settings.css';
 import './news.css';
 import './calmTour.css';
 import './oneThumb.css';
+import './backgroundThemes.css';
 import { Game } from './game/game';
 import { DEBUG_URL_HOOKS_ENABLED } from './config/flags';
 import { registerServiceWorker } from './pwa/registerServiceWorker';

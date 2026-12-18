@@ -12,6 +12,7 @@ import { DEV_TOOLS_ENABLED } from '../config/flags';
 import type { SettingsLang } from '../game/save';
 import { t as translate } from '../game/strings';
 import { normalizeTextSize, type TextSize } from '../game/displayOptions';
+import { isBgThemeId, normalizeBgTheme, type BgThemeId } from '../game/backgroundThemes';
 import { readBlockedNames, unblockName } from '../moderation';
 import { HelpUI } from './help';
 
@@ -46,6 +47,9 @@ export interface SettingsView {
   /** Pass F item 9: display text size and higher contrast. Missing values mean medium / off. */
   textSize?: TextSize;
   contrast?: boolean;
+  /** PASS H item 9: selected playfield background and live unlocked theme ids. */
+  bgTheme?: BgThemeId;
+  bgUnlocked?: BgThemeId[];
 }
 
 export interface SettingsHandlers {
@@ -64,6 +68,8 @@ export interface SettingsHandlers {
   /** Quiet Daily Hub switch; writes only nd.set.quietHub. */
   onQuietHub?: (on: boolean) => void;
   onOneThumb?: (on: boolean) => void;
+  /** PASS H item 9: select an unlocked background; returns false when locked or unwritable. */
+  onBgTheme?: (id: BgThemeId) => boolean | void;
   /** Returns a short error key ('empty' | 'long' | 'chars' | 'blocked'), or '' on success. */
   onName: (raw: string) => string;
   /** Reset progress. Settings never call this with true from the page. */
@@ -163,6 +169,12 @@ export class SettingsUI {
 
   private readonly textSizeBtns: HTMLButtonElement[];
   private readonly inputContrast: HTMLInputElement;
+  private readonly bgBtn: HTMLButtonElement;
+  private readonly bgValue: HTMLElement;
+  private readonly bgSheet: HTMLElement;
+  private readonly bgClose: HTMLButtonElement;
+  private readonly bgOptions: HTMLButtonElement[];
+  private readonly bgToast: HTMLElement;
   private readonly contrastState: HTMLElement;
   private textSize: TextSize = 'm';
   private contrast = false;
@@ -267,6 +279,8 @@ export class SettingsUI {
   private importStatusKey = '';
   private importStatusState: DevMessageState = '';
   private resetStatusKey = '';
+  private bgTheme: BgThemeId = 'default';
+  private bgUnlocked: BgThemeId[] = ['default'];
   private versionTaps = 0;
   private layoutRaf = 0;
   private rowObserver: ResizeObserver | null = null;
@@ -309,6 +323,13 @@ export class SettingsUI {
     ];
     this.inputContrast = byId<HTMLInputElement>('set-contrast');
     this.contrastState = byId('settings-contrast-state');
+
+    this.bgBtn = byId<HTMLButtonElement>('set-bg-btn');
+    this.bgValue = byId('set-bg-value');
+    this.bgSheet = byId('bg-sheet');
+    this.bgClose = byId<HTMLButtonElement>('btn-bg-close');
+    this.bgOptions = Array.from(this.screen.querySelectorAll<HTMLButtonElement>('.bg-option'));
+    this.bgToast = byId('bg-toast');
 
     this.langBtn = byId<HTMLButtonElement>('set-lang-btn');
     this.langValue = byId('set-lang-value');
@@ -476,6 +497,53 @@ export class SettingsUI {
       },
       { signal },
     );
+
+    // Appearance group: background picker sheet.
+    this.bgBtn.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        this.bgBtn.blur();
+        this.openBgPicker();
+      },
+      { signal },
+    );
+    this.bgClose.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        this.bgClose.blur();
+        this.closeBgPicker();
+      },
+      { signal },
+    );
+    this.bgSheet.addEventListener(
+      'click',
+      (e) => {
+        if (e.target === this.bgSheet) this.closeBgPicker();
+      },
+      { signal },
+    );
+    this.bgSheet.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          this.closeBgPicker();
+        }
+      },
+      { signal },
+    );
+    for (const option of this.bgOptions) {
+      option.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          this.chooseBgTheme(option.dataset.bgTheme);
+        },
+        { signal },
+      );
+    }
 
     // Calm play group.
     this.inputCalmPlay.addEventListener(
@@ -734,6 +802,7 @@ export class SettingsUI {
     this.renderExportStatus();
     this.renderImportStatus();
     this.renderStats();
+    this.renderBg();
     this.resetStatus.textContent = this.resetStatusKey ? this.t(this.resetStatusKey) : '';
   }
 
@@ -753,6 +822,77 @@ export class SettingsUI {
 
   private renderContrastState(): void {
     this.contrastState.textContent = this.contrast ? this.t('common.on') : this.t('common.off');
+  }
+
+  private bgThemeName(id: BgThemeId): string {
+    return this.t(`bgTheme.${normalizeBgTheme(id)}`);
+  }
+
+  private renderBg(): void {
+    const current = normalizeBgTheme(this.bgTheme);
+    this.bgValue.textContent = this.bgThemeName(current);
+    const unlocked = new Set<BgThemeId>(this.bgUnlocked.filter(isBgThemeId));
+    unlocked.add('default');
+    for (const option of this.bgOptions) {
+      const id = normalizeBgTheme(option.dataset.bgTheme);
+      const open = unlocked.has(id);
+      const selected = id === current;
+      option.classList.toggle('is-selected', selected);
+      option.classList.toggle('is-locked', !open);
+      option.setAttribute('aria-pressed', String(selected));
+      option.setAttribute('aria-disabled', String(!open));
+      option.dataset.locked = String(!open);
+      option.dataset.unlocked = String(open);
+      const hint = option.querySelector<HTMLElement>('.bg-option__hint');
+      if (hint) hint.hidden = open;
+      const lock = option.querySelector<HTMLElement>('.bg-option__lock');
+      if (lock) lock.hidden = open;
+      const check = option.querySelector<HTMLElement>('.bg-option__check');
+      if (check) check.hidden = !selected;
+    }
+  }
+
+  openBgPicker(): void {
+    if (!this.bgSheet.hidden) return;
+    this.closeHelp();
+    this.closeStats();
+    for (let i = 0; i < this.panels.length; i++) this.closePanel(this.panels[i], this.triggers[i]);
+    this.closeResetConfirm();
+    this.bgToast.hidden = true;
+    this.bgToast.textContent = '';
+    this.bgSheet.hidden = false;
+    this.bgBtn.setAttribute('aria-expanded', 'true');
+    this.renderBg();
+  }
+
+  closeBgPicker(): void {
+    if (this.bgSheet.hidden) return;
+    this.bgSheet.hidden = true;
+    this.bgBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  get bgPickerOpen(): boolean {
+    return !this.bgSheet.hidden;
+  }
+
+  private showBgToast(id: BgThemeId): void {
+    const text = this.t('bgTheme.toast').replace('{name}', this.bgThemeName(id));
+    this.bgToast.textContent = text;
+    this.bgToast.hidden = false;
+  }
+
+  private chooseBgTheme(raw: unknown): void {
+    if (!isBgThemeId(raw)) return;
+    const id = raw;
+    const unlocked = new Set<BgThemeId>(this.bgUnlocked.filter(isBgThemeId));
+    unlocked.add('default');
+    if (!unlocked.has(id)) return;
+    const result = this.handlers.onBgTheme?.(id);
+    if (result === false) return;
+    this.bgTheme = id;
+    this.renderBg();
+    this.closeBgPicker();
+    this.showBgToast(id);
   }
 
   private applySoundState(): void {
@@ -831,6 +971,9 @@ export class SettingsUI {
 
   /** Fresh open: collapse every subpanel, clear transient messages and show current values. */
   open(view: SettingsView): void {
+    this.closeBgPicker();
+    this.bgToast.hidden = true;
+    this.bgToast.textContent = '';
     this.helpUI.close();
     this.closeStats();
     this.body.scrollTop = 0;
@@ -905,6 +1048,9 @@ export class SettingsUI {
     this.contrast = Boolean(view.contrast);
     this.inputContrast.checked = this.contrast;
     this.renderContrastState();
+    this.bgTheme = normalizeBgTheme(view.bgTheme);
+    this.bgUnlocked = Array.isArray(view.bgUnlocked) ? view.bgUnlocked.filter(isBgThemeId) : ['default'];
+    this.renderBg();
     this.applySoundState();
     this.renderName();
     this.scheduleLayout();
@@ -934,6 +1080,8 @@ export class SettingsUI {
       stats: { ...this.statsValues },
       textSize: this.textSize,
       contrast: this.contrast,
+      bgTheme: this.bgTheme,
+      bgUnlocked: [...this.bgUnlocked],
     };
   }
 
@@ -1091,10 +1239,15 @@ export class SettingsUI {
 
   /** Close the Help sheet (if open) without closing Settings. */
   closeHelpIfOpen(): boolean {
+    if (!this.bgSheet.hidden) {
+      this.closeBgPicker();
+      return true;
+    }
     return this.helpUI.closeIfOpen();
   }
 
   closeHelp(): void {
+    this.closeBgPicker();
     this.helpUI.close();
   }
 

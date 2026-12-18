@@ -238,6 +238,12 @@ import {
 } from './wave5bCounters';
 import { getTheme, isThemeId } from './themes';
 import {
+  readBgTheme,
+  unlockedBgThemes,
+  writeBgTheme,
+  type BgThemeId,
+} from './backgroundThemes';
+import {
   CampaignStore,
   clearedLevelSet,
   summarizeCampaign,
@@ -494,6 +500,10 @@ export interface DebugState {
   moveSpeed: number;
   audioVolume: number;
   runStars: number;
+  bgTheme: BgThemeId;
+  bgThemeApplied: BgThemeId;
+  bgThemeOffset: number;
+  bgThemesUnlocked: BgThemeId[];
   ghostPasses: number;
   shieldUsedThisRun: boolean;
   settingsReturn: GameScreen;
@@ -635,6 +645,8 @@ export class Game {
   private owned: Set<string> = new Set<string>([SKINS[0].id]);
   private selectedSkinId: string = SKINS[0].id;
   private themeId: string = getTheme(null).id;
+  private bgThemeId: BgThemeId = 'default';
+  private bgThemeApplied: BgThemeId = 'default';
   private lastSparks = 0;
   private lastBreakdown: SparksBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
   /** True once the live score has passed the stored best in this run. */
@@ -895,6 +907,12 @@ export class Game {
     this.systemReducedMotion = this.motionQuery.matches;
     this.reducedMotion = this.systemReducedMotion;
     this.renderer = new Renderer(canvas, this.reducedMotion);
+    this.bgThemeId = readBgTheme();
+    const bootUnlocked = unlockedBgThemes(this.save.current, this.campaignStore.current);
+    this.bgThemeApplied = bootUnlocked.includes(this.bgThemeId) ? this.bgThemeId : 'default';
+    this.renderer.setBgTheme(this.bgThemeApplied);
+    this.app.dataset.bgTheme = this.bgThemeId;
+    this.app.dataset.bgThemeActive = this.bgThemeApplied;
     this.engine = new GameEngine({
       onEvent: (event) => this.handleEvent(event),
       reducedMotion: this.reducedMotion,
@@ -1056,6 +1074,7 @@ export class Game {
       onContrast: (on) => this.changeContrast(on),
       onQuietHub: (on) => this.changeQuietHub(on),
       onOneThumb: (on) => this.changeOneThumb(on),
+      onBgTheme: (id) => this.changeBgTheme(id),
       onName: (raw) => this.saveNameFromSettings(raw),
       onReset: (full) => this.resetProgress(full),
       onDataChanged: () => this.refreshAfterDevAction(),
@@ -1461,6 +1480,7 @@ export class Game {
       (event) => {
         if (event.key === STORAGE_KEYS.campaign || event.key === STORAGE_KEYS.campaignBackup || event.key === null) this.onCampaignStorageChange();
         const quietKeys = [QUIET_HUB_KEY, ...Object.values(QUIET_HUB_READ_KEYS)].filter((key) => key !== QUIET_HUB_READ_KEYS.questClaims);
+        if (event.key === STORAGE_KEYS.bgTheme || event.key === null) this.onBgThemeStorageChange();
         if (isSaveStorageKey(event.key) || event.key === null || (event.key !== null && quietKeys.includes(event.key))) this.onStorageChange();
       },
       { signal },
@@ -1620,6 +1640,8 @@ export class Game {
     this.app.dataset.softer = String(effectiveSofter);
     this.app.dataset.stillBg = String(effectiveStill);
     this.app.dataset.mute = String(this.mute);
+    this.bgThemeId = readBgTheme();
+    this.app.dataset.bgTheme = this.bgThemeId;
     // Pass F item 9: display text size and higher contrast change CSS flags only.
     // No engine, renderer, timer or hitbox values read these options.
     applyDisplayOptions(
@@ -1654,6 +1676,8 @@ export class Game {
       stats: this.save.localStatsDisplay(),
       textSize: normalizeTextSize(state.textSize),
       contrast: Boolean(state.contrast),
+      bgTheme: readBgTheme(),
+      bgUnlocked: unlockedBgThemes(state, this.campaignStore.current),
     };
   }
 
@@ -1725,6 +1749,39 @@ export class Game {
     }
     this.save.setContrast(next);
     this.applySave(this.save.current, false, false);
+    this.settingsUI.setView(this.settingsView());
+  }
+
+  /** Free background selection: stores only nd.set.bgTheme. Locked taps do nothing. */
+  private changeBgTheme(id: BgThemeId): boolean {
+    const unlocked = unlockedBgThemes(this.save.current, this.campaignStore.current);
+    if (!unlocked.includes(id)) return false;
+    if (!writeBgTheme(id)) {
+      this.settingsUI.setView(this.settingsView());
+      return false;
+    }
+    this.bgThemeId = id;
+    this.app.dataset.bgTheme = id;
+    this.settingsUI.setView(this.settingsView());
+    return true;
+  }
+
+  /** Apply the stored background at run start only; mid-run picks wait for the next run. */
+  private applyBgThemeForRun(): void {
+    const selected = readBgTheme();
+    this.bgThemeId = selected;
+    this.app.dataset.bgTheme = selected;
+    const unlocked = unlockedBgThemes(this.save.current, this.campaignStore.current);
+    const applied = unlocked.includes(selected) ? selected : 'default';
+    this.bgThemeApplied = applied;
+    this.renderer.setBgTheme(applied);
+    this.app.dataset.bgThemeActive = applied;
+  }
+
+  /** Another tab changed nd.set.bgTheme: refresh the picker and selection, not the current run. */
+  private onBgThemeStorageChange(): void {
+    this.bgThemeId = readBgTheme();
+    this.app.dataset.bgTheme = this.bgThemeId;
     this.settingsUI.setView(this.settingsView());
   }
 
@@ -1918,6 +1975,14 @@ export class Game {
       this.hardSuppressSparksGain = false;
     }
     this.ui.clearSparksGain();
+    this.bgThemeId = readBgTheme();
+    this.app.dataset.bgTheme = this.bgThemeId;
+    if (this.screen !== 'playing') {
+      const unlocked = unlockedBgThemes(this.save.current, this.campaignStore.current);
+      this.bgThemeApplied = unlocked.includes(this.bgThemeId) ? this.bgThemeId : 'default';
+      this.renderer.setBgTheme(this.bgThemeApplied);
+      this.app.dataset.bgThemeActive = this.bgThemeApplied;
+    }
     this.refreshCampaignUI();
     if (this.screen === 'levels') this.ui.renderLevels(this.campaignStore.current);
     this.achievementsUI.render(this.campaignStore.current);
@@ -1952,6 +2017,7 @@ export class Game {
     const granted = this.applyCampaignRewards();
     if (changed || granted) this.refreshCampaignUI();
     if (changed && this.screen === 'levels') this.ui.renderLevels(this.campaignStore.current);
+    if (changed || granted) this.settingsUI.setView(this.settingsView());
   }
 
   /** Copy granted level-only skins into the main save's owned list (one batch, no badge payout). */
@@ -2837,6 +2903,7 @@ export class Game {
 
   private startRun(instant = false): void {
     if (!instant && this.screen === 'menu' && this.openCalmTourIfNeeded()) return;
+    this.applyBgThemeForRun();
     writeModeContinue('inf');
     this.clearDailyRunState();
     this.hideBackupReminderCard();
@@ -3880,6 +3947,7 @@ export class Game {
     }
     const state = attempt.state;
     const seed = dailyChallengeSeed(state.dateKey);
+    this.applyBgThemeForRun();
     writeModeContinue('daily');
     this.clearDailyBoundary();
     this.closeOnboardingView();
@@ -4093,6 +4161,7 @@ export class Game {
     inChain = false,
     halfwayPractice = false,
   ): void {
+    this.applyBgThemeForRun();
     this.clearDailyRunState();
     this.hideBackupReminderCard();
     if (!inChain && this.screen === 'levels') this.ui.saveLevelScroll();
@@ -6221,6 +6290,7 @@ export class Game {
   }
 
   private startDuelRun(role: DuelRole, seed: number, targetCs: number | null = null): void {
+    this.applyBgThemeForRun();
     writeModeContinue('duel');
     window.clearTimeout(this.duelLockTimer);
     this.duelLockTimer = 0;
@@ -7665,6 +7735,7 @@ export class Game {
   private quickStartBotRun(): void {
     if (this.screen !== 'quick') return;
     if (this.quickState.view === 'bot_race') return;
+    this.applyBgThemeForRun();
     if (this.quickState.view === 'searching') {
       void this.quickClient.cancel().catch(() => undefined);
     }
@@ -8128,6 +8199,7 @@ export class Game {
     const next = this.campaignStore.mergeWrite(patch);
     this.applyCampaignRewards();
     this.refreshCampaignUI();
+    this.settingsUI.setView(this.settingsView());
     return next;
   }
 
@@ -8466,6 +8538,10 @@ export class Game {
       moveSpeed: PLAYER.padSpeed * (this.save.current.ballSpeed / 100),
       audioVolume: this.audio.getVolume(),
       runStars: this.runStars,
+      bgTheme: this.bgThemeId,
+      bgThemeApplied: this.bgThemeApplied,
+      bgThemeOffset: this.renderer.currentBgThemeOffset(),
+      bgThemesUnlocked: unlockedBgThemes(this.save.current, this.campaignStore.current),
       ghostPasses: e.ghostPasses,
       shieldUsedThisRun: this.shieldUsedThisRun,
       settingsReturn: this.settingsReturn,

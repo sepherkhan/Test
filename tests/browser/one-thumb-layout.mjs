@@ -264,9 +264,9 @@ async function runLayout(browser, width, height, lang) {
     }));
     ok(layout.one > layout.calm[3], `${scope} one-thumb row below existing calm rows`);
     ok(layout.calm.every((v, i) => i === 0 || v > layout.calm[i - 1]), `${scope} calm rows order unchanged`);
-    eq(layout.groups.length, 9, `${scope} settings groups stay (display added by latest base)`);
+    eq(layout.groups.length, 10, `${scope} settings groups stay (display and appearance added by latest bases)`);
     eq(layout.groups[0], 'display', `${scope} display group order`);
-    eq(layout.groups[3], 'calm', `${scope} calm group order`);
+    eq(layout.groups[4], 'calm', `${scope} calm group order`);
     ok(layout.sfx < layout.music && layout.sfx < layout.calm[0], `${scope} sound sliders stay above calm`);
     await page.locator('#btn-settings-close').click();
     await page.waitForFunction(() => window.__neonDodge.debugState().screen === 'menu');
