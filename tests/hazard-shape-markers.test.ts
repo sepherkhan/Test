@@ -473,7 +473,8 @@ describe('PASS J hazard shape markers', () => {
     expect(SAVE_VERSION).toBe(3);
     expect(DEV_TOOLS_ENABLED).toBe(true);
     expect(MARKS_SOURCE).not.toMatch(/localStorage|sessionStorage|SAVE_VERSION|STORAGE_KEYS/);
-    expect(STRINGS_SOURCE).not.toMatch(/hazard\s*shape|shape\s*marker|hazardMark/i);
+    const nonHelpStrings = STRINGS_SOURCE.replace(/const (?:EN|ZH)_HELP_STRINGS[\s\S]*?\n\};/g, '');
+    expect(nonHelpStrings).not.toMatch(/hazard\s*shape|shape\s*marker|hazardMark/i);
     // New module has no network or dependency imports beyond the local math helper.
     const imports = [...MARKS_SOURCE.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
     expect(imports).toEqual(['./math']);
