@@ -23,7 +23,7 @@ import { LootUI } from '../ui/loot';
 import { CollectionUI, readCalmPlayEnabled } from '../ui/collection';
 import { QuickApiError, QuickClient, QuickPoller, type QuickMatchJson, type QuickResponse } from '../net/quickClient';
 import { RoomApiError, RoomClient, roomErrorKey, type RoomBotTier, type RoomJson } from '../net/roomClient';
-import { rememberRecentRoom } from './recentRooms';
+import { readRecentRooms, rememberRecentRoom } from './recentRooms';
 import type { DuelPowerStateJson } from '../net/duelPowerState';
 import { LobbyRequestLock, ROOM_BOT_WAIT_MS } from '../ui/duelLobbyState';
 import { initialQuickState, quickReducer, type QuickState } from '../ui/quickState';
@@ -7964,6 +7964,32 @@ export class Game {
       fans: json(m.fans),
       zones: json(m.zones),
     };
+  }
+
+  /** Local error log context: current screen plus private values that must be redacted. */
+  errorLogContext(): { screen: string; privateTerms: string[] } {
+    const terms: string[] = [];
+    const push = (value: unknown): void => {
+      if (typeof value === 'string' && value.trim()) terms.push(value.trim());
+    };
+    push(this.username);
+    push(this.usernameRaw);
+    push(this.duelCode);
+    push(this.duelLink);
+    push(this.quickRoomCode);
+    const match = this.quickState.match;
+    if (match) {
+      push(match.matchId);
+      push(match.roomCode);
+      push(match.you?.name);
+      push(match.opponent?.name);
+    }
+    try {
+      for (const code of readRecentRooms()) push(code);
+    } catch {
+      /* Private term collection is best effort only. */
+    }
+    return { screen: this.screen, privateTerms: terms };
   }
 
   /** Read-only snapshot used by automated checks (available with ?debug in the URL). */
