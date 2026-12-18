@@ -2,7 +2,7 @@ import test, { before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 
-import worker, { resetRateLimitMemory } from '../hosting/worker.js';
+import worker, { RATE_LIMIT_LIMITS, resetRateLimitMemory } from '../hosting/worker.js';
 import {
   DUEL_REMATCH_CLEANUP_MS,
   DUEL_REMATCH_CLOSE_MS,
@@ -463,4 +463,57 @@ test('D1 cleanup runs 3,600 s from the new startAt and removes the whole match c
   assert.equal(count('SELECT COUNT(*) AS n FROM matches WHERE match_id IN (?, ?)', duel.matchId, newId), 0);
   assert.equal(count('SELECT COUNT(*) AS n FROM results WHERE match_id IN (?, ?)', duel.matchId, newId), 0);
   assert.equal(count('SELECT COUNT(*) AS n FROM duel_uses WHERE match_id IN (?, ?)', duel.matchId, newId), 0);
+});
+
+test('room create, join and rematch have per-IP write buckets; poll has its own 180/min bucket', async () => {
+  const postAs = (path, payload, ip) =>
+    worker.fetch(
+      req(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+        body: JSON.stringify(payload),
+      }),
+      env,
+    );
+
+  // Join (also the code-guessing route) is limited before the room lookup.
+  const joinIp = '192.0.2.80';
+  for (let i = 0; i < RATE_LIMIT_LIMITS.room_join; i++) {
+    const res = await postAs('/api/rooms/join', { playerId: B, name: 'BOB', code: 'AAAA' }, joinIp);
+    assert.equal(res.status, 404, `join ${i + 1}`);
+  }
+  const blockedJoin = await postAs('/api/rooms/join', { playerId: B, name: 'BOB', code: 'AAAA' }, joinIp);
+  assert.equal(blockedJoin.status, 429);
+  assert.equal((await body(blockedJoin)).error, 'rate_limited');
+
+  const createIp = '192.0.2.81';
+  for (let i = 0; i < RATE_LIMIT_LIMITS.room_create; i++) {
+    const res = await postAs('/api/rooms/create', { playerId: A, name: 'ALICE' }, createIp);
+    assert.equal(res.status, 200, `create ${i + 1}`);
+  }
+  const blockedCreate = await postAs('/api/rooms/create', { playerId: A, name: 'ALICE' }, createIp);
+  assert.equal(blockedCreate.status, 429);
+
+  const rematchIp = '192.0.2.82';
+  for (let i = 0; i < RATE_LIMIT_LIMITS.room_rematch; i++) {
+    const res = await postAs('/api/duel/rematch', { roomCode: 'AAAA', seatToken: A }, rematchIp);
+    assert.equal(res.status, 404, `rematch ${i + 1}`);
+  }
+  const blockedRematch = await postAs('/api/duel/rematch', { roomCode: 'AAAA', seatToken: A }, rematchIp);
+  assert.equal(blockedRematch.status, 429);
+
+  const pollIp = '192.0.2.83';
+  for (let i = 0; i < RATE_LIMIT_LIMITS.room_poll; i++) {
+    const res = await worker.fetch(
+      req(`/api/rooms/poll?playerId=${A}&code=AAAA`, { headers: { 'cf-connecting-ip': pollIp } }),
+      env,
+    );
+    assert.equal(res.status, 200, `poll ${i + 1}`);
+  }
+  const blockedPoll = await worker.fetch(
+    req(`/api/rooms/poll?playerId=${A}&code=AAAA`, { headers: { 'cf-connecting-ip': pollIp } }),
+    env,
+  );
+  assert.equal(blockedPoll.status, 429);
+  assert.equal(RATE_LIMIT_LIMITS.room_poll, 180);
 });

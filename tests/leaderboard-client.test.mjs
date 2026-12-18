@@ -267,7 +267,7 @@ test('run ticket: start is called once, id stays in memory and is sent with one 
   globalThis.fetch = async (url, init = {}) => {
     calls.push({ url, method: init.method || 'GET', headers: init.headers, body: init.body });
     if (url === '/api/runs/start') {
-      return jsonResponse({ ok: true, runId: 'run_0123456789abcdef0123456789abcdef', id: 'run_0123456789abcdef0123456789abcdef', seed: 42 });
+      return jsonResponse({ ok: true, runId: 'run_0123456789abcdef0123456789abcdef', id: 'run_0123456789abcdef0123456789abcdef', seed: 42, simVersion: 1 });
     }
     return jsonResponse({
       ok: true,
@@ -308,6 +308,8 @@ test('run ticket: start is called once, id stays in memory and is sent with one 
     mode: 'infinite',
     durationMs: 60_000,
     runId: 'run_0123456789abcdef0123456789abcdef',
+    seed: 42,
+    simVersion: 1,
   });
 
   // The same run id is never sent a second time.
@@ -354,7 +356,7 @@ test('run ticket: failed, slow or offline start never blocks submission and neve
     if (url === '/api/runs/start') {
       startCalls++;
       return new Promise((resolve) => {
-        finishStart = () => resolve(jsonResponse({ ok: true, runId: 'run_late', seed: 1 }));
+        finishStart = () => resolve(jsonResponse({ ok: true, runId: 'run_late', seed: 1, simVersion: 1 }));
       });
     }
     posts.push(JSON.parse(init.body || '{}'));

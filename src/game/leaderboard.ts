@@ -343,6 +343,12 @@ interface ApiSubmitResult extends ApiBoard {
   seasonScore?: number;
 }
 
+interface RunTicket {
+  id: string;
+  seed: number;
+  simVersion: number;
+}
+
 class ApiProvider {
   constructor(
     private readonly baseUrl: string,
@@ -360,7 +366,7 @@ class ApiProvider {
   }
 
   /** Request one run ticket. Returns null on any failure; callers never wait for it. */
-  async startRun(): Promise<string | null> {
+  async startRun(): Promise<RunTicket | null> {
     try {
       const res = await this.request(this.startEndpoint(), {
         method: 'POST',
@@ -374,7 +380,12 @@ class ApiProvider {
       if (raw.ok === false) return null;
       const value = typeof raw.runId === 'string' ? raw.runId : typeof raw.id === 'string' ? raw.id : '';
       const id = value.trim();
-      return id.length > 0 && id.length <= 128 ? id : null;
+      if (id.length === 0 || id.length > 128) return null;
+      const seed = raw.seed;
+      const simVersion = raw.simVersion !== undefined ? raw.simVersion : raw.sim_version;
+      if (typeof seed !== 'number' || !Number.isInteger(seed)) return null;
+      if (typeof simVersion !== 'number' || !Number.isInteger(simVersion)) return null;
+      return { id, seed, simVersion };
     } catch {
       return null;
     }
@@ -469,6 +480,8 @@ class ApiProvider {
     mode: BoardMode;
     durationMs: number;
     runId?: string;
+    seed?: number;
+    simVersion?: number;
     steady?: boolean;
   }): Promise<ApiSubmitResult> {
     const body: Record<string, unknown> = {
@@ -478,6 +491,8 @@ class ApiProvider {
       durationMs: payload.durationMs,
     };
     if (payload.runId) body.runId = payload.runId;
+    if (typeof payload.seed === 'number') body.seed = payload.seed;
+    if (typeof payload.simVersion === 'number') body.simVersion = payload.simVersion;
     if (payload.steady === true) body.steady = true;
     const res = await this.request(this.endpoint(), {
       method: 'POST',
@@ -528,9 +543,10 @@ export class LeaderboardService {
   private api: ApiProvider | null;
   private lastSubmitAt = 0;
   private lastSubmitKey = '';
-  private runTicket: string | null = null;
+  private runTicket: RunTicket | null = null;
   private runSeq = 0;
   private readonly usedRunIds = new Set<string>();
+  private readonly runTicketMeta = new Map<string, { seed: number; simVersion: number }>();
 
   constructor(baseUrl = '') {
     this.api = new ApiProvider(baseUrl, BOARD.timeoutMs);
@@ -559,19 +575,25 @@ export class LeaderboardService {
     const api = this.api;
     return api
       .startRun()
-      .then((id) => {
-        if (seq === this.runSeq && id) this.runTicket = id;
-        return id;
+      .then((ticket) => {
+        if (seq === this.runSeq && ticket) this.runTicket = ticket;
+        return ticket ? ticket.id : null;
       })
       .catch(() => null);
   }
 
   /** Take the current run ticket once. Returns undefined when start failed, is slow or already used. */
   takeRunTicket(): string | undefined {
-    const id = this.runTicket;
+    const ticket = this.runTicket;
     this.runTicket = null;
     this.runSeq++;
-    return id ?? undefined;
+    if (!ticket) return undefined;
+    this.runTicketMeta.set(ticket.id, { seed: ticket.seed, simVersion: ticket.simVersion });
+    if (this.runTicketMeta.size > 8) {
+      const oldest = this.runTicketMeta.keys().next().value;
+      if (oldest !== undefined) this.runTicketMeta.delete(oldest);
+    }
+    return ticket.id;
   }
 
   /** Drop any ticket for the current run (leaving the run, reload, debug reset). */
@@ -712,13 +734,26 @@ export class LeaderboardService {
       ...(steady ? { steady: true, mode: 'campaign' as const } : {}),
     };
     const rawRunId = typeof input.runId === 'string' ? input.runId.trim() : '';
-    const runId =
-      rawRunId.length > 0 && rawRunId.length <= 128 && !this.usedRunIds.has(rawRunId) ? rawRunId : undefined;
-    if (runId) this.usedRunIds.add(runId);
+    const ticketMeta =
+      rawRunId.length > 0 && rawRunId.length <= 128 && !this.usedRunIds.has(rawRunId)
+        ? this.runTicketMeta.get(rawRunId)
+        : undefined;
+    const runId = ticketMeta ? rawRunId : undefined;
+    if (runId) {
+      this.usedRunIds.add(runId);
+      this.runTicketMeta.delete(runId);
+    }
 
     if (this.api && this.online) {
       try {
-        const result = await this.api.insert({ name, score, mode, durationMs, ...(runId ? { runId } : {}), ...(steady ? { steady: true } : {}) });
+        const result = await this.api.insert({
+          name,
+          score,
+          mode,
+          durationMs,
+          ...(runId && ticketMeta ? { runId, seed: ticketMeta.seed, simVersion: ticketMeta.simVersion } : {}),
+          ...(steady ? { steady: true } : {}),
+        });
         this.local.add(localEntry);
         const rank = result.rank > 0 ? result.rank : undefined;
         const entry: BoardRow = { ...localEntry, mode, rank };

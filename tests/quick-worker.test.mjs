@@ -2,7 +2,7 @@ import test, { before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 
-import worker, { resetRateLimitMemory } from '../hosting/worker.js';
+import worker, { RATE_LIMIT_LIMITS, resetRateLimitMemory } from '../hosting/worker.js';
 import {
   MAX_SCORE_PER_SEC,
   QUICK,
@@ -737,4 +737,41 @@ test('cron prune: deletes old scores and reports, keeps recent, and runs idempot
   assert.equal(again.oldDeleted, 0);
   assert.equal(count("SELECT COUNT(*) AS n FROM scores WHERE name = 'RECENT'"), 1);
   assert.equal(count("SELECT COUNT(*) AS n FROM reports WHERE name = 'NEWREPORT'"), 1);
+});
+
+test('quick write actions and poll have separate rate-limit buckets', async () => {
+  const postIp = '192.0.2.90';
+  const postAs = (path, payload) =>
+    worker.fetch(
+      req(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'cf-connecting-ip': postIp },
+        body: JSON.stringify(payload),
+      }),
+      env,
+    );
+  for (let i = 0; i < RATE_LIMIT_LIMITS.quick_cancel; i++) {
+    const res = await postAs('/api/quick/cancel', { playerId: A });
+    assert.equal(res.status, 200, `cancel ${i + 1}`);
+  }
+  const blockedCancel = await postAs('/api/quick/cancel', { playerId: A });
+  assert.equal(blockedCancel.status, 429);
+  assert.equal((await body(blockedCancel)).error, 'rate_limited');
+
+  // A different IP is unaffected; poll has its own 180/min bucket.
+  const pollIp = '192.0.2.91';
+  for (let i = 0; i < RATE_LIMIT_LIMITS.quick_poll; i++) {
+    const res = await worker.fetch(
+      req(`/api/quick/poll?playerId=${A}`, { headers: { 'cf-connecting-ip': pollIp } }),
+      env,
+    );
+    assert.equal(res.status, 200, `poll ${i + 1}`);
+  }
+  const blockedPoll = await worker.fetch(
+    req(`/api/quick/poll?playerId=${A}`, { headers: { 'cf-connecting-ip': pollIp } }),
+    env,
+  );
+  assert.equal(blockedPoll.status, 429);
+  assert.equal((await body(blockedPoll)).error, 'rate_limited');
+  assert.equal(RATE_LIMIT_LIMITS.quick_poll, 180);
 });
