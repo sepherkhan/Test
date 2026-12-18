@@ -502,14 +502,13 @@ try {
         eq(baseInfo.textSize, 'l', `${scope}: Large text applied on html`);
         eq(baseInfo.appTextSize, 'l', `${scope}: Large text applied on #app`);
         eq(baseInfo.saveV, 3, `${scope}: SAVE_VERSION stays 3`);
-        // The merged PASS H a11y work gives the canvas role=img with labels; PASS J
-        // must not change those VoiceOver attributes (and must not add marks to the a11y tree).
-        eq(baseInfo.canvasAriaHidden, null, `${scope}: PASS J did not hide or change the labelled canvas`);
-        eq(baseInfo.canvasRole, 'img', `${scope}: canvas role stays img (PASS H)`);
-        const expectedCanvasLabel = lang === 'zh' ? '游戏区域。用方向键或拖动来移动。' : 'Play area. Use arrow keys or drag to move.';
-        eq(baseInfo.canvasLabel, expectedCanvasLabel, `${scope}: canvas aria-label unchanged`);
-        eq(baseInfo.canvasDescribedBy, 'game-help', `${scope}: canvas aria-describedby unchanged`);
-        eq(baseInfo.canvasTabIndex, '0', `${scope}: canvas tabindex unchanged`);
+        // PASS I hides the canvas from screen readers (single #sr-live); PASS J
+        // must not add status text to the a11y tree via hazard marks.
+        eq(baseInfo.canvasAriaHidden, 'true', `${scope}: PASS I keeps canvas hidden from screen readers`);
+        eq(baseInfo.canvasRole, 'presentation', `${scope}: canvas role presentation (PASS I)`);
+        eq(baseInfo.canvasLabel, null, `${scope}: canvas has no aria-label (PASS I)`);
+        eq(baseInfo.canvasDescribedBy, null, `${scope}: canvas has no aria-describedby (PASS I)`);
+        eq(baseInfo.canvasTabIndex, null, `${scope}: canvas not focusable (PASS I)`);
         eq(baseInfo.deviceTools, true, `${scope}: DEV_TOOLS_ENABLED is true (debug hooks exist)`);
         deepEq(baseInfo.markKeys, [], `${scope}: no mark/hazard localStorage key`);
         ok(baseInfo.docSW <= baseInfo.innerW + 1, `${scope}: no horizontal overflow with Large text (${baseInfo.docSW} > ${baseInfo.innerW})`);

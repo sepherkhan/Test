@@ -494,7 +494,7 @@ try {
         eq(info.htmlSize, 'l', `${vp.name}-${lang}: Large text active`);
         deepEq(
           { label: info.label, desc: info.desc, aria: info.aria },
-          { label: tx.label, desc: tx.desc, aria: `${tx.sr}${lang === 'zh' ? '，' : ', '}${tx.off}` },
+          { label: tx.label, desc: tx.desc, aria: `${tx.sr}${lang === 'zh' ? '，' : ', '}${lang === 'zh' ? tx.off : tx.off.toLowerCase()}` },
           `${vp.name}-${lang}: exact lowFx copy`,
         );
         eq(info.state, tx.off, `${vp.name}-${lang}: state Off copy`);
