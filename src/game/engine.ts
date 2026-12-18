@@ -544,6 +544,7 @@ export class GameEngine {
   private softerEffects = false;
   private calm = false;
   private softer = false;
+  private lowFx = false;
   /** Hit feedback under Calm Play: 1px border tint for 120 ms, static. */
   hitTint = 0;
   /** Reduce Motion level-clear still border cue (never a flash). */
@@ -655,6 +656,21 @@ export class GameEngine {
 
   get softerActive(): boolean {
     return this.softer;
+  }
+
+  get lowFxActive(): boolean {
+    return this.lowFx;
+  }
+
+  /** Low-end visual effects only: caps particles and turns glow and trail off. Simulation stays the same. */
+  setLowFx(value: boolean): void {
+    this.lowFx = Boolean(value);
+    this.particles.setLowFx(this.lowFx);
+    if (this.lowFx) {
+      this.glows.length = 0;
+      this.comboTrail.length = 0;
+      this.resetTrailSamples();
+    }
   }
 
   /** Extras (shake, burst, trail, pop) are off with Calm Play or Reduce Motion. */
@@ -780,7 +796,7 @@ export class GameEngine {
 
   /** One-shot glow: ease in, then ease out, capped at 0.18 and never pulsing. */
   private addGlow(kind: 'local' | 'screen', x: number, y: number, rgb: string, peakRaw: number, upMs: number, downMs: number): void {
-    if (this.reducedMotion || this.calm) return;
+    if (this.reducedMotion || this.calm || this.lowFx) return;
     let write = 0;
     for (let i = 0; i < this.glowTimes.length; i++) {
       if (this.fxClock - this.glowTimes[i] <= 1) this.glowTimes[write++] = this.glowTimes[i];
@@ -903,8 +919,8 @@ export class GameEngine {
     p.pulse *= Math.exp(-7 * dt);
     if (p.pulse < 0.005) p.pulse = 0;
 
-    // Orb trail: 0-6 nodes, newest at 0.22 opacity down to 0.06. Never with Reduce Motion.
-    if (this.reducedMotion || this.calm || this.combo <= 0) {
+    // Orb trail: 0-6 nodes, newest at 0.22 opacity down to 0.06. Never with Reduce Motion or lowFx.
+    if (this.reducedMotion || this.calm || this.lowFx || this.combo <= 0) {
       this.comboTrail.length = 0;
       this.resetTrailSamples();
     } else {

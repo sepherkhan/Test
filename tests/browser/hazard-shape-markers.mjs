@@ -214,7 +214,7 @@ async function openApp(browser, cfg) {
 
 /** Render a controlled list of hazards and analyze their marker pixels. */
 const SAMPLE_JS = (payload) => {
-  const { samples, calmClockDiff, offline } = payload;
+  const { samples, calmClockDiff, offline, lowFx = false } = payload;
   const g = window.__neonDodge;
   const e = g.engine;
   const canvas = document.getElementById('game');
@@ -237,6 +237,7 @@ const SAMPLE_JS = (payload) => {
   function renderObstacle(kind, w, h, clock) {
     e.obstacles.length = 0;
     e.pickups.length = 0;
+    g.renderer.setLowFx(Boolean(lowFx));
     g.debugAddObstacle(kind, cxWorld, cyWorld, w, h);
     g.debugFreeze(clock);
   }
@@ -501,13 +502,13 @@ try {
         eq(baseInfo.textSize, 'l', `${scope}: Large text applied on html`);
         eq(baseInfo.appTextSize, 'l', `${scope}: Large text applied on #app`);
         eq(baseInfo.saveV, 3, `${scope}: SAVE_VERSION stays 3`);
-        // PASS I keeps the playfield canvas hidden/presentation; PASS J must not change
-        // those VoiceOver attributes (and must not add marks to the a11y tree).
-        eq(baseInfo.canvasAriaHidden, 'true', `${scope}: canvas stays hidden from screen readers`);
-        eq(baseInfo.canvasRole, 'presentation', `${scope}: canvas role stays presentation`);
-        eq(baseInfo.canvasLabel, null, `${scope}: canvas has no accessible name`);
-        eq(baseInfo.canvasDescribedBy, null, `${scope}: canvas not describedby`);
-        eq(baseInfo.canvasTabIndex, null, `${scope}: canvas not in Tab order`);
+        // PASS I hides the canvas from screen readers (single #sr-live); PASS J
+        // must not add status text to the a11y tree via hazard marks.
+        eq(baseInfo.canvasAriaHidden, 'true', `${scope}: PASS I keeps canvas hidden from screen readers`);
+        eq(baseInfo.canvasRole, 'presentation', `${scope}: canvas role presentation (PASS I)`);
+        eq(baseInfo.canvasLabel, null, `${scope}: canvas has no aria-label (PASS I)`);
+        eq(baseInfo.canvasDescribedBy, null, `${scope}: canvas has no aria-describedby (PASS I)`);
+        eq(baseInfo.canvasTabIndex, null, `${scope}: canvas not focusable (PASS I)`);
         eq(baseInfo.deviceTools, true, `${scope}: DEV_TOOLS_ENABLED is true (debug hooks exist)`);
         deepEq(baseInfo.markKeys, [], `${scope}: no mark/hazard localStorage key`);
         ok(baseInfo.docSW <= baseInfo.innerW + 1, `${scope}: no horizontal overflow with Large text (${baseInfo.docSW} > ${baseInfo.innerW})`);
@@ -559,6 +560,20 @@ try {
         near(large.cornerTopLeft.w, large.expectedSize, 4.0, `${scope}: large corner mark width follows 28 px cap (${large.cornerTopLeft.w})`);
         near(large.cornerTopLeft.h, large.expectedSize * (12 / 14), 4.0, `${scope}: large corner triangle height (${large.cornerTopLeft.h})`);
 
+        // Test 3b: hazard marks still draw and follow contrast under low-end performance mode.
+        const lowFx = await page.evaluate(SAMPLE_JS, {
+          samples: MAIN_SAMPLES,
+          calmClockDiff: false,
+          offline: false,
+          lowFx: true,
+        });
+        for (const s of lowFx.samples) {
+          ok(s.count > 5, `${scope}: lowFx ${s.kind} still draws marker pixels (${s.count})`);
+          ok(s.offInk > 0, `${scope}: lowFx ${s.kind} has dark cut-out pixels (${s.offInk})`);
+          ok(s.onInk > 0, `${scope}: lowFx ${s.kind} has contrast ink pixels (${s.onInk})`);
+          ok(s.brightRed === 0, `${scope}: lowFx ${s.kind} mark adds no bright red pixel (${s.brightRed})`);
+        }
+
         // Test 4 (static markers under Calm Play + Reduce Motion): fixed hazard crop is identical at clock 0 and 1.
         const calm = await page.evaluate(SAMPLE_JS, {
           samples: [],
@@ -575,17 +590,18 @@ try {
           const seed = 20261218;
           // Each trace starts from a fresh engine so no state (and no Calm Play
           // trail state) leaks between the normal, Calm/RM and edge checks.
-          function freshEngine(calm) {
+          function freshEngine(calm, lowFx) {
             const eng = new e.constructor(calm ? { reducedMotion: true } : {});
             eng.setDailyChallengeSeed(seed);
             eng.setReducedMotion(Boolean(calm));
             eng.setCalm(Boolean(calm), Boolean(calm));
             if (calm) eng.setSofterEffects(true);
+            eng.setLowFx(Boolean(lowFx));
             eng.reset({ width: 1000, height: 1000, bottomOffset: 150 }, null, false, 0);
             return eng;
           }
-          function runTrace(frames, god, calm) {
-            const eng = freshEngine(calm);
+          function runTrace(frames, god, calm, lowFx = false) {
+            const eng = freshEngine(calm, lowFx);
             if (god) eng.debugGod();
             let hash = 2166136261 >>> 0;
             const mix = (v) => {
@@ -616,6 +632,10 @@ try {
           const fullCalm = runTrace(3600, true, true);
           const hit = runTrace(3600, false, false);
           const hitCalm = runTrace(3600, false, true);
+          const fullLowFx = runTrace(3600, true, false, true);
+          const fullCalmLowFx = runTrace(3600, true, true, true);
+          const hitLowFx = runTrace(3600, false, false, true);
+          const hitCalmLowFx = runTrace(3600, false, true, true);
 
           // Edge collision with markers on: circle bottom overlaps inset hazard top by 0.5.
           const edge = freshEngine(false);
@@ -634,11 +654,13 @@ try {
           const edgeHit = { mode: edge.mode, obstacles: edge.obstacles.length };
 
           // Also drop a block on the orb in the live run (debug hook, then frames run).
-          return { full, fullCalm, hit, hitCalm, edgeHit };
+          return { full, fullCalm, hit, hitCalm, fullLowFx, fullCalmLowFx, hitLowFx, hitCalmLowFx, edgeHit };
         });
         for (const [label, r] of [
           ['normal trace', trace.full],
           ['calm/RM trace', trace.fullCalm],
+          ['lowFx trace', trace.fullLowFx],
+          ['lowFx + calm/RM trace', trace.fullCalmLowFx],
         ]) {
           eq(r.mode, 'running', `${scope}: ${label} survives 60 s with markers on`);
           near(r.time, 60, 0.001, `${scope}: ${label} runs 60 s at 60 Hz`);
@@ -649,6 +671,8 @@ try {
         for (const [label, r] of [
           ['normal hit', trace.hit],
           ['calm/RM hit', trace.hitCalm],
+          ['lowFx hit', trace.hitLowFx],
+          ['lowFx + calm/RM hit', trace.hitCalmLowFx],
         ]) {
           eq(r.mode, 'dying', `${scope}: ${label} reaches the same hit`);
           near(r.time, 145 / 60, 0.001, `${scope}: ${label} timing equals baseline d4e31b3 (frame 145)`);

@@ -109,8 +109,9 @@
     <div id="app" data-state="menu" data-theme="midnight">
       <canvas id="game" aria-hidden="true" role="presentation"></canvas>
       <div id="sr-live" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
+      <p id="game-help" class="sr-only"><span class="i18n-en">Play area. Use arrow keys or drag to move. Arrow keys move, Space pauses, Enter activates the focused button, Esc closes the top sheet.</span> <span lang="zh-CN">游戏区域。用方向键或拖动来移动。方向键移动，空格键暂停，Enter 激活当前按钮，Esc 关闭最上层页面。</span></p>
       <p id="a11y-visual" class="a11y-visual" aria-hidden="true" hidden></p>
-      <div id="a11y-error-alert" class="a11y-alert" role="alert" hidden>
+      <div id="a11y-error-alert" class="a11y-alert" role="group" hidden>
         <p id="a11y-error-text" class="a11y-alert__text"></p>
         <button id="btn-a11y-error-close" class="btn btn--ghost btn--sm a11y-alert__close" type="button">Dismiss</button>
       </div>
@@ -136,7 +137,7 @@
             <button id="btn-pause" class="icon-btn pause-control" type="button" aria-label="Pause" data-i18n-aria="vo.pause">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4" /><rect x="13.5" y="5" width="4" height="14" rx="1.4" /></svg>
             </button>
-            <button id="btn-sound-hud" class="icon-btn sound-toggle hud__sound" type="button" aria-label="Mute sound" aria-pressed="true">
+            <button id="btn-sound-hud" class="icon-btn sound-toggle" type="button" aria-label="Sound" aria-pressed="true">
               <svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M4 9.5h3.4L12 5.6v12.8L7.4 14.5H4z" />
                 <path d="M15.4 9.2a4 4 0 0 1 0 5.6M17.9 6.7a7.5 7.5 0 0 1 0 10.6" />
@@ -146,7 +147,6 @@
                 <path d="m15.6 9.4 4.8 5.2m0-5.2-4.8 5.2" />
               </svg>
             </button>
-
           </div>
         </div>
         <div class="hud__pills">
@@ -290,7 +290,7 @@
             <span class="logo__dodge">DODGE</span>
           </h1>
           <p class="tagline" style="--i: 2">DODGE. SURVIVE. REPEAT.</p>
-          <div id="save-warning" class="save-warning" role="alert" hidden>
+          <div id="save-warning" class="save-warning" role="group" hidden>
             <span id="save-warning-text"></span>
             <button id="btn-save-warning-close" class="save-warning__close" type="button" aria-label="Dismiss">×</button>
           </div>
@@ -1190,6 +1190,19 @@
                       </label>
                     </div>
                   </div>
+                  <div class="set-row set-row--low-fx" id="set-low-fx-row" data-adaptive>
+                    <div class="set-row__text">
+                      <label class="set-row__label" for="set-low-fx" data-i18n="set.lowFx">Low-end mode</label>
+                      <span class="set-row__desc" data-i18n="set.lowFx.desc">Fewer effects for older devices.</span>
+                      <span class="set-row__state" id="settings-low-fx-state">Off</span>
+                    </div>
+                    <div class="set-row__control">
+                      <label class="set-switch">
+                        <input id="set-low-fx" type="checkbox" aria-label="Low-end mode. Fewer effects." data-i18n-aria="set.lowFx.sr" />
+                        <span class="set-switch__track" aria-hidden="true"></span>
+                      </label>
+                    </div>
+                  </div>
                 </div>
               </div>
             </section>
@@ -1284,6 +1297,46 @@
                     </div>
                     <div class="set-row__control">
                       <button id="set-mute" class="set-mute-btn" type="button" aria-pressed="false" aria-labelledby="set-mute-label" data-i18n="set.mute">Mute</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="set-row-group">
+                  <div class="set-row" data-adaptive>
+                    <div class="set-row__text">
+                      <label class="set-row__label" for="set-end-summary" data-i18n="set.endSummary">Spoken end summary</label>
+                      <span class="set-row__desc" data-i18n="set.endSummary.desc">Speaks one short result line when a run ends.</span>
+                    </div>
+                    <div class="set-row__control">
+                      <label class="set-switch">
+                        <input id="set-end-summary" type="checkbox" aria-label="Spoken end summary" data-i18n-aria="set.endSummary" />
+                        <span class="set-switch__track" aria-hidden="true"></span>
+                      </label>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Controls -->
+            <section id="settings-controls" class="set-group" data-group="controls" aria-labelledby="set-g-controls">
+              <h3 class="set-group__title" id="set-g-controls" data-i18n="set.group.controls">Controls</h3>
+              <div class="set-group__rows">
+                <div class="set-row-group">
+                  <div class="set-row set-row--dragscale" data-adaptive>
+                    <div class="set-row__text">
+                      <span class="set-row__label" id="set-drag-sensitivity-label" data-i18n="set.dragSensitivity">Drag sensitivity</span>
+                      <span class="set-row__desc" data-i18n="set.dragSensitivity.desc">Changes how far your drag moves the player.</span>
+                    </div>
+                    <div class="set-row__control set-textsize set-dragscale" role="group" aria-labelledby="set-drag-sensitivity-label">
+                      <button id="set-drag-slow" class="set-textsize__btn set-dragscale__btn" type="button" data-drag-scale="0.8" aria-pressed="false" aria-label="Drag sensitivity, Slow" data-i18n-aria="set.dragSensitivity.sr.slow">
+                        <span data-i18n="set.dragSensitivity.slow">Slow</span>
+                      </button>
+                      <button id="set-drag-normal" class="set-textsize__btn set-dragscale__btn is-selected" type="button" data-drag-scale="1" aria-pressed="true" aria-label="Drag sensitivity, Normal" data-i18n-aria="set.dragSensitivity.sr.normal">
+                        <span data-i18n="set.dragSensitivity.normal">Normal</span>
+                      </button>
+                      <button id="set-drag-fast" class="set-textsize__btn set-dragscale__btn" type="button" data-drag-scale="1.25" aria-pressed="false" aria-label="Drag sensitivity, Fast" data-i18n-aria="set.dragSensitivity.sr.fast">
+                        <span data-i18n="set.dragSensitivity.fast">Fast</span>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -1709,7 +1762,7 @@
                   <span class="stats-row__value" id="stats-play-days">0</span>
                 </div>
               </div>
-              <section id="stats-recent" class="stats-recent" aria-labelledby="stats-recent-title">
+              <section class="stats-recent" aria-labelledby="stats-recent-title">
                 <h3 id="stats-recent-title" class="stats-recent__title" tabindex="-1" data-i18n="stats.recentRuns">Recent runs</h3>
                 <p class="stats-recent__sub" data-i18n="stats.recentRunsSub">Last 20 finished runs on this device.</p>
                 <p id="stats-runs-empty" class="stats-recent__empty" tabindex="-1" data-i18n="stats.recentRunsEmpty">No runs yet. Finish a run to see it here.</p>
@@ -2559,8 +2612,6 @@
                 enterkeyhint="search"
                 placeholder="Search skins"
                 aria-label="Search skins"
-                data-i18n-aria="vo.searchSkins"
-                data-i18n-ph="vo.searchSkins"
                 aria-controls="collection-grid"
               />
               <button id="btn-collection-search-clear" class="col-search__clear" type="button" aria-label="Clear">Clear</button>

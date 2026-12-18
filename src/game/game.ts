@@ -55,16 +55,7 @@ import { NewsUI, readCalmPlayMode, readNewsLocale } from '../ui/news';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
-import {
-  announce,
-  clearAnnouncement,
-  destroyA11yForTests,
-  focusElement,
-  initA11y,
-  refreshA11yLabels,
-  showA11yErrorAlert,
-} from '../ui/a11y';
-import { recordRecentRun } from './runHistory';
+import { announce, clearAnnouncement, destroyA11yForTests, focusElement, initA11y, refreshA11yLabels, showA11yErrorAlert } from '../ui/a11y';
 import { setRetentionLine, showNearWinLine, updateHomeNextUnlock, updateHomeStreak } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
@@ -101,6 +92,8 @@ import {
   writeStoredTextSize,
   type TextSize,
 } from './displayOptions';
+import { LOW_FX_KEY, LOW_FX_LIMITS, readStoredLowFx, writeStoredLowFx } from './lowFx';
+import { DRAG_SCALE_KEY, normalizeDragScale, readDragScale, writeDragScale, type DragScale } from './dragTuning';
 import { hubDateKey, mondayWeekKey, mondayWeekKeyAt, msToNextHubDay, type DailyHubClaimId } from './daily';
 import {
   canShowBackupReminder,
@@ -312,6 +305,8 @@ export interface DebugState {
   playerY: number;
   playerR: number;
   targetX: number;
+  dragScale: number;
+  dragging: boolean;
   bottomOffset: number;
   obstacles: Array<{ id: number; x: number; y: number; w: number; h: number; kind: string; vx: number; vy: number }>;
   pickups: Array<{ id: number; x: number; y: number; kind: string }>;
@@ -539,6 +534,20 @@ export interface DebugState {
   moveSpeed: number;
   audioVolume: number;
   runStars: number;
+  lowFx: boolean;
+  lowFxInfo: {
+    enabled: boolean;
+    engine: boolean;
+    renderer: boolean;
+    particleCap: number;
+    particleCount: number;
+    particleHardCap: number;
+    trailCap: number;
+    ambientCap: number;
+    ambientCount: number;
+    maxDrawCalls: number;
+    frameDrawCalls: number;
+  };
   bgTheme: BgThemeId;
   bgThemeApplied: BgThemeId;
   bgThemeOffset: number;
@@ -617,6 +626,8 @@ export interface DebugState {
 
 export class Game {
   private screen: GameScreen = 'menu';
+  private endRunId = '';
+  private endRunSeq = 0;
   private readonly app: HTMLElement;
   private readonly engine: GameEngine;
   private readonly renderer: Renderer;
@@ -687,6 +698,8 @@ export class Game {
   private themeId: string = getTheme(null).id;
   private bgThemeId: BgThemeId = 'default';
   private bgThemeApplied: BgThemeId = 'default';
+  /** PASS K item 6: low-end visual effects; stored only in nd.set.lowFx. */
+  private lowFx = false;
   private lastSparks = 0;
   private lastBreakdown: SparksBreakdown = { score: 0, smash: 0, best: 0, daily: 0 };
   /** True once the live score has passed the stored best in this run. */
@@ -954,6 +967,7 @@ export class Game {
     this.systemReducedMotion = this.motionQuery.matches;
     this.reducedMotion = this.systemReducedMotion;
     this.renderer = new Renderer(canvas, this.reducedMotion);
+    this.lowFx = readStoredLowFx();
     this.bgThemeId = readBgTheme();
     const bootUnlocked = unlockedBgThemes(this.save.current, this.campaignStore.current);
     this.bgThemeApplied = bootUnlocked.includes(this.bgThemeId) ? this.bgThemeId : 'default';
@@ -1123,8 +1137,10 @@ export class Game {
       onCalmSteady: (on) => this.changeCalmPart('steady', on),
       onTextSize: (size) => this.changeTextSize(size),
       onContrast: (on) => this.changeContrast(on),
+      onLowFx: (on) => this.changeLowFx(on),
       onQuietHub: (on) => this.changeQuietHub(on),
       onOneThumb: (on) => this.changeOneThumb(on),
+      onDragScale: (scale) => this.changeDragScale(scale),
       onBgTheme: (id) => this.changeBgTheme(id),
       onName: (raw) => this.saveNameFromSettings(raw),
       onReset: (full) => this.resetProgress(full),
@@ -1539,6 +1555,8 @@ export class Game {
         if (event.key === STORAGE_KEYS.campaign || event.key === STORAGE_KEYS.campaignBackup || event.key === null) this.onCampaignStorageChange();
         const quietKeys = [QUIET_HUB_KEY, ...Object.values(QUIET_HUB_READ_KEYS)].filter((key) => key !== QUIET_HUB_READ_KEYS.questClaims);
         if (event.key === STORAGE_KEYS.bgTheme || event.key === null) this.onBgThemeStorageChange();
+        if (event.key === LOW_FX_KEY || event.key === null) this.onLowFxStorageChange();
+        if (event.key === DRAG_SCALE_KEY || event.key === null) this.onDragScaleStorageChange();
         if (isSaveStorageKey(event.key) || event.key === null || (event.key !== null && quietKeys.includes(event.key))) this.onStorageChange();
       },
       { signal },
@@ -1650,6 +1668,9 @@ export class Game {
     this.audio.setMusicVolume(state.volMusic);
     this.input.setSpeedScale(state.ballSpeed / 100);
     this.input.setControlsMode(state.controls);
+    const dragScale = readDragScale();
+    this.input.setDragScale(dragScale);
+    this.app.dataset.dragScale = String(dragScale);
     this.app.dataset.controls = state.controls;
     this.app.classList.toggle('left-handed', state.leftHanded);
     this.hapticsOn = state.haptics;
@@ -1685,6 +1706,9 @@ export class Game {
     this.engine.setCalm(this.calmPlay, effectiveSofter);
     this.renderer.setReducedMotion(this.reducedMotion);
     this.renderer.setCalm(this.calmPlay, effectiveSofter, effectiveStill);
+    // Lower-effects mode adds caps only. Calm Play and Reduce Motion keep their rules.
+    this.engine.setLowFx(this.lowFx);
+    this.renderer.setLowFx(this.lowFx);
     this.ui.setReducedMotion(this.reducedMotion);
     this.ui.setCalm(this.calmPlay, effectiveSofter);
     this.lootUI.setReducedMotion(this.reducedMotion);
@@ -1697,6 +1721,7 @@ export class Game {
     this.app.dataset.calm = String(this.calmPlay);
     this.app.dataset.softer = String(effectiveSofter);
     this.app.dataset.stillBg = String(effectiveStill);
+    this.app.dataset.lowFx = String(this.lowFx);
     this.app.dataset.mute = String(this.mute);
     this.bgThemeId = readBgTheme();
     this.app.dataset.bgTheme = this.bgThemeId;
@@ -1730,12 +1755,14 @@ export class Game {
       calmNoBg: state.calmNoBg,
       calmSteady: state.calmSteady,
       oneThumb: state.oneThumb === true,
+      dragScale: readDragScale(),
       systemReducedMotion: this.systemReducedMotion,
       quietHub: readQuietHub(),
       name: this.username,
       stats: this.save.localStatsDisplay(),
       textSize: normalizeTextSize(state.textSize),
       contrast: Boolean(state.contrast),
+      lowFx: this.lowFx,
       bgTheme: readBgTheme(),
       bgUnlocked: unlockedBgThemes(state, this.campaignStore.current),
     };
@@ -1797,6 +1824,32 @@ export class Game {
     this.settingsUI.setView(this.settingsView());
   }
 
+  /** Low-end visual effects: writes only nd.set.lowFx and applies live. */
+  private changeLowFx(on: boolean): void {
+    const next = Boolean(on);
+    if (next === this.lowFx) {
+      this.settingsUI.setView(this.settingsView());
+      return;
+    }
+    if (!writeStoredLowFx(next)) {
+      this.settingsUI.setView(this.settingsView());
+      return;
+    }
+    this.lowFx = next;
+    this.applySettings();
+  }
+
+  /** Another tab changed nd.set.lowFx: apply live without touching the save. */
+  private onLowFxStorageChange(): void {
+    const next = readStoredLowFx();
+    if (next === this.lowFx) {
+      this.settingsUI.setView(this.settingsView());
+      return;
+    }
+    this.lowFx = next;
+    this.applySettings();
+  }
+
   /** Higher contrast. A storage write failure keeps the old value and view. */
   private changeContrast(on: boolean): void {
     const next = Boolean(on);
@@ -1810,6 +1863,33 @@ export class Game {
     }
     this.save.setContrast(next);
     this.applySave(this.save.current, false, false);
+    this.settingsUI.setView(this.settingsView());
+  }
+
+  /** PASS K drag sensitivity: stores only nd.set.dragScale, applies to the next drag move. */
+  private changeDragScale(scale: DragScale): void {
+    const next = normalizeDragScale(scale);
+    if (next === readDragScale()) {
+      this.input.setDragScale(next);
+      this.app.dataset.dragScale = String(next);
+      this.settingsUI.setView(this.settingsView());
+      return;
+    }
+    if (!writeDragScale(next)) {
+      this.settingsUI.setView(this.settingsView());
+      return;
+    }
+    // Input mapping only: never restart, pause or reset the active run.
+    this.input.setDragScale(next);
+    this.app.dataset.dragScale = String(next);
+    this.settingsUI.setView(this.settingsView());
+  }
+
+  /** Another tab changed nd.set.dragScale: apply to the next drag move, no restart. */
+  private onDragScaleStorageChange(): void {
+    const scale = readDragScale();
+    this.input.setDragScale(scale);
+    this.app.dataset.dragScale = String(scale);
     this.settingsUI.setView(this.settingsView());
   }
 
@@ -3023,7 +3103,14 @@ export class Game {
     this.startRun(true);
   }
 
+  private nextEndRunId(kind: string): string {
+    this.endRunSeq += 1;
+    this.endRunId = `${kind}:${this.endRunSeq}`;
+    return this.endRunId;
+  }
+
   private startRun(instant = false): void {
+    this.nextEndRunId('infinite');
     this.applyBgThemeForRun();
     writeModeContinue('inf');
     this.clearDailyRunState();
@@ -4089,6 +4176,7 @@ export class Game {
 
   /** Start one try from the Daily Hub card (or from the result card retry button). */
   private startDailyChallengeRun(): void {
+    this.nextEndRunId('daily');
     if (this.screen !== 'daily' && this.screen !== 'daily-result') return;
     const attempt = consumeDailyChallengeTry(this.dailyLocalToday());
     if (!attempt.ok) {
@@ -4219,7 +4307,7 @@ export class Game {
     this.ui.hideBanner();
     this.ui.setHudNewBest(false);
     this.audio.stopAll();
-    this.ui.showDailyResult(result);
+    this.ui.showDailyResult(result, this.endRunId);
     this.ui.setState('daily-result');
     this.runEndedAt = performance.now();
   }
@@ -4317,6 +4405,7 @@ export class Game {
     halfwayPractice = false,
   ): void {
     this.applyBgThemeForRun();
+    this.nextEndRunId(practice || inChain ? 'practice' : 'campaign');
     this.clearDailyRunState();
     this.hideBackupReminderCard();
     if (!inChain && this.screen === 'levels') this.ui.saveLevelScroll();
@@ -4516,7 +4605,7 @@ export class Game {
     this.ui.setEdgeGlow(0);
     const nextDef = def.id < MAX_LEVEL ? getLevel(def.id + 1) : null;
     const firstRunClear = def.id === 1 && outcome.firstClear;
-    this.ui.showClear(def, outcome, nextDef, this.engine.time);
+    this.ui.showClear(def, outcome, nextDef, this.engine.time, this.endRunId);
     showNearWinLine('clear-near', {
       level: def.id,
       stars: outcome.stars,
@@ -4601,7 +4690,7 @@ export class Game {
     this.ui.hideBanner();
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(0);
-    this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards, outcome.newBest, def.boss5 ? runPips : def.boss3 || def.boss4 ? bossPips : undefined);
+    this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards, outcome.newBest, def.boss5 ? runPips : def.boss3 || def.boss4 ? bossPips : undefined, this.endRunId);
     showNearWinLine('fail-near', {
       level: def.id,
       stars: 0,
@@ -4663,7 +4752,9 @@ export class Game {
     this.ui.hideBanner();
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(0);
-    this.ui.showPracticeResult(def, timeMs, bestMs, medals, timeout);
+    const practiceScore = Math.max(0, Math.floor(this.engine.score));
+    const practiceBest = Math.max(this.campaignStore.current.levels[String(def.id)]?.best ?? 0, practiceScore);
+    this.ui.showPracticeResult(def, timeMs, bestMs, medals, timeout, this.endRunId, practiceScore, practiceBest);
     this.ui.setState('practice-result');
     this.audio.stopAll();
   }
@@ -5078,7 +5169,6 @@ export class Game {
     if (!this.runResult) this.commitRunAtDeath();
     const result = this.runResult;
     if (!result) return;
-    recordRecentRun({ level: this.engine.level, score: this.engine.score, best: result.best });
     if (result.isRecord) this.triggerNewBestFx();
     this.engine.cancelFreeze();
 
@@ -5099,7 +5189,7 @@ export class Game {
       sparks: result.sparks,
       breakdown: result.breakdown,
       overBest: result.overBest,
-    });
+    }, this.endRunId);
     this.ui.setState('gameover');
     this.recordRunHistory('infinite', 0, finalScore);
     this.resultGuardUntil = performance.now() + 150;
@@ -7461,7 +7551,12 @@ export class Game {
           starting: this.quickRoomRematchStarting,
           closed: this.quickRoomRematchClosed,
         });
-        if (model.status === 'result') this.duelResultUI.showResult(model);
+        if (model.status === 'result') {
+          const quickKey = st.match?.matchId
+            ? `quick:${st.match.matchId}`
+            : `quick:bot:${st.bot?.seed ?? 0}:${st.outcome ?? 'none'}:${st.localScore}`;
+          this.duelResultUI.showResult(model, quickKey);
+        }
         else this.duelResultUI.showPending();
         break;
       }
@@ -8631,7 +8726,7 @@ export class Game {
     return {
       flashes: this.engine.a11yFlashSnapshot(),
       pausedScreen: this.screen === 'paused' || this.screen === 'duel-paused',
-      status: document.getElementById('a11y-status')?.textContent ?? '',
+      status: document.getElementById('sr-live')?.textContent ?? '',
       activeElement:
         document.activeElement instanceof HTMLElement
           ? `${document.activeElement.tagName.toLowerCase()}${document.activeElement.id ? `#${document.activeElement.id}` : ''}`
@@ -8694,6 +8789,8 @@ export class Game {
       playerY: e.player.y,
       playerR: e.player.radius,
       targetX: this.input.worldX,
+      dragScale: this.input.getDragScale(),
+      dragging: this.input.dragging,
       bottomOffset: this.bottomOffset,
       obstacles: e.obstacles.map((o) => ({ id: o.id, x: o.x, y: o.y, w: o.w, h: o.h, kind: o.kind, vx: o.vx, vy: o.vy })),
       pickups: e.pickups.map((q) => ({ id: q.id, x: q.x, y: q.y, kind: q.kind })),
@@ -8902,6 +8999,20 @@ export class Game {
       moveSpeed: PLAYER.padSpeed * (this.save.current.ballSpeed / 100),
       audioVolume: this.audio.getVolume(),
       runStars: this.runStars,
+      lowFx: this.lowFx,
+      lowFxInfo: {
+        enabled: this.lowFx,
+        engine: e.lowFxActive,
+        renderer: this.renderer.lowFxActive,
+        particleCap: e.particles.maxActive,
+        particleCount: e.particles.items.length,
+        particleHardCap: LOW_FX_LIMITS.particles,
+        trailCap: LOW_FX_LIMITS.trail,
+        ambientCap: LOW_FX_LIMITS.ambient,
+        ambientCount: this.renderer.lowFxAmbientCount,
+        maxDrawCalls: LOW_FX_LIMITS.drawCalls,
+        frameDrawCalls: this.renderer.lowFxFrameDrawCalls,
+      },
       bgTheme: this.bgThemeId,
       bgThemeApplied: this.bgThemeApplied,
       bgThemeOffset: this.renderer.currentBgThemeOffset(),
@@ -9038,4 +9149,5 @@ export class Game {
     };
   }
 }
+
 

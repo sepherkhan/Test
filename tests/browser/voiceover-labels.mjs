@@ -135,7 +135,7 @@ const TX = {
     openCrates: (n) => `Open ${n} crates`,
     pause: 'Pause',
     score: (n) => `Score ${n}`,
-    end: /^Level \d+\. Score 48,250\. Best [\d,]+\.$/,
+    end: /^Infinite\. Score 48,250\. Best [\d,]+\.( New best\.)?$/,
   },
   zh: {
     continuePrefix: '继续：',
@@ -156,7 +156,7 @@ const TX = {
     openCrates: (n) => `打开 ${n} 个宝箱`,
     pause: '暂停',
     score: (n) => `分数 ${n}`,
-    end: /^第 \d+ 关。分数 48,250。最佳 [\d,]+。$/,
+    end: /^无尽模式。分数 48,250。最佳 [\d,]+。(新最佳成绩。)?$/,
   },
 };
 function initScript(lang) {
@@ -167,7 +167,7 @@ function initScript(lang) {
     localStorage.setItem('neonDodge.save.backup', JSON.stringify(${JSON.stringify(save)}));
     localStorage.setItem('nd.newsSeen', 'passD-1');
     localStorage.setItem('nd.st.last', 'inf');
-    localStorage.setItem('nd.st.history', JSON.stringify([{ mode: 'infinite', level: 0, score: 1234, date: '2026-12-18' }]));
+    localStorage.setItem('nd.st.history', JSON.stringify([{ mode: 'campaign', level: 3, score: 1200, date: '2026-12-18' }]));
     localStorage.removeItem('neonDodge.leaderboard');
     localStorage.removeItem('neonDodge.blockedNames');
   } catch (e) {} })();`;
@@ -287,6 +287,12 @@ try {
           eq(await liveText(page), tx.calmOn, `${scope}: toggle announced once`);
           await page.locator('#set-calm-play').evaluate((el) => el.click());
           eq(await liveText(page), tx.calmOff, `${scope}: toggle off announced once`);
+          await page.locator('#set-end-summary').evaluate((el) => el.click());
+          eq(
+            await page.locator('#set-end-summary').getAttribute('aria-label'),
+            lang === 'zh' ? '朗读结算，开' : 'Spoken end summary, on',
+            `${scope}: Spoken end summary toggle on label`,
+          );
           eq(await page.locator('#set-text-l').getAttribute('aria-label'), tx.textLarge, `${scope}: Text size Large label`);
           await page.locator('#set-text-l').click();
           eq(await liveText(page), tx.textLarge, `${scope}: text size change announced once`);
@@ -306,8 +312,10 @@ try {
           eq(await page.locator('#stats-recent-title').textContent(), lang === 'zh' ? '最近记录' : 'Recent runs', `${scope}: Recent runs label`);
           eq(await page.locator('#btn-runs-clear').textContent(), lang === 'zh' ? '清除记录' : 'Clear runs', `${scope}: Clear runs label`);
           await page.locator('#btn-runs-clear').click();
+          eq(await activeId(page), 'btn-runs-clear-confirm', `${scope}: clear runs asks for confirm`);
           await page.locator('#btn-runs-clear-confirm').click();
           eq(await activeId(page), 'stats-runs-empty', `${scope}: clear runs moves focus to empty state`);
+          eq(await liveText(page), lang === 'zh' ? '已清除最近记录。' : 'Recent runs cleared.', `${scope}: clear runs announced once`);
           await page.locator('#btn-stats-close').click();
           eq(await activeId(page), 'set-stats-btn', `${scope}: Stats close returns to opener row`);
 
@@ -432,11 +440,12 @@ try {
 
           await page.evaluate(() => window.__neonDodge.debugKill(48250));
           await page.waitForFunction(() => window.__neonDodge.debugState().screen === 'gameover', { timeout: 4000 });
+          await page.waitForFunction(() => (document.getElementById('sr-live')?.textContent ?? '') !== '', { timeout: 2000 });
           const summary = await liveText(page);
           ok(tx.end.test(summary), `${scope}: end summary spoken once (${summary})`);
           const endActive = await activeId(page);
-          ok(['btn-menu', 'btn-over-close'].includes(endActive), `${scope}: end card focuses Close (${endActive})`);
-          eq(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? ''), tx.close, `${scope}: end focused control is named Close`);
+          eq(endActive, 'over-title', `${scope}: end card focuses its title (${endActive})`);
+          eq(await page.locator('#btn-over-close').getAttribute('aria-label'), tx.close, `${scope}: run-end Close icon is named Close`);
           await page.waitForTimeout(220);
           await page.evaluate(() => document.getElementById('btn-restart')?.click());
           await page.waitForFunction(() => window.__neonDodge.debugState().screen === 'playing');

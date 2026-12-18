@@ -313,7 +313,7 @@ async function main() {
     eq(info.helpBefore, true, 'Error log is below Help');
     deepEq(
       info.groupOrder,
-      ['display', 'appearance', 'language', 'sound', 'calm', 'names', 'backup', 'legal', 'about', 'danger', 'errorlog'],
+      ['display', 'appearance', 'language', 'sound', 'controls', 'calm', 'names', 'backup', 'legal', 'about', 'danger', 'errorlog'],
       'Existing Settings section order stays intact',
     );
     eq(info.title, STRINGS.en.title, 'EN section title');
