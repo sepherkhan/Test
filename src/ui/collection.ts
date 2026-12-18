@@ -17,7 +17,7 @@ import {
   type SkinDef,
 } from '../game/skins';
 import { CRATES, getCrate } from '../game/crates';
-import { focusElement } from './a11y';
+import { announce, focusElement } from './a11y';
 import {
   CRATE_MILESTONE_SKINS,
   crateMilestoneProgress,
@@ -61,6 +61,7 @@ export interface CollectionQueryState {
   crate: CollectionCrateFilter;
   rarity: CollectionRarityFilter;
   owned: CollectionOwnedFilter;
+  wishlist: boolean;
 }
 
 /** Cards shown per page; the list loads the next 24 when the player scrolls down. */
@@ -80,12 +81,15 @@ export const COLLECTION_STORAGE_KEYS = Object.freeze({
   crate: 'nd.colCrate',
   last: 'nd.colLast',
   fav: 'nd.col.fav',
+  wish: 'nd.col.wish',
 });
 
 /** Kept for older imports; the live filter row uses rarity + owned + crate + search. */
 export const COLLECTION_FILTERS: readonly CollectionFilter[] = ['all', 'fav', 'own', 'miss'];
 /** Maximum number of saved favorite skin ids (one per live skin). */
 export const COLLECTION_FAVORITES_MAX = COLLECTION_SKINS.length;
+/** Maximum number of skins in the local wishlist, newest first. */
+export const COLLECTION_WISHLIST_MAX = 12;
 
 type TierName = CollectionTier | 'uncommon' | 'mythic';
 
@@ -100,6 +104,7 @@ const DEFAULT_QUERY: CollectionQueryState = Object.freeze({
   crate: 'all',
   rarity: 'all',
   owned: 'all',
+  wishlist: false,
 });
 
 /** The five live rarity chips. Uncommon shares the Common bucket so the counts sum to 410. */
@@ -185,6 +190,35 @@ export function loadFavoriteIds(): string[] {
   const clean = sanitizeFavoriteIds(parsed);
   const serialized = JSON.stringify(clean);
   if (serialized !== raw) writeKey(COLLECTION_STORAGE_KEYS.fav, serialized);
+  return clean;
+}
+
+function sanitizeWishlistIds(value: unknown, owned?: ReadonlySet<string>): string[] {
+  if (!Array.isArray(value)) return [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const raw of value) {
+    if (typeof raw !== 'string' || seen.has(raw) || !isSkinId(raw) || (owned && owned.has(raw))) continue;
+    seen.add(raw);
+    out.push(raw);
+    if (out.length >= COLLECTION_WISHLIST_MAX) break;
+  }
+  return out;
+}
+
+/** Read `nd.col.wish`, drop unknown/duplicate/owned ids, cap at 12 and clean on load. */
+export function loadWishlistIds(owned?: ReadonlySet<string>): string[] {
+  const raw = readKey(COLLECTION_STORAGE_KEYS.wish);
+  if (raw === null) return [];
+  let parsed: unknown = null;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    parsed = null;
+  }
+  const clean = sanitizeWishlistIds(parsed, owned);
+  const serialized = JSON.stringify(clean);
+  if (serialized !== raw) writeKey(COLLECTION_STORAGE_KEYS.wish, serialized);
   return clean;
 }
 
@@ -311,6 +345,11 @@ export class CollectionUI {
   private readonly tileEquipped = new Map<string, HTMLElement>();
   private readonly rarityButtons = new Map<CollectionRarityFilter, HTMLButtonElement>();
   private readonly ownedButtons = new Map<CollectionOwnedFilter, HTMLButtonElement>();
+  private readonly wishlistChip: HTMLButtonElement;
+  private readonly wishlistClear: HTMLButtonElement;
+  private readonly wishlistState: HTMLElement;
+  private readonly wishlistButton: HTMLButtonElement;
+  private readonly wishlistNote: HTMLElement;
   private readonly crateRows = new Map<CollectionCrateFilter, HTMLButtonElement>();
   private readonly crateTiles = new Map<CrateId, CrateTileEls>();
 
@@ -326,6 +365,9 @@ export class CollectionUI {
   private crateSheetOpen = false;
   private crateSheetOpener: HTMLElement | null = null;
   private favorites = new Set<string>();
+  private wishlist: string[] = [];
+  private wishlistConfirm = false;
+  private wishlistCapBlocked = false;
   private detailId: string | null = null;
   private lastOpenedId: string | null = loadLastSkinId();
   private isOpen = false;
@@ -350,6 +392,11 @@ export class CollectionUI {
     this.crateButtonLabel = byId('collection-crate-button-label');
     this.rarityRow = byId('collection-rarity-filters');
     this.ownedRow = byId('collection-owned-filters');
+    this.wishlistChip = byId<HTMLButtonElement>('collection-wishlist-filter');
+    this.wishlistClear = byId<HTMLButtonElement>('btn-collection-wishlist-clear');
+    this.wishlistState = byId('collection-wishlist-state');
+    this.wishlistButton = byId<HTMLButtonElement>('btn-collection-wishlist');
+    this.wishlistNote = byId('collection-wishlist-note');
     this.showingEl = byId('collection-showing');
     this.crateTilesEl = byId('collection-crate-tiles');
     this.crateProgress = byId('collection-crate-progress');
@@ -408,6 +455,9 @@ export class CollectionUI {
     this.calmPlay = state.calmPlay ?? readCalmPlayEnabled();
         this.isOpen = true;
     this.favorites = new Set(loadFavoriteIds());
+    this.wishlist = loadWishlistIds(state.owned);
+    this.wishlistConfirm = false;
+    this.wishlistCapBlocked = false;
     this.lastOpenedId = loadLastSkinId();
     this.detailId = null;
     this.detail.classList.remove('is-open');
@@ -445,6 +495,13 @@ export class CollectionUI {
     this.state = state;
     this.locale = state.locale ?? this.locale;
     this.calmPlay = state.calmPlay ?? readCalmPlayEnabled();
+    const wishBefore = this.wishlist.length;
+    this.wishlist = this.wishlist.filter((id) => !this.state.owned.has(id));
+    if (this.wishlist.length !== wishBefore) {
+      this.persistWishlist();
+      this.wishlistConfirm = false;
+      this.wishlistCapBlocked = false;
+    }
     this.applyMode();
     this.syncLabels();
     this.applyFilters();
@@ -488,6 +545,9 @@ export class CollectionUI {
     crateSheetOpen: boolean;
     favoriteIds: string[];
     favorites: number;
+    wishlistIds: string[];
+    wishlist: number;
+    wishlistConfirm: boolean;
     last: string | null;
     tier: 'all';
     ownedOnly: boolean;
@@ -524,6 +584,9 @@ export class CollectionUI {
       crateSheetOpen: this.crateSheetOpen,
       favoriteIds: this.sortedFavoriteIds(),
       favorites: this.favorites.size,
+      wishlistIds: [...this.wishlist],
+      wishlist: this.wishlist.length,
+      wishlistConfirm: this.wishlistConfirm,
       last: this.lastOpenedId,
       tier: 'all',
       ownedOnly: false,
@@ -709,6 +772,14 @@ export class CollectionUI {
       this.applyFilters(true);
       this.playUiClick();
     });
+    this.wishlistChip.addEventListener('click', () => {
+      this.query = { ...this.query, wishlist: !this.query.wishlist };
+      this.wishlistConfirm = false;
+      this.applyFilters(true);
+      if (this.query.wishlist && !this.empty.hidden) announce(this.empty.textContent ?? '');
+      this.playUiClick();
+    });
+    this.wishlistClear.addEventListener('click', () => this.onWishlistClearClick());
     this.crateButton.addEventListener('click', () => this.openCrateSheet());
     byId('collection-crate-label').addEventListener('click', () => this.openCrateSheet());
     this.crateSheetClose.addEventListener('click', () => this.closeCrateSheet(true));
@@ -763,6 +834,12 @@ export class CollectionUI {
       if (!item || !this.state.owned.has(id) || this.state.selected === id) return;
       this.playUiClick();
       this.handlers.onEquip(id);
+    });
+
+    this.wishlistButton.addEventListener('click', () => {
+      const id = this.detailId;
+      if (!id || this.wishlistButton.disabled) return;
+      this.toggleWishlist(id);
     });
 
     this.detailClose.addEventListener('click', () => this.closeDetail());
@@ -862,7 +939,9 @@ export class CollectionUI {
       if (span) span.textContent = label;
       else row.textContent = label;
     }
-    this.empty.textContent = t('col.empty.filter', this.locale);
+    const wishlistFilter = t('col.wishlist.filter', this.locale);
+    this.wishlistChip.textContent = wishlistFilter;
+    byId('collection-wishlist-filters').setAttribute('aria-label', wishlistFilter);
     this.syncCrateTiles();
   }
 
@@ -906,6 +985,21 @@ export class CollectionUI {
       chip.classList.toggle('is-selected', on);
       chip.setAttribute('aria-pressed', String(on));
     }
+    const wishlistCountLabel = format(t('col.wishlist.srFilter', this.locale), { n: this.wishlist.length });
+    this.wishlistChip.setAttribute('aria-label', wishlistCountLabel);
+    const wishlistOn = this.query.wishlist;
+    this.wishlistChip.classList.toggle('is-on', wishlistOn);
+    this.wishlistChip.classList.toggle('is-selected', wishlistOn);
+    this.wishlistChip.setAttribute('aria-pressed', String(wishlistOn));
+    if (this.wishlist.length === 0) this.wishlistConfirm = false;
+    const clearLabel = this.wishlistConfirm
+      ? t('col.wishlist.clearConfirm', this.locale)
+      : t('col.wishlist.clear', this.locale);
+    this.wishlistClear.hidden = this.wishlist.length === 0;
+    this.wishlistClear.textContent = clearLabel;
+    this.wishlistClear.setAttribute('aria-label', clearLabel);
+    this.wishlistClear.classList.toggle('is-confirming', this.wishlistConfirm);
+    this.wishlistClear.dataset.confirming = String(this.wishlistConfirm);
     const crateName =
       this.query.crate === 'all' ? t('col.crate.all', this.locale) : crateLabel(this.query.crate, this.locale);
     this.crateButtonLabel.textContent = crateName;
@@ -925,6 +1019,8 @@ export class CollectionUI {
     this.query = { ...DEFAULT_QUERY };
     this.visiblePage = 1;
     this.searchInput.value = '';
+    this.wishlistConfirm = false;
+    this.wishlistCapBlocked = false;
   }
 
   private queryActive(): boolean {
@@ -932,6 +1028,7 @@ export class CollectionUI {
       this.query.crate !== 'all' ||
       this.query.rarity !== 'all' ||
       this.query.owned !== 'all' ||
+      this.query.wishlist ||
       this.query.search.trim() !== ''
     );
   }
@@ -1040,6 +1137,7 @@ export class CollectionUI {
     return this.items.filter((item) => {
       if (crate !== 'all' && item.crateId !== crate) return false;
       if (!tierMatchesRarity(item.tier, rarity)) return false;
+      if (this.query.wishlist && !this.wishlist.includes(item.skin.id)) return false;
       const owned = this.state.owned.has(item.skin.id);
       if (ownedFilter === 'not-owned' && owned) return false;
       if (q) {
@@ -1049,6 +1147,58 @@ export class CollectionUI {
       }
       return true;
     });
+  }
+
+  private persistWishlist(): void {
+    writeKey(COLLECTION_STORAGE_KEYS.wish, JSON.stringify(this.wishlist));
+  }
+
+  /** Add or remove one skin on the detail card; cap at 12, newest first. */
+  private toggleWishlist(skinId: string): void {
+    const item = this.itemById.get(skinId);
+    if (!item || this.state.owned.has(skinId)) return;
+    const index = this.wishlist.indexOf(skinId);
+    if (index >= 0) {
+      this.wishlist.splice(index, 1);
+      this.wishlistCapBlocked = false;
+      this.wishlistConfirm = false;
+      this.persistWishlist();
+    } else {
+      if (this.wishlist.length >= COLLECTION_WISHLIST_MAX) {
+        this.wishlistCapBlocked = true;
+        this.wishlistConfirm = false;
+        this.renderDetail(skinId);
+        announce(t('col.wishlist.cap', this.locale));
+        this.playUiClick();
+        return;
+      }
+      this.wishlist.unshift(skinId);
+      this.wishlistCapBlocked = false;
+      this.wishlistConfirm = false;
+      this.persistWishlist();
+    }
+    this.applyFilters();
+    if (this.detailId === skinId) this.renderDetail(skinId);
+    this.playUiClick();
+  }
+
+  /** Two taps: first asks, second clears only nd.col.wish. */
+  private onWishlistClearClick(): void {
+    if (this.wishlist.length === 0) return;
+    if (!this.wishlistConfirm) {
+      this.wishlistConfirm = true;
+      this.wishlistCapBlocked = false;
+      this.syncControls();
+      this.playUiClick();
+      return;
+    }
+    this.wishlist = [];
+    this.wishlistConfirm = false;
+    this.wishlistCapBlocked = false;
+    this.persistWishlist();
+    this.applyFilters();
+    if (this.detailId) this.renderDetail(this.detailId);
+    this.playUiClick();
   }
 
   /** Toggle one owned skin's local favorite state without animation. */
@@ -1159,6 +1309,9 @@ export class CollectionUI {
     this.showingEl.dataset.matched = String(matched);
     this.showingEl.dataset.total = String(this.items.length);
     this.showingEl.dataset.showing = String(shown.length);
+    const wishlistEmpty = this.query.wishlist && this.wishlist.length === 0;
+    const emptyCopy = t(wishlistEmpty ? 'col.wishlist.empty' : 'col.empty.filter', this.locale);
+    if (this.empty.textContent !== emptyCopy) this.empty.textContent = emptyCopy;
     this.empty.hidden = matched > 0;
     this.grid.hidden = matched === 0;
     this.crateTilesEl.hidden = this.queryActive() || matched === 0;
@@ -1273,6 +1426,9 @@ export class CollectionUI {
     if (!item) return;
     this.detailId = id;
     this.lastOpenedId = id;
+    this.wishlistConfirm = false;
+    this.wishlistCapBlocked = false;
+    this.syncControls();
     writeKey(COLLECTION_STORAGE_KEYS.last, id);
     this.renderDetail(id);
     this.sheet.style.transform = '';
@@ -1288,6 +1444,7 @@ export class CollectionUI {
     if (!this.detailId) return;
     const closedId = this.detailId;
     this.detailId = null;
+    this.wishlistCapBlocked = false;
     this.detail.classList.remove('is-open');
     this.detail.setAttribute('aria-hidden', 'true');
     this.sheet.style.transform = '';
@@ -1341,6 +1498,36 @@ export class CollectionUI {
       this.equipButton.textContent = '';
       this.equipButton.disabled = true;
       this.equipButton.classList.remove('is-equipped');
+    }
+
+    const inWishlist = !owned && this.wishlist.includes(id);
+    this.wishlistButton.hidden = owned;
+    this.wishlistButton.disabled = owned;
+    this.wishlistState.hidden = owned || !inWishlist;
+    if (owned) {
+      this.wishlistState.textContent = '';
+      this.wishlistButton.textContent = '';
+      this.wishlistButton.classList.remove('is-on');
+      this.wishlistButton.setAttribute('aria-pressed', 'false');
+      this.wishlistButton.removeAttribute('aria-label');
+      this.wishlistButton.removeAttribute('title');
+      this.wishlistNote.hidden = true;
+      this.wishlistNote.textContent = '';
+    } else {
+      const addLabel = t('col.wishlist.add', this.locale);
+      const removeLabel = t('col.wishlist.remove', this.locale);
+      this.wishlistState.textContent = inWishlist ? t('col.wishlist.in', this.locale) : '';
+      this.wishlistButton.textContent = inWishlist ? removeLabel : addLabel;
+      this.wishlistButton.classList.toggle('is-on', inWishlist);
+      this.wishlistButton.setAttribute('aria-pressed', String(inWishlist));
+      const shownName = secretMissing ? t('col.secret', this.locale) : skinLabel(item.skin, this.locale);
+      const buttonLabel = inWishlist
+        ? format(t('col.wishlist.buttonRemove', this.locale), { name: shownName })
+        : addLabel;
+      this.wishlistButton.setAttribute('aria-label', buttonLabel);
+      this.wishlistButton.title = inWishlist ? removeLabel : addLabel;
+      this.wishlistNote.hidden = !this.wishlistCapBlocked;
+      this.wishlistNote.textContent = this.wishlistCapBlocked ? t('col.wishlist.cap', this.locale) : '';
     }
 
     const previewMode: 'full' | 'silhouette' | 'unknown' = owned ? 'full' : secretMissing ? 'unknown' : 'silhouette';

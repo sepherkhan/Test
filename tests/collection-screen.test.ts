@@ -162,7 +162,7 @@ describe('collection screen: grid math and fixed layout', () => {
     expect(t('col.total.full', 'zh').replace('{n}', '1').replace('{total}', '120').length).toBeLessThanOrEqual(10);
     expect(STRINGS.en['col.tier.uncommon']).toBe('Uncommon');
     expect(STRINGS.zh['col.tier.mythic']).toBe('神话');
-    expect(COLLECTION_STORAGE_KEYS).toEqual({ filter: 'nd.colFilter', crate: 'nd.colCrate', last: 'nd.colLast', fav: 'nd.col.fav' });
+    expect(COLLECTION_STORAGE_KEYS).toEqual({ filter: 'nd.colFilter', crate: 'nd.colCrate', last: 'nd.colLast', fav: 'nd.col.fav', wish: 'nd.col.wish' });
   });
 });
 
