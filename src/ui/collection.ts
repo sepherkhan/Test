@@ -17,6 +17,7 @@ import {
   type SkinDef,
 } from '../game/skins';
 import { CRATES, getCrate } from '../game/crates';
+import { readNextCrateLine, type NextCrateLine } from '../game/nextCrateHelper';
 import {
   CRATE_MILESTONE_SKINS,
   crateMilestoneProgress,
@@ -32,6 +33,7 @@ export interface CollectionUIHandlers {
   onClose: () => void;
   onEquip: (skinId: string) => void;
   onClaimCrate?: (crateId: CrateId) => void;
+  onOpenCollection?: () => void;
   onSound: (name: SoundName) => void;
 }
 
@@ -262,6 +264,10 @@ export class CollectionUI {
   private readonly detailClose: HTMLButtonElement;
   private readonly backButton: HTMLButtonElement;
   private readonly leftLine: HTMLElement;
+  private readonly nextCrateBtn: HTMLButtonElement;
+  private readonly nextCrateMain: HTMLElement;
+  private readonly nextCrateTail: HTMLElement;
+  private nextCrateInfo: NextCrateLine | null = null;
 
   private readonly items: readonly CollectionItem[] = buildItems();
   private readonly itemById = new Map<string, CollectionItem>();
@@ -319,6 +325,9 @@ export class CollectionUI {
     this.detailClose = byId<HTMLButtonElement>('btn-collection-detail-close');
     this.backButton = byId<HTMLButtonElement>('btn-collection-back');
     this.leftLine = byId('collection-left');
+    this.nextCrateBtn = byId<HTMLButtonElement>('collection-next-crate');
+    this.nextCrateMain = byId('collection-next-crate-main');
+    this.nextCrateTail = byId('collection-next-crate-tail');
 
     for (const item of this.items) this.itemById.set(item.skin.id, item);
     this.calmPlay = readCalmPlayEnabled();
@@ -377,6 +386,24 @@ export class CollectionUI {
     this.dragDy = 0;
   }
 
+  /** Re-open the existing Collection view in place; used by the next-crate helper tap. */
+  openExistingView(): void {
+    if (!this.isOpen) return;
+    this.detailId = null;
+    this.detail.classList.remove('is-open');
+    this.detail.setAttribute('aria-hidden', 'true');
+    this.sheet.style.transform = '';
+    this.dragStartY = null;
+    this.dragDy = 0;
+    this.applyMode();
+    this.syncControls();
+    this.applyFilters();
+    this.renderHeader();
+    this.renderTileState();
+    this.updateLeft();
+    this.restoreScroll();
+  }
+
   update(state: CollectionViewState): void {
     this.state = state;
     this.locale = state.locale ?? this.locale;
@@ -427,6 +454,12 @@ export class CollectionUI {
     milestones: number;
     milestonePaid: number;
     crateTiles: number;
+    nextCrateVisible: boolean;
+    nextCrateNext: number;
+    nextCrateGap: number;
+    nextCrateReady: boolean;
+    nextCrateText: string;
+    nextCrateLabel: string;
   } {
     const owned = this.ownedCount();
     return {
@@ -455,6 +488,12 @@ export class CollectionUI {
       milestones: milestonesCompletedCount(this.state.owned),
       milestonePaid: this.currentPaidSet().size,
       crateTiles: this.crateTiles.size,
+      nextCrateVisible: this.nextCrateInfo !== null,
+      nextCrateNext: this.nextCrateInfo?.next ?? 0,
+      nextCrateGap: this.nextCrateInfo?.gap ?? 0,
+      nextCrateReady: this.nextCrateInfo?.ready ?? false,
+      nextCrateText: this.nextCrateInfo?.text ?? '',
+      nextCrateLabel: this.nextCrateInfo?.label ?? '',
     };
   }
 
@@ -623,6 +662,12 @@ export class CollectionUI {
 
     this.backButton.addEventListener('click', () => {
       this.handlers.onClose();
+    });
+
+    this.nextCrateBtn.addEventListener('click', () => {
+      if (this.nextCrateBtn.hidden) return;
+      // No sound and no auto-open: only reopen the existing Collection view.
+      this.handlers.onOpenCollection?.();
     });
 
     this.equipButton.addEventListener('click', () => {
@@ -798,6 +843,31 @@ export class CollectionUI {
     this.milestonesEl.textContent = format(t('col.milestones', this.locale), {
       n: milestonesCompletedCount(this.state.owned),
     });
+    this.renderNextCrate();
+  }
+
+  /** PASS K item 2: read-only next-crate line from the existing save key. */
+  private renderNextCrate(): void {
+    const line = readNextCrateLine(this.locale);
+    this.nextCrateInfo = line;
+    if (!line) {
+      this.nextCrateBtn.hidden = true;
+      this.nextCrateBtn.removeAttribute('aria-label');
+      this.nextCrateBtn.removeAttribute('data-next');
+      this.nextCrateBtn.removeAttribute('data-gap');
+      this.nextCrateBtn.removeAttribute('data-ready');
+      this.nextCrateMain.textContent = '';
+      this.nextCrateTail.textContent = '';
+      return;
+    }
+    this.nextCrateBtn.hidden = false;
+    this.nextCrateMain.textContent = line.main;
+    this.nextCrateTail.textContent = line.tail;
+    this.nextCrateBtn.setAttribute('aria-label', line.label);
+    this.nextCrateBtn.dataset.next = String(line.next);
+    this.nextCrateBtn.dataset.total = String(line.total);
+    this.nextCrateBtn.dataset.gap = String(line.gap);
+    this.nextCrateBtn.dataset.ready = String(line.ready);
   }
 
   private sortedFavoriteIds(): string[] {

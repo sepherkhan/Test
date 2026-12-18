@@ -14868,6 +14868,66 @@ svg {
   font-variant-numeric: tabular-nums;
 }
 
+/* PASS K item 2: next-crate helper — one static line, no timer or motion. */
+.col-next {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  margin: 4px 0 0;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #F4F1FF;
+  font-family: inherit;
+  font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
+  line-height: 1.3;
+  font-weight: 700;
+  text-align: center;
+  touch-action: manipulation;
+  cursor: pointer;
+  animation: none;
+  transition: none;
+}
+
+.col-next::before {
+  content: '';
+  flex: 0 0 auto;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: #35F2FF;
+}
+
+.col-next__main {
+  color: #F4F1FF;
+}
+
+.col-next__tail {
+  color: #A9A3C9;
+}
+
+.col-next[hidden] {
+  display: none !important;
+}
+
+.col-next:focus-visible {
+  outline: 2px solid #35F2FF;
+  outline-offset: 2px;
+}
+
+.col-screen.is-calm-play .col-next,
+.col-screen.is-reduce-motion .col-next,
+#app[data-reduce-motion='true'] .col-screen .col-next {
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+}
+
 .col-filters {
   display: flex;
   flex: 0 0 auto;
