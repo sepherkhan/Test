@@ -17555,6 +17555,206 @@ svg {
 }
 
 /* --------------------------------------------------------------------------
+   PASS L ITEM 5: WEEKLY MISSION CHAIN
+   Three calm weekly mission rows in the Daily Hub after the weekly goal card.
+   343 px: 311 px card, 48 px claim targets; iPad: 720 px card centred, three
+   columns. BG #0B0F1A, TEXT #F5F7FF, ACCENT #2EE6D6. No motion, no red.
+   -------------------------------------------------------------------------- */
+
+.wmission-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 311px;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 12px;
+  border: 1px solid rgba(46, 230, 214, 0.32);
+  border-radius: 16px;
+  background: #0B0F1A;
+  color: #F5F7FF;
+  animation: none;
+  transition: none;
+}
+
+.wmission-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+}
+
+.wmission-title {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  color: #F5F7FF;
+  text-align: center;
+}
+
+.wmission-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.wmission-row {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid rgba(46, 230, 214, 0.18);
+  border-radius: 12px;
+  background: rgba(46, 230, 214, 0.05);
+  color: #F5F7FF;
+  animation: none;
+  transition: none;
+}
+
+.wmission-row.is-done {
+  border-color: rgba(46, 230, 214, 0.55);
+  background: rgba(46, 230, 214, 0.12);
+}
+
+.wmission-row.is-claimed {
+  border-color: rgba(46, 230, 214, 0.55);
+  background: rgba(46, 230, 214, 0.08);
+}
+
+.wmission-row__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.wmission-row__label {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
+  font-weight: 700;
+  line-height: 1.3;
+  color: #F5F7FF;
+}
+
+.wmission-row__label [lang='zh-CN'] {
+  white-space: normal;
+}
+
+.wmission-row__progress {
+  flex: 0 0 auto;
+  font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
+  font-weight: 800;
+  line-height: 1.3;
+  color: #2EE6D6;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wmission-claim {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 48px;
+  height: 48px;
+  padding: 0 10px;
+  border: 1px solid #2EE6D6;
+  border-radius: 12px;
+  background: #2EE6D6;
+  color: #0B0F1A;
+  font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: 0.02em;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: none;
+  transition: none;
+}
+
+.wmission-claim:active {
+  transform: none;
+}
+
+.wmission-claim:focus-visible {
+  outline: 2px solid #F5F7FF;
+  outline-offset: 2px;
+}
+
+.wmission-claim:disabled {
+  background: transparent;
+  border-color: rgba(46, 230, 214, 0.35);
+  color: #F5F7FF;
+  opacity: 0.62;
+  cursor: default;
+}
+
+.wmission-claim .i18n-en,
+.wmission-claim [lang='zh-CN'] {
+  color: inherit;
+  font: inherit;
+}
+
+@media (min-width: 641px) {
+  .wmission-card {
+    width: 100%;
+    max-width: 720px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .wmission-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .wmission-row__label {
+    font-size: 13px;
+    font-size: calc((13px) * var(--text-scale));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wmission-card,
+  .wmission-card * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+#app[data-reduce-motion='true'] .wmission-card,
+#app[data-reduce-motion='true'] .wmission-card *,
+#app[data-calm='true'] .wmission-card,
+#app[data-calm='true'] .wmission-card * {
+  animation: none !important;
+  transition: none !important;
+}
+
+/* --------------------------------------------------------------------------
    WEEKLY PERSONAL GOAL (Pass E)
    Calm card between the daily challenge row and the daily quests card.
    343 px: 16 px side margins, 311 px card, 12 px padding, 16 px radius,
