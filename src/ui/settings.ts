@@ -33,6 +33,7 @@ import {
   type RunHistoryEntry,
 } from '../game/runHistory';
 import { announce, focusElement } from './a11y';
+import { isEndSummaryEnabled, setEndSummaryEnabled } from './endSummary';
 
 export interface SettingsStatsView {
   runs: number;
@@ -176,6 +177,7 @@ export class SettingsUI {
   private readonly inputVolMusic: HTMLInputElement;
   private readonly outputVolMusic: HTMLOutputElement;
   private readonly btnMute: HTMLButtonElement;
+  private readonly inputEndSummary: HTMLInputElement;
 
   private readonly inputCalmPlay: HTMLInputElement;
   private readonly inputCalmSofter: HTMLInputElement;
@@ -355,6 +357,7 @@ export class SettingsUI {
     this.inputVolMusic = byId<HTMLInputElement>('set-vol-music');
     this.outputVolMusic = byId<HTMLOutputElement>('set-vol-music-value');
     this.btnMute = byId<HTMLButtonElement>('set-mute');
+    this.inputEndSummary = byId<HTMLInputElement>('set-end-summary');
 
     this.inputCalmPlay = byId<HTMLInputElement>('set-calm-play');
     this.inputCalmSofter = byId<HTMLInputElement>('set-calm-softer');
@@ -565,6 +568,15 @@ export class SettingsUI {
         this.mutedValue = !this.mutedValue;
         this.handlers.onMute(this.mutedValue);
         this.applySoundState();
+      },
+      { signal },
+    );
+    this.inputEndSummary.addEventListener(
+      'change',
+      () => {
+        setEndSummaryEnabled(this.inputEndSummary.checked);
+        this.renderToggleLabels();
+        announce(this.inputEndSummary.getAttribute('aria-label') ?? '');
       },
       { signal },
     );
@@ -1278,6 +1290,7 @@ export class SettingsUI {
     this.inputVolMusic.value = String(music);
     this.outputVolMusic.textContent = String(music);
     this.inputVolMusic.setAttribute('aria-valuetext', `${music}%`);
+    this.inputEndSummary.checked = isEndSummaryEnabled();
     this.inputCalmPlay.checked = view.calmPlay;
     this.inputCalmSofter.checked = view.calmSofter;
     this.inputCalmNoBg.checked = view.calmNoBg;

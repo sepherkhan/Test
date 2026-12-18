@@ -12,6 +12,7 @@ import { renderRunBreakdown } from './runBreakdown';
 import { t } from '../game/strings';
 import { getLang } from '../i18n';
 import { quickBarFraction, quickBarScale, type QuickOutcome, type QuickView } from './quickState';
+import { clearEndSummary, presentEndSummary } from './endSummary';
 
 export interface QuickMatchUIHandlers {
   onCancel: () => void;
@@ -310,6 +311,7 @@ export class QuickMatchUI {
   }
 
   private setView(view: QuickView): void {
+    if (view !== 'result' && view !== 'rematch_wait') clearEndSummary();
     this.view = view;
     this.screen.classList.toggle('is-race', view === 'racing' || view === 'waiting_rival' || view === 'bot_race');
     this.screen.classList.toggle('has-run-end', view === 'result' || view === 'rematch_wait');
@@ -454,7 +456,8 @@ export class QuickMatchUI {
     this.waitScore.textContent = `${t('duel.stationYou', getLang())} ${formatQuickScore(score)}`;
   }
 
-  showResult(info: QuickResultView): void {
+  showResult(info: QuickResultView, runId = ''): void {
+    const fresh = this.view !== 'result' && this.view !== 'rematch_wait';
     this.cancelWaitTimers();
     this.setView(info.rematchWaiting ? 'rematch_wait' : 'result');
     this.setBotOut(false);
@@ -499,6 +502,19 @@ export class QuickMatchUI {
       this.btnRematch.textContent = lang === 'zh' ? '再战一局' : 'REMATCH';
       this.btnRematch.setAttribute('aria-disabled', info.rematchClosed ? 'true' : 'false');
     }
+    if (fresh) {
+      if (!this.resultTitle.hasAttribute('tabindex')) this.resultTitle.setAttribute('tabindex', '-1');
+      this.resultTitle.focus({ preventScroll: true });
+    }
+    presentEndSummary({
+      runId: runId || `quick:${info.outcome ?? 'none'}:${info.youScore}:${info.rivalScore}`,
+      mode: 'quick',
+      level: null,
+      score: info.youScore,
+      best: info.youScore,
+      newBest: false,
+      locale: lang,
+    });
   }
 
   updateHud(info: QuickHudInfo): void {

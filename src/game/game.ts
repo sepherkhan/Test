@@ -594,6 +594,8 @@ export interface DebugState {
 
 export class Game {
   private screen: GameScreen = 'menu';
+  private endRunId = '';
+  private endRunSeq = 0;
   private readonly app: HTMLElement;
   private readonly engine: GameEngine;
   private readonly renderer: Renderer;
@@ -2924,7 +2926,14 @@ export class Game {
     this.startRun(true);
   }
 
+  private nextEndRunId(kind: string): string {
+    this.endRunSeq += 1;
+    this.endRunId = `${kind}:${this.endRunSeq}`;
+    return this.endRunId;
+  }
+
   private startRun(instant = false): void {
+    this.nextEndRunId('infinite');
     if (!instant && this.screen === 'menu' && this.openCalmTourIfNeeded()) return;
     this.applyBgThemeForRun();
     writeModeContinue('inf');
@@ -3974,6 +3983,7 @@ export class Game {
 
   /** Start one try from the Daily Hub card (or from the result card retry button). */
   private startDailyChallengeRun(): void {
+    this.nextEndRunId('daily');
     if (this.screen !== 'daily' && this.screen !== 'daily-result') return;
     const attempt = consumeDailyChallengeTry(this.dailyLocalToday());
     if (!attempt.ok) {
@@ -4104,7 +4114,7 @@ export class Game {
     this.ui.hideBanner();
     this.ui.setHudNewBest(false);
     this.audio.stopAll();
-    this.ui.showDailyResult(result);
+    this.ui.showDailyResult(result, this.endRunId);
     this.ui.setState('daily-result');
     this.runEndedAt = performance.now();
   }
@@ -4202,6 +4212,7 @@ export class Game {
     halfwayPractice = false,
   ): void {
     this.applyBgThemeForRun();
+    this.nextEndRunId(practice || inChain ? 'practice' : 'campaign');
     this.clearDailyRunState();
     this.hideBackupReminderCard();
     if (!inChain && this.screen === 'levels') this.ui.saveLevelScroll();
@@ -4397,7 +4408,7 @@ export class Game {
     this.ui.setEdgeGlow(0);
     const nextDef = def.id < MAX_LEVEL ? getLevel(def.id + 1) : null;
     const firstRunClear = def.id === 1 && outcome.firstClear;
-    this.ui.showClear(def, outcome, nextDef, this.engine.time);
+    this.ui.showClear(def, outcome, nextDef, this.engine.time, this.endRunId);
     showNearWinLine('clear-near', {
       level: def.id,
       stars: outcome.stars,
@@ -4482,7 +4493,7 @@ export class Game {
     this.ui.hideBanner();
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(0);
-    this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards, outcome.newBest, def.boss5 ? runPips : def.boss3 || def.boss4 ? bossPips : undefined);
+    this.ui.showFail(def, this.engine.time, score, outcome.best, outcome.dailyShards, outcome.newBest, def.boss5 ? runPips : def.boss3 || def.boss4 ? bossPips : undefined, this.endRunId);
     showNearWinLine('fail-near', {
       level: def.id,
       stars: 0,
@@ -4536,7 +4547,9 @@ export class Game {
     this.ui.hideBanner();
     this.ui.setCountdown(null);
     this.ui.setEdgeGlow(0);
-    this.ui.showPracticeResult(def, timeMs, bestMs, medals, timeout);
+    const practiceScore = Math.max(0, Math.floor(this.engine.score));
+    const practiceBest = Math.max(this.campaignStore.current.levels[String(def.id)]?.best ?? 0, practiceScore);
+    this.ui.showPracticeResult(def, timeMs, bestMs, medals, timeout, this.endRunId, practiceScore, practiceBest);
     this.ui.setState('practice-result');
     this.audio.stopAll();
   }
@@ -4904,7 +4917,7 @@ export class Game {
       sparks: result.sparks,
       breakdown: result.breakdown,
       overBest: result.overBest,
-    });
+    }, this.endRunId);
     this.ui.setState('gameover');
     this.recordRunHistory('infinite', 0, finalScore);
     this.resultGuardUntil = performance.now() + 150;
@@ -7260,7 +7273,12 @@ export class Game {
           starting: this.quickRoomRematchStarting,
           closed: this.quickRoomRematchClosed,
         });
-        if (model.status === 'result') this.duelResultUI.showResult(model);
+        if (model.status === 'result') {
+          const quickKey = st.match?.matchId
+            ? `quick:${st.match.matchId}`
+            : `quick:bot:${st.bot?.seed ?? 0}:${st.outcome ?? 'none'}:${st.localScore}`;
+          this.duelResultUI.showResult(model, quickKey);
+        }
         else this.duelResultUI.showPending();
         break;
       }
