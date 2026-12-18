@@ -222,7 +222,7 @@ try {
       ok(m.card.x >= -0.5 && m.card.right <= vp.width + 0.5 && m.card.y >= -0.5 && m.card.bottom <= vp.height + 0.5, `${scope}: collection card fits viewport`);
       ok(m.grid.right <= vp.width + 0.5, `${scope}: grid fits viewport width`);
       ok(m.tileCount === 410, `${scope}: 410 collection tiles (${m.tileCount})`);
-      ok(m.visible.length === 410, `${scope}: All filter shows 410 tiles`);
+      ok(m.visible.length === 24, `${scope}: first page shows 24 cards (${m.visible.length})`);
       ok(m.ownedStarCount === 3, `${scope}: only 3 owned tiles have stars (${m.ownedStarCount})`);
       ok(m.lockedHasStar === false, `${scope}: locked tile has no star`);
       ok(m.starA && m.markA && m.tileA && m.nameA, `${scope}: owned tile has star and name`);
@@ -235,14 +235,8 @@ try {
       ok(m.starAState && m.starAState.pressed === 'false' && m.starAState.label === tx.fav, `${scope}: unstarred label is ${tx.fav} (${m.starAState?.label})`);
       ok(m.starAState?.animationName === 'none' && (m.starAState?.transitionDuration === '0s' || m.starAState?.transitionDuration === '0s, 0s' || m.starAState?.transitionDuration === '0s, 0s, 0s, 0s'), `${scope}: star has no animation or transition (${m.starAState?.animationName}/${m.starAState?.transitionDuration})`);
 
-      // Filter chip order, labels, heights and max lengths.
-      ok(m.filters.map((f) => f.filter).join(',') === 'all,fav,own,miss', `${scope}: filter order All, Favorites, then remaining chips (${m.filters.map((f) => f.filter)})`);
-      ok(m.filters.map((f) => f.label).join('|') === tx.filters.join('|'), `${scope}: filter labels (${m.filters.map((f) => f.label)})`);
-      for (const f of m.filters) {
-        ok(f.rect.h >= 44 && f.pill && Math.abs(f.pill.h - 44) <= 0.6, `${scope}: chip ${f.filter} is 44 px high (${f.rect.h}/${f.pill?.h})`);
-        ok(f.label.length <= (lang === 'en' ? 12 : 4), `${scope}: chip ${f.filter} label max length (${f.label.length})`);
-      }
-      ok(m.filters[0].rect.right <= vp.width + 0.5 && m.filters[m.filters.length - 1].rect.right <= vp.width + 0.5, `${scope}: filter chips fit viewport`);
+      // Favorites are not a filter: the old favorites filter row is gone.
+      ok(m.filters.length === 0, `${scope}: favourites are not a filter (${m.filters.length})`);
 
       // Locked tile tap does nothing to favorites.
       const beforeLocked = m.favRaw;
@@ -270,30 +264,23 @@ try {
       await page.locator(`.col-tile[data-skin="${OWNED_B}"] .col-tile__star`).click();
       await page.waitForFunction((id) => (localStorage.getItem('nd.col.fav') || '').includes(id), OWNED_B, { timeout: 3000 });
 
-      // Favorites filter shows only starred unlocked skins.
-      await page.locator('#collection-filters [data-filter="fav"]').click();
-      await page.waitForTimeout(100);
+      // Favorites are not a filter: both stars stay on and no filter key is written.
       m = await readCollection(page, OWNED_A, LOCKED);
-      ok(m.filters.find((f) => f.filter === 'fav')?.pressed === 'true', `${scope}: Favorites chip is pressed`);
-      ok(m.visible.length === 2 && m.visible.includes(OWNED_A) && m.visible.includes(OWNED_B), `${scope}: Favorites shows only the 2 starred skins (${m.visible.join(',')})`);
-      ok(!m.visible.includes(LOCKED), `${scope}: Favorites hides locked skins`);
-      ok(m.filterPref === 'fav', `${scope}: Favorites filter preference saved`);
+      ok(m.starAState.pressed === 'true' && m.starAState.starred === true, `${scope}: star stays on`);
+      ok(m.visible.length === 24, `${scope}: starring does not filter the 24-card page`);
+      ok(m.filterPref === null, `${scope}: starring writes no filter preference (${m.filterPref})`);
+      ok(JSON.parse(m.favRaw || '[]').sort().join(',') === [OWNED_A, OWNED_B].sort().join(','), `${scope}: nd.col.fav keeps both starred ids`);
 
-      // Reload keeps stars and the filtered set.
+      // Reload keeps stars; filters reset in memory.
       await page.reload({ waitUntil: 'domcontentloaded' });
       await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'menu', { timeout: 15000 });
       await openCollection(page);
       m = await readCollection(page, OWNED_A, LOCKED);
       ok(m.starAState.pressed === 'true' && m.starAState.starred === true, `${scope}: reload keeps the star state`);
-      ok(m.visible.length === 2 && m.visible.includes(OWNED_A) && m.visible.includes(OWNED_B), `${scope}: reload keeps Favorites results (${m.visible.length})`);
+      ok(m.visible.length === 24, `${scope}: reload shows first page of 24 (${m.visible.length})`);
       ok(JSON.parse(m.favRaw || '[]').sort().join(',') === [OWNED_A, OWNED_B].sort().join(','), `${scope}: reload keeps nd.col.fav (${m.favRaw})`);
       ok(m.saveV === 3, `${scope}: save version stays 3 (${m.saveV})`);
-
-      // Back to All: 410 tiles again.
-      await page.locator('#collection-filters [data-filter="all"]').click();
-      await page.waitForTimeout(80);
-      m = await readCollection(page, OWNED_A, LOCKED);
-      ok(m.visible.length === 410, `${scope}: All filter returns all 410 tiles`);
+      ok(m.filterPref === null, `${scope}: no filter key after reload`);
       console.log(`PASS ${scope}: 410 tiles, star geometry, Favorites filter and reload`);
       await context.close();
     }
@@ -309,10 +296,7 @@ try {
     ok(JSON.parse(m.favRaw || '[]').join(',') === [OWNED_A, LOCKED].join(','), `${scope}: unknown and duplicate ids cleaned on load (${m.favRaw})`);
     ok(m.lockedHasStar === false, `${scope}: locked favorite has no star`);
     ok(m.starAState.pressed === 'true', `${scope}: owned favorite keeps its star`);
-    await page.locator('#collection-filters [data-filter="fav"]').click();
-    await page.waitForTimeout(100);
-    m = await readCollection(page, OWNED_A, LOCKED);
-    ok(m.visible.length === 1 && m.visible[0] === OWNED_A, `${scope}: locked favorite is hidden from the filter (${m.visible.join(',')})`);
+    ok(m.visible.length === 24, `${scope}: first page stays at 24 (${m.visible.length})`);
     ok(m.ownedStarCount === 2, `${scope}: only owned tiles have stars`);
     ok(m.saveV === 3, `${scope}: save version stays 3`);
     console.log(`PASS ${scope}: cleaned nd.col.fav and hidden locked favorite`);
