@@ -16,7 +16,9 @@ import type { ControlState } from './types';
 export interface InputHandlers {
   /** Escape / P pressed. */
   onPauseToggle: () => void;
-  /** Enter / Space pressed while no button is focused. */
+  /** Space pressed while no button is focused: pause or resume only, never start a run. */
+  onSpaceToggle: () => void;
+  /** Enter pressed while no button is focused. */
   onConfirm: () => void;
   /** First user gesture: unlock audio and detect touch devices. */
   onGesture: () => void;
@@ -333,11 +335,36 @@ export class InputController {
           if (!e.repeat) this.handlers.onPauseToggle();
           return;
         }
-        if (key === ' ' || key === 'enter') {
+        if (key === ' ' || key === 'enter' || key === 'spacebar') {
           const target = e.target as HTMLElement | null;
-          if (target && typeof target.closest === 'function' && target.closest('button')) return;
+          const control =
+            target && typeof target.closest === 'function'
+              ? target.closest<HTMLElement>('button, a, [role="button"], [role="option"], [role="radio"]')
+              : null;
+          // A focused control that is still visible handles Enter natively.
+          // Space never starts a run: block it on run-start controls.
+          // A hidden control left over from a closed screen must not swallow the key.
+          if (control && control.getClientRects().length > 0) {
+            if (
+              key !== ' ' &&
+              key !== 'spacebar'
+            ) {
+              return;
+            }
+            if (
+              control.matches(
+                '#btn-launch-start, #btn-home-play, #btn-start, #btn-campaign, #btn-quick, #btn-duel, #btn-levels, #btn-chain-start, #btn-intro-play, .level-card, .level-tile, [data-level-id], #btn-duel-start, #btn-duel-challenge-start, #btn-duel-lobby-start, #btn-duel-resume, #btn-quick-ready, #btn-quick-rematch, [id$="-retry"], [id$="-replay"]',
+              )
+            ) {
+              e.preventDefault();
+              return;
+            }
+            return;
+          }
           e.preventDefault();
-          if (!e.repeat) this.handlers.onConfirm();
+          if (e.repeat) return;
+          if (key === 'enter') this.handlers.onConfirm();
+          else this.handlers.onSpaceToggle();
         }
       },
       { signal },

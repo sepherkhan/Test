@@ -369,4 +369,8 @@ export const STORAGE_KEYS = {
   /** Pass F item 9: display text size ("s" | "m" | "l") and higher contrast ("true" | "false"). */
   textSize: 'nd.set.textSize',
   contrast: 'nd.set.contrast',
+  /** PASS H item 9: playfield background selection only. */
+  bgTheme: 'nd.set.bgTheme',
+  /** PASS H item 7: local error log (last 20 errors on this device only). */
+  errorLog: 'nd.err.log',
 } as const;

@@ -1,6 +1,7 @@
 /**
- * Settings screen: one page with nine groups in fixed order (Display, Language, Sound, Calm play,
- * Names and leaderboard, Backup, Legal, About, Danger zone). Every control saves at once.
+ * Settings screen: one page with ten groups in fixed order (Display, Language, Sound, Calm play,
+ * Names and leaderboard, Backup, Legal, About, Danger zone, and the last local Error log section).
+ * Every control saves at once.
  * Backup export/import and the hidden DEV panel (7 taps on the version line while
  * DEV_TOOLS_ENABLED is true) live behind their own rows.
  */
@@ -12,6 +13,15 @@ import { DEV_TOOLS_ENABLED } from '../config/flags';
 import type { SettingsLang } from '../game/save';
 import { t as translate } from '../game/strings';
 import { normalizeTextSize, type TextSize } from '../game/displayOptions';
+import { isBgThemeId, normalizeBgTheme, type BgThemeId } from '../game/backgroundThemes';
+import {
+  clearErrorLog,
+  ERROR_LOG_EVENT,
+  formatErrorLog,
+  formatErrorLogTime,
+  readErrorLog,
+  type ErrorLogEntry,
+} from '../game/errorLog';
 import { readBlockedNames, unblockName } from '../moderation';
 import { HelpUI } from './help';
 import { announce, focusElement } from './a11y';
@@ -49,6 +59,9 @@ export interface SettingsView {
   /** Pass F item 9: display text size and higher contrast. Missing values mean medium / off. */
   textSize?: TextSize;
   contrast?: boolean;
+  /** PASS H item 9: selected playfield background and live unlocked theme ids. */
+  bgTheme?: BgThemeId;
+  bgUnlocked?: BgThemeId[];
 }
 
 export interface SettingsHandlers {
@@ -67,6 +80,8 @@ export interface SettingsHandlers {
   /** Quiet Daily Hub switch; writes only nd.set.quietHub. */
   onQuietHub?: (on: boolean) => void;
   onOneThumb?: (on: boolean) => void;
+  /** PASS H item 9: select an unlocked background; returns false when locked or unwritable. */
+  onBgTheme?: (id: BgThemeId) => boolean | void;
   /** Returns a short error key ('empty' | 'long' | 'chars' | 'blocked'), or '' on success. */
   onName: (raw: string) => string;
   /** Reset progress. Settings never call this with true from the page. */
@@ -167,6 +182,12 @@ export class SettingsUI {
 
   private readonly textSizeBtns: HTMLButtonElement[];
   private readonly inputContrast: HTMLInputElement;
+  private readonly bgBtn: HTMLButtonElement;
+  private readonly bgValue: HTMLElement;
+  private readonly bgSheet: HTMLElement;
+  private readonly bgClose: HTMLButtonElement;
+  private readonly bgOptions: HTMLButtonElement[];
+  private readonly bgToast: HTMLElement;
   private readonly contrastState: HTMLElement;
   private textSize: TextSize = 'm';
   private contrast = false;
@@ -219,6 +240,17 @@ export class SettingsUI {
   private readonly btnResetCancel2: HTMLButtonElement;
   private readonly btnResetConfirm: HTMLButtonElement;
   private readonly resetStatus: HTMLElement;
+
+  // Local Error log (this device only; last section below Help).
+  private readonly errorLogList: HTMLUListElement;
+  private readonly errorLogEmpty: HTMLElement;
+  private readonly errorLogActions: HTMLElement;
+  private readonly errorLogConfirm: HTMLElement;
+  private readonly errorLogCopy: HTMLButtonElement;
+  private readonly errorLogClear: HTMLButtonElement;
+  private readonly errorLogClearConfirm: HTMLButtonElement;
+  private readonly errorLogClearCancel: HTMLButtonElement;
+  private errorLogEntries: ErrorLogEntry[] = [];
 
   // Stats page (local numbers only).
   private readonly statsPage: HTMLElement;
@@ -274,6 +306,8 @@ export class SettingsUI {
   private importStatusKey = '';
   private importStatusState: DevMessageState = '';
   private resetStatusKey = '';
+  private bgTheme: BgThemeId = 'default';
+  private bgUnlocked: BgThemeId[] = ['default'];
   private versionTaps = 0;
   private layoutRaf = 0;
   private rowObserver: ResizeObserver | null = null;
@@ -320,6 +354,13 @@ export class SettingsUI {
     ];
     this.inputContrast = byId<HTMLInputElement>('set-contrast');
     this.contrastState = byId('settings-contrast-state');
+
+    this.bgBtn = byId<HTMLButtonElement>('set-bg-btn');
+    this.bgValue = byId('set-bg-value');
+    this.bgSheet = byId('bg-sheet');
+    this.bgClose = byId<HTMLButtonElement>('btn-bg-close');
+    this.bgOptions = Array.from(this.screen.querySelectorAll<HTMLButtonElement>('.bg-option'));
+    this.bgToast = byId('bg-toast');
 
     this.langBtn = byId<HTMLButtonElement>('set-lang-btn');
     this.langValue = byId('set-lang-value');
@@ -368,6 +409,15 @@ export class SettingsUI {
     this.btnResetCancel2 = byId<HTMLButtonElement>('btn-reset-cancel-2');
     this.btnResetConfirm = byId<HTMLButtonElement>('btn-reset-confirm');
     this.resetStatus = byId('settings-status');
+
+    this.errorLogList = byId<HTMLUListElement>('error-log-list');
+    this.errorLogEmpty = byId('error-log-empty');
+    this.errorLogActions = byId('error-log-actions');
+    this.errorLogConfirm = byId('error-log-confirm');
+    this.errorLogCopy = byId<HTMLButtonElement>('btn-error-log-copy');
+    this.errorLogClear = byId<HTMLButtonElement>('btn-error-log-clear');
+    this.errorLogClearConfirm = byId<HTMLButtonElement>('btn-error-log-clear-confirm');
+    this.errorLogClearCancel = byId<HTMLButtonElement>('btn-error-log-clear-cancel');
 
     this.devPanel = byId('dev-panel');
     this.btnDevClose = byId<HTMLButtonElement>('btn-dev-close');
@@ -506,6 +556,53 @@ export class SettingsUI {
       },
       { signal },
     );
+
+    // Appearance group: background picker sheet.
+    this.bgBtn.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        this.bgBtn.blur();
+        this.openBgPicker();
+      },
+      { signal },
+    );
+    this.bgClose.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        this.bgClose.blur();
+        this.closeBgPicker();
+      },
+      { signal },
+    );
+    this.bgSheet.addEventListener(
+      'click',
+      (e) => {
+        if (e.target === this.bgSheet) this.closeBgPicker();
+      },
+      { signal },
+    );
+    this.bgSheet.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          this.closeBgPicker();
+        }
+      },
+      { signal },
+    );
+    for (const option of this.bgOptions) {
+      option.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          this.chooseBgTheme(option.dataset.bgTheme);
+        },
+        { signal },
+      );
+    }
 
     // Calm play group.
     this.inputCalmPlay.addEventListener(
@@ -728,6 +825,33 @@ export class SettingsUI {
       this.handlers.onReset(false);
     }, { signal });
 
+    // Error log: local only. Clear asks first; Copy writes plain text only (no network).
+    this.errorLogCopy.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.errorLogCopy.blur();
+      void this.copyErrorLog();
+    }, { signal });
+    this.errorLogClear.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.errorLogClear.blur();
+      this.openErrorLogConfirm();
+    }, { signal });
+    this.errorLogClearCancel.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.errorLogClearCancel.blur();
+      this.closeErrorLogConfirm();
+      this.errorLogClear.focus();
+    }, { signal });
+    this.errorLogClearConfirm.addEventListener('click', (e) => {
+      e.preventDefault();
+      this.errorLogClearConfirm.blur();
+      clearErrorLog();
+      this.closeErrorLogConfirm();
+      this.renderErrorLog();
+      this.errorLogClear.focus();
+    }, { signal });
+    window.addEventListener(ERROR_LOG_EVENT, () => this.renderErrorLog(), { signal });
+
     window.addEventListener('resize', () => this.scheduleLayout(), { signal });
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', () => this.scheduleLayout(), { signal });
@@ -778,6 +902,8 @@ export class SettingsUI {
     this.renderExportStatus();
     this.renderImportStatus();
     this.renderStats();
+    this.renderBg();
+    this.renderErrorLog();
     this.resetStatus.textContent = this.resetStatusKey ? this.t(this.resetStatusKey) : '';
   }
 
@@ -834,6 +960,151 @@ export class SettingsUI {
     this.contrastState.textContent = this.contrast ? this.t('common.on') : this.t('common.off');
   }
 
+  private bgThemeName(id: BgThemeId): string {
+    return this.t(`bgTheme.${normalizeBgTheme(id)}`);
+  }
+
+  private renderBg(): void {
+    const current = normalizeBgTheme(this.bgTheme);
+    this.bgValue.textContent = this.bgThemeName(current);
+    const unlocked = new Set<BgThemeId>(this.bgUnlocked.filter(isBgThemeId));
+    unlocked.add('default');
+    for (const option of this.bgOptions) {
+      const id = normalizeBgTheme(option.dataset.bgTheme);
+      const open = unlocked.has(id);
+      const selected = id === current;
+      option.classList.toggle('is-selected', selected);
+      option.classList.toggle('is-locked', !open);
+      option.setAttribute('aria-pressed', String(selected));
+      option.setAttribute('aria-disabled', String(!open));
+      option.dataset.locked = String(!open);
+      option.dataset.unlocked = String(open);
+      const hint = option.querySelector<HTMLElement>('.bg-option__hint');
+      if (hint) hint.hidden = open;
+      const lock = option.querySelector<HTMLElement>('.bg-option__lock');
+      if (lock) lock.hidden = open;
+      const check = option.querySelector<HTMLElement>('.bg-option__check');
+      if (check) check.hidden = !selected;
+    }
+  }
+
+  openBgPicker(): void {
+    if (!this.bgSheet.hidden) return;
+    this.closeHelp();
+    this.closeStats();
+    for (let i = 0; i < this.panels.length; i++) this.closePanel(this.panels[i], this.triggers[i]);
+    this.closeResetConfirm();
+    this.bgToast.hidden = true;
+    this.bgToast.textContent = '';
+    this.bgSheet.hidden = false;
+    this.bgBtn.setAttribute('aria-expanded', 'true');
+    this.renderBg();
+  }
+
+  closeBgPicker(): void {
+    if (this.bgSheet.hidden) return;
+    this.bgSheet.hidden = true;
+    this.bgBtn.setAttribute('aria-expanded', 'false');
+  }
+
+  get bgPickerOpen(): boolean {
+    return !this.bgSheet.hidden;
+  }
+
+  private showBgToast(id: BgThemeId): void {
+    const text = this.t('bgTheme.toast').replace('{name}', this.bgThemeName(id));
+    this.bgToast.textContent = text;
+    this.bgToast.hidden = false;
+  }
+
+  private chooseBgTheme(raw: unknown): void {
+    if (!isBgThemeId(raw)) return;
+    const id = raw;
+    const unlocked = new Set<BgThemeId>(this.bgUnlocked.filter(isBgThemeId));
+    unlocked.add('default');
+    if (!unlocked.has(id)) return;
+    const result = this.handlers.onBgTheme?.(id);
+    if (result === false) return;
+    this.bgTheme = id;
+    this.renderBg();
+    this.closeBgPicker();
+    this.showBgToast(id);
+  }
+
+  private renderErrorLog(): void {
+    const entries = readErrorLog();
+    this.errorLogEntries = entries;
+    this.errorLogList.replaceChildren();
+    for (const entry of entries) {
+      const row = document.createElement('li');
+      row.className = 'errorlog-row';
+      row.setAttribute('role', 'listitem');
+      const meta = document.createElement('div');
+      meta.className = 'errorlog-row__meta';
+      const time = document.createElement('span');
+      time.className = 'errorlog-row__time';
+      time.textContent = formatErrorLogTime(entry.t);
+      const screen = document.createElement('span');
+      screen.className = 'errorlog-row__screen';
+      screen.textContent = entry.screen;
+      meta.append(time, screen);
+      const msg = document.createElement('span');
+      msg.className = 'errorlog-row__msg';
+      msg.textContent = entry.msg;
+      row.append(meta, msg);
+      this.errorLogList.appendChild(row);
+    }
+    this.errorLogList.hidden = entries.length === 0;
+    this.errorLogEmpty.hidden = entries.length > 0;
+  }
+
+  private openErrorLogConfirm(): void {
+    if (!this.errorLogConfirm.hidden) return;
+    this.errorLogConfirm.hidden = false;
+    this.errorLogActions.hidden = true;
+    this.scheduleLayout();
+  }
+
+  private closeErrorLogConfirm(): void {
+    if (this.errorLogConfirm.hidden) return;
+    this.errorLogConfirm.hidden = true;
+    this.errorLogActions.hidden = false;
+    this.scheduleLayout();
+  }
+
+  /** Plain-text copy for a bug report. Clipboard only: no network calls. */
+  private async copyErrorLog(): Promise<boolean> {
+    const text = formatErrorLog(this.errorLogEntries.length ? this.errorLogEntries : readErrorLog());
+    let copied = false;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      }
+    } catch {
+      copied = false;
+    }
+    if (!copied) {
+      try {
+        const area = document.createElement('textarea');
+        area.value = text;
+        area.setAttribute('readonly', '');
+        area.setAttribute('aria-hidden', 'true');
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.focus();
+        area.select();
+        area.setSelectionRange(0, text.length);
+        copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+        area.remove();
+      } catch {
+        copied = false;
+      }
+    }
+    return copied;
+  }
+
   private applySoundState(): void {
     // Mute never changes the slider values; it only marks the output as muted.
     this.btnMute.setAttribute('aria-pressed', String(this.mutedValue));
@@ -886,6 +1157,7 @@ export class SettingsUI {
     this.exportStatus.textContent = this.exportStatusKey ? this.t(this.exportStatusKey) : '';
     if (this.exportStatusState) this.exportStatus.dataset.state = this.exportStatusState;
     else delete this.exportStatus.dataset.state;
+    this.exportStatus.setAttribute('role', this.exportStatusState === 'error' ? 'alert' : 'status');
   }
 
   private setExportStatus(key: string, state: DevMessageState = ''): void {
@@ -898,6 +1170,7 @@ export class SettingsUI {
     this.importStatus.textContent = this.importStatusKey ? this.t(this.importStatusKey) : '';
     if (this.importStatusState) this.importStatus.dataset.state = this.importStatusState;
     else delete this.importStatus.dataset.state;
+    this.importStatus.setAttribute('role', this.importStatusState === 'error' ? 'alert' : 'status');
   }
 
   private setImportStatus(key: string, state: DevMessageState = ''): void {
@@ -908,11 +1181,15 @@ export class SettingsUI {
 
   /** Fresh open: collapse every subpanel, clear transient messages and show current values. */
   open(view: SettingsView): void {
+    this.closeBgPicker();
+    this.bgToast.hidden = true;
+    this.bgToast.textContent = '';
     this.helpUI.close();
     this.closeStats();
     this.body.scrollTop = 0;
     for (let i = 0; i < this.panels.length; i++) this.closePanel(this.panels[i], this.triggers[i]);
     this.closeResetConfirm();
+    this.closeErrorLogConfirm();
     this.resetStatusKey = '';
     this.resetStatus.textContent = '';
     this.setNameError('');
@@ -986,6 +1263,9 @@ export class SettingsUI {
     this.contrast = Boolean(view.contrast);
     this.inputContrast.checked = this.contrast;
     this.renderContrastState();
+    this.bgTheme = normalizeBgTheme(view.bgTheme);
+    this.bgUnlocked = Array.isArray(view.bgUnlocked) ? view.bgUnlocked.filter(isBgThemeId) : ['default'];
+    this.renderBg();
     this.applySoundState();
     this.renderName();
     this.scheduleLayout();
@@ -1015,6 +1295,8 @@ export class SettingsUI {
       stats: { ...this.statsValues },
       textSize: this.textSize,
       contrast: this.contrast,
+      bgTheme: this.bgTheme,
+      bgUnlocked: [...this.bgUnlocked],
     };
   }
 
@@ -1172,10 +1454,15 @@ export class SettingsUI {
 
   /** Close the Help sheet (if open) without closing Settings. */
   closeHelpIfOpen(): boolean {
+    if (!this.bgSheet.hidden) {
+      this.closeBgPicker();
+      return true;
+    }
     return this.helpUI.closeIfOpen();
   }
 
   closeHelp(): void {
+    this.closeBgPicker();
     this.helpUI.close();
   }
 

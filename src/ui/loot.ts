@@ -8,6 +8,8 @@
  */
 
 import {
+  BUNDLE_REVEAL_GAP_MS,
+  CRATE_BUNDLES,
   DUPLICATE_REFUND,
   LOOT_COST,
   LOOT_ODDS,
@@ -19,6 +21,8 @@ import {
   WHEEL_NEAR_MISS,
   planSpinStrip,
   planWheelLanding,
+  summarizeLootBundle,
+  type CrateBundleCount,
   type LootOpenResult,
   type LootResult,
   type LootTier,
@@ -36,6 +40,7 @@ import { startWave3Reveal, stopWave3Reveal } from './crateWave3Reveal';
 export interface LootUIHandlers {
   onClose: () => void;
   onOpen: (count: 1 | 10, crate: CrateId) => void;
+  onOpenBundle?: (count: CrateBundleCount, crate: CrateId) => void;
   onCrate: (crate: CrateId) => void;
   onCollection: () => void;
   onSound: (name: SoundName) => void;
@@ -57,7 +62,7 @@ export interface LootViewState {
 type DisplayTier = LootTier | 'uncommon';
 
 type LootSuccess = Extract<LootOpenResult, { ok: true }>;
-type ViewName = 'open' | 'spin' | 'reveal' | 'ten' | 'summary' | 'odds';
+type ViewName = 'open' | 'spin' | 'reveal' | 'ten' | 'summary' | 'odds' | 'bundle-reveal' | 'bundle-summary';
 
 interface SecretPending {
   result: LootResult;
@@ -151,6 +156,24 @@ export class LootUI {
   private readonly viewTen: HTMLElement;
   private readonly viewSummary: HTMLElement;
   private readonly viewOdds: HTMLElement;
+  private readonly viewBundleReveal: HTMLElement;
+  private readonly viewBundleSummary: HTMLElement;
+  private readonly bundleConfirm: HTMLElement;
+  private readonly bundleConfirmTitle: HTMLElement;
+  private readonly bundleConfirmCrate: HTMLElement;
+  private readonly bundleConfirmTotal: HTMLElement;
+  private readonly bundleConfirmLeft: HTMLElement;
+  private readonly bundleConfirmCurrent: HTMLElement;
+  private readonly bundleConfirmOdds: HTMLElement;
+  private readonly bundleConfirmShort: HTMLElement;
+  private readonly bundleConfirmBtn: HTMLButtonElement;
+  private readonly bundleRevealTitle: HTMLElement;
+  private readonly bundleRevealList: HTMLElement;
+  private readonly bundleSummary: HTMLElement;
+  private readonly bundleSummaryTotal: HTMLElement;
+  private readonly bundleSummaryRarities: HTMLElement;
+  private readonly bundleSummaryRefund: HTMLElement;
+  private readonly bundleSummaryBalance: HTMLElement;
 
   private readonly confirm: HTMLElement;
   private readonly confirmText: HTMLElement;
@@ -221,6 +244,11 @@ export class LootUI {
   private currentResult: LootSuccess | null = null;
   private currentCount: 1 | 10 = 1;
   private currentCrate: CrateId = 'spaceship';
+  private bundleOffer: CrateBundleCount | null = null;
+  private bundleCrate: CrateId | null = null;
+  private bundleResult: LootSuccess | null = null;
+  private bundleStatic = false;
+  private bundleConfirmLocked = false;
 
   private filter: 'all' | 'owned' | 'not-owned' | 'new' = 'all';
   private sheetCrate: CrateId | null = null;
@@ -254,6 +282,24 @@ export class LootUI {
     this.viewTen = byId('loot-view-ten');
     this.viewSummary = byId('loot-view-summary');
     this.viewOdds = byId('loot-view-odds');
+    this.viewBundleReveal = byId('loot-view-bundle-reveal');
+    this.viewBundleSummary = byId('loot-view-bundle-summary');
+    this.bundleConfirm = byId('loot-bundle-confirm');
+    this.bundleConfirmTitle = byId('loot-bundle-confirm-title');
+    this.bundleConfirmCrate = byId('loot-bundle-confirm-crate');
+    this.bundleConfirmTotal = byId('loot-bundle-confirm-total');
+    this.bundleConfirmLeft = byId('loot-bundle-confirm-left');
+    this.bundleConfirmCurrent = byId('loot-bundle-confirm-current');
+    this.bundleConfirmOdds = byId('loot-bundle-confirm-odds');
+    this.bundleConfirmShort = byId('loot-bundle-confirm-short');
+    this.bundleConfirmBtn = byId<HTMLButtonElement>('btn-loot-bundle-open');
+    this.bundleRevealTitle = byId('loot-bundle-reveal-title');
+    this.bundleRevealList = byId('loot-bundle-reveal-list');
+    this.bundleSummary = byId('loot-bundle-summary');
+    this.bundleSummaryTotal = byId('loot-bundle-summary-total');
+    this.bundleSummaryRarities = byId('loot-bundle-summary-rarities');
+    this.bundleSummaryRefund = byId('loot-bundle-summary-refund');
+    this.bundleSummaryBalance = byId('loot-bundle-summary-balance');
 
     this.confirm = byId('loot-confirm');
     this.confirmText = byId('loot-confirm-text');
@@ -309,7 +355,19 @@ export class LootUI {
 
     byId('btn-loot-close').addEventListener('click', () => this.handlers.onClose());
     this.shopOpenOneBtn.addEventListener('click', () => this.openFromSheet(1));
-    this.shopOpenTenBtn.addEventListener('click', () => this.openFromSheet(10));
+    this.shopOpenTenBtn.addEventListener('click', () => this.openBundleConfirm(10));
+    for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-bundle-open]'))) {
+      btn.addEventListener('click', () => {
+        const count = Number(btn.dataset.bundleOpen);
+        if (count === 3 || count === 10 || count === 25) this.openBundleConfirm(count);
+      });
+    }
+    this.bundleConfirmBtn.addEventListener('click', () => this.confirmBundle());
+    byId('btn-loot-bundle-cancel').addEventListener('click', () => this.cancelBundleConfirm());
+    this.bundleConfirm.addEventListener('click', (event) => {
+      if (event.target === this.bundleConfirm) this.cancelBundleConfirm();
+    });
+    byId('btn-loot-bundle-close').addEventListener('click', () => this.returnToShop());
     this.shopSheetClose.addEventListener('click', () => this.closeSheet());
     this.shopPreviewClose.addEventListener('click', () => this.showChips());
     this.shopBackdrop.addEventListener('click', () => this.closeSheet());
@@ -552,7 +610,11 @@ export class LootUI {
     this.balance.textContent = formatNumber(balance);
     this.shopBalanceLine.textContent = `SPARKS ${formatNumber(balance)}`;
     this.shopOpenOneBtn.classList.toggle('is-short', balance < LOOT_COST);
-    this.shopOpenTenBtn.classList.toggle('is-short', balance < LOOT_TEN_COST);
+    for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-bundle-open]'))) {
+      const offer = CRATE_BUNDLES.find((entry) => entry.count === Number(btn.dataset.bundleOpen));
+      btn.classList.toggle('is-short', Boolean(offer && balance < offer.price));
+    }
+    if (!this.bundleConfirm.hidden) this.refreshBundleConfirm();
     if (this.previewSkinId) {
       const skin = getSkin(this.previewSkinId);
       const tier = (skin.character?.tier ?? 'common') as DisplayTier;
@@ -638,6 +700,14 @@ export class LootUI {
   private returnToShop(): void {
     this.clearTimers();
     this.currentResult = null;
+    this.bundleResult = null;
+    this.bundleOffer = null;
+    this.bundleCrate = null;
+    this.bundleStatic = false;
+    this.bundleConfirmLocked = false;
+    this.bundleConfirm.hidden = true;
+    this.bundleRevealList.replaceChildren();
+    this.bundleSummaryRarities.replaceChildren();
     this.showView('open');
     this.closeSheet();
     this.updateSheetState();
@@ -659,6 +729,14 @@ export class LootUI {
     this.currentResult = null;
     this.currentCount = 1;
     this.currentCrate = this.state.crate;
+    this.bundleOffer = null;
+    this.bundleCrate = null;
+    this.bundleResult = null;
+    this.bundleStatic = false;
+    this.bundleConfirmLocked = false;
+    this.bundleConfirm.hidden = true;
+    this.bundleRevealList.replaceChildren();
+    this.bundleSummaryRarities.replaceChildren();
     this.confirmCallback = null;
     this.confirm.hidden = true;
     this.status.hidden = true;
@@ -692,6 +770,13 @@ export class LootUI {
     this.secretPending = null;
     this.confirmCallback = null;
     this.currentResult = null;
+    this.bundleOffer = null;
+    this.bundleCrate = null;
+    this.bundleResult = null;
+    this.bundleStatic = false;
+    this.bundleConfirmLocked = false;
+    this.bundleConfirm.hidden = true;
+    this.bundleRevealList.replaceChildren();
     this.confirm.hidden = true;
     this.status.hidden = true;
     this.closeSheet();
@@ -713,6 +798,7 @@ export class LootUI {
     if (!CRATES.some((crate) => crate.id === this.state.crate)) this.state.crate = 'spaceship';
     this.renderShopGrid();
     this.updateSheetState();
+    if (!this.bundleConfirm.hidden) this.refreshBundleConfirm();
   }
 
   setReducedMotion(value: boolean): void {
@@ -813,6 +899,263 @@ export class LootUI {
     this.startWheels(result.results, this.currentCount === 1, false);
   }
 
+  // ---------------------------------------------------------------------
+  // PASS H item 10: Sparks-only crate bundles
+  // ---------------------------------------------------------------------
+
+  private tpl(key: string, vars: Record<string, string> = {}): string {
+    let out = t(key, getLang());
+    for (const [name, value] of Object.entries(vars)) out = out.replace(`{${name}}`, value);
+    return out;
+  }
+
+  /** Open the confirm sheet for one bundle of the crate chosen in the crate sheet. */
+  private openBundleConfirm(count: CrateBundleCount): void {
+    const crateId = this.sheetCrate;
+    if (!crateId) return;
+    if (!CRATE_BUNDLES.some((entry) => entry.count === count)) return;
+    if (!this.bundleConfirm.hidden) return;
+    this.bundleOffer = count;
+    this.bundleCrate = crateId;
+    this.currentCrate = crateId;
+    this.bundleConfirmLocked = false;
+    this.refreshBundleConfirm();
+    this.bundleConfirm.hidden = false;
+    this.bundleConfirm.scrollTop = 0;
+  }
+
+  private refreshBundleConfirm(): void {
+    const count = this.bundleOffer;
+    const crateId = this.bundleCrate ?? this.sheetCrate;
+    const offer = count === null ? null : CRATE_BUNDLES.find((entry) => entry.count === count) ?? null;
+    if (!offer || !crateId) return;
+    const lang = getLang();
+    const balance = this.state.balance;
+    const affordable = balance >= offer.price;
+    const crate = getCrate(crateId);
+    const crateKey = `crate.${crateId}.name`;
+    const crateLabel = t(crateKey, lang);
+    this.bundleConfirmTitle.textContent = this.tpl(`loot.bundle.${offer.count}`);
+    this.bundleConfirmCrate.textContent = this.tpl('loot.bundle.crate', {
+      name: crateLabel === crateKey ? crate.name : crateLabel,
+    });
+    this.bundleConfirmTotal.textContent = this.tpl('loot.bundle.total', { n: formatNumber(offer.price) });
+    this.bundleConfirmLeft.textContent = this.tpl('loot.bundle.left', {
+      n: formatNumber(affordable ? balance - offer.price : balance),
+    });
+    this.bundleConfirmCurrent.textContent = this.tpl('loot.bundle.current', { n: formatNumber(balance) });
+    this.bundleConfirmShort.textContent = this.tpl('loot.bundle.short', {
+      n: formatNumber(Math.max(0, offer.price - balance)),
+    });
+    this.bundleConfirmShort.hidden = affordable;
+    this.bundleConfirmBtn.textContent = this.tpl('loot.bundle.openN', { n: String(offer.count) });
+    this.bundleConfirmBtn.disabled = !affordable || this.bundleConfirmLocked;
+    this.bundleConfirmOdds.replaceChildren();
+    for (const tier of LOOT_TIERS) {
+      const row = document.createElement('div');
+      row.className = 'loot-bundle-confirm__odds-row';
+      row.dataset.tier = tier;
+      const label = document.createElement('span');
+      label.textContent = this.tpl(`loot.bundle.tier.${tier}`);
+      const value = document.createElement('b');
+      value.textContent = formatPercent(LOOT_ODDS[tier]);
+      row.append(label, value);
+      this.bundleConfirmOdds.appendChild(row);
+    }
+  }
+
+  private cancelBundleConfirm(): void {
+    if (this.bundleConfirmLocked) return;
+    this.bundleOffer = null;
+    this.bundleCrate = null;
+    this.bundleConfirm.hidden = true;
+  }
+
+  /** Confirm once: lock the button before the save runs so a double tap charges once. */
+  private confirmBundle(): void {
+    if (this.bundleConfirmLocked) return;
+    const count = this.bundleOffer;
+    const crateId = this.bundleCrate;
+    if (count === null || !crateId) return;
+    const offer = CRATE_BUNDLES.find((entry) => entry.count === count);
+    if (!offer) return;
+    if (this.state.balance < offer.price) {
+      this.refreshBundleConfirm();
+      return;
+    }
+    this.bundleConfirmLocked = true;
+    this.bundleConfirmBtn.disabled = true;
+    this.bundleOffer = null;
+    this.bundleCrate = null;
+    this.bundleConfirm.hidden = true;
+    this.closeSheet();
+    this.handlers.onOpenBundle?.(count, crateId);
+  }
+
+  private makeBundleRow(item: LootResult, index: number): HTMLLIElement {
+    const lang = getLang();
+    const skin = getSkin(item.skinId);
+    const row = document.createElement('li');
+    row.className = 'loot-bundle-row';
+    row.dataset.index = String(index);
+    row.dataset.skin = item.skinId;
+    row.dataset.tier = item.tier;
+    row.dataset.duplicate = String(item.duplicate);
+    row.dataset.refund = String(item.refund);
+
+    const canvas = document.createElement('canvas');
+    canvas.className = 'loot-bundle-row__swatch';
+    canvas.width = 72;
+    canvas.height = 72;
+    canvas.setAttribute('aria-hidden', 'true');
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.save();
+      ctx.translate(36, 36);
+      drawOrbArt(ctx, skin, 0.4, 18, 0, 0, { reducedMotion: true });
+      ctx.restore();
+    }
+
+    const body = document.createElement('span');
+    body.className = 'loot-bundle-row__body';
+    const name = document.createElement('b');
+    name.className = 'loot-bundle-row__name';
+    const skinKey = `skin.${skin.id}.name`;
+    const localized = t(skinKey, lang);
+    name.textContent = localized === skinKey ? skin.name : localized;
+
+    const meta = document.createElement('span');
+    meta.className = 'loot-bundle-row__meta';
+    const tier = document.createElement('span');
+    tier.className = 'loot-bundle-row__tier';
+    const tierKey = `loot.bundle.tier.${item.tier}`;
+    const tierText = t(tierKey, lang);
+    tier.textContent = tierText === tierKey ? tierLabel(item.tier) : tierText;
+    meta.appendChild(tier);
+    if (item.duplicate) {
+      const refund = document.createElement('span');
+      refund.className = 'loot-bundle-row__refund';
+      refund.textContent = this.tpl('loot.bundle.refund', { n: formatNumber(item.refund) });
+      meta.appendChild(refund);
+    }
+    body.append(name, meta);
+    row.append(canvas, body);
+    return row;
+  }
+
+  private appendBundleRow(index: number): void {
+    const result = this.bundleResult;
+    if (!result || index < 0 || index >= result.results.length) return;
+    this.bundleRevealList.appendChild(this.makeBundleRow(result.results[index], index));
+  }
+
+  private scheduleBundleReveal(nextIndex: number): void {
+    const result = this.bundleResult;
+    if (!result) return;
+    if (nextIndex >= result.results.length) {
+      this.later(() => {
+        if (this.bundleResult === result) this.showBundleSummary();
+      }, BUNDLE_REVEAL_GAP_MS);
+      return;
+    }
+    this.later(() => {
+      if (this.bundleResult !== result) return;
+      this.appendBundleRow(nextIndex);
+      this.scheduleBundleReveal(nextIndex + 1);
+    }, BUNDLE_REVEAL_GAP_MS);
+  }
+
+  /**
+   * Present an already-saved bundle result. The save happened before this
+   * call, so closing the app or skipping the reveal never changes ownership.
+   */
+  playBundle(result: LootOpenResult, state: LootViewState): void {
+    this.clearTimers();
+    this.secretPending = null;
+    this.bundleConfirmLocked = false;
+    this.bundleConfirm.hidden = true;
+    this.currentResult = result.ok ? result : null;
+    this.state = {
+      balance: result.ok ? result.balanceAfter : state.balance,
+      owned: result.ok ? new Set(result.ownedAfter) : state.owned,
+      reduceMotion: state.reduceMotion,
+      calm: state.calm,
+      softerFx: state.softerFx,
+      crate: state.crate,
+      newSeen: state.newSeen ?? this.state.newSeen ?? {},
+    };
+    this.screen.classList.remove('is-calm-open');
+    this.closeSheet();
+    this.balance.textContent = formatNumber(this.state.balance);
+    this.shopBalanceLine.textContent = `SPARKS ${formatNumber(this.state.balance)}`;
+    this.renderShopGrid();
+    if (!result.ok) {
+      this.bundleResult = null;
+      this.showView('open');
+      this.status.textContent =
+        result.reason === 'save' ? 'COULD NOT SAVE · NOTHING CHANGED' : 'NOT ENOUGH SPARKS';
+      this.status.hidden = false;
+      return;
+    }
+    this.bundleResult = result;
+    this.currentCrate = state.crate;
+    this.bundleStatic = Boolean(state.reduceMotion || state.calm || state.softerFx);
+    const count = result.results.length as CrateBundleCount;
+    const labelKey = `loot.bundle.${count}`;
+    const label = t(labelKey, getLang());
+    this.bundleRevealTitle.textContent = label === labelKey ? this.tpl('loot.bundle.title') : label;
+    this.bundleRevealList.classList.toggle('is-static', this.bundleStatic);
+    this.bundleRevealList.dataset.gapMs = String(BUNDLE_REVEAL_GAP_MS);
+    this.bundleRevealList.replaceChildren();
+    this.skipAction = () => this.showBundleSummary();
+    this.showView('bundle-reveal');
+    this.balance.textContent = formatNumber(this.state.balance);
+    if (this.bundleStatic) {
+      for (let i = 0; i < result.results.length; i++) this.appendBundleRow(i);
+    } else {
+      this.appendBundleRow(0);
+      this.scheduleBundleReveal(1);
+    }
+  }
+
+  /** Summary is display only: totals, rarity counts, refunds and one Close. No timers. */
+  private showBundleSummary(): void {
+    const result = this.bundleResult;
+    if (!result) return;
+    this.clearTimers();
+    this.secretPending = null;
+    this.bundleStatic = false;
+    this.skipAction = null;
+    this.showView('bundle-summary');
+    this.closeBtn.hidden = true;
+    const lang = getLang();
+    const summary = summarizeLootBundle(result.results, result.spent);
+    this.bundleSummaryTotal.textContent = this.tpl('loot.bundle.summaryTotal', {
+      n: String(summary.total),
+      p: formatNumber(summary.spent),
+    });
+    this.bundleSummaryRarities.replaceChildren();
+    for (const tier of LOOT_TIERS) {
+      const row = document.createElement('div');
+      row.className = 'loot-bundle-summary__rarity';
+      row.dataset.tier = tier;
+      const label = document.createElement('span');
+      const tierKey = `loot.bundle.tier.${tier}`;
+      const tierText = t(tierKey, lang);
+      label.textContent = tierText === tierKey ? tierLabel(tier) : tierText;
+      const value = document.createElement('b');
+      value.textContent = String(summary.rarityCounts[tier]);
+      row.append(label, value);
+      this.bundleSummaryRarities.appendChild(row);
+    }
+    this.bundleSummaryRefund.textContent = this.tpl('loot.bundle.refund', { n: formatNumber(summary.refunds) });
+    this.bundleSummaryBalance.textContent = this.tpl('loot.bundle.left', { n: formatNumber(this.state.balance) });
+    this.bundleSummaryBalance.hidden = false;
+    this.bundleRevealList.replaceChildren();
+    this.bundleSummary.dataset.total = String(summary.total);
+    this.bundleSummary.dataset.refunds = String(summary.refunds);
+  }
+
   showInsufficient(cost: number): void {
     this.showView('open');
     this.status.textContent = `NOT ENOUGH SPARKS · NEED ${formatNumber(cost)}`;
@@ -836,12 +1179,16 @@ export class LootUI {
     this.viewTen.hidden = name !== 'ten';
     this.viewSummary.hidden = name !== 'summary';
     this.viewOdds.hidden = name !== 'odds';
-    const showSkip = name === 'spin' || (name === 'reveal' && this.secretPending !== null);
+    this.viewBundleReveal.hidden = name !== 'bundle-reveal';
+    this.viewBundleSummary.hidden = name !== 'bundle-summary';
+    const showSkip =
+      name === 'spin' || (name === 'reveal' && this.secretPending !== null) || name === 'bundle-reveal';
     this.skip.hidden = !showSkip;
-    this.closeBtn.hidden = showSkip;
+    this.closeBtn.hidden = showSkip || name === 'bundle-summary';
     this.screen.querySelector('.card--loot')?.classList.toggle('is-skipping', showSkip);
     if (name !== 'spin') this.nearMissLine.hidden = true;
     this.confirm.hidden = true;
+    this.bundleConfirm.hidden = true;
     this.status.hidden = true;
   }
 
@@ -1703,6 +2050,17 @@ export class LootUI {
       secretTiming: { ...SECRET_REVEAL_TIMING },
       secretPending: Boolean(this.secretPending),
       skipVisible: !this.skip.hidden,
+      bundle: {
+        confirmOpen: !this.bundleConfirm.hidden,
+        offer: this.bundleOffer ?? this.bundleCrate,
+        revealVisible: !this.viewBundleReveal.hidden,
+        summaryVisible: !this.viewBundleSummary.hidden,
+        rows: this.bundleRevealList.children.length,
+        static: this.bundleStatic,
+        gapMs: BUNDLE_REVEAL_GAP_MS,
+        summaryTotal: this.bundleSummary.dataset.total ?? '',
+        summaryRefunds: this.bundleSummary.dataset.refunds ?? '',
+      },
       nearMiss: {
         ...WHEEL_NEAR_MISS,
         lineShown: !this.nearMissLine.hidden,

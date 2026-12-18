@@ -114,7 +114,7 @@ describe('PASS H item 4: one-thumb layout', () => {
     expect(labels[4]).toBe('set-one-thumb');
     // Existing groups stay in order (display was added by the latest base).
     const groups = Array.from(doc.querySelectorAll('#screen-settings .set-group')).map((g) => (g as HTMLElement).dataset.group);
-    expect(groups).toEqual(['display', 'language', 'sound', 'calm', 'names', 'backup', 'legal', 'about', 'danger']);
+    expect(groups).toEqual(['display', 'appearance', 'language', 'sound', 'calm', 'names', 'backup', 'legal', 'about', 'danger', 'errorlog']);
     expect(CSS).toMatch(/\.set-row\s*\{[^}]*min-height:\s*56px;/);
   });
 

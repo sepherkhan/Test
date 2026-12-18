@@ -44,12 +44,13 @@ function view(overrides: Partial<SettingsView> = {}): SettingsView {
 }
 
 describe('settings screen: static markup and copy', () => {
-  it('has the nine groups in the required order with Display first and the danger zone alone at the bottom', () => {
+  it('has the eleven groups in the required order with Display first, Appearance second, and the danger zone then Error log at the bottom', () => {
     const doc = parsedSettings();
     const screen = doc.getElementById('screen-settings')!;
     const groups = Array.from(screen.querySelectorAll<HTMLElement>('.set-group'));
     expect(groups.map((g) => g.dataset.group)).toEqual([
       'display',
+      'appearance',
       'language',
       'sound',
       'calm',
@@ -58,9 +59,11 @@ describe('settings screen: static markup and copy', () => {
       'legal',
       'about',
       'danger',
+      'errorlog',
     ]);
     expect(groups.map((g) => g.querySelector('.set-group__title')?.textContent?.trim())).toEqual([
       'Display',
+      'Appearance',
       'Language',
       'Sound',
       'Calm play',
@@ -69,15 +72,18 @@ describe('settings screen: static markup and copy', () => {
       'Legal',
       'About',
       'Danger zone',
+      'Error log',
     ]);
-    expect(screen.querySelector('#set-body')!.lastElementChild).toBe(groups[8]);
-    expect(groups[8].classList.contains('set-group--danger')).toBe(true);
+    expect(screen.querySelector('#set-body')!.lastElementChild).toBe(groups[10]);
+    expect(groups[9].classList.contains('set-group--danger')).toBe(true);
+    expect(groups[10].dataset.group).toBe('errorlog');
     expect(CSS).toMatch(/\.set-group--danger\s*\{[^}]*margin-top:\s*48px;/);
   });
 
   it('has the exact EN and ZH group headers and row strings from the spec', () => {
     const expectedGroups: Array<[string, string, string]> = [
       ['set.group.display', 'Display', '显示'],
+      ['set.group.appearance', 'Appearance', '外观'],
       ['set.group.lang', 'Language', '语言'],
       ['set.group.sound', 'Sound', '声音'],
       ['set.group.calm', 'Calm play', '平静游玩'],
@@ -86,6 +92,7 @@ describe('settings screen: static markup and copy', () => {
       ['set.group.legal', 'Legal', '法律与支持'],
       ['set.group.about', 'About', '关于'],
       ['set.group.danger', 'Danger zone', '危险操作'],
+      ['set.group.errorLog', 'Error log', '错误记录'],
     ];
     for (const [key, en, zh] of expectedGroups) {
       expect(t(key, 'en')).toBe(en);

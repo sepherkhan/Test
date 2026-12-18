@@ -546,6 +546,9 @@ export class GameEngine {
   private softer = false;
   /** Hit feedback under Calm Play: 1px border tint for 120 ms, static. */
   hitTint = 0;
+  /** Reduce Motion level-clear still border cue (never a flash). */
+  stillFlash = 0;
+  private flashHistory: Record<'hit' | 'flash', number[]> = { hit: [], flash: [] };
 
   /** BOSS 05 BOUNCE CORE live orbs (read by the renderer and the bot). */
   readonly boss5Orbs: Boss5Orb[] = [];
@@ -672,10 +675,40 @@ export class GameEngine {
     if (this.freezeTime > 0) this.lastHitStop = { kind, ms: Math.round(this.freezeTime * 1000) };
   }
 
-  /** Q1 playfield-edge flash (level clear). Skipped with Reduce Motion or Calm Play. */
+  /** Cap hit and boss/edge flashes at 3 per rolling second. */
+  private allowFlash(kind: 'hit' | 'flash'): boolean {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const recent = this.flashHistory[kind].filter((t) => now - t < 1000);
+    if (recent.length >= 3) {
+      this.flashHistory[kind] = recent;
+      return false;
+    }
+    recent.push(now);
+    this.flashHistory[kind] = recent;
+    return true;
+  }
+
+  /** Read-only accessibility snapshot for browser checks. */
+  a11yFlashSnapshot(): { hitLastSecond: number; edgeLastSecond: number; hitTint: number; stillFlash: number } {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const count = (arr: number[]): number => arr.filter((t) => now - t < 1000).length;
+    return {
+      hitLastSecond: count(this.flashHistory.hit),
+      edgeLastSecond: count(this.flashHistory.flash),
+      hitTint: this.hitTint,
+      stillFlash: this.stillFlash,
+    };
+  }
+
+  /** Q1 playfield-edge flash (level clear). Skipped with Calm Play; Reduce Motion gets a still border cue. */
   flashEdge(amount = JUICE_PASS.flash.clear, rgb = JUICE_PASS.flash.rgb): void {
-    if (this.extrasOff) return;
     if (isRedHue(rgb)) return;
+    if (this.reducedMotion) {
+      if (!this.extrasOff || this.reducedMotion) this.stillFlash = Math.max(this.stillFlash, 0.35);
+      return;
+    }
+    if (this.extrasOff) return;
+    if (!this.allowFlash('flash')) return;
     this.flash = Math.max(0, Math.min(1, Number.isFinite(amount) ? amount : JUICE_PASS.flash.clear));
     this.flashRgb = rgb;
   }
@@ -845,6 +878,7 @@ export class GameEngine {
       if (this.shake < 0.05) this.shake = 0;
     }
     this.flash = Math.max(0, this.flash - dt * 4.2);
+    if (this.stillFlash > 0) this.stillFlash = Math.max(0, this.stillFlash - dt);
     if (this.hitTint > 0) this.hitTint = Math.max(0, this.hitTint - dt);
     const p = this.player;
     p.pulse *= Math.exp(-7 * dt);
@@ -1146,6 +1180,7 @@ export class GameEngine {
     this.invulnerable = false;
     this.shake = 0;
     this.flash = 0;
+    this.stillFlash = 0;
     this.hitTint = 0;
     this.playerVx = 0;
     this.nextPickupId = 1;
@@ -3693,7 +3728,7 @@ export class GameEngine {
     // Pink ring + 16 shards at the hit (all finish inside 400 ms). Reduce Motion keeps a static ring only.
     // BOSS 05 under Calm Play or Reduce Motion has no hit pop at all.
     if (!bossMuted && !calmBoss) this.juiceRing('gameover', p.x, p.y, go.ringR0, go.ringR1, go.ringMs, 6, pink, go.rmRingMs);
-    if (this.calm && !bossMuted && !calmBoss) this.hitTint = 0.12;
+    if ((this.calm || this.reducedMotion) && !bossMuted && !calmBoss && this.allowFlash('hit')) this.hitTint = 0.12;
     if (!this.extrasOff && !calmBoss) {
       this.particles.emit({
         count: go.shards,
@@ -3757,7 +3792,7 @@ export class GameEngine {
       );
     }
     this.juiceRing('shield-hit', x, y, sh.r0, sh.r1, sh.ms, sh.width, sh.rgb, sh.rmMs);
-    if (this.calm) this.hitTint = 0.12;
+    if ((this.calm || this.reducedMotion) && this.allowFlash('hit')) this.hitTint = 0.12;
     if (this.reducedMotion) return;
     this.particles.emit({
       count: FEEL.shieldShards,

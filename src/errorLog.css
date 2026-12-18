@@ -1,0 +1,142 @@
+/* PASS H item 7: local Error log section. Static only, cool tones, no fade animations. */
+
+#settings-error-log {
+  margin-top: 24px;
+}
+
+.errorlog-empty {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(130, 165, 255, 0.22);
+  border-radius: 12px;
+  background: #171233;
+  color: #d8d4ec;
+  font-size: 14px;
+  line-height: 1.4;
+  box-sizing: border-box;
+}
+
+.errorlog-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  box-sizing: border-box;
+}
+
+.errorlog-row {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid rgba(130, 165, 255, 0.22);
+  border-radius: 12px;
+  background: #171233;
+  color: #f4f1ff;
+  box-sizing: border-box;
+  transition: none;
+  animation: none;
+}
+
+.errorlog-row__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+  color: #d8d4ec;
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.errorlog-row__time {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.errorlog-row__screen {
+  padding: 1px 6px;
+  border: 1px solid rgba(130, 165, 255, 0.3);
+  border-radius: 999px;
+  background: #1f1a42;
+  color: #d8d4ec;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.errorlog-row__msg {
+  color: #f4f1ff;
+  font-size: 13px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.errorlog-actions,
+.errorlog-confirm__actions {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+.errorlog-actions[hidden],
+.errorlog-confirm[hidden],
+.errorlog-confirm__actions[hidden] {
+  display: none !important;
+}
+
+.errorlog-btn {
+  flex: 1 1 0;
+  min-width: 48px !important;
+  min-height: 48px !important;
+  box-sizing: border-box;
+  transition: none;
+  animation: none;
+}
+
+.errorlog-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid rgba(130, 165, 255, 0.34);
+  border-radius: 12px;
+  background: #14102e;
+  box-sizing: border-box;
+  transition: none;
+  animation: none;
+}
+
+.errorlog-confirm__text {
+  margin: 0;
+  color: #f4f1ff;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.errorlog-note {
+  margin: 8px 0 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #settings-error-log,
+  #settings-error-log * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

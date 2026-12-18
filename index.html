@@ -264,7 +264,7 @@
 
       <!-- Start screen -->
       <section id="screen-menu" class="screen screen--menu" aria-label="Main menu">
-        <button id="btn-sound" class="sound-btn" type="button" aria-label="Toggle sound" aria-pressed="true">
+        <button id="btn-sound" class="sound-btn" type="button" aria-label="Sound" aria-pressed="true">
           <svg class="sound-on" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4 9.5h3.4L12 5.6v12.8L7.4 14.5H4z" />
             <path d="M15.4 9.2a4 4 0 0 1 0 5.6M17.9 6.7a7.5 7.5 0 0 1 0 10.6" />
@@ -284,7 +284,10 @@
             <span class="logo__dodge">DODGE</span>
           </h1>
           <p class="tagline" style="--i: 2">DODGE. SURVIVE. REPEAT.</p>
-          <p id="save-warning" class="save-warning" role="alert" hidden></p>
+          <div id="save-warning" class="save-warning" role="alert" hidden>
+            <span id="save-warning-text"></span>
+            <button id="btn-save-warning-close" class="save-warning__close" type="button" aria-label="Dismiss">×</button>
+          </div>
           <div id="name-required" class="name-required" role="status" hidden>
             <p class="name-required__text"><span>Choose a new name.</span> <span lang="zh-CN">请重新设置昵称。</span></p>
             <button id="btn-name-required" class="btn btn--ghost btn--sm name-required__btn" type="button"><span>Change name</span> <span lang="zh-CN">修改昵称</span></button>
@@ -500,7 +503,7 @@
                     <p id="duel-recent-copied" class="duel-recent__copied" role="status" aria-live="polite" hidden></p>
                   </div>
                   <button id="btn-duel-join" class="duel-lobby__primary duel-lobby__join-btn" type="button" disabled aria-disabled="true" data-i18n="duel.join">Join with code</button>
-                  <p id="duel-lobby-error" class="duel-lobby__error" role="status" aria-live="polite"></p>
+                  <p id="duel-lobby-error" class="duel-lobby__error" role="alert"></p>
                 </div>
               </div>
 
@@ -545,7 +548,7 @@
                 <p id="duel-lobby-owner-only" class="duel-lobby__owner-only" role="status" hidden data-i18n="duel.ownerOnly">Only the host can start.</p>
                 <button id="btn-duel-lobby-start" class="duel-lobby__primary" type="button" hidden disabled aria-disabled="true" data-i18n="duel.start">Start duel</button>
                 <button id="btn-duel-lobby-leave" class="duel-lobby__secondary" type="button" data-i18n="duel.leave">Leave</button>
-                <p id="duel-lobby-wait-error" class="duel-lobby__error" role="status" aria-live="polite"></p>
+                <p id="duel-lobby-wait-error" class="duel-lobby__error" role="alert"></p>
               </div>
 
               <section id="duel-lobby-legend" class="duel-lobby__legend" aria-label="Power-ups 道具">
@@ -587,7 +590,7 @@
             <button id="btn-duel-menu" class="icon-btn duel-hud__btn" type="button" aria-label="Back to menu">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11" /></svg>
             </button>
-            <button id="btn-duel-pause" class="icon-btn duel-hud__btn duel-pause" type="button" aria-label="Pause run">
+            <button id="btn-duel-pause" class="icon-btn duel-hud__btn duel-pause" type="button" aria-label="Pause">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5" width="4" height="14" rx="1.4" /><rect x="13.5" y="5" width="4" height="14" rx="1.4" /></svg>
             </button>
           </div>
@@ -661,7 +664,7 @@
             </div>
             <div id="duel-actions-setter" class="duel-actions" hidden>
               <button id="btn-duel-copy-link" class="btn btn--primary duel-btn" type="button">Copy link</button>
-              <button id="btn-duel-share" class="btn btn--ghost duel-btn" type="button" hidden>Share…</button>
+              <button id="btn-duel-share" class="btn btn--ghost duel-btn" type="button" aria-label="Share" hidden>Share…</button>
               <button id="btn-duel-ipad" class="btn btn--ghost duel-btn" type="button">Let them try on this iPad</button>
               <button id="btn-duel-short-retry" class="btn btn--primary duel-btn" type="button" hidden>Try again</button>
               <button id="btn-duel-newfield" class="btn btn--ghost duel-btn duel-btn--small" type="button">New field</button>
@@ -969,7 +972,7 @@
             <button id="btn-clear-replay" class="btn btn--ghost btn--lg" type="button">REPLAY</button>
             <button id="btn-clear-levels" class="btn btn--text" type="button">LEVELS</button>
           </div>
-          <button id="btn-clear-share" class="btn share-result" type="button">SHARE CARD</button>
+          <button id="btn-clear-share" class="btn share-result" type="button" aria-label="Share">SHARE CARD</button>
         </div>
       </section>
 
@@ -1004,7 +1007,7 @@
             </div>
             <p id="revive-fail-status" class="revive-status" role="status" hidden></p>
           </div>
-          <button id="btn-fail-share" class="btn share-result" type="button">SHARE CARD</button>
+          <button id="btn-fail-share" class="btn share-result" type="button" aria-label="Share">SHARE CARD</button>
         </div>
       </section>
 
@@ -1119,6 +1122,26 @@
                         <span class="set-switch__track" aria-hidden="true"></span>
                       </label>
                     </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- G0b Appearance -->
+            <section id="settings-appearance" class="set-group" data-group="appearance" aria-labelledby="set-g-appearance">
+              <h3 class="set-group__title" id="set-g-appearance" data-i18n="set.group.appearance">Appearance</h3>
+              <div class="set-group__rows">
+                <div class="set-row-group">
+                  <div class="set-row" id="set-bg-row" data-adaptive>
+                    <div class="set-row__text">
+                      <span class="set-row__label" id="set-bg-label" data-i18n="set.background">Background</span>
+                    </div>
+                    <button id="set-bg-btn" class="set-row__go" type="button" aria-labelledby="set-bg-label set-bg-value" aria-haspopup="dialog" aria-expanded="false">
+                      <span class="set-value" id="set-bg-value">Deep Night</span>
+                      <span class="set-chevron" aria-hidden="true">
+                        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+                      </span>
+                    </button>
                   </div>
                 </div>
               </div>
@@ -1333,7 +1356,7 @@
                       <label class="set-field-label" for="set-name-input" data-i18n="set.name.label">Leaderboard name</label>
                       <input id="set-name-input" class="set-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter name" data-i18n-ph="set.name.placeholder" aria-label="Leaderboard name" data-i18n-aria="set.name.label" />
                       <p id="set-name-public" class="set-field-note" data-i18n="set.name.public">Shown on the leaderboard and Quick Match.</p>
-                      <p id="set-name-error" class="set-field-error" role="status" hidden></p>
+                      <p id="set-name-error" class="set-field-error" role="alert" hidden></p>
                       <div class="set-subpanel__actions">
                         <button id="set-name-cancel" class="btn btn--ghost btn--sm" type="button" data-i18n="common.cancel">Cancel</button>
                         <button id="btn-set-name-save" class="btn btn--primary btn--sm" type="submit" data-i18n="set.name.use">Use name</button>
@@ -1571,6 +1594,29 @@
                 </div>
               </div>
             </section>
+
+            <!-- Last section below Help: local Error log (this device only). -->
+            <section id="settings-error-log" class="set-group set-group--errorlog" data-group="errorlog" aria-labelledby="set-g-errorlog">
+              <h3 class="set-group__title" id="set-g-errorlog" data-i18n="set.group.errorLog">Error log</h3>
+              <div class="set-group__rows">
+                <div class="set-row-group">
+                  <p id="error-log-empty" class="errorlog-empty" data-i18n="set.errorLog.empty">No errors on this device.</p>
+                  <ul id="error-log-list" class="errorlog-list" role="list" aria-label="Error log" data-i18n-aria="set.errorLog.title" hidden></ul>
+                  <div id="error-log-confirm" class="errorlog-confirm" role="alertdialog" aria-labelledby="error-log-confirm-text" hidden>
+                    <p id="error-log-confirm-text" class="errorlog-confirm__text" data-i18n="set.errorLog.clearConfirm">Clear the error log?</p>
+                    <div class="errorlog-confirm__actions">
+                      <button id="btn-error-log-clear-cancel" class="btn btn--ghost btn--sm errorlog-btn" type="button" data-i18n="common.cancel">Cancel</button>
+                      <button id="btn-error-log-clear-confirm" class="btn btn--primary btn--sm errorlog-btn" type="button" data-i18n="set.errorLog.clear">Clear</button>
+                    </div>
+                  </div>
+                  <div id="error-log-actions" class="errorlog-actions">
+                    <button id="btn-error-log-copy" class="btn btn--ghost btn--sm errorlog-btn" type="button" data-i18n="set.errorLog.copy">Copy</button>
+                    <button id="btn-error-log-clear" class="btn btn--ghost btn--sm errorlog-btn" type="button" data-i18n="set.errorLog.clear">Clear</button>
+                  </div>
+                  <p class="set-group__note errorlog-note" data-i18n="set.errorLog.note">Stored on this device only.</p>
+                </div>
+              </div>
+            </section>
           </div>
 
           <!-- Stats page: local numbers only, opened from Settings > Stats. -->
@@ -1798,6 +1844,58 @@
             </div>
           </div>
         </div>
+        <div id="bg-sheet" class="bg-sheet" role="dialog" aria-modal="true" aria-labelledby="bg-sheet-title" hidden>
+          <div class="bg-sheet__panel">
+            <div class="bg-sheet__head">
+              <h2 id="bg-sheet-title" class="bg-sheet__title" data-i18n="set.background.title">Choose background</h2>
+              <button id="btn-bg-close" class="bg-sheet__close" type="button" aria-label="Close" data-i18n-aria="bgTheme.close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+                <span data-i18n="bgTheme.close">Close</span>
+              </button>
+            </div>
+            <div id="bg-sheet-list" class="bg-sheet__list" role="group" aria-label="Choose background" data-i18n-aria="set.background.title">
+              <button class="bg-option is-selected" type="button" data-bg-theme="default" data-locked="false" aria-pressed="true" aria-disabled="false">
+                <span class="bg-option__text">
+                  <span class="bg-option__name" data-i18n="bgTheme.default">Deep Night</span>
+                </span>
+                <span class="bg-option__meta">
+                  <span class="bg-option__check" aria-hidden="true">✓</span>
+                </span>
+              </button>
+              <button class="bg-option is-locked" type="button" data-bg-theme="first_light" data-locked="true" aria-pressed="false" aria-disabled="true">
+                <span class="bg-option__text">
+                  <span class="bg-option__name" data-i18n="bgTheme.first_light">First Light</span>
+                  <span class="bg-option__hint" data-i18n="bgTheme.hint.first_light">Earn a season badge.</span>
+                </span>
+                <span class="bg-option__meta">
+                  <span class="bg-option__lock" data-i18n="bgTheme.locked">Locked</span>
+                  <span class="bg-option__check" aria-hidden="true">✓</span>
+                </span>
+              </button>
+              <button class="bg-option is-locked" type="button" data-bg-theme="aurora" data-locked="true" aria-pressed="false" aria-disabled="true">
+                <span class="bg-option__text">
+                  <span class="bg-option__name" data-i18n="bgTheme.aurora">Aurora</span>
+                  <span class="bg-option__hint" data-i18n="bgTheme.hint.aurora">Earn 25 badges.</span>
+                </span>
+                <span class="bg-option__meta">
+                  <span class="bg-option__lock" data-i18n="bgTheme.locked">Locked</span>
+                  <span class="bg-option__check" aria-hidden="true">✓</span>
+                </span>
+              </button>
+              <button class="bg-option is-locked" type="button" data-bg-theme="echo_field" data-locked="true" aria-pressed="false" aria-disabled="true">
+                <span class="bg-option__text">
+                  <span class="bg-option__name" data-i18n="bgTheme.echo_field">Echo Field</span>
+                  <span class="bg-option__hint" data-i18n="bgTheme.hint.echo_field">Finish level 60.</span>
+                </span>
+                <span class="bg-option__meta">
+                  <span class="bg-option__lock" data-i18n="bgTheme.locked">Locked</span>
+                  <span class="bg-option__check" aria-hidden="true">✓</span>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <p id="bg-toast" class="bg-toast" role="status" aria-live="polite" hidden></p>
       </section>
 
       <!-- Achievements -->
@@ -2075,7 +2173,7 @@
                 <small id="shop-skin-need" class="shop-preview__need"></small>
               </div>
               <button id="btn-shop-action" class="btn btn--primary shop-action" type="button">EQUIPPED</button>
-              <button id="btn-shop-share" class="btn btn--ghost share-entry" type="button">SHARE CARD</button>
+              <button id="btn-shop-share" class="btn btn--ghost share-entry" type="button" aria-label="Share">SHARE CARD</button>
             </div>
           </div>
 
@@ -2116,7 +2214,7 @@
 
           <div id="loot-view-open" class="loot-view loot-view--open shop-view">
             <div class="shop-share-row">
-              <button id="btn-loot-share" class="btn share-entry shop-loot-share" type="button">SHARE CARD</button>
+              <button id="btn-loot-share" class="btn share-entry shop-loot-share" type="button" aria-label="Share">SHARE CARD</button>
             </div>
             <div id="shop-filters" class="shop-filters" role="group" aria-label="Filter crates">
               <button class="shop-filter is-selected" type="button" data-filter="all" data-zh="全部" aria-pressed="true">All</button>
@@ -2129,7 +2227,7 @@
               <p id="shop-empty" class="shop-empty" data-zh="这里没有盲盒。" hidden>No crates here.</p>
             </div>
             <div id="shop-sheet-backdrop" class="shop-sheet-backdrop" hidden></div>
-            <div id="shop-sheet" class="shop-sheet" role="dialog" aria-modal="true" aria-labelledby="shop-sheet-title" hidden>
+            <div id="shop-sheet" class="shop-sheet shop-sheet--bundles" role="dialog" aria-modal="true" aria-labelledby="shop-sheet-title" hidden>
               <div class="shop-sheet__head">
                 <h3 id="shop-sheet-title" class="shop-sheet__title" tabindex="-1">CRATE</h3>
                 <button id="btn-shop-sheet-close" class="shop-sheet__close" type="button" aria-label="Close crate">
@@ -2154,9 +2252,25 @@
               </div>
               <p id="shop-balance" class="shop-balance">SPARKS 0</p>
               <p id="shop-confirm-line" class="shop-confirm-line" data-zh="点击开启即扣除 SPARKS。">Tap Open to spend SPARKS now.</p>
-              <div class="shop-open-row">
+              <div id="shop-bundles" class="shop-bundles" role="group" aria-labelledby="shop-bundles-title">
+                <p id="shop-bundles-title" class="shop-bundles__title" data-zh="礼包">Bundles</p>
+                <div class="shop-bundles__rows">
+                  <div class="shop-bundle-row" data-bundle-row="3">
+                    <span class="shop-bundle-row__label" data-zh="3 个宝箱 · 150 火花">3 crates · 150 SPARKS</span>
+                    <button id="btn-loot-bundle-3" class="shop-bundle-row__open" type="button" data-bundle-open="3" data-zh="打开">Open</button>
+                  </div>
+                  <div class="shop-bundle-row" data-bundle-row="10">
+                    <span class="shop-bundle-row__label" data-zh="10 个宝箱 · 500 火花">10 crates · 500 SPARKS</span>
+                    <button id="btn-loot-open-ten" class="shop-bundle-row__open" type="button" data-bundle-open="10" data-zh="打开">Open</button>
+                  </div>
+                  <div class="shop-bundle-row" data-bundle-row="25">
+                    <span class="shop-bundle-row__label" data-zh="25 个宝箱 · 1,250 火花">25 crates · 1,250 SPARKS</span>
+                    <button id="btn-loot-bundle-25" class="shop-bundle-row__open" type="button" data-bundle-open="25" data-zh="打开">Open</button>
+                  </div>
+                </div>
+              </div>
+              <div class="shop-open-row shop-open-row--single">
                 <button id="btn-loot-open-one" class="shop-open-btn shop-open-btn--one" type="button" data-zh="开启 1 次 · 50">OPEN 1 · 50</button>
-                <button id="btn-loot-open-ten" class="shop-open-btn shop-open-btn--ten" type="button" data-zh="开启 10 次 · 500">OPEN 10 · 500</button>
               </div>
             </div>
           </div>
@@ -2237,6 +2351,44 @@
             <p id="loot-odds-refunds" class="loot-odds__note">DUPLICATE REFUNDS: COMMON +5 · RARE +10 · EPIC +20 · LEGENDARY +40 · SECRET +50 SPARKS</p>
             <p class="loot-odds__note">Odds are fixed. Every open uses one roll out of 1,000,000. Secret is the top tier.</p>
           </div>
+
+          <div id="loot-view-bundle-reveal" class="loot-view loot-view--bundle-reveal" hidden>
+            <div class="loot-bundle-reveal">
+              <p id="loot-bundle-reveal-title" class="eyebrow loot-bundle-reveal__title"></p>
+              <ul id="loot-bundle-reveal-list" class="loot-bundle-reveal__list" aria-live="polite" aria-label="Bundle results"></ul>
+            </div>
+          </div>
+
+          <div id="loot-view-bundle-summary" class="loot-view loot-view--bundle-summary" hidden>
+            <div id="loot-bundle-summary" class="loot-bundle-summary">
+              <h3 class="loot-summary__title" data-zh="宝箱汇总">Bundle summary</h3>
+              <p id="loot-bundle-summary-total" class="loot-bundle-summary__line"></p>
+              <div id="loot-bundle-summary-rarities" class="loot-bundle-summary__rarities"></div>
+              <p id="loot-bundle-summary-refund" class="loot-bundle-summary__refund"></p>
+              <p id="loot-bundle-summary-balance" class="loot-bundle-summary__balance"></p>
+              <button id="btn-loot-bundle-close" class="btn btn--primary loot-bundle-summary__close" type="button" data-zh="关闭">Close</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="loot-bundle-confirm" class="loot-bundle-confirm" role="dialog" aria-modal="true" aria-labelledby="loot-bundle-confirm-title" hidden>
+          <div class="loot-bundle-confirm__sheet">
+            <p class="eyebrow">CONFIRM</p>
+            <h3 id="loot-bundle-confirm-title" class="loot-summary__title"></h3>
+            <p id="loot-bundle-confirm-crate" class="loot-bundle-confirm__crate"></p>
+            <p id="loot-bundle-confirm-total" class="loot-bundle-confirm__price"></p>
+            <p id="loot-bundle-confirm-left" class="loot-bundle-confirm__left"></p>
+            <p id="loot-bundle-confirm-current" class="loot-bundle-confirm__current"></p>
+            <div class="loot-bundle-confirm__odds">
+              <p class="eyebrow" data-zh="每个宝箱的概率">Odds per crate</p>
+              <div id="loot-bundle-confirm-odds" class="loot-bundle-confirm__odds-body"></div>
+            </div>
+            <p id="loot-bundle-confirm-short" class="loot-bundle-confirm__short" role="status" hidden></p>
+            <div class="loot-bundle-confirm__actions">
+              <button id="btn-loot-bundle-open" class="btn btn--primary" type="button">Open 3 crates</button>
+              <button id="btn-loot-bundle-cancel" class="btn btn--ghost" type="button">Cancel</button>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -2293,7 +2445,7 @@
             <p id="collection-detail-status" class="col-sheet__status"></p>
             <div class="col-sheet__actions">
               <button id="btn-collection-equip" class="col-sheet__equip" type="button">Equip</button>
-              <button id="btn-collection-share" class="btn btn--ghost share-entry" type="button">SHARE CARD</button>
+              <button id="btn-collection-share" class="btn btn--ghost share-entry" type="button" aria-label="Share">SHARE CARD</button>
             </div>
           </div>
         </div>
@@ -2338,7 +2490,7 @@
               <p id="board-slow-line" class="load-slow" hidden>Still loading. Check your connection.<span lang="zh-CN">仍在加载，请检查网络。</span></p>
               <button id="btn-board-slow-retry" class="btn btn--primary load-retry" type="button" hidden>Retry <span lang="zh-CN">重试</span></button>
             </div>
-            <div id="board-error" class="board-error" hidden>
+            <div id="board-error" class="board-error" role="alert" hidden>
               <p class="board-error__title">Can't load the board.<span lang="zh-CN">无法加载排行榜。</span></p>
               <p class="board-error__line">Check your connection and try again.<span lang="zh-CN">请检查网络后重试。</span></p>
               <button id="btn-board-retry" class="btn btn--primary board-retry" type="button">Retry <span lang="zh-CN">重试</span></button>
@@ -2475,7 +2627,7 @@
                 <input id="over-name-input" class="name-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter name" aria-label="Leaderboard username" />
                 <button id="over-name-save" class="btn btn--ghost btn--sm" type="submit">SAVE</button>
               </div>
-              <p id="over-name-error" class="name-form__error" role="status"></p>
+              <p id="over-name-error" class="name-form__error" role="alert"></p>
               <button id="over-name-skip" class="link-btn" type="button">SKIP</button>
             </form>
           </div>
@@ -2515,7 +2667,7 @@
               <span>SETTINGS</span>
             </button>
           </div>
-          <button id="btn-over-share" class="btn share-result" type="button">SHARE CARD</button>
+          <button id="btn-over-share" class="btn share-result" type="button" aria-label="Share">SHARE CARD</button>
         </div>
         <div id="confetti" class="confetti" aria-hidden="true"></div>
       </section>
@@ -2555,7 +2707,7 @@
           <input id="name-dialog-input" class="name-input name-dialog__input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Player" aria-label="Change name / 修改昵称" />
           <p id="name-dialog-hint" class="name-dialog__hint"><span>Shown on the leaderboard. 12 characters max.</span><span lang="zh-CN">昵称会显示在排行榜上，最多 12 个字符。</span></p>
           <p id="name-dialog-preview" class="name-dialog__preview" aria-live="polite"></p>
-          <p id="name-dialog-error" class="name-dialog__error" role="status"></p>
+          <p id="name-dialog-error" class="name-dialog__error" role="alert"></p>
           <p id="name-dialog-used" class="name-dialog__used" hidden><span>You can change your name again next week.</span><span lang="zh-CN">下周可以再次修改昵称。</span></p>
           <div class="name-dialog__actions">
             <button id="btn-name-save" class="btn btn--primary name-dialog__save" type="button"><span>Save</span><span lang="zh-CN">保存</span></button>
