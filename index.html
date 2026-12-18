@@ -2551,6 +2551,13 @@
               <div id="collection-owned-chips" class="col-chips"></div>
             </div>
 
+            <div id="collection-wishlist-filters" class="col-chip-row col-chip-row--wishlist" role="group" aria-label="Wishlist">
+              <div id="collection-wishlist-chips" class="col-chips">
+                <button id="collection-wishlist-filter" class="col-chip" type="button" data-wishlist="wishlist" aria-pressed="false" aria-label="Wishlist, 0 skins">Wishlist</button>
+                <button id="btn-collection-wishlist-clear" class="col-wishlist-clear" type="button" hidden>Clear wishlist</button>
+              </div>
+            </div>
+
             <p id="collection-showing" class="col-showing" data-matched="410" data-total="410">Showing 410 of 410</p>
           </div>
           <p id="collection-crate-progress" class="col-crate-progress" hidden></p>
@@ -2574,7 +2581,10 @@
             <p id="collection-detail-tier" class="col-sheet__tier"></p>
             <p id="collection-detail-crate" class="col-sheet__crate"></p>
             <p id="collection-detail-status" class="col-sheet__status"></p>
+            <p id="collection-wishlist-state" class="col-wishlist-state" hidden></p>
             <div class="col-sheet__actions">
+              <button id="btn-collection-wishlist" class="col-wishlist-toggle" type="button" aria-pressed="false" aria-label="Add to wishlist">Add to wishlist</button>
+              <p id="collection-wishlist-note" class="col-wishlist-note" hidden></p>
               <button id="btn-collection-equip" class="col-sheet__equip" type="button">Equip</button>
               <button id="btn-collection-share" class="btn btn--ghost share-entry" type="button" aria-label="Share">SHARE CARD</button>
             </div>
