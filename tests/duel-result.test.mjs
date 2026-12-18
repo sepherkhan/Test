@@ -81,7 +81,8 @@ test('duel result strings match the EN and zh-Hans table exactly', () => {
     'rematch.button': ['REMATCH', '再来一局'],
     'rematch.starting': ['STARTING…', '即将开始…'],
     'rematch.waiting': ['WAITING FOR START', '等待开始'],
-    'rematch.closed': ['ROOM CLOSED', '房间已关闭'],
+    'rematch.closed': ['Room ended', '房间已结束'],
+    'rematch.ended': ['Room ended', '房间已结束'],
   };
   for (const [key, [en, zh]] of Object.entries(expected)) {
     assert.equal(mod.t(key, 'en'), en, key);

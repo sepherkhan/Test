@@ -141,17 +141,30 @@ export class DuelResultUI {
   }
 
   private renderRematchControls(): void {
+    if (this.rematchRole === 'none') {
+      this.hideRematchControls();
+      return;
+    }
+    if (this.rematchClosed) {
+      // Room gone: hide Rematch and show only the calm plain-text note.
+      this.btnRematch.hidden = true;
+      this.btnRematch.disabled = true;
+      this.btnRematch.setAttribute('aria-disabled', 'true');
+      this.btnRematch.dataset.state = 'hidden';
+      if (this.rematchStatus) {
+        this.rematchStatus.hidden = false;
+        this.rematchStatus.dataset.state = 'closed';
+        this.setStatus('rematch.closed');
+      }
+      return;
+    }
     if (this.rematchRole === 'owner') {
-      const key = this.rematchClosed
-        ? 'rematch.closed'
-        : this.rematchStarting
-          ? 'rematch.starting'
-          : 'rematch.button';
+      const key = this.rematchStarting ? 'rematch.starting' : 'rematch.button';
       this.btnRematch.hidden = false;
-      this.btnRematch.disabled = this.rematchClosed || this.rematchStarting;
-      this.btnRematch.dataset.state = this.rematchClosed ? 'closed' : this.rematchStarting ? 'starting' : 'ready';
+      this.btnRematch.disabled = this.rematchStarting;
+      this.btnRematch.dataset.state = this.rematchStarting ? 'starting' : 'ready';
       this.setLabel(key);
-      if (this.btnRematch.disabled) this.btnRematch.setAttribute('aria-disabled', 'true');
+      if (this.rematchStarting) this.btnRematch.setAttribute('aria-disabled', 'true');
       else this.btnRematch.removeAttribute('aria-disabled');
       if (this.rematchStatus) {
         this.rematchStatus.hidden = true;
@@ -161,20 +174,15 @@ export class DuelResultUI {
       }
       return;
     }
-    if (this.rematchRole === 'guest') {
-      this.btnRematch.hidden = true;
-      this.btnRematch.disabled = true;
-      this.btnRematch.dataset.state = 'hidden';
-      this.btnRematch.setAttribute('aria-disabled', 'true');
-      if (this.rematchStatus) {
-        const key = this.rematchClosed ? 'rematch.closed' : 'rematch.waiting';
-        this.rematchStatus.hidden = false;
-        this.rematchStatus.dataset.state = this.rematchClosed ? 'closed' : 'waiting';
-        this.setStatus(key);
-      }
-      return;
+    this.btnRematch.hidden = true;
+    this.btnRematch.disabled = true;
+    this.btnRematch.dataset.state = 'hidden';
+    this.btnRematch.setAttribute('aria-disabled', 'true');
+    if (this.rematchStatus) {
+      this.rematchStatus.hidden = false;
+      this.rematchStatus.dataset.state = 'waiting';
+      this.setStatus('rematch.waiting');
     }
-    this.hideRematchControls();
   }
 
   showPending(): void {
@@ -231,7 +239,7 @@ export class DuelResultUI {
     this.renderRematchControls();
   }
 
-  /** Result window closed or room gone: show ROOM CLOSED, never a live button. */
+  /** Result window closed or room gone: hide Rematch and show the calm Room ended note. */
   setRematchClosed(): void {
     if (this.mode !== 'result' || this.rematchRole === 'none') return;
     this.rematchClosed = true;
