@@ -459,7 +459,10 @@
                     <span class="duel-wait-code__cell"></span>
                   </div>
                 </div>
-                <button id="btn-duel-copy" class="duel-lobby__secondary" type="button" data-i18n="duel.copy">Copy code</button>
+                <div id="duel-lobby-copy-slot" class="duel-lobby__copy-slot">
+                  <button id="btn-duel-copy" class="duel-lobby__secondary" type="button" data-i18n="duel.copy">Copy code</button>
+                  <input id="duel-lobby-copy-fallback" class="duel-lobby__copy-fallback" type="text" readonly hidden spellcheck="false" autocomplete="off" aria-label="Room code 房间代码" />
+                </div>
                 <p id="duel-lobby-copied" class="duel-lobby__copied" role="status" aria-live="polite"></p>
                 <p id="duel-lobby-waiting-status" class="duel-lobby__status" data-i18n="duel.waiting">Waiting for a player.</p>
                 <p id="duel-lobby-no-player" class="duel-lobby__wait" data-i18n="duel.wait">No player yet.</p>

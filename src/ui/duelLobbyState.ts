@@ -85,6 +85,12 @@ export class LobbyRequestLock {
   }
 }
 
+/** Copy payload for the waiting room: exact uppercase 4-character code. */
+export function lobbyCopyCode(room: Pick<RoomJson, 'code'> | null | undefined): string {
+  if (!room || typeof room.code !== 'string') return '';
+  return room.code.trim().toUpperCase();
+}
+
 /** Selectable room code cells (never saved to history). */
 export function roomCodeCells(code: string): [string, string, string, string] {
   const clean = normalizeRoomCodeInput(code);
