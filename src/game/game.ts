@@ -50,6 +50,8 @@ import { NewsUI, readCalmPlayMode, readNewsLocale } from '../ui/news';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
+import { announce, clearAnnouncement, focusElement } from '../ui/a11y';
+import { recordRecentRun } from './runHistory';
 import { setRetentionLine, showNearWinLine, updateHomeNextUnlock, updateHomeStreak } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
 import { AudioEngine, type AudioDebugStats } from './audio';
@@ -229,7 +231,7 @@ import {
 import { markBoss5IntroSeen, readBoss5Best, readBoss5IntroSeen, recordBoss5Best } from './boss5';
 import { TapGuard } from './tapGuard';
 import { canOfferRevive, ReviveFlow, REVIVE_COST } from './revive';
-import { t } from './strings';
+import { formatString, t } from './strings';
 import {
   recordInfiniteModifierRun,
   recordLevelSelectRun,
@@ -2818,6 +2820,7 @@ export class Game {
     this.screen = 'playing';
     this.syncChainAudio();
     this.ui.setState('playing');
+    announce(t('vo.runStartInfinite', getLang()));
 
     this.runSteady = false;
     this.engine.reset({ width: this.renderer.worldW, height: WORLD_HEIGHT, bottomOffset: this.bottomOffset });
@@ -3021,7 +3024,12 @@ export class Game {
     const lang = getLang();
     const title = homeContinueTitle(lang);
     const sub = homeContinueSub(target, lang);
-    this.ui.setHomeContinue({ title, sub, ariaLabel: `${title} · ${sub}` });
+    const contLang = getLang();
+    this.ui.setHomeContinue({
+      title,
+      sub,
+      ariaLabel: formatString(t('vo.continue', contLang), { mode: sub }),
+    });
   }
 
   /** Home Continue: open the stored mode or level setup screen, never start a run. */
@@ -3858,6 +3866,7 @@ export class Game {
     this.ui.clearGameOver();
     this.screen = 'playing';
     this.ui.setState('playing');
+    announce(t('vo.runStartDaily', getLang()));
 
     this.dailyChallengeMode = true;
     this.dailyChallengeRun = {
@@ -4079,6 +4088,9 @@ export class Game {
     this.screen = 'playing';
     this.syncChainAudio();
     this.ui.setState('playing');
+    announce(
+      formatString(t(this.practiceMode ? 'vo.runStartInfinite' : 'vo.runStartCampaign', getLang()), { n: def.id }),
+    );
 
     this.runSteady = this.save.current.steadyField;
     const startSec = this.practiceHalfway ? halfwayTimeSeconds(def.id) : 0;
@@ -4560,6 +4572,11 @@ export class Game {
     );
     this.ui.setPauseRestartVisible(this.canPauseRestart());
     this.ui.setState('paused');
+    announce(
+      formatString(t('vo.score', getLang()), {
+        n: Math.max(0, Math.floor(this.displayScore)).toLocaleString('en-US'),
+      }),
+    );
     if (!silent && !(this.dailyChallengeMode && this.calm)) this.audio.play('click');
   }
 
@@ -4596,7 +4613,9 @@ export class Game {
   private resume(): void {
     if (this.screen !== 'paused') return;
     this.screen = 'playing';
+    clearAnnouncement();
     this.ui.setState('playing');
+    focusElement(document.getElementById('btn-pause'));
     if (this.onboardingActive) {
       this.tutorialSuspended = false;
       this.input.reset(this.engine.player.x);
@@ -4719,6 +4738,7 @@ export class Game {
     if (!this.runResult) this.commitRunAtDeath();
     const result = this.runResult;
     if (!result) return;
+    recordRecentRun({ level: this.engine.level, score: this.engine.score, best: result.best });
     if (result.isRecord) this.triggerNewBestFx();
     this.engine.cancelFreeze();
 

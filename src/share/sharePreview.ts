@@ -149,8 +149,6 @@ export class SharePreviewUI {
     this.statusEl = document.createElement('p');
     this.statusEl.id = 'share-status';
     this.statusEl.className = 'share__status';
-    this.statusEl.setAttribute('role', 'status');
-    this.statusEl.setAttribute('aria-live', 'polite');
 
     this.urlEl = document.createElement('p');
     this.urlEl.id = 'share-url';
