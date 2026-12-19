@@ -12,12 +12,17 @@ function stripHtmlDevBlock(html: string, enabled: boolean): string {
   return html.replace(block, (chunk) => chunk.replace(/[ \t]*<!-- DEV_TOOLS_(?:START|END) -->[ \t]*\n?/g, ''));
 }
 
-function devToolsBuildSwitch(enabled: boolean): Plugin {
+export const BUILD_FLAG_META = 'neon-build-dev-tools';
+
+function devToolsBuildSwitch(enabled: boolean, command: string): Plugin {
   return {
     name: 'dev-tools-build-switch',
     enforce: 'pre',
     transformIndexHtml(html) {
-      return stripHtmlDevBlock(html, enabled);
+      const next = stripHtmlDevBlock(html, enabled);
+      if (command !== 'build') return next;
+      const meta = `<meta name="${BUILD_FLAG_META}" content="${enabled ? 'on' : 'off'}">`;
+      return next.replace('</head>', `    ${meta}\n  </head>`);
     },
     transform(code, id) {
       const file = id.split('?')[0];
@@ -39,13 +44,13 @@ function devToolsBuildSwitch(enabled: boolean): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const rawDevTools = process.env.VITE_DEV_TOOLS ?? env.VITE_DEV_TOOLS;
   const devToolsOn = resolveDevTools(rawDevTools);
   return {
     base: './',
-    plugins: [devToolsBuildSwitch(devToolsOn), legalTokensPlugin(), pwaOfflinePlugin()],
+    plugins: [devToolsBuildSwitch(devToolsOn, command), legalTokensPlugin(), pwaOfflinePlugin()],
     build: {
       manifest: true,
       target: 'es2020',

@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
     "prebuild": "node scripts/crates-wave6-gate.mjs && node scripts/crates-wave5-gate.mjs && node scripts/crates-wave3-gate.mjs",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && VITE_DEV_TOOLS=${VITE_DEV_TOOLS:-0} vite build",
+    "build:dev": "tsc --noEmit && VITE_DEV_TOOLS=1 vite build",
     "prebuild:app": "node scripts/crates-wave6-gate.mjs && node scripts/crates-wave5-gate.mjs && node scripts/crates-wave3-gate.mjs",
     "build:app": "tsc --noEmit && VITE_DEV_TOOLS=0 vite build --mode capacitor",
     "cap:sync": "VITE_DEV_TOOLS=0 npm run build:app && cap sync ios",

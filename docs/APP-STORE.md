@@ -176,11 +176,11 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 
 ## Pre-ship checklist (RIGBY's later word)
 
-- [ ] The app build sets `VITE_DEV_TOOLS=0` in `.env.capacitor` and in `build:app` and `cap:sync`,
-      so `npm run build:app` and `npm run cap:sync` hide and drop the hidden DEV panel, cheat codes
-      and DEV backup tools. The normal site build (`npm run build`) still keeps DEV tools ON. Do not
-      edit `src/config/flags.ts`. The `?debug` URL hook is already dev-only and is not in production
-      builds.
+- [ ] `npm run build` (site) and `npm run build:app` / `npm run cap:sync` (iOS) set
+      `VITE_DEV_TOOLS=0`, so all release builds hide and drop the hidden DEV panel, cheat codes
+      and DEV backup tools. DEV tools stay ON only for `npm run dev` and opt-in test builds
+      (`npm run build:dev` or `VITE_DEV_TOOLS=1 npm run build`). Do not edit `src/config/flags.ts`.
+      The `?debug` URL hook is already dev-only and is not in production builds.
 - [ ] Run `npm run release:check` (builds the app release and scans `dist/`). It fails if the
       output has `__neonDodge`, `dev-panel`, a cheat code string or an unfilled placeholder
       (`{{CONTACT_EMAIL}}`, `{{GOVERNING_LAW}}`, `[support email]`).

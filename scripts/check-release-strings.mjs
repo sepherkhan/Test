@@ -103,6 +103,23 @@ if (!existsSync(targetDir) || !statSync(targetDir).isDirectory()) {
   process.exit(1);
 }
 
+function readBuildDevToolsFlag(dir) {
+  const index = path.join(dir, 'index.html');
+  if (!existsSync(index)) return null;
+  const html = readFileSync(index, 'utf8');
+  const match = html.match(/<meta\s+name="neon-build-dev-tools"\s+content="(on|off)">/);
+  return match ? match[1] : null;
+}
+
+const devToolsFlag = readBuildDevToolsFlag(targetDir);
+if (devToolsFlag === 'on') {
+  console.error(
+    `RELEASE STRING CHECK FAILED: ${path.relative(ROOT, targetDir) || targetDir} was built with DEV tools ON. ` +
+      'Build the release with "npm run build" (VITE_DEV_TOOLS=0) or "npm run build:app", then rerun.',
+  );
+  process.exit(1);
+}
+
 const { files, hits } = scanDir(targetDir);
 if (hits.length > 0) {
   console.error(`RELEASE STRING CHECK FAILED: ${hits.length} forbidden string match(es) in ${path.relative(ROOT, targetDir) || targetDir}:`);
@@ -119,5 +136,5 @@ if (hits.length > 0) {
 }
 
 console.log(
-  `RELEASE STRING CHECK PASSED: scanned ${files} files in ${path.relative(ROOT, targetDir) || targetDir}; no __neonDodge, DEV panel, cheat strings or unfilled placeholders.`,
+  `RELEASE STRING CHECK PASSED: scanned ${files} files in ${path.relative(ROOT, targetDir) || targetDir}; DEV tools OFF; no __neonDodge, DEV panel, cheat strings or unfilled placeholders.`,
 );

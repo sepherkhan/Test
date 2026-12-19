@@ -4,16 +4,17 @@ Use this before submitting the Capacitor/iOS wrapper to App Store Connect.
 
 ## 1. Before shipping: remove test-only tools
 
-- [ ] `npm run build:app` and `npm run cap:sync` now set `VITE_DEV_TOOLS=0` (also in
-  `.env.capacitor`). This turns off and drops the hidden DEV panel, every cheat code and DEV backup
-  tools. The normal site build (`npm run build`) still keeps DEV tools ON. Do not edit
+- [ ] `npm run build` (site release) sets `VITE_DEV_TOOLS=0` by default, and `npm run build:app`
+  and `npm run cap:sync` set it too (also in `.env.capacitor`). This turns off and drops the hidden
+  DEV panel, every cheat code and DEV backup tools. DEV tools stay ON only for `npm run dev` and
+  opt-in test builds (`npm run build:dev` or `VITE_DEV_TOOLS=1 npm run build`). Do not edit
   `src/config/flags.ts`; do not ship with the panel ON.
 - [ ] `DEBUG_URL_HOOKS_ENABLED` is already dev-only (`DEV_TOOLS_ENABLED && import.meta.env.DEV`) and
   is false in production builds. Confirm the production bundle does not expose `window.__neonDodge`
   or `?debug`.
 - [ ] Run `npm run release:check`. It builds the app release with `VITE_DEV_TOOLS=0` and fails if
-  `dist/` contains `__neonDodge`, `dev-panel`, a cheat code string or an unfilled placeholder
-  (`{{CONTACT_EMAIL}}`, `{{GOVERNING_LAW}}`, `[support email]`).
+  the build was made with DEV tools ON, or if `dist/` contains `__neonDodge`, `dev-panel`, a cheat
+  code string or an unfilled placeholder (`{{CONTACT_EMAIL}}`, `{{GOVERNING_LAW}}`, `[support email]`).
 - [ ] Check the `VITE_DEV_TOOLS=0` build output has no `console.log`, no source maps (`sourcemap:
   false`), and no DEV panel/cheat strings.
 - [ ] Confirm no test score was left on the live leaderboard.

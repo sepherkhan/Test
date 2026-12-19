@@ -1,11 +1,26 @@
 # Hosting notes
 
 NEON DODGE is a Vite + TypeScript game served by a small Cloudflare Worker on Freebuff Sites.
-`npm run build` writes the game to `dist/` (`index.html`, `favicon.svg`, icons, splash screens,
+`npm run build` is the site release build. It runs `tsc --noEmit && VITE_DEV_TOOLS=${VITE_DEV_TOOLS:-0} vite build`,
+so DEV tools are OFF by default, and writes the game to `dist/` (`index.html`, `favicon.svg`, icons, splash screens,
 manifest, policy pages, and one hashed JS + CSS bundle plus public assets). The Worker serves
 `dist/` and runs the API on `/api/*`, backed by a D1 database (`env.DB`).
 
 **Live site:** https://neon-dodge-2xp8rz.freebuff.site
+
+## Release build command
+
+```bash
+npm run build          # site release: tsc --noEmit && VITE_DEV_TOOLS=0 vite build -> dist/, DEV tools OFF
+npm run release:check  # builds the app release (VITE_DEV_TOOLS=0) and scans dist/; fails if DEV tools are ON
+```
+
+Use `npm run build` (or `npm run build:app` for the iOS bundle) for every deploy. DEV tools stay ON
+only for local dev and opt-in test builds:
+
+- `npm run dev` — Vite dev server on port 3000, DEV tools ON.
+- `npm run build:dev` — test build with DEV tools ON (`VITE_DEV_TOOLS=1 vite build`).
+- `VITE_DEV_TOOLS=1 npm run build` — same opt-in on the normal build script.
 
 ## Freebuff Sites (Cloudflare Workers)
 
@@ -77,8 +92,9 @@ manifest, policy pages, and one hashed JS + CSS bundle plus public assets). The 
     `VITE_API_BASE_URL=https://neon-dodge-2xp8rz.freebuff.site`.
   - `npm run cap:sync` — runs `build:app` and `cap sync ios`.
   - `npm run cap:open` — opens the iOS project in Xcode on a Mac.
-- The website build (`npm run build`) keeps relative `/api/...` paths. You can also set
-  `window.__NEON_DODGE_API_BASE__` at runtime before the bundle runs.
+- The website build (`npm run build`) keeps relative `/api/...` paths and sets DEV tools OFF
+  (`VITE_DEV_TOOLS=0`). Use `npm run build:dev` for a site test build with DEV tools ON. You can
+  also set `window.__NEON_DODGE_API_BASE__` at runtime before the bundle runs.
 - CORS covers `capacitor://localhost` (iOS WebView origin) and `http://localhost`. If you set
   `CORS_ORIGINS` as a strict allow list, include both.
 - `@capacitor/haptics` is in `package.json` and the iOS `Package.swift`; `src/haptics.ts` uses the
