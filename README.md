@@ -11,9 +11,9 @@ trackers and no real-money purchases.
 - **INFINITE** — the endless arcade run. The hazard curve rises through WARM UP, HEAT, SURGE,
   OVERDRIVE, MELTDOWN and REDLINE, then **DEEP REDLINE** from 240 s with new mechanics and a score
   multiplier up to x5.0.
-- **CAMPAIGN** — **60 levels** with new hazards, six scripted gauntlets with bosses at L40/L50/L60,
-  and a tuned L31-60 difficulty curve (capped speed, fair reaction time, lasers that stop at the
-  middle of the field). Level 1 is open; clearing level N opens level N+1. Each level has
+- **CAMPAIGN** — **100 levels** with new hazards, six scripted gauntlets and bosses at
+  L15/L30/L45/L60/L75, and a tuned L31-60 difficulty curve (capped speed, fair reaction time,
+  lasers that stop at the middle of the field). Level 1 is open; clearing level N opens level N+1. Each level has
   3 stars (clear, Silver, Gold) and a saved best score.
 - **QUICK MATCH** — live 1v1 against a random player. Same seed, same start, 5-minute race with
   progress updates and a rematch flow. Needs the Worker backend.
@@ -22,13 +22,13 @@ trackers and no real-money purchases.
 
 ## Game features
 
-- **Skins and crates**: five themed crates of 10 character skins each (SPACESHIP, ANIMAL, ALIEN,
-  CAR, CHRISTMAS) — 50 skins in total. Opening costs **50 SPARKS** for one or **500 SPARKS** for
+- **Skins and crates**: 41 themed crates of 10 character skins each — 410 skins in total.
+  Opening costs **50 SPARKS** for one or **500 SPARKS** for
   ten, with fixed odds 49.9% / 30% / 15% / 5% / 0.1% shown in the ODDS panel. **Sparks** are a free
   soft currency earned only by playing (1 per 18 score, 3 per smash, 10 per new best, 5 daily,
   max 150 per run). Duplicates refund Sparks. There is no paid currency. Retired legacy skin ids
   in old saves are dropped quietly on load while progress and settings are kept.
-- **Collection and themes**: preview and equip the 50 crate characters, filter by crate or OWNED
+- **Collection and themes**: preview and equip the 410 crate characters, filter by crate or OWNED
   ONLY, and pick a background theme.
 - **16 achievements**, daily bonus, power-ups (shield, slow-mo, ghost, magnet, double points,
   aegis, bomb), combo/fever scoring, and a soft music loop with a sound cue set.

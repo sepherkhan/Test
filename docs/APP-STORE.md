@@ -139,8 +139,8 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 - **App Review Information:** contact name/email/phone; notes: no login needed; Quick Match uses
   a random player id; REPORT/BLOCK hides names locally; loot boxes use only free Sparks; all
   gameplay works offline. No demo account is needed.
-- **Version information:** description (mention INFINITE, 60-level CAMPAIGN, QUICK MATCH,
-  DUEL A FRIEND, 306 collectible skins, 16 achievements, free Sparks loot boxes), keywords
+- **Version information:** description (mention INFINITE, 100-level CAMPAIGN, QUICK MATCH,
+  DUEL A FRIEND, 410 collectible skins, 16 achievements, free Sparks loot boxes), keywords
   (neon, arcade, dodge, survival, leaderboard, 1v1, skins), support URL and marketing URL.
 - **Screenshots:** upload current sizes (portrait, no simulator chrome). iPhone 6.9"
   1320×2868 or 1290×2796; iPhone 6.5" 1284×2778 or 1242×2688; iPad 13" 2064×2752 or
