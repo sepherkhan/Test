@@ -44,6 +44,19 @@ import {
   weekWindow,
 } from './leaderboard-rules.js';
 
+/**
+ * Leaderboard auto-hide rule: a name is hidden from every leaderboard view
+ * when it has reports on at least `minReportDays` different UTC+8 days inside
+ * the last `windowDays` days. Taps on the same day count once. Scores are
+ * never deleted.
+ *
+ * Restore a hidden name in D1 (names are stored lower-case):
+ *   UPDATE leaderboard_hidden_names SET hidden = 0 WHERE name = 'badname';
+ */
+export const LEADERBOARD_HIDE_RULE = Object.freeze({
+  minReportDays: 5,
+  windowDays: 90,
+});
 const MAX_BODY_BYTES = 2_048;
 const TOP_ROWS = 20;
 const REPORT_RATE_LIMIT_MS = 10_000;
@@ -53,8 +66,8 @@ const RUN_ID_MAX_LENGTH = 128;
 const SCORE_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
 const RUN_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
 const MATCH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
-const REPORT_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
-const LEADERBOARD_REPORT_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
+const REPORT_MAX_AGE_MS = LEADERBOARD_HIDE_RULE.windowDays * 24 * 60 * 60 * 1000;
+const LEADERBOARD_REPORT_MAX_AGE_MS = REPORT_MAX_AGE_MS;
 const UTC8_OFFSET_MS = 8 * 60 * 60 * 1000;
 const RATE_LIMIT_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 const CORS_PRODUCTION_ORIGIN = 'https://neon-dodge-2xp8rz.freebuff.site';
@@ -172,6 +185,7 @@ const SCHEMA_STATEMENTS = [
   )`,
   `CREATE INDEX IF NOT EXISTS idx_rate_limit_counters_window ON rate_limit_counters (window_start)`,
   `CREATE TABLE IF NOT EXISTS leaderboard_reports (name TEXT NOT NULL, day TEXT NOT NULL, count INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (name, day))`,
+  `CREATE TABLE IF NOT EXISTS leaderboard_hidden_names (name TEXT PRIMARY KEY, hidden INTEGER NOT NULL DEFAULT 1, hidden_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS runs (
     id TEXT PRIMARY KEY,
     name TEXT,
@@ -360,14 +374,26 @@ function ensureSchema(env) {
   return schemaReady;
 }
 
+async function isLeaderboardNameHidden(db, rawName) {
+  const clean = stripBadChars(rawName).toLowerCase();
+  if (!clean) return false;
+  const row = await db
+    .prepare('SELECT hidden FROM leaderboard_hidden_names WHERE name = ?')
+    .bind(clean)
+    .first();
+  return Number(row?.hidden ?? 0) === 1;
+}
+
 async function readBoard(db, period, now) {
   const today = period === 'today';
   const steady = period === 'steady';
+  const visible =
+    'NOT EXISTS (SELECT 1 FROM leaderboard_hidden_names h WHERE h.hidden = 1 AND h.name = lower(scores.name))';
   const where = today
-    ? 'WHERE verified = 1 AND day = ?'
+    ? `WHERE verified = 1 AND day = ? AND ${visible}`
     : steady
-      ? 'WHERE verified = 1 AND steady = 1'
-      : 'WHERE verified = 1';
+      ? `WHERE verified = 1 AND steady = 1 AND ${visible}`
+      : `WHERE verified = 1 AND ${visible}`;
   const args = today ? [utcDay(now)] : [];
   const rowsResult = await db
     .prepare(
@@ -396,6 +422,7 @@ const WEEK_BEST_CTE =
   'SELECT s.id AS id, s.name AS name, s.score AS score, s.mode AS mode, s.created_at AS created_at ' +
   'FROM scores s ' +
   'WHERE s.verified = 1 AND s.created_at >= ? AND s.created_at < ? ' +
+  'AND NOT EXISTS (SELECT 1 FROM leaderboard_hidden_names h WHERE h.hidden = 1 AND h.name = lower(s.name)) ' +
   'AND NOT EXISTS (SELECT 1 FROM scores b ' +
   'WHERE b.verified = 1 AND b.created_at >= ? AND b.created_at < ? ' +
   'AND lower(b.name) = lower(s.name) ' +
@@ -405,10 +432,11 @@ const WEEK_BEST_CTE =
 
 /** Weekly board: top 20 verified player bests, real total, and the player's real rank row. */
 async function readWeekBoard(db, now, nameParam, hasNameParam) {
+  const hidden = hasNameParam ? await isLeaderboardNameHidden(db, nameParam) : false;
   const win = weekWindow(now);
   if (!win) {
     const empty = { rows: [], total: 0 };
-    return hasNameParam ? { ...empty, me: null } : empty;
+    return hasNameParam ? { ...empty, me: null, ...(hidden ? { hidden: true } : {}) } : empty;
   }
   const args = [win.start, win.end, win.start, win.end];
   const rowsResult = await db
@@ -428,10 +456,14 @@ async function readWeekBoard(db, now, nameParam, hasNameParam) {
     when: Number(row.created_at),
   }));
   const total = Number(countRow?.total ?? 0);
-  const out = { rows, total: Number.isFinite(total) ? total : rows.length };
+  const out = {
+    rows,
+    total: Number.isFinite(total) ? total : rows.length,
+    ...(hidden ? { hidden: true } : {}),
+  };
   if (!hasNameParam) return out;
   const clean = normalizeUsername(nameParam);
-  if (!clean) return { ...out, me: null };
+  if (!clean || hidden) return { ...out, me: null };
   const mine = await db
     .prepare(
       `${WEEK_BEST_CTE} SELECT id, name, score, mode, created_at FROM best ` +
@@ -536,6 +568,8 @@ async function handleGet(request, env) {
     return json(board);
   }
   const board = await readBoard(db, period, now);
+  const rawName = url.searchParams.get('name');
+  if (rawName && (await isLeaderboardNameHidden(db, rawName))) return json({ ...board, hidden: true });
   return json(board);
 }
 
@@ -758,7 +792,11 @@ function validateLeaderboardReportBody(body, now) {
   return { ok: true, name, mode: rawMode, day: rawDay };
 }
 
-/** New leaderboard name report: validates, rate-limits, then stores name, day and count only. */
+/**
+ * New leaderboard name report: validates, rate-limits, then stores name, day
+ * and count only in leaderboard_reports. Reports on enough different days set
+ * hidden = 1 in leaderboard_hidden_names; scores are never deleted.
+ */
 async function submitLeaderboardReport(body, request, env, now) {
   const validated = validateLeaderboardReportBody(body, now);
   if (!validated.ok) {
@@ -779,6 +817,23 @@ async function submitLeaderboardReport(body, request, env, now) {
     )
     .bind(validated.name, validated.day)
     .run();
+  // Count different UTC+8 days, not taps. Persist the hide so the name stays
+  // hidden after the 90-day report rows are cleaned up. ON CONFLICT DO NOTHING
+  // keeps a manual restore (hidden = 0) in place.
+  const windowStart = utc8Day(now - LEADERBOARD_REPORT_MAX_AGE_MS);
+  const dayCount = await db
+    .prepare('SELECT COUNT(*) AS n FROM leaderboard_reports WHERE lower(name) = lower(?) AND day >= ?')
+    .bind(validated.name, windowStart)
+    .first();
+  if (Number(dayCount?.n ?? 0) >= LEADERBOARD_HIDE_RULE.minReportDays) {
+    await db
+      .prepare(
+        'INSERT INTO leaderboard_hidden_names (name, hidden, hidden_at) VALUES (lower(?), 1, ?) ' +
+          'ON CONFLICT(name) DO NOTHING',
+      )
+      .bind(validated.name, now)
+      .run();
+  }
   return json({ ok: true });
 }
 
@@ -805,28 +860,21 @@ async function handleReport(request, env) {
   if (body.mode !== undefined || body.day !== undefined) {
     return submitLeaderboardReport(body, request, env, now);
   }
+  // Legacy request shape: old clients send only {name, reason?, source?}.
+  // Accept it, but store only name, mode and day in leaderboard_reports;
+  // reason and source are ignored and never stored. Mode defaults to infinite
+  // and day to today in UTC+8. Rows keep 90 days, like the new report path.
   const rawName = typeof body.name === 'string' ? body.name.trim() : '';
   const nameLength = Array.from(rawName).length;
   if (nameLength < 1 || nameLength > 24 || /[\u0000-\u001f\u007f]/.test(rawName)) {
     return json({ ok: false, error: 'invalid_name' }, 400);
   }
-  const rawReason = typeof body.reason === 'string' ? body.reason.trim() : '';
-  if (Array.from(rawReason).length > 200) {
-    return json({ ok: false, error: 'invalid_reason' }, 400);
-  }
-  const source = ['leaderboard', 'quick', 'other'].includes(body.source) ? body.source : 'other';
-  const ip = clientIp(request);
-  await ensureSchema(env);
-  const db = env.DB;
-  const waitSeconds = await rateLimitWait(db, 'report', ip, now);
-  if (waitSeconds > 0) {
-    return json({ ok: false, error: 'rate_limited' }, 429, { 'retry-after': String(waitSeconds) });
-  }
-  await db
-    .prepare('INSERT INTO reports (name, reason, source, created_at) VALUES (?, ?, ?, ?)')
-    .bind(rawName, rawReason, source, now)
-    .run();
-  return json({ ok: true });
+  return submitLeaderboardReport(
+    { name: rawName, mode: 'infinite', day: utc8Day(now) },
+    request,
+    env,
+    now,
+  );
 }
 
 // ---------------------------------------------------------------------------

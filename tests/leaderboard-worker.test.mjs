@@ -5,6 +5,7 @@ import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import worker, {
+  LEADERBOARD_HIDE_RULE,
   RATE_LIMIT_LIMITS,
   RATE_LIMIT_WINDOW_MS,
   SCORES_CACHE_TTL_SECONDS,
@@ -112,6 +113,16 @@ const postBody = (body, ip = '203.0.113.1') =>
     headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
     body: typeof body === 'string' ? body : JSON.stringify(body),
   });
+const postReport = (body, ip = '203.0.113.1') =>
+  worker.fetch(
+    req('/api/report', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+      body: JSON.stringify(body),
+    }),
+    env,
+  );
+const utc8DayKey = (ms) => new Date(ms + 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
 const jsonBody = async (response) => response.json();
 const countRows = (where = '') =>
   Number(env.DB.db.prepare(`SELECT COUNT(*) AS n FROM scores ${where}`).get().n);
@@ -154,6 +165,7 @@ beforeEach(() => {
     'reports',
     'report_rate_limits',
     'leaderboard_reports',
+    'leaderboard_hidden_names',
     'rate_limit_counters',
   ]) {
     env.DB.db.exec(`DELETE FROM ${table}`);
@@ -618,39 +630,168 @@ test('CORS: default allowlist, same-origin, Capacitor, localhost and CORS_ORIGIN
   assert.equal(wildcard.headers.get('access-control-allow-origin'), '*');
 });
 
-test('POST /api/report records a report, validates and rate-limits per IP', async () => {
+test('legacy POST /api/report stores only name, mode and day in leaderboard_reports', async () => {
   const report = (body, ip = '203.0.113.140') =>
     req('/api/report', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
       body: JSON.stringify(body),
     });
+  const realNow = Date.now;
+  const fixed = Date.UTC(2026, 11, 16, 12, 0, 0);
+  Date.now = () => fixed;
+  try {
+    const ok = await worker.fetch(report({ name: '  RUDE-1  ', reason: 'bad name', source: 'quick' }), env);
+    assert.equal(ok.status, 200);
+    assert.deepEqual(await jsonBody(ok), { ok: true });
+    const row = env.DB.db.prepare('SELECT name, day, count FROM leaderboard_reports').get();
+    assert.deepEqual({ ...row }, { name: 'RUDE-1', day: '2026-12-16', count: 1 });
+    const columns = env.DB.db.prepare('PRAGMA table_info(leaderboard_reports)').all().map((c) => c.name);
+    assert.deepEqual(columns.sort(), ['count', 'day', 'name']);
+    assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM reports').get().n), 0);
 
-  const ok = await worker.fetch(report({ name: '  RUDE-1  ', reason: 'bad name', source: 'quick' }), env);
-  assert.equal(ok.status, 200);
-  assert.deepEqual(await jsonBody(ok), { ok: true });
-  const row = env.DB.db.prepare('SELECT * FROM reports').get();
-  assert.equal(row.name, 'RUDE-1');
-  assert.equal(row.reason, 'bad name');
-  assert.equal(row.source, 'quick');
+    const tooFast = await worker.fetch(report({ name: 'OTHER', source: 'leaderboard' }), env);
+    assert.equal(tooFast.status, 429);
+    assert.deepEqual(await jsonBody(tooFast), { ok: false, error: 'rate_limited' });
+    assert.ok(Number(tooFast.headers.get('retry-after')) >= 1);
 
-  const tooFast = await worker.fetch(report({ name: 'OTHER', source: 'leaderboard' }), env);
-  assert.equal(tooFast.status, 429);
-  assert.deepEqual(await jsonBody(tooFast), { ok: false, error: 'rate_limited' });
-  assert.ok(Number(tooFast.headers.get('retry-after')) >= 1);
+    const otherIp = await worker.fetch(report({ name: 'OTHER2', source: 'other' }, '203.0.113.141'), env);
+    assert.equal(otherIp.status, 200);
+    const second = env.DB.db.prepare("SELECT name, day, count FROM leaderboard_reports WHERE name = 'OTHER2'").get();
+    assert.deepEqual({ ...second }, { name: 'OTHER2', day: '2026-12-16', count: 1 });
 
-  const otherIp = await worker.fetch(report({ name: 'OTHER2', source: 'other' }, '203.0.113.141'), env);
-  assert.equal(otherIp.status, 200);
+    const badName = await worker.fetch(report({ name: '   ' }, '203.0.113.142'), env);
+    assert.equal(badName.status, 400);
+    assert.deepEqual(await jsonBody(badName), { ok: false, error: 'invalid_name' });
 
-  const badName = await worker.fetch(report({ name: '   ' }, '203.0.113.142'), env);
-  assert.equal(badName.status, 400);
-  assert.deepEqual(await jsonBody(badName), { ok: false, error: 'invalid_name' });
+    const method = await worker.fetch(req('/api/report'), env);
+    assert.equal(method.status, 405);
+    assert.deepEqual(await jsonBody(method), { ok: false, error: 'method_not_allowed' });
 
-  const method = await worker.fetch(req('/api/report'), env);
-  assert.equal(method.status, 405);
-  assert.deepEqual(await jsonBody(method), { ok: false, error: 'method_not_allowed' });
+    assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM leaderboard_reports').get().n), 2);
+    assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM reports').get().n), 0);
+  } finally {
+    Date.now = realNow;
+    resetRateLimitMemory();
+    env.DB.db.exec('DELETE FROM rate_limit_counters');
+  }
+});
 
-  assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM reports').get().n), 2);
+test('leaderboard auto-hide: 5 report days hide a name from every board; 4 days do not; restore shows scores again', async () => {
+  assert.equal(LEADERBOARD_HIDE_RULE.minReportDays, 5);
+  assert.equal(LEADERBOARD_HIDE_RULE.windowDays, 90);
+  const realNow = Date.now;
+  const base = Date.UTC(2026, 11, 10, 12, 0, 0);
+  const now = realNow();
+  const today = new Date(now).toISOString().slice(0, 10);
+  const win = weekWindow(now);
+  assert.ok(win);
+  insertRow({ name: 'BADNAME', score: 9000, mode: 'infinite', createdAt: win.start + 1000, day: today });
+  insertRow({ name: 'BADNAME', score: 8000, mode: 'campaign', createdAt: win.start + 2000, day: today });
+  insertRow({ name: 'GOOD', score: 100, mode: 'infinite', createdAt: win.start + 3000, day: today });
+
+  try {
+    for (let i = 0; i < 4; i++) {
+      const t = base + i * 86_400_000;
+      Date.now = () => t;
+      env.DB.db.exec('DELETE FROM rate_limit_counters');
+      resetRateLimitMemory();
+      const res = await postReport({ name: 'BADNAME', mode: 'infinite', day: utc8DayKey(t) }, `203.0.113.${210 + i}`);
+      assert.equal(res.status, 200);
+    }
+    Date.now = realNow;
+    assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM leaderboard_hidden_names').get().n), 0);
+    const four = await jsonBody(await worker.fetch(req('/api/scores?period=all&name=BADNAME'), env));
+    assert.ok(four.rows.some((r) => r.name === 'BADNAME'));
+    assert.equal(four.hidden, undefined);
+
+    const t5 = base + 4 * 86_400_000;
+    Date.now = () => t5;
+    env.DB.db.exec('DELETE FROM rate_limit_counters');
+    resetRateLimitMemory();
+    const fifth = await postReport({ name: 'BADNAME', mode: 'infinite', day: utc8DayKey(t5) }, '203.0.113.214');
+    assert.equal(fifth.status, 200);
+  } finally {
+    Date.now = realNow;
+    env.DB.db.exec('DELETE FROM rate_limit_counters');
+    resetRateLimitMemory();
+  }
+
+  const hiddenRow = env.DB.db.prepare("SELECT name, hidden FROM leaderboard_hidden_names WHERE name = 'badname'").get();
+  assert.equal(hiddenRow.hidden, 1);
+  assert.equal(Number(env.DB.db.prepare("SELECT COUNT(*) AS n FROM scores WHERE name = 'BADNAME'").get().n), 2);
+
+  for (const period of ['all', 'today', 'steady', 'week']) {
+    const res = await jsonBody(await worker.fetch(req(`/api/scores?period=${period}&name=BADNAME`), env));
+    assert.ok(!res.rows.some((r) => r.name === 'BADNAME'), `${period} hides the hidden name`);
+    assert.equal(res.hidden, true, `${period} tells the client the own name is hidden`);
+    assert.equal(res.me ?? null, null, `${period} returns no own row for a hidden name`);
+  }
+  const plainAll = await jsonBody(await worker.fetch(req('/api/scores?period=all'), env));
+  assert.ok(!plainAll.rows.some((r) => r.name === 'BADNAME'));
+  assert.equal(plainAll.hidden, undefined);
+
+  env.DB.db.prepare("UPDATE leaderboard_hidden_names SET hidden = 0 WHERE name = 'badname'").run();
+  const restored = await jsonBody(await worker.fetch(req('/api/scores?period=all&name=BADNAME'), env));
+  assert.equal(restored.hidden, undefined);
+  assert.ok(restored.rows.some((r) => r.name === 'BADNAME'));
+  assert.equal(restored.total, 3);
+  assert.equal(Number(env.DB.db.prepare("SELECT COUNT(*) AS n FROM scores WHERE name = 'BADNAME'").get().n), 2);
+});
+
+test('leaderboard auto-hide: 5 reports on one day do not hide a name', async () => {
+  const realNow = Date.now;
+  const base = Date.UTC(2026, 11, 10, 12, 0, 0);
+  const now = realNow();
+  const today = new Date(now).toISOString().slice(0, 10);
+  insertRow({ name: 'SAMEDAY', score: 50, mode: 'infinite', createdAt: now, day: today });
+  try {
+    Date.now = () => base;
+    for (let i = 0; i < 5; i++) {
+      env.DB.db.exec('DELETE FROM rate_limit_counters');
+      resetRateLimitMemory();
+      const res = await postReport({ name: 'SAMEDAY', mode: 'infinite', day: utc8DayKey(base) }, `203.0.113.${220 + i}`);
+      assert.equal(res.status, 200);
+    }
+  } finally {
+    Date.now = realNow;
+    env.DB.db.exec('DELETE FROM rate_limit_counters');
+    resetRateLimitMemory();
+  }
+  const row = env.DB.db.prepare("SELECT count FROM leaderboard_reports WHERE lower(name) = 'sameday'").get();
+  assert.equal(Number(row.count), 5);
+  assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM leaderboard_hidden_names').get().n), 0);
+  const board = await jsonBody(await worker.fetch(req('/api/scores?period=all&name=SAMEDAY'), env));
+  assert.ok(board.rows.some((r) => r.name === 'SAMEDAY'));
+  assert.equal(board.hidden, undefined);
+});
+
+test('legacy report rows keep 90 days in leaderboard_reports and are purged after', async () => {
+  const realNow = Date.now;
+  const base = Date.UTC(2026, 11, 10, 12, 0, 0);
+  try {
+    Date.now = () => base;
+    env.DB.db.exec('DELETE FROM rate_limit_counters');
+    resetRateLimitMemory();
+    const res = await postReport({ name: 'KEEP90', reason: 'x', source: 'other' }, '203.0.113.230');
+    assert.equal(res.status, 200);
+    const row = env.DB.db.prepare("SELECT name, day, count FROM leaderboard_reports WHERE name = 'KEEP90'").get();
+    assert.deepEqual({ ...row }, { name: 'KEEP90', day: utc8DayKey(base), count: 1 });
+
+    Date.now = () => base + 89 * 86_400_000;
+    let summary = await worker.scheduled({}, env);
+    assert.equal(Number(env.DB.db.prepare("SELECT COUNT(*) AS n FROM leaderboard_reports WHERE name = 'KEEP90'").get().n), 1);
+    assert.equal(summary.leaderboardReportsDeleted, 0);
+
+    Date.now = () => base + 91 * 86_400_000;
+    summary = await worker.scheduled({}, env);
+    assert.equal(Number(env.DB.db.prepare("SELECT COUNT(*) AS n FROM leaderboard_reports WHERE name = 'KEEP90'").get().n), 0);
+    assert.equal(summary.leaderboardReportsDeleted, 1);
+  } finally {
+    Date.now = realNow;
+    resetRateLimitMemory();
+    env.DB.db.exec('DELETE FROM rate_limit_counters');
+  }
 });
 
 test('POST /api/runs/start creates a run ticket, returns id and seed, and rate-limits like scores', async () => {

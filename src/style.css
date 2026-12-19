@@ -2972,6 +2972,34 @@ svg {
   overflow-wrap: anywhere;
 }
 
+.board-hidden {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  border: 1px solid rgba(255, 224, 138, 0.4);
+  background: rgba(8, 13, 34, 0.62);
+  font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
+  font-weight: 700;
+  line-height: var(--lh-meta);
+  text-align: center;
+  color: #ffe08a;
+  overflow-wrap: anywhere;
+}
+
+.board-hidden[hidden] {
+  display: none;
+}
+
+.board-hidden a {
+  color: var(--cyan-hi);
+  font-weight: 800;
+}
+
+html[lang^='zh'] .board-hidden__en {
+  display: none !important;
+}
+
 .board-who {
   display: flex;
   align-items: center;

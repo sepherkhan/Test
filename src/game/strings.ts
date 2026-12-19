@@ -669,6 +669,8 @@ const EN_BOARD_STRINGS: Readonly<Record<string, string>> = {
   'board.me.remote': 'NOT IN THE TOP 20 YET · PLAY TO GET A RANK',
   'board.me.local': 'NOT ON THE BOARD YET · PLAY TO GET A RANK',
   'board.me.noname': 'SET A NAME ON THE GAME-OVER CARD TO JOIN THE BOARD',
+  'board.hidden':
+    'Your name is hidden from the leaderboard. Your scores are kept. To ask about this, open the {support} page.',
 };
 
 const ZH_BOARD_STRINGS: Readonly<Record<string, string>> = {
@@ -685,6 +687,7 @@ const ZH_BOARD_STRINGS: Readonly<Record<string, string>> = {
   'board.me.remote': '还没进入前 20 名 · 玩一局来获得排名',
   'board.me.local': '还没有上榜 · 玩一局来获得排名',
   'board.me.noname': '在结算界面设置名字即可上榜',
+  'board.hidden': '你的名字目前不会显示在排行榜上。成绩仍然保留。如有疑问，请打开{support}页面。',
 };
 
 const EN_FIRST_RUN_STRINGS: Readonly<Record<string, string>> = {

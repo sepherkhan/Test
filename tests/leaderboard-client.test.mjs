@@ -96,7 +96,7 @@ test('GET board maps /api/scores rows, own rank and total', async () => {
   const service = new mod.LeaderboardService('');
   const snap = await service.board('all', 'tester');
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, '/api/scores?period=all');
+  assert.equal(calls[0].url, '/api/scores?period=all&name=tester');
   assert.equal(calls[0].method, 'GET');
   assert.equal(snap.source, 'remote');
   assert.equal(snap.filter, 'all');
@@ -116,7 +116,7 @@ test('GET board maps /api/scores rows, own rank and total', async () => {
 
   const today = await service.board('today', 'TESTER');
   assert.equal(calls.length, 2);
-  assert.equal(calls[1].url, '/api/scores?period=today');
+  assert.equal(calls[1].url, '/api/scores?period=today&name=TESTER');
   assert.equal(today.filter, 'today');
   assert.equal(today.source, 'remote');
 });
@@ -404,6 +404,23 @@ test('board fallback filters local Today rows and ranks own local row', async ()
   assert.equal(snap.rows.length, 1);
   assert.equal(snap.rows[0].username, 'ME');
   assert.equal(snap.me.rank, 1);
+});
+
+test('board GET sends the player name on every tab and keeps the hidden flag', async () => {
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(url);
+    return jsonResponse({ rows: [], total: 0, hidden: true });
+  };
+  const service = new mod.LeaderboardService('');
+  const all = await service.board('all', 'ME');
+  assert.equal(calls[0], '/api/scores?period=all&name=ME');
+  assert.equal(all.hidden, true);
+  const steady = await service.board('steady', 'ME');
+  assert.equal(calls[1], '/api/scores?period=steady&name=ME');
+  assert.equal(steady.hidden, true);
+  const clear = await new mod.LeaderboardService('').board('today', 'ME');
+  assert.equal(clear.hidden, true);
 });
 
 test('weekly board is the default filter and GET calls period=week with the player name', async () => {
