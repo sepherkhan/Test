@@ -683,7 +683,7 @@ const ZH_BOARD_STRINGS: Readonly<Record<string, string>> = {
   'board.me.best': '你的最佳 · 第 {rank} 名 · {score} 分 · {name}',
   'board.me.week': '你本周还没有成绩',
   'board.me.today': '你今天还没有成绩',
-  'board.me.steady': '你还没有稳定场成绩',
+  'board.me.steady': '你还没有稳定场地成绩',
   'board.me.remote': '还没进入前 20 名 · 玩一局来获得排名',
   'board.me.local': '还没有上榜 · 玩一局来获得排名',
   'board.me.noname': '在结算界面设置名字即可上榜',
@@ -735,7 +735,7 @@ const EN_CALM_STRINGS: Readonly<Record<string, string>> = {
   'calm.volume': 'Volume',
   'calm.mute': 'Mute',
   'board.steady_tag': 'Steady',
-  'board.tab.steady': 'Steady field',
+  'board.tab.steady': 'STEADY FIELD',
 };
 
 const ZH_CALM_STRINGS: Readonly<Record<string, string>> = {
@@ -749,13 +749,13 @@ const ZH_CALM_STRINGS: Readonly<Record<string, string>> = {
   'calm.softer.desc': '减弱碰撞反馈和灯光，玩法与分数不变。',
   'calm.stillbg': '背景不动',
   'calm.stillbg.desc': '停止移动的背景图案。障碍和奔跑不变。',
-  'calm.steady': '稳定场',
+  'calm.steady': '稳定场地',
   'calm.steady.desc': '关卡速度保持起始速度，仅限战役。',
   'calm.steady.note': '仅限战役。',
   'calm.volume': '音量',
   'calm.mute': '静音',
-  'board.steady_tag': '稳定场',
-  'board.tab.steady': '稳定场',
+  'board.steady_tag': '稳定场地',
+  'board.tab.steady': '稳定场地',
 };
 
 const EN_LEVEL_SELECT_STRINGS: Readonly<Record<string, string>> = {

@@ -16,7 +16,7 @@ const MARKUP = `
     <button id="board-tab-week" class="board-tab is-active" type="button" role="tab" aria-selected="true">THIS WEEK</button>
     <button id="board-tab-today" class="board-tab" type="button" role="tab" aria-selected="false">TODAY</button>
     <button id="board-tab-all" class="board-tab" type="button" role="tab" aria-selected="false">ALL TIME</button>
-    <button id="board-tab-steady" class="board-tab" type="button" role="tab" aria-selected="false">Steady field</button>
+    <button id="board-tab-steady" class="board-tab" type="button" role="tab" aria-selected="false">STEADY FIELD</button>
   </div>
   <span id="board-offline" class="board-offline" hidden></span>
   <div class="board-cols" aria-hidden="true">
