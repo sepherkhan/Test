@@ -142,7 +142,7 @@ const TX = {
     today: '今日',
     calmOn: '平静模式，开',
     calmOff: '平静模式，关',
-    textLarge: '文字大小，大',
+    textLarge: '字号，大',
     sfx: (n) => `音效 ${n}%`,
     openTopic: '打开主题：基础玩法',
     close: '关闭',

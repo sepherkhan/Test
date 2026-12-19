@@ -109,7 +109,7 @@ function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubStat
   const fbCrateZh = t(`crate.${fb.crate}.name`, 'zh');
   const fbCrateZhLabel = fbCrateZh.endsWith('宝箱') ? fbCrateZh : `${fbCrateZh}宝箱`;
   let fbRule = `Open 1 free skin from the ${fb.crateName} crate.`;
-  let fbRuleZh = `免费开 1 个 ${fbCrateZhLabel}，每天 1 次。`;
+  let fbRuleZh = `免费开 1 个${fbCrateZhLabel}，每天 1 次。`;
   if (fbClaimed) {
     if (fb.refund > 0) {
       fbRule = `Duplicate ${fbSkin}: +${fb.refund} SPARKS.`;
@@ -122,15 +122,15 @@ function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubStat
   rows.push({
     id: 'free_box',
     title: 'Free Box',
-    zhTitle: '免费箱',
+    zhTitle: '免费宝箱',
     rule: fbRule,
     zhRule: fbRuleZh,
     done: fbClaimed,
     ready: !fbClaimed,
     flag: !fbClaimed,
     button: fbClaimed
-      ? claimedButton('Claimed', '已领取', 'Free box claimed today · 今日免费箱已领取')
-      : claimButton('Claim', '领取', 'Claim daily free box · 领取每日免费箱', true),
+      ? claimedButton('Claimed', '已领取', 'Free box claimed today · 今日免费宝箱已领取')
+      : claimButton('Claim', '领取', 'Claim daily free box · 领取每日免费宝箱', true),
   });
 
   // 2. Daily SPARKS streak. Days 1..7 keep the existing row copy. Bonus loop
@@ -419,8 +419,8 @@ export class DailyUI {
         const fb = outcome.freeBox;
         const skinZh = t(`skin.${fb.skinId}.name`, 'zh');
         text = fb.duplicate
-          ? `Free box: duplicate ${fb.skinName}, +${fb.refund} SPARKS · 免费箱重复，返还 ${fb.refund} 火花`
-          : `Free box: ${fb.skinName} joined your collection · 免费箱：${skinZh || fb.skinName} 已加入收藏`;
+          ? `Free box: duplicate ${fb.skinName}, +${fb.refund} SPARKS · 免费宝箱重复，返还 ${fb.refund} 火花`
+          : `Free box: ${fb.skinName} joined your collection · 免费宝箱：${skinZh || fb.skinName} 已加入收藏`;
       } else if (outcome.id === 'sparks') {
         text = `+${outcome.sparks} SPARKS claimed, streak day ${outcome.streak ?? 1} · 已领取 +${outcome.sparks} 火花`;
       } else {

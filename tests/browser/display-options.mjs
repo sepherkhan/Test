@@ -408,11 +408,11 @@ const TEXT = {
   },
   zh: {
     group: '显示',
-    title: '文字大小',
+    title: '字号',
     small: '小',
     medium: '中',
     large: '大',
-    contrast: '高对比度',
+    contrast: '更高对比度',
     sample: '示例文字：清晰易读。',
   },
 };
@@ -887,7 +887,7 @@ try {
       await openSettings(page);
       let d = await readDisplay(page);
       eq(d.groupTitles[0], '显示', 'zh Display title');
-      eq(d.contrastLabel, '高对比度', 'zh Higher contrast label');
+      eq(d.contrastLabel, '更高对比度', 'zh Higher contrast label');
       deepEq(d.segs.map((s) => s.text), ['小', '中', '大'], 'zh segment labels');
       eq(d.sampleText, '示例文字：清晰易读。', 'zh live sample');
       eq(d.computed.rowBg, 'rgb(31, 26, 66)', 'calm/contrast panel token');

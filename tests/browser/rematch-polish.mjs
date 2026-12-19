@@ -130,10 +130,10 @@ const TEXT = {
   zh: {
     note: '房间已结束',
     newRoom: '新建房间',
-    copy: '复制房间码',
-    copied: '已复制房间码',
+    copy: '复制房间代码',
+    copied: '已复制房间代码',
     inviteDraft: '邀请 BOB 加入你的房间。',
-    inviteWait: '邀请 BOB 加入你的房间。房间码：WXYZ',
+    inviteWait: '邀请 BOB 加入你的房间。房间代码：WXYZ',
   },
 };
 

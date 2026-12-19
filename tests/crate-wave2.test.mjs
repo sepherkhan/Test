@@ -188,11 +188,11 @@ test('wave 2: strings exist in EN and zh for every skin and crate; EN names matc
   assert.equal(skinsMod.getSkin('music_gold').character.tier, 'secret');
   assert.equal(skinsMod.getSkin('fantasy_fairyqueen').character.tier, 'secret');
   assert.equal(skinsMod.getSkin('robot_core').character.tier, 'secret');
-  assert.equal(STRINGS.zh['crate.sports.name'], '运动');
+  assert.equal(STRINGS.zh['crate.sports.name'], '运动宝箱');
   assert.equal(STRINGS.zh['crate.food.name'], '美食宝箱');
-  assert.equal(STRINGS.zh['crate.music.name'], '音乐');
+  assert.equal(STRINGS.zh['crate.music.name'], '音乐宝箱');
   assert.equal(STRINGS.zh['crate.fantasy.name'], '奇幻宝箱');
-  assert.equal(STRINGS.zh['crate.robot.name'], '机器人');
+  assert.equal(STRINGS.zh['crate.robot.name'], '机器人宝箱');
   assert.equal(STRINGS.zh['skin.sport_kick.name'], '小踢球');
   assert.equal(STRINGS.zh['skin.food_goldchef.name'], '黄金主厨');
   assert.equal(STRINGS.zh['skin.robot_core.name'], '终极核心');

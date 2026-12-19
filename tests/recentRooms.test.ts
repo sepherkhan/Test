@@ -121,7 +121,7 @@ describe('Pass F item 6: recent rooms UI contract', () => {
     expect(t('duel.recentRooms', 'en')).toBe('Recent rooms');
     expect(t('duel.recentRooms', 'zh')).toBe('最近房间');
     expect(t('duel.recentCopied', 'en')).toBe('Code copied');
-    expect(t('duel.recentCopied', 'zh')).toBe('已复制房间码');
+    expect(t('duel.recentCopied', 'zh')).toBe('已复制房间代码');
   });
 
   it('puts Recent rooms below the room code field and above the join action, hidden by default', () => {

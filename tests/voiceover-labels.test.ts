@@ -23,7 +23,7 @@ describe('PASS I VoiceOver labels: strings and markup', () => {
     expect(t('vo.calmOn', 'en')).toBe('Calm Play, on');
     expect(t('vo.calmOn', 'zh')).toBe('平静模式，开');
     expect(t('vo.textSize', 'en')).toBe('Text size, {size}');
-    expect(t('vo.textSize', 'zh')).toBe('文字大小，{size}');
+    expect(t('vo.textSize', 'zh')).toBe('字号，{size}');
     expect(t('vo.sfx', 'en')).toBe('SFX {n}%');
     expect(t('vo.sfx', 'zh')).toBe('音效 {n}%');
     expect(t('vo.topics', 'en')).toBe('Topics');

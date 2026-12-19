@@ -208,7 +208,7 @@ describe('HOME CONTINUE key and validation', () => {
     expect(homeContinueSub({ kind: 'daily' }, 'en')).toBe('DAILY CHALLENGE');
     expect(homeContinueSub({ kind: 'daily' }, 'zh')).toBe('每日挑战');
     expect(homeContinueSub({ kind: 'duel' }, 'en')).toBe('DUEL A FRIEND');
-    expect(homeContinueSub({ kind: 'duel' }, 'zh')).toBe('好友对决');
+    expect(homeContinueSub({ kind: 'duel' }, 'zh')).toBe('好友对战');
   });
 });
 

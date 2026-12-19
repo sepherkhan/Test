@@ -219,15 +219,15 @@ export const WAVE5_EN_CRATE_NAMES: Readonly<Record<string, string>> = {
 };
 
 export const WAVE5_ZH_CRATE_NAMES: Readonly<Record<string, string>> = {
-  deep_sea: '深海',
-  big_top: '马戏团',
-  robot_lab: '机器人',
-  pirate_crew: '海盗团',
-  frost: '冰雪',
-  dino_park: '恐龙园',
-  bloom: '花房',
-  ghosts: '幽灵',
-  spellbook: '魔法书',
+  deep_sea: '深海宝箱',
+  big_top: '马戏团宝箱',
+  robot_lab: '机器人宝箱',
+  pirate_crew: '海盗团宝箱',
+  frost: '冰雪宝箱',
+  dino_park: '恐龙园宝箱',
+  bloom: '花房宝箱',
+  ghosts: '幽灵宝箱',
+  spellbook: '魔法书宝箱',
 };
 
 export const WAVE5_EN_CRATE_DESCS: Readonly<Record<string, string>> = {

@@ -164,7 +164,7 @@ describe('Daily Hub screen', () => {
     expect(button('free_box').textContent).toContain('领取');
     expect(button('free_box').disabled).toBe(false);
     expect(row('free_box').textContent).toContain(getCrate(freeBoxCrateFor(DAY1)).name);
-    expect(row('free_box').textContent).toContain('免费箱');
+    expect(row('free_box').textContent).toContain('免费宝箱');
     // SPARKS row: streak 0 and day 1 pays +10.
     expect(row('sparks').textContent).toContain('Streak 0');
     expect(row('sparks').textContent).toContain('+10 SPARKS');

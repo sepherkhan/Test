@@ -90,7 +90,7 @@ describe('settings screen: static markup and copy', () => {
       ['set.group.lang', 'Language', '语言'],
       ['set.group.sound', 'Sound', '声音'],
       ['set.group.controls', 'Controls', '操作'],
-      ['set.group.calm', 'Calm play', '平静游玩'],
+      ['set.group.calm', 'Calm play', '平静模式'],
       ['set.group.names', 'Names and leaderboard', '昵称与排行榜'],
       ['set.group.backup', 'Backup', '备份'],
       ['set.group.legal', 'Legal', '法律与支持'],

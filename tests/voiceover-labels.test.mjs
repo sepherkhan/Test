@@ -24,7 +24,7 @@ test('PASS I: canvas hidden, live region, exact labels in source, focus ring, no
     'Calm Play, on',
     '平静模式，开',
     'Text size, {size}',
-    '文字大小，{size}',
+    '字号，{size}',
     'SFX {n}%',
     '音效 {n}%',
     'Topics',

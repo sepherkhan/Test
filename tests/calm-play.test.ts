@@ -195,7 +195,7 @@ describe('calm play: save defaults, migration and repeat load', () => {
 describe('calm play: exact strings in EN and zh', () => {
   it('exports the exact brief strings', () => {
     expect(t('calm.section', 'en')).toBe('Calm play');
-    expect(t('calm.section', 'zh')).toBe('平静游玩');
+    expect(t('calm.section', 'zh')).toBe('平静模式');
     expect(t('calm.master.desc', 'en')).toBe('One switch for calm, predictable motion.');
     expect(t('calm.master.desc', 'zh')).toBe('用一个开关，让画面更平静、更可预测。');
     expect(t('calm.rm_note', 'en')).toBe('Reduce Motion is on. Fades are off.');

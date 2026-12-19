@@ -491,7 +491,7 @@ export class LootUI {
       head.className = 'shop-group-header';
       head.setAttribute('role', 'presentation');
       head.textContent = title;
-      head.dataset.zh = title === 'NEW THIS WAVE' ? '本波新箱' : '其他盲盒';
+      head.dataset.zh = title === 'NEW THIS WAVE' ? '本波新宝箱' : '其他盲盒';
       fragment.appendChild(head);
       for (const crate of visible) {
         fragment.appendChild(this.makeCrateTile(crate));

@@ -204,7 +204,7 @@ export function nextUnlockLine(input: NextUnlockInput): RetentionLine | null {
   const sparks = Math.max(0, Math.floor(Number(input.sparks) || 0));
   const need = LOOT_COST - sparks;
   if (need <= 0) {
-    return { en: 'Crate open ready', zh: '可开 1 个箱子' };
+    return { en: 'Crate open ready', zh: '可开 1 个宝箱' };
   }
   if (need <= NEXT_UNLOCK_LIMITS.sparks) {
     return {
