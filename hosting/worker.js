@@ -2742,13 +2742,20 @@ function withCacheHeaders(response, cacheControl) {
   });
 }
 
-const SUPPORT_PAGE_PATHS = new Set(['/support', '/support.html']);
+const LEGAL_PAGE_PATHS = new Set([
+  '/support',
+  '/support.html',
+  '/privacy',
+  '/privacy.html',
+  '/terms',
+  '/terms.html',
+]);
 
-/** Send both support URLs to the static support page asset, never the SPA shell. */
+/** Send clean and .html legal URLs to their static page assets, never the SPA shell. */
 function staticAssetRequest(request, url) {
-  if ((request.method === 'GET' || request.method === 'HEAD') && SUPPORT_PAGE_PATHS.has(url.pathname)) {
+  if ((request.method === 'GET' || request.method === 'HEAD') && LEGAL_PAGE_PATHS.has(url.pathname)) {
     const pageUrl = new URL(url);
-    pageUrl.pathname = '/support';
+    pageUrl.pathname = url.pathname.replace(/\.html$/, '');
     pageUrl.search = '';
     return new Request(pageUrl.href, request);
   }
@@ -2835,7 +2842,7 @@ export default {
     const headers = new Headers(response.headers);
     if (url.pathname.startsWith('/assets/')) {
       headers.set('cache-control', 'public, max-age=31536000, immutable');
-    } else if (url.pathname === '/' || url.pathname.endsWith('.html') || SUPPORT_PAGE_PATHS.has(url.pathname)) {
+    } else if (url.pathname === '/' || url.pathname.endsWith('.html') || LEGAL_PAGE_PATHS.has(url.pathname)) {
       headers.set('cache-control', 'public, max-age=0, must-revalidate');
     }
     headers.set('x-content-type-options', 'nosniff');

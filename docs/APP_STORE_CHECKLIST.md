@@ -48,7 +48,7 @@ Keep at least 3–5 screenshots per size. Show the orb, hazards, HUD and the 100
 - Loot boxes open with **Sparks**, a free in-game soft currency earned only by playing.
 - Sparks cannot be bought with real money, cannot be cashed out and have no monetary value.
 - There are **no paid loot boxes, no in-app purchases and no paid currency** in NEON DODGE.
-- Odds are fixed and visible in the game (ODDS button in the loot screen).
+- Odds are fixed and visible in the game: the crate sheet shows odds before an open, and the crate picker has a Crate odds row that opens the odds sheet.
 - Say this in the privacy/notes field and in the review notes, and point to the Terms page.
 
 ## 5. Age rating

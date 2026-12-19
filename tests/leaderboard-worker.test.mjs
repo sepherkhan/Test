@@ -98,15 +98,20 @@ const env = {
     async fetch(request) {
       env.assetsCalls.push(request.url);
       const path = new URL(request.url).pathname;
-      // Model Cloudflare assets: clean URL serves support.html, SPA fallback returns the shell.
-      if (path === '/support') {
-        return new Response('<!doctype html><title>NEON DODGE — Support</title><h1>NEON DODGE Support</h1>', {
+      // Model Cloudflare assets: clean URL serves the matching legal page, SPA fallback returns the shell.
+      const legalPages = {
+        '/support': '<!doctype html><title>NEON DODGE — Support</title><h1>NEON DODGE Support</h1>',
+        '/privacy': '<!doctype html><title>NEON DODGE — Privacy Policy</title><h1>NEON DODGE Privacy Policy</h1>',
+        '/terms': '<!doctype html><title>NEON DODGE — Terms of Service</title><h1>NEON DODGE Terms of Service</h1>',
+      };
+      if (legalPages[path]) {
+        return new Response(legalPages[path], {
           status: 200,
           headers: { 'content-type': 'text/html' },
         });
       }
-      if (path === '/support.html') {
-        return new Response(null, { status: 307, headers: { location: '/support' } });
+      if (path.endsWith('.html') && legalPages[path.replace(/\.html$/, '')]) {
+        return new Response(null, { status: 307, headers: { location: path.replace(/\.html$/, '') } });
       }
       return new Response(`asset:${path}`, {
         status: 200,
@@ -546,19 +551,27 @@ test('static assets and SPA routes keep their cache headers', async () => {
   assert.ok(env.assetsCalls.some((u) => u.includes('/assets/index-abc123.js')));
 });
 
-test('support page loads at /support and /support.html, not the SPA shell', async () => {
-  for (const path of ['/support', '/support.html']) {
-    const res = await worker.fetch(req(path), env);
-    assert.equal(res.status, 200, path);
-    const body = await res.text();
-    assert.match(body, /NEON DODGE Support/, path);
-    assert.ok(!body.includes('asset:/'), `${path} is not the SPA shell`);
-    assert.equal(res.headers.get('cache-control'), 'public, max-age=0, must-revalidate', path);
+test('support, privacy and terms pages load at clean and .html URLs, not the SPA shell', async () => {
+  const pages = [
+    ['/support', /NEON DODGE Support/],
+    ['/privacy', /NEON DODGE Privacy Policy/],
+    ['/terms', /NEON DODGE Terms of Service/],
+  ];
+  for (const [clean, marker] of pages) {
+    env.assetsCalls.length = 0;
+    for (const path of [clean, `${clean}.html`]) {
+      const res = await worker.fetch(req(path), env);
+      assert.equal(res.status, 200, path);
+      const body = await res.text();
+      assert.match(body, marker, path);
+      assert.ok(!body.includes('asset:/'), `${path} is not the SPA shell`);
+      assert.equal(res.headers.get('cache-control'), 'public, max-age=0, must-revalidate', path);
+    }
+    assert.ok(
+      env.assetsCalls.length === 2 && env.assetsCalls.every((u) => new URL(u).pathname === clean),
+      `both ${clean} URLs request the static ${clean} page asset`,
+    );
   }
-  assert.ok(
-    env.assetsCalls.slice(-2).every((u) => new URL(u).pathname === '/support'),
-    'both support URLs request the static support page asset',
-  );
 });
 
 test('CORS: default allowlist, same-origin, Capacitor, localhost and CORS_ORIGINS override', async () => {
