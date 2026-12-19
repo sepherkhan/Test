@@ -175,7 +175,7 @@ const EXPECTED = {
       'Daily quests, the Daily Challenge, and the 7-day login track reset each day at 00:00 UTC+8. The weekly goal resets every Monday at 00:00 UTC+8. Season 1 runs from 2027-01-05 to 2027-02-02 UTC+8, with 6 tiers and up to 900 SPARKS.',
       'Duel is a 1v1 match. A friend room uses a 4-character code; the room owner starts the match. Quick Match pairs you with a labeled Computer opponent when no player is found. Duel does not give SPARKS.',
       'Your save is stored in this browser on this device. Use Export and Import in Settings to move your save with a backup code. A backup code contains your progress, so keep it private. Export a backup before you clear browser data.',
-      'Write to [support email]. Tell us your device, what happened, and the steps to repeat it. Attach a screenshot if you can.',
+      'Open the Support page from Settings for common problems and how to send a bug report.',
     ],
   },
   zh: {
@@ -193,7 +193,7 @@ const EXPECTED = {
       '每日任务、每日挑战和 7 日登录在 UTC+8 每天 0 点刷新。每周目标在 UTC+8 每周一 0 点刷新。第 1 赛季时间为 2027-01-05 至 2027-02-02（UTC+8），共 6 档，最多 900 火花。',
       '好友对战是 1 对 1 比赛。好友房间使用 4 位房间码，由房主开始比赛。快速匹配找不到玩家时，会与标注为电脑玩家的对手比赛。好友对战不发火花。',
       '存档保存在本设备此浏览器中。你可以在设置中使用“导出”和“导入”，用备份码转移存档。备份码包含你的进度，请妥善保管。清除浏览器数据前，请先导出备份。',
-      '请写信至 [support email]。请说明你的设备、发生了什么，以及重复问题的步骤。方便的话请附上截图。',
+      '请从设置中打开“支持”页面，查看常见问题的处理办法以及如何发送问题报告。',
     ],
   },
 };

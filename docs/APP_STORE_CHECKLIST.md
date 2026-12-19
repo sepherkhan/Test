@@ -4,16 +4,19 @@ Use this before submitting the Capacitor/iOS wrapper to App Store Connect.
 
 ## 1. Before shipping: remove test-only tools
 
-- [ ] Build with `VITE_DEV_TOOLS=0` (for example `VITE_DEV_TOOLS=0 npm run build:app` or
-  `VITE_DEV_TOOLS=0 npm run cap:sync`). This turns off and drops the hidden DEV panel, every cheat
-  code and DEV backup tools. Do not edit `src/config/flags.ts`; do not ship with the panel ON.
+- [ ] `npm run build:app` and `npm run cap:sync` now set `VITE_DEV_TOOLS=0` (also in
+  `.env.capacitor`). This turns off and drops the hidden DEV panel, every cheat code and DEV backup
+  tools. The normal site build (`npm run build`) still keeps DEV tools ON. Do not edit
+  `src/config/flags.ts`; do not ship with the panel ON.
 - [ ] `DEBUG_URL_HOOKS_ENABLED` is already dev-only (`DEV_TOOLS_ENABLED && import.meta.env.DEV`) and
   is false in production builds. Confirm the production bundle does not expose `window.__neonDodge`
   or `?debug`.
+- [ ] Run `npm run release:check`. It builds the app release with `VITE_DEV_TOOLS=0` and fails if
+  `dist/` contains `__neonDodge`, `dev-panel` or a cheat code string.
 - [ ] Check the `VITE_DEV_TOOLS=0` build output has no `console.log`, no source maps (`sourcemap:
   false`), and no DEV panel/cheat strings.
 - [ ] Confirm no test score was left on the live leaderboard.
-- [ ] Before the build goes to App Review, search the shipped pages for an opening bracket or double brace and replace every hit. Known hits: `[support email]` in the Help text (`index.html`), and `{{CONTACT_EMAIL}}` / `{{GOVERNING_LAW}}` in `public/privacy.html` and `public/terms.html`.
+- [ ] Before the build goes to App Review, search the shipped pages for an opening bracket or double brace and replace every hit. Known hits: `[support email]` in `public/support.html`, and `{{CONTACT_EMAIL}}` / `{{GOVERNING_LAW}}` in `public/privacy.html` and `public/terms.html`. The Help text in `index.html` points to the Support page and has no placeholder.
 
 ## 2. App icon and launch assets
 

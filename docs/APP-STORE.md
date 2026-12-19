@@ -174,18 +174,18 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 
 ## Pre-ship checklist (RIGBY's later word)
 
-- [ ] When RIGBY says to remove the test tools: build with `VITE_DEV_TOOLS=0` (for example
-      `VITE_DEV_TOOLS=0 npm run build:app` or `VITE_DEV_TOOLS=0 npm run cap:sync`). This hides and
-      drops the hidden DEV panel, cheat codes and DEV backup tools from the build. Do not edit
-      `src/config/flags.ts`. The `?debug` URL hook is already dev-only and is not in production
+- [ ] The app build sets `VITE_DEV_TOOLS=0` in `.env.capacitor` and in `build:app` and `cap:sync`,
+      so `npm run build:app` and `npm run cap:sync` hide and drop the hidden DEV panel, cheat codes
+      and DEV backup tools. The normal site build (`npm run build`) still keeps DEV tools ON. Do not
+      edit `src/config/flags.ts`. The `?debug` URL hook is already dev-only and is not in production
       builds.
-- [ ] Confirm `dist/` from `VITE_DEV_TOOLS=0 npm run build:app` has no `__neonDodge`, no cheat
-      panel and no DEV code strings.
+- [ ] Run `npm run release:check` (builds the app release and scans `dist/`). It fails if the
+      output has `__neonDodge`, `dev-panel` or a cheat code string.
 - [ ] Privacy Policy and Terms pages are live and linked from Settings; update
       `src/config/appLinks.ts` if the domain changes.
 - [ ] Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `public/privacy.html` and
-      `public/terms.html`, and replace `[support email]` in the Help text (`index.html`), before
-      the live deploy.
+      `public/terms.html`, and replace `[support email]` in `public/support.html`, before the live
+      deploy. The Help text (`index.html`) points to the Support page and has no placeholder.
 - [ ] App Privacy answers match the live privacy page.
 - [ ] Worker cron trigger `*/10 * * * *` is attached in the Cloudflare dashboard.
 - [ ] Age rating questionnaire completed (13+ as above; user-generated content, chance-based activities and Contests answered Frequent marked).

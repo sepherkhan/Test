@@ -12,13 +12,13 @@ The owner must do the following on their own Apple account and Mac. Building, si
 
 ## 1. Prepare the legal pages and release build
 
-1. Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `public/privacy.html` and `public/terms.html`, and replace `[support email]` in the Help text (`index.html`), then deploy the updated pages.
-2. Build the release with `VITE_DEV_TOOLS=0`. This turns off and drops the hidden DEV panel, cheat codes and DEV backup tools. Missing `VITE_DEV_TOOLS` keeps DEV tools ON for normal dev/site builds, so set it only for the release command.
+1. Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `public/privacy.html` and `public/terms.html`, and replace `[support email]` in `public/support.html`, then deploy the updated pages. The Help text points to the Support page and has no placeholder.
+2. Build the release with `npm run build:app` or `npm run cap:sync`. Both set `VITE_DEV_TOOLS=0` (also in `.env.capacitor`), which turns off and drops the hidden DEV panel, cheat codes and DEV backup tools. The normal site build (`npm run build`) keeps DEV tools ON. Run `npm run release:check` to confirm the release output has no `__neonDodge`, `dev-panel` or cheat code strings.
 3. On a Mac with Xcode 16 or newer and Node.js 24 or newer, run:
 
    ```bash
    npm ci
-   VITE_DEV_TOOLS=0 npm run cap:sync
+   npm run cap:sync
    npm run cap:open
    ```
 
