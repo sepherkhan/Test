@@ -224,7 +224,9 @@ export class SettingsUI {
   private backupLoadedShown = false;
 
   private readonly versionRow: HTMLElement;
+  // DEV_TOOLS_START
   private devPanel: DevPanelController | null = null;
+  // DEV_TOOLS_END
 
   private readonly btnReset: HTMLButtonElement;
   private readonly helpUI: HelpUI;
@@ -1257,7 +1259,10 @@ export class SettingsUI {
     this.exportStatus.textContent = this.exportStatusKey ? this.t(this.exportStatusKey) : '';
     if (this.exportStatusState) this.exportStatus.dataset.state = this.exportStatusState;
     else delete this.exportStatus.dataset.state;
-    this.exportStatus.setAttribute('role', this.exportStatusState === 'error' ? 'alert' : 'status');
+    // Hidden Settings must not re-arm live regions when background updates call setView.
+    if (this.screen.classList.contains('show')) {
+      this.exportStatus.setAttribute('role', this.exportStatusState === 'error' ? 'alert' : 'status');
+    }
   }
 
   private setExportStatus(key: string, state: DevMessageState = ''): void {
@@ -1270,8 +1275,10 @@ export class SettingsUI {
     this.importStatus.textContent = this.importStatusKey ? this.t(this.importStatusKey) : '';
     if (this.importStatusState) this.importStatus.dataset.state = this.importStatusState;
     else delete this.importStatus.dataset.state;
-    this.importStatus.setAttribute('role', 'status');
-    this.importStatus.setAttribute('aria-live', 'polite');
+    if (this.screen.classList.contains('show')) {
+      this.importStatus.setAttribute('role', 'status');
+      this.importStatus.setAttribute('aria-live', 'polite');
+    }
   }
 
   private setImportStatus(key: string, state: DevMessageState = ''): void {

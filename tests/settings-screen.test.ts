@@ -557,6 +557,27 @@ describe('settings screen: interactive behaviour', () => {
     expect(el('btn-settings-version').textContent).toBe('Version 1.0.0 (1)');
   });
 
+  it('re-arms Settings status lines only while the screen is shown', () => {
+    const screen = el('screen-settings');
+    const importStatus = el('set-import-status');
+    const exportStatus = el('set-export-status');
+    screen.classList.remove('show');
+    for (const status of [importStatus, exportStatus]) {
+      status.setAttribute('aria-live', 'off');
+      status.removeAttribute('role');
+    }
+    ui!.setView(viewState);
+    expect(importStatus.getAttribute('aria-live')).toBe('off');
+    expect(importStatus.hasAttribute('role')).toBe(false);
+    expect(exportStatus.hasAttribute('role')).toBe(false);
+
+    screen.classList.add('show');
+    ui!.setView(viewState);
+    expect(importStatus.getAttribute('role')).toBe('status');
+    expect(importStatus.getAttribute('aria-live')).toBe('polite');
+    expect(exportStatus.getAttribute('role')).toBe('status');
+  });
+
   it('shows the Reduce Motion note only while the OS setting is on', () => {
     expect(el('settings-rm-note').hidden).toBe(true);
     ui!.setView(view({ systemReducedMotion: true }));
