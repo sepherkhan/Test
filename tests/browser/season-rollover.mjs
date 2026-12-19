@@ -38,13 +38,13 @@ function libEnv() {
     env.LD_LIBRARY_PATH = [libDir, path.join(libRoot, 'lib', 'x86_64-linux-gnu')].join(':');
   }
   if (!env.FONTCONFIG_FILE && fs.existsSync(path.join(libRoot, 'usr', 'share', 'fonts'))) {
-    const conf = path.join(os.tmpdir(), 'neon-fonts-season-rollover.conf');
-    const cache = path.join(os.tmpdir(), 'neon-fc-cache-season-rollover');
-    try {
-      fs.mkdirSync(cache, { recursive: true });
-      fs.writeFileSync(conf, `<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig><dir>${libRoot}/usr/share/fonts</dir><cachedir>${cache}</cachedir><include ignore_missing="yes">${libRoot}/etc/fonts/conf.d</include></fontconfig>\n`);
-      env.FONTCONFIG_FILE = conf;
-    } catch {}
+    // Use a private temp directory so another user's stale /tmp file cannot block the config write.
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'neon-fonts-season-rollover-'));
+    const conf = path.join(dir, 'fonts.conf');
+    const cache = path.join(dir, 'cache');
+    fs.mkdirSync(cache, { recursive: true });
+    fs.writeFileSync(conf, `<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig><dir>${libRoot}/usr/share/fonts</dir><cachedir>${cache}</cachedir><include ignore_missing="yes">${libRoot}/etc/fonts/conf.d</include></fontconfig>\n`);
+    env.FONTCONFIG_FILE = conf;
   }
   return env;
 }
