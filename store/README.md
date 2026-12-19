@@ -12,8 +12,8 @@ The owner must do the following on their own Apple account and Mac. Building, si
 
 ## 1. Prepare the legal pages and release build
 
-1. Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `public/privacy.html` and `public/terms.html`, and replace `[support email]` in `public/support.html`, then deploy the updated pages. The Help text points to the Support page and has no placeholder.
-2. Build the release with `npm run build:app` or `npm run cap:sync`. Both set `VITE_DEV_TOOLS=0` (also in `.env.capacitor`), which turns off and drops the hidden DEV panel, cheat codes and DEV backup tools. The normal site build (`npm run build`) keeps DEV tools ON. Run `npm run release:check` to confirm the release output has no `__neonDodge`, `dev-panel` or cheat code strings.
+1. Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `legal-tokens.json` (one place), then build. While a value is empty, the pages show a calm Support page link for the contact and drop the governing-law sentence. The Help text points to the Support page and has no placeholder.
+2. Build the release with `npm run build:app` or `npm run cap:sync`. Both set `VITE_DEV_TOOLS=0` (also in `.env.capacitor`), which turns off and drops the hidden DEV panel, cheat codes and DEV backup tools. The normal site build (`npm run build`) keeps DEV tools ON. Run `npm run release:check` to confirm the release output has no `__neonDodge`, `dev-panel`, cheat code strings or unfilled placeholders.
 3. On a Mac with Xcode 16 or newer and Node.js 24 or newer, run:
 
    ```bash
@@ -40,7 +40,7 @@ The owner must do the following on their own Apple account and Mac. Building, si
    - No accounts, no ads, no analytics, no third-party trackers and no data sold.
    - Do not mark any data as used to track the user.
    - Declare the optional online data described in `listing.md` and `public/privacy.html`: nickname, score, mode, time played, match data, random Quick Match player ID, reported nickname, mode and day (REPORT), and IP address for rate limiting.
-6. Add the privacy policy URL and a support URL or support contact. Use the same contact details that replace `{{CONTACT_EMAIL}}` in the legal pages.
+6. Add the privacy policy URL and a support URL or support contact. Use the same contact details as `CONTACT_EMAIL` in `legal-tokens.json`.
 
 ## 3. Upload the build
 

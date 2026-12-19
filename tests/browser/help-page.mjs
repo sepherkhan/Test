@@ -2,7 +2,7 @@
 /**
  * Browser check for Pass F item 10 HELP PAGE at 343 px and 1024 px, EN + zh-Hans,
  * Small and Large text. Starts a local Vite dev server (?debug) and checks the
- * exact 10 topics, index anchor scroll, fixed Close, Back/Escape, no network or
+ * exact 11 topics, index anchor scroll, fixed Close, Back/Escape, no network or
  * save writes, and Calm/Reduce Motion open animation.
  */
 import assert from 'node:assert/strict';
@@ -152,6 +152,7 @@ const EXPECTED = {
       'Duel',
       'Save and Backup',
       'Support',
+      'Names and Reports',
     ],
     titles: [
       'Basics',
@@ -164,6 +165,7 @@ const EXPECTED = {
       'Duel',
       'Save and Backup',
       'Support',
+      'Names and Reports',
     ],
     bodies: [
       'NEON DODGE is a free browser arcade dodger. You move a cyan orb at the bottom. Avoid hazards, collect gold stars and pickups, and survive to score. Play 100 campaign levels with bosses at L15, L30, L45, L60, and L75, or play Infinite mode. Typed leaderboard names are user content; you can report or block any name.',
@@ -176,13 +178,14 @@ const EXPECTED = {
       'Duel is a 1v1 match. A friend room uses a 4-character code; the room owner starts the match. Quick Match pairs you with a labeled Computer opponent when no player is found. Duel does not give SPARKS.',
       'Your save is stored in this browser on this device. Use Export and Import in Settings to move your save with a backup code. A backup code contains your progress, so keep it private. Export a backup before you clear browser data.',
       'Open the Support page from Settings for common problems and how to send a bug report.',
+      'A report saves only the name, the mode and the day on the server. It does not remove the name.',
     ],
   },
   zh: {
     heading: '帮助',
     indexHeading: '目录',
-    index: ['基础玩法', '操作', '暂停', '平静模式', '减少动态效果', '宝箱与火花', '每日与每周', '好友对战', '存档与备份', '支持'],
-    titles: ['基础玩法', '操作', '暂停', '平静模式', '减少动态效果', '宝箱与火花', '每日与每周', '好友对战', '存档与备份', '支持'],
+    index: ['基础玩法', '操作', '暂停', '平静模式', '减少动态效果', '宝箱与火花', '每日与每周', '好友对战', '存档与备份', '支持', '名字与举报'],
+    titles: ['基础玩法', '操作', '暂停', '平静模式', '减少动态效果', '宝箱与火花', '每日与每周', '好友对战', '存档与备份', '支持', '名字与举报'],
     bodies: [
       '这是免费的网页街机躲避游戏。你控制底部的青色光球，避开障碍，收集金星和道具，存活得分。游戏有 100 个关卡，首领在 L15、L30、L45、L60、L75，另有无限模式。排行榜上的名字由玩家输入，你可以举报或屏蔽任何名字。',
       '在屏幕上按住左侧或右侧移动。使用键盘时，用左右方向键移动。',
@@ -194,6 +197,7 @@ const EXPECTED = {
       '好友对战是 1 对 1 比赛。好友房间使用 4 位房间码，由房主开始比赛。快速匹配找不到玩家时，会与标注为电脑玩家的对手比赛。好友对战不发火花。',
       '存档保存在本设备此浏览器中。你可以在设置中使用“导出”和“导入”，用备份码转移存档。备份码包含你的进度，请妥善保管。清除浏览器数据前，请先导出备份。',
       '请从设置中打开“支持”页面，查看常见问题的处理办法以及如何发送问题报告。',
+      '举报只会把名字、模式和日期保存到服务器。它不会移除这个名字。',
     ],
   },
 };
@@ -484,16 +488,16 @@ try {
         const snap = await inspectHelp(page, lang);
         eq(snap.title.text, expected.heading, `${lang} ${width}: Help heading`);
         eq(snap.indexTitle.text, expected.indexHeading, `${lang} ${width}: index heading`);
-        eq(snap.indexTexts.length, 10, `${lang} ${width}: 10 index links`);
-        eq(snap.cardCount, 10, `${lang} ${width}: 10 topic cards`);
-        for (let i = 0; i < 10; i++) {
+        eq(snap.indexTexts.length, 11, `${lang} ${width}: 11 index links`);
+        eq(snap.cardCount, 11, `${lang} ${width}: 11 topic cards`);
+        for (let i = 0; i < 11; i++) {
           eq(snap.indexTexts[i], expected.index[i], `${lang} ${width}: index ${i + 1}`);
           eq(snap.indexHrefs[i], `#help-topic-${i + 1}`, `${lang} ${width}: index href ${i + 1}`);
           eq(snap.cardIds[i], `help-topic-${i + 1}`, `${lang} ${width}: topic id ${i + 1}`);
           eq(snap.titles[i], expected.titles[i], `${lang} ${width}: topic ${i + 1} title`);
           eq(snap.bodies[i], expected.bodies[i], `${lang} ${width}: topic ${i + 1} body`);
         }
-        ok(snap.cardsVisible, `${lang} ${width}: all 10 cards rendered`);
+        ok(snap.cardsVisible, `${lang} ${width}: all 11 cards rendered`);
         eq(snap.titleStyle?.fontSize, '13px', `${lang} ${width}: topic title 13 px`);
         eq(snap.titleStyle?.fontWeight, '700', `${lang} ${width}: topic title bold`);
         eq(snap.titleStyle?.color, 'rgb(53, 242, 255)', `${lang} ${width}: topic title #35F2FF`);
@@ -581,7 +585,7 @@ try {
         const large = await inspectHelp(page, lang);
         ok(parseFloat(large.titleStyle.fontSize) > 30, `${lang} ${width}: Large text enlarges topic titles (${large.titleStyle.fontSize})`);
         ok(parseFloat(large.bodyStyle.fontSize) > 30, `${lang} ${width}: Large text enlarges topic bodies (${large.bodyStyle.fontSize})`);
-        eq(large.cardCount, 10, `${lang} ${width}: Large text keeps all 10 topics`);
+        eq(large.cardCount, 11, `${lang} ${width}: Large text keeps all 11 topics`);
         ok(large.cardsVisible, `${lang} ${width}: Large text keeps cards visible`);
         near(large.content.width, width === 343 ? 319 : 692, 1, `${lang} ${width}: Large text keeps content width`);
         ok(large.scroll.scrollHeight > large.scroll.clientHeight, `${lang} ${width}: Large text sheet scrolls`);

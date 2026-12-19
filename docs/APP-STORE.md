@@ -180,12 +180,14 @@ Worker logs or the `scheduled()` result if cleanup does not run.
       edit `src/config/flags.ts`. The `?debug` URL hook is already dev-only and is not in production
       builds.
 - [ ] Run `npm run release:check` (builds the app release and scans `dist/`). It fails if the
-      output has `__neonDodge`, `dev-panel` or a cheat code string.
+      output has `__neonDodge`, `dev-panel`, a cheat code string or an unfilled placeholder
+      (`{{CONTACT_EMAIL}}`, `{{GOVERNING_LAW}}`, `[support email]`).
 - [ ] Privacy Policy and Terms pages are live and linked from Settings; update
       `src/config/appLinks.ts` if the domain changes.
-- [ ] Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `public/privacy.html` and
-      `public/terms.html`, and replace `[support email]` in `public/support.html`, before the live
-      deploy. The Help text (`index.html`) points to the Support page and has no placeholder.
+- [ ] Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `legal-tokens.json` (one place),
+      then build. While a value is empty, the pages show a calm Support link for the contact and
+      drop the governing-law sentence; `npm run release:check` fails until both are filled. The
+      Help text (`index.html`) points to the Support page and has no placeholder.
 - [ ] App Privacy answers match the live privacy page.
 - [ ] Worker cron trigger `*/10 * * * *` is attached in the Cloudflare dashboard.
 - [ ] Age rating questionnaire completed (13+ as above; user-generated content, chance-based activities and Contests answered Frequent marked).

@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 /**
  * Browser check for the support page at 343 px and 1024 px and Large text.
- * Loads /support.html, checks both languages render, checks the four headings
- * and the two intended placeholders exist, and checks no other {{ }} or [ ]
- * placeholder types remain.
+ * Loads /support.html, checks both languages render, checks the four headings,
+ * and checks no {{ }} or [ ] placeholder text reaches the page.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -86,30 +85,36 @@ const EXPECTED = {
       'Progress is missing',
       'A bug or a blank screen',
       'A name that should come down',
+      'Blocked names',
       'A duel code that will not join',
       'Move progress to a new device',
     ],
     text: [
       'What to do when something in NEON DODGE does not work.',
       'Progress is saved on this device, not on an account. Check that you are on the same device you played on. If it is still missing, send a bug report and tell us the last level you played.',
-      'Send a bug report with the name in the subject line. Tell us where you saw the name. Use the support email below.',
-      'Email [support email] and tell us:',
+      'To report a name, open Leaderboard. Tap Name options (the three dots) on that row, then Report, then Report again. In Quick Match, the same three dots sit next to the rival',
+      'A report saves only the name, the mode and the day on the server. It does not remove the name.',
+      'The ODDS panel in Shop shows the odds before you open.',
+      'A player can report a name. You can block a name to hide it on this device.',
+      'Use the support contact shown on the NEON DODGE store page and tell us:',
       'We cannot promise to restore progress that is not saved on your device.',
-      'This page is governed by the law of {{GOVERNING_LAW}}.',
       'Last updated: 2026-12-19.',
     ],
   },
   zh: {
     title: 'NEON DODGE 支持',
     headings: ['常见问题', '如何发送问题报告', '火花与宝箱', '给家长'],
-    subheadings: ['进度不见了', '出错或黑屏', '需要撤下的名称', '对战房间码无法加入', '把进度移到新设备'],
+    subheadings: ['进度不见了', '出错或黑屏', '需要撤下的名称', '已屏蔽昵称', '对战房间码无法加入', '把进度移到新设备'],
     text: [
-      '当《霓虹闪避》出现问题时的处理办法。',
+      '当 NEON DODGE 出现问题时的处理办法。',
       '进度保存在此设备上，不在账号里。请确认你用的是游玩时的同一台设备。如果进度仍然不见，请发送问题报告，并告诉我们你最后玩到的关卡。',
-      '请确认两台设备都已联网。请重新点“创建房间”或“输入房间码加入”，并请好友点“复制房间码”把房间码发给你。房间码是 4 位，好友有 30 秒时间接受，对战结束 45 秒后房间关闭，所以请新建一个房间。',
-      '请发邮件到 [support email]，并告诉我们：',
+      '要举报一个名字，打开排行榜，点那一行的三个点（“昵称选项”），点“举报”，再点一次“举报”。',
+      '举报只会把名字、模式和日期保存到服务器。它不会移除这个名字。',
+      '请确认两台设备都已联网。请重新点“创建房间”或“用代码加入”，并请好友点“复制房间码”把房间码发给你。房间码是 4 位，好友有 30 秒时间接受，对战结束 45 秒后房间关闭，所以请新建一个房间。',
+      '商店里的 ODDS 面板会在开启前显示概率。',
+      '玩家可以举报一个名字。你可以屏蔽一个名字，让它在这台设备上隐藏。',
+      '请使用 NEON DODGE 商店页面上的支持联系方式，并告诉我们：',
       '我们无法承诺恢复未保存在你设备上的进度。',
-      '本页受 {{GOVERNING_LAW}} 法律管辖。',
       '最后更新：2026-12-19。',
     ],
   },
@@ -214,8 +219,8 @@ try {
         for (let i = 0; i < 4; i++) {
           eq(article.h2[i], expected.headings[i], `${width} ${lang}: heading ${i + 1}`);
         }
-        eq(article.h3.length, 5, `${width} ${lang}: five common-problem subheadings`);
-        for (let i = 0; i < 5; i++) {
+        eq(article.h3.length, 6, `${width} ${lang}: six common-problem subheadings`);
+        for (let i = 0; i < 6; i++) {
           eq(article.h3[i], expected.subheadings[i], `${width} ${lang}: subheading ${i + 1}`);
         }
         for (const line of expected.text) {
@@ -223,18 +228,18 @@ try {
         }
         eq(
           article.text.split('[support email]').length - 1,
-          2,
-          `${width} ${lang}: support email placeholder appears twice`,
+          0,
+          `${width} ${lang}: no support email placeholder`,
         );
         eq(
           article.text.split('{{GOVERNING_LAW}}').length - 1,
-          1,
-          `${width} ${lang}: governing law placeholder appears once`,
+          0,
+          `${width} ${lang}: no raw governing law token`,
         );
       }
 
-      ok(snap.braces.length > 0 && snap.braces.every((b) => b === '{{GOVERNING_LAW}}'), `${width}: only GOVERNING_LAW braces`);
-      ok(snap.brackets.length > 0 && snap.brackets.every((b) => b === '[support email]'), `${width}: only support email brackets`);
+      eq(snap.braces.length, 0, `${width}: no raw {{ }} braces`);
+      eq(snap.brackets.length, 0, `${width}: no raw [ ] brackets`);
       eq(snap.remainingBraces.length, 0, `${width}: no stray {{ }} placeholder types`);
       eq(snap.remainingBrackets.length, 0, `${width}: no stray [ ] placeholder types`);
       ok(snap.docSW <= width + 1, `${width}: no horizontal overflow (${snap.docSW})`);

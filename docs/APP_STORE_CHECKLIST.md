@@ -12,11 +12,12 @@ Use this before submitting the Capacitor/iOS wrapper to App Store Connect.
   is false in production builds. Confirm the production bundle does not expose `window.__neonDodge`
   or `?debug`.
 - [ ] Run `npm run release:check`. It builds the app release with `VITE_DEV_TOOLS=0` and fails if
-  `dist/` contains `__neonDodge`, `dev-panel` or a cheat code string.
+  `dist/` contains `__neonDodge`, `dev-panel`, a cheat code string or an unfilled placeholder
+  (`{{CONTACT_EMAIL}}`, `{{GOVERNING_LAW}}`, `[support email]`).
 - [ ] Check the `VITE_DEV_TOOLS=0` build output has no `console.log`, no source maps (`sourcemap:
   false`), and no DEV panel/cheat strings.
 - [ ] Confirm no test score was left on the live leaderboard.
-- [ ] Before the build goes to App Review, search the shipped pages for an opening bracket or double brace and replace every hit. Known hits: `[support email]` in `public/support.html`, and `{{CONTACT_EMAIL}}` / `{{GOVERNING_LAW}}` in `public/privacy.html` and `public/terms.html`. The Help text in `index.html` points to the Support page and has no placeholder.
+- [ ] Fill `CONTACT_EMAIL` and `GOVERNING_LAW` in `legal-tokens.json` (one place). Empty values render calm fallbacks (Support page link, dropped governing-law sentence), and `npm run release:check` fails until they are filled. The Help text in `index.html` points to the Support page and has no placeholder.
 
 ## 2. App icon and launch assets
 
