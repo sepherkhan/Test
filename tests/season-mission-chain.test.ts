@@ -45,6 +45,7 @@ const MID_S2 = Date.parse('2027-02-20T12:00:00+08:00');
 const S2_END = Date.parse(SEASON_CONFIG.seasons[1].end);
 const S2_GRACE_END = S2_END + SEASON_CONFIG.graceDays * DAY_MS;
 const S2_GRACE_OPEN = S2_END + 3 * DAY_MS;
+const S1_GRACE_OPEN = S2_START + DAY_MS;
 
 let activeUI: SeasonUI | null = null;
 let game: Game | null = null;
@@ -60,16 +61,17 @@ function seedState(state: Partial<SeasonMissionsState>): void {
       seasonId: 1,
       claimed: [],
       badge: false,
-      progress: { sparks: 0, clears: 0, stars: 0 },
+      progress: { sparks: 0, clears: 0, stars: 0, tier6: 0 },
       sparksBase: 0,
       earnedBadges: [],
+      pendingGrace: null,
       ...state,
     }),
   );
 }
 
 function completeSeasonOne(): void {
-  syncSeasonMissions(MID_S1, 0);
+  syncSeasonMissions(MID_S1, 0, undefined, 1600);
   for (let i = 0; i < 10; i++) {
     recordSeasonMissionCampaignClear(MID_S1, {
       clears: 1,
@@ -81,7 +83,7 @@ function completeSeasonOne(): void {
 }
 
 function completeSeasonTwo(): void {
-  syncSeasonMissions(MID_S2, 7000);
+  syncSeasonMissions(MID_S2, 7000, undefined, 1600);
   for (let i = 0; i < 10; i++) {
     recordSeasonMissionCampaignClear(MID_S2, {
       clears: 1,
@@ -284,9 +286,10 @@ describe('seasonal mission config, storage and old saves', () => {
       seasonId: 1,
       claimed: [],
       badge: false,
-      progress: { sparks: 0, clears: 0, stars: 0 },
+      progress: { sparks: 0, clears: 0, stars: 0, tier6: 0 },
       sparksBase: 5000,
       earnedBadges: [],
+      pendingGrace: null,
     });
     expect(window.localStorage.length).toBe(0);
     const view = seasonMissionView(read, { sparksEarned: 5000, seasonPoints: 700 }, MID_S1);
@@ -309,16 +312,17 @@ describe('seasonal mission config, storage and old saves', () => {
       seasonId: 1,
       claimed: [],
       badge: false,
-      progress: { sparks: 0, clears: 0, stars: 0 },
+      progress: { sparks: 0, clears: 0, stars: 0, tier6: 0 },
       sparksBase: 5000,
       earnedBadges: [],
+      pendingGrace: null,
     });
     expect(seasonMissionView(opened.state, { sparksEarned: 5000, seasonPoints: 0 }, MID_S1).rows[0].value).toBe(0);
   });
 
   it('sanitizes malformed, inflated, unknown-id and unknown-season storage; missing counters give 0', () => {
     window.localStorage.setItem(SEASON_MISSIONS_KEY, '{bad json');
-    expect(readSeasonMissions(MID_S1, 20).progress).toEqual({ sparks: 0, clears: 0, stars: 0 });
+    expect(readSeasonMissions(MID_S1, 20).progress).toEqual({ sparks: 0, clears: 0, stars: 0, tier6: 0 });
     window.localStorage.setItem(
       SEASON_MISSIONS_KEY,
       JSON.stringify({
@@ -330,7 +334,7 @@ describe('seasonal mission config, storage and old saves', () => {
       }),
     );
     const cleaned = readSeasonMissions(MID_S1, 100);
-    expect(cleaned.progress).toEqual({ sparks: 100, clears: 10, stars: 0 });
+    expect(cleaned.progress).toEqual({ sparks: 100, clears: 10, stars: 0, tier6: 0 });
     expect(cleaned.claimed).toEqual(['sparks100', 'clear10']);
     expect(cleaned.badge).toBe(true);
     expect(cleaned.earnedBadges).toEqual(['season1_first_light_badge']);
@@ -347,10 +351,11 @@ describe('seasonal mission config, storage and old saves', () => {
     const reset = syncSeasonMissions(MID_S2, 100);
     expect(reset.reset).toBe(true);
     expect(reset.state.seasonId).toBe(2);
-    expect(reset.state.progress).toEqual({ sparks: 0, clears: 0, stars: 0 });
+    expect(reset.state.progress).toEqual({ sparks: 0, clears: 0, stars: 0, tier6: 0 });
     expect(reset.state.claimed).toEqual([]);
     expect(reset.state.badge).toBe(false);
     expect(reset.state.earnedBadges).toEqual(['season1_first_light_badge']);
+    expect(reset.state.pendingGrace).toBeNull();
 
     // Missing counters never crash and show 0 progress.
     window.localStorage.clear();
@@ -396,7 +401,7 @@ describe('seasonal mission counts and caps', () => {
 
     recordSeasonMissionCampaignClear(MID_S1, { clears: 0, stars: -5, sparksEarned: 0 });
     recordSeasonMissionCampaignClear(MID_S1, { clears: Number.NaN, stars: Number.NaN, sparksEarned: 0 });
-    expect(stored().progress).toEqual({ sparks: 0, clears: 3, stars: 3 });
+    expect(stored().progress).toEqual({ sparks: 0, clears: 3, stars: 3, tier6: 0 });
 
     for (let i = 0; i < 12; i++) {
       recordSeasonMissionCampaignClear(MID_S1, { clears: 1, stars: 4, sparksEarned: 0 });
@@ -406,7 +411,7 @@ describe('seasonal mission counts and caps', () => {
     expect(view.rows[1].done).toBe(true);
     expect(view.rows[2].value).toBe(30);
     expect(view.rows[2].done).toBe(true);
-    expect(stored().progress).toEqual({ sparks: 0, clears: 10, stars: 30 });
+    expect(stored().progress).toEqual({ sparks: 0, clears: 10, stars: 30, tier6: 0 });
   });
 
   it('counts tier6 from saved season points and caps at 1600', () => {
@@ -431,13 +436,13 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
     window.localStorage.setItem('unrelated.key', 'keep');
     window.localStorage.setItem('nd.st.seasonClaims', '{"1":{"50":1}}');
     syncSeasonMissions(MID_S1, 100);
-    seedState({ seasonId: 1, progress: { sparks: 100, clears: 9, stars: 30 }, sparksBase: 0, claimed: [], badge: false });
+    seedState({ seasonId: 1, progress: { sparks: 100, clears: 9, stars: 30, tier6: 1600 }, sparksBase: 0, claimed: [], badge: false });
     const notReady = claimSeasonMissionBadge(MID_S1, completeContextS1());
     expect(notReady).toMatchObject({ ok: false, reason: 'not_ready', sparks: 0 });
     expect(stored().claimed).toEqual([]);
     expect(stored().badge).toBe(false);
 
-    seedState({ seasonId: 1, progress: { sparks: 100, clears: 10, stars: 30 }, sparksBase: 0, claimed: [], badge: false });
+    seedState({ seasonId: 1, progress: { sparks: 100, clears: 10, stars: 30, tier6: 1600 }, sparksBase: 0, claimed: [], badge: false });
     const view = seasonMissionView(stored(), completeContextS1(), MID_S1);
     expect(view.allDone).toBe(true);
     expect(view.canClaim).toBe(true);
@@ -472,7 +477,7 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
     expect(after.seasonId).toBe(1);
     expect(after.claimed).toEqual(['sparks100', 'clear10', 'star30', 'tier6']);
     expect(after.badge).toBe(true);
-    expect(after.progress).toEqual({ sparks: 100, clears: 10, stars: 30 });
+    expect(after.progress).toEqual({ sparks: 100, clears: 10, stars: 30, tier6: 1600 });
     expect(after.earnedBadges).toEqual(['season1_first_light_badge']);
     expect(window.localStorage.getItem('unrelated.key')).toBe('keep');
     expect(window.localStorage.getItem('nd.st.seasonClaims')).toBe('{"1":{"50":1}}');
@@ -487,7 +492,7 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
 
     // Upcoming Season 1 never allows a badge claim.
     window.localStorage.clear();
-    seedState({ seasonId: 1, progress: { sparks: 100, clears: 10, stars: 30 }, sparksBase: 0 });
+    seedState({ seasonId: 1, progress: { sparks: 100, clears: 10, stars: 30, tier6: 1600 }, sparksBase: 0 });
     expect(claimSeasonMissionBadge(BEFORE_S1, completeContextS1())).toMatchObject({
       ok: false,
       reason: 'closed',
@@ -499,7 +504,7 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
     // Partial S2 progress freezes at S2 end; events in grace add nothing.
     seedState({
       seasonId: 2,
-      progress: { sparks: 40, clears: 4, stars: 5 },
+      progress: { sparks: 40, clears: 4, stars: 5, tier6: 300 },
       sparksBase: 6960,
       claimed: [],
       badge: false,
@@ -520,13 +525,13 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
     // A completed chain can still claim during grace.
     window.localStorage.clear();
     completeSeasonTwo();
-    expect(stored().progress).toEqual({ sparks: 100, clears: 10, stars: 30 });
+    expect(stored().progress).toEqual({ sparks: 100, clears: 10, stars: 30, tier6: 1600 });
     const atGrace = seasonMissionView(stored(), completeContextS2(), S2_GRACE_OPEN);
     expect(atGrace.phase).toBe('grace');
     expect(atGrace.allDone).toBe(true);
     expect(atGrace.canClaim).toBe(true);
     recordSeasonMissionCampaignClear(S2_GRACE_OPEN, { clears: 1, stars: 3, sparksEarned: 99999 });
-    expect(stored().progress).toEqual({ sparks: 100, clears: 10, stars: 30 });
+    expect(stored().progress).toEqual({ sparks: 100, clears: 10, stars: 30, tier6: 1600 });
     const graceClaim = claimSeasonMissionBadge(S2_GRACE_OPEN, completeContextS2());
     expect(graceClaim).toMatchObject({ ok: true, badgeId: 'season2_deep_tide_badge', sparks: 0 });
     expect(stored().claimed).toEqual(['sparks100', 'clear10', 'star30', 'tier6']);
@@ -535,7 +540,7 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
     // After the grace end, claims close.
     seedState({
       seasonId: 2,
-      progress: { sparks: 100, clears: 10, stars: 30 },
+      progress: { sparks: 100, clears: 10, stars: 30, tier6: 1600 },
       sparksBase: 0,
       claimed: [],
       badge: false,
@@ -544,7 +549,7 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
     expect(claimSeasonMissionBadge(S2_GRACE_END - 1000, completeContextS2())).toMatchObject({ ok: true, sparks: 0 });
     seedState({
       seasonId: 2,
-      progress: { sparks: 100, clears: 10, stars: 30 },
+      progress: { sparks: 100, clears: 10, stars: 30, tier6: 1600 },
       sparksBase: 0,
       claimed: [],
       badge: false,
@@ -558,6 +563,96 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
     expect(stored().badge).toBe(false);
   });
 
+  it('keeps a completed unclaimed S1 chain claimable through S1 grace after S2 rollover, then drops it', () => {
+    completeSeasonOne();
+    const rolled = syncSeasonMissions(S1_GRACE_OPEN, 7000);
+    expect(rolled.reset).toBe(true);
+    expect(rolled.state.seasonId).toBe(2);
+    expect(rolled.state.progress).toEqual({ sparks: 0, clears: 0, stars: 0, tier6: 0 });
+    expect(rolled.state.earnedBadges).toEqual([]);
+    expect(rolled.state.pendingGrace).toEqual({ seasonId: 1, badgeId: 'season1_first_light_badge' });
+    const view = seasonMissionView(rolled.state, { sparksEarned: 7000, seasonPoints: 0 }, S1_GRACE_OPEN);
+    expect(view.seasonId).toBe(2);
+    expect(view.rows.every((row) => row.value === 0 && !row.done)).toBe(true);
+    expect(view.pendingGrace).toMatchObject({
+      seasonId: 1,
+      canClaim: true,
+      badge: {
+        nameEn: 'First Light Badge',
+        nameZh: '初光徽章',
+        descEn: 'Earned by finishing all Season 1 missions.',
+        descZh: '完成第 1 赛季全部任务获得。',
+      },
+    });
+
+    const claim = claimSeasonMissionBadge(S1_GRACE_OPEN, { sparksEarned: 7000, seasonPoints: 0 });
+    expect(claim).toMatchObject({
+      ok: true,
+      badgeId: 'season1_first_light_badge',
+      badgeEn: 'First Light Badge',
+      badgeZh: '初光徽章',
+      seasonId: 1,
+      sparks: 0,
+    });
+    const after = stored();
+    expect(after.seasonId).toBe(2);
+    expect(after.claimed).toEqual([]);
+    expect(after.badge).toBe(false);
+    expect(after.progress).toEqual({ sparks: 0, clears: 0, stars: 0, tier6: 0 });
+    expect(after.pendingGrace).toBeNull();
+    expect(after.earnedBadges).toEqual(['season1_first_light_badge']);
+    expect(claimSeasonMissionBadge(S1_GRACE_OPEN, { sparksEarned: 7000, seasonPoints: 0 })).toMatchObject({
+      ok: false,
+      reason: 'not_ready',
+      sparks: 0,
+    });
+    expect(
+      claimSeasonMissionBadge(S1_GRACE_OPEN, { sparksEarned: 7000, seasonPoints: 0 }, undefined, 1),
+    ).toMatchObject({ ok: false, reason: 'already', sparks: 0 });
+
+    // Explicit S1 grace claim leaves active S2 progress, claimed guard and badge untouched.
+    window.localStorage.clear();
+    completeSeasonOne();
+    syncSeasonMissions(S1_GRACE_OPEN, 7000);
+    recordSeasonMissionCampaignClear(S1_GRACE_OPEN, { clears: 1, stars: 2, sparksEarned: 7020, sparksBefore: 7000 });
+    syncSeasonMissions(S1_GRACE_OPEN, 7020, undefined, 100);
+    const beforeS2 = stored();
+    expect(beforeS2.progress).toEqual({ sparks: 20, clears: 1, stars: 2, tier6: 100 });
+    const explicit = claimSeasonMissionBadge(S1_GRACE_OPEN, { sparksEarned: 7020, seasonPoints: 100 }, undefined, 1);
+    expect(explicit).toMatchObject({ ok: true, badgeId: 'season1_first_light_badge', seasonId: 1, sparks: 0 });
+    const afterExplicit = stored();
+    expect(afterExplicit.seasonId).toBe(2);
+    expect(afterExplicit.claimed).toEqual([]);
+    expect(afterExplicit.badge).toBe(false);
+    expect(afterExplicit.progress).toEqual(beforeS2.progress);
+    expect(afterExplicit.pendingGrace).toBeNull();
+    expect(afterExplicit.earnedBadges).toEqual(['season1_first_light_badge']);
+
+    // After S1 grace ends, the pending claim state is dropped and both claim paths fail closed.
+    window.localStorage.clear();
+    completeSeasonOne();
+    const open = syncSeasonMissions(S1_GRACE_OPEN, 7000);
+    expect(open.state.pendingGrace).not.toBeNull();
+    const closed = syncSeasonMissions(S1_GRACE_END, 7000);
+    expect(closed.state.pendingGrace).toBeNull();
+    expect(closed.state.earnedBadges).toEqual([]);
+    expect(stored().pendingGrace).toBeNull();
+    const closedView = seasonMissionView(closed.state, { sparksEarned: 7000, seasonPoints: 0 }, S1_GRACE_END);
+    expect(closedView.pendingGrace).toBeNull();
+    expect(closedView.earned).toBe(false);
+    expect(closedView.canClaim).toBe(false);
+    expect(claimSeasonMissionBadge(S1_GRACE_END, { sparksEarned: 7000, seasonPoints: 0 })).toMatchObject({
+      ok: false,
+      reason: 'not_ready',
+      sparks: 0,
+    });
+    expect(
+      claimSeasonMissionBadge(S1_GRACE_END, { sparksEarned: 7000, seasonPoints: 0 }, undefined, 1),
+    ).toMatchObject({ ok: false, reason: 'closed', sparks: 0 });
+    expect(stored().pendingGrace).toBeNull();
+    expect(stored().earnedBadges).toEqual([]);
+  });
+
   it('resets chain progress and current badge on rollover, keeps S1 badge owned in S2, and allows S2 badge once', () => {
     completeSeasonOne();
     const s1 = claimSeasonMissionBadge(MID_S1, completeContextS1());
@@ -566,11 +661,12 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
     const rolled = syncSeasonMissions(MID_S2, 7000);
     expect(rolled.reset).toBe(true);
     expect(rolled.state.seasonId).toBe(2);
-    expect(rolled.state.progress).toEqual({ sparks: 0, clears: 0, stars: 0 });
+    expect(rolled.state.progress).toEqual({ sparks: 0, clears: 0, stars: 0, tier6: 0 });
     expect(rolled.state.sparksBase).toBe(7000);
     expect(rolled.state.badge).toBe(false);
     expect(rolled.state.claimed).toEqual([]);
     expect(rolled.state.earnedBadges).toEqual(['season1_first_light_badge']);
+    expect(rolled.state.pendingGrace).toBeNull();
     const s2View = seasonMissionView(rolled.state, { sparksEarned: 7000, seasonPoints: 0 }, MID_S2);
     expect(s2View.badge).toMatchObject({
       nameEn: 'Deep Tide Badge',
@@ -601,8 +697,9 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
     expect(lost.reset).toBe(true);
     expect(lost.state.claimed).toEqual([]);
     expect(lost.state.badge).toBe(false);
-    expect(lost.state.progress).toEqual({ sparks: 0, clears: 0, stars: 0 });
+    expect(lost.state.progress).toEqual({ sparks: 0, clears: 0, stars: 0, tier6: 0 });
     expect(lost.state.earnedBadges).toEqual([]);
+    expect(lost.state.pendingGrace).toBeNull();
     expect(claimSeasonMissionBadge(MID_S2, { sparksEarned: 500, seasonPoints: 0 })).toMatchObject({
       ok: false,
       reason: 'not_ready',
@@ -614,7 +711,7 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
       seasonId: 1,
       claimed: ['sparks100', 'clear10', 'star30', 'tier6'],
       badge: true,
-      progress: { sparks: 100, clears: 10, stars: 30 },
+      progress: { sparks: 100, clears: 10, stars: 30, tier6: 1600 },
       sparksBase: 0,
       earnedBadges: ['season1_first_light_badge'],
     });
@@ -625,11 +722,12 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
       sparksBefore: 500,
     });
     expect(next.seasonId).toBe(2);
-    expect(next.progress).toEqual({ sparks: 20, clears: 1, stars: 2 });
+    expect(next.progress).toEqual({ sparks: 20, clears: 1, stars: 2, tier6: 0 });
     expect(next.sparksBase).toBe(500);
     expect(next.badge).toBe(false);
     expect(next.claimed).toEqual([]);
     expect(next.earnedBadges).toEqual(['season1_first_light_badge']);
+    expect(next.pendingGrace).toBeNull();
     const view = seasonMissionView(next, { sparksEarned: 520, seasonPoints: 100 }, MID_S2);
     expect(view.rows[0].value).toBe(20);
   });
@@ -640,7 +738,7 @@ describe('seasonal mission UI and static CSS', () => {
     const { ui, onClaimMission } = mountSeasonUI();
     seedState({
       seasonId: 1,
-      progress: { sparks: 100, clears: 7, stars: 10 },
+      progress: { sparks: 100, clears: 7, stars: 10, tier6: 0 },
       sparksBase: 0,
     });
     ui.render(
@@ -682,7 +780,7 @@ describe('seasonal mission UI and static CSS', () => {
     // Complete all four: one enabled claim button, Completed lines in both languages.
     seedState({
       seasonId: 1,
-      progress: { sparks: 100, clears: 10, stars: 30 },
+      progress: { sparks: 100, clears: 10, stars: 30, tier6: 1600 },
       sparksBase: 0,
     });
     ui.render(
@@ -752,9 +850,10 @@ describe('seasonal mission UI and static CSS', () => {
       seasonId: 2,
       claimed: [],
       badge: false,
-      progress: { sparks: 0, clears: 0, stars: 0 },
+      progress: { sparks: 0, clears: 0, stars: 0, tier6: 0 },
       sparksBase: 0,
       earnedBadges: ['season1_first_light_badge'],
+      pendingGrace: null,
     };
     ui.render(
       { id: 2, points: 0, best: 0, claimed: [], rollover: null },
@@ -777,6 +876,65 @@ describe('seasonal mission UI and static CSS', () => {
     expect(byId('season-missions-badge-state').hidden).toBe(true);
     expect(byId('season-missions-earned-en').textContent).toBe('Badge earned: First Light Badge');
     expect(byId('season-missions-earned-zh').textContent).toBe('已获得徽章：初光徽章');
+  });
+
+  it('shows the past-season grace badge claim during S1 grace and hides it after grace ends', () => {
+    const { ui, onClaimMission } = mountSeasonUI();
+    const s2Pending: SeasonMissionsState = {
+      seasonId: 2,
+      claimed: [],
+      badge: false,
+      progress: { sparks: 0, clears: 0, stars: 0, tier6: 0 },
+      sparksBase: 7000,
+      earnedBadges: [],
+      pendingGrace: { seasonId: 1, badgeId: 'season1_first_light_badge' },
+    };
+    ui.render(
+      { id: 2, points: 0, best: 0, claimed: [], rollover: null },
+      S1_GRACE_OPEN,
+      { seasons: 0, seasonClaims: 0, seasonBest: 0 },
+      {},
+      {},
+      seasonMissionView(s2Pending, { sparksEarned: 7000, seasonPoints: 0 }, S1_GRACE_OPEN),
+    );
+    expect(byId('season-missions-badge-en').textContent).toBe('Deep Tide Badge');
+    const grace = byId('season-missions-grace');
+    expect(grace.hidden).toBe(false);
+    expect(byId('season-missions-grace-badge-en').textContent).toBe('First Light Badge');
+    expect(byId('season-missions-grace-badge-zh').textContent).toBe('初光徽章');
+    expect(byId('season-missions-grace-desc-en').textContent).toBe('Earned by finishing all Season 1 missions.');
+    expect(byId('season-missions-grace-desc-zh').textContent).toBe('完成第 1 赛季全部任务获得。');
+    const graceBtn = byId<HTMLButtonElement>('btn-season-mission-grace-claim');
+    expect(graceBtn.hidden).toBe(false);
+    expect(graceBtn.disabled).toBe(false);
+    expect(graceBtn.dataset.state).toBe('claimable');
+    expect(graceBtn.textContent).toContain('Claim badge');
+    expect(graceBtn.textContent).toContain('领取徽章');
+    expect(byId('season-missions').textContent).not.toMatch(/\+\s*\d+\s*(?:SPARKS|火花)|reward|奖励/i);
+    graceBtn.click();
+    expect(onClaimMission).toHaveBeenCalledTimes(1);
+    expect(onClaimMission).toHaveBeenCalledWith(1);
+    const currentBtn = byId<HTMLButtonElement>('btn-season-mission-claim');
+    expect(currentBtn.disabled).toBe(true);
+    currentBtn.click();
+    expect(onClaimMission).toHaveBeenCalledTimes(1);
+
+    // After S1 grace ends, no pending grace block is rendered and nothing calls claim.
+    const closedState: SeasonMissionsState = { ...s2Pending, pendingGrace: null };
+    ui.render(
+      { id: 2, points: 0, best: 0, claimed: [], rollover: null },
+      S1_GRACE_END,
+      { seasons: 0, seasonClaims: 0, seasonBest: 0 },
+      {},
+      {},
+      seasonMissionView(closedState, { sparksEarned: 7000, seasonPoints: 0 }, S1_GRACE_END),
+    );
+    expect(byId('season-missions-grace').hidden).toBe(true);
+    expect(byId('btn-season-mission-grace-claim').hidden).toBe(true);
+    expect(byId<HTMLButtonElement>('btn-season-mission-grace-claim').disabled).toBe(true);
+    expect(document.querySelector('#season-missions')?.textContent).not.toContain('First Light Badge');
+    graceBtn.click();
+    expect(onClaimMission).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the mission card below the tier track, 720 px max, calm, touch sized, non-red and motion-free', () => {
@@ -824,7 +982,7 @@ describe('seasonal mission chain in the real game', () => {
     const g = freshMenu();
     g.debugSetNow(MID_S1);
     expect(window.localStorage.getItem(SEASON_MISSIONS_KEY)).not.toBeNull();
-    expect(stored().progress).toEqual({ sparks: 0, clears: 0, stars: 0 });
+    expect(stored().progress).toEqual({ sparks: 0, clears: 0, stars: 0, tier6: 0 });
 
     // One boss clear, then practice on the same level: practice never adds a clear or star.
     g.debugStartLevel(15);
@@ -845,7 +1003,7 @@ describe('seasonal mission chain in the real game', () => {
       g.debugWin(100000);
       expect(g.debugState().screen).toBe('clear');
     }
-    expect(stored().progress).toEqual({ sparks: 100, clears: 10, stars: 30 });
+    expect(stored().progress).toEqual({ sparks: 100, clears: 10, stars: 30, tier6: 0 });
 
     // Real season points reach tier 6 through the existing season play API.
     (g as unknown as { save: { addSeasonPlay(points: number, now: number): unknown } }).save.addSeasonPlay(1600, MID_S1);
@@ -905,10 +1063,11 @@ describe('seasonal mission chain in the real game', () => {
     // Rollover to S2: empty chain, S1 badge stays owned, no S2 badge yet.
     g.debugSetNow(MID_S2);
     expect(stored().seasonId).toBe(2);
-    expect(stored().progress).toEqual({ sparks: 0, clears: 0, stars: 0 });
+    expect(stored().progress).toEqual({ sparks: 0, clears: 0, stars: 0, tier6: 0 });
     expect(stored().badge).toBe(false);
     expect(stored().claimed).toEqual([]);
     expect(stored().earnedBadges).toEqual(['season1_first_light_badge']);
+    expect(stored().pendingGrace).toBeNull();
     expect(byId('season-missions-badge-en').textContent).toBe('Deep Tide Badge');
     expect(byId('season-missions-badge-zh').textContent).toBe('潮汐徽章');
     expect(byId('season-missions-list').textContent).toContain('0 / 100');

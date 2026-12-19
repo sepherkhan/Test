@@ -12,13 +12,16 @@
  *
  * Storage is one local key, `nd.st.seasonMissions`:
  *   { seasonId, claimed: [mission ids], badge: true|false,
- *     progress: { sparks, clears, stars }, sparksBase, earnedBadges }
+ *     progress: { sparks, clears, stars, tier6 }, sparksBase, earnedBadges,
+ *     pendingGrace: { seasonId, badgeId } | null }
  * - `seasonId`, `claimed` and `badge` are the chain state for the current season.
  * - `progress` and `sparksBase` record real in-season counts because the repo
  *   has no per-season SPARKS, clear or star snapshot fields (all existing
  *   stats are lifetime counters).
  * - `earnedBadges` keeps owned badges across a season rollover so the Season 1
  *   badge stays owned in Season 2.
+ * - `pendingGrace` keeps a completed, unclaimed past-season chain during that
+ *   season's SEASON_CONFIG grace window. It is dropped after grace ends.
  * SAVE_VERSION stays 3.
  *
  * No progress counts after season end; active and grace phases can claim the
@@ -111,6 +114,12 @@ export interface SeasonMissionProgress {
   sparks: number;
   clears: number;
   stars: number;
+  tier6: number;
+}
+
+export interface PendingGraceState {
+  seasonId: number;
+  badgeId: string;
 }
 
 export interface SeasonMissionsState {
@@ -126,6 +135,8 @@ export interface SeasonMissionsState {
   sparksBase: number;
   /** Badge ids owned across seasons; kept on rollover. */
   earnedBadges: string[];
+  /** Completed unclaimed past-season badge claimable during its grace window. */
+  pendingGrace: PendingGraceState | null;
 }
 
 export interface SeasonMissionsContext {
@@ -145,6 +156,13 @@ export interface SeasonMissionRow {
   ariaLabel: string;
 }
 
+export interface PendingGraceView {
+  seasonId: number;
+  badge: SeasonMissionBadge;
+  canClaim: boolean;
+  ariaLabel: string;
+}
+
 export interface SeasonMissionsView {
   seasonId: number;
   titleEn: string;
@@ -155,6 +173,7 @@ export interface SeasonMissionsView {
   earned: boolean;
   canClaim: boolean;
   earnedBadges: SeasonMissionBadge[];
+  pendingGrace: PendingGraceView | null;
   phase: SeasonInfo['phase'];
   screenReaderLabel: string;
   badgeAriaLabel: string;
@@ -242,14 +261,54 @@ function mergeEarnedBadges(...lists: unknown[]): string[] {
   return out.sort((a, b) => (badgeById(a)?.seasonId ?? 0) - (badgeById(b)?.seasonId ?? 0));
 }
 
+function sanitizeProgress(raw: unknown): SeasonMissionProgress {
+  const rawProgress =
+    raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {};
+  return {
+    sparks: Math.min(SEASON_MISSION_TARGETS.sparks100, toCount(rawProgress.sparks, 0)),
+    clears: Math.min(SEASON_MISSION_TARGETS.clear10, toCount(rawProgress.clears, 0)),
+    stars: Math.min(SEASON_MISSION_TARGETS.star30, toCount(rawProgress.stars, 0)),
+    tier6: Math.min(SEASON_MISSION_TARGETS.tier6, toCount(rawProgress.tier6, 0)),
+  };
+}
+
+function isProgressComplete(progress: SeasonMissionProgress): boolean {
+  return (
+    progress.sparks >= SEASON_MISSION_TARGETS.sparks100 &&
+    progress.clears >= SEASON_MISSION_TARGETS.clear10 &&
+    progress.stars >= SEASON_MISSION_TARGETS.star30 &&
+    progress.tier6 >= SEASON_MISSION_TARGETS.tier6
+  );
+}
+
+function sanitizePendingGrace(
+  raw: unknown,
+  nowMs: number,
+  earnedBadges: readonly string[],
+  currentSeasonId: number,
+): PendingGraceState | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const r = raw as Record<string, unknown>;
+  const seasonId = toCount(r.seasonId, 0);
+  if (seasonId < 1 || seasonId === currentSeasonId) return null;
+  const badge = seasonMissionBadge(seasonId);
+  if (!badge) return null;
+  if (typeof r.badgeId === 'string' && r.badgeId !== badge.id) return null;
+  if (earnedBadges.includes(badge.id)) return null;
+  const def = seasonDefInfo(seasonId, nowMs);
+  if (!def || def.phase !== 'grace') return null;
+  return { seasonId, badgeId: badge.id };
+}
+
 function emptyForInfo(info: SeasonInfo, sparksBase: number): SeasonMissionsState {
   return {
     seasonId: info.id,
     claimed: [],
     badge: false,
-    progress: { sparks: 0, clears: 0, stars: 0 },
+    progress: { sparks: 0, clears: 0, stars: 0, tier6: 0 },
     sparksBase: Math.max(0, Math.min(MAX_COUNTER, toCount(sparksBase, 0))),
     earnedBadges: [],
+    pendingGrace: null,
   };
 }
 
@@ -303,12 +362,31 @@ function normalizeState(
       earnedBadges.sort((a, b) => (badgeById(a)?.seasonId ?? 0) - (badgeById(b)?.seasonId ?? 0));
     }
   }
+  const rawPending = sanitizePendingGrace(r.pendingGrace, nowMs, earnedBadges, info.id);
 
   if (rawSeasonId !== info.id || rawSeasonId < 1 || rawSeasonId > SEASON_LAST_ID) {
     // Different or missing season: clear chain progress and current badge state,
-    // keep already earned badge history, then start the new season clean.
+    // keep already earned badge history and any valid pending grace claim, then
+    // start the new season clean. A completed unclaimed chain from the past
+    // season stays claimable while that past season is in its grace window.
     const next = emptyForInfo(info, fallbackBase);
     next.earnedBadges = earnedBadges;
+    if (rawPending) {
+      next.pendingGrace = rawPending;
+    } else {
+      const oldBadge = seasonMissionBadge(rawSeasonId);
+      const oldDef = rawSeasonId >= 1 && rawSeasonId <= SEASON_LAST_ID ? seasonDefInfo(rawSeasonId, nowMs) : null;
+      const oldProgress = sanitizeProgress(r.progress);
+      if (
+        !rawBadge &&
+        oldBadge &&
+        !earnedBadges.includes(oldBadge.id) &&
+        oldDef?.phase === 'grace' &&
+        isProgressComplete(oldProgress)
+      ) {
+        next.pendingGrace = { seasonId: rawSeasonId, badgeId: oldBadge.id };
+      }
+    }
     return { state: next, reset: rawSeasonId > 0 && rawSeasonId !== info.id };
   }
 
@@ -318,39 +396,43 @@ function normalizeState(
     earnedBadges.push(currentBadge.id);
     earnedBadges.sort((a, b) => (badgeById(a)?.seasonId ?? 0) - (badgeById(b)?.seasonId ?? 0));
   }
-  const rawProgress =
-    r.progress && typeof r.progress === 'object' && !Array.isArray(r.progress)
-      ? (r.progress as Record<string, unknown>)
-      : {};
   let sparksBase =
     r.sparksBase === undefined || r.sparksBase === null ? fallbackBase : toCount(r.sparksBase, fallbackBase);
   sparksBase = Math.max(0, Math.min(sparksBase, sparksEarned));
-  const progress: SeasonMissionProgress = {
-    sparks: Math.min(SEASON_MISSION_TARGETS.sparks100, toCount(rawProgress.sparks, 0)),
-    clears: Math.min(SEASON_MISSION_TARGETS.clear10, toCount(rawProgress.clears, 0)),
-    stars: Math.min(SEASON_MISSION_TARGETS.star30, toCount(rawProgress.stars, 0)),
-  };
   return {
     state: {
       seasonId: info.id,
       claimed: sanitizeClaimed(r.claimed),
       badge: badgeEarned,
-      progress,
+      progress: sanitizeProgress(r.progress),
       sparksBase,
       earnedBadges,
+      pendingGrace: rawPending,
     },
     reset: false,
   };
 }
 
-function activeProgress(state: SeasonMissionsState, sparksEarnedRaw: number, phase: SeasonInfo['phase']): SeasonMissionsState {
+function activeProgress(
+  state: SeasonMissionsState,
+  sparksEarnedRaw: number,
+  phase: SeasonInfo['phase'],
+  seasonPointsRaw = 0,
+): SeasonMissionsState {
   if (phase !== 'active') return state;
   const live = Math.max(
     0,
     Math.min(SEASON_MISSION_TARGETS.sparks100, toCount(sparksEarnedRaw, 0) - state.sparksBase),
   );
-  if (live <= state.progress.sparks) return state;
-  return { ...state, progress: { ...state.progress, sparks: live } };
+  const tier6 = Math.min(
+    SEASON_MISSION_TARGETS.tier6,
+    Math.max(state.progress.tier6, toCount(seasonPointsRaw, 0)),
+  );
+  if (live <= state.progress.sparks && tier6 <= state.progress.tier6) return state;
+  return {
+    ...state,
+    progress: { ...state.progress, sparks: live, tier6 },
+  };
 }
 
 /** Read the stored state (or clean zeros) without writing a key. */
@@ -378,6 +460,7 @@ export function syncSeasonMissions(
   nowMs: number = Date.now(),
   sparksEarned = 0,
   storage?: Storage | null,
+  seasonPoints = 0,
 ): SeasonMissionsSyncResult {
   const store = storage === undefined ? storageOrNull() : storage;
   const raw = readRaw(store);
@@ -387,7 +470,7 @@ export function syncSeasonMissions(
   }
   const parsed = parseRaw(raw);
   const normalized = normalizeState(parsed, nowMs, sparksEarned);
-  const state = activeProgress(normalized.state, sparksEarned, info.phase);
+  const state = activeProgress(normalized.state, sparksEarned, info.phase, seasonPoints);
   if (raw !== null && parsed === null && info.phase === 'upcoming') {
     return { state, changed: false, reset: normalized.reset };
   }
@@ -425,6 +508,7 @@ export function recordSeasonMissionCampaignClear(
       ),
       clears: addCapped(state.progress.clears, input.clears ?? 1, SEASON_MISSION_TARGETS.clear10),
       stars: addCapped(state.progress.stars, input.stars ?? 0, SEASON_MISSION_TARGETS.star30),
+      tier6: state.progress.tier6,
     },
   };
   const serialized = JSON.stringify(next);
@@ -455,7 +539,8 @@ export function seasonMissionView(
   const badge = seasonMissionBadge(seasonId) ?? seasonMissionBadge(infoForState.id)!;
   const phase = seasonDefInfo(seasonId, nowMs)?.phase ?? seasonInfo(nowMs).phase;
   const seasonPoints = toCount(context.seasonPoints, 0);
-  // While active, show live SPARKS delta; after season end use the frozen stored value.
+  // While active, show live SPARKS delta and tier points; after season end use
+  // the frozen stored values so progress stops at season end.
   const activeSparks =
     phase === 'active'
       ? Math.max(
@@ -469,11 +554,15 @@ export function seasonMissionView(
           ),
         )
       : state.progress.sparks;
+  const activeTier6 =
+    phase === 'active'
+      ? Math.min(SEASON_MISSION_TARGETS.tier6, Math.max(state.progress.tier6, seasonPoints))
+      : Math.min(SEASON_MISSION_TARGETS.tier6, state.progress.tier6);
   const values: Record<SeasonMissionId, number> = {
     sparks100: Math.max(0, Math.min(SEASON_MISSION_TARGETS.sparks100, activeSparks)),
     clear10: Math.max(0, Math.min(SEASON_MISSION_TARGETS.clear10, state.progress.clears)),
     star30: Math.max(0, Math.min(SEASON_MISSION_TARGETS.star30, state.progress.stars)),
-    tier6: Math.min(SEASON_MISSION_TARGETS.tier6, seasonPoints),
+    tier6: activeTier6,
   };
   const rows: SeasonMissionRow[] = SEASON_MISSION_IDS.map((id) => {
     const target = SEASON_MISSION_TARGETS[id];
@@ -495,6 +584,17 @@ export function seasonMissionView(
   const earnedBadges = mergeEarnedBadges(state.earnedBadges, state.badge ? [badge.id] : []);
   const earned = state.badge || earnedBadges.includes(badge.id);
   const canClaim = (phase === 'active' || phase === 'grace') && allDone && !earned;
+  const pending = sanitizePendingGrace(state.pendingGrace, nowMs, earnedBadges, seasonId);
+  const pendingBadge = pending ? seasonMissionBadge(pending.seasonId) : null;
+  const pendingGrace: PendingGraceView | null =
+    pending && pendingBadge
+      ? {
+          seasonId: pending.seasonId,
+          badge: pendingBadge,
+          canClaim: !earnedBadges.includes(pendingBadge.id),
+          ariaLabel: `${pendingBadge.nameEn}. ${pendingBadge.descEn} ${pendingBadge.nameZh}。${pendingBadge.descZh} ${SEASON_MISSION_COPY.en.claim} · ${SEASON_MISSION_COPY.zh.claim}`,
+        }
+      : null;
   const screenReaderLabel = `${SEASON_MISSION_COPY.en.title}. ${SEASON_MISSION_COPY.zh.title}. · ${badge.nameEn}. ${badge.nameZh}. ${badge.descEn} ${badge.descZh}`;
   const badgeAriaLabel = earned
     ? `${badge.nameEn}. ${SEASON_MISSION_COPY.en.earned}. · ${badge.nameZh}。${SEASON_MISSION_COPY.zh.earned}。`
@@ -512,31 +612,75 @@ export function seasonMissionView(
       .map((badgeId) => badgeById(badgeId))
       .filter((entry): entry is SeasonMissionBadge => Boolean(entry))
       .sort((a, b) => a.seasonId - b.seasonId),
+    pendingGrace,
     phase,
     screenReaderLabel,
     badgeAriaLabel,
   };
 }
 
+function invalidOutcome(seasonId: number): SeasonMissionClaimOutcome {
+  return { ok: false, badgeId: '', badgeEn: '', badgeZh: '', seasonId, sparks: 0, reason: 'invalid' };
+}
+
 /**
- * Claim the one badge for the current season. Allowed when all four missions
- * are complete, during the active season or its grace window. Writes the
- * claimed guard before returning. Never pays SPARKS (sparks is always 0).
+ * Claim the badge for the current season, or a completed past-season badge
+ * during that season's grace window (pass targetSeasonId, or let it fall back
+ * when the current season chain is not complete). Writes the claimed guard
+ * before returning. Never pays SPARKS (sparks is always 0).
  */
 export function claimSeasonMissionBadge(
   nowMs: number,
   context: SeasonMissionsContext,
   storage?: Storage | null,
+  targetSeasonId?: number,
 ): SeasonMissionClaimOutcome {
   const store = storage === undefined ? storageOrNull() : storage;
   const raw = readRaw(store);
   const normalized = normalizeState(parseRaw(raw), nowMs, context.sparksEarned);
   const state = normalized.state;
   const info = seasonInfo(nowMs);
-  const badge = seasonMissionBadge(state.seasonId) ?? seasonMissionBadge(info.id);
-  if (!badge) {
-    return { ok: false, badgeId: '', badgeEn: '', badgeZh: '', seasonId: state.seasonId, sparks: 0, reason: 'invalid' };
+  const pending = sanitizePendingGrace(state.pendingGrace, nowMs, state.earnedBadges, state.seasonId);
+  const explicitTarget =
+    targetSeasonId !== undefined && Number.isFinite(targetSeasonId) ? Math.trunc(targetSeasonId) : null;
+
+  const pendingOutcome = (pendingState: PendingGraceState): SeasonMissionClaimOutcome => {
+    const pendingBadge = seasonMissionBadge(pendingState.seasonId);
+    if (!pendingBadge) return invalidOutcome(pendingState.seasonId);
+    const base = {
+      badgeId: pendingBadge.id,
+      badgeEn: pendingBadge.nameEn,
+      badgeZh: pendingBadge.nameZh,
+      seasonId: pendingBadge.seasonId,
+      sparks: 0 as const,
+    };
+    if (state.earnedBadges.includes(pendingBadge.id)) return { ok: false, ...base, reason: 'already' };
+    const next: SeasonMissionsState = {
+      ...state,
+      pendingGrace: null,
+      earnedBadges: [...state.earnedBadges, pendingBadge.id],
+    };
+    writeRaw(store, JSON.stringify(next));
+    return { ok: true, ...base, reason: undefined };
+  };
+
+  if (explicitTarget !== null && explicitTarget !== state.seasonId) {
+    const targetBadge = seasonMissionBadge(explicitTarget);
+    if (!targetBadge) return invalidOutcome(explicitTarget);
+    const targetBase = {
+      badgeId: targetBadge.id,
+      badgeEn: targetBadge.nameEn,
+      badgeZh: targetBadge.nameZh,
+      seasonId: targetBadge.seasonId,
+      sparks: 0 as const,
+    };
+    if (state.earnedBadges.includes(targetBadge.id)) return { ok: false, ...targetBase, reason: 'already' };
+    if (pending && pending.seasonId === explicitTarget) return pendingOutcome(pending);
+    return { ok: false, ...targetBase, reason: 'closed' };
   }
+
+  const badge = seasonMissionBadge(state.seasonId) ?? seasonMissionBadge(info.id);
+  if (!badge) return invalidOutcome(state.seasonId);
   const base = {
     badgeId: badge.id,
     badgeEn: badge.nameEn,
@@ -547,14 +691,17 @@ export function claimSeasonMissionBadge(
   const view = seasonMissionView(state, context, nowMs);
   if (info.phase !== 'active' && info.phase !== 'grace') return { ok: false, ...base, reason: 'closed' };
   if (view.earned) return { ok: false, ...base, reason: 'already' };
-  if (!view.allDone) return { ok: false, ...base, reason: 'not_ready' };
-  const earnedBadges = state.earnedBadges.includes(badge.id) ? state.earnedBadges : [...state.earnedBadges, badge.id];
-  const next: SeasonMissionsState = {
-    ...state,
-    claimed: [...SEASON_MISSION_IDS],
-    badge: true,
-    earnedBadges,
-  };
-  writeRaw(store, JSON.stringify(next));
-  return { ok: true, ...base, reason: undefined };
+  if (view.allDone) {
+    const earnedBadges = state.earnedBadges.includes(badge.id) ? state.earnedBadges : [...state.earnedBadges, badge.id];
+    const next: SeasonMissionsState = {
+      ...state,
+      claimed: [...SEASON_MISSION_IDS],
+      badge: true,
+      earnedBadges,
+    };
+    writeRaw(store, JSON.stringify(next));
+    return { ok: true, ...base, reason: undefined };
+  }
+  if (explicitTarget === null && pending) return pendingOutcome(pending);
+  return { ok: false, ...base, reason: 'not_ready' };
 }

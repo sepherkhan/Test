@@ -19927,7 +19927,8 @@ svg {
   font-weight: 800;
 }
 
-.season-missions__badge {
+.season-missions__badge,
+.season-missions__grace-badge {
   margin: 0;
   display: flex;
   flex-wrap: wrap;
@@ -19942,18 +19943,21 @@ svg {
   overflow-wrap: anywhere;
 }
 
-.season-missions__badge span {
+.season-missions__badge span,
+.season-missions__grace-badge span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.season-missions__badge span[lang='zh-CN'] {
+.season-missions__badge span[lang='zh-CN'],
+.season-missions__grace-badge span[lang='zh-CN'] {
   color: #ffd36b;
   font-size: 9px;
   font-size: calc((9px) * var(--text-scale));
 }
 
-.season-missions__desc {
+.season-missions__desc,
+.season-missions__grace-desc {
   margin: 0;
   display: flex;
   flex-wrap: wrap;
@@ -19967,12 +19971,14 @@ svg {
   overflow-wrap: anywhere;
 }
 
-.season-missions__desc span {
+.season-missions__desc span,
+.season-missions__grace-desc span {
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.season-missions__desc span[lang='zh-CN'] {
+.season-missions__desc span[lang='zh-CN'],
+.season-missions__grace-desc span[lang='zh-CN'] {
   color: #9befff;
   font-size: 9px;
   font-size: calc((9px) * var(--text-scale));
@@ -20084,6 +20090,22 @@ svg {
   overflow-wrap: anywhere;
 }
 
+.season-missions__grace {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 211, 107, 0.4);
+  background: rgba(18, 22, 44, 0.72);
+  overflow-wrap: anywhere;
+}
+
+.season-missions__grace[hidden],
 .season-missions__earned[hidden],
 .season-missions__badge-state[hidden],
 .season-mission-claim[hidden] {

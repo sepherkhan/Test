@@ -34,7 +34,7 @@ import {
 export interface SeasonUIHandlers {
   onClaim: (tierPoints: number, seasonId?: number) => void;
   onBack: () => void;
-  onClaimMission?: () => void;
+  onClaimMission?: (seasonId?: number) => void;
 }
 
 export interface SeasonClaimOutcome {
@@ -192,6 +192,14 @@ export class SeasonUI {
   private readonly missionsDescEn: HTMLElement;
   private readonly missionsDescZh: HTMLElement;
   private readonly missionsList: HTMLElement;
+  private readonly missionsGrace: HTMLElement;
+  private readonly missionsGraceBadgeEn: HTMLElement;
+  private readonly missionsGraceBadgeZh: HTMLElement;
+  private readonly missionsGraceDescEn: HTMLElement;
+  private readonly missionsGraceDescZh: HTMLElement;
+  private readonly missionGraceClaimBtn: HTMLButtonElement;
+  private readonly missionGraceClaimEn: HTMLElement;
+  private readonly missionGraceClaimZh: HTMLElement;
   private readonly missionsEarned: HTMLElement;
   private readonly missionsEarnedEn: HTMLElement;
   private readonly missionsEarnedZh: HTMLElement;
@@ -201,6 +209,7 @@ export class SeasonUI {
   private readonly missionClaimBtn: HTMLButtonElement;
   private readonly missionClaimEn: HTMLElement;
   private readonly missionClaimZh: HTMLElement;
+  private graceMissionSeasonId: number | null = null;
   /** Tier whose claim button was just tapped, so focus lands on the next useful button. */
   private focusTier: number | null = null;
   private currentSeasonId = 0;
@@ -254,6 +263,14 @@ export class SeasonUI {
     this.missionsDescEn = byId('season-missions-desc-en');
     this.missionsDescZh = byId('season-missions-desc-zh');
     this.missionsList = byId('season-missions-list');
+    this.missionsGrace = byId('season-missions-grace');
+    this.missionsGraceBadgeEn = byId('season-missions-grace-badge-en');
+    this.missionsGraceBadgeZh = byId('season-missions-grace-badge-zh');
+    this.missionsGraceDescEn = byId('season-missions-grace-desc-en');
+    this.missionsGraceDescZh = byId('season-missions-grace-desc-zh');
+    this.missionGraceClaimBtn = byId<HTMLButtonElement>('btn-season-mission-grace-claim');
+    this.missionGraceClaimEn = byId('season-mission-grace-claim-en');
+    this.missionGraceClaimZh = byId('season-mission-grace-claim-zh');
     this.missionsEarned = byId('season-missions-earned');
     this.missionsEarnedEn = byId('season-missions-earned-en');
     this.missionsEarnedZh = byId('season-missions-earned-zh');
@@ -306,6 +323,16 @@ export class SeasonUI {
         if (this.missionClaimBtn.disabled) return;
         this.missionClaimBtn.blur();
         this.handlers.onClaimMission?.();
+      },
+      { signal },
+    );
+    this.missionGraceClaimBtn.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        if (this.missionGraceClaimBtn.disabled) return;
+        this.missionGraceClaimBtn.blur();
+        if (this.graceMissionSeasonId !== null) this.handlers.onClaimMission?.(this.graceMissionSeasonId);
       },
       { signal },
     );
@@ -512,6 +539,36 @@ export class SeasonUI {
       this.missionsEarnedZh.textContent = '';
     }
 
+    if (view.pendingGrace) {
+      this.missionsGrace.hidden = false;
+      this.missionsGraceBadgeEn.textContent = view.pendingGrace.badge.nameEn;
+      this.missionsGraceBadgeZh.textContent = view.pendingGrace.badge.nameZh;
+      this.missionsGraceDescEn.textContent = view.pendingGrace.badge.descEn;
+      this.missionsGraceDescZh.textContent = view.pendingGrace.badge.descZh;
+      const graceBtn = this.missionGraceClaimBtn;
+      graceBtn.hidden = false;
+      graceBtn.disabled = !view.pendingGrace.canClaim;
+      graceBtn.dataset.seasonId = String(view.pendingGrace.seasonId);
+      graceBtn.dataset.state = view.pendingGrace.canClaim ? 'claimable' : 'progress';
+      this.missionGraceClaimEn.textContent = SEASON_MISSION_COPY.en.claim;
+      this.missionGraceClaimZh.textContent = SEASON_MISSION_COPY.zh.claim;
+      graceBtn.setAttribute('aria-label', view.pendingGrace.ariaLabel);
+      this.graceMissionSeasonId = view.pendingGrace.seasonId;
+    } else {
+      this.missionsGrace.hidden = true;
+      this.missionsGraceBadgeEn.textContent = '';
+      this.missionsGraceBadgeZh.textContent = '';
+      this.missionsGraceDescEn.textContent = '';
+      this.missionsGraceDescZh.textContent = '';
+      const graceBtn = this.missionGraceClaimBtn;
+      graceBtn.hidden = true;
+      graceBtn.disabled = true;
+      graceBtn.dataset.state = 'progress';
+      this.missionGraceClaimEn.textContent = '';
+      this.missionGraceClaimZh.textContent = '';
+      this.graceMissionSeasonId = null;
+    }
+
     const btn = this.missionClaimBtn;
     btn.disabled = !view.canClaim;
     btn.dataset.state = view.earned ? 'earned' : view.canClaim ? 'claimable' : 'progress';
@@ -604,9 +661,10 @@ function fallbackMissionView(state: SeasonState, nowMs: number): SeasonMissionsV
     seasonId,
     claimed: [],
     badge: false,
-    progress: { sparks: 0, clears: 0, stars: 0 },
+    progress: { sparks: 0, clears: 0, stars: 0, tier6: 0 },
     sparksBase: 0,
     earnedBadges: [],
+    pendingGrace: null,
   };
   return seasonMissionView(
     missions,

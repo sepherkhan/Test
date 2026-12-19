@@ -77,6 +77,8 @@ await waitForServer();
 
 const NOW = Date.UTC(2026, 11, 18, 10, 0, 0);
 const MID_S1 = '2027-01-20T12:00:00+08:00';
+const S1_GRACE_OPEN = '2027-02-03T12:00:00+08:00';
+const S1_GRACE_END = '2027-02-09T00:00:00+08:00';
 const MID_S2 = '2027-02-20T12:00:00+08:00';
 const MISSIONS_KEY = 'nd.st.seasonMissions';
 
@@ -138,9 +140,12 @@ function seedMissions(complete = true, seasonId = 1) {
     seasonId,
     claimed: [],
     badge: false,
-    progress: complete ? { sparks: 100, clears: 10, stars: 30 } : { sparks: 40, clears: 4, stars: 5 },
+    progress: complete
+      ? { sparks: 100, clears: 10, stars: 30, tier6: 1600 }
+      : { sparks: 40, clears: 4, stars: 5, tier6: 0 },
     sparksBase: 10000,
     earnedBadges: [],
+    pendingGrace: null,
   };
 }
 
@@ -209,6 +214,15 @@ async function openSeason(page, waitMs = 750) {
   await page.locator('#btn-season').click();
   await page.waitForFunction(() => document.getElementById('screen-season')?.classList.contains('show'), { timeout: 6000 });
   await page.waitForTimeout(waitMs);
+  // Wait for the card-in entrance animation so layout measurements are at scale 1.
+  await page.waitForFunction(
+    () => {
+      const card = document.querySelector('#screen-season .card--season');
+      if (!card || typeof card.getAnimations !== 'function') return true;
+      return card.getAnimations().every((a) => a.playState === 'finished' || a.playState === 'idle');
+    },
+    { timeout: 8000 },
+  );
 }
 
 async function readChain(page) {
@@ -227,6 +241,8 @@ async function readChain(page) {
     const tiers = [...document.querySelectorAll('#season-list .season-tier')];
     const lastTier = tiers[tiers.length - 1];
     const btn = document.getElementById('btn-season-mission-claim');
+    const grace = document.getElementById('season-missions-grace');
+    const graceBtn = document.getElementById('btn-season-mission-grace-claim');
     const rows = [...document.querySelectorAll('#season-missions-list .season-mission-row')].map((li) => ({
       id: li.dataset.mission,
       done: li.dataset.done,
@@ -280,6 +296,18 @@ async function readChain(page) {
       btnState: btn?.dataset.state || '',
       btnRect: R(btn),
       btnText: (btn?.textContent || '').replace(/\s+/g, ' ').trim(),
+      graceHidden: hidden('season-missions-grace'),
+      graceRect: R(grace),
+      graceBadgeEn: t('season-missions-grace-badge-en'),
+      graceBadgeZh: t('season-missions-grace-badge-zh'),
+      graceDescEn: t('season-missions-grace-desc-en'),
+      graceDescZh: t('season-missions-grace-desc-zh'),
+      graceBtnHidden: hidden('btn-season-mission-grace-claim'),
+      graceBtnDisabled: !!graceBtn?.disabled,
+      graceBtnState: graceBtn?.dataset.state || '',
+      graceBtnRect: R(graceBtn),
+      graceBtnText: (graceBtn?.textContent || '').replace(/\s+/g, ' ').trim(),
+      graceBtnAria: graceBtn?.getAttribute('aria-label') || '',
       badgeWrapAria: badgeWrap?.getAttribute('aria-label') || '',
       chainAria: chain?.getAttribute('aria-label') || '',
       svg: svg ? { w: svg.getBoundingClientRect().width, h: svg.getBoundingClientRect().height } : null,
@@ -287,6 +315,8 @@ async function readChain(page) {
         chain: styles(chain),
         row: styles(document.querySelector('#season-missions-list .season-mission-row')),
         button: styles(btn),
+        grace: styles(grace),
+        graceButton: styles(graceBtn),
         card: styles(card),
       },
       seasonTitleEn: t('season-name-en'),
@@ -402,6 +432,8 @@ try {
       ok(m.seasonTitleEn.includes('Deep Tide'), `${scope}: season 2 active`);
       ok(m.missionState.seasonId === 2 && m.missionState.badge === false && m.missionState.claimed.length === 0, `${scope}: S2 chain reset`);
       ok(JSON.stringify(m.missionState.earnedBadges) === JSON.stringify(['season1_first_light_badge']), `${scope}: S1 badge kept after rollover`);
+      ok(m.missionState.pendingGrace === null, `${scope}: S1 badge already claimed, no pending grace after S1 grace ends`);
+      ok(m.graceHidden === true && m.graceBtnHidden === true, `${scope}: no pending grace block after S1 grace ends`);
       ok(m.badgeEn === 'Deep Tide Badge' && m.badgeZh === '潮汐徽章', `${scope}: S2 badge name`);
       ok(m.descEn === 'Earned by finishing all Season 2 missions.', `${scope}: S2 badge EN description`);
       ok(m.descZh === '完成第 2 赛季全部任务获得。', `${scope}: S2 badge zh description`);
@@ -419,6 +451,141 @@ try {
       console.log(`PASS ${scope}: layout, copy, claim, reload, rollover (card=${m.card.w.toFixed(0)}px)`);
       await context.close();
     }
+  }
+
+  // Past-season S1 grace claim: complete in S1, roll over to S2, claim S1 badge during S1 grace, then fail closed after grace.
+  for (const vp of VIEWPORTS) {
+    for (const lang of LANGS) {
+      const scope = `grace-${vp.name}-${lang}`;
+      const { context, page, apiCalls } = await openApp(
+        vp,
+        lang,
+        seedSave({ id: 1, points: 1600, best: 1600, claimed: [], rollover: null }),
+        seedMissions(true, 1),
+      );
+      await setNow(page, S1_GRACE_OPEN);
+      await openSeason(page);
+      let m = await readChain(page);
+      ok(m.seasonTitleEn.includes('Deep Tide'), `${scope}: S2 is active while S1 grace is open`);
+      ok(m.missionState.seasonId === 2 && m.missionState.badge === false && m.missionState.claimed.length === 0, `${scope}: S2 chain stays empty`);
+      ok(m.rows.every((r) => r.done === 'false') && m.rows.map((r) => r.progress).join('|') === '0 / 100|0 / 10|0 / 30|0 / 1600', `${scope}: S2 rows stay at zero`);
+      ok(m.badgeEn === 'Deep Tide Badge' && m.badgeZh === '潮汐徽章', `${scope}: current badge is S2`);
+      ok(
+        m.missionState.pendingGrace?.seasonId === 1 && m.missionState.pendingGrace?.badgeId === 'season1_first_light_badge',
+        `${scope}: S1 completed unclaimed chain kept in pending grace`,
+      );
+      ok(m.graceHidden === false, `${scope}: grace claim block visible during S1 grace`);
+      ok(m.graceBadgeEn === 'First Light Badge' && m.graceBadgeZh === '初光徽章', `${scope}: grace badge name exact`);
+      ok(m.graceDescEn === 'Earned by finishing all Season 1 missions.', `${scope}: grace badge EN description exact`);
+      ok(m.graceDescZh === '完成第 1 赛季全部任务获得。', `${scope}: grace badge zh description exact`);
+      ok(m.graceBtnHidden === false && m.graceBtnDisabled === false && m.graceBtnState === 'claimable', `${scope}: grace claim button ready`);
+      ok(m.graceBtnText.includes('Claim badge') && m.graceBtnText.includes('领取徽章'), `${scope}: grace claim button exact copy`);
+      ok(m.graceBtnRect.h >= 48, `${scope}: grace claim button touch target >= 48px (${m.graceBtnRect.h})`);
+      ok(m.graceRect.left >= -0.5 && m.graceRect.right <= vp.width + 0.5, `${scope}: grace block fits viewport width`);
+      checkLayout(m, vp, `${scope}-open`);
+      ok(m.save.v === 3, `${scope}: SAVE_VERSION stays 3`);
+      const saveBefore = m.saveRaw;
+      const sparksBefore = m.save.sparks;
+      const apiBefore = apiCalls.length;
+
+      // Pending grace survives a reload before the claim (freeze the page clock inside S1 grace).
+      await page.addInitScript((fixedNow) => {
+        const RealDate = Date;
+        class FixedDate extends RealDate {
+          constructor(...args) {
+            if (args.length === 0) super(fixedNow);
+            else super(...args);
+          }
+          static now() {
+            return fixedNow;
+          }
+        }
+        globalThis.Date = FixedDate;
+      }, Date.parse(S1_GRACE_OPEN));
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'menu', { timeout: 15000 });
+      await setNow(page, S1_GRACE_OPEN);
+      await openSeason(page);
+      m = await readChain(page);
+      ok(m.graceHidden === false && m.missionState.pendingGrace?.seasonId === 1, `${scope}: pending grace survives reload`);
+      ok(m.saveRaw === saveBefore && m.save.sparks === sparksBefore, `${scope}: reload during grace changes no save/SPARKS`);
+
+      await page.locator('#btn-season-mission-grace-claim').click();
+      await page.waitForFunction(
+        () => {
+          const s = JSON.parse(localStorage.getItem('nd.st.seasonMissions') || 'null');
+          return s?.pendingGrace === null && s?.earnedBadges?.includes('season1_first_light_badge');
+        },
+        { timeout: 4000 },
+      );
+      await page.waitForTimeout(80);
+      m = await readChain(page);
+      ok(m.missionState.seasonId === 2, `${scope}: grace claim stays in S2 state`);
+      ok(m.missionState.claimed.length === 0 && m.missionState.badge === false, `${scope}: grace claim does not mark S2 badge owned`);
+      ok(JSON.stringify(m.missionState.progress) === JSON.stringify({ sparks: 0, clears: 0, stars: 0, tier6: 0 }), `${scope}: grace claim leaves S2 chain progress untouched`);
+      ok(JSON.stringify(m.missionState.earnedBadges) === JSON.stringify(['season1_first_light_badge']), `${scope}: S1 badge owned after grace claim`);
+      ok(m.missionState.pendingGrace === null, `${scope}: pending grace cleared after claim`);
+      ok(m.graceHidden === true && m.graceBtnHidden === true && m.graceBtnDisabled === true, `${scope}: grace block hidden after claim`);
+      ok(m.earnedHidden === false && m.earnedEn === 'Badge earned: First Light Badge' && m.earnedZh === '已获得徽章：初光徽章', `${scope}: S1 badge shown owned after grace claim`);
+      ok(m.btnHidden === false && m.btnDisabled === true && m.btnState === 'progress', `${scope}: S2 claim remains disabled and unearned`);
+      ok(m.saveRaw === saveBefore && m.save.sparks === sparksBefore, `${scope}: grace claim adds 0 SPARKS and changes no save`);
+      ok(apiCalls.length === apiBefore, `${scope}: grace claim makes no network call`);
+
+      // Second activation never awards twice.
+      await page.locator('#btn-season-mission-grace-claim').evaluate((b) => b.click());
+      await page.waitForTimeout(80);
+      m = await readChain(page);
+      ok(m.missionState.earnedBadges.length === 1 && m.saveRaw === saveBefore, `${scope}: no second award from grace claim`);
+
+      // Reload keeps S1 badge owned and grace block gone.
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'menu', { timeout: 15000 });
+      await setNow(page, S1_GRACE_OPEN);
+      await openSeason(page);
+      m = await readChain(page);
+      ok(m.graceHidden === true && m.missionState.pendingGrace === null, `${scope}: reload after grace claim keeps pending gone`);
+      ok(m.earnedEn === 'Badge earned: First Light Badge' && m.saveRaw === saveBefore, `${scope}: reload after grace claim keeps S1 badge owned`);
+      console.log(`PASS ${scope}: S1 grace claim after S2 rollover (0 SPARKS)`);
+      await context.close();
+    }
+  }
+
+  // After S1 grace ends, pending completed state is dropped and the claim fails closed.
+  for (const vp of VIEWPORTS) {
+    const lang = 'en';
+    const scope = `grace-closed-${vp.name}`;
+    const { context, page } = await openApp(
+      vp,
+      lang,
+      seedSave({ id: 1, points: 1600, best: 1600, claimed: [], rollover: null }),
+      seedMissions(true, 1),
+    );
+    await setNow(page, S1_GRACE_OPEN);
+    await openSeason(page);
+    let m = await readChain(page);
+    ok(m.graceHidden === false && m.missionState.pendingGrace?.seasonId === 1, `${scope}: pending grace present before S1 grace ends`);
+    const saveBefore = m.saveRaw;
+
+    await setNow(page, S1_GRACE_END);
+    await page.waitForTimeout(150);
+    m = await readChain(page);
+    ok(m.seasonTitleEn.includes('Deep Tide'), `${scope}: S2 stays active after S1 grace ends`);
+    ok(m.missionState.pendingGrace === null, `${scope}: pending grace dropped from storage after grace ends`);
+    ok(JSON.stringify(m.missionState.earnedBadges) === JSON.stringify([]), `${scope}: S1 badge stays unowned after grace ends`);
+    ok(m.missionState.seasonId === 2 && m.missionState.badge === false && m.missionState.claimed.length === 0, `${scope}: S2 state stays clean`);
+    ok(m.graceHidden === true && m.graceBtnHidden === true && m.graceBtnDisabled === true, `${scope}: grace block hidden after grace ends`);
+    ok(!(await page.locator('#season-missions').textContent() || '').includes('First Light Badge'), `${scope}: no S1 badge claim copy on card after grace ends`);
+    ok(m.earnedHidden === true, `${scope}: no earned badge line after grace ends`);
+    ok(m.saveRaw === saveBefore, `${scope}: grace end drop changes no save or SPARKS`);
+
+    await page.locator('#btn-season-mission-grace-claim').evaluate((b) => b.click());
+    await page.waitForTimeout(80);
+    m = await readChain(page);
+    ok(m.missionState.pendingGrace === null && m.missionState.badge === false, `${scope}: forced hidden click after grace awards nothing`);
+    ok(JSON.stringify(m.missionState.earnedBadges) === JSON.stringify([]), `${scope}: S1 badge remains unowned after forced click`);
+    ok(m.saveRaw === saveBefore, `${scope}: forced hidden click changes no save or SPARKS`);
+    console.log(`PASS ${scope}: pending S1 grace dropped and claim fails closed`);
+    await context.close();
   }
 
   // Reduce Motion: static screen, no animation or transition, claim still local.
