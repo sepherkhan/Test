@@ -59,7 +59,12 @@ export const UGC_STRINGS = Object.freeze({
     enMax: 40,
     zhMax: 16,
   },
-  'board.report.sent': { en: 'Report sent. Thanks.', zh: '举报已发送，谢谢。', enMax: 22, zhMax: 10 },
+  'board.report.sent': {
+    en: 'Thank you. Your report was sent, and we check every report.',
+    zh: '谢谢。举报已发送，我们会查看每一份举报。',
+    enMax: 59,
+    zhMax: 20,
+  },
   'board.report.failed': { en: 'Could not send. Try again.', zh: '发送失败，请重试。', enMax: 26, zhMax: 10 },
   'board.block.done': {
     en: 'Blocked. You will not see this player.',

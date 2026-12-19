@@ -86,7 +86,11 @@ trackers and no real-money purchases.
 - Quick Match validates score against elapsed time, match state and deadlines, with the shared
   `maxScoreAt` rule.
 - `POST /api/report` and `POST /api/leaderboard/report` accept `{ name, mode, day }`, store the
-  reported name and day in `leaderboard_reports`, and are rate-limited to one per 10 s per IP.
+  reported name, mode and day in `leaderboard_reports`, and are rate-limited to one per 10 s per IP.
+  The legacy `{ name, reason, source }` shape still works: `reason` and `source` are ignored, mode
+  defaults to `infinite` and day to today (UTC+8). Reports on 5 different UTC+8 days in the last 90
+  days hide the name from every leaderboard view; score rows stay. Restore a hidden name with
+  `UPDATE leaderboard_hidden_names SET hidden = 0 WHERE name = 'badname';` (names are lower-case).
 - CORS headers are set on all `/api/*` responses and `OPTIONS` preflight returns 204, so an app
   wrapper on another origin can call the leaderboard and Quick Match. By default
   `access-control-allow-origin: *`; set the Worker variable `CORS_ORIGINS` to a comma list to

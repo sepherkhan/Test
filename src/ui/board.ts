@@ -4,6 +4,7 @@
  */
 
 import { foldName, safeDisplayName } from '../../hosting/leaderboard-rules.js';
+import { SUPPORT_URL } from '../config/appLinks';
 import type { BoardFilter, BoardRow, BoardSnapshot } from '../game/leaderboard';
 import type { RetentionLine } from '../game/retention';
 import { isBlockedName } from '../moderation';
@@ -55,6 +56,7 @@ export class BoardUI {
   private readonly offlineTag: HTMLElement;
   private readonly offlineNote: HTMLElement | null;
   private readonly meLine: HTMLElement;
+  private readonly hiddenLine: HTMLElement | null;
   private readonly rivalLineEl: HTMLElement;
   private readonly usernameLine: HTMLElement;
   private readonly tabWeek: HTMLButtonElement;
@@ -85,6 +87,7 @@ export class BoardUI {
     this.offlineTag = byId('board-offline');
     this.offlineNote = document.getElementById('board-offline-note');
     this.meLine = byId('board-me');
+    this.hiddenLine = document.getElementById('board-hidden');
     this.rivalLineEl = byId('board-rival');
     this.usernameLine = byId('board-username');
     this.tabWeek = byId<HTMLButtonElement>('board-tab-week');
@@ -153,6 +156,7 @@ export class BoardUI {
     this.list.replaceChildren();
     this.empty.hidden = true;
     this.meLine.textContent = '';
+    this.renderHiddenLine(false);
     this.lastSnap = null;
     this.notice = '';
   }
@@ -174,6 +178,7 @@ export class BoardUI {
     this.slowLine.hidden = true;
     this.slowRetry.hidden = true;
     this.error.hidden = true;
+    this.renderHiddenLine(false);
     this.notice = '';
   }
 
@@ -189,6 +194,7 @@ export class BoardUI {
     this.tabToday.textContent = t('board.tab.today', lang);
     this.tabAll.textContent = t('board.tab.all', lang);
     this.tabSteady.textContent = t('board.tab.steady', lang);
+    if (this.lastSnap?.hidden === true) this.renderHiddenLine(true);
   }
 
   setUsername(name: string, displayName = name): void {
@@ -274,6 +280,7 @@ export class BoardUI {
     this.list.hidden = true;
     this.list.replaceChildren();
     this.meLine.textContent = '';
+    this.renderHiddenLine(false);
     this.error.hidden = false;
     const hasBest = bestScore !== null && Number.isFinite(bestScore) && bestScore > 0;
     this.bestRow.hidden = !hasBest;
@@ -347,8 +354,45 @@ export class BoardUI {
     }
     this.meLine.textContent = this.notice ? `${this.notice} · ${base}` : base;
     this.notice = '';
+    this.renderHiddenLine(snap.hidden === true);
 
     if (mineKey.length > 0) this.scrollToMe();
+  }
+
+  /** One line under the board when the server says the player's own name is hidden. */
+  private renderHiddenLine(show: boolean): void {
+    const el = this.hiddenLine;
+    if (!el) return;
+    if (!show) {
+      el.hidden = true;
+      el.replaceChildren();
+      return;
+    }
+    const build = (lang: 'en' | 'zh'): HTMLSpanElement => {
+      const span = document.createElement('span');
+      span.className = lang === 'en' ? 'board-hidden__en' : 'board-hidden__zh';
+      if (lang === 'zh') span.lang = 'zh-CN';
+      const template = t('board.hidden', lang);
+      const marker = '{support}';
+      const at = template.indexOf(marker);
+      if (at < 0) {
+        span.textContent = template;
+        return span;
+      }
+      const link = document.createElement('a');
+      link.href = SUPPORT_URL;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = t('set.support', lang);
+      span.append(
+        document.createTextNode(template.slice(0, at)),
+        link,
+        document.createTextNode(template.slice(at + marker.length)),
+      );
+      return span;
+    };
+    el.replaceChildren(build('en'), build('zh'));
+    el.hidden = false;
   }
 
   private buildRow(row: BoardRow, rank: number, mine: boolean): HTMLLIElement {

@@ -127,6 +127,12 @@ describe('bilingual UGC strings match the brief', () => {
       en: 'Report this name? We will review it.',
       zh: '举报这个昵称？我们会进行审核。',
     });
+    expect(UGC_STRINGS['board.report.sent']).toMatchObject({
+      en: 'Thank you. Your report was sent, and we check every report.',
+      zh: '谢谢。举报已发送，我们会查看每一份举报。',
+      enMax: 59,
+      zhMax: 20,
+    });
     expect(UGC_STRINGS['board.blocked.empty']).toMatchObject({ en: 'No blocked names.', zh: '没有已屏蔽的昵称。' });
     for (const [key, entry] of Object.entries(UGC_STRINGS)) {
       expect(entry.en.length, `${key} EN non-empty`).toBeGreaterThan(0);

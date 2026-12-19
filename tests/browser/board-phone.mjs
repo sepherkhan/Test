@@ -276,7 +276,12 @@ try {
     await page.waitForFunction(() => !document.getElementById('ugc-status')?.hidden, { timeout: 4000 });
     const reportBody = reports.length === 1 ? JSON.parse(reports[0]) : {};
     ok(reports.length === 1 && reportBody.name === 'Adong' && reportBody.mode === 'infinite' && /^\d{4}-\d{2}-\d{2}$/.test(reportBody.day), 'REPORT posts name, mode and day');
-    ok((await page.locator('#ugc-status').textContent()).includes('Report sent. Thanks.'), 'REPORT shows the sent status');
+    ok(
+      (await page.locator('#ugc-status').textContent()).includes(
+        'Thank you. Your report was sent, and we check every report.',
+      ),
+      'REPORT shows the sent status',
+    );
     const before = await page.locator('#board-list .board-row').count();
     await page.locator('#board-list .board-row').nth(1).locator('.row-menu-btn').click();
     await page.locator('#name-menu').waitFor({ state: 'visible' });

@@ -72,6 +72,8 @@ export interface BoardSnapshot {
   /** Remote total rows for the filter, or local filtered rows before top-20 trim. */
   poolSize: number;
   me: BoardMe | null;
+  /** True when the requesting player's own name is hidden from the board. */
+  hidden?: boolean;
   /** True when the remote board was requested and failed; rows are only the local fallback. */
   failed?: boolean;
 }
@@ -213,6 +215,7 @@ function buildRemoteSnapshot(
   filter: BoardFilter,
   myName: string,
   remoteMe?: { username: string; score: number; rank: number; createdAt: number; mode?: BoardMode } | null,
+  hidden = false,
 ): BoardSnapshot {
   const name = foldName(myName.trim());
   let me: BoardMe | null = null;
@@ -242,7 +245,14 @@ function buildRemoteSnapshot(
       };
     }
   }
-  return { filter, source: 'remote', rows: rows.slice(0, BOARD.topRows), poolSize: total, me };
+  return {
+    filter,
+    source: 'remote',
+    rows: rows.slice(0, BOARD.topRows),
+    poolSize: total,
+    me,
+    ...(hidden ? { hidden: true } : {}),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -334,6 +344,8 @@ interface ApiBoard {
   total: number;
   /** Present only when the server returns the player's own weekly row. */
   me?: ApiMeRow | null;
+  /** Present only when the requesting player's own name is hidden. */
+  hidden?: boolean;
 }
 
 interface ApiSubmitResult extends ApiBoard {
@@ -438,7 +450,7 @@ class ApiProvider {
         ? Math.trunc(raw.total)
         : rows.length;
     const me = this.parseMe(raw.me);
-    return { rows, total, ...(me !== undefined ? { me } : {}) };
+    return { rows, total, ...(me !== undefined ? { me } : {}), ...(raw.hidden === true ? { hidden: true } : {}) };
   }
 
   /** Map the player's own weekly row; undefined means the API did not send one. */
@@ -465,7 +477,7 @@ class ApiProvider {
     const period =
       filter === 'week' ? 'week' : filter === 'today' ? 'today' : filter === 'steady' ? 'steady' : 'all';
     const params = new URLSearchParams({ period });
-    const cleanName = filter === 'week' ? normalizeUsername(myName) : null;
+    const cleanName = normalizeUsername(myName);
     if (cleanName) params.set('name', cleanName);
     const res = await this.request(`${this.endpoint()}?${params.toString()}`, {
       method: 'GET',
@@ -628,7 +640,14 @@ export class LeaderboardService {
   private async pool(
     filter: BoardFilter,
     myName = '',
-  ): Promise<{ rows: BoardRow[]; total: number; source: BoardSource; failed: boolean; me?: ApiMeRow | null }> {
+  ): Promise<{
+    rows: BoardRow[];
+    total: number;
+    source: BoardSource;
+    failed: boolean;
+    me?: ApiMeRow | null;
+    hidden?: boolean;
+  }> {
     if (this.api) {
       if (this.online) {
         try {
@@ -639,6 +658,7 @@ export class LeaderboardService {
             source: 'remote',
             failed: false,
             ...(result.me !== undefined ? { me: result.me } : {}),
+            ...(result.hidden === true ? { hidden: true } : {}),
           };
         } catch {
           /* Timeout, offline drop or bad payload: fall back to the local board. */
@@ -654,10 +674,10 @@ export class LeaderboardService {
   /** Rows for the board screen. Never rejects. */
   async board(filter: BoardFilter, myName: string): Promise<BoardSnapshot> {
     try {
-      const { rows, total, source, failed, me } = await this.pool(filter, myName);
+      const { rows, total, source, failed, me, hidden } = await this.pool(filter, myName);
       const snap =
         source === 'remote'
-          ? buildRemoteSnapshot(rows, total, filter, myName, me)
+          ? buildRemoteSnapshot(rows, total, filter, myName, me, hidden === true)
           : buildSnapshot(rows, filter, source, myName);
       if (failed) snap.failed = true;
       return snap;

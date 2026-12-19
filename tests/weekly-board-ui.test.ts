@@ -37,6 +37,7 @@ const MARKUP = `
   </div>
   <div class="board-foot">
     <p id="board-me" class="board-me" role="status"></p>
+    <p id="board-hidden" class="board-hidden" role="status" hidden></p>
     <p id="board-rival" class="retention-line board-rival" hidden></p>
     <div class="board-who">
       <span id="board-username" class="board-who__name"></span>
@@ -188,6 +189,31 @@ describe('weekly board render', () => {
     expect(el('board-empty').hidden).toBe(false);
     expect(el('board-empty').textContent).toBe(STRINGS.en['board.empty.week']);
     expect(el('board-me').textContent).toBe(STRINGS.en['board.me.week']);
+  });
+
+  it('shows the hidden-name line with the Support link label when the own name is hidden', () => {
+    ui!.open('week', 'ME');
+    ui!.render(snap({ hidden: true }));
+    const line = el('board-hidden');
+    expect(line.hidden).toBe(false);
+    const en = line.querySelector('.board-hidden__en');
+    const zh = line.querySelector('.board-hidden__zh');
+    expect(en?.textContent).toBe(
+      'Your name is hidden from the leaderboard. Your scores are kept. To ask about this, open the Support page.',
+    );
+    expect(zh?.textContent).toBe(
+      '你的名字目前不会显示在排行榜上。成绩仍然保留。如有疑问，请打开支持页面。',
+    );
+    const enLink = en?.querySelector('a');
+    const zhLink = zh?.querySelector('a');
+    expect(enLink?.textContent).toBe('Support');
+    expect(zhLink?.textContent).toBe('支持');
+    expect(enLink?.getAttribute('href')).toBe('/support.html');
+    expect(zhLink?.getAttribute('href')).toBe('/support.html');
+
+    ui!.render(snap());
+    expect(line.hidden).toBe(true);
+    expect(line.textContent).toBe('');
   });
 
   it('shows the local own row with its real rank when offline', () => {

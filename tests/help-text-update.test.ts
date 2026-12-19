@@ -27,6 +27,7 @@ const EN_VALUES = [
   'Calm Play and Reduce Motion. Calm Play keeps the screen still. Reduce Motion also keeps it still, and it wins if both are on. The new settings do not change this. Turn both off to undo.',
   'Share result. On the end card, tap Save result image. Choose Square for a 1080x1080 picture, or Story for a tall 1080x1920 picture. Nothing is sent until you choose to share. To undo, delete the picture on your phone.',
   'Backup preview. After you enter a backup code, the game shows it before you tap Replace. Tap Cancel to keep your save. Your save does not change until you tap Replace.',
+  'If a name gets 5 reports on 5 different days, the name is hidden from the leaderboard. Scores are kept.',
 ];
 
 const ZH_VALUES = [
@@ -38,6 +39,7 @@ const ZH_VALUES = [
   '平静模式与减少动态效果。平静模式让画面保持静止。减少动态效果也保持静止，两者都开时以减少动态效果为准。新设置不改变这一点。两个都关闭即可恢复。',
   '分享成绩。在结算页点“保存成绩图片”。点“方形”生成 1080x1080 图片，点“故事”生成一张高 1080x1920 的图片。你选择分享前不会发出。删除手机里的图片即可撤销。',
   '存档预览。输入存档码后，游戏在点“替换”前显示这份存档。点“取消”保留当前存档。点“替换”前存档不会改变。',
+  '如果一个名字在 5 个不同的日子里收到 5 次举报，这个名字就会被隐藏，不再显示在排行榜上。成绩会保留。',
 ];
 
 function extractKeys(constName: string): string[] {
@@ -72,8 +74,8 @@ describe('Help page text update', () => {
   it('shows the new entries on the Help page under the real built section names', () => {
     const entriesEn = extractEntryTexts('help-entry-en').map(decodeHtml);
     const entriesZh = extractEntryTexts('help-entry-zh').map(decodeHtml);
-    expect(entriesEn).toHaveLength(8);
-    expect(entriesZh).toHaveLength(8);
+    expect(entriesEn).toHaveLength(9);
+    expect(entriesZh).toHaveLength(9);
     expect([...entriesEn].sort()).toEqual([...EN_VALUES].sort());
     expect([...entriesZh].sort()).toEqual([...ZH_VALUES].sort());
 
@@ -85,6 +87,7 @@ describe('Help page text update', () => {
     // Settings and display has no exact built Help section; entries go under real built sections.
     expect(cardFor('1')).toContain('Spoken end summary.');
     expect(cardFor('1')).toContain('Hazard shape markers.');
+    expect(cardFor('1')).toContain('If a name gets 5 reports on 5 different days');
     expect(cardFor('2')).toContain('Drag sensitivity.');
     expect(cardFor('4')).toContain('Low-end mode.');
     expect(cardFor('4')).toContain('Calm Play and Reduce Motion.');

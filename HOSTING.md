@@ -45,9 +45,13 @@ manifest, policy pages, and one hashed JS + CSS bundle plus public assets). The 
     `score_too_high`, `unknown_run`, `run_used`, `too_fast`, `rate_limited`, `bad_json`,
     `bad_body`, `body_too_large`.
   - `POST /api/report` and `POST /api/leaderboard/report` accept `{name, mode, day}` (day is today
-    or yesterday in UTC+8) and store the reported name and day in `leaderboard_reports`,
-    rate-limited to one per 10 s per IP. Error codes: `invalid_name`, `invalid_mode`,
-    `invalid_day`, `rate_limited`.
+    or yesterday in UTC+8) and store only the reported name, mode and day in `leaderboard_reports`,
+    rate-limited to one per 10 s per IP. The legacy `{name, reason, source}` shape still works:
+    `reason` and `source` are ignored, mode defaults to `infinite` and day to today (UTC+8).
+    Reports on 5 different UTC+8 days in the last 90 days hide the name from every leaderboard view
+    (`leaderboard_hidden_names`, scores stay in `scores`). Restore line:
+    `UPDATE leaderboard_hidden_names SET hidden = 0 WHERE name = 'badname';` (names are lower-case).
+    Error codes: `invalid_name`, `invalid_mode`, `invalid_day`, `rate_limited`.
   - `/api/quick/*` — join, poll, cancel, ready, progress, result, rematch, leave.
 - Cron `scheduled()` every 10 minutes: drops stale queue rows, abandons timed-out ready matches,
   finalizes racing matches, deletes finished/abandoned matches, results and claimed queue rows
