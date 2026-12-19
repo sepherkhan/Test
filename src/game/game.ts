@@ -221,6 +221,9 @@ import { CRATES, CRATE_SECRET_IDS, isCrateId } from './crates';
 import { claimCrateMilestone, loadCrateMilestones, writeCratePaid } from './crateMilestones';
 import { SharePreviewUI } from '../share/sharePreview';
 import type { ShareCardData } from '../share/shareCard';
+import { ResultSaveUI, type ResultSaveId } from '../share/resultSaveUI';
+import type { ResultImageInput } from '../share/resultImage';
+import { readShareHideName } from '../share/shareBits';
 import { CRATE_BUNDLES, DUPLICATE_REFUND, LOOT_COST, LOOT_ODDS, LOOT_TEN_COST, type CrateBundleCount, type LootOpenResult } from './loot';
 import { dateKey, isSaveStorageKey, SaveStore, type RunCommitResult, type SaveState } from './save';
 import { infiniteMultiplierFor, infiniteSpeedFor, intervalFor, levelInfo, speedFor } from './spawner';
@@ -773,6 +776,7 @@ export class Game {
   private readonly lootUI: LootUI;
   private readonly collectionUI: CollectionUI;
   private readonly shareUI: SharePreviewUI;
+  private readonly resultSaveUI: ResultSaveUI;
   private collectionReturn: 'menu' | 'shop' | 'loot' = 'shop';
   private lastLoot: LootOpenResult | null = null;
   private lootCrate: CrateId = 'spaceship';
@@ -1101,6 +1105,10 @@ export class Game {
     document.getElementById('btn-bk-never')?.addEventListener('click', () => this.onBackupReminderAction('never'));
     document.getElementById('btn-bk-export')?.addEventListener('click', () => this.openBackupExportFromReminder());
     this.shareUI = new SharePreviewUI();
+    this.resultSaveUI = new ResultSaveUI({
+      getLocale: () => getLang(),
+      getResult: (id) => this.resultSaveData(id),
+    });
     const wireShare = (id: string, open: () => void): void => {
       document.getElementById(id)?.addEventListener('click', (event) => {
         event.preventDefault();
@@ -1749,6 +1757,7 @@ export class Game {
     this.app.dataset.oneThumb = String(state.oneThumb === true);
     this.collectionUI.setCalmPlay(this.calmPlayOn());
     this.shareUI.setReducedMotion(this.reducedMotion);
+    this.resultSaveUI.setLocale(getLang());
     this.newsUI.setMotion(readCalmPlayMode(this.app), this.reducedMotion);
     this.settingsUI.setView(this.settingsView());
     this.syncChainAudio();
@@ -1787,6 +1796,7 @@ export class Game {
     refreshA11yLabels();
     this.settingsUI.setView(this.settingsView());
     this.shareUI.setLocale(getLang());
+    this.resultSaveUI.setLocale(getLang());
     if (this.screen === 'levels') this.ui.renderLevels(this.campaignStore.current);
     if (this.screen === 'daily') this.refreshDailyHub();
     if (this.screen === 'badges') this.badgesUI.render(this.save.current, this.campaignStore.current);
@@ -2122,6 +2132,7 @@ export class Game {
     // A backup import can carry a different language choice in nd.lang.
     reloadLang();
     this.shareUI.setLocale(getLang());
+    this.resultSaveUI.setLocale(getLang());
     this.onboardingUI.refreshLanguage();
     this.suppressSparksGain = true;
     this.hardSuppressSparksGain = true;
@@ -2671,6 +2682,56 @@ export class Game {
       best: this.best,
       newBest: false,
     });
+  }
+
+  /** PASS I item 3 + PASS L item 12: real end-card values for the local result image. */
+  private resultSaveData(id: ResultSaveId): ResultImageInput | null {
+    const shared = {
+      username: this.username || null,
+      hideName: readShareHideName(),
+      skinId: this.save.current.skin,
+      ownedSkinIds: this.save.current.owned,
+    };
+    if (id === 'clear') {
+      if (this.screen !== 'clear') return null;
+      const outcome = this.lastOutcome;
+      const def = this.activeLevel;
+      if (!outcome && !def) return null;
+      const score = outcome?.score ?? Math.max(0, Math.floor(this.engine.score));
+      const best = outcome ? Math.max(outcome.previousBest, outcome.score) : score;
+      return {
+        ...shared,
+        mode: 'campaign',
+        level: def?.id ?? outcome?.level ?? 1,
+        score,
+        best,
+        cleared: true,
+      };
+    }
+    if (id === 'fail') {
+      if (this.screen !== 'fail' || !this.lastFail) return null;
+      const fail = this.lastFail;
+      return { ...shared, mode: 'campaign', level: fail.level, score: fail.score, best: fail.best, cleared: false };
+    }
+    if (id === 'over') {
+      if (this.screen !== 'gameover') return null;
+      const score = this.lastRun?.score ?? Math.max(0, Math.floor(this.engine.score));
+      const best = Math.max(this.runResult?.best ?? this.best, score);
+      return { ...shared, mode: 'infinite', score, best };
+    }
+    if (id === 'practice') {
+      if (this.screen !== 'practice-result') return null;
+      const level = this.activeLevel?.id ?? this.practiceLast.level ?? this.pendingLevel;
+      const score = Math.max(0, Math.floor(this.engine.score));
+      const best = Math.max(score, Math.max(0, Math.floor(this.best)));
+      return { ...shared, mode: 'practice', level, score, best, cleared: false };
+    }
+    if (id === 'daily') {
+      if (this.screen !== 'daily-result' || !this.dailyChallengeResult) return null;
+      const result = this.dailyChallengeResult;
+      return { ...shared, mode: 'daily', score: result.score, best: result.best };
+    }
+    return null;
   }
 
   // ------------------------------------------------------------------------
@@ -4343,6 +4404,7 @@ export class Game {
     this.dailyChallengeMode = false;
     this.engine.setDailyChallengeSeed(null);
     this.engine.cancelFreeze();
+    this.resultSaveUI.clearStatus('daily');
     this.screen = 'daily-result';
     this.input.setEnabled(false);
     this.input.releaseAll();
@@ -4640,6 +4702,7 @@ export class Game {
       if (this.username) void this.submitRun(score, def.id, campaignDurationMs, true);
     }
     this.applyCampaignRewards();
+    this.resultSaveUI.clearStatus('clear');
     this.screen = 'clear';
     this.input.setEnabled(false);
     this.input.releaseAll();
@@ -4731,6 +4794,7 @@ export class Game {
       if (this.username) void this.submitRun(score, def.id, campaignDurationMs, true);
     }
     this.lastFail = { level: def.id, score, best: Math.max(outcome.best, score), newBest: outcome.newBest };
+    this.resultSaveUI.clearStatus('fail');
     this.screen = 'fail';
     this.input.setEnabled(false);
     this.input.releaseAll();
@@ -4792,6 +4856,7 @@ export class Game {
     // Wave 5b: one finished practice run for this live boss (any result). Half-way practice writes nothing.
     if (entry && !this.practiceHalfway) recordPracticeFinish(entry.bossId);
     this.practiceLast = { level: def.id, timeMs, medals, timeout };
+    this.resultSaveUI.clearStatus('practice');
     this.screen = 'practice-result';
     this.input.setEnabled(false);
     this.input.releaseAll();
@@ -5222,6 +5287,7 @@ export class Game {
     if (result.isRecord) this.triggerNewBestFx();
     this.engine.cancelFreeze();
 
+    this.resultSaveUI.clearStatus('over');
     this.screen = 'gameover';
     this.noteQuestRunEnd(false);
     this.input.setEnabled(false);
