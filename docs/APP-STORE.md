@@ -108,7 +108,8 @@ dashboard instead (one-time per Worker/environment):
 4. Confirm the schedule now appears under Cron Triggers. The `scheduled()` handler in
    `hosting/worker.js` then runs the cleanup every 10 minutes: it drops stale queue rows,
    abandons timed-out ready matches, finalizes racing matches, deletes matches/results older
-   than 24 h, scores and reports older than 180 days and IP rate-limit rows older than 7 days.
+   than 24 h, scores and run tickets older than 180 days, leaderboard reports older than 90 days
+   and IP rate-limit rows older than 7 days.
 
 If the Worker is moved or a new Worker is created, attach the same trigger again. Check the
 Worker logs or the `scheduled()` result if cleanup does not run.
@@ -120,9 +121,10 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 - **App Information:**
   - Subtitle: e.g. `Neon arcade survival game`
   - Primary category: Games → Arcade (secondary: Games → Action, optional)
-  - Age rating: complete Apple's questionnaire. Expected **4+** (no violence, no chat, no ads,
-    no purchases). Use **9+** if you mark infrequent/mild cartoon or fantasy violence or flashing
-    lights.
+  - Age rating: complete Apple's questionnaire. Rating is at least **9+**: typed leaderboard
+    names are shared user-generated content, and crates are chance-based. Mark **user-generated
+    content** and **chance-based activities** on the questionnaire. Use a higher rating if you
+    also mark cartoon/fantasy violence or flashing lights.
   - Content rights: does not contain third-party content.
   - Privacy Policy URL: `https://neon-dodge-2xp8rz.freebuff.site/privacy.html` (Terms:
     `https://neon-dodge-2xp8rz.freebuff.site/terms.html`). If the pages move to a real domain,
@@ -132,13 +134,14 @@ Worker logs or the `scheduled()` result if cleanup does not run.
   **Sparks**, a free soft currency earned only by playing; there is no paid currency and no
   real-money loot box.
 - **App Privacy:** declare truthfully. The game has no accounts, no ads, no analytics and no
-  third-party trackers. Data sent when a player uses the shared leaderboard / Quick Match:
-  nickname, score, mode, time played, match data, reported nickname (REPORT), and IP address for
-  rate limiting. The random Quick Match player ID is stored on the device. Mark data as **not
-  used to track** the user.
+  third-party trackers. Data sent when a player uses the shared leaderboard, Quick Match or
+  REPORT: nickname, score, mode and time played (leaderboard); match ID, race seed, race
+  progress and score, match result and race time (match data); the random Quick Match player ID;
+  reported nickname, mode and day (REPORT); and IP address for rate limiting. The random player
+  ID is sent to the server for Quick Match. Mark data as **not used to track** the user.
 - **App Review Information:** contact name/email/phone; notes: no login needed; Quick Match uses
-  a random player id; REPORT/BLOCK hides names locally; loot boxes use only free Sparks; all
-  gameplay works offline. No demo account is needed.
+  a random player id; BLOCK hides names locally; REPORT sends name, mode and day to the server;
+  loot boxes use only free Sparks; all gameplay works offline. No demo account is needed.
 - **Version information:** description (mention INFINITE, 100-level CAMPAIGN, QUICK MATCH,
   DUEL A FRIEND, 410 collectible skins, 16 achievements, free Sparks loot boxes), keywords
   (neon, arcade, dodge, survival, leaderboard, 1v1, skins), support URL and marketing URL.
@@ -181,10 +184,11 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 - [ ] Privacy Policy and Terms pages are live and linked from Settings; update
       `src/config/appLinks.ts` if the domain changes.
 - [ ] Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `public/privacy.html` and
-      `public/terms.html` before the live deploy.
+      `public/terms.html`, and replace `[support email]` in the Help text (`index.html`), before
+      the live deploy.
 - [ ] App Privacy answers match the live privacy page.
 - [ ] Worker cron trigger `*/10 * * * *` is attached in the Cloudflare dashboard.
-- [ ] Age rating questionnaire completed (4+ or 9+ as above).
+- [ ] Age rating questionnaire completed (9+ or higher as above; user-generated content and chance-based activities marked).
 - [ ] Current iPhone and iPad screenshots uploaded for every required size.
 - [ ] App icon has no transparency (1024×1024), launch screen checked, version/build bumped.
 - [ ] TestFlight build tested on a real iPhone and iPad with the checklist above.

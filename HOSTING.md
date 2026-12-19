@@ -44,14 +44,16 @@ manifest, policy pages, and one hashed JS + CSS bundle plus public assets). The 
     Error codes: `invalid_name`, `invalid_score`, `invalid_mode`, `invalid_duration`,
     `score_too_high`, `unknown_run`, `run_used`, `too_fast`, `rate_limited`, `bad_json`,
     `bad_body`, `body_too_large`.
-  - `POST /api/report` accepts `{name, reason?, source?}` and records a report in `reports`,
-    rate-limited to one per 10 s per IP (`report_rate_limits`). Error codes: `invalid_name`,
-    `invalid_reason`, `rate_limited`.
+  - `POST /api/report` and `POST /api/leaderboard/report` accept `{name, mode, day}` (day is today
+    or yesterday in UTC+8) and store the reported name and day in `leaderboard_reports`,
+    rate-limited to one per 10 s per IP. Error codes: `invalid_name`, `invalid_mode`,
+    `invalid_day`, `rate_limited`.
   - `/api/quick/*` — join, poll, cancel, ready, progress, result, rematch, leave.
 - Cron `scheduled()` every 10 minutes: drops stale queue rows, abandons timed-out ready matches,
   finalizes racing matches, deletes finished/abandoned matches, results and claimed queue rows
-  older than 24 h, deletes scores and reports older than 180 days, and prunes rate-limit rows
-  older than 7 days. Every query is a plain delete by age, so repeated runs are idempotent.
+  older than 24 h, deletes scores and run tickets older than 180 days, deletes leaderboard
+  reports older than 90 days, and prunes rate-limit rows older than 7 days. Every query is a
+  plain delete by age, so repeated runs are idempotent.
 - Re-deploy after a new build with the Freebuff Sites tools, using `hosting/manifest.json`.
   The free plan allows cron triggers; set the `*/10 * * * *` trigger in the Cloudflare dashboard
   if it is not already attached to the Worker. Short dashboard steps are in

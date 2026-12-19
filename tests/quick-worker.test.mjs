@@ -721,10 +721,18 @@ test('cron prune: deletes old scores and reports, keeps recent, and runs idempot
   env.DB.db
     .prepare('INSERT INTO reports (name, reason, source, created_at) VALUES (?, ?, ?, ?)')
     .run('NEWREPORT', '', 'other', recentAt);
+  const insertRun = env.DB.db.prepare(
+    'INSERT INTO runs (id, name, started_at, seed, sim_version, used) VALUES (?, ?, ?, ?, ?, 1)',
+  );
+  insertRun.run('run_old', 'OLD', oldAt, 1, 1);
+  insertRun.run('run_recent', 'RECENT', recentAt, 1, 1);
 
   const summary = await worker.scheduled({}, env);
   assert.equal(summary.scoresDeleted, 1);
+  assert.equal(summary.runsDeleted, 1);
   assert.equal(summary.reportsDeleted, 1);
+  assert.equal(count("SELECT COUNT(*) AS n FROM runs WHERE id = 'run_old'"), 0);
+  assert.equal(count("SELECT COUNT(*) AS n FROM runs WHERE id = 'run_recent'"), 1);
   assert.equal(count("SELECT COUNT(*) AS n FROM scores WHERE name = 'OLD'"), 0);
   assert.equal(count("SELECT COUNT(*) AS n FROM scores WHERE name = 'RECENT'"), 1);
   assert.equal(count("SELECT COUNT(*) AS n FROM reports WHERE name = 'OLDREPORT'"), 0);
@@ -733,9 +741,11 @@ test('cron prune: deletes old scores and reports, keeps recent, and runs idempot
   // A second run at the same time deletes nothing (idempotent).
   const again = await worker.scheduled({}, env);
   assert.equal(again.scoresDeleted, 0);
+  assert.equal(again.runsDeleted, 0);
   assert.equal(again.reportsDeleted, 0);
   assert.equal(again.oldDeleted, 0);
   assert.equal(count("SELECT COUNT(*) AS n FROM scores WHERE name = 'RECENT'"), 1);
+  assert.equal(count("SELECT COUNT(*) AS n FROM runs WHERE id = 'run_recent'"), 1);
   assert.equal(count("SELECT COUNT(*) AS n FROM reports WHERE name = 'NEWREPORT'"), 1);
 });
 

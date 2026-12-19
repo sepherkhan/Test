@@ -41,8 +41,8 @@
         <p class="eyebrow">NEON DODGE · LEGAL</p>
         <h1><span lang="en">Privacy Policy</span> <span class="slash" aria-hidden="true">/</span> <span lang="zh-Hans">隐私政策</span></h1>
         <p class="updated">Last updated: December 15, 2026 <span aria-hidden="true">·</span> <span lang="zh-Hans">最后更新：2026年12月15日</span></p>
-        <p class="summary" lang="en"><strong>In one line:</strong> NEON DODGE has no accounts, keeps your save on your device, and only sends data to the server if you choose the optional leaderboard or 1v1; it has no ads, trackers, analytics or data selling.</p>
-        <p class="summary" lang="zh-Hans"><strong>简要说明：</strong>NEON DODGE 没有账号，游戏进度保存在你的设备上；只有你选择使用排行榜或 1v1 时才会向服务器发送数据；游戏没有广告、追踪器、数据分析，也不出售数据。</p>
+        <p class="summary" lang="en"><strong>In one line:</strong> NEON DODGE has no accounts, keeps your save on your device, and only sends data to the server if you choose the optional leaderboard, 1v1 or REPORT; it has no ads, trackers, analytics or data selling.</p>
+        <p class="summary" lang="zh-Hans"><strong>简要说明：</strong>NEON DODGE 没有账号，游戏进度保存在你的设备上；只有你选择使用排行榜、1v1 或举报时才会向服务器发送数据；游戏没有广告、追踪器、数据分析，也不出售数据。</p>
         <nav class="lang-nav" aria-label="Language">
           <a href="#en" lang="en">English</a>
           <a href="#zh-hans" lang="zh-Hans">简体中文</a>
@@ -88,7 +88,7 @@
         <ul>
           <li><strong>Leaderboard:</strong> your nickname, score, game mode and time played. The public board shows your nickname, score, mode and when the score was set.</li>
           <li><strong>Quick Match / 1v1:</strong> your random player ID, nickname, match ID, race seed, race progress and score, match result and race time. We use these to pair players, sync the race, show the result and allow a rematch.</li>
-          <li><strong>Reports:</strong> the reported nickname, the optional reason and the screen it came from. Reports are stored briefly and used only for moderation.</li>
+          <li><strong>Reports:</strong> the reported nickname, the game mode and the day of the report. Reports are used only for moderation and are deleted after 90 days.</li>
           <li><strong>IP address:</strong> our server reads your IP address to limit request rates and prevent abuse (for example, one leaderboard submission per 3 seconds and one report per 10 seconds). It may be stored briefly for this rate limiting.</li>
         </ul>
         <p>
@@ -109,7 +109,8 @@
         <h3>6. How long server data is kept</h3>
         <ul>
           <li>Quick Match queue entries, match rows and results: deleted after 24 hours (stale or timed-out entries sooner).</li>
-          <li>Leaderboard scores and reports (reported nickname and reason): deleted after 180 days.</li>
+          <li>Leaderboard scores: deleted after 180 days.</li>
+          <li>Leaderboard reports (reported nickname and day): deleted after 90 days.</li>
           <li>IP address entries used for rate limiting: deleted after 7 days.</li>
           <li>Local save data: kept on your device until you reset progress or clear the app or site data.</li>
         </ul>
@@ -184,7 +185,7 @@
         </p>
 
         <h3 id="leaderboard-names-reports">14. Leaderboard names and reports</h3>
-        <p>Leaderboard names are typed by players and shown to other players. We store the name, score, season and run ticket. We filter names and show "Player" for names that break the rules. A report stores the reported name and the day of the report. Run tickets are deleted after 180 days. Blocking a name keeps it in a list on your device only.</p>
+        <p>Leaderboard names are typed by players and shown to other players. We store the name, score, mode, day and run ticket. We filter names and show "Player" for names that break the rules. A report stores the reported name and the day of the report. Run tickets are deleted after 180 days. Blocking a name keeps it in a list on your device only.</p>
       </article>
 
       <article id="zh-hans" lang="zh-Hans">
@@ -214,7 +215,7 @@
         <ul>
           <li><strong>排行榜：</strong>你的昵称、分数、游戏模式和游玩时长。公开排行榜会显示你的昵称、分数、模式和成绩提交时间。</li>
           <li><strong>快速匹配 / 1v1：</strong>你的随机玩家 ID、昵称、比赛 ID、竞速种子、竞速进度和分数、比赛结果以及竞速用时。这些信息用于配对玩家、同步比赛、显示结果以及再来一局。</li>
-          <li><strong>举报：</strong>被举报的昵称、可选的原因以及来源界面。举报信息只会短暂保存，并仅用于内容审核。</li>
+          <li><strong>举报：</strong>被举报的昵称、游戏模式和举报日期。举报信息仅用于内容审核，并在 90 天后删除。</li>
           <li><strong>IP 地址：</strong>我们的服务器会读取你的 IP 地址，用于限制请求频率和防止滥用（例如，排行榜每 3 秒最多提交一次，举报每 10 秒最多提交一次）。为进行此类频率限制，IP 地址可能会被短暂保存。</li>
         </ul>
         <p>
@@ -229,7 +230,8 @@
         <h3>6. 服务器数据的保留时间</h3>
         <ul>
           <li>快速匹配队列记录、比赛记录和结果：24 小时后删除（过期或超时的记录会更早删除）。</li>
-          <li>排行榜分数和举报信息（被举报的昵称和原因）：180 天后删除。</li>
+          <li>排行榜分数：180 天后删除。</li>
+          <li>排行榜举报（被举报的昵称和日期）：90 天后删除。</li>
           <li>用于频率限制的 IP 地址记录：7 天后删除。</li>
           <li>本地存档数据：保存在你的设备上，直到你重置进度或清除应用/网站数据。</li>
         </ul>
@@ -273,7 +275,7 @@
         </p>
 
         <h3 id="leaderboard-names-reports-zh">14. 排行榜昵称与举报</h3>
-        <p>排行榜昵称由玩家填写，并会显示给其他玩家。我们会保存昵称、分数、赛季和跑局票据。我们会过滤昵称，违反规则的昵称显示为“玩家”。举报记录会保存被举报的昵称和举报日期。跑局票据在 180 天后删除。屏蔽名单只保存在你的设备上。</p>
+        <p>排行榜昵称由玩家填写，并会显示给其他玩家。我们会保存昵称、分数、模式、日期和跑局票据。我们会过滤昵称，违反规则的昵称显示为“玩家”。举报记录会保存被举报的昵称和举报日期。跑局票据在 180 天后删除。屏蔽名单只保存在你的设备上。</p>
       </article>
     </main>
   </body>

@@ -51,6 +51,7 @@ const RUN_TICKET_SLACK_MS = 5_000;
 const RUN_TICKET_SIM_VERSION = 1;
 const RUN_ID_MAX_LENGTH = 128;
 const SCORE_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
+const RUN_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
 const MATCH_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 const REPORT_MAX_AGE_MS = 180 * 24 * 60 * 60 * 1000;
 const LEADERBOARD_REPORT_MAX_AGE_MS = 90 * 24 * 60 * 60 * 1000;
@@ -2547,6 +2548,7 @@ async function runQuickCron(db, now) {
     racingFinalized: 0,
     oldDeleted: 0,
     scoresDeleted: 0,
+    runsDeleted: 0,
     reportsDeleted: 0,
     leaderboardReportsDeleted: 0,
     roomsDeleted: 0,
@@ -2576,6 +2578,9 @@ async function runQuickCron(db, now) {
   const scoreCutoff = now - SCORE_MAX_AGE_MS;
   const oldScores = await db.prepare('DELETE FROM scores WHERE created_at < ?').bind(scoreCutoff).run();
   summary.scoresDeleted = Number(oldScores?.meta?.changes ?? 0);
+
+  const oldRuns = await db.prepare('DELETE FROM runs WHERE started_at < ?').bind(now - RUN_MAX_AGE_MS).run();
+  summary.runsDeleted = Number(oldRuns?.meta?.changes ?? 0);
 
   const cutoff = now - MATCH_MAX_AGE_MS;
   await db

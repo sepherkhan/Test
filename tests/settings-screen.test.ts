@@ -674,7 +674,7 @@ describe('settings screen: interactive behaviour', () => {
     expect(el('set-reset-row').hidden).toBe(true);
     expect(handlers.onReset).not.toHaveBeenCalled();
     const step1 = el('reset-step-1').textContent ?? '';
-    for (const phrase of ['Deleted', 'Kept', 'SPARKS', 'Earned and paid skins', 'Backup code', 'All settings']) {
+    for (const phrase of ['Deleted', 'Kept', 'SPARKS', 'Earned skins', 'Backup code', 'All settings']) {
       expect(step1).toContain(phrase);
     }
 
@@ -691,7 +691,7 @@ describe('settings screen: interactive behaviour', () => {
     const step2 = el('reset-step-2').textContent ?? '';
     expect(step2).toContain('Confirm reset progress?');
     expect(step2).toContain('SPARKS');
-    expect(step2).toContain('Earned and paid skins');
+    expect(step2).toContain('Earned skins');
     expect(step2).toContain('Backup code');
 
     el('btn-reset-cancel-2').click();

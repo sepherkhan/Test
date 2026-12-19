@@ -72,8 +72,8 @@ test('terms.html has the full bilingual terms and children note with placeholder
     /昵称、分数或比赛结果/,
     /random player ID/i,
     /随机玩家 ID/,
-    /reported nickname and (optional )?reason/i,
-    /被举报的昵称和可选原因/,
+    /reported nickname, game mode and day/i,
+    /被举报的昵称、游戏模式和日期/,
     /under 13/i,
     /未满 13 岁的儿童/,
     /parent or legal guardian/i,
@@ -81,6 +81,11 @@ test('terms.html has the full bilingual terms and children note with placeholder
   ]) {
     assert.match(termsText, fact, `terms.html states ${fact}`);
   }
+});
+
+test('terms describe REPORT as name, mode and day with no reason field', () => {
+  assert.doesNotMatch(termsText, /optional reason/i);
+  assert.doesNotMatch(termsText, /可选原因/);
 });
 
 test('shop layout keeps a scrollable card, a visible grid and a non-overlapping side panel', () => {

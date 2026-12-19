@@ -99,6 +99,9 @@ describe('zh-Hans string tables', () => {
     expect(translateToZh('BOSS: PULSE WARDEN')).toBe('首领：脉冲守卫');
     expect(translateToZh('BOSS: TWIN TIDE')).toBe('首领：双子潮汐');
     expect(translateToZh('GAUNTLET: GATEKEEPER')).toBe('试炼：守门人');
+    expect(translateToZh('GAUNTLET: WARDEN')).toBe('试炼：典狱长');
+    expect(translateToZh('BOSS: LOCK CORE')).toBe('首领：锁定核心');
+    expect(translateToZh('BOSS: ECHO CORE')).toBe('首领：回声核心');
     expect(translateToZh('BOSS · LEVEL 75')).toBe('首领 · 关卡 75');
     expect(translateToZh('LEVEL 60 · BOSS 04')).toBe('关卡 60 · 首领 04');
     expect(translateToZh('BOSS BEST 12/45')).toBe('首领最佳 12/45');
@@ -106,6 +109,27 @@ describe('zh-Hans string tables', () => {
     expect(translateToZh('Best 18,420')).toBe('最佳 18,420');
     expect(translateToZh('Campaign · Level 15 · 0:12')).toBe('战役 · 关卡 15 · 0:12');
     expect(translateToZh('0 of 3 stars')).toBe('3 星中的 0 星');
+  });
+
+  it('keeps hidden UI level tables aligned with the live boss levels', () => {
+    // Live screens use LEVELS_TABLE name, tip and intro values. Keep the legacy UI
+    // level table aligned with them so no old boss title or name can leak.
+    for (const id of [40, 45, 50, 60]) {
+      const def = LEVELS_TABLE.find((level) => level.id === id)!;
+      expect(UI_EN[`level.${id}.name`]).toBe(def.name);
+      if (def.intro) {
+        expect(UI_EN[`level.${id}.intro.title`]).toBe(def.intro.title);
+        expect(UI_EN[`level.${id}.intro.line`]).toBe(def.intro.line);
+        expect(translateToZh(def.intro.title)).not.toBe(def.intro.title);
+        expect(translateToZh(def.intro.line)).not.toBe(def.intro.line);
+      }
+    }
+    expect(UI_EN['level.40.intro.title']).toBe('GAUNTLET: GATEKEEPER');
+    expect(UI_ZH['level.40.intro.title']).toBe('试炼：守门人');
+    expect(UI_ZH['level.45.name']).toBe('锁定核心');
+    expect(UI_EN['level.50.intro.title']).toBe('GAUNTLET: WARDEN');
+    expect(UI_ZH['level.60.name']).toBe('回声核心');
+    expect(UI_EN['level.60.intro.title']).toBe('BOSS: ECHO CORE');
   });
 
   it('has no English fallbacks in UGC, news, or badges', () => {

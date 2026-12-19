@@ -28,7 +28,7 @@ export interface GauntletDef {
   lastSpawn: number;
   /** Latest time the field is empty (window ends). */
   clearBy: number;
-  /** Boss name for boss gauntlets (L40/L50/L60); omitted for regular gauntlets. */
+  /** Boss name for the live boss gauntlets (L15 PULSE WARDEN, L30 TWIN TIDE); omitted for other gauntlets. */
   boss?: string;
 }
 

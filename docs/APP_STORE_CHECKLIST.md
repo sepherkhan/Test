@@ -49,8 +49,10 @@ Keep at least 3–5 screenshots per size. Show the orb, hazards, HUD and the 100
 
 - Complete Apple's current age-rating questionnaire in App Store Connect.
 - NEON DODGE has bright neon flashing, fast dodging and collisions, but no blood, no realistic
-  violence, no chat, no user-generated content and no purchases. A rating of **4+** is expected;
-  use **9+** if you mark "Infrequent/Mild Cartoon or Fantasy Violence" or flashing-light warnings.
+  violence, no chat and no purchases. Typed leaderboard names are shared user-generated content
+  and crates are chance-based, so the rating is at least **9+**. Mark **user-generated content**
+  and **chance-based activities** on the questionnaire; use a higher rating if you also mark
+  "Infrequent/Mild Cartoon or Fantasy Violence" or flashing-light warnings.
 - Fill in "Made for Kids" / parental information honestly: the app has no ads, no tracking and no
   accounts.
 
@@ -59,10 +61,13 @@ Keep at least 3–5 screenshots per size. Show the orb, hazards, HUD and the 100
 - [ ] Privacy Policy URL: the live site's `/privacy.html` (or move it to a real domain by editing
   `PRIVACY_POLICY_URL` and `TERMS_URL` in `src/config/appLinks.ts`).
 - [ ] Terms & Children note URL: `/terms.html`.
-- [ ] App Privacy: data collected = nickname, score, match data, IP address for rate limiting.
-  No accounts, no ads, no third-party trackers, no analytics, no data sold.
-- [ ] Review notes: explain Quick Match uses a random player ID, and REPORT/BLOCK keeps the
-  shared board moderated.
+- [ ] App Privacy: declare every field from the privacy page: nickname, score, mode, time played,
+  match data (match ID, race seed, race progress and score, match result, race time), random
+  Quick Match player ID (also sent to the server), reported nickname, mode and day (REPORT), and
+  IP address for rate limiting. No accounts, no ads, no third-party trackers, no analytics, no
+  data sold.
+- [ ] Review notes: explain Quick Match sends a random player ID, REPORT sends name, mode and day
+  to the server, and BLOCK hides names locally.
 - [ ] Support URL: the store page support contact used in the policy pages.
 - [ ] ATS: if the wrapper points at the Worker API on another origin, set the API base URL
   (`VITE_API_BASE_URL` at build time or `window.__NEON_DODGE_API_BASE__` at runtime) and use HTTPS.

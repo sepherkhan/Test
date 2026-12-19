@@ -12,7 +12,7 @@ The owner must do the following on their own Apple account and Mac. Building, si
 
 ## 1. Prepare the legal pages and release build
 
-1. Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `public/privacy.html` and `public/terms.html`, then deploy the updated pages.
+1. Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `public/privacy.html` and `public/terms.html`, and replace `[support email]` in the Help text (`index.html`), then deploy the updated pages.
 2. Build the release with `VITE_DEV_TOOLS=0`. This turns off and drops the hidden DEV panel, cheat codes and DEV backup tools. Missing `VITE_DEV_TOOLS` keeps DEV tools ON for normal dev/site builds, so set it only for the release command.
 3. On a Mac with Xcode 16 or newer and Node.js 24 or newer, run:
 
@@ -31,7 +31,7 @@ The owner must do the following on their own Apple account and Mac. Building, si
 3. Open **App Information**:
    - Subtitle: `Neon arcade survival game`
    - Primary category: Games → Arcade
-   - Age rating: complete Apple's questionnaire. The game has no ads, no chat, no purchases and no realistic violence. Use 9+ if you mark flashing lights or mild cartoon/fantasy action.
+   - Age rating: complete Apple's questionnaire. The rating is at least **9+**: typed leaderboard names are shared user-generated content and crates are chance-based. Mark user-generated content and chance-based activities on the questionnaire; use a higher rating if you also mark flashing lights or mild cartoon/fantasy action.
    - Content rights: the app does not contain third-party content.
    - Privacy Policy URL: `https://neon-dodge-2xp8rz.freebuff.site/privacy.html`
    - Terms URL: `https://neon-dodge-2xp8rz.freebuff.site/terms.html`
@@ -39,7 +39,7 @@ The owner must do the following on their own Apple account and Mac. Building, si
 5. Open **App Privacy** and answer truthfully:
    - No accounts, no ads, no analytics, no third-party trackers and no data sold.
    - Do not mark any data as used to track the user.
-   - Declare the optional online data described in `listing.md` and `public/privacy.html`: nickname, score, mode, time played, match data, reports and IP address for rate limiting.
+   - Declare the optional online data described in `listing.md` and `public/privacy.html`: nickname, score, mode, time played, match data, random Quick Match player ID, reported nickname, mode and day (REPORT), and IP address for rate limiting.
 6. Add the privacy policy URL and a support URL or support contact. Use the same contact details that replace `{{CONTACT_EMAIL}}` in the legal pages.
 
 ## 3. Upload the build
@@ -58,8 +58,8 @@ The owner must do the following on their own Apple account and Mac. Building, si
 3. In **App Review Information**, write:
    - No login or demo account is needed.
    - The game works offline.
-   - Quick Match uses a random player ID stored on the device.
-   - REPORT and BLOCK keep the shared board moderated.
+   - Quick Match uses and sends a random player ID.
+   - REPORT sends name, mode and day to the server; BLOCK hides names locally and keeps the shared board moderated.
    - Loot boxes use only free SPARKS. There are no real-money purchases.
 4. Attach the build, save the version, and submit it for review.
 

@@ -12,7 +12,7 @@ trackers and no real-money purchases.
   OVERDRIVE, MELTDOWN and REDLINE, then **DEEP REDLINE** from 240 s with new mechanics and a score
   multiplier up to x5.0.
 - **CAMPAIGN** — **100 levels** with new hazards, six scripted gauntlets and bosses at
-  L15/L30/L45/L60/L75, and a tuned L31-60 difficulty curve (capped speed, fair reaction time,
+  L15/L30/L45/L60/L75, and a tuned L31-100 difficulty curve (capped speed, fair reaction time,
   lasers that stop at the middle of the field). Level 1 is open; clearing level N opens level N+1. Each level has
   3 stars (clear, Silver, Gold) and a saved best score.
 - **QUICK MATCH** — live 1v1 against a random player. Same seed, same start, 5-minute race with
@@ -36,9 +36,9 @@ trackers and no real-money purchases.
   with one tap and remembered once complete.
 - **Settings**: sound, music and volume, ball speed (50-150%), controls (drag, pads, keys),
   left-handed pads, screen shake, reduce motion, haptics, local blocked players, privacy/terms
-  links and reset progress (KEEP or FULL).
-- **Leaderboard**: shared top 20 with ALL TIME / TODAY tabs, own rank line and nickname. Falls
-  back to a local top 50 when offline.
+  links and reset progress (KEEP only).
+- **Leaderboard**: shared top 20 with THIS WEEK (default), TODAY, ALL TIME and Steady field
+  tabs, own rank line and nickname. Falls back to a local top 50 when offline.
 - **Offline PWA**: the production build generates `sw.js` that precaches the whole versioned
   build (hashed assets, pages, icons and splash images) and deletes the previous cache on
   activate, so a new deploy never serves stale files. `/api/*` is never cached.
@@ -64,7 +64,8 @@ trackers and no real-money purchases.
 - Stored on the device: save data (best score, Sparks, skins, themes, campaign progress,
   achievements, settings, nickname), a random Quick Match player ID and the local block list.
 - Sent to the server only when you use the shared leaderboard, Quick Match or REPORT: nickname,
-  score, mode, time played, match data, report data and the IP address used for rate limiting.
+  score, mode, time played, match data, random player ID, reported name, mode and day, and the IP
+  address used for rate limiting.
 - **REPORT** and **BLOCK** buttons appear on leaderboard rows and on Quick Match opponent
   screens. Blocked names are hidden on the leaderboard and replaced with BLOCKED PLAYER in
   Quick Match. Manage the block list in Settings.
@@ -84,16 +85,17 @@ trackers and no real-money purchases.
   `verified = 0` and kept out of the top 20. Honest runs pass.
 - Quick Match validates score against elapsed time, match state and deadlines, with the shared
   `maxScoreAt` rule.
-- `POST /api/report` records a name report `{ name, reason?, source? }`, rate-limited to one per
-  10 s per IP.
+- `POST /api/report` and `POST /api/leaderboard/report` accept `{ name, mode, day }`, store the
+  reported name and day in `leaderboard_reports`, and are rate-limited to one per 10 s per IP.
 - CORS headers are set on all `/api/*` responses and `OPTIONS` preflight returns 204, so an app
   wrapper on another origin can call the leaderboard and Quick Match. By default
   `access-control-allow-origin: *`; set the Worker variable `CORS_ORIGINS` to a comma list to
   restrict origins.
 - The Worker cron trigger (every 10 minutes in the Cloudflare dashboard) runs `scheduled()`: drops stale
   queue rows, abandons timed-out ready matches, finalizes racing matches, deletes finished /
-  abandoned matches and results after 24 h, deletes scores and reports after 180 days and prunes
-  rate-limit rows after 7 days. The cleanup is idempotent.
+  abandoned matches and results after 24 h, deletes scores and run tickets after 180 days, deletes
+  leaderboard reports after 90 days and prunes rate-limit rows after 7 days. The cleanup is
+  idempotent.
 
 ## API base URL (iOS wrapper)
 
