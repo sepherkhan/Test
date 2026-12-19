@@ -555,7 +555,7 @@ describe('PASS I item 3: UI button, status and static contract', () => {
     });
     const button = document.getElementById('btn-clear-save-result') as HTMLButtonElement;
     const status = document.getElementById('btn-clear-save-result-status') as HTMLElement;
-    button.click();
+    await ui.run('clear');
     await Promise.resolve();
     await Promise.resolve();
     await new Promise((r) => setTimeout(r, 0));

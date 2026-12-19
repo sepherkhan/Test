@@ -442,17 +442,23 @@ for (const width of [343, 1024]) {
   const endText = await page.locator('#clear-score').textContent();
   ok(String(endText).includes('SCORE 1,234') && String(endText).includes('BEST'), `en: end card shows real score and best (${endText})`);
 
-  // Share-supported device: system share sheet receives the PNG.
+  // Share-supported device: open the format sheet, then system share receives the PNG.
   await prepPage(page, 'ok');
   let before = await snapshotStorage(page);
   await page.locator('#btn-clear-save-result').scrollIntoViewIfNeeded();
   await page.locator('#btn-clear-save-result').click();
+  await page.waitForFunction(() => document.getElementById('result-save-sheet')?.hidden === false, null, { timeout: 8000 });
+  eq(await page.locator('#result-save-title').textContent(), 'Share result', 'en: result sheet title');
+  eq(await page.locator('#result-save-format-square').textContent(), 'Square', 'en: square label');
+  eq(await page.locator('#result-save-format-story').textContent(), 'Story', 'en: story label');
+  eq(await page.locator('#result-save-steps').textContent(), 'Tap Share result, then Share. Or touch and hold the picture to save it to Photos.', 'en: result sheet steps');
+  await page.locator('#result-save-share').click();
   await waitShareCalls(page, 1);
   await wait(120);
   const share = await page.evaluate(() => window.__shareCalls[0]);
   eq(JSON.stringify(share.keys), JSON.stringify(['files', 'title']), 'en: share data is files and title only');
   eq(share.title, 'NEON DODGE', 'en: share title is NEON DODGE');
-  eq(share.names[0], 'neon-dodge-result.png', 'en: share file name');
+  eq(share.names[0], 'neon-dodge-result-square.png', 'en: share file name');
   eq(share.types[0], 'image/png', 'en: share file MIME');
   ok(share.sizes[0] > 1000, `en: share PNG has bytes (${share.sizes[0]})`);
   const dims = await page.evaluate(async () => {
@@ -467,61 +473,77 @@ for (const width of [343, 1024]) {
     }
   });
   eq(dims.w, 1080, 'en: share PNG width 1080');
-  eq(dims.h, 1350, 'en: share PNG height 1350');
+  eq(dims.h, 1080, 'en: share PNG height 1080');
   let after = await snapshotStorage(page);
   eq(JSON.stringify(after), JSON.stringify(before), 'en: share writes nothing to storage');
+  eq(await page.locator('#result-save-status').textContent(), 'Shared.', 'en: share success status');
   const afterShare = await page.evaluate(STATIC_INFO);
-  eq(afterShare.statusHidden, true, 'en: share success keeps failure line hidden');
+  eq(afterShare.statusHidden, true, 'en: share success keeps end-card failure line hidden');
   eq(afterShare.disabled, false, 'en: share success keeps button normal');
   eq(afterShare.text, 'Save result image', 'en: share success keeps label');
   eq(await page.evaluate(() => window.__anchorClicks.length), 0, 'en: share path starts no download');
+  await page.locator('#result-save-close').click();
+  await page.waitForFunction(() => document.getElementById('result-save-sheet')?.hidden === true, null, { timeout: 4000 });
 
   // Cancel share sheet: quiet, no error, no download.
   await prepPage(page, 'cancel');
   before = await snapshotStorage(page);
   await page.locator('#btn-clear-save-result').click();
+  await page.waitForFunction(() => document.getElementById('result-save-sheet')?.hidden === false, null, { timeout: 8000 });
+  await page.locator('#result-save-share').click();
   await waitShareCalls(page, 1);
   await wait(120);
   after = await snapshotStorage(page);
   eq(JSON.stringify(after), JSON.stringify(before), 'en: Cancel changes nothing');
+  eq(await page.locator('#result-save-status').textContent(), '', 'en: Cancel keeps status empty');
   const afterCancel = await page.evaluate(STATIC_INFO);
   eq(afterCancel.statusHidden, true, 'en: Cancel shows no failure line');
-  eq(afterCancel.statusText, '', 'en: Cancel keeps status empty');
   eq(afterCancel.text, 'Save result image', 'en: Cancel keeps button normal');
   eq(await page.evaluate(() => window.__anchorClicks.length), 0, 'en: Cancel starts no download');
+  await page.locator('#result-save-close').click();
+  await page.waitForFunction(() => document.getElementById('result-save-sheet')?.hidden === true, null, { timeout: 4000 });
 
-  // No share support: download fallback runs and does not throw.
+  // No share support: sheet shows the image and steps; download fallback runs.
   await prepPage(page, 'absent');
   before = await snapshotStorage(page);
   await page.locator('#btn-clear-save-result').click();
+  await page.waitForFunction(() => document.getElementById('result-save-sheet')?.hidden === false, null, { timeout: 8000 });
+  eq(await page.locator('#result-save-share').isHidden(), true, 'en: share button hidden without file share support');
+  eq(await page.locator('#result-save-image').isVisible(), true, 'en: image shown for long-press save');
+  eq(await page.locator('#result-save-steps').isVisible(), true, 'en: save steps shown');
+  await page.locator('#result-save-download').click();
   await page.waitForFunction(() => window.__anchorClicks.length >= 1, null, { timeout: 8000 });
   await wait(100);
   const downloads = await page.evaluate(() => window.__anchorClicks);
   eq(downloads.length, 1, 'en: fallback starts one download');
-  eq(downloads[0].download, 'neon-dodge-result.png', 'en: fallback file name');
+  eq(downloads[0].download, 'neon-dodge-result-square.png', 'en: fallback file name');
   ok(String(downloads[0].href).length > 0, 'en: fallback has an image href');
   ok((await page.evaluate(() => window.__toBlobCalls)) >= 1, 'en: fallback builds canvas.toBlob');
   after = await snapshotStorage(page);
   eq(JSON.stringify(after), JSON.stringify(before), 'en: fallback writes nothing to storage');
   const afterFallback = await page.evaluate(STATIC_INFO);
-  eq(afterFallback.statusHidden, true, 'en: fallback success stays quiet');
+  eq(afterFallback.statusHidden, true, 'en: fallback success keeps end-card line hidden');
   eq(afterFallback.disabled, false, 'en: fallback keeps button normal');
+  await page.locator('#result-save-close').click();
+  await page.waitForFunction(() => document.getElementById('result-save-sheet')?.hidden === true, null, { timeout: 4000 });
 
-  // Full failure: exact line once, no live-region toast, result stays on screen.
+  // Full failure: calm line once in the sheet, no live-region toast, result stays on screen.
   await prepPage(page, 'fail');
   before = await snapshotStorage(page);
   await page.locator('#btn-clear-save-result').click();
-  await page.waitForFunction(() => document.getElementById('btn-clear-save-result-status')?.hidden === false, null, { timeout: 8000 });
+  await page.waitForFunction(() => document.getElementById('result-save-sheet')?.hidden === false, null, { timeout: 8000 });
+  await page.locator('#result-save-download').click();
+  await page.waitForFunction(() => document.getElementById('result-save-status')?.dataset.state === 'failed', null, { timeout: 8000 });
   await wait(100);
   const failInfo = await page.evaluate(() => {
-    const status = document.getElementById('btn-clear-save-result-status');
-    const card = document.querySelector('#screen-clear .card--clear');
+    const status = document.getElementById('result-save-status');
+    const sheet = document.getElementById('result-save-sheet');
     return {
       text: status?.textContent || '',
       hidden: Boolean(status?.hidden),
       role: status?.getAttribute('role'),
       live: status?.getAttribute('aria-live'),
-      occurrences: (card?.textContent || '').split('Could not save the image. Your result is still on this screen.').length - 1,
+      occurrences: (sheet?.textContent || '').split('Could not save the image. Your result is still on this screen.').length - 1,
       buttonText: document.getElementById('btn-clear-save-result')?.textContent || '',
       disabled: Boolean(document.getElementById('btn-clear-save-result')?.disabled),
       endVisible: getComputedStyle(document.getElementById('screen-clear')).display !== 'none',
@@ -537,6 +559,8 @@ for (const width of [343, 1024]) {
   ok(failInfo.endVisible, 'en: result stays on screen after failure');
   after = await snapshotStorage(page);
   eq(JSON.stringify(after), JSON.stringify(before), 'en: failure writes nothing to storage');
+  await page.locator('#result-save-close').click();
+  await page.waitForFunction(() => document.getElementById('result-save-sheet')?.hidden === true, null, { timeout: 4000 });
 
   // Existing share preview sheet still opens and closes with zero writes.
   await goFail(page, 50);
@@ -562,14 +586,20 @@ for (const width of [343, 1024]) {
   const before = await snapshotStorage(page);
   await page.locator('#btn-clear-save-result').scrollIntoViewIfNeeded();
   await page.locator('#btn-clear-save-result').click();
-  await page.waitForFunction(() => document.getElementById('btn-clear-save-result-status')?.hidden === false, null, { timeout: 8000 });
+  await page.waitForFunction(() => document.getElementById('result-save-sheet')?.hidden === false, null, { timeout: 8000 });
+  eq(await page.locator('#result-save-title').textContent(), '分享成绩', 'zh: result sheet title');
+  eq(await page.locator('#result-save-format-square').textContent(), '方形', 'zh: square label');
+  eq(await page.locator('#result-save-format-story').textContent(), '故事', 'zh: story label');
+  eq(await page.locator('#result-save-steps').textContent(), '点“分享成绩”，再点“分享”。也可以长按图片，存到相册。', 'zh: result sheet steps');
+  await page.locator('#result-save-download').click();
+  await page.waitForFunction(() => document.getElementById('result-save-status')?.dataset.state === 'failed', null, { timeout: 8000 });
   await wait(100);
   const info = await page.evaluate(() => {
-    const status = document.getElementById('btn-clear-save-result-status');
-    const card = document.querySelector('#screen-clear .card--clear');
+    const status = document.getElementById('result-save-status');
+    const sheet = document.getElementById('result-save-sheet');
     return {
       status: status?.textContent || '',
-      occurrences: (card?.textContent || '').split('无法保存图片。本局成绩仍显示在此页面。').length - 1,
+      occurrences: (sheet?.textContent || '').split('无法保存图片。本局成绩仍显示在此页面。').length - 1,
       button: document.getElementById('btn-clear-save-result')?.textContent || '',
       aria: document.getElementById('btn-clear-save-result')?.getAttribute('aria-label') || '',
       role: status?.getAttribute('role'),
@@ -584,6 +614,8 @@ for (const width of [343, 1024]) {
   eq(info.live ?? null, null, 'zh: failure line has no aria-live');
   const after = await snapshotStorage(page);
   eq(JSON.stringify(after), JSON.stringify(before), 'zh: failure writes nothing to storage');
+  await page.locator('#result-save-close').click();
+  await page.waitForFunction(() => document.getElementById('result-save-sheet')?.hidden === true, null, { timeout: 4000 });
 
   await goFail(page, 50);
   await prepPage(page, 'ok');
@@ -628,12 +660,23 @@ for (const mode of ['calm', 'reduce']) {
   ok(!isRedRgb(info.borderColor), `${mode}: no red`);
   const before = await snapshotStorage(page);
   await page.locator('#btn-clear-save-result').click();
+  await page.waitForFunction(() => document.getElementById('result-save-sheet')?.hidden === false, null, { timeout: 8000 });
+  const sheetMotion = await page.evaluate(() => {
+    const sheet = document.getElementById('result-save-sheet');
+    const cs = getComputedStyle(sheet);
+    return { animationName: cs.animationName, transitionDuration: cs.transitionDuration };
+  });
+  eq(sheetMotion.animationName, 'none', `${mode}: result sheet has no animation`);
+  ok(noMotion(sheetMotion.transitionDuration), `${mode}: result sheet has no transition`);
+  await page.locator('#result-save-share').click();
   await waitShareCalls(page, 1);
   await wait(100);
-  eq(await page.evaluate(() => window.__shareCalls[0].names[0]), 'neon-dodge-result.png', `${mode}: share still uses the PNG`);
+  eq(await page.evaluate(() => window.__shareCalls[0].names[0]), 'neon-dodge-result-square.png', `${mode}: share still uses the PNG`);
   eq(await page.evaluate(() => window.__anchorClicks.length), 0, `${mode}: share does not download`);
   const after = await snapshotStorage(page);
   eq(JSON.stringify(after), JSON.stringify(before), `${mode}: share writes nothing to storage`);
+  await page.locator('#result-save-close').click();
+  await page.waitForFunction(() => document.getElementById('result-save-sheet')?.hidden === true, null, { timeout: 4000 });
   eq(errors.length, 0, `${mode}: no page errors (${errors.join(' | ')})`);
   await context.close();
 }

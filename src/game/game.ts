@@ -221,6 +221,7 @@ import { SharePreviewUI } from '../share/sharePreview';
 import type { ShareCardData } from '../share/shareCard';
 import { ResultSaveUI, type ResultSaveId } from '../share/resultSaveUI';
 import type { ResultImageInput } from '../share/resultImage';
+import { readShareHideName } from '../share/shareBits';
 import { CRATE_BUNDLES, DUPLICATE_REFUND, LOOT_COST, LOOT_ODDS, LOOT_TEN_COST, type CrateBundleCount, type LootOpenResult } from './loot';
 import { dateKey, isSaveStorageKey, SaveStore, type RunCommitResult, type SaveState } from './save';
 import { infiniteMultiplierFor, infiniteSpeedFor, intervalFor, levelInfo, speedFor } from './spawner';
@@ -2591,8 +2592,14 @@ export class Game {
     });
   }
 
-  /** PASS I item 3: real end-card values for the local result image. */
+  /** PASS I item 3 + PASS L item 12: real end-card values for the local result image. */
   private resultSaveData(id: ResultSaveId): ResultImageInput | null {
+    const shared = {
+      username: this.username || null,
+      hideName: readShareHideName(),
+      skinId: this.save.current.skin,
+      ownedSkinIds: this.save.current.owned,
+    };
     if (id === 'clear') {
       if (this.screen !== 'clear') return null;
       const outcome = this.lastOutcome;
@@ -2600,30 +2607,37 @@ export class Game {
       if (!outcome && !def) return null;
       const score = outcome?.score ?? Math.max(0, Math.floor(this.engine.score));
       const best = outcome ? Math.max(outcome.previousBest, outcome.score) : score;
-      return { mode: 'campaign', level: def?.id ?? outcome?.level ?? 1, score, best };
+      return {
+        ...shared,
+        mode: 'campaign',
+        level: def?.id ?? outcome?.level ?? 1,
+        score,
+        best,
+        cleared: true,
+      };
     }
     if (id === 'fail') {
       if (this.screen !== 'fail' || !this.lastFail) return null;
       const fail = this.lastFail;
-      return { mode: 'campaign', level: fail.level, score: fail.score, best: fail.best };
+      return { ...shared, mode: 'campaign', level: fail.level, score: fail.score, best: fail.best, cleared: false };
     }
     if (id === 'over') {
       if (this.screen !== 'gameover') return null;
       const score = this.lastRun?.score ?? Math.max(0, Math.floor(this.engine.score));
       const best = Math.max(this.runResult?.best ?? this.best, score);
-      return { mode: 'infinite', score, best };
+      return { ...shared, mode: 'infinite', score, best };
     }
     if (id === 'practice') {
       if (this.screen !== 'practice-result') return null;
       const level = this.activeLevel?.id ?? this.practiceLast.level ?? this.pendingLevel;
       const score = Math.max(0, Math.floor(this.engine.score));
       const best = Math.max(score, Math.max(0, Math.floor(this.best)));
-      return { mode: 'practice', level, score, best };
+      return { ...shared, mode: 'practice', level, score, best, cleared: false };
     }
     if (id === 'daily') {
       if (this.screen !== 'daily-result' || !this.dailyChallengeResult) return null;
       const result = this.dailyChallengeResult;
-      return { mode: 'daily', score: result.score, best: result.best };
+      return { ...shared, mode: 'daily', score: result.score, best: result.best };
     }
     return null;
   }
