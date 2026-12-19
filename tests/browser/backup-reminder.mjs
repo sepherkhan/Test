@@ -166,8 +166,9 @@ function seedSave({ calmPlay = false, reduceMotion = false }) {
   };
 }
 
-const initScript = ({ lang, save, bk = null, calmPlay = false }) => `(() => { try {
+const initScript = ({ lang, save, bk = null, calmPlay = false, textSize = null }) => `(() => { try {
   localStorage.setItem('nd.lang', ${JSON.stringify(lang)});
+  ${textSize ? `localStorage.setItem('nd.set.textSize', ${JSON.stringify(textSize)});` : ''}
   if (${calmPlay ? 'true' : 'false'}) localStorage.setItem('nd.calmPlay', 'true');
   else localStorage.removeItem('nd.calmPlay');
   if (!localStorage.getItem('neonDodge.save')) {
@@ -202,7 +203,7 @@ const browser = await chromium.launch({
 });
 
 const contexts = [];
-async function openApp({ width, height, lang, save, bk = null, calmPlay = false }) {
+async function openApp({ width, height, lang, save, bk = null, calmPlay = false, textSize = null }) {
   const context = await browser.newContext({
     viewport: { width, height },
     isMobile: width < 600,
@@ -210,7 +211,7 @@ async function openApp({ width, height, lang, save, bk = null, calmPlay = false 
     deviceScaleFactor: 1,
   });
   contexts.push(context);
-  await context.addInitScript(initScript({ lang, save, bk, calmPlay }));
+  await context.addInitScript(initScript({ lang, save, bk, calmPlay, textSize }));
   const stats = { apiCalls: 0, otherApiCalls: 0, runStartCalls: 0, apiUrls: [], external: 0, errors: [], consoleErrors: [] };
   await context.route('**/api/**', async (route) => {
     const url = route.request().url();
@@ -404,6 +405,76 @@ async function cardSnapshot(page) {
   });
 }
 
+async function textBoxReport(page) {
+  return page.evaluate(() => {
+    const card = document.getElementById('backup-reminder');
+    if (!card || card.hidden) return { hidden: true, overflows: [], escaped: [], titleStyle: null, titleLines: 0 };
+    const cardRect = card.getBoundingClientRect();
+    const overflows = [];
+    const escaped = [];
+    const els = [card, ...card.querySelectorAll('*')];
+    for (const el of els) {
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const text = (el.innerText ?? '').trim();
+      if (!text) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const overflowY = el.scrollHeight - el.clientHeight;
+      const overflowX = el.scrollWidth - el.clientWidth;
+      if (overflowY > 1 || overflowX > 1) {
+        overflows.push({
+          id: el.id || null,
+          cls: String(el.className || ''),
+          text: text.slice(0, 40),
+          scrollHeight: el.scrollHeight,
+          clientHeight: el.clientHeight,
+          scrollWidth: el.scrollWidth,
+          clientWidth: el.clientWidth,
+          fontSize: cs.fontSize,
+          lineHeight: cs.lineHeight,
+        });
+      }
+      for (const rr of el.getClientRects()) {
+        if (rr.width === 0 || rr.height === 0) continue;
+        if (
+          rr.left < cardRect.left - 1 ||
+          rr.right > cardRect.right + 1 ||
+          rr.top < cardRect.top - 1 ||
+          rr.bottom > cardRect.bottom + 1
+        ) {
+          escaped.push({
+            id: el.id || null,
+            cls: String(el.className || ''),
+            text: text.slice(0, 40),
+            rect: { left: rr.left, right: rr.right, top: rr.top, bottom: rr.bottom },
+          });
+          break;
+        }
+      }
+    }
+    const title = document.getElementById('bk-title');
+    const titleCs = getComputedStyle(title);
+    const titleLineHeight = parseFloat(titleCs.lineHeight) || parseFloat(titleCs.fontSize) * 1.2;
+    const titleRect = title.getBoundingClientRect();
+    return {
+      hidden: false,
+      card: { top: cardRect.top, bottom: cardRect.bottom, left: cardRect.left, right: cardRect.right, width: cardRect.width, height: cardRect.height },
+      viewport: { w: window.innerWidth, h: window.innerHeight },
+      titleStyle: {
+        lineClamp: titleCs.webkitLineClamp,
+        overflow: titleCs.overflow,
+        textOverflow: titleCs.textOverflow,
+        scrollHeight: title.scrollHeight,
+        clientHeight: title.clientHeight,
+      },
+      titleLines: titleRect.height / titleLineHeight,
+      overflows,
+      escaped,
+    };
+  });
+}
+
 function rgbOf(text) {
   const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(String(text || ''));
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -576,6 +647,84 @@ try {
       ok(stats.otherApiCalls === 0 && stats.external === 0, `343-en: play flow made no calls besides the base run-ticket request (${stats.apiUrls.join(', ')})`);
     }
     await page.context().close();
+  }
+
+  // -------------------------------------------------------------------------
+  // 1b. All text fits its box at 1024, every text size and 200%, plus phone 440x956 and iPad 2048x2732.
+  // -------------------------------------------------------------------------
+  const fitCases = [
+    { tag: '343-en', width: 343, height: 740, lang: 'en' },
+    { tag: '343-zh', width: 343, height: 740, lang: 'zh' },
+    { tag: '1024-en', width: 1024, height: 768, lang: 'en' },
+    { tag: '1024-zh', width: 1024, height: 768, lang: 'zh' },
+    { tag: '1024-en-small', width: 1024, height: 768, lang: 'en', textSize: 's' },
+    { tag: '1024-zh-small', width: 1024, height: 768, lang: 'zh', textSize: 's' },
+    { tag: '1024-en-large', width: 1024, height: 768, lang: 'en', textSize: 'l' },
+    { tag: '1024-zh-large', width: 1024, height: 768, lang: 'zh', textSize: 'l' },
+    { tag: '1024-en-200', width: 1024, height: 768, lang: 'en', rootFont: 32 },
+    { tag: '1024-zh-200', width: 1024, height: 768, lang: 'zh', rootFont: 32 },
+    { tag: '440x956-en', width: 440, height: 956, lang: 'en' },
+    { tag: '440x956-zh', width: 440, height: 956, lang: 'zh' },
+    { tag: '440x956-en-200', width: 440, height: 956, lang: 'en', rootFont: 32 },
+    { tag: '440x956-zh-200', width: 440, height: 956, lang: 'zh', rootFont: 32 },
+    { tag: '440x956-en-200-large', width: 440, height: 956, lang: 'en', textSize: 'l', rootFont: 32 },
+    { tag: '440x956-zh-200-large', width: 440, height: 956, lang: 'zh', textSize: 'l', rootFont: 32 },
+    { tag: '2048x2732-en-200', width: 2048, height: 2732, lang: 'en', rootFont: 32 },
+    { tag: '2048x2732-zh-200', width: 2048, height: 2732, lang: 'zh', rootFont: 32 },
+    { tag: '2048x2732-en-200-large', width: 2048, height: 2732, lang: 'en', textSize: 'l', rootFont: 32 },
+    { tag: '2048x2732-zh-200-large', width: 2048, height: 2732, lang: 'zh', textSize: 'l', rootFont: 32 },
+  ];
+  const proofDir = path.join(ROOT, 'qa', 'backup-reminder-proof');
+  const shotTags = new Set(['343-en', '343-zh', '1024-en', '1024-zh', '440x956-en', '440x956-zh', '440x956-en-200', '440x956-zh-200']);
+  for (const c of fitCases) {
+    const { page, stats } = await openApp({
+      width: c.width,
+      height: c.height,
+      lang: c.lang,
+      save: seedSave({}),
+      bk: { 'nd.bk.need': 1 },
+      textSize: c.textSize ?? null,
+    });
+    try {
+      await page.waitForFunction(() => !document.getElementById('backup-reminder')?.hidden, { timeout: 8_000 });
+      if (c.rootFont) {
+        await page.addStyleTag({ content: `html { font-size: ${c.rootFont}px !important; }` });
+        await page.waitForTimeout(80);
+      }
+      const report = await textBoxReport(page);
+      const overflowText = report.overflows.map((o) => `${o.id || o.cls}:${o.text}:${o.scrollHeight}/${o.clientHeight} ${o.scrollWidth}/${o.clientWidth}`).join('; ');
+      const escapedText = report.escaped.map((o) => `${o.id || o.cls}:${o.text}`).join('; ');
+      ok(!report.hidden, `${c.tag}: card is shown`);
+      ok(report.overflows.length === 0, `${c.tag}: every text fits its box (${overflowText})`);
+      ok(report.escaped.length === 0, `${c.tag}: every text stays inside the card (${escapedText})`);
+      ok(
+        report.titleStyle.lineClamp === 'none' && report.titleStyle.overflow !== 'hidden' && report.titleStyle.textOverflow !== 'ellipsis',
+        `${c.tag}: title has no clamp, hidden overflow or ellipsis (${JSON.stringify(report.titleStyle)})`,
+      );
+      ok(
+        report.titleStyle.scrollHeight <= report.titleStyle.clientHeight + 1,
+        `${c.tag}: title is not clipped (${report.titleStyle.scrollHeight}/${report.titleStyle.clientHeight})`,
+      );
+      ok(
+        report.card.left >= -0.5 && report.card.right <= report.viewport.w + 0.5,
+        `${c.tag}: card stays inside the viewport width (${report.card.left.toFixed(1)}..${report.card.right.toFixed(1)} / ${report.viewport.w})`,
+      );
+      if ((c.width === 440 && c.height === 956) || (c.width === 2048 && c.height === 2732)) {
+        ok(
+          report.card.top >= -0.5 && report.card.bottom <= report.viewport.h + 0.5,
+          `${c.tag}: card stays inside the viewport height (${report.card.top.toFixed(1)}..${report.card.bottom.toFixed(1)} / ${report.viewport.h})`,
+        );
+        ok(report.titleLines <= 2.05, `${c.tag}: title wraps to at most two lines (${report.titleLines.toFixed(2)})`);
+      }
+      ok(stats.errors.length === 0 && stats.consoleErrors.length === 0, `${c.tag}: no page errors (${stats.errors.concat(stats.consoleErrors).join(' | ')})`);
+      if (shotTags.has(c.tag)) {
+        fs.mkdirSync(proofDir, { recursive: true });
+        await page.waitForTimeout(700);
+        await page.screenshot({ path: path.join(proofDir, `backup-reminder-${c.tag}.png`) });
+      }
+    } finally {
+      await page.context().close();
+    }
   }
 
   // -------------------------------------------------------------------------

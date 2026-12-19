@@ -335,6 +335,20 @@ describe('Pass F backup reminder', () => {
     expect(block).toContain('animation: none !important');
     expect(block).toContain('transition: none !important');
     expect(block).not.toContain('@keyframes');
+    // Text size follows the app scale and browser root size; title/body never clip or use an ellipsis.
+    const titleRule = block.match(/#backup-reminder \.bk-card__title\s*\{([^}]*)\}/s)?.[1] ?? '';
+    const bodyRule = block.match(/#backup-reminder \.bk-card__body\s*\{([^}]*)\}/s)?.[1] ?? '';
+    expect(titleRule).toContain('font-size: min(calc(1.125rem * var(--text-scale)), 36px)');
+    expect(titleRule).toContain('line-height: 1.45');
+    expect(titleRule).not.toContain('-webkit-line-clamp');
+    expect(titleRule).not.toContain('overflow: hidden');
+    expect(bodyRule).toContain('font-size: calc(0.75rem * var(--text-scale))');
+    expect(bodyRule).toContain('line-height: 1.45');
+    expect(bodyRule).not.toContain('-webkit-line-clamp');
+    expect(bodyRule).not.toContain('overflow: hidden');
+    expect(block).toContain('min(calc(1.75rem * var(--text-scale)), 32px)');
+    expect(block).toContain('font-size: min(calc(0.875rem * var(--text-scale)), 28px)');
+    expect(block).not.toContain('text-overflow: ellipsis');
     expect(block).not.toMatch(/(^|[^-])red([^a-z-]|$)|#f00|#ff0000|#ef4444|#e11d48|rgba?\(\s*2[0-9]{2}\s*,\s*[0-5]\d\s*,/i);
     // Mobile: 48 px controls, primary full width, other two in one row.
     expect(block).toContain('width: 48px');
