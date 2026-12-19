@@ -16,7 +16,7 @@ const config: CapacitorConfig = {
   appName: 'NEON DODGE',
   webDir: 'dist',
   backgroundColor: '#03040e',
-  loggingBehavior: 'debug',
+  loggingBehavior: 'production',
   ios: {
     // CSS uses env(safe-area-inset-*) with viewport-fit=cover. Keep the WebView
     // edge to edge and do not add a second UIKit inset.
