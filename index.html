@@ -465,7 +465,7 @@
               <span class="menu-collection-label i18n-en">Collection</span>
               <span class="menu-collection-zh" lang="zh-CN">图鉴</span>
             </button>
-            <button id="btn-badges" class="btn btn--ghost btn--lg menu-shop menu-shop--wide menu-shop--badges" type="button" aria-label="Badges · 徽章">
+            <button id="btn-badges" class="btn btn--ghost btn--lg menu-shop menu-shop--wide menu-shop--badges" type="button" aria-label="Badges">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.4 14.6 8.7l5.8.8-4.2 4.1 1 5.8L12 16.7 6.8 19.4l1-5.8L3.6 9.5l5.8-.8L12 3.4Z" /></svg>
               <span class="menu-badges-text">
                 <span class="menu-badges-label"><span class="i18n-en">BADGES</span> <span class="menu-badges-zh" lang="zh-CN">徽章</span></span>
@@ -514,19 +514,19 @@
                 <button id="btn-duel-create" class="duel-lobby__primary" type="button" data-i18n="duel.create">Create room</button>
                 <div id="duel-lobby-invite" class="duel-lobby__invite" hidden>
                   <label class="duel-lobby__label" for="duel-invite-text" data-i18n="duel.inviteLabel">Invite text</label>
-                  <textarea id="duel-invite-text" class="duel-lobby__invite-text" rows="2" readonly spellcheck="false" autocomplete="off" aria-label="Invite text 邀请文字"></textarea>
+                  <textarea id="duel-invite-text" class="duel-lobby__invite-text" rows="2" readonly spellcheck="false" autocomplete="off" aria-label="Invite text"></textarea>
                 </div>
                 <div class="duel-lobby__divider" role="separator"></div>
                 <div class="duel-lobby__join">
                   <label id="duel-lobby-code-label" class="duel-lobby__label" for="duel-lobby-code-input">
-                    <span data-i18n="duel.stationRoomCode">Room code 房间代码</span>
+                    <span data-i18n="duel.stationRoomCode">Room code</span>
                   </label>
-                  <div id="duel-code-boxes" class="duel-code-boxes" role="group" aria-label="Room code 房间代码">
+                  <div id="duel-code-boxes" class="duel-code-boxes" role="group" aria-label="Room code">
                     <div class="duel-code-box" data-index="0"><span></span></div>
                     <div class="duel-code-box" data-index="1"><span></span></div>
                     <div class="duel-code-box" data-index="2"><span></span></div>
                     <div class="duel-code-box" data-index="3"><span></span></div>
-                    <input id="duel-lobby-code-input" class="duel-code-hidden" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="24" enterkeyhint="go" aria-label="Enter 4-character code 输入 4 位房间代码" placeholder="" />
+                    <input id="duel-lobby-code-input" class="duel-code-hidden" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="24" enterkeyhint="go" aria-label="Enter 4-character code" placeholder="" />
                   </div>
                   <p id="duel-lobby-code-hint" class="duel-lobby__hint" data-i18n="duel.codeHint">Enter 4-character code</p>
                   <div id="duel-recent-rooms" class="duel-recent" hidden>
@@ -541,8 +541,8 @@
 
               <div id="duel-lobby-waiting" class="duel-lobby__waiting" hidden>
                 <div class="duel-lobby__wait-head">
-                  <span class="duel-lobby__wait-label" data-i18n="duel.stationRoomCode">Room code 房间代码</span>
-                  <div id="duel-lobby-code-display" class="duel-wait-code" aria-label="Room code 房间代码">
+                  <span class="duel-lobby__wait-label" data-i18n="duel.stationRoomCode">Room code</span>
+                  <div id="duel-lobby-code-display" class="duel-wait-code" aria-label="Room code">
                     <span class="duel-wait-code__cell"></span>
                     <span class="duel-wait-code__cell"></span>
                     <span class="duel-wait-code__cell"></span>
@@ -551,27 +551,27 @@
                 </div>
                 <div id="duel-lobby-copy-slot" class="duel-lobby__copy-slot">
                   <button id="btn-duel-copy" class="duel-lobby__secondary" type="button" data-i18n="duel.copy">Copy code</button>
-                  <input id="duel-lobby-copy-fallback" class="duel-lobby__copy-fallback" type="text" readonly hidden spellcheck="false" autocomplete="off" aria-label="Room code 房间代码" />
+                  <input id="duel-lobby-copy-fallback" class="duel-lobby__copy-fallback" type="text" readonly hidden spellcheck="false" autocomplete="off" aria-label="Room code" />
                 </div>
                 <p id="duel-lobby-copied" class="duel-lobby__copied" role="status" aria-live="polite"></p>
                 <div id="duel-wait-invite" class="duel-lobby__invite" hidden>
                   <label class="duel-lobby__label" for="duel-wait-invite-text" data-i18n="duel.inviteLabel">Invite text</label>
-                  <textarea id="duel-wait-invite-text" class="duel-lobby__invite-text" rows="2" readonly spellcheck="false" autocomplete="off" aria-label="Invite text 邀请文字"></textarea>
+                  <textarea id="duel-wait-invite-text" class="duel-lobby__invite-text" rows="2" readonly spellcheck="false" autocomplete="off" aria-label="Invite text"></textarea>
                 </div>
                 <p id="duel-lobby-waiting-status" class="duel-lobby__status" data-i18n="duel.waiting">Waiting for a player.</p>
                 <p id="duel-lobby-no-player" class="duel-lobby__wait" data-i18n="duel.wait">No player yet.</p>
                 <div class="duel-slots" role="list">
                   <div id="duel-slot-you" class="duel-slot" role="listitem">
-                    <span class="duel-slot__label" data-i18n="duel.stationYou">You 你</span>
-                    <span id="duel-slot-you-host" class="duel-slot__host" data-i18n="duel.stationHost" hidden>Host 房主</span>
+                    <span class="duel-slot__label" data-i18n="duel.stationYou">You</span>
+                    <span id="duel-slot-you-host" class="duel-slot__host" data-i18n="duel.stationHost" hidden>Host</span>
                     <b id="duel-slot-you-name" class="duel-slot__name">PLAYER</b>
                   </div>
                   <div id="duel-slot-opponent" class="duel-slot" role="listitem">
-                    <span id="duel-slot-opp-label" class="duel-slot__label" data-i18n="duel.stationOpponent">Opponent 对手</span>
+                    <span id="duel-slot-opp-label" class="duel-slot__label" data-i18n="duel.stationOpponent">Opponent</span>
                     <b id="duel-slot-opp-name" class="duel-slot__name" data-i18n="duel.slotEmpty">Waiting...</b>
                   </div>
                 </div>
-                <div id="duel-lobby-tier" class="duel-lobby__tier" role="group" aria-label="Computer tier 电脑玩家难度" hidden>
+                <div id="duel-lobby-tier" class="duel-lobby__tier" role="group" aria-label="Computer tier" hidden>
                   <button id="btn-duel-tier-none" class="duel-lobby__tier-btn" type="button" data-tier="none" aria-pressed="false" data-i18n="duel.botNone">No computer player</button>
                   <button id="btn-duel-tier-easy" class="duel-lobby__tier-btn" type="button" data-tier="easy" aria-pressed="false" data-i18n="duel.botEasy">Computer: Easy</button>
                   <button id="btn-duel-tier-normal" class="duel-lobby__tier-btn" type="button" data-tier="normal" aria-pressed="true" data-i18n="duel.botNormal">Computer: Normal</button>
@@ -587,7 +587,7 @@
                 <p id="duel-lobby-wait-error" class="duel-lobby__error" role="alert"></p>
               </div>
 
-              <section id="duel-lobby-legend" class="duel-lobby__legend" aria-label="Power-ups 道具">
+              <section id="duel-lobby-legend" class="duel-lobby__legend" aria-label="Power-ups">
                 <p id="duel-lobby-intro" class="duel-lobby__intro" hidden data-i18n="duel.intro">Power-ups appear at set times and help both players.</p>
                 <h3 class="duel-lobby__legend-title" data-i18n="duel.legend">Power-ups</h3>
                 <p class="duel-lobby__legend-note" data-i18n="duel.legendNote">Power-ups come at set times. Both players get the same ones.</p>
@@ -729,11 +729,11 @@
       <section id="screen-quick" class="screen screen--quick" aria-label="Quick match">
         <div id="quick-hud" class="quick-hud">
           <div class="quick-hud__main">
-            <span id="quick-hud-tag" class="quick-hud__tag">Quick Match 快速匹配</span>
+            <span id="quick-hud-tag" class="quick-hud__tag">Quick Match</span>
             <div class="quick-hud__scoreline">
-              <span id="quick-hud-you" class="quick-hud__you">You 你 0</span>
+              <span id="quick-hud-you" class="quick-hud__you">You 0</span>
               <span id="quick-hud-timer" class="quick-hud__timer">5:00</span>
-              <span id="quick-hud-rival" class="quick-hud__rival">Opponent 对手 0</span>
+              <span id="quick-hud-rival" class="quick-hud__rival">Opponent 0</span>
             </div>
             <div class="quick-bars">
               <i id="quick-bar-you" class="quick-bars__you"></i>
@@ -811,7 +811,7 @@
           <div id="quick-panel-waiting" class="quick-panel" hidden>
             <p class="eyebrow">QUICK MATCH</p>
             <h2 class="quick-heading">RUN OVER</h2>
-            <p id="quick-wait-score" class="quick-body">You 你 0</p>
+            <p id="quick-wait-score" class="quick-body">You 0</p>
             <p class="quick-body">WAITING FOR RIVAL</p>
           </div>
 
@@ -2220,7 +2220,7 @@
       </section>
 
       <!-- Badges wall -->
-      <section id="screen-badges" class="screen screen--overlay screen--badges" aria-label="Badges · 徽章">
+      <section id="screen-badges" class="screen screen--overlay screen--badges" aria-label="Badges">
         <div class="card card--badges">
           <div class="badges-head">
             <div class="badges-head__titles">
@@ -2229,24 +2229,24 @@
               <p class="badges-subtitle" lang="zh-CN">徽章墙</p>
             </div>
             <div class="badges-head__right">
-              <div class="badges-count" aria-label="Badges earned · 已获得徽章">
+              <div class="badges-count" aria-label="Badges earned">
                 <b id="badges-count">0 / 116</b>
                 <span class="i18n-en">EARNED</span>
                 <span lang="zh-CN">已获得</span>
               </div>
-              <button id="btn-badges-close" class="icon-btn panel-close" type="button" aria-label="Close badges · 关闭徽章墙">
+              <button id="btn-badges-close" class="icon-btn panel-close" type="button" aria-label="Close badges">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
               </button>
             </div>
           </div>
-          <div id="badges-scroll" class="badges-scroll" aria-label="Badge wall · 徽章墙"></div>
+          <div id="badges-scroll" class="badges-scroll" aria-label="Badge wall"></div>
           <div class="card__actions badges-actions">
-            <button id="btn-badges-back" class="btn btn--ghost btn--lg" type="button">BACK · 返回</button>
+            <button id="btn-badges-back" class="btn btn--ghost btn--lg" type="button">BACK</button>
           </div>
         </div>
         <div id="badge-detail" class="badge-detail" role="dialog" aria-modal="true" aria-labelledby="badge-detail-name" hidden>
           <div class="badge-detail__card">
-            <button id="btn-badge-detail-close" class="icon-btn badge-detail__close" type="button" aria-label="Close badge details · 关闭徽章详情">
+            <button id="btn-badge-detail-close" class="icon-btn badge-detail__close" type="button" aria-label="Close badge details">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
             </button>
             <div id="badge-detail-icon" class="badge-detail__icon" aria-hidden="true"></div>
@@ -2263,7 +2263,7 @@
               <div class="badge-detail__track" aria-hidden="true"><i id="badge-detail-fill"></i></div>
             </div>
             <p id="badge-detail-state" class="badge-detail__state"></p>
-            <button id="btn-badge-claim" class="btn btn--primary badge-detail__claim" type="button" hidden>CLAIM · 领取</button>
+            <button id="btn-badge-claim" class="btn btn--primary badge-detail__claim" type="button" hidden>CLAIM</button>
           </div>
         </div>
       </section>
@@ -2273,7 +2273,7 @@
         <div class="card card--daily">
           <div class="daily-head">
                         <div class="daily-head__titles">
-              <p class="eyebrow">TODAY'S REWARDS · 每日奖励</p>
+              <p class="eyebrow">TODAY'S REWARDS</p>
               <h2 id="daily-title" class="card__title card__title--cyan daily-title" tabindex="-1">DAILY HUB</h2>
               <div class="daily-head__sub">
                 <span class="daily-title-zh" lang="zh-CN">每日中心</span>
@@ -2303,11 +2303,11 @@
           </button>
           <p id="daily-status" class="daily-sr" role="status" aria-live="polite"></p>
           <div id="daily-scroll" class="daily-scroll">
-            <ul id="daily-list" class="daily-list" aria-label="Daily rewards · 每日奖励"></ul>
+            <ul id="daily-list" class="daily-list" aria-label="Daily rewards"></ul>
           </div>
           <p class="daily-foot"><span class="i18n-en">New items tomorrow. No rush.</span> <span lang="zh-CN">明天更新，不用着急。</span></p>
           <div class="card__actions daily-actions">
-            <button id="btn-daily-back" class="btn btn--ghost btn--lg" type="button" aria-label="Back" data-i18n-aria="vo.back">BACK · 返回</button>
+            <button id="btn-daily-back" class="btn btn--ghost btn--lg" type="button" aria-label="Back" data-i18n-aria="vo.back">BACK</button>
           </div>
         </div>
       </section>
@@ -2460,7 +2460,7 @@
           </div>
           <p class="season-foot"><span class="i18n-en">Up to 900 SPARKS per season.</span> <span lang="zh-CN">每赛季最多 900 火花。</span></p>
           <div class="card__actions season-actions">
-            <button id="btn-season-back" class="btn btn--ghost btn--lg" type="button">BACK · 返回</button>
+            <button id="btn-season-back" class="btn btn--ghost btn--lg" type="button">BACK</button>
           </div>
         </div>
       </section>

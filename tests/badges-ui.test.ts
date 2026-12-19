@@ -354,8 +354,10 @@ describe('badges wall markup and calm styling', () => {
     expect(HTML).toContain('id="badge-detail"');
     expect(HTML).toContain('<b id="badges-count">0 / 116</b>');
     expect(HTML).toContain('lang="zh-CN"');
-    expect(HTML).toContain('徽章墙');
-    expect(HTML).toContain('关闭徽章墙');
+    expect(HTML).toContain('aria-label="Badge wall"');
+    expect(HTML).toContain('aria-label="Close badges"');
+    expect(BADGES_TEXT.closeWallZh).toBe('关闭徽章墙');
+    expect(BADGES_TEXT.backZh).toBe('返回');
     // The home entry is the sixth bottom menu button, placed in the first row on phones.
     const menu = HTML.slice(HTML.indexOf('id="screen-menu"'), HTML.indexOf('id="screen-duel"'));
     const bottomStart = menu.indexOf('class="menu-bottom"');

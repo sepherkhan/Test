@@ -36,7 +36,6 @@ const SAME_VALUE_ALLOWLIST = new Set([
   'STARS25',
   'RESETPROGRESS',
   'UNLOCKALL',
-  '今日精选',
   '{n}',
   '{a}/{b}',
   '{n}/{total}',
@@ -177,17 +176,33 @@ describe('zh-Hans string tables', () => {
   });
 
   it('does not leave English in the zh station labels', () => {
-    for (const key of [
-      'duel.stationYou',
-      'duel.stationOpponent',
-      'duel.stationComputer',
-      'duel.stationHost',
-      'duel.stationRoomCode',
-      'duel.stationQuickMatch',
-    ]) {
-      expect(STRINGS.zh[key], key).toBeTruthy();
+    const expected: Record<string, string> = {
+      'duel.stationYou': '你',
+      'duel.stationOpponent': '对手',
+      'duel.stationComputer': '电脑玩家',
+      'duel.stationHost': '房主',
+      'duel.stationRoomCode': '房间代码',
+      'duel.stationQuickMatch': '快速匹配',
+    };
+    for (const [key, zh] of Object.entries(expected)) {
+      expect(STRINGS.zh[key], key).toBe(zh);
       expect(STRINGS.zh[key], key).not.toMatch(/[A-Za-z]/);
     }
+    expect(STRINGS.en['duel.stationYou']).toBe('You');
+    expect(STRINGS.en['duel.stationOpponent']).toBe('Opponent');
+    expect(STRINGS.en['duel.stationComputer']).toBe('Computer');
+    expect(STRINGS.en['duel.stationHost']).toBe('Host');
+    expect(STRINGS.en['duel.stationRoomCode']).toBe('Room code');
+    expect(STRINGS.en['duel.stationQuickMatch']).toBe('Quick Match');
+  });
+
+  it('has no Chinese characters in English locale strings except the Chinese language name', () => {
+    const bad = Object.entries(STRINGS.en)
+      .filter(([key, value]) => key !== 'set.lang.zh' && /[\u3400-\u9fff]/.test(value))
+      .map(([key, value]) => `${key} = ${JSON.stringify(value)}`);
+    expect(bad).toEqual([]);
+    expect(STRINGS.en['set.lang.zh']).toBe('简体中文');
+    expect(STRINGS.zh['set.lang.zh']).toBe('简体中文');
   });
 
   it('translates the new help and duel static copy', () => {

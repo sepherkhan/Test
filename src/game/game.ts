@@ -7949,10 +7949,10 @@ export class Game {
           this.input.releaseAll();
           this.setRoomCountdown(m.startAt, now);
           this.quickUI.updateHud({
-            tag: 'Duel 对战',
+            tag: getLang() === 'zh' ? '对战' : 'Duel',
             youScore: 0,
             rivalScore: 0,
-            rivalLabel: 'Opponent 对手',
+            rivalLabel: t('duel.stationOpponent', getLang()),
             timeLeftMs: matchMs,
           });
           return;
@@ -8013,7 +8013,7 @@ export class Game {
       const botSummary = botRun ? botRunSummary(botRun) : null;
       const rivalScore = botSummary ? botSummary.score : (this.quickState.match?.opponent.score ?? m.opponent.score);
       this.quickUI.updateHud({
-        tag: m.room ? (getLang() === 'zh' ? '对战' : 'Duel 对战') : t('duel.stationQuickMatch', getLang()),
+        tag: m.room ? (getLang() === 'zh' ? '对战' : 'Duel') : t('duel.stationQuickMatch', getLang()),
         youScore: score,
         rivalScore,
         rivalLabel: this.isBotMatch(m) ? this.roomBotLabel() : t('duel.stationOpponent', getLang()),

@@ -145,7 +145,7 @@ test('equal accepted scores are always TIE, with no tiebreak', () => {
   }
 });
 
-test('bot row uses the fixed Computer 电脑玩家 label; real matches show player name', () => {
+test('bot row uses the fixed English Computer label; real matches show player name', () => {
   const bot = mod.duelResultFromMatch(
     match({
       you: player('a', { score: 300 }),
@@ -153,7 +153,7 @@ test('bot row uses the fixed Computer 电脑玩家 label; real matches show play
       winner: 'a',
     }),
   );
-  assert.equal(bot.rows[1].name, 'Computer 电脑玩家');
+  assert.equal(bot.rows[1].name, 'Computer');
   assert.equal(bot.rows[1].bot, true);
   assert.equal(bot.rows[0].name, 'You');
 

@@ -563,7 +563,7 @@ export class DuelLobbyUI {
       fallback.hidden = true;
       fallback.spellcheck = false;
       fallback.autocomplete = 'off';
-      fallback.setAttribute('aria-label', 'Room code 房间代码');
+      fallback.setAttribute('aria-label', t('duel.stationRoomCode', 'en'));
       const actionBtn = document.createElement('button');
       actionBtn.type = 'button';
       actionBtn.className = 'duel-recent__action';

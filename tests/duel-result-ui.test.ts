@@ -234,7 +234,7 @@ describe('DuelResultUI', () => {
     );
     if (bot.status !== 'result') throw new Error('expected result');
     ui.showResult(bot);
-    expect(document.getElementById('duel-result-name-opponent')!.textContent).toBe('Computer 电脑玩家');
+    expect(document.getElementById('duel-result-name-opponent')!.textContent).toBe('Computer');
   });
 
   it('hides and clears the card, and disables owner REMATCH when the rematch is closed', () => {
