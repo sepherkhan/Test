@@ -243,12 +243,23 @@ async function waitForMenu(page) {
   await wait(350);
 }
 
+async function waitForSettingsCardAnimation(page) {
+  await page.evaluate(async () => {
+    const card = document.querySelector('#screen-settings .card');
+    if (!card || typeof card.getAnimations !== 'function') return;
+    // Let the .show class start the card-in animation, then wait for it to finish.
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    await Promise.all(card.getAnimations().map((anim) => anim.finished.catch(() => {})));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+}
+
 async function openSettings(page) {
   if ((await page.evaluate(() => window.__neonDodge.debugState().screen)) !== 'settings') {
     await page.locator('#btn-settings').click();
   }
   await page.waitForFunction(() => window.__neonDodge.debugState().screen === 'settings', null, { timeout: 8_000 });
-  await wait(250);
+  await waitForSettingsCardAnimation(page);
 }
 
 async function closeSettings(page) {
