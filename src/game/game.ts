@@ -247,6 +247,15 @@ import {
   type DailyChallengeResultView,
   type DailyChallengeState,
 } from './dailyChallenge';
+import {
+  formatNextDailyChallengeTime,
+  isDailyChallengeReady,
+  isDailyReminderDue,
+  markDailyReminderSeen,
+  readDailyReminder,
+  readDailyReminderSeen,
+  writeDailyReminder,
+} from './dailyReminder';
 import { readBool, readString, writeBool, writeString } from './storage';
 import {
   homeContinueSub,
@@ -408,6 +417,15 @@ export interface DebugState {
   revive: { phase: string; used: boolean; where: 'over' | 'fail' | null };
   today: string;
   backupReminder: BackupReminderState & { visible: boolean };
+  dailyReminder: {
+    enabled: boolean;
+    ready: boolean;
+    due: boolean;
+    seen: string;
+    nextTime: string;
+    visible: boolean;
+    noteVisible: boolean;
+  };
   quests: {
     day: string;
     hi: string;
@@ -829,6 +847,7 @@ export class Game {
   private runTicketUsed = false;
   /** Debug only: overrides the date key used for the daily bonus. */
   private todayOverride: string | null = null;
+  private dailyReminderOpenForDay = '';
   /** Pass E Daily Challenge Run: active flag and the current try record. */
   private dailyChallengeMode = false;
   private dailyChallengeRun: {
@@ -1100,6 +1119,8 @@ export class Game {
     document.getElementById('btn-shop-loot')?.addEventListener('click', () => this.openLoot());
     document.getElementById('btn-shop-collection')?.addEventListener('click', () => this.openCollection('shop'));
     document.getElementById('btn-collection')?.addEventListener('click', () => this.openCollection('menu'));
+    document.getElementById('btn-daily-reminder-open')?.addEventListener('click', () => this.onDailyReminderOpen());
+    document.getElementById('btn-daily-reminder-notnow')?.addEventListener('click', () => this.onDailyReminderNotNow());
     document.getElementById('btn-bk-got')?.addEventListener('click', () => this.onBackupReminderAction('got'));
     document.getElementById('btn-bk-later')?.addEventListener('click', () => this.onBackupReminderAction('later'));
     document.getElementById('btn-bk-never')?.addEventListener('click', () => this.onBackupReminderAction('never'));
@@ -1156,6 +1177,7 @@ export class Game {
       onContrast: (on) => this.changeContrast(on),
       onLowFx: (on) => this.changeLowFx(on),
       onQuietHub: (on) => this.changeQuietHub(on),
+      onReminder: (on) => this.changeReminder(on),
       onOneThumb: (on) => this.changeOneThumb(on),
       onDragScale: (scale) => this.changeDragScale(scale),
       onBgTheme: (id) => this.changeBgTheme(id),
@@ -1359,10 +1381,83 @@ export class Game {
   // Pass F Backup Reminder (Home card, local only)
   // ------------------------------------------------------------------------
 
-  /** Hide the Home reminder card without touching its keys. */
+  /** Hide the Home reminder cards without touching their keys. */
   private hideBackupReminderCard(): void {
     const el = document.getElementById('backup-reminder');
     if (el) el.hidden = true;
+    this.hideDailyReminderCard();
+  }
+
+  /** PASS L item 2: update in-app reminder card copy for the current language. */
+  private updateDailyReminderCardCopy(): void {
+    const lang = getLang();
+    const card = document.getElementById('daily-reminder');
+    if (card) card.setAttribute('aria-label', t('set.remind', lang));
+    const next = document.getElementById('daily-reminder-next');
+    if (next) {
+      next.textContent = formatString(t('set.remind.next', lang), { time: formatNextDailyChallengeTime() });
+    }
+    const ready = document.getElementById('daily-reminder-ready');
+    if (ready) ready.textContent = t('set.remind.ready', lang);
+    const open = document.getElementById('btn-daily-reminder-open');
+    if (open) open.textContent = t('set.remind.open', lang);
+    const notNow = document.getElementById('btn-daily-reminder-notnow');
+    if (notNow) notNow.textContent = t('set.remind.notNow', lang);
+  }
+
+  private hideDailyReminderNote(): void {
+    const ready = document.getElementById('daily-reminder-ready');
+    if (ready) ready.hidden = true;
+    const actions = document.getElementById('daily-reminder-actions');
+    if (actions) actions.hidden = true;
+    this.dailyReminderOpenForDay = '';
+  }
+
+  private hideDailyReminderCard(): void {
+    const el = document.getElementById('daily-reminder');
+    if (el) el.hidden = true;
+    this.hideDailyReminderNote();
+  }
+
+  /**
+   * Show the static Home reminder only when the switch is on. The ready note is
+   * shown at most once per local day, decided by nd.dcday and nd.set.remindSeen.
+   */
+  private maybeShowDailyReminderCard(): void {
+    const el = document.getElementById('daily-reminder');
+    if (!el) return;
+    this.updateDailyReminderCardCopy();
+    if (!readDailyReminder() || this.screen !== 'menu' || this.newsUI.isOpen) {
+      this.hideDailyReminderCard();
+      return;
+    }
+    el.hidden = false;
+    const today = this.dailyLocalToday();
+    const due = isDailyReminderDue(today) || this.dailyReminderOpenForDay === today;
+    const ready = document.getElementById('daily-reminder-ready');
+    const actions = document.getElementById('daily-reminder-actions');
+    if (ready) ready.hidden = !due;
+    if (actions) actions.hidden = !due;
+    if (due && this.dailyReminderOpenForDay !== today) {
+      this.dailyReminderOpenForDay = today;
+      markDailyReminderSeen(today);
+    }
+    if (!due) this.dailyReminderOpenForDay = '';
+  }
+
+  /** Not now: hide the note for today without changing Daily Challenge state. */
+  private onDailyReminderNotNow(): void {
+    if (this.screen !== 'menu') return;
+    markDailyReminderSeen(this.dailyLocalToday());
+    this.hideDailyReminderNote();
+  }
+
+  /** Open Daily Challenge: mark handled today, hide the card, open Daily Hub. */
+  private onDailyReminderOpen(): void {
+    if (this.screen !== 'menu') return;
+    markDailyReminderSeen(this.dailyLocalToday());
+    this.hideDailyReminderCard();
+    this.openDailyHub();
   }
 
   /** Export or import code succeeded: hide the reminder forever. */
@@ -1373,6 +1468,7 @@ export class Game {
 
   /** Show the card on Home when allowed, and record nd.bk.last at the moment it appears. */
   private maybeShowBackupReminder(): void {
+    this.maybeShowDailyReminderCard();
     const el = document.getElementById('backup-reminder');
     if (!el) return;
     if (this.screen !== 'menu' || this.newsUI.isOpen || this.calmTourUI.isOpen || this.onboardingUI.isOpen) {
@@ -1779,6 +1875,7 @@ export class Game {
       dragScale: readDragScale(),
       systemReducedMotion: this.systemReducedMotion,
       quietHub: readQuietHub(),
+      reminder: readDailyReminder(),
       name: this.username,
       stats: this.save.localStatsDisplay(),
       textSize: normalizeTextSize(state.textSize),
@@ -1806,6 +1903,7 @@ export class Game {
     this.onboardingUI.refreshLanguage();
     this.refreshHomeContinue();
     this.refreshWeeklyRecap();
+    this.updateDailyReminderCardCopy();
   }
 
   /** Best-effort haptic tap; ignored when haptics are off or no plugin exists. */
@@ -1990,6 +2088,13 @@ export class Game {
     const allOn = state.calmSofter && state.calmNoBg && state.calmSteady;
     if (state.calmPlay !== allOn) this.save.setCalmPlay(allOn);
     this.applySave(this.save.current, false, false);
+  }
+
+  /** PASS L item 2: writes only nd.set.remind; no push or network work. */
+  private changeReminder(on: boolean): void {
+    writeDailyReminder(on);
+    if (!on) this.dailyReminderOpenForDay = '';
+    this.settingsUI.setView(this.settingsView());
   }
 
   /** Quiet Daily Hub: writes only nd.set.quietHub; progress and claim keys stay untouched. */
@@ -3906,7 +4011,10 @@ export class Game {
     syncWeeklyMissions(this.weeklyMissionKeyNow());
     if (this.screen === 'daily') this.refreshDailyHub();
     else if (this.screen === 'season') this.refreshSeason();
-    else if (this.screen === 'menu') updateHomeStreak(this.save.current.dailyHub.streak);
+    else if (this.screen === 'menu') {
+      updateHomeStreak(this.save.current.dailyHub.streak);
+      this.maybeShowDailyReminderCard();
+    }
     this.refreshQuietHubDots();
   }
 
@@ -3968,6 +4076,7 @@ export class Game {
   private openDailyHub(): void {
     if (this.screen !== 'menu') return;
     this.hideBackupReminderCard();
+    if (readDailyReminder()) markDailyReminderSeen(this.dailyLocalToday());
     if (!this.calm) this.audio.play('click');
     this.save.dailyRollover(this.todayHubKey(), Date.now(), this.dailyWeekKey());
     this.syncDailyQuests();
@@ -8487,6 +8596,7 @@ export class Game {
   debugSetToday(key: string | null): void {
     this.todayOverride = key && /^\d{4}-\d{2}-\d{2}$/.test(key) ? key : null;
     this.refreshQuietHubDots();
+    if (this.screen === 'menu') this.maybeShowDailyReminderCard();
   }
 
   /** Debug only (?debug): grant SPARKS through the normal earned counter. */
@@ -9014,6 +9124,18 @@ export class Game {
       backupReminder: {
         ...readBackupReminder(),
         visible: this.screen === 'menu' && document.getElementById('backup-reminder')?.hidden === false,
+      },
+      dailyReminder: {
+        enabled: readDailyReminder(),
+        ready: isDailyChallengeReady(this.dailyLocalToday()),
+        due: isDailyReminderDue(this.dailyLocalToday()),
+        seen: readDailyReminderSeen(),
+        nextTime: formatNextDailyChallengeTime(),
+        visible: this.screen === 'menu' && document.getElementById('daily-reminder')?.hidden === false,
+        noteVisible:
+          this.screen === 'menu' &&
+          document.getElementById('daily-reminder-ready')?.hidden === false &&
+          document.getElementById('daily-reminder-actions')?.hidden === false,
       },
       quests: (() => {
         const today = this.todayKey();

@@ -24781,6 +24781,129 @@ input[type='radio']:focus-visible + span {
   transition: none !important;
 }
 
+/* PASS L item 2 HONEST COME-BACK REMINDER: static Home card, in-app only. */
+#daily-reminder[hidden] {
+  display: none !important;
+}
+
+#daily-reminder {
+  box-sizing: border-box;
+  width: min(100%, 311px);
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 12px;
+  border: 1px solid #2B2456;
+  border-radius: 16px;
+  background: #1F1A42;
+  color: #F4F1FF;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+  font-family: var(--font);
+  letter-spacing: 0;
+  text-transform: none;
+  touch-action: manipulation;
+  animation: none !important;
+  transition: none !important;
+  transform: none !important;
+  opacity: 1 !important;
+}
+
+#daily-reminder,
+#daily-reminder * {
+  animation: none !important;
+  transition: none !important;
+}
+
+#daily-reminder .dr-card__next {
+  margin: 0;
+  color: #35F2FF;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+#daily-reminder .dr-card__ready {
+  margin: 0;
+  color: #F4F1FF;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.3;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+#daily-reminder .dr-card__ready[hidden],
+#daily-reminder .dr-card__actions[hidden] {
+  display: none !important;
+}
+
+#daily-reminder .dr-card__actions {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+
+#daily-reminder .dr-card__btn {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 4px 8px;
+  border: 1px solid #2B2456;
+  border-radius: 12px;
+  background: #2B2456;
+  color: #F4F1FF;
+  font-family: var(--font);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0;
+  text-transform: none;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#daily-reminder .dr-card__btn--primary {
+  grid-column: 1 / -1;
+  width: 100%;
+  border-color: #35F2FF;
+  background: #35F2FF;
+  color: #0B0A1F;
+}
+
+#daily-reminder .dr-card__btn:focus-visible {
+  outline: 2px solid #35F2FF;
+  outline-offset: 2px;
+}
+
+@media (min-width: 760px) {
+  #daily-reminder {
+    width: min(100%, 640px);
+  }
+
+  #daily-reminder .dr-card__next {
+    font-size: 16px;
+  }
+
+  #daily-reminder .dr-card__actions {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.9fr);
+  }
+
+  #daily-reminder .dr-card__btn--primary {
+    grid-column: auto;
+    width: auto;
+  }
+}
+
 @media (min-width: 760px) {
   #backup-reminder {
     width: min(100%, 640px);

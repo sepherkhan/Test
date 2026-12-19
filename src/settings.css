@@ -1411,6 +1411,46 @@ html[data-contrast='true'] .btn--primary,
   margin-top: 0;
 }
 
+/* PASS L item 2: daily reminder row in Calm play. Static, no red, no motion. */
+.set-row--remind {
+  min-height: 48px;
+  align-items: center;
+}
+
+.set-row--remind .set-switch {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.set-row--remind .set-row__desc {
+  display: block;
+  margin-top: 0;
+}
+
+.set-row--remind .set-remind__note {
+  margin-top: 4px;
+  color: #93a3c8;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  font-weight: 500;
+}
+
+.set-row--remind .set-remind__next {
+  display: block;
+  margin-top: 4px;
+  color: #7deaff;
+  font-size: 0.8125rem;
+  font-size: calc((0.8125rem) * var(--text-scale));
+  line-height: 1.3;
+  font-weight: 700;
+  letter-spacing: 0;
+  overflow-wrap: anywhere;
+}
+
+.set-row--remind .set-remind__next[hidden] {
+  display: none !important;
+}
+
 /* Chinese labels: never uppercase, never nowrap, never clipped. */
 #screen-settings[data-lang='zh'] .set-title,
 #screen-settings[data-lang='zh'] .set-group__title,
