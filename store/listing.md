@@ -40,7 +40,7 @@ Drag to move, or use on-screen pads and keyboard controls. Adjust ball speed, co
 Pick up shield, slow-mo, ghost, magnet and double-score power-ups. The AEGIS shield absorbs one hit. Slow-mo slows hazards, ghost lets the orb pass through hazards, magnet pulls in stars and double score doubles points. Dodge red blocks, moving walls, lasers, fans and other hazards across the campaign.
 
 **PROGRESS AND REWARDS**
-Every run counts toward daily play and badges. The game has 16 achievements and 115 badges to earn.
+Every run counts toward daily play and badges. The game has 16 achievements and 116 badges to earn.
 
 **PRIVACY**
 No accounts. No ads. No trackers. No analytics. No data selling. Your save stays on your device. Playing offline sends nothing. If you use the optional leaderboard, Quick Match 1v1 or REPORT, the game sends only what those features need: nickname, score, mode and time played; random player ID, nickname, match ID, race seed, race progress and score, match result and race time; reported nickname, optional reason and source screen; and your IP address for rate limiting. Leaderboard scores and reports are deleted after 180 days. Quick Match rows are deleted after 24 hours. Rate-limit IP entries are deleted after 7 days. The game does not collect contacts, photos, precise location, advertising ID or account credentials. Read the privacy policy at https://neon-dodge-2xp8rz.freebuff.site/privacy.html.

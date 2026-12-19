@@ -35,7 +35,7 @@ chrome, and show real gameplay (menu, campaign, Quick Match, leaderboard, shop/l
 - iPad 13": 2064 × 2752 or 2048 × 2732 px
 - iPad 11": 1668 × 2420 or 1640 × 2360 px
 
-Keep at least 3–5 screenshots per size. Show the orb, hazards, HUD and the 60-level campaign.
+Keep at least 3–5 screenshots per size. Show the orb, hazards, HUD and the 100-level campaign.
 
 ## 4. Loot boxes: what to say
 
