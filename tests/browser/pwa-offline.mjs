@@ -230,6 +230,7 @@ try {
   await page.goto(BASE, { waitUntil: 'load' });
   await page.waitForFunction(() => navigator.serviceWorker && navigator.serviceWorker.controller, null, { timeout: 15000 });
   await page.waitForSelector('#btn-start', { state: 'visible' });
+  const builtAssetUrls = fs.readdirSync(path.join(distV1, 'assets')).map((name) => `/assets/${name}`);
   const cacheInfo = await page.evaluate(async () => {
     const keys = await caches.keys();
     const key = keys.find((k) => k.startsWith('nd-shell-'));
@@ -245,13 +246,18 @@ try {
   });
   ok(cacheInfo.key === `nd-shell-${versionV1}`, `cache name is nd-shell-${versionV1}, got ${cacheInfo.key}`);
   ok(cacheInfo.urls.includes('/index.html'), 'index.html is precached');
+  for (const assetUrl of builtAssetUrls) {
+    ok(cacheInfo.urls.includes(assetUrl), `built asset ${assetUrl} is precached`);
+  }
   ok(cacheInfo.urls.some((u) => /^\/assets\/.+\.js$/.test(u)), 'hashed JS is precached');
   ok(cacheInfo.urls.some((u) => /^\/assets\/.+\.css$/.test(u)), 'hashed CSS is precached');
   ok(cacheInfo.urls.includes('/fixtures/golden.json'), 'golden fixture is precached');
   ok(cacheInfo.urls.every((u) => !u.startsWith('/api')), 'no API path is precached');
   ok(cacheInfo.bytes < 15 * 1024 * 1024, `cache is under 15 MB (${cacheInfo.bytes} bytes)`);
-  const scriptSrcBefore = await page.evaluate(() => document.querySelector('script[type="module"]')?.getAttribute('src') || '');
-  ok(scriptSrcBefore !== '', 'initial page has a hashed module script');
+  const scriptSrcsBefore = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('script[type="module"]')).map((el) => el.getAttribute('src') || ''),
+  );
+  ok(scriptSrcsBefore.length > 0 && scriptSrcsBefore.every(Boolean), 'initial page has hashed module scripts');
 
   // ---- 1. Offline cold open ----
   await context.setOffline(true);
@@ -448,8 +454,15 @@ try {
   ]);
   await page.waitForSelector('#screen-menu.show, #screen-over.show', { state: 'visible', timeout: 15000 });
   await page.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 10000 });
-  const scriptSrcAfter = await page.evaluate(() => document.querySelector('script[type="module"]')?.getAttribute('src') || '');
-  ok(scriptSrcAfter !== '' && scriptSrcAfter !== scriptSrcBefore, `page reloaded into new hashed script (${scriptSrcAfter})`);
+  const scriptSrcsAfter = await page.evaluate(() =>
+    Array.from(document.querySelectorAll('script[type="module"]')).map((el) => el.getAttribute('src') || ''),
+  );
+  ok(
+    scriptSrcsAfter.length === scriptSrcsBefore.length &&
+      scriptSrcsAfter.every(Boolean) &&
+      scriptSrcsAfter.join('|') !== scriptSrcsBefore.join('|'),
+    `page reloaded into new hashed scripts (${scriptSrcsAfter.join(', ')})`,
+  );
   const cachesAfter = await page.evaluate(() => caches.keys());
   ok(cachesAfter.length === 1 && cachesAfter[0] === `nd-shell-${versionV2}`, `old cache deleted: ${JSON.stringify(cachesAfter)}`);
   ok(
