@@ -33,6 +33,7 @@ import { CRATE_SECRET_IDS } from '../game/crates';
 import { crateSkins, drawOrbArt, getSkin, isSkinId, type SkinDef } from '../game/skins';
 import { TapGuard } from '../game/tapGuard';
 import { formatString, t } from '../game/strings';
+import { TIER_LABEL_KEYS, tierBucketLabel } from '../game/tierLabels';
 import { announce, focusElement, getLastOpener } from './a11y';
 import { getLang } from '../i18n';
 import { startWave3Reveal, stopWave3Reveal } from './crateWave3Reveal';
@@ -76,40 +77,18 @@ const NEAR_MISS_HOLD_MS = 180;
 
 const TIER_COLOR: Record<DisplayTier, string> = CRATE_TIER_COLORS;
 
-const TIER_LABEL: Record<DisplayTier, string> = {
-  common: 'COMMON',
-  uncommon: 'UNCOMMON',
-  rare: 'UNCOMMON',
-  epic: 'RARE',
-  legendary: 'EPIC',
-  secret: 'SECRET',
-};
+const TIER_LABEL = Object.fromEntries(
+  TIER_LABEL_KEYS.map((tier) => [tier, tierBucketLabel(tier, 'en').toUpperCase()]),
+) as Record<DisplayTier, string>;
 
 /** Crate sheet tier names, shared by every odds view. */
-const ODDS_TIER_LABEL: Record<LootTier, string> = {
-  common: 'Common',
-  rare: 'Uncommon',
-  epic: 'Rare',
-  legendary: 'Epic',
-  secret: 'Secret',
-};
+const ODDS_TIER_LABEL = Object.fromEntries(
+  LOOT_TIERS.map((tier) => [tier, tierBucketLabel(tier, 'en')]),
+) as Record<LootTier, string>;
 
-const ODDS_TIER_LABEL_ZH: Record<LootTier, string> = {
-  common: '普通',
-  rare: '精良',
-  epic: '稀有',
-  legendary: '史诗',
-  secret: '隐藏',
-};
-
-const PREVIEW_TIER_LABEL_ZH: Record<DisplayTier, string> = {
-  common: '普通',
-  uncommon: '精良',
-  rare: '精良',
-  epic: '稀有',
-  legendary: '史诗',
-  secret: '隐藏',
-};
+const ODDS_TIER_LABEL_ZH = Object.fromEntries(
+  LOOT_TIERS.map((tier) => [tier, tierBucketLabel(tier, 'zh')]),
+) as Record<LootTier, string>;
 
 
 /** Shrink a crate name on one line until it fits (min 10 phone / 13 iPad). */
@@ -700,7 +679,7 @@ export class LootUI {
     this.shopPreviewName.textContent = skin.name;
     this.shopPreviewName.dataset.zh = t(`skin.${skin.id}.name`, 'zh');
     this.shopPreviewRarity.textContent = tierLabel(tier);
-    this.shopPreviewRarity.dataset.zh = PREVIEW_TIER_LABEL_ZH[tier] ?? tierLabel(tier);
+    this.shopPreviewRarity.dataset.zh = tierBucketLabel(tier, 'zh');
     this.shopPreviewRarity.style.setProperty('--tier-color', TIER_COLOR[tier]);
     const ctx = this.shopPreviewIcon.getContext('2d');
     if (ctx) {

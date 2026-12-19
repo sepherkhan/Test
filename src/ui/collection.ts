@@ -26,6 +26,7 @@ import {
 } from '../game/crateMilestones';
 import type { SoundName } from '../game/cues';
 import { t, type Locale } from '../game/strings';
+import { tierBucketLabel } from '../game/tierLabels';
 import { collectionLeft, collectionTotalLeftLine } from '../game/retention';
 import { setRetentionLine } from './retention';
 
@@ -289,7 +290,7 @@ function skinLabel(skin: SkinDef, locale: Locale): string {
 }
 
 function tierLabel(tier: CollectionTier, locale: Locale): string {
-  return t(`col.tier.${tier}`, locale);
+  return tierBucketLabel(tier, locale);
 }
 
 function isSecretTier(tier: CollectionTier): boolean {
@@ -926,7 +927,7 @@ export class CollectionUI {
     this.crateBackdrop.setAttribute('aria-label', closeCrateLabel);
     this.crateList.setAttribute('aria-label', t('col.filter.crate', this.locale));
     for (const [rarity, chip] of this.rarityButtons) {
-      const label = rarity === 'all' ? t('col.filter.all', this.locale) : t(`col.filter.rarity.${rarity}`, this.locale);
+      const label = rarity === 'all' ? t('col.filter.all', this.locale) : tierBucketLabel(rarity, this.locale);
       chip.textContent = label;
       chip.setAttribute('aria-label', label);
     }

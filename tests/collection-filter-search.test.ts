@@ -140,7 +140,7 @@ describe('collection filter and search: layout, labels and counts', () => {
 
     expect(COLLECTION_RARITIES).toEqual(['all', 'common', 'rare', 'epic', 'legendary', 'secret']);
     const rarityChips = Array.from(el('collection-rarity-chips').querySelectorAll<HTMLButtonElement>('.col-chip'));
-    expect(rarityChips.map((chip) => chip.textContent)).toEqual(['All', 'Common', 'Rare', 'Epic', 'Legendary', 'Secret']);
+    expect(rarityChips.map((chip) => chip.textContent)).toEqual(['All', 'Common', 'Uncommon', 'Rare', 'Epic', 'Secret']);
     expect(rarityChips.every((chip) => chip.getAttribute('aria-pressed') !== null)).toBe(true);
     expect(rarityChips[0].getAttribute('aria-pressed')).toBe('true');
 
@@ -177,7 +177,7 @@ describe('collection filter and search: layout, labels and counts', () => {
     expect(el('collection-crate-button-label').textContent).toBe('全部宝箱');
     expect(
       Array.from(el('collection-rarity-chips').querySelectorAll<HTMLButtonElement>('.col-chip')).map((chip) => chip.textContent),
-    ).toEqual(['全部', '普通', '稀有', '史诗', '传说', '隐藏']);
+    ).toEqual(['全部', '普通', '精良', '稀有', '史诗', '隐藏']);
     expect(
       Array.from(el('collection-owned-chips').querySelectorAll<HTMLButtonElement>('.col-chip')).map((chip) => chip.textContent),
     ).toEqual(['全部', '未拥有']);

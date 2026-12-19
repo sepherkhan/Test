@@ -167,6 +167,18 @@ describe('collection screen: grid math and fixed layout', () => {
 });
 
 describe('collection screen: live ownership and secret hiding', () => {
+  it('shows the shared crate bucket names for a legendary skin in EN and zh', () => {
+    const legendary = ALL_SKINS.find((skin) => skin.collectionTier === 'legendary')!;
+    const owned = new Set([STARTER_SKIN_ID, legendary.id]);
+    const screen = mount();
+    screen.open(state({ owned }));
+    tileFor(legendary.id).click();
+    expect(el('collection-detail-tier').textContent).toBe('Epic');
+    screen.update(state({ owned, locale: 'zh' }));
+    expect(el('collection-detail-tier').textContent).toBe('史诗');
+    expect(el('collection-detail-tier').textContent).not.toContain('传说');
+  });
+
   it('reads ownership from the live save only and never counts unknown ids', () => {
     const fresh = new SaveStore();
     const owned = new Set([...fresh.current.owned, 'not-a-live-skin']);

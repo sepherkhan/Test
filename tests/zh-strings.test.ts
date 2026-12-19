@@ -24,6 +24,7 @@ import { UGC_STRINGS } from '../src/ugcNames';
 import { BADGES, BADGE_GROUPS } from '../src/game/badges';
 import { LEVELS_TABLE } from '../src/game/levels';
 import { translateToZh } from '../src/i18n';
+import { tierBucketLabel } from '../src/game/tierLabels';
 
 /**
  * Values that are intentionally identical in English and simplified Chinese:
@@ -203,6 +204,45 @@ describe('zh-Hans string tables', () => {
     expect(bad).toEqual([]);
     expect(STRINGS.en['set.lang.zh']).toBe('简体中文');
     expect(STRINGS.zh['set.lang.zh']).toBe('简体中文');
+  });
+
+  it('uses one shared bucket name for every zh tier label and never uses 传说', () => {
+    const tables: Array<[string, Readonly<Record<string, string>>]> = [
+      ['STRINGS.zh', STRINGS.zh],
+      ['UI_ZH', UI_ZH],
+    ];
+    const bad: string[] = [];
+    for (const [name, table] of tables) {
+      for (const [key, value] of Object.entries(table)) {
+        if (value.includes('传说')) bad.push(`${name}.${key} = ${value}`);
+      }
+    }
+    expect(bad, 'built zh strings must not use 传说').toEqual([]);
+    expect((['common', 'rare', 'epic', 'legendary', 'secret'] as const).map((tier) => tierBucketLabel(tier, 'en'))).toEqual([
+      'Common',
+      'Uncommon',
+      'Rare',
+      'Epic',
+      'Secret',
+    ]);
+    expect((['common', 'rare', 'epic', 'legendary', 'secret'] as const).map((tier) => tierBucketLabel(tier, 'zh'))).toEqual([
+      '普通',
+      '精良',
+      '稀有',
+      '史诗',
+      '隐藏',
+    ]);
+    for (const [tier, zh] of [
+      ['common', '普通'],
+      ['rare', '精良'],
+      ['epic', '稀有'],
+      ['legendary', '史诗'],
+      ['secret', '隐藏'],
+    ] as const) {
+      expect(STRINGS.zh[`col.filter.rarity.${tier}`], `col.filter.rarity.${tier}`).toBe(zh);
+      expect(UI_ZH[`loot.bundle.tier.${tier}`], `loot.bundle.tier.${tier}`).toBe(zh);
+      expect(STRINGS.zh[`col.tier.${tier}`], `col.tier.${tier}`).toBe(zh);
+    }
   });
 
   it('translates the new help and duel static copy', () => {
