@@ -2632,15 +2632,24 @@ export class Game {
     if (this.screen !== 'clear') return;
     const def = this.activeLevel;
     const outcome = this.lastOutcome;
-    const level = def?.id ?? outcome?.level ?? 1;
+    const runLevel = def?.id ?? outcome?.level;
     const score = outcome?.score ?? 0;
     const best = outcome ? Math.max(outcome.previousBest, outcome.score) : 0;
+    // PASS L item 8: only a cleared normal campaign run with a valid level shows the strip.
+    const normalClear = !this.practiceMode && !this.chainMode;
+    const validLevel =
+      typeof runLevel === 'number' &&
+      Number.isFinite(runLevel) &&
+      Number.isInteger(runLevel) &&
+      runLevel >= 1 &&
+      runLevel <= MAX_LEVEL;
     this.openShareCard({
       mode: 'campaign',
+      cleared: normalClear && validLevel,
       score,
       best,
       newBest: outcome?.newBest ?? false,
-      level,
+      level: runLevel ?? 1,
       stars: outcome?.stars ?? 0,
     });
   }
@@ -2653,6 +2662,7 @@ export class Game {
     const best = Math.max(fail?.best ?? 0, score);
     this.openShareCard({
       mode: 'campaign',
+      cleared: false,
       score,
       best,
       newBest: fail?.newBest ?? false,
@@ -2667,6 +2677,7 @@ export class Game {
     const best = Math.max(this.runResult?.best ?? this.best, score);
     this.openShareCard({
       mode: 'infinite',
+      cleared: false,
       score,
       best,
       newBest: this.runResult?.isRecord ?? false,
@@ -2678,6 +2689,7 @@ export class Game {
     void skinId;
     this.openShareCard({
       mode: 'infinite',
+      cleared: false,
       score: this.best,
       best: this.best,
       newBest: false,

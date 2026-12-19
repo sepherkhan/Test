@@ -6,11 +6,13 @@ import {
   drawShareCard,
   renderShareCard,
   resolveShareCard,
+  shareChallengeText,
   shareRankForScore,
   shareRowsFor,
   SHARE_LAYOUT,
   SHARE_SIZES,
 } from '../src/share/shareCard';
+import type { ShareCardData } from '../src/share/shareCard';
 import {
   formatShareScore,
   resolveShareLocale,
@@ -29,6 +31,7 @@ import {
 } from '../src/share/shareActions';
 import { SharePreviewUI } from '../src/share/sharePreview';
 import { goldFor, nextStarRuleText, silverFor, getLevel } from '../src/game/levels';
+import { Game } from '../src/game/game';
 import { CRATE_TIER_COLORS } from '../src/game/crates';
 import { MODE_NAMES } from '../src/game/modes';
 
@@ -261,6 +264,9 @@ describe('share strings V2', () => {
       ['share.mode', 'MODE', '模式'],
       ['share.level', 'LEVEL', '关卡'],
       ['share.stars', 'STARS', '星星'],
+      ['share.challenge.cta', 'Try this level', '试试这一关'],
+      ['share.challenge.level', 'Level {level}', '第 {level} 关'],
+      ['share.noLinkNote', 'The picture has no link or QR code.', '图片不含链接或二维码。'],
       ['share.nextStar', 'NEXT STAR: {rule}', '下一颗星：{rule}'],
       ['share.rankRule', 'RANK BY SCORE ONLY', '评级只看分数'],
       ['share.rankLine', '{rank} · RANK BY SCORE ONLY', '{rank} · 评级只看分数'],
@@ -579,6 +585,226 @@ describe('share card V2 skin badge and next-star', () => {
   });
 });
 
+describe('share card PASS L item 8 challenge hook', () => {
+  it('draws a hook-only strip on a cleared level 23 run; the card keeps its level row', () => {
+    ctx.fillTexts.length = 0;
+    renderShareCard(
+      { mode: 'campaign', cleared: true, score: 1200, best: 1200, level: 23, stars: 1, locale: 'en' },
+      'square',
+    );
+    const en = textAt('Try this level');
+    expect(en).toBeTruthy();
+    expect(en?.x).toBe(540);
+    expect(en?.y).toBe(SHARE_LAYOUT.square.challenge.y + SHARE_LAYOUT.square.challenge.height / 2);
+    expect(en?.fontSize).toBeGreaterThanOrEqual(48);
+    expect(en?.color).toBe('#35F2FF');
+    expect(ctx.fills).toContain('#14102E');
+    expect(ctx.strokes.some((s) => s.color === '#35F2FF' && s.lineWidth === SHARE_LAYOUT.square.challenge.stroke)).toBe(true);
+    // The main block already draws LEVEL 23, so the strip does not repeat the label.
+    expect(textAt('LEVEL')).toBeTruthy();
+    expect(ctx.fillTexts.filter((t) => t.text === '23')).toHaveLength(1);
+    expect(textsOf()).not.toContain('Level 23');
+
+    ctx.fillTexts.length = 0;
+    renderShareCard(
+      { mode: 'campaign', cleared: true, score: 1200, best: 1200, level: 23, stars: 1, locale: 'zh' },
+      'story',
+    );
+    const zh = textAt('试试这一关');
+    expect(zh).toBeTruthy();
+    expect(zh?.x).toBe(540);
+    expect(zh?.y).toBe(SHARE_LAYOUT.story.challenge.y + SHARE_LAYOUT.story.challenge.height / 2);
+    expect(zh?.fontSize).toBeGreaterThanOrEqual(56);
+    expect(textAt('关卡')).toBeTruthy();
+    expect(ctx.fillTexts.filter((t) => t.text === '23')).toHaveLength(1);
+    expect(textsOf()).not.toContain('第 23 关');
+
+    // Exact brief copy in both locales.
+    expect(shareT('share.challenge.cta', 'en')).toBe('Try this level');
+    expect(shareT('share.challenge.cta', 'zh')).toBe('试试这一关');
+    expect(shareT('share.challenge.level', 'en', { level: 23 })).toBe('Level 23');
+    expect(shareT('share.challenge.level', 'zh', { level: 23 })).toBe('第 23 关');
+    expect(shareChallengeText(23, 'en', true)).toBe('Try this level · Level 23');
+    expect(shareChallengeText(23, 'zh', true)).toBe('试试这一关 · 第 23 关');
+    expect(shareT('share.noLinkNote', 'en')).toBe('The picture has no link or QR code.');
+    expect(shareT('share.noLinkNote', 'zh')).toBe('图片不含链接或二维码。');
+  });
+
+  it('hides the strip for Daily Challenge, Duel, uncleared runs, other modes and missing or invalid levels', () => {
+    const hidden: ShareCardData[] = [
+      { mode: 'infinite', cleared: true, level: 23, stars: 1 },
+      { mode: 'daily' as ShareCardData['mode'], cleared: true, level: 23, stars: 1 },
+      { mode: 'duel', cleared: true, level: 23, stars: 1 },
+      { mode: 'practice' as ShareCardData['mode'], cleared: true, level: 23, stars: 1 },
+      { mode: 'quick', cleared: true, level: 23, stars: 1 },
+      { mode: 'campaign', cleared: false, level: 23, stars: 0 },
+      { mode: 'campaign', cleared: true, stars: 0 },
+      { mode: 'campaign', cleared: true, level: 0, stars: 0 },
+      { mode: 'campaign', cleared: true, level: 101, stars: 0 },
+      { mode: 'campaign', cleared: true, level: Number.NaN, stars: 0 },
+    ];
+    for (const data of hidden) {
+      ctx.fillTexts.length = 0;
+      ctx.fills.length = 0;
+      ctx.strokes.length = 0;
+      renderShareCard(data, 'square');
+      const joined = textsOf().join(' ');
+      expect(joined).not.toContain('Try this level');
+      expect(joined).not.toContain('试试这一关');
+      expect(resolveShareCard(data).showChallenge).toBe(false);
+      expect(resolveShareCard(data).challengeLine).toBeNull();
+      expect(ctx.fills).not.toContain('#14102E');
+      expect(ctx.strokes.some((s) => s.color === '#35F2FF')).toBe(false);
+    }
+  });
+
+  it('fits level 100 and draws boss level 15 as a plain level number on one line', () => {
+    (ctx as Record<string, unknown>).measureText = (text: string) => {
+      const match = /(\d+)px/.exec(String(ctx.font));
+      const size = match ? Number(match[1]) : 48;
+      return { width: Array.from(String(text)).length * 0.58 * size } as TextMetrics;
+    };
+    for (const locale of ['en', 'zh'] as const) {
+      for (const format of ['square', 'story'] as const) {
+        ctx.fillTexts.length = 0;
+        renderShareCard(
+          { mode: 'campaign', cleared: true, score: 1200, best: 1500, level: 100, stars: 1, locale },
+          format,
+        );
+        const box = SHARE_LAYOUT[format].challenge;
+        expect(box.x).toBeGreaterThanOrEqual(72);
+        expect(box.x + box.width).toBeLessThanOrEqual(1008);
+        const hookText = locale === 'en' ? 'Try this level' : '试试这一关';
+        const hook = textAt(hookText);
+        expect(hook).toBeTruthy();
+        expect(hook?.x).toBe(540);
+        expect(hook?.y).toBe(box.y + box.height / 2);
+        expect(hook?.fontSize).toBeGreaterThanOrEqual(box.minFont);
+        expect(Array.from(hookText).length * 0.58 * Number(hook?.fontSize)).toBeLessThanOrEqual(box.width - 64 + 0.5);
+        // Level 100 stays in the main card's level row on one line.
+        const levelTexts = ctx.fillTexts.filter((t) => t.text === '100');
+        expect(levelTexts).toHaveLength(1);
+        expect(levelTexts[0].x).toBe(1008);
+        expect(levelTexts[0].fontSize).toBeGreaterThanOrEqual(format === 'square' ? 48 : 56);
+        expect(3 * 0.58 * levelTexts[0].fontSize).toBeLessThanOrEqual(680 + 0.5);
+        expect(ctx.fillTexts.filter((t) => t.text === '1,200')).toHaveLength(1);
+        for (const t of ctx.fillTexts) {
+          expect(t.text).not.toContain('\n');
+          expect(t.text).not.toMatch(/https?:\/\/|www\.|:\/\/|\bQR\b|qr code|二维码/i);
+        }
+      }
+    }
+
+    ctx.fillTexts.length = 0;
+    renderShareCard(
+      { mode: 'campaign', cleared: true, score: 900, best: 900, level: 15, stars: 1, locale: 'en' },
+      'square',
+    );
+    expect(textAt('Try this level')).toBeTruthy();
+    expect(ctx.fillTexts.filter((t) => t.text === '15')).toHaveLength(1);
+    expect(textsOf().join(' ')).not.toMatch(/boss/i);
+    expect(textsOf()).not.toContain('Level 15');
+  });
+
+  it('keeps the strip static under Reduce Motion/Calm and adds no URL, QR, key, reward or network call', () => {
+    const base = { mode: 'campaign' as const, cleared: true, score: 1200, best: 1200, level: 23, stars: 1, hideName: true };
+    for (const format of ['square', 'story'] as const) {
+      ctx.fillTexts.length = 0;
+      ctx.ops.length = 0;
+      renderShareCard({ ...base, reducedMotion: false, calmPlay: false }, format);
+      const normalTexts = ctx.fillTexts.map((t) => `${t.text}:${t.x}:${t.y}:${t.fontSize}:${t.color}`).join('|');
+      const normalOps = ctx.ops.slice();
+      ctx.fillTexts.length = 0;
+      ctx.ops.length = 0;
+      renderShareCard({ ...base, reducedMotion: true, calmPlay: true }, format);
+      expect(ctx.fillTexts.map((t) => `${t.text}:${t.x}:${t.y}:${t.fontSize}:${t.color}`).join('|')).toBe(normalTexts);
+      expect(ctx.ops).toEqual(normalOps);
+    }
+
+    ctx.fillTexts.length = 0;
+    seedSave({ sparks: 500 });
+    const saveBefore = window.localStorage.getItem('neonDodge.save');
+    const keysBefore = Object.keys(window.localStorage).sort();
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    try {
+      renderShareCard({ ...base, locale: 'en' }, 'square');
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(window.localStorage.getItem('neonDodge.save')).toBe(saveBefore);
+    expect(Object.keys(window.localStorage).sort()).toEqual(keysBefore);
+
+    const texts = textsOf();
+    expect(texts).toContain('Try this level');
+    expect(texts.join(' ')).not.toMatch(/https?:\/\/|www\.|:\/\/|\bQR\b|qr code|二维码/i);
+
+    const gameSrc = readFileSync(path.join(ROOT, 'src/game/game.ts'), 'utf8');
+    expect(gameSrc).toMatch(
+      /openShareFromClear[\s\S]*?const normalClear = !this\.practiceMode && !this\.chainMode;[\s\S]*?const validLevel =[\s\S]*?Number\.isFinite\(runLevel\)[\s\S]*?Number\.isInteger\(runLevel\)[\s\S]*?runLevel >= 1[\s\S]*?runLevel <= MAX_LEVEL;[\s\S]*?cleared: normalClear && validLevel/,
+    );
+    expect(gameSrc).toMatch(/openShareFromClear[\s\S]*?level: runLevel \?\? 1,/);
+    expect(gameSrc).toMatch(/openShareFromFail[\s\S]*?cleared: false/);
+    expect(gameSrc).toMatch(/openShareFromGameOver[\s\S]*?cleared: false/);
+    expect(gameSrc).toMatch(/openShareFromPreview[\s\S]*?cleared: false/);
+    const cardSrc = readFileSync(path.join(ROOT, 'src/share/shareCard.ts'), 'utf8');
+    expect(cardSrc).not.toMatch(/earnSparks|addSparks|localStorage\.setItem|qrcode|qrCode/i);
+    expect(cardSrc).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon/);
+  });
+
+  it('wires the strip to a normal campaign clear only; practice and boss chain clears hide it', () => {
+    type FakeClearGame = {
+      screen: string;
+      activeLevel: { id: number } | null;
+      lastOutcome: { level: number; score: number; previousBest: number; newBest: boolean; stars: number } | null;
+      practiceMode: boolean;
+      chainMode: boolean;
+      openShareCard(data: ShareCardData): void;
+    };
+    const callClear = (overrides: Partial<FakeClearGame> = {}): ShareCardData | null => {
+      let opened: ShareCardData | null = null;
+      const self: FakeClearGame = {
+        screen: 'clear',
+        activeLevel: { id: 23 },
+        lastOutcome: { level: 23, score: 1200, previousBest: 1000, newBest: true, stars: 2 },
+        practiceMode: false,
+        chainMode: false,
+        ...overrides,
+        openShareCard(data) {
+          opened = data;
+        },
+      };
+      const method = (Game.prototype as unknown as { openShareFromClear: (this: FakeClearGame) => void }).openShareFromClear;
+      method.call(self);
+      return opened;
+    };
+
+    const normal = callClear();
+    expect(normal).toMatchObject({ mode: 'campaign', level: 23, cleared: true });
+    expect(resolveShareCard(normal).showChallenge).toBe(true);
+    expect(resolveShareCard(normal).challengeLine).toBe('Try this level');
+
+    for (const overrides of [{ practiceMode: true }, { chainMode: true }]) {
+      const blocked = callClear(overrides);
+      expect(blocked).toMatchObject({ mode: 'campaign', level: 23, cleared: false });
+      expect(resolveShareCard(blocked).showChallenge).toBe(false);
+      expect(resolveShareCard(blocked).challengeLine).toBeNull();
+      ctx.fillTexts.length = 0;
+      renderShareCard(blocked, 'square');
+      expect(textsOf()).not.toContain('Try this level');
+      expect(ctx.fills).not.toContain('#14102E');
+    }
+
+    const invalid = callClear({
+      activeLevel: { id: 101 },
+      lastOutcome: { level: 101, score: 1200, previousBest: 1000, newBest: false, stars: 2 },
+    });
+    expect(invalid).toMatchObject({ mode: 'campaign', level: 101, cleared: false });
+    expect(resolveShareCard(invalid).showChallenge).toBe(false);
+  });
+});
+
 describe('share actions', () => {
   it('copies the live game link with the clipboard API', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
@@ -674,6 +900,8 @@ describe('share preview UI V2', () => {
     expect(byId<HTMLButtonElement>('share-close').textContent).toBe('CLOSE');
     expect(byId('share-hint').textContent).toBe('PRESS AND HOLD TO SAVE');
     expect(byId('share-url').textContent).toBe(SHARE_SITE);
+    expect(byId('share-note').textContent).toBe('The picture has no link or QR code.');
+    expect(byId('share-note').hidden).toBe(false);
     expect(byId<HTMLButtonElement>('share-format-square').getAttribute('aria-pressed')).toBe('true');
     expect(byId<HTMLButtonElement>('share-format-story').getAttribute('aria-pressed')).toBe('false');
     expect(byId<HTMLButtonElement>('share-hide-name').textContent).toBe('HIDE NAME');
@@ -702,6 +930,7 @@ describe('share preview UI V2', () => {
 
     // Opening again uses the last format (story).
     ui.close();
+    expect(byId('share-note').hidden).toBe(true);
     const before = canvasSizes.length;
     ui.open({ mode: 'infinite', score: 50, best: 50, locale: 'en' });
     expect(canvasSizes.length).toBe(before + 1);
@@ -718,6 +947,8 @@ describe('share preview UI V2', () => {
     expect(byId<HTMLButtonElement>('share-copy').textContent).toBe('复制链接');
     expect(byId<HTMLButtonElement>('share-close').textContent).toBe('关闭');
     expect(byId('share-hint').textContent).toBe('长按保存图片');
+    expect(byId('share-note').textContent).toBe('图片不含链接或二维码。');
+    expect(byId('share-note').hidden).toBe(false);
     expect(byId<HTMLButtonElement>('share-format-square').textContent).toBe('方形');
     expect(byId<HTMLButtonElement>('share-format-story').textContent).toBe('竖版');
     expect(byId<HTMLButtonElement>('share-hide-name').textContent).toBe('隐藏名字');
@@ -829,6 +1060,7 @@ describe('share preview UI V2', () => {
     openUI({ mode: 'infinite', score: 1, locale: 'en' });
     expect(byId('share-status').textContent).toBe('Could not draw the card on this device. You can still copy the link.');
     expect(byId<HTMLImageElement>('share-image').hidden).toBe(true);
+    expect(byId('share-note').hidden).toBe(true);
     expect(byId<HTMLButtonElement>('share-share').hidden).toBe(true);
     expect(byId<HTMLButtonElement>('share-copy').hidden).toBe(false);
     byId<HTMLButtonElement>('share-copy').click();
