@@ -274,7 +274,7 @@ export function translateToZh(text: string): string {
   if ((m = core.match(/^([\d,]+) \/ ([\d,]+) CRATE SKINS OWNED$/)))
     return text.replace(core, `已拥有 ${m[1]} / ${m[2]} 个宝箱皮肤`);
   if ((m = core.match(/^([\d,]+) \/ ([\d,]+) OWNED$/))) return text.replace(core, `已拥有 ${m[1]} / ${m[2]}`);
-  if ((m = core.match(/^\+(\d[\d,]*) sparks$/))) return text.replace(core, `+${m[1]} 火花`);
+  if ((m = core.match(/^\+(\d[\d,]*) SPARKS$/))) return text.replace(core, `+${m[1]} 火花`);
   if ((m = core.match(/^\+(\d[\d,]*) SPARKS$/))) return text.replace(core, `+${m[1]} 火花`);
   if ((m = core.match(/^\+(\d[\d,]*) SPARKS claimed, streak day (\d+)(?: · .+)?$/)))
     return text.replace(core, `已领取 +${m[1]} 火花，连续第 ${m[2]} 天`);
