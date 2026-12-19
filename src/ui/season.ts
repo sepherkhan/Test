@@ -12,8 +12,16 @@ import {
   type SeasonTierView,
   type SeasonView,
   seasonDefInfo,
+  seasonInfo,
   seasonView,
 } from '../game/season';
+import {
+  SEASON_MISSION_COPY,
+  seasonMissionView,
+  type SeasonMissionClaimOutcome,
+  type SeasonMissionsState,
+  type SeasonMissionsView,
+} from '../game/seasonMissions';
 import {
   readSeasonArchive,
   readSeasonClaimsMap,
@@ -26,6 +34,7 @@ import {
 export interface SeasonUIHandlers {
   onClaim: (tierPoints: number, seasonId?: number) => void;
   onBack: () => void;
+  onClaimMission?: (seasonId?: number) => void;
 }
 
 export interface SeasonClaimOutcome {
@@ -178,6 +187,29 @@ export class SeasonUI {
   private readonly historyLocalZh: HTMLElement | null;
   private readonly archiveWrap: HTMLElement | null;
   private readonly archiveList: HTMLElement | null;
+  private readonly missionsBadgeEn: HTMLElement;
+  private readonly missionsBadgeZh: HTMLElement;
+  private readonly missionsDescEn: HTMLElement;
+  private readonly missionsDescZh: HTMLElement;
+  private readonly missionsList: HTMLElement;
+  private readonly missionsGrace: HTMLElement;
+  private readonly missionsGraceBadgeEn: HTMLElement;
+  private readonly missionsGraceBadgeZh: HTMLElement;
+  private readonly missionsGraceDescEn: HTMLElement;
+  private readonly missionsGraceDescZh: HTMLElement;
+  private readonly missionGraceClaimBtn: HTMLButtonElement;
+  private readonly missionGraceClaimEn: HTMLElement;
+  private readonly missionGraceClaimZh: HTMLElement;
+  private readonly missionsEarned: HTMLElement;
+  private readonly missionsEarnedEn: HTMLElement;
+  private readonly missionsEarnedZh: HTMLElement;
+  private readonly missionsBadgeState: HTMLElement;
+  private readonly missionsBadgeStateEn: HTMLElement;
+  private readonly missionsBadgeStateZh: HTMLElement;
+  private readonly missionClaimBtn: HTMLButtonElement;
+  private readonly missionClaimEn: HTMLElement;
+  private readonly missionClaimZh: HTMLElement;
+  private graceMissionSeasonId: number | null = null;
   /** Tier whose claim button was just tapped, so focus lands on the next useful button. */
   private focusTier: number | null = null;
   private currentSeasonId = 0;
@@ -226,6 +258,28 @@ export class SeasonUI {
     this.historyLocalZh = document.getElementById('season-history-local-zh');
     this.archiveWrap = document.getElementById('season-archive');
     this.archiveList = document.getElementById('season-archive-list');
+    this.missionsBadgeEn = byId('season-missions-badge-en');
+    this.missionsBadgeZh = byId('season-missions-badge-zh');
+    this.missionsDescEn = byId('season-missions-desc-en');
+    this.missionsDescZh = byId('season-missions-desc-zh');
+    this.missionsList = byId('season-missions-list');
+    this.missionsGrace = byId('season-missions-grace');
+    this.missionsGraceBadgeEn = byId('season-missions-grace-badge-en');
+    this.missionsGraceBadgeZh = byId('season-missions-grace-badge-zh');
+    this.missionsGraceDescEn = byId('season-missions-grace-desc-en');
+    this.missionsGraceDescZh = byId('season-missions-grace-desc-zh');
+    this.missionGraceClaimBtn = byId<HTMLButtonElement>('btn-season-mission-grace-claim');
+    this.missionGraceClaimEn = byId('season-mission-grace-claim-en');
+    this.missionGraceClaimZh = byId('season-mission-grace-claim-zh');
+    this.missionsEarned = byId('season-missions-earned');
+    this.missionsEarnedEn = byId('season-missions-earned-en');
+    this.missionsEarnedZh = byId('season-missions-earned-zh');
+    this.missionsBadgeState = byId('season-missions-badge-state');
+    this.missionsBadgeStateEn = byId('season-missions-badge-state-en');
+    this.missionsBadgeStateZh = byId('season-missions-badge-state-zh');
+    this.missionClaimBtn = byId<HTMLButtonElement>('btn-season-mission-claim');
+    this.missionClaimEn = byId('season-mission-claim-en');
+    this.missionClaimZh = byId('season-mission-claim-zh');
     const { signal } = this.abort;
 
     for (const btn of [byId<HTMLButtonElement>('btn-season-back'), this.closeBtn]) {
@@ -262,6 +316,26 @@ export class SeasonUI {
     };
     this.list.addEventListener('click', onListClick, { signal });
     this.graceList?.addEventListener('click', onListClick, { signal });
+    this.missionClaimBtn.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        if (this.missionClaimBtn.disabled) return;
+        this.missionClaimBtn.blur();
+        this.handlers.onClaimMission?.();
+      },
+      { signal },
+    );
+    this.missionGraceClaimBtn.addEventListener(
+      'click',
+      (e) => {
+        e.preventDefault();
+        if (this.missionGraceClaimBtn.disabled) return;
+        this.missionGraceClaimBtn.blur();
+        if (this.graceMissionSeasonId !== null) this.handlers.onClaimMission?.(this.graceMissionSeasonId);
+      },
+      { signal },
+    );
   }
 
   destroy(): void {
@@ -283,12 +357,14 @@ export class SeasonUI {
     history: SeasonHistory = readSeasonHistory(),
     claims: SeasonClaimsMap = readSeasonClaimsMap(),
     archive: SeasonArchiveMap = readSeasonArchive(),
+    missions?: SeasonMissionsView,
   ): SeasonView {
     const view = seasonView(state, nowMs, claims);
     const { info } = view;
     this.currentSeasonId = info.id;
     this.renderHistory(history);
     this.renderArchive(archive, nowMs);
+    this.renderMissions(missions ?? fallbackMissionView(state, nowMs));
 
     this.nameEn.textContent = seasonTitleEn(view);
     this.nameZh.textContent = seasonTitleZh(view);
@@ -415,6 +491,105 @@ export class SeasonUI {
     this.archiveWrap.hidden = false;
   }
 
+  /** Static seasonal mission card: four rows, badge art, one claim button, no motion. */
+  private renderMissions(view: SeasonMissionsView): void {
+    this.missionsBadgeEn.textContent = view.badge.nameEn;
+    this.missionsBadgeZh.textContent = view.badge.nameZh;
+    this.missionsDescEn.textContent = view.badge.descEn;
+    this.missionsDescZh.textContent = view.badge.descZh;
+    const missionsSection = document.getElementById('season-missions');
+    if (missionsSection) missionsSection.setAttribute('aria-label', view.screenReaderLabel);
+    this.missionsBadgeEn.parentElement?.setAttribute('aria-label', view.badgeAriaLabel);
+    const frag = document.createDocumentFragment();
+    for (const row of view.rows) {
+      const li = document.createElement('li');
+      li.className = `season-mission-row${row.done ? ' is-done' : ''}`;
+      li.dataset.mission = row.id;
+      li.dataset.done = String(row.done);
+      li.setAttribute('aria-label', row.ariaLabel);
+      const label = document.createElement('span');
+      label.className = 'season-mission-row__label';
+      label.append(
+        span('season-mission-row__label-en', row.labelEn),
+        span('season-mission-row__label-zh', row.labelZh, true),
+      );
+      const progress = document.createElement('span');
+      progress.className = 'season-mission-row__progress';
+      progress.append(span('season-mission-row__progress-text', row.progressLabel));
+      if (row.done) {
+        progress.append(
+          span('season-mission-row__done-en', SEASON_MISSION_COPY.en.completed),
+          span('season-mission-row__done-zh', SEASON_MISSION_COPY.zh.completed, true),
+        );
+      }
+      li.append(label, progress);
+      frag.appendChild(li);
+    }
+    this.missionsList.replaceChildren(frag);
+
+    if (view.earnedBadges.length > 0) {
+      const namesEn = view.earnedBadges.map((entry) => entry.nameEn).join(' · ');
+      const namesZh = view.earnedBadges.map((entry) => entry.nameZh).join(' · ');
+      this.missionsEarned.hidden = false;
+      this.missionsEarnedEn.textContent = `${SEASON_MISSION_COPY.en.earned}: ${namesEn}`;
+      this.missionsEarnedZh.textContent = `${SEASON_MISSION_COPY.zh.earned}：${namesZh}`;
+    } else {
+      this.missionsEarned.hidden = true;
+      this.missionsEarnedEn.textContent = '';
+      this.missionsEarnedZh.textContent = '';
+    }
+
+    if (view.pendingGrace) {
+      this.missionsGrace.hidden = false;
+      this.missionsGraceBadgeEn.textContent = view.pendingGrace.badge.nameEn;
+      this.missionsGraceBadgeZh.textContent = view.pendingGrace.badge.nameZh;
+      this.missionsGraceDescEn.textContent = view.pendingGrace.badge.descEn;
+      this.missionsGraceDescZh.textContent = view.pendingGrace.badge.descZh;
+      const graceBtn = this.missionGraceClaimBtn;
+      graceBtn.hidden = false;
+      graceBtn.disabled = !view.pendingGrace.canClaim;
+      graceBtn.dataset.seasonId = String(view.pendingGrace.seasonId);
+      graceBtn.dataset.state = view.pendingGrace.canClaim ? 'claimable' : 'progress';
+      this.missionGraceClaimEn.textContent = SEASON_MISSION_COPY.en.claim;
+      this.missionGraceClaimZh.textContent = SEASON_MISSION_COPY.zh.claim;
+      graceBtn.setAttribute('aria-label', view.pendingGrace.ariaLabel);
+      this.graceMissionSeasonId = view.pendingGrace.seasonId;
+    } else {
+      this.missionsGrace.hidden = true;
+      this.missionsGraceBadgeEn.textContent = '';
+      this.missionsGraceBadgeZh.textContent = '';
+      this.missionsGraceDescEn.textContent = '';
+      this.missionsGraceDescZh.textContent = '';
+      const graceBtn = this.missionGraceClaimBtn;
+      graceBtn.hidden = true;
+      graceBtn.disabled = true;
+      graceBtn.dataset.state = 'progress';
+      this.missionGraceClaimEn.textContent = '';
+      this.missionGraceClaimZh.textContent = '';
+      this.graceMissionSeasonId = null;
+    }
+
+    const btn = this.missionClaimBtn;
+    btn.disabled = !view.canClaim;
+    btn.dataset.state = view.earned ? 'earned' : view.canClaim ? 'claimable' : 'progress';
+    if (view.earned) {
+      btn.hidden = true;
+      this.missionsBadgeState.hidden = false;
+      this.missionsBadgeStateEn.textContent = SEASON_MISSION_COPY.en.earned;
+      this.missionsBadgeStateZh.textContent = SEASON_MISSION_COPY.zh.earned;
+      this.missionsBadgeState.setAttribute('aria-label', view.badgeAriaLabel);
+      btn.setAttribute('aria-label', `${SEASON_MISSION_COPY.en.earned} · ${SEASON_MISSION_COPY.zh.earned}`);
+    } else {
+      btn.hidden = false;
+      this.missionsBadgeState.hidden = true;
+      this.missionsBadgeStateEn.textContent = '';
+      this.missionsBadgeStateZh.textContent = '';
+      this.missionClaimEn.textContent = SEASON_MISSION_COPY.en.claim;
+      this.missionClaimZh.textContent = SEASON_MISSION_COPY.zh.claim;
+      btn.setAttribute('aria-label', `${SEASON_MISSION_COPY.en.claim} · ${SEASON_MISSION_COPY.zh.claim}`);
+    }
+  }
+
   /** Static read-only season history lines (same in normal, Calm and RM). */
   private renderHistory(history: SeasonHistory): void {
     if (this.historySeasonsEn) this.historySeasonsEn.textContent = `Seasons played ${history.seasons}`;
@@ -425,6 +600,23 @@ export class SeasonUI {
     if (this.historyBestZh) this.historyBestZh.textContent = `最佳赛季 ${history.seasonBest} 档`;
     if (this.historyLocalEn) this.historyLocalEn.textContent = 'Season history is saved on this device';
     if (this.historyLocalZh) this.historyLocalZh.textContent = '赛季记录只保存在本设备';
+  }
+
+  /** Screen-reader live-region line after one badge claim attempt. No SPARKS copy. */
+  announceMission(outcome: SeasonMissionClaimOutcome): void {
+    let text: string;
+    if (outcome.ok) {
+      text = `${SEASON_MISSION_COPY.en.earned} · ${SEASON_MISSION_COPY.zh.earned}`;
+    } else if (outcome.reason === 'already') {
+      text = `Badge already earned · ${SEASON_MISSION_COPY.zh.earned}`;
+    } else if (outcome.reason === 'closed') {
+      text = 'Season has ended · 赛季已结束';
+    } else if (outcome.reason === 'not_ready') {
+      text = 'Finish all 4 missions first · 请先完成全部 4 个任务';
+    } else {
+      text = 'Season mission unavailable · 赛季任务不可用';
+    }
+    this.status.textContent = text;
   }
 
   /** Screen-reader live-region line after one claim attempt. */
@@ -460,6 +652,25 @@ export class SeasonUI {
       /* Focus is a nicety only. */
     }
   }
+}
+
+function fallbackMissionView(state: SeasonState, nowMs: number): SeasonMissionsView {
+  const info = seasonInfo(nowMs);
+  const seasonId = state.id > 0 ? state.id : info.id;
+  const missions: SeasonMissionsState = {
+    seasonId,
+    claimed: [],
+    badge: false,
+    progress: { sparks: 0, clears: 0, stars: 0, tier6: 0 },
+    sparksBase: 0,
+    earnedBadges: [],
+    pendingGrace: null,
+  };
+  return seasonMissionView(
+    missions,
+    { sparksEarned: 0, seasonPoints: state.id === seasonId ? state.points : 0 },
+    nowMs,
+  );
 }
 
 function tierElement(tier: SeasonTierView, seasonId: number, grace: boolean): HTMLLIElement {

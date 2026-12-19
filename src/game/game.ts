@@ -12,6 +12,12 @@ import { BadgesUI } from '../ui/badges';
 import { DailyUI } from '../ui/daily';
 import { SeasonUI } from '../ui/season';
 import { readSeasonHistory } from './seasonHistory';
+import {
+  claimSeasonMissionBadge,
+  recordSeasonMissionCampaignClear,
+  seasonMissionView,
+  syncSeasonMissions,
+} from './seasonMissions';
 import { BoardUI } from '../ui/board';
 import { DuelUI } from '../ui/duel';
 import { DuelLobbyUI } from '../ui/duelLobby';
@@ -1205,6 +1211,7 @@ export class Game {
     this.seasonUI = new SeasonUI({
       onClaim: (tier, seasonId) => this.claimSeasonTier(tier, seasonId),
       onBack: () => this.closeSeason(),
+      onClaimMission: (seasonId) => this.claimSeasonMission(seasonId),
     });
     this.quickUI = new QuickMatchUI({
       onCancel: () => this.quickOnCancel(),
@@ -1290,6 +1297,8 @@ export class Game {
       this.save.openSeason(this.seasonNow());
       this.applySave(this.save.current, true);
       this.applyCampaignRewards();
+      // Seasonal mission chain: reconcile the current season baseline (no SPARKS paid).
+      this.syncSeasonMissionsNow();
       // Daily quests: reset on a new local day and pay reached unclaimed quests once.
       const questBoot = syncQuests(this.todayKey());
       if (questBoot.payout > 0) {
@@ -1721,6 +1730,8 @@ export class Game {
 
   /** Copy the save into memory and refresh every place that shows it. */
   private applySave(state: SaveState, initial = false, allowShardCheck = true): void {
+    // Keep in-season SPARKS and tier progress current so they freeze at season end.
+    this.syncSeasonMissionsNow(state);
     const previousCoins = this.coins;
     this.best = state.best;
     this.coins = state.sparks;
@@ -2247,6 +2258,7 @@ export class Game {
       this.campaignStore.reloadFromStorage();
       // Level-only rewards from a restored or cheated campaign can grant skins into the save.
       this.applyCampaignRewards();
+      this.syncSeasonMissionsNow();
       // A reset or import can clear or restore the leaderboard name.
       const storedRaw = readString(STORAGE_KEYS.username, '');
       const storedResult = storedRaw ? validateName(storedRaw) : null;
@@ -4015,6 +4027,7 @@ export class Game {
     const rolled = this.save.dailyRollover(this.todayHubKey(), Date.now(), this.dailyWeekKey());
     const seasonOpened = this.save.openSeason(this.seasonNow());
     if (rolled.changed || seasonOpened.changed) this.applySave(this.save.current, false, false);
+    this.syncSeasonMissionsNow();
     this.syncDailyQuests();
     syncWeeklyGoal(this.weeklyGoalKeyNow());
     syncWeeklyMissions(this.weeklyMissionKeyNow());
@@ -4209,14 +4222,57 @@ export class Game {
     }
   }
 
+  private syncSeasonMissionsNow(state: SaveState = this.save.current): void {
+    const now = this.seasonNow();
+    const info = seasonInfo(now);
+    const seasonPoints = state.season.id === info.id ? state.season.points : 0;
+    syncSeasonMissions(now, state.stats.sparksEarned, undefined, seasonPoints);
+  }
+
   private refreshSeason(): void {
     if (this.screen !== 'season') return;
+    const now = this.seasonNow();
+    const save = this.save.current;
+    const info = seasonInfo(now);
+    const seasonPoints = save.season.id === info.id ? save.season.points : 0;
+    const missions = syncSeasonMissions(now, save.stats.sparksEarned, undefined, seasonPoints).state;
+    const missionView = seasonMissionView(
+      missions,
+      {
+        sparksEarned: save.stats.sparksEarned,
+        seasonPoints: save.season.id === missions.seasonId ? save.season.points : 0,
+      },
+      now,
+    );
     this.seasonUI.render(
-      this.save.current.season,
-      this.seasonNow(),
+      save.season,
+      now,
       readSeasonHistory(),
       readSeasonClaimsMap(),
+      undefined,
+      missionView,
     );
+  }
+
+  /** Claim a season mission badge once (current season or past-season grace). Badge only: 0 SPARKS, no sound. */
+  private claimSeasonMission(seasonId?: number): void {
+    if (this.screen !== 'season') return;
+    const save = this.save.current;
+    const now = this.seasonNow();
+    const info = seasonInfo(now);
+    const seasonPoints = save.season.id === info.id ? save.season.points : 0;
+    syncSeasonMissions(now, save.stats.sparksEarned, undefined, seasonPoints);
+    const outcome = claimSeasonMissionBadge(
+      now,
+      {
+        sparksEarned: save.stats.sparksEarned,
+        seasonPoints,
+      },
+      undefined,
+      seasonId,
+    );
+    this.refreshSeason();
+    this.seasonUI.announceMission(outcome);
   }
 
   /** Claim one reached season tier. Claimed[] and the claim map guard against a second pay. */
@@ -4795,6 +4851,7 @@ export class Game {
     // One save: Daily Hub level activity, rewards, run stats, best score, flawless clear,
     // campaign skin grants and badge checks all land together.
     const sparksBefore = this.coins;
+    const seasonSparksBefore = this.save.current.stats.sparksEarned;
     const flawless = !this.runTookHit && this.engine.smashes === 0 && !this.reviveFlow.usedThisRun;
     const grantSkinIds = this.campaignStore.current.unlockedCosmetics
       .filter((key) => key.startsWith('skin:'))
@@ -4820,6 +4877,12 @@ export class Game {
     });
     this.reportBadgeAwards(award.newly);
     this.applySave(this.save.current);
+    recordSeasonMissionCampaignClear(this.seasonNow(), {
+      clears: 1,
+      stars: outcome.newStars,
+      sparksEarned: this.save.current.stats.sparksEarned,
+      sparksBefore: seasonSparksBefore,
+    });
     const sparkChime = sparkChimeApplies(sparksBefore, this.coins, 'earn');
     if (this.runSteady) {
       this.save.recordSteadyCampaignBest(score);
@@ -8647,6 +8710,7 @@ export class Game {
     this.seasonNowOverride = Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : null;
     const res = this.save.openSeason(this.seasonNow());
     if (res.changed) this.applySave(this.save.current, false, false);
+    this.syncSeasonMissionsNow();
     if (this.screen === 'season') this.refreshSeason();
   }
 
