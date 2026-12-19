@@ -70,6 +70,7 @@ export class SharePreviewUI {
   private readonly hideNameBtn: HTMLButtonElement;
   private readonly image: HTMLImageElement;
   private readonly fallback: HTMLElement;
+  private readonly noteEl: HTMLElement;
   private readonly lineEl: HTMLElement;
   private readonly statusEl: HTMLElement;
   private readonly urlEl: HTMLElement;
@@ -142,6 +143,11 @@ export class SharePreviewUI {
     this.fallback.hidden = true;
     preview.append(this.image, this.fallback);
 
+    this.noteEl = document.createElement('p');
+    this.noteEl.id = 'share-note';
+    this.noteEl.className = 'share__note';
+    this.noteEl.hidden = true;
+
     this.lineEl = document.createElement('p');
     this.lineEl.id = 'share-line';
     this.lineEl.className = 'share__line';
@@ -172,6 +178,7 @@ export class SharePreviewUI {
       this.formatsEl,
       this.hideNameBtn,
       preview,
+      this.noteEl,
       this.lineEl,
       this.statusEl,
       this.urlEl,
@@ -273,6 +280,7 @@ export class SharePreviewUI {
     this.isOpen = false;
     this.root.classList.remove('is-open');
     this.root.hidden = true;
+    this.noteEl.hidden = true;
     this.statusEl.textContent = '';
     this.currentImage = null;
     this.currentFile = null;
@@ -317,6 +325,7 @@ export class SharePreviewUI {
     this.hintEl.textContent = this.t('share.hint');
     this.urlEl.textContent = this.t('share.url');
     this.urlEl.setAttribute('aria-label', this.t('share.linkLabel'));
+    this.noteEl.textContent = this.t('share.noLinkNote');
     this.lineEl.textContent = shareLine(this.data.score ?? 0, this.locale);
   }
 
@@ -376,6 +385,7 @@ export class SharePreviewUI {
       this.image.alt = '';
       this.fallback.hidden = false;
       this.fallback.textContent = this.t('share.renderFailed');
+      this.noteEl.hidden = true;
       this.shareBtn.hidden = true;
       this.setStatus(this.t('share.renderFailed'));
       return;
@@ -384,6 +394,7 @@ export class SharePreviewUI {
     this.currentFile = makeShareFile(image);
     this.image.src = image.dataUrl;
     this.image.hidden = false;
+    this.noteEl.hidden = false;
     this.image.alt = this.t('share.imageAlt', {
       skin: image.skinName,
       score: formatShareScore(image.score),

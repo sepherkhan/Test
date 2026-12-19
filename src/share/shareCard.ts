@@ -11,7 +11,7 @@
 
 import { drawOrbArt, getSkin, isSkinId, STARTER_SKIN_ID, type SkinDef } from '../game/skins';
 import { CRATE_TIER_COLORS } from '../game/crates';
-import { nextStarRuleText } from '../game/levels';
+import { MAX_LEVEL, nextStarRuleText } from '../game/levels';
 import { modeName, normalizeGameMode, type GameMode } from '../game/modes';
 import { STORAGE_KEYS } from '../game/config';
 import { STRINGS } from '../game/strings';
@@ -41,6 +41,8 @@ export const SHARE_SIZES: Readonly<Record<ShareCardFormat, ShareCardSize>> = Obj
 export const SHARE_ACCENT = '#2EE6D6';
 const SHARE_BADGE_BG = '#0B0F1A';
 const SHARE_TEXT = '#eef4ff';
+const SHARE_CHALLENGE_BG = '#14102E';
+const SHARE_CHALLENGE_TEXT = '#35F2FF';
 const SHARE_MUTED = '#93a3c8';
 const SHARE_RANK_COLOR = '#a5f3fc';
 const SHARE_FONT =
@@ -59,6 +61,7 @@ export const SHARE_LAYOUT = Object.freeze({
     nextStarFont: 48,
     nameY: 800,
     nameFont: 56,
+    challenge: Object.freeze({ x: 72, y: 864, width: 936, height: 72, radius: 20, font: 52, minFont: 48, stroke: 2 }),
   }),
   story: Object.freeze({
     badge: Object.freeze({ x: 808, y: 260, size: 176, radius: 16, border: 3 }),
@@ -70,6 +73,7 @@ export const SHARE_LAYOUT = Object.freeze({
     nextStarFont: 56,
     nameY: 1320,
     nameFont: 64,
+    challenge: Object.freeze({ x: 72, y: 1464, width: 936, height: 104, radius: 24, font: 60, minFont: 56, stroke: 3 }),
   }),
 });
 
@@ -100,6 +104,8 @@ export interface ShareCardData {
   /** Owned skin ids. When omitted, the live save is read (never written). */
   ownedSkinIds?: readonly string[] | null;
   owned?: readonly string[] | null;
+  /** True only when the shared run is a cleared campaign level in normal play. */
+  cleared?: boolean;
   /** Run score. Rank uses this score only. */
   score?: number;
   /** Best score for this mode/level. Zero or missing displays NO BEST YET. */
@@ -140,6 +146,9 @@ export interface ResolvedShareCardData {
   showLevel: boolean;
   stars: number;
   showStars: boolean;
+  cleared: boolean;
+  showChallenge: boolean;
+  challengeLine: string | null;
   nextStar: string | null;
   username: string;
   hideName: boolean;
@@ -246,8 +255,16 @@ export function resolveShareCard(data: ShareCardData | null | undefined): Resolv
   const mode = normalizeGameMode(input.mode);
   const locale: ShareLocale = input.locale === 'zh' ? 'zh' : input.locale === 'en' ? 'en' : resolveShareLocale();
   const score = clampInt(input.score, 0, SCORE_MAX, 0);
-  const level = clampInt(input.level, 1, 60, 1);
+  const level = clampInt(input.level, 1, MAX_LEVEL, 1);
   const isCampaign = mode === 'campaign';
+  const hasValidLevel =
+    typeof input.level === 'number' &&
+    Number.isFinite(input.level) &&
+    Number.isInteger(input.level) &&
+    input.level >= 1 &&
+    input.level <= MAX_LEVEL;
+  const cleared = input.cleared === true;
+  const showChallenge = isCampaign && cleared && hasValidLevel;
   const stars = isCampaign ? clampInt(input.stars, 0, 3, 0) : 0;
 
   const hasPrevious = input.previousBest !== undefined && input.previousBest !== null && Number.isFinite(Number(input.previousBest));
@@ -280,6 +297,8 @@ export function resolveShareCard(data: ShareCardData | null | undefined): Resolv
     }
   }
   const nextStar = liveRule ? shareT('share.nextStar', locale, { rule: liveRule }) : null;
+  // The campaign card already draws the level row, so a cleared run strip is hook-only.
+  const challengeLine = showChallenge ? shareChallengeText(level, locale, !isCampaign) : null;
 
   const hideName = typeof input.hideName === 'boolean' ? input.hideName : readShareHideName();
   const cleanedName = cleanShareUsername(input.username);
@@ -307,12 +326,28 @@ export function resolveShareCard(data: ShareCardData | null | undefined): Resolv
     showLevel: isCampaign,
     stars,
     showStars: isCampaign && stars > 0,
+    cleared,
+    showChallenge,
+    challengeLine,
     nextStar,
     username,
     hideName,
     showName,
     locale,
   };
+}
+
+/**
+ * Challenge strip line. The main campaign card already shows the level number,
+ * so the strip uses only the hook. `includeLevel` adds the level label for a
+ * card that does not show it (joined with the same middle dot as card copy).
+ */
+export function shareChallengeText(level: number, locale: ShareLocale = 'en', includeLevel = false): string {
+  const cta = shareT('share.challenge.cta', locale);
+  if (!includeLevel) return cta;
+  const safe = Number.isFinite(level) ? Math.max(1, Math.trunc(level)) : 1;
+  const levelText = shareT('share.challenge.level', locale, { level: safe });
+  return `${cta} · ${levelText}`;
 }
 
 interface ShareRow {
@@ -629,6 +664,33 @@ function drawRows(
   }
 }
 
+/** Bottom static strip for a cleared normal level run with a valid level number. */
+function drawChallengeStrip(
+  ctx: CanvasRenderingContext2D,
+  data: ResolvedShareCardData,
+  format: ShareCardFormat,
+): void {
+  if (!data.showChallenge || !data.challengeLine) return;
+  const box = SHARE_LAYOUT[format].challenge;
+  ctx.save();
+  roundedRectPath(ctx, box.x, box.y, box.width, box.height, box.radius);
+  ctx.fillStyle = SHARE_CHALLENGE_BG;
+  ctx.fill();
+  roundedRectPath(ctx, box.x, box.y, box.width, box.height, box.radius);
+  ctx.strokeStyle = SHARE_CHALLENGE_TEXT;
+  ctx.lineWidth = box.stroke;
+  ctx.stroke();
+  ctx.restore();
+  drawText(ctx, data.challengeLine, 540, box.y + box.height / 2, {
+    align: 'center',
+    maxWidth: box.width - 64,
+    weight: 800,
+    size: box.font,
+    floor: box.minFont,
+    color: SHARE_CHALLENGE_TEXT,
+  });
+}
+
 function drawBody(
   ctx: CanvasRenderingContext2D,
   data: ResolvedShareCardData,
@@ -686,6 +748,7 @@ export function drawShareCard(
   drawBackground(ctx, width, height, data.skin);
   drawHeader(ctx, data, actual);
   drawRows(ctx, data, actual);
+  drawChallengeStrip(ctx, data, actual);
   drawBody(ctx, data, actual);
   drawSkinBadge(ctx, data, actual);
   ctx.restore();

@@ -114,6 +114,13 @@
   align-self: center;
 }
 
+/* Keep SHARE CARD reachable on the run-end clear card (same as the fail card),
+   except on the one-button first-clear reward card. */
+#screen-clear:not(.is-first-clear) .card--clear.has-run-end > #btn-clear-share {
+  display: inline-flex !important;
+  order: 4;
+}
+
 /* Clear and fail cards scroll instead of clipping the bottom SHARE CARD button. */
 .card--clear,
 .card--fail {
@@ -275,6 +282,17 @@
     #040714;
   overflow: hidden;
   touch-action: auto;
+}
+
+.share__note {
+  margin: 0;
+  flex: 0 0 auto;
+  text-align: center;
+  font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
+  line-height: 1.3;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .share__image {
