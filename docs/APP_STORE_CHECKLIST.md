@@ -13,6 +13,7 @@ Use this before submitting the Capacitor/iOS wrapper to App Store Connect.
 - [ ] Check the `VITE_DEV_TOOLS=0` build output has no `console.log`, no source maps (`sourcemap:
   false`), and no DEV panel/cheat strings.
 - [ ] Confirm no test score was left on the live leaderboard.
+- [ ] Before the build goes to App Review, search the shipped pages for an opening bracket or double brace and replace every hit. Known hits: `[support email]` in the Help text (`index.html`), and `{{CONTACT_EMAIL}}` / `{{GOVERNING_LAW}}` in `public/privacy.html` and `public/terms.html`.
 
 ## 2. App icon and launch assets
 
@@ -49,10 +50,10 @@ Keep at least 3–5 screenshots per size. Show the orb, hazards, HUD and the 100
 
 - Complete Apple's current age-rating questionnaire in App Store Connect.
 - NEON DODGE has bright neon flashing, fast dodging and collisions, but no blood, no realistic
-  violence, no chat and no purchases. Typed leaderboard names are shared user-generated content
-  and crates are chance-based, so the rating is at least **9+**. Mark **user-generated content**
-  and **chance-based activities** on the questionnaire; use a higher rating if you also mark
-  "Infrequent/Mild Cartoon or Fantasy Violence" or flashing-light warnings.
+  violence, no chat and no purchases. The rating is **13+** because typed leaderboard names are
+  shared content and crates are chance-based, with **Contests** answered **Frequent**. Mark
+  **user-generated content** and **chance-based activities** on the questionnaire; use a higher
+  rating if you also mark "Infrequent/Mild Cartoon or Fantasy Violence" or flashing-light warnings.
 - Fill in "Made for Kids" / parental information honestly: the app has no ads, no tracking and no
   accounts.
 

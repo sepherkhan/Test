@@ -8,6 +8,10 @@ NEON DODGE
 
 Neon arcade survival game
 
+## Age rating
+
+**13+**. Shared typed leaderboard names plus chance-based crates, with Contests answered Frequent.
+
 ## Description
 
 NEON DODGE is a fast neon arcade survival game. Move the glowing orb, dodge red hazards, grab gold pickups and stay alive on a dark synthwave grid.
