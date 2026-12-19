@@ -31,6 +31,7 @@ import {
 } from '../src/share/shareActions';
 import { SharePreviewUI } from '../src/share/sharePreview';
 import { goldFor, nextStarRuleText, silverFor, getLevel } from '../src/game/levels';
+import { Game } from '../src/game/game';
 import { CRATE_TIER_COLORS } from '../src/game/crates';
 import { MODE_NAMES } from '../src/game/modes';
 
@@ -740,12 +741,67 @@ describe('share card PASS L item 8 challenge hook', () => {
     expect(texts.join(' ')).not.toMatch(/https?:\/\/|www\.|:\/\/|\bQR\b|qr code|二维码/i);
 
     const gameSrc = readFileSync(path.join(ROOT, 'src/game/game.ts'), 'utf8');
-    expect(gameSrc).toMatch(/openShareFromClear[\s\S]*?const normalClear = !this\.practiceMode && !this\.chainMode;[\s\S]*?const validLevel =[\s\S]*?cleared: normalClear && validLevel/);
+    expect(gameSrc).toMatch(
+      /openShareFromClear[\s\S]*?const normalClear = !this\.practiceMode && !this\.chainMode;[\s\S]*?const validLevel =[\s\S]*?Number\.isFinite\(runLevel\)[\s\S]*?Number\.isInteger\(runLevel\)[\s\S]*?runLevel >= 1[\s\S]*?runLevel <= MAX_LEVEL;[\s\S]*?cleared: normalClear && validLevel/,
+    );
+    expect(gameSrc).toMatch(/openShareFromClear[\s\S]*?level: runLevel \?\? 1,/);
     expect(gameSrc).toMatch(/openShareFromFail[\s\S]*?cleared: false/);
     expect(gameSrc).toMatch(/openShareFromGameOver[\s\S]*?cleared: false/);
+    expect(gameSrc).toMatch(/openShareFromPreview[\s\S]*?cleared: false/);
     const cardSrc = readFileSync(path.join(ROOT, 'src/share/shareCard.ts'), 'utf8');
     expect(cardSrc).not.toMatch(/earnSparks|addSparks|localStorage\.setItem|qrcode|qrCode/i);
     expect(cardSrc).not.toMatch(/fetch\(|XMLHttpRequest|sendBeacon/);
+  });
+
+  it('wires the strip to a normal campaign clear only; practice and boss chain clears hide it', () => {
+    type FakeClearGame = {
+      screen: string;
+      activeLevel: { id: number } | null;
+      lastOutcome: { level: number; score: number; previousBest: number; newBest: boolean; stars: number } | null;
+      practiceMode: boolean;
+      chainMode: boolean;
+      openShareCard(data: ShareCardData): void;
+    };
+    const callClear = (overrides: Partial<FakeClearGame> = {}): ShareCardData | null => {
+      let opened: ShareCardData | null = null;
+      const self: FakeClearGame = {
+        screen: 'clear',
+        activeLevel: { id: 23 },
+        lastOutcome: { level: 23, score: 1200, previousBest: 1000, newBest: true, stars: 2 },
+        practiceMode: false,
+        chainMode: false,
+        ...overrides,
+        openShareCard(data) {
+          opened = data;
+        },
+      };
+      const method = (Game.prototype as unknown as { openShareFromClear: (this: FakeClearGame) => void }).openShareFromClear;
+      method.call(self);
+      return opened;
+    };
+
+    const normal = callClear();
+    expect(normal).toMatchObject({ mode: 'campaign', level: 23, cleared: true });
+    expect(resolveShareCard(normal).showChallenge).toBe(true);
+    expect(resolveShareCard(normal).challengeLine).toBe('Try this level');
+
+    for (const overrides of [{ practiceMode: true }, { chainMode: true }]) {
+      const blocked = callClear(overrides);
+      expect(blocked).toMatchObject({ mode: 'campaign', level: 23, cleared: false });
+      expect(resolveShareCard(blocked).showChallenge).toBe(false);
+      expect(resolveShareCard(blocked).challengeLine).toBeNull();
+      ctx.fillTexts.length = 0;
+      renderShareCard(blocked, 'square');
+      expect(textsOf()).not.toContain('Try this level');
+      expect(ctx.fills).not.toContain('#14102E');
+    }
+
+    const invalid = callClear({
+      activeLevel: { id: 101 },
+      lastOutcome: { level: 101, score: 1200, previousBest: 1000, newBest: false, stars: 2 },
+    });
+    expect(invalid).toMatchObject({ mode: 'campaign', level: 101, cleared: false });
+    expect(resolveShareCard(invalid).showChallenge).toBe(false);
   });
 });
 

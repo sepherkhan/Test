@@ -2530,19 +2530,23 @@ export class Game {
     const def = this.activeLevel;
     const outcome = this.lastOutcome;
     const runLevel = def?.id ?? outcome?.level;
-    const level = runLevel ?? 1;
     const score = outcome?.score ?? 0;
     const best = outcome ? Math.max(outcome.previousBest, outcome.score) : 0;
     // PASS L item 8: only a cleared normal campaign run with a valid level shows the strip.
     const normalClear = !this.practiceMode && !this.chainMode;
-    const validLevel = typeof runLevel === 'number' && Number.isInteger(runLevel) && runLevel >= 1;
+    const validLevel =
+      typeof runLevel === 'number' &&
+      Number.isFinite(runLevel) &&
+      Number.isInteger(runLevel) &&
+      runLevel >= 1 &&
+      runLevel <= MAX_LEVEL;
     this.openShareCard({
       mode: 'campaign',
       cleared: normalClear && validLevel,
       score,
       best,
       newBest: outcome?.newBest ?? false,
-      level,
+      level: runLevel ?? 1,
       stars: outcome?.stars ?? 0,
     });
   }
