@@ -346,6 +346,24 @@ describe('HOME CONTINUE behavior', () => {
     expect(g.debugState().screen).toBe('duel-lobby');
   });
 
+  it('shows only the active language code on the Home language button', () => {
+    window.localStorage.setItem('nd.lang', 'zh');
+    const g = bootMenu();
+    const btn = byId<HTMLButtonElement>('btn-lang');
+    expect(btn.textContent).toBe('中文');
+    expect(btn.getAttribute('aria-label')).toBe('切换语言');
+    expect(byId('set-lang-value').textContent).toBe('简体中文');
+    click('btn-lang');
+    expect(btn.textContent).toBe('EN');
+    expect(window.localStorage.getItem('nd.lang')).toBe('en');
+    expect(byId('set-lang-value').textContent).toBe('English');
+    click('btn-lang');
+    expect(btn.textContent).toBe('中文');
+    expect(window.localStorage.getItem('nd.lang')).toBe('zh');
+    expect(byId('set-lang-value').textContent).toBe('简体中文');
+    expect(g.debugState().screen).toBe('menu');
+  });
+
   it('shows Chinese Continue/sub-label in zh and refreshes on language switch', () => {
     window.localStorage.setItem('nd.lang', 'zh');
     window.localStorage.setItem('nd.st.last', 'camp:34');

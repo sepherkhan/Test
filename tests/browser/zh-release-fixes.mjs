@@ -4,6 +4,8 @@
  * - Season missions show Chinese only when the saved language is zh.
  * - The Change name dialog and Name options sheet show Chinese only in zh.
  * - The leaderboard footer stays fully inside its card and the viewport.
+ * - Home shows only the active language code (EN or 中文) and keeps the full
+ *   language choice in Settings, with 1320x2868 Home screenshots in both languages.
  * - Support, Privacy and Terms follow nd.lang and the language links switch them.
  *
  * Saves screenshots under qa/zh-proof/.
@@ -145,8 +147,8 @@ const ROWS = [
   { rank: 5, name: 'REVPROOF', score: 52, mode: 'infinite', when: NOW - 5000 },
 ];
 
-const appInit = `(() => { try {
-  localStorage.setItem('nd.lang', 'zh');
+const appInit = (lang = 'zh') => `(() => { try {
+  localStorage.setItem('nd.lang', '${lang}');
   localStorage.setItem('neonDodge.username', 'LiveQA616');
   if (!localStorage.getItem('neonDodge.save')) {
     const s = ${JSON.stringify(SAVE)};
@@ -183,7 +185,7 @@ try {
       hasTouch: true,
       deviceScaleFactor: 1,
     });
-    await context.addInitScript(appInit);
+    await context.addInitScript(appInit('zh'));
     await context.route('**/api/**', async (route) => {
       const request = route.request();
       const url = new URL(request.url());
@@ -394,6 +396,75 @@ try {
         `PASS Leaderboard footer zh: foot ${board.foot.y}-${board.foot.bottom}, card ${board.card.y}-${board.card.bottom}, scroll ${board.cardScroll}`,
       );
       ok(errors.length === 0, `App zh: no page errors (${errors.join(' | ')})`);
+    } finally {
+      await context.close();
+    }
+  }
+
+  // 1b. Home language button shows only the active language code.
+  for (const lang of ['en', 'zh']) {
+    const context = await browser.newContext({
+      viewport: { width: 440, height: 956 },
+      deviceScaleFactor: 3,
+      isMobile: true,
+      hasTouch: true,
+      locale: lang === 'zh' ? 'zh-CN' : 'en-US',
+    });
+    await context.addInitScript(appInit(lang));
+    await context.route('**/api/**', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+    });
+    const page = await context.newPage();
+    page.setDefaultTimeout(12000);
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(String(err)));
+    try {
+      await page.goto(base + '/?debug', { waitUntil: 'domcontentloaded', timeout: 45000 });
+      await page.waitForFunction(() => !!window.__neonDodge && document.getElementById('app')?.dataset.state === 'menu', {
+        timeout: 15000,
+      });
+      await page.waitForFunction(() => (document.getElementById('achievement-toasts')?.children.length ?? 0) === 0, {
+        timeout: 12000,
+      });
+      await page.waitForTimeout(500);
+      const state = await page.evaluate(() => {
+        const btn = document.getElementById('btn-lang');
+        const r = btn.getBoundingClientRect();
+        const cs = getComputedStyle(btn);
+        return {
+          htmlLang: document.documentElement.lang,
+          screen: document.getElementById('app')?.dataset.state,
+          text: btn.textContent,
+          inner: btn.innerText.replace(/\s+/g, ' ').trim(),
+          visible: cs.display !== 'none' && cs.visibility !== 'hidden' && r.width > 0 && r.height > 0,
+          rect: { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom },
+          vw: innerWidth,
+          vh: innerHeight,
+          settingsLang: document.getElementById('set-lang-value')?.textContent ?? '',
+        };
+      });
+      const expected = lang === 'zh' ? '中文' : 'EN';
+      const expectedSettings = lang === 'zh' ? '简体中文' : 'English';
+      const scope = `Home language button ${lang}`;
+      eq(state.screen, 'menu', `${scope}: Home is open`);
+      eq(state.htmlLang, lang === 'zh' ? 'zh-CN' : 'en', `${scope}: html lang is set`);
+      eq(state.text, expected, `${scope}: button text is only the active code`);
+      eq(state.inner, expected, `${scope}: visible button text is only the active code`);
+      ok(!state.text.includes('/'), `${scope}: button has no slash`);
+      eq(state.settingsLang, expectedSettings, `${scope}: Settings row keeps the full language choice`);
+      ok(state.visible, `${scope}: button is visible`);
+      ok(
+        state.rect.x >= 0 && state.rect.y >= 0 && state.rect.right <= state.vw + 0.5 && state.rect.bottom <= state.vh + 0.5,
+        `${scope}: button fits inside viewport`,
+      );
+      const file = shot(`1320x2868-home-${lang}.png`);
+      const png = await page.screenshot({ path: file });
+      eq(png.readUInt32BE(16), 1320, `${scope}: screenshot width is 1320`);
+      eq(png.readUInt32BE(20), 2868, `${scope}: screenshot height is 2868`);
+      ok(errors.length === 0, `${scope}: no page errors (${errors.join(' | ')})`);
+      console.log(
+        `PASS Home language button ${lang}: "${state.inner}", Settings "${state.settingsLang}", ${path.basename(file)}`,
+      );
     } finally {
       await context.close();
     }

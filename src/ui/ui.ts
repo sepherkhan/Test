@@ -762,7 +762,7 @@ export class UI {
     this.overNamePublic.textContent = t('name.public', lang);
     this.clearFirstTag.textContent = t('first.clear.tag', lang);
     const zh = lang === 'zh';
-    this.btnLang.textContent = zh ? '中文 / EN' : 'EN / 中文';
+    this.btnLang.textContent = zh ? '中文' : 'EN';
     this.btnLang.setAttribute('aria-label', zh ? '切换语言' : 'Language switch');
   }
 
