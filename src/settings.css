@@ -1210,6 +1210,24 @@ html[data-contrast='true'] #screen-settings .set-dev__sheet,
   outline-offset: 2px;
 }
 
+/* Narrow phones: give the three size buttons the full row so labels stay on one line. */
+@media (max-width: 599px) {
+  .set-row--textsize .set-row__text {
+    flex-basis: 100%;
+  }
+
+  .set-row--textsize .set-row__control.set-textsize {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+}
+
+@media (max-width: 360px) {
+  .set-row--textsize .set-textsize__btn {
+    padding: 4px 2px;
+  }
+}
+
 .set-row--sample {
   align-items: flex-start;
 }

@@ -734,6 +734,136 @@ try {
     await context.close();
   }
 
+  // -------------------------------------------------------------------------
+  // 7. Phone fit: OPEN 10 CRATES never clips and all ten reveal rows are reachable.
+  // -------------------------------------------------------------------------
+  for (const vp of [
+    { name: '320x568', width: 320, height: 568 },
+    { name: '360x640', width: 360, height: 640 },
+    { name: '390x844', width: 390, height: 844 },
+  ]) {
+    const { context, page, stats } = await openApp({
+      width: vp.width,
+      height: vp.height,
+      lang: 'en',
+      save: seedSave({ sparks: 1000, reduceMotion: true }),
+    });
+    await openSheet(page);
+    await page.locator('#btn-loot-open-ten').click();
+    await page.waitForFunction(() => !document.getElementById('loot-bundle-confirm')?.hidden, { timeout: 5_000 });
+    const scope = `${vp.name}-bundle`;
+    const confirm = await page.evaluate(() => {
+      const btn = document.getElementById('btn-loot-bundle-open');
+      const sheet = document.querySelector('.loot-bundle-confirm__sheet');
+      const r = btn.getBoundingClientRect();
+      const sr = sheet.getBoundingClientRect();
+      return {
+        label: btn.innerText.replace(/\s+/g, ' ').trim(),
+        scrollW: btn.scrollWidth,
+        clientW: btn.clientWidth,
+        scrollH: btn.scrollHeight,
+        clientH: btn.clientHeight,
+        top: r.top,
+        bottom: r.bottom,
+        h: r.height,
+        sheetTop: sr.top,
+        sheetBottom: sr.bottom,
+        sheetScrollH: sheet.scrollHeight,
+        sheetClientH: sheet.clientHeight,
+        vw: innerWidth,
+        vh: innerHeight,
+        docSW: document.documentElement.scrollWidth,
+      };
+    });
+    ok(confirm.label === 'OPEN 10 CRATES', `${scope}: confirm label keeps OPEN 10 CRATES (${confirm.label})`);
+    ok(
+      confirm.scrollW <= confirm.clientW + 1,
+      `${scope}: OPEN 10 CRATES is not clipped (scrollW ${confirm.scrollW} <= clientW ${confirm.clientW})`,
+    );
+    ok(
+      confirm.scrollH <= confirm.clientH + 1,
+      `${scope}: confirm label is not clipped vertically (scrollH ${confirm.scrollH} <= clientH ${confirm.clientH})`,
+    );
+    ok(confirm.h >= 44, `${scope}: confirm button stays >= 44 px tall (${confirm.h})`);
+    ok(
+      confirm.top >= -0.5 && confirm.bottom <= vp.height + 0.5,
+      `${scope}: confirm button stays in the viewport (${confirm.top.toFixed(1)}-${confirm.bottom.toFixed(1)} / ${vp.height})`,
+    );
+    ok(
+      confirm.sheetTop >= -0.5 && confirm.sheetBottom <= vp.height + 0.5,
+      `${scope}: confirm sheet stays in the viewport (${confirm.sheetTop.toFixed(1)}-${confirm.sheetBottom.toFixed(1)} / ${vp.height})`,
+    );
+    ok(
+      confirm.sheetScrollH <= confirm.sheetClientH + 1,
+      `${scope}: confirm sheet needs no hidden scroll (${confirm.sheetScrollH}/${confirm.sheetClientH})`,
+    );
+    ok(confirm.docSW <= confirm.vw + 1, `${scope}: no page horizontal overflow (${confirm.docSW}/${confirm.vw})`);
+
+    await page.locator('#btn-loot-bundle-open').click();
+    await page.waitForFunction(() => !document.getElementById('loot-view-bundle-reveal')?.hidden, { timeout: 5_000 });
+    await page.waitForFunction(() => document.getElementById('loot-bundle-reveal-list')?.children.length === 10, {
+      timeout: 5_000,
+    });
+    const reveal = await page.evaluate(() => {
+      const list = document.getElementById('loot-bundle-reveal-list');
+      const view = document.getElementById('loot-view-bundle-reveal');
+      const rows = [...list.children];
+      const lr = list.getBoundingClientRect();
+      const first = rows[0].getBoundingClientRect();
+      const last = rows[rows.length - 1].getBoundingClientRect();
+      return {
+        count: rows.length,
+        overflowY: getComputedStyle(list).overflowY,
+        clientH: list.clientHeight,
+        scrollH: list.scrollHeight,
+        firstH: first.height,
+        lastBottom: last.bottom,
+        vw: innerWidth,
+        vh: innerHeight,
+        docSW: document.documentElement.scrollWidth,
+      };
+    });
+    ok(reveal.count === 10, `${scope}: ten reveal rows render (${reveal.count})`);
+    ok(reveal.overflowY === 'auto' || reveal.overflowY === 'scroll', `${scope}: reveal list is a scrolling container (${reveal.overflowY})`);
+    ok(reveal.firstH >= 44, `${scope}: reveal rows stay at least 44 px tall (${reveal.firstH})`);
+    ok(reveal.docSW <= reveal.vw + 1, `${scope}: reveal has no page horizontal overflow (${reveal.docSW}/${reveal.vw})`);
+    if (vp.height >= 640) {
+      ok(
+        reveal.scrollH <= reveal.clientH + 1,
+        `${scope}: all ten reveal rows fit without scroll (${reveal.scrollH}/${reveal.clientH})`,
+      );
+      ok(
+        reveal.lastBottom <= vp.height + 0.5,
+        `${scope}: tenth reveal row is inside the viewport (${reveal.lastBottom.toFixed(1)} <= ${vp.height})`,
+      );
+    } else {
+      ok(
+        reveal.scrollH > reveal.clientH,
+        `${scope}: short phone uses the reveal list scroll (${reveal.scrollH}/${reveal.clientH})`,
+      );
+      await page.evaluate(() => {
+        const list = document.getElementById('loot-bundle-reveal-list');
+        list.scrollTop = list.scrollHeight;
+      });
+      const last = await page.evaluate(() => {
+        const list = document.getElementById('loot-bundle-reveal-list');
+        const row = list.children[list.children.length - 1].getBoundingClientRect();
+        const lr = list.getBoundingClientRect();
+        return { top: row.top, bottom: row.bottom, listTop: lr.top, listBottom: lr.bottom, vh: innerHeight };
+      });
+      ok(
+        last.top >= last.listTop - 0.5 && last.bottom <= last.listBottom + 0.5,
+        `${scope}: tenth row reaches the list viewport when scrolled (${last.top.toFixed(1)}-${last.bottom.toFixed(1)} in ${last.listTop.toFixed(1)}-${last.listBottom.toFixed(1)})`,
+      );
+      ok(
+        last.bottom <= last.vh + 0.5,
+        `${scope}: tenth row reaches the screen when scrolled (${last.bottom.toFixed(1)} <= ${last.vh})`,
+      );
+    }
+    ok(stats.errors.length === 0, `${scope}: no page errors (${stats.errors.join('; ')})`);
+    await context.close();
+  }
+
   const apiTotal = networkErrors.reduce((sum, s) => sum + s.apiCalls, 0);
   const externalTotal = networkErrors.reduce((sum, s) => sum + s.external, 0);
   ok(apiTotal === 0 && externalTotal === 0, `no API or external requests during bundle flow (api ${apiTotal}, external ${externalTotal})`);

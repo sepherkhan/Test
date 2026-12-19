@@ -7400,8 +7400,9 @@ html[lang^='zh'] .board-hidden__en {
   line-height: var(--lh-label);
 }
 
+/* Keep the level badge above the orb at spawn on touch screens. */
 .has-touch .level-chip {
-  bottom: calc(var(--safe-bottom) + 112px);
+  bottom: calc(var(--safe-bottom) + 172px);
 }
 
 /* Gameplay touch pads stay at least 88 px square. */
@@ -24355,7 +24356,8 @@ input[type='radio']:focus-visible + span {
 .a11y-visual {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--safe-bottom) + 14px);
+  top: calc(var(--safe-top) + 8px);
+  bottom: auto;
   z-index: 150;
   margin: 0;
   padding: 4px 10px;
@@ -24375,6 +24377,20 @@ input[type='radio']:focus-visible + span {
 
 .a11y-visual[hidden] {
   display: none !important;
+}
+
+/* In a live run, keep the cue below the score bar and clear of the pause controls. */
+#app[data-state='playing'] .a11y-visual {
+  top: calc(var(--safe-top) + 68px);
+}
+
+/* On the crate shop and its reveal views, stay left of the top-right Skip / Close controls. */
+#app[data-state='loot'] .a11y-visual {
+  left: calc(var(--safe-left) + 12px);
+  top: calc(var(--safe-top) + 8px);
+  max-width: calc(100vw - 132px);
+  transform: none;
+  text-align: left;
 }
 
 /* Persistent error alert: role=alert, dark surface, no red, waits for tap or Esc. */
@@ -24789,21 +24805,34 @@ input[type='radio']:focus-visible + span {
 
 .loot-bundle-confirm__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 2px;
 }
 
 .loot-bundle-confirm__actions .btn {
-  flex: 1 1 0;
+  flex: 1 1 100%;
+  width: 100%;
   min-height: 48px;
-  padding: 0 10px;
+  padding: 4px 12px;
   font-size: 14px;
   font-weight: 800;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
   box-shadow: none;
 }
 
 /* Calm reveal list */
-.screen--loot .loot-view--bundle-reveal,
+.screen--loot .loot-view--bundle-reveal {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  align-items: center;
+  padding: 8px 0 calc(8px + var(--safe-bottom));
+  overflow: hidden;
+}
+
 .screen--loot .loot-view--bundle-summary {
   align-items: center;
   padding: 8px 0 calc(16px + var(--safe-bottom));
@@ -24819,6 +24848,13 @@ input[type='radio']:focus-visible + span {
   flex-direction: column;
   gap: 10px;
   color: #F2F6FF;
+}
+
+.loot-bundle-reveal {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 100%;
+  gap: 8px;
 }
 
 .loot-bundle-reveal__title {
@@ -24837,8 +24873,14 @@ input[type='radio']:focus-visible + span {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  flex: 0 1 auto;
+  min-height: 0;
+  gap: 4px;
   width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
 
 .loot-bundle-row {
@@ -24848,7 +24890,7 @@ input[type='radio']:focus-visible + span {
   width: 100%;
   min-height: 48px;
   box-sizing: border-box;
-  padding: 6px 10px;
+  padding: 5px 10px;
   border-radius: 12px;
   border: 1px solid #1E2739;
   background: #10151F;
