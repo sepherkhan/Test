@@ -655,6 +655,10 @@ try {
   const fitCases = [
     { tag: '343-en', width: 343, height: 740, lang: 'en' },
     { tag: '343-zh', width: 343, height: 740, lang: 'zh' },
+    { tag: '343x596-en', width: 343, height: 596, lang: 'en' },
+    { tag: '343x596-zh', width: 343, height: 596, lang: 'zh' },
+    { tag: '343x596-en-200', width: 343, height: 596, lang: 'en', rootFont: 32 },
+    { tag: '343x596-zh-200', width: 343, height: 596, lang: 'zh', rootFont: 32 },
     { tag: '1024-en', width: 1024, height: 768, lang: 'en' },
     { tag: '1024-zh', width: 1024, height: 768, lang: 'zh' },
     { tag: '1024-en-small', width: 1024, height: 768, lang: 'en', textSize: 's' },
@@ -675,7 +679,7 @@ try {
     { tag: '2048x2732-zh-200-large', width: 2048, height: 2732, lang: 'zh', textSize: 'l', rootFont: 32 },
   ];
   const proofDir = path.join(ROOT, 'qa', 'backup-reminder-proof');
-  const shotTags = new Set(['343-en', '343-zh', '1024-en', '1024-zh', '440x956-en', '440x956-zh', '440x956-en-200', '440x956-zh-200']);
+  const shotTags = new Set(['343-en', '343-zh', '343x596-en', '343x596-zh', '343x596-en-200', '343x596-zh-200', '1024-en', '1024-zh', '440x956-en', '440x956-zh', '440x956-en-200', '440x956-zh-200']);
   for (const c of fitCases) {
     const { page, stats } = await openApp({
       width: c.width,
@@ -709,7 +713,7 @@ try {
         report.card.left >= -0.5 && report.card.right <= report.viewport.w + 0.5,
         `${c.tag}: card stays inside the viewport width (${report.card.left.toFixed(1)}..${report.card.right.toFixed(1)} / ${report.viewport.w})`,
       );
-      if ((c.width === 440 && c.height === 956) || (c.width === 2048 && c.height === 2732)) {
+      if ((c.width === 343 && c.height === 596) || (c.width === 440 && c.height === 956) || (c.width === 2048 && c.height === 2732)) {
         ok(
           report.card.top >= -0.5 && report.card.bottom <= report.viewport.h + 0.5,
           `${c.tag}: card stays inside the viewport height (${report.card.top.toFixed(1)}..${report.card.bottom.toFixed(1)} / ${report.viewport.h})`,

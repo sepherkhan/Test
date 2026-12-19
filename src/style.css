@@ -25440,6 +25440,16 @@ input[type='radio']:focus-visible + span {
   }
 }
 
+@media (max-width: 399px) {
+  #backup-reminder .bk-card__title {
+    font-size: min(calc(1.125rem * var(--text-scale)), 36px, 7.5vw);
+  }
+
+  #backup-reminder .bk-card__btn {
+    font-size: min(calc(0.875rem * var(--text-scale)), 28px, 5.5vw);
+  }
+}
+
 @media (min-width: 400px) and (max-width: 759px) {
   #backup-reminder {
     width: min(100%, 400px);
