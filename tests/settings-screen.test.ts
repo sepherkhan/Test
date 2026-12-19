@@ -205,7 +205,7 @@ describe('settings screen: static markup and copy', () => {
     for (const file of ['terms.html', 'privacy.html', 'support.html']) {
       expect(existsSync(path.join(ROOT, 'public', file)), file).toBe(true);
     }
-    expect(readFileSync(path.join(ROOT, 'public', 'support.html'), 'utf8')).toContain('Backup');
+    expect(readFileSync(path.join(ROOT, 'public', 'support.html'), 'utf8')).toContain('Common problems');
   });
 
   it('has no Save button and no fixed row heights', () => {
