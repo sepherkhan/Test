@@ -3207,14 +3207,49 @@
           } catch (e) {}
         }
         if (reduce) splash.classList.add('splash--rm');
-        window.setTimeout(function () {
+        var splashHidden = false;
+        var appReady = false;
+        var startedAt = performance.now();
+        function hideSplash() {
+          if (splashHidden) return;
+          splashHidden = true;
           splash.classList.add('is-done');
           splash.setAttribute('aria-hidden', 'true');
           if (app) {
             app.classList.add('is-ready');
             app.dataset.ready = 'true';
           }
-        }, 400);
+        }
+        function bootScreenVisible() {
+          var screens = document.querySelectorAll('.screen.show');
+          for (var i = 0; i < screens.length; i++) {
+            if (parseFloat(getComputedStyle(screens[i]).opacity) >= 0.99) return true;
+          }
+          return false;
+        }
+        // Hide only after the app has drawn its first screen. Keep the original
+        // 400 ms minimum so fast loads look the same. On a slow connection the
+        // splash stays visible until the boot screen is fully faded in, so the
+        // player never sees a blank screen between the splash and Home.
+        var splashReadyAt = 0;
+        function hideWhenVisible() {
+          var elapsed = performance.now() - startedAt;
+          if (elapsed < 400) {
+            window.setTimeout(hideWhenVisible, Math.ceil(400 - elapsed));
+            return;
+          }
+          if (!bootScreenVisible() && performance.now() - splashReadyAt < 1500) {
+            window.requestAnimationFrame(hideWhenVisible);
+            return;
+          }
+          hideSplash();
+        }
+        window.__neonDodgeSplashReady = function () {
+          if (appReady) return;
+          appReady = true;
+          splashReadyAt = performance.now();
+          hideWhenVisible();
+        };
       })();
     </script>
     <script type="module" src="/src/main.ts"></script>
