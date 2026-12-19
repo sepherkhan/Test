@@ -24447,10 +24447,10 @@ input[type='radio']:focus-visible + span {
   top: calc(var(--safe-top) + 68px);
 }
 
-/* On the crate shop and its reveal views, stay left of the top-right Skip / Close controls. */
+/* On the crate shop and its reveal views, keep the cue below the top bar and left of the Skip / Close controls. */
 #app[data-state='loot'] .a11y-visual {
   left: calc(var(--safe-left) + 12px);
-  top: calc(var(--safe-top) + 8px);
+  top: calc(var(--safe-top) + 64px);
   max-width: calc(100vw - 132px);
   transform: none;
   text-align: left;
