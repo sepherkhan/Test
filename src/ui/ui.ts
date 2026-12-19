@@ -742,6 +742,7 @@ export class UI {
       () => {
         this.refreshFirstRunCopy();
         this.refreshVoiceoverLabels();
+        this.setupReviveLabels();
         if (this.practiceHalfwayActive) this.practiceBadge.textContent = t('practice.noRewards', getLang());
       },
       { signal: this.abort.signal },
@@ -2365,10 +2366,7 @@ export class UI {
       });
       renderRunBreakdown(host, model);
       failCard.classList.add('has-run-end');
-      if (retry) {
-        retry.textContent = `${t('run.retry', 'en')} / ${t('run.retry', 'zh')}`;
-        retry.classList.add('run-end__button');
-      }
+      if (retry) retry.classList.add('run-end__button');
     }
     finishSummary();
   }
@@ -2626,11 +2624,12 @@ export class UI {
   }
 
   private setupReviveLabels(): void {
+    const lang = getLang();
     for (const where of ['over', 'fail'] as const) {
-      byId(`revive-${where}-title`).textContent = `${t('revive.title')} / ${t('revive.title', 'zh')}`;
-      byId(`revive-${where}-cost`).textContent = `${t('revive.cost')} / ${t('revive.cost', 'zh')}`;
-      byId(`revive-${where}-label`).textContent = `${t('revive.reviving')} / ${t('revive.reviving', 'zh')}`;
-      byId(`revive-${where}-cancel`).textContent = `${t('revive.cancel')} / ${t('revive.cancel', 'zh')}`;
+      byId(`revive-${where}-title`).textContent = t('revive.title', lang);
+      byId(`revive-${where}-cost`).textContent = t('revive.cost', lang);
+      byId(`revive-${where}-label`).textContent = t('revive.reviving', lang);
+      byId(`revive-${where}-cancel`).textContent = t('revive.cancel', lang);
     }
   }
 

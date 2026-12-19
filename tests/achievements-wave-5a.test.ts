@@ -308,7 +308,7 @@ describe('wave 5a UI, calm and reduce motion', () => {
     const tile = document.getElementById('badges-scroll')!.querySelector<HTMLButtonElement>('.badge-tile[data-badge="w5_col1"]')!;
     expect(tile.classList.contains('is-claimable')).toBe(true);
     expect(tile.textContent).toContain('CLAIM +30 SPARKS');
-    expect(tile.textContent).toContain('领取');
+    expect(tile.textContent).not.toContain('领取');
 
     // Opening the detail never pays; only the claim tap does.
     tile.click();

@@ -295,7 +295,7 @@
             <button id="btn-save-warning-close" class="save-warning__close" type="button" aria-label="Dismiss">×</button>
           </div>
           <div id="name-required" class="name-required" role="status" hidden>
-            <p class="name-required__text"><span>Choose a new name.</span> <span lang="zh-CN">请重新设置昵称。</span></p>
+            <p class="name-required__text"><span class="i18n-en">Choose a new name.</span> <span lang="zh-CN">请重新设置昵称。</span></p>
             <button id="btn-name-required" class="btn btn--ghost btn--sm name-required__btn" type="button"><span class="i18n-en">Change name</span> <span lang="zh-CN">修改昵称</span></button>
           </div>
 
@@ -778,14 +778,14 @@
           <p id="quick-bot-out" class="quick-bot-out" role="status" aria-live="polite" hidden data-i18n="duel.botOut">Computer player is out. Finish your run.</p>
           <div id="quick-panel-search" class="quick-panel" hidden>
             <p class="eyebrow">QUICK MATCH</p>
-            <h2 class="quick-heading">FINDING A PLAYER <span lang="zh-CN">正在寻找对手</span></h2>
+            <h2 class="quick-heading"><span class="i18n-en">FINDING A PLAYER</span> <span lang="zh-CN">正在寻找对手</span></h2>
             <p id="quick-search-elapsed" class="quick-elapsed">0:00</p>
-            <p id="quick-search-again" class="quick-looking" hidden>LOOKING AGAIN <span lang="zh-CN">再次寻找</span></p>
+            <p id="quick-search-again" class="quick-looking" hidden><span class="i18n-en">LOOKING AGAIN</span> <span lang="zh-CN">再次寻找</span></p>
             <div id="quick-search-wait" class="load-block" hidden>
               <div class="load-rows" aria-hidden="true"><i class="load-row"></i><i class="load-row"></i><i class="load-row"></i></div>
-              <p id="quick-loading-line" class="load-line">Loading… <span lang="zh-CN">正在加载…</span></p>
-              <p id="quick-slow-line" class="load-slow" hidden>Still loading. Check your connection.<span lang="zh-CN">仍在加载，请检查网络。</span></p>
-              <button id="btn-quick-slow-retry" class="btn btn--primary load-retry" type="button" hidden>Retry <span lang="zh-CN">重试</span></button>
+              <p id="quick-loading-line" class="load-line"><span class="i18n-en">Loading…</span> <span lang="zh-CN">正在加载…</span></p>
+              <p id="quick-slow-line" class="load-slow" hidden><span class="i18n-en">Still loading. Check your connection.</span><span lang="zh-CN">仍在加载，请检查网络。</span></p>
+              <button id="btn-quick-slow-retry" class="btn btn--primary load-retry" type="button" hidden><span class="i18n-en">Retry</span> <span lang="zh-CN">重试</span></button>
             </div>
             <button id="btn-quick-search-bot" class="btn btn--primary quick-btn quick-search-bot" type="button" hidden>Add a computer player</button>
             <p id="quick-search-bot-note" class="quick-search-bot-note" hidden>A computer player fills this spot. It is not a real person.</p>
@@ -1052,8 +1052,8 @@
           <p id="fail-level" class="card__sub">LEVEL 1 · 0 s / 40 s</p>
           <p id="fail-score" class="fail-score">SCORE 0 · BEST 0</p>
           <div class="result-row" role="group" aria-label="Result actions">
-            <button id="btn-fail-retry" class="btn result-btn result-btn--gold" type="button">Retry <span lang="zh-CN">重试</span></button>
-            <button id="btn-fail-levels" class="btn result-btn result-btn--ghost" type="button">Levels <span lang="zh-CN">关卡</span></button>
+            <button id="btn-fail-retry" class="btn result-btn result-btn--gold" type="button"><span class="i18n-en">Retry</span> <span lang="zh-CN">重试</span></button>
+            <button id="btn-fail-levels" class="btn result-btn result-btn--ghost" type="button"><span class="i18n-en">Levels</span> <span lang="zh-CN">关卡</span></button>
           </div>
           <p id="fail-near" class="retention-line fail-near" hidden></p>
           <p id="fail-shards" class="fail-shards"></p>
@@ -2884,20 +2884,20 @@
             <ol id="board-list" class="board-list" aria-label="Top scores"></ol>
             <div id="board-loading" class="board-loading" hidden>
               <div class="load-rows" aria-hidden="true"><i class="load-row"></i><i class="load-row"></i><i class="load-row"></i></div>
-              <p id="board-loading-line" class="load-line">Loading… <span lang="zh-CN">正在加载…</span></p>
-              <p id="board-slow-line" class="load-slow" hidden>Still loading. Check your connection.<span lang="zh-CN">仍在加载，请检查网络。</span></p>
-              <button id="btn-board-slow-retry" class="btn btn--primary load-retry" type="button" hidden>Retry <span lang="zh-CN">重试</span></button>
+              <p id="board-loading-line" class="load-line"><span class="i18n-en">Loading…</span> <span lang="zh-CN">正在加载…</span></p>
+              <p id="board-slow-line" class="load-slow" hidden><span class="i18n-en">Still loading. Check your connection.</span><span lang="zh-CN">仍在加载，请检查网络。</span></p>
+              <button id="btn-board-slow-retry" class="btn btn--primary load-retry" type="button" hidden><span class="i18n-en">Retry</span> <span lang="zh-CN">重试</span></button>
             </div>
             <div id="board-error" class="board-error" role="alert" hidden>
-              <p class="board-error__title">Can't load the board.<span lang="zh-CN">无法加载排行榜。</span></p>
-              <p class="board-error__line">Check your connection and try again.<span lang="zh-CN">请检查网络后重试。</span></p>
-              <button id="btn-board-retry" class="btn btn--primary board-retry" type="button">Retry <span lang="zh-CN">重试</span></button>
+              <p class="board-error__title"><span class="i18n-en">Can't load the board.</span><span lang="zh-CN">无法加载排行榜。</span></p>
+              <p class="board-error__line"><span class="i18n-en">Check your connection and try again.</span><span lang="zh-CN">请检查网络后重试。</span></p>
+              <button id="btn-board-retry" class="btn btn--primary board-retry" type="button"><span class="i18n-en">Retry</span> <span lang="zh-CN">重试</span></button>
               <div id="board-best-row" class="board-best-row" hidden>
-                <span class="board-best-row__label">Your best <span lang="zh-CN">你的最佳</span></span>
+                <span class="board-best-row__label"><span class="i18n-en">Your best</span> <span lang="zh-CN">你的最佳</span></span>
                 <b id="board-best-score">0</b>
               </div>
             </div>
-            <p id="board-empty" class="board-empty" hidden>No scores yet. Be the first on the board.<span lang="zh-CN">还没有成绩，快来抢占第一名。</span></p>
+            <p id="board-empty" class="board-empty" hidden><span class="i18n-en">No scores yet. Be the first on the board.</span><span lang="zh-CN">还没有成绩，快来抢占第一名。</span></p>
           </div>
 
           <div class="board-foot">
@@ -3000,8 +3000,8 @@
             <span id="final-score" class="final__value">0</span>
           </div>
           <div class="result-row" role="group" aria-label="Result actions">
-            <button id="btn-restart" class="btn result-btn result-btn--gold" type="button">Retry <span lang="zh-CN">重试</span></button>
-            <button id="btn-menu" class="btn result-btn result-btn--ghost" type="button" aria-label="Close" data-i18n-aria="vo.close">Menu <span lang="zh-CN">菜单</span></button>
+            <button id="btn-restart" class="btn result-btn result-btn--gold" type="button"><span class="i18n-en">Retry</span> <span lang="zh-CN">重试</span></button>
+            <button id="btn-menu" class="btn result-btn result-btn--ghost" type="button" aria-label="Close" data-i18n-aria="vo.close"><span class="i18n-en">Menu</span> <span lang="zh-CN">菜单</span></button>
           </div>
           <div class="stats">
             <div class="stat">
