@@ -132,6 +132,7 @@ const TX = {
     equipped: 'equipped',
     favourite: 'favourite',
     odds: 'Odds per crate',
+    openCrate: 'Open 1 crate',
     openCrates: (n) => `Open ${n} crates`,
     pause: 'Pause',
     score: (n) => `Score ${n}`,
@@ -153,6 +154,7 @@ const TX = {
     equipped: '已装备',
     favourite: '已收藏',
     odds: '每个宝箱的概率',
+    openCrate: '打开 1 个宝箱',
     openCrates: (n) => `打开 ${n} 个宝箱`,
     pause: '暂停',
     score: (n) => `分数 ${n}`,
@@ -373,7 +375,7 @@ try {
           await page.locator('#btn-shop').click();
           await page.waitForFunction(() => window.__neonDodge.debugState().screen === 'loot');
           eq(await activeId(page), 'loot-title', `${scope}: Shop opens with title focus`);
-          eq(await page.locator('#btn-loot-open-one').getAttribute('aria-label'), tx.openCrates(1), `${scope}: Open 1 crates label`);
+          eq(await page.locator('#btn-loot-open-one').getAttribute('aria-label'), tx.openCrate, `${scope}: Open 1 crate label`);
           eq(await page.locator('#btn-loot-open-ten').getAttribute('aria-label'), tx.openCrates(10), `${scope}: Open 10 crates label`);
           await page.locator('.shop-tile').first().click();
           await page.waitForFunction(() => !document.getElementById('shop-sheet').hidden);

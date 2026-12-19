@@ -196,12 +196,12 @@ describe('zh-Hans string tables', () => {
     expect(STRINGS.en['duel.stationQuickMatch']).toBe('Quick Match');
   });
 
-  it('has no Chinese characters in English locale strings except the Chinese language name', () => {
+  it('has no Chinese characters in English locale strings', () => {
     const bad = Object.entries(STRINGS.en)
-      .filter(([key, value]) => key !== 'set.lang.zh' && /[\u3400-\u9fff]/.test(value))
+      .filter(([, value]) => /[\u3400-\u9fff]/.test(value))
       .map(([key, value]) => `${key} = ${JSON.stringify(value)}`);
     expect(bad).toEqual([]);
-    expect(STRINGS.en['set.lang.zh']).toBe('简体中文');
+    expect(STRINGS.en['set.lang.zh']).toBe('Simplified Chinese');
     expect(STRINGS.zh['set.lang.zh']).toBe('简体中文');
   });
 

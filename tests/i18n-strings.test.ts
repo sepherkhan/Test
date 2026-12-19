@@ -14,6 +14,13 @@ describe('language strings', () => {
     expect(missing, `missing Chinese strings: ${missing.join(', ')}`).toEqual([]);
   });
 
+  it('has no Chinese characters in the English string table', () => {
+    const bad = Object.entries(STRINGS.en)
+      .filter(([, value]) => /[\u3400-\u9fff]/.test(value))
+      .map(([key, value]) => `${key} = ${JSON.stringify(value)}`);
+    expect(bad).toEqual([]);
+  });
+
   it('every Chinese key exists in English with non-empty text', () => {
     const missing: string[] = [];
     for (const key of Object.keys(STRINGS.zh)) {

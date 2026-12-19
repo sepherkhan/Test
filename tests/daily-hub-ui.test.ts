@@ -5,6 +5,7 @@ import { DAILY_HUB_CLAIM_IDS, emptyDailyHub, freeBoxCrateFor, type DailyHubClaim
 import { getCrate } from '../src/game/crates';
 import { SaveStore } from '../src/game/save';
 import { DailyUI } from '../src/ui/daily';
+import { setLang } from '../src/i18n';
 import { dailyFlagSvg, dailyIconSvg } from '../src/ui/dailyArt';
 
 const HTML = readFileSync(path.resolve('index.html'), 'utf8');
@@ -173,7 +174,8 @@ describe('Daily Hub screen', () => {
     expect(button('challenge').textContent).toContain('GO');
     expect(button('challenge').textContent).toContain('开始');
     expect(button('challenge').dataset.dailyAction).toBe('go');
-    expect(button('challenge').getAttribute('aria-label')).toContain('每日挑战');
+    expect(button('challenge').getAttribute('aria-label')).toBe('Go to Daily Challenge');
+    expect(button('challenge').getAttribute('aria-label')).not.toContain('每日挑战');
     // Only the three real daily quests render; legacy quest rows are gone.
     expect(document.querySelectorAll('#daily-quests .dq-row')).toHaveLength(3);
     for (const id of ['quest_level', 'quest_crate', 'quest_quick', 'quest_bonus']) {
@@ -198,6 +200,24 @@ describe('Daily Hub screen', () => {
     expect(onClaim).toHaveBeenCalledTimes(3); // locked quest: no button, no handler call
   });
 
+  it('labels and announces in Chinese only when the active language is Chinese', () => {
+    setLang('zh');
+    try {
+      const save = new SaveStore();
+      const { ui } = mount(save);
+      expect(button('challenge').getAttribute('aria-label')).toBe('开始每日挑战');
+      expect(button('challenge').getAttribute('aria-label')).not.toContain('Go to');
+      const out = save.dailyClaim('sparks', DAY1, 1, 1000);
+      ui.render(save.current.dailyHub, DAY1);
+      ui.announce(out);
+      const status = document.getElementById('daily-status')?.textContent ?? '';
+      expect(status).toContain('已领取');
+      expect(status).not.toContain('SPARKS claimed');
+    } finally {
+      setLang('en');
+    }
+  });
+
   it('switches buttons to Claimed and announces the payout after a claim', () => {
     const save = new SaveStore();
     const { ui } = mount(save);
@@ -210,7 +230,7 @@ describe('Daily Hub screen', () => {
     expect(row('sparks').textContent).toContain('Streak 1 day');
     expect(row('sparks').textContent).toContain('+10 SPARKS');
     expect(document.getElementById('daily-status')?.textContent).toContain('+10 SPARKS');
-    expect(document.getElementById('daily-status')?.textContent).toContain('已领取');
+    expect(document.getElementById('daily-status')?.textContent).not.toContain('已领取');
     // Free box claimed: flag disappears and the result stays visible after a reload render.
     const fb = save.dailyClaim('free_box', DAY1, 4, 1001);
     ui.render(save.current.dailyHub, DAY1);

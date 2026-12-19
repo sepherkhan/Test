@@ -6,6 +6,7 @@ import {
   isStandaloneMode,
   shouldShowInstallHint,
 } from '../src/pwa/installHint';
+import { setLang } from '../src/i18n';
 
 const IPHONE_SAFARI =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
@@ -112,7 +113,16 @@ describe('iOS install hint behavior', () => {
     expect(window.localStorage.getItem(INSTALL_HINT_KEY)).toBe('1');
 
     const close = document.getElementById('install-hint-close') as HTMLButtonElement;
-    expect(close.getAttribute('aria-label')).toContain('关闭');
+    expect(close.getAttribute('aria-label')).toBe('Dismiss');
+    expect(close.getAttribute('aria-label')).not.toContain('关闭');
+    setLang('zh');
+    try {
+      expect(hint?.getAttribute('aria-label')).toBe('添加到主屏幕');
+      expect(close.getAttribute('aria-label')).toBe('关闭');
+      expect(close.getAttribute('aria-label')).not.toContain('Dismiss');
+    } finally {
+      setLang('en');
+    }
     close.click();
     expect(hint?.hidden).toBe(true);
 

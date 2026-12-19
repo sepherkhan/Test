@@ -35,6 +35,7 @@ import {
   seasonInfo,
   type SeasonInfo,
 } from './season';
+import { getLang } from '../i18n';
 
 export const SEASON_MISSIONS_KEY = 'nd.st.seasonMissions';
 
@@ -517,15 +518,17 @@ export function recordSeasonMissionCampaignClear(
 }
 
 function missionScreenReaderLabel(id: SeasonMissionId, value: number, target: number, done: boolean): string {
-  const en = SEASON_MISSION_COPY.en.missions[id];
-  const zh = SEASON_MISSION_COPY.zh.missions[id];
-  const enLine = done
-    ? `${SEASON_MISSION_COPY.en.title}. ${en} ${SEASON_MISSION_COPY.en.progressLabel} ${value} of ${target}. ${SEASON_MISSION_COPY.en.completed}.`
-    : `${SEASON_MISSION_COPY.en.title}. ${en} ${SEASON_MISSION_COPY.en.progressLabel} ${value} of ${target}.`;
-  const zhLine = done
-    ? `${SEASON_MISSION_COPY.zh.title}。${zh}${SEASON_MISSION_COPY.zh.progressLabel} ${value} / ${target}。${SEASON_MISSION_COPY.zh.completed}。`
-    : `${SEASON_MISSION_COPY.zh.title}。${zh}${SEASON_MISSION_COPY.zh.progressLabel} ${value} / ${target}。`;
-  return `${enLine} · ${zhLine}`;
+  const zh = getLang() === 'zh';
+  if (zh) {
+    const label = SEASON_MISSION_COPY.zh.missions[id];
+    return done
+      ? `${SEASON_MISSION_COPY.zh.title}。${label}${SEASON_MISSION_COPY.zh.progressLabel} ${value} / ${target}。${SEASON_MISSION_COPY.zh.completed}。`
+      : `${SEASON_MISSION_COPY.zh.title}。${label}${SEASON_MISSION_COPY.zh.progressLabel} ${value} / ${target}。`;
+  }
+  const label = SEASON_MISSION_COPY.en.missions[id];
+  return done
+    ? `${SEASON_MISSION_COPY.en.title}. ${label} ${SEASON_MISSION_COPY.en.progressLabel} ${value} of ${target}. ${SEASON_MISSION_COPY.en.completed}.`
+    : `${SEASON_MISSION_COPY.en.title}. ${label} ${SEASON_MISSION_COPY.en.progressLabel} ${value} of ${target}.`;
 }
 
 /** Build the display and claim-ready view from state plus real save data. */
@@ -586,19 +589,28 @@ export function seasonMissionView(
   const canClaim = (phase === 'active' || phase === 'grace') && allDone && !earned;
   const pending = sanitizePendingGrace(state.pendingGrace, nowMs, earnedBadges, seasonId);
   const pendingBadge = pending ? seasonMissionBadge(pending.seasonId) : null;
+  const zh = getLang() === 'zh';
   const pendingGrace: PendingGraceView | null =
     pending && pendingBadge
       ? {
           seasonId: pending.seasonId,
           badge: pendingBadge,
           canClaim: !earnedBadges.includes(pendingBadge.id),
-          ariaLabel: `${pendingBadge.nameEn}. ${pendingBadge.descEn} ${pendingBadge.nameZh}。${pendingBadge.descZh} ${SEASON_MISSION_COPY.en.claim} · ${SEASON_MISSION_COPY.zh.claim}`,
+          ariaLabel: zh
+            ? `${pendingBadge.nameZh}。${pendingBadge.descZh} ${SEASON_MISSION_COPY.zh.claim}`
+            : `${pendingBadge.nameEn}. ${pendingBadge.descEn} ${SEASON_MISSION_COPY.en.claim}`,
         }
       : null;
-  const screenReaderLabel = `${SEASON_MISSION_COPY.en.title}. ${SEASON_MISSION_COPY.zh.title}. · ${badge.nameEn}. ${badge.nameZh}. ${badge.descEn} ${badge.descZh}`;
-  const badgeAriaLabel = earned
-    ? `${badge.nameEn}. ${SEASON_MISSION_COPY.en.earned}. · ${badge.nameZh}。${SEASON_MISSION_COPY.zh.earned}。`
-    : `${badge.nameEn} · ${badge.nameZh}`;
+  const screenReaderLabel = zh
+    ? `${SEASON_MISSION_COPY.zh.title}。${badge.nameZh}。${badge.descZh}`
+    : `${SEASON_MISSION_COPY.en.title}. ${badge.nameEn}. ${badge.descEn}`;
+  const badgeAriaLabel = zh
+    ? earned
+      ? `${badge.nameZh}。${SEASON_MISSION_COPY.zh.earned}。`
+      : badge.nameZh
+    : earned
+      ? `${badge.nameEn}. ${SEASON_MISSION_COPY.en.earned}.`
+      : badge.nameEn;
   return {
     seasonId,
     titleEn: SEASON_MISSION_COPY.en.title,

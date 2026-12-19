@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { emptyDailyHub } from '../src/game/daily';
 import { DailyUI } from '../src/ui/daily';
+import { setLang } from '../src/i18n';
 import {
   WEEKLY_GOAL_STORAGE_KEYS,
   claimWeeklyGoal,
@@ -113,7 +114,7 @@ describe('Weekly goal Daily Hub card', () => {
     expect(el.dataset.claimed).toBe('false');
     expect(el.dataset.clockBack).toBe('false');
     expect(el.getAttribute('aria-label')).toContain('WEEKLY GOALS');
-    expect(el.getAttribute('aria-label')).toContain('每周目标');
+    expect(el.getAttribute('aria-label')).not.toContain('每周目标');
 
     const title = document.getElementById('weekly-goal-title')!;
     expect(title.querySelector('.i18n-en')?.textContent).toBe('WEEKLY GOALS');
@@ -241,12 +242,22 @@ describe('Weekly goal Daily Hub card', () => {
     expect(outcome.ok).toBe(true);
     ui.announceWeeklyGoal(outcome);
     const status = document.getElementById('daily-status')!;
-    expect(status.textContent).toContain('+30 SPARKS');
-    expect(status.textContent).toContain('已领取');
+    expect(status.textContent).toBe('Weekly goals: +30 SPARKS claimed');
+    expect(status.textContent).not.toContain('已领取');
     const again = claimWeeklyGoal(W1);
     ui.announceWeeklyGoal(again);
-    expect(status.textContent).toContain('already claimed');
-    expect(status.textContent).toContain('已领取');
+    expect(status.textContent).toBe('Weekly goals already claimed');
+    expect(status.textContent).not.toContain('已领取');
+    setLang('zh');
+    try {
+      ui.announceWeeklyGoal(outcome);
+      expect(status.textContent).toBe('每周目标：已领取 +30 火花');
+      ui.announceWeeklyGoal(again);
+      expect(status.textContent).toBe('每周目标已领取');
+      expect(status.textContent).not.toContain('Weekly goals');
+    } finally {
+      setLang('en');
+    }
   });
 });
 

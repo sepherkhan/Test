@@ -1603,7 +1603,7 @@ const EN_SETTINGS_STRINGS: Readonly<Record<string, string>> = {
   'set.lang': 'Language',
   'set.lang.desc': 'Choose the language for this page.',
   'set.lang.en': 'English',
-  'set.lang.zh': '简体中文',
+  'set.lang.zh': 'Simplified Chinese',
   'set.soundEffects': 'Sound effects',
   'set.soundEffects.desc': 'Hits, pickups and buttons.',
   'set.music': 'Music',
@@ -2479,6 +2479,7 @@ const EN_VOICEOVER_STRINGS: Readonly<Record<string, string>> = {
   'vo.equipped': 'equipped',
   'vo.favourite': 'favourite',
   'vo.skinState': '{name}, {states}',
+  'vo.openCrate': 'Open 1 crate',
   'vo.openCrates': 'Open {n} crates',
   'vo.odds': 'Odds per crate',
   'vo.bundle': '{n} crates, {sparks} SPARKS',
@@ -2529,6 +2530,7 @@ const ZH_VOICEOVER_STRINGS: Readonly<Record<string, string>> = {
   'vo.equipped': '已装备',
   'vo.favourite': '已收藏',
   'vo.skinState': '{name}，{states}',
+  'vo.openCrate': '打开 1 个宝箱',
   'vo.openCrates': '打开 {n} 个宝箱',
   'vo.odds': '每个宝箱的概率',
   'vo.bundle': '{n} 个宝箱，{sparks} 火花',
@@ -2572,4 +2574,10 @@ export function t(key: string, locale: Locale = 'en'): string {
   const fallback = STRINGS.en[key];
   if (typeof fallback === 'string' && fallback.trim() !== '') return fallback;
   return key;
+}
+
+/** VoiceOver label for an open-crates button with singular/plural text. */
+export function openCratesLabel(count: number, locale: Locale = 'en'): string {
+  if (count === 1) return t('vo.openCrate', locale);
+  return formatString(t('vo.openCrates', locale), { n: count });
 }

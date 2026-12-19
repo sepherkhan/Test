@@ -472,7 +472,7 @@ describe('weekly mission Daily Hub card', () => {
     expect(card.dataset.week).toBe(W1);
     expect(card.dataset.state).toBe('progress');
     expect(card.getAttribute('aria-label')).toContain('Weekly Missions');
-    expect(card.getAttribute('aria-label')).toContain('每周任务');
+    expect(card.getAttribute('aria-label')).not.toContain('每周任务');
     const title = document.getElementById('weekly-missions-title')!;
     expect(title.querySelector('.i18n-en')?.textContent).toBe('Weekly Missions');
     expect(title.querySelector('[lang="zh-CN"]')?.textContent).toBe('每周任务');

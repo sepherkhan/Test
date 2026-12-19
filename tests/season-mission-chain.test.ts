@@ -26,6 +26,7 @@ import {
   type SeasonMissionsState,
 } from '../src/game/seasonMissions';
 import { SeasonUI } from '../src/ui/season';
+import { setLang } from '../src/i18n';
 
 const ROOT = path.resolve(__dirname, '..');
 const HTML = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -462,7 +463,15 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
     expect(view.rows[1].ariaLabel).toContain(
       'Season missions. Clear 10 levels this season. Progress 10 of 10. Completed.',
     );
-    expect(view.rows[1].ariaLabel).toContain('赛季任务。本赛季通关 10 个关卡。进度 10 / 10。已完成。');
+    expect(view.rows[1].ariaLabel).not.toContain('赛季任务');
+    setLang('zh');
+    try {
+      expect(seasonMissionView(stored(), completeContextS1(), MID_S1).rows[1].ariaLabel).toBe(
+        '赛季任务。本赛季通关 10 个关卡。进度 10 / 10。已完成。',
+      );
+    } finally {
+      setLang('en');
+    }
 
     const first = claimSeasonMissionBadge(MID_S1, completeContextS1());
     expect(first).toMatchObject({
@@ -488,7 +497,16 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
     const earnedView = seasonMissionView(stored(), completeContextS1(), MID_S1);
     expect(earnedView.earned).toBe(true);
     expect(earnedView.canClaim).toBe(false);
-    expect(earnedView.badgeAriaLabel).toBe('First Light Badge. Badge earned. · 初光徽章。已获得徽章。');
+    expect(earnedView.badgeAriaLabel).toBe('First Light Badge. Badge earned.');
+    expect(earnedView.badgeAriaLabel).not.toContain('初光徽章');
+    setLang('zh');
+    try {
+      expect(seasonMissionView(stored(), completeContextS1(), MID_S1).badgeAriaLabel).toBe(
+        '初光徽章。已获得徽章。',
+      );
+    } finally {
+      setLang('en');
+    }
 
     // Upcoming Season 1 never allows a badge claim.
     window.localStorage.clear();
@@ -768,7 +786,7 @@ describe('seasonal mission UI and static CSS', () => {
     expect(rows[0].getAttribute('aria-label')).toContain(
       'Season missions. Earn 100 SPARKS this season. Progress 100 of 100. Completed.',
     );
-    expect(rows[0].getAttribute('aria-label')).toContain('赛季任务。本赛季获得 100 火花。进度 100 / 100。已完成。');
+    expect(rows[0].getAttribute('aria-label')).not.toContain('赛季任务');
     const btn = byId<HTMLButtonElement>('btn-season-mission-claim');
     expect(btn.hidden).toBe(false);
     expect(btn.disabled).toBe(true);
@@ -828,7 +846,7 @@ describe('seasonal mission UI and static CSS', () => {
     expect(byId('season-missions-badge-state-en').textContent).toBe('Badge earned');
     expect(byId('season-missions-badge-state-zh').textContent).toBe('已获得徽章');
     expect(document.querySelector('.season-missions__badge')?.getAttribute('aria-label')).toBe(
-      'First Light Badge. Badge earned. · 初光徽章。已获得徽章。',
+      'First Light Badge. Badge earned.',
     );
     expect(byId('season-missions-earned').hidden).toBe(false);
     expect(byId('season-missions-earned-en').textContent).toBe('Badge earned: First Light Badge');
@@ -843,7 +861,8 @@ describe('seasonal mission UI and static CSS', () => {
       seasonId: 1,
       sparks: 0,
     });
-    expect(byId('season-status').textContent).toBe('Badge earned · 已获得徽章');
+    expect(byId('season-status').textContent).toBe('Badge earned');
+    expect(byId('season-status').textContent).not.toContain('已获得徽章');
 
     // S2: empty chain, new badge name/description, S1 badge still owned (no S2 button until complete).
     const s2State: SeasonMissionsState = {
@@ -959,7 +978,8 @@ describe('seasonal mission UI and static CSS', () => {
     expect(html).toContain('<svg');
     expect(html).not.toMatch(/countdown|timer|tick|clock|setInterval|setTimeout|last chance/i);
     expect(html).toContain('lang="zh-CN"');
-    expect(html).toContain('aria-label="Season missions. · 赛季任务。"');
+    expect(html).toContain('aria-label="Season missions."');
+    expect(html).not.toContain('aria-label="Season missions. · 赛季任务。"');
 
     expect(CSS).toContain('.card--season {\n  width: min(100%, 720px);');
     expect(CSS).toContain('.season-mission-claim {\n  width: 100%;\n  min-width: 0;\n  min-height: 48px;');
@@ -1054,7 +1074,7 @@ describe('seasonal mission chain in the real game', () => {
     expect(byId('season-missions-badge-state-en').textContent).toBe('Badge earned');
     expect(byId('season-missions-badge-state-zh').textContent).toBe('已获得徽章');
     expect(byId('season-status').textContent).toContain('Badge earned');
-    expect(byId('season-status').textContent).toContain('已获得徽章');
+    expect(byId('season-status').textContent).not.toContain('已获得徽章');
     // A second click on the hidden button never awards twice or pays SPARKS.
     afterBtn.click();
     expect(JSON.stringify(g.debugState().save)).toBe(beforeSave);

@@ -306,7 +306,7 @@ describe('P2 game over retry', () => {
     const writesAtOver = writes.length;
 
     expect(byId('btn-restart').textContent).toContain('Retry');
-    expect(byId('btn-restart').textContent).toContain('重试');
+    expect(byId('btn-restart').textContent).not.toContain('重试');
     expect(byId('btn-menu').textContent).toContain('Menu');
     expect(byId('btn-menu').textContent).toContain('菜单');
     expect(byId('btn-restart').classList.contains('result-btn--gold')).toBe(true);

@@ -5,6 +5,8 @@
  * Never shown when the game already runs from the home screen (standalone).
  */
 
+import { getLang } from '../i18n';
+
 export const INSTALL_HINT_KEY = 'neonDodge.installHint.v1';
 
 export interface InstallHintNavigator {
@@ -99,7 +101,7 @@ export function initInstallHint(options: InitInstallHintOptions = {}): void {
   el.id = 'install-hint';
   el.className = 'install-hint';
   el.setAttribute('role', 'note');
-  el.setAttribute('aria-label', 'Add to Home Screen · 添加到主屏幕');
+  el.setAttribute('aria-label', 'Add to Home Screen');
   el.hidden = true;
   el.innerHTML = `
     <span class="install-hint__icon" aria-hidden="true">
@@ -110,7 +112,7 @@ export function initInstallHint(options: InitInstallHintOptions = {}): void {
       <span class="install-hint__line install-hint__line--en">Tap Share, then Add to Home Screen.</span>
       <span class="install-hint__line install-hint__line--zh" lang="zh-CN">点“分享”，再点“添加到主屏幕”。</span>
     </span>
-    <button id="install-hint-close" class="install-hint__close" type="button" aria-label="Dismiss · 关闭">
+    <button id="install-hint-close" class="install-hint__close" type="button" aria-label="Dismiss">
       <span aria-hidden="true">×</span>
     </button>
   `;
@@ -121,6 +123,14 @@ export function initInstallHint(options: InitInstallHintOptions = {}): void {
   };
 
   const close = el.querySelector<HTMLButtonElement>('#install-hint-close');
+  const applyLanguage = () => {
+    const zh = getLang() === 'zh';
+    el.setAttribute('aria-label', zh ? '添加到主屏幕' : 'Add to Home Screen');
+    close?.setAttribute('aria-label', zh ? '关闭' : 'Dismiss');
+  };
+  applyLanguage();
+  const events = win as unknown as Pick<Window, 'addEventListener'>;
+  if (typeof events.addEventListener === 'function') events.addEventListener('nd-langchange', applyLanguage);
   close?.addEventListener('click', () => {
     hide();
     markHintSeen(win);

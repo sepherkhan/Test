@@ -32,7 +32,7 @@ import { playCrateCue, wheelTierFor, type SoundName } from '../game/cues';
 import { CRATE_SECRET_IDS } from '../game/crates';
 import { crateSkins, drawOrbArt, getSkin, isSkinId, type SkinDef } from '../game/skins';
 import { TapGuard } from '../game/tapGuard';
-import { formatString, t } from '../game/strings';
+import { openCratesLabel, t } from '../game/strings';
 import { announce, focusElement, getLastOpener } from './a11y';
 import { getLang } from '../i18n';
 import { startWave3Reveal, stopWave3Reveal } from './crateWave3Reveal';
@@ -843,7 +843,7 @@ export class LootUI {
   /** PASS I: crate/odds control names from the exact EN/zh label table. */
   private applyVoiceoverLabels(): void {
     const lang = getLang();
-    const openLabel = (n: number): string => formatString(t('vo.openCrates', lang), { n });
+    const openLabel = (n: number): string => openCratesLabel(n, lang);
     this.shopOpenOneBtn.setAttribute('aria-label', openLabel(1));
     this.shopOpenTenBtn.setAttribute('aria-label', openLabel(10));
     const odds = t('vo.odds', lang);
@@ -865,7 +865,7 @@ export class LootUI {
     this.confirm.hidden = false;
     const lang = getLang();
     const confirmBtn = document.getElementById('btn-loot-confirm');
-    if (confirmBtn) confirmBtn.setAttribute('aria-label', formatString(t('vo.openCrates', lang), { n: count }));
+    if (confirmBtn) confirmBtn.setAttribute('aria-label', openCratesLabel(count, lang));
     focusElement(document.getElementById('loot-confirm-title'));
   }
 

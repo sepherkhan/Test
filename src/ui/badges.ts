@@ -19,6 +19,7 @@ import {
 import type { CampaignState } from '../game/campaignSave';
 import type { SaveState } from '../game/save';
 import { groupIconSvg, iconSvgForBadge } from './badgeArt';
+import { getLang } from '../i18n';
 
 /** UI chrome text in English and simplified Chinese. */
 export const BADGES_TEXT = {
@@ -253,13 +254,19 @@ export class BadgesUI {
     tile.dataset.earned = String(earned);
     tile.dataset.claimable = String(claimable);
     tile.setAttribute('aria-haspopup', 'dialog');
+    const zh = getLang() === 'zh';
     const stateLabel = earned
-      ? `${BADGES_TEXT.earned} ${record?.date ?? ''} · ${BADGES_TEXT.earnedZh}`
+      ? (zh ? `${BADGES_TEXT.earnedZh} ${record?.date ?? ''}` : `${BADGES_TEXT.earned} ${record?.date ?? ''}`).trim()
       : claimable
-        ? `${BADGES_TEXT.ready} · ${BADGES_TEXT.readyZh}`
-        : `${BADGES_TEXT.locked} · ${BADGES_TEXT.lockedZh}`;
+        ? (zh ? BADGES_TEXT.readyZh : BADGES_TEXT.ready)
+        : (zh ? BADGES_TEXT.lockedZh : BADGES_TEXT.locked);
     const progressLabel = countable && progress ? ` ${progress.value}/${progress.target}.` : '';
-    tile.setAttribute('aria-label', `${def.name} · ${def.nameZh}. ${def.rule} ${def.ruleZh}${progressLabel} ${stateLabel}`);
+    tile.setAttribute(
+      'aria-label',
+      zh
+        ? `${def.nameZh}。${def.ruleZh}${progressLabel} ${stateLabel}`.trim()
+        : `${def.name}. ${def.rule}${progressLabel} ${stateLabel}`.replace(/\s+/g, ' ').trim(),
+    );
 
     const icon = document.createElement('span');
     icon.className = 'badge-tile__icon';
@@ -304,10 +311,10 @@ export class BadgesUI {
       const claim = document.createElement('span');
       claim.className = 'badge-tile__claim';
       claim.textContent = earned
-        ? `${BADGES_TEXT.claimed} · ${BADGES_TEXT.claimedZh}`
+        ? (zh ? BADGES_TEXT.claimedZh : BADGES_TEXT.claimed)
         : claimable
-          ? `${BADGES_TEXT.claim} +${def.reward ?? 0} SPARKS · ${BADGES_TEXT.claimZh}`
-          : `${BADGES_TEXT.locked} · ${BADGES_TEXT.lockedZh}`;
+          ? (zh ? `${BADGES_TEXT.claimZh} +${def.reward ?? 0} 火花` : `${BADGES_TEXT.claim} +${def.reward ?? 0} SPARKS`)
+          : (zh ? BADGES_TEXT.lockedZh : BADGES_TEXT.locked);
       tile.append(claim);
     }
 
@@ -383,12 +390,13 @@ export class BadgesUI {
     this.detailState.replaceChildren(stateEn, stateZh);
     this.detailState.dataset.state = earned ? 'earned' : claimable ? 'ready' : 'locked';
     if (this.detailClaim) {
+      const zh = getLang() === 'zh';
       this.detailClaim.hidden = !claimable;
       this.detailClaim.disabled = !claimable;
       this.detailClaim.textContent = claimTap
         ? claimable
-          ? `${BADGES_TEXT.claim} +${def.reward ?? 0} SPARKS · ${BADGES_TEXT.claimZh}`
-          : `${BADGES_TEXT.claimed} · ${BADGES_TEXT.claimedZh}`
+          ? (zh ? `${BADGES_TEXT.claimZh} +${def.reward ?? 0} 火花` : `${BADGES_TEXT.claim} +${def.reward ?? 0} SPARKS`)
+          : (zh ? BADGES_TEXT.claimedZh : BADGES_TEXT.claimed)
         : '';
     }
 

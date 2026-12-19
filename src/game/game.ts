@@ -5549,7 +5549,7 @@ export class Game {
     if (!this.reviveTapGuard.allow()) return;
     const started = this.reviveFlow.begin(performance.now(), () => this.save.spendSparks(REVIVE_COST));
     if (!started) {
-      this.ui.showReviveStatus(where, `${t('revive.short')} / ${t('revive.short', 'zh')}`);
+      this.ui.showReviveStatus(where, t('revive.short', getLang()));
       return;
     }
     this.revivePreviousResult = this.runResult;
@@ -5583,7 +5583,7 @@ export class Game {
     if (!this.engine.revive()) {
       this.save.refundSparks(REVIVE_COST);
       this.applySave(this.save.current);
-      if (where) this.ui.showReviveStatus(where, `${t('revive.short')} / ${t('revive.short', 'zh')}`);
+      if (where) this.ui.showReviveStatus(where, t('revive.short', getLang()));
       return;
     }
     // A revive was bought and is now used: count it and check badges in one save.

@@ -326,7 +326,7 @@ export class LevelSelectUI {
       nextStarLine.dataset.stars = String(model.nextStarStars);
       nextStarLine.dataset.gap = String(model.nextStarGap);
       const buildLine = (locale: 'en' | 'zh'): HTMLElement => {
-        const row = el('span', `level-tile__next-star-line level-tile__next-star--${locale}`);
+        const row = el('span', `level-tile__next-star-line level-tile__next-star--${locale}${locale === 'en' ? ' i18n-en' : ''}`);
         if (locale === 'zh') row.lang = 'zh-CN';
         const template = t('level.nextstar', locale);
         const split = template.split('{n}');
@@ -338,11 +338,12 @@ export class LevelSelectUI {
       };
       const en = formatString(t('level.nextstar', 'en'), { n: model.nextStarShown, s: model.nextStarStars });
       const zh = formatString(t('level.nextstar', 'zh'), { n: model.nextStarShown, s: model.nextStarStars });
-      nextStarLine.setAttribute('aria-label', `${en} / ${zh}`);
+      const activeLine = this.lang === 'zh' ? zh : en;
+      nextStarLine.setAttribute('aria-label', activeLine);
       nextStarLine.dataset.zh = zh;
       nextStarLine.append(buildLine('en'), buildLine('zh'));
       body.appendChild(nextStarLine);
-      btn.setAttribute('aria-label', `${model.ariaLabel}, ${en} / ${zh}`);
+      btn.setAttribute('aria-label', `${model.ariaLabel}, ${activeLine}`);
     }
     btn.appendChild(body);
     return btn;

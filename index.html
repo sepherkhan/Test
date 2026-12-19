@@ -295,11 +295,11 @@
             <button id="btn-save-warning-close" class="save-warning__close" type="button" aria-label="Dismiss">×</button>
           </div>
           <div id="name-required" class="name-required" role="status" hidden>
-            <p class="name-required__text"><span>Choose a new name.</span> <span lang="zh-CN">请重新设置昵称。</span></p>
+            <p class="name-required__text"><span class="i18n-en">Choose a new name.</span> <span lang="zh-CN">请重新设置昵称。</span></p>
             <button id="btn-name-required" class="btn btn--ghost btn--sm name-required__btn" type="button"><span class="i18n-en">Change name</span> <span lang="zh-CN">修改昵称</span></button>
           </div>
 
-          <aside id="install-banner" class="install-banner" aria-label="Add to Home Screen · 添加到主屏幕" hidden>
+          <aside id="install-banner" class="install-banner" aria-label="Add to Home Screen" hidden>
             <p class="install-banner__text"><span class="i18n-en">Add to Home Screen for full screen play.</span><span lang="zh-CN">添加到主屏幕，全屏游玩。</span></p>
             <p id="install-banner-line" class="install-banner__line" hidden><span class="i18n-en">Use Share → Add to Home Screen.</span><span lang="zh-CN">点击分享 → 添加到主屏幕。</span></p>
             <div class="install-banner__actions">
@@ -308,12 +308,12 @@
             </div>
           </aside>
 
-          <aside id="install-save-note" class="install-save-note" role="note" aria-label="Home Screen save note · 主屏幕存档说明" hidden>
+          <aside id="install-save-note" class="install-save-note" role="note" aria-label="Home Screen save note" hidden>
             <p class="install-save-note__line">
               <span class="install-save-note__en">Progress from Safari does not move into the Home Screen app. Use Export code / Import code in Settings to bring it over.</span>
               <span class="install-save-note__zh" lang="zh-CN">浏览器里的进度不会进入主屏幕应用。请在设置里用导出码 / 导入码把进度带过来。</span>
             </p>
-            <button id="btn-install-note-dismiss" class="install-save-note__close" type="button" aria-label="Dismiss · 关闭">
+            <button id="btn-install-note-dismiss" class="install-save-note__close" type="button" aria-label="Dismiss">
               <span aria-hidden="true">×</span>
             </button>
           </aside>
@@ -448,7 +448,7 @@
                 <span id="daily-login-dot" class="daily-dot badge-dot daily-hub-dot login-dot daily-dot--login" data-daily-dot="login" data-badge-dot="login" data-dot="login" aria-hidden="true" hidden></span>
               </span>
             </button>
-            <button id="btn-season" class="btn btn--ghost btn--lg menu-shop menu-shop--season" type="button" aria-label="Season · 赛季">
+            <button id="btn-season" class="btn btn--ghost btn--lg menu-shop menu-shop--season" type="button" aria-label="Season">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6z" /><path d="M9 8h6M9 12h6M9 16h4" /></svg>
               <span><span class="i18n-en">SEASON</span> <span class="menu-season-zh" lang="zh-CN">赛季</span></span>
             </button>
@@ -460,7 +460,7 @@
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.4h14l-1.1 10a1.8 1.8 0 0 1-1.8 1.6H7.9A1.8 1.8 0 0 1 6.1 18.4L5 8.4Z" /><path d="M8.6 8.4V7.2a3.4 3.4 0 0 1 6.8 0v1.2" /></svg>
               <span>SHOP</span>
             </button>
-            <button id="btn-collection" class="btn btn--ghost menu-shop menu-shop--collection" type="button" aria-label="Collection · 图鉴">
+            <button id="btn-collection" class="btn btn--ghost menu-shop menu-shop--collection" type="button" aria-label="Collection">
               <svg class="icon-stroke" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h6.5v15H5zM12.5 4.5H19v15h-6.5z" /><path d="M7.5 8.5h2M14.5 8.5h2" /></svg>
               <span class="menu-collection-label i18n-en">Collection</span>
               <span class="menu-collection-zh" lang="zh-CN">图鉴</span>
@@ -778,14 +778,14 @@
           <p id="quick-bot-out" class="quick-bot-out" role="status" aria-live="polite" hidden data-i18n="duel.botOut">Computer player is out. Finish your run.</p>
           <div id="quick-panel-search" class="quick-panel" hidden>
             <p class="eyebrow">QUICK MATCH</p>
-            <h2 class="quick-heading">FINDING A PLAYER <span lang="zh-CN">正在寻找对手</span></h2>
+            <h2 class="quick-heading"><span class="i18n-en">FINDING A PLAYER</span> <span lang="zh-CN">正在寻找对手</span></h2>
             <p id="quick-search-elapsed" class="quick-elapsed">0:00</p>
-            <p id="quick-search-again" class="quick-looking" hidden>LOOKING AGAIN <span lang="zh-CN">再次寻找</span></p>
+            <p id="quick-search-again" class="quick-looking" hidden><span class="i18n-en">LOOKING AGAIN</span> <span lang="zh-CN">再次寻找</span></p>
             <div id="quick-search-wait" class="load-block" hidden>
               <div class="load-rows" aria-hidden="true"><i class="load-row"></i><i class="load-row"></i><i class="load-row"></i></div>
-              <p id="quick-loading-line" class="load-line">Loading… <span lang="zh-CN">正在加载…</span></p>
-              <p id="quick-slow-line" class="load-slow" hidden>Still loading. Check your connection.<span lang="zh-CN">仍在加载，请检查网络。</span></p>
-              <button id="btn-quick-slow-retry" class="btn btn--primary load-retry" type="button" hidden>Retry <span lang="zh-CN">重试</span></button>
+              <p id="quick-loading-line" class="load-line"><span class="i18n-en">Loading…</span> <span lang="zh-CN">正在加载…</span></p>
+              <p id="quick-slow-line" class="load-slow" hidden><span class="i18n-en">Still loading. Check your connection.</span><span lang="zh-CN">仍在加载，请检查网络。</span></p>
+              <button id="btn-quick-slow-retry" class="btn btn--primary load-retry" type="button" hidden><span class="i18n-en">Retry</span> <span lang="zh-CN">重试</span></button>
             </div>
             <button id="btn-quick-search-bot" class="btn btn--primary quick-btn quick-search-bot" type="button" hidden>Add a computer player</button>
             <p id="quick-search-bot-note" class="quick-search-bot-note" hidden>A computer player fills this spot. It is not a real person.</p>
@@ -1052,8 +1052,8 @@
           <p id="fail-level" class="card__sub">LEVEL 1 · 0 s / 40 s</p>
           <p id="fail-score" class="fail-score">SCORE 0 · BEST 0</p>
           <div class="result-row" role="group" aria-label="Result actions">
-            <button id="btn-fail-retry" class="btn result-btn result-btn--gold" type="button">Retry <span lang="zh-CN">重试</span></button>
-            <button id="btn-fail-levels" class="btn result-btn result-btn--ghost" type="button">Levels <span lang="zh-CN">关卡</span></button>
+            <button id="btn-fail-retry" class="btn result-btn result-btn--gold" type="button"><span class="i18n-en">Retry</span> <span lang="zh-CN">重试</span></button>
+            <button id="btn-fail-levels" class="btn result-btn result-btn--ghost" type="button"><span class="i18n-en">Levels</span> <span lang="zh-CN">关卡</span></button>
           </div>
           <p id="fail-near" class="retention-line fail-near" hidden></p>
           <p id="fail-shards" class="fail-shards"></p>
@@ -1642,7 +1642,7 @@
               </div>
             </section>
 
-            <section class="settings-group settings-group--help" aria-label="Help · 帮助">
+            <section class="settings-group settings-group--help" aria-label="Help">
               <button id="btn-help" class="settings-help-btn" type="button">
                 <span class="settings-help-label">
                   <span class="help-label-en">Help</span>
@@ -2006,8 +2006,8 @@
                     <span class="help-question-zh" lang="zh-CN">每日与每周</span>
                   </h3>
                   <p class="help-answer help-a">
-                    <span class="help-answer-en">Daily quests, the Daily Challenge, and the 7-day login track reset each day at 00:00 UTC+8. The weekly goal resets every Monday at 00:00 UTC+8. Season 1 runs from 2027-01-05 to 2027-02-02 UTC+8, with 6 tiers and up to 900 SPARKS.</span>
-                    <span class="help-answer-zh" lang="zh-CN">每日任务、每日挑战和 7 日登录在 UTC+8 每天 0 点刷新。每周目标在 UTC+8 每周一 0 点刷新。第 1 赛季时间为 2027-01-05 至 2027-02-02（UTC+8），共 6 档，最多 900 火花。</span>
+                    <span class="help-answer-en">Daily quests and the Daily Challenge reset at midnight on your own device. The weekly goal resets every Monday at 00:00 UTC+8. Season 1 runs from 2027-01-05 to 2027-02-02 UTC+8, with 6 tiers and up to 900 SPARKS.</span>
+                    <span class="help-answer-zh" lang="zh-CN">每日任务和每日挑战会在你自己的设备上于午夜刷新。每周目标在 UTC+8 每周一 0 点刷新。第 1 赛季时间为 2027-01-05 至 2027-02-02（UTC+8），共 6 档，最多 900 火花。</span>
                   </p>
                 </article>
                 <article class="help-card" id="help-topic-8" data-faq="8">
@@ -2291,7 +2291,7 @@
               </button>
             </div>
           </div>
-          <button id="btn-season-hub" class="season-entry" type="button" aria-label="Season · 赛季">
+          <button id="btn-season-hub" class="season-entry" type="button" aria-label="Season">
             <span class="season-entry__icon" aria-hidden="true">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6z" /><path d="M9 8h6M9 12h6M9 16h4" /></svg>
             </span>
@@ -2313,7 +2313,7 @@
       </section>
 
       <!-- Season Track -->
-      <section id="screen-season" class="screen screen--overlay screen--season" aria-label="Season Track · 赛季进度">
+      <section id="screen-season" class="screen screen--overlay screen--season" aria-label="Season Track">
         <div class="card card--season">
           <div class="season-head">
             <div class="season-head__titles">
@@ -2323,7 +2323,7 @@
                 <span id="season-name-zh" class="season-title-zh" lang="zh-CN">第 1 赛季 · 霓虹初光</span>
               </h2>
             </div>
-            <button id="btn-season-close" class="icon-btn panel-close" type="button" aria-label="Close Season Track · 关闭赛季进度">
+            <button id="btn-season-close" class="icon-btn panel-close" type="button" aria-label="Close Season Track">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
             </button>
           </div>
@@ -2350,7 +2350,7 @@
                 <span id="season-rollover-en"></span>
                 <span id="season-rollover-zh" lang="zh-CN"></span>
               </div>
-              <div id="season-bar" class="season-bar" role="progressbar" aria-label="Season points · 赛季积分" aria-valuemin="0" aria-valuemax="1600" aria-valuenow="0">
+              <div id="season-bar" class="season-bar" role="progressbar" aria-label="Season points" aria-valuemin="0" aria-valuemax="1600" aria-valuenow="0">
                 <i id="season-bar-fill" class="season-bar__fill"></i>
                 <span class="season-bar__mark" data-points="50" style="--at: 3.125%" aria-hidden="true"></span>
                 <span class="season-bar__mark" data-points="150" style="--at: 9.375%" aria-hidden="true"></span>
@@ -2378,7 +2378,7 @@
                   <span id="season-grace-title-en"></span>
                   <span id="season-grace-title-zh" lang="zh-CN"></span>
                 </p>
-                <ul id="season-grace-list" class="season-list season-list--grace" aria-label="Grace season tiers · 宽限期档位"></ul>
+                <ul id="season-grace-list" class="season-list season-list--grace" aria-label="Grace season tiers"></ul>
               </div>
             </div>
             <div id="season-closed" class="season-closed" hidden>
@@ -2387,8 +2387,8 @@
                 <span id="season-closed-zh" lang="zh-CN">领取时间已结束。</span>
               </p>
             </div>
-            <ul id="season-list" class="season-list" aria-label="Season tiers · 赛季档位"></ul>
-            <section id="season-missions" class="season-missions" aria-label="Season missions. · 赛季任务。">
+            <ul id="season-list" class="season-list" aria-label="Season tiers"></ul>
+            <section id="season-missions" class="season-missions" aria-label="Season missions.">
               <div class="season-missions__head">
                 <span class="season-missions__badge-art" aria-hidden="true">
                   <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="19" r="11" /><path d="M17 29l-2 13 9-5 9 5-2-13" /><path d="M24 13l1.8 3.7 4.1.6-3 2.9.7 4.1-3.6-1.9-3.6 1.9.7-4.1-3-2.9 4.1-.6z" /></svg>
@@ -2408,7 +2408,7 @@
                   </p>
                 </div>
               </div>
-              <ul id="season-missions-list" class="season-missions__list" aria-label="Season mission progress · 赛季任务进度"></ul>
+              <ul id="season-missions-list" class="season-missions__list" aria-label="Season mission progress"></ul>
               <div id="season-missions-grace" class="season-missions__grace" hidden>
                 <p class="season-missions__grace-badge">
                   <span id="season-missions-grace-badge-en">First Light Badge</span>
@@ -2436,7 +2436,7 @@
                 <span id="season-mission-claim-zh" lang="zh-CN">领取徽章</span>
               </button>
             </section>
-            <section id="season-archive" class="season-archive" aria-label="Season archive · 赛季档案" hidden>
+            <section id="season-archive" class="season-archive" aria-label="Season archive" hidden>
               <ul id="season-archive-list" class="season-archive__list"></ul>
             </section>
             <div class="season-history">
@@ -2494,7 +2494,7 @@
               <small id="shop-loot-count" class="shop-loot-entry__count">0 / 410 CRATE SKINS OWNED</small>
             </div>
             <div class="shop-loot-entry__actions">
-              <button id="btn-shop-loot" class="btn btn--ghost shop-loot-entry__open" type="button" aria-label="Open 1 crates" data-i18n-aria="vo.openCrates" data-vo-crates="1">OPEN CRATES</button>
+              <button id="btn-shop-loot" class="btn btn--ghost shop-loot-entry__open" type="button" aria-label="Open 1 crate" data-i18n-aria="vo.openCrates" data-vo-crates="1">OPEN CRATES</button>
             </div>
           </div>
 
@@ -2868,7 +2868,7 @@
             <button id="board-tab-week" class="board-tab is-active" type="button" role="tab" aria-selected="true">THIS WEEK</button>
             <button id="board-tab-today" class="board-tab" type="button" role="tab" aria-selected="false">TODAY</button>
             <button id="board-tab-all" class="board-tab" type="button" role="tab" aria-selected="false">ALL TIME</button>
-            <button id="board-tab-steady" class="board-tab" type="button" role="tab" aria-selected="false" aria-label="Steady field · 稳定场">Steady field</button>
+            <button id="board-tab-steady" class="board-tab" type="button" role="tab" aria-selected="false" aria-label="Steady field">Steady field</button>
           </div>
           <span id="board-offline" class="board-offline" hidden>OFFLINE</span>
           <p id="board-offline-note" class="offline-note board-offline-note" role="status" hidden>
@@ -2883,20 +2883,20 @@
             <ol id="board-list" class="board-list" aria-label="Top scores"></ol>
             <div id="board-loading" class="board-loading" hidden>
               <div class="load-rows" aria-hidden="true"><i class="load-row"></i><i class="load-row"></i><i class="load-row"></i></div>
-              <p id="board-loading-line" class="load-line">Loading… <span lang="zh-CN">正在加载…</span></p>
-              <p id="board-slow-line" class="load-slow" hidden>Still loading. Check your connection.<span lang="zh-CN">仍在加载，请检查网络。</span></p>
-              <button id="btn-board-slow-retry" class="btn btn--primary load-retry" type="button" hidden>Retry <span lang="zh-CN">重试</span></button>
+              <p id="board-loading-line" class="load-line"><span class="i18n-en">Loading…</span> <span lang="zh-CN">正在加载…</span></p>
+              <p id="board-slow-line" class="load-slow" hidden><span class="i18n-en">Still loading. Check your connection.</span><span lang="zh-CN">仍在加载，请检查网络。</span></p>
+              <button id="btn-board-slow-retry" class="btn btn--primary load-retry" type="button" hidden><span class="i18n-en">Retry</span> <span lang="zh-CN">重试</span></button>
             </div>
             <div id="board-error" class="board-error" role="alert" hidden>
-              <p class="board-error__title">Can't load the board.<span lang="zh-CN">无法加载排行榜。</span></p>
-              <p class="board-error__line">Check your connection and try again.<span lang="zh-CN">请检查网络后重试。</span></p>
-              <button id="btn-board-retry" class="btn btn--primary board-retry" type="button">Retry <span lang="zh-CN">重试</span></button>
+              <p class="board-error__title"><span class="i18n-en">Can't load the board.</span><span lang="zh-CN">无法加载排行榜。</span></p>
+              <p class="board-error__line"><span class="i18n-en">Check your connection and try again.</span><span lang="zh-CN">请检查网络后重试。</span></p>
+              <button id="btn-board-retry" class="btn btn--primary board-retry" type="button"><span class="i18n-en">Retry</span> <span lang="zh-CN">重试</span></button>
               <div id="board-best-row" class="board-best-row" hidden>
-                <span class="board-best-row__label">Your best <span lang="zh-CN">你的最佳</span></span>
+                <span class="board-best-row__label"><span class="i18n-en">Your best</span> <span lang="zh-CN">你的最佳</span></span>
                 <b id="board-best-score">0</b>
               </div>
             </div>
-            <p id="board-empty" class="board-empty" hidden>No scores yet. Be the first on the board.<span lang="zh-CN">还没有成绩，快来抢占第一名。</span></p>
+            <p id="board-empty" class="board-empty" hidden><span class="i18n-en">No scores yet. Be the first on the board.</span><span lang="zh-CN">还没有成绩，快来抢占第一名。</span></p>
           </div>
 
           <div class="board-foot">
@@ -2938,7 +2938,7 @@
           <div class="card__actions pause-actions">
             <button id="btn-resume" class="btn btn--primary pause-row-btn pause-row-btn--gold" type="button" aria-label="Resume" data-i18n-aria="vo.resume"><span class="i18n-en">Resume</span> <span lang="zh-CN">继续</span></button>
             <button id="btn-restart-pause" class="btn btn--ghost pause-row-btn pause-row-btn--restart" type="button" aria-label="Restart" data-i18n-aria="vo.restart" hidden><span class="i18n-en">Restart</span> <span lang="zh-CN">重新开始</span></button>
-            <button id="btn-menu-pause" class="btn btn--ghost pause-row-btn pause-row-btn--quit" type="button" aria-label="Quit" data-i18n-aria="vo.quit">QUIT<span hidden>Quit</span> <span lang="zh-CN">退出</span></button>
+            <button id="btn-menu-pause" class="btn btn--ghost pause-row-btn pause-row-btn--quit" type="button" aria-label="Quit" data-i18n-aria="vo.quit"><span class="i18n-en">QUIT</span><span hidden>Quit</span> <span lang="zh-CN">退出</span></button>
             <div class="pause-utility-row">
               <button id="btn-shop-pause" class="btn btn--ghost pause-sound pause-utility-btn" type="button">SHOP</button>
               <button id="btn-settings-pause" class="btn btn--ghost pause-utility-btn" type="button">SETTINGS</button>
@@ -2960,7 +2960,7 @@
       </section>
 
       <!-- Daily Challenge Run result: best today only, no rewards or leaderboard. -->
-      <section id="screen-daily-result" class="screen screen--overlay screen--daily-result" aria-label="Daily Challenge result · 每日挑战结果">
+      <section id="screen-daily-result" class="screen screen--overlay screen--daily-result" aria-label="Daily Challenge result">
         <div class="card dc-result-card">
           <p class="eyebrow dc-result-note"><span class="i18n-en">ONE FIXED RUN TODAY</span> <span lang="zh-CN">今日固定路线</span></p>
           <h2 class="dc-result-title"><span class="i18n-en">DAILY CHALLENGE</span> <span lang="zh-CN">每日挑战</span></h2>
@@ -2971,7 +2971,7 @@
           <p id="daily-result-best" class="dc-result-line"></p>
           <p id="daily-result-tries" class="dc-result-line"></p>
           <div class="dc-result-actions">
-            <button id="btn-daily-result-play" class="dc-result-btn dc-result-btn--primary" type="button" aria-label="Play Daily Challenge · 开始每日挑战"></button>
+            <button id="btn-daily-result-play" class="dc-result-btn dc-result-btn--primary" type="button" aria-label="Play Daily Challenge"></button>
             <button id="btn-daily-result-back" class="dc-result-btn dc-result-btn--ghost" type="button"><span class="i18n-en">BACK</span> <span lang="zh-CN">返回</span></button>
           </div>
           <button id="btn-daily-save-result" class="btn result-save" type="button" aria-label="Save result image">Save result image</button>
@@ -2999,8 +2999,8 @@
             <span id="final-score" class="final__value">0</span>
           </div>
           <div class="result-row" role="group" aria-label="Result actions">
-            <button id="btn-restart" class="btn result-btn result-btn--gold" type="button">Retry <span lang="zh-CN">重试</span></button>
-            <button id="btn-menu" class="btn result-btn result-btn--ghost" type="button" aria-label="Close" data-i18n-aria="vo.close">Menu <span lang="zh-CN">菜单</span></button>
+            <button id="btn-restart" class="btn result-btn result-btn--gold" type="button"><span class="i18n-en">Retry</span> <span lang="zh-CN">重试</span></button>
+            <button id="btn-menu" class="btn result-btn result-btn--ghost" type="button" aria-label="Close" data-i18n-aria="vo.close"><span class="i18n-en">Menu</span> <span lang="zh-CN">菜单</span></button>
           </div>
           <div class="stats">
             <div class="stat">
@@ -3143,7 +3143,7 @@
       <div id="name-dialog" class="ugc-overlay" hidden>
         <div class="name-dialog" role="dialog" aria-modal="true" aria-labelledby="name-dialog-title">
           <h2 id="name-dialog-title" class="name-dialog__title"><span class="i18n-en">Change name</span><span lang="zh-CN">修改昵称</span></h2>
-          <input id="name-dialog-input" class="name-input name-dialog__input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Player" aria-label="Change name / 修改昵称" />
+          <input id="name-dialog-input" class="name-input name-dialog__input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Player" aria-label="Change name" />
           <p id="name-dialog-hint" class="name-dialog__hint"><span class="i18n-en">Shown on the leaderboard. 12 characters max.</span><span lang="zh-CN">昵称会显示在排行榜上，最多 12 个字符。</span></p>
           <p id="name-dialog-preview" class="name-dialog__preview" aria-live="polite"></p>
           <p id="name-dialog-error" class="name-dialog__error" role="alert"></p>
