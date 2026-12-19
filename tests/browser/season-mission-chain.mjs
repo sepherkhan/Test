@@ -386,8 +386,17 @@ try {
       ok(m.rows.map((r) => r.done).join(',') === 'true,true,true,true', `${scope}: all four missions complete`);
       ok(m.rows.map((r) => r.progress).join('|') === '100 / 100|10 / 10|30 / 30|1600 / 1600', `${scope}: capped progress labels (${m.rows.map((r) => r.progress).join('|')})`);
       ok(m.rows.every((r) => r.doneEn === 'Completed' && r.doneZh === '已完成'), `${scope}: Completed lines shown`);
-      ok(m.rows[1].aria.includes('Season missions. Clear 10 levels this season. Progress 10 of 10. Completed.'), `${scope}: EN screen reader line`);
-      ok(m.rows[1].aria.includes('赛季任务。本赛季通关 10 个关卡。进度 10 / 10。已完成。'), `${scope}: zh screen reader line`);
+      if (lang === 'zh') {
+        ok(
+          m.rows[1].aria.includes('赛季任务。本赛季通关 10 个关卡。进度 10 / 10。已完成。') && !m.rows[1].aria.includes('Season missions'),
+          `${scope}: zh-only screen reader line (${m.rows[1].aria})`,
+        );
+      } else {
+        ok(
+          m.rows[1].aria.includes('Season missions. Clear 10 levels this season. Progress 10 of 10. Completed.') && !m.rows[1].aria.includes('赛季任务'),
+          `${scope}: EN-only screen reader line (${m.rows[1].aria})`,
+        );
+      }
       ok(m.btnHidden === false && m.btnDisabled === false && m.btnState === 'claimable', `${scope}: claim button ready`);
       ok(m.btnText.includes('Claim badge') && m.btnText.includes('领取徽章'), `${scope}: claim button exact copy`);
       ok(m.btnRect.h >= 48, `${scope}: claim button touch target >= 48px (${m.btnRect.h})`);
@@ -402,7 +411,10 @@ try {
       await page.waitForTimeout(80);
       m = await readChain(page);
       checkEarnedState(m, scope);
-      ok(m.badgeWrapAria === 'First Light Badge. Badge earned. · 初光徽章。已获得徽章。', `${scope}: badge screen reader line (${m.badgeWrapAria})`);
+      ok(
+        m.badgeWrapAria === (lang === 'zh' ? '初光徽章。已获得徽章。' : 'First Light Badge. Badge earned.'),
+        `${scope}: active-language badge screen reader line (${m.badgeWrapAria})`,
+      );
       ok(m.earnedHidden === false && m.earnedEn === 'Badge earned: First Light Badge' && m.earnedZh === '已获得徽章：初光徽章', `${scope}: S1 badge shown owned`);
       ok(m.saveRaw === saveBefore && m.save.sparks === sparksBefore, `${scope}: claim changes no save data and adds 0 SPARKS`);
       ok(apiCalls.length === apiBefore, `${scope}: claim makes no network call`);
