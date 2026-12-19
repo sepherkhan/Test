@@ -6279,11 +6279,9 @@ html[lang^='zh'] .board-hidden__en {
   top: calc(var(--safe-top) + 8px);
 }
 
-/* Landscape menu starts high; reserve the toast band so held toasts never cover the logo. */
-@media (min-aspect-ratio: 1/1) {
-  #app[data-state='menu'].has-ach-toasts .screen--menu {
-    padding-top: calc(var(--safe-top) + 184px);
-  }
+/* Reserve the toast band on the menu so held toasts never cover the logo. */
+#app[data-state='menu'].has-ach-toasts .screen--menu {
+  padding-top: calc(var(--safe-top) + 184px);
 }
 
 #app:not([data-state='playing']):not([data-state='menu']) .achievement-toasts {
@@ -7474,11 +7472,9 @@ html[lang^='zh'] .board-hidden__en {
   top: calc(var(--safe-top) + 8px);
 }
 
-/* Landscape menu starts high; reserve the toast band so held toasts never cover the logo. */
-@media (min-aspect-ratio: 1/1) {
-  #app[data-state='menu'].has-ach-toasts .screen--menu {
-    padding-top: calc(var(--safe-top) + 184px);
-  }
+/* Reserve the toast band on the menu so held toasts never cover the logo. */
+#app[data-state='menu'].has-ach-toasts .screen--menu {
+  padding-top: calc(var(--safe-top) + 184px);
 }
 
 #app:not([data-state='playing']):not([data-state='menu']) .achievement-toasts {
