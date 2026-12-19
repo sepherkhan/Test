@@ -197,6 +197,6 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 - [ ] Current iPhone and iPad screenshots uploaded for every required size.
 - [ ] App icon has no transparency (1024×1024), launch screen checked, version/build bumped.
 - [ ] TestFlight build tested on a real iPhone and iPad with the checklist above.
-- [ ] Loot-box wording says clearly: free Sparks only, no real-money purchases.
+- [ ] Loot-box wording says clearly: free Sparks only, no real-money purchases. Odds are visible in the game: the crate sheet shows odds before an open, and the crate picker has a Crate odds row that opens the odds sheet.
 - [ ] No test scores left on the live leaderboard; Worker CORS/live API checked.
 - [ ] If the Worker host ever changes, update `.env.capacitor` and rerun `npm run cap:sync`.
