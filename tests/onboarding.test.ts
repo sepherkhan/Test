@@ -102,7 +102,7 @@ describe('first-run state and strings', () => {
       'tut.turn': ['Tap to turn.', '点击转向。'],
       'tut.slow': ['Hold to slow down.', '按住减速。'],
       'tut.dodge': ['Dodge the hazards.', '躲开障碍。'],
-      'ctrl.line.touch': ['Tap to turn. Hold to slow down.', '点击转向，按住减速。'],
+      'ctrl.line.touch': ['Drag on the field to move, or use the pads on the left and right.', '在场上拖动来移动，或使用左右两侧的按键。'],
       'ctrl.line.keys': ['Arrow keys to steer. Hold Down to slow.', '方向键转向，按住下键减速。'],
       'first.clear.tag': ['First clear', '首次通关'],
       'first.clear.next': ['Next level', '下一关'],
@@ -121,7 +121,7 @@ describe('first-run state and strings', () => {
     ]);
     expect(tutorialLine(0, 'zh')).toBe('点击转向。');
     expect(tutorialLine(2, 'zh')).toBe('躲开障碍。');
-    expect(controlLine('touch', 'en')).toBe('Tap to turn. Hold to slow down.');
+    expect(controlLine('touch', 'en')).toBe('Drag on the field to move, or use the pads on the left and right.');
     expect(controlLine('keys', 'zh')).toBe('方向键转向，按住下键减速。');
   });
 
