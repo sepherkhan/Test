@@ -2814,15 +2814,24 @@ export class Game {
       const outcome = this.lastOutcome;
       const def = this.activeLevel;
       if (!outcome && !def) return null;
+      const runLevel = def?.id ?? outcome?.level;
       const score = outcome?.score ?? Math.max(0, Math.floor(this.engine.score));
       const best = outcome ? Math.max(outcome.previousBest, outcome.score) : score;
+      // PASS L item 8: only a cleared normal campaign run with a valid level shows the strip.
+      const normalClear = !this.practiceMode && !this.chainMode;
+      const validLevel =
+        typeof runLevel === 'number' &&
+        Number.isFinite(runLevel) &&
+        Number.isInteger(runLevel) &&
+        runLevel >= 1 &&
+        runLevel <= MAX_LEVEL;
       return {
         ...shared,
         mode: 'campaign',
-        level: def?.id ?? outcome?.level ?? 1,
+        level: runLevel ?? 1,
         score,
         best,
-        cleared: true,
+        cleared: normalClear && validLevel,
       };
     }
     if (id === 'fail') {
@@ -2834,7 +2843,7 @@ export class Game {
       if (this.screen !== 'gameover') return null;
       const score = this.lastRun?.score ?? Math.max(0, Math.floor(this.engine.score));
       const best = Math.max(this.runResult?.best ?? this.best, score);
-      return { ...shared, mode: 'infinite', score, best };
+      return { ...shared, mode: 'infinite', score, best, cleared: false };
     }
     if (id === 'practice') {
       if (this.screen !== 'practice-result') return null;
@@ -2846,7 +2855,7 @@ export class Game {
     if (id === 'daily') {
       if (this.screen !== 'daily-result' || !this.dailyChallengeResult) return null;
       const result = this.dailyChallengeResult;
-      return { ...shared, mode: 'daily', score: result.score, best: result.best };
+      return { ...shared, mode: 'daily', score: result.score, best: result.best, cleared: false };
     }
     return null;
   }

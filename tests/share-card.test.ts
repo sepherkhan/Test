@@ -803,6 +803,86 @@ describe('share card PASS L item 8 challenge hook', () => {
     expect(invalid).toMatchObject({ mode: 'campaign', level: 101, cleared: false });
     expect(resolveShareCard(invalid).showChallenge).toBe(false);
   });
+
+  it('passes the same cleared rule to the result image path on clear, fail, practice and daily', () => {
+    type FakeResultSaveGame = {
+      screen: string;
+      activeLevel: { id: number } | null;
+      lastOutcome: { level: number; score: number; previousBest: number; newBest: boolean; stars: number } | null;
+      lastFail: { level: number; score: number; best: number } | null;
+      dailyChallengeResult: { score: number; best: number } | null;
+      practiceMode: boolean;
+      chainMode: boolean;
+      username: string;
+      save: { current: { skin: string; owned: string[] } };
+      engine: { score: number };
+      practiceLast: { level: number };
+      pendingLevel: number;
+      best: number;
+    };
+    const base: FakeResultSaveGame = {
+      screen: 'clear',
+      activeLevel: { id: 23 },
+      lastOutcome: { level: 23, score: 1200, previousBest: 1000, newBest: true, stars: 2 },
+      lastFail: null,
+      dailyChallengeResult: null,
+      practiceMode: false,
+      chainMode: false,
+      username: '',
+      save: { current: { skin: 'ship-starhopper', owned: ['ship-starhopper'] } },
+      engine: { score: 1200 },
+      practiceLast: { level: 23 },
+      pendingLevel: 23,
+      best: 1000,
+    };
+    const callResult = (id: 'clear' | 'fail' | 'practice' | 'daily' | 'over', overrides: Partial<FakeResultSaveGame> = {}) => {
+      const self = { ...base, ...overrides };
+      const method = (
+        Game.prototype as unknown as {
+          resultSaveData: (this: FakeResultSaveGame, id: string) => Record<string, unknown> | null;
+        }
+      ).resultSaveData;
+      return method.call(self, id);
+    };
+
+    expect(callResult('clear')).toMatchObject({ mode: 'campaign', level: 23, cleared: true });
+    expect(callResult('clear', { practiceMode: true })).toMatchObject({ cleared: false });
+    expect(callResult('clear', { chainMode: true })).toMatchObject({ cleared: false });
+    expect(
+      callResult('clear', {
+        activeLevel: { id: 101 },
+        lastOutcome: { level: 101, score: 1200, previousBest: 1000, newBest: false, stars: 2 },
+      }),
+    ).toMatchObject({ level: 101, cleared: false });
+    expect(callResult('clear', { activeLevel: null, lastOutcome: { level: 0, score: 10, previousBest: 0, newBest: true, stars: 1 } })).toMatchObject({
+      level: 0,
+      cleared: false,
+    });
+
+    expect(
+      callResult('fail', {
+        screen: 'fail',
+        lastFail: { level: 23, score: 100, best: 100 },
+      }),
+    ).toMatchObject({ mode: 'campaign', cleared: false });
+    expect(
+      callResult('practice', {
+        screen: 'practice-result',
+        practiceMode: true,
+      }),
+    ).toMatchObject({ mode: 'practice', cleared: false });
+    expect(
+      callResult('daily', {
+        screen: 'daily-result',
+        dailyChallengeResult: { score: 500, best: 600 },
+      }),
+    ).toMatchObject({ mode: 'daily', cleared: false });
+    expect(
+      callResult('over', {
+        screen: 'gameover',
+      }),
+    ).toMatchObject({ mode: 'infinite', cleared: false });
+  });
 });
 
 describe('share actions', () => {
