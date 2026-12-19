@@ -51,6 +51,7 @@ import { CalmTourUI, type CalmTourFinishReason } from '../ui/calmTour';
 import { isCalmTourDone, markCalmTourDone, shouldShowCalmTour } from './calmTour';
 import { NameActions } from '../ui/nameActions';
 import { NameDialog } from '../ui/nameDialog';
+import { installNameInputKeyboard } from '../ui/keyboardInset';
 import {
   clearNamePromptMark,
   consumeInvalidNamePrompt,
@@ -1582,6 +1583,7 @@ export class Game {
 
   private attachEvents(): void {
     const { signal } = this.abort;
+    installNameInputKeyboard(signal);
     const relayout = () => this.scheduleLayout();
     window.addEventListener('resize', relayout, { signal });
     window.addEventListener(

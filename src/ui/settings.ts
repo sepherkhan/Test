@@ -1435,6 +1435,8 @@ export class SettingsUI {
   }
 
   private closePanel(panel: HTMLElement, trigger: HTMLButtonElement): void {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && panel.contains(active)) active.blur();
     panel.hidden = true;
     trigger.setAttribute('aria-expanded', 'false');
   }

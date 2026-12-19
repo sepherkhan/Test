@@ -1512,7 +1512,7 @@
                   <div id="set-name-panel" class="set-subpanel" hidden>
                     <form id="set-name-form" class="set-form" novalidate>
                       <label class="set-field-label" for="set-name-input" data-i18n="set.name.label">Leaderboard name</label>
-                      <input id="set-name-input" class="set-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter name" data-i18n-ph="set.name.placeholder" aria-label="Leaderboard name" data-i18n-aria="set.name.label" />
+                      <input id="set-name-input" class="set-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Enter name" data-i18n-ph="set.name.placeholder" aria-label="Leaderboard name" data-i18n-aria="set.name.label" />
                       <p id="set-name-public" class="set-field-note" data-i18n="set.name.public">Shown on the leaderboard and Quick Match.</p>
                       <p id="set-name-error" class="set-field-error" role="alert" hidden></p>
                       <div class="set-subpanel__actions">
@@ -3037,7 +3037,7 @@
               <label class="name-form__label" for="over-name-input">SAVE YOUR SCORE</label>
               <p id="over-name-public" class="name-public">Your name and score show on the public leaderboard.</p>
               <div class="name-form__row">
-                <input id="over-name-input" class="name-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Enter name" aria-label="Leaderboard username" />
+                <input id="over-name-input" class="name-input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Enter name" aria-label="Leaderboard username" />
                 <button id="over-name-save" class="btn btn--ghost btn--sm" type="submit">SAVE</button>
               </div>
               <p id="over-name-error" class="name-form__error" role="alert"></p>
@@ -3144,7 +3144,7 @@
       <div id="name-dialog" class="ugc-overlay" hidden>
         <div class="name-dialog" role="dialog" aria-modal="true" aria-labelledby="name-dialog-title">
           <h2 id="name-dialog-title" class="name-dialog__title"><span class="i18n-en">Change name</span><span lang="zh-CN">修改昵称</span></h2>
-          <input id="name-dialog-input" class="name-input name-dialog__input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Player" aria-label="Change name / 修改昵称" />
+          <input id="name-dialog-input" class="name-input name-dialog__input" type="text" maxlength="12" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Player" aria-label="Change name / 修改昵称" />
           <p id="name-dialog-hint" class="name-dialog__hint"><span class="i18n-en">Shown on the leaderboard. 12 characters max.</span><span lang="zh-CN">昵称会显示在排行榜上，最多 12 个字符。</span></p>
           <p id="name-dialog-preview" class="name-dialog__preview" aria-live="polite"></p>
           <p id="name-dialog-error" class="name-dialog__error" role="alert"></p>

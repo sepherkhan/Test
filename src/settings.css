@@ -891,6 +891,12 @@ html[data-text-size='l'] #screen-settings .runs-confirm__btn {
   overflow-wrap: anywhere;
 }
 
+/* iOS Safari zooms the page when a focused text field is under 16 px. */
+.set-input {
+  font-size: 16px;
+  font-size: max(16px, calc((0.9375rem) * var(--text-scale)));
+}
+
 .set-input:focus-visible,
 .set-textarea:focus-visible {
   outline: 2px solid #9be8ff;
