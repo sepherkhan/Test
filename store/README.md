@@ -3,7 +3,7 @@
 This folder has the App Store deliverables that are ready to use:
 
 - `listing.md` — name, subtitle, description, keywords and privacy summary.
-- `screenshots/` — real-game captures for 6.5-inch iPhone (1242 × 2688) and 13-inch iPad (2048 × 2732).
+- `screenshots-final/` — the only upload set: 20 real-game PNGs for iPhone 6.9-inch (1320 × 2868) and iPad 13-inch (2048 × 2732), plus `README.md` and `SHOT-LIST.md`. The set is locked to build `4b39eed2408400657fad40923bdcabb95024392c`.
 - App icon source: `public/icons/icon-1024.png`, plus `icon-180.png`, `icon-167.png`, `icon-152.png` and `icon-120.png`.
 - Launch art: `public/splash/apple-splash-*.png`, with `apple-touch-startup-image` media queries in `index.html`.
 - Native copies: `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` and `ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732*.png`.
@@ -52,9 +52,10 @@ The owner must do the following on their own Apple account and Mac. Building, si
 ## 4. Fill the version page
 
 1. Copy the name, subtitle, description, keywords and privacy summary from `store/listing.md`.
-2. Upload the screenshots from `store/screenshots/`:
-   - iPhone 6.5-inch: `iphone-6.5-home.png`, `iphone-6.5-crates.png`, `iphone-6.5-near-miss.png`, `iphone-6.5-daily.png`.
-   - iPad 13-inch: `ipad-13-home.png`, `ipad-13-crates.png`, `ipad-13-near-miss.png`, `ipad-13-daily.png`.
+2. Upload the screenshots from `store/screenshots-final/` only (no other folder or file):
+   - iPhone 6.9-inch (1320 × 2868): `slot-01-phone.png` to `slot-10-phone.png`.
+   - iPad 13-inch (2048 × 2732): `slot-01-ipad.png` to `slot-10-ipad.png`.
+   - See `store/screenshots-final/README.md` for the 10-slot list and `store/screenshots-final/SHOT-LIST.md` for the full map. Do not upload any file outside `store/screenshots-final/`.
 3. In **App Review Information**, write:
    - No login or demo account is needed.
    - The game works offline.
@@ -66,4 +67,4 @@ The owner must do the following on their own Apple account and Mac. Building, si
 ## 5. Regenerate assets when the game changes
 
 - Icons and launch images: `npm run icons`. This rewrites `public/icons/`, `public/apple-touch-icon.png` and `public/splash/`. Copy the 1024 icon to `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`, and copy `public/splash/apple-splash-2732x2732.png` to the three files in `ios/App/App/Assets.xcassets/Splash.imageset/`.
-- Store screenshots: `npm run store:screenshots`. It needs Playwright once: `npm install` and `npx playwright install chromium`. The script starts the Vite dev server on port 4191, seeds one fixed save (name, best score, three crates), and writes the eight PNGs to `store/screenshots/`.
+- Store screenshots: the upload set is fixed to build `4b39eed2408400657fad40923bdcabb95024392c` in `store/screenshots-final/`. There is no generator script. If the game changes, re-shoot all 10 slots in English and refresh `store/screenshots-final/README.md` and `SHOT-LIST.md` with the new build hash. Do not create or write to `store/screenshots/`.

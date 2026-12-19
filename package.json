@@ -24,8 +24,7 @@
     "boss3:check": "node scripts/boss3-check.mjs",
     "boss4:check": "node scripts/boss4-check.mjs",
     "boss5:check": "node scripts/boss5-check.mjs",
-    "icons": "node scripts/generate-icons.mjs",
-    "store:screenshots": "node scripts/generate-store-screenshots.mjs"
+    "icons": "node scripts/generate-icons.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
