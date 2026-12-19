@@ -11658,6 +11658,9 @@ html[lang^='zh'] .board-hidden__en {
   margin: 0 0 4px;
   font-size: 9px;
   font-size: calc((9px) * var(--text-scale));
+  letter-spacing: 0.12em;
+  text-indent: 0;
+  text-transform: none;
 }
 
 .loot-spin-odds .loot-odds-body {
@@ -25607,7 +25610,7 @@ textarea:focus-visible,
   line-height: 1.25;
   letter-spacing: 0.08em;
   text-align: center;
-  text-transform: uppercase;
+  text-transform: none;
   white-space: normal;
   overflow-wrap: anywhere;
   box-sizing: border-box;

@@ -93,6 +93,20 @@ const LIVE_ODDS: Array<[string, string]> = [
   ['Secret', '0.1%'],
 ];
 
+const LIVE_ODDS_ZH: Array<[string, string]> = [
+  ['普通', '49.9%'],
+  ['精良', '30%'],
+  ['稀有', '15%'],
+  ['史诗', '5%'],
+  ['隐藏', '0.1%'],
+];
+
+const EN_TITLE = 'Crate odds';
+const EN_LINE =
+  'These odds are fixed. They are the same for every player, and they show before every crate you open.';
+const ZH_TITLE = '宝箱概率';
+const ZH_LINE = '这些概率是固定的。对所有玩家都一样，每次开箱前都会显示。';
+
 beforeEach(() => {
   window.localStorage.clear();
   setLang('en');
@@ -118,16 +132,16 @@ afterEach(() => {
 });
 
 describe('visible crate odds entry', () => {
-  it('places one REAL ODDS row on the picker and one in the crate sheet', () => {
+  it('places one Crate odds row on the picker and one in the crate sheet', () => {
     const picker = rowButton('btn-loot-odds-picker');
     const sheet = rowButton('btn-loot-odds-sheet');
     expect(picker.closest('#loot-view-open')).not.toBeNull();
     expect(picker.closest('#shop-sheet')).toBeNull();
     expect(sheet.closest('#shop-sheet')).not.toBeNull();
-    expect(picker.textContent?.trim()).toBe('REAL ODDS');
-    expect(sheet.textContent?.trim()).toBe('REAL ODDS');
-    expect(picker.getAttribute('aria-label')).toBe('REAL ODDS');
-    expect(sheet.getAttribute('aria-label')).toBe('REAL ODDS');
+    expect(picker.textContent?.trim()).toBe(EN_TITLE);
+    expect(sheet.textContent?.trim()).toBe(EN_TITLE);
+    expect(picker.getAttribute('aria-label')).toBe(EN_TITLE);
+    expect(sheet.getAttribute('aria-label')).toBe(EN_TITLE);
   });
 
   it('opens the existing odds panel from the picker with the five live numbers', () => {
@@ -135,7 +149,8 @@ describe('visible crate odds entry', () => {
     picker.click();
     expect(document.getElementById('loot-view-odds')!.hidden).toBe(false);
     expect(document.getElementById('loot-view-open')!.hidden).toBe(true);
-    expect(document.querySelector('#loot-view-odds .eyebrow')?.textContent).toBe('REAL ODDS');
+    expect(document.getElementById('loot-odds-title')?.textContent).toBe(EN_TITLE);
+    expect(document.getElementById('loot-odds-line')?.textContent).toBe(EN_LINE);
     expect(panelNumbers()).toEqual(LIVE_ODDS);
   });
 
@@ -156,30 +171,38 @@ describe('visible crate odds entry', () => {
     expect(document.getElementById('shop-sheet')!.hidden).toBe(false);
   });
 
-  it('shows REAL ODDS with no Chinese in English mode, and 真实概率 in Chinese mode', () => {
+  it('shows Crate odds with no Chinese in English mode, and 宝箱概率 in Chinese mode', async () => {
     for (const id of ['btn-loot-odds-picker', 'btn-loot-odds-sheet']) {
       const btn = rowButton(id);
       expect(btn.textContent).not.toMatch(CJK);
       expect(btn.getAttribute('aria-label')).not.toMatch(CJK);
-      expect(btn.textContent?.trim()).toBe('REAL ODDS');
-      expect(btn.getAttribute('aria-label')).toBe('REAL ODDS');
+      expect(btn.textContent?.trim()).toBe(EN_TITLE);
+      expect(btn.getAttribute('aria-label')).toBe(EN_TITLE);
     }
 
     setLang('zh');
     for (const id of ['btn-loot-odds-picker', 'btn-loot-odds-sheet']) {
       const btn = rowButton(id);
-      expect(btn.textContent?.trim()).toBe('真实概率');
-      expect(btn.getAttribute('aria-label')).toBe('真实概率');
+      expect(btn.textContent?.trim()).toBe(ZH_TITLE);
+      expect(btn.getAttribute('aria-label')).toBe(ZH_TITLE);
       expect(btn.getAttribute('aria-label')).not.toContain('REAL ODDS');
     }
+    expect(document.getElementById('loot-odds-title')?.textContent).toBe(ZH_TITLE);
+    expect(document.getElementById('loot-odds-line')?.textContent).toBe(ZH_LINE);
+    rowButton('btn-loot-odds-picker').click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.getElementById('loot-odds-title')?.textContent).toBe(ZH_TITLE);
+    expect(document.getElementById('loot-odds-line')?.textContent).toBe(ZH_LINE);
+    expect(panelNumbers()).toEqual(LIVE_ODDS_ZH);
 
     setLang('en');
     for (const id of ['btn-loot-odds-picker', 'btn-loot-odds-sheet']) {
       const btn = rowButton(id);
-      expect(btn.textContent?.trim()).toBe('REAL ODDS');
-      expect(btn.getAttribute('aria-label')).toBe('REAL ODDS');
+      expect(btn.textContent?.trim()).toBe(EN_TITLE);
+      expect(btn.getAttribute('aria-label')).toBe(EN_TITLE);
       expect(btn.textContent).not.toMatch(CJK);
     }
+    expect(panelNumbers()).toEqual(LIVE_ODDS);
   });
 
   it('keeps the row static for Calm Play and Reduce Motion without moving existing Open buttons', () => {
