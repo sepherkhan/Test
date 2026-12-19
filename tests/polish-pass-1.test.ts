@@ -204,8 +204,8 @@ describe('P1 first launch card', () => {
     expect(g.debugState().screen).toBe('launch');
     expect(byId('screen-launch').classList.contains('show')).toBe(true);
     const card = document.querySelector('.launch-card')!;
-    expect(card.textContent).toContain('Tap to turn. Hold to slow down.');
-    expect(card.textContent).toContain('点击转向，按住减速。');
+    expect(card.textContent).toContain('Drag on the field to move, or use the pads on the left and right.');
+    expect(card.textContent).toContain('在场上拖动来移动，或使用左右两侧的按键。');
     expect(card.textContent).toContain('No timers. No rush.');
     expect(card.textContent).toContain('没有倒计时，不用着急。');
     const start = byId<HTMLButtonElement>('btn-launch-start');

@@ -51,8 +51,8 @@
   color: #eef4ff;
 }
 
-.launch-card__lead span,
-.launch-card__sub span {
+.launch-card__lead span[lang='zh-CN'],
+.launch-card__sub span[lang='zh-CN'] {
   display: block;
   margin-top: 4px;
   font-size: 15px;
@@ -71,7 +71,7 @@
   color: var(--muted);
 }
 
-.launch-card__sub span {
+.launch-card__sub span[lang='zh-CN'] {
   font-size: 13px;
   font-size: calc((13px) * var(--text-scale));
   font-weight: 700;
