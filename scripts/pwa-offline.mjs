@@ -31,12 +31,14 @@ export const EXCLUDED_PRECACHE_PREFIXES = ['splash/', '.vite/'];
 export const SW_CACHE_SEED = 'neon-dodge-shell-v4\n';
 
 /** Files/directories whose contents determine the build id written to the app and sw.js. */
-const BUILD_INPUT_DIRS = ['src', 'public'];
+const BUILD_INPUT_DIRS = ['src', 'public', 'hosting'];
 const BUILD_INPUT_FILES = [
   'index.html',
   'package.json',
   'vite.config.ts',
   'tsconfig.json',
+  'legal-tokens.json',
+  'scripts/legal-tokens.mjs',
   'scripts/pwa-offline.mjs',
 ];
 
