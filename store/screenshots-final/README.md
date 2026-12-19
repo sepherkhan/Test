@@ -1,0 +1,24 @@
+# Final store screenshots
+
+Build: `4b39eed2408400657fad40923bdcabb95024392c`
+
+Upload only the 20 PNGs in this folder.
+
+Sizes:
+- phone: iPhone 6.9-inch, 1320 × 2868 (`slot-XX-phone.png`)
+- ipad: iPad 13-inch, 2048 × 2732 (`slot-XX-ipad.png`)
+
+| Slot | Screen | Phone file | iPad file |
+| --- | --- | --- | --- |
+| 1 | Home / Play | `slot-01-phone.png` | `slot-01-ipad.png` |
+| 2 | Run | `slot-02-phone.png` | `slot-02-ipad.png` |
+| 3 | Campaign | `slot-03-phone.png` | `slot-03-ipad.png` |
+| 4 | Quick Match | `slot-04-phone.png` | `slot-04-ipad.png` |
+| 5 | Duel lobby | `slot-05-phone.png` | `slot-05-ipad.png` |
+| 6 | Crates picker | `slot-06-phone.png` | `slot-06-ipad.png` |
+| 7 | Crate reveal | `slot-07-phone.png` | `slot-07-ipad.png` |
+| 8 | Collection | `slot-08-phone.png` | `slot-08-ipad.png` |
+| 9 | REAL ODDS | `slot-09-phone.png` | `slot-09-ipad.png` |
+| 10 | Leaderboard | `slot-10-phone.png` | `slot-10-ipad.png` |
+
+All images are English only. See `SHOT-LIST.md` for the full map and checks.

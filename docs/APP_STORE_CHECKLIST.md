@@ -32,15 +32,15 @@ Use this before submitting the Capacitor/iOS wrapper to App Store Connect.
 
 ## 3. Screenshots for App Store Connect
 
-Current Apple device sizes (portrait). Generate fresh screenshots from the wrapped app, no simulator
-chrome, and show real gameplay (menu, campaign, Quick Match, leaderboard, shop/loot).
+Upload the 20 PNGs from `store/screenshots-final/` only. Do not upload any other folder or file.
+The set comes from one build, `4b39eed2408400657fad40923bdcabb95024392c`, and shows real gameplay
+(menu, run, campaign, Quick Match, Duel lobby, crates, crate reveal, collection, REAL ODDS,
+leaderboard) with no simulator chrome.
 
-- iPhone 6.9" (primary): 1320 × 2868 or 1290 × 2796 px
-- iPhone 6.5": 1284 × 2778 or 1242 × 2688 px
-- iPad 13": 2064 × 2752 or 2048 × 2732 px
-- iPad 11": 1668 × 2420 or 1640 × 2360 px
+- iPhone 6.9-inch: `slot-01-phone.png` to `slot-10-phone.png`, 1320 × 2868 px.
+- iPad 13-inch: `slot-01-ipad.png` to `slot-10-ipad.png`, 2048 × 2732 px.
 
-Keep at least 3–5 screenshots per size. Show the orb, hazards, HUD and the 100-level campaign.
+See `store/screenshots-final/README.md` for the 10 slots and `SHOT-LIST.md` for the full map.
 
 ## 4. Loot boxes: what to say
 

@@ -147,10 +147,11 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 - **Version information:** description (mention INFINITE, 100-level CAMPAIGN, QUICK MATCH,
   DUEL A FRIEND, 410 collectible skins, 16 achievements, free Sparks loot boxes), keywords
   (neon, arcade, dodge, survival, leaderboard, 1v1, skins), support URL and marketing URL.
-- **Screenshots:** upload current sizes (portrait, no simulator chrome). iPhone 6.9"
-  1320×2868 or 1290×2796; iPhone 6.5" 1284×2778 or 1242×2688; iPad 13" 2064×2752 or
-  2048×2732; iPad 11" 1668×2420 or 1640×2360. Show the menu, gameplay, campaign, Quick Match,
-  leaderboard and loot box.
+- **Screenshots:** upload the 20 PNGs from `store/screenshots-final/` only (no other folder or
+  file). The set is locked to build `4b39eed2408400657fad40923bdcabb95024392c`: iPhone 6.9-inch
+  1320×2868 (`slot-01-phone.png` … `slot-10-phone.png`) and iPad 13-inch 2048×2732
+  (`slot-01-ipad.png` … `slot-10-ipad.png`). See `store/screenshots-final/README.md` for the
+  10-slot list. No simulator chrome.
 
 ## What to test on a device
 
@@ -194,7 +195,7 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 - [ ] App Privacy answers match the live privacy page.
 - [ ] Worker cron trigger `*/10 * * * *` is declared in `hosting/wrangler.toml` and attached in the Cloudflare dashboard.
 - [ ] Age rating questionnaire completed (13+ as above; user-generated content, chance-based activities and Contests answered Frequent marked).
-- [ ] Current iPhone and iPad screenshots uploaded for every required size.
+- [ ] Current iPhone and iPad screenshots uploaded from `store/screenshots-final/` for every required size (20 PNGs, build `4b39eed2408400657fad40923bdcabb95024392c`).
 - [ ] App icon has no transparency (1024×1024), launch screen checked, version/build bumped.
 - [ ] TestFlight build tested on a real iPhone and iPad with the checklist above.
 - [ ] Loot-box wording says clearly: free Sparks only, no real-money purchases.
