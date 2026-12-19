@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * Browser check for the support page at 343 px and 1024 px and Large text.
- * Loads /support.html, checks both languages render, checks the four headings,
- * and checks no {{ }} or [ ] placeholder text reaches the page.
+ * Loads /support.html, checks the saved language picks one article, checks the
+ * language switch links work, checks the five headings, and checks no {{ }} or
+ * [ ] placeholder text reaches the page.
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -79,7 +80,8 @@ await waitForServer();
 
 const EXPECTED = {
   en: {
-    title: 'NEON DODGE Support',
+    title: 'NEON DODGE — Support',
+    h1: 'NEON DODGE Support',
     headings: ['Hidden names', 'Common problems', 'How to send a bug report', 'SPARKS and crates', 'For parents'],
     subheadings: [
       'Progress is missing',
@@ -106,7 +108,8 @@ const EXPECTED = {
     ],
   },
   zh: {
-    title: 'NEON DODGE 支持',
+    title: 'NEON DODGE — 支持',
+    h1: 'NEON DODGE 支持',
     headings: ['名字被隐藏', '常见问题', '如何发送问题报告', '火花与宝箱', '给家长'],
     subheadings: ['进度不见了', '出错或黑屏', '需要隐藏的名字', '已屏蔽昵称', '对战房间码无法加入', '把进度移到新设备'],
     text: [
@@ -136,146 +139,198 @@ function eq(actual, expected, msg) {
   ok(actual === expected, `${msg} (got ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)})`);
 }
 
+async function readPage(page) {
+  return page.evaluate(() => {
+    const visible = (el) => {
+      const r = el.getBoundingClientRect();
+      return getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden' && r.width > 0 && r.height > 0;
+    };
+    const out = {};
+    for (const [key, lang] of [['en', 'en'], ['zh', 'zh-Hans']]) {
+      const article = document.querySelector(`article[lang="${lang}"]`);
+      out[key] = {
+        exists: !!article,
+        visible: !!article && visible(article),
+        hidden: !!article?.hidden,
+        lang: article?.getAttribute('lang') ?? null,
+        h2: article ? Array.from(article.querySelectorAll('h2')).map((h) => h.textContent.trim()) : [],
+        h3: article ? Array.from(article.querySelectorAll('h3')).map((h) => h.textContent.trim()) : [],
+        text: article ? article.textContent.replace(/\s+/g, ' ').trim() : '',
+        innerText: article ? article.innerText.replace(/\s+/g, ' ').trim() : '',
+      };
+    }
+    const bodyText = `${document.body.innerText || ''} ${out.en.text} ${out.zh.text}`;
+    const braces = [...bodyText.matchAll(/\{\{([^{}]*)\}\}/g)].map((m) => m[0]);
+    const brackets = [...bodyText.matchAll(/\[([^\[\]]*)\]/g)].map((m) => m[0]);
+    const remainingBraces = bodyText.replace(/\{\{[^{}]*\}\}/g, '').match(/\{\{|\}\}/g) ?? [];
+    const remainingBrackets = bodyText.replace(/\[[^\[\]]*\]/g, '').match(/\[|\]/g) ?? [];
+    const h1 = document.querySelector('header h1');
+    return {
+      htmlLang: document.documentElement.lang,
+      title: document.title,
+      h1Text: h1 ? h1.innerText.replace(/\s+/g, ' ').trim() : '',
+      h1Visible: !!h1 && visible(h1),
+      langLinks: Array.from(document.querySelectorAll('.lang-nav a')).map((a) => ({
+        href: a.getAttribute('href'),
+        text: a.textContent.trim(),
+        current: a.getAttribute('aria-current'),
+      })),
+      articles: out,
+      braces,
+      brackets,
+      remainingBraces,
+      remainingBrackets,
+      docSW: document.documentElement.scrollWidth,
+      vw: innerWidth,
+      bodyFont: getComputedStyle(document.body).fontFamily,
+    };
+  });
+}
+
+function checkContent(snap, lang, scope) {
+  const expected = EXPECTED[lang];
+  const article = snap.articles[lang];
+  eq(article.h2.length, 5, `${scope}: five section headings`);
+  for (let i = 0; i < 5; i++) {
+    eq(article.h2[i], expected.headings[i], `${scope}: heading ${i + 1}`);
+  }
+  eq(article.h3.length, 6, `${scope}: six common-problem subheadings`);
+  for (let i = 0; i < 6; i++) {
+    eq(article.h3[i], expected.subheadings[i], `${scope}: subheading ${i + 1}`);
+  }
+  for (const line of expected.text) {
+    ok(article.text.includes(line), `${scope}: text includes ${JSON.stringify(line.slice(0, 40))}`);
+  }
+  eq(article.text.split('[support email]').length - 1, 0, `${scope}: no support email placeholder`);
+  eq(article.text.split('{{GOVERNING_LAW}}').length - 1, 0, `${scope}: no raw governing law token`);
+}
+
+function checkSpecific(snap, lang, scope) {
+  const expected = EXPECTED[lang];
+  const other = lang === 'en' ? 'zh' : 'en';
+  eq(snap.htmlLang, lang === 'zh' ? 'zh-Hans' : 'en', `${scope}: html lang follows ${lang}`);
+  eq(snap.title, expected.title, `${scope}: title follows ${lang}`);
+  eq(snap.h1Text, expected.h1, `${scope}: header title follows ${lang}`);
+  ok(snap.articles[lang].visible, `${scope}: ${lang} article renders`);
+  eq(snap.articles[other].visible, false, `${scope}: ${other} article is hidden`);
+  eq(snap.articles[other].hidden, true, `${scope}: ${other} article has the hidden attribute`);
+  eq(snap.langLinks.length, 2, `${scope}: one language switch with two links`);
+  eq(snap.langLinks[0].href, '#en', `${scope}: English language link`);
+  eq(snap.langLinks[0].text, 'English', `${scope}: English language link text`);
+  eq(snap.langLinks[1].href, '#zh-hans', `${scope}: Chinese language link`);
+  eq(snap.langLinks[1].text, '简体中文', `${scope}: Chinese language link text`);
+  eq(snap.langLinks[lang === 'en' ? 0 : 1].current, 'true', `${scope}: active language link is marked`);
+  ok(snap.h1Visible, `${scope}: title header renders`);
+}
+
+async function newPage(width, height, savedLang) {
+  const context = await browser.newContext({
+    viewport: { width, height },
+    isMobile: width < 600,
+    hasTouch: width < 600,
+    deviceScaleFactor: 1,
+  });
+  if (savedLang) {
+    await context.addInitScript((lang) => {
+      try { localStorage.setItem('nd.lang', lang); } catch (e) {}
+    }, savedLang);
+  }
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (err) => errors.push(String(err)));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(msg.text());
+  });
+  return { context, page, errors };
+}
+
 const chromium = await loadPlaywright();
 const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'], env: libEnv() });
 
 try {
   for (const width of [343, 1024]) {
     const height = width === 343 ? 740 : 768;
-    const context = await browser.newContext({
-      viewport: { width, height },
-      isMobile: width < 600,
-      hasTouch: width < 600,
-      deviceScaleFactor: 1,
-    });
-    const page = await context.newPage();
-    const errors = [];
-    page.on('pageerror', (err) => errors.push(String(err)));
-    page.on('console', (msg) => {
-      if (msg.type() === 'error') errors.push(msg.text());
-    });
-    try {
-      await page.goto(base + '/support.html', { waitUntil: 'domcontentloaded', timeout: 45_000 });
 
-      const snap = await page.evaluate(() => {
-        const visible = (el) => {
-          const r = el.getBoundingClientRect();
-          return getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden' && r.width > 0 && r.height > 0;
-        };
-        const articleText = (lang) => {
-          const el = document.querySelector(`article[lang="${lang}"]`);
-          return el ? el.innerText.replace(/\s+/g, ' ').trim() : '';
-        };
-        const out = {};
-        for (const [key, lang] of [['en', 'en'], ['zh', 'zh-Hans']]) {
-          const article = document.querySelector(`article[lang="${lang}"]`);
-          out[key] = {
-            exists: !!article,
-            visible: !!article && visible(article),
-            lang: article?.getAttribute('lang') ?? null,
-            h2: article ? Array.from(article.querySelectorAll('h2')).map((h) => h.textContent.trim()) : [],
-            h3: article ? Array.from(article.querySelectorAll('h3')).map((h) => h.textContent.trim()) : [],
-            text: article ? articleText(lang) : '',
-          };
-        }
-        const bodyText = document.body.innerText;
-        const braces = [...bodyText.matchAll(/\{\{([^{}]*)\}\}/g)].map((m) => m[0]);
-        const brackets = [...bodyText.matchAll(/\[([^\[\]]*)\]/g)].map((m) => m[0]);
-        const remainingBraces = bodyText.replace(/\{\{[^{}]*\}\}/g, '').match(/\{\{|\}\}/g) ?? [];
-        const remainingBrackets = bodyText.replace(/\[[^\[\]]*\]/g, '').match(/\[|\]/g) ?? [];
-        const h1 = document.querySelector('header h1');
-        return {
-          htmlLang: document.documentElement.lang,
-          title: document.title,
-          h1Text: h1 ? h1.innerText.replace(/\s+/g, ' ').trim() : '',
-          h1Visible: !!h1 && visible(h1),
-          langLinks: Array.from(document.querySelectorAll('.lang-nav a')).map((a) => ({
-            href: a.getAttribute('href'),
-            text: a.textContent.trim(),
-          })),
-          articles: out,
-          braces,
-          brackets,
-          remainingBraces,
-          remainingBrackets,
-          docSW: document.documentElement.scrollWidth,
-          vw: innerWidth,
-          bodyFont: getComputedStyle(document.body).fontFamily,
-        };
-      });
+    // Saved English: English article only, then switch to Chinese with the link.
+    {
+      const { context, page, errors } = await newPage(width, height, 'en');
+      try {
+        await page.goto(base + '/support.html', { waitUntil: 'domcontentloaded', timeout: 45_000 });
+        let snap = await readPage(page);
+        const scope = `${width} saved en`;
+        eq(snap.articles.en.exists, true, `${scope}: English article exists`);
+        eq(snap.articles.zh.exists, true, `${scope}: Chinese article exists`);
+        eq(snap.articles.en.lang, 'en', `${scope}: English lang`);
+        eq(snap.articles.zh.lang, 'zh-Hans', `${scope}: Chinese lang`);
+        checkSpecific(snap, 'en', scope);
+        checkContent(snap, 'en', scope);
+        checkContent(snap, 'zh', `${scope} (zh DOM)`);
+        eq(snap.braces.length, 0, `${scope}: no raw {{ }} braces`);
+        eq(snap.brackets.length, 0, `${scope}: no raw [ ] brackets`);
+        eq(snap.remainingBraces.length, 0, `${scope}: no stray {{ }} placeholder types`);
+        eq(snap.remainingBrackets.length, 0, `${scope}: no stray [ ] placeholder types`);
+        ok(snap.docSW <= width + 1, `${scope}: no horizontal overflow (${snap.docSW})`);
+        ok(errors.length === 0, `${scope}: no page errors (${errors.join(' | ')})`);
 
-      eq(snap.articles.en.exists, true, `${width}: English article exists`);
-      eq(snap.articles.zh.exists, true, `${width}: Chinese article exists`);
-      eq(snap.articles.en.lang, 'en', `${width}: English lang`);
-      eq(snap.articles.zh.lang, 'zh-Hans', `${width}: Chinese lang`);
-      ok(snap.articles.en.visible, `${width}: English article renders`);
-      ok(snap.articles.zh.visible, `${width}: Chinese article renders`);
-      ok(snap.h1Visible, `${width}: title header renders`);
-      ok(snap.h1Text.includes(EXPECTED.en.title), `${width}: header shows English title`);
-      ok(snap.h1Text.includes(EXPECTED.zh.title), `${width}: header shows Chinese title`);
-      eq(snap.langLinks.length, 2, `${width}: one language switch with two links`);
-      eq(snap.langLinks[0].href, '#en', `${width}: English language link`);
-      eq(snap.langLinks[0].text, 'English', `${width}: English language link text`);
-      eq(snap.langLinks[1].href, '#zh-hans', `${width}: Chinese language link`);
-      eq(snap.langLinks[1].text, '简体中文', `${width}: Chinese language link text`);
+        await page.locator('.lang-nav a[href="#zh-hans"]').click();
+        await page.waitForFunction(() => document.documentElement.lang === 'zh-Hans', { timeout: 3000 });
+        snap = await readPage(page);
+        const zhScope = `${width} switch to zh`;
+        eq(await page.evaluate(() => location.hash), '#zh-hans', `${zhScope}: hash follows the language link`);
+        checkSpecific(snap, 'zh', zhScope);
+        checkContent(snap, 'zh', zhScope);
+        ok(errors.length === 0, `${zhScope}: no page errors (${errors.join(' | ')})`);
 
-      for (const lang of ['en', 'zh']) {
-        const expected = EXPECTED[lang];
-        const article = snap.articles[lang];
-        eq(article.h2.length, 5, `${width} ${lang}: five section headings`);
-        for (let i = 0; i < 5; i++) {
-          eq(article.h2[i], expected.headings[i], `${width} ${lang}: heading ${i + 1}`);
-        }
-        eq(article.h3.length, 6, `${width} ${lang}: six common-problem subheadings`);
-        for (let i = 0; i < 6; i++) {
-          eq(article.h3[i], expected.subheadings[i], `${width} ${lang}: subheading ${i + 1}`);
-        }
-        for (const line of expected.text) {
-          ok(article.text.includes(line), `${width} ${lang}: text includes ${JSON.stringify(line.slice(0, 40))}`);
-        }
-        eq(
-          article.text.split('[support email]').length - 1,
-          0,
-          `${width} ${lang}: no support email placeholder`,
-        );
-        eq(
-          article.text.split('{{GOVERNING_LAW}}').length - 1,
-          0,
-          `${width} ${lang}: no raw governing law token`,
-        );
+        await page.locator('.lang-nav a[href="#en"]').click();
+        await page.waitForFunction(() => document.documentElement.lang === 'en', { timeout: 3000 });
+        snap = await readPage(page);
+        const enScope = `${width} switch back to en`;
+        checkSpecific(snap, 'en', enScope);
+        ok(errors.length === 0, `${enScope}: no page errors (${errors.join(' | ')})`);
+      } finally {
+        await context.close();
       }
+    }
 
-      eq(snap.braces.length, 0, `${width}: no raw {{ }} braces`);
-      eq(snap.brackets.length, 0, `${width}: no raw [ ] brackets`);
-      eq(snap.remainingBraces.length, 0, `${width}: no stray {{ }} placeholder types`);
-      eq(snap.remainingBrackets.length, 0, `${width}: no stray [ ] placeholder types`);
-      ok(snap.docSW <= width + 1, `${width}: no horizontal overflow (${snap.docSW})`);
-      ok(errors.length === 0, `${width}: no page errors (${errors.join(' | ')})`);
+    // Saved Chinese: Chinese article only without any hash.
+    {
+      const { context, page, errors } = await newPage(width, height, 'zh');
+      try {
+        await page.goto(base + '/support.html', { waitUntil: 'domcontentloaded', timeout: 45_000 });
+        const snap = await readPage(page);
+        const scope = `${width} saved zh`;
+        checkSpecific(snap, 'zh', scope);
+        checkContent(snap, 'zh', scope);
+        eq(snap.braces.length, 0, `${scope}: no raw {{ }} braces`);
+        eq(snap.brackets.length, 0, `${scope}: no raw [ ] brackets`);
+        ok(snap.docSW <= width + 1, `${scope}: no horizontal overflow (${snap.docSW})`);
+        ok(errors.length === 0, `${scope}: no page errors (${errors.join(' | ')})`);
 
-      // Large text: double the root size and check reading is not blocked.
-      const styleTag = await page.addStyleTag({ content: 'html { font-size: 32px !important; }' });
-      await page.waitForTimeout(50);
-      const large = await page.evaluate(() => {
-        const p = document.querySelector('article#en p');
-        const r = p.getBoundingClientRect();
-        const h2 = document.querySelector('article#en h2');
-        return {
-          pHeight: r.height,
-          pWidth: r.width,
-          pFontSize: getComputedStyle(p).fontSize,
-          h2FontSize: getComputedStyle(h2).fontSize,
-          docSW: document.documentElement.scrollWidth,
-          vw: innerWidth,
-          textVisible: r.height > 0 && r.width > 0,
-        };
-      });
-      ok(parseFloat(large.pFontSize) >= 32, `${width}: Large text enlarges body text (${large.pFontSize})`);
-      ok(parseFloat(large.h2FontSize) >= 44, `${width}: Large text enlarges headings (${large.h2FontSize})`);
-      ok(large.textVisible && large.pHeight > 0 && large.pWidth > 0, `${width}: Large text keeps text visible`);
-      ok(large.docSW <= large.vw + 1, `${width}: Large text has no horizontal overflow (${large.docSW})`);
-      await styleTag.evaluate((node) => node.remove());
-    } finally {
-      await context.close();
+        // Large text: double the root size and check reading is not blocked.
+        const styleTag = await page.addStyleTag({ content: 'html { font-size: 32px !important; }' });
+        await page.waitForTimeout(50);
+        const large = await page.evaluate(() => {
+          const p = document.querySelector('article#zh-hans p');
+          const r = p.getBoundingClientRect();
+          const h2 = document.querySelector('article#zh-hans h2');
+          return {
+            pHeight: r.height,
+            pWidth: r.width,
+            pFontSize: getComputedStyle(p).fontSize,
+            h2FontSize: getComputedStyle(h2).fontSize,
+            docSW: document.documentElement.scrollWidth,
+            vw: innerWidth,
+            textVisible: r.height > 0 && r.width > 0,
+          };
+        });
+        ok(parseFloat(large.pFontSize) >= 32, `${scope}: Large text enlarges body text (${large.pFontSize})`);
+        ok(parseFloat(large.h2FontSize) >= 44, `${scope}: Large text enlarges headings (${large.h2FontSize})`);
+        ok(large.textVisible && large.pHeight > 0 && large.pWidth > 0, `${scope}: Large text keeps text visible`);
+        ok(large.docSW <= large.vw + 1, `${scope}: Large text has no horizontal overflow (${large.docSW})`);
+        await styleTag.evaluate((node) => node.remove());
+      } finally {
+        await context.close();
+      }
     }
   }
 

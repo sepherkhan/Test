@@ -9,6 +9,7 @@
     <style>
       :root { color-scheme: dark; }
       * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
       html { scroll-behavior: smooth; }
       body { margin: 0; background: #050818; color: #dbe9ff; font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
       main { max-width: 780px; margin: 0 auto; padding: 32px 20px 72px; }
@@ -34,13 +35,13 @@
       .note { padding: 12px 14px; border: 1px solid rgba(103, 232, 249, 0.35); border-radius: 10px; background: rgba(10, 20, 50, 0.7); }
     </style>
   </head>
-  <body>
+  <body data-title-en="NEON DODGE — Privacy Policy" data-title-zh="NEON DODGE — 隐私政策" data-desc-en="NEON DODGE Privacy Policy — what the game stores on your device, what optional online features send, and your choices." data-desc-zh="NEON DODGE 隐私政策 — 游戏在设备上保存什么、可选在线功能发送什么，以及你的选择。">
     <main>
-      <a class="back" href="./">← Back to NEON DODGE</a>
+      <a class="back" href="./"><span lang="en">← Back to NEON DODGE</span><span lang="zh-Hans">← 返回 NEON DODGE</span></a>
       <header>
-        <p class="eyebrow">NEON DODGE · LEGAL</p>
+        <p class="eyebrow"><span lang="en">NEON DODGE · LEGAL</span><span lang="zh-Hans">NEON DODGE · 法律</span></p>
         <h1><span lang="en">Privacy Policy</span> <span class="slash" aria-hidden="true">/</span> <span lang="zh-Hans">隐私政策</span></h1>
-        <p class="updated">Last updated: December 15, 2026 <span aria-hidden="true">·</span> <span lang="zh-Hans">最后更新：2026年12月15日</span></p>
+        <p class="updated"><span lang="en">Last updated: December 15, 2026</span> <span aria-hidden="true">·</span> <span lang="zh-Hans">最后更新：2026年12月15日</span></p>
         <p class="summary" lang="en"><strong>In one line:</strong> NEON DODGE has no accounts, keeps your save on your device, and only sends data to the server if you choose the optional leaderboard, 1v1 or REPORT; it has no ads, trackers, analytics or data selling.</p>
         <p class="summary" lang="zh-Hans"><strong>简要说明：</strong>NEON DODGE 没有账号，游戏进度保存在你的设备上；只有你选择使用排行榜、1v1 或举报时才会向服务器发送数据；游戏没有广告、追踪器、数据分析，也不出售数据。</p>
         <nav class="lang-nav" aria-label="Language">
@@ -280,5 +281,64 @@
         <p>排行榜昵称由玩家填写，并会显示给其他玩家。我们会保存昵称、分数、模式、日期和跑局票据。游戏会在输入时拒绝违反规则的昵称，不会保存该昵称，也不会重命名已有的记录。举报记录会保存被举报的昵称和举报日期。跑局票据在 180 天后删除。屏蔽名单只保存在你的设备上。</p>
       </article>
     </main>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var body = document.body;
+        var nav = document.querySelector('.lang-nav');
+        function stored() {
+          try {
+            var value = localStorage.getItem('nd.lang');
+            return value === 'zh' ? 'zh' : value === 'en' ? 'en' : null;
+          } catch (e) { return null; }
+        }
+        function hashLang() {
+          if (location.hash === '#zh-hans') return 'zh';
+          if (location.hash === '#en') return 'en';
+          return null;
+        }
+        function apply(lang) {
+          var zh = lang === 'zh';
+          root.lang = zh ? 'zh-Hans' : 'en';
+          var show = zh ? 'zh-hans' : 'en';
+          var articles = document.querySelectorAll('article');
+          for (var i = 0; i < articles.length; i++) articles[i].hidden = articles[i].id !== show;
+          var paired = document.querySelectorAll('[lang="en"], [lang="zh-Hans"]');
+          for (var j = 0; j < paired.length; j++) {
+            var el = paired[j];
+            if (el === root || el.tagName === 'ARTICLE' || el.closest('article') || el.closest('.lang-nav')) continue;
+            el.hidden = (el.getAttribute('lang') === 'zh-Hans') !== zh;
+          }
+          var singles = document.querySelectorAll('.slash, .updated [aria-hidden="true"]');
+          for (var k = 0; k < singles.length; k++) singles[k].hidden = true;
+          if (body.dataset.titleZh) document.title = zh ? body.dataset.titleZh : body.dataset.titleEn;
+          var desc = document.querySelector('meta[name="description"]');
+          if (desc && body.dataset.descZh) desc.setAttribute('content', zh ? body.dataset.descZh : body.dataset.descEn);
+          if (nav) {
+            nav.setAttribute('aria-label', zh ? '语言' : 'Language');
+            var links = nav.querySelectorAll('a');
+            for (var n = 0; n < links.length; n++) {
+              if ((links[n].getAttribute('lang') === 'zh-Hans') === zh) links[n].setAttribute('aria-current', 'true');
+              else links[n].removeAttribute('aria-current');
+            }
+          }
+        }
+        function current() { return hashLang() || stored() || 'en'; }
+        apply(current());
+        window.addEventListener('hashchange', function () { apply(current()); });
+        if (nav) {
+          nav.addEventListener('click', function (event) {
+            var link = event.target && event.target.closest ? event.target.closest('a') : null;
+            if (!link) return;
+            var lang = link.getAttribute('lang') === 'zh-Hans' ? 'zh' : 'en';
+            event.preventDefault();
+            if (history.replaceState) history.replaceState(null, '', link.getAttribute('href'));
+            else location.hash = link.getAttribute('href');
+            apply(lang);
+            window.scrollTo(0, 0);
+          });
+        }
+      })();
+    </script>
   </body>
 </html>

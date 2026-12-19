@@ -296,7 +296,7 @@
           </div>
           <div id="name-required" class="name-required" role="status" hidden>
             <p class="name-required__text"><span>Choose a new name.</span> <span lang="zh-CN">请重新设置昵称。</span></p>
-            <button id="btn-name-required" class="btn btn--ghost btn--sm name-required__btn" type="button"><span>Change name</span> <span lang="zh-CN">修改昵称</span></button>
+            <button id="btn-name-required" class="btn btn--ghost btn--sm name-required__btn" type="button"><span class="i18n-en">Change name</span> <span lang="zh-CN">修改昵称</span></button>
           </div>
 
           <aside id="install-banner" class="install-banner" aria-label="Add to Home Screen · 添加到主屏幕" hidden>
@@ -2857,7 +2857,7 @@
               <h2 class="board-title">LEADERBOARD</h2>
             </div>
             <div class="board-head__right">
-              <button id="btn-board-rename" class="board-rename-btn" type="button"><span>Change name</span><span lang="zh-CN">修改昵称</span></button>
+              <button id="btn-board-rename" class="board-rename-btn" type="button"><span class="i18n-en">Change name</span><span lang="zh-CN">修改昵称</span></button>
               <button id="btn-board-close" class="icon-btn panel-close board-close" type="button" aria-label="Close leaderboard">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
               </button>
@@ -3142,44 +3142,44 @@
       <!-- UGC names: rename dialog, report/block sheet, report confirm, blocked list, status line. -->
       <div id="name-dialog" class="ugc-overlay" hidden>
         <div class="name-dialog" role="dialog" aria-modal="true" aria-labelledby="name-dialog-title">
-          <h2 id="name-dialog-title" class="name-dialog__title"><span>Change name</span><span lang="zh-CN">修改昵称</span></h2>
+          <h2 id="name-dialog-title" class="name-dialog__title"><span class="i18n-en">Change name</span><span lang="zh-CN">修改昵称</span></h2>
           <input id="name-dialog-input" class="name-input name-dialog__input" type="text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Player" aria-label="Change name / 修改昵称" />
-          <p id="name-dialog-hint" class="name-dialog__hint"><span>Shown on the leaderboard. 12 characters max.</span><span lang="zh-CN">昵称会显示在排行榜上，最多 12 个字符。</span></p>
+          <p id="name-dialog-hint" class="name-dialog__hint"><span class="i18n-en">Shown on the leaderboard. 12 characters max.</span><span lang="zh-CN">昵称会显示在排行榜上，最多 12 个字符。</span></p>
           <p id="name-dialog-preview" class="name-dialog__preview" aria-live="polite"></p>
           <p id="name-dialog-error" class="name-dialog__error" role="alert"></p>
-          <p id="name-dialog-used" class="name-dialog__used" hidden><span>You can change your name again next week.</span><span lang="zh-CN">下周可以再次修改昵称。</span></p>
+          <p id="name-dialog-used" class="name-dialog__used" hidden><span class="i18n-en">You can change your name again next week.</span><span lang="zh-CN">下周可以再次修改昵称。</span></p>
           <div class="name-dialog__actions">
-            <button id="btn-name-save" class="btn btn--primary name-dialog__save" type="button"><span>Save</span><span lang="zh-CN">保存</span></button>
-            <button id="btn-name-cancel" class="btn btn--ghost name-dialog__cancel" type="button"><span>Cancel</span><span lang="zh-CN">取消</span></button>
+            <button id="btn-name-save" class="btn btn--primary name-dialog__save" type="button"><span class="i18n-en">Save</span><span lang="zh-CN">保存</span></button>
+            <button id="btn-name-cancel" class="btn btn--ghost name-dialog__cancel" type="button"><span class="i18n-en">Cancel</span><span lang="zh-CN">取消</span></button>
           </div>
         </div>
       </div>
 
       <div id="name-menu" class="ugc-overlay ugc-overlay--bottom" hidden>
         <div class="name-sheet" role="dialog" aria-modal="true" aria-labelledby="name-menu-title">
-          <h2 id="name-menu-title" class="name-sheet__title"><span>Name options</span><span lang="zh-CN">昵称选项</span></h2>
-          <button id="btn-name-menu-report" class="name-sheet__row" type="button"><span>Report</span><span lang="zh-CN">举报</span></button>
-          <button id="btn-name-menu-block" class="name-sheet__row" type="button"><span>Block</span><span lang="zh-CN">屏蔽</span></button>
-          <button id="btn-name-menu-cancel" class="name-sheet__row name-sheet__cancel" type="button"><span>Cancel</span><span lang="zh-CN">取消</span></button>
+          <h2 id="name-menu-title" class="name-sheet__title"><span class="i18n-en">Name options</span><span lang="zh-CN">昵称选项</span></h2>
+          <button id="btn-name-menu-report" class="name-sheet__row" type="button"><span class="i18n-en">Report</span><span lang="zh-CN">举报</span></button>
+          <button id="btn-name-menu-block" class="name-sheet__row" type="button"><span class="i18n-en">Block</span><span lang="zh-CN">屏蔽</span></button>
+          <button id="btn-name-menu-cancel" class="name-sheet__row name-sheet__cancel" type="button"><span class="i18n-en">Cancel</span><span lang="zh-CN">取消</span></button>
         </div>
       </div>
 
       <div id="report-confirm" class="ugc-overlay" hidden>
         <div class="report-confirm" role="alertdialog" aria-modal="true" aria-labelledby="report-confirm-text">
-          <p id="report-confirm-text" class="report-confirm__text"><span>Report this name? We will review it.</span><span lang="zh-CN">举报这个昵称？我们会进行审核。</span></p>
+          <p id="report-confirm-text" class="report-confirm__text"><span class="i18n-en">Report this name? We will review it.</span><span lang="zh-CN">举报这个昵称？我们会进行审核。</span></p>
           <div class="report-confirm__actions">
-            <button id="btn-report-confirm" class="btn btn--primary" type="button"><span>Report</span><span lang="zh-CN">举报</span></button>
-            <button id="btn-report-cancel" class="btn btn--ghost" type="button"><span>Cancel</span><span lang="zh-CN">取消</span></button>
+            <button id="btn-report-confirm" class="btn btn--primary" type="button"><span class="i18n-en">Report</span><span lang="zh-CN">举报</span></button>
+            <button id="btn-report-cancel" class="btn btn--ghost" type="button"><span class="i18n-en">Cancel</span><span lang="zh-CN">取消</span></button>
           </div>
         </div>
       </div>
 
       <div id="blocked-dialog" class="ugc-overlay" hidden>
         <div class="blocked-dialog" role="dialog" aria-modal="true" aria-labelledby="blocked-dialog-title">
-          <h2 id="blocked-dialog-title" class="blocked-dialog__title"><span>Blocked names</span><span lang="zh-CN">已屏蔽昵称</span></h2>
-          <p id="blocked-empty" class="blocked-empty"><span>No blocked names.</span><span lang="zh-CN">没有已屏蔽的昵称。</span></p>
+          <h2 id="blocked-dialog-title" class="blocked-dialog__title"><span class="i18n-en">Blocked names</span><span lang="zh-CN">已屏蔽昵称</span></h2>
+          <p id="blocked-empty" class="blocked-empty"><span class="i18n-en">No blocked names.</span><span lang="zh-CN">没有已屏蔽的昵称。</span></p>
           <ul id="blocked-list" class="blocked-list" aria-label="Blocked names"></ul>
-          <button id="btn-blocked-close" class="btn btn--ghost blocked-dialog__close" type="button"><span>Cancel</span><span lang="zh-CN">取消</span></button>
+          <button id="btn-blocked-close" class="btn btn--ghost blocked-dialog__close" type="button"><span class="i18n-en">Cancel</span><span lang="zh-CN">取消</span></button>
         </div>
       </div>
 

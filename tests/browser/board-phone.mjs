@@ -106,6 +106,7 @@ const ROWS = [
 const NAMES = { 0: LONG_EN, 1: '小笼包-01', 2: 'LiveQA616', 3: LONG_ZH, 4: '陈小明', 5: 'DepthProbe' };
 const VIEWPORTS = [
   { name: '343x640', width: 343, height: 640, isMobile: true, hasTouch: true },
+  { name: '360x640', width: 360, height: 640, isMobile: true, hasTouch: true },
   { name: '343x720', width: 343, height: 720, isMobile: true, hasTouch: true },
   { name: '360x720', width: 360, height: 720, isMobile: true, hasTouch: true },
   { name: '390x844', width: 390, height: 844, isMobile: true, hasTouch: true },
@@ -155,6 +156,7 @@ try {
       const R = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; };
       const card = document.querySelector('#screen-board .card');
       const list = document.getElementById('board-list');
+      const foot = document.querySelector('#screen-board .board-foot');
       const title = document.querySelector('#screen-board .board-title');
       const close = document.getElementById('btn-board-close');
       const cr = card.getBoundingClientRect();
@@ -185,7 +187,9 @@ try {
       });
       return {
         vw: innerWidth, vh: innerHeight, docSW: document.documentElement.scrollWidth,
-        card: R(card), list: R(list), listScrollX: list.scrollWidth - list.clientWidth, listClientH: list.clientHeight,
+        card: R(card), cardScroll: card.scrollHeight - card.clientHeight, foot: foot ? R(foot) : null,
+        footText: foot ? foot.innerText.replace(/\s+/g, ' ').trim() : '',
+        list: R(list), listScrollX: list.scrollWidth - list.clientWidth, listClientH: list.clientHeight,
         header: {
           title: R(title), titleText: title.textContent.trim(), titleScrollW: title.scrollWidth, titleClientW: title.clientWidth,
           close: R(close), titleCloseIntersect, titleInsideCard: insideCard(tr), closeInsideCard: insideCard(br),
@@ -196,6 +200,10 @@ try {
     const scope = `${vp.name}`;
     ok(m.docSW <= vp.width + 1, `${scope}: document has no horizontal overflow`);
     ok(m.card.x >= -0.5 && m.card.right <= vp.width + 0.5 && m.card.y >= -0.5 && m.card.bottom <= vp.height + 0.5, `${scope}: board card fits viewport`);
+    ok(m.foot && m.foot.h > 0 && m.footText.length > 0, `${scope}: leaderboard footer renders text`);
+    ok(m.foot && m.foot.y >= m.card.y - 0.5 && m.foot.bottom <= m.card.bottom + 0.5, `${scope}: leaderboard footer stays inside the card (foot ${JSON.stringify(m.foot)} card ${JSON.stringify(m.card)})`);
+    ok(m.foot && m.foot.bottom <= vp.height + 0.5, `${scope}: leaderboard footer stays in the viewport (${m.foot?.bottom})`);
+    ok(m.cardScroll <= 1, `${scope}: board card does not clip its content (${m.cardScroll}px)`);
     ok(m.header.titleText === 'LEADERBOARD' && m.header.titleScrollW <= m.header.titleClientW + 1, `${scope}: board title shows its full word`);
     ok(!m.header.titleCloseIntersect, `${scope}: board title and close button do not intersect`);
     ok(m.header.titleInsideCard && m.header.closeInsideCard, `${scope}: board title and close button stay inside card`);

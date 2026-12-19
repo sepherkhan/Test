@@ -149,7 +149,8 @@ html:not([lang^='zh']) [lang='zh-CN'] {
   display: none !important;
 }
 
-html[lang^='zh'] .i18n-en {
+html[lang^='zh'] .i18n-en,
+html[lang^='zh'] .ugc-en {
   display: none !important;
 }
 
@@ -199,6 +200,18 @@ html[lang^='zh'] #season-next-en,
 html[lang^='zh'] .season-tier__points-en,
 html[lang^='zh'] .season-tier__reward-en,
 html[lang^='zh'] .season-claim__en,
+html[lang^='zh'] .season-missions__title-en,
+html[lang^='zh'] #season-missions-badge-en,
+html[lang^='zh'] #season-missions-desc-en,
+html[lang^='zh'] #season-missions-grace-badge-en,
+html[lang^='zh'] #season-missions-grace-desc-en,
+html[lang^='zh'] #season-mission-grace-claim-en,
+html[lang^='zh'] #season-missions-earned-en,
+html[lang^='zh'] #season-missions-badge-state-en,
+html[lang^='zh'] #season-mission-claim-en,
+html[lang^='zh'] .season-mission-row__label-en,
+html[lang^='zh'] .season-mission-row__done-en,
+html[lang^='zh'] .season-archive__en,
 html[lang^='zh'] #season-history-seasons-en,
 html[lang^='zh'] #season-history-claims-en,
 html[lang^='zh'] #season-history-best-en,
@@ -12076,6 +12089,25 @@ html[lang^='zh'] .board-hidden__en {
   opacity: 0.6;
 }
 
+/* Short phones: tighten the leaderboard card so the footer stays inside the card. */
+@media (max-width: 640px) and (max-height: 700px) {
+  .card--board {
+    gap: var(--s2);
+  }
+
+  .card--board .board-list-wrap {
+    min-height: 0;
+  }
+
+  .board-list {
+    max-height: min(38vh, 240px);
+  }
+
+  .board-me {
+    letter-spacing: 0.04em;
+  }
+}
+
 /* Phone leaderboard: keep rank, name, mode and score on line one; REPORT/BLOCK
    sit inside the card on line two so the name column never collapses. */
 @media (max-width: 640px) {
@@ -13349,7 +13381,7 @@ html[lang^='zh'] .board-hidden__en {
 
 .board-tabs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
 .board-tab {

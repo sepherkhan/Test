@@ -9,6 +9,7 @@
     <style>
       :root { color-scheme: dark; }
       * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
       html { scroll-behavior: smooth; }
       body { margin: 0; background: #050818; color: #dbe9ff; font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
       main { max-width: 780px; margin: 0 auto; padding: 32px 20px 72px; }
@@ -34,13 +35,13 @@
       .note { padding: 12px 14px; border: 1px solid rgba(103, 232, 249, 0.35); border-radius: 10px; background: rgba(10, 20, 50, 0.7); }
     </style>
   </head>
-  <body>
+  <body data-title-en="NEON DODGE — Terms of Service &amp; Children’s Note" data-title-zh="NEON DODGE — 服务条款与儿童须知" data-desc-en="NEON DODGE Terms of Service &amp; Children's Note — fair play, SPARKS and crates, optional online features, age limit and governing law." data-desc-zh="NEON DODGE 服务条款与儿童须知 — 公平游戏、火花与宝箱、可选在线功能、年龄限制与适用法律。">
     <main>
-      <a class="back" href="./">← Back to NEON DODGE</a>
+      <a class="back" href="./"><span lang="en">← Back to NEON DODGE</span><span lang="zh-Hans">← 返回 NEON DODGE</span></a>
       <header>
-        <p class="eyebrow">NEON DODGE · LEGAL</p>
+        <p class="eyebrow"><span lang="en">NEON DODGE · LEGAL</span><span lang="zh-Hans">NEON DODGE · 法律</span></p>
         <h1><span lang="en">Terms of Service &amp; Children’s Note</span> <span class="slash" aria-hidden="true">/</span> <span lang="zh-Hans">服务条款与儿童须知</span></h1>
-        <p class="updated">Last updated: December 15, 2026 <span aria-hidden="true">·</span> <span lang="zh-Hans">最后更新：2026年12月15日</span></p>
+        <p class="updated"><span lang="en">Last updated: December 15, 2026</span> <span aria-hidden="true">·</span> <span lang="zh-Hans">最后更新：2026年12月15日</span></p>
         <p class="summary" lang="en"><strong>In one line:</strong> NEON DODGE is a free arcade game with no accounts, no ads and no real-money purchases; SPARKS are earned only by playing and crate odds are shown in the game, and you must be 13 or older (or have a parent’s permission) and play fairly online.</p>
         <p class="summary" lang="zh-Hans"><strong>简要说明：</strong>NEON DODGE 是一款免费街机游戏，没有账号、广告或真钱购买；SPARKS 只能通过游戏获得，宝箱概率已在游戏内显示；你必须年满 13 岁（或获得父母同意）并在线公平游戏。</p>
         <nav class="lang-nav" aria-label="Language">
@@ -329,5 +330,64 @@
         <p>排行榜昵称由玩家填写。请不要使用粗俗、仇恨、色情，或冒充他人、品牌的昵称。被举报的昵称在 5 个不同的日子里收到 5 次举报后，会从排行榜上隐藏。成绩会保留。你可以在排行榜上举报或屏蔽任何昵称。</p>
       </article>
     </main>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var body = document.body;
+        var nav = document.querySelector('.lang-nav');
+        function stored() {
+          try {
+            var value = localStorage.getItem('nd.lang');
+            return value === 'zh' ? 'zh' : value === 'en' ? 'en' : null;
+          } catch (e) { return null; }
+        }
+        function hashLang() {
+          if (location.hash === '#zh-hans') return 'zh';
+          if (location.hash === '#en') return 'en';
+          return null;
+        }
+        function apply(lang) {
+          var zh = lang === 'zh';
+          root.lang = zh ? 'zh-Hans' : 'en';
+          var show = zh ? 'zh-hans' : 'en';
+          var articles = document.querySelectorAll('article');
+          for (var i = 0; i < articles.length; i++) articles[i].hidden = articles[i].id !== show;
+          var paired = document.querySelectorAll('[lang="en"], [lang="zh-Hans"]');
+          for (var j = 0; j < paired.length; j++) {
+            var el = paired[j];
+            if (el === root || el.tagName === 'ARTICLE' || el.closest('article') || el.closest('.lang-nav')) continue;
+            el.hidden = (el.getAttribute('lang') === 'zh-Hans') !== zh;
+          }
+          var singles = document.querySelectorAll('.slash, .updated [aria-hidden="true"]');
+          for (var k = 0; k < singles.length; k++) singles[k].hidden = true;
+          if (body.dataset.titleZh) document.title = zh ? body.dataset.titleZh : body.dataset.titleEn;
+          var desc = document.querySelector('meta[name="description"]');
+          if (desc && body.dataset.descZh) desc.setAttribute('content', zh ? body.dataset.descZh : body.dataset.descEn);
+          if (nav) {
+            nav.setAttribute('aria-label', zh ? '语言' : 'Language');
+            var links = nav.querySelectorAll('a');
+            for (var n = 0; n < links.length; n++) {
+              if ((links[n].getAttribute('lang') === 'zh-Hans') === zh) links[n].setAttribute('aria-current', 'true');
+              else links[n].removeAttribute('aria-current');
+            }
+          }
+        }
+        function current() { return hashLang() || stored() || 'en'; }
+        apply(current());
+        window.addEventListener('hashchange', function () { apply(current()); });
+        if (nav) {
+          nav.addEventListener('click', function (event) {
+            var link = event.target && event.target.closest ? event.target.closest('a') : null;
+            if (!link) return;
+            var lang = link.getAttribute('lang') === 'zh-Hans' ? 'zh' : 'en';
+            event.preventDefault();
+            if (history.replaceState) history.replaceState(null, '', link.getAttribute('href'));
+            else location.hash = link.getAttribute('href');
+            apply(lang);
+            window.scrollTo(0, 0);
+          });
+        }
+      })();
+    </script>
   </body>
 </html>

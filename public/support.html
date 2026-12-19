@@ -9,6 +9,7 @@
     <style>
       :root { color-scheme: dark; }
       * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
       html { scroll-behavior: smooth; }
       body { margin: 0; background: #050818; color: #dbe9ff; font: 1rem/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
       main { max-width: 780px; margin: 0 auto; padding: 32px 20px 72px; }
@@ -33,11 +34,11 @@
       .placeholder { color: #ffd34d; font-weight: 700; word-break: break-word; }
     </style>
   </head>
-  <body>
+  <body data-title-en="NEON DODGE — Support" data-title-zh="NEON DODGE — 支持" data-desc-en="NEON DODGE Support — what to do when something in NEON DODGE does not work." data-desc-zh="NEON DODGE 支持 — 当游戏出现问题时的处理办法。">
     <main>
-      <a class="back" href="./">← Back to NEON DODGE</a>
+      <a class="back" href="./"><span lang="en">← Back to NEON DODGE</span><span lang="zh-Hans">← 返回 NEON DODGE</span></a>
       <header>
-        <p class="eyebrow">NEON DODGE · SUPPORT</p>
+        <p class="eyebrow"><span lang="en">NEON DODGE · SUPPORT</span><span lang="zh-Hans">NEON DODGE · 支持</span></p>
         <h1><span lang="en">NEON DODGE Support</span> <span class="slash" aria-hidden="true">/</span> <span lang="zh-Hans">NEON DODGE 支持</span></h1>
         <nav class="lang-nav" aria-label="Language">
           <a href="#en" lang="en">English</a>
@@ -145,5 +146,64 @@
         <p>最后更新：2026-12-19。</p>
       </article>
     </main>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var body = document.body;
+        var nav = document.querySelector('.lang-nav');
+        function stored() {
+          try {
+            var value = localStorage.getItem('nd.lang');
+            return value === 'zh' ? 'zh' : value === 'en' ? 'en' : null;
+          } catch (e) { return null; }
+        }
+        function hashLang() {
+          if (location.hash === '#zh-hans') return 'zh';
+          if (location.hash === '#en') return 'en';
+          return null;
+        }
+        function apply(lang) {
+          var zh = lang === 'zh';
+          root.lang = zh ? 'zh-Hans' : 'en';
+          var show = zh ? 'zh-hans' : 'en';
+          var articles = document.querySelectorAll('article');
+          for (var i = 0; i < articles.length; i++) articles[i].hidden = articles[i].id !== show;
+          var paired = document.querySelectorAll('[lang="en"], [lang="zh-Hans"]');
+          for (var j = 0; j < paired.length; j++) {
+            var el = paired[j];
+            if (el === root || el.tagName === 'ARTICLE' || el.closest('article') || el.closest('.lang-nav')) continue;
+            el.hidden = (el.getAttribute('lang') === 'zh-Hans') !== zh;
+          }
+          var singles = document.querySelectorAll('.slash, .updated [aria-hidden="true"]');
+          for (var k = 0; k < singles.length; k++) singles[k].hidden = true;
+          if (body.dataset.titleZh) document.title = zh ? body.dataset.titleZh : body.dataset.titleEn;
+          var desc = document.querySelector('meta[name="description"]');
+          if (desc && body.dataset.descZh) desc.setAttribute('content', zh ? body.dataset.descZh : body.dataset.descEn);
+          if (nav) {
+            nav.setAttribute('aria-label', zh ? '语言' : 'Language');
+            var links = nav.querySelectorAll('a');
+            for (var n = 0; n < links.length; n++) {
+              if ((links[n].getAttribute('lang') === 'zh-Hans') === zh) links[n].setAttribute('aria-current', 'true');
+              else links[n].removeAttribute('aria-current');
+            }
+          }
+        }
+        function current() { return hashLang() || stored() || 'en'; }
+        apply(current());
+        window.addEventListener('hashchange', function () { apply(current()); });
+        if (nav) {
+          nav.addEventListener('click', function (event) {
+            var link = event.target && event.target.closest ? event.target.closest('a') : null;
+            if (!link) return;
+            var lang = link.getAttribute('lang') === 'zh-Hans' ? 'zh' : 'en';
+            event.preventDefault();
+            if (history.replaceState) history.replaceState(null, '', link.getAttribute('href'));
+            else location.hash = link.getAttribute('href');
+            apply(lang);
+            window.scrollTo(0, 0);
+          });
+        }
+      })();
+    </script>
   </body>
 </html>
