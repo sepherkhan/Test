@@ -14,6 +14,7 @@ import {
   type BackupRestorePlan,
 } from '../backupCode';
 import { PRIVACY_POLICY_URL, SUPPORT_URL, TERMS_URL } from '../config/appLinks';
+import { buildLineEn, buildLineZh } from '../pwa/buildId';
 import { DEV_TOOLS_ENABLED } from '../config/flags';
 import { bindExternalLink } from './externalLink';
 import type { SettingsLang } from '../game/save';
@@ -225,6 +226,7 @@ export class SettingsUI {
   private backupLoadedShown = false;
 
   private readonly versionRow: HTMLElement;
+  private readonly buildLine: HTMLElement;
   // DEV_TOOLS_START
   private devPanel: DevPanelController | null = null;
   // DEV_TOOLS_END
@@ -427,6 +429,7 @@ export class SettingsUI {
     };
 
     this.versionRow = byId('set-version-row');
+    this.buildLine = byId('settings-build');
 
     this.btnReset = byId<HTMLButtonElement>('btn-reset-progress');
     this.resetRow = byId('set-reset-row');
@@ -964,6 +967,8 @@ export class SettingsUI {
       const key = el.dataset.i18nPh;
       if (key) el.placeholder = this.t(key);
     });
+    this.buildLine.textContent = this.lang === 'zh' ? buildLineZh() : buildLineEn();
+    this.buildLine.hidden = false;
     this.langValue.textContent = this.lang === 'en' ? this.t('set.lang.en') : this.t('set.lang.zh');
     this.langEn.classList.toggle('is-selected', this.lang === 'en');
     this.langZh.classList.toggle('is-selected', this.lang === 'zh');
