@@ -12,8 +12,10 @@ manifest, policy pages, and one hashed JS + CSS bundle plus public assets). The 
 - `hosting/manifest.json` is the deploy manifest. Paths inside it are relative to the manifest
   file: the worker entry is `worker.js`, the shared validation module is
   `leaderboard-rules.js`, and the static build is `../dist`, with SPA fallback. The Sites deploy
-  manifest schema does not accept a `triggers` field, so the cron trigger is configured in the
-  Worker's Cloudflare dashboard (the `scheduled()` handler is in `worker.js`).
+  manifest schema does not accept a `triggers` field. `hosting/wrangler.toml` declares the
+  cleanup trigger `[triggers] crons = ["*/10 * * * *"]` (every 10 minutes, see the comment in
+  that file), and the same trigger must be attached in the Worker's Cloudflare dashboard for
+  the Sites deploy (the `scheduled()` handler is in `worker.js`).
 - `hosting/worker.js` serves `dist/` through the `ASSETS` binding and adds cache headers
   (hashed assets are immutable, `index.html` and `.html` pages always revalidate). `/api/*`
   requests never hit the static assets.

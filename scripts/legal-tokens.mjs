@@ -6,7 +6,9 @@
  * public/terms.html and public/support.html are replaced:
  *
  * - Filled token: the value is inserted.
- * - Empty contact token: a calm link to ./support.html is shown instead.
+ * - Empty contact token on privacy/terms: a calm link to ./support.html is shown.
+ * - Empty contact token on support: the plain words "the contact address on
+ *   this page" / "本页上的联系地址" are shown.
  * - Empty governing-law token: the sentence that contains it is removed.
  *
  * When a token is empty, an invisible HTML comment records it with the raw
@@ -43,23 +45,24 @@ export function readLegalTokens(root = ROOT) {
   return { CONTACT_EMAIL: pick('CONTACT_EMAIL'), GOVERNING_LAW: pick('GOVERNING_LAW') };
 }
 
-function fallbackContact(lang) {
-  return lang.toLowerCase().startsWith('zh')
-    ? '<a href="./support.html">支持页面</a>'
-    : '<a href="./support.html">our Support page</a>';
+function fallbackContact(lang, supportPage) {
+  const zh = lang.toLowerCase().startsWith('zh');
+  if (supportPage) return zh ? '本页上的联系地址' : 'the contact address on this page';
+  return zh ? '<a href="./support.html">支持页面</a>' : '<a href="./support.html">our Support page</a>';
 }
 
-function applyContact(chunk, contact, lang, unfilled) {
+function applyContact(chunk, contact, lang, unfilled, supportPage) {
   return chunk.replace(/<span class="placeholder">\{\{CONTACT_EMAIL\}\}<\/span>|\{\{CONTACT_EMAIL\}\}/g, () => {
     if (contact) return escapeHtml(contact);
     unfilled.add('CONTACT_EMAIL');
-    return fallbackContact(lang);
+    return fallbackContact(lang, supportPage);
   });
 }
 
-export function renderLegalPage(html, tokens = readLegalTokens()) {
+export function renderLegalPage(html, tokens = readLegalTokens(), options = {}) {
   const contact = tokens.CONTACT_EMAIL ?? '';
   const law = tokens.GOVERNING_LAW ?? '';
+  const supportPage = options.page === 'support.html' || /<title>NEON DODGE — Support<\/title>/.test(html);
   const unfilled = new Set();
   let out = html;
 
@@ -81,9 +84,9 @@ export function renderLegalPage(html, tokens = readLegalTokens()) {
 
   out = out.replace(
     /(<article\b[^>]*\blang="([^"]+)"[^>]*>)([\s\S]*?)(<\/article>)/g,
-    (_match, open, lang, inner, close) => `${open}${applyContact(inner, contact, lang, unfilled)}${close}`,
+    (_match, open, lang, inner, close) => `${open}${applyContact(inner, contact, lang, unfilled, supportPage)}${close}`,
   );
-  out = applyContact(out, contact, 'en', unfilled);
+  out = applyContact(out, contact, 'en', unfilled, supportPage);
 
   if (law) {
     out = out.replace(/\{\{GOVERNING_LAW\}\}/g, escapeHtml(law));
@@ -121,7 +124,7 @@ export function legalTokensPlugin() {
         if (!LEGAL_PAGES.includes(urlPath)) return next();
         const file = path.join(server.config.root, 'public', urlPath);
         if (!existsSync(file)) return next();
-        const html = renderLegalPage(readFileSync(file, 'utf8'), readLegalTokens(server.config.root));
+        const html = renderLegalPage(readFileSync(file, 'utf8'), readLegalTokens(server.config.root), { page: urlPath });
         res.statusCode = 200;
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.end(html);
@@ -134,7 +137,7 @@ export function legalTokensPlugin() {
       for (const page of LEGAL_PAGES) {
         const file = path.join(target, page);
         if (!existsSync(file)) continue;
-        writeFileSync(file, renderLegalPage(readFileSync(file, 'utf8'), tokens));
+        writeFileSync(file, renderLegalPage(readFileSync(file, 'utf8'), tokens, { page }));
       }
     },
   };

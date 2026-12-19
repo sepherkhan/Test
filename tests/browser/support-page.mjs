@@ -80,7 +80,7 @@ await waitForServer();
 const EXPECTED = {
   en: {
     title: 'NEON DODGE Support',
-    headings: ['Common problems', 'How to send a bug report', 'SPARKS and crates', 'For parents'],
+    headings: ['Hidden names', 'Common problems', 'How to send a bug report', 'SPARKS and crates', 'For parents'],
     subheadings: [
       'Progress is missing',
       'A bug or a blank screen',
@@ -91,29 +91,37 @@ const EXPECTED = {
     ],
     text: [
       'What to do when something in NEON DODGE does not work.',
+      'A name leaves the leaderboard after 5 reports on 5 different days.',
+      'Your scores are kept.',
+      'To ask for a check, send a message to the contact address on this page and tell us your name.',
+      'We check the reports, then restore the name or tell you it stays hidden.',
       'Progress is saved on this device, not on an account. Check that you are on the same device you played on. If it is still missing, send a bug report and tell us the last level you played.',
       'To report a name, open Leaderboard. Tap Name options (the three dots) on that row, then Report, then Report again. In Quick Match, the same three dots sit next to the rival',
       'A report saves only the name, the mode and the day on the server. It does not remove the name.',
       'The ODDS panel in Shop shows the odds before you open.',
       'A player can report a name. You can block a name to hide it on this device.',
-      'Use the support contact shown on the NEON DODGE store page and tell us:',
+      'Send a message to the contact address on this page and tell us:',
       'We cannot promise to restore progress that is not saved on your device.',
       'Last updated: 2026-12-19.',
     ],
   },
   zh: {
     title: 'NEON DODGE 支持',
-    headings: ['常见问题', '如何发送问题报告', '火花与宝箱', '给家长'],
+    headings: ['名字被隐藏', '常见问题', '如何发送问题报告', '火花与宝箱', '给家长'],
     subheadings: ['进度不见了', '出错或黑屏', '需要撤下的名称', '已屏蔽昵称', '对战房间码无法加入', '把进度移到新设备'],
     text: [
       '当 NEON DODGE 出现问题时的处理办法。',
+      '如果一个名字在 5 个不同的日子里收到 5 次举报，这个名字就会离开排行榜。',
+      '你的成绩会保留。',
+      '要申请核查，请给本页上的联系地址发消息，并在消息里告诉我们你的名字。',
+      '我们会查看举报，然后恢复这个名字，或者告诉你名字继续隐藏。',
       '进度保存在此设备上，不在账号里。请确认你用的是游玩时的同一台设备。如果进度仍然不见，请发送问题报告，并告诉我们你最后玩到的关卡。',
       '要举报一个名字，打开排行榜，点那一行的三个点（“昵称选项”），点“举报”，再点一次“举报”。',
       '举报只会把名字、模式和日期保存到服务器。它不会移除这个名字。',
       '请确认两台设备都已联网。请重新点“创建房间”或“用代码加入”，并请好友点“复制房间码”把房间码发给你。房间码是 4 位，好友有 30 秒时间接受，对战结束 45 秒后房间关闭，所以请新建一个房间。',
       '商店里的 ODDS 面板会在开启前显示概率。',
       '玩家可以举报一个名字。你可以屏蔽一个名字，让它在这台设备上隐藏。',
-      '请使用 NEON DODGE 商店页面上的支持联系方式，并告诉我们：',
+      '请给本页上的联系地址发消息，并告诉我们：',
       '我们无法承诺恢复未保存在你设备上的进度。',
       '最后更新：2026-12-19。',
     ],
@@ -215,8 +223,8 @@ try {
       for (const lang of ['en', 'zh']) {
         const expected = EXPECTED[lang];
         const article = snap.articles[lang];
-        eq(article.h2.length, 4, `${width} ${lang}: four section headings`);
-        for (let i = 0; i < 4; i++) {
+        eq(article.h2.length, 5, `${width} ${lang}: five section headings`);
+        for (let i = 0; i < 5; i++) {
           eq(article.h2[i], expected.headings[i], `${width} ${lang}: heading ${i + 1}`);
         }
         eq(article.h3.length, 6, `${width} ${lang}: six common-problem subheadings`);
