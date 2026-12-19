@@ -164,6 +164,25 @@ test('bot row uses the fixed Computer 电脑玩家 label; real matches show play
   assert.equal(real.rows[1].bot, false);
 });
 
+test('hidden or missing opponent name uses Player / 玩家 placeholder, never empty', () => {
+  assert.equal(mod.duelResultOpponentName('', 'en'), 'Player');
+  assert.equal(mod.duelResultOpponentName('', 'zh'), '玩家');
+  assert.equal(mod.duelResultOpponentName(null, 'en'), 'Player');
+  assert.equal(mod.duelResultOpponentName(undefined, 'zh'), '玩家');
+  const en = mod.duelResultFromMatch(
+    match({ you: player('a', { score: 220 }), opponent: player('b', { name: '', score: 180 }), winner: 'a' }),
+    'en',
+  );
+  assert.equal(en.rows[0].name, 'You');
+  assert.equal(en.rows[1].name, 'Player');
+  const zh = mod.duelResultFromMatch(
+    match({ you: player('a', { score: 220 }), opponent: player('b', { name: '', score: 180 }), winner: 'a' }),
+    'zh',
+  );
+  assert.equal(zh.rows[0].name, '你');
+  assert.equal(zh.rows[1].name, '玩家');
+});
+
 test('rematch role is owner for friend-room seat a, guest for seat b, none for Quick Match or bots', () => {
   const owner = mod.duelResultFromMatch(match({ room: true, roomCode: 'ABCD', roundNo: 1 }));
   assert.equal(owner.rematchRole, 'owner');

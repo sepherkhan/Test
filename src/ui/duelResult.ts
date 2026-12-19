@@ -223,9 +223,10 @@ export class DuelResultUI {
     this.word.textContent = model.word;
     this.word.dataset.outcome = model.outcome;
     const [you, opponent] = model.rows;
-    this.nameYou.textContent = you.name;
+    const placeholder = t('first.name.default', getLang());
+    this.nameYou.textContent = String(you.name ?? '').trim() || placeholder;
     this.scoreYou.textContent = String(you.score);
-    this.nameOpponent.textContent = opponent.name;
+    this.nameOpponent.textContent = String(opponent.name ?? '').trim() || placeholder;
     this.scoreOpponent.textContent = String(opponent.score);
     this.nameOpponent.dataset.bot = opponent.bot ? 'true' : 'false';
     this.btnBack.hidden = false;

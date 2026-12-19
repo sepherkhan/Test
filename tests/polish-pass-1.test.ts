@@ -19,6 +19,7 @@ import type { LootOpenResult, LootResult, LootTier } from '../src/game/loot';
 import { BoardUI } from '../src/ui/board';
 import { QuickMatchUI } from '../src/ui/quickMatch';
 import { LootUI } from '../src/ui/loot';
+import { setLang } from '../src/i18n';
 
 const ROOT = path.resolve(__dirname, '..');
 const HTML = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -871,6 +872,62 @@ describe('P7 slow network', () => {
       quick.destroy();
       expect(byId('quick-search-wait').hidden).toBe(true);
     } finally {
+      quick.destroy();
+    }
+  });
+});
+
+describe('moderation hidden names in Quick Match UI', () => {
+  it('shows Player / 玩家 instead of empty opponent names in ready and result rows', () => {
+    const quick = new QuickMatchUI({
+      onCancel: vi.fn(),
+      onBot: vi.fn(),
+      onRetry: vi.fn(),
+      onBack: vi.fn(),
+      onReady: vi.fn(),
+      onLeaveWait: vi.fn(),
+      onRematch: vi.fn(),
+      onResultMenu: vi.fn(),
+      onRematchMenu: vi.fn(),
+      onMenu: vi.fn(),
+    });
+    try {
+      const hidden = quickMatchJson();
+      hidden.opponent.name = '';
+      quick.showReady(hidden, false);
+      expect(byId('quick-ready-rival').textContent).toBe('Player');
+      expect(byId('quick-ready-rival').parentElement!.hidden).toBe(false);
+      quick.showResult({
+        outcome: 'win',
+        youName: 'You',
+        rivalName: '',
+        youScore: 10,
+        rivalScore: 5,
+        rematchClosed: false,
+        rematchWaiting: false,
+        bot: false,
+      });
+      expect(byId('quick-result-opp-name').textContent).toBe('Player');
+      expect(byId('quick-result-opp-row').hidden).toBe(false);
+      expect(byId('quick-result-line').textContent).toContain('Player');
+
+      setLang('zh');
+      quick.showReady(hidden, false);
+      expect(byId('quick-ready-rival').textContent).toBe('玩家');
+      quick.showResult({
+        outcome: 'win',
+        youName: '你',
+        rivalName: '',
+        youScore: 10,
+        rivalScore: 5,
+        rematchClosed: false,
+        rematchWaiting: false,
+        bot: false,
+      });
+      expect(byId('quick-result-opp-name').textContent).toBe('玩家');
+      expect(byId('quick-result-line').textContent).toContain('玩家');
+    } finally {
+      setLang('en');
       quick.destroy();
     }
   });

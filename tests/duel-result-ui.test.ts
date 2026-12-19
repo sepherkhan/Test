@@ -116,6 +116,26 @@ describe('DuelResultUI', () => {
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
+  it('shows Player instead of empty names for hidden or missing rows', () => {
+    const ui = new DuelResultUI({ onRematch: vi.fn(), onBack: vi.fn() });
+    active = ui;
+    ui.showResult({
+      status: 'result',
+      outcome: 'win',
+      word: 'WIN',
+      rows: [
+        { key: 'you', name: '', score: 10, bot: false },
+        { key: 'opponent', name: '', score: 5, bot: false },
+      ],
+      rematchClosed: false,
+      rematchWaiting: false,
+      rematchRole: 'none',
+      rematchStarting: false,
+    });
+    expect(document.getElementById('duel-result-name-you')!.textContent).toBe('Player');
+    expect(document.getElementById('duel-result-name-opponent')!.textContent).toBe('Player');
+  });
+
   it('hides REMATCH in Quick Match and for bot opponents', () => {
     const ui = new DuelResultUI({ onRematch: vi.fn(), onBack: vi.fn() });
     active = ui;

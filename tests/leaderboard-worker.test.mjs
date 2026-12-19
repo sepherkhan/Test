@@ -791,6 +791,91 @@ test('leaderboard auto-hide: 5 reports on one day do not hide a name', async () 
   assert.equal(board.hidden, undefined);
 });
 
+test('leaderboard auto-hide: 5 case variants on one day do not hide; 5 distinct days do', async () => {
+  const realNow = Date.now;
+  const base = Date.UTC(2026, 11, 10, 12, 0, 0);
+  const now = realNow();
+  const today = new Date(now).toISOString().slice(0, 10);
+  insertRow({ name: 'VARIANT', score: 40, mode: 'infinite', createdAt: now, day: today });
+  const variants = ['variant', 'Variant', 'vARiant', 'vaRiant', 'vAriant'];
+  try {
+    Date.now = () => base;
+    for (let i = 0; i < variants.length; i++) {
+      env.DB.db.exec('DELETE FROM rate_limit_counters');
+      resetRateLimitMemory();
+      const res = await postReport(
+        { name: variants[i], mode: 'infinite', day: utc8DayKey(base) },
+        `203.0.113.${240 + i}`,
+      );
+      assert.equal(res.status, 200);
+    }
+  } finally {
+    Date.now = realNow;
+    env.DB.db.exec('DELETE FROM rate_limit_counters');
+    resetRateLimitMemory();
+  }
+  assert.equal(
+    Number(env.DB.db.prepare("SELECT COUNT(*) AS n FROM leaderboard_reports WHERE lower(name) = 'variant'").get().n),
+    5,
+  );
+  assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM leaderboard_hidden_names').get().n), 0);
+  const before = await jsonBody(await worker.fetch(req('/api/scores?period=all&name=VARIANT'), env));
+  assert.ok(before.rows.some((r) => r.name === 'VARIANT'));
+  assert.equal(before.hidden, undefined);
+
+  try {
+    for (let i = 1; i < 5; i++) {
+      const t = base + i * 86_400_000;
+      Date.now = () => t;
+      env.DB.db.exec('DELETE FROM rate_limit_counters');
+      resetRateLimitMemory();
+      const res = await postReport(
+        { name: 'VARIANT', mode: 'infinite', day: utc8DayKey(t) },
+        `203.0.113.${245 + i}`,
+      );
+      assert.equal(res.status, 200);
+    }
+  } finally {
+    Date.now = realNow;
+    env.DB.db.exec('DELETE FROM rate_limit_counters');
+    resetRateLimitMemory();
+  }
+  const hiddenRow = env.DB.db.prepare("SELECT name, hidden FROM leaderboard_hidden_names WHERE name = 'variant'").get();
+  assert.equal(hiddenRow.hidden, 1);
+  const after = await jsonBody(await worker.fetch(req('/api/scores?period=all&name=VARIANT'), env));
+  assert.ok(!after.rows.some((r) => r.name === 'VARIANT'));
+  assert.equal(after.hidden, true);
+});
+
+test('leaderboard auto-hide: reports without a verified board row never hide a name', async () => {
+  const realNow = Date.now;
+  const base = Date.UTC(2026, 11, 10, 12, 0, 0);
+  const now = realNow();
+  const today = new Date(now).toISOString().slice(0, 10);
+  insertRow({ name: 'UNVERIFIED', score: 10, mode: 'infinite', createdAt: now, day: today, verified: 0 });
+  try {
+    for (let i = 0; i < 5; i++) {
+      const t = base + i * 86_400_000;
+      Date.now = () => t;
+      env.DB.db.exec('DELETE FROM rate_limit_counters');
+      resetRateLimitMemory();
+      const res = await postReport(
+        { name: 'UNVERIFIED', mode: 'infinite', day: utc8DayKey(t) },
+        `203.0.113.${250 + i}`,
+      );
+      assert.equal(res.status, 200);
+    }
+  } finally {
+    Date.now = realNow;
+    env.DB.db.exec('DELETE FROM rate_limit_counters');
+    resetRateLimitMemory();
+  }
+  assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM leaderboard_hidden_names').get().n), 0);
+  const board = await jsonBody(await worker.fetch(req('/api/scores?period=all&name=UNVERIFIED'), env));
+  assert.ok(!board.rows.some((r) => r.name === 'UNVERIFIED'));
+  assert.equal(board.hidden, undefined);
+});
+
 test('legacy report rows keep 90 days in leaderboard_reports and are purged after', async () => {
   const realNow = Date.now;
   const base = Date.UTC(2026, 11, 10, 12, 0, 0);

@@ -1233,11 +1233,83 @@ describe('share card V2 result buttons and save keys', () => {
     const shown = resolveShareCard({ username: 'ACE_PILOT', hideName: false });
     expect(shown.username).toBe('ACE_PILOT');
     expect(shown.showName).toBe(true);
+    const missingEn = resolveShareCard({ username: '', hideName: false, locale: 'en' });
+    expect(missingEn.showName).toBe(true);
+    expect(missingEn.username).toBe('Player');
+    const hiddenZh = resolveShareCard({ username: null, hideName: false, locale: 'zh' });
+    expect(hiddenZh.showName).toBe(true);
+    expect(hiddenZh.username).toBe('玩家');
+    ctx.fillTexts.length = 0;
+    const placeholderCard = renderShareCard(
+      { mode: 'infinite', score: 42, username: '', hideName: false, locale: 'zh' },
+      'story',
+    );
+    expect(placeholderCard.username).toBe('玩家');
+    expect(textsOf()).toContain('玩家');
     expect(shareRowsFor(resolveShareCard({ mode: 'campaign', score: 10, level: 2, stars: 1 })).map((r) => r.key)).toEqual([
       'best',
       'mode',
       'level',
       'stars',
     ]);
+  });
+});
+
+describe('moderation hidden own name in share and result image data', () => {
+  it('passes no username to the share card or result image when the board marks the name hidden', () => {
+    type HiddenFakeGame = {
+      screen: string;
+      activeLevel: { id: number } | null;
+      lastOutcome: { level: number; score: number; previousBest: number; newBest: boolean; stars: number } | null;
+      practiceMode: boolean;
+      chainMode: boolean;
+      username: string;
+      lastFail: null;
+      dailyChallengeResult: null;
+      save: { current: { skin: string; owned: string[] } };
+      engine: { score: number };
+      practiceLast: { level: number };
+      pendingLevel: number;
+      best: number;
+      board: { isNameHidden: (name: string) => boolean };
+      openShareCard(data: ShareCardData): void;
+    };
+    const base: HiddenFakeGame = {
+      screen: 'clear',
+      activeLevel: { id: 23 },
+      lastOutcome: { level: 23, score: 1200, previousBest: 1000, newBest: true, stars: 2 },
+      practiceMode: false,
+      chainMode: false,
+      username: 'BADNAME',
+      lastFail: null,
+      dailyChallengeResult: null,
+      save: { current: { skin: 'ship-starhopper', owned: ['ship-starhopper'] } },
+      engine: { score: 1200 },
+      practiceLast: { level: 23 },
+      pendingLevel: 23,
+      best: 1000,
+      board: { isNameHidden: () => true },
+      openShareCard(data) {
+        opened = data;
+      },
+    };
+    let opened: ShareCardData | null = null;
+    const self = { ...base };
+    const clearMethod = (
+      Game.prototype as unknown as { openShareFromClear: (this: HiddenFakeGame) => void }
+    ).openShareFromClear;
+    clearMethod.call(self);
+    expect(opened).not.toBeNull();
+    expect(opened!.username).toBeUndefined();
+
+    const dataMethod = (
+      Game.prototype as unknown as {
+        resultSaveData: (this: HiddenFakeGame, id: string) => Record<string, unknown> | null;
+      }
+    ).resultSaveData;
+    const hiddenResult = dataMethod.call(self, 'clear');
+    expect(hiddenResult).toMatchObject({ username: null });
+    const visible = dataMethod.call({ ...self, board: { isNameHidden: () => false } }, 'clear');
+    expect(visible).toMatchObject({ username: 'BADNAME' });
   });
 });

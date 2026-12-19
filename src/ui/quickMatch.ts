@@ -241,23 +241,30 @@ export class QuickMatchUI {
   /** Update opponent names and row visibility; hiding blocked opponents on this device only. */
   refreshOpponentLabels(): void {
     const lang = getLang();
-    const rivalFallback = lang === 'zh' ? '对手' : 'RIVAL';
-    const readyBlocked = this.opponentName.length > 0 && isBlockedName(this.opponentName);
-    const hasReadyOpponent = this.opponentName.trim().length > 0;
-    this.readyRivalWrap.hidden = !hasReadyOpponent || readyBlocked;
-    this.readyRival.textContent = hasReadyOpponent ? safeDisplayName(this.opponentName) : rivalFallback;
+    const placeholder = t('first.name.default', lang);
+    const readyRaw = this.opponentName.trim();
+    const readyBlocked = readyRaw.length > 0 && isBlockedName(this.opponentName);
+    const hasReadyOpponent = readyRaw.length > 0;
+    this.readyRivalWrap.hidden = readyBlocked;
+    this.readyRival.textContent = hasReadyOpponent ? safeDisplayName(this.opponentName) : placeholder;
     this.readyMenu.hidden = !hasReadyOpponent || readyBlocked;
 
     const info = this.lastResult;
     if (!info) return;
     const rivalRaw = info.bot ? t('duel.stationComputer', lang) : info.rivalName || this.opponentName;
-    const rivalName = safeDisplayName(rivalRaw) || rivalFallback;
     const resultBlocked = !info.bot && rivalRaw.trim().length > 0 && isBlockedName(rivalRaw);
     const hasResultOpponent = rivalRaw.trim().length > 0;
+    const rivalName = info.bot
+      ? t('duel.stationComputer', lang)
+      : resultBlocked
+        ? placeholder
+        : hasResultOpponent
+          ? safeDisplayName(rivalRaw)
+          : placeholder;
     this.resultYouScore.textContent = formatQuickScore(info.youScore);
     this.resultOppScore.textContent = formatQuickScore(info.rivalScore);
     this.resultOppName.textContent = rivalName;
-    this.resultOppRow.hidden = !hasResultOpponent || resultBlocked;
+    this.resultOppRow.hidden = resultBlocked;
     this.oppMenu.hidden = info.bot || !hasResultOpponent || resultBlocked;
     this.resultLine.textContent = `${t('duel.stationYou', lang)} ${formatQuickScore(info.youScore)} · ${resultBlocked ? '' : rivalName} ${formatQuickScore(info.rivalScore)}`.trim();
   }

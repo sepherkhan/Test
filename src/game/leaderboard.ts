@@ -86,6 +86,8 @@ export interface SubmitOutcome {
   rank?: number;
   best?: number;
   next?: { rank: number; gap: number } | null;
+  /** True when the server says this player's own name is hidden. */
+  hidden?: boolean;
   /** Server-provided current-season score, when the server supports seasons. */
   seasonId?: number;
   seasonScore?: number;
@@ -543,7 +545,14 @@ class ApiProvider {
       seasonId = Math.trunc(rawId);
       seasonScore = Math.floor(rawScore);
     }
-    return { rank, best, rows: board.rows, total: board.total, ...(seasonId !== undefined && seasonScore !== undefined ? { seasonId, seasonScore } : {}) };
+    return {
+      rank,
+      best,
+      rows: board.rows,
+      total: board.total,
+      ...(board.hidden === true ? { hidden: true } : {}),
+      ...(seasonId !== undefined && seasonScore !== undefined ? { seasonId, seasonScore } : {}),
+    };
   }
 }
 
@@ -560,6 +569,25 @@ export class LeaderboardService {
   private runSeq = 0;
   private readonly usedRunIds = new Set<string>();
   private readonly runTicketMeta = new Map<string, { seed: number; simVersion: number }>();
+  /** Folded names the server marked hidden for this player; filtered from the local fallback too. */
+  private readonly hiddenNames = new Set<string>();
+
+  private noteHidden(nameRaw: string, hidden: boolean): void {
+    const key = foldName(String(nameRaw ?? '').trim());
+    if (!key) return;
+    if (hidden) this.hiddenNames.add(key);
+    else this.hiddenNames.delete(key);
+  }
+
+  /** True when the server has marked this name hidden. */
+  isNameHidden(nameRaw: string): boolean {
+    const key = foldName(String(nameRaw ?? '').trim());
+    return key.length > 0 && this.hiddenNames.has(key);
+  }
+
+  private visibleLocalRows(rows: BoardRow[]): BoardRow[] {
+    return rows.filter((r) => !this.isNameHidden(r.username));
+  }
 
   constructor(baseUrl = '') {
     this.api = new ApiProvider(baseUrl, BOARD.timeoutMs);
@@ -652,6 +680,7 @@ export class LeaderboardService {
       if (this.online) {
         try {
           const result = await this.api.fetchBoard(filter, myName);
+          if (myName.trim()) this.noteHidden(myName, result.hidden === true);
           return {
             rows: result.rows,
             total: result.total,
@@ -664,11 +693,13 @@ export class LeaderboardService {
           /* Timeout, offline drop or bad payload: fall back to the local board. */
         }
       }
-      const rows = this.local.read();
-      return { rows, total: rows.length, source: 'local', failed: true };
+      const rows = this.visibleLocalRows(this.local.read());
+      const hidden = this.isNameHidden(myName);
+      return { rows, total: rows.length, source: 'local', failed: true, ...(hidden ? { hidden: true } : {}) };
     }
-    const rows = this.local.read();
-    return { rows, total: rows.length, source: 'local', failed: false };
+    const rows = this.visibleLocalRows(this.local.read());
+    const hidden = this.isNameHidden(myName);
+    return { rows, total: rows.length, source: 'local', failed: false, ...(hidden ? { hidden: true } : {}) };
   }
 
   /** Rows for the board screen. Never rejects. */
@@ -679,10 +710,19 @@ export class LeaderboardService {
         source === 'remote'
           ? buildRemoteSnapshot(rows, total, filter, myName, me, hidden === true)
           : buildSnapshot(rows, filter, source, myName);
+      if (hidden === true && source === 'local') {
+        snap.hidden = true;
+        snap.me = null;
+      }
       if (failed) snap.failed = true;
       return snap;
     } catch {
-      const snap = buildSnapshot(this.local.read(), filter, 'local', myName);
+      const hidden = this.isNameHidden(myName);
+      const snap = buildSnapshot(this.visibleLocalRows(this.local.read()), filter, 'local', myName);
+      if (hidden) {
+        snap.hidden = true;
+        snap.me = null;
+      }
       if (this.api) snap.failed = true;
       return snap;
     }
@@ -704,7 +744,7 @@ export class LeaderboardService {
           /* Fall through to local. */
         }
       }
-      return rankFor(this.local.read(), clean);
+      return rankFor(this.visibleLocalRows(this.local.read()), clean);
     } catch {
       return null;
     }
@@ -776,6 +816,7 @@ export class LeaderboardService {
           ...(steady ? { steady: true } : {}),
         });
         this.local.add(localEntry);
+        this.noteHidden(name, result.hidden === true);
         const rank = result.rank > 0 ? result.rank : undefined;
         const entry: BoardRow = { ...localEntry, mode, rank };
         const next = rank ? nextRankFromRows(result.rows, rank, score) : null;
@@ -786,6 +827,7 @@ export class LeaderboardService {
           rank,
           best: result.best,
           next,
+          ...(result.hidden === true ? { hidden: true } : {}),
           ...(result.seasonId !== undefined && result.seasonScore !== undefined
             ? { seasonId: result.seasonId, seasonScore: result.seasonScore }
             : {}),

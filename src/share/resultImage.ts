@@ -320,7 +320,7 @@ export function truncateResultPlayerName(raw: unknown): string {
   return `${chars.slice(0, NAME_MAX - 1).join('').trimEnd()}…`;
 }
 
-function resolvePlayerName(input: ResultImageInput): string {
+function resolvePlayerName(input: ResultImageInput, locale: ResultSaveLocale): string {
   if (input.hideName === true) return '';
   const raw =
     typeof input.username === 'string'
@@ -328,7 +328,7 @@ function resolvePlayerName(input: ResultImageInput): string {
       : typeof input.playerName === 'string'
         ? input.playerName
         : '';
-  return truncateResultPlayerName(raw);
+  return truncateResultPlayerName(raw) || (locale === 'zh' ? '玩家' : 'Player');
 }
 
 function resolveResultSkin(input: ResultImageInput): {
@@ -470,7 +470,7 @@ export function resolveResultImageData(
     scoreValue,
     levelLabel,
     date: resolveResultDate(raw.date),
-    playerName: resolvePlayerName(raw),
+    playerName: resolvePlayerName(raw, locale),
     challengeLabel: showChallengeStrip ? copy.challenge : null,
     challengeLevelLabel:
       challengeLevel !== null

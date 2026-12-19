@@ -302,8 +302,9 @@ export function resolveShareCard(data: ShareCardData | null | undefined): Resolv
 
   const hideName = typeof input.hideName === 'boolean' ? input.hideName : readShareHideName();
   const cleanedName = cleanShareUsername(input.username);
-  const showName = !hideName && cleanedName.length > 0;
-  const username = showName ? cleanedName : '';
+  const placeholder = locale === 'zh' ? '玩家' : 'Player';
+  const showName = !hideName;
+  const username = showName ? cleanedName || placeholder : '';
 
   const tier = skin.collectionTier ?? skin.character?.tier ?? 'common';
   const rarityColor = CRATE_TIER_COLORS[tier] ?? CRATE_TIER_COLORS.common;

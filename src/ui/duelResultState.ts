@@ -113,7 +113,7 @@ export function duelResultOutcome(
 export function duelResultOpponentName(name: string | null | undefined, locale: Locale = 'en'): string {
   if (isDuelComputerName(name)) return t('duel.stationComputer', locale);
   const clean = String(name ?? '').trim();
-  return clean || t('duel.opponent', locale);
+  return clean || t('first.name.default', locale);
 }
 
 /** Build the result card model from a server match object. */

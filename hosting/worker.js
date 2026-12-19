@@ -604,7 +604,8 @@ async function scoreResponse(db, name, score, now, id, verified, steady = false)
         .first();
   const best = Math.max(Number(bestRow?.best ?? 0), score);
   const board = await readBoard(db, 'all', now);
-  return json({ ok: true, rank, best, rows: board.rows, total: board.total });
+  const hidden = await isLeaderboardNameHidden(db, name);
+  return json({ ok: true, rank, best, rows: board.rows, total: board.total, ...(hidden ? { hidden: true } : {}) });
 }
 
 async function handlePost(request, env) {
@@ -821,9 +822,15 @@ async function submitLeaderboardReport(body, request, env, now) {
   // hidden after the 90-day report rows are cleaned up. ON CONFLICT DO NOTHING
   // keeps a manual restore (hidden = 0) in place.
   const windowStart = utc8Day(now - LEADERBOARD_REPORT_MAX_AGE_MS);
+  // Count distinct days, and only for a name that already has a verified
+  // board row. A name cannot be hidden before it reaches the board.
   const dayCount = await db
-    .prepare('SELECT COUNT(*) AS n FROM leaderboard_reports WHERE lower(name) = lower(?) AND day >= ?')
-    .bind(validated.name, windowStart)
+    .prepare(
+      'SELECT COUNT(DISTINCT day) AS n FROM leaderboard_reports ' +
+        'WHERE lower(name) = lower(?) AND day >= ? ' +
+        'AND EXISTS (SELECT 1 FROM scores WHERE verified = 1 AND lower(name) = lower(?))',
+    )
+    .bind(validated.name, windowStart, validated.name)
     .first();
   if (Number(dayCount?.n ?? 0) >= LEADERBOARD_HIDE_RULE.minReportDays) {
     await db
@@ -963,15 +970,22 @@ function scoreWinner(scoreA, scoreB) {
   return 'draw';
 }
 
-function matchJson(row, resultRows, playerId) {
+async function matchJson(db, row, resultRows, playerId) {
   const side = matchSide(row, playerId) ?? 'a';
   const byPlayer = new Map(resultRows.map((r) => [r.player_id, r]));
+  const nameA = safeDisplayName(row.name_a);
+  const nameB = safeDisplayName(row.name_b);
+  const [hiddenA, hiddenB] = await Promise.all([
+    isLeaderboardNameHidden(db, nameA),
+    isLeaderboardNameHidden(db, nameB),
+  ]);
   const pick = (which) => {
     const pid = which === 'a' ? row.player_a : row.player_b;
     const r = byPlayer.get(pid) ?? null;
+    const hidden = which === 'a' ? hiddenA : hiddenB;
     return {
       side: which,
-      name: safeDisplayName(which === 'a' ? row.name_a : row.name_b),
+      name: hidden ? '' : which === 'a' ? nameA : nameB,
       score: Number(r?.score ?? 0),
       tMs: Number(r?.t_ms ?? 0),
       final: Number(r?.final ?? 0),
@@ -1001,7 +1015,7 @@ async function loadMatchJson(db, matchId, playerId) {
   const row = await getMatchRow(db, matchId);
   if (!row) return null;
   const results = await getResultRows(db, matchId);
-  return matchJson(row, results, playerId);
+  return await matchJson(db, row, results, playerId);
 }
 
 function waitingStmt(db, playerId, username, now) {
@@ -1222,7 +1236,7 @@ async function handleQuickJoin(request, env) {
 }
 
 async function quickMatchPayload(db, row, playerId, roomRow, now) {
-  const base = matchJson(row, await getResultRows(db, row.match_id), playerId);
+  const base = await matchJson(db, row, await getResultRows(db, row.match_id), playerId);
   return roomRow ? roomMatchJson(base, roomRow, now) : base;
 }
 
@@ -1373,7 +1387,7 @@ async function handleQuickCancel(request, env) {
       return quickJson(now, {
         ok: true,
         cancelled: false,
-        match: matchJson(row, await getResultRows(db, row.match_id), playerId),
+        match: await matchJson(db, row, await getResultRows(db, row.match_id), playerId),
       });
     }
   }
@@ -1413,7 +1427,7 @@ async function handleQuickReady(request, env) {
     row = await getMatchRow(db, matchId);
     return quickJson(now, {
       ok: true,
-      match: row ? matchJson(row, await getResultRows(db, matchId), playerId) : null,
+      match: row ? await matchJson(db, row, await getResultRows(db, matchId), playerId) : null,
       searching: false,
     });
   }
@@ -1421,7 +1435,7 @@ async function handleQuickReady(request, env) {
   if (row.status !== 'ready') {
     return quickJson(now, {
       ok: true,
-      match: matchJson(row, await getResultRows(db, matchId), playerId),
+      match: await matchJson(db, row, await getResultRows(db, matchId), playerId),
       searching: false,
     });
   }
@@ -1444,7 +1458,7 @@ async function handleQuickReady(request, env) {
   }
   return quickJson(now, {
     ok: true,
-    match: matchJson(row, await getResultRows(db, matchId), playerId),
+    match: await matchJson(db, row, await getResultRows(db, matchId), playerId),
     searching: false,
   });
 }
@@ -1479,7 +1493,7 @@ async function handleQuickStart(request, env) {
   const updated = await getMatchRow(db, matchId);
   return quickJson(now, {
     ok: true,
-    match: matchJson(updated, await getResultRows(db, matchId), playerId),
+    match: await matchJson(db, updated, await getResultRows(db, matchId), playerId),
     searching: false,
   });
 }
@@ -1558,7 +1572,7 @@ async function handleQuickProgress(request, env) {
   }
   return quickJson(now, {
     ok: true,
-    match: matchJson(await getMatchRow(db, matchId), await getResultRows(db, matchId), playerId),
+    match: await matchJson(db, await getMatchRow(db, matchId), await getResultRows(db, matchId), playerId),
     searching: false,
   });
 }
@@ -1615,7 +1629,7 @@ async function handleQuickResult(request, env) {
   row = await finalizeIfBothFinal(db, await getMatchRow(db, matchId), now);
   return quickJson(now, {
     ok: true,
-    match: matchJson(row, await getResultRows(db, matchId), playerId),
+    match: await matchJson(db, row, await getResultRows(db, matchId), playerId),
     searching: false,
   });
 }
@@ -1673,7 +1687,7 @@ async function handleQuickBotResult(request, env) {
   row = await finalizeIfBothFinal(db, await getMatchRow(db, matchId), now);
   return quickJson(now, {
     ok: true,
-    match: matchJson(row, await getResultRows(db, matchId), playerId),
+    match: await matchJson(db, row, await getResultRows(db, matchId), playerId),
     searching: false,
   });
 }
@@ -1704,7 +1718,7 @@ async function handleQuickRematch(request, env) {
     if (next) {
       return quickJson(now, {
         ok: true,
-        match: matchJson(next, await getResultRows(db, next.match_id), playerId),
+        match: await matchJson(db, next, await getResultRows(db, next.match_id), playerId),
         searching: false,
       });
     }
@@ -1739,14 +1753,14 @@ async function handleQuickRematch(request, env) {
     if (next) {
       return quickJson(now, {
         ok: true,
-        match: matchJson(next, await getResultRows(db, next.match_id), playerId),
+        match: await matchJson(db, next, await getResultRows(db, next.match_id), playerId),
         searching: false,
       });
     }
   }
   return quickJson(now, {
     ok: true,
-    match: matchJson(row, await getResultRows(db, matchId), playerId),
+    match: await matchJson(db, row, await getResultRows(db, matchId), playerId),
     searching: false,
   });
 }
@@ -1812,7 +1826,7 @@ async function handleQuickLeave(request, env) {
       return quickJson(now, {
         ok: true,
         left: true,
-        match: matchJson(row, await getResultRows(db, matchId), playerId),
+        match: await matchJson(db, row, await getResultRows(db, matchId), playerId),
         searching: false,
       });
     }
@@ -1834,7 +1848,7 @@ async function handleQuickLeave(request, env) {
     return quickJson(now, {
       ok: true,
       left: true,
-      match: matchJson(row, await getResultRows(db, matchId), playerId),
+      match: await matchJson(db, row, await getResultRows(db, matchId), playerId),
       searching: false,
     });
   }
@@ -1850,7 +1864,7 @@ async function handleQuickLeave(request, env) {
     return quickJson(now, {
       ok: true,
       left: true,
-      match: matchJson(row, await getResultRows(db, matchId), playerId),
+      match: await matchJson(db, row, await getResultRows(db, matchId), playerId),
       searching: false,
     });
   }
@@ -1998,7 +2012,7 @@ async function loadRoomJson(db, row, playerId, now) {
   let match = null;
   if (row.match_id) {
     const mrow = await getMatchRow(db, row.match_id);
-    if (mrow) match = roomMatchJson(matchJson(mrow, await getResultRows(db, row.match_id), playerId), row, now);
+    if (mrow) match = roomMatchJson(await matchJson(db, mrow, await getResultRows(db, row.match_id), playerId), row, now);
   }
   return roomJson(row, playerId, now, match);
 }

@@ -2739,7 +2739,10 @@ export class Game {
       ...data,
       skinId: this.equippedShareSkinId(),
       ownedSkinIds: Array.from(this.owned),
-      username: this.username || undefined,
+      username:
+        this.board?.isNameHidden?.(this.username) === true || this.boardSnapshot?.hidden === true
+          ? undefined
+          : this.username || undefined,
       locale: getLang(),
       reducedMotion: this.reducedMotion,
     });
@@ -2816,7 +2819,10 @@ export class Game {
   /** PASS I item 3 + PASS L item 12: real end-card values for the local result image. */
   private resultSaveData(id: ResultSaveId): ResultImageInput | null {
     const shared = {
-      username: this.username || null,
+      username:
+        this.board?.isNameHidden?.(this.username) === true || this.boardSnapshot?.hidden === true
+          ? null
+          : this.username || null,
       hideName: readShareHideName(),
       skinId: this.save.current.skin,
       ownedSkinIds: this.save.current.owned,

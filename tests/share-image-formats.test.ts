@@ -453,6 +453,37 @@ describe('PASS L item 12: safe boxes and card text', () => {
     expect(texts()).not.toContain('ACE_PILOT');
   });
 
+  it('uses Player / 玩家 for a hidden or missing result name, never an empty field', () => {
+    const en = resolveResultImageData({
+      mode: 'campaign',
+      level: 2,
+      score: 50,
+      best: 60,
+      username: '',
+      hideName: false,
+      locale: 'en',
+    });
+    expect(en.playerName).toBe('Player');
+    const zh = resolveResultImageData({
+      mode: 'campaign',
+      level: 2,
+      score: 50,
+      best: 60,
+      username: null,
+      hideName: false,
+      locale: 'zh',
+    });
+    expect(zh.playerName).toBe('玩家');
+    const hidden = resolveResultImageData({ mode: 'campaign', level: 2, score: 50, best: 60, hideName: true });
+    expect(hidden.playerName).toBe('');
+    ctx.fillTexts.length = 0;
+    renderResultImage(
+      { mode: 'infinite', score: 1, best: 2, username: '', hideName: false, locale: 'zh', date: new Date(2026, 11, 18) },
+      'square',
+    );
+    expect(texts()).toContain('玩家');
+  });
+
   it('has no URL, QR, domain or browser line in any rendered card text', () => {
     for (const format of ['square', 'story'] as const) {
       for (const locale of ['en', 'zh'] as const) {

@@ -423,6 +423,65 @@ test('board GET sends the player name on every tab and keeps the hidden flag', a
   assert.equal(clear.hidden, true);
 });
 
+test('hidden own name is filtered from the local and offline board too', async () => {
+  const now = Date.now();
+  seedLocal([
+    { id: 'bad', username: 'BADNAME', score: 9000, level: 1, createdAt: now },
+    { id: 'ok', username: 'GOOD', score: 100, level: 1, createdAt: now },
+  ]);
+  globalThis.fetch = async () =>
+    jsonResponse({
+      rows: [{ rank: 1, name: 'GOOD', score: 100, mode: 'infinite', when: now }],
+      total: 1,
+      hidden: true,
+    });
+  const service = new mod.LeaderboardService('');
+  const remote = await service.board('all', 'badname');
+  assert.equal(remote.hidden, true);
+  assert.equal(service.isNameHidden('BADNAME'), true);
+
+  globalThis.fetch = async () => {
+    throw new Error('offline');
+  };
+  const fallback = await service.board('all', 'BADNAME');
+  assert.equal(fallback.source, 'local');
+  assert.equal(fallback.hidden, true);
+  assert.equal(fallback.me, null);
+  assert.ok(!fallback.rows.some((r) => r.username === 'BADNAME'));
+  assert.ok(fallback.rows.some((r) => r.username === 'GOOD'));
+
+  // A successful remote answer without the hidden flag restores local rows too.
+  globalThis.fetch = async () => jsonResponse({ rows: [], total: 0 });
+  await service.board('all', 'BADNAME');
+  assert.equal(service.isNameHidden('BADNAME'), false);
+  globalThis.fetch = async () => {
+    throw new Error('offline');
+  };
+  const restored = await service.board('all', 'BADNAME');
+  assert.ok(restored.rows.some((r) => r.username === 'BADNAME'));
+  assert.equal(restored.hidden, undefined);
+});
+
+test('hidden flag in a submit response marks the own local mirror row hidden', async () => {
+  seedLocal([{ id: 'old', username: 'BADNAME', score: 9000, level: 1, createdAt: Date.now() }]);
+  globalThis.fetch = async () =>
+    jsonResponse({ ok: true, rank: 1, best: 9000, rows: [], total: 0, hidden: true });
+  const service = new mod.LeaderboardService('');
+  const outcome = await service.submit({ username: 'BADNAME', score: 9000, level: 1 });
+  assert.equal(outcome.ok, true);
+  assert.equal(outcome.hidden, true);
+  assert.equal(service.isNameHidden('BADNAME'), true);
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { onLine: false },
+    configurable: true,
+    writable: true,
+  });
+  const snap = await service.board('all', 'BADNAME');
+  assert.equal(snap.source, 'local');
+  assert.equal(snap.hidden, true);
+  assert.ok(!snap.rows.some((r) => r.username === 'BADNAME'));
+});
+
 test('weekly board is the default filter and GET calls period=week with the player name', async () => {
   assert.equal(mod.DEFAULT_BOARD_FILTER, 'week');
   const calls = [];

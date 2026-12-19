@@ -143,10 +143,33 @@ before(async () => {
 
 beforeEach(() => {
   clock.now = 2_000_000;
-  for (const table of ['queue', 'matches', 'results', 'scores', 'rate_limits', 'rate_limit_counters']) {
+  for (const table of [
+    'queue',
+    'matches',
+    'results',
+    'scores',
+    'rate_limits',
+    'rate_limit_counters',
+    'leaderboard_reports',
+    'leaderboard_hidden_names',
+  ]) {
     env.DB.db.exec(`DELETE FROM ${table}`);
   }
   resetRateLimitMemory();
+});
+
+test('quick match hides a moderated player name from match rows and keeps scores', async () => {
+  env.DB.db.prepare("INSERT INTO leaderboard_hidden_names (name, hidden, hidden_at) VALUES ('alice', 1, ?)").run(clock.now);
+  const m = await paired();
+  assert.equal(m.you.name, 'BOB');
+  assert.equal(m.opponent.name, '');
+  const aPoll = await poll(A, m.matchId);
+  assert.equal(aPoll.match.you.name, '');
+  assert.equal(aPoll.match.opponent.name, 'BOB');
+  assert.equal(aPoll.match.opponent.score, 0);
+  env.DB.db.prepare("UPDATE leaderboard_hidden_names SET hidden = 0 WHERE name = 'alice'").run();
+  const restored = await poll(B, m.matchId);
+  assert.equal(restored.match.opponent.name, 'ALICE');
 });
 
 test('shared quick rules: measured rate limit, player/match ids and maxScoreAt', () => {
