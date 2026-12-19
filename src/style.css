@@ -10273,6 +10273,17 @@ html[lang^='zh'] .board-hidden__en {
   grid-column: 1 / -1;
 }
 
+/* Short phones: keep the stacked crate-reveal buttons, including Done, inside the view. */
+@media (max-height: 640px) {
+  .loot-reveal__actions {
+    gap: 4px;
+  }
+
+  .loot-reveal__actions .btn {
+    min-height: 44px;
+  }
+}
+
 .loot-ten-grid,
 .loot-summary-grid {
   display: grid;
