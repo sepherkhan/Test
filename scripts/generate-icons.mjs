@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PUBLIC = path.join(ROOT, 'public');
+const APP_ICON_DIR = path.join(ROOT, 'ios/App/App/Assets.xcassets/AppIcon.appiconset');
 
 // ---------------------------------------------------------------------------
 // Minimal PNG encoder (8-bit RGB, filter 0)
@@ -236,6 +237,14 @@ function writeIcon(relPath, size) {
   console.log(`wrote ${relPath} (${size}x${size})`);
 }
 
+function writeNativeIcon(filename, size) {
+  const file = path.join(APP_ICON_DIR, filename);
+  mkdirSync(APP_ICON_DIR, { recursive: true });
+  const rgb = renderImage(size, size, iconPixel);
+  writeFileSync(file, encodePng(size, size, rgb));
+  console.log(`wrote AppIcon.appiconset/${filename} (${size}x${size})`);
+}
+
 function writeSplash(relPath, width, height) {
   const file = path.join(PUBLIC, relPath);
   mkdirSync(path.dirname(file), { recursive: true });
@@ -271,3 +280,18 @@ writeSplash('splash/apple-splash-2048x2732.png', 2048, 2732);
 
 // Square 2732x2732 launch image for the native Capacitor iOS asset catalog.
 writeSplash('splash/apple-splash-2732x2732.png', 2732, 2732);
+
+// Native iOS AppIcon set: every iPhone and iPad slot plus the 1024 px marketing icon.
+writeNativeIcon('AppIcon-20.png', 20);
+writeNativeIcon('AppIcon-29.png', 29);
+writeNativeIcon('AppIcon-40.png', 40);
+writeNativeIcon('AppIcon-58.png', 58);
+writeNativeIcon('AppIcon-60.png', 60);
+writeNativeIcon('AppIcon-76.png', 76);
+writeNativeIcon('AppIcon-80.png', 80);
+writeNativeIcon('AppIcon-87.png', 87);
+writeNativeIcon('AppIcon-120.png', 120);
+writeNativeIcon('AppIcon-152.png', 152);
+writeNativeIcon('AppIcon-167.png', 167);
+writeNativeIcon('AppIcon-180.png', 180);
+writeNativeIcon('AppIcon-512@2x.png', 1024);

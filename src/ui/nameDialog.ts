@@ -105,6 +105,7 @@ export class NameDialog {
   }
 
   close(): void {
+    this.input.blur();
     this.overlay.hidden = true;
     this.error.replaceChildren();
   }

@@ -3091,8 +3091,8 @@ html[lang^='zh'] .board-hidden__en {
   background: rgba(4, 9, 26, 0.85);
   color: #ffffff;
   font-family: inherit;
-  font-size: var(--fs-body);
-  font-size: calc((var(--fs-body)) * var(--text-scale));
+  font-size: 16px;
+  font-size: max(16px, calc((var(--fs-body)) * var(--text-scale)));
   font-weight: 800;
   letter-spacing: 0.06em;
   outline: none;
@@ -7642,8 +7642,8 @@ html[lang^='zh'] .board-hidden__en {
   height: var(--h-sm);
   padding: 0 var(--s3);
   border-radius: var(--r-sm);
-  font-size: var(--fs-body);
-  font-size: calc((var(--fs-body)) * var(--text-scale));
+  font-size: 16px;
+  font-size: max(16px, calc((var(--fs-body)) * var(--text-scale)));
 }
 
 .name-input::placeholder {
@@ -25686,4 +25686,10 @@ textarea:focus-visible,
     right: 20px;
     top: 620px;
   }
+}
+
+/* iOS keyboard: shrink overlay screens to the visual viewport while a name field is focused. */
+#app[data-keyboard='open'] .screen--overlay,
+#app[data-keyboard='open'] .ugc-overlay {
+  bottom: var(--keyboard-inset, 0px);
 }

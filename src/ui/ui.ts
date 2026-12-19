@@ -2826,6 +2826,7 @@ export class UI {
   }
 
   hideNamePrompt(): void {
+    if (document.activeElement === this.overNameInput) this.overNameInput.blur();
     this.overNameForm.hidden = true;
     this.overNameError.textContent = '';
   }
