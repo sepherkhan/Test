@@ -11658,6 +11658,9 @@ html[lang^='zh'] .board-hidden__en {
   margin: 0 0 4px;
   font-size: 9px;
   font-size: calc((9px) * var(--text-scale));
+  letter-spacing: 0.12em;
+  text-indent: 0;
+  text-transform: none;
 }
 
 .loot-spin-odds .loot-odds-body {
@@ -25596,4 +25599,91 @@ textarea:focus-visible,
 [tabindex]:focus-visible {
   outline: 3px solid #35F2FF !important;
   outline-offset: 2px;
+}
+
+/* Visible odds entry: one static row on the crate picker and in the crate sheet. */
+.odds-entry {
+  position: absolute;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid #2A344A;
+  border-radius: 12px;
+  background: #0C111B;
+  color: #9FE8FF;
+  font-family: inherit;
+  font-size: 11px;
+  font-size: calc((11px) * var(--text-scale));
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: none;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
+  box-shadow: none;
+  touch-action: manipulation;
+  animation: none !important;
+  transition: none !important;
+}
+.odds-entry:active {
+  transform: none;
+}
+.odds-entry--picker {
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--safe-bottom) + 8px);
+  width: fit-content;
+  min-width: 120px;
+  max-width: calc(100% - 32px);
+  margin: 0 auto;
+}
+.odds-entry--sheet {
+  left: 16px;
+  right: 16px;
+  top: 612px;
+  width: auto;
+}
+
+/* Reserve space above the always-visible picker row without moving grid tiles. */
+.screen--loot .shop-grid-scroll {
+  bottom: calc(64px + var(--safe-bottom));
+}
+
+/* Keep the existing odds panel inside the loot card when text is scaled up. */
+.screen--loot .loot-view--odds {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+#app[data-one-thumb='true'] .odds-entry {
+  min-height: 48px;
+}
+
+#app[data-calm='true'] .odds-entry,
+#app[data-reduce-motion='true'] .odds-entry {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .odds-entry {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+@media (min-width: 600px) {
+  .odds-entry--sheet {
+    left: 20px;
+    right: 20px;
+    top: 620px;
+  }
 }

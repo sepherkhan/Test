@@ -212,6 +212,7 @@ export class LootUI {
   private readonly shopOpenTenBtn: HTMLButtonElement;
   private readonly shopFilterBtns: HTMLButtonElement[];
   private sheetOpener: HTMLElement | null = null;
+  private oddsOpener: HTMLButtonElement | null = null;
   private confirmOpener: HTMLElement | null = null;
 
   private readonly wheels: HTMLElement;
@@ -397,7 +398,18 @@ export class LootUI {
     byId('btn-loot-reveal-done').addEventListener('click', () => this.returnToShop());
     byId('btn-loot-summary-done').addEventListener('click', () => this.returnToShop());
     byId('btn-loot-skip').addEventListener('click', () => this.skipAction?.());
-    byId('btn-loot-odds-close').addEventListener('click', () => this.showView('open'));
+    for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>('.odds-entry'))) {
+      btn.addEventListener('click', () => {
+        this.oddsOpener = btn;
+        this.showOddsPanel();
+      });
+    }
+    byId('btn-loot-odds-close').addEventListener('click', () => {
+      this.showView('open');
+      const opener = this.oddsOpener;
+      this.oddsOpener = null;
+      if (opener && opener.isConnected) focusElement(opener);
+    });
     byId('btn-loot-confirm').addEventListener('click', () => {
       const callback = this.confirmCallback;
       this.confirmCallback = null;
@@ -1212,6 +1224,7 @@ export class LootUI {
   private showOdds(): void {
     this.showView('odds');
     this.renderOdds();
+    focusElement(document.getElementById('loot-odds-title'));
   }
 
   private renderOdds(): void {
