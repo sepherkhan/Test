@@ -25,7 +25,7 @@ const EN_VALUES = [
   'Hazard shape markers. Hazards show shapes as well as color. No setup is needed. Default is on. There is nothing to undo.',
   'Collection search and helper. Collection has search and rarity filters. A helper line shows the next crate price (50 SPARKS). It only reads, and it never buys.',
   'Calm Play and Reduce Motion. Calm Play keeps the screen still. Reduce Motion also keeps it still, and it wins if both are on. The new settings do not change this. Turn both off to undo.',
-  'Share result. On the end card, tap Share result. The game makes a 1080x1350 picture. Nothing is sent until you choose to share. To undo, delete the picture on your phone.',
+  'Share result. On the end card, tap Save result image. Choose Square for a 1080x1080 picture, or Story for a tall 1080x1920 picture. Nothing is sent until you choose to share. To undo, delete the picture on your phone.',
   'Backup preview. After you enter a backup code, the game shows it before you tap Replace. Tap Cancel to keep your save. Your save does not change until you tap Replace.',
 ];
 
@@ -36,7 +36,7 @@ const ZH_VALUES = [
   '障碍物形状标记。障碍物同时显示形状和颜色。无需设置。默认开启。无需撤销。',
   '图鉴搜索与提示。图鉴有搜索和稀有度筛选。提示行显示下一个宝箱的价格（50 火花）。只读，不会自动购买。',
   '平静模式与减少动态效果。平静模式让画面保持静止。减少动态效果也保持静止，两者都开时以减少动态效果为准。新设置不改变这一点。两个都关闭即可恢复。',
-  '分享成绩。在结算页点“分享成绩”。游戏生成一张 1080x1350 图片。你选择分享前不会发出。删除手机里的图片即可撤销。',
+  '分享成绩。在结算页点“保存成绩图片”。点“方形”生成 1080x1080 图片，点“故事”生成一张高 1080x1920 的图片。你选择分享前不会发出。删除手机里的图片即可撤销。',
   '存档预览。输入存档码后，游戏在点“替换”前显示这份存档。点“取消”保留当前存档。点“替换”前存档不会改变。',
 ];
 
