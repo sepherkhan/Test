@@ -193,12 +193,12 @@ describe('settings screen: static markup and copy', () => {
     expect(versionRow.getAttribute('role')).toBeNull();
     expect(versionRow.hasAttribute('tabindex')).toBe(false);
 
-    expect(TERMS_URL).toBe('/terms.html');
-    expect(PRIVACY_POLICY_URL).toBe('/privacy.html');
-    expect(SUPPORT_URL).toBe('/support.html');
-    expect(doc.querySelector('#link-terms')?.getAttribute('href')).toBe('/terms.html');
-    expect(doc.querySelector('#link-privacy')?.getAttribute('href')).toBe('/privacy.html');
-    expect(doc.querySelector('#link-support')?.getAttribute('href')).toBe('/support.html');
+    expect(TERMS_URL).toBe('https://neon-dodge-2xp8rz.freebuff.site/terms.html');
+    expect(PRIVACY_POLICY_URL).toBe('https://neon-dodge-2xp8rz.freebuff.site/privacy.html');
+    expect(SUPPORT_URL).toBe('https://neon-dodge-2xp8rz.freebuff.site/support.html');
+    expect(doc.querySelector('#link-terms')?.getAttribute('href')).toBe(TERMS_URL);
+    expect(doc.querySelector('#link-privacy')?.getAttribute('href')).toBe(PRIVACY_POLICY_URL);
+    expect(doc.querySelector('#link-support')?.getAttribute('href')).toBe(SUPPORT_URL);
     expect(doc.querySelector('#link-terms')?.textContent?.trim()).toBe('Terms of Use');
     expect(doc.querySelector('#link-privacy')?.textContent?.trim()).toBe('Privacy Policy');
     expect(doc.querySelector('#link-support')?.textContent?.trim()).toBe('Support');

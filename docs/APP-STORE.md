@@ -169,6 +169,9 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 - **Moderation and legal:** REPORT and BLOCK on a leaderboard row and on a Quick Match result;
   blocked name hides; Settings → BLOCKED PLAYERS → UNBLOCK; PRIVACY POLICY and TERMS &
   CHILDREN links open the pages; RESET PROGRESS works.
+- **Legal rows on iPhone (check before submit):** inside the iOS build, tap Settings → legal
+  rows Terms of Use, Privacy Policy, and Support on an iPhone. Each row must open its live
+  page at `https://neon-dodge-2xp8rz.freebuff.site` in the system browser.
 - **Offline:** turn on Airplane mode and launch; the bundled game still opens, the board shows
   OFFLINE and local scores still save. Turn networking back on and confirm the board reconnects.
 - **Background/foreground:** pause audio when backgrounded and resume correctly; no stuck input

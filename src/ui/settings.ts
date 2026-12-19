@@ -15,6 +15,7 @@ import {
 } from '../backupCode';
 import { PRIVACY_POLICY_URL, SUPPORT_URL, TERMS_URL } from '../config/appLinks';
 import { DEV_TOOLS_ENABLED } from '../config/flags';
+import { bindExternalLink } from './externalLink';
 import type { SettingsLang } from '../game/save';
 import { normalizeDragScale, type DragScale } from '../game/dragTuning';
 import { formatString, t as translate } from '../game/strings';
@@ -452,9 +453,9 @@ export class SettingsUI {
     const linkPrivacy = byId<HTMLAnchorElement>('link-privacy');
     const linkTerms = byId<HTMLAnchorElement>('link-terms');
     const linkSupport = byId<HTMLAnchorElement>('link-support');
-    linkPrivacy.href = PRIVACY_POLICY_URL;
-    linkTerms.href = TERMS_URL;
-    linkSupport.href = SUPPORT_URL;
+    bindExternalLink(linkPrivacy, PRIVACY_POLICY_URL);
+    bindExternalLink(linkTerms, TERMS_URL);
+    bindExternalLink(linkSupport, SUPPORT_URL);
 
     this.bind();
     if (DEV_TOOLS_ENABLED) {
