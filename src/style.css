@@ -25186,17 +25186,15 @@ input[type='radio']:focus-visible + span {
   min-width: 0;
   margin: 0;
   color: #F4F1FF;
-  font-size: 18px;
+  font-size: min(calc(1.125rem * var(--text-scale)), 36px);
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.45;
   letter-spacing: 0;
   text-align: left;
   text-transform: none;
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  display: block;
+  overflow: visible;
 }
 
 #backup-reminder .bk-card__close {
@@ -25210,9 +25208,9 @@ input[type='radio']:focus-visible + span {
   border-radius: 12px;
   background: #2B2456;
   color: #F4F1FF;
-  font-size: 28px;
+  font-size: min(calc(1.75rem * var(--text-scale)), 32px);
   font-weight: 700;
-  line-height: 1;
+  line-height: 1.4;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -25223,16 +25221,14 @@ input[type='radio']:focus-visible + span {
 #backup-reminder .bk-card__body {
   margin: 0;
   color: #A9A3C9;
-  font-size: 12px;
+  font-size: calc(0.75rem * var(--text-scale));
   font-weight: 500;
-  line-height: 1.35;
+  line-height: 1.45;
   letter-spacing: -0.02em;
   text-align: left;
   overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  display: block;
+  overflow: visible;
 }
 
 #backup-reminder .bk-card__actions {
@@ -25246,16 +25242,16 @@ input[type='radio']:focus-visible + span {
 #backup-reminder .bk-card__btn {
   min-width: 48px;
   min-height: 48px;
-  height: 48px;
-  padding: 4px 8px;
+  height: auto;
+  padding: 6px 6px;
   border: 1px solid #2B2456;
   border-radius: 12px;
   background: #2B2456;
   color: #F4F1FF;
   font-family: var(--font);
-  font-size: 14px;
+  font-size: min(calc(0.875rem * var(--text-scale)), 28px);
   font-weight: 700;
-  line-height: 1.15;
+  line-height: 1.45;
   letter-spacing: 0;
   text-transform: none;
   text-align: center;
@@ -25444,6 +25440,22 @@ input[type='radio']:focus-visible + span {
   }
 }
 
+@media (max-width: 399px) {
+  #backup-reminder .bk-card__title {
+    font-size: min(calc(1.125rem * var(--text-scale)), 36px, 7.5vw);
+  }
+
+  #backup-reminder .bk-card__btn {
+    font-size: min(calc(0.875rem * var(--text-scale)), 28px, 5.5vw);
+  }
+}
+
+@media (min-width: 400px) and (max-width: 759px) {
+  #backup-reminder {
+    width: min(100%, 400px);
+  }
+}
+
 @media (min-width: 760px) {
   #backup-reminder {
     width: min(100%, 640px);
@@ -25451,12 +25463,12 @@ input[type='radio']:focus-visible + span {
   }
 
   #backup-reminder .bk-card__title {
-    font-size: 20px;
+    font-size: calc(1.25rem * var(--text-scale));
   }
 
   #backup-reminder .bk-card__body {
-    font-size: 14px;
-    line-height: 1.4;
+    font-size: calc(0.875rem * var(--text-scale));
+    line-height: 1.45;
   }
 
   #backup-reminder .bk-card__actions {
