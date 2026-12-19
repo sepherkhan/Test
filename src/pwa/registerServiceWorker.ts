@@ -6,13 +6,43 @@ import {
   type WaitingWorkerLike,
 } from './updatePrompt';
 
+interface CapacitorGlobalLike {
+  isNativePlatform?: () => boolean;
+}
+
+/**
+ * Service workers only work on http(s) pages in a regular browser.
+ * The iOS app shell loads bundled files from capacitor://localhost and cannot
+ * fetch or register sw.js, so skip it instead of causing a failed request.
+ */
+export function canRegisterServiceWorker(
+  loc: Pick<Location, 'protocol'> | null = typeof location !== 'undefined' ? location : null,
+  nav: Navigator | null = typeof navigator !== 'undefined' ? navigator : null,
+  win: (Window & { Capacitor?: CapacitorGlobalLike }) | null =
+    typeof window !== 'undefined' ? window : null,
+): boolean {
+  if (!loc || !nav || !('serviceWorker' in nav) || !nav.serviceWorker) return false;
+  if (loc.protocol !== 'http:' && loc.protocol !== 'https:') return false;
+  try {
+    if (win?.Capacitor?.isNativePlatform?.()) return false;
+  } catch {
+    return false;
+  }
+  return true;
+}
+
 export function registerServiceWorker(onSettled?: () => void): void {
-  const settle = () => onSettled?.();
+  let settled = false;
+  const settle = () => {
+    if (settled) return;
+    settled = true;
+    onSettled?.();
+  };
   if (!import.meta.env.PROD) {
     settle();
     return;
   }
-  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+  if (!canRegisterServiceWorker()) {
     settle();
     return;
   }
@@ -48,7 +78,18 @@ export function registerServiceWorker(onSettled?: () => void): void {
       }
     });
 
-    sw.register(swUrl, { scope: './', updateViaCache: 'none' })
+    let pending: Promise<ServiceWorkerRegistration>;
+    try {
+      pending = sw.register(swUrl, { scope: './', updateViaCache: 'none' });
+    } catch {
+      settle();
+      return;
+    }
+    if (!pending || typeof pending.then !== 'function') {
+      settle();
+      return;
+    }
+    pending
       .then((reg) => {
         registration = reg;
 
