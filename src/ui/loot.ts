@@ -79,10 +79,36 @@ const TIER_COLOR: Record<DisplayTier, string> = CRATE_TIER_COLORS;
 const TIER_LABEL: Record<DisplayTier, string> = {
   common: 'COMMON',
   uncommon: 'UNCOMMON',
-  rare: 'RARE',
-  epic: 'EPIC',
-  legendary: 'LEGENDARY',
+  rare: 'UNCOMMON',
+  epic: 'RARE',
+  legendary: 'EPIC',
   secret: 'SECRET',
+};
+
+/** Crate sheet tier names, shared by every odds view. */
+const ODDS_TIER_LABEL: Record<LootTier, string> = {
+  common: 'Common',
+  rare: 'Uncommon',
+  epic: 'Rare',
+  legendary: 'Epic',
+  secret: 'Secret',
+};
+
+const ODDS_TIER_LABEL_ZH: Record<LootTier, string> = {
+  common: '普通',
+  rare: '精良',
+  epic: '稀有',
+  legendary: '史诗',
+  secret: '隐藏',
+};
+
+const PREVIEW_TIER_LABEL_ZH: Record<DisplayTier, string> = {
+  common: '普通',
+  uncommon: '精良',
+  rare: '精良',
+  epic: '稀有',
+  legendary: '史诗',
+  secret: '隐藏',
 };
 
 
@@ -134,6 +160,13 @@ function formatPercent(weight: number): string {
   const pct = weight / 10_000;
   if (Number.isInteger(pct)) return `${pct}%`;
   return `${pct.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}%`;
+}
+
+/** Exact 1-in figure from the data weight, never a rounded-down integer. */
+function formatOneIn(weight: number): string {
+  const value = 1_000_000 / weight;
+  if (Number.isInteger(value)) return formatNumber(value);
+  return value.toLocaleString('en-US', { maximumFractionDigits: 3, minimumFractionDigits: 0 });
 }
 
 function paletteFor(skin: SkinDef): readonly string[] {
@@ -543,27 +576,27 @@ export class LootUI {
 
   private renderShopOdds(): void {
     this.shopOddsBody.replaceChildren();
-    const rows: Array<{ label: string; zh: string; tier: LootTier }> = [
-      { label: 'Common', zh: '普通', tier: 'common' },
-      { label: 'Uncommon', zh: '精良', tier: 'rare' },
-      { label: 'Rare', zh: '稀有', tier: 'epic' },
-      { label: 'Epic', zh: '史诗', tier: 'legendary' },
-    ];
-    for (const row of rows) {
-      const weight = LOOT_ODDS[row.tier];
+    for (const tier of LOOT_TIERS) {
+      if (tier === 'secret') continue;
+      const weight = LOOT_ODDS[tier];
       const el = document.createElement('div');
       el.className = 'shop-odds-row';
-      el.dataset.tier = row.tier;
-      el.title = row.label;
+      el.dataset.tier = tier;
+      el.title = ODDS_TIER_LABEL[tier];
       const label = document.createElement('span');
-      label.textContent = row.label;
-      label.dataset.zh = row.zh;
+      label.textContent = ODDS_TIER_LABEL[tier];
+      label.dataset.zh = ODDS_TIER_LABEL_ZH[tier];
       const value = document.createElement('span');
       value.textContent = formatPercent(weight);
       el.append(label, value);
       this.shopOddsBody.appendChild(el);
     }
-    this.shopOddsSecret.innerHTML = `<span>Secret</span><b>${formatPercent(LOOT_ODDS.secret)}</b>`;
+    const secretLabel = document.createElement('span');
+    secretLabel.textContent = ODDS_TIER_LABEL.secret;
+    secretLabel.dataset.zh = ODDS_TIER_LABEL_ZH.secret;
+    const secretValue = document.createElement('b');
+    secretValue.textContent = formatPercent(LOOT_ODDS.secret);
+    this.shopOddsSecret.replaceChildren(secretLabel, secretValue);
   }
 
   private renderSheet(): void {
@@ -667,7 +700,7 @@ export class LootUI {
     this.shopPreviewName.textContent = skin.name;
     this.shopPreviewName.dataset.zh = t(`skin.${skin.id}.name`, 'zh');
     this.shopPreviewRarity.textContent = tierLabel(tier);
-    this.shopPreviewRarity.dataset.zh = ({ common: '普通', uncommon: '精良', rare: '稀有', epic: '史诗' } as Record<string, string>)[tier] ?? tierLabel(tier);
+    this.shopPreviewRarity.dataset.zh = PREVIEW_TIER_LABEL_ZH[tier] ?? tierLabel(tier);
     this.shopPreviewRarity.style.setProperty('--tier-color', TIER_COLOR[tier]);
     const ctx = this.shopPreviewIcon.getContext('2d');
     if (ctx) {
@@ -1208,23 +1241,24 @@ export class LootUI {
     this.oddsBody.replaceChildren();
     for (const tier of LOOT_TIERS) {
       const weight = LOOT_ODDS[tier];
-      const cells = [
-        tierLabel(tier),
-        formatPercent(weight),
-        `1 in ${formatNumber(1_000_000 / weight)}`,
-        `DUPLICATE +${formatNumber(DUPLICATE_REFUND[tier])}`,
+      const cells: Array<{ text: string; cls: string }> = [
+        { text: ODDS_TIER_LABEL[tier], cls: 'loot-odds-row__name' },
+        { text: formatPercent(weight), cls: 'loot-odds-row__pct' },
+        { text: `1 in ${formatOneIn(weight)}`, cls: 'loot-odds-row__count' },
+        { text: `DUPLICATE +${formatNumber(DUPLICATE_REFUND[tier])}`, cls: 'loot-odds-row__dup' },
       ];
       const row = document.createElement('div');
       row.className = 'loot-odds-row';
       row.dataset.tier = tier;
-      for (const text of cells) {
+      for (const entry of cells) {
         const cell = document.createElement('span');
-        cell.textContent = text;
+        cell.className = entry.cls;
+        cell.textContent = entry.text;
         row.append(cell);
       }
       this.oddsBody.append(row);
     }
-    this.oddsRefunds.textContent = `DUPLICATE REFUNDS: COMMON +${DUPLICATE_REFUND.common} · RARE +${DUPLICATE_REFUND.rare} · EPIC +${DUPLICATE_REFUND.epic} · LEGENDARY +${DUPLICATE_REFUND.legendary} · SECRET +${formatNumber(DUPLICATE_REFUND.secret)} SPARKS`;
+    this.oddsRefunds.textContent = `DUPLICATE REFUNDS: ${ODDS_TIER_LABEL.common.toUpperCase()} +${DUPLICATE_REFUND.common} · ${ODDS_TIER_LABEL.rare.toUpperCase()} +${DUPLICATE_REFUND.rare} · ${ODDS_TIER_LABEL.epic.toUpperCase()} +${DUPLICATE_REFUND.epic} · ${ODDS_TIER_LABEL.legendary.toUpperCase()} +${DUPLICATE_REFUND.legendary} · ${ODDS_TIER_LABEL.secret.toUpperCase()} +${formatNumber(DUPLICATE_REFUND.secret)} SPARKS`;
     // SPEC A: the real odds panel stays visible on screen during every spin.
     this.spinOddsBody.replaceChildren(...Array.from(this.oddsBody.children).map((child) => child.cloneNode(true)));
     this.spinOddsRefunds.textContent = this.oddsRefunds.textContent;

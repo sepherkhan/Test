@@ -290,13 +290,13 @@ export function translateToZh(text: string): string {
     return text.replace(core, `单开 50 火花 · 十连开 500 火花 · ${crateLabel(m[1])}`);
   if ((m = core.match(/^(.+) CRATE · SAME ODDS IN EVERY CRATE$/)))
     return text.replace(core, `${crateLabel(m[1])} · 每个宝箱概率相同`);
-  if ((m = core.match(/^(COMMON|RARE|EPIC|LEGENDARY|SECRET) · (.+) CRATE$/)))
+  if ((m = core.match(/^(COMMON|UNCOMMON|RARE|EPIC|LEGENDARY|SECRET) · (.+) CRATE$/)))
     return text.replace(core, `${translateExact(m[1])} · ${crateLabel(m[2])}`);
   if ((m = core.match(/^(.+) CRATE$/))) return text.replace(core, crateLabel(m[1]));
   if ((m = core.match(/^(.+) crate$/))) return text.replace(core, crateLabel(m[1]));
-  if ((m = core.match(/^(.+), (.+) crate skin, (COMMON|RARE|EPIC|LEGENDARY|SECRET)$/)))
+  if ((m = core.match(/^(.+), (.+) crate skin, (COMMON|UNCOMMON|RARE|EPIC|LEGENDARY|SECRET)$/)))
     return text.replace(core, `${translateExact(m[1])}，${crateLabel(m[2])}，${translateExact(m[3])} 皮肤`);
-  if ((m = core.match(/^(.+) crate skin, (COMMON|RARE|EPIC|LEGENDARY|SECRET)$/)))
+  if ((m = core.match(/^(.+) crate skin, (COMMON|UNCOMMON|RARE|EPIC|LEGENDARY|SECRET)$/)))
     return text.replace(core, `${crateLabel(m[1])}，${translateExact(m[2])} 皮肤`);
   if ((m = core.match(/^(\d+\.\d+) s$/))) return text.replace(core, `${m[1]} 秒`);
   if ((m = core.match(/^(\d+) s$/))) return text.replace(core, `${m[1]} 秒`);
@@ -307,7 +307,7 @@ export function translateToZh(text: string): string {
   if ((m = core.match(/^(.+), locked\. Open crates to unlock\.$/)))
     return text.replace(core, `${translateExact(m[1])}，未解锁。开启宝箱即可解锁。`);
   if ((m = core.match(/^(.+), selected$/))) return text.replace(core, `${translateExact(m[1])}，已选中`);
-  if ((m = core.match(/^(COMMON|RARE|EPIC|LEGENDARY|SECRET) · (.+)$/)))
+  if ((m = core.match(/^(COMMON|UNCOMMON|RARE|EPIC|LEGENDARY|SECRET) · (.+)$/)))
     return text.replace(core, `${translateExact(m[1])} · ${translateExact(m[2])}`);
   if ((m = core.match(/^Need (\d+) SPARKS$/))) return text.replace(core, `需要 ${m[1]} 火花`);
   if ((m = core.match(/^SPENT (\d+)$/))) return text.replace(core, `花费 ${m[1]}`);
@@ -316,7 +316,7 @@ export function translateToZh(text: string): string {
   if ((m = core.match(/^SPENT: ([\d,]+) SPARKS$/))) return text.replace(core, `花费：${m[1]} 火花`);
   if ((m = core.match(/^DUPLICATE · \+([\d,]+) SPARKS$/))) return text.replace(core, `重复 · +${m[1]} 火花`);
   if ((m = core.match(/^DUPLICATE \+([\d,]+)( SPARKS)?$/))) return text.replace(core, `重复 +${m[1]}`);
-  if ((m = core.match(/^1 in ([\d,]+)$/))) return text.replace(core, `概率 1/${m[1]}`);
+  if ((m = core.match(/^1 in ([\d,.]+)$/))) return text.replace(core, `概率 1/${m[1]}`);
   if ((m = core.match(/^OPENING ONE (.+) WHEEL…$/))) return text.replace(core, `正在开启 ${translateExact(m[1])} 转盘…`);
   if ((m = core.match(/^OPENING 10 (.+) WHEELS…$/)))
     return text.replace(core, `正在开启 10 个 ${translateExact(m[1])} 转盘…`);
@@ -361,8 +361,8 @@ export function translateToZh(text: string): string {
     return text.replace(core, `火花不足 · 需要 ${m[1]}`);
   if ((m = core.match(/^OPEN (\d+) (.+) CRATES? FOR ([\d,]+) SPARKS\?\nBALANCE AFTER: ([\d,]+) SPARKS$/)))
     return text.replace(core, `开启 ${m[1]} 个${crateLabel(m[2])}，花费 ${m[3]} 火花？\n余额：${m[4]} 火花`);
-  if ((m = core.match(/^DUPLICATE REFUNDS: COMMON \+(\d+) · RARE \+(\d+) · EPIC \+(\d+) · LEGENDARY \+(\d+) · SECRET \+([\d,]+) SPARKS$/)))
-    return text.replace(core, `重复返还：普通 +${m[1]} · 稀有 +${m[2]} · 史诗 +${m[3]} · 传说 +${m[4]} · 隐藏 +${m[5]} 火花`);
+  if ((m = core.match(/^DUPLICATE REFUNDS: COMMON \+(\d+) · UNCOMMON \+(\d+) · RARE \+(\d+) · EPIC \+(\d+) · SECRET \+([\d,]+) SPARKS$/)))
+    return text.replace(core, `重复返还：普通 +${m[1]} · 精良 +${m[2]} · 稀有 +${m[3]} · 史诗 +${m[4]} · 隐藏 +${m[5]} 火花`);
   if ((m = core.match(/^(\d+) \/ (\d+) REVEALED$/))) return text.replace(core, `已揭晓 ${m[1]} / ${m[2]}`);
   if ((m = core.match(/^OPEN (\d+) · ([\d,]+)$/))) return text.replace(core, `开启 ${m[1]} 次 · ${m[2]}`);
   if ((m = core.match(/^(.+), (\d+)\/(\d+) owned$/)))

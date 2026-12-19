@@ -169,7 +169,7 @@ const EXPECTED = {
     ],
     bodies: [
       'NEON DODGE is a free browser arcade dodger. You move a cyan orb at the bottom. Avoid hazards, collect gold stars and pickups, and survive to score. Play 100 campaign levels with bosses at L15, L30, L45, L60, and L75, or play Infinite mode. Typed leaderboard names are user content; you can report or block any name.',
-      'Touch and hold left or right on the screen to move. On a keyboard, use the left and right arrow keys.',
+      'Drag on the field to move, or use the pads on the left and right. On a keyboard, use the left and right arrow keys.',
       'Tap Pause to stop the run at any time. Resume continues the same run. In campaign and Infinite mode, Restart resets the current run and its score.',
       'Calm Play turns off shake, flashes, pulses, particles, and moving backgrounds. Feedback stays steady and clear. You can turn it on or off in Settings.',
       'Reduce Motion follows your device setting. When it is on, the game reduces motion, and this setting wins over others. Calm Play and Reduce Motion can be used together.',
@@ -188,7 +188,7 @@ const EXPECTED = {
     titles: ['基础玩法', '操作', '暂停', '平静模式', '减少动态效果', '宝箱与火花', '每日与每周', '好友对战', '存档与备份', '支持', '名字与举报'],
     bodies: [
       '这是免费的网页街机躲避游戏。你控制底部的青色光球，避开障碍，收集金星和道具，存活得分。游戏有 100 个关卡，首领在 L15、L30、L45、L60、L75，另有无限模式。排行榜上的名字由玩家输入，你可以举报或屏蔽任何名字。',
-      '在屏幕上按住左侧或右侧移动。使用键盘时，用左右方向键移动。',
+      '在场上拖动来移动，或使用左右两侧的按键。使用键盘时，用左右方向键移动。',
       '点“暂停”可随时停止本局。点“继续”回到原来的进度。在关卡和无限模式中，“重新开始”会重置本局及本局分数。',
       '平静模式会关闭震动、闪光、脉冲、粒子和移动背景。反馈保持稳定清楚。你可以在设置中开启或关闭。',
       '减少动态效果跟随设备设置。开启后，游戏会减少动态效果，并优先于其他设置。平静模式和减少动态效果可以同时使用。',

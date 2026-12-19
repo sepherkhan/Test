@@ -11648,8 +11648,8 @@ html[lang^='zh'] .board-hidden__en {
 
 .loot-spin-odds .loot-odds-body {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 4px 8px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
 }
 
 .loot-spin-odds .loot-odds-row {
@@ -11943,6 +11943,27 @@ html[lang^='zh'] .board-hidden__en {
 }
 .loot-odds-row[data-tier='legendary'] { border-left-color: #ffd166; }
 .loot-odds-row[data-tier='secret'] { border-left-color: #ff5cf4; }
+.loot-odds-row__dup {
+  font-size: var(--fs-label);
+  font-size: calc((var(--fs-label)) * var(--text-scale));
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .screen--loot .loot-view--odds {
+    padding: 0 12px calc(var(--safe-bottom) + 12px);
+  }
+  .loot-view--odds .loot-odds-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 2px;
+    padding: 8px var(--s3);
+  }
+  .loot-view--odds .loot-odds-row__name { grid-column: 1; grid-row: 1; }
+  .loot-view--odds .loot-odds-row__pct { grid-column: 2; grid-row: 1; text-align: right; }
+  .loot-view--odds .loot-odds-row__count { grid-column: 1; grid-row: 2; }
+  .loot-view--odds .loot-odds-row__dup { grid-column: 2; grid-row: 2; text-align: right; }
+}
 
 .loot-tier--legendary { color: #ffd166; }
 .loot-tier--secret {

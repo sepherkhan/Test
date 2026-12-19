@@ -99,7 +99,7 @@ describe('first-run state and strings', () => {
         '昵称和分数会显示在公开排行榜上。',
       ],
       'tut.skip': ['Skip', '跳过'],
-      'tut.turn': ['Drag to steer.', '拖动来转向。'],
+      'tut.turn': ['Drag on the field to move.', '在场上拖动来移动。'],
       'tut.slow': ['Hold the field to slow.', '在场上按住来减速。'],
       'tut.dodge': ['Dodge the hazards.', '躲开障碍。'],
       'ctrl.line.touch': ['Drag on the field to move, or use the pads on the left and right.', '在场上拖动来移动，或使用左右两侧的按键。'],
@@ -115,11 +115,11 @@ describe('first-run state and strings', () => {
     }
     expect(TUTORIAL_BEATS.map((b) => b.id)).toEqual(['turn', 'slow', 'dodge']);
     expect(TUTORIAL_BEATS.map((b) => tutorialLine(TUTORIAL_BEATS.indexOf(b), 'en'))).toEqual([
-      'Drag to steer.',
+      'Drag on the field to move.',
       'Hold the field to slow.',
       'Dodge the hazards.',
     ]);
-    expect(tutorialLine(0, 'zh')).toBe('拖动来转向。');
+    expect(tutorialLine(0, 'zh')).toBe('在场上拖动来移动。');
     expect(tutorialLine(2, 'zh')).toBe('躲开障碍。');
     expect(controlLine('touch', 'en')).toBe('Drag on the field to move, or use the pads on the left and right.');
     expect(controlLine('keys', 'zh')).toBe('方向键转向，按住下键减速。');
@@ -195,7 +195,7 @@ describe('first-run tutorial UI', () => {
     expect(ui.currentBeat).toBe(0);
     expect(el('onboarding').hidden).toBe(false);
     expect(el('onboarding').dataset.phase).toBe('tutorial');
-    expect(el('onboarding-line').textContent).toBe('Drag to steer.');
+    expect(el('onboarding-line').textContent).toBe('Drag on the field to move.');
     expect(el('btn-onboarding-skip').textContent).toBe('Skip');
     expect(el('btn-onboarding-skip').hidden).toBe(false);
     expect(el('onboarding-glyph').querySelector('svg')).not.toBeNull();

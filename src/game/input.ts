@@ -473,7 +473,7 @@ export class InputController {
       if (this.slowHoldPointer === e.pointerId) this.clearSlowHold();
       if (e.pointerId !== this.dragPointer) return;
       // A very quick tap can go down and up between two frames: latch its target
-      // for one frame so "Tap to turn" always moves the orb.
+      // for one frame so "drag to move" always moves the orb.
       const pendingSnap = this.snapPending;
       const tappedX = this.targetX;
       this.clearPointer();
