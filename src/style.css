@@ -23524,6 +23524,15 @@ html[lang^='zh'] .run-end__sep {
   display: none !important;
 }
 
+/* Keep the score-submit prompt and rank lines reachable on the run-end card. */
+#screen-over .card--over.has-run-end > #over-extra {
+  display: flex !important;
+}
+
+#screen-over .card--over.has-run-end > #over-extra:not(:has(> :not([hidden]))) {
+  display: none !important;
+}
+
 /* PASS I: keep the close control reachable on the run-end card. */
 #screen-over .card--over.has-run-end > #btn-over-close {
   display: inline-flex !important;

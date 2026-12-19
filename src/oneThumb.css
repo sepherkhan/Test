@@ -102,6 +102,10 @@
   order: 10;
 }
 
+#app[data-one-thumb='true'] #screen-over .card--over.has-run-end > #over-extra {
+  order: 15;
+}
+
 #app[data-one-thumb='true'] #screen-over .card--over > .result-row,
 #app[data-one-thumb='true'] #screen-over .card--over.has-run-end > .result-row {
   display: flex !important;
