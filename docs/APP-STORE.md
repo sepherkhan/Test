@@ -121,10 +121,10 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 - **App Information:**
   - Subtitle: e.g. `Neon arcade survival game`
   - Primary category: Games → Arcade (secondary: Games → Action, optional)
-  - Age rating: complete Apple's questionnaire. Rating is at least **9+**: typed leaderboard
-    names are shared user-generated content, and crates are chance-based. Mark **user-generated
-    content** and **chance-based activities** on the questionnaire. Use a higher rating if you
-    also mark cartoon/fantasy violence or flashing lights.
+  - Age rating: complete Apple's questionnaire. The rating is **13+** because typed leaderboard
+    names are shared content and crates are chance-based, with **Contests** answered **Frequent**.
+    Mark **user-generated content** and **chance-based activities** on the questionnaire. Use a
+    higher rating if you also mark cartoon/fantasy violence or flashing lights.
   - Content rights: does not contain third-party content.
   - Privacy Policy URL: `https://neon-dodge-2xp8rz.freebuff.site/privacy.html` (Terms:
     `https://neon-dodge-2xp8rz.freebuff.site/terms.html`). If the pages move to a real domain,
@@ -188,7 +188,7 @@ Worker logs or the `scheduled()` result if cleanup does not run.
       the live deploy.
 - [ ] App Privacy answers match the live privacy page.
 - [ ] Worker cron trigger `*/10 * * * *` is attached in the Cloudflare dashboard.
-- [ ] Age rating questionnaire completed (9+ or higher as above; user-generated content and chance-based activities marked).
+- [ ] Age rating questionnaire completed (13+ as above; user-generated content, chance-based activities and Contests answered Frequent marked).
 - [ ] Current iPhone and iPad screenshots uploaded for every required size.
 - [ ] App icon has no transparency (1024×1024), launch screen checked, version/build bumped.
 - [ ] TestFlight build tested on a real iPhone and iPad with the checklist above.

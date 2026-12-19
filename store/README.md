@@ -31,7 +31,7 @@ The owner must do the following on their own Apple account and Mac. Building, si
 3. Open **App Information**:
    - Subtitle: `Neon arcade survival game`
    - Primary category: Games → Arcade
-   - Age rating: complete Apple's questionnaire. The rating is at least **9+**: typed leaderboard names are shared user-generated content and crates are chance-based. Mark user-generated content and chance-based activities on the questionnaire; use a higher rating if you also mark flashing lights or mild cartoon/fantasy action.
+   - Age rating: complete Apple's questionnaire. The rating is **13+** because typed leaderboard names are shared content and crates are chance-based, with Contests answered Frequent. Mark user-generated content and chance-based activities on the questionnaire; use a higher rating if you also mark flashing lights or mild cartoon/fantasy action.
    - Content rights: the app does not contain third-party content.
    - Privacy Policy URL: `https://neon-dodge-2xp8rz.freebuff.site/privacy.html`
    - Terms URL: `https://neon-dodge-2xp8rz.freebuff.site/terms.html`
