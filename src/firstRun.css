@@ -373,8 +373,15 @@ a,
   box-shadow: none;
   filter: none;
   text-shadow: none;
-  animation: none !important;
+    animation: none !important;
   transition: none !important;
+}
+
+/* SOUND: OFF is the longest utility label; keep it inside the narrow button. */
+#btn-sound-pause.pause-utility-btn {
+  padding: 0 1px;
+  font-size: 10px;
+  letter-spacing: 0;
 }
 
 #btn-shop-pause.pause-utility-btn,
