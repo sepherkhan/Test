@@ -9726,6 +9726,24 @@ html[lang^='zh'] .board-hidden__en {
   max-width: 260px;
 }
 
+/* Offline Quick Match: give the computer-player button its own row at full width. */
+#quick-actions-offline {
+  flex-wrap: wrap;
+}
+
+#quick-actions-offline #btn-quick-bot {
+  flex: 1 1 100%;
+  max-width: none;
+}
+
+.screen--quick:has(#quick-actions-offline:not([hidden])) .quick-actionbar {
+  height: calc(var(--quick-action-h) + 58px + var(--safe-bottom));
+}
+
+.screen--quick:has(#quick-actions-offline:not([hidden])) .quick-playfield {
+  bottom: calc(var(--quick-action-h) + 58px + var(--safe-bottom));
+}
+
 #app[data-reduce-motion='true'] .quick-dots i,
 #app[data-reduce-motion='true'] .quick-countdown.pop {
   animation: none !important;
