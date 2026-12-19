@@ -329,7 +329,7 @@ const STATIC_PAIRS: readonly Pair[] = [
   ['UNCOMMON', '精良'],
   ['RARE', '稀有'],
   ['EPIC', '史诗'],
-  ['LEGENDARY', '传说'],
+  ['LEGENDARY', '史诗'],
   ['SECRET', '隐藏'],
   ['COMMON SPACESHIP crate character.', '普通的太空宝箱角色。'],
   ['CRATE · SPACESHIP', '宝箱 · 太空宝箱'],
@@ -1077,9 +1077,9 @@ const LEVEL_ZH: Record<string, string> = {
 /** Shared keys used by extra components (tiers, crates, hints). */
 const EXTRA_PAIRS: readonly (readonly [key: string, en: string, zh: string])[] = [
   ['tier.common', 'COMMON', '普通'],
-  ['tier.rare', 'RARE', '稀有'],
-  ['tier.epic', 'EPIC', '史诗'],
-  ['tier.legendary', 'LEGENDARY', '传说'],
+  ['tier.rare', 'UNCOMMON', '精良'],
+  ['tier.epic', 'RARE', '稀有'],
+  ['tier.legendary', 'EPIC', '史诗'],
   ['tier.secret', 'SECRET', '隐藏'],
   ['loot.featured', 'FEATURED', '精选'],
   ['loot.secretLeft', '1 Secret left', '还剩 1 个隐藏皮肤'],
