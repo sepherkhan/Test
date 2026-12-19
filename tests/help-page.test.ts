@@ -20,8 +20,9 @@ const INDEX_EN = [
   'Duel',
   'Save and Backup',
   'Support',
+  'Names and Reports',
 ];
-const INDEX_ZH = ['基础玩法', '操作', '暂停', '平静模式', '减少动态效果', '宝箱与火花', '每日与每周', '好友对战', '存档与备份', '支持'];
+const INDEX_ZH = ['基础玩法', '操作', '暂停', '平静模式', '减少动态效果', '宝箱与火花', '每日与每周', '好友对战', '存档与备份', '支持', '名字与举报'];
 
 const TITLES_EN = INDEX_EN;
 const TITLES_ZH = INDEX_ZH;
@@ -37,6 +38,7 @@ const BODIES_EN = [
   'Duel is a 1v1 match. A friend room uses a 4-character code; the room owner starts the match. Quick Match pairs you with a labeled Computer opponent when no player is found. Duel does not give SPARKS.',
   'Your save is stored in this browser on this device. Use Export and Import in Settings to move your save with a backup code. A backup code contains your progress, so keep it private. Export a backup before you clear browser data.',
   'Open the Support page from Settings for common problems and how to send a bug report.',
+  'A report saves only the name, the mode and the day on the server. It does not remove the name.',
 ];
 
 const BODIES_ZH = [
@@ -50,6 +52,7 @@ const BODIES_ZH = [
   '好友对战是 1 对 1 比赛。好友房间使用 4 位房间码，由房主开始比赛。快速匹配找不到玩家时，会与标注为电脑玩家的对手比赛。好友对战不发火花。',
   '存档保存在本设备此浏览器中。你可以在设置中使用“导出”和“导入”，用备份码转移存档。备份码包含你的进度，请妥善保管。清除浏览器数据前，请先导出备份。',
   '请从设置中打开“支持”页面，查看常见问题的处理办法以及如何发送问题报告。',
+  '举报只会把名字、模式和日期保存到服务器。它不会移除这个名字。',
 ];
 
 describe('Pass F item 10 Help page', () => {
@@ -60,15 +63,15 @@ describe('Pass F item 10 Help page', () => {
     expect(helpBlock).toContain('>Topics</span>');
     expect(helpBlock).toContain('>目录</span>');
     const indexLinks = Array.from(helpBlock.matchAll(/<a class="help-index__link" href="#help-topic-(\d+)">([\s\S]*?)<\/a>/g));
-    expect(indexLinks.length).toBe(10);
-    for (let i = 0; i < 10; i++) {
+    expect(indexLinks.length).toBe(11);
+    for (let i = 0; i < 11; i++) {
       expect(indexLinks[i][1]).toBe(String(i + 1));
       expect(indexLinks[i][2]).toContain(`>${INDEX_EN[i]}</span>`);
       expect(indexLinks[i][2]).toContain(`>${INDEX_ZH[i]}</span>`);
     }
     const cards = Array.from(helpBlock.matchAll(/<article class="help-card" id="help-topic-(\d+)" data-faq="(\d+)">([\s\S]*?)<\/article>/g));
-    expect(cards.length).toBe(10);
-    for (let i = 0; i < 10; i++) {
+    expect(cards.length).toBe(11);
+    for (let i = 0; i < 11; i++) {
       expect(cards[i][1]).toBe(String(i + 1));
       expect(cards[i][2]).toBe(String(i + 1));
       expect(cards[i][3]).toContain(`<span class="help-question-en">${TITLES_EN[i]}</span>`);

@@ -183,6 +183,7 @@ html[lang^='zh'] .help-index-link-en,
 html[lang^='zh'] .help-question-en,
 html[lang^='zh'] .help-answer-en,
 html[lang^='zh'] .help-entry-en,
+html[lang^='zh'] .help-detail-en,
 html[lang^='zh'] .help-close-en,
 html[lang^='zh'] .duel-lobby__en {
   display: none !important;
@@ -13697,12 +13698,15 @@ svg {
 .help-answer-en,
 .help-answer-zh,
 .help-entry-en,
-.help-entry-zh {
+.help-entry-zh,
+.help-detail-en,
+.help-detail-zh {
   display: block;
 }
 .help-question-zh,
 .help-answer-zh,
-.help-entry-zh {
+.help-entry-zh,
+.help-detail-zh {
   margin-top: 2px;
 }
 .help-entries {

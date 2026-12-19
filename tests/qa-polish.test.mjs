@@ -11,6 +11,7 @@ const css = read('src/style.css');
 const appStore = read('docs/APP-STORE.md');
 const hosting = read('HOSTING.md');
 const readme = read('README.md');
+const wrangler = read('hosting/wrangler.toml');
 
 function assertBilingualLegalPage(html, name) {
   assert.match(html, /<html lang="en">/, `${name} declares English as the page language`);
@@ -117,4 +118,6 @@ test('docs give the Cloudflare dashboard steps for the Worker cron trigger', () 
   assert.match(hosting, /manifest schema does not accept a `triggers` field/i);
   assert.match(hosting, /docs\/APP-STORE\.md#worker-cron-trigger-cloudflare-dashboard/);
   assert.match(readme, /manifest cannot declare it/);
+  assert.match(wrangler, /\[triggers\]\s*crons\s*=\s*\["\*\/10 \* \* \* \*"\]/);
+  assert.match(wrangler, /every 10 minutes/i);
 });

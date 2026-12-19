@@ -2,9 +2,10 @@
 /**
  * Release string check.
  *
- * Fails if a release build still contains the debug handle, the DEV panel or
- * cheat code strings. With no arguments it first runs the app release build
- * (`npm run build:app`, which sets VITE_DEV_TOOLS=0) and scans `dist/`.
+ * Fails if a release build still contains the debug handle, the DEV panel,
+ * cheat code strings or an unfilled legal/help placeholder. With no arguments
+ * it first runs the app release build (`npm run build:app`, which sets
+ * VITE_DEV_TOOLS=0) and scans `dist/`.
  *
  * Usage:
  *   npm run release:check
@@ -29,7 +30,12 @@ const FORBIDDEN = [
   'SPARKS<number>',
   'SPARKS5000',
   'CHEAT_DEFS',
+  '{{CONTACT_EMAIL}}',
+  '{{GOVERNING_LAW}}',
+  '[support email]',
 ];
+
+const PLACEHOLDER_TOKENS = new Set(['{{CONTACT_EMAIL}}', '{{GOVERNING_LAW}}', '[support email]']);
 
 function parseArgs(argv) {
   let dir = null;
@@ -100,10 +106,18 @@ if (!existsSync(targetDir) || !statSync(targetDir).isDirectory()) {
 const { files, hits } = scanDir(targetDir);
 if (hits.length > 0) {
   console.error(`RELEASE STRING CHECK FAILED: ${hits.length} forbidden string match(es) in ${path.relative(ROOT, targetDir) || targetDir}:`);
-  for (const hit of hits) console.error(`  - ${hit.file}: ${hit.token}`);
+  for (const hit of hits) {
+    const hint = PLACEHOLDER_TOKENS.has(hit.token) ? ' (unfilled placeholder)' : '';
+    console.error(`  - ${hit.file}: ${hit.token}${hint}`);
+  }
+  if (hits.some((hit) => PLACEHOLDER_TOKENS.has(hit.token))) {
+    console.error(
+      '  Fill CONTACT_EMAIL and GOVERNING_LAW in legal-tokens.json, and remove any [support email] text, then rerun.',
+    );
+  }
   process.exit(1);
 }
 
 console.log(
-  `RELEASE STRING CHECK PASSED: scanned ${files} files in ${path.relative(ROOT, targetDir) || targetDir}; no __neonDodge, DEV panel or cheat strings.`,
+  `RELEASE STRING CHECK PASSED: scanned ${files} files in ${path.relative(ROOT, targetDir) || targetDir}; no __neonDodge, DEV panel, cheat strings or unfilled placeholders.`,
 );

@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite';
 import { pwaOfflinePlugin } from './scripts/pwa-offline.mjs';
+import { legalTokensPlugin } from './scripts/legal-tokens.mjs';
 
 function resolveDevTools(raw: string | undefined): boolean {
   return raw === undefined || raw === '1';
@@ -44,7 +45,7 @@ export default defineConfig(({ mode }) => {
   const devToolsOn = resolveDevTools(rawDevTools);
   return {
     base: './',
-    plugins: [devToolsBuildSwitch(devToolsOn), pwaOfflinePlugin()],
+    plugins: [devToolsBuildSwitch(devToolsOn), legalTokensPlugin(), pwaOfflinePlugin()],
     build: {
       manifest: true,
       target: 'es2020',

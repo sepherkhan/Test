@@ -97,8 +97,10 @@ prepare the scaffold, web build, icons and docs.
 ## Worker cron trigger (Cloudflare dashboard)
 
 The deploy manifest (`hosting/manifest.json`) cannot declare cron triggers: the Sites manifest
-schema does not accept a `triggers` field. Attach the trigger to the Worker in the Cloudflare
-dashboard instead (one-time per Worker/environment):
+schema does not accept a `triggers` field. `hosting/wrangler.toml` declares the schedule in
+`[triggers] crons = ["*/10 * * * *"]` with a comment (every 10 minutes). For the Sites deploy,
+also attach the same trigger to the Worker in the Cloudflare dashboard (one-time per
+Worker/environment):
 
 1. Open the Cloudflare dashboard → **Workers & Pages** and select the NEON DODGE Worker (the one
    with the `DB` D1 binding that serves `https://neon-dodge-2xp8rz.freebuff.site`).
@@ -180,14 +182,17 @@ Worker logs or the `scheduled()` result if cleanup does not run.
       edit `src/config/flags.ts`. The `?debug` URL hook is already dev-only and is not in production
       builds.
 - [ ] Run `npm run release:check` (builds the app release and scans `dist/`). It fails if the
-      output has `__neonDodge`, `dev-panel` or a cheat code string.
+      output has `__neonDodge`, `dev-panel`, a cheat code string or an unfilled placeholder
+      (`{{CONTACT_EMAIL}}`, `{{GOVERNING_LAW}}`, `[support email]`).
 - [ ] Privacy Policy and Terms pages are live and linked from Settings; update
       `src/config/appLinks.ts` if the domain changes.
-- [ ] Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `public/privacy.html` and
-      `public/terms.html`, and replace `[support email]` in `public/support.html`, before the live
-      deploy. The Help text (`index.html`) points to the Support page and has no placeholder.
+- [ ] Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `legal-tokens.json` (one place),
+      then build. While a value is empty, privacy/terms show a calm Support link and the Support
+      page says "the contact address on this page"; the governing-law sentence is dropped.
+      `npm run release:check` fails until both are filled. The Help text (`index.html`) points to
+      the Support page and has no placeholder.
 - [ ] App Privacy answers match the live privacy page.
-- [ ] Worker cron trigger `*/10 * * * *` is attached in the Cloudflare dashboard.
+- [ ] Worker cron trigger `*/10 * * * *` is declared in `hosting/wrangler.toml` and attached in the Cloudflare dashboard.
 - [ ] Age rating questionnaire completed (13+ as above; user-generated content, chance-based activities and Contests answered Frequent marked).
 - [ ] Current iPhone and iPad screenshots uploaded for every required size.
 - [ ] App icon has no transparency (1024×1024), launch screen checked, version/build bumped.

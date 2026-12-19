@@ -1,0 +1,12 @@
+# NEON DODGE Worker configuration.
+# Cleanup schedule: every 10 minutes (cron "*/10 * * * *").
+# This trigger runs the scheduled() handler in worker.js, which calls
+# runQuickCron(): deletes run tickets older than 180 days, leaderboard
+# reports older than 90 days, old scores/rooms/matches, and rate-limit rows.
+# Keep this value in step with docs/APP-STORE.md and HOSTING.md.
+name = "neon-dodge"
+main = "worker.js"
+compatibility_date = "2026-12-15"
+
+[triggers]
+crons = ["*/10 * * * *"]
