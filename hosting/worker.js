@@ -2728,6 +2728,19 @@ function withCacheHeaders(response, cacheControl) {
   });
 }
 
+const SUPPORT_PAGE_PATHS = new Set(['/support', '/support.html']);
+
+/** Send both support URLs to the static support page asset, never the SPA shell. */
+function staticAssetRequest(request, url) {
+  if ((request.method === 'GET' || request.method === 'HEAD') && SUPPORT_PAGE_PATHS.has(url.pathname)) {
+    const pageUrl = new URL(url);
+    pageUrl.pathname = '/support';
+    pageUrl.search = '';
+    return new Request(pageUrl.href, request);
+  }
+  return request;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -2802,13 +2815,13 @@ export default {
       return respond(json({ ok: false, error: 'not_found' }, 404));
     }
 
-    const response = await env.ASSETS.fetch(request);
+    const response = await env.ASSETS.fetch(staticAssetRequest(request, url));
     if (request.method !== 'GET' || response.status !== 200) return response;
 
     const headers = new Headers(response.headers);
     if (url.pathname.startsWith('/assets/')) {
       headers.set('cache-control', 'public, max-age=31536000, immutable');
-    } else if (url.pathname === '/' || url.pathname.endsWith('.html')) {
+    } else if (url.pathname === '/' || url.pathname.endsWith('.html') || SUPPORT_PAGE_PATHS.has(url.pathname)) {
       headers.set('cache-control', 'public, max-age=0, must-revalidate');
     }
     headers.set('x-content-type-options', 'nosniff');

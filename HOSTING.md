@@ -18,7 +18,8 @@ manifest, policy pages, and one hashed JS + CSS bundle plus public assets). The 
   the Sites deploy (the `scheduled()` handler is in `worker.js`).
 - `hosting/worker.js` serves `dist/` through the `ASSETS` binding and adds cache headers
   (hashed assets are immutable, `index.html` and `.html` pages always revalidate). `/api/*`
-  requests never hit the static assets.
+  requests never hit the static assets. The Worker maps both `/support` and `/support.html`
+  to the static support page asset, so the SPA fallback cannot return the game shell there.
 - The site's D1 binding `DB` is attached for preview and production. `migrations/0001_scores.sql`,
   `0002_quick.sql`, `0003_reports.sql` and `0004_run_tickets.sql` document the tables and indexes.
   The Worker also runs the schema setup on the first API request, so a fresh D1 gets its tables

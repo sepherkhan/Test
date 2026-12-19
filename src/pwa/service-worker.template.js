@@ -24,12 +24,14 @@ const GET_BUILD_ID_MESSAGE = 'NEON_DODGE_GET_BUILD_ID';
 const SCOPE_URL = new URL(self.registration.scope);
 const PRECACHE_URLS = PRECACHE.map((file) => new URL(file, SCOPE_URL).href);
 
-// Legal pages are cached under their .html files and also served for clean URLs.
+// Legal and support pages are cached under their .html files and also served for clean URLs.
 const LEGAL_PAGES = {
   privacy: 'privacy.html',
   'privacy.html': 'privacy.html',
   terms: 'terms.html',
   'terms.html': 'terms.html',
+  support: 'support.html',
+  'support.html': 'support.html',
 };
 
 function legalFileFor(pathname) {

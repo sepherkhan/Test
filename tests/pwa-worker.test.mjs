@@ -131,6 +131,7 @@ const PRECACHE = [
   'index.html',
   'manifest.webmanifest',
   'privacy.html',
+  'support.html',
   'terms.html',
 ];
 
@@ -179,7 +180,7 @@ test('service worker update waits, posts its build id, and skips only when the p
   assert.equal(worker.calls.skipCount, 1);
 });
 
-test('legal pages are served offline for .html and clean URLs from the cache', async () => {
+test('legal and support pages are served offline for .html and clean URLs from the cache', async () => {
   const worker = makeWorker({ fetch: async () => { throw new TypeError('offline'); } });
   await worker.runLifecycle('install');
   for (const [urlPath, cachedFile] of [
@@ -187,6 +188,8 @@ test('legal pages are served offline for .html and clean URLs from the cache', a
     ['privacy', 'privacy.html'],
     ['terms.html', 'terms.html'],
     ['terms', 'terms.html'],
+    ['support.html', 'support.html'],
+    ['support', 'support.html'],
   ]) {
     const response = await worker.fetchEvent({ url: `${SCOPE}${urlPath}`, mode: 'navigate' });
     assert.equal(await response.text(), `cached:${SCOPE}${cachedFile}`, urlPath);

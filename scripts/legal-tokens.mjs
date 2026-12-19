@@ -22,6 +22,11 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const LEGAL_TOKENS_FILE = 'legal-tokens.json';
 export const LEGAL_PAGES = ['privacy.html', 'terms.html', 'support.html'];
+const CLEAN_PAGE_ALIASES = Object.freeze({
+  privacy: 'privacy.html',
+  terms: 'terms.html',
+  support: 'support.html',
+});
 
 function escapeHtml(value) {
   return value
@@ -120,8 +125,9 @@ export function legalTokensPlugin() {
     },
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
-        const urlPath = (req.url || '').split('?')[0].replace(/^\/+/, '');
-        if (!LEGAL_PAGES.includes(urlPath)) return next();
+        const clean = (req.url || '').split('?')[0].replace(/^\/+|\/+$/g, '');
+        const urlPath = LEGAL_PAGES.includes(clean) ? clean : CLEAN_PAGE_ALIASES[clean];
+        if (!urlPath) return next();
         const file = path.join(server.config.root, 'public', urlPath);
         if (!existsSync(file)) return next();
         const html = renderLegalPage(readFileSync(file, 'utf8'), readLegalTokens(server.config.root), { page: urlPath });
