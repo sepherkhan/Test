@@ -208,8 +208,8 @@ describe('weekly board render', () => {
     const zhLink = zh?.querySelector('a');
     expect(enLink?.textContent).toBe('Support');
     expect(zhLink?.textContent).toBe('支持');
-    expect(enLink?.getAttribute('href')).toBe('/support.html');
-    expect(zhLink?.getAttribute('href')).toBe('/support.html');
+    expect(enLink?.getAttribute('href')).toBe('https://neon-dodge-2xp8rz.freebuff.site/support.html');
+    expect(zhLink?.getAttribute('href')).toBe('https://neon-dodge-2xp8rz.freebuff.site/support.html');
 
     ui!.render(snap());
     expect(line.hidden).toBe(true);

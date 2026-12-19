@@ -5,6 +5,7 @@
 
 import { foldName, safeDisplayName } from '../../hosting/leaderboard-rules.js';
 import { SUPPORT_URL } from '../config/appLinks';
+import { bindExternalLink } from './externalLink';
 import type { BoardFilter, BoardRow, BoardSnapshot } from '../game/leaderboard';
 import type { RetentionLine } from '../game/retention';
 import { isBlockedName } from '../moderation';
@@ -380,9 +381,7 @@ export class BoardUI {
         return span;
       }
       const link = document.createElement('a');
-      link.href = SUPPORT_URL;
-      link.target = '_blank';
-      link.rel = 'noopener';
+      bindExternalLink(link, SUPPORT_URL);
       link.textContent = t('set.support', lang);
       span.append(
         document.createTextNode(template.slice(0, at)),
