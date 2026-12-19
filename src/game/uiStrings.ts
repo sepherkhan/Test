@@ -25,7 +25,7 @@ const STATIC_PAIRS: readonly Pair[] = [
   ['Play until you get hit.', '一直玩到被撞到为止。'],
   ['Gets faster the longer you last.', '坚持越久，速度越快。'],
   ['100 levels. New hazards as you go.', '100 个关卡，一路解锁新障碍。'],
-  ['LEVEL 1 · FIRST LIGHT', '关卡 1 · 第一缕光'],
+  ['LEVEL 1 · FIRST LIGHT', '关卡 1 · 霓虹初光'],
   ['LIVE 1v1', '实时 1v1'],
   ['QUICK MATCH', '快速匹配'],
   ['Play a random player now.', '立刻匹配一位随机玩家。'],
@@ -496,7 +496,7 @@ const STATIC_PAIRS: readonly Pair[] = [
   ['Blood Moon', '血月'],
   ['Neon Void', '霓虹虚空'],
   ['Ember Dusk', '余烬黄昏'],
-  ['First Light', '第一缕光'],
+  ['First Light', '霓虹初光'],
   ['Clean Exit', '完美通关'],
   ['Gauntlet Breaker', '试炼突破者'],
   ['Halfway', '半程'],
@@ -821,7 +821,7 @@ const LEVEL_EN: Record<string, string> = {
 };
 
 const LEVEL_ZH: Record<string, string> = {
-  '1|name': '第一缕光',
+  '1|name': '霓虹初光',
   '1|tip': '待在中间附近，收集金色星星。',
   '1|intro|title': '',
   '1|intro|line': '',
