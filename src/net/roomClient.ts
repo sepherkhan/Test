@@ -268,6 +268,7 @@ export class RoomClient {
     });
   }
 
+  // DEV_TOOLS_START
   debugInfo(): Record<string, unknown> {
     return {
       playerId: this.playerId,
@@ -275,6 +276,8 @@ export class RoomClient {
       clock: this.clock.debugInfo(),
     };
   }
+  // DEV_TOOLS_END
+
 }
 
 function storageOrNull(): Storage | null {

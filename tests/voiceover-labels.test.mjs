@@ -64,5 +64,5 @@ test('PASS I: a11y helper adds no storage keys and save version stays 3', () => 
   const a11y = fs.readFileSync(path.join(root, 'src', 'ui', 'a11y.ts'), 'utf8');
   assert.doesNotMatch(a11y, /setItem\(/);
   assert.match(fs.readFileSync(path.join(root, 'src', 'game', 'save.ts'), 'utf8'), /SAVE_VERSION\s*=\s*3/);
-  assert.match(fs.readFileSync(path.join(root, 'src', 'config', 'flags.ts'), 'utf8'), /DEV_TOOLS_ENABLED\s*=\s*true/);
+  assert.match(fs.readFileSync(path.join(root, 'src', 'config', 'flags.ts'), 'utf8'), /DEV_TOOLS_ENABLED\s*=\s*devToolsSetting/);
 });

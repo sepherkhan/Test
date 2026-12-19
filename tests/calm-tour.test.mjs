@@ -146,7 +146,7 @@ test('save version 3, DEV tools true and no removed old keys', async () => {
   const stringsSrc = await readFile(path.join(ROOT, 'src/game/strings.ts'), 'utf8');
   const stateSrc = await readFile(path.join(ROOT, 'src/game/calmTour.ts'), 'utf8');
   assert.match(saveSrc, /export const SAVE_VERSION = 3;/);
-  assert.match(flagsSrc, /export const DEV_TOOLS_ENABLED = true;/);
+  assert.match(flagsSrc, /export const DEV_TOOLS_ENABLED = devToolsSetting === undefined \|\| devToolsSetting === '1';/);
   assert.match(stringsSrc, /'tour\.dodge\.title'/);
   assert.match(stringsSrc, /'tour\.pause\.title'/);
   assert.doesNotMatch(stateSrc, /removeItem/);

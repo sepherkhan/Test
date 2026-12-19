@@ -786,7 +786,6 @@ html[data-text-size='l'] #screen-settings .runs-confirm__btn {
 .set-row-group [hidden],
 .set-subpanel[hidden],
 .set-reset-panel[hidden],
-.set-dev[hidden],
 .set-field-error[hidden],
 .set-status:empty {
   display: none !important;
@@ -1125,7 +1124,12 @@ html[data-text-size='l'] #screen-settings .runs-confirm__btn {
   color: #ffd4d9 !important;
 }
 
+/* DEV_TOOLS_START */
 /* Hidden DEV panel as a modal sheet over the settings card. */
+.set-dev[hidden] {
+  display: none !important;
+}
+
 .set-dev {
   position: absolute;
   inset: 0;
@@ -1150,6 +1154,14 @@ html[data-text-size='l'] #screen-settings .runs-confirm__btn {
   background: linear-gradient(180deg, rgba(22, 16, 52, 0.98), rgba(7, 9, 26, 0.98));
   scrollbar-width: thin;
 }
+
+html[data-contrast='true'] #screen-settings .set-dev__sheet,
+#app[data-contrast='true'] #screen-settings .set-dev__sheet {
+  background: #1F1A42;
+  color: #F4F1FF;
+  border-color: rgba(53, 242, 255, 0.45);
+}
+/* DEV_TOOLS_END */
 
 /* Display group: text size segments (44 px high), live sample and contrast toggle. */
 .set-row--textsize .set-row__control.set-textsize,
@@ -1260,9 +1272,7 @@ html[data-contrast='true'] #screen-settings .set-subpanel,
 html[data-contrast='true'] #screen-settings .set-reset-panel,
 #app[data-contrast='true'] #screen-settings .set-reset-panel,
 html[data-contrast='true'] #screen-settings .set-reset__list,
-#app[data-contrast='true'] #screen-settings .set-reset__list,
-html[data-contrast='true'] #screen-settings .set-dev__sheet,
-#app[data-contrast='true'] #screen-settings .set-dev__sheet {
+#app[data-contrast='true'] #screen-settings .set-reset__list {
   background: #1F1A42;
   color: #F4F1FF;
   border-color: rgba(53, 242, 255, 0.45);
@@ -1648,9 +1658,11 @@ html[data-contrast='true'] .reset-full-btn, #app[data-contrast='true'] .reset-fu
   color: #35F2FF !important;
 }
 
+/* DEV_TOOLS_START */
 html[data-contrast='true'] .dev-msg[data-state='error'], #app[data-contrast='true'] .dev-msg[data-state='error'] {
   color: #35F2FF !important;
 }
+/* DEV_TOOLS_END */
 
 html[data-contrast='true'] .combo-chip[data-tier='4'], #app[data-contrast='true'] .combo-chip[data-tier='4'] {
   color: #35F2FF !important;

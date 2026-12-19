@@ -990,6 +990,7 @@ export class GameEngine {
   }
 
   /** Debug only: clear transient particles and FX logs before one event check. */
+  // DEV_TOOLS_START
   debugClearFx(): void {
     this.particles.clear();
     this.floaters.length = 0;
@@ -1010,14 +1011,19 @@ export class GameEngine {
     this.lastHitStop = null;
     this.flashRgb = JUICE_PASS.flash.rgb;
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: set the combo count for chip/trail checks. */
+  // DEV_TOOLS_START
   debugSetCombo(value: number): void {
     this.combo = Math.max(0, Math.min(999, Math.floor(value)));
     this.lastComboTime = this.time;
     this.lastNearMissTime = this.time;
     this.resetTrailSamples();
   }
+  // DEV_TOOLS_END
+
 
   /** Change the orb look (colours of trail, death burst and spawn flourish). */
   setSkin(skin: SkinDef): void {
@@ -1626,24 +1632,34 @@ export class GameEngine {
   }
 
   /** Debug only: add base points through the normal multiplier path. */
+  // DEV_TOOLS_START
   debugGain(base: number): void {
     this.addScore(base * this.scoreMultiplier());
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: freeze the score and end the run now (tests the death-time commit). */
+  // DEV_TOOLS_START
   debugKill(scoreRaw: number): void {
     if (this.mode !== 'running') return;
     this.score = Math.max(0, Number.isFinite(scoreRaw) ? Math.floor(scoreRaw) : 0);
     const p = this.player;
     this.dieFrom(p.x, p.y, 60, 60);
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: toggle a test shield so checks do not end in a death. */
+  // DEV_TOOLS_START
   debugGod(): void {
     this.invulnerable = !this.invulnerable;
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: drop a star at an offset from the orb (to test Magnet). */
+  // DEV_TOOLS_START
   debugStar(dx: number, dy: number): void {
     const p = this.player;
     this.pickups.push({
@@ -1656,8 +1672,11 @@ export class GameEngine {
       phase: 0,
     });
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: send a block past the orb with a 35 unit gap (to test the combo). */
+  // DEV_TOOLS_START
   debugNearMiss(): void {
     const p = this.player;
     this.obstacles.push({
@@ -1672,14 +1691,20 @@ export class GameEngine {
       phase: 0,
     });
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: drop a block right on the orb (to test Ghost and shields). */
+  // DEV_TOOLS_START
   debugBlockOnOrb(): void {
     const p = this.player;
     this.obstacles.push({ id: this.nextObstacleId--, kind: 'block', x: p.x, y: p.y, w: 90, h: 60, vx: 0, vy: 0, phase: 0 });
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: force one mechanic to spawn now (campaign and Infinite). */
+  // DEV_TOOLS_START
   debugForceMech(code: string): boolean {
     const W = this.world.width;
     const speed = this.campaign ? this.campaign.speed : infiniteSpeedFor(this.time);
@@ -1728,6 +1753,8 @@ export class GameEngine {
         return false;
     }
   }
+  // DEV_TOOLS_END
+
 
   private checkMilestones(): void {
     while (this.score >= this.nextMilestone) {

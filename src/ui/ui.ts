@@ -1789,9 +1789,11 @@ export class UI {
     this.levelSelect.savePlace();
   }
 
+  // DEV_TOOLS_START
   levelSelectDebug(): Record<string, unknown> {
     return this.levelSelect.debugInfo();
   }
+  // DEV_TOOLS_END
 
   showLevelsToast(text: string): void {
     this.levelsToast.textContent = text;

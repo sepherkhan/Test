@@ -311,6 +311,7 @@ export class DuelPowerHudUI {
     }
   }
 
+  // DEV_TOOLS_START
   debugInfo(): Record<string, unknown> {
     return {
       visible: this.visible && !this.root.hidden,
@@ -339,4 +340,6 @@ export class DuelPowerHudUI {
       canUse: this.state?.own.canUse ?? false,
     };
   }
+  // DEV_TOOLS_END
+
 }

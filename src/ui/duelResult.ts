@@ -285,6 +285,7 @@ export class DuelResultUI {
     this.hideRematchControls();
   }
 
+  // DEV_TOOLS_START
   debugInfo(): Record<string, unknown> {
     const vis = (el: HTMLElement) => !el.hidden;
     return {
@@ -324,6 +325,8 @@ export class DuelResultUI {
       result: this.model.status === 'result' ? this.model.outcome : null,
     };
   }
+  // DEV_TOOLS_END
+
 
   destroy(): void {
     this.abort.abort();

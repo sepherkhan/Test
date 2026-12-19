@@ -113,7 +113,7 @@ test('PASS K source keeps the key plain, SAVE_VERSION 3 and DEV tools on', async
   const save = await readFile(path.join(ROOT, 'src/game/save.ts'), 'utf8');
   const flags = await readFile(path.join(ROOT, 'src/config/flags.ts'), 'utf8');
   assert.match(save, /export const SAVE_VERSION = 3;/);
-  assert.match(flags, /export const DEV_TOOLS_ENABLED\s*=\s*true/);
+  assert.match(flags, /export const DEV_TOOLS_ENABLED\s*=\s*devToolsSetting/);
   assert.doesNotMatch(save, /dragScale:/);
 });
 

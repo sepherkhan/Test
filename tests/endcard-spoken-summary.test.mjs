@@ -53,7 +53,7 @@ test('PASS J: one polite region, cleared-then-rAF announce, in-memory run id, no
   assert.match(css, /#screen-fail \.card--fail\.has-run-end > h2/);
 });
 
-test('PASS J: save version stays 3 and dev tools stay enabled', () => {
+test('PASS J: save version stays 3 and dev tools stay build-switched', () => {
   assert.match(save, /SAVE_VERSION\s*=\s*3/);
-  assert.match(flags, /DEV_TOOLS_ENABLED\s*=\s*true/);
+  assert.match(flags, /DEV_TOOLS_ENABLED\s*=\s*devToolsSetting/);
 });

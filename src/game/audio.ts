@@ -493,6 +493,7 @@ export class AudioEngine {
     return false;
   }
 
+  // DEV_TOOLS_START
   debugStats(): AudioDebugStats {
     return {
       limiterThresholdDb: LIMITER_THRESHOLD_DB,
@@ -527,13 +528,18 @@ export class AudioEngine {
       },
     };
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: clear the rate-limit window and counters. */
+  // DEV_TOOLS_START
   debugResetStats(): void {
     this.gate.reset();
     this.sparkChimeUntil = 0;
     this.stats = { played: 0, blockedRetrigger: 0, blockedRate: 0, blockedCoalesced: 0, cancelledSequences: 0, lastCue: '' };
   }
+  // DEV_TOOLS_END
+
 
   /** Stop the music scheduler, its voices and the visibility listener. */
   destroy(): void {

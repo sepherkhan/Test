@@ -46,8 +46,9 @@ trackers and no real-money purchases.
   hidden DEV panel.
 - **Hidden DEV panel**: tap the version line in Settings 7 times. It holds the cheat codes
   `UNLOCKALL`, `SPARKS<number>`, `ALLSKINS`, `STARS25`, `RESETPROGRESS` and backup
-  export/import. The panel is controlled by `DEV_TOOLS_ENABLED` in `src/config/flags.ts` and stays
-  ON for testing; set it to `false` before App Store shipping.
+  export/import. The build-time switch is `VITE_DEV_TOOLS`: missing or `1` keeps the panel ON
+  for testing; any other value turns it OFF and drops the DEV code and text from the build.
+  For App Store shipping, build with `VITE_DEV_TOOLS=0`.
 
 ## Controls
 
@@ -126,20 +127,24 @@ wording, age rating and what to remove before shipping.
 ## Dev hooks and flags
 
 - `src/config/flags.ts`:
-  - `DEV_TOOLS_ENABLED = true` keeps the hidden DEV panel, cheats and backup code (RIGBY testing).
-  - `DEBUG_URL_HOOKS_ENABLED = import.meta.env.DEV` keeps `?debug` / `window.__neonDodge` in
-    development only. Production builds do not expose the debug URL hook.
-- Debug methods on `Game` exist for tests, but are unreachable in production.
+  - `DEV_TOOLS_ENABLED` is build-switched by `VITE_DEV_TOOLS`: missing or `'1'` keeps the hidden
+    DEV panel, cheats and DEV backup tools ON (RIGBY testing); any other value (`VITE_DEV_TOOLS=0`)
+    turns them OFF and removes them from the build.
+  - `DEBUG_URL_HOOKS_ENABLED = DEV_TOOLS_ENABLED && import.meta.env.DEV` keeps `?debug` /
+    `window.__neonDodge` in development only. Production builds do not expose the debug URL hook.
+- Debug methods on `Game` exist for tests, but are removed from release builds when
+  `VITE_DEV_TOOLS=0`.
 
 ## Run, build and test
 
 ```bash
 npm install
-npm run dev        # Vite dev server on port 3000
-npm run build      # tsc --noEmit && vite build -> dist/
-npm run preview    # preview dist/ on port 4173
-npm run test       # node --test tests/*.test.mjs + vitest run
-npm run icons      # regenerate PNG app icons and splash screens
+npm run dev                       # Vite dev server on port 3000, DEV tools ON
+npm run build                     # tsc --noEmit && vite build -> dist/, DEV tools ON
+VITE_DEV_TOOLS=0 npm run build    # release build without DEV tools
+npm run preview                   # preview dist/ on port 4173
+npm run test                      # node --test tests/*.test.mjs + vitest run
+npm run icons                     # regenerate PNG app icons and splash screens
 ```
 
 Tests cover leaderboard validation and anti-cheat, CORS preflight, report/block, haptics helper,

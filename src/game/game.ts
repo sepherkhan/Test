@@ -8494,6 +8494,7 @@ export class Game {
     else if (view === 'bot_race') this.quickBackToMenu();
   }
 
+  // DEV_TOOLS_START
   // ------------------------------------------------------------------------
   // Debug hooks (?debug only)
   // ------------------------------------------------------------------------
@@ -9471,6 +9472,7 @@ export class Game {
       })(),
     };
   }
+  // DEV_TOOLS_END
 }
 
 

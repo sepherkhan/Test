@@ -446,7 +446,7 @@ test('wave 5: shop and collection expose 41 crates and 410 characters, with all 
     assert.ok(cratesMod.CRATES.some((entry) => entry.id === crate), `live crate ${crate}`);
     assert.ok(collectionSrc.includes('for (const crate of CRATES)'), `collection filter generated for ${crate}`);
   }
-  // DEV tools stay enabled and no deploy config is touched here.
+  // DEV tools stay build-switched and no deploy config is touched here.
   const flags = await readFile(path.resolve('src/config/flags.ts'), 'utf8');
-  assert.match(flags, /DEV_TOOLS_ENABLED\s*=\s*true/);
+  assert.match(flags, /DEV_TOOLS_ENABLED\s*=\s*devToolsSetting/);
 });

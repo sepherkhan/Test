@@ -12,6 +12,7 @@
  */
 
 import { getLang } from '../i18n';
+import { DEV_TOOLS_ENABLED } from '../config/flags';
 import { formatString, t, type Locale } from '../game/strings';
 
 export const LIVE_REGION_ID = 'sr-live';
@@ -263,7 +264,7 @@ function setupStaticDialogs(): void {
     duelResult.setAttribute('aria-labelledby', 'duel-result-word');
     duelResult.removeAttribute('aria-label');
   }
-  setupDialog(document.getElementById('dev-panel'), '.dev-head b');
+  if (DEV_TOOLS_ENABLED) setupDialog(document.getElementById('dev-panel'), '.dev-head b');
 }
 
 /** Refresh localized labels for the canvas, HUD icon buttons and hidden help text. */
