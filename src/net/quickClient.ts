@@ -184,9 +184,12 @@ export class QuickClock {
     return this.nowFn() + this.offsetMs;
   }
 
+  // DEV_TOOLS_START
   debugInfo(): { samples: number; offsetMs: number } {
     return { samples: this.samples.length, offsetMs: this.offsetMs };
   }
+  // DEV_TOOLS_END
+
 }
 
 export interface QuickClientOptions {
@@ -336,6 +339,7 @@ export class QuickClient {
     });
   }
 
+  // DEV_TOOLS_START
   debugInfo(): Record<string, unknown> {
     return {
       playerId: this.playerIdValue,
@@ -343,6 +347,8 @@ export class QuickClient {
       clock: this.clock.debugInfo(),
     };
   }
+  // DEV_TOOLS_END
+
 }
 
 export type QuickPollMode = 'off' | 'searching' | 'match';
@@ -453,6 +459,7 @@ export class QuickPoller {
     }
   }
 
+  // DEV_TOOLS_START
   debugInfo(): Record<string, unknown> {
     return {
       mode: this.mode,
@@ -463,4 +470,6 @@ export class QuickPoller {
       scheduled: this.timer !== null,
     };
   }
+  // DEV_TOOLS_END
+
 }

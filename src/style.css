@@ -5857,6 +5857,7 @@ svg {
   overflow-wrap: anywhere;
 }
 
+/* DEV_TOOLS_START */
 .dev-panel {
   display: flex;
   flex-direction: column;
@@ -6023,6 +6024,7 @@ svg {
   color: var(--muted);
   text-align: left;
 }
+/* DEV_TOOLS_END */
 
 /* Achievements card. */
 .screen--achievements {
@@ -8121,10 +8123,12 @@ svg {
     grid-row: 3;
   }
 
+  /* DEV_TOOLS_START */
   .settings-body > .dev-panel {
     grid-column: 1 / -1;
     grid-row: auto;
   }
+  /* DEV_TOOLS_END */
 
   .ach-item {
     padding: var(--s1) var(--s2);
@@ -24376,7 +24380,6 @@ input[type='radio']:focus-visible + span {
 .board-error__line,
 .duel-lobby__error,
 .shop-confirm-line.is-error,
-.dev-msg[data-state='error'],
 .save-warning {
   color: #F4F1FF !important;
   background-color: #0B0820 !important;
@@ -24390,11 +24393,21 @@ input[type='radio']:focus-visible + span {
 .set-status[data-state='error'],
 .board-error,
 .duel-lobby__error,
-.shop-confirm-line.is-error,
-.dev-msg[data-state='error'] {
+.shop-confirm-line.is-error {
   padding: 4px 8px;
   border-radius: 8px;
 }
+
+/* DEV_TOOLS_START */
+.dev-msg[data-state='error'] {
+  color: #F4F1FF !important;
+  background-color: #0B0820 !important;
+  font-size: max(13px, 0.875rem) !important;
+  line-height: 1.45 !important;
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+/* DEV_TOOLS_END */
 
 .save-warning {
   display: flex;

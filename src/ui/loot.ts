@@ -2033,6 +2033,7 @@ export class LootUI {
   }
 
   /** Debug snapshot of the picker and secret timing for automated checks. */
+  // DEV_TOOLS_START
   debugInfo(): Record<string, unknown> {
     return {
       crate: this.state.crate,
@@ -2075,6 +2076,8 @@ export class LootUI {
       },
     };
   }
+  // DEV_TOOLS_END
+
 
   // ---------------------------------------------------------------------
   // Timers

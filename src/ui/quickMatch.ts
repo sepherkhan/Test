@@ -533,6 +533,7 @@ export class QuickMatchUI {
     this.barRival.style.transform = `scaleX(${quickBarFraction(info.rivalScore, scale).toFixed(3)})`;
   }
 
+  // DEV_TOOLS_START
   debugInfo(): Record<string, unknown> {
     const vis = (el: HTMLElement) => !el.hidden;
     return {
@@ -583,4 +584,6 @@ export class QuickMatchUI {
       screenVisible: this.screen.classList.contains('show'),
     };
   }
+  // DEV_TOOLS_END
+
 }

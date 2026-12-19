@@ -630,6 +630,7 @@ export class DuelUI {
     this.countRaf = requestAnimationFrame(tick);
   }
 
+  // DEV_TOOLS_START
   debugInfo(): Record<string, unknown> {
     const vis = (el: HTMLElement) => !el.hidden;
     return {
@@ -674,4 +675,6 @@ export class DuelUI {
       hudVisible: vis(this.hud),
     };
   }
+  // DEV_TOOLS_END
+
 }

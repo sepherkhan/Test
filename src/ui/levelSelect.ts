@@ -425,6 +425,7 @@ export class LevelSelectUI {
     writeLevelScroll(offset, level);
   }
 
+  // DEV_TOOLS_START
   debugInfo(): Record<string, unknown> {
     return {
       offset: Math.round(this.scroll.scrollTop * 100) / 100,
@@ -446,6 +447,8 @@ export class LevelSelectUI {
       snapping: this.snapRaf !== 0,
     };
   }
+  // DEV_TOOLS_END
+
 
   private onClickCapture = (event: MouseEvent): void => {
     if (!this.suppressClick) return;

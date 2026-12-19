@@ -522,6 +522,7 @@ export class CollectionUI {
   }
 
   /** Debug snapshot used by tests and debugState(). */
+  // DEV_TOOLS_START
   debugInfo(): {
     tiles: number;
     total: number;
@@ -600,6 +601,8 @@ export class CollectionUI {
       crateTiles: this.crateTiles.size,
     };
   }
+  // DEV_TOOLS_END
+
 
   // ------------------------------------------------------------------
   // Build and bind

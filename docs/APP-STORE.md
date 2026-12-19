@@ -171,11 +171,13 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 
 ## Pre-ship checklist (RIGBY's later word)
 
-- [ ] When RIGBY says to remove the test tools: set `DEV_TOOLS_ENABLED = false` in
-      `src/config/flags.ts` (hides the hidden DEV panel, cheat codes and backup code), then run
-      `npm run cap:sync` and archive again. The `?debug` URL hook is already dev-only and is not
-      in production builds.
-- [ ] Confirm `dist/` from `npm run build:app` has no `__neonDodge` and no test cheat panel.
+- [ ] When RIGBY says to remove the test tools: build with `VITE_DEV_TOOLS=0` (for example
+      `VITE_DEV_TOOLS=0 npm run build:app` or `VITE_DEV_TOOLS=0 npm run cap:sync`). This hides and
+      drops the hidden DEV panel, cheat codes and DEV backup tools from the build. Do not edit
+      `src/config/flags.ts`. The `?debug` URL hook is already dev-only and is not in production
+      builds.
+- [ ] Confirm `dist/` from `VITE_DEV_TOOLS=0 npm run build:app` has no `__neonDodge`, no cheat
+      panel and no DEV code strings.
 - [ ] Privacy Policy and Terms pages are live and linked from Settings; update
       `src/config/appLinks.ts` if the domain changes.
 - [ ] Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `public/privacy.html` and

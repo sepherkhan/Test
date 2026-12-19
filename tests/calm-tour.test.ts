@@ -412,11 +412,11 @@ describe('first-run guide layout, visuals and static contract', () => {
     expect(readFileSync(path.join(ROOT, 'src/main.ts'), 'utf8')).toContain("import './calmTour.css';");
   });
 
-  it('keeps the old keys, SAVE_VERSION 3 and DEV_TOOLS_ENABLED true', () => {
+  it('keeps the old keys, SAVE_VERSION 3 and the DEV_TOOLS_ENABLED build switch', () => {
     const saveSrc = readFileSync(path.join(ROOT, 'src/game/save.ts'), 'utf8');
     const flagsSrc = readFileSync(path.join(ROOT, 'src/config/flags.ts'), 'utf8');
     expect(saveSrc).toMatch(/export const SAVE_VERSION = 3;/);
-    expect(flagsSrc).toMatch(/export const DEV_TOOLS_ENABLED = true;/);
+    expect(flagsSrc).toMatch(/export const DEV_TOOLS_ENABLED = devToolsSetting === undefined \|\| devToolsSetting === '1';/);
     expect(stateSrc).toContain("export const CALM_TOUR_KEY = 'nd.tour.done';");
   });
 });

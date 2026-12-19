@@ -550,7 +550,7 @@ check((engineSrc.match(/nd\.boss5[A-Za-z]*/g) || []).every((k) => ['nd.boss5Intr
 const bossSrc = await readFile(path.join(root, 'src/game/boss5.ts'), 'utf8');
 const gameKeys = [...(bossSrc.match(/nd\.boss5[A-Za-z]*/g) || []), ...(game.match(/nd\.boss5[A-Za-z]*/g) || [])];
 check(gameKeys.every((k) => ['nd.boss5Intro', 'nd.boss5Best'].includes(k)), 'only two new BOSS 05 keys in source');
-check(await readFile(path.join(root, 'src/config/flags.ts'), 'utf8').then((s) => /DEV_TOOLS_ENABLED\s*=\s*true/.test(s)), 'DEV_TOOLS_ENABLED stays true');
+check(await readFile(path.join(root, 'src/config/flags.ts'), 'utf8').then((s) => /DEV_TOOLS_ENABLED\s*=\s*devToolsSetting/.test(s)), 'DEV_TOOLS_ENABLED stays build-switched');
 
 // ---------------------------------------------------------------------------
 // 6. Optional real-time run

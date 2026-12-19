@@ -4,11 +4,14 @@ Use this before submitting the Capacitor/iOS wrapper to App Store Connect.
 
 ## 1. Before shipping: remove test-only tools
 
-- [ ] Set `DEV_TOOLS_ENABLED = false` in `src/config/flags.ts` (RIGBY's later word: this hides the
-  hidden DEV panel, every cheat code, and backup export/import). Do not ship with the panel ON.
-- [ ] `DEBUG_URL_HOOKS_ENABLED` is already `import.meta.env.DEV` and is false in production builds.
-  Confirm the production bundle does not expose `window.__neonDodge` or `?debug`.
-- [ ] Check `npm run build` output has no `console.log`, no source maps (`sourcemap: false`).
+- [ ] Build with `VITE_DEV_TOOLS=0` (for example `VITE_DEV_TOOLS=0 npm run build:app` or
+  `VITE_DEV_TOOLS=0 npm run cap:sync`). This turns off and drops the hidden DEV panel, every cheat
+  code and DEV backup tools. Do not edit `src/config/flags.ts`; do not ship with the panel ON.
+- [ ] `DEBUG_URL_HOOKS_ENABLED` is already dev-only (`DEV_TOOLS_ENABLED && import.meta.env.DEV`) and
+  is false in production builds. Confirm the production bundle does not expose `window.__neonDodge`
+  or `?debug`.
+- [ ] Check the `VITE_DEV_TOOLS=0` build output has no `console.log`, no source maps (`sourcemap:
+  false`), and no DEV panel/cheat strings.
 - [ ] Confirm no test score was left on the live leaderboard.
 
 ## 2. App icon and launch assets

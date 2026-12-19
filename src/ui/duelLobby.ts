@@ -965,6 +965,7 @@ export class DuelLobbyUI {
   }
 
   /** Read-only debug snapshot used by ?debug checks. */
+  // DEV_TOOLS_START
   debugInfo(): Record<string, unknown> {
     return {
       view: this.view,
@@ -1019,4 +1020,6 @@ export class DuelLobbyUI {
       startBusy: this.startBusy,
     };
   }
+  // DEV_TOOLS_END
+
 }

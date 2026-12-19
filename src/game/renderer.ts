@@ -624,11 +624,13 @@ export class Renderer {
     if (this.lowFx) this.lowFxDrawCalls = this.lowFxBudget.calls;
   }
 
+  // DEV_TOOLS_START
   /** Debug only (?debug): reset animated backdrop state for a deterministic still frame. */
   debugResetVisual(clock: number): void {
     this.clock = clock;
     this.bgThemeClock = clock;
   }
+  // DEV_TOOLS_END
 
   /** Solid, static duel power-up cue. Additive alpha is capped at 0.25 (0.12 in Calm/RM). */
   private drawDuelPowerCue(

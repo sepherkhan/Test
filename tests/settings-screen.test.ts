@@ -12,6 +12,7 @@ const ROOT = path.resolve(__dirname, '..');
 const HTML = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const CSS = readFileSync(path.join(ROOT, 'src', 'settings.css'), 'utf8');
 const SETTINGS_SOURCE = readFileSync(path.join(ROOT, 'src', 'ui', 'settings.ts'), 'utf8');
+const DEV_PANEL_SOURCE = readFileSync(path.join(ROOT, 'src', 'ui', 'devPanel.ts'), 'utf8');
 const GAME_SOURCE = readFileSync(path.join(ROOT, 'src', 'game', 'game.ts'), 'utf8');
 
 function parsedSettings(): Document {
@@ -219,13 +220,15 @@ describe('settings screen: static markup and copy', () => {
   });
 
   it('keeps release version row static and gates the DEV tap on DEV_TOOLS_ENABLED', () => {
-    expect(DEV_TOOLS_ENABLED).toBe(true);
+    expect(typeof DEV_TOOLS_ENABLED).toBe('boolean');
     expect(SETTINGS_SOURCE).toContain('if (DEV_TOOLS_ENABLED) {');
     const gate = SETTINGS_SOURCE.indexOf('if (DEV_TOOLS_ENABLED) {');
-    const bind = SETTINGS_SOURCE.indexOf('this.versionRow.addEventListener');
+    const install = SETTINGS_SOURCE.indexOf('this.devPanel = installDevPanel(');
     expect(gate).toBeGreaterThan(-1);
-    expect(bind).toBeGreaterThan(gate);
-    expect(SETTINGS_SOURCE).not.toMatch(/versionRow\.addEventListener[\s\S]{0,80}\n\s*\}/);
+    expect(install).toBeGreaterThan(gate);
+    expect(SETTINGS_SOURCE).not.toContain('this.versionRow.addEventListener');
+    expect(DEV_PANEL_SOURCE).toContain("versionRow.addEventListener('click'");
+    expect(DEV_PANEL_SOURCE).toContain('if (!DEV_TOOLS_ENABLED) return');
     expect(GAME_SOURCE).toContain("this.app.dataset.lang = state.lang");
     expect(GAME_SOURCE).toContain('this.renderer.setNoMovingBackground(noBg)');
     expect(GAME_SOURCE).toContain('this.renderer.setSofterEffects(softer)');

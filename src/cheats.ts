@@ -8,6 +8,7 @@
  * working), plays a short sound cue and returns a clear message. A bad code changes nothing.
  */
 
+import { DEV_TOOLS_ENABLED } from './config/flags';
 import { AudioEngine, type SoundName } from './game/audio';
 import { CampaignStore, type CampaignState, type LevelProgress } from './game/campaignSave';
 import { STORAGE_KEYS } from './game/config';
@@ -159,11 +160,13 @@ const CHEAT_DEFS: readonly CheatDef[] = [
 ];
 
 /** The list of codes for the DEV panel: pattern/code and a short description. */
-export const CHEAT_CODES: readonly CheatCodeInfo[] = CHEAT_DEFS.map(({ code, pattern, description }) => ({
-  code,
-  pattern,
-  description,
-}));
+export const CHEAT_CODES: readonly CheatCodeInfo[] = DEV_TOOLS_ENABLED
+  ? CHEAT_DEFS.map(({ code, pattern, description }) => ({
+      code,
+      pattern,
+      description,
+    }))
+  : [];
 
 let cueEngine: AudioEngine | null = null;
 
@@ -208,6 +211,7 @@ function playStoredCue(cue: SoundName): void {
  * plays a short sound cue and returns a clear message. A bad code changes nothing.
  */
 export function applyCheatCode(raw: string): CheatResult {
+  if (!DEV_TOOLS_ENABLED) return { ok: false, message: '' };
   const code = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
   if (!code) return { ok: false, message: 'Enter a code.' };
 
