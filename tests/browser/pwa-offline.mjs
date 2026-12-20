@@ -359,12 +359,20 @@ try {
     }));
     await start();
     await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'playing', null, { timeout: 8000 });
-    // No input: the orb stays still until the run ends.
-    await page.waitForFunction(
-      (states) => states.includes(document.getElementById('app')?.dataset.state || ''),
-      endStates,
-      { timeout: 45000 },
-    );
+    // No input: the orb stays still until the run ends. The game clamps each frame
+    // delta, so a heavy parallel run lowers game time and can stretch the wait.
+    // Allow up to 90 s, and resume the run if a lost window focus auto-paused it.
+    const deadline = Date.now() + 90000;
+    let state = '';
+    for (;;) {
+      state = await page.evaluate(() => document.getElementById('app')?.dataset.state || '');
+      if (endStates.includes(state)) break;
+      if (state === 'paused') await page.keyboard.press('Escape');
+      if (Date.now() > deadline) {
+        throw new Error(`offline run did not end in ${endStates.join('/')} within 90 s (state ${state})`);
+      }
+      await sleep(250);
+    }
     await sleep(400);
     const after = await page.evaluate(() => ({
       save: localStorage.getItem('neonDodge.save') || '',
@@ -413,15 +421,19 @@ try {
   );
 
   // Back to Home for the update-banner check.
+  await page.waitForSelector('#screen-clear.show, #screen-fail.show', { state: 'visible' });
   if (campaign.after.state === 'fail') {
-    await page.locator('#btn-fail-levels').click();
-    await page.waitForSelector('#screen-levels.show', { state: 'visible' });
-    await page.locator('#btn-levels-close').click();
+    const failLevels = page.locator('#btn-fail-levels');
+    await failLevels.waitFor({ state: 'visible' });
+    await failLevels.click();
   } else {
-    await page.locator('#btn-clear-levels').click();
-    await page.waitForSelector('#screen-levels.show', { state: 'visible' });
-    await page.locator('#btn-levels-close').click();
+    // On a clear card the LEVELS button is hidden: a first clear shows only NEXT LEVEL,
+    // and a later clear with a next level shows only the run-end NEXT LEVEL button.
+    // Escape closes the clear card to the level select through the game key handler.
+    await page.keyboard.press('Escape');
   }
+  await page.waitForSelector('#screen-levels.show', { state: 'visible' });
+  await page.locator('#btn-levels-close').click();
   await page.waitForSelector('#screen-menu.show', { state: 'visible' });
 
   // No API request reached the server while offline.
