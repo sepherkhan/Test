@@ -1,9 +1,9 @@
 # Release Gate 1.0.1
 
-- Head commit: `5135f053ed4f3948054f2756b8c9927e1d8f7286`
+- Head commit: `a2493cdc6543a2a8ab3231c6c53044a382b8303f`
 - Branch: `feature/release-merge`
 - Date: 2026-12-20
-- Result: all checks pass. `release:check` exits 1 only because of the 6 allowed legal placeholders.
+- Result: build, typecheck, unit tests, vitest, browser audit, boot guard and store screenshot check pass. `release:check` exits 1 only because of the 6 allowed legal placeholders. The full browser suite has 4 failing scripts: `text-scale.mjs` (9 failures), `campaign-hud-overlap.mjs`, `board-phone.mjs` and `backup-reminder.mjs`. Details are below.
 
 ## Included work
 
@@ -17,6 +17,8 @@
 - `fix/leaderboard-tests` (`7c54b4b`): hidden names are filtered from remote leaderboard responses, and a failed refresh keeps the last good list on screen. 19 new tests.
 - `fix/pwa-update-tests` (`2dc11c4`, rebased onto the current release head): the update prompt and reload wait for a safe point. They do not interrupt a run, the SAVE/SKIP name choice, or a score post. Tests cover reload during a run, reload while a score posts, and an old cached chunk with no white screen.
 - `fix/store-shots-guard` (`55e3213`, merge `5135f05`): store screenshot guard `scripts/check-store-shots.mjs` with `npm run store:shots:check`, a Node test `tests/store-shots-check.test.mjs`, and a "Check before upload" note in `docs/store-screenshots-upload-1.0.1.md`.
+- `fix/text-scale-browser` (`2ed042c`, merge `e02a9a5`): score HUD, campaign strip and pause stats at large text; the text-scale browser test now exits 1 with a clear message when the CJK font directory is missing and adds 320/360/390 narrow phone checks; `tests/browser/phone-layout-blockers.mjs` accepts `TEXT_SCALE=150`.
+- `fix/save-backup-e2e` (`6ebc07a`, merge `a2493cd`): a confirmed backup restore clears the old unreadable-save failure flags so saves are live and writable again, plus the save backup and restore browser end-to-end check `tests/browser/save-backup-e2e.mjs`.
 - One test-only timeout change: the heavy `season-mission-chain` real-game test now has a 15s timeout instead of the 5s default. No assertion changed.
 - One test run on the PWA merge hit the 5s default timeout in `tests/last-20-runs.test.ts` under full load. The same file passed once in isolation with `NODE_OPTIONS=--max-old-space-size=4096`. No test file changed for this.
 
@@ -32,22 +34,49 @@
 | Boot guard browser check | `node qa/boot-guard-check.mjs` | Pass. 33 checks, 0 failures. |
 | Store screenshot check | `npm run store:shots:check` | Pass. 20/20 PNGs present; phone 1320x2868 portrait, iPad 2048x2732 portrait; 20/20 SHA-256 values match `docs/store-screenshots-upload-1.0.1.md`; slot-01 to slot-10 complete and unique in both sets. |
 | Save backup and restore browser check | `node tests/browser/save-backup-e2e.mjs` | Pass. 70 checks, 0 failures. |
+| Full browser suite | all 59 scripts in `tests/browser/*.mjs`, with `FONTCONFIG_FILE=/tmp/neon-fonts-cjk.conf` | Fail. 55 passed, 4 failed (`text-scale.mjs`, `campaign-hud-overlap.mjs`, `board-phone.mjs`, `backup-reminder.mjs`). |
 | Release string check | `npm run release:check` | Exit 1. Only the 6 allowed legal placeholders. |
 
-Browser checks total: 131 checks, 0 failures.
+QA gate browser checks total: 61 checks, 0 failures (browser audit plus boot guard).
 
 The save backup and restore browser check (`tests/browser/save-backup-e2e.mjs`) was added on `fix/save-backup-e2e`. It plays Campaign level 1, exports the Settings backup code, checks `neonDodge.save.backup` and `neonDodge.campaign.backup`, breaks the live save keys, restores through Settings, and checks the same level and SPARKS with no crash screen. It also checks the unreadable-save fallback keeps the bad text in `neonDodge.save.unreadable`, both with a good backup and with no backup.
 
-## Extra browser tests
+## Browser suite
 
-Checked on head `595485c` for the merged UI branches. They were not re-run on `5135f05`, because `fix/store-shots-guard` only adds a screenshot check script, its Node test, and docs:
+Command: every script in `tests/browser/*.mjs` with `FONTCONFIG_FILE=/tmp/neon-fonts-cjk.conf` and `LD_LIBRARY_PATH=/tmp/neon-libs/usr/lib/x86_64-linux-gnu`, run after `VITE_DEV_TOOLS=1 npm run build` (required by tests that serve `dist/` or use the debug handle). Result: 59 scripts, 55 exit 0, 4 exit 1. All 4 failures repeat on a standalone rerun on the same head.
 
-| Check | Command | Result |
+### Failing scripts on `a2493cd`
+
+| Script | Result | Exact failure |
 | --- | --- | --- |
-| Campaign HUD overlap | `node tests/browser/campaign-hud-overlap.mjs` | Pass. 76 assertions. |
-| Accessibility fixes | `node tests/browser/a11y-fixes.mjs` | Pass. 432 passed. |
-| Phone layout blockers | `node tests/browser/phone-layout-blockers.mjs` | Pass. 256 assertions. |
-| Text scale layout (known red) | `node tests/browser/text-scale.mjs` | Fail. 12 checks at 150%: screen-menu chip clipping and screen-pause stat clipping (`div.stat 288 > 278`, `b#pause-best` clipped) on 375x667 and 393x852. This is the known failure owned by another branch and not fixed here. |
+| `tests/browser/text-scale.mjs` | Exit 1. `TEXT SCALE LAYOUT TEST: FAIL (9)` (60 screen audits, 8508 element checks, 1494 control checks, 3858 text checks, 271 meta assertions, 12 narrow HUD/pause/campaign scopes) | 9 failures, listed below. |
+| `tests/browser/campaign-hud-overlap.mjs` | Exit 1 | `375x667 en 115%: 15 px gap at supported Large text (gap 65.00 px)`. Introduced by this merge: the new flow layout places the strip 15 px under the whole HUD bar rather than under the score box, and the test measured the gap from the score box. The test passes on `5135f05` (76 assertions). |
+| `tests/browser/board-phone.mjs` | Exit 1 | `343x640: 24+ char name is present and ellipsizes`. Same failure on `5135f05` (not caused by this merge). |
+| `tests/browser/backup-reminder.mjs` | Exit 1. 606/607 checks passed | `FAIL: 343x596-en-200: card stays inside the viewport height (235.1..615.5 / 596)`. Same failure on `5135f05` (not caused by this merge). |
+
+`text-scale.mjs` failures on `a2493cd` (Simplified Chinese; menu checks at 150%, narrow-phone checks at 100%):
+
+```text
+FAIL se 150%
+  - [screen-menu] clips-x: div.menu "街机生存 NEON 闪避 闪避。生存。再来一次。 最佳 12,345 火" scrollWidth 368 > clientWidth 355
+  - [screen-menu] overflows-parent-x: div.best-chip "最佳 12,345" child -3.2-138.8 vs parent 10.0-365.0 (div.menu-chips "最佳 12,345 火花 5,020")
+  - [screen-menu] overflows-parent-x: div.coin-chip "火花 5,020" child 144.8-378.2 vs parent 10.0-365.0 (div.menu-chips "最佳 12,345 火花 5,020")
+FAIL 15 150%
+  - [screen-menu] clips-x: div.menu "街机生存 NEON 闪避 闪避。生存。再来一次。 最佳 12,345 火" scrollWidth 377 > clientWidth 373
+  - [screen-menu] overflows-parent-x: div.best-chip "最佳 12,345" child 5.8-147.8 vs parent 10.0-383.0 (div.menu-chips "最佳 12,345 火花 5,020")
+  - [screen-menu] overflows-parent-x: div.coin-chip "火花 5,020" child 153.8-387.2 vs parent 10.0-383.0 (div.menu-chips "最佳 12,345 火花 5,020")
+FAIL 320 100% en narrow HUD, pause and campaign strip
+  - [pause] clips-x: button#btn-sound-pause.btn.btn--text.pause-sound "SOUND: OFF" scrollWidth 71 > clientWidth 69
+  - [pause] ellipsis: button#btn-sound-pause.btn.btn--text.pause-sound "SOUND: OFF" scrollWidth 71 > clientWidth 69
+FAIL 360 100% zh narrow HUD, pause and campaign strip
+  - [play] overlap:  .hud__score overlaps .hud__timer by 12.2 x 44.0 px
+```
+
+The 6 `screen-menu` chip failures at 150% are the same ones reported on `595485c`; the pause-stat clipping at 150% is fixed on this head. The 320 and 360 narrow-phone failures are new checks added by `fix/text-scale-browser` (8271648); they fail at 100% text and pass at 150%. All 6 `screen-menu` checks and the `screen-pause` stat checks pass at 100% and 125%.
+
+### Passing scripts (55)
+
+`a11y-fixes.mjs`, `background-themes.mjs`, `backup-restore-preview.mjs`, `boss-chain-practice.mjs`, `calm-tour.mjs`, `collection-filter-search.mjs`, `collection-wishlist.mjs`, `crate-milestones.mjs`, `custom-drag-tuning.mjs`, `daily-challenge-run.mjs`, `daily-reminder-inapp.mjs`, `display-options.mjs`, `duel-copy-code.mjs`, `duel-rematch.mjs`, `endcard-spoken-summary.mjs`, `first-run-refresh.mjs`, `gameover-name-submit.mjs`, `hazard-shape-markers.mjs`, `help-page.mjs`, `home-continue.mjs`, `ios-haptics.mjs`, `juice-pass.mjs`, `last-20-runs.mjs`, `level-mastery-display.mjs`, `local-error-log.mjs`, `local-stats.mjs`, `login-streak-8-14.mjs`, `low-end-perf-mode.mjs`, `one-thumb-layout.mjs`, `pause-restart.mjs`, `phone-layout-blockers.mjs`, `practice-halfway.mjs`, `practice-review.mjs`, `pwa-offline.mjs`, `quick-station-locale.mjs`, `quiet-hub-weekly-recap.mjs`, `quiet-hub.mjs`, `recent-rooms.mjs`, `rematch-polish.mjs`, `save-backup-e2e.mjs`, `season-archive.mjs`, `season-mission-chain.mjs`, `season-rollover.mjs`, `share-card-challenge-hook.mjs`, `share-image-formats.mjs`, `share-result-card.mjs`, `skin-favorites.mjs`, `sound-sliders.mjs`, `sparks-bundles.mjs`, `support-page.mjs`, `support-route.mjs`, `voiceover-labels.mjs`, `weekly-goal.mjs`, `weekly-mission-chain.mjs`, `zh-release-fixes.mjs`.
 
 ### Browser audit screens
 
@@ -82,15 +111,15 @@ rendering chunks...
 computing gzip size...
 dist/.vite/manifest.json             1.66 kB │ gzip:  0.32 kB
 dist/index.html                    227.80 kB │ gzip: 41.61 kB
-dist/assets/chunk-07-BhctHhwo.css  535.22 kB │ gzip: 79.96 kB
-dist/assets/chunk-06-BtHsTLxA.js   199.11 kB │ gzip: 48.83 kB
+dist/assets/chunk-07-BuHt0M1X.css  536.40 kB │ gzip: 80.18 kB
+dist/assets/chunk-06-DgdlvNGL.js   199.11 kB │ gzip: 48.83 kB
 dist/assets/chunk-01-DC_Do3jD.js   205.07 kB │ gzip: 52.12 kB
-dist/assets/chunk-05-CvBdsfOq.js   216.14 kB │ gzip: 59.69 kB
-dist/assets/chunk-03-Djr-MdqK.js   222.55 kB │ gzip: 70.80 kB
-dist/assets/chunk-02-jxVpcAS6.js   249.94 kB │ gzip: 73.97 kB
-dist/assets/chunk-07-C4-76ZK4.js   256.09 kB │ gzip: 59.52 kB
-dist/assets/chunk-04-DMGmN0UI.js   294.49 kB │ gzip: 90.86 kB
-✓ built in 2.56s
+dist/assets/chunk-05-DYPLW3gl.js   216.14 kB │ gzip: 59.69 kB
+dist/assets/chunk-03-ChInl6wx.js   222.55 kB │ gzip: 70.80 kB
+dist/assets/chunk-02-CJJPVbi2.js   250.56 kB │ gzip: 74.10 kB
+dist/assets/chunk-07--a4lmx-5.js   256.09 kB │ gzip: 59.52 kB
+dist/assets/chunk-04-DERJDKDq.js   295.10 kB │ gzip: 91.01 kB
+✓ built in 3.03s
 RELEASE STRING CHECK FAILED: 6 forbidden string match(es) in dist:
   - dist/privacy.html: {{CONTACT_EMAIL}} (unfilled placeholder)
   - dist/privacy.html: {{GOVERNING_LAW}} (unfilled placeholder)
