@@ -129,6 +129,7 @@ export const BALL_SPEED_MIN = 50;
 export const BALL_SPEED_MAX = 150;
 export const BALL_SPEED_DEFAULT = 100;
 export const VOLUME_DEFAULT = 70;
+const MAX_SAVE_STAMP = 8_640_000_000_000_000;
 
 /** Public plain-key mirror names required by the Calm Play brief. */
 export const CALM_MIRROR_KEYS = Object.freeze({
@@ -482,24 +483,240 @@ function saveNeedsSkinCleanup(raw: string | null): boolean {
   }
 }
 
-/** True when a parsed value has the shape of a save object (not an empty or foreign object). */
-function looksLikeSave(value: unknown): value is Record<string, unknown> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-  const r = value as Record<string, unknown>;
-  const numish = (v: unknown) => typeof v === 'number' || typeof v === 'string';
-  return numish(r.best) || numish(r.sparks) || Array.isArray(r.owned);
+const SAVE_NUMBER_RANGES: Readonly<Record<string, readonly [number, number]>> = {
+  best: [0, MAX_SAVE_BALANCE],
+  bestSteady: [0, MAX_SAVE_BALANCE],
+  sparks: [0, MAX_SAVE_BALANCE],
+  dupRefundTotal: [0, MAX_SAVE_BALANCE],
+  dupCount: [0, MAX_SAVE_BALANCE],
+  volume: [0, 100],
+  volSfx: [0, 100],
+  volMusic: [0, 100],
+  ballSpeed: [BALL_SPEED_MIN, BALL_SPEED_MAX],
+  premiumPity: [0, 9],
+  sparksAt: [0, MAX_SAVE_STAMP],
+  skinAt: [0, MAX_SAVE_STAMP],
+  themeAt: [0, MAX_SAVE_STAMP],
+  soundAt: [0, MAX_SAVE_STAMP],
+  musicAt: [0, MAX_SAVE_STAMP],
+  volumeAt: [0, MAX_SAVE_STAMP],
+  volSfxAt: [0, MAX_SAVE_STAMP],
+  volMusicAt: [0, MAX_SAVE_STAMP],
+  ballSpeedAt: [0, MAX_SAVE_STAMP],
+  controlsAt: [0, MAX_SAVE_STAMP],
+  leftHandedAt: [0, MAX_SAVE_STAMP],
+  shakeAt: [0, MAX_SAVE_STAMP],
+  reduceMotionAt: [0, MAX_SAVE_STAMP],
+  hapticsAt: [0, MAX_SAVE_STAMP],
+  langAt: [0, MAX_SAVE_STAMP],
+  muteAt: [0, MAX_SAVE_STAMP],
+  mutedAt: [0, MAX_SAVE_STAMP],
+  textSizeAt: [0, MAX_SAVE_STAMP],
+  contrastAt: [0, MAX_SAVE_STAMP],
+  calmPlayAt: [0, MAX_SAVE_STAMP],
+  calmSofterAt: [0, MAX_SAVE_STAMP],
+  calmNoBgAt: [0, MAX_SAVE_STAMP],
+  calmSteadyAt: [0, MAX_SAVE_STAMP],
+  softerFxAt: [0, MAX_SAVE_STAMP],
+  stillBgAt: [0, MAX_SAVE_STAMP],
+  steadyFieldAt: [0, MAX_SAVE_STAMP],
+  oneThumbAt: [0, MAX_SAVE_STAMP],
+  premiumPityAt: [0, MAX_SAVE_STAMP],
+  onboardedAt: [0, MAX_SAVE_STAMP],
+  updatedAt: [0, MAX_SAVE_STAMP],
+};
+
+const SAVE_BOOLEAN_FIELDS = [
+  'sound',
+  'music',
+  'mute',
+  'muted',
+  'leftHanded',
+  'haptics',
+  'contrast',
+  'calmPlay',
+  'calmSofter',
+  'calmNoBg',
+  'calmSteady',
+  'softerFx',
+  'stillBg',
+  'steadyField',
+  'oneThumb',
+  'onboarded',
+] as const;
+
+const SAVE_OBJECT_FIELDS = ['dailyHub', 'season', 'stats', 'badgePaid', 'achPaid', 'newSeen'] as const;
+const SAVE_BACKFILL_FIELDS = ['badgeMigration', 'badgeAchBackfill', 'badgeWave3Backfill', 'badgeWave4Backfill'] as const;
+const SAVE_KNOWN_KEYS = [
+  'best',
+  'bestSteady',
+  'sparks',
+  'owned',
+  'skin',
+  'theme',
+  'daily',
+  'dailyHub',
+  'season',
+  'sound',
+  'music',
+  'volume',
+  'volSfx',
+  'volMusic',
+  'ballSpeed',
+  'controls',
+  'leftHanded',
+  'shake',
+  'reduceMotion',
+  'haptics',
+  'lang',
+  'mute',
+  'muted',
+  'textSize',
+  'contrast',
+  'calmPlay',
+  'newSeen',
+  'badges',
+  'stats',
+  'updatedAt',
+];
+
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-/** Parse stored save JSON. Returns null when it is absent, unreadable or not a save object. */
-function parseSaveRaw(raw: string | null): SaveState | null {
-  if (raw === null || raw === '') return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!looksLikeSave(parsed)) return null;
-    return sanitizeSave(parsed);
-  } catch {
-    return null;
+function hasOwn(obj: Record<string, unknown>, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+/** True when a parsed value has the shape of a save object (not an empty or foreign object). */
+function looksLikeSave(value: unknown): value is Record<string, unknown> {
+  if (!isPlainRecord(value)) return false;
+  const r = value;
+  const numish = (v: unknown): boolean =>
+    (typeof v === 'number' && Number.isFinite(v)) ||
+    (typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)));
+  if (numish(r.best) || numish(r.sparks) || Array.isArray(r.owned)) return true;
+  let known = 0;
+  for (const key of SAVE_KNOWN_KEYS) if (hasOwn(r, key)) known++;
+  return known >= 3;
+}
+
+/** Fields whose stored value has the wrong type or is out of range. Missing added fields are fine. */
+function collectInvalidSaveFields(r: Record<string, unknown>): string[] {
+  const invalid: string[] = [];
+  for (const [field, [min, max]] of Object.entries(SAVE_NUMBER_RANGES)) {
+    if (!hasOwn(r, field) || r[field] === undefined) continue;
+    const v = r[field];
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < min || v > max) invalid.push(field);
   }
+  for (const field of SAVE_BOOLEAN_FIELDS) {
+    if (!hasOwn(r, field) || r[field] === undefined) continue;
+    if (typeof r[field] !== 'boolean') invalid.push(field);
+  }
+  if (hasOwn(r, 'reduceMotion') && r.reduceMotion !== undefined && r.reduceMotion !== null && typeof r.reduceMotion !== 'boolean') {
+    invalid.push('reduceMotion');
+  }
+  if (hasOwn(r, 'skin') && r.skin !== undefined) {
+    if (typeof r.skin !== 'string' || !isSkinId(r.skin)) invalid.push('skin');
+  }
+  if (hasOwn(r, 'theme') && r.theme !== undefined) {
+    if (typeof r.theme !== 'string' || !isThemeId(r.theme)) invalid.push('theme');
+  }
+  if (hasOwn(r, 'controls') && r.controls !== undefined) {
+    if (typeof r.controls !== 'string' || !(CONTROLS_MODES as readonly string[]).includes(r.controls)) invalid.push('controls');
+  }
+  if (hasOwn(r, 'shake') && r.shake !== undefined) {
+    if (typeof r.shake !== 'string' || !(SHAKE_MODES as readonly string[]).includes(r.shake)) invalid.push('shake');
+  }
+  if (hasOwn(r, 'lang') && r.lang !== undefined) {
+    if (typeof r.lang !== 'string' || !(SETTINGS_LANGS as readonly string[]).includes(r.lang)) invalid.push('lang');
+  }
+  if (hasOwn(r, 'textSize') && r.textSize !== undefined) {
+    if (r.textSize !== 's' && r.textSize !== 'm' && r.textSize !== 'l') invalid.push('textSize');
+  }
+  if (hasOwn(r, 'owned') && r.owned !== undefined) {
+    if (!Array.isArray(r.owned) || r.owned.some((id) => typeof id !== 'string' || !isSkinId(id))) invalid.push('owned');
+  }
+  if (hasOwn(r, 'daily') && r.daily !== undefined) {
+    if (!Array.isArray(r.daily) || r.daily.some((d) => !isDateKey(d))) invalid.push('daily');
+  }
+  if (hasOwn(r, 'badges') && r.badges !== undefined && !Array.isArray(r.badges)) invalid.push('badges');
+  for (const field of SAVE_OBJECT_FIELDS) {
+    if (!hasOwn(r, field) || r[field] === undefined) continue;
+    if (!isPlainRecord(r[field])) invalid.push(field);
+  }
+  for (const field of SAVE_BACKFILL_FIELDS) {
+    if (!hasOwn(r, field) || r[field] === undefined) continue;
+    if (r[field] !== 0 && r[field] !== 1) invalid.push(field);
+  }
+  for (const core of ['best', 'sparks', 'owned']) {
+    if (!hasOwn(r, core)) invalid.push(core);
+  }
+  return invalid;
+}
+
+type SaveRawKind = 'none' | 'ok' | 'bad' | 'newer';
+
+interface SaveRawInfo {
+  kind: SaveRawKind;
+  version: number | null;
+  state: SaveState | null;
+  rawObject: Record<string, unknown> | null;
+  invalidFields: string[];
+  /** True when a core key (best, sparks, owned) is missing: a half-written save, not a full write. */
+  incomplete: boolean;
+}
+
+/** Classify stored save text before any value is used. Never throws. */
+function inspectSaveRaw(raw: string | null): SaveRawInfo {
+  const empty = { version: null, state: null, rawObject: null, invalidFields: [], incomplete: false };
+  if (raw === null || raw === '') return { kind: 'none', ...empty };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { kind: 'bad', ...empty, invalidFields: ['json'] };
+  }
+  if (!isPlainRecord(parsed)) return { kind: 'bad', ...empty, invalidFields: ['shape'] };
+  let version: number | null = null;
+  if (parsed.v !== undefined && parsed.v !== null) {
+    const v = parsed.v;
+    if (typeof v !== 'number' || !Number.isFinite(v) || !Number.isInteger(v) || v < 1) {
+      return { kind: 'bad', version: null, state: null, rawObject: parsed, invalidFields: ['v'], incomplete: false };
+    }
+    version = v;
+  }
+  if (version !== null && version > SAVE_VERSION) {
+    return { kind: 'newer', version, state: null, rawObject: parsed, invalidFields: [], incomplete: false };
+  }
+  if (!looksLikeSave(parsed)) {
+    return { kind: 'bad', version, state: null, rawObject: parsed, invalidFields: ['shape'], incomplete: false };
+  }
+  return {
+    kind: 'ok',
+    version,
+    state: sanitizeSave(parsed),
+    rawObject: parsed,
+    invalidFields: collectInvalidSaveFields(parsed),
+    incomplete: !hasOwn(parsed, 'best') || !hasOwn(parsed, 'sparks') || !hasOwn(parsed, 'owned'),
+  };
+}
+
+/** Use good parts of the main save and fill bad or missing fields from the last-good backup. */
+function parseSaveSlot(raw: string | null, fallbackRaw: string | null): SaveState | null {
+  const info = inspectSaveRaw(raw);
+  if (info.kind !== 'ok' || !info.state) return null;
+  if (info.invalidFields.length === 0 || !info.rawObject) return info.state;
+  const fallback = inspectSaveRaw(fallbackRaw);
+  if (fallback.kind !== 'ok' || !fallback.rawObject) return info.state;
+  const repaired: Record<string, unknown> = { ...info.rawObject };
+  for (const field of info.invalidFields) {
+    if (hasOwn(fallback.rawObject, field)) repaired[field] = fallback.rawObject[field];
+    const at = `${field}At`;
+    if (!field.endsWith('At') && hasOwn(fallback.rawObject, at)) repaired[at] = fallback.rawObject[at];
+  }
+  const repairedInfo = inspectSaveRaw(JSON.stringify(repaired));
+  return repairedInfo.kind === 'ok' && repairedInfo.state ? repairedInfo.state : info.state;
 }
 
 function readNumberish(key: string): number {
@@ -541,7 +758,7 @@ function lifetimeCounter(value: unknown): number {
 
 function stamp(value: unknown): number {
   const n = typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.trunc(value) : 0;
-  return Math.min(n, 8_640_000_000_000_000);
+  return Math.min(n, MAX_SAVE_STAMP);
 }
 
 export function defaultSave(): SaveState {
@@ -1003,7 +1220,7 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
   return sameDailyHub(a.dailyHub, b.dailyHub);
 }
 
-export type StorageIssue = 'none' | 'recovered' | 'unreadable' | 'blocked';
+export type StorageIssue = 'none' | 'recovered' | 'unreadable' | 'blocked' | 'newer';
 
 const MAX_BADGE_COUNTER = 1_000_000_000;
 
@@ -1123,6 +1340,8 @@ export class SaveStore {
   private loadFailed = false;
   private recoveredFromBackup = false;
   private blocked = false;
+  /** Set when a newer-version save is present: keep it untouched and tell the player to update. */
+  private newerSaveVersion: number | null = null;
   /** True when the last persist wrote the main save slot. */
   private lastWriteOk = false;
   /** False for a legacy save with no total-earned counter: sparksEarned starts at 0. */
@@ -1142,8 +1361,20 @@ export class SaveStore {
     }
     const mainRaw = mainRead.value;
     const backupRaw = backupRead.value;
-    const main = parseSaveRaw(mainRaw);
-    const backup = parseSaveRaw(backupRaw);
+    const mainInfo = inspectSaveRaw(mainRaw);
+    const backupInfo = inspectSaveRaw(backupRaw);
+    const newerVersion = Math.max(
+      mainInfo.kind === 'newer' ? (mainInfo.version ?? SAVE_VERSION + 1) : 0,
+      backupInfo.kind === 'newer' ? (backupInfo.version ?? SAVE_VERSION + 1) : 0,
+    );
+    if (newerVersion > SAVE_VERSION) {
+      // Never downgrade or overwrite a save from a newer build. Keep every raw byte in place.
+      this.newerSaveVersion = newerVersion;
+      this.state = this.readStored();
+      return;
+    }
+    const main = mainInfo.kind === 'ok' ? parseSaveSlot(mainRaw, backupRaw) : null;
+    const backup = backupInfo.kind === 'ok' ? parseSaveSlot(backupRaw, null) : null;
     const mainPresent = mainRaw !== null && mainRaw !== '';
     const backupPresent = backupRaw !== null && backupRaw !== '';
     const mainBroken = mainPresent && main === null;
@@ -1177,6 +1408,14 @@ export class SaveStore {
         this.loadFailed = true;
         if (backup) this.recoveredFromBackup = true;
       }
+      return;
+    }
+
+    if (main && backup && mainInfo.incomplete && !backupInfo.incomplete) {
+      // The complete backup beats a half-written main.
+      this.state = this.readStored();
+      this.recoveredFromBackup = true;
+      this.persist(this.state);
       return;
     }
 
@@ -1441,6 +1680,7 @@ export class SaveStore {
 
   /** What happened to storage on load or on the last write. Never throws. */
   get storageIssue(): StorageIssue {
+    if (this.newerSaveVersion !== null) return 'newer';
     if (this.blocked) return 'blocked';
     if (this.loadFailed) return 'unreadable';
     if (this.recoveredFromBackup) return 'recovered';
@@ -1450,6 +1690,16 @@ export class SaveStore {
   /** True when the load fell back to the backup slot. */
   get recovered(): boolean {
     return this.recoveredFromBackup;
+  }
+
+  /** Version of the newer save found on this device, or null. */
+  get newerVersion(): number | null {
+    return this.newerSaveVersion;
+  }
+
+  /** True when the player must update the game before progress can be saved. */
+  get requiresUpdate(): boolean {
+    return this.newerSaveVersion !== null;
   }
 
   /** Read the save from storage, merged with the backup, legacy keys and the best mirror. Never throws. */
@@ -1507,15 +1757,33 @@ export class SaveStore {
     }
 
     // Current versioned save object first so it wins timestamp ties against the defaults and
-    // the legacy layer (a hand-written save without timestamps is still read). The backup is
-    // only used when the main slot is unreadable or missing (it is never merged over a good main).
-    const main = parseSaveRaw(safeGet(STORAGE_KEYS.save));
-    if (main) {
-      out = mergeSaves(main, out);
-    } else {
-      const backup = parseSaveRaw(safeGet(STORAGE_KEYS.saveBackup));
-      if (backup) out = mergeSaves(backup, out);
+    // the legacy layer (a hand-written save without timestamps is still read). A partial main
+    // keeps its good fields and fills bad or missing ones from the backup. When both slots are
+    // complete, the newest complete write wins; a half write or a newer-version save never wins.
+    const mainRaw = safeGet(STORAGE_KEYS.save);
+    const backupRaw = safeGet(STORAGE_KEYS.saveBackup);
+    const mainInfo = inspectSaveRaw(mainRaw);
+    const backupInfo = inspectSaveRaw(backupRaw);
+    const main = mainInfo.kind === 'ok' ? parseSaveSlot(mainRaw, backupRaw) : null;
+    const backup = backupInfo.kind === 'ok' ? parseSaveSlot(backupRaw, null) : null;
+    let chosenState: SaveState | null = null;
+    let chosenRaw: string | null = null;
+    if (main && backup) {
+      if (mainInfo.incomplete && !backupInfo.incomplete) {
+        chosenState = backup;
+        chosenRaw = backupRaw;
+      } else {
+        chosenState = main;
+        chosenRaw = mainRaw;
+      }
+    } else if (main) {
+      chosenState = main;
+      chosenRaw = mainRaw;
+    } else if (backup) {
+      chosenState = backup;
+      chosenRaw = backupRaw;
     }
+    if (chosenState) out = mergeSaves(chosenState, out);
 
     // Calm Play plain-key mirrors (nd.*): only fill fields that the stored save object
     // does not have yet, so complete saves ignore the mirrors and never move timestamps.
@@ -1526,7 +1794,7 @@ export class SaveStore {
       if (v === 'false' || v === '0' || v === 'off') return false;
       return null;
     };
-    const sourceRaw = main ? safeGet(STORAGE_KEYS.save) : parseSaveRaw(safeGet(STORAGE_KEYS.saveBackup)) ? safeGet(STORAGE_KEYS.saveBackup) : null;
+    const sourceRaw = chosenRaw;
     let sourceObj: Record<string, unknown> | null = null;
     try {
       const parsed: unknown = sourceRaw ? JSON.parse(sourceRaw) : null;
@@ -1600,7 +1868,7 @@ export class SaveStore {
     const writeMusic = rawMusic === null || musicKeyValue === null || musicKeyValue !== Number(rawMusic);
     const writeMuted = rawMuted === null || mutedKeyValue === null;
     const writeOneThumb = rawOneThumb === null || oneThumbKeyValue === null;
-    if (writeSfx || writeMusic || writeMuted || writeOneThumb) {
+    if (this.newerSaveVersion === null && (writeSfx || writeMusic || writeMuted || writeOneThumb)) {
       try {
         if (writeSfx) window.localStorage.setItem(SOUND_KEYS.volSfx, String(out.volSfx));
         if (writeMusic) window.localStorage.setItem(SOUND_KEYS.volMusic, String(out.volMusic));
@@ -1742,21 +2010,27 @@ export class SaveStore {
       this.lastWriteOk = false;
       return state;
     }
+    // A newer-version save stays exactly as stored until the game is updated.
+    if (this.newerSaveVersion !== null) {
+      this.lastWriteOk = false;
+      return state;
+    }
     const json = JSON.stringify(state);
     let mainOk = false;
     let backupOk = false;
     try {
       window.localStorage.setItem(STORAGE_KEYS.save, json);
-      mainOk = true;
+      // Confirm the new save by reading it back before the backup copy is touched.
+      mainOk = window.localStorage.getItem(STORAGE_KEYS.save) === json;
     } catch {
       /* Storage full or blocked: the game keeps running with the in-memory save. */
     }
     if (mainOk) {
-      // Refresh the backup only after the main write succeeded, so the backup is always a
+      // Refresh the backup only after the main write is confirmed, so the backup is always a
       // valid last-good copy and never newer than the main slot.
       try {
         window.localStorage.setItem(STORAGE_KEYS.saveBackup, json);
-        backupOk = true;
+        backupOk = window.localStorage.getItem(STORAGE_KEYS.saveBackup) === json;
       } catch {
         /* The previous backup is still usable. */
       }
@@ -3362,6 +3636,8 @@ export class SaveStore {
    * level-only rewards are removed. Campaign data is cleared separately by CampaignStore.
    */
   resetProgress(full: boolean): SaveState {
+    // An explicit reset never replaces a save from a newer version: keep it for the update.
+    if (this.newerSaveVersion !== null) return this.state;
     const cur = this.loadFailed ? defaultSave() : this.base();
     const def = defaultSave();
     const s: SaveState = {

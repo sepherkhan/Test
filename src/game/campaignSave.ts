@@ -107,16 +107,40 @@ function looksLikeCampaign(value: unknown): value is Record<string, unknown> {
   return 'levels' in r || 'unlockedCosmetics' in r || 'achievements' in r || 'daily' in r;
 }
 
-/** Parse stored campaign JSON. Returns null when it is absent, unreadable or not a campaign object. */
-function parseCampaignRaw(raw: string | null): CampaignState | null {
-  if (raw === null || raw === '') return null;
+type CampaignRawKind = 'none' | 'ok' | 'bad' | 'newer';
+
+interface CampaignRawInfo {
+  kind: CampaignRawKind;
+  version: number | null;
+  state: CampaignState | null;
+}
+
+/** Classify stored campaign text before any value is used. Never throws. */
+function inspectCampaignRaw(raw: string | null): CampaignRawInfo {
+  if (raw === null || raw === '') return { kind: 'none', version: null, state: null };
+  let parsed: unknown;
   try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!looksLikeCampaign(parsed)) return null;
-    return sanitizeCampaign(parsed);
+    parsed = JSON.parse(raw);
   } catch {
-    return null;
+    return { kind: 'bad', version: null, state: null };
   }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return { kind: 'bad', version: null, state: null };
+  }
+  const r = parsed as Record<string, unknown>;
+  let version: number | null = null;
+  if (r.version !== undefined && r.version !== null) {
+    const v = r.version;
+    if (typeof v !== 'number' || !Number.isFinite(v) || !Number.isInteger(v) || v < 1) {
+      return { kind: 'bad', version: null, state: null };
+    }
+    version = v;
+  }
+  if (version !== null && version > CAMPAIGN_VERSION) {
+    return { kind: 'newer', version, state: null };
+  }
+  if (!looksLikeCampaign(parsed)) return { kind: 'bad', version, state: null };
+  return { kind: 'ok', version, state: sanitizeCampaign(parsed) };
 }
 
 function toInt(value: unknown, fallback = 0): number {
@@ -314,6 +338,7 @@ export class CampaignStore {
   private loadFailed = false;
   private recoveredFromBackup = false;
   private blocked = false;
+  private newerSaveVersion: number | null = null;
 
   constructor() {
     const mainRead = readRaw(STORAGE_KEYS.campaign);
@@ -328,8 +353,20 @@ export class CampaignStore {
     }
     const mainRaw = mainRead.value;
     const backupRaw = backupRead.value;
-    const main = parseCampaignRaw(mainRaw);
-    const backup = parseCampaignRaw(backupRaw);
+    const mainInfo = inspectCampaignRaw(mainRaw);
+    const backupInfo = inspectCampaignRaw(backupRaw);
+    const newerVersion = Math.max(
+      mainInfo.kind === 'newer' ? (mainInfo.version ?? CAMPAIGN_VERSION + 1) : 0,
+      backupInfo.kind === 'newer' ? (backupInfo.version ?? CAMPAIGN_VERSION + 1) : 0,
+    );
+    if (newerVersion > CAMPAIGN_VERSION) {
+      // Never downgrade or overwrite campaign progress from a newer build.
+      this.newerSaveVersion = newerVersion;
+      this.state = this.readStored();
+      return;
+    }
+    const main = mainInfo.state;
+    const backup = backupInfo.state;
     const mainPresent = mainRaw !== null && mainRaw !== '';
     const backupPresent = backupRaw !== null && backupRaw !== '';
     const mainBroken = mainPresent && main === null;
@@ -381,6 +418,7 @@ export class CampaignStore {
 
   /** What happened to storage on load or on the last write. Never throws. */
   get storageIssue(): StorageIssue {
+    if (this.newerSaveVersion !== null) return 'newer';
     if (this.blocked) return 'blocked';
     if (this.loadFailed) return 'unreadable';
     if (this.recoveredFromBackup) return 'recovered';
@@ -392,13 +430,18 @@ export class CampaignStore {
     return this.recoveredFromBackup;
   }
 
+  /** Version of the newer campaign save found on this device, or null. */
+  get newerVersion(): number | null {
+    return this.newerSaveVersion;
+  }
+
   readStored(): CampaignState {
-    // The backup is only used when the main slot is unreadable or missing (it is never merged
-    // over a good main, so a stale backup can never override another tab's claim).
-    const main = parseCampaignRaw(safeGet(STORAGE_KEYS.campaign));
-    if (main) return main;
-    const backup = parseCampaignRaw(safeGet(STORAGE_KEYS.campaignBackup));
-    if (backup) return backup;
+    // The backup is only used when the main slot is unreadable, missing or from a newer
+    // version (it is never merged over a good main, so a stale backup cannot override it).
+    const mainInfo = inspectCampaignRaw(safeGet(STORAGE_KEYS.campaign));
+    if (mainInfo.kind === 'ok' && mainInfo.state) return mainInfo.state;
+    const backupInfo = inspectCampaignRaw(safeGet(STORAGE_KEYS.campaignBackup));
+    if (backupInfo.kind === 'ok' && backupInfo.state) return backupInfo.state;
     return emptyCampaign();
   }
 
@@ -415,21 +458,23 @@ export class CampaignStore {
     this.state = state;
     // A load failure must never be replaced by empty progress (or any new in-memory state).
     if (this.loadFailed) return state;
+    // Keep a newer-version campaign save untouched until the game is updated.
+    if (this.newerSaveVersion !== null) return state;
     const json = JSON.stringify(state);
     let mainOk = false;
     let backupOk = false;
     try {
       window.localStorage.setItem(STORAGE_KEYS.campaign, json);
-      mainOk = true;
+      mainOk = window.localStorage.getItem(STORAGE_KEYS.campaign) === json;
     } catch {
       /* Storage full or blocked: the campaign keeps running in memory. */
     }
     if (mainOk) {
-      // Refresh the backup only after the main write succeeded, so the backup is always a
+      // Refresh the backup only after the main write is confirmed, so the backup is always a
       // valid last-good copy and never newer than the main slot.
       try {
         window.localStorage.setItem(STORAGE_KEYS.campaignBackup, json);
-        backupOk = true;
+        backupOk = window.localStorage.getItem(STORAGE_KEYS.campaignBackup) === json;
       } catch {
         /* The previous backup is still usable. */
       }
@@ -661,6 +706,7 @@ export class CampaignStore {
    * claim survives while its 500+ SPARKS balance is kept and cannot pay again.
    */
   reset(options: { keepShardSaver?: boolean } = {}): CampaignState {
+    if (this.newerSaveVersion !== null) return this.state;
     const fresh = emptyCampaign();
     if (options.keepShardSaver) {
       const shardSaver = this.base().achievements.shard_saver;

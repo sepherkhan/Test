@@ -12,7 +12,7 @@ let tempDir;
 
 function memoryStorage(initial = {}) {
   const data = new Map(Object.entries(initial));
-  const state = { blockRead: false, blockWrite: false };
+  const state = { blockRead: false, blockWrite: false, dropWrite: false };
   const storage = {
     state,
     getItem(key) {
@@ -21,6 +21,7 @@ function memoryStorage(initial = {}) {
     },
     setItem(key, value) {
       if (state.blockWrite) throw new Error('QuotaExceededError');
+      if (state.dropWrite) return;
       data.set(key, String(value));
     },
     removeItem(key) {
@@ -571,4 +572,390 @@ test('explicit reset clears the backup so old progress cannot come back', () => 
   assert.equal(reload.current.sparks, 0);
   assert.equal(reload.current.best, 0);
   assert.equal(reload.recovered, false);
+});
+
+function currentSaveFixture(overrides = {}) {
+  return {
+    ...saveMod.defaultSave(),
+    best: 5400,
+    sparks: 800,
+    onboarded: true,
+    updatedAt: 1_700_000_000_000,
+    ...overrides,
+  };
+}
+
+test('normal save and load round trip keeps the save and its last-good backup identical', () => {
+  const storage = memoryStorage();
+  globalThis.window = { localStorage: storage };
+  const store = new saveMod.SaveStore();
+  store.mergeWrite({
+    best: 7654,
+    sparks: 321,
+    sound: false,
+    volume: 42,
+    volSfx: 42,
+    volMusic: 30,
+    ballSpeed: 120,
+    controls: 'keys',
+    theme: 'teal',
+    textSize: 'l',
+    contrast: true,
+  });
+  store.grantSkin('animal-tabby-cat');
+  store.equipSkin('animal-tabby-cat');
+
+  const rawMain = storage.getItem('neonDodge.save');
+  const rawBackup = storage.getItem('neonDodge.save.backup');
+  assert.ok(rawMain, 'stored save text exists');
+  assert.equal(rawBackup, rawMain, 'backup is the newest confirmed complete write');
+  const stored = JSON.parse(rawMain);
+  const reloaded = new saveMod.SaveStore();
+  assert.equal(reloaded.storageIssue, 'none');
+  assert.equal(reloaded.current.best, 7654);
+  assert.equal(reloaded.current.sparks, 321);
+  assert.equal(reloaded.current.sound, false);
+  assert.equal(reloaded.current.volSfx, 42);
+  assert.equal(reloaded.current.volMusic, 30);
+  assert.equal(reloaded.current.ballSpeed, 120);
+  assert.equal(reloaded.current.controls, 'keys');
+  assert.equal(reloaded.current.theme, 'teal');
+  assert.equal(reloaded.current.textSize, 'l');
+  assert.equal(reloaded.current.contrast, true);
+  assert.equal(reloaded.current.skin, 'animal-tabby-cat');
+  assert.ok(reloaded.current.owned.includes('animal-tabby-cat'));
+  assert.equal(reloaded.current.v, saveMod.SAVE_VERSION);
+  assert.equal(JSON.parse(storage.getItem('neonDodge.save.backup')).best, stored.best);
+});
+
+test('corrupt JSON main save keeps the bad raw text and loads the backup', () => {
+  const good = currentSaveFixture({ best: 6000, sparks: 750 });
+  const bad = '{"v":3,"best":99999,"sparks":777,"owned":';
+  const storage = memoryStorage({
+    'neonDodge.save': bad,
+    'neonDodge.save.backup': JSON.stringify(good),
+  });
+  globalThis.window = { localStorage: storage };
+  const store = new saveMod.SaveStore();
+  assert.equal(storage.getItem('neonDodge.save.unreadable'), bad);
+  assert.equal(store.recovered, true);
+  assert.equal(store.storageIssue, 'recovered');
+  assert.equal(store.current.best, 6000);
+  assert.equal(store.current.sparks, 750);
+  assert.equal(JSON.parse(storage.getItem('neonDodge.save')).best, 6000);
+});
+
+test('truncated JSON main save never wins over the last complete backup', () => {
+  const good = currentSaveFixture({ best: 6200, sparks: 640 });
+  const truncated = JSON.stringify({ ...good, best: 99999, sparks: 1, owned: ['animal-tabby-cat'] }).slice(0, 96);
+  const storage = memoryStorage({
+    'neonDodge.save': truncated,
+    'neonDodge.save.backup': JSON.stringify(good),
+  });
+  globalThis.window = { localStorage: storage };
+  const store = new saveMod.SaveStore();
+  assert.equal(store.recovered, true);
+  assert.equal(store.current.best, 6200);
+  assert.equal(store.current.sparks, 640);
+  assert.notEqual(store.current.best, 99999);
+  assert.equal(storage.getItem('neonDodge.save.unreadable'), truncated);
+  assert.equal(JSON.parse(storage.getItem('neonDodge.save')).best, 6200);
+});
+
+test('missing keys load without wiping the fields that are still good', () => {
+  const noBackup = memoryStorage({
+    'neonDodge.save': JSON.stringify({
+      v: 3,
+      best: 4321,
+      owned: ['animal-tabby-cat'],
+      skin: 'animal-tabby-cat',
+      updatedAt: 200,
+    }),
+  });
+  globalThis.window = { localStorage: noBackup };
+  const store = new saveMod.SaveStore();
+  assert.equal(store.storageIssue, 'none');
+  assert.equal(store.current.best, 4321);
+  assert.equal(store.current.sparks, 0);
+  assert.equal(store.current.skin, 'animal-tabby-cat');
+  assert.ok(store.current.owned.includes('animal-tabby-cat'));
+  assert.equal(JSON.parse(noBackup.getItem('neonDodge.save')).best, 4321);
+
+  // With a complete backup, a main missing core keys is a half write: the backup wins.
+  const goodMain = {
+    v: 3,
+    best: 4321,
+    owned: ['animal-tabby-cat'],
+    skin: 'animal-tabby-cat',
+    updatedAt: 500,
+  };
+  const backup = currentSaveFixture({
+    best: 100,
+    sparks: 555,
+    owned: [...saveMod.defaultSave().owned, 'animal-tabby-cat'],
+    skin: 'animal-tabby-cat',
+    updatedAt: 100,
+  });
+  const storage = memoryStorage({
+    'neonDodge.save': JSON.stringify(goodMain),
+    'neonDodge.save.backup': JSON.stringify(backup),
+  });
+  globalThis.window = { localStorage: storage };
+  const repaired = new saveMod.SaveStore();
+  assert.equal(repaired.recovered, true);
+  assert.equal(repaired.current.best, 100, 'complete backup beats a half write');
+  assert.equal(repaired.current.sparks, 555);
+  assert.equal(repaired.current.skin, 'animal-tabby-cat');
+  assert.equal(JSON.parse(storage.getItem('neonDodge.save')).sparks, 555);
+});
+
+test('wrong field types keep the good parts and fall back safely for bad parts', () => {
+  const storage = memoryStorage({
+    'neonDodge.save': JSON.stringify({
+      v: 3,
+      best: 2468,
+      sparks: { bad: true },
+      volume: 'loud',
+      daily: 'not-an-array',
+      owned: ['animal-tabby-cat'],
+      skin: 'animal-tabby-cat',
+      updatedAt: 500,
+    }),
+    'neonDodge.save.backup': JSON.stringify(
+      currentSaveFixture({
+        best: 100,
+        sparks: 777,
+        owned: [...saveMod.defaultSave().owned, 'animal-tabby-cat'],
+        skin: 'animal-tabby-cat',
+        updatedAt: 100,
+      }),
+    ),
+  });
+  globalThis.window = { localStorage: storage };
+  const store = new saveMod.SaveStore();
+  assert.equal(store.storageIssue, 'none');
+  assert.equal(store.current.best, 2468, 'good main best is kept');
+  assert.equal(store.current.sparks, 777, 'bad sparks come from the backup');
+  assert.equal(store.current.volume, 70);
+  assert.equal(store.current.volSfx, 70);
+  assert.equal(store.current.skin, 'animal-tabby-cat');
+  assert.ok(Array.isArray(store.current.daily));
+  assert.ok(store.current.owned.includes('animal-tabby-cat'));
+
+  const noBackup = memoryStorage({
+    'neonDodge.save': JSON.stringify({
+      v: 3,
+      best: 2468,
+      sparks: 'many',
+      owned: ['animal-tabby-cat'],
+      skin: 'animal-tabby-cat',
+      updatedAt: 500,
+    }),
+  });
+  globalThis.window = { localStorage: noBackup };
+  const fallback = new saveMod.SaveStore();
+  assert.equal(fallback.current.best, 2468);
+  assert.equal(fallback.current.sparks, 0);
+  assert.ok(fallback.current.owned.includes('animal-tabby-cat'));
+});
+
+test('out-of-range numbers are clamped to player-facing ranges and good fields stay', () => {
+  const storage = memoryStorage({
+    'neonDodge.save': JSON.stringify(
+      currentSaveFixture({
+        best: -50,
+        bestSteady: 9_999_999_999,
+        sparks: 9_999_999_999,
+        volume: 999,
+        volSfx: -5,
+        volMusic: 150,
+        ballSpeed: 999,
+        controls: 'nonsense',
+        premiumPity: 77,
+        owned: [...saveMod.defaultSave().owned, 'animal-tabby-cat'],
+        skin: 'animal-tabby-cat',
+      }),
+    ),
+  });
+  globalThis.window = { localStorage: storage };
+  const store = new saveMod.SaveStore();
+  const s = store.current;
+  assert.equal(s.best, 0);
+  assert.equal(s.bestSteady, saveMod.MAX_SAVE_BALANCE);
+  assert.equal(s.sparks, saveMod.MAX_SAVE_BALANCE);
+  assert.ok(s.volume >= 0 && s.volume <= 100);
+  assert.ok(s.volSfx >= 0 && s.volSfx <= 100);
+  assert.ok(s.volMusic >= 0 && s.volMusic <= 100);
+  assert.ok(s.ballSpeed >= saveMod.BALL_SPEED_MIN && s.ballSpeed <= saveMod.BALL_SPEED_MAX);
+  assert.equal(s.controls, 'drag');
+  assert.ok(s.premiumPity >= 0 && s.premiumPity <= 9);
+  assert.equal(s.skin, 'animal-tabby-cat');
+  assert.ok(s.owned.includes('animal-tabby-cat'));
+  const stored = JSON.parse(storage.getItem('neonDodge.save'));
+  assert.ok(stored.sparks <= saveMod.MAX_SAVE_BALANCE);
+  assert.ok(stored.best >= 0);
+});
+
+test('a version 4 save is kept untouched, not downgraded, and reports newer (save + campaign)', () => {
+  const v4 = { ...currentSaveFixture({ best: 77777, sparks: 8888 }), v: 4, futureField: { kept: true } };
+  const backup = currentSaveFixture({ best: 1234, sparks: 200, updatedAt: 50 });
+  const rawV4 = JSON.stringify(v4);
+  const rawBackup = JSON.stringify(backup);
+  const storage = memoryStorage({
+    'neonDodge.save': rawV4,
+    'neonDodge.save.backup': rawBackup,
+  });
+  globalThis.window = { localStorage: storage };
+  const store = new saveMod.SaveStore();
+  assert.equal(store.storageIssue, 'newer');
+  assert.equal(store.requiresUpdate, true);
+  assert.equal(store.newerVersion, 4);
+  assert.equal(store.recovered, false);
+  assert.notEqual(store.current.best, 77777, 'the newer save is not downgraded into memory');
+  assert.equal(storage.getItem('neonDodge.save'), rawV4);
+  assert.equal(storage.getItem('neonDodge.save.backup'), rawBackup);
+  assert.equal(storage.getItem('neonDodge.save.unreadable'), null);
+
+  store.earnSparks(500);
+  store.setSound(false);
+  store.mergeWrite({ best: 999999, sparks: 1, updatedAt: 2 });
+  store.resetProgress(true);
+  assert.equal(storage.getItem('neonDodge.save'), rawV4, 'normal actions and resets never overwrite a newer save');
+  assert.equal(storage.getItem('neonDodge.save.backup'), rawBackup);
+
+  // A newer save in the backup slot is protected too.
+  const backupNewer = memoryStorage({
+    'neonDodge.save': JSON.stringify(backup),
+    'neonDodge.save.backup': rawV4,
+  });
+  globalThis.window = { localStorage: backupNewer };
+  const store2 = new saveMod.SaveStore();
+  assert.equal(store2.storageIssue, 'newer');
+  store2.earnSparks(10);
+  assert.equal(backupNewer.getItem('neonDodge.save.backup'), rawV4);
+  assert.equal(JSON.parse(backupNewer.getItem('neonDodge.save')).v, saveMod.SAVE_VERSION);
+
+  // Campaign version 2 follows the same rule.
+  const rawCampaign = JSON.stringify({
+    version: 2,
+    levels: { '1': { cleared: true, stars: 3, best: 9999 } },
+    unlockedCosmetics: ['skin:volt'],
+    achievements: {},
+    daily: [],
+    futureCampaignField: true,
+  });
+  const campaignStorage = memoryStorage({ 'neonDodge.campaign': rawCampaign });
+  globalThis.window = { localStorage: campaignStorage };
+  const campaign = new campaignMod.CampaignStore();
+  assert.equal(campaign.storageIssue, 'newer');
+  assert.equal(campaign.newerVersion, 2);
+  campaign.recordClear(2, 5000, 3, '2026-12-20');
+  campaign.mergeWrite({ levels: { '3': { cleared: true, stars: 3, best: 1 } } });
+  campaign.reset();
+  assert.equal(campaignStorage.getItem('neonDodge.campaign'), rawCampaign);
+  assert.equal(campaignStorage.getItem('neonDodge.campaign.backup'), null);
+});
+
+test('half-written save never wins and the complete backup is restored', () => {
+  const good = currentSaveFixture({ best: 6200, sparks: 640, sound: false });
+  const candidate = JSON.stringify({ ...good, best: 99999, sparks: 1 });
+  const half = candidate.slice(0, 96);
+  assert.ok(half.includes('99999'));
+  const storage = memoryStorage({
+    'neonDodge.save': half,
+    'neonDodge.save.backup': JSON.stringify(good),
+  });
+  globalThis.window = { localStorage: storage };
+  const store = new saveMod.SaveStore();
+  assert.equal(store.recovered, true);
+  assert.equal(store.current.best, 6200);
+  assert.equal(store.current.sparks, 640);
+  assert.equal(store.current.sound, false);
+  assert.equal(storage.getItem('neonDodge.save.unreadable'), half);
+  const repaired = JSON.parse(storage.getItem('neonDodge.save'));
+  assert.equal(repaired.best, 6200);
+  assert.equal(repaired.sparks, 640);
+  assert.equal(repaired.sound, false);
+});
+
+test('quota exceeded on write keeps both stored copies and the in-memory save still works', () => {
+  const storage = memoryStorage();
+  globalThis.window = { localStorage: storage };
+  const store = new saveMod.SaveStore();
+  store.mergeWrite({ best: 3000, sparks: 100 });
+  const mainBefore = storage.getItem('neonDodge.save');
+  const backupBefore = storage.getItem('neonDodge.save.backup');
+  assert.equal(JSON.parse(mainBefore).sparks, 100);
+
+  storage.state.blockWrite = true;
+  store.earnSparks(500);
+  store.setSound(false);
+  assert.equal(store.current.sparks, 600, 'in-memory save still updates');
+  assert.equal(store.storageIssue, 'blocked');
+  assert.equal(storage.getItem('neonDodge.save'), mainBefore, 'main save is still the last good copy');
+  assert.equal(storage.getItem('neonDodge.save.backup'), backupBefore, 'backup is not touched on a failed write');
+
+  storage.state.blockWrite = false;
+  const reloaded = new saveMod.SaveStore();
+  assert.equal(reloaded.current.sparks, 100);
+  assert.equal(reloaded.current.best, 3000);
+  assert.equal(reloaded.current.sound, true);
+});
+
+test('backup is refreshed only after the new save is confirmed by read-back', () => {
+  const storage = memoryStorage();
+  globalThis.window = { localStorage: storage };
+  const store = new saveMod.SaveStore();
+  store.mergeWrite({ best: 3000, sparks: 100 });
+  const mainBefore = storage.getItem('neonDodge.save');
+  const backupBefore = storage.getItem('neonDodge.save.backup');
+
+  // Storage silently drops the write (no throw): the read-back check must catch it.
+  storage.state.dropWrite = true;
+  const next = store.mergeWrite({ best: 9999 });
+  assert.equal(next.best, 9999);
+  assert.equal(store.storageIssue, 'blocked');
+  assert.equal(storage.getItem('neonDodge.save'), mainBefore);
+  assert.equal(storage.getItem('neonDodge.save.backup'), backupBefore, 'old backup stays last-good');
+
+  storage.state.dropWrite = false;
+  const reloaded = new saveMod.SaveStore();
+  assert.equal(reloaded.current.best, 3000);
+  assert.equal(reloaded.current.sparks, 100);
+});
+
+test('two tabs: newest complete write wins and a half write never wins', () => {
+  const storage = memoryStorage();
+  globalThis.window = { localStorage: storage };
+  const tabA = new saveMod.SaveStore();
+  tabA.earnSparks(200);
+  tabA.grantSkin('animal-tabby-cat');
+  tabA.equipSkin('animal-tabby-cat');
+  const staleTab = new saveMod.SaveStore();
+  tabA.earnSparks(300);
+  const complete = JSON.parse(storage.getItem('neonDodge.save'));
+  assert.equal(complete.sparks, 500);
+
+  staleTab.setSound(false);
+  const merged = JSON.parse(storage.getItem('neonDodge.save'));
+  assert.equal(merged.sparks, 500, 'stale tab keeps the newest complete balance');
+  assert.equal(merged.sound, false, 'stale tab setting is saved');
+  assert.ok(merged.owned.includes('animal-tabby-cat'));
+  assert.equal(merged.skin, 'animal-tabby-cat');
+
+  // A half write never wins over that complete backup.
+  storage.setItem('neonDodge.save', '{"v":3,"best":99999,"sparks":777');
+  const afterHalf = new saveMod.SaveStore();
+  assert.equal(afterHalf.recovered, true);
+  assert.equal(afterHalf.current.sparks, 500);
+  assert.equal(afterHalf.current.best, complete.best);
+  assert.notEqual(afterHalf.current.best, 99999);
+
+  // A valid-JSON half write missing core keys with a newer updatedAt also loses to the backup.
+  const halfJson = JSON.stringify({ v: 3, best: 99999, updatedAt: Date.now() + 10000 });
+  storage.setItem('neonDodge.save', halfJson);
+  const afterHalfJson = new saveMod.SaveStore();
+  assert.equal(afterHalfJson.recovered, true);
+  assert.equal(afterHalfJson.current.best, complete.best);
+  assert.equal(afterHalfJson.current.sparks, 500);
 });

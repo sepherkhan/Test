@@ -418,6 +418,8 @@ export interface DebugState {
     campaignIssue: string;
     recoveredFromBackup: boolean;
     campaignRecoveredFromBackup: boolean;
+    newerVersion: number | null;
+    campaignNewerVersion: number | null;
   };
   runCommitted: boolean;
   runResult: RunCommitResult | null;
@@ -1779,7 +1781,13 @@ export class Game {
   /** Show a notice when progress cannot be saved on this device or the old save was unreadable. */
   private updateSaveWarning(): void {
     const issues = [this.save.storageIssue, this.campaignStore.storageIssue];
-    const issue = issues.includes('unreadable') ? 'unreadable' : issues.includes('blocked') ? 'blocked' : 'none';
+    const issue = issues.includes('newer')
+      ? 'newer'
+      : issues.includes('unreadable')
+        ? 'unreadable'
+        : issues.includes('blocked')
+          ? 'blocked'
+          : 'none';
     this.ui.setSaveWarning(issue);
   }
 
@@ -9198,6 +9206,8 @@ export class Game {
         campaignIssue: this.campaignStore.storageIssue,
         recoveredFromBackup: this.save.recovered,
         campaignRecoveredFromBackup: this.campaignStore.recovered,
+        newerVersion: this.save.newerVersion,
+        campaignNewerVersion: this.campaignStore.newerVersion,
       },
       runCommitted: this.runCommitted,
       runResult: this.runResult,
