@@ -25,9 +25,12 @@
 | Full vitest | `NODE_OPTIONS=--max-old-space-size=4096 npx vitest run --maxWorkers=4 --testTimeout=15000` | Pass. 109 files, 1258 tests, 1258 passed. |
 | Browser audit EN + ZH | `node qa/en-only-audit.mjs` | Pass. 28 checks, 0 failures. 13 screens in each language, plus 2 page-error checks. |
 | Boot guard browser check | `node qa/boot-guard-check.mjs` | Pass. 33 checks, 0 failures. |
+| Save backup and restore browser check | `node tests/browser/save-backup-e2e.mjs` | Pass. 70 checks, 0 failures. |
 | Release string check | `npm run release:check` | Exit 1. Only the 6 allowed legal placeholders. |
 
-Browser checks total: 61 checks, 0 failures.
+Browser checks total: 131 checks, 0 failures.
+
+The save backup and restore browser check (`tests/browser/save-backup-e2e.mjs`) was added on `fix/save-backup-e2e`. It plays Campaign level 1, exports the Settings backup code, checks `neonDodge.save.backup` and `neonDodge.campaign.backup`, breaks the live save keys, restores through Settings, and checks the same level and SPARKS with no crash screen. It also checks the unreadable-save fallback keeps the bad text in `neonDodge.save.unreadable`, both with a good backup and with no backup.
 
 ### Browser audit screens
 
