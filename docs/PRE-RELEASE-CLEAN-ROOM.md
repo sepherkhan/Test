@@ -1,71 +1,35 @@
 # Pre-release clean room - NEON DODGE 1.0.1
 
-- Summary (2026-12-20) fixed in docs: the order is now merge to main, deploy from main, then all 20 screenshots from one build; push access and the new failure lines are in the release-day guide.
-- Still open (2026-12-20): fill the 6 legal placeholders; get slots 1 to 5 and 7 (12 PNGs) from the other chat; one capture script for all 10 slots; and confirm the owner's push login.
-
 - Date: 2026-12-20
-- Checked head: `19c5f1f7685f5710ec465851ea79c0f07d092f0c` (`feature/release-merge`)
-- Main before release: `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516`
-- Verdict: code is ready. Release is no-go until the owner finishes the list below.
+- Release branch: `feature/release-merge`
+- Current head: `b0dcab12d23bff243ecab09fe7679db4adb95dc2` (`b0dcab1`)
+- Code head tested at the gate: `5135f053ed4f3948054f2756b8c9927e1d8f7286` (`5135f05`). The only later commit, `b0dcab1`, updates `docs/RELEASE-GATE-1.0.1.md`.
+- Main before release: `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516` (checked with `git ls-remote origin refs/heads/main`)
+- Verdict: code is ready. Release is no-go until the items at the end are done.
 
-## What passed
+## Current state
 
-1. Fresh clone from `https://github.com/sepherkhan/Test.git` into a temp folder. Checkout `feature/release-merge` at `19c5f1f`. The clone had no local or untracked files.
-2. Fresh clone commands all passed:
-   - `npm ci`: exit 0.
-   - `npm run build`: exit 0, 172 modules, no circular warning.
-   - `npm run typecheck`: exit 0.
-   - `npm test`: exit 0. Unit tests: 389 tests, 389 passed. Vitest: 109 files, 1258 tests, 1258 passed.
-3. Fresh build output audit: 42 files in `dist`. Searched for `CONTACT_EMAIL`, `GOVERNING_LAW`, `TODO`, `FIXME`, `lorem`, `example.com` and empty `href`. Only 6 hits, all the allowed legal placeholders:
-   - `dist/privacy.html`: `CONTACT_EMAIL` 1, `GOVERNING_LAW` 1
-   - `dist/support.html`: `CONTACT_EMAIL` 1, `GOVERNING_LAW` 1
-   - `dist/terms.html`: `CONTACT_EMAIL` 1, `GOVERNING_LAW` 1
-   - All other terms: 0 hits.
-4. Update file and cache name bump with each build. The fresh build writes `sw.js` version `756eb473c5f5b5ce`, cache name `nd-shell-756eb473c5f5b5ce`. The live site update file has version `d51bc3a6f2f670e2`. The version is a hash of the build inputs, and `legal-tokens.json` is one of them. `node --test tests/pwa-build.test.mjs` passed (1 test).
-5. Screenshots: all 20 PNG files exist on disk and on the branch, and disk contents match the branch. All 10 phone files are 1320 x 2868. All 10 iPad files are 2048 x 2732. No slot is missing as a file.
-6. Earlier full gate on the same code (tested head `29d41d7`) passed: build, typecheck, unit, vitest, browser checks (61 checks, 0 failures). `npm run release:check` exited 1 with only the 6 allowed legal placeholders. The fresh dist audit found the same 6.
+1. Gate results are in `docs/RELEASE-GATE-1.0.1.md`. Build, typecheck, unit tests (392 tests, 392 passed), full vitest (109 files, 1258 tests, 1258 passed), browser checks (61 checks, 0 failures) and the store screenshot check (20/20 PNGs) pass. `npm run release:check` exits 1 only because of the 6 allowed legal placeholders.
+2. Unit tests at `b0dcab1` were rerun for this doc update: `npm run test:unit` passed 392 of 392.
+3. Browser checks: 61 checks, 0 failures (`qa/en-only-audit.mjs` 28 checks, `qa/boot-guard-check.mjs` 33 checks), per the gate doc. Extra browser tests are listed there too. The text-scale layout check is recorded in the gate doc as a known 150% failure on `595485c`; its fix is on a separate branch and is not in `feature/release-merge` at `b0dcab1`.
+4. Store screenshots: `store/screenshots-final/` has 20 PNGs (10 phone at 1320 x 2868, 10 iPad at 2048 x 2732). They were captured from build `79a9f3519611f9c8a97a94cb0eb9b5d7666fdcc7` (`79a9f35`). `npm run store:shots:check` passes at `b0dcab1`: names, sizes and 20/20 SHA-256 values match `docs/store-screenshots-upload-1.0.1.md`.
+5. `store/screenshots-final/README.md`, `store/screenshots-final/SHOT-LIST.md`, `store/README.md` and `docs/store-screenshots-upload-1.0.1.md` name source build `79a9f35` for the current upload set.
+6. Capture script: `scripts/capture-store-slots.mjs` captures all 10 slots (20 PNGs) in one run.
+7. Earlier clean room rehearsal at `19c5f1f` (fresh clone, dist scan, service worker version): the step files are in `docs/clean-room/`. Their clone, dist list, unit count (389 at that time) and service worker version describe that rehearsal head only. Current gate numbers are in `docs/RELEASE-GATE-1.0.1.md`.
 
-## What failed or is still open
+## Still open
 
-1. The 6 legal placeholders are still in the build. They are allowed until the owner fills `legal-tokens.json`.
-2. The screenshot set is not fully refreshed. `store/screenshots-final/README.md` and `SHOT-LIST.md` still say the 20 files come from old build `4b39eed`. Slots 1 to 5 and 7 (12 PNGs) are being remade by another chat and are not updated on this branch yet.
-3. The capture script makes slots 6, 8, 9 and 10 only. There is no script in this repo for slots 1 to 5 and 7. The release-day guide now tells the coding chat to use the other chat's 12 PNGs from the same main build. A single script for all 10 slots is still open.
-4. Push check: in this workspace plain `git push` failed with no GitHub username, and plain `git fetch origin` did not update the remote branch list. The connected GitHub push worked. The release-day guide now has a push-access step first, with fallbacks for a failed plain push and a failed rollback force push. The owner's push login still needs a real check on release day.
-5. Fixed in docs on 2026-12-20: the release-day guide now merges to `main` first, deploys from `main`, then posts all 20 screenshots from the same build. It also checks all 20 sizes, updates the build hash in `README.md` and `SHOT-LIST.md`, adds the commit and push step, and covers replacing one wrong image.
+1. The 6 legal placeholders remain in `legal-tokens.json` (`CONTACT_EMAIL` and `GOVERNING_LAW` are empty). They are allowed until filled. `npm run release:check` still exits 1 for these 6 hits only.
+2. Release day: merge `feature/release-merge` into `main`, build and deploy from `main`, then re-capture all 20 screenshots from the merged `main` build with `scripts/capture-store-slots.mjs`, update the build hash in `store/screenshots-final/README.md` and `SHOT-LIST.md`, update the byte sizes and SHA-256 table in `docs/store-screenshots-upload-1.0.1.md`, and run `npm run store:shots:check`. See `docs/RELEASE-DAY-1.0.1.md` step 6. The current 20 PNGs come from `79a9f35`, not from the final `main` merge commit.
+3. Push access: plain `git push` failed in this workspace with no GitHub username, and plain `git fetch origin` did not update the remote branch list. The connected GitHub push worked. Check push access on release day (step 1 of the release-day guide).
+4. No merge to `main` and no deploy were done.
 
-## Exact commands used in the rehearsal
+## What must be done before submit
 
-```bash
-git clone https://github.com/sepherkhan/Test.git /tmp/neon-clean-room
-cd /tmp/neon-clean-room
-git checkout feature/release-merge
-git rev-parse HEAD
-npm ci
-npm run build
-npm run typecheck
-npm test
-find dist -type f | sort
-node --test tests/pwa-build.test.mjs
-```
-
-Dist search used a Python scan over every `dist` text file for the terms above. Empty `href` covered `href=""`, `href=''` and `href=` with no value.
-
-Other checks:
-
-```bash
-git ls-remote --heads origin
-git merge-base --is-ancestor 9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516 HEAD
-curl -fsS --max-time 15 https://neon-dodge-2xp8rz.freebuff.site/sw.js
-```
-
-No merge to `main` was done. No deploy was done. `legal-tokens.json` was not changed.
-
-## What the owner must do before he can submit
-
-1. Check push access first, as in release-day step 1. Confirm the connected GitHub push works and check the fallback for a failed plain push or force push.
-2. Fill `CONTACT_EMAIL` and `GOVERNING_LAW` in `legal-tokens.json` on `feature/release-merge`, run `npm run release:check`, and check it prints `RELEASE STRING CHECK PASSED`. Commit and push the file.
-3. Merge `feature/release-merge` into `main` first, with the owner's go. Keep the previous `main` commit `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516` and the new merge commit hash for rollback.
-4. Build from `main` and deploy production from `hosting/manifest.json` with the Freebuff Sites tools. Check the live home page returns HTTP 200 and the live update file version matches `dist/sw.js`.
-5. Check that the live support page returns HTTP 200 with your real email and law and no `{{` text. On a real iPhone in Safari, change a saved value, close the tab, open the site again, and confirm the value is still there.
-6. Get the other chat's 12 PNGs for slots 1 to 5 and 7 from the same `main` build. Run `node scripts/capture-store-slots.mjs --out store/screenshots-next` for slots 6, 8, 9 and 10. Check all 20 sizes, copy them into `store/screenshots-final/`, update the build hash in `README.md` and `SHOT-LIST.md`, and commit and push.
+1. Check push access (release-day step 1).
+2. Fill `CONTACT_EMAIL` and `GOVERNING_LAW` in `legal-tokens.json` on `feature/release-merge`, run `npm run release:check` until it prints `RELEASE STRING CHECK PASSED`, commit and push.
+3. Merge `feature/release-merge` into `main` with owner approval. Keep the previous `main` commit `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516` and the new merge commit hash for rollback.
+4. Build from `main` and deploy production from `hosting/manifest.json`. Check the live home page returns HTTP 200 and the live update file version matches `dist/sw.js`.
+5. Check the live support page returns HTTP 200 with the real email and law and no `{{` text. On a real iPhone in Safari, change a saved value, close the tab, open the site again, and confirm the value is still there.
+6. Capture all 20 screenshots from the merged `main` build with `node scripts/capture-store-slots.mjs --out store/screenshots-next`, check the 20 files and sizes, copy them into `store/screenshots-final/`, update the build hash in `README.md` and `SHOT-LIST.md`, update the byte sizes and SHA-256 values in `docs/store-screenshots-upload-1.0.1.md`, and run `npm run store:shots:check`. Commit and push.
 7. Upload the final 20 screenshots and finish the App Store Connect checks.

@@ -135,7 +135,7 @@ Each slot has two files: `slot-XX-phone.png` (1320 x 2868) and `slot-XX-ipad.png
 
 The build hash is the `main` commit you built and deployed in step 4. Get it with `git rev-parse HEAD` on `main`. Put the full 40-character hash in `store/screenshots-final/README.md`. Put the first 7 characters in every row of `store/screenshots-final/SHOT-LIST.md`. The later screenshot commit does not change the app build.
 
-1. **For the coding chat:** build `main` and make slots 6, 8, 9 and 10 at both sizes:
+1. **For the coding chat:** build `main` and capture all 10 slots at both sizes in one run:
 
 ```bash
 git switch main
@@ -147,24 +147,9 @@ rm -rf store/screenshots-next
 node scripts/capture-store-slots.mjs --out store/screenshots-next
 ```
 
-This writes 8 PNGs for slots 6, 8, 9 and 10.
+This writes all 20 PNGs (slots 1 to 10, phone and iPad). The script does not stage or commit them, and it exits non-zero if a shot fails a check. All screens are reached through visible buttons.
 
-2. **For the coding chat:** get the other chat's 12 PNGs for slots 1 to 5 and 7. They must come from the same `main` build. Copy them into `store/screenshots-next/` with these exact names:
-
-```bash
-OTHER=/path/to/other-chat-pngs
-cp "$OTHER"/slot-01-phone.png "$OTHER"/slot-01-ipad.png \
-   "$OTHER"/slot-02-phone.png "$OTHER"/slot-02-ipad.png \
-   "$OTHER"/slot-03-phone.png "$OTHER"/slot-03-ipad.png \
-   "$OTHER"/slot-04-phone.png "$OTHER"/slot-04-ipad.png \
-   "$OTHER"/slot-05-phone.png "$OTHER"/slot-05-ipad.png \
-   "$OTHER"/slot-07-phone.png "$OTHER"/slot-07-ipad.png \
-   store/screenshots-next/
-```
-
-Replace `/path/to/other-chat-pngs` with the folder from the other chat. Do not continue if those 12 files come from an older build.
-
-3. **For the coding chat:** check that all 20 files exist and that all 20 sizes are right:
+2. **For the coding chat:** check that all 20 files exist and that all 20 sizes are right:
 
 ```bash
 test "$(ls store/screenshots-next/slot-??-phone.png store/screenshots-next/slot-??-ipad.png | wc -l)" -eq 20 && echo "20 FILES PRESENT"
@@ -174,7 +159,7 @@ for f in store/screenshots-next/slot-*-ipad.png; do file "$f" | grep -q '2048 x 
 
 Do not continue until it prints `20 FILES PRESENT` and no `WRONG SIZE` line.
 
-4. **For the coding chat:** copy all 20 files into `store/screenshots-final/` and check the sizes again:
+3. **For the coding chat:** copy all 20 files into `store/screenshots-final/` and check the sizes again:
 
 ```bash
 cp store/screenshots-next/slot-??-phone.png store/screenshots-next/slot-??-ipad.png store/screenshots-final/
@@ -182,7 +167,7 @@ for f in store/screenshots-final/slot-*-phone.png; do file "$f" | grep -q '1320 
 for f in store/screenshots-final/slot-*-ipad.png; do file "$f" | grep -q '2048 x 2732' || echo "WRONG SIZE $f"; done
 ```
 
-5. **For the coding chat:** update the build hash in `README.md` and `SHOT-LIST.md`:
+4. **For the coding chat:** update the build hash in `README.md` and `SHOT-LIST.md`:
 
 ```bash
 OLD=$(grep -oE '[0-9a-f]{40}' store/screenshots-final/README.md | head -1)
@@ -196,11 +181,21 @@ grep -n "$SHORT" store/screenshots-final/SHOT-LIST.md | head -3
 
 The first `grep` must show the full hash in `README.md`. The second must show the short hash in `SHOT-LIST.md`.
 
-6. **For the coding chat:** commit the 20 images and the two updated docs, then push `main` with the connected GitHub push:
+5. **For the coding chat:** update the byte sizes and SHA-256 values in `docs/store-screenshots-upload-1.0.1.md` to match the new files, then run the screenshot check:
 
 ```bash
-git add store/screenshots-final
-git status --short store/screenshots-final
+sha256sum store/screenshots-final/slot-*.png
+stat -c '%s %n' store/screenshots-final/slot-*.png
+npm run store:shots:check
+```
+
+The table must list the new values for every changed image. Keep the existing row order and comma number format. Do not upload until the check prints `STORE SCREENSHOT CHECK PASSED`.
+
+6. **For the coding chat:** commit the 20 images and the updated docs, then push `main` with the connected GitHub push:
+
+```bash
+git add store/screenshots-final docs/store-screenshots-upload-1.0.1.md
+git status --short store/screenshots-final docs/store-screenshots-upload-1.0.1.md
 git commit -m "Update final store screenshots for 1.0.1"
 ```
 

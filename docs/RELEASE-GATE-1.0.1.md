@@ -1,6 +1,7 @@
 # Release Gate 1.0.1
 
 - Head commit: `5135f053ed4f3948054f2756b8c9927e1d8f7286`
+- Current `feature/release-merge` head: `b0dcab12d23bff243ecab09fe7679db4adb95dc2` (`b0dcab1`). It only updates this document; the code head is still `5135f05`.
 - Branch: `feature/release-merge`
 - Date: 2026-12-20
 - Result: all checks pass. `release:check` exits 1 only because of the 6 allowed legal placeholders.

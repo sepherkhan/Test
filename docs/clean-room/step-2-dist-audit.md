@@ -1,6 +1,6 @@
 # Clean room step 2 - Dist audit
 
-Fresh clone build at `19c5f1f7685f5710ec465851ea79c0f07d092f0c`. `dist` has 42 files.
+Rehearsal build at `19c5f1f7685f5710ec465851ea79c0f07d092f0c` (`feature/release-merge`). `dist` had 42 files. The file hashes in `dist` change between builds; the file list and asset names below belong to that rehearsal head. The current release head is `b0dcab1`, and current build and gate results are in `docs/RELEASE-GATE-1.0.1.md`.
 
 ## Files in dist
 

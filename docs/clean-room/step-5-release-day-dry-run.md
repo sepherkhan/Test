@@ -1,49 +1,19 @@
 # Clean room step 5 - Release day dry run
 
-Read `docs/RELEASE-DAY-1.0.1.md` and walked each step without merging to `main`, without deploying, and without touching `legal-tokens.json`.
+The dry run was first done at `19c5f1f` against the earlier release-day guide. The guide has since been corrected and is now `docs/RELEASE-DAY-1.0.1.md`. Current gate results are in `docs/RELEASE-GATE-1.0.1.md`.
 
-## Step 1 - Fill the two legal values
+## Current state of the guide
 
-- The file name, field names, example shape and `release:check` instructions match `scripts/check-release-strings.mjs`.
-- The pass line matches the script text: `RELEASE STRING CHECK PASSED ... no __neonDodge, DEV panel, cheat strings or unfilled placeholders.`
-- There is no `[support email]` text left in the legal pages. Filling `CONTACT_EMAIL` and `GOVERNING_LAW` is enough.
-- Problem in this workspace: plain `git push origin feature/release-merge` failed with `fatal: could not read Username for 'https://github.com'`. The connected GitHub push worked. Plain `git fetch origin` also did not update the remote branch list here because no fetch refspec is set. Before release day, check that the owner's push command works, or use the Freebuff connected GitHub push.
-
-## Step 2 - Build and deploy the site
-
-- `npm run build` is clear and passed in the fresh clone.
-- `hosting/manifest.json` exists. It has entrypoint `worker.js`, module `leaderboard-rules.js`, `assetsDirectory: "../dist"` and `spa: true`.
-- Deploy was not run. The live URL returned `HTTP 200` during the check.
-- Note: this step deploys before step 3 merges to `main`. Live will show the release before `main` has the merge. If the merge fails, live is ahead of `main`.
-
-## Step 3 - Merge the release branch into main
-
-- Commands are clear. `main` is at `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516` and is an ancestor of the release head `19c5f1f`, so the merge has no expected conflict.
-- The same push auth warning from step 1 applies to `git push origin main`.
-
-## Step 4 - Capture the final store screenshots
-
-This step is wrong or incomplete:
-
-1. The capture script makes slots 6, 8, 9 and 10 only. Slots 1 to 5 and 7 (12 PNGs) still come from the old build `4b39eed` and are being remade by another chat. The guide has no step to bring those 12 files in.
-2. After this step the folder can hold a mixed set: 8 new files from the release build and 12 old files from `4b39eed`.
-3. The size check command lists only the 8 new files, not all 20.
-4. The guide does not say to commit and push the new screenshots after capture.
-5. `store/screenshots-final/README.md` and `SHOT-LIST.md` still name build `4b39eed`, not the release head.
-
-## Step 5 - Check the live support page and a real save
-
-- The two `curl` commands are valid. Expect `HTTP 200` and `No placeholders`.
-- Small note: if `curl` fails, `grep` gets empty input and the `|| echo "No placeholders"` line can still print. The HTTP check just before it catches that.
-- The Safari save check is clear: change a value, close the tab, open the live URL, confirm the value is still there.
-
-## Step 6 - Roll back if needed
-
-- The previous `main` commit `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516` is correct.
-- `git reset --hard`, `git push --force-with-lease origin main`, `npm run build`, then deploy again is a valid rollback.
-- Same push auth warning: plain `git push --force-with-lease` needs working push access. The connected GitHub push tool cannot force push.
+- **Order:** step 3 merges `feature/release-merge` into `main` first, step 4 builds and deploys from `main`, and step 6 captures the 20 screenshots from the merged `main` build. The earlier guide deployed before the merge; that is fixed.
+- **Main before release:** `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516` (checked with `git ls-remote origin refs/heads/main`). It is an ancestor of the current release head `b0dcab1`, so the merge has no expected conflict.
+- **Legal values:** `legal-tokens.json` still has empty `CONTACT_EMAIL` and `GOVERNING_LAW`. Filling both is enough; there is no `[support email]` text in the legal pages. Until they are filled, `npm run release:check` exits 1 only for the 6 allowed placeholders.
+- **Store screenshots:** `scripts/capture-store-slots.mjs` now captures all 10 slots (20 PNGs) in one run. Step 6 checks all 20 files and sizes, copies them into `store/screenshots-final/`, updates the build hash in `README.md` and `SHOT-LIST.md`, updates the byte sizes and SHA-256 table in `docs/store-screenshots-upload-1.0.1.md`, and runs `npm run store:shots:check`. The commit and push step is included.
+- **Push access:** plain `git push origin feature/release-merge` failed in this workspace with `could not read Username for 'https://github.com'`. The connected GitHub push worked. Plain `git fetch origin` did not update the remote branch list because no fetch refspec is set; the guide uses `git fetch origin '+refs/heads/*:refs/remotes/origin/*'`. Check push access on release day (step 1).
+- **Rollback:** the previous `main` commit is `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516`. `git reset --hard`, `git push --force-with-lease origin main`, `npm run build`, then deploy again is the rollback. The connected GitHub push cannot force push, so use the revert-with-a-new-commit path from step 7 if force push fails.
+- **Live checks:** the `curl` commands in step 4 and step 5 check HTTP 200 and the update-file version match. A failed `curl` can let `grep` print `No placeholders` from empty input; the HTTP check before it catches that.
+- **Not done in this workspace:** the merge to `main`, the deploy, filling `legal-tokens.json`, and capturing the final screenshots from `main`. Step 6 is the release-day step.
 
 ## If it goes wrong
 
-- The list is clear. Red gate, wrong screenshot size, blank screen and lost save all have actions.
-- No `[support email]` text exists in the pages, so the red-gate advice to fix the two `legal-tokens.json` fields is enough for the known placeholders.
+- Red gate, wrong screenshot size, blank screen and lost save all have actions in the guide.
+- No `[support email]` text exists in the pages, so the red-gate advice to fix the two `legal-tokens.json` fields covers the known placeholders.

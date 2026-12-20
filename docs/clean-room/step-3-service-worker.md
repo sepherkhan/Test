@@ -1,5 +1,7 @@
 # Clean room step 3 - Service worker and cache version
 
+Note: the version values below are from the rehearsal build at `19c5f1f7685f5710ec465851ea79c0f07d092f0c`. The worker version is a hash of the build inputs, so it changes when code or `legal-tokens.json` changes. The current release head and gate results are in `docs/RELEASE-GATE-1.0.1.md`.
+
 Answer: yes, the build bumps the cache name. Nothing must change on release day.
 
 ## Evidence
