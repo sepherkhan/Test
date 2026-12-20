@@ -133,7 +133,7 @@ const TX = {
     toggle: '朗读结算',
     toggleOn: '朗读结算，开',
     toggleOff: '朗读结算，关',
-    large: '文字大小，大',
+    large: '字号，大',
     infinite: '无尽模式。分数 48,250。最佳 50,000。',
     infiniteNewBest: '无尽模式。分数 60,000。最佳 60,000。新最佳成绩。',
     campaignClear: '战役。第 1 关。分数 1,234。最佳 9,999。',

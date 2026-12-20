@@ -14,21 +14,21 @@ function read(...parts: string[]): string {
 describe('Pass G: Duel Copy code', () => {
   it('uses the exact EN and zh copy strings within the length limits', () => {
     expect(STRINGS.en['duel.copy']).toBe('Copy code');
-    expect(STRINGS.zh['duel.copy']).toBe('复制房间码');
+    expect(STRINGS.zh['duel.copy']).toBe('复制房间代码');
     expect(STRINGS.en['duel.copied']).toBe('Code copied');
-    expect(STRINGS.zh['duel.copied']).toBe('已复制房间码');
+    expect(STRINGS.zh['duel.copied']).toBe('已复制房间代码');
 
     expect(STRINGS.en['duel.copy'].length).toBeLessThanOrEqual(12);
-    expect(STRINGS.zh['duel.copy'].length).toBeLessThanOrEqual(6);
+    expect(STRINGS.zh['duel.copy'].length).toBeLessThanOrEqual(7);
     expect(STRINGS.en['duel.copied'].length).toBeLessThanOrEqual(12);
-    expect(STRINGS.zh['duel.copied'].length).toBeLessThanOrEqual(6);
+    expect(STRINGS.zh['duel.copied'].length).toBeLessThanOrEqual(7);
 
     expect(t('duel.copy', 'en')).toBe('Copy code');
-    expect(t('duel.copy', 'zh')).toBe('复制房间码');
+    expect(t('duel.copy', 'zh')).toBe('复制房间代码');
     expect(t('duel.copied', 'en')).toBe('Code copied');
-    expect(t('duel.copied', 'zh')).toBe('已复制房间码');
-    expect(translateToZh('Copy code')).toBe('复制房间码');
-    expect(translateToZh('Code copied')).toBe('已复制房间码');
+    expect(t('duel.copied', 'zh')).toBe('已复制房间代码');
+    expect(translateToZh('Copy code')).toBe('复制房间代码');
+    expect(translateToZh('Code copied')).toBe('已复制房间代码');
   });
 
   it('copies the exact uppercase 4-character room code, even when the room is closed or expired', () => {

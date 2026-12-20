@@ -155,7 +155,7 @@ describe('next-unlock line picker', () => {
   it('falls back to the next crate open when no star or badge is close', () => {
     const ready = nextUnlockLine({ levels: {}, achievements: {}, sparks: LOOT_COST });
     expect(ready?.en).toBe('Crate open ready');
-    expect(ready?.zh).toBe('可开 1 个箱子');
+    expect(ready?.zh).toBe('可开 1 个宝箱');
     const close = nextUnlockLine({ levels: {}, achievements: {}, sparks: LOOT_COST - 6 });
     expect(close?.en).toBe('6 SPARKS to open a crate');
     expect(close?.zh).toBe('还差 6 火花开箱');
@@ -310,7 +310,7 @@ describe('retention DOM helpers', () => {
     updateHomeNextUnlock(state(), LOOT_COST);
     expect(el.hidden).toBe(false);
     expect(el.textContent).toContain('Crate open ready');
-    expect(el.textContent).toContain('可开 1 个箱子');
+    expect(el.textContent).toContain('可开 1 个宝箱');
   });
 
   it('shows the near-win line on the right end card only when the run was close', () => {

@@ -24,6 +24,7 @@ installErrorLogCapture({
 });
 game = new Game({ waitForUpdateCheck: true });
 game.start();
+window.dispatchEvent(new Event('nd-app-ready'));
 
 if ('serviceWorker' in navigator) {
   registerServiceWorker(() => game.releaseNewsAfterUpdateCheck());

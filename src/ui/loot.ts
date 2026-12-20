@@ -434,8 +434,8 @@ export class LootUI {
     if (!this.openGuard.allow()) return;
     if (this.state.balance < (count === 10 ? LOOT_TEN_COST : LOOT_COST)) return;
     // Stage 1 of the spin: the tapped OPEN button fades #35F2FF -> #A9A3C9 in 120 ms.
-    // Reduce Motion keeps the button static and opens without the fade.
-    if (!this.state.reduceMotion) {
+    // Reduce Motion and Calm Play keep the button static and open without the fade.
+    if (!this.state.reduceMotion && !this.state.calm) {
       const btn = count === 10 ? this.shopOpenTenBtn : this.shopOpenOneBtn;
       btn.classList.remove('is-arming');
       void btn.offsetWidth;
@@ -491,7 +491,7 @@ export class LootUI {
       head.className = 'shop-group-header';
       head.setAttribute('role', 'presentation');
       head.textContent = title;
-      head.dataset.zh = title === 'NEW THIS WAVE' ? '本波新箱' : '其他盲盒';
+      head.dataset.zh = title === 'NEW THIS WAVE' ? '本波新宝箱' : '其他盲盒';
       fragment.appendChild(head);
       for (const crate of visible) {
         fragment.appendChild(this.makeCrateTile(crate));
@@ -897,8 +897,8 @@ export class LootUI {
     this.currentCrate = state.crate;
 
     const secretResult = result.results.find((item) => item.tier === 'secret') ?? null;
-    if (state.calm) {
-      // Calm Play: 100 ms fade straight to the result, no spin burst or wheel ticks.
+    if (state.calm || state.reduceMotion) {
+      // Calm Play and Reduce Motion: static result at once. No spin, glide, burst or wheel ticks.
       this.screen.classList.add('is-calm-open');
       if (secretResult) {
         if (this.currentCount === 10) this.showSecretReveal(secretResult, 10, 'summary');
@@ -908,15 +908,6 @@ export class LootUI {
       } else {
         this.showReveal(result.results[0]);
       }
-      return;
-    }
-    if (state.reduceMotion) {
-      if (secretResult) {
-        if (this.currentCount === 10) this.showSecretReveal(secretResult, 10, 'summary');
-        else this.showSecretReveal(secretResult, 1, 'reveal');
-        return;
-      }
-      this.startWheels(result.results, this.currentCount === 1, true);
       return;
     }
 
@@ -1854,7 +1845,7 @@ export class LootUI {
   /**
    * SECRET reveal: calm staged build with the live secret cues.
    * Single 5,100 ms, OPEN 10 with a secret 5,400 ms. Tap skips.
-   * Reduce Motion is fade-only: 1,350 ms single / 1,550 ms OPEN 10.
+   * Reduce Motion is static: 1,350 ms single / 1,550 ms OPEN 10.
    */
   private showSecretReveal(result: LootResult, count: 1 | 10, after: 'reveal' | 'summary'): void {
     this.clearTimers();

@@ -230,15 +230,15 @@ describe('display options: save version 3 and migration', () => {
 describe('display options: strings, markup and tokens', () => {
   it('has the exact EN and zh strings from the brief', () => {
     const expected: Array<[string, string, string]> = [
-      ['set.textSize', 'Text size', '文字大小'],
+      ['set.textSize', 'Text size', '字号'],
       ['set.textSize.small', 'Small', '小'],
       ['set.textSize.medium', 'Medium', '中'],
       ['set.textSize.large', 'Large', '大'],
       ['set.textSize.s', 'Small', '小'],
       ['set.textSize.m', 'Medium', '中'],
       ['set.textSize.l', 'Large', '大'],
-      ['set.contrast', 'Higher contrast', '高对比度'],
-      ['set.higherContrast', 'Higher contrast', '高对比度'],
+      ['set.contrast', 'Higher contrast', '更高对比度'],
+      ['set.higherContrast', 'Higher contrast', '更高对比度'],
       ['set.group.display', 'Display', '显示'],
     ];
     for (const [key, en, zh] of expected) {

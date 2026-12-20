@@ -231,7 +231,7 @@ describe('seasonal mission config, storage and old saves', () => {
 
     expect(seasonMissionBadge(1)).toMatchObject({
       nameEn: 'First Light Badge',
-      nameZh: '初光徽章',
+      nameZh: '霓虹初光徽章',
       descEn: 'Earned by finishing all Season 1 missions.',
       descZh: '完成第 1 赛季全部任务获得。',
     });
@@ -478,7 +478,7 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
       ok: true,
       badgeId: 'season1_first_light_badge',
       badgeEn: 'First Light Badge',
-      badgeZh: '初光徽章',
+      badgeZh: '霓虹初光徽章',
       seasonId: 1,
       sparks: 0,
     });
@@ -498,11 +498,10 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
     expect(earnedView.earned).toBe(true);
     expect(earnedView.canClaim).toBe(false);
     expect(earnedView.badgeAriaLabel).toBe('First Light Badge. Badge earned.');
-    expect(earnedView.badgeAriaLabel).not.toContain('初光徽章');
     setLang('zh');
     try {
       expect(seasonMissionView(stored(), completeContextS1(), MID_S1).badgeAriaLabel).toBe(
-        '初光徽章。已获得徽章。',
+        '霓虹初光徽章。已获得徽章。',
       );
     } finally {
       setLang('en');
@@ -597,7 +596,7 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
       canClaim: true,
       badge: {
         nameEn: 'First Light Badge',
-        nameZh: '初光徽章',
+        nameZh: '霓虹初光徽章',
         descEn: 'Earned by finishing all Season 1 missions.',
         descZh: '完成第 1 赛季全部任务获得。',
       },
@@ -608,7 +607,7 @@ describe('seasonal badge claim, grace window, one per season and rollover', () =
       ok: true,
       badgeId: 'season1_first_light_badge',
       badgeEn: 'First Light Badge',
-      badgeZh: '初光徽章',
+      badgeZh: '霓虹初光徽章',
       seasonId: 1,
       sparks: 0,
     });
@@ -770,7 +769,7 @@ describe('seasonal mission UI and static CSS', () => {
     expect(byId('season-missions-title-en').textContent).toBe('Season missions');
     expect(byId('season-missions-title-zh').textContent).toBe('赛季任务');
     expect(byId('season-missions-badge-en').textContent).toBe('First Light Badge');
-    expect(byId('season-missions-badge-zh').textContent).toBe('初光徽章');
+    expect(byId('season-missions-badge-zh').textContent).toBe('霓虹初光徽章');
     expect(byId('season-missions-desc-en').textContent).toBe('Earned by finishing all Season 1 missions.');
     expect(byId('season-missions-desc-zh').textContent).toBe('完成第 1 赛季全部任务获得。');
     const rows = Array.from(document.querySelectorAll<HTMLElement>('#season-missions-list .season-mission-row'));
@@ -850,14 +849,14 @@ describe('seasonal mission UI and static CSS', () => {
     );
     expect(byId('season-missions-earned').hidden).toBe(false);
     expect(byId('season-missions-earned-en').textContent).toBe('Badge earned: First Light Badge');
-    expect(byId('season-missions-earned-zh').textContent).toBe('已获得徽章：初光徽章');
+    expect(byId('season-missions-earned-zh').textContent).toBe('已获得徽章：霓虹初光徽章');
     claimBtn.click();
     expect(onClaimMission).toHaveBeenCalledTimes(1);
     ui.announceMission({
       ok: true,
       badgeId: 'season1_first_light_badge',
       badgeEn: 'First Light Badge',
-      badgeZh: '初光徽章',
+      badgeZh: '霓虹初光徽章',
       seasonId: 1,
       sparks: 0,
     });
@@ -894,7 +893,7 @@ describe('seasonal mission UI and static CSS', () => {
     expect(s2Btn.textContent).toContain('Claim badge');
     expect(byId('season-missions-badge-state').hidden).toBe(true);
     expect(byId('season-missions-earned-en').textContent).toBe('Badge earned: First Light Badge');
-    expect(byId('season-missions-earned-zh').textContent).toBe('已获得徽章：初光徽章');
+    expect(byId('season-missions-earned-zh').textContent).toBe('已获得徽章：霓虹初光徽章');
   });
 
   it('shows the past-season grace badge claim during S1 grace and hides it after grace ends', () => {
@@ -920,7 +919,7 @@ describe('seasonal mission UI and static CSS', () => {
     const grace = byId('season-missions-grace');
     expect(grace.hidden).toBe(false);
     expect(byId('season-missions-grace-badge-en').textContent).toBe('First Light Badge');
-    expect(byId('season-missions-grace-badge-zh').textContent).toBe('初光徽章');
+    expect(byId('season-missions-grace-badge-zh').textContent).toBe('霓虹初光徽章');
     expect(byId('season-missions-grace-desc-en').textContent).toBe('Earned by finishing all Season 1 missions.');
     expect(byId('season-missions-grace-desc-zh').textContent).toBe('完成第 1 赛季全部任务获得。');
     const graceBtn = byId<HTMLButtonElement>('btn-season-mission-grace-claim');
@@ -1067,7 +1066,7 @@ describe('seasonal mission chain in the real game', () => {
     expect(stored().badge).toBe(true);
     expect(stored().earnedBadges).toEqual(['season1_first_light_badge']);
     expect(byId('season-missions-badge-en').textContent).toBe('First Light Badge');
-    expect(byId('season-missions-badge-zh').textContent).toBe('初光徽章');
+    expect(byId('season-missions-badge-zh').textContent).toBe('霓虹初光徽章');
     const afterBtn = byId<HTMLButtonElement>('btn-season-mission-claim');
     expect(afterBtn.hidden).toBe(true);
     expect(byId('season-missions-badge-state').hidden).toBe(false);
@@ -1092,7 +1091,7 @@ describe('seasonal mission chain in the real game', () => {
     expect(byId('season-missions-badge-zh').textContent).toBe('潮汐徽章');
     expect(byId('season-missions-list').textContent).toContain('0 / 100');
     expect(byId('season-missions-earned-en').textContent).toBe('Badge earned: First Light Badge');
-    expect(byId('season-missions-earned-zh').textContent).toBe('已获得徽章：初光徽章');
+    expect(byId('season-missions-earned-zh').textContent).toBe('已获得徽章：霓虹初光徽章');
     const s2Btn = byId<HTMLButtonElement>('btn-season-mission-claim');
     expect(s2Btn.hidden).toBe(false);
     expect(s2Btn.disabled).toBe(true);

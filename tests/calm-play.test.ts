@@ -195,7 +195,7 @@ describe('calm play: save defaults, migration and repeat load', () => {
 describe('calm play: exact strings in EN and zh', () => {
   it('exports the exact brief strings', () => {
     expect(t('calm.section', 'en')).toBe('Calm play');
-    expect(t('calm.section', 'zh')).toBe('平静游玩');
+    expect(t('calm.section', 'zh')).toBe('平静模式');
     expect(t('calm.master.desc', 'en')).toBe('One switch for calm, predictable motion.');
     expect(t('calm.master.desc', 'zh')).toBe('用一个开关，让画面更平静、更可预测。');
     expect(t('calm.rm_note', 'en')).toBe('Reduce Motion is on. Fades are off.');
@@ -209,15 +209,15 @@ describe('calm play: exact strings in EN and zh', () => {
     expect(t('calm.stillbg.desc', 'en')).toBe('Stops the moving background pattern. Hazards and runs stay the same.');
     expect(t('calm.stillbg.desc', 'zh')).toBe('停止移动的背景图案。障碍和奔跑不变。');
     expect(t('calm.steady', 'en')).toBe('Steady field');
-    expect(t('calm.steady', 'zh')).toBe('稳定场');
+    expect(t('calm.steady', 'zh')).toBe('稳定场地');
     expect(t('calm.steady.desc', 'en')).toBe('Level speed stays at its start speed. Campaign only.');
     expect(t('calm.steady.desc', 'zh')).toBe('关卡速度保持起始速度，仅限战役。');
     expect(t('calm.steady.note', 'en')).toBe('Campaign only.');
     expect(t('calm.steady.note', 'zh')).toBe('仅限战役。');
     expect(t('board.steady_tag', 'en')).toBe('Steady');
-    expect(t('board.steady_tag', 'zh')).toBe('稳定场');
-    expect(t('board.tab.steady', 'en')).toBe('Steady field');
-    expect(t('board.tab.steady', 'zh')).toBe('稳定场');
+    expect(t('board.steady_tag', 'zh')).toBe('稳定场地');
+    expect(t('board.tab.steady', 'en')).toBe('STEADY FIELD');
+    expect(t('board.tab.steady', 'zh')).toBe('稳定场地');
     expect(t('board.tab.all', 'en')).toBe('ALL TIME');
     expect(t('board.tab.all', 'zh')).toBe('总榜');
     expect(t('calm.volume', 'en')).toBe('Volume');
@@ -383,7 +383,7 @@ describe('calm play: steady field board rules and UI', () => {
 
   it('has the Steady tab, static tag CSS, and fixed pause button rules', () => {
     expect(HTML).toContain('id="board-tab-steady"');
-    expect(HTML).toContain('Steady field');
+    expect(HTML).toContain('STEADY FIELD');
     expect(CSS).toContain('.board-row__steady');
     expect(CSS).toMatch(/#btn-pause\s*\{[^}]*position:\s*fixed/s);
     expect(CSS).toMatch(/#btn-pause\s*\{[^}]*width:\s*48px/s);

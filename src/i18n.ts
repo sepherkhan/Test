@@ -274,7 +274,7 @@ export function translateToZh(text: string): string {
   if ((m = core.match(/^([\d,]+) \/ ([\d,]+) CRATE SKINS OWNED$/)))
     return text.replace(core, `已拥有 ${m[1]} / ${m[2]} 个宝箱皮肤`);
   if ((m = core.match(/^([\d,]+) \/ ([\d,]+) OWNED$/))) return text.replace(core, `已拥有 ${m[1]} / ${m[2]}`);
-  if ((m = core.match(/^\+(\d[\d,]*) sparks$/))) return text.replace(core, `+${m[1]} 火花`);
+  if ((m = core.match(/^\+(\d[\d,]*) SPARKS$/))) return text.replace(core, `+${m[1]} 火花`);
   if ((m = core.match(/^\+(\d[\d,]*) SPARKS$/))) return text.replace(core, `+${m[1]} 火花`);
   if ((m = core.match(/^\+(\d[\d,]*) SPARKS claimed, streak day (\d+)(?: · .+)?$/)))
     return text.replace(core, `已领取 +${m[1]} 火花，连续第 ${m[2]} 天`);
@@ -349,6 +349,12 @@ export function translateToZh(text: string): string {
   if ((m = core.match(/^PLAYING AS (.+)$/))) return text.replace(core, `当前玩家：${m[1]}`);
   if ((m = core.match(/^YOUR BEST · RANK (\d+) · ([\d,]+) PTS · (.+)$/)))
     return text.replace(core, `你的最佳 · 排名 ${m[1]} · ${m[2]} 分 · ${m[3]}`);
+  if ((m = core.match(/^RANK (\d+) · TOP OF THE BOARD$/)))
+    return text.replace(core, `第 ${m[1]} 名 · 排行榜榜首`);
+  if ((m = core.match(/^RANK (\d+) · ([\d,]+) TO TOP 10$/)))
+    return text.replace(core, `第 ${m[1]} 名 · 距前 10 名还差 ${m[2]} 分`);
+  if ((m = core.match(/^RANK (\d+) · ([\d,]+) TO RANK (\d+)$/)))
+    return text.replace(core, `第 ${m[1]} 名 · 距第 ${m[3]} 名还差 ${m[2]} 分`);
   if ((m = core.match(/^BLOCKED (.+)$/))) return text.replace(core, `已屏蔽 ${m[1]}`);
   if ((m = core.match(/^Report (.+)$/))) return text.replace(core, `举报 ${m[1]}`);
   if ((m = core.match(/^Block (.+)$/))) return text.replace(core, `屏蔽 ${m[1]}`);
