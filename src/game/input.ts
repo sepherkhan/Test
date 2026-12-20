@@ -38,11 +38,12 @@ export class InputController {
   /** Steering is only accepted while the game is running. */
   enabled = false;
 
-  private readonly canvas: HTMLCanvasElement;
+  private canvas: HTMLCanvasElement;
   private readonly leftBtn: HTMLButtonElement;
   private readonly rightBtn: HTMLButtonElement;
   private readonly handlers: InputHandlers;
   private readonly abort = new AbortController();
+  private canvasAbort = new AbortController();
 
   private worldWidth = 750;
   private minX = 38;
@@ -99,6 +100,7 @@ export class InputController {
     this.rightBtn = rightBtn;
     this.handlers = handlers;
     this.attach();
+    this.attachCanvas();
   }
 
   setBounds(minX: number, maxX: number, worldWidth: number): void {
@@ -267,8 +269,19 @@ export class InputController {
     return { axis, dragTargetX: null, snap: false, speedScale, holdSlow: this.slowHold };
   }
 
+  /** Move playfield drag/touch listeners to a fresh canvas after context recovery. */
+  rebindCanvas(canvas: HTMLCanvasElement): void {
+    if (this.canvas === canvas) return;
+    this.clearPointer();
+    this.canvasAbort.abort();
+    this.canvasAbort = new AbortController();
+    this.canvas = canvas;
+    this.attachCanvas();
+  }
+
   destroy(): void {
     this.abort.abort();
+    this.canvasAbort.abort();
   }
 
   // ------------------------------------------------------------------------
@@ -411,6 +424,54 @@ export class InputController {
       { signal },
     );
 
+    // On-screen steering pads.
+    const bindPad = (btn: HTMLButtonElement, dir: -1 | 1) => {
+      btn.addEventListener(
+        'pointerdown',
+        (e: PointerEvent) => {
+          e.preventDefault();
+          e.stopPropagation();
+          this.handlers.onGesture();
+          this.handlers.onTouchDetected();
+          if (!this.enabled) return;
+          // KEYS mode disables the touch pads; otherwise a field drag wins over a pad.
+          if (this.controlsMode === 'keys') return;
+          if (this.dragPointer !== null && this.controlsMode === 'drag') return;
+          // One pad pointer only: a second finger never changes or releases steering.
+          if (this.padPointers.size > 0) return;
+          this.padPointers.set(e.pointerId, dir);
+          this.padPressedAt = performance.now();
+          this.padHeldUntil = 0;
+          this.padHeldSince = performance.now();
+          btn.classList.add('is-held');
+          try {
+            btn.setPointerCapture(e.pointerId);
+          } catch {
+            /* Ignore. */
+          }
+        },
+        { signal },
+      );
+      const release = (e: PointerEvent) => {
+        if (!this.padPointers.delete(e.pointerId)) return;
+        // 10 ms hysteresis so a quick tap still latches.
+        this.padHeldUntil = performance.now() + PLAYER.padHysteresis * 1000;
+        // Pad release clears the steering target: the orb holds its place.
+        this.targetX = null;
+        this.syncPadClasses();
+      };
+      btn.addEventListener('pointerup', release, { signal });
+      btn.addEventListener('pointercancel', release, { signal });
+      btn.addEventListener('lostpointercapture', release, { signal });
+      btn.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
+    };
+    bindPad(this.leftBtn, -1);
+    bindPad(this.rightBtn, 1);
+  }
+
+  private attachCanvas(): void {
+    const { signal } = this.canvasAbort;
+
     // Drag steering on the playfield: one pointer, absolute position, no inertia.
     this.canvas.addEventListener(
       'pointerdown',
@@ -495,50 +556,6 @@ export class InputController {
       },
       { signal, passive: false },
     );
-
-    // On-screen steering pads.
-    const bindPad = (btn: HTMLButtonElement, dir: -1 | 1) => {
-      btn.addEventListener(
-        'pointerdown',
-        (e: PointerEvent) => {
-          e.preventDefault();
-          e.stopPropagation();
-          this.handlers.onGesture();
-          this.handlers.onTouchDetected();
-          if (!this.enabled) return;
-          // KEYS mode disables the touch pads; otherwise a field drag wins over a pad.
-          if (this.controlsMode === 'keys') return;
-          if (this.dragPointer !== null && this.controlsMode === 'drag') return;
-          // One pad pointer only: a second finger never changes or releases steering.
-          if (this.padPointers.size > 0) return;
-          this.padPointers.set(e.pointerId, dir);
-          this.padPressedAt = performance.now();
-          this.padHeldUntil = 0;
-          this.padHeldSince = performance.now();
-          btn.classList.add('is-held');
-          try {
-            btn.setPointerCapture(e.pointerId);
-          } catch {
-            /* Ignore. */
-          }
-        },
-        { signal },
-      );
-      const release = (e: PointerEvent) => {
-        if (!this.padPointers.delete(e.pointerId)) return;
-        // 10 ms hysteresis so a quick tap still latches.
-        this.padHeldUntil = performance.now() + PLAYER.padHysteresis * 1000;
-        // Pad release clears the steering target: the orb holds its place.
-        this.targetX = null;
-        this.syncPadClasses();
-      };
-      btn.addEventListener('pointerup', release, { signal });
-      btn.addEventListener('pointercancel', release, { signal });
-      btn.addEventListener('lostpointercapture', release, { signal });
-      btn.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
-    };
-    bindPad(this.leftBtn, -1);
-    bindPad(this.rightBtn, 1);
   }
 
   private syncPadClasses(): void {

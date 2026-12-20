@@ -102,6 +102,9 @@ import {
   type TextSize,
 } from './displayOptions';
 import { LOW_FX_KEY, LOW_FX_LIMITS, readStoredLowFx, writeStoredLowFx } from './lowFx';
+import { CanvasHealthWatchdog, releaseCanvas } from './canvasRecovery';
+import { glowCache } from './glowCache';
+import { recordError } from './errorLog';
 import { DRAG_SCALE_KEY, normalizeDragScale, readDragScale, writeDragScale, type DragScale } from './dragTuning';
 import { hubDateKey, mondayWeekKey, mondayWeekKeyAt, msToNextHubDay, type DailyHubClaimId } from './daily';
 import {
@@ -672,6 +675,10 @@ export class Game {
   private readonly app: HTMLElement;
   private readonly engine: GameEngine;
   private readonly renderer: Renderer;
+  private readonly canvasWatchdog: CanvasHealthWatchdog;
+  private screenReloadedChip: HTMLElement | null = null;
+  private screenReloadedTimer = 0;
+  private canvasDrawErrorLogged = false;
   private readonly ui: UI;
   private readonly onboardingUI: OnboardingUI;
   private readonly calmTourUI: CalmTourUI;
@@ -1034,6 +1041,12 @@ export class Game {
       onGesture: () => this.audio.unlock(),
       onTouchDetected: () => this.enableTouchPads(),
     });
+
+    this.canvasWatchdog = new CanvasHealthWatchdog({
+      onRecover: () => this.recoverGameCanvas(),
+      log: (message) => this.logCanvasRecovery(message),
+    });
+    this.screenReloadedChip = document.getElementById('screen-reloaded-chip');
 
     this.ui = new UI({
       onLaunchStart: () => this.finishLaunch(),
@@ -1550,6 +1563,11 @@ export class Game {
     if (this.destroyed) return;
     if (this.reviveFlow.isCountingDown) this.cancelRevive('hide');
     this.destroyed = true;
+    if (this.screenReloadedTimer) {
+      window.clearTimeout(this.screenReloadedTimer);
+      this.screenReloadedTimer = 0;
+    }
+    this.canvasWatchdog.dispose();
     destroyA11yForTests();
     cancelAnimationFrame(this.raf);
     if (this.reviveRaf) cancelAnimationFrame(this.reviveRaf);
@@ -3089,6 +3107,8 @@ export class Game {
       this.screen === 'duel-run' ||
       this.screen === 'duel-paused' ||
       this.screen === 'quick';
+    this.canvasWatchdog.setLive(inRun);
+    this.canvasWatchdog.tick(now);
     this.audio.setMusicMode(inRun ? 'run' : 'menu');
     if (this.screen === 'menu') this.updateNewsGate();
     this.raf = requestAnimationFrame(this.frame);
@@ -3099,13 +3119,13 @@ export class Game {
     const dt = Math.min(rawDt, 0.05);
     if (this.isDuelScreen()) {
       this.updateDuel(Math.min(rawDt, 0.25));
-      this.renderDuelFrame(dt);
+      this.safeCanvasDraw(() => this.renderDuelFrame(dt));
       this.perf.endFrame(rawDt, performance.now() - frameStart, this.engine);
       return;
     }
     if (this.isQuickScreen()) {
       this.updateQuick(Math.min(rawDt, 0.25));
-      this.renderQuickFrame(dt);
+      this.safeCanvasDraw(() => this.renderQuickFrame(dt));
       this.perf.endFrame(rawDt, performance.now() - frameStart, this.engine);
       return;
     }
@@ -3118,9 +3138,109 @@ export class Game {
     // Keep Q1 canvas confetti and edge flash moving on result / menu screens without touching paused gameplay.
     if (this.screen !== 'playing' && this.screen !== 'paused') this.engine.updateOverlay(dt);
     const mode = this.screen === 'playing' ? 'playing' : this.screen === 'paused' ? 'paused' : 'menu';
-    this.renderer.render(dt, mode, this.engine);
+    this.safeCanvasDraw(() => this.renderer.render(dt, mode, this.engine));
     this.perf.endFrame(rawDt, performance.now() - frameStart, this.engine);
   };
+
+  /** Draw errors must not break the frame loop while the probe waits to recover. */
+  private safeCanvasDraw(draw: () => void): void {
+    try {
+      draw();
+    } catch (error) {
+      if (this.canvasDrawErrorLogged) return;
+      this.canvasDrawErrorLogged = true;
+      try {
+        console.warn('[NEON DODGE] Canvas draw failed; waiting for canvas recovery.', error);
+      } catch {
+        /* Logging must never break the loop. */
+      }
+    }
+  }
+
+  private logCanvasRecovery(message: string, error?: unknown): void {
+    const detail = error === undefined ? '' : error instanceof Error ? ` ${error.message || error.name}` : ` ${String(error)}`;
+    const line = `${message}${detail}`.trim();
+    try {
+      console.warn(`[NEON DODGE] ${line}`);
+    } catch {
+      /* Ignore console failures. */
+    }
+    try {
+      recordError(this.screen, line);
+    } catch {
+      /* Logging must never break the app. */
+    }
+  }
+
+  /**
+   * Rebuild the main canvas and its 2D contexts once after three failed probes.
+   * Keeps engine, input field and screen state; drops baked sprites to rebuild on demand.
+   */
+  private recoverGameCanvas(): void {
+    const oldCanvas = document.getElementById('game') as HTMLCanvasElement | null;
+    if (!oldCanvas || !oldCanvas.parentElement) {
+      this.logCanvasRecovery('Canvas recovery failed: the game canvas is missing.');
+      return;
+    }
+    let nextCanvas: HTMLCanvasElement;
+    try {
+      nextCanvas = document.createElement('canvas');
+      for (const attr of Array.from(oldCanvas.attributes)) {
+        if (attr.name === 'width' || attr.name === 'height') continue;
+        nextCanvas.setAttribute(attr.name, attr.value);
+      }
+      if (nextCanvas.id !== 'game') nextCanvas.id = 'game';
+    } catch (error) {
+      this.logCanvasRecovery('Canvas recovery failed: could not create the new canvas.', error);
+      return;
+    }
+    if (!this.renderer.adoptCanvas(nextCanvas)) {
+      releaseCanvas(nextCanvas);
+      this.logCanvasRecovery('Canvas recovery failed: the new 2D context is not available.');
+      return;
+    }
+    try {
+      oldCanvas.replaceWith(nextCanvas);
+    } catch (error) {
+      // Restore the renderer's old canvas when the DOM swap fails.
+      this.renderer.adoptCanvas(oldCanvas);
+      releaseCanvas(nextCanvas);
+      this.logCanvasRecovery('Canvas recovery failed: could not replace the canvas.', error);
+      return;
+    }
+    releaseCanvas(oldCanvas);
+    try {
+      this.input.rebindCanvas(nextCanvas);
+    } catch (error) {
+      this.logCanvasRecovery('Canvas recovery warning: input did not rebind.', error);
+    }
+    try {
+      glowCache.clear();
+    } catch {
+      /* Cache clear is best effort. */
+    }
+    try {
+      this.layout();
+    } catch (error) {
+      this.logCanvasRecovery('Canvas recovery warning: layout failed.', error);
+    }
+    this.canvasDrawErrorLogged = false;
+    this.showScreenReloadedChip();
+    this.logCanvasRecovery('Canvas context recovered; screen reloaded. Run state kept.');
+  }
+
+  private showScreenReloadedChip(): void {
+    const chip = document.getElementById('screen-reloaded-chip');
+    if (!chip) return;
+    this.screenReloadedChip = chip;
+    if (this.screenReloadedTimer) window.clearTimeout(this.screenReloadedTimer);
+    chip.hidden = false;
+    announce(getLang() === 'zh' ? '画面已重新载入' : 'Screen reloaded');
+    this.screenReloadedTimer = window.setTimeout(() => {
+      this.screenReloadedTimer = 0;
+      if (this.screenReloadedChip) this.screenReloadedChip.hidden = true;
+    }, 4000);
+  }
 
   private renderDuelFrame(dt: number): void {
     const s = this.screen;
@@ -8642,7 +8762,7 @@ export class Game {
     this.lastNow = 0;
     this.renderer.debugResetVisual(clock);
     const mode = this.screen === 'playing' ? 'playing' : this.screen === 'paused' ? 'paused' : 'menu';
-    this.renderer.render(0, mode, this.engine);
+    this.safeCanvasDraw(() => this.renderer.render(0, mode, this.engine));
   }
 
   /** Debug only: set the combo presentation count. */
