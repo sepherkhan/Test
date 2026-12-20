@@ -7,13 +7,13 @@
 
 ## Changes on this head
 
-- `fix/ios-safari-pass` is at `1bb346e` on the remote (the job brief named `36f0ba7`, which is an older base commit on that branch). All of its commits (`6168c44` to `1bb346e`: safe areas, dynamic viewport height, audio recovery, touch input, pause and resume on rotation and app switches, Chinese button wrapping, home screen web app manifest) are already in `feature/release-merge` at `c54f97c`. A rebase onto `c54f97c` has no commits to replay and no conflicts. The branch was fast-forwarded to `c54f97c`.
+- `fix/ios-safari-pass` was at `1bb346e` on the remote before this job (the job brief named `36f0ba7`, which is an older base commit on that branch). All of its commits (`6168c44` to `1bb346e`: safe areas, dynamic viewport height, audio recovery, touch input, pause and resume on rotation and app switches, Chinese button wrapping, home screen web app manifest) are already in `feature/release-merge` at `c54f97c`. A rebase onto `c54f97c` has no commits to replay and no conflicts. The branch was fast-forwarded from `1bb346e` to `e056387`, which is `c54f97c` plus the offline PWA fix (`8f7ee23`) and this gate record.
 - `tests/browser/pwa-offline.mjs`:
   - Root cause of the hidden button failure: on a clear card the LEVELS button is hidden. A first clear of level 1 shows only NEXT LEVEL (`#btn-clear-next`), and a later clear with a next level shows only the run-end NEXT LEVEL button. The idle offline campaign run sometimes clears, so the test clicked a hidden `#btn-clear-levels` and timed out. On a fail card the LEVELS button (`#btn-fail-levels`) is visible.
   - Fix: wait for `#screen-clear.show, #screen-fail.show` to be visible. On fail, wait for `#btn-fail-levels` to be visible and click it. On clear, press Escape, which closes the clear card to the level select through the game key handler for both a first clear and a repeat clear.
   - Second flake seen in a parallel run: the offline Infinite run did not reach `gameover` within the fixed 45 s wait. The game clamps each frame delta to 0.05 s, so a heavy parallel run lowers game time; the Infinite run measured 20 to 25 s at moderate load. The run wait now polls the app state for up to 90 s, and presses Escape if a lost window focus auto-paused the run.
   - Direct proof on the dev server with the `?debug` handle covered three paths: first clear of level 1 (LEVELS hidden, Escape goes to levels, then Home), repeat clear of level 2 (run-end card shows only NEXT LEVEL, Escape goes to levels, then Home), and fail (LEVELS visible and enabled, click goes to levels, then Home). All three paths passed.
-- The offline fix and this document update are on `fix/pwa-offline-flake`. `feature/release-merge` was not changed or pushed by this job.
+- The offline fix and this document update are on `fix/pwa-offline-flake`, and `fix/ios-safari-pass` was fast-forwarded to the same head `e056387`. `feature/release-merge` stays at `c54f97c` and was not changed or pushed by this job. `main` stays at `9b2e0b7`.
 
 ## Included work
 
