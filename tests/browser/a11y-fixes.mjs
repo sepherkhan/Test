@@ -479,16 +479,42 @@ try {
         await page.keyboard.press('Escape');
         await waitState(page, 'playing');
 
-        // ---- 5. Focus loss pauses, never auto-resumes ----
+        // ---- 5. Focus loss pauses the run; it resumes only when the player returns; a hidden page never runs ----
+        const setHidden = (hidden) =>
+          page.evaluate((h) => {
+            Object.defineProperty(document, 'hidden', { configurable: true, get: () => h });
+            Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
+            document.dispatchEvent(new Event('visibilitychange'));
+          }, hidden);
         await page.evaluate(() => window.dispatchEvent(new Event('blur')));
         await waitState(page, 'paused');
         st = await page.evaluate(() => ({ status: document.getElementById('sr-live')?.textContent || '', paused: window.__neonDodge.debugA11y().pausedScreen }));
         ok(st.paused && (lang === 'zh' ? /^分数 [\d,]+$/ : /^Score [\d,]+$/).test(st.status), `${scope}: blur pauses with score status (${st.status})`);
+        const unfocusedTime = await page.evaluate(() => window.__neonDodge.debugState().time);
         await wait(400);
-        eq(await page.evaluate(() => window.__neonDodge.debugState().screen), 'paused', `${scope}: never auto-resumes after focus loss`);
-        await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-        await wait(100);
-        eq(await page.evaluate(() => window.__neonDodge.debugState().screen), 'paused', `${scope}: visibilitychange keeps paused`);
+        eq(await page.evaluate(() => window.__neonDodge.debugState().screen), 'paused', `${scope}: stays paused while unfocused`);
+        eq(await page.evaluate(() => window.__neonDodge.debugState().time), unfocusedTime, `${scope}: run timer stops while unfocused`);
+        await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+        await waitState(page, 'playing');
+        ok(true, `${scope}: resumes after focus returns`);
+        await wait(150);
+        ok(
+          (await page.evaluate(() => window.__neonDodge.debugState().time)) > unfocusedTime,
+          `${scope}: run timer moves again after focus returns`,
+        );
+        await setHidden(true);
+        await waitState(page, 'paused');
+        eq(await page.evaluate(() => window.__neonDodge.debugState().screen), 'paused', `${scope}: hidden page pauses the run`);
+        const hiddenTime = await page.evaluate(() => window.__neonDodge.debugState().time);
+        await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+        await wait(400);
+        eq(await page.evaluate(() => window.__neonDodge.debugState().screen), 'paused', `${scope}: stays paused while page is hidden`);
+        eq(await page.evaluate(() => window.__neonDodge.debugState().time), hiddenTime, `${scope}: run timer stops while page is hidden`);
+        await setHidden(false);
+        await waitState(page, 'playing');
+        ok(true, `${scope}: resumes after the page is visible again`);
+        await page.keyboard.press('Space');
+        await waitState(page, 'paused');
 
         // ---- 6. Flash limit and failed post alert persistence ----
         await page.evaluate(() => {
