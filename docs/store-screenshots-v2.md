@@ -4,21 +4,21 @@ Status: capture script and state notes only. The review PNGs are in `.review-sto
 
 ## Reviewed build
 
-- Release head used: `f8f54f8578dfa17b1dbc28334fc2aa791eaa143b` (`feature/release-merge`, short `f8f54f8`).
+- Release head used: `f8f54f8578dfa17b1dbc28334fc2aa791eaa143b` (`feature/release-merge`, short `f8f54f8`). The head did not move on this pass.
 - This head includes `9d7108c` (one-language `STEADY FIELD` label), `f40cbbf` (the `copy-terms` merge), `6774772` and `f8f54f8`.
-- Built from the `fix/store-shots-v2` worktree after merging `origin/feature/release-merge` (`12bb702` merge commit), then `npm run build`. No app code differs from `f8f54f8`; this branch only adds the capture script and docs.
+- Built from the `fix/store-shots-v2` worktree after merging `origin/feature/release-merge` (`12bb702` merge commit), then `npm run build`. No app code differs from `f8f54f8`; this branch only adds the capture script and docs. The shipped UI is not changed.
 - Review folder: `.review-store-shots/` (8 PNGs, kept in the worktree, never committed).
 
 | File | Pixel size | File size |
 | --- | --- | ---: |
-| `slot-06-phone.png` | 1320 × 2868 | 165,710 bytes |
-| `slot-06-ipad.png` | 2048 × 2732 | 226,187 bytes |
-| `slot-08-phone.png` | 1320 × 2868 | 305,310 bytes |
-| `slot-08-ipad.png` | 2048 × 2732 | 622,508 bytes |
+| `slot-06-phone.png` | 1320 × 2868 | 155,847 bytes |
+| `slot-06-ipad.png` | 2048 × 2732 | 216,626 bytes |
+| `slot-08-phone.png` | 1320 × 2868 | 305,076 bytes |
+| `slot-08-ipad.png` | 2048 × 2732 | 623,074 bytes |
 | `slot-09-phone.png` | 1320 × 2868 | 187,685 bytes |
 | `slot-09-ipad.png` | 2048 × 2732 | 136,341 bytes |
-| `slot-10-phone.png` | 1320 × 2868 | 609,371 bytes |
-| `slot-10-ipad.png` | 2048 × 2732 | 821,968 bytes |
+| `slot-10-phone.png` | 1320 × 2868 | 607,668 bytes |
+| `slot-10-ipad.png` | 2048 × 2732 | 821,567 bytes |
 
 ## Script and release-day commands
 
@@ -72,6 +72,7 @@ Source notes: `store/screenshots-final/SHOT-LIST.md` and `store/screenshots-fina
   - `isMobile`, `hasTouch`, `locale: en-US`, `colorScheme: dark`, English UI.
 - Naming matches the current set: `slot-XX-phone.png` and `slot-XX-ipad.png` in one folder.
 - No Vite dev server and no `?debug` hook are used. Slot 9 uses the visible `Crate odds` entry added after `4b39eed`.
+- Slot 6 adds a capture-only style tag (`#capture-slot6-frame`) inside the test page. It adds an internal padding margin to `#shop-grid`; no shipped CSS or HTML changes. The script calculates the padding from rendered row positions and asserts the scroll stop.
 
 ## Seeded state (same seed for every slot and size)
 
@@ -103,14 +104,20 @@ Steps:
 
 1. Open Home and tap `SHOP` (`#btn-shop`). This opens the crate picker.
 2. Keep filter `All` selected (`#shop-filters [data-filter="all"]`).
-3. Phone: scroll position top (`#shop-grid-scroll` `scrollTop = 0`). iPad: scroll to the last row (`scrollTop = scrollHeight`).
-4. Wait for fonts and 350 ms settle, then take the shot.
+3. Apply the capture-only slot 6 framing (see below). Wait for fonts and 350 ms settle, then take the shot.
+
+Capture-only framing (never part of the shipped layout):
+
+- **Phone:** stop at the top (`scrollTop = 0`) and add `#shop-grid { padding-top: 42px !important; }`. This leaves a 42 px top margin, shows the whole `NEW THIS WAVE` block (10 new crates, 4 rows), the `LIVE CRATES` heading and the whole Spaceship / Animal / Alien row. The next row stays fully hidden; the last visible row ends 4 px above the scroll edge. The fixed `Crate odds` button is fully visible below the grid and overlaps nothing.
+- **iPad:** stop at the end (`scrollTop = scrollHeight`) and add `#shop-grid { padding-bottom: 104px !important; }`. The scroll stops at the `LIVE CRATES` heading; all 31 live crates show in 7 complete rows through `SPELLBOOK`, with a 104 px bottom margin above the `Crate odds` zone. The `Crate odds` button is fully visible and overlaps nothing.
+- The script computes both padding values from the rendered rows at run time and fails if a clean whole-row stop is not found. No tile, label or heading is cut by an edge or a button.
 
 State to show:
 
 - Title `SHOP`, balance `SPARKS 5,020`, filter `All` selected, 41 crate tiles, no `NEW` pills.
-- Visible `Crate odds` button (`#btn-loot-odds-picker`) at the bottom of the picker, on top and inside the viewport.
-- No crate sheet, no toast, no dev/debug panel.
+- Visible `Crate odds` button (`#btn-loot-odds-picker`) at the bottom of the picker, fully inside the viewport and on top.
+- Phone shows `NEW THIS WAVE`, all 10 new crates, `LIVE CRATES` and Spaceship / Animal / Alien. iPad shows `LIVE CRATES` and all 31 live crates through Spellbook.
+- No partial row at either edge, no scrollbar, no crate sheet, no toast, no dev/debug panel.
 
 SPARKS balance: must read `5,020`.
 
@@ -129,7 +136,7 @@ State to show:
 - Crate selector `VOLCANO`; rarity chips `All`, `Common`, `Uncommon`, `Rare`, `Epic`, `Secret`; `Common` selected.
 - Owned `All`; empty search field; `Showing 5 of 410`.
 - Five cards, all `Locked`: `Magma Lamp`, `Ash Puff`, `Steam Vent`, `Fire Gem`, `Rock Heap`.
-- Crate sheet closed, detail sheet closed.
+- Crate sheet closed, detail sheet closed. Back button, all chips, search box and card labels are fully inside the viewport and the card; no scrollbar.
 
 SPARKS balance: not shown on this screen. The seed still has `5,020` so the save stays consistent.
 
@@ -155,7 +162,7 @@ State to show (pre-open, before any crate is opened):
   - `Epic` `5%` `1 in 20` `DUPLICATE +40`
   - `Secret` `0.1%` `1 in 1,000` `DUPLICATE +50`
 - Refunds line `DUPLICATE REFUNDS: COMMON +5 · UNCOMMON +10 · RARE +20 · EPIC +40 · SECRET +50 SPARKS`.
-- No open/spin/reveal view, no debug panel.
+- No open/spin/reveal view, no debug panel, no scrollbar, no cut row or label at either edge.
 
 SPARKS balance: must read `5,020` before and after opening the odds page.
 
@@ -175,7 +182,7 @@ State to show:
   - 1 `TESTPILOT` (`Steady` tag, `YOU`, row highlighted) — `55`
   - 2 `RIVAL01` (`Steady` tag) — `24`
 - Footer `YOUR BEST · RANK 1 · 55 PTS · TESTPILOT`, `PLAYING AS TESTPILOT`, public name note.
-- No loading, offline tag, error card or toast.
+- No loading, offline tag, error card, toast, scrollbar, cut tab label or cut row.
 
 SPARKS balance: not shown on this screen. The seed still has `5,020` so the save stays consistent.
 
@@ -186,7 +193,7 @@ Shipped labels checked in the built `dist/index.html` and the captured DOM:
 
 ## Visible difference from the old 4b39eed set
 
-- **Slot 6 (Crates picker):** New picker adds the `NEW THIS WAVE` heading and fixed `Crate odds` button; phone top now cuts the Car / Christmas / Sports row behind the button, and iPad scroll-to-end clips the top row; old had no heading or button.
+- **Slot 6 (Crates picker):** Old picker had no `NEW THIS WAVE` heading or `Crate odds` button; new phone shows a 42 px top margin, `NEW THIS WAVE`, `LIVE CRATES` and three live crates, and new iPad shows `LIVE CRATES` through Spellbook with a 104 px bottom margin; both end on whole rows above `Crate odds`.
 - **Slot 8 (Collection):** Rarity chips now read `All Common Uncommon Rare Epic Secret` (old read `All Common Rare Epic Legendary Secret`); counts, crate filter and the five Locked cards are unchanged.
 - **Slot 9 (Crate odds):** Old `REAL ODDS` / `PER OPEN` header and bottom "roll out of 1,000,000" note are replaced by the `Crate odds` title and the new fixed-odds note above the rows; bottom note is gone; balance and five rows are unchanged.
 - **Slot 10 (Leaderboard):** Old `THIS WEEK` active with a lowercase `Steady field` tab and no row tags is replaced by active `STEADY FIELD` with uppercase label and a `Steady` tag on both rows.
@@ -199,11 +206,26 @@ For every PNG the script checks:
 - Visible copy for that slot, including `Crate odds`, the new note, the rarity chips, and `STEADY FIELD`.
 - SPARKS balance `5,020` where shown.
 - No visible Chinese characters in the English set, no legal placeholders (`{{...}}`, `CONTACT_EMAIL`, `GOVERNING_LAW`), no dev/debug panel, and no visible toast (`#achievement-toasts`, `.ach-toast`, `#levels-toast`, `#bg-toast`).
+- No visible scrollbar: page viewport and every active scroll container have zero scrollbar thickness.
+- No cut element or label: every visible button, tile, row, chip, tab, heading and text node in the active screen is fully inside the viewport and every clipping ancestor. No visible content element intersects another visible button (for example, the `Crate odds` button). The slot 6 capture-only margins are checked by the same rule.
 - No page errors during boot or navigation.
 
 If any check fails, the script exits non-zero and does not silently keep a bad shot.
 
-Review run on `f8f54f8`: all 8 files passed every check. Visual review of all 16 images (8 new, 8 old) found no Chinese, no legal placeholder, no debug overlay, no toast over a label, and SPARKS `5,020` on slots 6 and 9.
+## Review result on f8f54f8
+
+All 8 files passed every check. Visual review of all 8 new images found no half-cut tile, row, label or control; no scrollbar; no Chinese; no legal placeholder; no debug overlay; no toast; SPARKS `5,020` on slots 6 and 9.
+
+| Image | Result |
+| --- | --- |
+| `slot-06-phone.png` | PASS: 1320×2868; SPARKS 5,020; 41 tiles; NEW THIS WAVE 4 whole rows; LIVE CRATES + 3 whole tiles; 42 px top margin; Crate odds whole and clear |
+| `slot-06-ipad.png` | PASS: 2048×2732; SPARKS 5,020; 41 tiles; LIVE CRATES header + 31 tiles in 7 whole rows; 104 px bottom margin; Crate odds whole and clear |
+| `slot-08-phone.png` | PASS: 1320×2868; Collection; 409 skins left; six rarity chips; Showing 5 of 410; five whole Locked cards |
+| `slot-08-ipad.png` | PASS: 2048×2732; same Collection state; all controls and cards whole |
+| `slot-09-phone.png` | PASS: 1320×2868; Crate odds; SPARKS 5,020; fixed-odds note; five whole rows and refunds line |
+| `slot-09-ipad.png` | PASS: 2048×2732; same Crate odds state; all rows and labels whole inside the viewport |
+| `slot-10-phone.png` | PASS: 1320×2868; STEADY FIELD active; TESTPILOT 55 + Steady + YOU; RIVAL01 24 + Steady; footer whole |
+| `slot-10-ipad.png` | PASS: 2048×2732; same Leaderboard state; tabs, rows and footer whole |
 
 ## After RIGBY approves a re-shoot
 
