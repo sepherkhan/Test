@@ -2081,7 +2081,8 @@ export class Renderer {
     ghost: boolean,
   ): void {
     if (!p.alive) return;
-    const r = p.radius * (1 + 0.28 * p.pulse);
+    const pulse = this.motionOff ? 0 : p.pulse;
+    const r = p.radius * (1 + 0.28 * pulse);
     ctx.save();
     ctx.translate(p.x, p.y);
     // Ghost: the orb turns half transparent for 4 s.
@@ -2103,7 +2104,7 @@ export class Renderer {
       ctx.restore();
       return;
     }
-    drawOrbArt(ctx, this.skin, time, r, p.tilt, p.pulse, {
+    drawOrbArt(ctx, this.skin, time, r, p.tilt, pulse, {
       runTime,
       reducedMotion: this.reducedMotion || this.calm,
     });
@@ -2111,7 +2112,7 @@ export class Renderer {
   }
 
   private drawShield(ctx: CanvasRenderingContext2D, p: PlayerView, remaining: number, time: number): void {
-    const baseR = p.radius * (1 + 0.28 * p.pulse);
+    const baseR = p.radius * (1 + 0.28 * (this.motionOff ? 0 : p.pulse));
     ctx.save();
     ctx.translate(p.x, p.y);
     drawShieldArt(ctx, this.skin, remaining, time, baseR, this.reducedMotion || this.calm);
@@ -2170,7 +2171,15 @@ export class Renderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.globalCompositeOperation = 'lighter';
+    const still = this.motionOff;
     for (const s of engine.starPops) {
+      if (still) {
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = this.rgbFill(s.rgb);
+        ctx.font = this.fontFor(s.size);
+        ctx.fillText(s.text, s.x, s.y);
+        continue;
+      }
       const k = clamp(s.life / s.maxLife, 0, 1);
       const elapsed = 1 - k;
       const appear = clamp(elapsed / 0.08, 0, 1);
@@ -2191,7 +2200,16 @@ export class Renderer {
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.globalCompositeOperation = 'lighter';
+    const still = this.motionOff;
     for (const f of engine.floaters) {
+      if (still) {
+        // Static label: no rise, no pop scale and no fade.
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = this.rgbFill(f.rgb);
+        ctx.font = this.fontFor(f.size);
+        ctx.fillText(f.text, f.x, f.y);
+        continue;
+      }
       const k = f.life / f.maxLife;
       const elapsed = 1 - k;
       const appear = clamp(elapsed / 0.14, 0, 1);
