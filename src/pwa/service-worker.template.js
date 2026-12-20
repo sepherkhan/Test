@@ -203,8 +203,15 @@ self.addEventListener('fetch', (event) => {
         const cache = await openCache();
         const cached = unredirect(await matchCached(cache, request, url));
         if (cached) return cached;
-        const network = await fetchWithTimeout(request, NAVIGATION_TIMEOUT_MS);
-        if (network) return network;
+        // A chunk missing from this build's cache (for example an old worker
+        // serving a new page) must come from the network. Do not cut it off at
+        // the short navigation deadline; a slow chunk would break the page.
+        try {
+          const network = await fetch(request);
+          if (network) return network;
+        } catch {
+          /* Offline or blocked: return the calm 503 below. */
+        }
         return offlineResponse() || fetch(request);
       })(),
     );
