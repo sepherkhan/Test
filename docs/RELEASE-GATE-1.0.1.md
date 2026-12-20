@@ -1,9 +1,9 @@
 # Release Gate 1.0.1
 
-- Head commit: `1acee6c27857f113fb07b8479e07d94ddded8a21`
-- Branch: `fix/oss-server-batch`, cut from `feature/release-merge` at `5ea1818`. Commits on the branch: `27b6de1` (D1 rate limit) and `1acee6c` (chunk reload guard).
+- Head commit: `1e087ae6d2c194bac2cadf4ec4adffcdb9d7daa2` on `feature/release-merge` (tested head). The doc update that records this gate is one commit on top of it; no source file changed after the tested head.
+- Branch: `feature/release-merge`. Fast-forward merge of `fix/oss-server-batch` from `5ea1818` to `1e087ae`. Commits landed: `27b6de1` (D1 rate limit), `1acee6c` (chunk guard), `1e087ae` (gate record on the branch).
 - Date: 2026-12-20 (UTC).
-- Result: the full gate passes twice on the same head. `pwa-offline.mjs` passes in the parallel browser suite in both runs. Run A passes all 60 browser scripts in the parallel suite. In Run B, 59 of 60 scripts pass in the parallel suite; `juice-pass.mjs` failed once on play FPS under parallel load and passed alone on the same head. `release:check` exits 1 only because of the 6 allowed legal placeholders. The branch is not merged into `feature/release-merge`, `main` is unchanged at `9b2e0b7`, and nothing was deployed. Details are below.
+- Result: the full gate passes twice, one run after the other, on the tested head `1e087ae`. All 60 browser scripts pass in the parallel suite in Run A and in Run B. `release:check` exits 1 only because of the 6 allowed legal placeholders. `main` is unchanged at `9b2e0b7`, nothing was deployed, and `legal-tokens.json` and the legal pages were not changed. Details are below.
 
 ## Changes on this head
 
@@ -14,7 +14,7 @@
   - Every rate-limited request does one statement: `INSERT INTO rate_limit_counters(key, window_start, count) VALUES (?, ?, 1) ON CONFLICT(key) DO UPDATE SET count = CASE WHEN window_start = excluded.window_start THEN count + 1 ELSE 1 END, window_start = excluded.window_start RETURNING count`. A request is rejected with 429 `rate_limited` and `retry-after` only when the returned count is above the limit.
   - `RATE_LIMIT_LIMITS` and `RATE_LIMIT_WINDOW_MS` (60 s) did not change: score 20, run 20, report 6, duel 60, room_create 20, room_join 20, room_poll 180, room_rematch 20, quick_poll 180, quick_ready 30, quick_progress 60, quick_start 30, quick_cancel 30.
   - New unit tests `tests/rate-limit-d1.test.mjs` use a fake D1: one upsert per request with no SELECT, same-window increment, reset in a new window, allow up to the limit and reject at limit + 1, no in-memory gate, unknown kind does nothing. Existing worker tests that expected the old 3 s / 10 s memory debounce were updated to the D1 counter behaviour; the `resetRateLimitMemory` test helper was removed.
-  - `HOSTING.md` and `README.md` rate-limit text now states the D1 counter limits. `public/privacy.html` still gives "one leaderboard submission per 3 seconds and one report per 10 seconds" as examples; that legal copy was not changed and needs a RIGBY review.
+  - `HOSTING.md` and `README.md` rate-limit text now states the D1 counter limits. `public/privacy.html` still gives "one leaderboard submission per 3 seconds and one report per 10 seconds" as examples; that legal copy was not changed and needs an owner review.
   - Needs one real check after deploy: a local run with one D1 cannot prove how separate Worker isolates behave. Submit above a limit from two clients or edge locations after deploy and confirm the 429.
 - `1acee6c` Chunk reload guard (Q23).
   - `plans/oss-queue.md` is not in this repository (no such file in the worktree or in git history), so the change follows the job text.
@@ -24,56 +24,35 @@
   - The update banner (`#sw-update`) is untouched. It stays hidden when the guard acts, including after `nd-app-ready`, and its existing rule (menu or result screen only, never mid-run) did not change.
   - `tests/boot-guard.test.mjs` is rewritten around the guard decision with a fake `fetch` (4 tests). `qa/boot-guard-check.mjs` now covers the missing-chunk path, the no-reload rule, the non-chunk case, the mid-run case and the aborted-load case: 38 checks, 0 failures.
 
-## Previous head on `feature/release-merge` (`5ea1818`, tested head `7825c83`)
+## Q3 and Q23 confirmation
 
-- `docs/RELEASE-DAY-1.0.1.md` was checked: it does not name the `feature/release-merge` head. It names only `main` (`9b2e0b7`), which did not change. No edit was needed there.
-- Fast-forward merge of `fix/pwa-offline-flake` into `feature/release-merge`: `c54f97c..0ced4b7` (`8f7ee23` plus docs `e056387`, `0ced4b7`). `tests/browser/pwa-offline.mjs` hardening:
-  - Root cause of the hidden button failure: on a clear card the LEVELS button is hidden. A first clear of level 1 shows only NEXT LEVEL (`#btn-clear-next`), and a later clear with a next level shows only the run-end NEXT LEVEL button. The idle offline campaign run sometimes clears, so the test clicked a hidden `#btn-clear-levels` and timed out. On a fail card the LEVELS button (`#btn-fail-levels`) is visible.
-  - Fix: wait for `#screen-clear.show, #screen-fail.show` to be visible. On fail, wait for `#btn-fail-levels` to be visible and click it. On clear, press Escape, which closes the clear card to the level select through the game key handler for both a first clear and a repeat clear.
-  - The offline run wait now polls the app state for up to 90 s, and presses Escape if a lost window focus auto-paused the run. The game clamps each frame delta to 0.05 s, so a heavy parallel run lowers game time.
-- Test-only date fixes on `7825c83`, made after the UTC+8 week boundary. The game's week key starts on Monday 00:00 UTC+8. At 16:00 UTC on 20 December 2026 the UTC+8 device week moved from `2026-12-14` to `2026-12-21`. The weekly goal and weekly mission checks hard-code week `2026-12-14` and set their debug date after boot. Boot syncs the real device week first, so the debug week became a "clock back" state and the checks failed. No app code changed and no assertion threshold changed.
-  - `tests/browser/weekly-goal.mjs` (`7abba40`): reset the weekly goal keys after the debug date override, or re-apply the context seed.
-  - `tests/weekly-goal-game.test.ts` and `tests/weekly-mission-chain.test.ts` (`7825c83`): pin the fake clock to Thursday 2026-12-17 10:00 UTC, and reset the weekly mission keys to W1 with zero progress in `mountGame`.
-
-## Included work
-
-- `fix/smoke-e2e` (`af6f493`, merge `c2a948f`): whole-game browser smoke test, Duel legend rows grow with scaled text, side padding on the crate odds panel, and hiding visual cues on state change.
-- `fix/text-scale-tests` (`bee0ece`, merge `041a7cb`): large-text overlay layout fixes and text-scale browser test.
-- `fix/overlap-and-stale-checks` (`58fb56b`, merge `f41f00b`): campaign strip below the HUD at every text size, focus-loss check updated to auto-resume, loot cue clear of the Share button at 320 px, and a new campaign HUD overlap browser test.
-- `fix/store-shots-final` (`0aef47b`, merge `595485c`): 20 release PNGs under `store/screenshots-final/`, screenshot upload doc `docs/store-screenshots-upload-1.0.1.md`, and capture script updates.
-- `fix/ios-safari-pass` (`1bb346e`, in `feature/release-merge`): safe area, viewport, audio interruption, touch, resize, text fit, PWA.
-- `fix/store-shots-v2` (`e0eebee`): capture script slot 6 padding fix and docs only.
-- `fix/save-integrity` (`4db5da3`): save validation, last-good backup with read-back, version 4 saves kept and writes blocked.
-- `fix/leaderboard-tests` (`7c54b4b`): hidden names are filtered from remote leaderboard responses, and a failed refresh keeps the last good list on screen. 19 new tests.
-- `fix/pwa-update-tests` (`2dc11c4`, rebased onto the current release head): the update prompt and reload wait for a safe point. They do not interrupt a run, the SAVE/SKIP name choice, or a score post. Tests cover reload during a run, reload while a score posts, and an old cached chunk with no white screen.
-- `fix/store-shots-guard` (`55e3213`, merge `5135f05`): store screenshot guard `scripts/check-store-shots.mjs` with `npm run store:shots:check`, a Node test `tests/store-shots-check.test.mjs`, and a "Check before upload" note in `docs/store-screenshots-upload-1.0.1.md`.
-- `fix/text-scale-browser` (`2ed042c`, merge `e02a9a5`): score HUD, campaign strip and pause stats at large text; the text-scale browser test now exits 1 with a clear message when the CJK font directory is missing and adds 320/360/390 narrow phone checks; `tests/browser/phone-layout-blockers.mjs` accepts `TEXT_SCALE=150`.
-- `fix/save-backup-e2e` (`6ebc07a`, merge `a2493cd`): a confirmed backup restore clears the old unreadable-save failure flags so saves are live and writable again, plus the save backup and restore browser end-to-end check `tests/browser/save-backup-e2e.mjs`.
-- `fix/stale-docs` (`739a2f3`, merge `b9b9a7d`): docs only. Brings the release and clean-room docs to the current release head, fixes the release-day screenshot steps, and refreshes the upload SHA-256 table. One conflict in this document was resolved by keeping the current head line.
-- `fix/settings-a11y-test` (`1231c5d`, merge `2d1a7a5`, follow-up `9c1f51f`): adds `tests/browser/settings-a11y.mjs`, a Settings accessibility check for 320x568 and 375x667 in Chinese with Large text. The original branch failed on a missing in-game Reduce Motion control. No control was added: RIGBY has not approved one, and the shipped Help text says Reduce Motion follows the device setting. The follow-up commit changed that one check to assert the Settings screen shows the device Reduce Motion note (`#settings-rm-note`) when the device setting is on, and hides it when the device setting is off. The rest of the new check is unchanged.
-- `fix/store-shots-text-scale` (`99ff5eb`, doc `28feea3`, merge `2c4df2e`): fixes the 4 failing store screenshot layout checks. Home menu chips wrap at 150% text; the HUD timer wraps below the score at 389 px and below; the pause utility row gap is 4 px so `SOUND: OFF` fits at 320 px. The `board-phone.mjs` check now asserts that long names wrap without clipping, the `backup-reminder.mjs` check scrolls the reminder into view before it measures the card, and the `campaign-hud-overlap.mjs` check measures the 15 px gap under the HUD bar. Details are in `docs/store-screenshots-upload-1.0.1.md`. The 20 PNGs did not change.
-- `fix/pwa-offline-flake` (`8f7ee23`, docs `e056387`, `0ced4b7`, fast-forward merge `0ced4b7` into `feature/release-merge`): hardens `tests/browser/pwa-offline.mjs` as described above.
-- Test-only week-date fixes (`7abba40`, `7825c83`): make the weekly goal and weekly mission checks independent of the real device week. No app code changed and no assertion threshold changed.
-- One test-only timeout change: the heavy `season-mission-chain` real-game test now has a 15s timeout instead of the 5s default. No assertion changed.
-- One test run on the PWA merge hit the 5s default timeout in `tests/last-20-runs.test.ts` under full load. The same file passed once in isolation with `NODE_OPTIONS=--max-old-space-size=4096`. No test file changed for this.
+- Q3, D1 rate-limit migration 0010 and the auto-run:
+  - `hosting/worker.js` does not read the SQL files at runtime. Its auto-run is `ensureSchema(env)`, which runs on the first API request (and before each rate-limited handler and in `scheduled()`). `ensureSchema` executes `SCHEMA_STATEMENTS` from `hosting/worker.js`. That list contains `CREATE TABLE IF NOT EXISTS rate_limit_counters (key TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL)` and `CREATE INDEX IF NOT EXISTS idx_rate_limit_counters_window ON rate_limit_counters (window_start)`, the same idempotent DDL as `migrations/0010_rate_limit_counters.sql`. So a D1 that gets the Worker only still gets the table, and a database that gets the migrations gets the same table from 0010 (or the earlier 0008).
+  - The server calls the atomic upsert. `rateLimitWait(db, kind, ip, now)` is the only rate-limit gate. It runs `RATE_LIMIT_UPSERT` (one `INSERT ... ON CONFLICT(key) DO UPDATE ... RETURNING count` statement) and rejects only when the returned count is above the limit. It is called on score, run, report (both report routes), duel, room create/join/poll/rematch and every quick route. No per-isolate memory limiter or `SELECT`-then-write path remains. The old `rate_limits` and `report_rate_limits` tables are still created for old databases and their rows are still cleaned by the cron, but no request is gated on them.
+- Q23, chunk reload guard against the stated intent:
+  - No reload loop: the page is reloaded only inside the click handler of `#btn-boot-reload` (the Try again button), and the guard checks each failed chunk URL once per page (`chunkChecks`), so it does not repeat the HEAD check.
+  - Visible message: when a hashed chunk check returns 404 or 410, the `#boot-error` card is shown with "The game did not load." / "游戏未能加载。" and the Try again button. The app is hidden from assistive tech and the splash is dismissed.
+  - Difference from "one guarded reload per session": this head does not do an automatic reload at all, not even one per session. `1acee6c` removed the one-time `nd.bootRetry` automatic reload because the earlier job required "never reload the page, never cancel a navigation". One reload happens only after the player taps Try again, and only that tap reloads. If the owner wants one automatic guarded reload per session instead, that is a code and wording change for a follow-up and was not made here.
 
 ## Gate results
 
-Both runs used the same head `1acee6c` and the same commands. Run A and Run B are two complete gate runs, each with its own full browser suite. The Run B browser suite was started again from the beginning after a cloud runner restart cut its first attempt at 7 scripts; the other Run B steps had already finished and were not rerun. No source file changed between the two runs.
+Both runs used head `1e087ae` and the same commands, one run after the other. Run A and Run B each have their own full browser suite. The Run B browser suite was started again from the beginning after a cloud runner restart cut its first attempt at 14 scripts (none of those 14 had failed). The other Run B steps had already finished and were not rerun. No source file changed between the two runs.
 
 | Check | Command | Run A | Run B |
 | --- | --- | --- | --- |
-| Build | `npm run build` and `VITE_DEV_TOOLS=1 npm run build` | Pass. No circular chunk warning. | Pass. No circular chunk warning. |
+| Build | `npm run build` and `VITE_DEV_TOOLS=1 npm run build` | Pass. Plain build 3.86 s, dev build 4.08 s. No circular chunk warning. | Pass. Plain build 3.13 s, dev build 3.31 s. No circular chunk warning. |
 | Typecheck | `npm run typecheck` | Pass. | Pass. |
 | Unit tests | `npm run test:unit` | Pass. 397 tests, 397 passed, 0 failed. | Pass. 397 tests, 397 passed, 0 failed. |
 | Full vitest | `NODE_OPTIONS=--max-old-space-size=4096 npx vitest run --maxWorkers=4 --testTimeout=15000` | Pass. 109 files, 1258 tests, 1258 passed. | Pass. 109 files, 1258 tests, 1258 passed. |
 | Store screenshot check | `npm run store:shots:check` | Pass. 20/20 PNGs present; phone 1320x2868 portrait, iPad 2048x2732 portrait; 20/20 SHA-256 values match `docs/store-screenshots-upload-1.0.1.md`; slot-01 to slot-10 complete and unique in both sets. | Pass. Same 20/20 result. |
 | Browser audit EN + ZH | `node qa/en-only-audit.mjs` | Pass. 28 checks, 0 failures. | Pass. 28 checks, 0 failures. |
 | Boot guard browser check | `node qa/boot-guard-check.mjs` | Pass. 38 checks, 0 failures. | Pass. 38 checks, 0 failures. |
-| Full browser suite | all 60 scripts in `tests/browser/*.mjs` in parallel, with `FONTCONFIG_FILE=/tmp/neon-fonts-cjk.conf` | Pass. 60 scripts, 60 exit 0. `pwa-offline.mjs`: exit 0, 67 s, 51 checks. `low-end-perf-mode.mjs`: exit 0, 58 s, 320 assertions. `juice-pass.mjs`: exit 0. | 59 of 60 exit 0 in the parallel run. `pwa-offline.mjs`: exit 0, 66 s, 51 checks. `low-end-perf-mode.mjs`: exit 0, 57 s, 320 assertions. `juice-pass.mjs`: exit 1 in the parallel run; passed alone on the same head (25 assertions, 7 s). |
-| Release string check | `npm run release:check` | Exit 1. Only the 6 allowed legal placeholders. | Exit 1. Only the 6 allowed legal placeholders. |
+| Full browser suite | all 60 scripts in `tests/browser/*.mjs` in parallel, with `FONTCONFIG_FILE=/tmp/neon-fonts-cjk.conf` | Pass. 60 scripts, 60 exit 0. `pwa-offline.mjs`: exit 0, 60 s, 51 checks. `low-end-perf-mode.mjs`: exit 0, 73 s, 320 assertions, baseline max 148. `juice-pass.mjs`: exit 0, 10 s, 25 assertions. | Pass. 60 scripts, 60 exit 0. `pwa-offline.mjs`: exit 0, 57 s, 51 checks. `low-end-perf-mode.mjs`: exit 0, 62 s, 320 assertions, baseline max 152. `juice-pass.mjs`: exit 0, 12 s, 25 assertions. |
+| Release string check | `npm run release:check` | Exit 1. Only the 6 allowed legal placeholders (`CONTACT_EMAIL`, `GOVERNING_LAW` in `dist/privacy.html`, `dist/support.html`, `dist/terms.html`). | Exit 1. Only the 6 allowed legal placeholders. |
 
 QA gate browser checks total: 66 checks, 0 failures (28 browser audit plus 38 boot guard).
+
+No failure needed a fix commit on this run. The only red result in both runs is the 6 allowed legal placeholders.
 
 The save backup and restore browser check (`tests/browser/save-backup-e2e.mjs`) was added on `fix/save-backup-e2e`. It plays Campaign level 1, exports the Settings backup code, checks `neonDodge.save.backup` and `neonDodge.campaign.backup`, breaks the live save keys, restores through Settings, and checks the same level and SPARKS with no crash screen. It also checks the unreadable-save fallback keeps the bad text in `neonDodge.save.unreadable`, both with a good backup and with no backup.
 
@@ -81,38 +60,31 @@ The Settings accessibility check (`tests/browser/settings-a11y.mjs`) was added o
 
 ## Browser suite
 
-Command: every script in `tests/browser/*.mjs` with `FONTCONFIG_FILE=/tmp/neon-fonts-cjk.conf` and `LD_LIBRARY_PATH=/tmp/neon-libs/usr/lib/x86_64-linux-gnu`, run after `VITE_DEV_TOOLS=1 npm run build` (required by tests that serve `dist/` or use the debug handle). Result on `1acee6c`, Run A: 60 scripts, 60 exit 0. Run B: 59 scripts exit 0, 1 exit 1 in the parallel run; the failed script passed alone on the same head.
+Command: every script in `tests/browser/*.mjs` with `FONTCONFIG_FILE=/tmp/neon-fonts-cjk.conf` and `LD_LIBRARY_PATH=/tmp/neon-libs/usr/lib/x86_64-linux-gnu`, run after `VITE_DEV_TOOLS=1 npm run build` (required by tests that serve `dist/` or use the debug handle). Result on `1e087ae`: Run A 60 scripts, 60 exit 0. Run B 60 scripts, 60 exit 0. No parallel-run failure in either run.
 
-### Parallel-run failure in Run B
+### Key script results on `1e087ae` (both runs)
 
-| Script | Result | Exact failure |
+| Script | Run A | Run B |
 | --- | --- | --- |
-| `tests/browser/juice-pass.mjs` | Exit 1 in the parallel run (6 s). Passed on standalone rerun on the same head (7 s): `JUICE PASS BROWSER TEST (343 px): PASS (25 assertions)`. | `AssertionError [ERR_ASSERTION]: 343px: play FPS looks fine (got 32.7)` at `tests/browser/juice-pass.mjs:214`. The same script passed in the Run A parallel run. Treated as a CPU-load flake; no threshold was changed. |
+| `tests/browser/pwa-offline.mjs` | Pass, 60 s. `PWA offline browser check passed (51 checks).` | Pass, 57 s. `PWA offline browser check passed (51 checks).` |
+| `tests/browser/text-scale.mjs` | Pass, 108 s. `TEXT SCALE LAYOUT TEST: PASS (60 screen audits, 8508 element checks, 1494 control checks, 3858 text checks, 271 meta assertions, 12 narrow HUD/pause/campaign scopes)`. | Pass, 112 s. Same counts. |
+| `tests/browser/campaign-hud-overlap.mjs` | Pass. `CAMPAIGN HUD OVERLAP BROWSER TEST: PASS (76 assertions)`. | Pass. Same 76 assertions. |
+| `tests/browser/board-phone.mjs` | Pass. `BOARD PHONE BROWSER TEST: PASS (425 assertions)`. | Pass. Same 425 assertions. |
+| `tests/browser/backup-reminder.mjs` | Pass. `Backup reminder browser check: 607/607 checks passed.` | Pass. Same 607/607 checks. |
+| `tests/browser/juice-pass.mjs` | Pass, 10 s. `JUICE PASS BROWSER TEST (343 px): PASS (25 assertions)`. | Pass, 12 s. Same 25 assertions. |
+| `tests/browser/settings-a11y.mjs` | Pass. `SETTINGS A11Y PASSED: 188 checks, 0 failed`. | Pass. Same 188 checks. |
+| `tests/browser/save-backup-e2e.mjs` | Pass. `SAVE BACKUP E2E PASSED: 70 checks, 0 failed`. | Pass. Same 70 checks. |
+| `tests/browser/weekly-goal.mjs` | Pass. `WEEKLY GOAL BROWSER CHECK (343/1024, EN/zh, Calm/RM): PASS (410 assertions)`. | Pass. Same 410 assertions. |
+| `tests/browser/weekly-mission-chain.mjs` | Pass. `WEEKLY MISSION CHAIN BROWSER CHECK (343/1024, EN/zh, Reduce Motion, Calm): PASS (866 assertions)`. | Pass. Same 866 assertions. |
+| `tests/browser/low-end-perf-mode.mjs` | Pass, 73 s. `LOW-END PERFORMANCE MODE BROWSER CHECK: PASS (320 assertions, baseline max 148)`. | Pass, 62 s. `LOW-END PERFORMANCE MODE BROWSER CHECK: PASS (320 assertions, baseline max 152)`. |
 
-### Key script results on `1acee6c` (both runs)
+### Passing scripts in the parallel run (both runs, 60)
 
-| Script | Result |
-| --- | --- |
-| `tests/browser/pwa-offline.mjs` | Pass in the parallel run, Run A (67 s) and Run B (66 s). `PWA offline browser check passed (51 checks)`. |
-| `tests/browser/text-scale.mjs` | Pass. `TEXT SCALE LAYOUT TEST: PASS (60 screen audits, 8508 element checks, 1494 control checks, 3858 text checks, 271 meta assertions, 12 narrow HUD/pause/campaign scopes)`. |
-| `tests/browser/campaign-hud-overlap.mjs` | Pass. `CAMPAIGN HUD OVERLAP BROWSER TEST: PASS (76 assertions)`. |
-| `tests/browser/board-phone.mjs` | Pass. `BOARD PHONE BROWSER TEST: PASS (425 assertions)`. |
-| `tests/browser/backup-reminder.mjs` | Pass. `Backup reminder browser check: 607/607 checks passed.` |
-| `tests/browser/juice-pass.mjs` | Run A pass in the parallel run. Run B failed once in the parallel run and passed alone (25 assertions). |
-| `tests/browser/settings-a11y.mjs` | Pass. `SETTINGS A11Y PASSED: 188 checks, 0 failed`. |
-| `tests/browser/save-backup-e2e.mjs` | Pass. `SAVE BACKUP E2E PASSED: 70 checks, 0 failed`. |
-| `tests/browser/weekly-goal.mjs` | Pass in both runs. `WEEKLY GOAL BROWSER CHECK (343/1024, EN/zh, Calm/RM): PASS (410 assertions)`. |
-| `tests/browser/weekly-mission-chain.mjs` | Pass in both runs. `WEEKLY MISSION CHAIN BROWSER CHECK (343/1024, EN/zh, Reduce Motion, Calm): PASS (866 assertions)`. |
-| `tests/browser/low-end-perf-mode.mjs` | Pass in both parallel runs. Run A: 58 s, 320 assertions, baseline max 151. Run B: 57 s, 320 assertions, baseline max 156. |
-
-### Passing scripts in the parallel run
-
-Run A (60): `a11y-fixes.mjs`, `background-themes.mjs`, `backup-reminder.mjs`, `backup-restore-preview.mjs`, `board-phone.mjs`, `boss-chain-practice.mjs`, `calm-tour.mjs`, `campaign-hud-overlap.mjs`, `collection-filter-search.mjs`, `collection-wishlist.mjs`, `crate-milestones.mjs`, `custom-drag-tuning.mjs`, `daily-challenge-run.mjs`, `daily-reminder-inapp.mjs`, `display-options.mjs`, `duel-copy-code.mjs`, `duel-rematch.mjs`, `endcard-spoken-summary.mjs`, `first-run-refresh.mjs`, `gameover-name-submit.mjs`, `hazard-shape-markers.mjs`, `help-page.mjs`, `home-continue.mjs`, `ios-haptics.mjs`, `juice-pass.mjs`, `last-20-runs.mjs`, `level-mastery-display.mjs`, `local-error-log.mjs`, `local-stats.mjs`, `login-streak-8-14.mjs`, `low-end-perf-mode.mjs`, `one-thumb-layout.mjs`, `pause-restart.mjs`, `phone-layout-blockers.mjs`, `practice-halfway.mjs`, `practice-review.mjs`, `pwa-offline.mjs`, `quick-station-locale.mjs`, `quiet-hub-weekly-recap.mjs`, `quiet-hub.mjs`, `recent-rooms.mjs`, `rematch-polish.mjs`, `save-backup-e2e.mjs`, `season-archive.mjs`, `season-mission-chain.mjs`, `season-rollover.mjs`, `settings-a11y.mjs`, `share-card-challenge-hook.mjs`, `share-image-formats.mjs`, `share-result-card.mjs`, `skin-favorites.mjs`, `sound-sliders.mjs`, `sparks-bundles.mjs`, `support-page.mjs`, `support-route.mjs`, `text-scale.mjs`, `voiceover-labels.mjs`, `weekly-goal.mjs`, `weekly-mission-chain.mjs`, `zh-release-fixes.mjs`.
-
-Run B (59): the same list without `juice-pass.mjs` in the parallel run. `juice-pass.mjs` passed alone on the same head.
+`a11y-fixes.mjs`, `background-themes.mjs`, `backup-reminder.mjs`, `backup-restore-preview.mjs`, `board-phone.mjs`, `boss-chain-practice.mjs`, `calm-tour.mjs`, `campaign-hud-overlap.mjs`, `collection-filter-search.mjs`, `collection-wishlist.mjs`, `crate-milestones.mjs`, `custom-drag-tuning.mjs`, `daily-challenge-run.mjs`, `daily-reminder-inapp.mjs`, `display-options.mjs`, `duel-copy-code.mjs`, `duel-rematch.mjs`, `endcard-spoken-summary.mjs`, `first-run-refresh.mjs`, `gameover-name-submit.mjs`, `hazard-shape-markers.mjs`, `help-page.mjs`, `home-continue.mjs`, `ios-haptics.mjs`, `juice-pass.mjs`, `last-20-runs.mjs`, `level-mastery-display.mjs`, `local-error-log.mjs`, `local-stats.mjs`, `login-streak-8-14.mjs`, `low-end-perf-mode.mjs`, `one-thumb-layout.mjs`, `pause-restart.mjs`, `phone-layout-blockers.mjs`, `practice-halfway.mjs`, `practice-review.mjs`, `pwa-offline.mjs`, `quick-station-locale.mjs`, `quiet-hub-weekly-recap.mjs`, `quiet-hub.mjs`, `recent-rooms.mjs`, `rematch-polish.mjs`, `save-backup-e2e.mjs`, `season-archive.mjs`, `season-mission-chain.mjs`, `season-rollover.mjs`, `settings-a11y.mjs`, `share-card-challenge-hook.mjs`, `share-image-formats.mjs`, `share-result-card.mjs`, `skin-favorites.mjs`, `sound-sliders.mjs`, `sparks-bundles.mjs`, `support-page.mjs`, `support-route.mjs`, `text-scale.mjs`, `voiceover-labels.mjs`, `weekly-goal.mjs`, `weekly-mission-chain.mjs`, `zh-release-fixes.mjs`.
 
 ### Earlier gate runs
 
+- On `1acee6c` (`fix/oss-server-batch`, before the merge into `feature/release-merge`): Run A passed 60 of 60 scripts in the parallel run. Run B passed 59 of 60; `juice-pass.mjs` failed once on play FPS under parallel load (got 32.7) and passed alone on the same head (25 assertions, 7 s). Unit 397/397, vitest 109 files / 1258 tests, QA 28 + 38 checks. `release:check` exited 1 only for the 6 allowed placeholders. The branch was pushed at `1e087ae` (doc commit) and then fast-forwarded into `feature/release-merge`.
 - On `7825c83` (`feature/release-merge`, pushed with doc `5ea1818`): Run A passed 60 of 60 scripts in the parallel run. Run B passed 59 of 60; `low-end-perf-mode.mjs` failed once on a 42.7 px switch height and passed alone (320 assertions). `pwa-offline.mjs` passed in the parallel run in both (62 s and 50 s, 51 checks). Unit 392/392, vitest 109 files / 1258 tests, QA 28 + 33 checks. `release:check` exited 1 only for the 6 allowed placeholders.
 - On `8f7ee23` (`fix/pwa-offline-flake`): 60 of 60 scripts passed in the parallel run in both runs; `pwa-offline.mjs` passed in the parallel run in both (53 s and 46 s, 51 checks). `release:check` exited 1 only for the 6 allowed placeholders. `feature/release-merge` was at `c54f97c` at that time.
 - On `2c4df2e`: 59 of 60 scripts passed in the parallel run. `pwa-offline.mjs` exited 1 on a timed-out click of the hidden `#btn-clear-levels` and passed on a standalone rerun (51 checks). That failure is fixed on `8f7ee23` and on this head.
@@ -159,7 +131,7 @@ dist/assets/chunk-03-ChInl6wx.js   222.55 kB │ gzip: 70.80 kB
 dist/assets/chunk-02-CJJPVbi2.js   250.56 kB │ gzip: 74.10 kB
 dist/assets/chunk-07-5iw5KuyM.js   256.09 kB │ gzip: 59.52 kB
 dist/assets/chunk-04-DERJDKDq.js   295.10 kB │ gzip: 91.01 kB
-✓ built in 3.04s
+✓ built in 2.90s
 RELEASE STRING CHECK FAILED: 6 forbidden string match(es) in dist:
   - dist/privacy.html: {{CONTACT_EMAIL}} (unfilled placeholder)
   - dist/privacy.html: {{GOVERNING_LAW}} (unfilled placeholder)
@@ -170,7 +142,41 @@ RELEASE STRING CHECK FAILED: 6 forbidden string match(es) in dist:
   Fill CONTACT_EMAIL and GOVERNING_LAW in legal-tokens.json, and remove any [support email] text, then rerun.
 ```
 
-Exit code: `1`.
+Exit code: `1` (Run B; Run A gave the same 6 placeholders with `✓ built in 4.01s`).
+
+## Previous head on `feature/release-merge` (`5ea1818`, tested head `7825c83`)
+
+- `docs/RELEASE-DAY-1.0.1.md` was checked: it does not name the `feature/release-merge` head. It names only `main` (`9b2e0b7`), which did not change. No edit was needed there.
+- Fast-forward merge of `fix/pwa-offline-flake` into `feature/release-merge`: `c54f97c..0ced4b7` (`8f7ee23` plus docs `e056387`, `0ced4b7`). `tests/browser/pwa-offline.mjs` hardening:
+  - Root cause of the hidden button failure: on a clear card the LEVELS button is hidden. A first clear of level 1 shows only NEXT LEVEL (`#btn-clear-next`), and a later clear with a next level shows only the run-end NEXT LEVEL button. The idle offline campaign run sometimes clears, so the test clicked a hidden `#btn-clear-levels` and timed out. On a fail card the LEVELS button (`#btn-fail-levels`) is visible.
+  - Fix: wait for `#screen-clear.show, #screen-fail.show` to be visible. On fail, wait for `#btn-fail-levels` to be visible and click it. On clear, press Escape, which closes the clear card to the level select through the game key handler for both a first clear and a repeat clear.
+  - The offline run wait now polls the app state for up to 90 s, and presses Escape if a lost window focus auto-paused the run. The game clamps each frame delta to 0.05 s, so a heavy parallel run lowers game time.
+- Test-only date fixes on `7825c83`, made after the UTC+8 week boundary. The game's week key starts on Monday 00:00 UTC+8. At 16:00 UTC on 20 December 2026 the UTC+8 device week moved from `2026-12-14` to `2026-12-21`. The weekly goal and weekly mission checks hard-code week `2026-12-14` and set their debug date after boot. Boot syncs the real device week first, so the debug week became a "clock back" state and the checks failed. No app code changed and no assertion threshold changed.
+  - `tests/browser/weekly-goal.mjs` (`7abba40`): reset the weekly goal keys after the debug date override, or re-apply the context seed.
+  - `tests/weekly-goal-game.test.ts` and `tests/weekly-mission-chain.test.ts` (`7825c83`): pin the fake clock to Thursday 2026-12-17 10:00 UTC, and reset the weekly mission keys to W1 with zero progress in `mountGame`.
+
+## Included work
+
+- `fix/smoke-e2e` (`af6f493`, merge `c2a948f`): whole-game browser smoke test, Duel legend rows grow with scaled text, side padding on the crate odds panel, and hiding visual cues on state change.
+- `fix/text-scale-tests` (`bee0ece`, merge `041a7cb`): large-text overlay layout fixes and text-scale browser test.
+- `fix/overlap-and-stale-checks` (`58fb56b`, merge `f41f00b`): campaign strip below the HUD at every text size, focus-loss check updated to auto-resume, loot cue clear of the Share button at 320 px, and a new campaign HUD overlap browser test.
+- `fix/store-shots-final` (`0aef47b`, merge `595485c`): 20 release PNGs under `store/screenshots-final/`, screenshot upload doc `docs/store-screenshots-upload-1.0.1.md`, and capture script updates.
+- `fix/ios-safari-pass` (`1bb346e`, in `feature/release-merge`): safe area, viewport, audio interruption, touch, resize, text fit, PWA.
+- `fix/store-shots-v2` (`e0eebee`): capture script slot 6 padding fix and docs only.
+- `fix/save-integrity` (`4db5da3`): save validation, last-good backup with read-back, version 4 saves kept and writes blocked.
+- `fix/leaderboard-tests` (`7c54b4b`): hidden names are filtered from remote leaderboard responses, and a failed refresh keeps the last good list on screen. 19 new tests.
+- `fix/pwa-update-tests` (`2dc11c4`, rebased onto the current release head): the update prompt and reload wait for a safe point. They do not interrupt a run, the SAVE/SKIP name choice, or a score post. Tests cover reload during a run, reload while a score posts, and an old cached chunk with no white screen.
+- `fix/store-shots-guard` (`55e3213`, merge `5135f05`): store screenshot guard `scripts/check-store-shots.mjs` with `npm run store:shots:check`, a Node test `tests/store-shots-check.test.mjs`, and a "Check before upload" note in `docs/store-screenshots-upload-1.0.1.md`.
+- `fix/text-scale-browser` (`2ed042c`, merge `e02a9a5`): score HUD, campaign strip and pause stats at large text; the text-scale browser test now exits 1 with a clear message when the CJK font directory is missing and adds 320/360/390 narrow phone checks; `tests/browser/phone-layout-blockers.mjs` accepts `TEXT_SCALE=150`.
+- `fix/save-backup-e2e` (`6ebc07a`, merge `a2493cd`): a confirmed backup restore clears the old unreadable-save failure flags so saves are live and writable again, plus the save backup and restore browser end-to-end check `tests/browser/save-backup-e2e.mjs`.
+- `fix/stale-docs` (`739a2f3`, merge `b9b9a7d`): docs only. Brings the release and clean-room docs to the current release head, fixes the release-day screenshot steps, and refreshes the upload SHA-256 table. One conflict in this document was resolved by keeping the current head line.
+- `fix/settings-a11y-test` (`1231c5d`, merge `2d1a7a5`, follow-up `9c1f51f`): adds `tests/browser/settings-a11y.mjs`, a Settings accessibility check for 320x568 and 375x667 in Chinese with Large text. The original branch failed on a missing in-game Reduce Motion control. No control was added: the owner has not approved one, and the shipped Help text says Reduce Motion follows the device setting. The follow-up commit changed that one check to assert the Settings screen shows the device Reduce Motion note (`#settings-rm-note`) when the device setting is on, and hides it when the device setting is off. The rest of the new check is unchanged.
+- `fix/store-shots-text-scale` (`99ff5eb`, doc `28feea3`, merge `2c4df2e`): fixes the 4 failing store screenshot layout checks. Home menu chips wrap at 150% text; the HUD timer wraps below the score at 389 px and below; the pause utility row gap is 4 px so `SOUND: OFF` fits at 320 px. The `board-phone.mjs` check now asserts that long names wrap without clipping, the `backup-reminder.mjs` check scrolls the reminder into view before it measures the card, and the `campaign-hud-overlap.mjs` check measures the 15 px gap under the HUD bar. Details are in `docs/store-screenshots-upload-1.0.1.md`. The 20 PNGs did not change.
+- `fix/pwa-offline-flake` (`8f7ee23`, docs `e056387`, `0ced4b7`, fast-forward merge `0ced4b7` into `feature/release-merge`): hardens `tests/browser/pwa-offline.mjs` as described above.
+- Test-only week-date fixes (`7abba40`, `7825c83`): make the weekly goal and weekly mission checks independent of the real device week. No app code changed and no assertion threshold changed.
+- `fix/oss-server-batch` (`27b6de1`, `1acee6c`, `1e087ae`, fast-forward merge `1e087ae` into `feature/release-merge`): D1 rate limit that holds across Worker isolates (migration 0010) and the chunk reload guard, as described above.
+- One test-only timeout change: the heavy `season-mission-chain` real-game test now has a 15s timeout instead of the 5s default. No assertion changed.
+- One test run on the PWA merge hit the 5s default timeout in `tests/last-20-runs.test.ts` under full load. The same file passed once in isolation with `NODE_OPTIONS=--max-old-space-size=4096`. No test file changed for this.
 
 ## What only a real device can confirm
 
