@@ -1,5 +1,7 @@
 # NEON DODGE 1.0.1 — whole-game browser smoke test
 
+> Status: smoke report for `fix/smoke-e2e` at `68a3569` (based on `79a9f35`), merged into `feature/release-merge` in `c2a948f`. Current release head, test counts and gate results are in `docs/RELEASE-GATE-1.0.1.md` (unit tests 392, vitest 109 files / 1258 tests, browser checks 61). Follow-ups on later heads: the 150% campaign strip overlap was fixed in `f41f00b`; the two pre-existing browser failures listed below were fixed in `b1b81f1` and `58fb56b`.
+
 Date: 20 December 2026
 Branch: `fix/smoke-e2e`, from `origin/feature/release-merge` at `79a9f35`
 Final code head: `68a3569` (three fixes below)
@@ -102,16 +104,16 @@ Three real runtime bugs were found. Each got its own small commit and push. Odds
 - Fix in `src/style.css`: removed the fixed height, kept `min-height: 48px`, and added 7 px top and bottom padding so rows grow with the text.
 - Checked: at 100%, 115% and 150%, every row now fits its text with 7 px spare. At 150% the lobby content is 850 px tall in a 956 px viewport. The existing `recent-rooms.mjs` browser check passes (293 assertions).
 
-## What still breaks at Reduce Motion + 150% in Chinese
+## What still broke at Reduce Motion + 150% in Chinese at the smoke head
 
-After the three fixes, one 150% stress break remains:
+After the three fixes, one 150% stress break remained at this head (fixed later in `f41f00b`):
 
 - The campaign level strip in a Play run overlaps the score HUD at 150%. The strip starts at y = 84 px while the score bar ends at y = 88 px, a 4 px overlap over "最佳 0". At the supported Large size (115%) the gap is 15 px and there is no overlap. Both ZH and EN measure the same. This is outside the in-app maximum text size, so it was listed and not changed.
 - No other clipped text or overlap was seen in the 150% screenshots after the fixes. Duel lobby and crate odds were fixed. Settings, news card and home scroll or wrap as expected.
 
 ## Checks run
 
-- After each fix: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (unit 389/389; vitest 109 files, 1258 tests).
+- After each fix: `npm run build` PASS, `npm run typecheck` PASS, `npm test` PASS (at the smoke head: unit 389/389; vitest 109 files, 1258 tests). Current gate counts: unit 392 tests, vitest 109 files / 1258 tests, browser checks 61 — see `docs/RELEASE-GATE-1.0.1.md`.
 - Final browser smoke on the fixed build: 30 of 30 step runs passed; 0 console errors, 0 console warnings, 0 failed requests, 0 unhandled rejections, 0 leftover score cues.
 - Existing browser checks tried:
   - `tests/browser/recent-rooms.mjs`: PASS (293 assertions).

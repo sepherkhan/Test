@@ -1,6 +1,6 @@
 # Store screenshots upload 1.0.1
 
-Release image set for App Store Connect. Source build: `79a9f3519611f9c8a97a94cb0eb9b5d7666fdcc7` (`79a9f35`). Branch: `fix/store-shots-final`.
+Release image set for App Store Connect. Source build: `79a9f3519611f9c8a97a94cb0eb9b5d7666fdcc7` (`79a9f35`). The set was added on `fix/store-shots-final` (`0aef47b`) and merged into `feature/release-merge` in `595485c`. The release head and gate results are in `docs/RELEASE-GATE-1.0.1.md`.
 
 All 20 PNGs are committed under `store/screenshots-final/`. Every file is a 24-bit RGB PNG (color type 2, no alpha) under 5 MB; no file needed re-encoding.
 
@@ -63,11 +63,11 @@ All 20 entries below were read from the committed files in `HEAD` and checked fo
 
 ## How to get these onto the phone
 
-Repository folder on GitHub (after the branch is pushed):
-https://github.com/sepherkhan/Test/tree/fix/store-shots-final/store/screenshots-final
+Repository folder on GitHub:
+https://github.com/sepherkhan/Test/tree/feature/release-merge/store/screenshots-final
 
 Direct raw file pattern for each phone image:
-`https://raw.githubusercontent.com/sepherkhan/Test/fix/store-shots-final/store/screenshots-final/slot-01-phone.png` (change the slot number `01`–`10`).
+`https://raw.githubusercontent.com/sepherkhan/Test/feature/release-merge/store/screenshots-final/slot-01-phone.png` (change the slot number `01`–`10`). After the release merge, use `main` in place of `feature/release-merge`.
 
 Steps on an iPhone:
 

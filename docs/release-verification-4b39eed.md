@@ -1,5 +1,7 @@
 # Release verification — `4b39eed`
 
+> Status: historical verification report for head `4b39eed` (2026-12-19). It is not the current gate. The current release head `b0dcab1`, gate results, unit tests (392), vitest (109 files, 1258 tests), browser checks (61, 0 failures) and the 20 PNGs in `store/screenshots-final/` are recorded in `docs/RELEASE-GATE-1.0.1.md`.
+
 Date: 2026-12-19
 Branch: `feature/release-merge`
 Verified head: `4b39eed2408400657fad40923bdcabb95024392c`
