@@ -272,16 +272,45 @@ try {
   });
 
   before = await step('1b. Read save and campaign from localStorage', page, async () => {
-    const snap = await snapshot(page);
-    const save = parseJson(snap[KEYS.save], KEYS.save);
+    // Badge and achievement rewards can land just after the clear card shows.
+    // Read storage and the live state in one evaluate, and wait until SPARKS
+    // settle on the same value, so a reward cannot land between the two reads.
+    let snapRead = null;
+    let save = null;
+    let state = null;
+    for (let i = 0; i < 60; i++) {
+      snapRead = await page.evaluate((keys) => {
+        const out = {};
+        for (const key of keys) {
+          try {
+            out[key] = localStorage.getItem(key);
+          } catch (err) {
+            out[key] = `<storage read failed: ${String(err)}>`;
+          }
+        }
+        const d = window.__neonDodge.debugState();
+        return {
+          keys: out,
+          state: { coins: d.coins, saveSparks: d.save.sparks, cleared: d.campaignSummary.cleared },
+        };
+      }, SNAPSHOT_KEYS);
+      save = parseJson(snapRead.keys[KEYS.save], KEYS.save);
+      state = snapRead.state;
+      if (
+        Number(save.sparks) > 0 &&
+        state.coins === save.sparks &&
+        state.saveSparks === save.sparks &&
+        state.cleared >= 1
+      ) {
+        break;
+      }
+      await page.waitForTimeout(100);
+    }
+    const snap = snapRead.keys;
     const campaign = parseJson(snap[KEYS.campaign], KEYS.campaign);
     const level1 = campaign?.levels?.['1'];
     ok(level1 && level1.cleared === true, `${KEYS.campaign} has no cleared level 1: levels['1']=${JSON.stringify(level1)}`);
     ok(Number(save.sparks) > 0, `${KEYS.save} has no SPARKS after the Campaign clear: sparks=${JSON.stringify(save.sparks)}`);
-    const state = await page.evaluate(() => {
-      const d = window.__neonDodge.debugState();
-      return { coins: d.coins, saveSparks: d.save.sparks, cleared: d.campaignSummary.cleared };
-    });
     eq(state.coins, save.sparks, `live SPARKS after Campaign clear (${KEYS.save} sparks=${save.sparks})`);
     eq(state.saveSparks, save.sparks, `in-memory SPARKS after Campaign clear (${KEYS.save} sparks=${save.sparks})`);
     ok(state.cleared >= 1, `campaign summary has no cleared level: campaignSummary.cleared=${state.cleared}`);
