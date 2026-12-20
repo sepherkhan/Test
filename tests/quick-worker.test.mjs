@@ -2,7 +2,7 @@ import test, { before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 
-import worker, { RATE_LIMIT_LIMITS, resetRateLimitMemory } from '../hosting/worker.js';
+import worker, { RATE_LIMIT_LIMITS } from '../hosting/worker.js';
 import {
   MAX_SCORE_PER_SEC,
   QUICK,
@@ -155,7 +155,6 @@ beforeEach(() => {
   ]) {
     env.DB.db.exec(`DELETE FROM ${table}`);
   }
-  resetRateLimitMemory();
 });
 
 test('quick match hides a moderated player name from match rows and keeps scores', async () => {

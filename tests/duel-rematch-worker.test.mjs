@@ -2,7 +2,7 @@ import test, { before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 
-import worker, { RATE_LIMIT_LIMITS, resetRateLimitMemory } from '../hosting/worker.js';
+import worker, { RATE_LIMIT_LIMITS } from '../hosting/worker.js';
 import {
   DUEL_REMATCH_CLEANUP_MS,
   DUEL_REMATCH_CLOSE_MS,
@@ -168,7 +168,6 @@ beforeEach(() => {
   ]) {
     env.DB.db.exec(`DELETE FROM ${table}`);
   }
-  resetRateLimitMemory();
 });
 
 test('rematch rules constants are exact', () => {

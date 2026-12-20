@@ -82,13 +82,13 @@ trackers and no real-money purchases.
   score by time played (same approach as Quick Match: `900 pts/s + 500` slack, 6 h max
   duration), rejects impossible or malformed input with clear error codes (`invalid_name`,
   `invalid_score`, `invalid_mode`, `invalid_duration`, `score_too_high`, `unknown_run`,
-  `run_used`, `too_fast`) and rate-limits submissions per IP (one per 3 s). One run ticket can
+  `run_used`, `too_fast`) and rate-limits submissions per IP (20 per 60 s window in D1). One run ticket can
   submit one score ever. A cached client without a run id is accepted for now with
   `verified = 0` and kept out of the top 20. Honest runs pass.
 - Quick Match validates score against elapsed time, match state and deadlines, with the shared
   `maxScoreAt` rule.
 - `POST /api/report` and `POST /api/leaderboard/report` accept `{ name, mode, day }`, store the
-  reported name, mode and day in `leaderboard_reports`, and are rate-limited to one per 10 s per IP.
+  reported name, mode and day in `leaderboard_reports`, and are rate-limited to 6 per 60 s window per IP.
   The legacy `{ name, reason, source }` shape still works: `reason` and `source` are ignored, mode
   defaults to `infinite` and day to today (UTC+8). Reports on 5 different UTC+8 days in the last 90
   days hide the name from every leaderboard view; score rows stay. Restore a hidden name with

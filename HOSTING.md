@@ -36,7 +36,8 @@ only for local dev and opt-in test builds:
   requests never hit the static assets. The Worker maps both `/support` and `/support.html`
   to the static support page asset, so the SPA fallback cannot return the game shell there.
 - The site's D1 binding `DB` is attached for preview and production. `migrations/0001_scores.sql`,
-  `0002_quick.sql`, `0003_reports.sql` and `0004_run_tickets.sql` document the tables and indexes.
+  `0002_quick.sql`, `0003_reports.sql`, `0004_run_tickets.sql` and `0010_rate_limit_counters.sql`
+  document the tables and indexes.
   The Worker also runs the schema setup on the first API request, so a fresh D1 gets its tables
   automatically. On an existing D1 it adds the `scores.verified` and `scores.run_id` columns,
   creates `runs`, keeps real legacy scores verified, and deletes `QATMP%` junk rows.
@@ -50,11 +51,12 @@ only for local dev and opt-in test builds:
   - `GET /api/scores?period=all|today` returns the public top 20 (`{rank, name, score, mode, when}`)
     and `total`.
   - `POST /api/runs/start` inserts one row in `runs`, returns `{ok, runId, id, seed}` and is
-    rate-limited per IP like scores (one start per 3 s). The ticket has `sim_version` and an
+    rate-limited per IP like scores (20 starts per 60 s window). The ticket has `sim_version` and an
     unused `used = 0` flag.
   - `POST /api/scores` accepts `{name, score, mode, durationMs, runId?}`, validates on the
-    server, caps score by time played (`900 pts/s + 500` RUN_CAP 6 h), applies a per-IP rate
-    limit in D1 (`rate_limits`, one insert per 3 s), and returns `{ok, rank, best, rows, total}`.
+    server, caps score by time played (`900 pts/s + 500` RUN_CAP 6 h), applies an atomic per-IP
+    fixed-window rate limit in D1 (`rate_limit_counters`, one upsert per request, 20 per 60 s
+    window), and returns `{ok, rank, best, rows, total}`.
     With a run id the ticket must exist (`unknown_run`), be unused (`run_used`), and the server
     elapsed time must be at least `durationMs - 5000` (`too_fast`); the ticket is marked used in
     the same D1 batch that inserts the verified score. A cached client without a run id is
@@ -64,7 +66,7 @@ only for local dev and opt-in test builds:
     `bad_body`, `body_too_large`.
   - `POST /api/report` and `POST /api/leaderboard/report` accept `{name, mode, day}` (day is today
     or yesterday in UTC+8) and store only the reported name, mode and day in `leaderboard_reports`,
-    rate-limited to one per 10 s per IP. The legacy `{name, reason, source}` shape still works:
+    rate-limited to 6 per 60 s window per IP. The legacy `{name, reason, source}` shape still works:
     `reason` and `source` are ignored, mode defaults to `infinite` and day to today (UTC+8).
     Reports on 5 different UTC+8 days in the last 90 days hide the name from every leaderboard view
     (`leaderboard_hidden_names`, scores stay in `scores`). Restore line:

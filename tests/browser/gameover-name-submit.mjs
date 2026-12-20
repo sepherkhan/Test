@@ -18,7 +18,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import worker, { resetRateLimitMemory } from '../../hosting/worker.js';
+import worker from '../../hosting/worker.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
@@ -152,7 +152,6 @@ async function startWorkerServer() {
 }
 
 const workerServer = await startWorkerServer();
-resetRateLimitMemory();
 // First request creates the schema in the in-memory D1.
 const seedRes = await worker.fetch(new Request(`${workerBase}/api/scores?period=all`), env);
 assert.equal(seedRes.status, 200);
@@ -391,8 +390,7 @@ function checkCardLayout(m, scope, lang) {
 }
 
 async function startRunAndGameOver(page) {
-  // Clear the Worker per-IP run debounce so each layout scope gets a real ticket.
-  resetRateLimitMemory();
+  // Clear the Worker per-IP rate counters so each layout scope gets a real ticket.
   env.DB.db.exec('DELETE FROM rate_limits; DELETE FROM rate_limit_counters;');
   const ticketPromise = page.waitForResponse((r) => r.url().includes('/api/runs/start') && r.request().method() === 'POST', {
     timeout: 10000,

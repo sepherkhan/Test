@@ -9,7 +9,6 @@ import worker, {
   RATE_LIMIT_LIMITS,
   RATE_LIMIT_WINDOW_MS,
   SCORES_CACHE_TTL_SECONDS,
-  resetRateLimitMemory,
 } from '../hosting/worker.js';
 import {
   LEADERBOARD_MAX_DURATION_MS,
@@ -185,7 +184,6 @@ beforeEach(() => {
   ]) {
     env.DB.db.exec(`DELETE FROM ${table}`);
   }
-  resetRateLimitMemory();
   env.assetsCalls.length = 0;
 });
 
@@ -407,30 +405,53 @@ test('POST validation rejects bad names, scores, modes and malformed bodies', as
   assert.equal(countRows(), 0);
 });
 
-test('POST rate limit: one insert per IP per 3 seconds', async () => {
-  const ip = '192.0.2.55';
-  const first = await worker.fetch(postBody({ name: 'RATE1', score: 10, mode: 'infinite', durationMs: 10_000 }, ip), env);
-  assert.equal(first.status, 200);
-  const second = await worker.fetch(postBody({ name: 'RATE2', score: 20, mode: 'infinite', durationMs: 10_000 }, ip), env);
-  assert.equal(second.status, 429);
-  assert.equal(second.headers.get('retry-after'), '3');
-  assert.deepEqual(await jsonBody(second), { ok: false, error: 'rate_limited' });
-  assert.equal(countRows(), 1);
+test('POST rate limit: every submit counts in the D1 fixed-window counter and rejects above the limit', async () => {
+  const realNow = Date.now;
+  let now = 1_700_000_000_000;
+  Date.now = () => now;
+  try {
+    const ip = '192.0.2.55';
+    const post = (name, score, from = ip) =>
+      worker.fetch(postBody({ name, score, mode: 'infinite', durationMs: 10_000 }, from), env);
 
-  const otherIp = await worker.fetch(
-    postBody({ name: 'RATE3', score: 30, mode: 'infinite', durationMs: 10_000 }, '192.0.2.56'),
-    env,
-  );
-  assert.equal(otherIp.status, 200);
+    // Two submits 1 s apart are both counted and allowed: the D1 limit is 20 per 60 s window.
+    assert.equal((await post('RATE1', 10)).status, 200);
+    now += 1_000;
+    assert.equal((await post('RATE2', 20)).status, 200);
+    let row = env.DB.db
+      .prepare('SELECT window_start, count FROM rate_limit_counters WHERE key = ?')
+      .get(`score:${ip}`);
+    assert.equal(Number(row.count), 2);
+    assert.equal(Number(row.window_start), Math.floor(now / RATE_LIMIT_WINDOW_MS) * RATE_LIMIT_WINDOW_MS);
 
-  // Invalid requests do not consume the rate bucket.
-  const invalid = await worker.fetch(postBody({ name: 'BAD NAME', score: 10, mode: 'infinite', durationMs: 10_000 }, '192.0.2.57'), env);
-  assert.equal(invalid.status, 400);
-  const validAfterInvalid = await worker.fetch(
-    postBody({ name: 'VALID', score: 10, mode: 'infinite', durationMs: 10_000 }, '192.0.2.57'),
-    env,
-  );
-  assert.equal(validAfterInvalid.status, 200);
+    // Fill the window: the count reaches the limit and is still allowed.
+    for (let i = 2; i < RATE_LIMIT_LIMITS.score; i++) {
+      assert.equal((await post(`RATE${i}`, 10 + i)).status, 200, `score ${i + 1}`);
+    }
+    const limited = await post('RATEOVER', 100);
+    assert.equal(limited.status, 429);
+    assert.deepEqual(await jsonBody(limited), { ok: false, error: 'rate_limited' });
+    assert.ok(Number(limited.headers.get('retry-after')) >= 1);
+    row = env.DB.db.prepare('SELECT count FROM rate_limit_counters WHERE key = ?').get(`score:${ip}`);
+    assert.equal(Number(row.count), RATE_LIMIT_LIMITS.score + 1);
+
+    const otherIp = await post('RATE3', 30, '192.0.2.56');
+    assert.equal(otherIp.status, 200);
+
+    // Invalid requests do not consume the rate bucket.
+    const invalid = await worker.fetch(
+      postBody({ name: 'BAD NAME', score: 10, mode: 'infinite', durationMs: 10_000 }, '192.0.2.57'),
+      env,
+    );
+    assert.equal(invalid.status, 400);
+    assert.equal((await post('VALID', 10, '192.0.2.57')).status, 200);
+    const invalidRow = env.DB.db
+      .prepare('SELECT count FROM rate_limit_counters WHERE key = ?')
+      .get('score:192.0.2.57');
+    assert.equal(Number(invalidRow.count), 1);
+  } finally {
+    Date.now = realNow;
+  }
 });
 
 test('POST anti-cheat: impossible scores are rejected with score_too_high, honest scores pass', async () => {
@@ -688,15 +709,24 @@ test('legacy POST /api/report stores only name, mode and day in leaderboard_repo
     assert.deepEqual(columns.sort(), ['count', 'day', 'name']);
     assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM reports').get().n), 0);
 
-    const tooFast = await worker.fetch(report({ name: 'OTHER', source: 'leaderboard' }), env);
-    assert.equal(tooFast.status, 429);
-    assert.deepEqual(await jsonBody(tooFast), { ok: false, error: 'rate_limited' });
-    assert.ok(Number(tooFast.headers.get('retry-after')) >= 1);
-
     const otherIp = await worker.fetch(report({ name: 'OTHER2', source: 'other' }, '203.0.113.141'), env);
     assert.equal(otherIp.status, 200);
     const second = env.DB.db.prepare("SELECT name, day, count FROM leaderboard_reports WHERE name = 'OTHER2'").get();
     assert.deepEqual({ ...second }, { name: 'OTHER2', day: '2026-12-16', count: 1 });
+
+    // Every report from one IP counts in the D1 fixed-window bucket; above the limit nothing is stored.
+    for (let i = 0; i < RATE_LIMIT_LIMITS.report; i++) {
+      const allowed = await worker.fetch(report({ name: 'FLOOD', source: 'leaderboard' }, '203.0.113.143'), env);
+      assert.equal(allowed.status, 200, `report ${i + 1}`);
+    }
+    const tooFast = await worker.fetch(report({ name: 'RATEBLOCKED', source: 'leaderboard' }, '203.0.113.143'), env);
+    assert.equal(tooFast.status, 429);
+    assert.deepEqual(await jsonBody(tooFast), { ok: false, error: 'rate_limited' });
+    assert.ok(Number(tooFast.headers.get('retry-after')) >= 1);
+    assert.equal(
+      Number(env.DB.db.prepare("SELECT COUNT(*) AS n FROM leaderboard_reports WHERE name = 'RATEBLOCKED'").get().n),
+      0,
+    );
 
     const badName = await worker.fetch(report({ name: '   ' }, '203.0.113.142'), env);
     assert.equal(badName.status, 400);
@@ -706,11 +736,14 @@ test('legacy POST /api/report stores only name, mode and day in leaderboard_repo
     assert.equal(method.status, 405);
     assert.deepEqual(await jsonBody(method), { ok: false, error: 'method_not_allowed' });
 
-    assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM leaderboard_reports').get().n), 2);
+    assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM leaderboard_reports').get().n), 3);
+    assert.equal(
+      Number(env.DB.db.prepare("SELECT count FROM leaderboard_reports WHERE name = 'FLOOD'").get().count),
+      RATE_LIMIT_LIMITS.report,
+    );
     assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM reports').get().n), 0);
   } finally {
     Date.now = realNow;
-    resetRateLimitMemory();
     env.DB.db.exec('DELETE FROM rate_limit_counters');
   }
 });
@@ -733,7 +766,6 @@ test('leaderboard auto-hide: 5 report days hide a name from every board; 4 days 
       const t = base + i * 86_400_000;
       Date.now = () => t;
       env.DB.db.exec('DELETE FROM rate_limit_counters');
-      resetRateLimitMemory();
       const res = await postReport({ name: 'BADNAME', mode: 'infinite', day: utc8DayKey(t) }, `203.0.113.${210 + i}`);
       assert.equal(res.status, 200);
     }
@@ -746,13 +778,11 @@ test('leaderboard auto-hide: 5 report days hide a name from every board; 4 days 
     const t5 = base + 4 * 86_400_000;
     Date.now = () => t5;
     env.DB.db.exec('DELETE FROM rate_limit_counters');
-    resetRateLimitMemory();
     const fifth = await postReport({ name: 'BADNAME', mode: 'infinite', day: utc8DayKey(t5) }, '203.0.113.214');
     assert.equal(fifth.status, 200);
   } finally {
     Date.now = realNow;
     env.DB.db.exec('DELETE FROM rate_limit_counters');
-    resetRateLimitMemory();
   }
 
   const hiddenRow = env.DB.db.prepare("SELECT name, hidden FROM leaderboard_hidden_names WHERE name = 'badname'").get();
@@ -816,14 +846,12 @@ test('leaderboard auto-hide: 5 reports on one day do not hide a name', async () 
     Date.now = () => base;
     for (let i = 0; i < 5; i++) {
       env.DB.db.exec('DELETE FROM rate_limit_counters');
-      resetRateLimitMemory();
       const res = await postReport({ name: 'SAMEDAY', mode: 'infinite', day: utc8DayKey(base) }, `203.0.113.${220 + i}`);
       assert.equal(res.status, 200);
     }
   } finally {
     Date.now = realNow;
     env.DB.db.exec('DELETE FROM rate_limit_counters');
-    resetRateLimitMemory();
   }
   const row = env.DB.db.prepare("SELECT count FROM leaderboard_reports WHERE lower(name) = 'sameday'").get();
   assert.equal(Number(row.count), 5);
@@ -844,7 +872,6 @@ test('leaderboard auto-hide: 5 case variants on one day do not hide; 5 distinct 
     Date.now = () => base;
     for (let i = 0; i < variants.length; i++) {
       env.DB.db.exec('DELETE FROM rate_limit_counters');
-      resetRateLimitMemory();
       const res = await postReport(
         { name: variants[i], mode: 'infinite', day: utc8DayKey(base) },
         `203.0.113.${240 + i}`,
@@ -854,7 +881,6 @@ test('leaderboard auto-hide: 5 case variants on one day do not hide; 5 distinct 
   } finally {
     Date.now = realNow;
     env.DB.db.exec('DELETE FROM rate_limit_counters');
-    resetRateLimitMemory();
   }
   assert.equal(
     Number(env.DB.db.prepare("SELECT COUNT(*) AS n FROM leaderboard_reports WHERE lower(name) = 'variant'").get().n),
@@ -870,7 +896,6 @@ test('leaderboard auto-hide: 5 case variants on one day do not hide; 5 distinct 
       const t = base + i * 86_400_000;
       Date.now = () => t;
       env.DB.db.exec('DELETE FROM rate_limit_counters');
-      resetRateLimitMemory();
       const res = await postReport(
         { name: 'VARIANT', mode: 'infinite', day: utc8DayKey(t) },
         `203.0.113.${245 + i}`,
@@ -880,7 +905,6 @@ test('leaderboard auto-hide: 5 case variants on one day do not hide; 5 distinct 
   } finally {
     Date.now = realNow;
     env.DB.db.exec('DELETE FROM rate_limit_counters');
-    resetRateLimitMemory();
   }
   const hiddenRow = env.DB.db.prepare("SELECT name, hidden FROM leaderboard_hidden_names WHERE name = 'variant'").get();
   assert.equal(hiddenRow.hidden, 1);
@@ -900,7 +924,6 @@ test('leaderboard auto-hide: reports without a verified board row never hide a n
       const t = base + i * 86_400_000;
       Date.now = () => t;
       env.DB.db.exec('DELETE FROM rate_limit_counters');
-      resetRateLimitMemory();
       const res = await postReport(
         { name: 'UNVERIFIED', mode: 'infinite', day: utc8DayKey(t) },
         `203.0.113.${250 + i}`,
@@ -910,7 +933,6 @@ test('leaderboard auto-hide: reports without a verified board row never hide a n
   } finally {
     Date.now = realNow;
     env.DB.db.exec('DELETE FROM rate_limit_counters');
-    resetRateLimitMemory();
   }
   assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM leaderboard_hidden_names').get().n), 0);
   const board = await jsonBody(await worker.fetch(req('/api/scores?period=all&name=UNVERIFIED'), env));
@@ -924,7 +946,6 @@ test('legacy report rows keep 90 days in leaderboard_reports and are purged afte
   try {
     Date.now = () => base;
     env.DB.db.exec('DELETE FROM rate_limit_counters');
-    resetRateLimitMemory();
     const res = await postReport({ name: 'KEEP90', reason: 'x', source: 'other' }, '203.0.113.230');
     assert.equal(res.status, 200);
     const row = env.DB.db.prepare("SELECT name, day, count FROM leaderboard_reports WHERE name = 'KEEP90'").get();
@@ -941,7 +962,6 @@ test('legacy report rows keep 90 days in leaderboard_reports and are purged afte
     assert.equal(summary.leaderboardReportsDeleted, 1);
   } finally {
     Date.now = realNow;
-    resetRateLimitMemory();
     env.DB.db.exec('DELETE FROM rate_limit_counters');
   }
 });
@@ -963,10 +983,11 @@ test('POST /api/runs/start creates a run ticket, returns id and seed, and rate-l
   assert.equal(row.sim_version, 1);
   assert.equal(row.used, 0);
 
+  // Every start counts in D1; the next one in the same window is allowed up to the limit.
   const second = await postRunStart('198.51.100.140');
-  assert.equal(second.status, 429);
-  assert.equal(second.headers.get('retry-after'), '3');
-  assert.deepEqual(await jsonBody(second), { ok: false, error: 'rate_limited' });
+  assert.equal(second.status, 200);
+  const counter = env.DB.db.prepare('SELECT count FROM rate_limit_counters WHERE key = ?').get('run:198.51.100.140');
+  assert.equal(Number(counter.count), 2);
 
   const other = await postRunStart('198.51.100.141', { name: 'RUNNER' });
   assert.equal(other.status, 200);
@@ -1298,7 +1319,11 @@ test('leaderboard report validates mode and UTC+8 day, counts, and rate-limits b
   assert.equal(alias.status, 200);
   assert.deepEqual(await jsonBody(alias), { ok: true });
 
-  // The alias route is rate-limited inside its handler; a rejected report writes nothing.
+  // One IP gets RATE_LIMIT_LIMITS.report reports per window; the next report is rejected inside its handler and writes nothing.
+  for (let i = 1; i < RATE_LIMIT_LIMITS.report; i++) {
+    const filler = await report({ name: 'FILLER', mode: 'infinite', day: today }, '/api/leaderboard/report', '203.0.113.150');
+    assert.equal(filler.status, 200, `filler ${i}`);
+  }
   const limited = await report({ name: 'RATE', mode: 'duel', day: today }, '/api/leaderboard/report', '203.0.113.150');
   assert.equal(limited.status, 429);
   assert.deepEqual(await jsonBody(limited), { ok: false, error: 'rate_limited' });
@@ -1330,7 +1355,11 @@ test('leaderboard report validates mode and UTC+8 day, counts, and rate-limits b
   const bad = await report({ name: '', mode: 'infinite', day: today }, '/api/report', '203.0.113.158');
   assert.equal(bad.status, 400);
   assert.deepEqual(await jsonBody(bad), { ok: false, error: 'invalid_name', code: 'empty' });
-  assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM leaderboard_reports').get().n), 2);
+  assert.equal(Number(env.DB.db.prepare('SELECT COUNT(*) AS n FROM leaderboard_reports').get().n), 3);
+  assert.equal(
+    Number(env.DB.db.prepare("SELECT count FROM leaderboard_reports WHERE name = 'FILLER'").get().count),
+    RATE_LIMIT_LIMITS.report - 1,
+  );
 });
 
 test('cron purges leaderboard_reports older than 90 days and keeps recent ones', async () => {
@@ -1521,11 +1550,9 @@ test('D1 rate limit rejects at limit + 1 and resets on the next fixed window', a
         env,
       );
     for (let i = 0; i < RATE_LIMIT_LIMITS.run; i++) {
-      resetRateLimitMemory();
       const res = await start();
       assert.equal(res.status, 200, `request ${i + 1}`);
     }
-    resetRateLimitMemory();
     const blocked = await start();
     assert.equal(blocked.status, 429);
     assert.deepEqual(await jsonBody(blocked), { ok: false, error: 'rate_limited' });
@@ -1534,7 +1561,6 @@ test('D1 rate limit rejects at limit + 1 and resets on the next fixed window', a
     assert.equal(Number(row.count), RATE_LIMIT_LIMITS.run + 1);
 
     now += RATE_LIMIT_WINDOW_MS;
-    resetRateLimitMemory();
     const after = await start();
     assert.equal(after.status, 200);
     const resetRow = env.DB.db
@@ -1544,7 +1570,6 @@ test('D1 rate limit rejects at limit + 1 and resets on the next fixed window', a
     assert.equal(Number(resetRow.window_start), Math.floor(now / RATE_LIMIT_WINDOW_MS) * RATE_LIMIT_WINDOW_MS);
   } finally {
     Date.now = realNow;
-    resetRateLimitMemory();
   }
 });
 

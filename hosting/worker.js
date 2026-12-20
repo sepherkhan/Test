@@ -23,7 +23,6 @@ import {
   ROOM_BOT_WAIT_MS,
   ROOM_CLOSED_TTL_MS,
   ROOM_TTL_MS,
-  SERVER_RATE_LIMIT_MS,
   countCodePoints,
   buildDuelPowerState,
   duelAcceptedScore,
@@ -59,7 +58,6 @@ export const LEADERBOARD_HIDE_RULE = Object.freeze({
 });
 const MAX_BODY_BYTES = 2_048;
 const TOP_ROWS = 20;
-const REPORT_RATE_LIMIT_MS = 10_000;
 const RUN_TICKET_SLACK_MS = 5_000;
 const RUN_TICKET_SIM_VERSION = 1;
 const RUN_ID_MAX_LENGTH = 128;
@@ -87,21 +85,6 @@ export const RATE_LIMIT_LIMITS = Object.freeze({
   quick_progress: 60,
   quick_start: 30,
   quick_cancel: 30,
-});
-const RATE_LIMIT_DEBOUNCE_MS = Object.freeze({
-  score: SERVER_RATE_LIMIT_MS,
-  run: SERVER_RATE_LIMIT_MS,
-  report: REPORT_RATE_LIMIT_MS,
-  duel: 0,
-  room_create: 0,
-  room_join: 0,
-  room_poll: 0,
-  room_rematch: 0,
-  quick_poll: 0,
-  quick_ready: 0,
-  quick_progress: 0,
-  quick_start: 0,
-  quick_cancel: 0,
 });
 export const SCORES_CACHE_TTL_SECONDS = 30;
 
@@ -497,60 +480,28 @@ function clientIp(request) {
   return 'unknown';
 }
 
-const memoryRateLimits = new Map();
-
-/** Test helper: clear the per-isolate fast gate. */
-export function resetRateLimitMemory() {
-  memoryRateLimits.clear();
-}
-
-function memoryDebounceWait(key, now, intervalMs) {
-  if (!intervalMs || intervalMs <= 0) return 0;
-  const last = memoryRateLimits.get(key);
-  if (last !== undefined && now - last < intervalMs) {
-    return Math.max(1, Math.ceil((intervalMs - (now - last)) / 1000));
-  }
-  return 0;
-}
-
-function memoryDebounceRecord(key, now) {
-  memoryRateLimits.set(key, now);
-  if (memoryRateLimits.size > 5000) {
-    const cutoff = now - 10 * 60 * 1000;
-    for (const [entryKey, at] of memoryRateLimits) {
-      if (at < cutoff) memoryRateLimits.delete(entryKey);
-    }
-  }
-}
-
-const RATE_LIMIT_UPSERT =
+export const RATE_LIMIT_UPSERT =
   'INSERT INTO rate_limit_counters(key, window_start, count) VALUES (?, ?, 1) ' +
   'ON CONFLICT(key) DO UPDATE SET ' +
   'count = CASE WHEN window_start = excluded.window_start THEN count + 1 ELSE 1 END, ' +
   'window_start = excluded.window_start ' +
   'RETURNING count';
 
-async function d1RateLimitWait(db, key, now, limit, windowMs) {
-  const windowStart = Math.floor(now / windowMs) * windowMs;
+/**
+ * One atomic fixed-window counter upsert in D1 per rate-limited request.
+ * Returns 0 when allowed, else seconds until the current window resets.
+ * D1 is the only gate (no per-isolate state), so the limit holds across
+ * Worker isolates and no fast path can reject a request D1 would allow.
+ */
+export async function rateLimitWait(db, kind, ip, now) {
+  const limit = RATE_LIMIT_LIMITS[kind];
+  if (!Number.isInteger(limit) || limit <= 0) return 0;
+  const key = `${kind}:${ip}`;
+  const windowStart = Math.floor(now / RATE_LIMIT_WINDOW_MS) * RATE_LIMIT_WINDOW_MS;
   const row = await db.prepare(RATE_LIMIT_UPSERT).bind(key, windowStart).first();
   const count = Number(row?.count ?? 0);
   if (count <= limit) return 0;
-  return Math.max(1, Math.ceil((windowStart + windowMs - now) / 1000));
-}
-
-/**
- * Fast per-isolate debounce first, then one atomic fixed-window D1 counter.
- * Returns 0 when allowed, else seconds to wait.
- */
-async function rateLimitWait(db, kind, ip, now) {
-  const key = `${kind}:${ip}`;
-  const debounceMs = RATE_LIMIT_DEBOUNCE_MS[kind] ?? 0;
-  const fastWait = memoryDebounceWait(key, now, debounceMs);
-  if (fastWait > 0) return fastWait;
-  const wait = await d1RateLimitWait(db, key, now, RATE_LIMIT_LIMITS[kind], RATE_LIMIT_WINDOW_MS);
-  if (wait > 0) return wait;
-  memoryDebounceRecord(key, now);
-  return 0;
+  return Math.max(1, Math.ceil((windowStart + RATE_LIMIT_WINDOW_MS - now) / 1000));
 }
 
 async function handleGet(request, env) {
