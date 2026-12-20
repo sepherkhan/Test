@@ -151,6 +151,14 @@ function mountGame(): Game {
   game = new Game();
   if (game.debugState().screen === 'launch') click('btn-launch-start');
   expect(game.debugState().screen).toBe('menu');
+  // Boot syncs the real UTC+8 device week before the debug date is set.
+  // Reset the weekly mission keys to the W1 test week with zero progress.
+  window.localStorage.setItem(WEEKLY_MISSION_STORAGE_KEYS.week, W1);
+  window.localStorage.setItem(
+    WEEKLY_MISSION_STORAGE_KEYS.prog,
+    JSON.stringify({ clear5: 0, star15: 0, dc3: 0 }),
+  );
+  window.localStorage.removeItem(WEEKLY_MISSION_STORAGE_KEYS.claim);
   return game;
 }
 

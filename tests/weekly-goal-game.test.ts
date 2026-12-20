@@ -90,6 +90,9 @@ function claimQuestButton(quest: QuestId): HTMLButtonElement {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  // Pin the clock inside the W1 test week (Thursday 2026-12-17, UTC+8) so the
+  // boot weekly sync does not depend on the real device week.
+  vi.setSystemTime(new Date(Date.UTC(2026, 11, 17, 10, 0, 0)));
   window.localStorage.clear();
   document.body.innerHTML = MARKUP;
   vi.stubGlobal('requestAnimationFrame', () => 1);
