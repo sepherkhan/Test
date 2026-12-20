@@ -15,6 +15,14 @@
  * 0 px on iPhone SE) and the top inset with --safe-top. The app reads both
  * tokens from :root, so this is the same layout path as env(safe-area-inset-*).
  *
+ * Also covers the in-play HUD, the pause stats (best 12,345) and the campaign
+ * strip on 320x568, 360x640 and 390x844 at 100% and 150% text in both
+ * languages: none of them may clip, overflow or overlap.
+ *
+ * Needs the CJK fonts in /tmp/neon-libs/usr/share/fonts (or FONTCONFIG_FILE
+ * pointing to a font config with a Chinese font). If the fonts are missing the
+ * test fails loudly with exit code 1; it never passes on fallback fonts.
+ *
  * Run: node tests/browser/text-scale.mjs
  */
 import assert from 'node:assert/strict';
@@ -29,6 +37,40 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const SHOT_DIR = path.join(ROOT, 'qa', 'text-scale');
 fs.mkdirSync(SHOT_DIR, { recursive: true });
 const shot = (name) => path.join(SHOT_DIR, name);
+
+const CJK_FONT_DIR = '/tmp/neon-libs/usr/share/fonts';
+
+function hasFontFiles(dir) {
+  try {
+    return fs.readdirSync(dir, { withFileTypes: true }).some((entry) => {
+      const full = path.join(dir, entry.name);
+      return entry.isDirectory() ? hasFontFiles(full) : /\.(ttf|ttc|otf)$/i.test(entry.name);
+    });
+  } catch {
+    return false;
+  }
+}
+
+function fontSetupError() {
+  if (process.env.FONTCONFIG_FILE) {
+    if (fs.existsSync(process.env.FONTCONFIG_FILE)) return null;
+    return `FONTCONFIG_FILE points to a missing file: ${process.env.FONTCONFIG_FILE}`;
+  }
+  if (!fs.existsSync(CJK_FONT_DIR)) {
+    return `CJK font directory is missing: ${CJK_FONT_DIR}. Install the fonts (WenQuanYi Micro Hei) there, or set FONTCONFIG_FILE to a font config with a Chinese font.`;
+  }
+  if (!hasFontFiles(CJK_FONT_DIR)) {
+    return `CJK font directory has no font files: ${CJK_FONT_DIR}`;
+  }
+  return null;
+}
+
+const fontError = fontSetupError();
+if (fontError) {
+  console.error(`FONT SETUP ERROR: ${fontError}`);
+  console.error('TEXT SCALE LAYOUT TEST: FAIL (font setup, no browser checks ran)');
+  process.exit(1);
+}
 
 async function loadPlaywright() {
   const candidates = ['playwright'];
@@ -82,21 +124,39 @@ async function freePort() {
 
 const PORT = Number(process.env.TEXT_SCALE_PORT || (await freePort()));
 const base = `http://127.0.0.1:${PORT}`;
-const vite = spawn(
-  process.execPath,
-  [path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'), '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
-  { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: libEnv() },
-);
-let viteLog = '';
-vite.stdout.on('data', (d) => (viteLog += d.toString()));
-vite.stderr.on('data', (d) => (viteLog += d.toString()));
-for (let i = 0; i < 160; i++) {
-  if (vite.exitCode !== null) throw new Error(`vite exited early:\n${viteLog}`);
+let vite;
+let browser;
+try {
+  vite = spawn(
+    process.execPath,
+    [path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js'), '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'],
+    { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'], env: libEnv() },
+  );
+  let viteLog = '';
+  vite.stdout.on('data', (d) => (viteLog += d.toString()));
+  vite.stderr.on('data', (d) => (viteLog += d.toString()));
+  let viteUp = false;
+  for (let i = 0; i < 160; i++) {
+    if (vite.exitCode !== null) throw new Error(`vite exited early:\n${viteLog}`);
+    try {
+      const res = await fetch(base + '/', { cache: 'no-store' });
+      if (res.ok) {
+        viteUp = true;
+        break;
+      }
+    } catch {}
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  if (!viteUp) throw new Error(`vite did not start on ${base}:\n${viteLog}`);
+  const chromium = await loadPlaywright();
+  browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'], env: libEnv() });
+} catch (err) {
+  console.error('TEXT SCALE LAYOUT TEST: SETUP FAILED');
+  console.error(err);
   try {
-    const res = await fetch(base + '/', { cache: 'no-store' });
-    if (res.ok) break;
+    vite?.kill('SIGKILL');
   } catch {}
-  await new Promise((r) => setTimeout(r, 250));
+  process.exit(1);
 }
 
 const NOW = Date.now();
@@ -527,9 +587,6 @@ function auditScreenInPage({ screenId, primarySelector, safeTop, safeBottom, vie
   };
 }
 
-const chromium = await loadPlaywright();
-const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '--disable-dev-shm-usage'], env: libEnv() });
-
 const failures = [];
 const scrollReport = new Map();
 let audits = 0;
@@ -537,16 +594,16 @@ let elementChecks = 0;
 let controlChecks = 0;
 let textChecks = 0;
 
-async function openApp(device, dataSize) {
+async function openApp(device, dataSize, lang = 'zh') {
   const context = await browser.newContext({
     viewport: { width: device.width, height: device.height },
     isMobile: true,
     hasTouch: true,
     deviceScaleFactor: 2,
-    locale: 'zh-CN',
+    locale: lang === 'zh' ? 'zh-CN' : 'en-US',
     reducedMotion: 'reduce',
   });
-  await context.addInitScript(initScript('zh', dataSize));
+  await context.addInitScript(initScript(lang, dataSize));
   await context.route('**/api/**', async (route) => {
     const req = route.request();
     const u = new URL(req.url());
@@ -634,6 +691,229 @@ async function waitForScreen(page, selector) {
   await page.waitForTimeout(80);
 }
 
+/** Audit a screen without changing the main audit counters. */
+async function auditExtra(page, scope, rootId, kind, primarySelector, device) {
+  await page.evaluate(
+    () =>
+      new Promise((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve, 20))),
+      ),
+  );
+  const result = await page.evaluate(auditScreenInPage, {
+    screenId: rootId,
+    primarySelector,
+    safeTop: device.safeTop,
+    safeBottom: device.safeBottom,
+    viewportWidth: device.width,
+    viewportHeight: device.height,
+  });
+  if (result.missing) {
+    failures.push({ scope, screenId: kind, kind: 'missing-screen', detail: rootId, el: '' });
+    return result;
+  }
+  checks++;
+  for (const v of result.violations) failures.push({ scope, screenId: kind, ...v });
+  if (result.violations.length) {
+    await page
+      .screenshot({ path: shot(`narrow-${device.width}-${scope.replace(/[^a-z0-9]+/gi, '-')}-${kind}.png`) })
+      .catch(() => {});
+  }
+  return result;
+}
+
+/** Fail when two visible boxes intersect. Missing or hidden boxes are skipped. */
+async function expectNoOverlap(page, scope, screenId, pairs) {
+  const overlaps = await page.evaluate((pairList) => {
+    const rectOf = (sel) => {
+      const el = document.querySelector(sel);
+      if (!el || el.hidden) return null;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') return null;
+      const r = el.getBoundingClientRect();
+      return r.width > 0.5 && r.height > 0.5 ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null;
+    };
+    const out = [];
+    for (const [a, b] of pairList) {
+      const ra = rectOf(a);
+      const rb = rectOf(b);
+      if (!ra || !rb) continue;
+      const ix = Math.min(ra.r, rb.r) - Math.max(ra.l, rb.l);
+      const iy = Math.min(ra.b, rb.b) - Math.max(ra.t, rb.t);
+      if (ix > 0.5 && iy > 0.5) {
+        out.push(`${a} overlaps ${b} by ${ix.toFixed(1)} x ${iy.toFixed(1)} px`);
+      }
+    }
+    return out;
+  }, pairs);
+  checks++;
+  for (const detail of overlaps) failures.push({ scope, screenId, kind: 'overlap', detail, el: '' });
+}
+
+const NARROW_DEVICES = [
+  { width: 320, height: 568, safeTop: 20, safeBottom: 0 },
+  { width: 360, height: 640, safeTop: 20, safeBottom: 0 },
+  { width: 390, height: 844, safeTop: 47, safeBottom: 34 },
+];
+const NARROW_SCALES = [
+  { scale: 1, label: '100%', dataSize: 'm' },
+  { scale: 1.5, label: '150%', dataSize: 'l' },
+];
+
+/** Score HUD, pause stats and campaign strip on 320/360/390 px at 100% and 150%. */
+async function runNarrowChecks() {
+  for (const device of NARROW_DEVICES) {
+    for (const { scale, label, dataSize } of NARROW_SCALES) {
+      for (const lang of ['zh', 'en']) {
+        const scope = `${device.width} ${label} ${lang}`;
+        const { context, page, errors } = await openApp(device, dataSize, lang);
+        const check = (cond, screenId, kind, detail) => {
+          checks++;
+          if (!cond) failures.push({ scope, screenId, kind, detail, el: '' });
+        };
+        try {
+          await applyScale(page, device, scale, dataSize);
+
+          // 1. In-play score HUD with the long score, best and timer values
+          // that a mid-run phone shows at large text.
+          await page.locator('#btn-start').click();
+          await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'playing', { timeout: 8000 });
+          await applyScale(page, device, scale, dataSize);
+          await page.evaluate((l) => {
+            document.getElementById('hud-score').textContent = '12,345';
+            document.getElementById('hud-best').textContent = l === 'zh' ? '最佳 12,345' : 'BEST 12,345';
+            document.getElementById('hud-time').textContent = l === 'zh' ? '60 秒' : '60 s';
+          }, lang);
+          await auditExtra(page, scope, 'hud', 'play', null, device);
+          await expectNoOverlap(page, scope, 'play', [
+            ['.hud__score', '.hud__timer'],
+            ['.hud__score', '.hud__actions'],
+            ['.hud__timer', '.hud__actions'],
+          ]);
+          await page.evaluate(() => document.getElementById('hud-newbest').classList.add('is-on'));
+          await auditExtra(page, scope, 'hud', 'play', null, device);
+          await expectNoOverlap(page, scope, 'play', [
+            ['#hud-newbest', '.hud__timer'],
+            ['#hud-newbest', '.hud__actions'],
+            ['.hud__score', '.hud__timer'],
+          ]);
+
+          // 2. Pause stats: saved best 12,345 plus a 12,345 score and 1:23 time.
+          await page.locator('#btn-pause').click();
+          await waitForScreen(page, '#screen-pause');
+          await applyScale(page, device, scale, dataSize);
+          const pauseBest = (await page.locator('#pause-best').textContent())?.trim();
+          check(
+            pauseBest === '12,345',
+            'pause',
+            'pause-best',
+            `${scope}: pause best shows saved best 12,345 (got ${JSON.stringify(pauseBest)})`,
+          );
+          await page.evaluate(() => {
+            document.getElementById('pause-score').textContent = '12,345';
+            document.getElementById('pause-time').textContent = '1:23';
+          });
+          await auditExtra(page, scope, 'screen-pause', 'pause', '#btn-resume', device);
+          await expectNoOverlap(page, scope, 'pause', [
+            ['.pause-stats .stat:nth-child(1)', '.pause-stats .stat:nth-child(2)'],
+            ['.pause-stats .stat:nth-child(2)', '.pause-stats .stat:nth-child(3)'],
+            ['.pause-stats .stat:nth-child(1)', '.pause-stats .stat:nth-child(3)'],
+          ]);
+          const bestBox = await page.evaluate(() => {
+            const el = document.getElementById('pause-best');
+            const card = document.getElementById('screen-pause').querySelector('.pause-card').getBoundingClientRect();
+            const r = el.getBoundingClientRect();
+            return { sw: el.scrollWidth, cw: el.clientWidth, left: r.left, right: r.right, cardLeft: card.left, cardRight: card.right };
+          });
+          check(
+            bestBox.sw <= bestBox.cw + 1,
+            'pause',
+            'pause-best',
+            `${scope}: pause best is not clipped (${bestBox.sw}/${bestBox.cw})`,
+          );
+          check(
+            bestBox.left >= bestBox.cardLeft - 1 && bestBox.right <= bestBox.cardRight + 1,
+            'pause',
+            'pause-best',
+            `${scope}: pause best stays inside the pause card (${bestBox.left.toFixed(1)}-${bestBox.right.toFixed(1)} in ${bestBox.cardLeft.toFixed(1)}-${bestBox.cardRight.toFixed(1)})`,
+          );
+
+          // 3. Campaign strip on a real gauntlet level (level 30, pips shown).
+          await page.reload({ waitUntil: 'domcontentloaded' });
+          await page.waitForFunction(() => !!window.__neonDodge && document.getElementById('app')?.dataset.state === 'menu', {
+            timeout: 15000,
+          });
+          await applyScale(page, device, scale, dataSize);
+          await page.evaluate(() => window.__neonDodge.debugStartLevel(30));
+          await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'playing', { timeout: 8000 });
+          await applyScale(page, device, scale, dataSize);
+          await auditExtra(page, scope, 'hud', 'campaign', null, device);
+          await expectNoOverlap(page, scope, 'campaign', [
+            ['#campaign-hud', '.hud__bar'],
+            ['#campaign-hud', '.hud__score'],
+            ['#campaign-hud', '.hud__timer'],
+            ['#campaign-hud', '.hud__actions'],
+            ['.hud__score', '.hud__timer'],
+          ]);
+          const geo = await page.evaluate(() => {
+            const strip = document.getElementById('campaign-hud');
+            const label = document.getElementById('campaign-level-label');
+            const sr = strip.getBoundingClientRect();
+            const br = document.querySelector('.hud__bar').getBoundingClientRect();
+            const lcs = getComputedStyle(label);
+            return {
+              stripTop: sr.top,
+              stripLeft: sr.left,
+              stripRight: sr.right,
+              barBottom: br.bottom,
+              labelText: (label.textContent || '').trim(),
+              labelSW: label.scrollWidth,
+              labelCW: label.clientWidth,
+              labelWhiteSpace: lcs.whiteSpace,
+              labelTextOverflow: lcs.textOverflow,
+              vw: innerWidth,
+            };
+          });
+          check(geo.labelText.length > 0, 'campaign', 'label', `${scope}: campaign label has text`);
+          check(
+            geo.labelSW <= geo.labelCW + 1,
+            'campaign',
+            'label',
+            `${scope}: campaign label is not clipped (${geo.labelSW}/${geo.labelCW} "${geo.labelText}")`,
+          );
+          check(
+            geo.labelWhiteSpace !== 'nowrap' && geo.labelTextOverflow !== 'ellipsis',
+            'campaign',
+            'label',
+            `${scope}: campaign label wraps instead of eliding (${geo.labelWhiteSpace}/${geo.labelTextOverflow})`,
+          );
+          check(
+            geo.stripTop >= geo.barBottom + 8,
+            'campaign',
+            'strip-clearance',
+            `${scope}: campaign strip clears the HUD bar (top ${geo.stripTop.toFixed(1)} vs bar bottom ${geo.barBottom.toFixed(1)})`,
+          );
+          check(
+            geo.stripLeft >= -0.5 && geo.stripRight <= geo.vw + 0.5,
+            'campaign',
+            'strip-viewport',
+            `${scope}: campaign strip stays in the viewport (${geo.stripLeft.toFixed(1)}-${geo.stripRight.toFixed(1)} in ${geo.vw})`,
+          );
+          check(errors.length === 0, 'flow', 'page-errors', `${scope}: no page errors (${errors.join(' | ')})`);
+        } catch (err) {
+          failures.push({ scope, screenId: 'narrow', kind: 'flow-error', detail: String(err?.stack || err), el: '' });
+          await page.screenshot({ path: shot(`narrow-${device.width}-${scope.replace(/[^a-z0-9]+/gi, '-')}-flow-error.png`) }).catch(() => {});
+        } finally {
+          await context.close();
+        }
+        const own = failures.filter((f) => f.scope === scope);
+        console.log(`${own.length === 0 ? 'PASS' : 'FAIL'} ${scope} narrow HUD, pause and campaign strip`);
+        for (const f of own) console.log(`  - [${f.screenId}] ${f.kind}: ${f.el} ${f.detail}`);
+      }
+    }
+  }
+}
+
+let fatal = null;
 try {
   for (const device of DEVICES) {
     for (const { scale, label, dataSize } of SCALES) {
@@ -756,6 +1036,8 @@ try {
     }
   }
 
+  await runNarrowChecks();
+
   console.log('\n=== 150% Chinese scroll and clip rules ===');
   for (const [key, entry] of scrollReport) {
     console.log(`\n${key} (${entry.scope}) primary=${entry.primary ? entry.primary.el : 'n/a'}`);
@@ -768,15 +1050,23 @@ try {
   console.log(
     `\nTEXT SCALE LAYOUT TEST: ${failures.length === 0 ? 'PASS' : `FAIL (${failures.length})`} ` +
       `(${audits} screen audits, ${elementChecks} element checks, ${controlChecks} control checks, ` +
-      `${textChecks} text checks, ${checks} meta assertions)`,
+      `${textChecks} text checks, ${checks} meta assertions, ` +
+      `${NARROW_DEVICES.length * NARROW_SCALES.length * 2} narrow HUD/pause/campaign scopes)`,
   );
   if (failures.length) {
     console.log(`Failures: ${failures.length}`);
     process.exitCode = 1;
   }
+} catch (err) {
+  fatal = err;
 } finally {
   await Promise.race([browser.close().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 1000))]);
   vite.kill('SIGKILL');
   await new Promise((resolve) => setTimeout(resolve, 200));
-  process.exit(process.exitCode ?? 0);
 }
+if (fatal) {
+  console.error('TEXT SCALE LAYOUT TEST: ERROR');
+  console.error(fatal);
+  process.exit(1);
+}
+process.exit(process.exitCode ?? 0);
