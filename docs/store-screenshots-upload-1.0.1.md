@@ -77,6 +77,16 @@ Steps on an iPhone:
 4. Repeat in slot order `slot-01-phone.png` through `slot-10-phone.png`. Do the same for the `ipad` files if you need them on the iPhone.
 5. App Store Connect media upload is easiest in a desktop browser: open your app version → **App Store** → **Screenshots**, choose the `6.9" Display` section, and upload the saved phone files. Use the `13" Display` section for the iPad files.
 
+## Check before upload
+
+Run this exact command from the repository root before uploading any screenshot:
+
+```bash
+npm run store:shots:check
+```
+
+The command checks the 20 PNGs in `store/screenshots-final/` against this document. It fails with a clear message if a file is missing, is not phone 1320 × 2868 portrait or iPad 2048 × 2732 portrait, does not match its SHA-256 in this document, or if the slot names `slot-01` to `slot-10` are incomplete or duplicated. Do not upload if the check fails.
+
 ## Upload order (first image = Home screen)
 
 Use the same order for phone (`6.9" Display`) and iPad (`13" Display`):
