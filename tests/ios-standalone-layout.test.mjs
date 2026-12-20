@@ -94,7 +94,7 @@ test('standalone top floor insets the shop topbar, crate sheet and reveal contro
   );
 
   const gridScroll = rule(css, '.shop-grid-scroll');
-  assert.match(gridScroll, /top: calc\(152px \+ var\(--safe-top\)\)/);
+  assert.match(gridScroll, /top: calc\(168px \+ var\(--safe-top\)\)/);
   assert.match(gridScroll, /bottom: var\(--safe-bottom\)/);
 
   const sheet = rule(css, '.shop-sheet');

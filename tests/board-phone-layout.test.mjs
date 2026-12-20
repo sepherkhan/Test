@@ -29,7 +29,7 @@ test('phone leaderboard rows keep a positive name column and a 44 px name menu i
   const board = css.slice(markerAt);
   assert.match(board, /\.board-cols,\s*\.board-row\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*28px minmax\(0, 1fr\) auto 44px;/);
   assert.match(board, /\.board-row__name\s*\{[^}]*min-width:\s*0;/);
-  assert.match(board, /\.board-row__name-text\s*\{[^}]*min-width:\s*0;[^}]*overflow:\s*hidden;[^}]*text-overflow:\s*ellipsis;[^}]*white-space:\s*nowrap;/);
+  assert.match(board, /\.board-row__name-text\s*\{[^}]*min-width:\s*0;[^}]*overflow:\s*visible;[^}]*text-overflow:\s*clip;[^}]*white-space:\s*normal;[^}]*overflow-wrap:\s*anywhere;/);
   assert.match(board, /\.row-menu-btn\s*\{[^}]*width:\s*44px;[^}]*height:\s*44px;/);
   assert.match(board, /\.row-menu-btn\[hidden\]\s*\{[^}]*display:\s*none !important;/);
   assert.ok(board.includes('grid-template-areas: none;'), 'old phone action-grid areas are cleared for the menu layout');
