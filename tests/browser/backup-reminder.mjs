@@ -695,6 +695,9 @@ try {
         await page.addStyleTag({ content: `html { font-size: ${c.rootFont}px !important; }` });
         await page.waitForTimeout(80);
       }
+      // At 200% text on a short phone the Home menu scrolls under the toast band.
+      // Bring the reminder into view before checking that it fits on screen.
+      await page.locator('#backup-reminder').scrollIntoViewIfNeeded();
       const report = await textBoxReport(page);
       const overflowText = report.overflows.map((o) => `${o.id || o.cls}:${o.text}:${o.scrollHeight}/${o.clientHeight} ${o.scrollWidth}/${o.clientWidth}`).join('; ');
       const escapedText = report.escaped.map((o) => `${o.id || o.cls}:${o.text}`).join('; ');

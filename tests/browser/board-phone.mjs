@@ -215,7 +215,7 @@ try {
       ok(r.rowInsideCardX, `${scope}: row ${r.i} stays inside card horizontally`);
       ok(r.row.h <= m.listClientH + 0.5, `${scope}: row ${r.i} height ${r.row.h} fits list viewport ${m.listClientH}`);
       if (r.nameScrollW > r.nameClientW) {
-        ok(r.textOverflow === 'ellipsis' && r.whiteSpace === 'nowrap', `${scope}: row ${r.i} overflowing name ellipsizes`);
+        ok(r.textOverflow === 'clip' && r.whiteSpace === 'normal', `${scope}: row ${r.i} overflowing name wraps without clipping`);
       }
       if (r.mine) {
         ok(r.menu === null, `${scope}: own row has no name menu`);
@@ -225,7 +225,17 @@ try {
         ok(r.menuLabel.startsWith('Name options for '), `${scope}: row ${r.i} name menu is labelled`);
       }
     }
-    ok(m.rows.some((r) => r.text === LONG_EN && r.nameScrollW > r.nameClientW), `${scope}: 24+ char name is present and ellipsizes`);
+    ok(
+      m.rows.some(
+        (r) =>
+          r.text === LONG_EN &&
+          r.whiteSpace === 'normal' &&
+          r.textOverflow === 'clip' &&
+          r.nameScrollW <= r.nameClientW + 1 &&
+          r.rowInsideCardX,
+      ),
+      `${scope}: 24+ char name is present and wraps inside its row without clipping`,
+    );
     ok(m.rows.some((r) => r.text === '小笼包-01' && r.nameTextW > 0), `${scope}: Chinese name is readable`);
     console.log(`PASS ${scope}: nameW=${m.rows.map((r) => r.nameW.toFixed(1)).join(',')} listX=${m.listScrollX} rowX=${m.rows.map((r) => r.rowScrollX).join(',')} titleRight=${m.header.title.right} closeLeft=${m.header.close.x}`);
     await context.close();

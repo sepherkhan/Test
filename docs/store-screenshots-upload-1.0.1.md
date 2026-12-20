@@ -101,3 +101,34 @@ Use the same order for phone (`6.9" Display`) and iPad (`13" Display`):
 8. `slot-08-phone.png` / `slot-08-ipad.png` — Collection
 9. `slot-09-phone.png` / `slot-09-ipad.png` — Crate odds
 10. `slot-10-phone.png` / `slot-10-ipad.png` — Leaderboard
+
+## Gate record for the store screenshot layout fixes (20 December 2026)
+
+- Branch: `fix/store-shots-text-scale` (from `6aa23af`)
+- Tested head: `99ff5eb0646964f693fb68c1232a85e2ac892a9d`
+- Result: all 10 slots pass on phone and iPad; `npm run store:shots:check` passes 20/20; the full browser suite passes 60 of 60 scripts; `release:check` exits 1 only for the 6 allowed legal placeholders.
+
+### What changed
+
+| Check | Cause | Fix |
+| --- | --- | --- |
+| `tests/browser/board-phone.mjs` | The check still expected long names to end in an ellipsis, but the leaderboard now wraps names. | The check now asserts that a 24+ character name wraps inside its row without clipping or ellipsis. |
+| `tests/browser/backup-reminder.mjs` | At 343×596 with 200% text, the Home menu scrolls under the toast band, so the reminder was below the viewport before scrolling. | The check scrolls the reminder into view before it asserts that the card fits the screen. |
+| `tests/browser/text-scale.mjs` | Home menu chips did not wrap at 150% text; `SOUND: OFF` was 2 px too wide at 320 px; the score and timer overlapped at 360 px with a 5-digit score and best. | Menu chips wrap on narrow screens; the pause utility row gap is 4 px; the HUD timer wraps under the score row at 389 px and below. |
+| `tests/browser/campaign-hud-overlap.mjs` | The 115% gap check measured from the score box, but the campaign strip now sits 15 px under the HUD bar. | The check measures the 15 px gap under the HUD bar. |
+
+### Gate results
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Build | `npm run build` and `VITE_DEV_TOOLS=1 npm run build` | Pass. |
+| Typecheck | `npm run typecheck` | Pass. |
+| Unit tests | `npm run test:unit` | Pass. 392 tests, 392 passed, 0 failed. |
+| Full vitest | `NODE_OPTIONS=--max-old-space-size=4096 npx vitest run --maxWorkers=4 --testTimeout=15000` | Pass. 109 files, 1258 tests, 1258 passed. |
+| Store screenshot check | `npm run store:shots:check` | Pass. 20/20 PNGs present; phone 1320x2868 portrait, iPad 2048x2732 portrait; 20/20 SHA-256 values match this document; slot-01 to slot-10 complete and unique in both sets. |
+| Full browser suite | all 60 scripts in `tests/browser/*.mjs`, with `FONTCONFIG_FILE=/tmp/neon-fonts-cjk.conf` | Pass. 60 scripts, 60 exit 0. `text-scale.mjs`: PASS (60 screen audits, 8508 element checks, 1494 control checks, 3858 text checks, 271 meta assertions, 12 narrow scopes). `campaign-hud-overlap.mjs`: PASS (76 assertions). `board-phone.mjs`: PASS (425 assertions). `backup-reminder.mjs`: 607/607 checks passed. `juice-pass.mjs`: PASS (25 assertions). `settings-a11y.mjs`: 188 checks, 0 failed. |
+| Browser audit EN + ZH | `node qa/en-only-audit.mjs` | Pass. 28 checks, 0 failures. |
+| Boot guard browser check | `node qa/boot-guard-check.mjs` | Pass. 33 checks, 0 failures. |
+| Release string check | `npm run release:check` | Exit 1. Only the 6 allowed legal placeholders (`{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `dist/privacy.html`, `dist/support.html`, `dist/terms.html`). |
+
+The 20 PNGs in `store/screenshots-final/` did not change in this branch. If any PNG is re-captured later, update the byte sizes and SHA-256 values in this document and run `npm run store:shots:check` again before upload.

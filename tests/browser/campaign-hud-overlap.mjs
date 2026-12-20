@@ -3,8 +3,8 @@
  * Campaign level strip vs score HUD browser check.
  * Measures #campaign-hud and the score HUD (.hud__score / .hud__bar) at
  * 100%, 115% and 150% text in English and Simplified Chinese on 375x667 and
- * 393x852. Fails on any overlap and keeps the 15 px gap at supported Large
- * (115%) text.
+ * 393x852. Fails on any overlap and keeps the 15 px gap under the HUD bar at
+ * supported Large (115%) text.
  * Run: node tests/browser/campaign-hud-overlap.mjs
  */
 import assert from 'node:assert/strict';
@@ -260,11 +260,11 @@ try {
             strip.top >= hudScore.bottom - 0.01,
             `${scope}: campaign strip sits below the score HUD (gap ${(strip.top - hudScore.bottom).toFixed(2)} px)`,
           );
-          const gap = strip.top - hudScore.bottom;
+          const gap = strip.top - hudBar.bottom;
           if (scale.pct === 115) {
             ok(
               Math.abs(gap - 15) <= 0.51,
-              `${scope}: 15 px gap at supported Large text (gap ${gap.toFixed(2)} px)`,
+              `${scope}: 15 px gap under the HUD bar at supported Large text (gap ${gap.toFixed(2)} px)`,
             );
           }
           eq(errors.length, 0, `${scope}: no page errors (${errors.join('; ')})`);
