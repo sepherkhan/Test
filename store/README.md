@@ -3,7 +3,7 @@
 This folder has the App Store deliverables that are ready to use:
 
 - `listing.md` — name, subtitle, description, keywords and privacy summary.
-- `screenshots-final/` — the only upload set: 20 real-game PNGs for iPhone 6.9-inch (1320 × 2868) and iPad 13-inch (2048 × 2732), plus `README.md` and `SHOT-LIST.md`. The set is locked to build `4b39eed2408400657fad40923bdcabb95024392c`.
+- `screenshots-final/` — the only upload set: 20 real-game PNGs for iPhone 6.9-inch (1320 × 2868) and iPad 13-inch (2048 × 2732), plus `README.md` and `SHOT-LIST.md`. The 20 PNGs come from build `79a9f3519611f9c8a97a94cb0eb9b5d7666fdcc7` (short `79a9f35`). The current release head and gate results are in `docs/RELEASE-GATE-1.0.1.md`.
 - App icon source: `public/icons/icon-1024.png`, plus `icon-180.png`, `icon-167.png`, `icon-152.png` and `icon-120.png`.
 - Launch art: `public/splash/apple-splash-*.png`, with `apple-touch-startup-image` media queries in `index.html`.
 - Native copies: `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` and `ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732*.png`.
@@ -13,7 +13,7 @@ The owner must do the following on their own Apple account and Mac. Building, si
 ## 1. Prepare the legal pages and release build
 
 1. Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `legal-tokens.json` (one place), then build. While a value is empty, the pages show a calm Support page link for the contact and drop the governing-law sentence. The Help text points to the Support page and has no placeholder.
-2. Build the release with `npm run build:app` or `npm run cap:sync`. Both set `VITE_DEV_TOOLS=0` (also in `.env.capacitor`), which turns off and drops the hidden DEV panel, cheat codes and DEV backup tools. The normal site build (`npm run build`) keeps DEV tools ON. Run `npm run release:check` to confirm the release output has no `__neonDodge`, `dev-panel`, cheat code strings or unfilled placeholders.
+2. Build the release with `npm run build:app` or `npm run cap:sync`. Both set `VITE_DEV_TOOLS=0` (also in `.env.capacitor`), which turns off and drops the hidden DEV panel, cheat codes and DEV backup tools. The site build (`npm run build`) also sets `VITE_DEV_TOOLS=0` by default; only `npm run dev` and `npm run build:dev` keep DEV tools ON. Run `npm run release:check` to confirm the release output has no `__neonDodge`, `dev-panel`, cheat code strings or unfilled placeholders.
 3. On a Mac with Xcode 16 or newer and Node.js 24 or newer, run:
 
    ```bash
@@ -67,4 +67,4 @@ The owner must do the following on their own Apple account and Mac. Building, si
 ## 5. Regenerate assets when the game changes
 
 - Icons and launch images: `npm run icons`. This rewrites `public/icons/`, `public/apple-touch-icon.png` and `public/splash/`. Copy the 1024 icon to `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`, and copy `public/splash/apple-splash-2732x2732.png` to the three files in `ios/App/App/Assets.xcassets/Splash.imageset/`.
-- Store screenshots: the upload set is fixed to build `4b39eed2408400657fad40923bdcabb95024392c` in `store/screenshots-final/`. There is no generator script. If the game changes, re-shoot all 10 slots in English and refresh `store/screenshots-final/README.md` and `SHOT-LIST.md` with the new build hash. Do not create or write to `store/screenshots/`.
+- Store screenshots: the upload set in `store/screenshots-final/` is the 20 PNGs from build `79a9f3519611f9c8a97a94cb0eb9b5d7666fdcc7` (short `79a9f35`). Run `node scripts/capture-store-slots.mjs --out store/screenshots-final` from the release build to capture all 10 slots (20 PNGs). Then update the build hash in `store/screenshots-final/README.md` and `SHOT-LIST.md`, update the byte sizes and SHA-256 values in `docs/store-screenshots-upload-1.0.1.md`, and run `npm run store:shots:check`. Do not create or write to `store/screenshots/`.

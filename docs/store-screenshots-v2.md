@@ -1,14 +1,14 @@
 # Store screenshots v2: slots 1–10
 
-Status: all 10 slots (20 PNGs, one phone and one iPad image each) were captured in one run from build `79a9f3519611f9c8a97a94cb0eb9b5d7666fdcc7` (`79a9f35`) and pass the script checks and full-size visual review. The 20 PNGs are in `store/screenshots-final/` with the names `slot-01-phone.png` … `slot-10-ipad.png`; they are working-tree files and are **not committed**. The branch commits only the capture script and this document.
+Status: all 10 slots (20 PNGs, one phone and one iPad image each) were captured in one run from build `79a9f3519611f9c8a97a94cb0eb9b5d7666fdcc7` (`79a9f35`) and pass the script checks and full-size visual review. The 20 PNGs are committed in `store/screenshots-final/` with the names `slot-01-phone.png` … `slot-10-ipad.png` (added in `0aef47b`, merged into `feature/release-merge` in `595485c`). They are the only App Store upload set. Byte sizes and SHA-256 values are in `docs/store-screenshots-upload-1.0.1.md`; `npm run store:shots:check` passes on `feature/release-merge` at `b0dcab1`.
 
 ## Reviewed build
 
 - Release head used: `79a9f3519611f9c8a97a94cb0eb9b5d7666fdcc7` (`origin/feature/release-merge`, short `79a9f35`). This head includes the accepted slot 6 fix `e0eebee` and the earlier slot 6/8/9/10 capture work.
 - Branch: `fix/store-shots-final`, created from `79a9f35`.
-- App code is unchanged from `79a9f35`; only `scripts/capture-store-slots.mjs` and this document differ on the branch. No PNG is staged or committed.
-- Verification on this branch: `npm run typecheck` (`tsc --noEmit`) passed; `npm run build` passed and produced `dist/`; `node scripts/capture-store-slots.mjs --out store/screenshots-final` captured all 20 PNGs in one run with all checks green.
-- The final capture run wrote the 20 images below into `store/screenshots-final/`. The old tracked 4b39eed images in that folder were replaced locally by this run and are left uncommitted.
+- App code on the capture branch is unchanged from `79a9f35`; only `scripts/capture-store-slots.mjs` and this document differ on that branch.
+- Verification on the capture branch: `npm run typecheck` (`tsc --noEmit`) passed; `npm run build` passed and produced `dist/`; `node scripts/capture-store-slots.mjs --out store/screenshots-final` captured all 20 PNGs in one run with all checks green.
+- The final capture run wrote the 20 images below into `store/screenshots-final/`. They replaced the older 4b39eed images and were committed in `0aef47b`.
 
 | File | Pixel size | File size | Result |
 | --- | --- | ---: | --- |
@@ -37,19 +37,21 @@ Status: all 10 slots (20 PNGs, one phone and one iPad image each) were captured 
 
 `scripts/capture-store-slots.mjs` captures all 10 slots at both sizes in one run.
 
-Run these exact commands on release day from a checkout at the release head:
+The committed PNGs in `store/screenshots-final/` were captured at `79a9f35`. To capture from the current release branch:
 
 ```bash
-git fetch origin feature/release-merge
-git checkout 79a9f3519611f9c8a97a94cb0eb9b5d7666fdcc7   # or the chosen release head
+git fetch origin '+refs/heads/*:refs/remotes/origin/*'
+git switch feature/release-merge
+git merge --ff-only origin/feature/release-merge
 npm ci
 npx playwright install chromium   # only if Chromium is missing
 npm run typecheck
 npm run build
-node scripts/capture-store-slots.mjs --out store/screenshots-final
+node scripts/capture-store-slots.mjs --out store/screenshots-next
 ```
 
-- That single command writes all 20 files (`slot-01-phone.png` … `slot-10-ipad.png`) into `store/screenshots-final/`. It never commits or stages them.
+- That single command writes all 20 files (`slot-01-phone.png` … `slot-10-ipad.png`) into the output folder. It never commits or stages them.
+- On release day, run the capture from the merged `main` build and follow `docs/RELEASE-DAY-1.0.1.md` step 6 for the size checks, build hash update, SHA-256 table update and `npm run store:shots:check`.
 - Default output folder is `store/screenshots-next/`; pass `--out <dir>` to choose another folder, for example `--out .review-store-shots`.
 - `--dist <dir>` points at another built release folder; `--port <n>` sets the local port (default `4305`; the script picks a free port if that one is busy).
 - The script fails with a non-zero exit code if any check fails; it does not keep a bad shot silently.
@@ -386,7 +388,6 @@ All 20 files passed every script check. Full-size visual review of all 20 final 
 
 ## After approval
 
-1. Run the release-day commands above on the final release build; they regenerate all 20 PNGs in one run.
-2. Review the 20 PNGs in `store/screenshots-final/` (or your chosen `--out` folder).
-3. Keep the PNGs out of git; commit only the script/docs if any follow-up changes are needed.
-4. If the store metadata lists a new build hash or state, update `store/screenshots-final/README.md` and `SHOT-LIST.md` to match.
+1. The 20 PNGs in `store/screenshots-final/` are committed on `feature/release-merge`. `docs/store-screenshots-upload-1.0.1.md` holds the byte-size and SHA-256 table.
+2. Run `npm run store:shots:check` before upload. It must print `STORE SCREENSHOT CHECK PASSED`.
+3. If the game changes or a new build is captured, run the script from the merged `main` build, update the build hash in `store/screenshots-final/README.md` and `SHOT-LIST.md`, update the SHA-256 and byte-size values in `docs/store-screenshots-upload-1.0.1.md`, and run `npm run store:shots:check` again. `docs/RELEASE-DAY-1.0.1.md` step 6 lists the commands.
