@@ -13,6 +13,7 @@
     "build:app": "tsc --noEmit && VITE_DEV_TOOLS=0 vite build --mode capacitor",
     "cap:sync": "VITE_DEV_TOOLS=0 npm run build:app && cap sync ios",
     "release:check": "node scripts/check-release-strings.mjs",
+    "store:shots:check": "node scripts/check-store-shots.mjs",
     "cap:open": "cap open ios",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "typecheck": "tsc --noEmit",
