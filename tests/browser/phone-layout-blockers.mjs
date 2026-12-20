@@ -262,6 +262,25 @@ async function checkCues(page, scope, cues = CUES) {
   }
 }
 
+async function cueShareClearance(page) {
+  return page.evaluate(() => {
+    const cue = document.getElementById('a11y-visual')?.getBoundingClientRect();
+    const share = document.getElementById('btn-loot-share')?.getBoundingClientRect();
+    if (!cue || !share) return { missing: true };
+    const gapX = share.left - cue.right;
+    const gapY = Math.max(share.top - cue.bottom, cue.top - share.bottom);
+    const overlaps = gapX < -0.5 && gapY < -0.5;
+    return {
+      missing: false,
+      overlaps,
+      gapX: Math.round(gapX * 10) / 10,
+      gapY: Math.round(gapY * 10) / 10,
+      cue: { left: Math.round(cue.left * 10) / 10, right: Math.round(cue.right * 10) / 10, top: Math.round(cue.top * 10) / 10, bottom: Math.round(cue.bottom * 10) / 10 },
+      share: { left: Math.round(share.left * 10) / 10, right: Math.round(share.right * 10) / 10, top: Math.round(share.top * 10) / 10, bottom: Math.round(share.bottom * 10) / 10 },
+    };
+  });
+}
+
 try {
   for (const { width, height } of [
     { width: 320, height: 568 },
@@ -277,6 +296,17 @@ try {
         await page.locator('#btn-shop').click();
         await page.waitForFunction(() => window.__neonDodge.debugState().screen === 'loot', { timeout: 8000 });
         await checkCues(page, `${scope} loot open`, [CUES[0], CUES[1], CUES[2]]);
+        await showCue(page, CUES[2]);
+        const questShare = await cueShareClearance(page);
+        ok(!questShare.missing, `${scope}: Quest done cue and Share button exist`);
+        ok(
+          !questShare.overlaps,
+          `${scope}: Quest done cue clears the Share button (cue ${JSON.stringify(questShare.cue)}, share ${JSON.stringify(questShare.share)}, gapX ${questShare.gapX})`,
+        );
+        ok(
+          questShare.gapX >= 8,
+          `${scope}: Quest done cue keeps an 8 px gap left of the Share button (gapX ${questShare.gapX})`,
+        );
 
         await page.locator('.shop-tile').first().click();
         await page.waitForFunction(() => !document.getElementById('shop-sheet')?.hidden, { timeout: 8000 });
@@ -385,7 +415,9 @@ try {
         await page.screenshot({ path: shot(`${width}x${height}-bundle-reveal.png`) });
         await checkCues(page, `${scope} bundle reveal`, [CUES[0]]);
         eq(errors.length, 0, `${scope}: bundle flow has no page errors (${errors.join('; ')})`);
-        console.log(`PASS ${scope}: OPEN 10 CRATES ${confirm.clientW}px fit, rows ${reveal.count}, reveal ${reveal.scrollH}/${reveal.clientH}`);
+        console.log(
+          `PASS ${scope}: OPEN 10 CRATES ${confirm.clientW}px fit, rows ${reveal.count}, reveal ${reveal.scrollH}/${reveal.clientH}, Quest cue clears Share by ${questShare.gapX} px`,
+        );
       } finally {
         await context.close();
       }
