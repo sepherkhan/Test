@@ -45,7 +45,7 @@ test('no reveal stage dims the card, name or tier', () => {
   }
 });
 
-test('Reduce Motion keeps the card bright and fades only the name for 0.3 s', () => {
+test('Reduce Motion keeps the card bright and the name fully opaque and static', () => {
   const reducedCard = css.match(
     /#app\[data-reduce-motion='true'\] \.loot-reveal-card\.is-secret\s*\{([^}]*)\}/,
   )?.[1];
@@ -55,10 +55,8 @@ test('Reduce Motion keeps the card bright and fades only the name for 0.3 s', ()
 
   assert.match(
     css,
-    /#app\[data-reduce-motion='true'\] #loot-view-reveal\.is-secret-pending \.loot-reveal__name\s*\{[^}]*animation: loot-reveal-name-fade 0\.3s/,
+    /#app\[data-reduce-motion='true'\] #loot-view-reveal \.loot-reveal__name,\s*#app\[data-reduce-motion='true'\] #loot-view-reveal \.loot-reveal__tier,\s*#app\[data-reduce-motion='true'\] #loot-view-reveal \.loot-reveal__note\s*\{\s*transition: none;/,
+    'Reduce Motion removes the reveal text transition',
   );
-  assert.match(
-    css,
-    /@keyframes loot-reveal-name-fade\s*\{\s*from \{ opacity: 0; \}\s*to \{ opacity: 1; \}/,
-  );
+  assert.doesNotMatch(css, /loot-reveal-name-fade/, 'no name fade runs under Reduce Motion');
 });

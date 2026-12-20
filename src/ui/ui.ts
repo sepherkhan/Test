@@ -1073,7 +1073,7 @@ export class UI {
   /**
    * Queue a newly unlocked achievement toast. Toasts draw only on the menu or in gameplay;
    * while a card is open they are held and shown when the player returns to the menu or play.
-   * Fades only under Reduce Motion and stays 3.2 s for normal play.
+   * Stays static under Reduce Motion and shows for 3.2 s.
    */
   showAchievementToast(def: AchievementDef): void {
     if (this.hasAchievementToast(def.id)) return;
@@ -1094,7 +1094,7 @@ export class UI {
 
   /**
    * Wave-4 backfill summary: exactly one calm static toast for the first load after the
-   * update. Uses the same queue and Reduce Motion fade as other achievement toasts.
+   * update. Uses the same queue and static Reduce Motion display as other achievement toasts.
    */
   showBadgeBackfillSummary(count: number, sparks: number): void {
     const k = Math.max(0, Math.floor(Number.isFinite(count) ? count : 0));

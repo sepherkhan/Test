@@ -710,11 +710,12 @@ export class GameEngine {
     if (this.freezeTime > 0) this.lastHitStop = { kind, ms: Math.round(this.freezeTime * 1000) };
   }
 
-  /** Cap hit and boss/edge flashes at 3 per rolling second. */
+  /** Cap hit and boss/edge flashes at 3 per rolling second, or 1 with Reduce Motion or Calm Play. */
   private allowFlash(kind: 'hit' | 'flash'): boolean {
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     const recent = this.flashHistory[kind].filter((t) => now - t < 1000);
-    if (recent.length >= 3) {
+    const cap = this.reducedMotion || this.calm ? 1 : 3;
+    if (recent.length >= cap) {
       this.flashHistory[kind] = recent;
       return false;
     }
@@ -739,7 +740,8 @@ export class GameEngine {
   flashEdge(amount = JUICE_PASS.flash.clear, rgb = JUICE_PASS.flash.rgb): void {
     if (isRedHue(rgb)) return;
     if (this.reducedMotion) {
-      if (!this.extrasOff || this.reducedMotion) this.stillFlash = Math.max(this.stillFlash, 0.35);
+      if (!this.allowFlash('flash')) return;
+      this.stillFlash = Math.max(this.stillFlash, 0.35);
       return;
     }
     if (this.extrasOff) return;
@@ -2196,7 +2198,8 @@ export class GameEngine {
     if (run.clearing) {
       const elapsed = this.time - run.clearStart;
       const fadeElapsed = elapsed - BOSS4.safePause;
-      if (fadeElapsed > 0) run.coreAlpha = Math.max(0, 1 - fadeElapsed / BOSS4.fadeSeconds);
+      // Reduce Motion and Calm Play cut the core out at fade start; timings stay the same.
+      if (fadeElapsed > 0) run.coreAlpha = this.extrasOff ? 0 : Math.max(0, 1 - fadeElapsed / BOSS4.fadeSeconds);
       if (!run.fadeLogged && fadeElapsed >= -1e-9) {
         run.fadeLogged = true;
         this.boss4Log.push({ t: this.time, event: 'core-fade-start', ms: BOSS4.fadeMs });
@@ -2456,7 +2459,8 @@ export class GameEngine {
     if (run.clearing) {
       const elapsed = this.time - run.clearStart;
       const fadeElapsed = elapsed - BOSS3.safePause;
-      if (fadeElapsed > 0) run.coreAlpha = Math.max(0, 1 - fadeElapsed / BOSS3.fadeSeconds);
+      // Reduce Motion and Calm Play cut the core out at fade start; timings stay the same.
+      if (fadeElapsed > 0) run.coreAlpha = this.extrasOff ? 0 : Math.max(0, 1 - fadeElapsed / BOSS3.fadeSeconds);
       if (!run.fadeLogged && fadeElapsed >= -1e-9) {
         run.fadeLogged = true;
         this.boss3Log.push({ t: this.time, event: 'core-fade-start', ms: BOSS3.fadeMs });
@@ -3581,7 +3585,7 @@ export class GameEngine {
       const reach = PLAYER.hitRadius + q.radius + PLAYER.pickupBonus;
       if (dx * dx + dy * dy > reach * reach) continue;
       this.pickups.splice(i, 1);
-      p.pulse = 1;
+      if (!this.extrasOff) p.pulse = 1;
       if (q.kind === 'shield') {
         this.shieldTime = SHIELD.duration;
         if (this.campaign) this.addScore(CAMPAIGN_SCORING.shield * this.scoreMultiplier());
@@ -3631,7 +3635,7 @@ export class GameEngine {
   /** Apply a collected power. Bomb and Aegis are instant; the others fill their slot. */
   private applyPower(kind: PowerKind): void {
     const p = this.player;
-    p.pulse = 1;
+    if (!this.extrasOff) p.pulse = 1;
     // Campaign: collecting any power token pays 100 x m(L).
     if (this.campaign) this.addScore(CAMPAIGN_SCORING.token * this.scoreMultiplier());
     if (kind === 'aegis') {
@@ -3999,7 +4003,9 @@ export class GameEngine {
     const fx = clamp(x, margin, Math.max(margin, this.world.width - margin));
     // Drop the oldest label when the list is full.
     if (this.floaters.length >= MAX_FLOATERS) this.floaters.shift();
-    this.floaters.push({ x: fx, y, vy, text, life, maxLife: life, size, rgb });
+    // Reduce Motion and Calm Play keep the label still at full contrast.
+    const move = !(this.reducedMotion || this.calm);
+    this.floaters.push({ x: fx, y, vy: move ? vy : 0, text, life, maxLife: life, size, rgb });
   }
 
   private updateFloaters(dt: number): void {

@@ -3202,8 +3202,9 @@
             var raw = window.localStorage.getItem('neonDodge.save');
             if (raw) {
               var saved = JSON.parse(raw);
-              if (saved && saved.reduceMotion === true) reduce = true;
+              if (saved && (saved.reduceMotion === true || saved.calmPlay === true)) reduce = true;
             }
+            if (window.localStorage.getItem('nd.calmPlay') === 'true') reduce = true;
           } catch (e) {}
         }
         if (reduce) splash.classList.add('splash--rm');
