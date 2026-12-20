@@ -19303,7 +19303,7 @@ html[lang^='zh'] .board-hidden__en {
   }
 
   .screen--menu .menu-chips {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 6px;
     width: 100%;
   }
@@ -24449,7 +24449,9 @@ html[data-text-size='l'] .pause-card .stat {
   }
 }
 
-@media (max-width: 340px) {
+/* Narrow phones: wrap the timer under the score row at every text size so the
+   score, timer and controls never overlap. */
+@media (max-width: 389px) {
   .hud__bar {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
