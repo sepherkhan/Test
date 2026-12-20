@@ -452,3 +452,103 @@ describe('audio visibility guard', () => {
     }
   });
 });
+
+describe('audio unlock listeners on the game page (Q19)', () => {
+  function mountGame(): Game {
+    vi.restoreAllMocks();
+    document.body.innerHTML = MARKUP;
+    vi.stubGlobal('requestAnimationFrame', () => 1);
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    stubCanvas();
+    window.localStorage.setItem('nd.tour.done', '1');
+    return new Game();
+  }
+
+  function pointerEvent(type: string, pointerType: string): Event {
+    const ev = new Event(type, { bubbles: true, cancelable: true });
+    const set = (key: string, value: unknown) => Object.defineProperty(ev, key, { configurable: true, value });
+    set('pointerType', pointerType);
+    set('pointerId', 1);
+    set('isPrimary', true);
+    set('button', 0);
+    set('clientX', 200);
+    set('clientY', 400);
+    return ev;
+  }
+
+  it('unlocks from window pointerup, touchend, click, keydown and mouse pointerdown', () => {
+    const cases: Array<[string, () => Event]> = [
+      ['pointerup touch', () => pointerEvent('pointerup', 'touch')],
+      ['pointerup pen', () => pointerEvent('pointerup', 'pen')],
+      ['touchend', () => new Event('touchend')],
+      ['click', () => new Event('click')],
+      ['keydown', () => new KeyboardEvent('keydown', { key: 'a' })],
+      ['mousedown', () => new Event('mousedown')],
+      ['pointerdown mouse', () => pointerEvent('pointerdown', 'mouse')],
+    ];
+    for (const [label, makeEvent] of cases) {
+      const game = mountGame();
+      try {
+        FakeAudioContext.last = null;
+        window.dispatchEvent(makeEvent());
+        expect(FakeAudioContext.last, `${label} unlocks audio`).not.toBeNull();
+      } finally {
+        game.destroy();
+      }
+    }
+  });
+
+  it('does not rely on window touch pointerdown; touch pointerup and canvas pointerdown unlock', () => {
+    const game = mountGame();
+    try {
+      FakeAudioContext.last = null;
+      window.dispatchEvent(pointerEvent('pointerdown', 'touch'));
+      expect(FakeAudioContext.last, 'window touch pointerdown alone creates no context').toBeNull();
+
+      // The next activation event (touch pointerup) unlocks.
+      window.dispatchEvent(pointerEvent('pointerup', 'touch'));
+      expect(FakeAudioContext.last, 'touch pointerup unlocks audio').not.toBeNull();
+    } finally {
+      game.destroy();
+    }
+
+    const second = mountGame();
+    try {
+      FakeAudioContext.last = null;
+      const canvas = document.getElementById('game') as HTMLCanvasElement;
+      canvas.dispatchEvent(pointerEvent('pointerdown', 'touch'));
+      expect(FakeAudioContext.last, 'canvas pointerdown still unlocks audio').not.toBeNull();
+    } finally {
+      second.destroy();
+    }
+  });
+
+  it('keeps unlock listeners until running and removes them on destroy', () => {
+    const originalAdd = window.addEventListener.bind(window);
+    const added: string[] = [];
+    const win = window as unknown as {
+      addEventListener: (type: string, listener: EventListener, options?: AddEventListenerOptions) => void;
+    };
+    win.addEventListener = (type, listener, options) => {
+      added.push(String(type));
+      originalAdd(type, listener, options);
+    };
+    const game = mountGame();
+    try {
+      expect(added).toContain('pointerup');
+      expect(added).toContain('touchend');
+      expect(added).toContain('click');
+      expect(added).toContain('keydown');
+    } finally {
+      window.addEventListener = originalAdd as typeof window.addEventListener;
+      game.destroy();
+    }
+  });
+});

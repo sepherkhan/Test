@@ -103,6 +103,7 @@ export class AudioEngine {
   private recoverableResume = false;
   private stateChangeHandler: (() => void) | null = null;
   private onAudioDead: (() => void) | null = null;
+  private readonly runningListeners = new Set<() => void>();
   private musicDucking = false;
   private musicDuckTimer: number | null = null;
   private reducedMotion = false;
@@ -252,6 +253,29 @@ export class AudioEngine {
     return this.audioDead;
   }
 
+  /** True only while the AudioContext exists and reports state "running". */
+  isRunning(): boolean {
+    return !!this.ctx && this.ctx.state === 'running';
+  }
+
+  /** Notify when the context reaches "running"; returns an unsubscribe function. */
+  onRunning(listener: () => void): () => void {
+    this.runningListeners.add(listener);
+    return () => {
+      this.runningListeners.delete(listener);
+    };
+  }
+
+  private notifyRunning(): void {
+    for (const listener of [...this.runningListeners]) {
+      try {
+        listener();
+      } catch {
+        /* A listener must not break audio. */
+      }
+    }
+  }
+
   /** Called once when audio becomes dead so the UI can show Sound as off. */
   setOnAudioDead(listener: (() => void) | null): void {
     this.onAudioDead = listener;
@@ -377,6 +401,7 @@ export class AudioEngine {
         this.wasHidden = false;
         this.recoverableResume = false;
         if (this.musicEnabled && !this.musicPaused) this.beginMusic();
+        this.notifyRunning();
       }
     } catch {
       this.broken = true;
@@ -550,6 +575,7 @@ export class AudioEngine {
     if (this.musicEnabled && !this.musicPaused && !(typeof document !== 'undefined' && document.hidden)) {
       this.beginMusic();
     }
+    this.notifyRunning();
   }
 
   /** One resume timeout ends audio for this session: no retry loop and no console spam. */

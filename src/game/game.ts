@@ -5,6 +5,7 @@
  */
 
 import { haptic as fireHaptic } from '../haptics';
+import { installAudioUnlock } from './audioUnlock';
 import { initTapHaptics, type TapHapticsController } from '../ui/tapHaptics';
 import { getLang, initLang, reloadLang, setLang, type Locale } from '../i18n';
 import { AchievementsUI } from '../ui/achievements';
@@ -704,6 +705,7 @@ export class Game {
   private readonly quickPoller: QuickPoller;
   private readonly input: InputController;
   private readonly audio = new AudioEngine();
+  private stopAudioUnlock: (() => void) | null = null;
   private readonly abort = new AbortController();
   private readonly perf = new PerfProbe();
 
@@ -1553,6 +1555,8 @@ export class Game {
     if (this.reviveRaf) cancelAnimationFrame(this.reviveRaf);
     this.reviveRaf = 0;
     this.raf = 0;
+    this.stopAudioUnlock?.();
+    this.stopAudioUnlock = null;
     this.abort.abort();
     for (const timer of this.achievementTimers) window.clearTimeout(timer);
     this.achievementTimers.clear();
@@ -1629,11 +1633,11 @@ export class Game {
     addLoose('gesturestart', (e) => e.preventDefault(), { signal, passive: false });
     addLoose('gesturechange', (e) => e.preventDefault(), { signal, passive: false });
 
-    const unlock = () => this.audio.unlock();
-    window.addEventListener('pointerdown', unlock, { signal, passive: true });
-    window.addEventListener('keydown', unlock, { signal, passive: true });
-    window.addEventListener('click', unlock, { signal, passive: true });
-    window.addEventListener('touchend', unlock, { signal, passive: true });
+    // Q19: iOS Safari does not grant audio activation from a touch pointerdown
+    // or touchstart. Listen on pointerup, touchend, click, keydown and mouse
+    // pointerdown too, and keep the listeners until the context is running.
+    // Canvas pointerdown still unlocks through InputController onGesture.
+    this.stopAudioUnlock = installAudioUnlock(this.audio, window, signal);
 
     document.addEventListener(
       'visibilitychange',
