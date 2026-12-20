@@ -5,6 +5,27 @@
 - Date: 2026-12-20 (UTC).
 - Result: the full gate passes twice, one run after the other, on the tested head `1e087ae`. All 60 browser scripts pass in the parallel suite in Run A and in Run B. `release:check` exits 1 only because of the 6 allowed legal placeholders. `main` is unchanged at `9b2e0b7`, nothing was deployed, and `legal-tokens.json` and the legal pages were not changed. Details are below.
 
+## Branch `fix/chunk-retry-audio` (tested head `00254ee`)
+
+- Head: `00254ee5b65d05f1a7c8066c70affd1758e0bf49` on `fix/chunk-retry-audio`, cut from `feature/release-merge` at `541cb0f`. Not merged into `feature/release-merge` or `main`; nothing deployed. The doc commit that records this run sits on top of the tested head.
+- Commits on the branch:
+  - `c85f071` Q22 chunk recovery. Before app-ready a failed same-origin hashed chunk does one forced `fetch(url, {cache: 'reload'})`. If it returns OK, the page reloads once with `?r=<ts>` (`location.replace`); if it fails too (404/410/5xx/offline), the existing retry card shows. Only the first failed chunk at boot drives this. `sessionStorage` key `nd.chunkReload` allows one reload per session; after that a boot failure shows the screen and does not reload again. Nothing calls `import()` again or `preventDefault`. After app-ready the Q23 mid-run guard is unchanged: HEAD `no-store` check, card only on 404/410, never reload, update banner stays hidden. `tests/boot-guard.test.mjs` has 8 tests; `qa/boot-guard-check.mjs` has 51 checks.
+  - `91139cf` Q19 audio unlock. New `src/game/audioUnlock.ts` listens on `keydown`, `mousedown`, `pointerdown` (pointerType `mouse`), `pointerup` (pointerType not `mouse`), `touchend` and `click`, calls `AudioEngine.unlock()` without awaiting, and removes the listeners when the `AudioContext` state is `running` (`AudioEngine.isRunning()` and `onRunning()`). One resume per attempt is still guarded by `resumePending`; the 1500 ms timeout guard is unchanged. Canvas `pointerdown` still unlocks through `InputController`. New `tests/audio-unlock.test.ts` plus Game-level tests in `tests/audio-visibility-guard.test.ts`.
+  - `2bb28d8` Test-only: `tests/browser/save-backup-e2e.mjs` reads stored and live SPARKS in one `page.evaluate` and waits until they agree, so the first-run badge reward cannot land between two reads.
+  - `00254ee` Test-only: `tests/browser/juice-pass.mjs` captures the clear juice snapshot when the app enters the clear state, so a late achievement confetti burst cannot overwrite `lastConfetti`.
+- Q22 gate test result: there was no chunk retry path that calls `import()` again. The app has no dynamic `import()` at all (Vite packs every chunk as a static import), and the old one-time `autoRetryOnce` did only `location.reload()`. The guard now recovers with the forced fetch and cache-busted reload, never a second `import()`.
+- Gate run on `00254ee`, one full run:
+  - Build plain and `VITE_DEV_TOOLS=1`: pass (3.34 s, 3.47 s). No circular chunk warning.
+  - Typecheck: pass.
+  - Unit tests `npm run test:unit`: pass. 401 tests, 401 passed, 0 failed.
+  - Full vitest: pass. 110 files, 1267 tests, 1267 passed.
+  - `store:shots:check`: pass. 20/20 PNGs.
+  - `qa/en-only-audit.mjs`: pass. 28 checks, 0 failures.
+  - `qa/boot-guard-check.mjs`: pass. 51 checks, 0 failures.
+  - Browser suite in parallel: 59 of 60 scripts exit 0. `pwa-offline.mjs`: pass, 54 s, 51 checks. `low-end-perf-mode.mjs`: pass, 55 s, 320 assertions, baseline max 151. `save-backup-e2e.mjs`: pass, 70 checks. `settings-a11y.mjs`: pass, 188 checks. `text-scale.mjs`: pass, 98 s (same counts). `weekly-goal.mjs` and `weekly-mission-chain.mjs`: pass. `juice-pass.mjs`: exit 1 in the parallel run on play FPS (`got 25.4`, needs 40) and passed alone on the same head (`JUICE PASS BROWSER TEST (343 px): PASS (25 assertions)`). Treated as the known CPU-load FPS flake; no threshold was changed.
+  - `release:check`: exit 1 only for the 6 allowed legal placeholders (`CONTACT_EMAIL`, `GOVERNING_LAW` in `dist/privacy.html`, `dist/support.html`, `dist/terms.html`).
+- Earlier attempts on this branch: a full run on `91139cf` failed `save-backup-e2e.mjs` on the SPARKS read race (fixed in `2bb28d8`); a full run on `2bb28d8` failed `juice-pass.mjs` in parallel on the clear confetti read race (fixed in `00254ee`).
+
 ## Changes on this head
 
 - `27b6de1` D1 rate limit that holds across Worker isolates.
@@ -189,3 +210,5 @@ Exit code: `1` (Run B; Run A gave the same 6 placeholders with `✓ built in 4.0
 - Real save durability on iPhone Safari and installed PWA: save write, relaunch, last-good backup recovery after a bad or half-written save, and version 4 saves kept with writes blocked.
 - iOS app shell behavior on a physical device or TestFlight build: portrait lock, status bar, safe areas, haptics, audio, and legal links.
 - Final App Store screenshots on target devices and the App Store Connect upload checks.
+- Real iPhone or iPad, audio unlock (Q19): first tap or drag after load makes sound and music; the first audio starts from a tap release, not only from a touch press; audio still starts after a silent-switch or phone-call interruption; no extra resume calls or delay when resume hangs.
+- Real iPhone or iPad with Safari below 27.3: after a new deploy, an old page with a cached failed chunk recovers through one forced fetch and one reload with `?r=<ts>`; a second boot failure in the same tab session shows the retry card and does not reload again; offline shows the retry card.
