@@ -1603,6 +1603,8 @@ export class Game {
     );
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', relayout, { signal });
+      // The iOS address bar also moves the visual viewport without a window resize.
+      window.visualViewport.addEventListener('scroll', relayout, { signal });
     }
     if (typeof ResizeObserver !== 'undefined') {
       this.observer = new ResizeObserver(relayout);
