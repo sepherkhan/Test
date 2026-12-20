@@ -62,6 +62,7 @@ import { NewsUI, readCalmPlayMode, readNewsLocale } from '../ui/news';
 import { SettingsUI, type SettingsView } from '../ui/settings';
 import { ShopUI, type ShopState } from '../ui/shop';
 import { UI } from '../ui/ui';
+import { setUpdateHold } from '../pwa/updatePrompt';
 import { announce, clearAnnouncement, destroyA11yForTests, focusElement, initA11y, refreshA11yLabels, showA11yErrorAlert } from '../ui/a11y';
 import { setRetentionLine, showNearWinLine, updateHomeNextUnlock, updateHomeStreak } from '../ui/retention';
 import { getAchievement, type AchievementDef, type AchievementId } from './achievements';
@@ -5561,6 +5562,9 @@ export class Game {
       breakdown: result.breakdown,
       overBest: result.overBest,
     }, this.endRunId);
+    // Hold the update prompt before the result screen becomes eligible: the SAVE/SKIP
+    // choice is about to open and is not a safe reload point.
+    if (!this.usernameExplicit) setUpdateHold('name', true);
     this.ui.setState('gameover');
     this.recordRunHistory('infinite', 0, finalScore);
     this.resultGuardUntil = performance.now() + 150;
@@ -6310,6 +6314,16 @@ export class Game {
     this.runSubmitted = true;
     const name = this.username;
     if (!name) return;
+    // An update reload must not abort the score POST (or spend the 20 s submit guard).
+    setUpdateHold('submit', true);
+    try {
+      await this.postRunScore(score, level, durationMs, steady, name);
+    } finally {
+      setUpdateHold('submit', false);
+    }
+  }
+
+  private async postRunScore(score: number, level: number, durationMs: number, steady: boolean, name: string): Promise<void> {
     const runId = this.board.takeRunTicket();
     const seq = this.boardSeq;
     // Previous all-time snapshot, captured before this score is submitted.

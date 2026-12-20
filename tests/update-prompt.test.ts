@@ -7,6 +7,8 @@ import {
   UPDATE_READY_ZH,
   UPDATE_SHOWN_KEY,
   UpdateNotice,
+  canShowUpdateLine,
+  isInRunScreen,
   type StorageLike,
 } from '../src/pwa/updatePrompt';
 import { buildLineEn, buildLineZh } from '../src/pwa/buildId';
@@ -187,8 +189,14 @@ describe('service worker update line', () => {
     expect(line.hidden).toBe(true);
     notice.setScreen('duel-run');
     expect(line.hidden).toBe(true);
+    notice.setScreen('duel-paused');
+    expect(line.hidden).toBe(true);
     notice.setScreen('quick');
     expect(line.hidden).toBe(true);
+    for (const state of ['levels', 'intro', 'settings', 'daily', 'chain-countdown']) {
+      notice.setScreen(state);
+      expect(line.hidden, state).toBe(true);
+    }
 
     notice.setScreen('gameover');
     expect(line.hidden).toBe(false);
@@ -198,6 +206,99 @@ describe('service worker update line', () => {
     expect(line.hidden).toBe(true);
     notice.setScreen('menu');
     expect(line.hidden).toBe(false);
+  });
+
+  it('recognises every active run screen and keeps result screens held during a name choice or score post', () => {
+    for (const state of ['playing', 'paused', 'duel-run', 'duel-paused', 'quick']) {
+      expect(isInRunScreen(state), state).toBe(true);
+      expect(canShowUpdateLine(state), state).toBe(false);
+    }
+    expect(canShowUpdateLine('menu')).toBe(true);
+    expect(canShowUpdateLine('gameover')).toBe(true);
+
+    const line = makeLine();
+    const storage = makeStorage();
+    const worker = waitingWorker();
+    const notice = new UpdateNotice({
+      doc: document,
+      line,
+      storage,
+      currentBuildId: 'build-a',
+      controllerChangeTarget: null,
+      reload: vi.fn(),
+      initialScreen: 'gameover',
+    });
+    // SAVE or SKIP is still open on the result card: the prompt must wait.
+    notice.setHold('name', true);
+    expect(notice.announce(worker, 'build-b')).toBe(false);
+    expect(line.hidden).toBe(true);
+    expect(storage.getItem(UPDATE_SHOWN_KEY)).toBeNull();
+    line.click();
+    expect(worker.postMessage).not.toHaveBeenCalled();
+
+    // SAVE was chosen and the score post is now in flight: still not a safe point.
+    notice.setHold('submit', true);
+    notice.setHold('name', false);
+    expect(line.hidden).toBe(true);
+    expect(storage.getItem(UPDATE_SHOWN_KEY)).toBeNull();
+
+    // The post settled: the result screen is safe and the line shows once.
+    notice.setHold('submit', false);
+    expect(line.hidden).toBe(false);
+    expect(storage.getItem(UPDATE_SHOWN_KEY)).toBe('build-b');
+
+    // A late hold hides it again and a clean release brings it back.
+    notice.setHold('submit', true);
+    expect(line.hidden).toBe(true);
+    notice.setHold('submit', false);
+    expect(line.hidden).toBe(false);
+  });
+
+  it('never reloads into a started run after the update line was tapped on Home', () => {
+    const line = makeLine();
+    const controllerChange = fakeControllerChange();
+    const reload = vi.fn();
+    const worker = waitingWorker();
+    const notice = new UpdateNotice({
+      doc: document,
+      line,
+      storage: makeStorage(),
+      currentBuildId: 'build-a',
+      controllerChangeTarget: controllerChange.target,
+      reload,
+      initialScreen: 'menu',
+    });
+    notice.announce(worker, 'build-b');
+    expect(line.hidden).toBe(false);
+
+    line.click();
+    expect(worker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+
+    // The worker activates after the player has already started a run.
+    notice.setScreen('playing');
+    controllerChange.fire('controllerchange');
+    expect(reload).not.toHaveBeenCalled();
+
+    // A pause, death and result flow still do not reload the page.
+    notice.setScreen('paused');
+    expect(reload).not.toHaveBeenCalled();
+    notice.setScreen('gameover');
+    notice.setHold('name', true);
+    expect(reload).not.toHaveBeenCalled();
+    notice.setHold('name', false);
+    expect(reload).not.toHaveBeenCalled();
+
+    // An in-flight score post on Home also delays the reload until it settles.
+    notice.setHold('submit', true);
+    notice.setScreen('menu');
+    expect(reload).not.toHaveBeenCalled();
+    notice.setHold('submit', false);
+    expect(reload).toHaveBeenCalledTimes(1);
+
+    // Never more than one reload, whatever fires next.
+    controllerChange.fire('controllerchange');
+    line.click();
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('shows no line when there is no waiting worker', () => {
