@@ -7545,12 +7545,17 @@ html[lang^='zh'] .board-hidden__en {
 }
 
 .board-list-wrap {
+  display: flex;
+  flex-direction: column;
+  flex: 0 1 auto;
   min-height: 180px;
   border-radius: var(--r-md);
 }
 
 .board-list {
+  flex: 1 1 auto;
   height: auto;
+  min-height: 0;
   max-height: clamp(180px, 42vh, 420px);
   padding: var(--s1);
 }
@@ -14658,6 +14663,7 @@ html[lang^='zh'] .board-hidden__en {
   align-items: center;
   gap: 10px;
   min-height: 48px;
+  height: auto;
   padding: 7px 0;
   pointer-events: none;
 }
@@ -20722,9 +20728,9 @@ html[lang^='zh'] .board-hidden__en {
 .board-rename-btn {
   position: relative;
   width: 120px;
-  height: 36px;
+  height: 44px;
   min-width: 120px;
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 4px;
   display: inline-flex;
   align-items: center;
@@ -20775,9 +20781,9 @@ html[lang^='zh'] .board-hidden__en {
 }
 
 .board-row {
-  height: 56px;
+  height: auto;
   min-height: 56px;
-  padding: 0 4px;
+  padding: 4px;
   box-sizing: border-box;
 }
 
@@ -20799,9 +20805,10 @@ html[lang^='zh'] .board-hidden__en {
 
 .board-row__name-text {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .board-row__score {
@@ -21347,7 +21354,7 @@ html[lang^='zh'] .board-hidden__en {
   }
 
   .board-row {
-    height: 64px;
+    height: auto;
     min-height: 64px;
   }
 
@@ -22916,7 +22923,7 @@ html[lang^='zh'] .board-hidden__en {
 }
 
 .shop-share-row {
-  height: 44px;
+  height: 48px;
   margin: 0 calc(var(--safe-right) + 16px) 8px calc(var(--safe-left) + 16px);
   display: flex;
   align-items: center;
@@ -22953,7 +22960,7 @@ html[lang^='zh'] .board-hidden__en {
   display: block;
 }
 .shop-filters {
-  height: 32px;
+  height: 44px;
   margin: 0 calc(var(--safe-right) + 16px) 12px calc(var(--safe-left) + 16px);
   display: flex;
   align-items: center;
@@ -22962,10 +22969,10 @@ html[lang^='zh'] .board-hidden__en {
   overflow: hidden;
 }
 .shop-filter {
-  height: 32px;
+  height: 44px;
   min-width: 64px;
   padding: 0 12px;
-  border-radius: 16px;
+  border-radius: 22px;
   border: 1px solid #24304A;
   background: #151B28;
   color: #9AA4B8;
@@ -22991,7 +22998,7 @@ html[lang^='zh'] .board-hidden__en {
 }
 .shop-grid-scroll {
   position: absolute;
-  top: calc(152px + var(--safe-top));
+  top: calc(168px + var(--safe-top));
   left: var(--safe-left);
   right: var(--safe-right);
   bottom: var(--safe-bottom);
@@ -23435,19 +23442,19 @@ html[lang^='zh'] .board-hidden__en {
     padding: var(--safe-top) calc(var(--safe-right) + 26px) 0 calc(var(--safe-left) + 26px);
   }
   .shop-filters {
-    height: 36px;
+    height: 44px;
     margin: 0 calc(var(--safe-right) + 26px) 12px calc(var(--safe-left) + 26px);
     gap: 8px;
   }
   .shop-filter {
-    height: 36px;
+    height: 44px;
     min-width: 72px;
-    border-radius: 18px;
+    border-radius: 22px;
     font-size: 14px;
   font-size: calc((14px) * var(--text-scale));
   }
   .shop-share-row { margin: 0 calc(var(--safe-right) + 26px) 10px calc(var(--safe-left) + 26px); }
-  .shop-grid-scroll { top: calc(158px + var(--safe-top)); }
+  .shop-grid-scroll { top: calc(170px + var(--safe-top)); }
   .shop-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 12px;
@@ -23915,8 +23922,8 @@ html[lang^='zh'] .run-end__sep {
   .screen--menu .lang-btn {
     top: calc(var(--safe-top) + 12px);
     left: calc(var(--safe-left) + 10px);
-    min-width: 40px;
-    min-height: 40px;
+    min-width: 44px;
+    min-height: 44px;
     padding: 0 8px;
     font-size: 11px;
   font-size: calc((11px) * var(--text-scale));
@@ -23925,8 +23932,8 @@ html[lang^='zh'] .run-end__sep {
   .screen--menu .sound-btn {
     top: calc(var(--safe-top) + 12px);
     right: calc(var(--safe-right) + 10px);
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
 
   .screen--menu .sound-btn svg {
@@ -24367,6 +24374,18 @@ html[data-text-size='l'] .help-close {
 html[data-text-size='l'] .btn {
   height: auto;
   min-height: var(--h-btn);
+}
+
+/* Large text: give the pause stats the width their scaled numbers need. */
+html[data-text-size='l'] .pause-card .pause-stats {
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 4px;
+}
+
+html[data-text-size='l'] .pause-card .stat {
+  padding-left: 4px;
+  padding-right: 4px;
 }
 
 /* ==========================================================================
