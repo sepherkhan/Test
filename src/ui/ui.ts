@@ -1148,7 +1148,7 @@ export class UI {
     body.className = 'ach-toast__body';
     const eyebrow = document.createElement('span');
     eyebrow.className = 'ach-toast__eyebrow';
-    eyebrow.textContent = item.summary ? t('ach.title') : 'ACHIEVEMENT UNLOCKED';
+    eyebrow.textContent = item.summary ? (getLang() === 'zh' ? '徽章' : 'BADGES') : 'ACHIEVEMENT UNLOCKED';
     const line = document.createElement('span');
     line.className = 'ach-toast__line';
     if (item.summary) {
@@ -2695,7 +2695,7 @@ export class UI {
     this.finalLevel.textContent = String(result.level);
     // SPEC B: static lines 1-5, never a count-up or fake gain.
     this.finalScore.textContent = formatScore(result.score);
-    this.finalSparks.textContent = `+${formatScore(result.sparks)} sparks`;
+    this.finalSparks.textContent = `+${formatScore(result.sparks)} SPARKS`;
     this.recordOver.textContent = '';
     this.finalSparksDetail.textContent = '';
     const host = document.getElementById('run-end-over');
@@ -2802,7 +2802,7 @@ export class UI {
     this.clearConfetti();
     this.overCard.classList.remove('is-record', 'has-run-end');
     this.finalScore.textContent = '0';
-    this.finalSparks.textContent = '+0 sparks';
+    this.finalSparks.textContent = '+0 SPARKS';
     this.finalSparksDetail.textContent = '';
     this.recordOver.textContent = '';
     this.finalLevel.textContent = '1';

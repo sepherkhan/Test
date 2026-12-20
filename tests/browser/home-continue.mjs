@@ -164,7 +164,7 @@ const TEXT = {
     level34: '关卡 34 · 光束漫步',
     inf: '无限模式',
     daily: '每日挑战',
-    duel: '好友对决',
+    duel: '好友对战',
     play: '开始',
     back: '返回',
   },

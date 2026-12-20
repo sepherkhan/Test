@@ -9,7 +9,7 @@ export type ModeLocale = 'en' | 'zh';
 export const MODE_NAMES: Readonly<Record<GameMode, Readonly<Record<ModeLocale, string>>>> = Object.freeze({
   infinite: Object.freeze({ en: 'INFINITE', zh: '无限模式' }),
   campaign: Object.freeze({ en: 'CAMPAIGN', zh: '战役' }),
-  duel: Object.freeze({ en: 'DUEL A FRIEND', zh: '好友对决' }),
+  duel: Object.freeze({ en: 'DUEL A FRIEND', zh: '好友对战' }),
   quick: Object.freeze({ en: 'QUICK MATCH', zh: '快速匹配' }),
 });
 

@@ -274,7 +274,7 @@ try {
       ]) {
         ok(!season.text.includes(line), `Season missions: visible text excludes "${line}"`);
       }
-      for (const line of ['赛季任务', '初光徽章', '完成第 1 赛季全部任务获得', '本赛季获得 100 火花', '本赛季通关 10 个关卡', '本赛季获得 30 颗星', '本赛季达到第 6 档', '领取徽章']) {
+      for (const line of ['赛季任务', '霓虹初光徽章', '完成第 1 赛季全部任务获得', '本赛季获得 100 火花', '本赛季通关 10 个关卡', '本赛季获得 30 颗星', '本赛季达到第 6 档', '领取徽章']) {
         ok(season.text.includes(line), `Season missions: visible text includes "${line}"`);
       }
       eq(season.rowLabels.length, 4, 'Season missions: four mission rows render');

@@ -318,7 +318,7 @@ test('bundle strings exist in EN and zh with the exact copy and max lengths', ()
     ['loot.bundle.10', '10 crates · 500 SPARKS', '10 个宝箱 · 500 火花', 24],
     ['loot.bundle.25', '25 crates · 1,250 SPARKS', '25 个宝箱 · 1,250 火花', 26],
     ['loot.bundle.openN', 'Open {n} crates', '打开 {n} 个宝箱', 16],
-    ['loot.bundle.oddsPerCrate', 'Odds per crate', '每个宝箱的概率', 16],
+    ['loot.bundle.oddsPerCrate', 'Crate odds', '宝箱概率', 16],
     ['loot.bundle.tier.common', 'Common', '普通', 10],
     ['loot.bundle.tier.rare', 'Uncommon', '精良', 10],
     ['loot.bundle.tier.epic', 'Rare', '稀有', 10],
