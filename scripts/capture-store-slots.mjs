@@ -1,0 +1,909 @@
+#!/usr/bin/env node
+/**
+ * Capture App Store re-shoot candidates for slots 6, 8, 9 and 10.
+ *
+ * Method follows store/screenshots-final/SHOT-LIST.md (build 4b39eed):
+ * - Serve the built release dist locally over HTTP.
+ * - Route /api/* through the real hosting/worker.js with an in-memory D1 seed.
+ * - Capture with Playwright Chromium at the two App Store sizes.
+ * - Use a fresh seeded English test save for every PNG.
+ *
+ * Output files match the current set naming:
+ *   slot-06-phone.png / slot-06-ipad.png
+ *   slot-08-phone.png / slot-08-ipad.png
+ *   slot-09-phone.png / slot-09-ipad.png
+ *   slot-10-phone.png / slot-10-ipad.png
+ *
+ * The script writes to store/screenshots-next by default and never writes to
+ * store/screenshots-final. Pass --out <dir> to pick another folder.
+ *
+ * Run:
+ *   npm run build
+ *   node scripts/capture-store-slots.mjs
+ *   node scripts/capture-store-slots.mjs --out <dir> [--dist <dir>] [--port 4305]
+ */
+
+import { chromium } from 'playwright';
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import worker from '../hosting/worker.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DEFAULT_OUT = path.join(ROOT, 'store', 'screenshots-next');
+const FINAL_DIR = path.join(ROOT, 'store', 'screenshots-final');
+const SLOTS = [6, 8, 9, 10];
+
+const DEVICES = [
+  {
+    name: 'phone',
+    label: 'iPhone 6.9-inch',
+    viewport: { width: 440, height: 956 },
+    deviceScaleFactor: 3,
+    expected: { width: 1320, height: 2868 },
+    isPad: false,
+  },
+  {
+    name: 'ipad',
+    label: 'iPad 13-inch',
+    viewport: { width: 1024, height: 1366 },
+    deviceScaleFactor: 2,
+    expected: { width: 2048, height: 2732 },
+    isPad: true,
+  },
+];
+
+// Current 41 crate ids. Marking all of them seen removes every NEW pill.
+const CRATE_IDS = [
+  'spaceship',
+  'animal',
+  'alien',
+  'car',
+  'christmas',
+  'sports',
+  'food',
+  'music',
+  'fantasy',
+  'robot',
+  'ocean',
+  'dinosaur',
+  'pickleball',
+  'garden',
+  'weather',
+  'toybox',
+  'school',
+  'camping',
+  'cinema',
+  'ninja',
+  'clinic',
+  'detective',
+  'deep_sea',
+  'big_top',
+  'robot_lab',
+  'pirate_crew',
+  'frost',
+  'dino_park',
+  'bloom',
+  'ghosts',
+  'spellbook',
+  'volcano',
+  'arcade',
+  'desert',
+  'knight',
+  'jungle',
+  'clock_tower',
+  'dream',
+  'puzzle',
+  'night_market',
+  'fireworks',
+];
+
+// All 16 legacy achievements are pre-seeded in the campaign save so Spark Saver
+// (hold 500 SPARKS) does not unlock on boot and pay an extra +20 SPARKS.
+const ACHIEVEMENT_IDS = [
+  'first_light',
+  'clean_exit',
+  'campaign_10',
+  'halfway',
+  'gauntlet_runner',
+  'redline',
+  'stars_30',
+  'stars_60',
+  'perfect_10',
+  'no_shield',
+  'star_hunter',
+  'bombardier',
+  'ghost_walker',
+  'marathon',
+  'redline_diver',
+  'shard_saver',
+];
+
+const EXPECTED_ODDS_TITLE = 'Crate odds';
+const EXPECTED_ODDS_LINE =
+  'These odds are fixed. They are the same for every player, and they show before every crate you open.';
+const EXPECTED_ODDS_ROWS = [
+  ['Common', '49.9%', '1 in 2.004', 'DUPLICATE +5'],
+  ['Uncommon', '30%', '1 in 3.333', 'DUPLICATE +10'],
+  ['Rare', '15%', '1 in 6.667', 'DUPLICATE +20'],
+  ['Epic', '5%', '1 in 20', 'DUPLICATE +40'],
+  ['Secret', '0.1%', '1 in 1,000', 'DUPLICATE +50'],
+];
+const EXPECTED_RARITY_CHIPS = ['All', 'Common', 'Uncommon', 'Rare', 'Epic', 'Secret'];
+const EXPECTED_COLLECTION_SKINS = ['Magma Lamp', 'Ash Puff', 'Steam Vent', 'Fire Gem', 'Rock Heap'];
+const PLACEHOLDER = /\{\{\s*[A-Z0-9_]+\s*\}\}|CONTACT_EMAIL|GOVERNING_LAW/;
+const CJK = /[\u3400-\u9fff]/;
+
+function parseArgs(argv) {
+  const opts = { out: DEFAULT_OUT, dist: path.join(ROOT, 'dist'), port: 4305, help: false };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--help' || arg === '-h') opts.help = true;
+    else if (arg === '--out') opts.out = path.resolve(process.cwd(), argv[++i] ?? '');
+    else if (arg === '--dist') opts.dist = path.resolve(process.cwd(), argv[++i] ?? '');
+    else if (arg === '--port') opts.port = Number(argv[++i]);
+    else throw new Error(`Unknown argument: ${arg}`);
+  }
+  if (!Number.isInteger(opts.port) || opts.port < 0 || opts.port > 65535) {
+    throw new Error(`Invalid port: ${opts.port}`);
+  }
+  return opts;
+}
+
+function printHelp() {
+  console.log(`Usage: node scripts/capture-store-slots.mjs [options]
+
+Options:
+  --out <dir>   Output folder (default: ${path.relative(ROOT, DEFAULT_OUT)})
+  --dist <dir>  Built release dist folder (default: dist)
+  --port <n>    Local HTTP port (default: 4305; uses a free port if busy)
+  --help        Show this help
+`);
+}
+
+function makeSave() {
+  const now = Date.now();
+  const newSeen = Object.fromEntries(CRATE_IDS.map((id) => [id, true]));
+  return {
+    v: 3,
+    best: 55,
+    bestSteady: 0,
+    sparks: 5020,
+    sparksAt: now,
+    dupRefundTotal: 0,
+    dupCount: 0,
+    owned: ['ship-starhopper'],
+    skin: 'ship-starhopper',
+    skinAt: now,
+    theme: 'midnight',
+    themeAt: now,
+    daily: [],
+    dailyHub: {
+      claims: [],
+      streak: 0,
+      lastStreakDate: '',
+      activity: { level: '', crate: '', quick: '' },
+    },
+    sound: false,
+    soundAt: now,
+    music: false,
+    musicAt: now,
+    volume: 70,
+    volumeAt: now,
+    ballSpeed: 100,
+    ballSpeedAt: now,
+    controls: 'drag',
+    controlsAt: now,
+    leftHanded: false,
+    leftHandedAt: now,
+    shake: 'full',
+    shakeAt: now,
+    reduceMotion: false,
+    reduceMotionAt: now,
+    haptics: false,
+    hapticsAt: now,
+    lang: 'en',
+    langAt: now,
+    calmPlay: false,
+    calmPlayAt: now,
+    premiumPity: 0,
+    premiumPityAt: now,
+    onboarded: true,
+    onboardedAt: now,
+    newSeen,
+    badges: [],
+    badgePaid: {},
+    achPaid: {},
+    stats: {
+      runs: 0,
+      streak: 0,
+      bestStreak: 0,
+      lastPlayDate: '',
+      matches: 0,
+      wins: 0,
+      sparksEarned: 0,
+    },
+    badgeMigration: 1,
+    badgeAchBackfill: 1,
+    badgeWave3Backfill: 1,
+    badgeWave4Backfill: 1,
+    updatedAt: now,
+  };
+}
+
+function makeCampaign() {
+  const now = Date.now();
+  const date = new Date(now).toISOString().slice(0, 10);
+  const levels = {};
+  for (let level = 1; level <= 6; level++) {
+    levels[String(level)] = { cleared: true, stars: 3, best: 1000 + level * 100 };
+  }
+  const achievements = Object.fromEntries(
+    ACHIEVEMENT_IDS.map((id, index) => [id, { at: now - 100000 + index * 1000, date }]),
+  );
+  return { version: 1, levels, unlockedCosmetics: [], achievements, daily: [] };
+}
+
+function initScript(save, campaign) {
+  return `(() => { try {
+    localStorage.clear();
+    localStorage.setItem('nd.lang', 'en');
+    localStorage.setItem('neonDodge.username', 'TESTPILOT');
+    localStorage.setItem('nd.name', 'TESTPILOT');
+    localStorage.setItem('neonDodge.best', String(${save.best}));
+    const s = ${JSON.stringify(save)};
+    localStorage.setItem('neonDodge.save', JSON.stringify(s));
+    localStorage.setItem('neonDodge.save.backup', JSON.stringify(s));
+    const c = ${JSON.stringify(campaign)};
+    localStorage.setItem('neonDodge.campaign', JSON.stringify(c));
+    localStorage.setItem('neonDodge.campaign.backup', JSON.stringify(c));
+    localStorage.removeItem('neonDodge.campaign.unreadable');
+    localStorage.setItem('nd.newsSeen', 'passD-1');
+    localStorage.setItem('nd.seenIntro', 'true');
+    localStorage.setItem('nd.tutDone', 'true');
+    localStorage.setItem('nd.tour.done', '1');
+    localStorage.setItem('nd.controlMode', 'touch');
+    localStorage.setItem('nd.bk.done', '1');
+    localStorage.setItem('nd.bk.off', '1');
+    localStorage.removeItem('neonDodge.leaderboard');
+    localStorage.removeItem('neonDodge.blockedNames');
+    localStorage.removeItem('neonDodge.lastSubmit');
+    localStorage.removeItem('neonDodge.seasonReset');
+    localStorage.removeItem('nd.st.cratePaid');
+    localStorage.removeItem('nd.st.cratePaidMigrated');
+  } catch {}
+})();`;
+}
+
+// Minimal D1 adapter used by the Worker tests: real SQLite in memory.
+class FakeStatement {
+  constructor(db, sql, params = []) {
+    this.db = db;
+    this.sql = sql;
+    this.params = params;
+  }
+
+  bind(...params) {
+    return new FakeStatement(this.db, this.sql, params);
+  }
+
+  async first(column) {
+    const row = this.db.prepare(this.sql).get(...this.params);
+    if (!row) return null;
+    if (column) return row[column] ?? null;
+    return row;
+  }
+
+  async all() {
+    return { results: this.db.prepare(this.sql).all(...this.params), success: true };
+  }
+
+  async run() {
+    const info = this.db.prepare(this.sql).run(...this.params);
+    return {
+      success: true,
+      meta: { changes: Number(info.changes), last_row_id: Number(info.lastInsertRowid) },
+    };
+  }
+}
+
+class FakeD1 {
+  constructor(db = new DatabaseSync(':memory:')) {
+    this.db = db;
+  }
+
+  prepare(sql) {
+    return new FakeStatement(this.db, sql);
+  }
+
+  async batch(statements) {
+    const out = [];
+    this.db.exec('BEGIN');
+    try {
+      for (const statement of statements) {
+        const info = this.db.prepare(statement.sql).run(...statement.params);
+        out.push({
+          success: true,
+          meta: { changes: Number(info.changes), last_row_id: Number(info.lastInsertRowid) },
+        });
+      }
+      this.db.exec('COMMIT');
+      return out;
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+}
+
+async function seedWorker() {
+  const fake = new FakeD1();
+  const env = {
+    DB: fake,
+    ASSETS: { async fetch() { return new Response('Not found', { status: 404 }); } },
+  };
+
+  // First request creates the Worker schema on the in-memory D1.
+  const warmup = await worker.fetch(new Request('http://127.0.0.1/api/scores?period=all'), env);
+  if (!warmup.ok) throw new Error(`Worker schema warmup failed: HTTP ${warmup.status}`);
+
+  const now = Date.now();
+  const day = new Date(now).toISOString().slice(0, 10);
+  const db = fake.db;
+  db.exec('DELETE FROM scores');
+  const insert = db.prepare(
+    'INSERT INTO scores (name, score, mode, created_at, day, verified, steady) VALUES (?, ?, ?, ?, ?, 1, ?)',
+  );
+  // Both rows are verified Steady Field runs. The old set used the same names
+  // and scores; mode is campaign because Steady Field is a Campaign rule.
+  insert.run('TESTPILOT', 55, 'campaign', now - 1000, day, 1);
+  insert.run('RIVAL01', 24, 'campaign', now - 2000, day, 1);
+
+  return env;
+}
+
+function listen(server, preferredPort) {
+  return new Promise((resolve, reject) => {
+    const attempt = (port) => {
+      const onError = (err) => {
+        server.removeListener('listening', onListening);
+        if (err && err.code === 'EADDRINUSE' && port !== 0) attempt(0);
+        else reject(err);
+      };
+      const onListening = () => {
+        server.removeListener('error', onError);
+        resolve(server.address().port);
+      };
+      server.once('error', onError);
+      server.once('listening', onListening);
+      server.listen(port, '127.0.0.1');
+    };
+    attempt(preferredPort);
+  });
+}
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.map': 'application/json; charset=utf-8',
+};
+
+async function startServer(dist, workerEnv, preferredPort) {
+  const distRoot = path.resolve(dist);
+  const server = http.createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url || '/', 'http://127.0.0.1');
+      if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
+        let body;
+        if (req.method !== 'GET' && req.method !== 'HEAD') {
+          const chunks = [];
+          for await (const chunk of req) chunks.push(chunk);
+          body = Buffer.concat(chunks);
+        }
+        const request = new Request(url.href, {
+          method: req.method,
+          headers: req.headers,
+          ...(body && body.length > 0 ? { body } : {}),
+        });
+        const response = await worker.fetch(request, workerEnv);
+        res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
+        res.end(Buffer.from(await response.arrayBuffer()));
+        return;
+      }
+
+      let pathname = decodeURIComponent(url.pathname);
+      if (pathname === '/') pathname = '/index.html';
+      let file = path.resolve(distRoot, `.${pathname}`);
+      if (file !== distRoot && !file.startsWith(distRoot + path.sep)) {
+        res.writeHead(403, { 'content-type': 'text/plain' });
+        res.end('Forbidden');
+        return;
+      }
+      if (!existsSync(file) || statSync(file).isDirectory()) {
+        if (!path.extname(pathname)) file = path.join(distRoot, 'index.html');
+        else {
+          res.writeHead(404, { 'content-type': 'text/plain' });
+          res.end('Not found');
+          return;
+        }
+      }
+      const data = readFileSync(file);
+      res.writeHead(200, {
+        'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream',
+        'cache-control': 'no-store',
+      });
+      res.end(data);
+    } catch (error) {
+      res.writeHead(500, { 'content-type': 'text/plain' });
+      res.end(`Server error: ${error?.message || error}`);
+    }
+  });
+  const port = await listen(server, preferredPort);
+  return { server, port, distRoot };
+}
+
+function libEnv() {
+  const env = { ...process.env };
+  const libRoot = '/tmp/neon-libs';
+  const libDir = path.join(libRoot, 'usr', 'lib', 'x86_64-linux-gnu');
+  if (!env.LD_LIBRARY_PATH && existsSync(path.join(libDir, 'libglib-2.0.so.0'))) {
+    env.LD_LIBRARY_PATH = [libDir, path.join(libRoot, 'lib', 'x86_64-linux-gnu')].join(':');
+  }
+  if (!env.FONTCONFIG_FILE && existsSync(path.join(libRoot, 'usr', 'share', 'fonts'))) {
+    const conf = path.join(os.tmpdir(), 'neon-fonts-store-shots.conf');
+    const cache = path.join(os.tmpdir(), 'neon-fc-cache-store-shots');
+    try {
+      mkdirSync(cache, { recursive: true });
+      const xml = `<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig><dir>${libRoot}/usr/share/fonts</dir><cachedir>${cache}</cachedir><include ignore_missing="yes">${libRoot}/etc/fonts/conf.d</include></fontconfig>\n`;
+      // Write a per-user config so parallel accounts never touch the same file.
+      const userConf = `${conf}.${process.pid}`;
+      writeFileSync(userConf, xml);
+      env.FONTCONFIG_FILE = userConf;
+    } catch {}
+  }
+  return env;
+}
+
+function pngSize(file) {
+  const data = readFileSync(file);
+  if (data.length < 24 || data.toString('ascii', 1, 4) !== 'PNG') return null;
+  return { width: data.readUInt32BE(16), height: data.readUInt32BE(20) };
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+async function waitForScreen(page, state, selector) {
+  await page.waitForFunction(
+    ({ state, selector }) => {
+      const app = document.getElementById('app');
+      const el = document.querySelector(selector);
+      return app?.dataset.state === state && el?.classList.contains('show');
+    },
+    { state, selector },
+    { timeout: 15000 },
+  );
+}
+
+async function settle(page) {
+  await page.evaluate(() => (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()));
+  await page.waitForTimeout(350);
+}
+
+async function checkCommon(page, label) {
+  const info = await page.evaluate(() => {
+    const text = document.body.innerText || '';
+    const visible = (el) => {
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0';
+    };
+    const devSelectors = ['#dev-panel', '.dev-panel', '#debug-panel', '.debug-panel', '#devtools', '[data-dev-panel]'];
+    const devVisible = devSelectors.some((sel) => Array.from(document.querySelectorAll(sel)).some(visible));
+    const toastSelectors = ['#achievement-toasts', '.ach-toast', '#levels-toast', '#bg-toast'];
+    const toastVisible = toastSelectors.some((sel) =>
+      Array.from(document.querySelectorAll(sel)).some(visible),
+    );
+    return {
+      text,
+      devVisible,
+      debugHook: typeof window.__neonDodge !== 'undefined',
+      toastVisible,
+      lang: document.documentElement.lang,
+    };
+  });
+  assert(!PLACEHOLDER.test(info.text), `${label}: visible text contains a legal placeholder`);
+  assert(!CJK.test(info.text), `${label}: visible text contains Chinese characters in the English set`);
+  assert(!info.devVisible, `${label}: a dev/debug panel is visible`);
+  assert(!info.toastVisible, `${label}: a toast is visible`);
+  return info;
+}
+
+async function prepareSlot6(page, device) {
+  await page.locator('#btn-shop').click();
+  await waitForScreen(page, 'loot', '#screen-loot');
+  await page.waitForFunction(() => document.querySelectorAll('#shop-grid .shop-tile').length === 41, null, {
+    timeout: 10000,
+  });
+  await page.locator('#shop-filters [data-filter="all"]').click();
+  await page.waitForFunction(() => document.querySelector('#shop-filters [data-filter="all"]')?.classList.contains('is-selected'));
+  await page.evaluate((isPad) => {
+    const scroller = document.getElementById('shop-grid-scroll');
+    if (scroller) scroller.scrollTop = isPad ? scroller.scrollHeight : 0;
+  }, device.isPad);
+  await settle(page);
+
+  const state = await page.evaluate(() => {
+    const btn = document.getElementById('btn-loot-odds-picker');
+    const r = btn?.getBoundingClientRect();
+    const centerEl = r ? document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) : null;
+    return {
+      title: document.getElementById('loot-title')?.textContent?.trim() ?? '',
+      balance: document.getElementById('loot-balance')?.textContent?.trim() ?? '',
+      selectedFilter: document.querySelector('#shop-filters .shop-filter.is-selected')?.textContent?.trim() ?? '',
+      tiles: document.querySelectorAll('#shop-grid .shop-tile').length,
+      visibleNewPills: Array.from(document.querySelectorAll('#shop-grid .shop-tile__new')).filter((el) => {
+        const cr = el.getBoundingClientRect();
+        return !el.hidden && cr.width > 0 && cr.height > 0;
+      }).length,
+      oddsButtonText: btn?.textContent?.trim() ?? '',
+      oddsButtonAria: btn?.getAttribute('aria-label') ?? '',
+      oddsButtonVisible:
+        !!r && r.width > 0 && r.height > 0 && r.top >= 0 && r.bottom <= window.innerHeight && r.left >= 0 && r.right <= window.innerWidth,
+      oddsButtonOnTop: !!btn && !!centerEl && (centerEl === btn || btn.contains(centerEl)),
+      scrollTop: document.getElementById('shop-grid-scroll')?.scrollTop ?? 0,
+      scrollHeight: document.getElementById('shop-grid-scroll')?.scrollHeight ?? 0,
+    };
+  });
+  assert(state.title === 'SHOP', `slot 6: title is ${JSON.stringify(state.title)}, expected SHOP`);
+  assert(state.balance === '5,020', `slot 6: SPARKS balance is ${JSON.stringify(state.balance)}, expected 5,020`);
+  assert(state.selectedFilter === 'All', `slot 6: selected filter is ${JSON.stringify(state.selectedFilter)}, expected All`);
+  assert(state.tiles === 41, `slot 6: expected 41 crate tiles, found ${state.tiles}`);
+  assert(state.visibleNewPills === 0, `slot 6: expected no NEW pills, found ${state.visibleNewPills}`);
+  assert(state.oddsButtonText === 'Crate odds', `slot 6: button text is ${JSON.stringify(state.oddsButtonText)}`);
+  assert(state.oddsButtonAria === 'Crate odds', `slot 6: button aria-label is ${JSON.stringify(state.oddsButtonAria)}`);
+  assert(state.oddsButtonVisible && state.oddsButtonOnTop, 'slot 6: Crate odds button is not visible and on top');
+  return state;
+}
+
+async function prepareSlot8(page) {
+  await page.locator('#btn-collection').click();
+  await waitForScreen(page, 'collection', '#screen-collection');
+  await page.locator('#collection-rarity-chips [data-rarity="common"]').click();
+  await page.locator('#collection-crate-button').click();
+  await page.waitForFunction(() => document.getElementById('collection-crate-sheet-wrap')?.hidden === false, null, {
+    timeout: 5000,
+  });
+  await page.locator('#collection-crate-list [data-crate="volcano"]').click();
+  await page.waitForFunction(
+    () => document.getElementById('collection-crate-button-label')?.textContent?.trim() === 'VOLCANO',
+    null,
+    { timeout: 5000 },
+  );
+  await page.waitForFunction(
+    () => document.getElementById('collection-showing')?.textContent?.trim() === 'Showing 5 of 410',
+    null,
+    { timeout: 5000 },
+  );
+  await settle(page);
+
+  const state = await page.evaluate(() => ({
+    title: document.getElementById('collection-title')?.textContent?.trim() ?? '',
+    count: document.getElementById('collection-count')?.textContent?.trim() ?? '',
+    left: document.getElementById('collection-left')?.textContent?.trim() ?? '',
+    milestones: document.getElementById('collection-milestones')?.textContent?.trim() ?? '',
+    crate: document.getElementById('collection-crate-button-label')?.textContent?.trim() ?? '',
+    crateSheetHidden: document.getElementById('collection-crate-sheet-wrap')?.hidden === true,
+    rarityChips: Array.from(document.querySelectorAll('#collection-rarity-chips .col-chip')).map((el) => el.textContent?.trim() ?? ''),
+    selectedRarity: document.querySelector('#collection-rarity-chips .col-chip.is-selected')?.textContent?.trim() ?? '',
+    ownedChips: Array.from(document.querySelectorAll('#collection-owned-chips .col-chip')).map((el) => el.textContent?.trim() ?? ''),
+    selectedOwned: document.querySelector('#collection-owned-chips .col-chip.is-selected')?.textContent?.trim() ?? '',
+    showing: document.getElementById('collection-showing')?.textContent?.trim() ?? '',
+    cards: Array.from(document.querySelectorAll('#collection-grid .col-tile:not([hidden])')).map((card) => ({
+      name: card.querySelector('.col-tile__name')?.textContent?.trim() ?? '',
+      locked:
+        card.dataset.state === 'locked' &&
+        card.querySelector('.col-tile__state-text')?.textContent?.trim() === 'Locked',
+    })),
+    searchValue: document.getElementById('collection-search')?.value ?? '',
+  }));
+  assert(state.title === 'Collection', `slot 8: title is ${JSON.stringify(state.title)}`);
+  assert(state.count === 'Collected 1 of 410', `slot 8: count is ${JSON.stringify(state.count)}`);
+  assert(state.left.includes('409 skins left'), `slot 8: left line is ${JSON.stringify(state.left)}`);
+  assert(state.milestones === 'Milestones 0/41', `slot 8: milestones are ${JSON.stringify(state.milestones)}`);
+  assert(state.crate === 'VOLCANO', `slot 8: crate filter is ${JSON.stringify(state.crate)}, expected VOLCANO`);
+  assert(state.crateSheetHidden, 'slot 8: crate sheet is still open');
+  assert(
+    JSON.stringify(state.rarityChips) === JSON.stringify(EXPECTED_RARITY_CHIPS),
+    `slot 8: rarity chips are ${JSON.stringify(state.rarityChips)}`,
+  );
+  assert(state.selectedRarity === 'Common', `slot 8: selected rarity is ${JSON.stringify(state.selectedRarity)}`);
+  assert(state.selectedOwned === 'All', `slot 8: selected owned filter is ${JSON.stringify(state.selectedOwned)}`);
+  assert(state.showing === 'Showing 5 of 410', `slot 8: showing line is ${JSON.stringify(state.showing)}`);
+  assert(
+    JSON.stringify(state.cards.map((card) => card.name)) === JSON.stringify(EXPECTED_COLLECTION_SKINS),
+    `slot 8: card names are ${JSON.stringify(state.cards.map((card) => card.name))}`,
+  );
+  assert(state.cards.every((card) => card.locked), 'slot 8: expected all 5 cards marked Locked');
+  assert(state.searchValue === '', 'slot 8: search field is not empty');
+  return state;
+}
+
+async function prepareSlot9(page) {
+  await page.locator('#btn-shop').click();
+  await waitForScreen(page, 'loot', '#screen-loot');
+  await page.waitForFunction(() => document.querySelectorAll('#shop-grid .shop-tile').length === 41, null, {
+    timeout: 10000,
+  });
+  await page.locator('#shop-grid .shop-tile[data-crate="volcano"]').click();
+  await page.waitForFunction(() => document.getElementById('shop-sheet')?.hidden === false, null, { timeout: 5000 });
+  await page.locator('#btn-shop-sheet-close').click();
+  await page.waitForFunction(() => document.getElementById('shop-sheet')?.hidden === true, null, { timeout: 5000 });
+  await page.locator('#btn-loot-odds-picker').click();
+  await page.waitForFunction(
+    () => {
+      const odds = document.getElementById('loot-view-odds');
+      const open = document.getElementById('loot-view-open');
+      return !!odds && !odds.hidden && !!open && open.hidden;
+    },
+    null,
+    { timeout: 5000 },
+  );
+  await settle(page);
+
+  const state = await page.evaluate(() => ({
+    title: document.getElementById('loot-title')?.textContent?.trim() ?? '',
+    balance: document.getElementById('loot-balance')?.textContent?.trim() ?? '',
+    oddsTitle: document.getElementById('loot-odds-title')?.textContent?.trim() ?? '',
+    oddsLine: document.getElementById('loot-odds-line')?.textContent?.trim() ?? '',
+    oddsCrate: document.getElementById('loot-odds-crate')?.textContent?.trim() ?? '',
+    oddsRefunds: document.getElementById('loot-odds-refunds')?.textContent?.trim() ?? '',
+    oddsRows: Array.from(document.querySelectorAll('#loot-odds-body .loot-odds-row')).map((row) => [
+      row.querySelector('.loot-odds-row__name')?.textContent?.trim() ?? '',
+      row.querySelector('.loot-odds-row__pct')?.textContent?.trim() ?? '',
+      row.querySelector('.loot-odds-row__count')?.textContent?.trim() ?? '',
+      row.querySelector('.loot-odds-row__dup')?.textContent?.trim() ?? '',
+    ]),
+    openHidden: document.getElementById('loot-view-open')?.hidden === true,
+    spinHidden: document.getElementById('loot-view-spin')?.hidden === true,
+    revealHidden: document.getElementById('loot-view-reveal')?.hidden === true,
+    visibleText: document.getElementById('screen-loot')?.innerText ?? '',
+  }));
+  assert(state.title === 'SHOP', `slot 9: title is ${JSON.stringify(state.title)}`);
+  assert(state.balance === '5,020', `slot 9: SPARKS balance is ${JSON.stringify(state.balance)}, expected 5,020`);
+  assert(state.oddsTitle === EXPECTED_ODDS_TITLE, `slot 9: odds title is ${JSON.stringify(state.oddsTitle)}`);
+  assert(state.oddsLine === EXPECTED_ODDS_LINE, `slot 9: odds note is ${JSON.stringify(state.oddsLine)}`);
+  assert(
+    state.oddsCrate === 'VOLCANO CRATE · SAME ODDS IN EVERY CRATE',
+    `slot 9: crate line is ${JSON.stringify(state.oddsCrate)}`,
+  );
+  assert(
+    state.oddsRefunds ===
+      'DUPLICATE REFUNDS: COMMON +5 · UNCOMMON +10 · RARE +20 · EPIC +40 · SECRET +50 SPARKS',
+    `slot 9: refunds line is ${JSON.stringify(state.oddsRefunds)}`,
+  );
+  assert(
+    JSON.stringify(state.oddsRows) === JSON.stringify(EXPECTED_ODDS_ROWS),
+    `slot 9: odds rows are ${JSON.stringify(state.oddsRows)}`,
+  );
+  assert(state.openHidden && state.spinHidden && state.revealHidden, 'slot 9: another loot view is visible');
+  assert(!/REAL ODDS|PER OPEN/.test(state.visibleText), 'slot 9: old REAL ODDS / PER OPEN copy is still visible');
+  return state;
+}
+
+async function prepareSlot10(page) {
+  await page.locator('#btn-board').click();
+  await waitForScreen(page, 'leaderboard', '#screen-board');
+  await page.locator('#board-tab-steady').click();
+  await page.waitForFunction(
+    () => {
+      const tab = document.getElementById('board-tab-steady');
+      const loading = document.getElementById('board-loading');
+      const rows = Array.from(document.querySelectorAll('#board-list .board-row'));
+      return (
+        !!tab &&
+        tab.classList.contains('is-active') &&
+        tab.getAttribute('aria-selected') === 'true' &&
+        (!loading || loading.hidden) &&
+        rows.length === 2 &&
+        document.querySelectorAll('#board-list .board-row__steady').length === 2
+      );
+    },
+    null,
+    { timeout: 10000 },
+  );
+  await settle(page);
+
+  const state = await page.evaluate(() => ({
+    tabText: document.getElementById('board-tab-steady')?.textContent?.trim() ?? '',
+    tabActive: document.getElementById('board-tab-steady')?.classList.contains('is-active') ?? false,
+    tabSelected: document.getElementById('board-tab-steady')?.getAttribute('aria-selected') ?? '',
+    tabs: Array.from(document.querySelectorAll('#screen-board .board-tab')).map((el) => el.textContent?.trim() ?? ''),
+    rows: Array.from(document.querySelectorAll('#board-list .board-row')).map((row) => ({
+      text: row.innerText.replace(/\s+/g, ' ').trim(),
+      steady: !!row.querySelector('.board-row__steady'),
+      mine: row.classList.contains('is-me'),
+    })),
+    meLine: document.getElementById('board-me')?.textContent?.trim() ?? '',
+    whoLine: document.getElementById('board-username')?.textContent?.trim() ?? '',
+    loadingHidden: document.getElementById('board-loading')?.hidden === true,
+    errorHidden: document.getElementById('board-error')?.hidden === true,
+    offlineHidden: document.getElementById('board-offline')?.hidden === true,
+    offlineNoteHidden: document.getElementById('board-offline-note')?.hidden === true,
+  }));
+  assert(state.tabText === 'STEADY FIELD', `slot 10: steady tab text is ${JSON.stringify(state.tabText)}`);
+  assert(state.tabActive && state.tabSelected === 'true', 'slot 10: STEADY FIELD tab is not selected');
+  assert(
+    JSON.stringify(state.tabs) === JSON.stringify(['THIS WEEK', 'TODAY', 'ALL TIME', 'STEADY FIELD']),
+    `slot 10: tab list is ${JSON.stringify(state.tabs)}`,
+  );
+  assert(state.rows.length === 2, `slot 10: expected 2 rows, found ${state.rows.length}`);
+  assert(
+    state.rows[0].text.includes('TESTPILOT') &&
+      state.rows[0].text.includes('YOU') &&
+      state.rows[0].text.includes('55') &&
+      state.rows[0].mine,
+    `slot 10: row 1 is ${JSON.stringify(state.rows[0].text)}`,
+  );
+  assert(
+    state.rows[1].text.includes('RIVAL01') && state.rows[1].text.includes('24') && !state.rows[1].mine,
+    `slot 10: row 2 is ${JSON.stringify(state.rows[1].text)}`,
+  );
+  assert(state.rows.every((row) => row.steady), 'slot 10: expected Steady tags on both rows');
+  assert(
+    state.meLine === 'YOUR BEST · RANK 1 · 55 PTS · TESTPILOT',
+    `slot 10: best line is ${JSON.stringify(state.meLine)}`,
+  );
+  assert(state.whoLine === 'PLAYING AS TESTPILOT', `slot 10: who line is ${JSON.stringify(state.whoLine)}`);
+  assert(
+    state.loadingHidden && state.errorHidden && state.offlineHidden && state.offlineNoteHidden,
+    'slot 10: loading/error/offline UI is visible',
+  );
+  return state;
+}
+
+async function routeApi(route, workerEnv) {
+  const req = route.request();
+  const headers = new Headers();
+  for (const [key, value] of Object.entries(req.headers())) {
+    if (key === 'host' || key === 'content-length') continue;
+    headers.set(key, value);
+  }
+  const body = req.postDataBuffer();
+  const request = new Request(req.url(), {
+    method: req.method(),
+    headers,
+    ...(body && body.length > 0 ? { body } : {}),
+  });
+  const response = await worker.fetch(request, workerEnv);
+  const responseHeaders = Object.fromEntries(response.headers.entries());
+  await route.fulfill({
+    status: response.status,
+    headers: responseHeaders,
+    body: Buffer.from(await response.arrayBuffer()),
+  });
+}
+
+async function capture(browser, baseUrl, outDir, device, slot, workerEnv) {
+  const context = await browser.newContext({
+    viewport: device.viewport,
+    deviceScaleFactor: device.deviceScaleFactor,
+    isMobile: true,
+    hasTouch: true,
+    locale: 'en-US',
+    colorScheme: 'dark',
+    serviceWorkers: 'block',
+  });
+  // The release build may set VITE_API_BASE_URL to the production Worker. Route every
+  // /api/ call to the local Worker with the seeded in-memory D1, like the 4b39eed set.
+  await context.route('**/api/**', (route) => routeApi(route, workerEnv));
+  const save = makeSave();
+  const campaign = makeCampaign();
+  await context.addInitScript(initScript(save, campaign));
+  const page = await context.newPage();
+  page.setDefaultTimeout(15000);
+  const pageErrors = [];
+  page.on('pageerror', (err) => pageErrors.push(String(err?.message || err)));
+  try {
+    await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+    await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'menu', null, {
+      timeout: 15000,
+    });
+    await settle(page);
+
+    let state;
+    if (slot === 6) state = await prepareSlot6(page, device);
+    else if (slot === 8) state = await prepareSlot8(page);
+    else if (slot === 9) state = await prepareSlot9(page);
+    else if (slot === 10) state = await prepareSlot10(page);
+    else throw new Error(`Unsupported slot ${slot}`);
+
+    const label = `slot ${slot} ${device.name}`;
+    const common = await checkCommon(page, label);
+    assert(pageErrors.length === 0, `${label}: page errors: ${pageErrors.join(' | ')}`);
+    assert(common.lang === 'en', `${label}: html lang is ${JSON.stringify(common.lang)}, expected en`);
+
+    const file = path.join(outDir, `slot-${String(slot).padStart(2, '0')}-${device.name}.png`);
+    await page.screenshot({ path: file, fullPage: false });
+    const dims = pngSize(file);
+    assert(dims, `${label}: output is not a PNG (${file})`);
+    assert(
+      dims.width === device.expected.width && dims.height === device.expected.height,
+      `${label}: PNG is ${dims.width}x${dims.height}, expected ${device.expected.width}x${device.expected.height} (${file})`,
+    );
+    console.log(
+      `${path.relative(ROOT, file)}  ${dims.width}x${dims.height}  ${statSync(file).size} bytes  ${device.label}`,
+    );
+    return { slot, device: device.name, file, width: dims.width, height: dims.height, bytes: statSync(file).size, state };
+  } finally {
+    await page.close().catch(() => {});
+    await context.close().catch(() => {});
+  }
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  if (opts.help) {
+    printHelp();
+    return;
+  }
+  if (!existsSync(path.join(opts.dist, 'index.html'))) {
+    throw new Error(`dist/index.html not found in ${opts.dist}. Run npm run build first.`);
+  }
+  if (path.resolve(opts.out) === path.resolve(FINAL_DIR)) {
+    console.log('Note: writing directly to store/screenshots-final. The approved set will be overwritten.');
+  }
+  mkdirSync(opts.out, { recursive: true });
+
+  const workerEnv = await seedWorker();
+  const { server, port, distRoot } = await startServer(opts.dist, workerEnv, opts.port);
+  const baseUrl = `http://127.0.0.1:${port}`;
+  console.log(`Serving ${path.relative(ROOT, distRoot) || '.'} at ${baseUrl} with local worker /api/`);
+  console.log(`Writing slot 6, 8, 9 and 10 to ${path.relative(ROOT, opts.out) || '.'}`);
+
+  let browser;
+  try {
+    browser = await chromium.launch({
+      headless: true,
+      args: ['--no-sandbox', '--disable-dev-shm-usage'],
+      env: libEnv(),
+    });
+    const results = [];
+    for (const slot of SLOTS) {
+      for (const device of DEVICES) {
+        results.push(await capture(browser, baseUrl, opts.out, device, slot, workerEnv));
+      }
+    }
+    console.log(`\nCaptured ${results.length} PNGs:`);
+    for (const r of results) {
+      console.log(`  ${path.basename(r.file)}  ${r.width}x${r.height}  ${r.bytes} bytes`);
+    }
+  } finally {
+    if (browser) await browser.close().catch(() => {});
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+main().catch((error) => {
+  console.error(`Store slot capture failed: ${error?.message || error}`);
+  process.exitCode = 1;
+});
