@@ -21,6 +21,7 @@ function loadWorker(source, options = {}) {
 
   const cacheFor = (name) => ({
     async addAll(requests) {
+      if (options.addAllFail) throw new TypeError('precache failed');
       const urls = requests.map((request) => (typeof request === 'string' ? request : request.url));
       calls.addAll.push(urls);
       const map = cachesMap.get(name) ?? new Map();
@@ -275,6 +276,58 @@ test('/api/*, POST and cross-origin requests are never handled or cached', async
   const fresh = await worker.fetchEvent({ url: `${SCOPE}extra.txt` });
   assert.equal(await fresh.text(), 'network');
   assert.equal(worker.calls.put, 0, 'nothing is cached at runtime');
+});
+
+test('an old cache misses a new hashed chunk: the worker fetches it from the network, or returns 503 offline', async () => {
+  const online = makeWorker({ fetch: async (request) => new Response(`fresh:${request.url}`) });
+  await online.runLifecycle('install');
+  const response = await online.fetchEvent({ url: `${SCOPE}assets/chunk-99-new.js` });
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), `fresh:${SCOPE}assets/chunk-99-new.js`);
+  assert.deepEqual(online.calls.fetched, [`${SCOPE}assets/chunk-99-new.js`], 'a missing chunk goes to the network');
+  assert.equal(online.calls.put, 0, 'the missing chunk is not runtime-cached');
+
+  const source = renderServiceWorker({ version: 'abc123', precache: PRECACHE });
+  const hashedBlock = source.slice(
+    source.indexOf('if (isHashedAsset(url))'),
+    source.indexOf("if (request.mode === 'navigate')"),
+  );
+  assert.match(hashedBlock, /await fetch\(request\)/);
+  assert.doesNotMatch(hashedBlock, /fetchWithTimeout|NAVIGATION_TIMEOUT_MS/, 'a slow chunk is not cut off by the 4 s shell deadline');
+
+  const offline = makeWorker({ fetch: async () => { throw new TypeError('offline'); } });
+  await offline.runLifecycle('install');
+  const miss = await offline.fetchEvent({ url: `${SCOPE}assets/chunk-99-new.js` });
+  assert.equal(miss.status, 503, 'the worker returns a clean response instead of hanging');
+  assert.equal(miss.statusText, 'Offline');
+  assert.equal(offline.calls.put, 0);
+});
+
+test('an update waits with both caches intact until SKIP_WAITING, then activation deletes the old cache', async () => {
+  const worker = makeWorker({ active: {} });
+  worker.cachesMap.set('nd-shell-old', new Map([[`${SCOPE}assets/app-old.js`, new Response('old')]]));
+  await worker.runLifecycle('install');
+  assert.ok(worker.cachesMap.has('nd-shell-old'), 'the old cache stays while the new worker waits');
+  assert.ok(worker.cachesMap.has('nd-shell-abc123'), 'the new cache is complete before activation');
+  assert.equal(worker.calls.skipCount, 0);
+  assert.equal(worker.calls.claimed, false);
+
+  let waitPromise;
+  worker.listeners.get('message')({ data: { type: 'SKIP_WAITING' }, waitUntil: (promise) => (waitPromise = promise) });
+  await waitPromise;
+  await worker.runLifecycle('activate');
+  assert.deepEqual([...worker.cachesMap.keys()], ['nd-shell-abc123']);
+  assert.equal(worker.calls.claimed, true);
+});
+
+test('a failed update precache keeps the old cache and sends no update prompt', async () => {
+  const worker = makeWorker({ active: {}, addAllFail: true });
+  worker.cachesMap.set('nd-shell-old', new Map([[`${SCOPE}assets/app-old.js`, new Response('old')]]));
+  await assert.rejects(worker.runLifecycle('install'), /precache failed/);
+  assert.ok(worker.cachesMap.has('nd-shell-old'), 'the old cache is not deleted');
+  assert.equal(worker.cachesMap.get('nd-shell-old').size, 1);
+  assert.deepEqual(worker.calls.posted, [], 'no update prompt for an incomplete install');
+  assert.equal(worker.calls.skipCount, 0);
 });
 
 test('cached redirected HTML is served as a non-redirected response for navigations', async () => {
