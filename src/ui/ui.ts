@@ -1309,20 +1309,25 @@ export class UI {
     this.menuBadgesCount.textContent = text;
   }
 
-  /** Show a persistent menu notice when progress cannot be saved or the old save was unreadable. */
+  /** Show a persistent menu notice when progress cannot be saved or the old save is unreadable. */
   setSaveWarning(issue: string): void {
     const text =
-      issue === 'blocked'
-        ? 'PROGRESS NOT SAVED · Storage is blocked or this is a private tab.'
-        : issue === 'unreadable'
-          ? 'SAVE UNREADABLE · Your old save is kept. Progress is not saved this session.'
-          : '';
+      issue === 'newer'
+        ? 'SAVE FROM A NEWER VERSION · Update the game to keep your progress. Your save is kept.'
+        : issue === 'blocked'
+          ? 'PROGRESS NOT SAVED · Storage is blocked or this is a private tab.'
+          : issue === 'unreadable'
+            ? 'SAVE UNREADABLE · Your old save is kept. Progress is not saved this session.'
+            : '';
     if (this.saveWarning.dataset.issue === issue) return;
     this.saveWarning.dataset.issue = issue;
     const textEl = document.getElementById('save-warning-text') || this.saveWarning;
     textEl.textContent = text;
     this.saveWarning.hidden = text === '';
-    if (text) showVisualCue('error', 'Progress not saved', '进度未保存');
+    if (text) {
+      if (issue === 'newer') showVisualCue('error', 'Update needed', '请更新游戏');
+      else showVisualCue('error', 'Progress not saved', '进度未保存');
+    }
   }
 
   /** Update the spark balance on the start screen and in the shop. */
