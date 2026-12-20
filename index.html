@@ -3345,12 +3345,19 @@
         }
 
         // Chunk guard decision: act only when the failed resource is a hashed
-        // chunk of this build and a fresh check shows the server no longer has
-        // it (404/410, the mark of an old page after a new deploy). The guard
-        // never reloads the page and never cancels a navigation or a rejection;
-        // a transient, offline or unrelated failure does nothing.
+        // chunk of this build. Before app-ready (Q22): Safari below 27.3 caches
+        // a failed dynamic import as failed, so never trust a second import().
+        // Do one forced fetch with cache reload. If it is OK, reload the page
+        // once with ?r=<ts> so the engine starts clean; if it fails too, show
+        // the retry screen. One forced fetch, one reload per session, then the
+        // screen. No retry loop. The guard never calls preventDefault.
+        // After app-ready (Q23 mid-run guard, unchanged): only show the card
+        // when a fresh HEAD check says the chunk is gone (404/410), never reload.
         var CHUNK_PATH_RE = /(?:^|\/)assets\/chunk-\d+-[A-Za-z0-9_-]{6,}\.(?:js|css)$/;
+        var CHUNK_RELOAD_KEY = 'nd.chunkReload';
         var chunkChecks = {};
+        var chunkBootStarted = false;
+        var chunkReloading = false;
 
         function hashedChunkUrl(raw) {
           if (!raw || typeof raw !== 'string') return null;
@@ -3375,18 +3382,85 @@
           return null;
         }
 
+        function chunkReloadUsed() {
+          if (chunkReloading) return true;
+          try {
+            return window.sessionStorage.getItem(CHUNK_RELOAD_KEY) === '1';
+          } catch (e) {
+            // No session storage: never risk a reload loop.
+            return true;
+          }
+        }
+
+        function reloadWithCacheBust() {
+          chunkReloading = true;
+          var next = new URL(window.location.href);
+          next.searchParams.set('r', String(Date.now()));
+          window.location.replace(next.href);
+        }
+
         function checkMissingChunk(url) {
           if (!url || chunkChecks[url]) return;
           chunkChecks[url] = true;
-          if (typeof window.fetch !== 'function') return;
+          if (appReady) {
+            // Q23 mid-run guard: report only, never reload the page.
+            if (typeof window.fetch !== 'function') return;
+            try {
+              window
+                .fetch(url, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' })
+                .then(function (response) {
+                  if (response && (response.status === 404 || response.status === 410)) showBootError();
+                })
+                .catch(function () {});
+            } catch (e) {}
+            return;
+          }
+          // Q22 boot recovery: one forced fetch, one reload, then the screen.
+          // Only the first failed chunk at boot drives this. When the module
+          // graph fails, the browser also reports errors on other preloaded
+          // chunk links; those must not trigger another fetch or reload.
+          if (chunkBootStarted) return;
+          chunkBootStarted = true;
+          if (chunkReloadUsed()) {
+            showBootError();
+            return;
+          }
+          if (typeof window.fetch !== 'function') {
+            showBootError();
+            return;
+          }
           try {
             window
-              .fetch(url, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' })
-              .then(function (response) {
-                if (response && (response.status === 404 || response.status === 410)) showBootError();
-              })
-              .catch(function () {});
-          } catch (e) {}
+              .fetch(url, { cache: 'reload', credentials: 'same-origin' })
+              .then(
+                function (response) {
+                  if (!response || !response.ok) {
+                    showBootError();
+                    return;
+                  }
+                  if (chunkReloadUsed()) {
+                    showBootError();
+                    return;
+                  }
+                  try {
+                    window.sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
+                  } catch (e) {
+                    showBootError();
+                    return;
+                  }
+                  try {
+                    reloadWithCacheBust();
+                  } catch (e) {
+                    showBootError();
+                  }
+                },
+                function () {
+                  showBootError();
+                },
+              );
+          } catch (e) {
+            showBootError();
+          }
         }
 
         function failedChunkUrl(target) {
