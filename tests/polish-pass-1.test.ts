@@ -1014,7 +1014,7 @@ describe('Polish pass 1 static layout contracts', () => {
     expect(POLISH_CSS).toMatch(/@media \(min-width: 700px\)\s*\{\s*\.result-row\s*\{[^}]*flex-direction:\s*column/);
     expect(POLISH_CSS).toMatch(/\.icon-btn\.pause-control\s*\{[^}]*width:\s*44px[^}]*height:\s*44px/);
     expect(POLISH_CSS).toMatch(/\.icon-btn\.pause-control svg\s*\{[^}]*width:\s*18px[^}]*height:\s*18px/);
-    expect(POLISH_CSS).toMatch(/\.pause-card\s*\{[^}]*width:\s*280px[^}]*height:\s*260px/s);
+    expect(POLISH_CSS).toMatch(/\.pause-card\s*\{[^}]*width:\s*min\(280px, 100%\)[^}]*min-width:\s*min\(280px, 100%\)[^}]*height:\s*260px/s);
     expect(POLISH_CSS).toMatch(/@media \(min-width: 700px\)\s*\{\s*\.pause-card\s*\{[^}]*width:\s*320px[^}]*height:\s*280px/s);
     expect(POLISH_CSS).toMatch(/#screen-pause\.screen--pause\s*\{[^}]*background:\s*rgba\(11, 10, 31, 0\.8\)[^}]*transition:\s*opacity 120ms linear/s);
     expect(POLISH_CSS).toMatch(/\.card--loot \.btn\.loot-skip\s*\{[^}]*top:\s*calc\(var\(--safe-top\) \+ 16px\)[^}]*right:\s*calc\(var\(--safe-right\) \+ 16px\)[^}]*width:\s*100px[^}]*height:\s*44px/s);
