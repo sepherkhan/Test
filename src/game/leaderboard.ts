@@ -681,13 +681,17 @@ export class LeaderboardService {
         try {
           const result = await this.api.fetchBoard(filter, myName);
           if (myName.trim()) this.noteHidden(myName, result.hidden === true);
+          const hidden = result.hidden === true;
+          const rows = this.visibleLocalRows(result.rows);
+          const me =
+            !hidden && result.me && !this.isNameHidden(result.me.username) ? result.me : undefined;
           return {
-            rows: result.rows,
+            rows,
             total: result.total,
             source: 'remote',
             failed: false,
-            ...(result.me !== undefined ? { me: result.me } : {}),
-            ...(result.hidden === true ? { hidden: true } : {}),
+            ...(me !== undefined ? { me } : {}),
+            ...(hidden ? { hidden: true } : {}),
           };
         } catch {
           /* Timeout, offline drop or bad payload: fall back to the local board. */

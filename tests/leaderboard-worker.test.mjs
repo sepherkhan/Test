@@ -777,6 +777,35 @@ test('leaderboard auto-hide: 5 report days hide a name from every board; 4 days 
   assert.equal(Number(env.DB.db.prepare("SELECT COUNT(*) AS n FROM scores WHERE name = 'BADNAME'").get().n), 2);
 });
 
+test('hidden table: a hidden name is absent from every list while the viewer own row still shows', async () => {
+  const now = Date.now();
+  const today = new Date(now).toISOString().slice(0, 10);
+  const win = weekWindow(now);
+  assert.ok(win);
+  const inWeek = now - 1000 >= win.start ? now - 1000 : now;
+  insertRow({ name: 'BADHIDDEN', score: 9000, mode: 'infinite', createdAt: inWeek, day: today });
+  insertRow({ name: 'VIEWER', score: 500, mode: 'infinite', createdAt: inWeek, day: today });
+  env.DB.db.prepare('UPDATE scores SET steady = 1 WHERE name IN (?, ?)').run('BADHIDDEN', 'VIEWER');
+  env.DB.db
+    .prepare('INSERT INTO leaderboard_hidden_names (name, hidden, hidden_at) VALUES (?, 1, ?)')
+    .run('badhidden', now);
+
+  for (const period of ['week', 'today', 'all', 'steady']) {
+    const res = await jsonBody(await worker.fetch(req(`/api/scores?period=${period}&name=VIEWER`), env));
+    assert.ok(!res.rows.some((r) => r.name === 'BADHIDDEN'), `${period} hides the hidden name`);
+    assert.ok(res.rows.some((r) => r.name === 'VIEWER'), `${period} keeps the viewer own row`);
+    assert.equal(res.total, 1, `${period} counts only visible rows`);
+    if (period === 'week') {
+      assert.equal(res.me?.name, 'VIEWER');
+      assert.equal(res.me?.rank, 1);
+      assert.equal(res.me?.score, 500);
+    }
+  }
+  const plain = await jsonBody(await worker.fetch(req('/api/scores?period=all'), env));
+  assert.ok(!plain.rows.some((r) => r.name === 'BADHIDDEN'));
+  assert.ok(plain.rows.some((r) => r.name === 'VIEWER'));
+});
+
 test('leaderboard auto-hide: 5 reports on one day do not hide a name', async () => {
   const realNow = Date.now;
   const base = Date.UTC(2026, 11, 10, 12, 0, 0);
