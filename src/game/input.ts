@@ -419,15 +419,19 @@ export class InputController {
         this.handlers.onGesture();
         if (e.pointerType === 'touch') this.handlers.onTouchDetected();
         if (!this.enabled) return;
-        this.beginSlowHold(e.pointerId);
         // PADS and KEYS modes ignore field drags.
         if (this.controlsMode !== 'drag') return;
         if (this.dragPointer !== null) return;
-        // One primary pointer only: a palm or second finger never steers.
+        // One primary pointer only: a palm or second finger never steers or steals hold-to-slow.
         if (e.pointerType === 'touch' && e.isPrimary === false) return;
         const rect = this.canvas.getBoundingClientRect();
         const localY = e.clientY - rect.top;
         if (localY < this.dragBandTop || localY > this.dragBandBottom) return;
+        // Ignore touches in the letterbox bands outside the playfield.
+        const fieldLeft = rect.left + rect.width * this.fieldLeftFrac;
+        const fieldRight = fieldLeft + rect.width * this.fieldWidthFrac;
+        if (e.clientX < fieldLeft - 1 || e.clientX > fieldRight + 1) return;
+        this.beginSlowHold(e.pointerId);
         e.preventDefault();
         this.dragPointer = e.pointerId;
         this.pointerHeldSince = performance.now();
@@ -483,6 +487,15 @@ export class InputController {
     this.canvas.addEventListener('pointercancel', endDrag, { signal });
     this.canvas.addEventListener('lostpointercapture', endDrag, { signal });
 
+    // Stop iOS page scroll, rubber-band and pinch while a run accepts touch steering.
+    this.canvas.addEventListener(
+      'touchmove',
+      (e: TouchEvent) => {
+        if (this.enabled) e.preventDefault();
+      },
+      { signal, passive: false },
+    );
+
     // On-screen steering pads.
     const bindPad = (btn: HTMLButtonElement, dir: -1 | 1) => {
       btn.addEventListener(
@@ -496,6 +509,8 @@ export class InputController {
           // KEYS mode disables the touch pads; otherwise a field drag wins over a pad.
           if (this.controlsMode === 'keys') return;
           if (this.dragPointer !== null && this.controlsMode === 'drag') return;
+          // One pad pointer only: a second finger never changes or releases steering.
+          if (this.padPointers.size > 0) return;
           this.padPointers.set(e.pointerId, dir);
           this.padPressedAt = performance.now();
           this.padHeldUntil = 0;
