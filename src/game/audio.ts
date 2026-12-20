@@ -99,6 +99,9 @@ export class AudioEngine {
   private resumePending = false;
   private resumeTimer: number | null = null;
   private suspendTimer: number | null = null;
+  private wasHidden = false;
+  private recoverableResume = false;
+  private stateChangeHandler: (() => void) | null = null;
   private onAudioDead: (() => void) | null = null;
   private musicDucking = false;
   private musicDuckTimer: number | null = null;
@@ -127,6 +130,20 @@ export class AudioEngine {
     }
     if (typeof window !== 'undefined') {
       window.addEventListener('pagehide', () => this.handleHidden(), { signal: this.musicAbort.signal });
+      window.addEventListener(
+        'pageshow',
+        () => {
+          if (!document.hidden) this.handleVisible();
+        },
+        { signal: this.musicAbort.signal },
+      );
+      window.addEventListener(
+        'focus',
+        () => {
+          if (!document.hidden && (this.wasHidden || this.recoverableResume)) this.handleVisible();
+        },
+        { signal: this.musicAbort.signal },
+      );
     }
   }
 
@@ -150,7 +167,7 @@ export class AudioEngine {
         this.haltMusic();
         this.stopAll();
       } else if (this.ctx && this.musicEnabled && !this.musicPaused && !(typeof document !== 'undefined' && document.hidden)) {
-        if (this.ctx.state === 'suspended') this.resumeContext();
+        if (this.ctx.state !== 'running') this.resumeContext(this.recoverableResume);
         else this.beginMusic();
       }
     } catch {
@@ -195,7 +212,7 @@ export class AudioEngine {
     this.musicEnabled = next;
     try {
       if (next && this.ctx && !this.musicPaused) {
-        if (this.ctx.state === 'suspended') this.resumeContext();
+        if (this.ctx.state !== 'running') this.resumeContext(this.recoverableResume);
         else this.beginMusic();
       } else if (!next) {
         this.haltMusic();
@@ -218,7 +235,7 @@ export class AudioEngine {
       if (next) {
         this.haltMusic();
       } else if (this.ctx && this.musicEnabled) {
-        if (this.ctx.state === 'suspended') this.resumeContext();
+        if (this.ctx.state !== 'running') this.resumeContext(this.recoverableResume);
         else this.beginMusic();
       }
     } catch {
@@ -347,10 +364,19 @@ export class AudioEngine {
           this.musicFilter = null;
         }
       }
-      if (this.ctx.state === 'suspended') {
-        this.resumeContext();
-      } else if (this.musicEnabled && !this.musicPaused) {
-        this.beginMusic();
+      if (this.stateChangeHandler === null) {
+        const target = this.ctx as AudioContext & { addEventListener?: (type: string, listener: () => void) => void };
+        if (typeof target.addEventListener === 'function') {
+          this.stateChangeHandler = () => this.handleContextStateChange();
+          target.addEventListener('statechange', this.stateChangeHandler);
+        }
+      }
+      if (this.ctx.state !== 'running') {
+        this.resumeContext(this.recoverableResume || this.wasHidden);
+      } else {
+        this.wasHidden = false;
+        this.recoverableResume = false;
+        if (this.musicEnabled && !this.musicPaused) this.beginMusic();
       }
     } catch {
       this.broken = true;
@@ -363,6 +389,8 @@ export class AudioEngine {
   private handleHidden(): void {
     try {
       this.musicPaused = true;
+      this.wasHidden = true;
+      if (this.ctx) this.recoverableResume = true;
       this.haltMusic();
       this.stopAll();
       this.suspendContext();
@@ -376,12 +404,55 @@ export class AudioEngine {
     try {
       if (this.audioDead) return;
       this.musicPaused = false;
-      if (!this.ctx) return;
-      if (this.ctx.state === 'suspended') this.resumeContext();
-      else if (this.musicEnabled) this.beginMusic();
+      if (!this.ctx) {
+        this.wasHidden = false;
+        return;
+      }
+      const recoverable = this.wasHidden || this.recoverableResume;
+      if (this.ctx.state !== 'running') this.resumeContext(recoverable);
+      else {
+        this.wasHidden = false;
+        this.recoverableResume = false;
+        if (this.musicEnabled) this.beginMusic();
+      }
     } catch {
       /* Audio lifecycle must never break the page. */
     }
+  }
+
+  /**
+   * iOS Safari marks the context 'interrupted' for the ring/silent switch or a
+   * phone call and may suspend it without a visibility change. Recover from
+   * both, and rebuild music only once the context reports running again.
+   */
+  private handleContextStateChange(): void {
+    const ctx = this.ctx;
+    if (!ctx || this.audioDead) return;
+    const state = ctx.state as string;
+    if (state === 'running') {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (this.resumeTimer !== null) {
+        window.clearTimeout(this.resumeTimer);
+        this.resumeTimer = null;
+      }
+      this.resumePending = false;
+      this.musicPaused = false;
+      this.recoverableResume = false;
+      this.wasHidden = false;
+      this.onContextRunning();
+      return;
+    }
+    if (state !== 'interrupted' && state !== 'suspended') return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    this.recoverableResume = true;
+    this.musicPaused = true;
+    try {
+      this.haltMusic();
+      this.stopAll();
+    } catch {
+      /* Ignore cleanup errors. */
+    }
+    this.resumeContext(true);
   }
 
   /** Call ctx.suspend() without awaiting; race a 1500 ms timeout and catch errors. */
@@ -411,12 +482,18 @@ export class AudioEngine {
     }
   }
 
-  /** Call ctx.resume() behind a 1500 ms timeout; mark audio dead on timeout. Never await. */
-  private resumeContext(): void {
+  /**
+   * Call ctx.resume() behind a 1500 ms timeout. A hidden/background or
+   * interruption resume is retryable on the next gesture; an initial resume
+   * that never settles still marks audio dead. Never await.
+   */
+  private resumeContext(recoverable = false): void {
     if (this.audioDead) return;
     const ctx = this.ctx;
     if (!ctx) return;
     if (ctx.state === 'running') {
+      this.recoverableResume = false;
+      this.wasHidden = false;
       this.onContextRunning();
       return;
     }
@@ -426,8 +503,18 @@ export class AudioEngine {
     const timer = window.setTimeout(() => {
       if (settled) return;
       settled = true;
+      if (this.resumeTimer === timer) this.resumeTimer = null;
       this.resumePending = false;
-      this.resumeTimer = null;
+      if (ctx.state === 'running') {
+        this.recoverableResume = false;
+        this.wasHidden = false;
+        this.onContextRunning();
+        return;
+      }
+      if (recoverable) {
+        this.recoverableResume = true;
+        return;
+      }
       this.markAudioDead();
     }, AUDIO_RESUME_TIMEOUT_MS);
     this.resumeTimer = timer;
@@ -437,7 +524,12 @@ export class AudioEngine {
       window.clearTimeout(timer);
       if (this.resumeTimer === timer) this.resumeTimer = null;
       this.resumePending = false;
-      if (!ok || this.audioDead) return;
+      if (!ok || this.audioDead) {
+        if (recoverable) this.recoverableResume = true;
+        return;
+      }
+      this.recoverableResume = false;
+      this.wasHidden = false;
       this.onContextRunning();
     };
     try {
@@ -446,13 +538,15 @@ export class AudioEngine {
       else done(true);
     } catch {
       done(false);
-      this.markAudioDead();
+      if (!recoverable) this.markAudioDead();
     }
   }
 
   /** Resume succeeded: rebuild music only now, never before. */
   private onContextRunning(): void {
     if (this.audioDead) return;
+    this.recoverableResume = false;
+    this.wasHidden = false;
     if (this.musicEnabled && !this.musicPaused && !(typeof document !== 'undefined' && document.hidden)) {
       this.beginMusic();
     }
@@ -545,6 +639,15 @@ export class AudioEngine {
   destroy(): void {
     this.clearDuck();
     this.musicAbort.abort();
+    if (this.ctx && this.stateChangeHandler) {
+      try {
+        const target = this.ctx as AudioContext & { removeEventListener?: (type: string, listener: () => void) => void };
+        target.removeEventListener?.('statechange', this.stateChangeHandler);
+      } catch {
+        /* Ignore cleanup errors. */
+      }
+    }
+    this.stateChangeHandler = null;
     if (this.resumeTimer !== null) {
       window.clearTimeout(this.resumeTimer);
       this.resumeTimer = null;
@@ -603,8 +706,8 @@ export class AudioEngine {
     // Audio starts only after the first user gesture unlocks the context; a cue
     // before that is counted but makes no sound and creates no AudioContext.
     if (!this.ctx || !this.master) return;
-    if (this.ctx.state === 'suspended') {
-      this.resumeContext();
+    if (this.ctx.state !== 'running') {
+      this.resumeContext(this.recoverableResume);
     }
     try {
       const calmSound = this.calm;
@@ -786,7 +889,7 @@ export class AudioEngine {
     try {
       if (!this.admit('combo')) return;
       if (!this.ctx || !this.master) return;
-      if (this.ctx.state === 'suspended') this.resumeContext();
+      if (this.ctx.state !== 'running') this.resumeContext(this.recoverableResume);
       const safe = Math.max(1, Math.min(12, Math.floor(step)));
       const f = Math.min(MAX_CUE_HZ, 880 * Math.pow(1.06, safe - 1));
       this.tone({ f, type: 'triangle', d: 0.09, v: 0.06 });

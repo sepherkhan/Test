@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   TAP_HAPTIC_BUTTON_IDS,
   TAP_HAPTIC_SWITCH_CLASS,
-  TAP_HAPTIC_TICK_MS,
   TAP_HAPTIC_WRAP_CLASS,
   detectTapHapticPlatform,
   initTapHaptics,
@@ -246,7 +245,7 @@ describe('iPhone switch overlay', () => {
   });
 });
 
-describe('Android vibration preset', () => {
+describe('Android no-op platform (never calls navigator.vibrate)', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
   });
@@ -255,7 +254,7 @@ describe('Android vibration preset', () => {
     document.body.innerHTML = '';
   });
 
-  it('calls navigator.vibrate(8) on a wrapped button click and keeps the action', () => {
+  it('keeps the original button untouched and never calls navigator.vibrate', () => {
     mountButtons(['btn-loot-open-one']);
     const btn = document.getElementById('btn-loot-open-one') as HTMLButtonElement;
     const vibrate = vi.fn(() => true);
@@ -264,18 +263,17 @@ describe('Android vibration preset', () => {
     btn.addEventListener('click', () => clicks++);
     const ctl = initTapHaptics({ navigator: androidNav });
     expect(ctl.platform).toBe('android');
-    expect(ctl.wiredIds()).toEqual(['btn-loot-open-one']);
+    expect(ctl.wiredIds()).toEqual([]);
     expect(document.querySelector(`.${TAP_HAPTIC_WRAP_CLASS}`)).toBeNull();
     expect(btn.parentElement?.classList.contains('holder')).toBe(true);
 
     btn.click();
     expect(clicks).toBe(1);
-    expect(vibrate).toHaveBeenCalledTimes(1);
-    expect(vibrate).toHaveBeenCalledWith(TAP_HAPTIC_TICK_MS);
+    expect(vibrate).not.toHaveBeenCalled();
     ctl.destroy();
   });
 
-  it('swallows vibrate throws so the button action always fires, and respects disabled/off', () => {
+  it('never installs a click listener, so buttons keep their native action and disabled state', () => {
     mountButtons(['btn-shop-action']);
     const btn = document.getElementById('btn-shop-action') as HTMLButtonElement;
     const vibrate = vi.fn(() => {
@@ -287,17 +285,18 @@ describe('Android vibration preset', () => {
 
     expect(() => btn.click()).not.toThrow();
     expect(clicks).toBe(1);
-    expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(vibrate).not.toHaveBeenCalled();
 
     ctl.setEnabled(false);
     btn.click();
     expect(clicks).toBe(2);
-    expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(vibrate).not.toHaveBeenCalled();
 
     ctl.setEnabled(true);
     btn.disabled = true;
     btn.click();
-    expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(clicks).toBe(2);
+    expect(vibrate).not.toHaveBeenCalled();
     ctl.destroy();
   });
 });

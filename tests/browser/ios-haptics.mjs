@@ -322,7 +322,7 @@ try {
     await scrollContext.close();
   }
 
-  // --- Android: original button kept, navigator.vibrate(8) on tap ---
+  // --- Android: no-op, never calls navigator.vibrate ---
   {
     const { context: androidContext, page: androidPage } = await newPage(ANDROID_UA, `window.__vibes = []; try { navigator.vibrate = (p) => { window.__vibes.push(p); return true; }; } catch {}`);
     const android = await androidPage.evaluate(() => ({
@@ -330,7 +330,7 @@ try {
       inputs: document.querySelectorAll('input.tap-haptic-switch').length,
       playParent: document.getElementById('btn-home-play')?.parentElement?.className,
     }));
-    ok(android.wrapped === 0 && android.inputs === 0, 'android: no iPhone overlay is added');
+    ok(android.wrapped === 0 && android.inputs === 0, 'android: no haptic overlay or wrapper is added');
     const play = await androidPage.evaluate(() => {
       const btn = document.getElementById('btn-home-play');
       window.__clicks = 0;
@@ -343,7 +343,7 @@ try {
     await androidPage.waitForTimeout(120);
     const androidAfter = await androidPage.evaluate(() => ({ vibes: window.__vibes, clicks: window.__clicks }));
     ok(androidAfter.clicks === 1, `android: tap fires original button once (got ${androidAfter.clicks})`);
-    ok(JSON.stringify(androidAfter.vibes) === '[8]', `android: tap calls navigator.vibrate(8) once (got ${JSON.stringify(androidAfter.vibes)})`);
+    ok(JSON.stringify(androidAfter.vibes) === '[]', `android: tap never calls navigator.vibrate (got ${JSON.stringify(androidAfter.vibes)})`);
     await androidContext.close();
   }
 

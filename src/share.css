@@ -138,7 +138,8 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(var(--safe-top) + 12px) 12px calc(var(--safe-bottom) + 12px);
+  padding: calc(var(--safe-top) + 12px) calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 12px)
+    calc(var(--safe-left) + 12px);
   background: rgba(2, 4, 14, 0.88);
   color: var(--text);
   font-family: var(--font);
@@ -717,7 +718,8 @@ html[data-text-size='l'] .result-save-status {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: calc(var(--safe-top) + 12px) 12px calc(var(--safe-bottom) + 12px);
+  padding: calc(var(--safe-top) + 12px) calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 12px)
+    calc(var(--safe-left) + 12px);
   background: rgba(2, 4, 14, 0.9);
   color: var(--text);
   font-family: var(--font);
