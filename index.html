@@ -3256,7 +3256,6 @@
         var appReady = false;
         var splashReadyAt = 0;
         var bootFailed = false;
-        var AUTO_KEY = 'nd.bootRetry';
 
         try {
           var storedLang = window.localStorage.getItem('nd.lang');
@@ -3319,31 +3318,13 @@
         window.addEventListener('nd-app-ready', function () {
           if (appReady) return;
           appReady = true;
-          try {
-            window.sessionStorage.removeItem(AUTO_KEY);
-          } catch (e) {}
           splashReadyAt = performance.now();
           hideWhenVisible();
         });
 
-        function autoRetryOnce() {
-          if (appReady) return false;
-          try {
-            if (window.sessionStorage.getItem(AUTO_KEY) === '1') return false;
-            window.sessionStorage.setItem(AUTO_KEY, '1');
-            return true;
-          } catch (e) {
-            return false;
-          }
-        }
-
         function showBootError() {
           if (bootFailed) return;
           bootFailed = true;
-          if (autoRetryOnce()) {
-            window.location.reload();
-            return;
-          }
           hideSplash();
           if (app) app.setAttribute('aria-hidden', 'true');
           if (bootError) bootError.hidden = false;
@@ -3356,37 +3337,87 @@
 
         if (reload) {
           reload.addEventListener('click', function () {
-            // Reload the page instead of re-importing the same URL: Safari below
-            // 27.3 caches a failed dynamic import as failed (Apple bug 182908208).
+            // Only this player tap reloads the page. Reload instead of re-importing
+            // the same URL: Safari below 27.3 caches a failed dynamic import as
+            // failed (Apple bug 182908208).
             window.location.reload();
           });
         }
 
-        function isLoadTarget(target) {
-          if (!target || !target.tagName) return false;
-          if (target.tagName === 'SCRIPT') return true;
+        // Chunk guard decision: act only when the failed resource is a hashed
+        // chunk of this build and a fresh check shows the server no longer has
+        // it (404/410, the mark of an old page after a new deploy). The guard
+        // never reloads the page and never cancels a navigation or a rejection;
+        // a transient, offline or unrelated failure does nothing.
+        var CHUNK_PATH_RE = /(?:^|\/)assets\/chunk-\d+-[A-Za-z0-9_-]{6,}\.(?:js|css)$/;
+        var chunkChecks = {};
+
+        function hashedChunkUrl(raw) {
+          if (!raw || typeof raw !== 'string') return null;
+          var parsed;
+          try {
+            parsed = new URL(raw, window.location.href);
+          } catch (e) {
+            return null;
+          }
+          if (parsed.origin !== window.location.origin) return null;
+          if (!CHUNK_PATH_RE.test(parsed.pathname)) return null;
+          return parsed.href;
+        }
+
+        function chunkUrlFromMessage(message) {
+          if (!message || typeof message !== 'string') return null;
+          var parts = message.split(/[\s'")]+/);
+          for (var i = 0; i < parts.length; i++) {
+            var url = hashedChunkUrl(parts[i].replace(/[.,;:]+$/, ''));
+            if (url) return url;
+          }
+          return null;
+        }
+
+        function checkMissingChunk(url) {
+          if (!url || chunkChecks[url]) return;
+          chunkChecks[url] = true;
+          if (typeof window.fetch !== 'function') return;
+          try {
+            window
+              .fetch(url, { method: 'HEAD', cache: 'no-store', credentials: 'same-origin' })
+              .then(function (response) {
+                if (response && (response.status === 404 || response.status === 410)) showBootError();
+              })
+              .catch(function () {});
+          } catch (e) {}
+        }
+
+        function failedChunkUrl(target) {
+          if (!target || !target.tagName) return null;
+          if (target.tagName === 'SCRIPT') return hashedChunkUrl(target.src || target.getAttribute('src'));
           if (target.tagName === 'LINK') {
             var rel = (target.getAttribute('rel') || '').toLowerCase();
-            return rel === 'stylesheet' || rel === 'modulepreload' || rel === 'preload';
+            if (rel === 'stylesheet' || rel === 'modulepreload' || rel === 'preload') {
+              return hashedChunkUrl(target.href || target.getAttribute('href'));
+            }
           }
-          return false;
+          return null;
         }
 
         window.addEventListener(
           'error',
           function (event) {
-            if (isLoadTarget(event.target) || (!appReady && event.target === window)) showBootError();
+            var url = failedChunkUrl(event && event.target);
+            if (url) checkMissingChunk(url);
           },
           true,
         );
 
         window.addEventListener('unhandledrejection', function (event) {
-          var reason = event.reason;
+          var reason = event && event.reason;
           var message = reason && (reason.message || reason.name || String(reason));
-          if (/dynamically imported|module script|Loading chunk|ChunkLoadError|preload CSS/i.test(message || '')) {
-            if (event.preventDefault) event.preventDefault();
-            showBootError();
+          if (!message || !/dynamically imported|module script|Loading chunk|ChunkLoadError|preload CSS/i.test(message)) {
+            return;
           }
+          var url = chunkUrlFromMessage(message);
+          if (url) checkMissingChunk(url);
         });
       })();
     </script>

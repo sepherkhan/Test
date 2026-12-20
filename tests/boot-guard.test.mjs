@@ -9,13 +9,20 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HTML = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const BOOT_SCRIPT = [...HTML.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)]
   .map((match) => match[1])
-  .find((source) => source.includes("AUTO_KEY = 'nd.bootRetry'"));
+  .find((source) => source.includes('function showBootError'));
 assert.ok(BOOT_SCRIPT, 'index.html contains the inline boot guard script');
 
-/** Run the real inline boot guard against small fake DOM/storage objects. */
-function bootPage({ session = new Map(), storage = new Map() } = {}) {
+const flush = async () => {
+  for (let i = 0; i < 6; i++) await Promise.resolve();
+};
+
+/**
+ * Run the real inline boot guard against small fake DOM/storage objects.
+ * fetchImpl/status emulate the fresh network check for a hashed chunk.
+ */
+function bootPage({ session = new Map(), storage = new Map(), fetchStatus = 404, fetchImpl = null } = {}) {
   const listeners = new Map();
-  const stats = { reloads: 0, focused: 0 };
+  const stats = { reloads: 0, focused: 0, fetches: [], prevented: 0 };
   let now = 0;
 
   const makeStorage = (map) => ({
@@ -28,11 +35,12 @@ function bootPage({ session = new Map(), storage = new Map() } = {}) {
     },
   });
 
-  const makeElement = (tagName, id, hidden = false) => {
+  const makeElement = (tagName, id, hidden = false, props = {}) => {
     const attrs = new Map();
     const classes = new Set();
     const handlers = new Map();
     const element = {
+      ...props,
       id,
       tagName,
       hidden,
@@ -45,7 +53,10 @@ function bootPage({ session = new Map(), storage = new Map() } = {}) {
       setAttribute: (name, value) => {
         attrs.set(name, String(value));
       },
-      getAttribute: (name) => attrs.get(name) ?? null,
+      getAttribute: (name) => {
+        if (Object.prototype.hasOwnProperty.call(props, name)) return String(props[name]);
+        return attrs.get(name) ?? null;
+      },
       addEventListener: (type, handler) => {
         if (!handlers.has(type)) handlers.set(type, []);
         handlers.get(type).push(handler);
@@ -66,6 +77,7 @@ function bootPage({ session = new Map(), storage = new Map() } = {}) {
     splash: makeElement('DIV', 'splash'),
     'boot-error': makeElement('DIV', 'boot-error', true),
     'btn-boot-reload': makeElement('BUTTON', 'btn-boot-reload'),
+    'sw-update': makeElement('BUTTON', 'sw-update', true),
     app: makeElement('DIV', 'app'),
   };
   elements.app.querySelectorAll = () => [{ opacity: 1 }];
@@ -78,6 +90,8 @@ function bootPage({ session = new Map(), storage = new Map() } = {}) {
   const win = {
     location: {
       search: '',
+      href: 'https://neon.test/',
+      origin: 'https://neon.test',
       reload: () => {
         stats.reloads += 1;
       },
@@ -99,6 +113,11 @@ function bootPage({ session = new Map(), storage = new Map() } = {}) {
       if (!listeners.has(type)) listeners.set(type, []);
       listeners.get(type).push(handler);
     },
+    fetch: (url, options = {}) => {
+      stats.fetches.push({ url, options });
+      if (fetchImpl) return fetchImpl(url, options);
+      return Promise.resolve({ status: fetchStatus, ok: fetchStatus >= 200 && fetchStatus < 300 });
+    },
   };
   win.window = win;
 
@@ -107,6 +126,7 @@ function bootPage({ session = new Map(), storage = new Map() } = {}) {
     document,
     performance: { now: () => now },
     getComputedStyle: () => ({ opacity: '1' }),
+    URL,
     URLSearchParams,
     console,
   };
@@ -120,12 +140,19 @@ function bootPage({ session = new Map(), storage = new Map() } = {}) {
     dispatch(type, event = {}) {
       for (const handler of listeners.get(type) ?? []) handler(event);
     },
-    chunkError() {
+    scriptError(src) {
+      this.dispatch('error', { target: makeElement('SCRIPT', '', false, { src }) });
+    },
+    linkError(rel, href) {
+      this.dispatch('error', { target: makeElement('LINK', '', false, { rel, href }) });
+    },
+    rejection(message) {
       let prevented = false;
       this.dispatch('unhandledrejection', {
-        reason: new TypeError('Failed to fetch dynamically imported module: https://neon.test/assets/chunk-05-old111.js'),
+        reason: new TypeError(message),
         preventDefault: () => {
           prevented = true;
+          stats.prevented += 1;
         },
       });
       return prevented;
@@ -140,90 +167,129 @@ test('boot guard markup, copy and script order protect an early chunk failure', 
   assert.match(HTML, /#boot-error\s*\{[^}]*position:\s*fixed;[^}]*z-index:\s*1000;/s);
   assert.match(HTML, /#boot-error\[hidden\]\s*\{[^}]*display:\s*none/s);
 
-  const bootScriptAt = HTML.indexOf("AUTO_KEY = 'nd.bootRetry'");
+  const bootScriptAt = HTML.indexOf('function showBootError');
   const moduleAt = HTML.indexOf('<script type="module" src="/src/main.ts">');
   assert.ok(bootScriptAt > 0, 'inline boot guard exists');
   assert.ok(bootScriptAt < moduleAt, 'boot guard runs before the module entry');
   assert.match(BOOT_SCRIPT, /window\.addEventListener\('nd-app-ready'/);
   assert.match(BOOT_SCRIPT, /window\.location\.reload\(\)/);
   assert.match(BOOT_SCRIPT, /Loading chunk\|ChunkLoadError/);
+  assert.doesNotMatch(BOOT_SCRIPT, /autoRetryOnce|nd\.bootRetry/, 'no automatic reload or retry flag');
 });
 
-test('a failed old chunk auto-retries once, then shows the error state and Try again reloads', () => {
-  const session = new Map();
+test('the guard ignores non-chunk, cached, offline and unrelated failures', async () => {
+  // Non-hashed script URL: no check, no card, no reload.
+  const plain = bootPage({ fetchStatus: 404 });
+  plain.scriptError('https://neon.test/assets/missing.js');
+  await flush();
+  assert.equal(plain.stats.fetches.length, 0);
+  assert.equal(plain.elements['boot-error'].hidden, true);
+  assert.equal(plain.stats.reloads, 0);
 
-  // First failed boot: one automatic reload, no error card yet, retry flag stored.
-  const first = bootPage({ session });
-  first.chunkError();
-  assert.equal(first.stats.reloads, 1, 'first chunk failure retries once');
-  assert.equal(first.session.get('nd.bootRetry'), '1');
-  assert.equal(first.elements['boot-error'].hidden, true, 'error card waits for the retry');
+  // Another origin: not a hashed chunk of this build.
+  plain.scriptError('https://cdn.example/assets/chunk-05-old111.js');
+  await flush();
+  assert.equal(plain.stats.fetches.length, 0);
 
-  // The reloaded page still gets the same failed chunk: now the error state shows.
-  const second = bootPage({ session });
-  second.chunkError();
-  assert.equal(second.stats.reloads, 0, 'no second automatic reload');
-  assert.equal(second.elements['boot-error'].hidden, false);
-  assert.equal(second.elements.app.getAttribute('aria-hidden'), 'true');
-  assert.equal(second.elements.splash.classList.contains('is-done'), true);
-  assert.equal(second.stats.focused, 1, 'Try again gets focus');
+  // Runtime window error before app ready: ignored.
+  plain.dispatch('error', { target: plain.win });
+  await flush();
+  assert.equal(plain.elements['boot-error'].hidden, true);
 
-  // Try again reloads the whole page; reloading is not a dynamic import retry.
-  second.elements['btn-boot-reload'].click();
-  assert.equal(second.stats.reloads, 1);
+  // Hashed chunk URL, but the fresh check still finds it (200): not missing, do nothing.
+  const cached = bootPage({ fetchStatus: 200 });
+  cached.scriptError('https://neon.test/assets/chunk-05-old111.js');
+  await flush();
+  assert.equal(cached.stats.fetches.length, 1);
+  assert.equal(cached.stats.fetches[0].url, 'https://neon.test/assets/chunk-05-old111.js');
+  const checkOptions = cached.stats.fetches[0].options;
+  assert.equal(checkOptions.method, 'HEAD');
+  assert.equal(checkOptions.cache, 'no-store');
+  assert.equal(checkOptions.credentials, 'same-origin');
+  assert.equal(cached.elements['boot-error'].hidden, true);
+  assert.equal(cached.stats.reloads, 0);
 
-  // The next page boots normally: nd-app-ready hides the error and clears the retry flag.
-  const third = bootPage({ session });
-  third.dispatch('nd-app-ready');
-  assert.equal(third.session.get('nd.bootRetry'), undefined);
-  assert.equal(third.elements['boot-error'].hidden, true);
-  assert.equal(third.elements.splash.classList.contains('is-done'), true);
-  assert.equal(third.stats.reloads, 0);
+  // Server error or offline (fetch rejects): not a missing chunk, do nothing.
+  const unavailable = bootPage({ fetchStatus: 503 });
+  unavailable.scriptError('https://neon.test/assets/chunk-05-old111.js');
+  await flush();
+  assert.equal(unavailable.elements['boot-error'].hidden, true);
+  assert.equal(unavailable.stats.reloads, 0);
+
+  const offline = bootPage({ fetchImpl: () => Promise.reject(new TypeError('Failed to fetch')) });
+  offline.scriptError('https://neon.test/assets/chunk-05-old111.js');
+  await flush();
+  assert.equal(offline.elements['boot-error'].hidden, true);
+  assert.equal(offline.stats.reloads, 0);
+
+  // Unrelated and non-chunk rejections are left alone and never prevented.
+  assert.equal(plain.rejection('network request failed'), false);
+  assert.equal(
+    plain.rejection('Failed to fetch dynamically imported module: https://neon.test/assets/missing.js'),
+    false,
+  );
+  await flush();
+  assert.equal(plain.elements['boot-error'].hidden, true);
+  assert.equal(plain.stats.prevented, 0);
+  assert.equal(plain.stats.reloads, 0);
 });
 
-test('a failed script or modulepreload link uses the same calm error state; unrelated rejections do not', () => {
-  const unrelated = bootPage();
-  let prevented = false;
-  unrelated.dispatch('unhandledrejection', {
-    reason: new Error('network request failed'),
-    preventDefault: () => {
-      prevented = true;
-    },
-  });
-  assert.equal(prevented, false, 'an unrelated rejection is not swallowed');
-  assert.equal(unrelated.elements['boot-error'].hidden, true);
-  assert.equal(unrelated.stats.reloads, 0);
-
-  const session = new Map();
-  const first = bootPage({ session });
-  first.dispatch('error', {
-    target: { tagName: 'LINK', getAttribute: (name) => (name === 'rel' ? 'modulepreload' : null) },
-  });
-  assert.equal(first.stats.reloads, 1, 'a failed modulepreload retries once');
-
-  const second = bootPage({ session });
-  second.dispatch('error', { target: { tagName: 'SCRIPT' } });
-  assert.equal(second.stats.reloads, 0);
-  assert.equal(second.elements['boot-error'].hidden, false);
-  second.elements['btn-boot-reload'].click();
-  assert.equal(second.stats.reloads, 1);
-});
-
-test('a chunk failure after nd-app-ready shows the error card without an automatic reload', () => {
-  const page = bootPage();
-  page.dispatch('nd-app-ready');
-  assert.equal(page.elements['boot-error'].hidden, true);
-
-  let prevented = false;
-  page.dispatch('unhandledrejection', {
-    reason: new TypeError('Failed to fetch dynamically imported module: https://neon.test/assets/chunk-06-old222.js'),
-    preventDefault: () => {
-      prevented = true;
-    },
-  });
-  assert.equal(prevented, true);
-  assert.equal(page.stats.reloads, 0, 'a running game is not auto-reloaded');
+test('a confirmed missing hashed chunk shows the calm error card without reloading or cancelling', async () => {
+  const page = bootPage({ fetchStatus: 404 });
+  page.scriptError('https://neon.test/assets/chunk-05-old111.js');
+  await flush();
+  assert.equal(page.stats.fetches.length, 1);
+  assert.equal(page.stats.reloads, 0, 'no automatic reload');
   assert.equal(page.elements['boot-error'].hidden, false);
+  assert.equal(page.elements.app.getAttribute('aria-hidden'), 'true');
+  assert.equal(page.elements.splash.classList.contains('is-done'), true);
+  assert.equal(page.stats.focused, 1, 'Try again gets focus');
+  assert.equal(page.elements['sw-update'].hidden, true, 'update banner stays hidden');
+  assert.equal(page.session.size, 0, 'no retry flag stored');
+
+  // A repeat failure for the same URL reuses the check; the card stays.
+  page.scriptError('https://neon.test/assets/chunk-05-old111.js');
+  await flush();
+  assert.equal(page.stats.fetches.length, 1);
+  assert.equal(page.stats.reloads, 0);
+
+  // Try again reloads only on the player tap.
   page.elements['btn-boot-reload'].click();
   assert.equal(page.stats.reloads, 1);
+
+  // Rejection message with a chunk URL: checked, card shown, and never preventDefault.
+  const rejected = bootPage({ fetchStatus: 404 });
+  const prevented = rejected.rejection(
+    'Failed to fetch dynamically imported module: https://neon.test/assets/chunk-06-old222.js',
+  );
+  await flush();
+  assert.equal(prevented, false, 'the guard does not cancel the rejection');
+  assert.equal(rejected.stats.prevented, 0);
+  assert.equal(rejected.stats.fetches.length, 1);
+  assert.equal(rejected.elements['boot-error'].hidden, false);
+  assert.equal(rejected.stats.reloads, 0);
+
+  // Modulepreload link error and a 410 response take the same path, with no reload.
+  const gone = bootPage({ fetchStatus: 410 });
+  gone.linkError('modulepreload', 'https://neon.test/assets/chunk-07-C7Urk37n.css');
+  await flush();
+  assert.equal(gone.elements['boot-error'].hidden, false);
+  assert.equal(gone.stats.reloads, 0);
+
+  // A normal boot hides the splash and leaves the error card hidden.
+  const ok = bootPage({ fetchStatus: 200 });
+  ok.dispatch('nd-app-ready');
+  assert.equal(ok.elements['boot-error'].hidden, true);
+  assert.equal(ok.elements.splash.classList.contains('is-done'), true);
+  assert.equal(ok.stats.reloads, 0);
+});
+
+test('mid-run, a confirmed missing chunk shows the card without reload and never shows the update banner', async () => {
+  const page = bootPage({ fetchStatus: 404 });
+  page.dispatch('nd-app-ready');
+  page.scriptError('https://neon.test/assets/chunk-06-old222.js');
+  await flush();
+  assert.equal(page.stats.reloads, 0, 'a running game is not reloaded');
+  assert.equal(page.elements['boot-error'].hidden, false);
+  assert.equal(page.elements['sw-update'].hidden, true, 'update banner never shows mid-run');
 });
