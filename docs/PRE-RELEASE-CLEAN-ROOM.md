@@ -1,5 +1,8 @@
 # Pre-release clean room - NEON DODGE 1.0.1
 
+- Summary (2026-12-20) fixed in docs: the order is now merge to main, deploy from main, then all 20 screenshots from one build; push access and the new failure lines are in the release-day guide.
+- Still open (2026-12-20): fill the 6 legal placeholders; get slots 1 to 5 and 7 (12 PNGs) from the other chat; one capture script for all 10 slots; and confirm the owner's push login.
+
 - Date: 2026-12-20
 - Checked head: `19c5f1f7685f5710ec465851ea79c0f07d092f0c` (`feature/release-merge`)
 - Main before release: `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516`
@@ -26,9 +29,9 @@
 
 1. The 6 legal placeholders are still in the build. They are allowed until the owner fills `legal-tokens.json`.
 2. The screenshot set is not fully refreshed. `store/screenshots-final/README.md` and `SHOT-LIST.md` still say the 20 files come from old build `4b39eed`. Slots 1 to 5 and 7 (12 PNGs) are being remade by another chat and are not updated on this branch yet.
-3. `docs/RELEASE-DAY-1.0.1.md` step 4 is incomplete. It captures only slots 6, 8, 9 and 10. It checks sizes of only 8 files. It has no step to add the other chat's 12 files and no step to commit and push the new screenshots.
-4. Push check: in this workspace plain `git push` failed with no GitHub username, and plain `git fetch origin` did not update the remote branch list. The connected GitHub push worked. Before release day, the owner must confirm push access from the terminal or use the connected GitHub push. The rollback command `git push --force-with-lease` also needs working push access; the connected GitHub push cannot force push.
-5. Release-day step 2 deploys before step 3 merges to `main`. This works, but live changes before `main` does.
+3. The capture script makes slots 6, 8, 9 and 10 only. There is no script in this repo for slots 1 to 5 and 7. The release-day guide now tells the coding chat to use the other chat's 12 PNGs from the same main build. A single script for all 10 slots is still open.
+4. Push check: in this workspace plain `git push` failed with no GitHub username, and plain `git fetch origin` did not update the remote branch list. The connected GitHub push worked. The release-day guide now has a push-access step first, with fallbacks for a failed plain push and a failed rollback force push. The owner's push login still needs a real check on release day.
+5. Fixed in docs on 2026-12-20: the release-day guide now merges to `main` first, deploys from `main`, then posts all 20 screenshots from the same build. It also checks all 20 sizes, updates the build hash in `README.md` and `SHOT-LIST.md`, adds the commit and push step, and covers replacing one wrong image.
 
 ## Exact commands used in the rehearsal
 
@@ -59,11 +62,10 @@ No merge to `main` was done. No deploy was done. `legal-tokens.json` was not cha
 
 ## What the owner must do before he can submit
 
-1. Fill `CONTACT_EMAIL` and `GOVERNING_LAW` in `legal-tokens.json` on `feature/release-merge`, run `npm run release:check`, and check it prints `RELEASE STRING CHECK PASSED`. Commit and push the file.
-2. Replace slots 1 to 5 and 7 with the 12 PNGs from the other chat, then on the merged release build run `node scripts/capture-store-slots.mjs --out store/screenshots-final` to refresh slots 6, 8, 9 and 10.
-3. Check all 20 files, not only 8. Phone files must be 1320 x 2868 and iPad files must be 2048 x 2732. Update `store/screenshots-final/README.md` and `SHOT-LIST.md` to the release head. Commit and push the screenshot changes.
-4. Check that `git push origin feature/release-merge` and `git push origin main` work from your terminal. If they fail, use the Freebuff connected GitHub push. Only the owner merges to `main`.
-5. Merge `feature/release-merge` into `main` with the commands in release-day step 3. Keep the previous `main` commit `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516` ready for rollback.
-6. Deploy production from `hosting/manifest.json` with the Freebuff Sites tools. Check the live home page returns HTTP 200 and the live support page returns HTTP 200 with your real email and law and no `{{` text.
-7. On a real iPhone in Safari, open the live site, change a saved value, close the tab, open the site again, and confirm the value is still there. Also check the update line and reload wait for a safe point.
-8. Upload the final screenshots and finish the App Store Connect checks.
+1. Check push access first, as in release-day step 1. Confirm the connected GitHub push works and check the fallback for a failed plain push or force push.
+2. Fill `CONTACT_EMAIL` and `GOVERNING_LAW` in `legal-tokens.json` on `feature/release-merge`, run `npm run release:check`, and check it prints `RELEASE STRING CHECK PASSED`. Commit and push the file.
+3. Merge `feature/release-merge` into `main` first, with the owner's go. Keep the previous `main` commit `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516` and the new merge commit hash for rollback.
+4. Build from `main` and deploy production from `hosting/manifest.json` with the Freebuff Sites tools. Check the live home page returns HTTP 200 and the live update file version matches `dist/sw.js`.
+5. Check that the live support page returns HTTP 200 with your real email and law and no `{{` text. On a real iPhone in Safari, change a saved value, close the tab, open the site again, and confirm the value is still there.
+6. Get the other chat's 12 PNGs for slots 1 to 5 and 7 from the same `main` build. Run `node scripts/capture-store-slots.mjs --out store/screenshots-next` for slots 6, 8, 9 and 10. Check all 20 sizes, copy them into `store/screenshots-final/`, update the build hash in `README.md` and `SHOT-LIST.md`, and commit and push.
+7. Upload the final 20 screenshots and finish the App Store Connect checks.
