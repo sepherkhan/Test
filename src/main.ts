@@ -24,8 +24,6 @@ installErrorLogCapture({
 });
 game = new Game({ waitForUpdateCheck: true });
 game.start();
-const splashReady = (window as unknown as { __neonDodgeSplashReady?: () => void }).__neonDodgeSplashReady;
-if (typeof splashReady === 'function') splashReady();
 
 if ('serviceWorker' in navigator) {
   registerServiceWorker(() => game.releaseNewsAfterUpdateCheck());
