@@ -208,6 +208,47 @@ async function openApp(browser, cfg = {}) {
   return { context, page, errors };
 }
 
+async function waitForSettingsSettled(page) {
+  // The settings card plays a 0.4 s scale-in animation. A fixed sleep can end
+  // while the card is still scaled under CPU load, so wait for it to finish
+  // and for two frames with the same card rect before any measurement.
+  await page.waitForFunction(
+    () => {
+      const screen = document.getElementById('screen-settings');
+      const card = screen?.querySelector('.set-card');
+      if (!screen?.classList.contains('show') || !card) return false;
+      const anims = typeof card.getAnimations === 'function' ? card.getAnimations({ subtree: true }) : [];
+      if (anims.some((a) => a.playState === 'running')) return false;
+      const r = card.getBoundingClientRect();
+      return r.width > 2 && r.height > 2;
+    },
+    { timeout: 10_000 },
+  );
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        const screen = document.getElementById('screen-settings');
+        const card = screen?.querySelector('.set-card');
+        let prev = '';
+        let stable = 0;
+        const step = () => {
+          if (!card) {
+            resolve();
+            return;
+          }
+          const r = card.getBoundingClientRect();
+          const now = [r.top, r.left, r.width, r.height].map((n) => n.toFixed(2)).join(',');
+          stable = now === prev ? stable + 1 : 0;
+          prev = now;
+          const anims = typeof card.getAnimations === 'function' ? card.getAnimations({ subtree: true }) : [];
+          if (stable >= 2 && !anims.some((a) => a.playState === 'running')) resolve();
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+  );
+}
+
 async function openSettings(page) {
   await page.locator('#btn-settings').click();
   await page.waitForFunction(
@@ -217,7 +258,7 @@ async function openSettings(page) {
       document.getElementById('screen-settings')?.classList.contains('show'),
     { timeout: 10_000 },
   );
-  await page.waitForTimeout(300);
+  await waitForSettingsSettled(page);
 }
 
 async function closeSettings(page) {
