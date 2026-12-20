@@ -538,6 +538,262 @@ async function checkCommon(page, label) {
   return info;
 }
 
+async function checkFraming(page, label, slot) {
+  const report = await page.evaluate(
+    ({ slot }) => {
+      const rootSelector =
+        slot === 8 ? '#screen-collection' : slot === 10 ? '#screen-board' : '#screen-loot';
+      const root = document.querySelector(rootSelector);
+      if (!root) return { violations: [`{root} missing`], scrollbars: [] };
+      const violations = [];
+      const scrollbars = [];
+      const tol = 0.75;
+      const desc = (el) => {
+        const own = (el.id ? `#${el.id}` : '') + (el.classList.length ? `.${[...el.classList].join('.')}` : '');
+        const text = (el.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+        return `${own || el.tagName.toLowerCase()}${text ? ` \"${text}\"` : ''}`;
+      };
+      const visible = (el) => {
+        if (!el || el.closest('[hidden]')) return false;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false;
+        return el.getClientRects().length > 0;
+      };
+
+      // Visible scrollbars only: width difference after borders, or root viewport difference.
+      const de = document.documentElement;
+      if (window.innerWidth - de.clientWidth > 1 || window.innerHeight - de.clientHeight > 1) {
+        scrollbars.push(`page scrollbar (viewport ${window.innerWidth}x${window.innerHeight}, client ${de.clientWidth}x${de.clientHeight})`);
+      }
+      for (const el of [de, document.body, ...root.querySelectorAll('*')]) {
+        if (!el || !visible(el)) continue;
+        const cs = getComputedStyle(el);
+        const bwL = parseFloat(cs.borderLeftWidth) || 0;
+        const bwR = parseFloat(cs.borderRightWidth) || 0;
+        const bwT = parseFloat(cs.borderTopWidth) || 0;
+        const bwB = parseFloat(cs.borderBottomWidth) || 0;
+        const sbV = el.offsetWidth - el.clientWidth - bwL - bwR;
+        const sbH = el.offsetHeight - el.clientHeight - bwT - bwB;
+        const canV = el.scrollHeight > el.clientHeight + 1;
+        const canH = el.scrollWidth > el.clientWidth + 1;
+        if ((['auto', 'scroll'].includes(cs.overflowY) && canV && sbV > 1) ||
+            (['auto', 'scroll'].includes(cs.overflowX) && canH && sbH > 1)) {
+          scrollbars.push(desc(el));
+        }
+      }
+
+      const viewport = { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight, name: 'viewport' };
+      const clipsFor = (el) => {
+        const clips = [viewport];
+        let p = el.parentElement;
+        let order = 0;
+        while (p && p !== document.documentElement) {
+          const cs = getComputedStyle(p);
+          const clipsX = ['hidden', 'auto', 'scroll', 'clip'].includes(cs.overflowX);
+          const clipsY = ['hidden', 'auto', 'scroll', 'clip'].includes(cs.overflowY);
+          if (clipsX || clipsY) {
+            const r = p.getBoundingClientRect();
+            clips.push({
+              left: clipsX ? r.left : -1e9,
+              right: clipsX ? r.right : 1e9,
+              top: clipsY ? r.top : -1e9,
+              bottom: clipsY ? r.bottom : 1e9,
+              name: p.id ? `#${p.id}` : desc(p),
+            });
+          }
+          p = p.parentElement;
+          order++;
+        }
+        return clips;
+      };
+      const clippedRect = (rect, clips) => {
+        let left = rect.left;
+        let top = rect.top;
+        let right = rect.right;
+        let bottom = rect.bottom;
+        for (const c of clips) {
+          left = Math.max(left, c.left);
+          top = Math.max(top, c.top);
+          right = Math.min(right, c.right);
+          bottom = Math.min(bottom, c.bottom);
+        }
+        if (right - left <= 0.5 || bottom - top <= 0.5) return null;
+        return { left, top, right, bottom };
+      };
+      const checkRect = (rect, target, kind) => {
+        if (!rect || rect.width < 0.5 || rect.height < 0.5) return;
+        const clips = clipsFor(elForRect);
+        const outsideAll = clips.some(
+          (c) =>
+            rect.right <= c.left + 0.5 ||
+            rect.left >= c.right - 0.5 ||
+            rect.bottom <= c.top + 0.5 ||
+            rect.top >= c.bottom - 0.5,
+        );
+        if (outsideAll) return;
+        for (const c of clips) {
+          if (
+            rect.left < c.left - tol ||
+            rect.right > c.right + tol ||
+            rect.top < c.top - tol ||
+            rect.bottom > c.bottom + tol
+          ) {
+            violations.push(
+              `${kind} ${target} cut by ${c.name}: [${rect.left.toFixed(1)}, ${rect.top.toFixed(1)}, ${rect.right.toFixed(1)}, ${rect.bottom.toFixed(1)}] vs [${c.left.toFixed(1)}, ${c.top.toFixed(1)}, ${c.right.toFixed(1)}, ${c.bottom.toFixed(1)}]`,
+            );
+            return;
+          }
+        }
+        const shown = clippedRect(rect, clips);
+        if (!shown) return;
+        for (const b of buttons) {
+          if (b.el === elForRect || b.el.contains(elForRect) || elForRect.contains(b.el)) continue;
+          const overlapX = Math.min(shown.right, b.rect.right) - Math.max(shown.left, b.rect.left);
+          const overlapY = Math.min(shown.bottom, b.rect.bottom) - Math.max(shown.top, b.rect.top);
+          if (overlapX > 0.5 && overlapY > 0.5) {
+            violations.push(
+              `${kind} ${target} cut by button ${b.name}: [${shown.left.toFixed(1)}, ${shown.top.toFixed(1)}, ${shown.right.toFixed(1)}, ${shown.bottom.toFixed(1)}] vs [${b.rect.left.toFixed(1)}, ${b.rect.top.toFixed(1)}, ${b.rect.right.toFixed(1)}, ${b.rect.bottom.toFixed(1)}]`,
+            );
+            return;
+          }
+        }
+      };
+
+      const all = [...root.querySelectorAll('*')];
+      const buttons = all
+        .filter((el) => el.tagName === 'BUTTON' && visible(el))
+        .map((el) => {
+          const clipped = clippedRect(el.getBoundingClientRect(), clipsFor(el));
+          return clipped ? { el, rect: clipped, name: desc(el) } : null;
+        })
+        .filter(Boolean);
+
+      let elForRect = null;
+      const seen = new Set();
+      for (const el of all) {
+        if (!visible(el)) continue;
+        const isButton = el.tagName === 'BUTTON';
+        const isKey =
+          isButton ||
+          el.matches('.shop-tile, .col-tile, .shop-group-header, .loot-odds-row, .board-row, .shop-filter, .col-chip, .board-tab');
+        const ownText = [...el.childNodes]
+          .filter((n) => n.nodeType === 3 && n.textContent.trim())
+          .map((n) => n.textContent.trim())
+          .join(' ');
+        if (!isKey && !ownText) continue;
+        elForRect = el;
+        const rect = el.getBoundingClientRect();
+        if (isKey) {
+          const key = `el|${el.tagName}|${ownText}|${rect.left.toFixed(1)}|${rect.top.toFixed(1)}|${rect.right.toFixed(1)}|${rect.bottom.toFixed(1)}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            checkRect(rect, desc(el), 'element');
+          }
+        }
+        if (ownText) {
+          for (const node of el.childNodes) {
+            if (node.nodeType !== 3 || !node.textContent.trim()) continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const tr = range.getBoundingClientRect();
+            const text = node.textContent.replace(/\s+/g, ' ').trim().slice(0, 40);
+            checkRect(tr, `text \"${text}\" in ${desc(el)}`, 'text');
+          }
+        }
+      }
+      return { violations, scrollbars };
+    },
+    { slot },
+  );
+  assert(report.scrollbars.length === 0, `${label}: scrollbar visible: ${report.scrollbars.join(' | ')}`);
+  assert(report.violations.length === 0, `${label}: cut element/label: ${report.violations.join(' | ')}`);
+  return report;
+}
+
+async function frameSlot6Grid(page, device) {
+  const framing = await page.evaluate((isPad) => {
+    const scroll = document.getElementById('shop-grid-scroll');
+    const grid = document.getElementById('shop-grid');
+    if (!scroll || !grid) throw new Error('slot 6: shop grid is missing');
+    scroll.scrollTop = 0;
+    const sr = scroll.getBoundingClientRect();
+    const rows = [];
+    for (const el of grid.children) {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      const top = r.top - sr.top;
+      const bottom = r.bottom - sr.top;
+      const last = rows[rows.length - 1];
+      if (last && Math.abs(last.top - top) < 0.5 && Math.abs(last.bottom - bottom) < 0.5) continue;
+      rows.push({
+        top,
+        bottom,
+        header: el.classList.contains('shop-group-header'),
+        label: el.classList.contains('shop-group-header') ? (el.textContent || '').trim() : '',
+      });
+    }
+    if (rows.length === 0) throw new Error('slot 6: shop grid has no rows');
+    const H = scroll.clientHeight;
+    const lastEnd = rows[rows.length - 1].bottom;
+    const round = (n) => Math.round(n * 100) / 100;
+
+    if (!isPad) {
+      // Top view: add a capture-only top padding so the last whole row ends a few
+      // pixels above the scroll edge and the next row stays fully hidden.
+      let pick = null;
+      for (let i = 0; i < rows.length - 1; i++) {
+        const end = rows[i].bottom;
+        const next = rows[i + 1].top;
+        if (end >= H || next <= end) continue;
+        const minT = H - next;
+        const maxT = H - end - 4;
+        const T = Math.round(minT + 4);
+        if (T > 0 && T <= maxT && T >= 8) {
+          if (!pick || T < pick.padding) {
+            pick = { mode: 'top', padding: T, edge: 'padding-top', anchor: null };
+          }
+        }
+      }
+      if (!pick) throw new Error('slot 6 phone: no clean whole-row stop found');
+      const style = document.createElement('style');
+      style.id = 'capture-slot6-frame';
+      style.textContent = `#shop-grid { padding-top: ${pick.padding}px !important; }`;
+      document.head.appendChild(style);
+      scroll.scrollTop = 0;
+      return { ...pick, H: round(H), lastEnd: round(lastEnd) };
+    }
+
+    // End view: add a capture-only bottom padding so the max scroll stops at the
+    // LIVE CRATES header and all live rows end above a clean bottom margin.
+    let pick = null;
+    const candidates = [
+      ...rows.filter((r) => r.header && /LIVE CRATES/i.test(r.label)),
+      ...rows,
+    ];
+    for (const row of candidates) {
+      const padding = H - (lastEnd - row.top);
+      if (padding >= 24 && padding <= H) {
+        pick = {
+          mode: 'end',
+          padding: Math.round(padding),
+          edge: 'padding-bottom',
+          anchor: row.label || (row.header ? 'header' : 'row'),
+        };
+        break;
+      }
+    }
+    if (!pick) throw new Error('slot 6 iPad: no clean whole-row stop found');
+    const style = document.createElement('style');
+    style.id = 'capture-slot6-frame';
+    style.textContent = `#shop-grid { padding-bottom: ${pick.padding}px !important; }`;
+    document.head.appendChild(style);
+    scroll.scrollTop = scroll.scrollHeight;
+    return { ...pick, H: round(H), lastEnd: round(lastEnd) };
+  }, device.isPad);
+  await page.waitForTimeout(50);
+  return framing;
+}
+
 async function prepareSlot6(page, device) {
   await page.locator('#btn-shop').click();
   await waitForScreen(page, 'loot', '#screen-loot');
@@ -546,10 +802,7 @@ async function prepareSlot6(page, device) {
   });
   await page.locator('#shop-filters [data-filter="all"]').click();
   await page.waitForFunction(() => document.querySelector('#shop-filters [data-filter="all"]')?.classList.contains('is-selected'));
-  await page.evaluate((isPad) => {
-    const scroller = document.getElementById('shop-grid-scroll');
-    if (scroller) scroller.scrollTop = isPad ? scroller.scrollHeight : 0;
-  }, device.isPad);
+  const framing = await frameSlot6Grid(page, device);
   await settle(page);
 
   const state = await page.evaluate(() => {
@@ -572,8 +825,12 @@ async function prepareSlot6(page, device) {
       oddsButtonOnTop: !!btn && !!centerEl && (centerEl === btn || btn.contains(centerEl)),
       scrollTop: document.getElementById('shop-grid-scroll')?.scrollTop ?? 0,
       scrollHeight: document.getElementById('shop-grid-scroll')?.scrollHeight ?? 0,
+      maxScroll:
+        (document.getElementById('shop-grid-scroll')?.scrollHeight ?? 0) -
+        (document.getElementById('shop-grid-scroll')?.clientHeight ?? 0),
     };
   });
+  state.framing = framing;
   assert(state.title === 'SHOP', `slot 6: title is ${JSON.stringify(state.title)}, expected SHOP`);
   assert(state.balance === '5,020', `slot 6: SPARKS balance is ${JSON.stringify(state.balance)}, expected 5,020`);
   assert(state.selectedFilter === 'All', `slot 6: selected filter is ${JSON.stringify(state.selectedFilter)}, expected All`);
@@ -582,6 +839,18 @@ async function prepareSlot6(page, device) {
   assert(state.oddsButtonText === 'Crate odds', `slot 6: button text is ${JSON.stringify(state.oddsButtonText)}`);
   assert(state.oddsButtonAria === 'Crate odds', `slot 6: button aria-label is ${JSON.stringify(state.oddsButtonAria)}`);
   assert(state.oddsButtonVisible && state.oddsButtonOnTop, 'slot 6: Crate odds button is not visible and on top');
+  if (device.isPad) {
+    assert(state.framing.mode === 'end', `slot 6 iPad: framing mode is ${state.framing.mode}`);
+    assert(state.framing.padding >= 24, 'slot 6 iPad: framing bottom margin is missing');
+    assert(Math.abs(state.scrollTop - state.maxScroll) <= 1, 'slot 6 iPad: grid is not at its end stop');
+  } else {
+    assert(state.framing.mode === 'top', `slot 6 phone: framing mode is ${state.framing.mode}`);
+    assert(state.framing.padding >= 8, 'slot 6 phone: framing top margin is missing');
+    assert(Math.abs(state.scrollTop) <= 1, 'slot 6 phone: grid is not at its top stop');
+  }
+  console.log(
+    `slot 6 ${device.name} framing: ${state.framing.edge} ${state.framing.padding}px, scrollTop ${state.scrollTop}/${state.maxScroll}${state.framing.anchor ? `, top ${state.framing.anchor}` : ''}`,
+  );
   return state;
 }
 
@@ -841,6 +1110,7 @@ async function capture(browser, baseUrl, outDir, device, slot, workerEnv) {
     const common = await checkCommon(page, label);
     assert(pageErrors.length === 0, `${label}: page errors: ${pageErrors.join(' | ')}`);
     assert(common.lang === 'en', `${label}: html lang is ${JSON.stringify(common.lang)}, expected en`);
+    await checkFraming(page, label, slot);
 
     const file = path.join(outDir, `slot-${String(slot).padStart(2, '0')}-${device.name}.png`);
     await page.screenshot({ path: file, fullPage: false });
