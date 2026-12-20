@@ -3,7 +3,10 @@
  *
  * The waiting worker stays waiting until the player taps the line and the page
  * posts SKIP_WAITING. A controllerchange reloads once, guarded, into the new
- * build. The line is only shown on the menu/result screens, never in a run.
+ * build, but only at a safe point: never in a run and never while the SAVE/SKIP
+ * name choice or a score post is still pending. The line is shown on the
+ * menu/result screens only when those holds are clear. If the player leaves the
+ * menu after a tap, the reload waits until they return to the menu.
  * The waiting build id is stored once and cleared after the reload lands on it.
  */
 import { getBuildId } from './buildId';
@@ -97,6 +100,9 @@ export class UpdateNotice {
   private suppressedBuildId: string | null = null;
   private reloadRequested = false;
   private reloaded = false;
+  private controllerChanged = false;
+  private waitForHome = false;
+  private readonly holds = new Set<string>();
 
   constructor(options: UpdateNoticeOptions = {}) {
     const doc = options.doc ?? document;
@@ -147,7 +153,18 @@ export class UpdateNotice {
   setScreen(state: string): void {
     if (this.screen === state) return;
     this.screen = state;
+    // A reload requested on Home must not land after a new run or result flow.
+    if (this.reloadRequested && state !== 'menu') this.waitForHome = true;
     this.sync();
+    this.maybeReload();
+  }
+
+  /** Hold the line and any requested reload while a result choice or score post is pending. */
+  setHold(reason: string, active: boolean): void {
+    if (active) this.holds.add(reason);
+    else this.holds.delete(reason);
+    this.sync();
+    this.maybeReload();
   }
 
   destroy(): void {
@@ -162,6 +179,7 @@ export class UpdateNotice {
       !!this.waiting &&
       !!buildId &&
       canShowUpdateLine(this.screen) &&
+      this.holds.size === 0 &&
       buildId !== this.suppressedBuildId &&
       !this.reloadRequested;
     if (eligible && buildId) {
@@ -198,29 +216,47 @@ export class UpdateNotice {
     }
   }
 
+  private canReloadNow(): boolean {
+    return (
+      this.reloadRequested &&
+      !this.reloaded &&
+      this.controllerChanged &&
+      this.holds.size === 0 &&
+      canShowUpdateLine(this.screen) &&
+      (!this.waitForHome || this.screen === 'menu')
+    );
+  }
+
+  private maybeReload(): void {
+    if (!this.canReloadNow()) return;
+    this.reloaded = true;
+    this.reload();
+  }
+
   private readonly handleTap = (event: Event): void => {
     event.preventDefault();
     if (this.reloadRequested || !this.waiting || !this.waitingBuildId) return;
+    if (!canShowUpdateLine(this.screen) || this.holds.size > 0) return;
     this.reloadRequested = true;
+    this.waitForHome = false;
     if (this.line) {
       if ('disabled' in this.line) (this.line as HTMLButtonElement).disabled = true;
       this.line.setAttribute('aria-busy', 'true');
       this.line.hidden = true;
     }
 
-    const reloadOnce = () => {
-      if (this.reloaded) return;
-      this.reloaded = true;
-      this.reload();
+    const onControllerChange = () => {
+      this.controllerChanged = true;
+      this.maybeReload();
     };
-    this.controllerChangeTarget?.addEventListener('controllerchange', reloadOnce, { once: true });
+    this.controllerChangeTarget?.addEventListener('controllerchange', onControllerChange, { once: true });
 
     try {
       this.waiting.postMessage({ type: 'SKIP_WAITING' });
     } catch {
       /* If the worker went away, a manual reload still gets the latest build. */
     }
-    if (this.waiting.state === 'activated') reloadOnce();
+    if (this.waiting.state === 'activated') onControllerChange();
   };
 }
 
@@ -235,6 +271,11 @@ export function getUpdateNotice(): UpdateNotice {
 /** UI state hook: line stays held during runs and appears on menu/result. */
 export function setUpdatePromptScreen(state: string): void {
   getUpdateNotice().setScreen(state);
+}
+
+/** Hold the prompt and any requested reload while a result choice or score post is pending. */
+export function setUpdateHold(reason: string, active: boolean): void {
+  getUpdateNotice().setHold(reason, active);
 }
 
 /** Test-only reset so each DOM test starts with a fresh notice. */

@@ -28,7 +28,7 @@ import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types'
 import type { RetentionLine } from '../game/retention';
 import { formatString, openCratesLabel, t } from '../game/strings';
 import type { DailyChallengeResultView } from '../game/dailyChallenge';
-import { setUpdatePromptScreen } from '../pwa/updatePrompt';
+import { setUpdateHold, setUpdatePromptScreen } from '../pwa/updatePrompt';
 import { setRetentionLine } from './retention';
 import { controlLine, getLang, type ControlMode } from '../game/firstRun';
 import { isBossLevelDef, lvString } from '../game/levelSelect';
@@ -2826,12 +2826,14 @@ export class UI {
     this.overNamePublic.textContent = t('name.public', getLang());
     this.overNameInput.value = prefill;
     this.overNameForm.hidden = false;
+    setUpdateHold('name', true);
   }
 
   hideNamePrompt(): void {
     if (document.activeElement === this.overNameInput) this.overNameInput.blur();
     this.overNameForm.hidden = true;
     this.overNameError.textContent = '';
+    setUpdateHold('name', false);
   }
 
   /** "RANK 12 · 340 TO TOP 10" line in the game-over slot. Empty hides it. */
