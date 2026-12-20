@@ -45,18 +45,13 @@
       #boot-error[hidden] {
         display: none !important;
       }
-      #boot-error .boot-error__title {
-        margin: 0;
-        font-size: 20px;
-        font-weight: 800;
-        line-height: 1.25;
-      }
       #boot-error .boot-error__line {
         margin: 0;
-        max-width: 30ch;
-        color: #b9c6ee;
-        font-size: 15px;
-        line-height: 1.45;
+        max-width: 32ch;
+        color: #f4f1ff;
+        font-size: 18px;
+        font-weight: 700;
+        line-height: 1.35;
       }
       #boot-error .boot-error__btn {
         margin-top: 10px;
@@ -165,8 +160,7 @@
       <span class="splash__wordmark">NEON DODGE</span>
     </div>
     <div id="boot-error" class="boot-error" role="alert" hidden>
-      <p class="boot-error__title"><span class="i18n-en">The game did not load.</span><span lang="zh-CN">游戏未能加载。</span></p>
-      <p class="boot-error__line"><span class="i18n-en">Check your connection, then try again.</span><span lang="zh-CN">请检查网络连接，再试一次。</span></p>
+      <p class="boot-error__line"><span class="i18n-en">The game did not load.</span><span lang="zh-CN">游戏未能加载。</span></p>
       <button id="btn-boot-reload" class="btn btn--primary boot-error__btn" type="button"><span class="i18n-en">Try again</span><span lang="zh-CN">再试一次</span></button>
     </div>
     <div id="app" data-state="menu" data-theme="midnight">
@@ -3262,6 +3256,7 @@
         var appReady = false;
         var splashReadyAt = 0;
         var bootFailed = false;
+        var AUTO_KEY = 'nd.bootRetry';
 
         try {
           var storedLang = window.localStorage.getItem('nd.lang');
@@ -3324,13 +3319,31 @@
         window.addEventListener('nd-app-ready', function () {
           if (appReady) return;
           appReady = true;
+          try {
+            window.sessionStorage.removeItem(AUTO_KEY);
+          } catch (e) {}
           splashReadyAt = performance.now();
           hideWhenVisible();
         });
 
+        function autoRetryOnce() {
+          if (appReady) return false;
+          try {
+            if (window.sessionStorage.getItem(AUTO_KEY) === '1') return false;
+            window.sessionStorage.setItem(AUTO_KEY, '1');
+            return true;
+          } catch (e) {
+            return false;
+          }
+        }
+
         function showBootError() {
           if (bootFailed) return;
           bootFailed = true;
+          if (autoRetryOnce()) {
+            window.location.reload();
+            return;
+          }
           hideSplash();
           if (app) app.setAttribute('aria-hidden', 'true');
           if (bootError) bootError.hidden = false;
