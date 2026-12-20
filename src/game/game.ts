@@ -6226,11 +6226,16 @@ export class Game {
     if (seq !== this.boardSeq || this.screen !== 'leaderboard') return;
     if (!snap || (snap.failed && !offline)) {
       this.boardUI.setLoading(false);
+      if (this.boardSnapshot) {
+        // Keep the last good list on screen; never clear it into a blank list.
+        this.boardFilter = this.boardSnapshot.filter;
+        this.boardUI.render(this.boardSnapshot);
+        return;
+      }
       if (offline) {
         this.boardUI.setOffline(true);
         return;
       }
-      this.boardSnapshot = null;
       const best = Math.max(this.best, snap?.me?.score ?? 0);
       this.boardUI.showError(best > 0 ? best : null);
       return;
