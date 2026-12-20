@@ -31,9 +31,12 @@
 | Browser audit EN + ZH | `node qa/en-only-audit.mjs` | Pass. 28 checks, 0 failures. 13 screens in each language, plus 2 page-error checks. |
 | Boot guard browser check | `node qa/boot-guard-check.mjs` | Pass. 33 checks, 0 failures. |
 | Store screenshot check | `npm run store:shots:check` | Pass. 20/20 PNGs present; phone 1320x2868 portrait, iPad 2048x2732 portrait; 20/20 SHA-256 values match `docs/store-screenshots-upload-1.0.1.md`; slot-01 to slot-10 complete and unique in both sets. |
+| Save backup and restore browser check | `node tests/browser/save-backup-e2e.mjs` | Pass. 70 checks, 0 failures. |
 | Release string check | `npm run release:check` | Exit 1. Only the 6 allowed legal placeholders. |
 
-Browser checks total: 61 checks, 0 failures.
+Browser checks total: 131 checks, 0 failures.
+
+The save backup and restore browser check (`tests/browser/save-backup-e2e.mjs`) was added on `fix/save-backup-e2e`. It plays Campaign level 1, exports the Settings backup code, checks `neonDodge.save.backup` and `neonDodge.campaign.backup`, breaks the live save keys, restores through Settings, and checks the same level and SPARKS with no crash screen. It also checks the unreadable-save fallback keeps the bad text in `neonDodge.save.unreadable`, both with a good backup and with no backup.
 
 ## Extra browser tests
 

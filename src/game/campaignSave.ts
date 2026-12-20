@@ -503,6 +503,34 @@ export class CampaignStore {
     const stored = this.readStored();
     const changed = !sameCampaign(stored, this.state);
     this.state = stored;
+    // Re-read the health flags from storage: a confirmed backup restore makes the campaign
+    // clean and writable, while a DEV change on an unreadable or newer save keeps it protected.
+    const mainRead = readRaw(STORAGE_KEYS.campaign);
+    const backupRead = readRaw(STORAGE_KEYS.campaignBackup);
+    if (!mainRead.ok || !backupRead.ok) {
+      this.loadFailed = true;
+      this.blocked = true;
+      this.recoveredFromBackup = false;
+      this.newerSaveVersion = null;
+      return changed;
+    }
+    const mainInfo = inspectCampaignRaw(mainRead.value);
+    const backupInfo = inspectCampaignRaw(backupRead.value);
+    const newerVersion = Math.max(
+      mainInfo.kind === 'newer' ? (mainInfo.version ?? CAMPAIGN_VERSION + 1) : 0,
+      backupInfo.kind === 'newer' ? (backupInfo.version ?? CAMPAIGN_VERSION + 1) : 0,
+    );
+    this.newerSaveVersion = newerVersion > CAMPAIGN_VERSION ? newerVersion : null;
+    this.blocked = false;
+    const mainPresent = mainRead.value !== null && mainRead.value !== '';
+    const backupPresent = backupRead.value !== null && backupRead.value !== '';
+    const mainBroken = mainPresent && mainInfo.kind !== 'ok' && mainInfo.kind !== 'newer';
+    const backupGood = backupInfo.kind === 'ok';
+    const backupBroken = backupPresent && backupInfo.kind !== 'ok' && backupInfo.kind !== 'newer';
+    this.recoveredFromBackup =
+      this.newerSaveVersion === null && ((mainBroken && backupGood) || (!mainPresent && backupGood));
+    this.loadFailed =
+      this.newerSaveVersion === null && ((mainBroken && !backupGood) || (!mainPresent && backupBroken));
     return changed;
   }
 
