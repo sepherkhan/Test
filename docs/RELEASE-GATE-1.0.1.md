@@ -5,6 +5,43 @@
 - Date: 2026-12-20 (UTC).
 - Result: the full gate passes twice, one run after the other, on the tested head `1e087ae`. All 60 browser scripts pass in the parallel suite in Run A and in Run B. `release:check` exits 1 only because of the 6 allowed legal placeholders. `main` is unchanged at `9b2e0b7`, nothing was deployed, and `legal-tokens.json` and the legal pages were not changed. Details are below.
 
+## Merged head `feature/release-merge` (`0461e3f`)
+
+- Merge: fast-forward of `fix/chunk-retry-audio` (head `0461e3f`) into `feature/release-merge` (`541cb0f` → `0461e3f`). No conflicts; 11 files changed, 892 insertions, 81 deletions. `main` stays `9b2e0b7`; nothing deployed; `legal-tokens.json` and the legal pages are unchanged.
+- Tested head: `0461e3f0ff5ccf68b6d3a5a92d3e5bc87c46e60a`. The doc commit that records this run is on top of the tested head.
+- Commits merged: `c85f071` (Q22 chunk recovery), `91139cf` (Q19 audio unlock), `2bb28d8` (save-backup e2e SPARKS wait), `00254ee` (juice-pass clear capture), `0461e3f` (branch gate record).
+- `DEV_TOOLS_ENABLED` stays true by default (`src/config/flags.ts` was not changed); no migration was applied to production.
+- Gate runs on `0461e3f`, one after the other. In both runs `juice-pass.mjs` ran alone after the parallel batch (the other 59 scripts ran with P=3).
+
+| Check | Run A | Run B |
+| --- | --- | --- |
+| Plain and dev build | Pass (3.43 s, 3.21 s) | Pass (3.68 s, 2.88 s) |
+| Typecheck | Pass | Pass |
+| Unit tests | 401/401 | 401/401 |
+| Full vitest | 110 files, 1267/1267 | 110 files, 1267/1267 |
+| Store screenshot check | 20/20 | 20/20 |
+| en-only-audit | 28 checks, 0 failures | 28 checks, 0 failures |
+| boot-guard-check | 51 checks, 0 failures | 51 checks, 0 failures |
+| Browser suite | `juice-pass.mjs` pass alone (11 s, 25 assertions). 58 of the other 59 scripts pass in parallel; `low-end-perf-mode.mjs` exit 1 in parallel on a 41.36 px switch height under load (needs 44) and passed alone on the same head (320 assertions, baseline max 153). `pwa-offline.mjs` pass (50 s, 51 checks); `text-scale.mjs` pass (155 s); `save-backup-e2e.mjs` pass (70 checks); `settings-a11y.mjs` pass (188 checks). | All 60 scripts exit 0. `juice-pass.mjs` pass alone (7 s, 25 assertions). `pwa-offline.mjs` pass (61 s, 51 checks); `low-end-perf-mode.mjs` pass (64 s, 320 assertions, baseline max 165); `text-scale.mjs` pass (112 s); `save-backup-e2e.mjs` pass (70 checks); `settings-a11y.mjs` pass (188 checks). |
+| release:check | Exit 1, only the 6 allowed legal placeholders | Exit 1, only the 6 allowed legal placeholders |
+
+- Flake note: `low-end-perf-mode.mjs` has the same CPU-load switch-height flake seen on `7825c83` (42.7 px then, 41.36 px now). No threshold was changed. One extra standalone re-run of `juice-pass.mjs` after Run A failed on "new best spawns capped canvas confetti" (particles expired before the fail card); the test still has timing sensitivity. `juice-pass.mjs` passed alone in both gate runs.
+
+## Deploy-day migrations
+
+All files are idempotent, and `hosting/worker.js` `ensureSchema` also creates or upgrades the schema on the first API request. Apply in order on deploy day; nothing was applied from this work.
+
+1. `migrations/0001_scores.sql`: `scores` table, rank and day-rank indexes.
+2. `migrations/0002_quick.sql`: `queue`, `matches`, results and related quick-match indexes.
+3. `migrations/0003_reports.sql`: `reports`, `report_rate_limits`.
+4. `migrations/0004_run_tickets.sql`: `runs`, adds `scores.verified` and `scores.run_id`, marks legacy real scores verified.
+5. `migrations/0005_ugc_names.sql`: `leaderboard_reports`.
+6. `migrations/0006_steady.sql`: adds `scores.steady`, steady rank index.
+7. `migrations/0007_duel_uses.sql`: `duel_uses` and index.
+8. `migrations/0008_rate_limit.sql`: `rate_limit_counters` and window index (same as 0010).
+9. `migrations/0009_moderation_hide.sql`: `leaderboard_hidden_names`.
+10. `migrations/0010_rate_limit_counters.sql`: repeats `rate_limit_counters` and the window index idempotently.
+
 ## Branch `fix/chunk-retry-audio` (tested head `00254ee`)
 
 - Head: `00254ee5b65d05f1a7c8066c70affd1758e0bf49` on `fix/chunk-retry-audio`, cut from `feature/release-merge` at `541cb0f`. Not merged into `feature/release-merge` or `main`; nothing deployed. The doc commit that records this run sits on top of the tested head.
