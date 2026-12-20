@@ -4,8 +4,11 @@
  * Older iPads pay a large cost for per-frame blur filters and gradient creation.
  * This module builds each glow once into a small offscreen canvas and lets the
  * renderer draw it with `drawImage`. Entries are capped by total count, colour
- * count and size-bucket count so memory cannot grow without bound.
+ * count and size-bucket count so memory cannot grow without bound. Evicted or
+ * cleared canvases have width and height set to 0 before release (WebKit 195325).
  */
+
+import { releaseCanvas } from './canvasRecovery';
 
 /** Size buckets (px) used for cached glow canvases. */
 export const GLOW_BUCKETS = [32, 64, 128, 256] as const;
@@ -129,7 +132,8 @@ export class GlowSpriteCache {
     draw: (c: CanvasRenderingContext2D, size: number) => void,
   ): HTMLCanvasElement {
     const existing = this.entries.get(key);
-    if (existing) return existing;
+    if (existing && existing.width > 0 && existing.height > 0) return existing;
+    if (existing) this.deleteKey(key);
 
     if (!this.colors.has(colorKey) && this.colors.size >= this.maxColors) {
       const oldestColor = this.colors.keys().next().value;
@@ -147,8 +151,18 @@ export class GlowSpriteCache {
 
     const canvas = makeCanvas(bucket);
     if (typeof document !== 'undefined') {
-      const c = canvas.getContext('2d');
-      if (c) draw(c, bucket);
+      let c: CanvasRenderingContext2D | null = null;
+      try {
+        c = canvas.getContext('2d');
+      } catch {
+        c = null;
+      }
+      if (!c) {
+        // Do not cache a canvas whose backing store could not be created.
+        releaseCanvas(canvas);
+        return canvas;
+      }
+      draw(c, bucket);
     }
     this.entries.set(key, canvas);
     let colorKeys = this.colors.get(colorKey);
@@ -167,13 +181,16 @@ export class GlowSpriteCache {
   }
 
   clear(): void {
+    for (const canvas of this.entries.values()) releaseCanvas(canvas);
     this.entries.clear();
     this.colors.clear();
     this.buckets.clear();
   }
 
   private deleteKey(key: string): void {
+    const canvas = this.entries.get(key);
     this.entries.delete(key);
+    releaseCanvas(canvas);
     for (const [colorKey, keys] of this.colors) {
       if (!keys.delete(key)) continue;
       if (keys.size === 0) this.colors.delete(colorKey);

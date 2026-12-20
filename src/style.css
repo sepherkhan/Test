@@ -455,6 +455,34 @@ svg {
   touch-action: none;
 }
 
+/* Small calm status chip after a canvas context rebuild. Static, no animation. */
+.screen-reloaded-chip {
+  position: fixed;
+  top: calc(var(--safe-top) + 10px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 82;
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  max-width: calc(100vw - 24px - var(--safe-left) - var(--safe-right));
+  padding: 4px 10px;
+  border: 1px solid rgba(53, 242, 255, 0.4);
+  border-radius: 999px;
+  background: rgba(10, 14, 33, 0.92);
+  color: #f4f1ff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.2;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.screen-reloaded-chip[hidden] {
+  display: none;
+}
+
 #safe-probe {
   position: fixed;
   inset: 0;

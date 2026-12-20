@@ -11,6 +11,7 @@ import { clamp, lerp, rand, TAU } from './math';
 import { MECH, wallSegments } from './mechanics';
 import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
 import { GLOW_PALETTE, glowCache } from './glowCache';
+import { releaseCanvas } from './canvasRecovery';
 import { getTheme, type ThemeDef } from './themes';
 import { drawBgTheme, getBgTheme, type BgThemeDef } from './backgroundThemes';
 import { drawHazardMark, hazardMarkLayout, type HazardTypeId } from './hazardMarks';
@@ -104,8 +105,8 @@ const GHOSTS: GhostDef[] = [
 export class Renderer {
   worldW = 750;
 
-  private readonly canvas: HTMLCanvasElement;
-  private readonly ctx: CanvasRenderingContext2D;
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
   private dpr = 1;
   private scale = 1;
   private sprites = new Map<string, HTMLCanvasElement>();
@@ -130,7 +131,7 @@ export class Renderer {
   private lowFxDrawCalls = 0;
   private lowFxOrbSprite: HTMLCanvasElement | null = null;
   private lowFxOrbSkinId = '';
-  private readonly lowFxWrappedCtx: CanvasRenderingContext2D;
+  private lowFxWrappedCtx: CanvasRenderingContext2D;
   private mirrorGhostCache = new WeakMap<object, { from: readonly number[]; width: number; segs: ReturnType<typeof wallSegments> }>();
   private readonly slabStub: Obstacle = { id: 0, kind: 'slab', x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0, phase: 0 };
   private readonly blockStub: Obstacle = { id: 0, kind: 'block', x: 0, y: 0, w: 0, h: 0, vx: 0, vy: 0, phase: 0 };
@@ -185,9 +186,7 @@ export class Renderer {
     const next = Boolean(value);
     if (next === this.contrast) return;
     this.contrast = next;
-    this.sprites.clear();
-    this.slabSprites.clear();
-    this.obstacleSpriteCache = new WeakMap();
+    this.clearSpriteCaches();
   }
 
   /** Current higher-contrast flag used by hazard marks (read-only for tests). */
@@ -200,11 +199,8 @@ export class Renderer {
     const next = Boolean(value);
     if (next === this.lowFx) return;
     this.lowFx = next;
-    this.sprites.clear();
-    this.slabSprites.clear();
-    this.obstacleSpriteCache = new WeakMap();
-    this.lowFxOrbSprite = null;
-    this.lowFxOrbSkinId = '';
+    this.clearSpriteCaches();
+    this.clearLowFxOrb();
     this.initStars();
     if (next) this.prewarmLowFxSprites();
   }
@@ -308,11 +304,8 @@ export class Renderer {
   /** Change the orb look (also used by the shop preview to show a skin on the menu hero). */
   setSkin(skin: SkinDef): void {
     this.skin = skin;
-    if (this.lowFx) {
-      this.lowFxOrbSprite = null;
-      this.lowFxOrbSkinId = '';
-      this.ensureLowFxOrbSprite();
-    }
+    this.clearLowFxOrb();
+    if (this.lowFx) this.ensureLowFxOrbSprite();
   }
 
   /** Id of the skin currently drawn for the player orb. */
@@ -374,16 +367,31 @@ export class Renderer {
       this.fieldX = 0;
       this.fieldY = 0;
     }
-    this.sprites.clear();
-    this.slabSprites.clear();
-    this.obstacleSpriteCache = new WeakMap();
+    this.clearSpriteCaches();
+    this.clearLowFxOrb();
     this.mirrorGhostCache = new WeakMap();
     this.spritePx = clamp(this.dpr * this.scale, 1, 2);
     this.initStars();
-    if (this.lowFx) {
-      this.lowFxOrbSprite = null;
-      this.prewarmLowFxSprites();
+    if (this.lowFx) this.prewarmLowFxSprites();
+  }
+
+  /**
+   * Swap in a fresh main canvas and 2D context after a backing-store failure.
+   * Keeps renderer settings; drops baked sprite canvases so they rebuild on demand.
+   */
+  adoptCanvas(canvas: HTMLCanvasElement): boolean {
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      ctx = canvas.getContext('2d', { alpha: true });
+    } catch {
+      ctx = null;
     }
+    if (!ctx) return false;
+    this.canvas = canvas;
+    this.ctx = ctx;
+    this.lowFxWrappedCtx = this.makeBudgetContext(ctx);
+    this.clearAllCaches();
+    return true;
   }
 
   render(dt: number, mode: RenderMode, engine: GameEngine): void {
@@ -653,20 +661,40 @@ export class Renderer {
   }
 
   destroy(): void {
-    this.sprites.clear();
-    this.halos.clear();
-    this.bgGradients.clear();
-    this.fonts.clear();
+    this.clearAllCaches();
+    this.stars.length = 0;
+  }
+
+  private clearSpriteCaches(): void {
+    // slabSprites holds aliases to sprites owned by the sprites map.
     this.slabSprites.clear();
+    for (const canvas of this.sprites.values()) releaseCanvas(canvas);
+    this.sprites.clear();
+    this.obstacleSpriteCache = new WeakMap();
+  }
+
+  private clearHaloCaches(): void {
     this.pickupHalos.length = 0;
     this.powerHalos.clear();
     this.glowHalos.clear();
-    this.rgbFills.clear();
-    this.obstacleSpriteCache = new WeakMap();
-    this.mirrorGhostCache = new WeakMap();
-    this.stars.length = 0;
+    for (const canvas of this.halos.values()) releaseCanvas(canvas);
+    this.halos.clear();
+  }
+
+  private clearLowFxOrb(): void {
+    releaseCanvas(this.lowFxOrbSprite);
     this.lowFxOrbSprite = null;
     this.lowFxOrbSkinId = '';
+  }
+
+  private clearAllCaches(): void {
+    this.clearSpriteCaches();
+    this.clearHaloCaches();
+    this.clearLowFxOrb();
+    this.bgGradients.clear();
+    this.fonts.clear();
+    this.rgbFills.clear();
+    this.mirrorGhostCache = new WeakMap();
   }
 
   // ------------------------------------------------------------------------
@@ -736,8 +764,16 @@ export class Renderer {
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(2, Math.ceil(size * px));
     canvas.height = Math.max(2, Math.ceil(size * px));
-    const c = canvas.getContext('2d');
-    if (!c) return null;
+    let c: CanvasRenderingContext2D | null = null;
+    try {
+      c = canvas.getContext('2d');
+    } catch {
+      c = null;
+    }
+    if (!c) {
+      releaseCanvas(canvas);
+      return null;
+    }
     c.setTransform(px, 0, 0, px, 0, 0);
     c.translate(LOW_FX_ORB_HALF, LOW_FX_ORB_HALF);
     drawOrbArt(c, this.skin, 0, PLAYER.radius, 0, 0, { reducedMotion: true, runTime: 0 });
@@ -803,21 +839,41 @@ export class Renderer {
 
   private makeSprite(key: string, wUnits: number, hUnits: number, draw: (c: CanvasRenderingContext2D) => void): HTMLCanvasElement {
     const cached = this.sprites.get(key);
-    if (cached) return cached;
+    if (cached && cached.width > 0 && cached.height > 0) return cached;
+    if (cached) {
+      this.sprites.delete(key);
+      releaseCanvas(cached);
+    }
     const px = this.spritePx;
     const canvas = document.createElement('canvas');
     canvas.width = Math.max(2, Math.ceil(wUnits * px));
     canvas.height = Math.max(2, Math.ceil(hUnits * px));
-    const c = canvas.getContext('2d');
-    if (c) {
-      c.setTransform(px, 0, 0, px, 0, 0);
-      draw(c);
+    let c: CanvasRenderingContext2D | null = null;
+    try {
+      c = canvas.getContext('2d');
+    } catch {
+      c = null;
     }
+    if (!c) {
+      releaseCanvas(canvas);
+      return canvas;
+    }
+    c.setTransform(px, 0, 0, px, 0, 0);
+    draw(c);
     this.sprites.set(key, canvas);
     // Bound the cache: evict the oldest sprite when it grows past the cap.
     if (this.sprites.size > MAX_SPRITES) {
       const oldest = this.sprites.keys().next().value;
-      if (oldest !== undefined) this.sprites.delete(oldest);
+      if (oldest !== undefined) {
+        const evicted = this.sprites.get(oldest);
+        this.sprites.delete(oldest);
+        if (evicted) {
+          for (const [slabKey, slabCanvas] of this.slabSprites) {
+            if (slabCanvas === evicted) this.slabSprites.delete(slabKey);
+          }
+          releaseCanvas(evicted);
+        }
+      }
     }
     return canvas;
   }
@@ -830,19 +886,30 @@ export class Renderer {
     stops: ReadonlyArray<readonly [number, number, string]>,
   ): HTMLCanvasElement {
     const cached = this.halos.get(key);
-    if (cached) return cached;
+    if (cached && cached.width > 0 && cached.height > 0) return cached;
+    if (cached) {
+      this.halos.delete(key);
+      releaseCanvas(cached);
+    }
     const canvas = document.createElement('canvas');
     canvas.width = size;
     canvas.height = size;
-    const c = canvas.getContext('2d');
-    if (c) {
-      const half = size / 2;
-      const grad = c.createRadialGradient(half, half, half * inner, half, half, half);
-      for (const [offset, alpha, rgb] of stops) grad.addColorStop(offset, `rgba(${rgb},${alpha})`);
-      c.fillStyle = grad;
-      c.fillRect(0, 0, size, size);
+    let c: CanvasRenderingContext2D | null = null;
+    try {
+      c = canvas.getContext('2d');
+    } catch {
+      c = null;
     }
-    if (this.halos.size >= MAX_HALOS) this.halos.clear();
+    if (!c) {
+      releaseCanvas(canvas);
+      return canvas;
+    }
+    const half = size / 2;
+    const grad = c.createRadialGradient(half, half, half * inner, half, half, half);
+    for (const [offset, alpha, rgb] of stops) grad.addColorStop(offset, `rgba(${rgb},${alpha})`);
+    c.fillStyle = grad;
+    c.fillRect(0, 0, size, size);
+    if (this.halos.size >= MAX_HALOS) this.clearHaloCaches();
     this.halos.set(key, canvas);
     return canvas;
   }
@@ -926,6 +993,8 @@ export class Renderer {
     const cached = this.obstacleSpriteCache.get(o);
     if (
       cached &&
+      cached.sprite.width > 0 &&
+      cached.sprite.height > 0 &&
       cached.w === w &&
       cached.h === h &&
       cached.kind === o.kind &&
@@ -1397,7 +1466,8 @@ export class Renderer {
     const warm = clamp(Math.round(level) - 1, 0, 5);
     const key = `${markType}:${ww}:${hh}:${warm}:${this.contrast ? 1 : 0}:${boss ? 1 : 0}:${this.lowFx ? 'lf' : 'std'}`;
     const cached = this.slabSprites.get(key);
-    if (cached) return cached;
+    if (cached && cached.width > 0 && cached.height > 0) return cached;
+    if (cached) this.slabSprites.delete(key);
     this.slabStub.w = ww;
     this.slabStub.h = hh;
     const sprite = this.obstacleSprite(this.slabStub, level, markType, boss);

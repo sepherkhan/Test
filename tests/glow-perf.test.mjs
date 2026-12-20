@@ -80,6 +80,58 @@ test('glow helper returns cached sprites and the cache stays bounded', () => {
   }
 });
 
+test('glow cache zeroes evicted and cleared canvases, then rebuilds on demand', () => {
+  const previousDocument = globalThis.document;
+  const created = [];
+  globalThis.document = {
+    createElement: () => {
+      const canvas = fakeCanvas();
+      created.push(canvas);
+      return canvas;
+    },
+  };
+  try {
+    const cache = new glowMod.GlowSpriteCache({ maxEntries: 2, maxColors: 4, maxBuckets: 4 });
+    let draws = 0;
+    const countDraw = () => {
+      draws++;
+    };
+    const a = cache.get('a', 'cyan', 64, countDraw);
+    const b = cache.get('b', 'cyan', 64, countDraw);
+    cache.get('c', 'cyan', 64, countDraw);
+    assert.equal(cache.size, 2);
+    assert.equal(a.width, 0, 'evicted sprite width is zeroed');
+    assert.equal(a.height, 0, 'evicted sprite height is zeroed');
+    assert.ok(b.width > 0, 'remaining sprite still has a backing store');
+    assert.equal(draws, 3, 'each miss drew once');
+
+    const rebuilt = cache.get('a', 'cyan', 64, countDraw);
+    assert.notEqual(rebuilt, a, 'rebuild creates a new canvas');
+    assert.ok(rebuilt.width > 0 && rebuilt.height > 0, 'rebuilt sprite has a backing store');
+    assert.equal(draws, 4, 'rebuild ran the draw callback again');
+
+    const live = created.filter((canvas) => canvas.width > 0 || canvas.height > 0);
+    assert.equal(live.length, cache.size);
+    cache.clear();
+    assert.equal(cache.size, 0, 'clear drops every entry');
+    for (const canvas of live) {
+      assert.equal(canvas.width, 0, 'cleared sprite width is zeroed');
+      assert.equal(canvas.height, 0, 'cleared sprite height is zeroed');
+    }
+
+    const nullContextCache = new glowMod.GlowSpriteCache({ maxEntries: 2, maxColors: 2, maxBuckets: 2 });
+    globalThis.document = {
+      createElement: () => ({ width: 0, height: 0, getContext: () => null }),
+    };
+    const blank = nullContextCache.get('null', 'cyan', 64, countDraw);
+    assert.equal(blank.width, 0, 'failed backing store is released');
+    assert.equal(nullContextCache.size, 0, 'failed backing store is not cached');
+  } finally {
+    if (previousDocument === undefined) delete globalThis.document;
+    else globalThis.document = previousDocument;
+  }
+});
+
 test('glow bucket helper picks a bounded size bucket', () => {
   assert.equal(glowMod.glowBucketFor(8), 32);
   assert.equal(glowMod.glowBucketFor(40), 128);
