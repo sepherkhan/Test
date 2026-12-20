@@ -124,7 +124,6 @@ const CHUNK_MAP: Readonly<Record<string, string>> = {
   "src/game/revive.ts": "chunk-03",
   "src/game/season.ts": "chunk-03",
   "src/game/seasonHistory.ts": "chunk-03",
-  "src/game/seasonMissions.ts": "chunk-03",
   "src/game/skins.ts": "chunk-03",
   "src/game/spawner.ts": "chunk-03",
   "src/game/storage.ts": "chunk-03",
@@ -156,6 +155,7 @@ const CHUNK_MAP: Readonly<Record<string, string>> = {
   // chunk-05
   "src/backupCode.ts": "chunk-05",
   "src/game/firstRun.ts": "chunk-05",
+  "src/game/seasonMissions.ts": "chunk-05",
   "src/game/homeContinue.ts": "chunk-05",
   "src/moderation.ts": "chunk-05",
   "src/net/quickClient.ts": "chunk-05",
