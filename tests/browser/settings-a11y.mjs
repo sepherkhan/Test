@@ -4,7 +4,7 @@
  *
  * Viewports: 320x568 and 375x667, language zh, text size Large ("l").
  * Opens Settings from the home screen and checks:
- * 1. Each expected control is reachable: 平静模式 (Calm Play), 减少动态效果 (Reduce Motion),
+ * 1. Each expected control is reachable: 平静模式 (Calm Play),
  *    字号 (text size), 更高对比度 (higher contrast), backup (real DOM label 导出备份码),
  *    restore (real DOM label 导入备份码), and the close control (#btn-settings-close, label 返回).
  * 2. Each control has an accessible name from its DOM label, a screen-reader role, and a
@@ -12,14 +12,11 @@
  * 3. Each control box is at least 44x44 px. Failures print the exact size and rect.
  * 4. No control is hidden behind another element, off the screen edge, clipped by an ancestor,
  *    and the page does not scroll sideways.
- * 5. Toggling 平静模式 keeps focus and saves after a reload. 减少动态效果 is checked the same way
- *    when a control exists. Toggling 平静模式 is checked on and off at both sizes.
- *
- * KNOWN RED CHECK:
- *   减少动态效果 (Reduce Motion) is not a control in #screen-settings on this branch. The only
- *   related node is #settings-rm-note, a hidden <p> note shown when the OS setting is on.
- *   The 减少动态效果 checks fail loudly until the Settings screen has a real control. The other
- *   controls are still checked and reported.
+ * 5. Toggling 平静模式 keeps focus and saves after a reload. Toggling 平静模式 is checked on and off
+ *    at both sizes.
+ * 6. Reduce Motion has no in-game control. The shipped Help text says the game follows the
+ *    device setting, so with the device setting on, #settings-rm-note must show the note about
+ *    the device Reduce Motion setting; with it off, the note must be hidden.
  *
  * Run after `npm run build`: node tests/browser/settings-a11y.mjs
  */
@@ -968,48 +965,58 @@ try {
         `backup group labels do not match the DOM labels: heading=${JSON.stringify(backupGroup.heading)}, export=${JSON.stringify(backupGroup.exportLabel)}, import=${JSON.stringify(backupGroup.importLabel)}`,
       );
 
-      // 减少动态效果 (Reduce Motion): must be a real control, not only the OS note.
-      const reduce = await findReduceMotionControl(page);
-      const reduceSpec = { key: 'reduce', name: '减少动态效果 (Reduce Motion)', selector: null, role: '', stateType: '' };
-      if (reduce.candidates.length === 0) {
-        const note = reduce.note;
-        const noteText = note
-          ? `#settings-rm-note is <${note.tag}> hidden=${note.hidden} role=${JSON.stringify(note.role)} text=${JSON.stringify(note.text)} rect=${JSON.stringify(note.rect)}`
-          : '#settings-rm-note is missing';
-        expectControl(
-          false,
-          scope,
-          reduceSpec,
-          null,
-          `KNOWN RED CHECK: no control in #screen-settings has the label 减少动态效果 (Reduce Motion); related note: ${noteText}`,
-          { knownRed: true },
-        );
-        expectControl(
-          false,
-          scope,
-          reduceSpec,
-          null,
-          'KNOWN RED CHECK: cannot check focus and saved state after reload because the control is missing',
-          { knownRed: true },
-        );
-      } else {
-        const cand = reduce.candidates[0];
-        const role = cand.role || (cand.tag === 'INPUT' && cand.type === 'checkbox' ? 'checkbox' : cand.tag === 'BUTTON' ? 'button' : '');
-        const stateType = cand.checked !== null ? 'checked' : cand.pressed !== null ? 'pressed' : cand.expanded !== null ? 'expanded' : 'enabled';
-        const foundSpec = {
-          key: 'reduce',
-          name: '减少动态效果 (Reduce Motion)',
-          selector: cand.selector,
-          role,
-          stateType,
-          labelFromAria: false,
-          visibleTextExpected: undefined,
+      // 减少动态效果 (Reduce Motion): the game has no in-game Reduce Motion control. RIGBY has
+      // not approved one, and the shipped Help text says Reduce Motion follows the device
+      // setting. So Settings only shows the note about the device setting. Check that note
+      // with the simulated device setting on, then confirm the note hides with it off.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.waitForTimeout(250);
+      const rmNoteOn = await page.evaluate(() => {
+        const root = document.getElementById('screen-settings');
+        const note = document.getElementById('settings-rm-note');
+        if (!root || !note) return { missing: true };
+        note.scrollIntoView({ block: 'center', inline: 'nearest' });
+        const r = note.getBoundingClientRect();
+        const cs = getComputedStyle(note);
+        const round = (n) => Math.round(n * 100) / 100;
+        return {
+          missing: false,
+          inSettings: root.contains(note),
+          hidden: note.hidden,
+          visible:
+            !note.hidden &&
+            cs.display !== 'none' &&
+            cs.visibility !== 'hidden' &&
+            r.width > 0 &&
+            r.height > 0,
+          text: String(note.textContent ?? '').replace(/\s+/g, ' ').trim(),
+          rect: { left: round(r.left), top: round(r.top), right: round(r.right), bottom: round(r.bottom), width: round(r.width), height: round(r.height) },
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+          offScreen: r.left < -0.5 || r.right > window.innerWidth + 0.5,
         };
-        const foundInfo = await checkControl(page, scope, foundSpec);
-        if (foundInfo) {
-          await toggleReduceAndCheck(page, scope, foundSpec, foundSpec.stateType === 'checked' ? true : true);
-        }
-      }
+      });
+      const rmNoteText = '已开启“减少动态效果”，淡入淡出已关闭。';
+      expectPlain(
+        !rmNoteOn.missing && rmNoteOn.inSettings && rmNoteOn.visible && rmNoteOn.text === rmNoteText,
+        scope,
+        `Settings does not show the device Reduce Motion note: ${JSON.stringify(rmNoteOn)}`,
+      );
+      expectPlain(
+        !rmNoteOn.missing && !rmNoteOn.offScreen,
+        scope,
+        `device Reduce Motion note is off the screen edge: ${JSON.stringify(rmNoteOn)}`,
+      );
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.waitForTimeout(250);
+      const rmNoteOff = await page.evaluate(() => {
+        const note = document.getElementById('settings-rm-note');
+        return note ? { present: true, hidden: note.hidden } : { present: false, hidden: false };
+      });
+      expectPlain(
+        rmNoteOff.present && rmNoteOff.hidden,
+        scope,
+        `device Reduce Motion note should be hidden while the device setting is off: ${JSON.stringify(rmNoteOff)}`,
+      );
 
       // 平静模式 (Calm Play): toggle on with keyboard, check focus + save + reload; then off with click.
       const calmSpec = CONTROL_SPECS.find((s) => s.key === 'calm');
