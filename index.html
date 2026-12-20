@@ -26,6 +26,64 @@
           height: 100dvh;
         }
       }
+      /* Boot guard: readable even if the app stylesheet or a game chunk fails. */
+      #boot-error {
+        position: fixed;
+        inset: 0;
+        z-index: 1000;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 24px;
+        background: #0b0a1f;
+        color: #f4f1ff;
+        font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+        text-align: center;
+      }
+      #boot-error[hidden] {
+        display: none !important;
+      }
+      #boot-error .boot-error__title {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 800;
+        line-height: 1.25;
+      }
+      #boot-error .boot-error__line {
+        margin: 0;
+        max-width: 30ch;
+        color: #b9c6ee;
+        font-size: 15px;
+        line-height: 1.45;
+      }
+      #boot-error .boot-error__btn {
+        margin-top: 10px;
+        min-height: 48px;
+        min-width: 180px;
+        padding: 0 22px;
+        border: 0;
+        border-radius: 14px;
+        color: #ffffff;
+        background: linear-gradient(135deg, #19c8e6 0%, #3b82f6 48%, #8b5cf6 100%);
+        font: inherit;
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        cursor: pointer;
+        box-shadow: 0 12px 34px -10px rgba(56, 189, 248, 0.8), 0 6px 18px -6px rgba(139, 92, 246, 0.55);
+      }
+      #boot-error .boot-error__btn:active {
+        filter: brightness(1.06);
+      }
+      html:not([lang^='zh']) #boot-error [lang='zh-CN'] {
+        display: none !important;
+      }
+      html[lang^='zh'] #boot-error .i18n-en {
+        display: none !important;
+      }
     </style>
     <meta name="apple-mobile-web-app-title" content="Neon Dodge" />
     <meta name="application-name" content="Neon Dodge" />
@@ -105,6 +163,11 @@
   <body>
     <div id="splash" class="splash" role="presentation" aria-hidden="true">
       <span class="splash__wordmark">NEON DODGE</span>
+    </div>
+    <div id="boot-error" class="boot-error" role="alert" hidden>
+      <p class="boot-error__title"><span class="i18n-en">The game did not load.</span><span lang="zh-CN">游戏未能加载。</span></p>
+      <p class="boot-error__line"><span class="i18n-en">Check your connection, then try again.</span><span lang="zh-CN">请检查网络连接，再试一次。</span></p>
+      <button id="btn-boot-reload" class="btn btn--primary boot-error__btn" type="button"><span class="i18n-en">Try again</span><span lang="zh-CN">再试一次</span></button>
     </div>
     <div id="app" data-state="menu" data-theme="midnight">
       <canvas id="game" aria-hidden="true" role="presentation"></canvas>
@@ -3192,7 +3255,22 @@
       (function () {
         var splash = document.getElementById('splash');
         var app = document.getElementById('app');
-        if (!splash) return;
+        var bootError = document.getElementById('boot-error');
+        var reload = document.getElementById('btn-boot-reload');
+        var startedAt = performance.now();
+        var splashHidden = false;
+        var appReady = false;
+        var splashReadyAt = 0;
+        var bootFailed = false;
+
+        try {
+          var storedLang = window.localStorage.getItem('nd.lang');
+          var queryLang = new URLSearchParams(window.location.search).get('lang');
+          if (storedLang === 'zh' || (storedLang !== 'en' && queryLang === 'zh')) {
+            document.documentElement.lang = 'zh-CN';
+          }
+        } catch (e) {}
+
         var reduce = false;
         try {
           reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3206,15 +3284,96 @@
             }
           } catch (e) {}
         }
-        if (reduce) splash.classList.add('splash--rm');
-        window.setTimeout(function () {
+        if (splash && reduce) splash.classList.add('splash--rm');
+
+        function hideSplash() {
+          if (!splash || splashHidden) return;
+          splashHidden = true;
           splash.classList.add('is-done');
           splash.setAttribute('aria-hidden', 'true');
           if (app) {
             app.classList.add('is-ready');
             app.dataset.ready = 'true';
           }
-        }, 400);
+        }
+
+        function bootScreenVisible() {
+          if (!app) return true;
+          var screens = app.querySelectorAll('.screen.show');
+          for (var i = 0; i < screens.length; i++) {
+            if (parseFloat(getComputedStyle(screens[i]).opacity) >= 0.99) return true;
+          }
+          return false;
+        }
+
+        function hideWhenVisible() {
+          if (bootFailed) return;
+          var elapsed = performance.now() - startedAt;
+          if (elapsed < 400) {
+            window.setTimeout(hideWhenVisible, Math.ceil(400 - elapsed));
+            return;
+          }
+          if (!bootScreenVisible() && performance.now() - splashReadyAt < 1500) {
+            window.requestAnimationFrame(hideWhenVisible);
+            return;
+          }
+          hideSplash();
+        }
+
+        window.addEventListener('nd-app-ready', function () {
+          if (appReady) return;
+          appReady = true;
+          splashReadyAt = performance.now();
+          hideWhenVisible();
+        });
+
+        function showBootError() {
+          if (bootFailed) return;
+          bootFailed = true;
+          hideSplash();
+          if (app) app.setAttribute('aria-hidden', 'true');
+          if (bootError) bootError.hidden = false;
+          if (reload) {
+            try {
+              reload.focus();
+            } catch (e) {}
+          }
+        }
+
+        if (reload) {
+          reload.addEventListener('click', function () {
+            // Reload the page instead of re-importing the same URL: Safari below
+            // 27.3 caches a failed dynamic import as failed (Apple bug 182908208).
+            window.location.reload();
+          });
+        }
+
+        function isLoadTarget(target) {
+          if (!target || !target.tagName) return false;
+          if (target.tagName === 'SCRIPT') return true;
+          if (target.tagName === 'LINK') {
+            var rel = (target.getAttribute('rel') || '').toLowerCase();
+            return rel === 'stylesheet' || rel === 'modulepreload' || rel === 'preload';
+          }
+          return false;
+        }
+
+        window.addEventListener(
+          'error',
+          function (event) {
+            if (isLoadTarget(event.target) || (!appReady && event.target === window)) showBootError();
+          },
+          true,
+        );
+
+        window.addEventListener('unhandledrejection', function (event) {
+          var reason = event.reason;
+          var message = reason && (reason.message || reason.name || String(reason));
+          if (/dynamically imported|module script|Loading chunk|ChunkLoadError|preload CSS/i.test(message || '')) {
+            if (event.preventDefault) event.preventDefault();
+            showBootError();
+          }
+        });
       })();
     </script>
     <script type="module" src="/src/main.ts"></script>
