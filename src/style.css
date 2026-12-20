@@ -6279,11 +6279,9 @@ html[lang^='zh'] .board-hidden__en {
   top: calc(var(--safe-top) + 8px);
 }
 
-/* Landscape menu starts high; reserve the toast band so held toasts never cover the logo. */
-@media (min-aspect-ratio: 1/1) {
-  #app[data-state='menu'].has-ach-toasts .screen--menu {
-    padding-top: calc(var(--safe-top) + 184px);
-  }
+/* Reserve the toast band on the menu so held toasts never cover the logo. */
+#app[data-state='menu'].has-ach-toasts .screen--menu {
+  padding-top: calc(var(--safe-top) + 184px);
 }
 
 #app:not([data-state='playing']):not([data-state='menu']) .achievement-toasts {
@@ -7474,11 +7472,9 @@ html[lang^='zh'] .board-hidden__en {
   top: calc(var(--safe-top) + 8px);
 }
 
-/* Landscape menu starts high; reserve the toast band so held toasts never cover the logo. */
-@media (min-aspect-ratio: 1/1) {
-  #app[data-state='menu'].has-ach-toasts .screen--menu {
-    padding-top: calc(var(--safe-top) + 184px);
-  }
+/* Reserve the toast band on the menu so held toasts never cover the logo. */
+#app[data-state='menu'].has-ach-toasts .screen--menu {
+  padding-top: calc(var(--safe-top) + 184px);
 }
 
 #app:not([data-state='playing']):not([data-state='menu']) .achievement-toasts {
@@ -9726,6 +9722,24 @@ html[lang^='zh'] .board-hidden__en {
   max-width: 260px;
 }
 
+/* Offline Quick Match: give the computer-player button its own row at full width. */
+#quick-actions-offline {
+  flex-wrap: wrap;
+}
+
+#quick-actions-offline #btn-quick-bot {
+  flex: 1 1 100%;
+  max-width: none;
+}
+
+.screen--quick:has(#quick-actions-offline:not([hidden])) .quick-actionbar {
+  height: calc(var(--quick-action-h) + 58px + var(--safe-bottom));
+}
+
+.screen--quick:has(#quick-actions-offline:not([hidden])) .quick-playfield {
+  bottom: calc(var(--quick-action-h) + 58px + var(--safe-bottom));
+}
+
 #app[data-reduce-motion='true'] .quick-dots i,
 #app[data-reduce-motion='true'] .quick-countdown.pop {
   animation: none !important;
@@ -10257,6 +10271,17 @@ html[lang^='zh'] .board-hidden__en {
 .loot-reveal__actions .btn--text,
 .loot-summary__actions .btn--text {
   grid-column: 1 / -1;
+}
+
+/* Short phones: keep the stacked crate-reveal buttons, including Done, inside the view. */
+@media (max-height: 640px) {
+  .loot-reveal__actions {
+    gap: 4px;
+  }
+
+  .loot-reveal__actions .btn {
+    min-height: 44px;
+  }
 }
 
 .loot-ten-grid,
@@ -24433,10 +24458,10 @@ input[type='radio']:focus-visible + span {
   top: calc(var(--safe-top) + 68px);
 }
 
-/* On the crate shop and its reveal views, stay left of the top-right Skip / Close controls. */
+/* On the crate shop and its reveal views, keep the cue below the top bar and left of the Skip / Close controls. */
 #app[data-state='loot'] .a11y-visual {
   left: calc(var(--safe-left) + 12px);
-  top: calc(var(--safe-top) + 8px);
+  top: calc(var(--safe-top) + 64px);
   max-width: calc(100vw - 132px);
   transform: none;
   text-align: left;
