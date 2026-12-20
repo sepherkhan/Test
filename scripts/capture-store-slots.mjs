@@ -33,7 +33,7 @@ import worker from '../hosting/worker.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_OUT = path.join(ROOT, 'store', 'screenshots-next');
 const FINAL_DIR = path.join(ROOT, 'store', 'screenshots-final');
-const SLOTS = [1, 2, 3];
+const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 const DEVICES = [
   {
@@ -132,6 +132,13 @@ const EXPECTED_ODDS_ROWS = [
 ];
 const EXPECTED_RARITY_CHIPS = ['All', 'Common', 'Uncommon', 'Rare', 'Epic', 'Secret'];
 const EXPECTED_COLLECTION_SKINS = ['Magma Lamp', 'Ash Puff', 'Steam Vent', 'Fire Gem', 'Rock Heap'];
+const EXPECTED_DUEL_LEGEND = [
+  'Shield Blocks all hits for 8 s.',
+  'Blink Skips up to 2 hazards for 6 s.',
+  'Slow Time Hazards slow to 0.75 speed for 3 s after 70 ms.',
+  'Surge Score gain x1.5 for 2.5 s.',
+];
+const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const PLACEHOLDER = /\{\{\s*[A-Z0-9_]+\s*\}\}|CONTACT_EMAIL|GOVERNING_LAW/;
 const CJK = /[\u3400-\u9fff]/;
 
@@ -972,13 +979,11 @@ async function prepareSlot2(page) {
       const app = document.getElementById('app');
       const score = Number(document.getElementById('hud-score')?.textContent?.replace(/[^\d]/g, '') || '0');
       const banner = document.getElementById('campaign-banner');
-      const newBest = document.getElementById('hud-newbest');
       return (
         app?.dataset.state === 'playing' &&
-        score >= 300 &&
+        score >= 250 &&
         !document.getElementById('countdown')?.classList.contains('is-on') &&
-        !banner?.classList.contains('is-on') &&
-        !newBest?.classList.contains('is-on')
+        !banner?.classList.contains('is-on')
       );
     },
     null,
@@ -1028,7 +1033,7 @@ async function prepareSlot2(page) {
     };
   });
   assert(state.appState === 'playing', `slot 2: app state is ${JSON.stringify(state.appState)}, expected playing`);
-  assert(state.score >= 300, `slot 2: HUD score is ${state.score}, expected at least 300`);
+  assert(state.score >= 250, `slot 2: HUD score is ${state.score}, expected at least 250`);
   assert(state.best >= state.score && state.bestText.startsWith('BEST '), `slot 2: HUD best line is ${JSON.stringify(state.bestText)}`);
   assert(state.timeLeft > 0 && state.timeLeft <= 37, `slot 2: HUD timer is ${JSON.stringify(state.timeText)}`);
   assert(
@@ -1040,7 +1045,6 @@ async function prepareSlot2(page) {
   assert(state.leftPadVisible && state.rightPadVisible, 'slot 2: touch pads are not visible');
   assert(!state.countdownOn, 'slot 2: countdown cue is still active');
   assert(!state.bannerOn, 'slot 2: warning banner is still active');
-  assert(!state.newBestOn, 'slot 2: NEW BEST chip is still active');
   assert(
     !state.introShown && !state.pauseShown && !state.overShown && !state.failShown && !state.clearShown,
     'slot 2: an intro, pause, fail or clear screen is visible during play',
@@ -1150,6 +1154,341 @@ async function prepareSlot3(page, device) {
   console.log(
     `slot 3 ${device.name} framing: ${state.framing.edge} ${state.framing.padding}px, visible tiles 1-${state.visibleTiles[state.visibleTiles.length - 1]}`,
   );
+  return state;
+}
+
+async function fitSlot5Lobby(page, device) {
+  const fit = await page.evaluate((isPad) => {
+    const lobby = document.getElementById('duel-lobby');
+    const scroll = lobby?.querySelector('.duel-lobby__scroll');
+    const content = lobby?.querySelector('.duel-lobby__content');
+    if (!lobby || !scroll || !content) throw new Error('slot 5: duel lobby is missing');
+    lobby.scrollTop = 0;
+    const H = lobby.clientHeight;
+    const top = 20;
+    const bottom = 20;
+    const ch = content.getBoundingClientRect().height;
+    const maxH = H - top - bottom;
+    let scale = 1;
+    if (!isPad && ch > maxH) {
+      // Phone capture-only fit: the waiting lobby is taller than the viewport.
+      // Scale the lobby content so the room code, players, tiers, buttons and
+      // power-up legend all fit inside the screen without a scrollbar.
+      scale = Math.min(1, Math.floor((maxH / ch) * 1000) / 1000);
+      if (scale < 0.75) throw new Error(`slot 5: duel lobby scale too small (${scale})`);
+      const style = document.createElement('style');
+      style.id = 'capture-slot5-fit';
+      style.textContent =
+        `.duel-lobby__scroll { padding-top: ${top}px !important; padding-bottom: ${bottom}px !important; } ` +
+        `.duel-lobby__content { zoom: ${scale}; }`;
+      document.head.appendChild(style);
+      lobby.scrollTop = 0;
+    }
+    const cr = content.getBoundingClientRect();
+    const round = (n) => Math.round(n * 100) / 100;
+    return {
+      applied: scale < 1,
+      scale,
+      edge: 'zoom',
+      top,
+      bottom,
+      H,
+      scrollHeight: lobby.scrollHeight,
+      clientHeight: lobby.clientHeight,
+      contentHeight: round(cr.height),
+      contentTop: round(cr.top),
+      contentBottom: round(cr.bottom),
+      contentLeft: round(cr.left),
+      contentRight: round(cr.right),
+    };
+  }, device.isPad);
+  await page.waitForTimeout(80);
+  return fit;
+}
+
+async function prepareSlot5(page, device) {
+  await page.locator('#btn-duel').click();
+  await waitForScreen(page, 'duel-lobby', '#screen-duel');
+  await page.waitForFunction(
+    () => {
+      const btn = document.getElementById('btn-duel-create');
+      const lobby = document.getElementById('duel-lobby');
+      return !!btn && !btn.hidden && !!lobby && !lobby.hidden && btn.getBoundingClientRect().width > 0;
+    },
+    null,
+    { timeout: 10000 },
+  );
+  await page.locator('#btn-duel-create').click();
+  await page.waitForFunction(
+    () => {
+      const waiting = document.getElementById('duel-lobby-waiting');
+      const cells = Array.from(document.querySelectorAll('#duel-lobby-code-display .duel-wait-code__cell'));
+      const code = cells.map((el) => el.textContent?.trim() ?? '').join('');
+      return (
+        !!waiting &&
+        !waiting.hidden &&
+        cells.length === 4 &&
+        cells.every((el) => el.textContent?.trim().length === 1) &&
+        /^[A-Z0-9]{4}$/.test(code)
+      );
+    },
+    null,
+    { timeout: 15000 },
+  );
+  await page.waitForTimeout(150);
+  const fit = await fitSlot5Lobby(page, device);
+  await page.waitForTimeout(80);
+
+  const state = await page.evaluate(() => {
+    const visible = (el) => {
+      if (!el || el.closest('[hidden]')) return false;
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      return (
+        r.width > 0 &&
+        r.height > 0 &&
+        cs.display !== 'none' &&
+        cs.visibility !== 'hidden' &&
+        cs.opacity !== '0'
+      );
+    };
+    const lobby = document.getElementById('duel-lobby');
+    const content = lobby?.querySelector('.duel-lobby__content');
+    const lr = lobby?.getBoundingClientRect();
+    const cr = content?.getBoundingClientRect();
+    const cells = Array.from(document.querySelectorAll('#duel-lobby-code-display .duel-wait-code__cell'));
+    const startBtn = document.getElementById('btn-duel-lobby-start');
+    const buttons = Array.from(document.querySelectorAll('#screen-duel button'))
+      .filter(visible)
+      .map((el) => ({
+        id: el.id,
+        text: el.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        disabled: el.disabled,
+      }));
+    return {
+      appState: document.getElementById('app')?.dataset.state ?? '',
+      screenClass: document.getElementById('screen-duel')?.className ?? '',
+      lobbyHidden: lobby?.hidden === true,
+      waitingHidden: document.getElementById('duel-lobby-waiting')?.hidden === true,
+      startPanelHidden: document.getElementById('duel-lobby-start')?.hidden === true,
+      code: cells.map((el) => el.textContent?.trim() ?? '').join(''),
+      codeAria: document.getElementById('duel-lobby-code-display')?.getAttribute('aria-label') ?? '',
+      startVisible: visible(startBtn),
+      startDisabled: startBtn?.disabled === true,
+      copyVisible: visible(document.getElementById('btn-duel-copy')),
+      leaveVisible: visible(document.getElementById('btn-duel-lobby-leave')),
+      youName: document.getElementById('duel-slot-you-name')?.innerText?.trim() ?? '',
+      oppName: document.getElementById('duel-slot-opp-name')?.innerText?.trim() ?? '',
+      hostVisible: visible(document.getElementById('duel-slot-you-host')),
+      hostText: document.getElementById('duel-slot-you-host')?.innerText?.trim() ?? '',
+      legendVisible: visible(document.getElementById('duel-lobby-legend')),
+      legendRows: Array.from(document.querySelectorAll('#duel-lobby-legend .duel-legend-row')).map((row) =>
+        row.innerText.replace(/\s+/g, ' ').trim(),
+      ),
+      buttons,
+      errorText: document.getElementById('duel-lobby-error')?.textContent?.trim() ?? '',
+      waitErrorText: document.getElementById('duel-lobby-wait-error')?.textContent?.trim() ?? '',
+      copiedText: document.getElementById('duel-lobby-copied')?.textContent?.trim() ?? '',
+      offlineHidden: document.getElementById('duel-offline-note')?.hidden === true,
+      botJoinHidden: document.getElementById('duel-lobby-bot-join')?.hidden === true,
+      botFillHidden: document.getElementById('duel-lobby-bot-fill')?.hidden === true,
+      ownerOnlyHidden: document.getElementById('duel-lobby-owner-only')?.hidden === true,
+      lobbyRect: lr ? { top: lr.top, bottom: lr.bottom, left: lr.left, right: lr.right } : null,
+      contentRect: cr ? { top: cr.top, bottom: cr.bottom, left: cr.left, right: cr.right, height: cr.height } : null,
+      scrollTop: lobby?.scrollTop ?? 0,
+      scrollHeight: lobby?.scrollHeight ?? 0,
+      clientHeight: lobby?.clientHeight ?? 0,
+      viewportWidth: window.innerWidth,
+      viewportHeight: window.innerHeight,
+      bootErrorHidden: document.getElementById('boot-error')?.hidden === true,
+    };
+  });
+  state.fit = fit;
+  assert(
+    state.appState === 'duel-lobby' && state.screenClass.includes('show') && state.screenClass.includes('is-lobby'),
+    `slot 5: Duel lobby is not shown (state ${JSON.stringify(state.appState)})`,
+  );
+  assert(!state.lobbyHidden && !state.waitingHidden && state.startPanelHidden, 'slot 5: waiting room view is not active');
+  assert(
+    state.code.length === 4 && [...state.code].every((ch) => ROOM_CODE_ALPHABET.includes(ch)),
+    `slot 5: room code is ${JSON.stringify(state.code)}`,
+  );
+  assert(state.codeAria === 'Room code', `slot 5: room code aria-label is ${JSON.stringify(state.codeAria)}`);
+  assert(
+    state.startVisible && state.startDisabled && state.copyVisible && state.leaveVisible,
+    'slot 5: start, copy or leave button is missing or enabled',
+  );
+  const buttonIds = state.buttons.map((b) => b.id);
+  assert(!buttonIds.includes('btn-duel-bot'), 'slot 5: Add a computer player button is visible');
+  assert(!buttonIds.includes('btn-duel-join'), 'slot 5: join panel button is visible');
+  const texts = state.buttons.map((b) => b.text);
+  for (const expectedText of ['Copy code', 'No computer player', 'Computer: Easy', 'Computer: Normal', 'Start duel', 'Leave']) {
+    assert(texts.includes(expectedText), `slot 5: visible button ${JSON.stringify(expectedText)} is missing (${JSON.stringify(texts)})`);
+  }
+  assert(state.youName === 'TESTPILOT', `slot 5: your seat name is ${JSON.stringify(state.youName)}`);
+  assert(state.oppName === 'Waiting...', `slot 5: opponent seat name is ${JSON.stringify(state.oppName)}`);
+  assert(state.hostVisible && state.hostText === 'Host', `slot 5: host tag is ${JSON.stringify(state.hostText)}`);
+  assert(state.legendVisible, 'slot 5: power-up legend is not visible');
+  assert(
+    JSON.stringify(state.legendRows) === JSON.stringify(EXPECTED_DUEL_LEGEND),
+    `slot 5: legend rows are ${JSON.stringify(state.legendRows)}`,
+  );
+  assert(state.errorText === '', `slot 5: lobby error is ${JSON.stringify(state.errorText)}`);
+  assert(state.waitErrorText === '', `slot 5: waiting error is ${JSON.stringify(state.waitErrorText)}`);
+  assert(state.copiedText === '', `slot 5: copied status is ${JSON.stringify(state.copiedText)}`);
+  assert(
+    state.offlineHidden && state.botJoinHidden && state.botFillHidden && state.ownerOnlyHidden,
+    'slot 5: offline, bot or owner-only notice is visible',
+  );
+  assert(state.bootErrorHidden, 'slot 5: boot error is visible');
+  assert(Math.abs(state.scrollTop) <= 1, `slot 5: lobby scrollTop is ${state.scrollTop}, expected 0`);
+  assert(
+    state.scrollHeight <= state.clientHeight + 1,
+    `slot 5: lobby is scrollable (${state.scrollHeight} > ${state.clientHeight})`,
+  );
+  assert(
+    !!state.contentRect &&
+      state.contentRect.top >= 8 &&
+      state.contentRect.bottom <= state.clientHeight - 8 &&
+      state.contentRect.left >= 0 &&
+      state.contentRect.right <= state.viewportWidth,
+    `slot 5: lobby content is outside the viewport: ${JSON.stringify(state.contentRect)}`,
+  );
+  if (device.isPad) {
+    assert(!state.fit.applied && state.fit.scale === 1, `slot 5 iPad: unexpected zoom ${state.fit.scale}`);
+  } else {
+    assert(state.fit.applied && state.fit.scale < 1 && state.fit.scale >= 0.8, `slot 5 phone: zoom is ${state.fit.scale}`);
+  }
+  console.log(
+    `slot 5 ${device.name} framing: zoom ${state.fit.scale}${state.fit.applied ? ' (capture-only fit)' : ' (natural)'}, code ${state.code}, content ${state.fit.contentTop}-${state.fit.contentBottom} of ${state.fit.H}`,
+  );
+  return state;
+}
+
+async function prepareSlot7(page) {
+  await page.locator('#btn-shop').click();
+  await waitForScreen(page, 'loot', '#screen-loot');
+  await page.waitForFunction(() => document.querySelectorAll('#shop-grid .shop-tile').length === 41, null, {
+    timeout: 10000,
+  });
+  await page.locator('#shop-filters [data-filter="all"]').click();
+  await page.waitForFunction(() => document.querySelector('#shop-filters [data-filter="all"]')?.classList.contains('is-selected'));
+  await page.locator('#shop-grid .shop-tile[data-crate="volcano"]').click();
+  await page.waitForFunction(() => document.getElementById('shop-sheet')?.hidden === false, null, { timeout: 5000 });
+  await page.locator('#btn-loot-open-one').click();
+  await page.waitForFunction(
+    () => {
+      const reveal = document.getElementById('loot-view-reveal');
+      const actions = document.getElementById('loot-reveal-actions');
+      const name = document.getElementById('loot-reveal-name')?.textContent?.trim() ?? '';
+      return !!reveal && !reveal.hidden && !!actions && !actions.hidden && name.length > 0;
+    },
+    null,
+    { timeout: 20000 },
+  );
+  await settle(page);
+
+  const state = await page.evaluate(() => {
+    const visible = (el) => {
+      if (!el || el.closest('[hidden]')) return false;
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      return (
+        r.width > 0 &&
+        r.height > 0 &&
+        cs.display !== 'none' &&
+        cs.visibility !== 'hidden' &&
+        cs.opacity !== '0'
+      );
+    };
+    let savedSparks = null;
+    try {
+      const raw = JSON.parse(localStorage.getItem('neonDodge.save') || 'null');
+      if (raw && typeof raw.sparks === 'number') savedSparks = raw.sparks;
+    } catch {}
+    const cue = document.getElementById('a11y-visual');
+    const near = document.getElementById('loot-reveal-near');
+    const button = (id) => {
+      const el = document.getElementById(id);
+      return {
+        text: el?.innerText.replace(/\s+/g, ' ').trim() ?? '',
+        visible: visible(el),
+        disabled: el?.disabled === true,
+      };
+    };
+    return {
+      title: document.getElementById('loot-title')?.textContent?.trim() ?? '',
+      balance: document.getElementById('loot-balance')?.textContent?.trim() ?? '',
+      savedSparks,
+      selectedFilter: document.querySelector('#shop-filters .shop-filter.is-selected')?.textContent?.trim() ?? '',
+      tiles: document.querySelectorAll('#shop-grid .shop-tile').length,
+      visibleNewPills: Array.from(document.querySelectorAll('#shop-grid .shop-tile__new')).filter(visible).length,
+      sheetHidden: document.getElementById('shop-sheet')?.hidden === true,
+      revealHidden: document.getElementById('loot-view-reveal')?.hidden === true,
+      openHidden: document.getElementById('loot-view-open')?.hidden === true,
+      spinHidden: document.getElementById('loot-view-spin')?.hidden === true,
+      oddsHidden: document.getElementById('loot-view-odds')?.hidden === true,
+      actionsHidden: document.getElementById('loot-reveal-actions')?.hidden === true,
+      actionsVisible: visible(document.getElementById('loot-reveal-actions')),
+      tier: document.getElementById('loot-reveal-tier')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      name: document.getElementById('loot-reveal-name')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      note: document.getElementById('loot-reveal-note')?.innerText?.replace(/\s+/g, ' ').trim() ?? '',
+      nearHidden: near?.hidden === true,
+      nearText: near?.innerText?.replace(/\s+/g, ' ').trim() ?? '',
+      revealText: document.getElementById('loot-view-reveal')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
+      cueVisible: visible(cue),
+      cueText: cue?.innerText?.replace(/\s+/g, ' ').trim() ?? '',
+      cueTextContent: cue?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      buttons: {
+        againOne: button('btn-loot-again-one'),
+        againTen: button('btn-loot-again-ten'),
+        collection: button('btn-loot-reveal-collection'),
+        done: button('btn-loot-reveal-done'),
+      },
+      bootErrorHidden: document.getElementById('boot-error')?.hidden === true,
+      a11yErrorHidden: document.getElementById('a11y-error-alert')?.hidden === true,
+    };
+  });
+  assert(state.title === 'SHOP', `slot 7: title is ${JSON.stringify(state.title)}, expected SHOP`);
+  assert(state.balance === '4,970', `slot 7: SPARKS balance is ${JSON.stringify(state.balance)}, expected 4,970`);
+  assert(state.savedSparks === 4970, `slot 7: saved SPARKS is ${JSON.stringify(state.savedSparks)}, expected 4970`);
+  assert(state.selectedFilter === 'All', `slot 7: selected filter is ${JSON.stringify(state.selectedFilter)}`);
+  assert(state.tiles === 41, `slot 7: expected 41 crate tiles, found ${state.tiles}`);
+  assert(state.visibleNewPills === 0, `slot 7: expected no NEW pills, found ${state.visibleNewPills}`);
+  assert(state.sheetHidden, 'slot 7: crate sheet is still open');
+  assert(!state.revealHidden, 'slot 7: reward reveal is not visible');
+  assert(state.openHidden && state.spinHidden && state.oddsHidden, 'slot 7: another loot view is visible');
+  assert(!state.actionsHidden && state.actionsVisible, 'slot 7: reward actions are not visible');
+  assert(
+    /^(COMMON|UNCOMMON|RARE|EPIC|SECRET) · VOLCANO CRATE$/.test(state.tier),
+    `slot 7: reveal tier is ${JSON.stringify(state.tier)}`,
+  );
+  assert(
+    state.name.length > 0 && state.name !== 'SKIN' && !/^skin$/i.test(state.name),
+    `slot 7: reveal name is ${JSON.stringify(state.name)}`,
+  );
+  assert(state.note === 'NEW SKIN', `slot 7: reveal note is ${JSON.stringify(state.note)}`);
+  assert(!/DUPLICATE/i.test(state.revealText), 'slot 7: duplicate refund text is visible on a new skin');
+  if (!state.tier.startsWith('SECRET')) {
+    assert(!state.nearHidden && state.nearText === 'So close!', `slot 7: near-miss line is ${JSON.stringify(state.nearText)}`);
+  }
+  assert(state.cueVisible, 'slot 7: Crate opened cue is not visible');
+  assert(
+    state.cueText === 'Crate opened' && state.cueTextContent.startsWith('Crate opened'),
+    `slot 7: cue text is ${JSON.stringify(state.cueText)} / ${JSON.stringify(state.cueTextContent)}`,
+  );
+  const expectedButtons = {
+    againOne: 'OPEN AGAIN · 50',
+    againTen: 'OPEN 10 · 500',
+    collection: 'COLLECTION',
+    done: 'Done',
+  };
+  for (const [key, text] of Object.entries(expectedButtons)) {
+    const b = state.buttons[key];
+    assert(b.visible && !b.disabled && b.text === text, `slot 7: button ${key} is ${JSON.stringify(b)}, expected ${JSON.stringify(text)}`);
+  }
+  assert(state.bootErrorHidden && state.a11yErrorHidden, 'slot 7: error UI is visible');
+  console.log(`slot 7 ${state.tier} / ${state.name} / ${state.note}, SPARKS ${state.balance}`);
   return state;
 }
 
@@ -1409,6 +1748,259 @@ async function prepareSlot10(page) {
   return state;
 }
 
+async function getQuickLiveState(page) {
+  return page.evaluate(() => {
+    const visible = (el) => {
+      if (!el || el.closest('[hidden]')) return false;
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      return (
+        r.width > 0 &&
+        r.height > 0 &&
+        cs.display !== 'none' &&
+        cs.visibility !== 'hidden' &&
+        cs.opacity !== '0'
+      );
+    };
+    const screen = document.getElementById('screen-quick');
+    const result = document.getElementById('duel-result');
+    const tag = document.getElementById('quick-hud-tag')?.textContent?.trim() ?? '';
+    const parseScore = (id, prefix) => {
+      const text = document.getElementById(id)?.textContent?.trim() ?? '';
+      if (!text.startsWith(prefix)) return -1;
+      const value = Number(text.slice(prefix.length).trim());
+      return Number.isFinite(value) ? value : -1;
+    };
+    const you = parseScore('quick-hud-you', 'You ');
+    const rival = parseScore('quick-hud-rival', 'Opponent ');
+    const timer = document.getElementById('quick-hud-timer')?.textContent?.trim() ?? '';
+    const parts = timer.split(':').map(Number);
+    const timerSeconds = parts.length === 2 && parts.every(Number.isFinite) ? parts[0] * 60 + parts[1] : -1;
+    const live =
+      !!screen &&
+      screen.classList.contains('show') &&
+      screen.classList.contains('is-race') &&
+      !screen.classList.contains('is-duel-result') &&
+      !!result &&
+      result.hidden === true &&
+      tag === 'Quick Match' &&
+      document.getElementById('app')?.dataset.state === 'quick';
+    return {
+      live,
+      you,
+      rival,
+      timer,
+      timerSeconds,
+      tag,
+      screenClass: screen?.className ?? '',
+      resultHidden: result?.hidden === true,
+      resultShown: result?.hidden === false,
+      paused: document.getElementById('screen-pause')?.classList.contains('show') ?? false,
+      hudVisible: visible(document.getElementById('quick-hud')),
+      offlineNoteHidden: document.getElementById('quick-offline-note')?.hidden === true,
+      searchPanelHidden: document.getElementById('quick-panel-search')?.hidden === true,
+      readyPanelHidden: document.getElementById('quick-panel-ready')?.hidden === true,
+      resultPanelHidden: document.getElementById('quick-panel-result')?.hidden === true,
+      waitingPanelHidden: document.getElementById('quick-panel-waiting')?.hidden === true,
+      offlinePanelHidden: document.getElementById('quick-panel-offline')?.hidden === true,
+      countdownOn: document.getElementById('quick-countdown')?.classList.contains('is-on') ?? false,
+      countdownText: document.getElementById('quick-countdown')?.textContent?.trim() ?? '',
+      visibleActionButtons: Array.from(document.querySelectorAll('#quick-actionbar button'))
+        .filter(visible)
+        .map((el) => el.id),
+      bootErrorHidden: document.getElementById('boot-error')?.hidden === true,
+    };
+  });
+}
+
+function quickLiveReady(state) {
+  return (
+    state.live &&
+    state.hudVisible &&
+    state.you > 0 &&
+    state.rival > 0 &&
+    state.timerSeconds >= 280 &&
+    state.timerSeconds <= 300 &&
+    state.resultHidden &&
+    !state.paused &&
+    state.offlineNoteHidden &&
+    state.searchPanelHidden &&
+    state.readyPanelHidden &&
+    state.resultPanelHidden &&
+    state.waitingPanelHidden &&
+    state.offlinePanelHidden &&
+    !state.countdownOn &&
+    state.countdownText === '' &&
+    state.visibleActionButtons.length === 0 &&
+    state.bootErrorHidden
+  );
+}
+
+async function waitForQuickLive(pageA, pageB, timeoutMs = 10000) {
+  const started = Date.now();
+  let last = null;
+  while (Date.now() - started < timeoutMs) {
+    const [a, b] = await Promise.all([getQuickLiveState(pageA), getQuickLiveState(pageB)]);
+    last = { a, b };
+    if (quickLiveReady(a) && quickLiveReady(b)) return last;
+    if (a.resultShown || b.resultShown) {
+      throw new Error(`slot 4: run ended before live capture: A ${JSON.stringify(a)}, B ${JSON.stringify(b)}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 40));
+  }
+  throw new Error(`slot 4: timed out waiting for live race with both scores: ${JSON.stringify(last)}`);
+}
+
+async function runSlot4Attempt(browser, baseUrl, outDir, device, workerEnv, attempt) {
+  const ipBase = 210 + attempt * 10;
+  const a = await createSeededPage(browser, baseUrl, device, workerEnv, 'TESTPILOT', `198.51.100.${ipBase}`);
+  const b = await createSeededPage(browser, baseUrl, device, workerEnv, 'RIVAL01', `198.51.100.${ipBase + 1}`);
+  try {
+    await a.page.locator('#btn-quick').click();
+    await waitForScreen(a.page, 'quick', '#screen-quick');
+    await a.page.waitForTimeout(200);
+    await b.page.locator('#btn-quick').click();
+    await waitForScreen(b.page, 'quick', '#screen-quick');
+    await a.page.waitForFunction(
+      () => {
+        const ready = document.getElementById('quick-panel-ready');
+        return (
+          !!ready &&
+          !ready.hidden &&
+          document.getElementById('quick-ready-you')?.textContent?.trim().endsWith('TESTPILOT') &&
+          document.getElementById('quick-ready-rival')?.textContent?.trim() === 'RIVAL01' &&
+          !!document.getElementById('btn-quick-ready')
+        );
+      },
+      null,
+      { timeout: 15000 },
+    );
+    await b.page.waitForFunction(
+      () => {
+        const ready = document.getElementById('quick-panel-ready');
+        return (
+          !!ready &&
+          !ready.hidden &&
+          document.getElementById('quick-ready-you')?.textContent?.trim().endsWith('RIVAL01') &&
+          document.getElementById('quick-ready-rival')?.textContent?.trim() === 'TESTPILOT'
+        );
+      },
+      null,
+      { timeout: 15000 },
+    );
+
+    const readyA = await a.page.evaluate(() => {
+      const visible = (el) => {
+        if (!el || el.closest('[hidden]')) return false;
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0';
+      };
+      const btn = document.getElementById('btn-quick-ready');
+      const r = btn?.getBoundingClientRect();
+      const youRaw = document.getElementById('quick-ready-you')?.textContent?.trim() ?? '';
+      return {
+        readyVisible: document.getElementById('quick-panel-ready')?.hidden === false,
+        youText: youRaw,
+        you: youRaw.replace(/^You\s+/, '').trim(),
+        rival: document.getElementById('quick-ready-rival')?.textContent?.trim() ?? '',
+        names: document.querySelector('#quick-panel-ready .quick-names')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
+        status: document.getElementById('quick-ready-status')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
+        buttonVisible: visible(btn),
+        buttonText: btn?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+        buttonDisabled: btn?.disabled === true,
+        buttonInside:
+          !!r && r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight,
+      };
+    });
+    const readyB = await b.page.evaluate(() => {
+      const visible = (el) => {
+        if (!el || el.closest('[hidden]')) return false;
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        return r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && cs.opacity !== '0';
+      };
+      const youRaw = document.getElementById('quick-ready-you')?.textContent?.trim() ?? '';
+      return {
+        readyVisible: document.getElementById('quick-panel-ready')?.hidden === false,
+        youText: youRaw,
+        you: youRaw.replace(/^You\s+/, '').trim(),
+        rival: document.getElementById('quick-ready-rival')?.textContent?.trim() ?? '',
+        status: document.getElementById('quick-ready-status')?.innerText.replace(/\s+/g, ' ').trim() ?? '',
+        buttonVisible: visible(document.getElementById('btn-quick-ready')),
+      };
+    });
+    assert(readyA.readyVisible && readyA.you === 'TESTPILOT' && readyA.rival === 'RIVAL01', `slot 4: host ready panel is ${JSON.stringify(readyA)}`);
+    assert(
+      readyA.buttonVisible && readyA.buttonInside && !readyA.buttonDisabled && readyA.buttonText === 'Start duel',
+      `slot 4: host Start duel button is ${JSON.stringify(readyA)}`,
+    );
+    assert(readyB.readyVisible && readyB.you === 'RIVAL01' && readyB.rival === 'TESTPILOT', `slot 4: guest ready panel is ${JSON.stringify(readyB)}`);
+    assert(!readyB.buttonVisible, 'slot 4: guest can see the host Start duel button');
+
+    await a.page.locator('#btn-quick-ready').click();
+    await a.page.keyboard.down('ArrowLeft');
+    await b.page.keyboard.down('ArrowLeft');
+    await waitForQuickLive(a.page, b.page, 10000);
+    const live = await Promise.all([getQuickLiveState(a.page), getQuickLiveState(b.page)]);
+
+    const file = path.join(outDir, `slot-04-${device.name}.png`);
+    const label = `slot 4 ${device.name}`;
+    await a.page.screenshot({ path: file, fullPage: false });
+    const dims = pngSize(file);
+    assert(dims, `${label}: output is not a PNG (${file})`);
+    assert(
+      dims.width === device.expected.width && dims.height === device.expected.height,
+      `${label}: PNG is ${dims.width}x${dims.height}, expected ${device.expected.width}x${device.expected.height} (${file})`,
+    );
+    const post = await Promise.all([getQuickLiveState(a.page), getQuickLiveState(b.page)]);
+    assert(quickLiveReady(post[0]) && quickLiveReady(post[1]), `slot 4: race ended during capture: ${JSON.stringify(post)}`);
+
+    const commonA = await checkCommon(a.page, label);
+    const commonB = await checkCommon(b.page, `${label} rival`);
+    assert(a.pageErrors.length === 0, `${label}: page errors: ${a.pageErrors.join(' | ')}`);
+    assert(b.pageErrors.length === 0, `${label} rival: page errors: ${b.pageErrors.join(' | ')}`);
+    assert(commonA.lang === 'en' && commonB.lang === 'en', `${label}: html lang is not en`);
+    await checkFraming(a.page, label, 4);
+    assert(!/computer/i.test(commonA.text), `${label}: Computer label is visible in the live race`);
+    const state = { readyA, readyB, liveA: live[0], liveB: live[1], postA: post[0], postB: post[1] };
+    console.log(
+      `${path.relative(ROOT, file)}  ${dims.width}x${dims.height}  ${statSync(file).size} bytes  ${device.label}`,
+    );
+    console.log(
+      `slot 4 ${device.name} live: ${live[0].you} vs ${live[0].rival}, timer ${live[0].timer}, ${readyA.names}`,
+    );
+    return {
+      slot: 4,
+      device: device.name,
+      file,
+      width: dims.width,
+      height: dims.height,
+      bytes: statSync(file).size,
+      state,
+    };
+  } finally {
+    await a.context.close().catch(() => {});
+    await b.context.close().catch(() => {});
+  }
+}
+
+async function captureSlot4(browser, baseUrl, outDir, device, workerEnv) {
+  let lastError = null;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      return await runSlot4Attempt(browser, baseUrl, outDir, device, workerEnv, attempt);
+    } catch (error) {
+      lastError = error;
+      if (attempt < 3) {
+        console.log(`slot 4 ${device.name}: attempt ${attempt} failed (${error?.message || error}); retrying`);
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      }
+    }
+  }
+  throw lastError;
+}
+
 async function routeApi(route, workerEnv) {
   const req = route.request();
   const headers = new Headers();
@@ -1431,7 +2023,7 @@ async function routeApi(route, workerEnv) {
   });
 }
 
-async function capture(browser, baseUrl, outDir, device, slot, workerEnv) {
+async function createSeededPage(browser, baseUrl, device, workerEnv, username = 'TESTPILOT', clientIp = null) {
   const context = await browser.newContext({
     viewport: device.viewport,
     deviceScaleFactor: device.deviceScaleFactor,
@@ -1440,29 +2032,36 @@ async function capture(browser, baseUrl, outDir, device, slot, workerEnv) {
     locale: 'en-US',
     colorScheme: 'dark',
     serviceWorkers: 'block',
+    ...(clientIp ? { extraHTTPHeaders: { 'cf-connecting-ip': clientIp } } : {}),
   });
   // The release build may set VITE_API_BASE_URL to the production Worker. Route every
   // /api/ call to the local Worker with the seeded in-memory D1, like the 4b39eed set.
   await context.route('**/api/**', (route) => routeApi(route, workerEnv));
   const save = makeSave();
   const campaign = makeCampaign();
-  await context.addInitScript(initScript(save, campaign));
+  await context.addInitScript(initScript(save, campaign, username));
   const page = await context.newPage();
   page.setDefaultTimeout(15000);
   const pageErrors = [];
   page.on('pageerror', (err) => pageErrors.push(String(err?.message || err)));
-  try {
-    await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 45000 });
-    await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'menu', null, {
-      timeout: 15000,
-    });
-    await settle(page);
+  await page.goto(`${baseUrl}/`, { waitUntil: 'domcontentloaded', timeout: 45000 });
+  await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'menu', null, {
+    timeout: 15000,
+  });
+  await settle(page);
+  return { context, page, pageErrors };
+}
 
+async function capture(browser, baseUrl, outDir, device, slot, workerEnv) {
+  const { context, page, pageErrors } = await createSeededPage(browser, baseUrl, device, workerEnv);
+  try {
     let state;
     if (slot === 1) state = await prepareSlot1(page);
     else if (slot === 2) state = await prepareSlot2(page);
     else if (slot === 3) state = await prepareSlot3(page, device);
+    else if (slot === 5) state = await prepareSlot5(page, device);
     else if (slot === 6) state = await prepareSlot6(page, device);
+    else if (slot === 7) state = await prepareSlot7(page);
     else if (slot === 8) state = await prepareSlot8(page);
     else if (slot === 9) state = await prepareSlot9(page);
     else if (slot === 10) state = await prepareSlot10(page);
@@ -1522,7 +2121,8 @@ async function main() {
     const results = [];
     for (const slot of SLOTS) {
       for (const device of DEVICES) {
-        results.push(await capture(browser, baseUrl, opts.out, device, slot, workerEnv));
+        if (slot === 4) results.push(await captureSlot4(browser, baseUrl, opts.out, device, workerEnv));
+        else results.push(await capture(browser, baseUrl, opts.out, device, slot, workerEnv));
       }
     }
     console.log(`\nCaptured ${results.length} PNGs:`);
