@@ -2118,6 +2118,34 @@ export class SaveStore {
     const stored = this.readStored();
     const changed = !sameSave(stored, this.state);
     this.state = stored;
+    // Re-read the health flags from storage: a confirmed backup restore makes the save clean
+    // and writable, while a DEV change on an unreadable or newer save keeps it protected.
+    const mainRead = readRaw(STORAGE_KEYS.save);
+    const backupRead = readRaw(STORAGE_KEYS.saveBackup);
+    if (!mainRead.ok || !backupRead.ok) {
+      this.loadFailed = true;
+      this.blocked = true;
+      this.recoveredFromBackup = false;
+      this.newerSaveVersion = null;
+      return changed;
+    }
+    const mainInfo = inspectSaveRaw(mainRead.value);
+    const backupInfo = inspectSaveRaw(backupRead.value);
+    const newerVersion = Math.max(
+      mainInfo.kind === 'newer' ? (mainInfo.version ?? SAVE_VERSION + 1) : 0,
+      backupInfo.kind === 'newer' ? (backupInfo.version ?? SAVE_VERSION + 1) : 0,
+    );
+    this.newerSaveVersion = newerVersion > SAVE_VERSION ? newerVersion : null;
+    this.blocked = false;
+    const mainPresent = mainRead.value !== null && mainRead.value !== '';
+    const backupPresent = backupRead.value !== null && backupRead.value !== '';
+    const mainBroken = mainPresent && mainInfo.kind !== 'ok' && mainInfo.kind !== 'newer';
+    const backupGood = backupInfo.kind === 'ok';
+    const backupBroken = backupPresent && backupInfo.kind !== 'ok' && backupInfo.kind !== 'newer';
+    this.recoveredFromBackup =
+      this.newerSaveVersion === null && ((mainBroken && backupGood) || (!mainPresent && backupGood));
+    this.loadFailed =
+      this.newerSaveVersion === null && ((mainBroken && !backupGood) || (!mainPresent && backupBroken));
     return changed;
   }
 
