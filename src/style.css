@@ -2014,8 +2014,22 @@ svg {
 }
 
 .pause-stats {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--s2);
   margin-top: 4px;
+}
+
+.pause-stats .stat {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pause-stats .stat b {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .card--over .stats {
@@ -3831,14 +3845,14 @@ html[lang^='zh'] .board-hidden__en {
 }
 
 .campaign-hud__level {
+  min-width: 0;
   font-size: var(--fs-label);
   font-size: calc((var(--fs-label)) * var(--text-scale));
   font-weight: 800;
   letter-spacing: 0.12em;
   color: rgba(224, 242, 254, 0.92);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .campaign-hud__right {
@@ -24381,16 +24395,100 @@ html[data-text-size='l'] .btn {
   min-height: var(--h-btn);
 }
 
-/* Large text: give the pause stats the width their scaled numbers need. */
+/* Large text: pause stats share one row when they fit and wrap when they do not. */
 html[data-text-size='l'] .pause-card .pause-stats {
-  grid-template-columns: repeat(3, auto);
-  justify-content: space-between;
   gap: 4px;
 }
 
 html[data-text-size='l'] .pause-card .stat {
   padding-left: 4px;
   padding-right: 4px;
+}
+
+/* Narrow phones and large text: wrap the timer under the score row so the score,
+   timer and controls never overlap, and the NEW BEST chip stays in the score block. */
+@media (max-width: 480px) {
+  html[data-text-size='l'] .hud__bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'score actions'
+      'timer timer';
+    align-items: start;
+    gap: 6px var(--s2);
+  }
+
+  html[data-text-size='l'] .hud__score {
+    grid-area: score;
+    justify-self: start;
+  }
+
+  html[data-text-size='l'] .hud__timer {
+    position: static;
+    left: auto;
+    top: auto;
+    transform: none;
+    grid-area: timer;
+    justify-self: center;
+    margin: 0;
+  }
+
+  html[data-text-size='l'] .hud__actions {
+    grid-area: actions;
+    justify-self: end;
+  }
+
+  html[data-text-size='l'] .hud-newbest {
+    display: none;
+  }
+
+  html[data-text-size='l'] .hud-newbest.is-on {
+    display: inline-flex;
+    position: static;
+    margin: 4px 0 0;
+  }
+}
+
+@media (max-width: 340px) {
+  .hud__bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'score actions'
+      'timer timer';
+    align-items: start;
+    gap: 6px var(--s2);
+  }
+
+  .hud__score {
+    grid-area: score;
+    justify-self: start;
+  }
+
+  .hud__timer {
+    position: static;
+    left: auto;
+    top: auto;
+    transform: none;
+    grid-area: timer;
+    justify-self: center;
+    margin: 0;
+  }
+
+  .hud__actions {
+    grid-area: actions;
+    justify-self: end;
+  }
+
+  .hud-newbest {
+    display: none;
+  }
+
+  .hud-newbest.is-on {
+    display: inline-flex;
+    position: static;
+    margin: 4px 0 0;
+  }
 }
 
 /* ==========================================================================

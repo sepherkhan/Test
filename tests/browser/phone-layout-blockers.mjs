@@ -9,6 +9,7 @@
  *
  * Saves screenshots under qa/layout-proof/.
  * Run: node tests/browser/phone-layout-blockers.mjs
+ * Optional: TEXT_SCALE=150 runs every check at 150% text size (default 100).
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -91,6 +92,8 @@ for (let i = 0; i < 160; i++) {
   await new Promise((r) => setTimeout(r, 250));
 }
 
+const TEXT_SCALE = Number(process.env.TEXT_SCALE || 100) / 100;
+const TEXT_DATA_SIZE = TEXT_SCALE > 1 ? 'l' : 'm';
 const NOW = Date.now();
 const SAVE = {
   v: 3,
@@ -139,6 +142,7 @@ const SAVE = {
 
 const initScript = (lang) => `(() => { try {
   localStorage.setItem('nd.lang', ${JSON.stringify(lang)});
+  localStorage.setItem('nd.set.textSize', ${JSON.stringify(TEXT_DATA_SIZE)});
   if (!localStorage.getItem('neonDodge.save')) {
     const s = ${JSON.stringify(SAVE)};
     localStorage.setItem('neonDodge.save', JSON.stringify(s));
@@ -185,6 +189,17 @@ async function openApp(width, height, lang = 'en') {
   await page.waitForFunction(() => !!window.__neonDodge && document.getElementById('app')?.dataset.state === 'menu', {
     timeout: 15000,
   });
+  if (TEXT_SCALE !== 1) {
+    await page.evaluate(
+      ({ scale, dataSize }) => {
+        document.documentElement.dataset.textSize = dataSize;
+        const app = document.getElementById('app');
+        if (app) app.dataset.textSize = dataSize;
+        document.documentElement.style.setProperty('--text-scale', String(scale));
+      },
+      { scale: TEXT_SCALE, dataSize: TEXT_DATA_SIZE },
+    );
+  }
   return { context, page, errors };
 }
 
@@ -524,7 +539,7 @@ try {
     }
   }
 
-  console.log(`\nPHONE LAYOUT BLOCKERS BROWSER TEST: PASS (${checks} assertions)`);
+  console.log(`\nPHONE LAYOUT BLOCKERS BROWSER TEST: PASS (${checks} assertions, ${Math.round(TEXT_SCALE * 100)}% text)`);
   console.log(`Screenshots: ${SHOT_DIR}`);
 } catch (error) {
   console.error(error);
