@@ -111,7 +111,8 @@ describe('phone layout blockers', () => {
 
     const loot = block(STYLE, "#app[data-state='loot'] .a11y-visual");
     expect(loot).toMatch(/left:\s*calc\(var\(--safe-left\) \+ 12px\);/);
-    expect(loot).toMatch(/max-width:\s*calc\(100vw - 132px\);/);
+    expect(loot).toMatch(/top:\s*calc\(var\(--safe-top\) \+ 60px\);/);
+    expect(loot).toMatch(/max-width:\s*calc\(100vw - 152px\);/);
     expect(loot).toMatch(/transform:\s*none;/);
 
     const alert = block(STYLE, '.a11y-alert');

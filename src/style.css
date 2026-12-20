@@ -7436,9 +7436,14 @@ html[lang^='zh'] .board-hidden__en {
   padding-right: calc(var(--safe-right) + 16px);
 }
 
-/* Campaign in-play strip sits under the HUD bar; pills go below it. */
-.campaign-hud {
-  top: calc(var(--safe-top) + 84px);
+/* Campaign in-play strip flows under the HUD bar, so it never overlaps the score HUD at 100%, 115% or 150% text. */
+#hud > #campaign-hud {
+  position: relative;
+  left: auto;
+  top: auto;
+  transform: none;
+  width: min(calc(100% - 4px), 520px);
+  margin: 15px auto 0;
   gap: var(--s1);
   padding: var(--s1) var(--s3);
   border-radius: var(--r-sm);
@@ -24564,11 +24569,11 @@ input[type='radio']:focus-visible + span {
   top: calc(var(--safe-top) + 68px);
 }
 
-/* On the crate shop and its reveal views, keep the cue below the top bar and left of the Skip / Close controls. */
+/* On the crate shop and its reveal views, keep the cue below the top bar and clear of the Share and Skip / Close controls. */
 #app[data-state='loot'] .a11y-visual {
   left: calc(var(--safe-left) + 12px);
-  top: calc(var(--safe-top) + 64px);
-  max-width: calc(100vw - 132px);
+  top: calc(var(--safe-top) + 60px);
+  max-width: calc(100vw - 152px);
   transform: none;
   text-align: left;
 }
@@ -25643,11 +25648,15 @@ input[type='radio']:focus-visible + span {
   display: none;
 }
 
-#app.is-practice-halfway .campaign-hud,
 #app.is-practice-halfway .boss-hud,
 #app.is-practice-halfway.is-boss3 .boss-hud,
 #app.is-practice-halfway.is-boss4 .boss-hud {
   top: calc(var(--safe-top) + 106px);
+}
+
+/* In practice halfway, clear the Practice badge above the flow strip. */
+#app.is-practice-halfway #hud > #campaign-hud {
+  margin-top: 37px;
 }
 
 @media (min-width: 680px) {
