@@ -187,6 +187,20 @@ async function openApp(browser, { width, height, lang, savePatch = {}, weekly = 
     timeout: 15_000,
   });
   await page.evaluate(() => window.__neonDodge.debugSetToday('2026-12-17'));
+  // The boot sync writes the real device week before the debug date is set.
+  // Reset the weekly goal keys after the date override so the debug week is
+  // the stored week, or the seed for this context.
+  await page.evaluate((seed) => {
+    localStorage.removeItem('nd.wgoal');
+    localStorage.removeItem('nd.wgprog');
+    localStorage.removeItem('nd.wgclaim');
+    if (seed) {
+      localStorage.setItem('nd.wgoal', seed.week);
+      localStorage.setItem('nd.wgprog', JSON.stringify(seed.prog));
+      if (seed.claim === null) localStorage.removeItem('nd.wgclaim');
+      else localStorage.setItem('nd.wgclaim', seed.claim);
+    }
+  }, weekly);
   return { context, page, errors };
 }
 
