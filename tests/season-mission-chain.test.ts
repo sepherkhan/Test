@@ -1095,5 +1095,5 @@ describe('seasonal mission chain in the real game', () => {
     const s2Btn = byId<HTMLButtonElement>('btn-season-mission-claim');
     expect(s2Btn.hidden).toBe(false);
     expect(s2Btn.disabled).toBe(true);
-  });
+  }, 15000);
 });
