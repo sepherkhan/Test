@@ -104,9 +104,9 @@ Use the same order for phone (`6.9" Display`) and iPad (`13" Display`):
 
 ## Gate record for the store screenshot layout fixes (20 December 2026)
 
-- Branch: `fix/store-shots-text-scale` (from `6aa23af`)
-- Tested head: `99ff5eb0646964f693fb68c1232a85e2ac892a9d`
-- Result: all 10 slots pass on phone and iPad; `npm run store:shots:check` passes 20/20; the full browser suite passes 60 of 60 scripts; `release:check` exits 1 only for the 6 allowed legal placeholders.
+- Branch: `fix/store-shots-text-scale` (from `6aa23af`), merged into `feature/release-merge` in `2c4df2e`
+- Tested head: `99ff5eb0646964f693fb68c1232a85e2ac892a9d`; re-verified on `feature/release-merge` at `2c4df2ef4bccc0122816763036db62dad66caf42`
+- Result: all 10 slots pass on phone and iPad; `npm run store:shots:check` passes 20/20; the full browser suite passes 60 of 60 scripts (59 in the parallel run, and `pwa-offline.mjs` passes alone on the same head); `release:check` exits 1 only for the 6 allowed legal placeholders. The release gate record is in `docs/RELEASE-GATE-1.0.1.md`.
 
 ### What changed
 

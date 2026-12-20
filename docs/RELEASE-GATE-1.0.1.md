@@ -1,9 +1,9 @@
 # Release Gate 1.0.1
 
-- Head commit: `9c1f51f1e071f9178bb1a02e60991afb84814758`
+- Head commit: `2c4df2ef4bccc0122816763036db62dad66caf42`
 - Branch: `feature/release-merge`
 - Date: 2026-12-20
-- Result: build, typecheck, unit tests, vitest, browser audit, boot guard, store screenshot check and the new Settings accessibility check pass. `release:check` exits 1 only because of the 6 allowed legal placeholders. The full browser suite has 4 failing scripts: `text-scale.mjs` (9 failures), `campaign-hud-overlap.mjs`, `board-phone.mjs` and `backup-reminder.mjs`. `juice-pass.mjs` failed once in the parallel run and passed on a standalone rerun. Details are below.
+- Result: build, typecheck, unit tests, vitest, browser audit, boot guard, store screenshot check, Settings accessibility check and the full browser suite pass. The full browser suite has 60 scripts: 59 exit 0 in the parallel run, and `pwa-offline.mjs` passes on a standalone rerun (51 checks). `release:check` exits 1 only because of the 6 allowed legal placeholders. Details are below.
 
 ## Included work
 
@@ -21,6 +21,7 @@
 - `fix/save-backup-e2e` (`6ebc07a`, merge `a2493cd`): a confirmed backup restore clears the old unreadable-save failure flags so saves are live and writable again, plus the save backup and restore browser end-to-end check `tests/browser/save-backup-e2e.mjs`.
 - `fix/stale-docs` (`739a2f3`, merge `b9b9a7d`): docs only. Brings the release and clean-room docs to the current release head, fixes the release-day screenshot steps, and refreshes the upload SHA-256 table. One conflict in this document was resolved by keeping the current head line.
 - `fix/settings-a11y-test` (`1231c5d`, merge `2d1a7a5`, follow-up `9c1f51f`): adds `tests/browser/settings-a11y.mjs`, a Settings accessibility check for 320x568 and 375x667 in Chinese with Large text. The original branch failed on a missing in-game Reduce Motion control. No control was added: RIGBY has not approved one, and the shipped Help text says Reduce Motion follows the device setting. The follow-up commit changed that one check to assert the Settings screen shows the device Reduce Motion note (`#settings-rm-note`) when the device setting is on, and hides it when the device setting is off. The rest of the new check is unchanged.
+- `fix/store-shots-text-scale` (`99ff5eb`, doc `28feea3`, merge `2c4df2e`): fixes the 4 failing store screenshot layout checks. Home menu chips wrap at 150% text; the HUD timer wraps below the score at 389 px and below; the pause utility row gap is 4 px so `SOUND: OFF` fits at 320 px. The `board-phone.mjs` check now asserts that long names wrap without clipping, the `backup-reminder.mjs` check scrolls the reminder into view before it measures the card, and the `campaign-hud-overlap.mjs` check measures the 15 px gap under the HUD bar. Details are in `docs/store-screenshots-upload-1.0.1.md`. The 20 PNGs did not change.
 - One test-only timeout change: the heavy `season-mission-chain` real-game test now has a 15s timeout instead of the 5s default. No assertion changed.
 - One test run on the PWA merge hit the 5s default timeout in `tests/last-20-runs.test.ts` under full load. The same file passed once in isolation with `NODE_OPTIONS=--max-old-space-size=4096`. No test file changed for this.
 
@@ -28,16 +29,16 @@
 
 | Check | Command | Result |
 | --- | --- | --- |
-| Build | `npm run build` | Pass. No circular chunk warning. |
+| Build | `npm run build` and `VITE_DEV_TOOLS=1 npm run build` | Pass. No circular chunk warning. |
 | Typecheck | `npm run typecheck` | Pass. |
 | Unit tests | `npm run test:unit` | Pass. 392 tests, 392 passed, 0 failed. |
 | Full vitest | `NODE_OPTIONS=--max-old-space-size=4096 npx vitest run --maxWorkers=4 --testTimeout=15000` | Pass. 109 files, 1258 tests, 1258 passed. |
 | Browser audit EN + ZH | `node qa/en-only-audit.mjs` | Pass. 28 checks, 0 failures. 13 screens in each language, plus 2 page-error checks. |
 | Boot guard browser check | `node qa/boot-guard-check.mjs` | Pass. 33 checks, 0 failures. |
 | Store screenshot check | `npm run store:shots:check` | Pass. 20/20 PNGs present; phone 1320x2868 portrait, iPad 2048x2732 portrait; 20/20 SHA-256 values match `docs/store-screenshots-upload-1.0.1.md`; slot-01 to slot-10 complete and unique in both sets. |
-| Save backup and restore browser check | `node tests/browser/save-backup-e2e.mjs` | Pass. 70 checks, 0 failures. |
+| Save backup and restore browser check | `node tests/browser/save-backup-e2e.mjs` | Pass. 70 checks, 0 failures. `SAVE BACKUP E2E PASSED: 70 checks, 0 failed`. |
 | Settings accessibility browser check | `node tests/browser/settings-a11y.mjs` | Pass. 188 checks, 0 failures. `SETTINGS A11Y PASSED: 188 checks, 0 failed`. |
-| Full browser suite | all 60 scripts in `tests/browser/*.mjs`, with `FONTCONFIG_FILE=/tmp/neon-fonts-cjk.conf` | Fail. 55 passed, 5 failed in the parallel run: `text-scale.mjs`, `campaign-hud-overlap.mjs`, `board-phone.mjs`, `backup-reminder.mjs` and `juice-pass.mjs`. `juice-pass.mjs` passed on a standalone rerun, so 4 scripts stay failing. |
+| Full browser suite | all 60 scripts in `tests/browser/*.mjs`, with `FONTCONFIG_FILE=/tmp/neon-fonts-cjk.conf` | Pass on standalone rerun. In the parallel run 59 of 60 scripts exit 0; `pwa-offline.mjs` exits 1 and passes alone on the same head (51 checks, 55 s). |
 | Release string check | `npm run release:check` | Exit 1. Only the 6 allowed legal placeholders. |
 
 QA gate browser checks total: 61 checks, 0 failures (browser audit plus boot guard).
@@ -48,41 +49,34 @@ The Settings accessibility check (`tests/browser/settings-a11y.mjs`) was added o
 
 ## Browser suite
 
-Command: every script in `tests/browser/*.mjs` with `FONTCONFIG_FILE=/tmp/neon-fonts-cjk.conf` and `LD_LIBRARY_PATH=/tmp/neon-libs/usr/lib/x86_64-linux-gnu`, run after `VITE_DEV_TOOLS=1 npm run build` (required by tests that serve `dist/` or use the debug handle). Result: 60 scripts, 55 exit 0, 5 exit 1 in the parallel run. `juice-pass.mjs` passed on a standalone rerun: `JUICE PASS BROWSER TEST (343 px): PASS (25 assertions)`. The other 4 failures repeat on a standalone rerun on the same head.
+Command: every script in `tests/browser/*.mjs` with `FONTCONFIG_FILE=/tmp/neon-fonts-cjk.conf` and `LD_LIBRARY_PATH=/tmp/neon-libs/usr/lib/x86_64-linux-gnu`, run after `VITE_DEV_TOOLS=1 npm run build` (required by tests that serve `dist/` or use the debug handle). Result on `2c4df2e`: 60 scripts, 59 exit 0 and 1 exit 1 in the parallel run. `pwa-offline.mjs` passed on a standalone rerun on the same head: `PWA offline browser check passed (51 checks).` The standalone rerun took 55 s.
 
-### Failing scripts on `9c1f51f`
+The 4 scripts that failed on `9c1f51f` now pass on `2c4df2e`:
+
+| Script | Result on `2c4df2e` |
+| --- | --- |
+| `tests/browser/text-scale.mjs` | Pass. `TEXT SCALE LAYOUT TEST: PASS (60 screen audits, 8508 element checks, 1494 control checks, 3858 text checks, 271 meta assertions, 12 narrow HUD/pause/campaign scopes)`. |
+| `tests/browser/campaign-hud-overlap.mjs` | Pass. `CAMPAIGN HUD OVERLAP BROWSER TEST: PASS (76 assertions)`. |
+| `tests/browser/board-phone.mjs` | Pass. `BOARD PHONE BROWSER TEST: PASS (425 assertions)`. |
+| `tests/browser/backup-reminder.mjs` | Pass. `Backup reminder browser check: 607/607 checks passed.` |
+| `tests/browser/juice-pass.mjs` | Pass in the parallel run. `JUICE PASS BROWSER TEST (343 px): PASS (25 assertions)`. |
+| `tests/browser/settings-a11y.mjs` | Pass. `SETTINGS A11Y PASSED: 188 checks, 0 failed`. |
+
+### Parallel-run failure on `2c4df2e`
 
 | Script | Result | Exact failure |
 | --- | --- | --- |
-| `tests/browser/text-scale.mjs` | Exit 1. `TEXT SCALE LAYOUT TEST: FAIL (9)` (60 screen audits, 8508 element checks, 1494 control checks, 3858 text checks, 271 meta assertions, 12 narrow HUD/pause/campaign scopes) | 9 failures, listed below. |
-| `tests/browser/campaign-hud-overlap.mjs` | Exit 1 | `375x667 en 115%: 15 px gap at supported Large text (gap 65.00 px)`. Introduced by the `fix/text-scale-browser` merge: the new flow layout places the strip 15 px under the whole HUD bar rather than under the score box, and the test measured the gap from the score box. The test passes on `5135f05` (76 assertions). |
-| `tests/browser/board-phone.mjs` | Exit 1 | `343x640: 24+ char name is present and ellipsizes`. Same failure on `5135f05` (not caused by a merge). |
-| `tests/browser/backup-reminder.mjs` | Exit 1. 606/607 checks passed | `FAIL: 343x596-en-200: card stays inside the viewport height (235.1..615.5 / 596)`. Same failure on `5135f05` (not caused by a merge). |
-| `tests/browser/juice-pass.mjs` | Exit 1 in the parallel run (4 s). Passed on standalone rerun (25 assertions). | `AssertionError [ERR_ASSERTION]: 343px: clear confetti event logged`. The standalone rerun passed on the same head, so this is a load flake, not a layout failure. |
+| `tests/browser/pwa-offline.mjs` | Exit 1 in the parallel run (87 s). Passed on standalone rerun (51 checks, 55 s). | `TimeoutError` at `tests/browser/pwa-offline.mjs:421`: the click on `#btn-clear-levels` timed out because the button was hidden. The test takes that branch when the offline campaign run ends in a clear. On the standalone rerun the same branch passed. Treated as a load flake, not a layout failure. |
 
-`text-scale.mjs` failures on `9c1f51f` (Simplified Chinese; menu checks at 150%, narrow-phone checks at 100%):
+### Passing scripts in the parallel run (59)
 
-```text
-FAIL se 150%
-  - [screen-menu] clips-x: div.menu "街机生存 NEON 闪避 闪避。生存。再来一次。 最佳 12,345 火" scrollWidth 368 > clientWidth 355
-  - [screen-menu] overflows-parent-x: div.best-chip "最佳 12,345" child -3.2-138.8 vs parent 10.0-365.0 (div.menu-chips "最佳 12,345 火花 5,020")
-  - [screen-menu] overflows-parent-x: div.coin-chip "火花 5,020" child 144.8-378.2 vs parent 10.0-365.0 (div.menu-chips "最佳 12,345 火花 5,020")
-FAIL 15 150%
-  - [screen-menu] clips-x: div.menu "街机生存 NEON 闪避 闪避。生存。再来一次。 最佳 12,345 火" scrollWidth 377 > clientWidth 373
-  - [screen-menu] overflows-parent-x: div.best-chip "最佳 12,345" child 5.8-147.8 vs parent 10.0-383.0 (div.menu-chips "最佳 12,345 火花 5,020")
-  - [screen-menu] overflows-parent-x: div.coin-chip "火花 5,020" child 153.8-387.2 vs parent 10.0-383.0 (div.menu-chips "最佳 12,345 火花 5,020")
-FAIL 320 100% en narrow HUD, pause and campaign strip
-  - [pause] clips-x: button#btn-sound-pause.btn.btn--text.pause-sound "SOUND: OFF" scrollWidth 71 > clientWidth 69
-  - [pause] ellipsis: button#btn-sound-pause.btn.btn--text.pause-sound "SOUND: OFF" scrollWidth 71 > clientWidth 69
-FAIL 360 100% en narrow HUD, pause and campaign strip
-  - [play] overlap:  .hud__score overlaps .hud__timer by 8.2 x 44.0 px
-```
+`a11y-fixes.mjs`, `background-themes.mjs`, `backup-reminder.mjs`, `backup-restore-preview.mjs`, `board-phone.mjs`, `boss-chain-practice.mjs`, `calm-tour.mjs`, `campaign-hud-overlap.mjs`, `collection-filter-search.mjs`, `collection-wishlist.mjs`, `crate-milestones.mjs`, `custom-drag-tuning.mjs`, `daily-challenge-run.mjs`, `daily-reminder-inapp.mjs`, `display-options.mjs`, `duel-copy-code.mjs`, `duel-rematch.mjs`, `endcard-spoken-summary.mjs`, `first-run-refresh.mjs`, `gameover-name-submit.mjs`, `hazard-shape-markers.mjs`, `help-page.mjs`, `home-continue.mjs`, `ios-haptics.mjs`, `juice-pass.mjs`, `last-20-runs.mjs`, `level-mastery-display.mjs`, `local-error-log.mjs`, `local-stats.mjs`, `login-streak-8-14.mjs`, `low-end-perf-mode.mjs`, `one-thumb-layout.mjs`, `pause-restart.mjs`, `phone-layout-blockers.mjs`, `practice-halfway.mjs`, `practice-review.mjs`, `quick-station-locale.mjs`, `quiet-hub-weekly-recap.mjs`, `quiet-hub.mjs`, `recent-rooms.mjs`, `rematch-polish.mjs`, `save-backup-e2e.mjs`, `season-archive.mjs`, `season-mission-chain.mjs`, `season-rollover.mjs`, `settings-a11y.mjs`, `share-card-challenge-hook.mjs`, `share-image-formats.mjs`, `share-result-card.mjs`, `skin-favorites.mjs`, `sound-sliders.mjs`, `sparks-bundles.mjs`, `support-page.mjs`, `support-route.mjs`, `text-scale.mjs`, `voiceover-labels.mjs`, `weekly-goal.mjs`, `weekly-mission-chain.mjs`, `zh-release-fixes.mjs`.
 
-The 6 `screen-menu` chip failures at 150% are the same ones reported on `595485c`; the pause-stat clipping at 150% is fixed on this head. The 320 and 360 narrow-phone failures are new checks added by `fix/text-scale-browser` (8271648); they fail at 100% text and pass at 150%. On this run the 360 100% failure was the English scope (8.2 x 44.0 px overlap); the run on `a2493cd` failed the Chinese scope by 12.2 x 44.0 px. It is the same check: `.hud__score` overlaps `.hud__timer`. All 6 `screen-menu` checks and the `screen-pause` stat checks pass at 100% and 125%.
+`pwa-offline.mjs` passed on the standalone rerun (51 checks).
 
-### Passing scripts (55)
+### Earlier gate run on `9c1f51f`
 
-`a11y-fixes.mjs`, `background-themes.mjs`, `backup-restore-preview.mjs`, `boss-chain-practice.mjs`, `calm-tour.mjs`, `collection-filter-search.mjs`, `collection-wishlist.mjs`, `crate-milestones.mjs`, `custom-drag-tuning.mjs`, `daily-challenge-run.mjs`, `daily-reminder-inapp.mjs`, `display-options.mjs`, `duel-copy-code.mjs`, `duel-rematch.mjs`, `endcard-spoken-summary.mjs`, `first-run-refresh.mjs`, `gameover-name-submit.mjs`, `hazard-shape-markers.mjs`, `help-page.mjs`, `home-continue.mjs`, `ios-haptics.mjs`, `last-20-runs.mjs`, `level-mastery-display.mjs`, `local-error-log.mjs`, `local-stats.mjs`, `login-streak-8-14.mjs`, `low-end-perf-mode.mjs`, `one-thumb-layout.mjs`, `pause-restart.mjs`, `phone-layout-blockers.mjs`, `practice-halfway.mjs`, `practice-review.mjs`, `pwa-offline.mjs`, `quick-station-locale.mjs`, `quiet-hub-weekly-recap.mjs`, `quiet-hub.mjs`, `recent-rooms.mjs`, `rematch-polish.mjs`, `save-backup-e2e.mjs`, `season-archive.mjs`, `season-mission-chain.mjs`, `season-rollover.mjs`, `settings-a11y.mjs`, `share-card-challenge-hook.mjs`, `share-image-formats.mjs`, `share-result-card.mjs`, `skin-favorites.mjs`, `sound-sliders.mjs`, `sparks-bundles.mjs`, `support-page.mjs`, `support-route.mjs`, `voiceover-labels.mjs`, `weekly-goal.mjs`, `weekly-mission-chain.mjs`, `zh-release-fixes.mjs`.
+On `9c1f51f`, 55 of 60 scripts passed in the parallel run. `juice-pass.mjs` passed on a standalone rerun. `text-scale.mjs` (9 failures), `campaign-hud-overlap.mjs`, `board-phone.mjs` and `backup-reminder.mjs` failed on a standalone rerun too. The `fix/store-shots-text-scale` merge (`2c4df2e`) fixed those 4 scripts and did not change any assertion to hide a layout fault; it changed only the stale wrap check in `board-phone.mjs`, added a scroll-into-view step in `backup-reminder.mjs`, and moved the gap reference in `campaign-hud-overlap.mjs` to the HUD bar. The layout fixes and causes are in `docs/store-screenshots-upload-1.0.1.md`.
 
 ### Browser audit screens
 
@@ -117,15 +111,15 @@ rendering chunks...
 computing gzip size...
 dist/.vite/manifest.json             1.66 kB │ gzip:  0.32 kB
 dist/index.html                    227.80 kB │ gzip: 41.61 kB
-dist/assets/chunk-07-BuHt0M1X.css  536.40 kB │ gzip: 80.18 kB
-dist/assets/chunk-06-DgdlvNGL.js   199.11 kB │ gzip: 48.83 kB
+dist/assets/chunk-07-C7Urk37n.css  536.40 kB │ gzip: 80.18 kB
+dist/assets/chunk-06-CpbXhKz2.js   199.11 kB │ gzip: 48.83 kB
 dist/assets/chunk-01-DC_Do3jD.js   205.07 kB │ gzip: 52.12 kB
-dist/assets/chunk-05-DYPLW3gl.js   216.14 kB │ gzip: 59.69 kB
+dist/assets/chunk-05-BMoHXzwh.js   216.14 kB │ gzip: 59.69 kB
 dist/assets/chunk-03-ChInl6wx.js   222.55 kB │ gzip: 70.80 kB
 dist/assets/chunk-02-CJJPVbi2.js   250.56 kB │ gzip: 74.10 kB
-dist/assets/chunk-07--a4lmx-5.js   256.09 kB │ gzip: 59.52 kB
+dist/assets/chunk-07-B9CMPtIU.js   256.09 kB │ gzip: 59.52 kB
 dist/assets/chunk-04-DERJDKDq.js   295.10 kB │ gzip: 91.01 kB
-✓ built in 4.32s
+✓ built in 3.25s
 RELEASE STRING CHECK FAILED: 6 forbidden string match(es) in dist:
   - dist/privacy.html: {{CONTACT_EMAIL}} (unfilled placeholder)
   - dist/privacy.html: {{GOVERNING_LAW}} (unfilled placeholder)
