@@ -144,6 +144,11 @@ html[lang^='zh'] :where(.btn, .mode-card, .menu-shop, .settings-row, .settings-h
   overflow-wrap: anywhere;
 }
 
+/* Long Chinese labels wrap inside buttons instead of clipping. */
+html[lang^='zh'] .btn {
+  white-space: normal;
+}
+
 /* Paired Chinese/English text: show only the active language. */
 html:not([lang^='zh']) [lang='zh-CN'] {
   display: none !important;
