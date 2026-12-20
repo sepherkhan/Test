@@ -33,7 +33,7 @@ import { setRetentionLine } from './retention';
 import { controlLine, getLang, type ControlMode } from '../game/firstRun';
 import { isBossLevelDef, lvString } from '../game/levelSelect';
 import { LevelSelectUI } from './levelSelect';
-import { a11yText, announceA11yStatus, consolidateLiveRegions, focusElement, getLastOpener, installA11yRuntime, refreshA11yDialogs, restoreScopedLiveRegions, showVisualCue } from './a11y';
+import { a11yText, announceA11yStatus, consolidateLiveRegions, focusElement, getLastOpener, hideVisualCue, installA11yRuntime, refreshA11yDialogs, restoreScopedLiveRegions, showVisualCue } from './a11y';
 import { cardHasNewBestMarker, clearEndSummary, presentEndSummary } from './endSummary';
 
 const POWER_SLOTS: readonly PowerSlot[] = ['slow', 'ghost', 'magnet', 'double'];
@@ -1214,6 +1214,8 @@ export class UI {
     }
     // Leaving a celebration screen ends its sequence cleanly (no timers or FX left behind).
     if (state !== 'clear' && state !== 'gameover') this.cancelSequences();
+    // In-run visual cues must not stay over the result card or later screens.
+    if (changed && prevState === 'playing' && state !== 'playing') hideVisualCue(['score', 'boss']);
     this.app.dataset.state = state;
     for (const id of ['hud', 'touch-controls']) {
       const layer = document.getElementById(id);
