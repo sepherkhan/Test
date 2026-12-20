@@ -519,16 +519,22 @@ async function checkCommon(page, label) {
     };
     const devSelectors = ['#dev-panel', '.dev-panel', '#debug-panel', '.debug-panel', '#devtools', '[data-dev-panel]'];
     const devVisible = devSelectors.some((sel) => Array.from(document.querySelectorAll(sel)).some(visible));
+    const toastSelectors = ['#achievement-toasts', '.ach-toast', '#levels-toast', '#bg-toast'];
+    const toastVisible = toastSelectors.some((sel) =>
+      Array.from(document.querySelectorAll(sel)).some(visible),
+    );
     return {
       text,
       devVisible,
       debugHook: typeof window.__neonDodge !== 'undefined',
+      toastVisible,
       lang: document.documentElement.lang,
     };
   });
   assert(!PLACEHOLDER.test(info.text), `${label}: visible text contains a legal placeholder`);
   assert(!CJK.test(info.text), `${label}: visible text contains Chinese characters in the English set`);
   assert(!info.devVisible, `${label}: a dev/debug panel is visible`);
+  assert(!info.toastVisible, `${label}: a toast is visible`);
   return info;
 }
 

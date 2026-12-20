@@ -1,10 +1,56 @@
 # Store screenshots v2: slots 6, 8, 9 and 10
 
-Status: capture script and state notes only. No image is added to `store/screenshots-final/`. RIGBY decides if and when to re-shoot.
+Status: capture script and state notes only. The review PNGs are in `.review-store-shots/` inside the worktree; they are not committed. No image is added to `store/screenshots-final/`. RIGBY decides if and when to re-shoot.
 
-## Script
+## Reviewed build
+
+- Release head used: `f8f54f8578dfa17b1dbc28334fc2aa791eaa143b` (`feature/release-merge`, short `f8f54f8`).
+- This head includes `9d7108c` (one-language `STEADY FIELD` label), `f40cbbf` (the `copy-terms` merge), `6774772` and `f8f54f8`.
+- Built from the `fix/store-shots-v2` worktree after merging `origin/feature/release-merge` (`12bb702` merge commit), then `npm run build`. No app code differs from `f8f54f8`; this branch only adds the capture script and docs.
+- Review folder: `.review-store-shots/` (8 PNGs, kept in the worktree, never committed).
+
+| File | Pixel size | File size |
+| --- | --- | ---: |
+| `slot-06-phone.png` | 1320 × 2868 | 165,710 bytes |
+| `slot-06-ipad.png` | 2048 × 2732 | 226,187 bytes |
+| `slot-08-phone.png` | 1320 × 2868 | 305,310 bytes |
+| `slot-08-ipad.png` | 2048 × 2732 | 622,508 bytes |
+| `slot-09-phone.png` | 1320 × 2868 | 187,685 bytes |
+| `slot-09-ipad.png` | 2048 × 2732 | 136,341 bytes |
+| `slot-10-phone.png` | 1320 × 2868 | 609,371 bytes |
+| `slot-10-ipad.png` | 2048 × 2732 | 821,968 bytes |
+
+## Script and release-day commands
 
 `scripts/capture-store-slots.mjs`
+
+Run these exact commands on release day from a checkout at the release head (no `--dist` is needed when `dist/` was built in that same checkout):
+
+```bash
+git fetch origin feature/release-merge
+git checkout <release-head>
+npm ci
+npx playwright install chromium   # only if Chromium is missing
+npm run build
+rm -rf .review-store-shots
+node scripts/capture-store-slots.mjs --out .review-store-shots
+```
+
+To repeat from the `fix/store-shots-v2` branch checkout, merge the current release head first:
+
+```bash
+git fetch origin +refs/heads/feature/release-merge:refs/remotes/origin/feature/release-merge
+git merge --no-edit origin/feature/release-merge
+npm ci
+npm run build
+rm -rf .review-store-shots
+node scripts/capture-store-slots.mjs --out .review-store-shots
+```
+
+- Default output folder: `store/screenshots-next/`. `--out <dir>` selects the folder.
+- The script never writes to `store/screenshots-final/` by default.
+- `--dist <dir>` points at another built release folder.
+- `--port <n>` sets the local port (default `4305`; the script picks a free port if that one is busy).
 
 The script captures these four slots at both sizes:
 
@@ -14,18 +60,6 @@ The script captures these four slots at both sizes:
 | 8 | Collection | `slot-08-phone.png` | `slot-08-ipad.png` |
 | 9 | Crate odds | `slot-09-phone.png` | `slot-09-ipad.png` |
 | 10 | Leaderboard | `slot-10-phone.png` | `slot-10-ipad.png` |
-
-Run from the repository root after `npm run build`:
-
-```bash
-node scripts/capture-store-slots.mjs
-node scripts/capture-store-slots.mjs --out /tmp/store-shots-v2 --dist dist
-```
-
-- Default output folder: `store/screenshots-next/`.
-- The script never writes to `store/screenshots-final/` by default.
-- `--dist <dir>` points at another built release folder.
-- `--port <n>` sets the local port (default `4305`; the script picks a free port if that one is busy).
 
 ## Method reused from build 4b39eed
 
@@ -145,7 +179,17 @@ State to show:
 
 SPARKS balance: not shown on this screen. The seed still has `5,020` so the save stays consistent.
 
-Note: the old slot 10 showed `THIS WEEK` selected. The new state selects `STEADY FIELD` because the shipping tab now reads `STEADY FIELD`.
+Shipped labels checked in the built `dist/index.html` and the captured DOM:
+
+- Slot 9 entry: `#btn-loot-odds-picker` reads `Crate odds` (aria-label `Crate odds`); both sizes use the visible entry.
+- Slot 10 tab: `#board-tab-steady` reads `STEADY FIELD` (one language, no Chinese aria-label); `is-active` and `aria-selected="true"`.
+
+## Visible difference from the old 4b39eed set
+
+- **Slot 6 (Crates picker):** New picker adds the `NEW THIS WAVE` heading and fixed `Crate odds` button; phone top now cuts the Car / Christmas / Sports row behind the button, and iPad scroll-to-end clips the top row; old had no heading or button.
+- **Slot 8 (Collection):** Rarity chips now read `All Common Uncommon Rare Epic Secret` (old read `All Common Rare Epic Legendary Secret`); counts, crate filter and the five Locked cards are unchanged.
+- **Slot 9 (Crate odds):** Old `REAL ODDS` / `PER OPEN` header and bottom "roll out of 1,000,000" note are replaced by the `Crate odds` title and the new fixed-odds note above the rows; bottom note is gone; balance and five rows are unchanged.
+- **Slot 10 (Leaderboard):** Old `THIS WEEK` active with a lowercase `Steady field` tab and no row tags is replaced by active `STEADY FIELD` with uppercase label and a `Steady` tag on both rows.
 
 ## Checks built into the script
 
@@ -154,14 +198,16 @@ For every PNG the script checks:
 - File name and exact pixel size (`1320 × 2868` phone, `2048 × 2732` iPad).
 - Visible copy for that slot, including `Crate odds`, the new note, the rarity chips, and `STEADY FIELD`.
 - SPARKS balance `5,020` where shown.
-- No visible Chinese characters in the English set, no legal placeholders (`{{...}}`, `CONTACT_EMAIL`, `GOVERNING_LAW`), no dev/debug panel.
+- No visible Chinese characters in the English set, no legal placeholders (`{{...}}`, `CONTACT_EMAIL`, `GOVERNING_LAW`), no dev/debug panel, and no visible toast (`#achievement-toasts`, `.ach-toast`, `#levels-toast`, `#bg-toast`).
 - No page errors during boot or navigation.
 
 If any check fails, the script exits non-zero and does not silently keep a bad shot.
 
+Review run on `f8f54f8`: all 8 files passed every check. Visual review of all 16 images (8 new, 8 old) found no Chinese, no legal placeholder, no debug overlay, no toast over a label, and SPARKS `5,020` on slots 6 and 9.
+
 ## After RIGBY approves a re-shoot
 
-1. Run `npm run build` on the final release build.
-2. Run `node scripts/capture-store-slots.mjs --out <folder>`.
-3. Review the 8 PNGs; copy only the approved files into `store/screenshots-final/` with the same names.
+1. Run the release-day commands above on the final release build.
+2. Review the 8 PNGs in `.review-store-shots/`.
+3. Copy only the approved files into `store/screenshots-final/` with the same names.
 4. Update `store/screenshots-final/README.md` and `SHOT-LIST.md` with the new build hash and state.
