@@ -2290,7 +2290,7 @@ const EN_DUEL_STRINGS: Readonly<Record<string, string>> = {
 };
 
 const ZH_DUEL_STRINGS: Readonly<Record<string, string>> = {
-  'duel.title': '对战',
+  'duel.title': '好友对战',
   'duel.create': '创建房间',
   'duel.join': '用代码加入',
   'duel.codeLabel': '房间代码',
@@ -2480,7 +2480,7 @@ const EN_VOICEOVER_STRINGS: Readonly<Record<string, string>> = {
   'vo.favourite': 'favourite',
   'vo.skinState': '{name}, {states}',
   'vo.openCrates': 'Open {n} crates',
-  'vo.odds': 'Odds per crate',
+  'vo.odds': 'Crate odds',
   'vo.bundle': '{n} crates, {sparks} SPARKS',
   'vo.claim': 'Claim: {n} SPARKS',
   'vo.claimedSparks': 'Claimed {n} SPARKS.',
@@ -2530,7 +2530,7 @@ const ZH_VOICEOVER_STRINGS: Readonly<Record<string, string>> = {
   'vo.favourite': '已收藏',
   'vo.skinState': '{name}，{states}',
   'vo.openCrates': '打开 {n} 个宝箱',
-  'vo.odds': '每个宝箱的概率',
+  'vo.odds': '宝箱概率',
   'vo.bundle': '{n} 个宝箱，{sparks} 火花',
   'vo.claim': '领取：{n} 火花',
   'vo.claimedSparks': '已领取 {n} 火花。',

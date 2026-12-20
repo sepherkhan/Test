@@ -380,7 +380,7 @@ try {
 
       checkCommonCopy(m, scope);
       checkLayout(m, vp, scope);
-      ok(m.badgeEn === 'First Light Badge' && m.badgeZh === '初光徽章', `${scope}: S1 badge name`);
+      ok(m.badgeEn === 'First Light Badge' && m.badgeZh === '霓虹初光徽章', `${scope}: S1 badge name`);
       ok(m.descEn === 'Earned by finishing all Season 1 missions.', `${scope}: S1 badge EN description`);
       ok(m.descZh === '完成第 1 赛季全部任务获得。', `${scope}: S1 badge zh description`);
       ok(m.rows.map((r) => r.done).join(',') === 'true,true,true,true', `${scope}: all four missions complete`);
@@ -402,8 +402,8 @@ try {
       await page.waitForTimeout(80);
       m = await readChain(page);
       checkEarnedState(m, scope);
-      ok(m.badgeWrapAria === 'First Light Badge. Badge earned. · 初光徽章。已获得徽章。', `${scope}: badge screen reader line (${m.badgeWrapAria})`);
-      ok(m.earnedHidden === false && m.earnedEn === 'Badge earned: First Light Badge' && m.earnedZh === '已获得徽章：初光徽章', `${scope}: S1 badge shown owned`);
+      ok(m.badgeWrapAria === 'First Light Badge. Badge earned. · 霓虹初光徽章。已获得徽章。', `${scope}: badge screen reader line (${m.badgeWrapAria})`);
+      ok(m.earnedHidden === false && m.earnedEn === 'Badge earned: First Light Badge' && m.earnedZh === '已获得徽章：霓虹初光徽章', `${scope}: S1 badge shown owned`);
       ok(m.saveRaw === saveBefore && m.save.sparks === sparksBefore, `${scope}: claim changes no save data and adds 0 SPARKS`);
       ok(apiCalls.length === apiBefore, `${scope}: claim makes no network call`);
       ok(m.missionState.earnedBadges.includes('season1_first_light_badge'), `${scope}: S1 badge saved locally`);
@@ -441,7 +441,7 @@ try {
       ok(m.rows.map((r) => r.progress).join('|') === '0 / 100|0 / 10|0 / 30|0 / 1600', `${scope}: S2 progress zero (${m.rows.map((r) => r.progress).join('|')})`);
       ok(m.btnHidden === false && m.btnDisabled === true && m.btnState === 'progress', `${scope}: S2 claim button disabled, not earned`);
       ok(m.badgeStateHidden === true, `${scope}: S2 badge not earned`);
-      ok(m.earnedHidden === false && m.earnedEn === 'Badge earned: First Light Badge' && m.earnedZh === '已获得徽章：初光徽章', `${scope}: S1 badge still owned in S2`);
+      ok(m.earnedHidden === false && m.earnedEn === 'Badge earned: First Light Badge' && m.earnedZh === '已获得徽章：霓虹初光徽章', `${scope}: S1 badge still owned in S2`);
       ok(m.btnText.includes('Claim badge') && m.btnText.includes('领取徽章'), `${scope}: S2 claim copy exact`);
       checkLayout(m, vp, `${scope}-s2`);
       ok(m.save.sparks === sparksBefore && m.save.season.id === 2, `${scope}: rollover leaves SPARKS unchanged and moves season state to S2`);
@@ -475,7 +475,7 @@ try {
         `${scope}: S1 completed unclaimed chain kept in pending grace`,
       );
       ok(m.graceHidden === false, `${scope}: grace claim block visible during S1 grace`);
-      ok(m.graceBadgeEn === 'First Light Badge' && m.graceBadgeZh === '初光徽章', `${scope}: grace badge name exact`);
+      ok(m.graceBadgeEn === 'First Light Badge' && m.graceBadgeZh === '霓虹初光徽章', `${scope}: grace badge name exact`);
       ok(m.graceDescEn === 'Earned by finishing all Season 1 missions.', `${scope}: grace badge EN description exact`);
       ok(m.graceDescZh === '完成第 1 赛季全部任务获得。', `${scope}: grace badge zh description exact`);
       ok(m.graceBtnHidden === false && m.graceBtnDisabled === false && m.graceBtnState === 'claimable', `${scope}: grace claim button ready`);
@@ -526,7 +526,7 @@ try {
       ok(JSON.stringify(m.missionState.earnedBadges) === JSON.stringify(['season1_first_light_badge']), `${scope}: S1 badge owned after grace claim`);
       ok(m.missionState.pendingGrace === null, `${scope}: pending grace cleared after claim`);
       ok(m.graceHidden === true && m.graceBtnHidden === true && m.graceBtnDisabled === true, `${scope}: grace block hidden after claim`);
-      ok(m.earnedHidden === false && m.earnedEn === 'Badge earned: First Light Badge' && m.earnedZh === '已获得徽章：初光徽章', `${scope}: S1 badge shown owned after grace claim`);
+      ok(m.earnedHidden === false && m.earnedEn === 'Badge earned: First Light Badge' && m.earnedZh === '已获得徽章：霓虹初光徽章', `${scope}: S1 badge shown owned after grace claim`);
       ok(m.btnHidden === false && m.btnDisabled === true && m.btnState === 'progress', `${scope}: S2 claim remains disabled and unearned`);
       ok(m.saveRaw === saveBefore && m.save.sparks === sparksBefore, `${scope}: grace claim adds 0 SPARKS and changes no save`);
       ok(apiCalls.length === apiBefore, `${scope}: grace claim makes no network call`);

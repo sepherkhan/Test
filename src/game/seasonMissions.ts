@@ -65,7 +65,7 @@ const MISSION_BADGES: readonly SeasonMissionBadge[] = Object.freeze([
     seasonId: 1,
     id: 'season1_first_light_badge',
     nameEn: 'First Light Badge',
-    nameZh: '初光徽章',
+    nameZh: '霓虹初光徽章',
     descEn: 'Earned by finishing all Season 1 missions.',
     descZh: '完成第 1 赛季全部任务获得。',
   }),

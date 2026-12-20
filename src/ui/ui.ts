@@ -1148,7 +1148,7 @@ export class UI {
     body.className = 'ach-toast__body';
     const eyebrow = document.createElement('span');
     eyebrow.className = 'ach-toast__eyebrow';
-    eyebrow.textContent = item.summary ? t('ach.title') : 'ACHIEVEMENT UNLOCKED';
+    eyebrow.textContent = item.summary ? (getLang() === 'zh' ? '徽章' : 'BADGES') : 'ACHIEVEMENT UNLOCKED';
     const line = document.createElement('span');
     line.className = 'ach-toast__line';
     if (item.summary) {
