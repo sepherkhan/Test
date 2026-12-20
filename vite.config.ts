@@ -124,7 +124,6 @@ const CHUNK_MAP: Readonly<Record<string, string>> = {
   "src/game/revive.ts": "chunk-03",
   "src/game/season.ts": "chunk-03",
   "src/game/seasonHistory.ts": "chunk-03",
-  "src/game/seasonMissions.ts": "chunk-03",
   "src/game/skins.ts": "chunk-03",
   "src/game/spawner.ts": "chunk-03",
   "src/game/storage.ts": "chunk-03",
@@ -144,6 +143,9 @@ const CHUNK_MAP: Readonly<Record<string, string>> = {
   "src/game/runEnd.ts": "chunk-04",
   "src/game/runHistory.ts": "chunk-04",
   "src/game/save.ts": "chunk-04",
+  // seasonMissions imports i18n (chunk-04), so it belongs after chunk-03 to keep
+  // the chunk graph acyclic and avoid a production TDZ at boot.
+  "src/game/seasonMissions.ts": "chunk-04",
   "src/game/strings.ts": "chunk-04",
   "src/game/uiStrings.ts": "chunk-04",
   "src/game/wave5bCounters.ts": "chunk-04",
