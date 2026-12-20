@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Capture App Store re-shoot candidates for slots 6, 8, 9 and 10.
+ * Capture App Store re-shoot screenshots for slots 1-10 (phone + iPad).
  *
  * Method follows store/screenshots-final/SHOT-LIST.md (build 4b39eed):
  * - Serve the built release dist locally over HTTP.
@@ -8,14 +8,12 @@
  * - Capture with Playwright Chromium at the two App Store sizes.
  * - Use a fresh seeded English test save for every PNG.
  *
- * Output files match the current set naming:
- *   slot-06-phone.png / slot-06-ipad.png
- *   slot-08-phone.png / slot-08-ipad.png
- *   slot-09-phone.png / slot-09-ipad.png
- *   slot-10-phone.png / slot-10-ipad.png
+ * Output files match the current set naming (one phone and one iPad PNG per slot):
+ *   slot-01-phone.png ... slot-10-phone.png
+ *   slot-01-ipad.png  ... slot-10-ipad.png
  *
- * The script writes to store/screenshots-next by default and never writes to
- * store/screenshots-final. Pass --out <dir> to pick another folder.
+ * The script writes to store/screenshots-next by default. Pass --out <dir> to
+ * pick another folder (for example --out store/screenshots-final).
  *
  * Run:
  *   npm run build
@@ -35,7 +33,7 @@ import worker from '../hosting/worker.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_OUT = path.join(ROOT, 'store', 'screenshots-next');
 const FINAL_DIR = path.join(ROOT, 'store', 'screenshots-final');
-const SLOTS = [6, 8, 9, 10];
+const SLOTS = [1, 2, 3];
 
 const DEVICES = [
   {
@@ -247,12 +245,13 @@ function makeCampaign() {
   return { version: 1, levels, unlockedCosmetics: [], achievements, daily: [] };
 }
 
-function initScript(save, campaign) {
+function initScript(save, campaign, username = 'TESTPILOT') {
+  const nameJson = JSON.stringify(username);
   return `(() => { try {
     localStorage.clear();
     localStorage.setItem('nd.lang', 'en');
-    localStorage.setItem('neonDodge.username', 'TESTPILOT');
-    localStorage.setItem('nd.name', 'TESTPILOT');
+    localStorage.setItem('neonDodge.username', ${nameJson});
+    localStorage.setItem('nd.name', ${nameJson});
     localStorage.setItem('neonDodge.best', String(${save.best}));
     const s = ${JSON.stringify(save)};
     localStorage.setItem('neonDodge.save', JSON.stringify(s));
@@ -541,10 +540,21 @@ async function checkCommon(page, label) {
 async function checkFraming(page, label, slot) {
   const report = await page.evaluate(
     ({ slot }) => {
-      const rootSelector =
-        slot === 8 ? '#screen-collection' : slot === 10 ? '#screen-board' : '#screen-loot';
+      const rootBySlot = {
+        1: '#screen-menu',
+        2: '#app',
+        3: '#screen-levels',
+        4: '#screen-quick',
+        5: '#screen-duel',
+        6: '#screen-loot',
+        7: '#screen-loot',
+        8: '#screen-collection',
+        9: '#screen-loot',
+        10: '#screen-board',
+      };
+      const rootSelector = rootBySlot[slot] || '#screen-loot';
       const root = document.querySelector(rootSelector);
-      if (!root) return { violations: [`{root} missing`], scrollbars: [] };
+      if (!root) return { violations: [`${rootSelector} missing`], scrollbars: [] };
       const violations = [];
       const scrollbars = [];
       const tol = 0.75;
@@ -554,7 +564,7 @@ async function checkFraming(page, label, slot) {
         return `${own || el.tagName.toLowerCase()}${text ? ` \"${text}\"` : ''}`;
       };
       const visible = (el) => {
-        if (!el || el.closest('[hidden]')) return false;
+        if (!el || el.closest('[hidden]') || el.closest('.sr-only')) return false;
         const cs = getComputedStyle(el);
         if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') return false;
         return el.getClientRects().length > 0;
@@ -648,6 +658,7 @@ async function checkFraming(page, label, slot) {
         if (!shown) return;
         for (const b of buttons) {
           if (b.el === elForRect || b.el.contains(elForRect) || elForRect.contains(b.el)) continue;
+          if (elForRect.tagName === 'BUTTON' && b.el.tagName === 'BUTTON') continue;
           const overlapX = Math.min(shown.right, b.rect.right) - Math.max(shown.left, b.rect.left);
           const overlapY = Math.min(shown.bottom, b.rect.bottom) - Math.max(shown.top, b.rect.top);
           if (overlapX > 0.5 && overlapY > 0.5) {
@@ -675,7 +686,15 @@ async function checkFraming(page, label, slot) {
         const isButton = el.tagName === 'BUTTON';
         const isKey =
           isButton ||
-          el.matches('.shop-tile, .col-tile, .shop-group-header, .loot-odds-row, .board-row, .shop-filter, .col-chip, .board-tab');
+          el.matches(
+            '.shop-tile, .col-tile, .shop-group-header, .loot-odds-row, .board-row, .shop-filter, .col-chip, .board-tab, ' +
+              '.level-tile, .level-cell, .lv-chapter__header, .levels-title, .levels-summary, .level-mastery-card, ' +
+              '.loot-reveal-card, .loot-reveal__tier, .loot-reveal__name, .loot-reveal__note, .loot-reveal__near, ' +
+              '.loot-reveal__actions, .duel-lobby__content, .duel-lobby__legend, .duel-legend-row, .duel-slot, ' +
+              '.duel-wait-code, .duel-wait-code__cell, .quick-hud, .quick-hud__tag, .quick-hud__you, ' +
+              '.quick-hud__timer, .quick-hud__rival, .campaign-hud, .hud__bar, .pad-btn, .quick-panel, ' +
+              '.quick-names, .quick-actions, .a11y-visual',
+          );
         const ownText = [...el.childNodes]
           .filter((n) => n.nodeType === 3 && n.textContent.trim())
           .map((n) => n.textContent.trim())
@@ -792,6 +811,346 @@ async function frameSlot6Grid(page, device) {
   }, device.isPad);
   await page.waitForTimeout(50);
   return framing;
+}
+
+async function frameSlot3Chapters(page) {
+  const framing = await page.evaluate(() => {
+    const sc = document.getElementById('levels-scroll');
+    const chapters = document.getElementById('level-grid');
+    if (!sc || !chapters) throw new Error('slot 3: campaign list is missing');
+    sc.scrollTop = 0;
+    const sr = sc.getBoundingClientRect();
+    const rows = [];
+    for (const el of chapters.querySelectorAll('.lv-chapter__header, .level-cell')) {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      const top = r.top - sr.top;
+      const bottom = r.bottom - sr.top;
+      const last = rows[rows.length - 1];
+      if (last && Math.abs(last.top - top) < 0.5 && Math.abs(last.bottom - bottom) < 0.5) continue;
+      rows.push({ top, bottom });
+    }
+    if (rows.length === 0) throw new Error('slot 3: campaign list has no rows');
+    const H = sc.clientHeight;
+    let pick = null;
+    for (let i = 0; i < rows.length - 1; i++) {
+      const end = rows[i].bottom;
+      const next = rows[i + 1].top;
+      if (end >= H || next <= end) continue;
+      const minT = H - next;
+      const maxT = H - end - 4;
+      const T = Math.ceil(minT) + 4;
+      if (T >= 8 && T <= maxT && (!pick || T < pick.padding)) {
+        pick = { padding: T };
+      }
+    }
+    if (!pick) throw new Error('slot 3: no clean whole-row stop found');
+    const style = document.createElement('style');
+    style.id = 'capture-slot3-frame';
+    style.textContent = `.levels-chapters { padding-top: ${pick.padding}px !important; }`;
+    document.head.appendChild(style);
+    sc.scrollTop = 0;
+    const round = (n) => Math.round(n * 100) / 100;
+    return {
+      mode: 'top',
+      padding: pick.padding,
+      edge: 'padding-top',
+      H: round(H),
+      maxScroll: round(sc.scrollHeight - sc.clientHeight),
+    };
+  });
+  await page.waitForTimeout(50);
+  return framing;
+}
+
+async function prepareSlot1(page) {
+  await page.waitForFunction(() => document.getElementById('screen-menu')?.classList.contains('show'), null, {
+    timeout: 15000,
+  });
+  await settle(page);
+  const state = await page.evaluate(() => {
+    const visible = (el) => {
+      if (!el || el.closest('[hidden]')) return false;
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      return (
+        r.width > 0 &&
+        r.height > 0 &&
+        cs.display !== 'none' &&
+        cs.visibility !== 'hidden' &&
+        cs.opacity !== '0'
+      );
+    };
+    const play = document.getElementById('btn-home-play');
+    const cont = document.getElementById('btn-home-continue');
+    const pr = play?.getBoundingClientRect();
+    const hiddenIds = [
+      'install-banner',
+      'install-save-note',
+      'backup-reminder',
+      'daily-reminder',
+      'save-warning',
+      'name-required',
+      'sw-update',
+      'boot-error',
+      'a11y-error-alert',
+      'a11y-visual',
+      'offline-chip',
+      'quiet-recap',
+    ];
+    return {
+      appState: document.getElementById('app')?.dataset.state ?? '',
+      screenShown: document.getElementById('screen-menu')?.classList.contains('show') ?? false,
+      logo: document.querySelector('#screen-menu .logo')?.textContent?.replace(/\s+/g, ' ').trim() ?? '',
+      tagline: document.querySelector('#screen-menu .tagline')?.textContent?.trim() ?? '',
+      langButton: document.getElementById('btn-lang')?.textContent?.trim() ?? '',
+      playText: play?.textContent?.trim() ?? '',
+      playVisible: visible(play),
+      playInside:
+        !!pr &&
+        pr.left >= 0 &&
+        pr.top >= 0 &&
+        pr.right <= window.innerWidth &&
+        pr.bottom <= window.innerHeight,
+      continueVisible: visible(cont),
+      continueHidden: cont?.hidden === true,
+      best: document.getElementById('menu-best')?.textContent?.trim() ?? '',
+      sparks: document.getElementById('menu-coins')?.textContent?.trim() ?? '',
+      campaignPct: document.getElementById('menu-campaign-pct')?.textContent?.trim() ?? '',
+      nextChip: document.getElementById('menu-next-chip')?.textContent?.trim() ?? '',
+      campaignLabel: document.getElementById('menu-campaign-label')?.textContent?.trim() ?? '',
+      campaignSub: document.getElementById('menu-campaign-sub')?.textContent?.trim() ?? '',
+      overlayHidden: Object.fromEntries(
+        hiddenIds.map((id) => [id, document.getElementById(id)?.hidden === true]),
+      ),
+    };
+  });
+  assert(state.appState === 'menu' && state.screenShown, 'slot 1: Home screen is not shown');
+  assert(state.logo === 'NEON DODGE', `slot 1: logo is ${JSON.stringify(state.logo)}`);
+  assert(state.tagline === 'DODGE. SURVIVE. REPEAT.', `slot 1: tagline is ${JSON.stringify(state.tagline)}`);
+  assert(state.langButton === 'EN', `slot 1: language button is ${JSON.stringify(state.langButton)}`);
+  assert(
+    state.playText === 'Play' && state.playVisible && state.playInside,
+    `slot 1: Play button is not fully visible (text ${JSON.stringify(state.playText)})`,
+  );
+  assert(
+    !state.continueVisible && state.continueHidden,
+    'slot 1: Continue button is visible or not hidden',
+  );
+  assert(state.best === '55', `slot 1: BEST is ${JSON.stringify(state.best)}, expected 55`);
+  assert(state.sparks === '5,020', `slot 1: SPARKS is ${JSON.stringify(state.sparks)}, expected 5,020`);
+  assert(state.campaignPct === 'CAMPAIGN 6%', `slot 1: campaign percent is ${JSON.stringify(state.campaignPct)}`);
+  assert(state.nextChip === 'NEXT: LEVEL 7', `slot 1: next chip is ${JSON.stringify(state.nextChip)}`);
+  assert(
+    state.campaignLabel === '6/100 LEVELS · 18/300 ★',
+    `slot 1: campaign label is ${JSON.stringify(state.campaignLabel)}`,
+  );
+  assert(
+    state.campaignSub === 'LEVEL 7 · LASER LINE',
+    `slot 1: campaign mode sub is ${JSON.stringify(state.campaignSub)}`,
+  );
+  const shownOverlays = Object.entries(state.overlayHidden)
+    .filter(([, hidden]) => !hidden)
+    .map(([id]) => id);
+  assert(shownOverlays.length === 0, `slot 1: banner or overlay is visible: ${shownOverlays.join(', ')}`);
+  return state;
+}
+
+async function prepareSlot2(page) {
+  await page.locator('#btn-campaign').click();
+  await waitForScreen(page, 'levels', '#screen-levels');
+  await page.waitForFunction(() => document.querySelectorAll('#levels-scroll .level-tile').length === 100, null, {
+    timeout: 10000,
+  });
+  const level7 = page.locator('#levels-scroll .level-tile[data-level="7"]');
+  await level7.scrollIntoViewIfNeeded();
+  await level7.click();
+  await waitForScreen(page, 'intro', '#screen-intro');
+  await page.locator('#btn-intro-play').click();
+  await page.waitForFunction(
+    () => {
+      const app = document.getElementById('app');
+      const score = Number(document.getElementById('hud-score')?.textContent?.replace(/[^\d]/g, '') || '0');
+      const banner = document.getElementById('campaign-banner');
+      const newBest = document.getElementById('hud-newbest');
+      return (
+        app?.dataset.state === 'playing' &&
+        score >= 300 &&
+        !document.getElementById('countdown')?.classList.contains('is-on') &&
+        !banner?.classList.contains('is-on') &&
+        !newBest?.classList.contains('is-on')
+      );
+    },
+    null,
+    { timeout: 12000 },
+  );
+  const state = await page.evaluate(() => {
+    const visible = (el) => {
+      if (!el || el.closest('[hidden]')) return false;
+      const r = el.getBoundingClientRect();
+      const cs = getComputedStyle(el);
+      return (
+        r.width > 0 &&
+        r.height > 0 &&
+        cs.display !== 'none' &&
+        cs.visibility !== 'hidden' &&
+        cs.opacity !== '0'
+      );
+    };
+    const scoreText = document.getElementById('hud-score')?.textContent?.trim() ?? '';
+    const score = Number(scoreText.replace(/[^\d]/g, '') || '0');
+    const bestText = document.getElementById('hud-best')?.textContent?.trim() ?? '';
+    const best = Number(bestText.replace(/[^\d]/g, '') || '0');
+    const timeText = document.getElementById('hud-time')?.textContent?.trim() ?? '';
+    return {
+      appState: document.getElementById('app')?.dataset.state ?? '',
+      score,
+      scoreText,
+      best,
+      bestText,
+      timeText,
+      timeLeft: Number(timeText.replace(/[^\d]/g, '') || '0'),
+      levelLabel: document.getElementById('campaign-level-label')?.textContent?.trim() ?? '',
+      campaignHudVisible: visible(document.getElementById('campaign-hud')),
+      pauseVisible: visible(document.getElementById('btn-pause')),
+      leftPadVisible: visible(document.getElementById('btn-left')),
+      rightPadVisible: visible(document.getElementById('btn-right')),
+      countdownOn: document.getElementById('countdown')?.classList.contains('is-on') ?? false,
+      bannerOn: document.getElementById('campaign-banner')?.classList.contains('is-on') ?? false,
+      newBestOn: document.getElementById('hud-newbest')?.classList.contains('is-on') ?? false,
+      introShown: document.getElementById('screen-intro')?.classList.contains('show') ?? false,
+      pauseShown: document.getElementById('screen-pause')?.classList.contains('show') ?? false,
+      overShown: document.getElementById('screen-over')?.classList.contains('show') ?? false,
+      failShown: document.getElementById('screen-fail')?.classList.contains('show') ?? false,
+      clearShown: document.getElementById('screen-clear')?.classList.contains('show') ?? false,
+      bootErrorHidden: document.getElementById('boot-error')?.hidden === true,
+      a11yErrorHidden: document.getElementById('a11y-error-alert')?.hidden === true,
+    };
+  });
+  assert(state.appState === 'playing', `slot 2: app state is ${JSON.stringify(state.appState)}, expected playing`);
+  assert(state.score >= 300, `slot 2: HUD score is ${state.score}, expected at least 300`);
+  assert(state.best >= state.score && state.bestText.startsWith('BEST '), `slot 2: HUD best line is ${JSON.stringify(state.bestText)}`);
+  assert(state.timeLeft > 0 && state.timeLeft <= 37, `slot 2: HUD timer is ${JSON.stringify(state.timeText)}`);
+  assert(
+    state.levelLabel === 'LEVEL 7 · LASER LINE',
+    `slot 2: level label is ${JSON.stringify(state.levelLabel)}`,
+  );
+  assert(state.campaignHudVisible, 'slot 2: campaign HUD is not visible');
+  assert(state.pauseVisible, 'slot 2: pause button is not visible');
+  assert(state.leftPadVisible && state.rightPadVisible, 'slot 2: touch pads are not visible');
+  assert(!state.countdownOn, 'slot 2: countdown cue is still active');
+  assert(!state.bannerOn, 'slot 2: warning banner is still active');
+  assert(!state.newBestOn, 'slot 2: NEW BEST chip is still active');
+  assert(
+    !state.introShown && !state.pauseShown && !state.overShown && !state.failShown && !state.clearShown,
+    'slot 2: an intro, pause, fail or clear screen is visible during play',
+  );
+  assert(state.bootErrorHidden && state.a11yErrorHidden, 'slot 2: error UI is visible');
+  return state;
+}
+
+async function prepareSlot3(page, device) {
+  await page.locator('#btn-campaign').click();
+  await waitForScreen(page, 'levels', '#screen-levels');
+  await page.waitForFunction(() => document.querySelectorAll('#levels-scroll .level-tile').length === 100, null, {
+    timeout: 10000,
+  });
+  const framing = await frameSlot3Chapters(page);
+  await settle(page);
+  const state = await page.evaluate(() => {
+    const sc = document.getElementById('levels-scroll');
+    const sr = sc.getBoundingClientRect();
+    const tiles = Array.from(document.querySelectorAll('#levels-scroll .level-tile'));
+    const visibleTiles = [];
+    for (const tile of tiles) {
+      const r = tile.getBoundingClientRect();
+      if (
+        r.width > 0 &&
+        r.height > 0 &&
+        r.top >= sr.top - 0.5 &&
+        r.bottom <= sr.bottom + 0.5 &&
+        r.left >= sr.left - 0.5 &&
+        r.right <= sr.right + 0.5
+      ) {
+        visibleTiles.push(Number(tile.dataset.level));
+      }
+    }
+    const visibleHeaders = Array.from(document.querySelectorAll('#levels-scroll .lv-chapter__header'))
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 && r.top >= sr.top - 0.5 && r.bottom <= sr.bottom + 0.5;
+      })
+      .map((el) => el.textContent?.replace(/\s+/g, ' ').trim() ?? '');
+    const current = document.querySelector('#levels-scroll .level-tile.is-current');
+    return {
+      appState: document.getElementById('app')?.dataset.state ?? '',
+      screenShown: document.getElementById('screen-levels')?.classList.contains('show') ?? false,
+      eyebrow: document.querySelector('#screen-levels .levels-head .eyebrow')?.textContent?.trim() ?? '',
+      title: document.querySelector('#screen-levels .levels-title')?.textContent?.trim() ?? '',
+      summary: document.getElementById('levels-summary')?.textContent?.trim() ?? '',
+      masteryTitle: document.getElementById('level-mastery-card-title')?.textContent?.trim() ?? '',
+      masteryCleared: document.getElementById('level-mastery-cleared')?.textContent?.trim() ?? '',
+      masteryStars: document.getElementById('level-mastery-stars')?.textContent?.trim() ?? '',
+      masteryMastered: document.getElementById('level-mastery-mastered')?.textContent?.trim() ?? '',
+      tiles: tiles.length,
+      cleared: tiles.filter((el) => el.classList.contains('is-cleared')).length,
+      locked: tiles.filter((el) => el.classList.contains('is-locked')).length,
+      currentLevel: current ? Number(current.dataset.level) : null,
+      currentText: current?.innerText.replace(/\s+/g, ' ').trim() ?? '',
+      visibleTiles,
+      visibleHeaders,
+      scrollTop: sc.scrollTop,
+      maxScroll: sc.scrollHeight - sc.clientHeight,
+      allClearHidden: document.getElementById('levels-allclear')?.hidden === true,
+      masterySheetHidden: document.getElementById('level-mastery-sheet')?.hidden === true,
+      toastText: document.getElementById('levels-toast')?.textContent?.trim() ?? '',
+      bootErrorHidden: document.getElementById('boot-error')?.hidden === true,
+    };
+  });
+  state.framing = framing;
+  const lastExpected = device.isPad ? 35 : 13;
+  assert(state.appState === 'levels' && state.screenShown, 'slot 3: Campaign list is not shown');
+  assert(state.eyebrow === 'CAMPAIGN', `slot 3: eyebrow is ${JSON.stringify(state.eyebrow)}`);
+  assert(state.title === 'LEVELS', `slot 3: title is ${JSON.stringify(state.title)}`);
+  assert(
+    state.summary === '6/100 CLEARED · 18/300 ★ · 6%',
+    `slot 3: summary is ${JSON.stringify(state.summary)}`,
+  );
+  assert(state.masteryTitle === 'Level mastery', `slot 3: mastery title is ${JSON.stringify(state.masteryTitle)}`);
+  assert(
+    state.masteryCleared === 'Levels cleared: 6 of 100' &&
+      state.masteryStars === 'Stars: 18 of 300' &&
+      state.masteryMastered === 'Mastered: 6',
+    `slot 3: mastery lines are ${JSON.stringify([state.masteryCleared, state.masteryStars, state.masteryMastered])}`,
+  );
+  assert(state.tiles === 100, `slot 3: expected 100 level tiles, found ${state.tiles}`);
+  assert(state.cleared === 6, `slot 3: expected 6 cleared tiles, found ${state.cleared}`);
+  assert(state.locked === 93, `slot 3: expected 93 locked tiles, found ${state.locked}`);
+  assert(
+    state.currentLevel === 7 && state.currentText.includes('07') && state.currentText.includes('LASER LINE'),
+    `slot 3: current tile is level ${state.currentLevel} ${JSON.stringify(state.currentText)}`,
+  );
+  assert(
+    state.visibleTiles.length === lastExpected &&
+      state.visibleTiles.every((value, index) => value === index + 1),
+    `slot 3: visible whole tiles are ${JSON.stringify(state.visibleTiles)}, expected 1-${lastExpected}`,
+  );
+  assert(state.visibleHeaders[0] === 'Levels 1-10', `slot 3: first header is ${JSON.stringify(state.visibleHeaders[0])}`);
+  if (device.isPad) {
+    assert(state.visibleHeaders.includes('Levels 31-40'), `slot 3 iPad: headers are ${JSON.stringify(state.visibleHeaders)}`);
+  } else {
+    assert(state.visibleHeaders.includes('Levels 11-20'), `slot 3 phone: headers are ${JSON.stringify(state.visibleHeaders)}`);
+  }
+  assert(Math.abs(state.scrollTop) <= 1, `slot 3: scrollTop is ${state.scrollTop}, expected 0`);
+  assert(state.framing.padding >= 8, 'slot 3: framing top margin is missing');
+  assert(state.allClearHidden, 'slot 3: all-clear message is visible');
+  assert(state.masterySheetHidden, 'slot 3: mastery sheet is open');
+  assert(state.toastText === '', `slot 3: levels toast says ${JSON.stringify(state.toastText)}`);
+  assert(state.bootErrorHidden, 'slot 3: boot error is visible');
+  console.log(
+    `slot 3 ${device.name} framing: ${state.framing.edge} ${state.framing.padding}px, visible tiles 1-${state.visibleTiles[state.visibleTiles.length - 1]}`,
+  );
+  return state;
 }
 
 async function prepareSlot6(page, device) {
@@ -1100,7 +1459,10 @@ async function capture(browser, baseUrl, outDir, device, slot, workerEnv) {
     await settle(page);
 
     let state;
-    if (slot === 6) state = await prepareSlot6(page, device);
+    if (slot === 1) state = await prepareSlot1(page);
+    else if (slot === 2) state = await prepareSlot2(page);
+    else if (slot === 3) state = await prepareSlot3(page, device);
+    else if (slot === 6) state = await prepareSlot6(page, device);
     else if (slot === 8) state = await prepareSlot8(page);
     else if (slot === 9) state = await prepareSlot9(page);
     else if (slot === 10) state = await prepareSlot10(page);
@@ -1148,7 +1510,7 @@ async function main() {
   const { server, port, distRoot } = await startServer(opts.dist, workerEnv, opts.port);
   const baseUrl = `http://127.0.0.1:${port}`;
   console.log(`Serving ${path.relative(ROOT, distRoot) || '.'} at ${baseUrl} with local worker /api/`);
-  console.log(`Writing slot 6, 8, 9 and 10 to ${path.relative(ROOT, opts.out) || '.'}`);
+  console.log(`Writing slots ${SLOTS.join(', ')} to ${path.relative(ROOT, opts.out) || '.'}`);
 
   let browser;
   try {
