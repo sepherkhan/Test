@@ -21385,7 +21385,7 @@ html[lang^='zh'] .board-hidden__en {
   height: 100%;
   max-height: none;
   margin: 0;
-  padding: 0;
+  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
   gap: 0;
   border: 0;
   border-radius: 0;
@@ -21448,7 +21448,7 @@ html[lang^='zh'] .board-hidden__en {
   overflow-x: hidden;
   overscroll-behavior: contain;
   touch-action: none;
-  padding: 8px 16px calc(20px + var(--safe-bottom));
+  padding: 8px 16px 20px;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
@@ -22846,7 +22846,10 @@ html[lang^='zh'] .board-hidden__en {
 .screen--loot .loot-view--spin,
 .screen--loot .loot-view--reveal,
 .screen--loot .loot-view--summary,
-.screen--loot .loot-view--ten {
+.screen--loot .loot-view--ten,
+.screen--loot .loot-view--odds {
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
   padding-bottom: var(--safe-bottom);
 }
 .screen--loot .shop-topbar {
@@ -22908,7 +22911,7 @@ html[lang^='zh'] .board-hidden__en {
 
 .shop-share-row {
   height: 44px;
-  margin: 0 16px 8px;
+  margin: 0 calc(var(--safe-right) + 16px) 8px calc(var(--safe-left) + 16px);
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -22945,7 +22948,7 @@ html[lang^='zh'] .board-hidden__en {
 }
 .shop-filters {
   height: 32px;
-  margin: 0 16px 12px;
+  margin: 0 calc(var(--safe-right) + 16px) 12px calc(var(--safe-left) + 16px);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -22983,8 +22986,8 @@ html[lang^='zh'] .board-hidden__en {
 .shop-grid-scroll {
   position: absolute;
   top: calc(152px + var(--safe-top));
-  left: 0;
-  right: 0;
+  left: var(--safe-left);
+  right: var(--safe-right);
   bottom: var(--safe-bottom);
   overflow-y: auto;
   overflow-x: hidden;
@@ -23147,10 +23150,10 @@ html[lang^='zh'] .board-hidden__en {
 .shop-sheet {
   position: absolute;
   z-index: 21;
-  left: 0;
-  right: 0;
+  left: var(--safe-left);
+  right: var(--safe-right);
   bottom: 0;
-  width: 100%;
+  width: auto;
   height: calc(440px + var(--safe-bottom));
   padding-bottom: var(--safe-bottom);
   border-radius: 20px 20px 0 0;
@@ -23427,7 +23430,7 @@ html[lang^='zh'] .board-hidden__en {
   }
   .shop-filters {
     height: 36px;
-    margin: 0 26px 12px;
+    margin: 0 calc(var(--safe-right) + 26px) 12px calc(var(--safe-left) + 26px);
     gap: 8px;
   }
   .shop-filter {
@@ -23437,7 +23440,7 @@ html[lang^='zh'] .board-hidden__en {
     font-size: 14px;
   font-size: calc((14px) * var(--text-scale));
   }
-  .shop-share-row { margin: 0 26px 10px; }
+  .shop-share-row { margin: 0 calc(var(--safe-right) + 26px) 10px calc(var(--safe-left) + 26px); }
   .shop-grid-scroll { top: calc(158px + var(--safe-top)); }
   .shop-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));
