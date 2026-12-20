@@ -2,6 +2,11 @@
 
 This page is for the owner. Run the commands in the Freebuff terminal on your iPhone. Only you can merge to `main`.
 
+## Two more fixes in 1.0.1
+
+- **Leaderboard names:** hidden names no longer show in the remote list. If a list refresh fails, the last good list stays on screen instead of an empty list.
+- **Game update:** the update line and reload wait for a safe point. An update does not cut off a run, the save-name choice, or a score upload. If an old cached file fails to load, the game reloads once and shows a clear screen with a button instead of a white screen.
+
 ## 1. Fill the two legal values
 
 1. Start on the release branch:
