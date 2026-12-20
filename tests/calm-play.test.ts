@@ -395,7 +395,7 @@ describe('calm play: steady field board rules and UI', () => {
     expect(CSS).toMatch(/#btn-pause\s*\{[^}]*var\(--safe-right\)/s);
     expect(CSS).toMatch(/#btn-pause svg\s*\{[^}]*width:\s*18px/s);
     expect(HTML).toContain('id="btn-menu-pause"');
-    expect(HTML).toMatch(/id="btn-menu-pause"[^>]*>QUIT</);
+    expect(HTML).toMatch(/id="btn-menu-pause"[^>]*><span class="i18n-en">QUIT<\/span>/);
   });
 
   it('puts Calm play after Sound, with volume/mute rows, exact heights, colors and RM cuts', () => {

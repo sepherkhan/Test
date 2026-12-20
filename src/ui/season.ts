@@ -30,6 +30,7 @@ import {
   type SeasonClaimsMap,
   type SeasonHistory,
 } from '../game/seasonHistory';
+import { getLang } from '../i18n';
 
 export interface SeasonUIHandlers {
   onClaim: (tierPoints: number, seasonId?: number) => void;
@@ -570,6 +571,7 @@ export class SeasonUI {
     }
 
     const btn = this.missionClaimBtn;
+    const lang = getLang();
     btn.disabled = !view.canClaim;
     btn.dataset.state = view.earned ? 'earned' : view.canClaim ? 'claimable' : 'progress';
     if (view.earned) {
@@ -578,7 +580,7 @@ export class SeasonUI {
       this.missionsBadgeStateEn.textContent = SEASON_MISSION_COPY.en.earned;
       this.missionsBadgeStateZh.textContent = SEASON_MISSION_COPY.zh.earned;
       this.missionsBadgeState.setAttribute('aria-label', view.badgeAriaLabel);
-      btn.setAttribute('aria-label', `${SEASON_MISSION_COPY.en.earned} · ${SEASON_MISSION_COPY.zh.earned}`);
+      btn.setAttribute('aria-label', SEASON_MISSION_COPY[lang].earned);
     } else {
       btn.hidden = false;
       this.missionsBadgeState.hidden = true;
@@ -586,7 +588,7 @@ export class SeasonUI {
       this.missionsBadgeStateZh.textContent = '';
       this.missionClaimEn.textContent = SEASON_MISSION_COPY.en.claim;
       this.missionClaimZh.textContent = SEASON_MISSION_COPY.zh.claim;
-      btn.setAttribute('aria-label', `${SEASON_MISSION_COPY.en.claim} · ${SEASON_MISSION_COPY.zh.claim}`);
+      btn.setAttribute('aria-label', SEASON_MISSION_COPY[lang].claim);
     }
   }
 
@@ -604,32 +606,34 @@ export class SeasonUI {
 
   /** Screen-reader live-region line after one badge claim attempt. No SPARKS copy. */
   announceMission(outcome: SeasonMissionClaimOutcome): void {
+    const zh = getLang() === 'zh';
     let text: string;
     if (outcome.ok) {
-      text = `${SEASON_MISSION_COPY.en.earned} · ${SEASON_MISSION_COPY.zh.earned}`;
+      text = zh ? SEASON_MISSION_COPY.zh.earned : SEASON_MISSION_COPY.en.earned;
     } else if (outcome.reason === 'already') {
-      text = `Badge already earned · ${SEASON_MISSION_COPY.zh.earned}`;
+      text = zh ? SEASON_MISSION_COPY.zh.earned : 'Badge already earned';
     } else if (outcome.reason === 'closed') {
-      text = 'Season has ended · 赛季已结束';
+      text = zh ? '赛季已结束' : 'Season has ended';
     } else if (outcome.reason === 'not_ready') {
-      text = 'Finish all 4 missions first · 请先完成全部 4 个任务';
+      text = zh ? '请先完成全部 4 个任务' : 'Finish all 4 missions first';
     } else {
-      text = 'Season mission unavailable · 赛季任务不可用';
+      text = zh ? '赛季任务不可用' : 'Season mission unavailable';
     }
     this.status.textContent = text;
   }
 
   /** Screen-reader live-region line after one claim attempt. */
   announce(outcome: SeasonClaimOutcome): void {
+    const zh = getLang() === 'zh';
     let text: string;
     if (outcome.ok) {
-      text = `+${outcome.sparks} SPARKS claimed · 已领取 +${outcome.sparks} 火花`;
+      text = zh ? `已领取 +${outcome.sparks} 火花` : `+${outcome.sparks} SPARKS claimed`;
     } else if (outcome.reason === 'already') {
-      text = 'Already claimed this season · 本赛季已领取';
+      text = zh ? '本赛季已领取' : 'Already claimed this season';
     } else if (outcome.reason === 'closed' || outcome.reason === 'expired') {
-      text = 'The claim window is closed. · 领取时间已结束。';
+      text = zh ? '领取时间已结束。' : 'The claim window is closed.';
     } else {
-      text = `Reach ${outcome.tier} points first · 请先达到 ${outcome.tier} 分`;
+      text = zh ? `请先达到 ${outcome.tier} 分` : `Reach ${outcome.tier} points first`;
     }
     this.status.textContent = text;
   }
@@ -707,21 +711,24 @@ function tierElement(tier: SeasonTierView, seasonId: number, grace: boolean): HT
   btn.dataset.seasonId = String(seasonId);
   btn.disabled = !tier.claimable;
   let en: string;
-  let zh: string;
+  let zhText: string;
+  let aria: string;
+  const isZh = getLang() === 'zh';
   if (tier.claimed) {
     en = 'Claimed';
-    zh = '已领取';
-    btn.setAttribute('aria-label', `${tier.points} points tier claimed · ${tier.points} 分档位已领取`);
+    zhText = '已领取';
+    aria = isZh ? `${tier.points} 分档位已领取` : `${tier.points} points tier claimed`;
   } else if (tier.claimable) {
     en = 'Claim';
-    zh = '领取';
-    btn.setAttribute('aria-label', `Claim ${tier.points} points tier · 领取 ${tier.points} 分档位`);
+    zhText = '领取';
+    aria = isZh ? `领取 ${tier.points} 分档位` : `Claim ${tier.points} points tier`;
   } else {
     en = 'Locked';
-    zh = '未达成';
-    btn.setAttribute('aria-label', `Reach ${tier.points} points to claim · 达到 ${tier.points} 分可领取`);
+    zhText = '未达成';
+    aria = isZh ? `达到 ${tier.points} 分可领取` : `Reach ${tier.points} points to claim`;
   }
-  btn.append(span('season-claim__en', en), span('season-claim__zh', zh, true));
+  btn.setAttribute('aria-label', aria);
+  btn.append(span('season-claim__en', en), span('season-claim__zh', zhText, true));
 
   li.append(body, btn);
   return li;

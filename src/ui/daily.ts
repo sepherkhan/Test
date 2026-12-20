@@ -63,7 +63,8 @@ interface RowButton {
   action: 'claim' | 'go';
   en: string;
   zh: string;
-  aria: string;
+  ariaEn: string;
+  ariaZh: string;
   disabled: boolean;
   claim: boolean;
 }
@@ -90,12 +91,16 @@ function byId<T extends HTMLElement>(id: string): T {
   return el as T;
 }
 
-function claimedButton(en: string, zh: string, aria: string): RowButton {
-  return { action: 'claim', en, zh, aria, disabled: true, claim: false };
+function pickLang(en: string, zh: string): string {
+  return getTriesLang() === 'zh' ? zh : en;
 }
 
-function claimButton(en: string, zh: string, aria: string, enabled: boolean): RowButton {
-  return { action: 'claim', en, zh, aria, disabled: !enabled, claim: enabled };
+function claimedButton(en: string, zh: string, ariaEn: string, ariaZh: string): RowButton {
+  return { action: 'claim', en, zh, ariaEn, ariaZh, disabled: true, claim: false };
+}
+
+function claimButton(en: string, zh: string, ariaEn: string, ariaZh: string, enabled: boolean): RowButton {
+  return { action: 'claim', en, zh, ariaEn, ariaZh, disabled: !enabled, claim: enabled };
 }
 
 function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubState): RowModel[] {
@@ -129,8 +134,8 @@ function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubStat
     ready: !fbClaimed,
     flag: !fbClaimed,
     button: fbClaimed
-      ? claimedButton('Claimed', '已领取', 'Free box claimed today · 今日免费箱已领取')
-      : claimButton('Claim', '领取', 'Claim daily free box · 领取每日免费箱', true),
+      ? claimedButton('Claimed', '已领取', 'Free box claimed today', '今日免费箱已领取')
+      : claimButton('Claim', '领取', 'Claim daily free box', '领取每日免费箱', true),
   });
 
   // 2. Daily SPARKS streak. Days 1..7 keep the existing row copy. Bonus loop
@@ -160,10 +165,16 @@ function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubStat
     ready: !sp.claimed,
     flag: false,
     button: sp.claimed
-      ? claimedButton(t('daily.claimed', 'en'), t('daily.claimed', 'zh'), 'Daily SPARKS claimed today · 今日火花已领取')
+      ? claimedButton(t('daily.claimed', 'en'), t('daily.claimed', 'zh'), 'Daily SPARKS claimed today', '今日火花已领取')
       : bonusDay
-        ? claimButton(bonusClaimEn, bonusClaimZh, `${bonusClaimEn} · ${bonusClaimZh}`, true)
-        : claimButton('Claim', '领取', formatString(t('vo.claim', 'en'), { n: sp.amount }) + ' · ' + formatString(t('vo.claim', 'zh'), { n: sp.amount }), true),
+        ? claimButton(bonusClaimEn, bonusClaimZh, bonusClaimEn, bonusClaimZh, true)
+        : claimButton(
+            'Claim',
+            '领取',
+            formatString(t('vo.claim', 'en'), { n: sp.amount }),
+            formatString(t('vo.claim', 'zh'), { n: sp.amount }),
+            true,
+          ),
   });
 
   // 3. Daily challenge.
@@ -174,11 +185,17 @@ function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubStat
   if (ch.claimed) {
     chRule = `Cleared today. +${DAILY_REWARD.challenge} SPARKS claimed.`;
     chRuleZh = `今日已通关，已领 ${DAILY_REWARD.challenge} 火花。`;
-    chButton = claimedButton('Claimed', '已领取', 'Daily Challenge claimed · 每日挑战已领取');
+    chButton = claimedButton('Claimed', '已领取', 'Daily Challenge claimed', '每日挑战已领取');
   } else if (ch.cleared) {
     chRule = `Cleared today. Claim +${DAILY_REWARD.challenge} SPARKS.`;
     chRuleZh = `今日已通关，可领 ${DAILY_REWARD.challenge} 火花。`;
-    chButton = claimButton('Claim', '领取', formatString(t('vo.claim', 'en'), { n: DAILY_REWARD.challenge }) + ' · Daily Challenge · 每日挑战 · ' + formatString(t('vo.claim', 'zh'), { n: DAILY_REWARD.challenge }), true);
+    chButton = claimButton(
+      'Claim',
+      '领取',
+      `${formatString(t('vo.claim', 'en'), { n: DAILY_REWARD.challenge })} · Daily Challenge`,
+      `每日挑战 · ${formatString(t('vo.claim', 'zh'), { n: DAILY_REWARD.challenge })}`,
+      true,
+    );
   } else {
     chRule = `Clear any 1 campaign level · +${DAILY_REWARD.challenge} SPARKS, once a day.`;
     chRuleZh = `通关任意 1 个战役关卡 · +${DAILY_REWARD.challenge} 火花，每天 1 次。`;
@@ -186,7 +203,8 @@ function buildRows(view: DailyHubView, weekKey: string, hubForSave: DailyHubStat
       action: 'go',
       en: 'GO',
       zh: '开始',
-      aria: 'Go to Daily Challenge · 开始每日挑战',
+      ariaEn: 'Go to Daily Challenge',
+      ariaZh: '开始每日挑战',
       disabled: false,
       claim: true,
     };
@@ -413,30 +431,36 @@ export class DailyUI {
 
   /** Screen-reader announcement after one claim attempt. */
   announce(outcome: DailyClaimOutcome): void {
+    const lang = getTriesLang();
+    const zh = lang === 'zh';
     let text: string;
     if (outcome.ok) {
       if (outcome.id === 'free_box' && outcome.freeBox) {
         const fb = outcome.freeBox;
         const skinZh = t(`skin.${fb.skinId}.name`, 'zh');
         text = fb.duplicate
-          ? `Free box: duplicate ${fb.skinName}, +${fb.refund} SPARKS · 免费箱重复，返还 ${fb.refund} 火花`
-          : `Free box: ${fb.skinName} joined your collection · 免费箱：${skinZh || fb.skinName} 已加入收藏`;
+          ? zh
+            ? `免费箱重复，返还 ${fb.refund} 火花`
+            : `Free box: duplicate ${fb.skinName}, +${fb.refund} SPARKS`
+          : zh
+            ? `免费箱：${skinZh || fb.skinName} 已加入收藏`
+            : `Free box: ${fb.skinName} joined your collection`;
       } else if (outcome.id === 'sparks') {
-        text = `+${outcome.sparks} SPARKS claimed, streak day ${outcome.streak ?? 1} · 已领取 +${outcome.sparks} 火花`;
+        text = zh
+          ? `已领取 +${outcome.sparks} 火花，连续第 ${outcome.streak ?? 1} 天`
+          : `+${outcome.sparks} SPARKS claimed, streak day ${outcome.streak ?? 1}`;
       } else {
-        text = `+${outcome.sparks} SPARKS claimed · 已领取 +${outcome.sparks} 火花`;
+        text = zh ? `已领取 +${outcome.sparks} 火花` : `+${outcome.sparks} SPARKS claimed`;
       }
     } else if (outcome.reason === 'already') {
-      text = 'Already claimed today · 今日已领取';
+      text = zh ? '今日已领取' : 'Already claimed today';
     } else {
-      text = 'Finish the task first · 请先完成任务';
+      text = zh ? '请先完成任务' : 'Finish the task first';
     }
     this.status.textContent = text;
     if (outcome.ok && (outcome.id === 'sparks' || outcome.id === 'challenge')) {
       const n = Math.max(0, Math.floor(outcome.sparks));
-      announceLive(
-        formatString(t('vo.claimedSparks', getTriesLang()), { n }).trim(),
-      );
+      announceLive(formatString(t('vo.claimedSparks', lang), { n }).trim());
     } else {
       announceLive(text);
     }
@@ -444,13 +468,14 @@ export class DailyUI {
 
   /** Screen-reader announcement after one weekly goal claim attempt. */
   announceWeeklyGoal(outcome: WeeklyGoalClaimOutcome): void {
+    const zh = getTriesLang() === 'zh';
     let text = '';
     if (outcome.ok) {
-      text = `Weekly goals: +${outcome.reward} SPARKS claimed · 每周目标：已领取 +${outcome.reward} 火花`;
+      text = zh ? `每周目标：已领取 +${outcome.reward} 火花` : `Weekly goals: +${outcome.reward} SPARKS claimed`;
     } else if (outcome.reason === 'already') {
-      text = 'Weekly goals already claimed · 每周目标已领取';
+      text = zh ? '每周目标已领取' : 'Weekly goals already claimed';
     } else if (outcome.reason === 'not_ready') {
-      text = 'Finish all 3 weekly goals first · 请先完成全部 3 项每周目标';
+      text = zh ? '请先完成全部 3 项每周目标' : 'Finish all 3 weekly goals first';
     }
     if (text) {
       this.status.textContent = text;
@@ -460,13 +485,14 @@ export class DailyUI {
 
   /** Screen-reader announcement after one weekly mission claim attempt. */
   announceWeeklyMission(outcome: WeeklyMissionClaimOutcome): void {
+    const zh = getTriesLang() === 'zh';
     let text = '';
     if (outcome.ok) {
-      text = `Weekly mission: +${outcome.reward} SPARKS claimed · 每周任务：已领取 +${outcome.reward} 火花`;
+      text = zh ? `每周任务：已领取 +${outcome.reward} 火花` : `Weekly mission: +${outcome.reward} SPARKS claimed`;
     } else if (outcome.reason === 'already') {
-      text = 'Weekly mission already claimed · 每周任务已领取';
+      text = zh ? '每周任务已领取' : 'Weekly mission already claimed';
     } else if (outcome.reason === 'not_ready') {
-      text = 'Finish the weekly mission first · 请先完成每周任务';
+      text = zh ? '请先完成每周任务' : 'Finish the weekly mission first';
     }
     if (text) {
       this.status.textContent = text;
@@ -536,7 +562,13 @@ function dailyChallengeCardElement(view: DailyChallengeCardView): HTMLLIElement 
   li.dataset.dcBest = String(view.best);
   li.dataset.dcTries = String(view.triesLeft);
   li.dataset.dcState = view.done ? 'done' : 'ready';
-  li.setAttribute('aria-label', `${titleEn} · ${titleZh} · ${bestEn} · ${triesEn}`);
+  const dcLang = getTriesLang();
+  li.setAttribute(
+    'aria-label',
+    dcLang === 'zh'
+      ? `${titleZh} · ${bestZh} · ${triesZh}`
+      : `${titleEn} · ${bestEn} · ${triesEn}`,
+  );
 
   const head = document.createElement('div');
   head.className = 'dc-card__head';
@@ -592,7 +624,7 @@ function dailyChallengeCardElement(view: DailyChallengeCardView): HTMLLIElement 
   btn.dataset.dailyChallengeStart = '1';
   btn.disabled = view.done;
   if (view.done) btn.setAttribute('aria-disabled', 'true');
-  btn.setAttribute('aria-label', `${formatString(t('vo.triesLeft', 'en'), { n: view.triesLeft })} · ${formatString(t('vo.triesLeft', 'zh'), { n: view.triesLeft })}`);
+  btn.setAttribute('aria-label', formatString(t('vo.triesLeft', getTriesLang()), { n: view.triesLeft }));
   const btnEn = document.createElement('span');
   btnEn.className = 'dc-start__en dc-en i18n-en';
   btnEn.textContent = playEn;
@@ -628,7 +660,13 @@ function questRowElement(row: QuestRowView, offline = false): HTMLLIElement {
   li.id = `daily-quest-${row.id}`;
   li.dataset.quest = row.id;
   li.dataset.state = row.state;
-  li.setAttribute('aria-label', `${titleEn} · ${titleZh} · ${row.progress}/${row.goal} · +${row.reward} SPARKS · +${row.reward} 火花`);
+  const questLang = getTriesLang();
+  li.setAttribute(
+    'aria-label',
+    questLang === 'zh'
+      ? `${titleZh} · ${row.progress}/${row.goal} · +${row.reward} 火花`
+      : `${titleEn} · ${row.progress}/${row.goal} · +${row.reward} SPARKS`,
+  );
 
   const icon = document.createElement('span');
   icon.className = 'dq-icon';
@@ -700,7 +738,7 @@ function questRowElement(row: QuestRowView, offline = false): HTMLLIElement {
       btn.setAttribute('aria-disabled', 'true');
       btn.classList.add('is-offline');
     }
-    btn.setAttribute('aria-label', `${claimEn} ${titleEn} · ${claimZh}${titleZh}`);
+    btn.setAttribute('aria-label', getTriesLang() === 'zh' ? `${claimZh}${titleZh}` : `${claimEn} ${titleEn}`);
     const en = document.createElement('span');
     en.className = 'dq-claim__en';
     en.textContent = claimEn;
@@ -738,14 +776,18 @@ function questStreakElement(streak: QuestHubView['streak']): HTMLDivElement | nu
   row.dataset.streak = String(streak.current);
   const currentEn = t('quest.streak', 'en').replace('{n}', String(streak.current));
   const currentZh = t('quest.streak', 'zh').replace('{n}', String(streak.current));
-  const ariaParts = [
-    `${t('quest.done', 'en')} ${streak.days}`,
-    t('quest.best', 'en').replace('{n}', String(streak.best)),
-    ...(streak.current >= 2 ? [currentEn] : []),
-    `${t('quest.done', 'zh')} ${streak.days}`,
-    t('quest.best', 'zh').replace('{n}', String(streak.best)),
-    ...(streak.current >= 2 ? [currentZh] : []),
-  ];
+  const ariaParts =
+    getTriesLang() === 'zh'
+      ? [
+          `${t('quest.done', 'zh')} ${streak.days}`,
+          t('quest.best', 'zh').replace('{n}', String(streak.best)),
+          ...(streak.current >= 2 ? [currentZh] : []),
+        ]
+      : [
+          `${t('quest.done', 'en')} ${streak.days}`,
+          t('quest.best', 'en').replace('{n}', String(streak.best)),
+          ...(streak.current >= 2 ? [currentEn] : []),
+        ];
   row.setAttribute('aria-label', ariaParts.join(' · '));
 
   const addPair = (className: string, enText: string, zhText: string) => {
@@ -814,7 +856,7 @@ function questSectionElement(view: QuestHubView, offline = false): HTMLLIElement
 
   const list = document.createElement('ul');
   list.className = 'daily-quests__list';
-  list.setAttribute('aria-label', `${t('quest.title', 'en')} · ${t('quest.title', 'zh')}`);
+  list.setAttribute('aria-label', t('quest.title', getTriesLang()));
   for (const id of QUEST_IDS) {
     const row = view.rows.find((item) => item.id === id);
     if (row) list.appendChild(questRowElement(row, offline));
@@ -867,7 +909,7 @@ function weeklyGoalRowElement(row: WeeklyGoalRowView): HTMLDivElement {
   el.dataset.progress = String(row.progress);
   el.dataset.goalTarget = String(row.goal);
   el.setAttribute('role', 'listitem');
-  el.setAttribute('aria-label', `${labelEn} · ${labelZh} · ${row.progressLabel}`);
+  el.setAttribute('aria-label', `${pickLang(labelEn, labelZh)} · ${row.progressLabel}`);
 
   const label = bilingualSpan('wgoal-row__label', labelEn, labelZh);
   const progress = document.createElement('span');
@@ -899,7 +941,8 @@ function weeklyGoalSectionElement(view: WeeklyGoalView): HTMLLIElement {
   card.dataset.complete = view.complete ? 'true' : 'false';
   card.dataset.claimed = view.claimed ? 'true' : 'false';
   card.dataset.clockBack = view.clockBack ? 'true' : 'false';
-  card.setAttribute('aria-label', `${titleEn} · ${titleZh} · ${view.week}`);
+  const wgTitle = pickLang(titleEn, titleZh);
+  card.setAttribute('aria-label', `${wgTitle} · ${view.week}`);
 
   const head = document.createElement('div');
   head.className = 'wgoal-head';
@@ -917,7 +960,7 @@ function weeklyGoalSectionElement(view: WeeklyGoalView): HTMLLIElement {
   const goals = document.createElement('div');
   goals.className = 'wgoal-goals';
   goals.setAttribute('role', 'list');
-  goals.setAttribute('aria-label', `${titleEn} · ${titleZh}`);
+  goals.setAttribute('aria-label', wgTitle);
   for (const row of view.rows) goals.appendChild(weeklyGoalRowElement(row));
 
   const claim = document.createElement('button');
@@ -930,7 +973,7 @@ function weeklyGoalSectionElement(view: WeeklyGoalView): HTMLLIElement {
   const labelKey = view.claimed ? 'wgoal.claimed' : 'wgoal.claim';
   const claimEn = t(labelKey, 'en');
   const claimZh = t(labelKey, 'zh');
-  claim.setAttribute('aria-label', `${claimEn} · ${claimZh}`);
+  claim.setAttribute('aria-label', pickLang(claimEn, claimZh));
   appendBilingual(claim, claimEn, claimZh);
 
   card.append(head, goals, claim);
@@ -949,7 +992,7 @@ function weeklyMissionRowElement(row: WeeklyMissionRowView, week: string): HTMLD
   el.dataset.progress = String(row.progress);
   el.dataset.target = String(row.target);
   el.setAttribute('role', 'listitem');
-  el.setAttribute('aria-label', `${labelEn} · ${labelZh} · ${row.progressLabel}`);
+  el.setAttribute('aria-label', `${pickLang(labelEn, labelZh)} · ${row.progressLabel}`);
 
   const top = document.createElement('div');
   top.className = 'wmission-row__top';
@@ -971,7 +1014,7 @@ function weeklyMissionRowElement(row: WeeklyMissionRowView, week: string): HTMLD
   const labelKey = row.claimed ? 'wmission.claimed' : 'wmission.claim';
   const claimEn = t(labelKey, 'en');
   const claimZh = t(labelKey, 'zh');
-  button.setAttribute('aria-label', `${claimEn} · ${claimZh}`);
+  button.setAttribute('aria-label', pickLang(claimEn, claimZh));
   appendBilingual(button, claimEn, claimZh);
   el.append(top, button);
   return el;
@@ -986,7 +1029,8 @@ function weeklyMissionsSectionElement(view: WeeklyMissionsView): HTMLLIElement {
   card.dataset.week = view.week;
   card.dataset.state = view.allClaimed ? 'claimed' : view.rows.some((row) => row.claimable) ? 'claimable' : 'progress';
   card.dataset.clockBack = view.clockBack ? 'true' : 'false';
-  card.setAttribute('aria-label', `${titleEn} · ${titleZh} · ${view.week}`);
+  const wmTitle = pickLang(titleEn, titleZh);
+  card.setAttribute('aria-label', `${wmTitle} · ${view.week}`);
 
   const head = document.createElement('div');
   head.className = 'wmission-head';
@@ -997,7 +1041,7 @@ function weeklyMissionsSectionElement(view: WeeklyMissionsView): HTMLLIElement {
   const list = document.createElement('div');
   list.className = 'wmission-list';
   list.setAttribute('role', 'list');
-  list.setAttribute('aria-label', `${titleEn} · ${titleZh}`);
+  list.setAttribute('aria-label', wmTitle);
   for (const row of view.rows) list.appendChild(weeklyMissionRowElement(row, view.week));
 
   card.append(head, list);
@@ -1074,7 +1118,7 @@ function rowElement(row: RowModel): HTMLLIElement {
   btn.dataset.dailyId = row.id;
   btn.disabled = row.button.disabled;
   if (row.button.disabled) btn.setAttribute('aria-disabled', 'true');
-  btn.setAttribute('aria-label', row.button.aria);
+  btn.setAttribute('aria-label', pickLang(row.button.ariaEn, row.button.ariaZh));
   const en = document.createElement('span');
   en.className = 'daily-btn__en';
   en.textContent = row.button.en;

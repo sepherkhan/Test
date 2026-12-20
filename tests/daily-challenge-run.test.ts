@@ -11,6 +11,7 @@ import { SaveStore } from '../src/game/save';
 import { t } from '../src/game/strings';
 import { Game } from '../src/game/game';
 import { DailyUI } from '../src/ui/daily';
+import { setLang } from '../src/i18n';
 
 const HTML = readFileSync(path.resolve('index.html'), 'utf8');
 const CSS = readFileSync(path.resolve('src/style.css'), 'utf8');
@@ -157,7 +158,7 @@ describe('Daily Challenge Run strings', () => {
 });
 
 describe('Daily Challenge Run card', () => {
-  it('is the third card, plain text, with both languages and the exact values', () => {
+  it('is the third card, plain text, with the exact values and active-language aria text', () => {
     const { onStart } = mountDailyUI(cardView({ triesUsed: 1, triesLeft: 2, best: 420 }));
     const list = document.getElementById('daily-list')!;
     const children = Array.from(list.children);
@@ -180,7 +181,8 @@ describe('Daily Challenge Run card', () => {
     expect(cardEn('.dc-start')).toBe('START RUN');
     expect(document.querySelector('#daily-challenge-run .dc-start .dc-zh')?.textContent).toBe('开始');
     expect(cardButton().disabled).toBe(false);
-    expect(cardButton().getAttribute('aria-label')).toContain('每日挑战');
+    expect(cardButton().getAttribute('aria-label')).toBe('Daily Challenge, 2 tries left');
+    expect(cardButton().getAttribute('aria-label')).not.toContain('每日挑战');
 
     const card = document.getElementById('daily-challenge-run')!;
     expect(card.querySelector('img, svg, picture')).toBeNull();
@@ -188,6 +190,15 @@ describe('Daily Challenge Run card', () => {
 
     cardButton().click();
     expect(onStart).toHaveBeenCalledTimes(1);
+
+    setLang('zh');
+    try {
+      mountDailyUI(cardView({ triesUsed: 1, triesLeft: 2, best: 420 }));
+      expect(cardButton().getAttribute('aria-label')).toContain('每日挑战');
+      expect(cardButton().getAttribute('aria-label')).not.toContain('Daily Challenge');
+    } finally {
+      setLang('en');
+    }
   });
 
   it('shows TRIES DONE and disables the button after 3 tries', () => {

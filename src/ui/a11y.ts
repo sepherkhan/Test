@@ -146,11 +146,12 @@ function ensureErrorAlert(): { root: HTMLElement; text: HTMLElement; close: HTML
 export function showA11yErrorAlert(en: string, zh: string): void {
   if (typeof document === 'undefined') return;
   const { root, text, close } = ensureErrorAlert();
-  text.textContent = `${en} · ${zh}`;
+  const message = a11yText(en, zh);
+  text.textContent = message;
   close.textContent = a11yText('Dismiss', '关闭');
   close.setAttribute('aria-label', a11yText('Dismiss error', '关闭错误提示'));
   root.hidden = false;
-  announce(`${en} · ${zh}`);
+  announce(message);
   showVisualCue('error', en, zh);
 }
 

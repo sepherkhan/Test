@@ -26,7 +26,7 @@ import {
 } from '../game/practiceReview';
 import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types';
 import type { RetentionLine } from '../game/retention';
-import { formatString, t } from '../game/strings';
+import { formatString, openCratesLabel, t } from '../game/strings';
 import type { DailyChallengeResultView } from '../game/dailyChallenge';
 import { setUpdatePromptScreen } from '../pwa/updatePrompt';
 import { setRetentionLine } from './retention';
@@ -742,6 +742,7 @@ export class UI {
       () => {
         this.refreshFirstRunCopy();
         this.refreshVoiceoverLabels();
+        this.setupReviveLabels();
         if (this.practiceHalfwayActive) this.practiceBadge.textContent = t('practice.noRewards', getLang());
       },
       { signal: this.abort.signal },
@@ -776,7 +777,7 @@ export class UI {
       let label = t(key, lang);
       if (key === 'vo.openCrates') {
         const n = Number(el.dataset.voCrates || '1') || 1;
-        label = formatString(t('vo.openCrates', lang), { n });
+        label = openCratesLabel(n, lang);
       }
       el.setAttribute('aria-label', label);
     }
@@ -1344,7 +1345,7 @@ export class UI {
     const n = formatScore(safe);
     const els = Array.from(document.querySelectorAll<HTMLElement>('[data-spark-gain]'));
     for (const el of els) {
-      el.innerHTML = `<span class="spark-gain__en">+${n} SPARKS</span> <span class="spark-gain__zh" lang="zh-CN">+${n} 火花</span>`;
+      el.innerHTML = `<span class="spark-gain__en i18n-en">+${n} SPARKS</span> <span class="spark-gain__zh" lang="zh-CN">+${n} 火花</span>`;
       el.classList.add('is-on');
     }
     window.clearTimeout(this.sparksGainTimer);
@@ -2257,7 +2258,7 @@ export class UI {
       this.btnClearLevels.classList.remove('run-end__button');
       if (nextDef) {
         this.btnClearNext.hidden = false;
-        this.btnClearNext.textContent = `${model.buttonLabel} / ${model.buttonLabelZh}`;
+        this.btnClearNext.textContent = lang === 'zh' ? model.buttonLabelZh : model.buttonLabel;
         this.btnClearNext.classList.add('run-end__button');
       } else {
         this.btnClearNext.hidden = true;
@@ -2366,7 +2367,7 @@ export class UI {
       renderRunBreakdown(host, model);
       failCard.classList.add('has-run-end');
       if (retry) {
-        retry.textContent = `${t('run.retry', 'en')} / ${t('run.retry', 'zh')}`;
+        retry.textContent = t('run.retry', getLang());
         retry.classList.add('run-end__button');
       }
     }
@@ -2626,11 +2627,12 @@ export class UI {
   }
 
   private setupReviveLabels(): void {
+    const lang = getLang();
     for (const where of ['over', 'fail'] as const) {
-      byId(`revive-${where}-title`).textContent = `${t('revive.title')} / ${t('revive.title', 'zh')}`;
-      byId(`revive-${where}-cost`).textContent = `${t('revive.cost')} / ${t('revive.cost', 'zh')}`;
-      byId(`revive-${where}-label`).textContent = `${t('revive.reviving')} / ${t('revive.reviving', 'zh')}`;
-      byId(`revive-${where}-cancel`).textContent = `${t('revive.cancel')} / ${t('revive.cancel', 'zh')}`;
+      byId(`revive-${where}-title`).textContent = t('revive.title', lang);
+      byId(`revive-${where}-cost`).textContent = t('revive.cost', lang);
+      byId(`revive-${where}-label`).textContent = t('revive.reviving', lang);
+      byId(`revive-${where}-cancel`).textContent = t('revive.cancel', lang);
     }
   }
 
@@ -2711,8 +2713,7 @@ export class UI {
       this.overCard.classList.add('has-run-end');
       const restart = document.getElementById('btn-restart');
       if (restart) {
-        const label = restart.querySelector('span') ?? restart;
-        label.textContent = `${model.buttonLabel} / ${model.buttonLabelZh}`;
+        restart.textContent = getLang() === 'zh' ? model.buttonLabelZh : model.buttonLabel;
         restart.classList.add('run-end__button');
       }
     }
@@ -2768,10 +2769,7 @@ export class UI {
     playZhEl.lang = 'zh-CN';
     playZhEl.textContent = playZh;
     this.btnDailyResultPlay.replaceChildren(playEnEl, ' ', playZhEl);
-    this.btnDailyResultPlay.setAttribute(
-      'aria-label',
-      `${t('dc.play', 'en')} · ${t('dc.play', 'zh')}`,
-    );
+    this.btnDailyResultPlay.setAttribute('aria-label', t('dc.play', getLang()));
     const still = this.reducedMotion || this.calm;
     if (still || score <= 0 || typeof requestAnimationFrame !== 'function') {
       this.dailyResultScore.textContent = formatScore(score);

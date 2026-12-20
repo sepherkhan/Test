@@ -29,6 +29,7 @@ import {
 } from '../src/game/quests';
 import { STRINGS } from '../src/game/strings';
 import { DailyUI } from '../src/ui/daily';
+import { setLang } from '../src/i18n';
 
 const CSS = readFileSync(path.resolve('src/style.css'), 'utf8');
 const DAY1 = '2026-12-15';
@@ -464,7 +465,19 @@ describe('Daily Hub quest rows', () => {
     expect(row.querySelector('.dq-streak__current')?.textContent).toContain('Streak 2');
     expect(row.querySelector('.dq-streak__current')?.textContent).toContain('连续 2 天');
     expect(row.getAttribute('aria-label')).toContain('Streak 2');
-    expect(row.getAttribute('aria-label')).toContain('连续 2 天');
+    expect(row.getAttribute('aria-label')).not.toContain('连续 2 天');
+
+    setLang('zh');
+    try {
+      mount(DAY2);
+      row = document.getElementById('daily-quest-streak')!;
+      expect(row.getAttribute('aria-label')).toContain('连续 2 天');
+      expect(row.getAttribute('aria-label')).not.toContain('Streak 2');
+    } finally {
+      setLang('en');
+    }
+    mount(DAY2);
+    row = document.getElementById('daily-quest-streak')!;
 
     // A missed day hides the current streak and its aria text.
     mount('2026-12-18');

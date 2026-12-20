@@ -27,6 +27,7 @@ import {
   unclaimedReachedTiers,
 } from '../src/game/season';
 import { SeasonUI } from '../src/ui/season';
+import { setLang } from '../src/i18n';
 
 const ROOT = path.resolve(__dirname, '..');
 const HTML = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -414,7 +415,8 @@ describe('SeasonUI render, strings and claim taps', () => {
     }
     expect(tierRow(150).textContent).toContain('+60 SPARKS');
     expect(tierRow(150).textContent).toContain('+60 火花');
-    expect(tierButton(150).getAttribute('aria-label')).toContain('领取 150 分档位');
+    expect(tierButton(150).getAttribute('aria-label')).toBe('Claim 150 points tier');
+    expect(tierButton(150).getAttribute('aria-label')).not.toContain('领取 150 分档位');
   });
 
   it('shows Season 2 title and the new-season line when S2 opens', () => {
@@ -509,22 +511,32 @@ describe('SeasonUI render, strings and claim taps', () => {
     expect(onClaim2).toHaveBeenCalledWith(150, 1);
   });
 
-  it('announces claim outcomes bilingually in the live region', () => {
+  it('announces claim outcomes in the active language in the live region', () => {
     const { ui } = mountSeasonUI();
     ui.render(state, MID_S1);
     const status = document.getElementById('season-status') as HTMLElement;
     ui.announce({ ok: true, tier: 150, sparks: 60 });
-    expect(status.textContent).toContain('+60 SPARKS claimed');
-    expect(status.textContent).toContain('已领取 +60 火花');
+    expect(status.textContent).toBe('+60 SPARKS claimed');
     ui.announce({ ok: false, tier: 150, sparks: 0, reason: 'already' });
-    expect(status.textContent).toContain('Already claimed this season');
-    expect(status.textContent).toContain('本赛季已领取');
+    expect(status.textContent).toBe('Already claimed this season');
     ui.announce({ ok: false, tier: 150, sparks: 0, reason: 'closed' });
-    expect(status.textContent).toContain('The claim window is closed.');
-    expect(status.textContent).toContain('领取时间已结束。');
+    expect(status.textContent).toBe('The claim window is closed.');
     ui.announce({ ok: false, tier: 1000, sparks: 0, reason: 'not_ready' });
-    expect(status.textContent).toContain('Reach 1000 points first');
-    expect(status.textContent).toContain('请先达到 1000 分');
+    expect(status.textContent).toBe('Reach 1000 points first');
+    setLang('zh');
+    try {
+      ui.announce({ ok: true, tier: 150, sparks: 60 });
+      expect(status.textContent).toBe('已领取 +60 火花');
+      ui.announce({ ok: false, tier: 150, sparks: 0, reason: 'already' });
+      expect(status.textContent).toBe('本赛季已领取');
+      ui.announce({ ok: false, tier: 150, sparks: 0, reason: 'closed' });
+      expect(status.textContent).toBe('领取时间已结束。');
+      ui.announce({ ok: false, tier: 1000, sparks: 0, reason: 'not_ready' });
+      expect(status.textContent).toBe('请先达到 1000 分');
+      for (const text of ['+60', 'claimed', 'Already', 'closed', 'Reach']) expect(status.textContent).not.toContain(text);
+    } finally {
+      setLang('en');
+    }
   });
 
   it('back and close buttons route onBack and never add a claim', () => {
