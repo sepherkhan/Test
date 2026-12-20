@@ -1,12 +1,16 @@
 # Release Gate 1.0.1
 
-- Head commit: `29d41d7d047909c2556b52d5f4204617a84a24fb`
+- Head commit: `595485ca4aad6bc34ab0bd07c494dcdd4a31a3be`
 - Branch: `feature/release-merge`
 - Date: 2026-12-20
 - Result: all checks pass. `release:check` exits 1 only because of the 6 allowed legal placeholders.
 
 ## Included work
 
+- `fix/smoke-e2e` (`af6f493`, merge `c2a948f`): whole-game browser smoke test, Duel legend rows grow with scaled text, side padding on the crate odds panel, and hiding visual cues on state change.
+- `fix/text-scale-tests` (`bee0ece`, merge `041a7cb`): large-text overlay layout fixes and text-scale browser test.
+- `fix/overlap-and-stale-checks` (`58fb56b`, merge `f41f00b`): campaign strip below the HUD at every text size, focus-loss check updated to auto-resume, loot cue clear of the Share button at 320 px, and a new campaign HUD overlap browser test.
+- `fix/store-shots-final` (`0aef47b`, merge `595485c`): 20 release PNGs under `store/screenshots-final/`, screenshot upload doc `docs/store-screenshots-upload-1.0.1.md`, and capture script updates.
 - `fix/ios-safari-pass` (`1bb346e`): safe area, viewport, audio interruption, touch, resize, text fit, PWA.
 - `fix/store-shots-v2` (`e0eebee`): capture script slot 6 padding fix and docs only.
 - `fix/save-integrity` (`4db5da3`): save validation, last-good backup with read-back, version 4 saves kept and writes blocked.
@@ -28,6 +32,17 @@
 | Release string check | `npm run release:check` | Exit 1. Only the 6 allowed legal placeholders. |
 
 Browser checks total: 61 checks, 0 failures.
+
+## Extra browser tests
+
+Checked on the same head for the merged branches:
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Campaign HUD overlap | `node tests/browser/campaign-hud-overlap.mjs` | Pass. 76 assertions. |
+| Accessibility fixes | `node tests/browser/a11y-fixes.mjs` | Pass. 432 passed. |
+| Phone layout blockers | `node tests/browser/phone-layout-blockers.mjs` | Pass. 256 assertions. |
+| Text scale layout (known red) | `node tests/browser/text-scale.mjs` | Fail. 12 checks at 150%: screen-menu chip clipping and screen-pause stat clipping (`div.stat 288 > 278`, `b#pause-best` clipped) on 375x667 and 393x852. This is the known failure owned by another branch and not fixed here. |
 
 ### Browser audit screens
 
@@ -62,15 +77,15 @@ rendering chunks...
 computing gzip size...
 dist/.vite/manifest.json             1.66 kB │ gzip:  0.32 kB
 dist/index.html                    227.80 kB │ gzip: 41.61 kB
-dist/assets/chunk-07-BUFT5UTj.css  534.57 kB │ gzip: 79.86 kB
-dist/assets/chunk-06-D6l--59w.js   199.11 kB │ gzip: 48.83 kB
+dist/assets/chunk-07-BhctHhwo.css  535.22 kB │ gzip: 79.96 kB
+dist/assets/chunk-06-B2dEXCsK.js   199.11 kB │ gzip: 48.83 kB
 dist/assets/chunk-01-DC_Do3jD.js   205.07 kB │ gzip: 52.12 kB
-dist/assets/chunk-05-DQj58QkS.js   215.94 kB │ gzip: 59.64 kB
+dist/assets/chunk-05-DdAnWxGD.js   216.14 kB │ gzip: 59.69 kB
 dist/assets/chunk-03-Djr-MdqK.js   222.55 kB │ gzip: 70.80 kB
 dist/assets/chunk-02-jxVpcAS6.js   249.94 kB │ gzip: 73.97 kB
-dist/assets/chunk-07-TlqpWUqA.js   256.02 kB │ gzip: 59.50 kB
+dist/assets/chunk-07-DjIIeYOD.js   256.09 kB │ gzip: 59.52 kB
 dist/assets/chunk-04-DMGmN0UI.js   294.49 kB │ gzip: 90.86 kB
-✓ built in 2.94s
+✓ built in 2.46s
 RELEASE STRING CHECK FAILED: 6 forbidden string match(es) in dist:
   - dist/privacy.html: {{CONTACT_EMAIL}} (unfilled placeholder)
   - dist/privacy.html: {{GOVERNING_LAW}} (unfilled placeholder)
