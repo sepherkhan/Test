@@ -14658,7 +14658,7 @@ html[lang^='zh'] .board-hidden__en {
   align-items: center;
   gap: 10px;
   min-height: 48px;
-  height: 48px;
+  padding: 7px 0;
   pointer-events: none;
 }
 .duel-legend-swatch {
@@ -25771,8 +25771,16 @@ textarea:focus-visible,
 .screen--loot .loot-view--odds {
   flex: 1 1 auto;
   min-height: 0;
+  padding: 0 calc(var(--safe-right) + 12px) calc(var(--safe-bottom) + 12px) calc(var(--safe-left) + 12px);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+@media (min-width: 600px) {
+  .screen--loot .loot-view--odds {
+    padding-left: calc(var(--safe-left) + 26px);
+    padding-right: calc(var(--safe-right) + 26px);
+  }
 }
 
 #app[data-one-thumb='true'] .odds-entry {

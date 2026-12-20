@@ -105,6 +105,17 @@ export function showVisualCue(kind: string, en: string, zh: string): void {
   el.hidden = false;
 }
 
+/** Clear a visible cue when its screen context ends (for example, a run cue after the run). */
+export function hideVisualCue(kinds?: string[]): void {
+  if (typeof document === 'undefined') return;
+  const el = document.getElementById(VISUAL_CUE_ID);
+  if (!el) return;
+  if (kinds && el.dataset.kind && !kinds.includes(el.dataset.kind)) return;
+  el.hidden = true;
+  el.replaceChildren();
+  delete el.dataset.kind;
+}
+
 function ensureErrorAlert(): { root: HTMLElement; text: HTMLElement; close: HTMLButtonElement } {
   let root = document.getElementById(ERROR_ALERT_ID);
   if (!root) {
