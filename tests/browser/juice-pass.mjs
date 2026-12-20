@@ -174,6 +174,19 @@ try {
     ok(before.screen === 'playing' && before.activeLevel === 1, '343px: campaign L1 starts playing');
     ok(before.canvasW > 0 && before.canvasH > 0 && before.docSW <= 344, '343px: canvas active and no horizontal overflow');
 
+    // Capture the juice snapshot as soon as the clear state lands. A later
+    // achievement claim can add an "achievement" confetti burst 50 ms after
+    // the clear, which would overwrite lastConfetti under slow parallel load.
+    await page.evaluate(() => {
+      window.__clearJuice = null;
+      const app = document.getElementById('app');
+      const capture = () => {
+        if (app && app.dataset.state === 'clear' && !window.__clearJuice) {
+          window.__clearJuice = window.__neonDodge.debugState().juice;
+        }
+      };
+      new MutationObserver(capture).observe(app, { attributes: true, attributeFilter: ['data-state'] });
+    });
     await page.evaluate(() => window.__neonDodge.debugWin(250));
     await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'clear', { timeout: 6000 });
     const cleared = await page.evaluate(() => {
@@ -195,6 +208,7 @@ try {
         flash: d.juice.flash,
         flashRgb: d.juice.flashRgb,
         lastConfetti: d.juice.lastConfetti,
+        clearJuice: window.__clearJuice,
         cardVisible: !!card && cardRect.width > 0 && cardRect.height > 0 && cardRect.left >= -1 && cardRect.right <= 344 && cardRect.top >= -1 && cardRect.bottom <= 641,
         levelText: document.getElementById('clear-level')?.textContent || '',
         docSW: document.documentElement.scrollWidth,
@@ -205,7 +219,8 @@ try {
     ok(cleared.cardVisible, '343px: clear card fits inside the viewport');
     ok(/LEVEL 1/.test(cleared.levelText), '343px: clear card shows LEVEL 1');
     ok(cleared.confetti > 0 && cleared.confetti <= cleared.confettiMax && cleared.confettiMax === 60, '343px: level clear spawns capped canvas confetti');
-    ok(cleared.lastConfetti?.kind === 'clear', '343px: clear confetti event logged');
+    const clearEvent = cleared.lastConfetti?.kind === 'clear' ? cleared.lastConfetti : cleared.clearJuice?.lastConfetti;
+    ok(clearEvent?.kind === 'clear', '343px: clear confetti event logged');
     ok(cleared.flash > 0 && cleared.flashRgb === '255,211,77', '343px: playfield edge flash active on clear in amber');
     ok(cleared.painted > 1000, '343px: canvas is painted behind the clear card');
     ok(cleared.docSW <= 344, '343px: no horizontal overflow on clear');
