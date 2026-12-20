@@ -137,7 +137,7 @@ describe('quiet daily hub: storage and read-only rule', () => {
 describe('quiet daily hub: settings row, strings and styles', () => {
   it('uses the exact EN and zh label and helper within the max lengths', () => {
     expect(t('set.quietHub', 'en')).toBe('Quiet Daily Hub');
-    expect(t('set.quietHub', 'zh')).toBe('每日中心免打扰');
+    expect(t('set.quietHub', 'zh')).toBe('安静中心');
     expect(t('set.quietHub.desc', 'en')).toBe('Rewards still count while dots are hidden.');
     expect(t('set.quietHub.desc', 'zh')).toBe('隐藏提示时，奖励仍会累计。');
     expect(t('set.quietHub', 'en').length).toBeLessThanOrEqual(18);
@@ -247,9 +247,9 @@ describe('quiet daily hub: SettingsUI wiring', () => {
     expect(input.checked).toBe(true);
 
     ui.setView(baseView({ lang: 'zh', quietHub: true }));
-    expect(document.querySelector('label[for="set-quiet-hub"]')?.textContent).toBe('每日中心免打扰');
+    expect(document.querySelector('label[for="set-quiet-hub"]')?.textContent).toBe('安静中心');
     expect(document.getElementById('set-quiet-hub-row')?.querySelector('.set-row__desc')?.textContent).toBe('隐藏提示时，奖励仍会累计。');
-    expect(input.getAttribute('aria-label')).toBe('每日中心免打扰');
+    expect(input.getAttribute('aria-label')).toBe('安静中心');
     ui.destroy();
   });
 });

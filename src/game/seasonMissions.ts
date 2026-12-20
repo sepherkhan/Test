@@ -35,9 +35,10 @@ import {
   seasonInfo,
   type SeasonInfo,
 } from './season';
-import { getLang } from '../i18n';
 
 export const SEASON_MISSIONS_KEY = 'nd.st.seasonMissions';
+
+const isZhLang = (): boolean => document.documentElement.lang === 'zh-CN';
 
 export const SEASON_MISSION_IDS = ['sparks100', 'clear10', 'star30', 'tier6'] as const;
 export type SeasonMissionId = (typeof SEASON_MISSION_IDS)[number];
@@ -66,7 +67,7 @@ const MISSION_BADGES: readonly SeasonMissionBadge[] = Object.freeze([
     seasonId: 1,
     id: 'season1_first_light_badge',
     nameEn: 'First Light Badge',
-    nameZh: '初光徽章',
+    nameZh: '霓虹初光徽章',
     descEn: 'Earned by finishing all Season 1 missions.',
     descZh: '完成第 1 赛季全部任务获得。',
   }),
@@ -518,7 +519,7 @@ export function recordSeasonMissionCampaignClear(
 }
 
 function missionScreenReaderLabel(id: SeasonMissionId, value: number, target: number, done: boolean): string {
-  const zh = getLang() === 'zh';
+  const zh = isZhLang();
   if (zh) {
     const label = SEASON_MISSION_COPY.zh.missions[id];
     return done
@@ -589,7 +590,7 @@ export function seasonMissionView(
   const canClaim = (phase === 'active' || phase === 'grace') && allDone && !earned;
   const pending = sanitizePendingGrace(state.pendingGrace, nowMs, earnedBadges, seasonId);
   const pendingBadge = pending ? seasonMissionBadge(pending.seasonId) : null;
-  const zh = getLang() === 'zh';
+  const zh = isZhLang();
   const pendingGrace: PendingGraceView | null =
     pending && pendingBadge
       ? {

@@ -18,8 +18,8 @@ import {
 } from '../game/badges';
 import type { CampaignState } from '../game/campaignSave';
 import type { SaveState } from '../game/save';
-import { groupIconSvg, iconSvgForBadge } from './badgeArt';
 import { getLang } from '../i18n';
+import { groupIconSvg, iconSvgForBadge } from './badgeArt';
 
 /** UI chrome text in English and simplified Chinese. */
 export const BADGES_TEXT = {
@@ -47,6 +47,17 @@ function byId<T extends HTMLElement>(id: string): T {
   const el = document.getElementById(id);
   if (!el) throw new Error(`NEON DODGE: missing element #${id}`);
   return el as T;
+}
+
+/** One-language claim state label for a claim badge tile and its detail button. */
+function claimLabel(lang: 'en' | 'zh', earned: boolean, claimable: boolean, reward: number): string {
+  if (earned) return lang === 'zh' ? BADGES_TEXT.claimedZh : BADGES_TEXT.claimed;
+  if (claimable) {
+    return lang === 'zh'
+      ? `${BADGES_TEXT.claimZh} +${reward} 火花`
+      : `${BADGES_TEXT.claim} +${reward} SPARKS`;
+  }
+  return lang === 'zh' ? BADGES_TEXT.lockedZh : BADGES_TEXT.locked;
 }
 
 function progressText(def: BadgeDef, value: number, target: number, label?: string): string {
@@ -308,13 +319,10 @@ export class BadgesUI {
     }
 
     if (claimTap) {
+      const lang = getLang();
       const claim = document.createElement('span');
       claim.className = 'badge-tile__claim';
-      claim.textContent = earned
-        ? (zh ? BADGES_TEXT.claimedZh : BADGES_TEXT.claimed)
-        : claimable
-          ? (zh ? `${BADGES_TEXT.claimZh} +${def.reward ?? 0} 火花` : `${BADGES_TEXT.claim} +${def.reward ?? 0} SPARKS`)
-          : (zh ? BADGES_TEXT.lockedZh : BADGES_TEXT.locked);
+      claim.textContent = claimLabel(lang, earned, claimable, def.reward ?? 0);
       tile.append(claim);
     }
 
@@ -390,13 +398,10 @@ export class BadgesUI {
     this.detailState.replaceChildren(stateEn, stateZh);
     this.detailState.dataset.state = earned ? 'earned' : claimable ? 'ready' : 'locked';
     if (this.detailClaim) {
-      const zh = getLang() === 'zh';
       this.detailClaim.hidden = !claimable;
       this.detailClaim.disabled = !claimable;
       this.detailClaim.textContent = claimTap
-        ? claimable
-          ? (zh ? `${BADGES_TEXT.claimZh} +${def.reward ?? 0} 火花` : `${BADGES_TEXT.claim} +${def.reward ?? 0} SPARKS`)
-          : (zh ? BADGES_TEXT.claimedZh : BADGES_TEXT.claimed)
+        ? claimLabel(getLang(), earned, claimable, def.reward ?? 0)
         : '';
     }
 

@@ -144,11 +144,6 @@ html[lang^='zh'] :where(.btn, .mode-card, .menu-shop, .settings-row, .settings-h
   overflow-wrap: anywhere;
 }
 
-/* Long Chinese labels wrap inside buttons instead of clipping. */
-html[lang^='zh'] .btn {
-  white-space: normal;
-}
-
 /* Paired Chinese/English text: show only the active language. */
 html:not([lang^='zh']) [lang='zh-CN'] {
   display: none !important;
@@ -273,7 +268,6 @@ body {
   padding: 0;
   width: 100%;
   height: 100%;
-  height: 100dvh;
   overflow: hidden;
   background: var(--bg-0);
   color: var(--text);
@@ -6448,10 +6442,11 @@ html[lang^='zh'] .board-hidden__en {
   transition: none !important;
 }
 
-/* Reduce Motion: achievement toasts fade only (no slide). */
+/* Reduce Motion: achievement toasts are static, with no slide or fade. */
 #app[data-reduce-motion='true'] .ach-toast {
   transform: none !important;
-  transition: opacity 0.25s ease !important;
+  transition: none !important;
+  animation: none !important;
 }
 
 /* BOSS 03 LOCK CORE HUD: 240x12 phone, 480x16 iPad, 3 segments of 12 pips. */
@@ -6570,7 +6565,8 @@ html[lang^='zh'] .board-hidden__en {
 @media (prefers-reduced-motion: reduce) {
   .ach-toast {
     transform: none !important;
-    transition: opacity 0.25s ease !important;
+    transition: none !important;
+    animation: none !important;
   }
 
   .switch__track,
@@ -8699,6 +8695,10 @@ html[lang^='zh'] .board-hidden__en {
   .hud__pills > .combo-chip.is-on {
     animation: none !important;
   }
+
+  .seq-dim {
+    transition: none !important;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -9222,6 +9222,16 @@ html[lang^='zh'] .board-hidden__en {
 .mode-card--duel:hover {
   border-color: rgba(110, 231, 183, 0.85);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 28px -10px rgba(52, 211, 153, 0.8);
+}
+
+#app[data-reduce-motion='true'] .duel-countdown.pop,
+#app[data-calm='true'] .duel-countdown.pop {
+  animation: none !important;
+}
+
+#app[data-reduce-motion='true'] .duel-beaten,
+#app[data-calm='true'] .duel-beaten {
+  transition: none !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -12674,18 +12684,13 @@ html[lang^='zh'] .board-hidden__en {
   transition: none;
 }
 
-/* Reduce Motion: one calm 0.3 s name fade, no card dim and no other motion. */
-#app[data-reduce-motion='true'] #loot-view-reveal.is-secret-pending .loot-reveal__name {
-  animation: loot-reveal-name-fade 0.3s ease-out 1;
-}
-
-@keyframes loot-reveal-name-fade {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
+/* Reduce Motion: the card, tier and name stay fully opaque and static. */
 
 @media (prefers-reduced-motion: reduce) {
   .loot-reveal-card.is-secret { animation: none !important; }
+  .loot-reveal__name,
+  .loot-reveal__tier,
+  .loot-reveal__note { transition: none !important; }
 }
 
 /* Collection crate colour tags for Wave 2. */
@@ -13016,18 +13021,7 @@ html[lang^='zh'] .board-hidden__en {
   opacity: 0;
 }
 
-/* Reduce Motion: a short, simple glide for the near-miss only (no glow, no
-   particles, no pulse). A real Secret win keeps its existing fade-only path. */
-#app[data-reduce-motion='true'] .loot-wheel--near-miss.is-gliding .loot-wheel__reel,
-.loot-wheel--near-miss.is-gliding .loot-wheel__reel {
-  transition: transform var(--near-ms, 300ms) cubic-bezier(0.22, 0.61, 0.36, 1) !important;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .loot-wheel--near-miss.is-gliding .loot-wheel__reel {
-    transition: transform var(--near-ms, 300ms) cubic-bezier(0.22, 0.61, 0.36, 1) !important;
-  }
-}
+/* Reduce Motion: no wheel motion or glide; the result appears at once. */
 
 
 /* --------------------------------------------------------------------------
@@ -19102,6 +19096,83 @@ html[lang^='zh'] .board-hidden__en {
   }
 }
 
+/* Reduce Motion: shop, crate picker and press states stay static, with no press scale. */
+#app[data-reduce-motion='true'] .btn,
+#app[data-reduce-motion='true'] .icon-btn,
+#app[data-reduce-motion='true'] .pad-btn,
+#app[data-reduce-motion='true'] .sound-btn,
+#app[data-reduce-motion='true'] .skin-tile,
+#app[data-reduce-motion='true'] .theme-tile,
+#app[data-reduce-motion='true'] .mode-card,
+#app[data-reduce-motion='true'] .level-tile,
+#app[data-reduce-motion='true'] .collection-tile,
+#app[data-reduce-motion='true'] .loot-crate-tab,
+#app[data-reduce-motion='true'] .loot-crate-card,
+#app[data-reduce-motion='true'] .shop-tile,
+#app[data-reduce-motion='true'] .shop-open-btn,
+#app[data-reduce-motion='true'] .daily-btn,
+#app[data-reduce-motion='true'] .chain-btn {
+  transition: none !important;
+}
+
+#app[data-reduce-motion='true'] .btn:active,
+#app[data-reduce-motion='true'] .icon-btn:active,
+#app[data-reduce-motion='true'] .pad-btn:active,
+#app[data-reduce-motion='true'] .sound-btn:active,
+#app[data-reduce-motion='true'] .skin-tile:active,
+#app[data-reduce-motion='true'] .theme-tile:active,
+#app[data-reduce-motion='true'] .mode-card:active,
+#app[data-reduce-motion='true'] .mode-card-quick:active,
+#app[data-reduce-motion='true'] .level-tile:active,
+#app[data-reduce-motion='true'] .collection-tile:active,
+#app[data-reduce-motion='true'] .loot-crate-tab:active,
+#app[data-reduce-motion='true'] .loot-crate-card:active,
+#app[data-reduce-motion='true'] .shop-open-btn:active,
+#app[data-reduce-motion='true'] .daily-btn:active,
+#app[data-reduce-motion='true'] .chain-btn:active,
+#app[data-reduce-motion='true'] #btn-pause:active {
+  transform: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn,
+  .icon-btn,
+  .pad-btn,
+  .sound-btn,
+  .skin-tile,
+  .theme-tile,
+  .mode-card,
+  .level-tile,
+  .collection-tile,
+  .loot-crate-tab,
+  .loot-crate-card,
+  .shop-tile,
+  .shop-open-btn,
+  .daily-btn,
+  .chain-btn {
+    transition: none !important;
+  }
+
+  .btn:active,
+  .icon-btn:active,
+  .pad-btn:active,
+  .sound-btn:active,
+  .skin-tile:active,
+  .theme-tile:active,
+  .mode-card:active,
+  .mode-card-quick:active,
+  .level-tile:active,
+  .collection-tile:active,
+  .loot-crate-tab:active,
+  .loot-crate-card:active,
+  .shop-open-btn:active,
+  .daily-btn:active,
+  .chain-btn:active,
+  #btn-pause:active {
+    transform: none !important;
+  }
+}
+
 
 
 /* ========================================================================== */
@@ -21314,7 +21385,7 @@ html[lang^='zh'] .board-hidden__en {
   height: 100%;
   max-height: none;
   margin: 0;
-  padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left);
+  padding: 0;
   gap: 0;
   border: 0;
   border-radius: 0;
@@ -21377,7 +21448,7 @@ html[lang^='zh'] .board-hidden__en {
   overflow-x: hidden;
   overscroll-behavior: contain;
   touch-action: none;
-  padding: 8px 16px 20px;
+  padding: 8px 16px calc(20px + var(--safe-bottom));
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
@@ -22118,6 +22189,7 @@ html[lang^='zh'] .board-hidden__en {
   }
 }
 
+#app[data-reduce-motion='true'] .screen--levels.show .card--levels,
 #app[data-reduce-motion='true'] .screen--levels .level-tile {
   animation: none !important;
   transition: none !important;
@@ -22774,10 +22846,7 @@ html[lang^='zh'] .board-hidden__en {
 .screen--loot .loot-view--spin,
 .screen--loot .loot-view--reveal,
 .screen--loot .loot-view--summary,
-.screen--loot .loot-view--ten,
-.screen--loot .loot-view--odds {
-  padding-left: var(--safe-left);
-  padding-right: var(--safe-right);
+.screen--loot .loot-view--ten {
   padding-bottom: var(--safe-bottom);
 }
 .screen--loot .shop-topbar {
@@ -22839,7 +22908,7 @@ html[lang^='zh'] .board-hidden__en {
 
 .shop-share-row {
   height: 44px;
-  margin: 0 calc(var(--safe-right) + 16px) 8px calc(var(--safe-left) + 16px);
+  margin: 0 16px 8px;
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -22876,7 +22945,7 @@ html[lang^='zh'] .board-hidden__en {
 }
 .shop-filters {
   height: 32px;
-  margin: 0 calc(var(--safe-right) + 16px) 12px calc(var(--safe-left) + 16px);
+  margin: 0 16px 12px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -22914,8 +22983,8 @@ html[lang^='zh'] .board-hidden__en {
 .shop-grid-scroll {
   position: absolute;
   top: calc(152px + var(--safe-top));
-  left: var(--safe-left);
-  right: var(--safe-right);
+  left: 0;
+  right: 0;
   bottom: var(--safe-bottom);
   overflow-y: auto;
   overflow-x: hidden;
@@ -23078,10 +23147,10 @@ html[lang^='zh'] .board-hidden__en {
 .shop-sheet {
   position: absolute;
   z-index: 21;
-  left: var(--safe-left);
-  right: var(--safe-right);
+  left: 0;
+  right: 0;
   bottom: 0;
-  width: auto;
+  width: 100%;
   height: calc(440px + var(--safe-bottom));
   padding-bottom: var(--safe-bottom);
   border-radius: 20px 20px 0 0;
@@ -23358,7 +23427,7 @@ html[lang^='zh'] .board-hidden__en {
   }
   .shop-filters {
     height: 36px;
-    margin: 0 calc(var(--safe-right) + 26px) 12px calc(var(--safe-left) + 26px);
+    margin: 0 26px 12px;
     gap: 8px;
   }
   .shop-filter {
@@ -23368,7 +23437,7 @@ html[lang^='zh'] .board-hidden__en {
     font-size: 14px;
   font-size: calc((14px) * var(--text-scale));
   }
-  .shop-share-row { margin: 0 calc(var(--safe-right) + 26px) 10px calc(var(--safe-left) + 26px); }
+  .shop-share-row { margin: 0 26px 10px; }
   .shop-grid-scroll { top: calc(158px + var(--safe-top)); }
   .shop-grid {
     grid-template-columns: repeat(5, minmax(0, 1fr));

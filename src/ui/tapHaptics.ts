@@ -7,8 +7,9 @@
  *   exactly once. Script clicks on the input are not used for the tick. The
  *   input is positioned inside the button's scroll container (not fixed) so a
  *   drag that starts on the button scrolls natively.
- * - Android, iPad/iPod, desktop and everything else: silent no-op; the DOM is
- *   untouched and `navigator.vibrate` is never called.
+ * - Android: the original button is kept and a passive click listener calls
+ *   `navigator.vibrate(8)` in a try/catch.
+ * - iPad/iPod, desktop and everything else: silent no-op; the DOM is untouched.
  *
  * Every path is best-effort: no path throws, and the original button action
  * still fires even if the haptic call fails. The input allows panning
@@ -22,6 +23,7 @@ export interface NavigatorLike {
   userAgent?: string;
   platform?: string;
   maxTouchPoints?: number;
+  vibrate?: (pattern: number | number[]) => unknown;
 }
 
 export const TAP_HAPTIC_TICK_MS = 8;
@@ -126,7 +128,7 @@ export function initTapHaptics(options: TapHapticsOptions = {}): TapHapticsContr
   const abort = typeof AbortController !== 'undefined' ? new AbortController() : null;
   let resizeObserver: ResizeObserver | null = null;
 
-  if (!doc || platform !== 'iphone') {
+  if (!doc || platform === 'other') {
     return {
       platform,
       setEnabled(on: boolean) {
@@ -186,6 +188,34 @@ export function initTapHaptics(options: TapHapticsOptions = {}): TapHapticsContr
   };
 
   try {
+    if (platform === 'android') {
+      for (const id of ids) {
+        const button = byId(doc, id);
+        if (!button) continue;
+        try {
+          const onClick = (): void => {
+            try {
+              if (!enabled || buttonDisabled(button)) return;
+              const vibrate = nav?.vibrate;
+              if (typeof vibrate !== 'function') return;
+              const result = vibrate.call(nav, TAP_HAPTIC_TICK_MS);
+              if (result && typeof (result as Promise<unknown>).catch === 'function') {
+                (result as Promise<unknown>).catch(() => undefined);
+              }
+            } catch {
+              /* Vibrate failures stay silent; the button click still happened. */
+            }
+          };
+          button.addEventListener('click', onClick, { passive: true, ...(abort ? { signal: abort.signal } : {}) });
+          if (!abort) cleanups.push(() => button.removeEventListener('click', onClick));
+          wired.push(id);
+        } catch {
+          /* Skip one broken button. */
+        }
+      }
+      return makeController();
+    }
+
     // iPhone: wrap each existing button in an invisible native switch overlay.
     const RO =
       (doc.defaultView as unknown as { ResizeObserver?: typeof ResizeObserver } | null)?.ResizeObserver ??

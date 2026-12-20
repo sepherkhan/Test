@@ -161,7 +161,7 @@ const initScript = (lang, overrides, clipboardMode) => {
 
 const TEXT = {
   en: { button: 'Copy code', toast: 'Code copied' },
-  zh: { button: '复制房间码', toast: '已复制房间码' },
+  zh: { button: '复制房间代码', toast: '已复制房间代码' },
 };
 
 function makeRoom({ code = 'ABCD', role = 'owner', status = 'open', expiresAt = null } = {}) {

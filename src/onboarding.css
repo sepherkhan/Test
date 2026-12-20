@@ -21,7 +21,7 @@
   pointer-events: none;
   position: absolute;
   inset: 0;
-  padding: calc(var(--safe-top) + 72px) calc(var(--safe-right) + 16px) calc(var(--safe-bottom) + 40px) calc(var(--safe-left) + 16px);
+  padding: calc(var(--safe-top) + 72px) 16px calc(var(--safe-bottom) + 40px);
   display: flex;
   align-items: flex-end;
   justify-content: center;

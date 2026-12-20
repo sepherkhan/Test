@@ -25,9 +25,8 @@
   width: 100%;
   max-width: 720px;
   max-height: 86vh;
-  max-height: 86dvh;
   overflow-y: auto;
-  padding: 12px var(--safe-right) calc(var(--safe-bottom) + 12px) var(--safe-left);
+  padding: 12px 0 calc(env(safe-area-inset-bottom, 0px) + 12px);
   border: 1px solid rgba(130, 165, 255, 0.3);
   border-bottom: 0;
   border-radius: 20px 20px 0 0;
@@ -191,7 +190,7 @@
 .bg-toast {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--safe-bottom) + 18px);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
   z-index: 96;
   max-width: min(343px, calc(100vw - 24px));
   margin: 0;

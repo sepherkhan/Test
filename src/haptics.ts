@@ -32,7 +32,7 @@ function getPlugin(): CapacitorHapticsPlugin | null {
   try {
     const cap = (globalThis as { Capacitor?: CapacitorGlobal }).Capacitor;
     // On the web (including iOS Safari) Capacitor can expose a web proxy that
-    // never calls navigator.vibrate (iPhone Safari ignores it). Only use haptics on a native Capacitor platform.
+    // calls navigator.vibrate. Only use haptics on a native Capacitor platform.
     if (cap && typeof cap.isNativePlatform === 'function' && !cap.isNativePlatform()) return null;
     const registered = usable(cap?.Plugins?.Haptics);
     if (registered) return registered;

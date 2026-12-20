@@ -23,7 +23,7 @@ describe('PASS I VoiceOver labels: strings and markup', () => {
     expect(t('vo.calmOn', 'en')).toBe('Calm Play, on');
     expect(t('vo.calmOn', 'zh')).toBe('平静模式，开');
     expect(t('vo.textSize', 'en')).toBe('Text size, {size}');
-    expect(t('vo.textSize', 'zh')).toBe('文字大小，{size}');
+    expect(t('vo.textSize', 'zh')).toBe('字号，{size}');
     expect(t('vo.sfx', 'en')).toBe('SFX {n}%');
     expect(t('vo.sfx', 'zh')).toBe('音效 {n}%');
     expect(t('vo.topics', 'en')).toBe('Topics');
@@ -50,8 +50,8 @@ describe('PASS I VoiceOver labels: strings and markup', () => {
     expect(t('vo.favourite', 'zh')).toBe('已收藏');
     expect(t('vo.openCrates', 'en')).toBe('Open {n} crates');
     expect(t('vo.openCrates', 'zh')).toBe('打开 {n} 个宝箱');
-    expect(t('vo.odds', 'en')).toBe('Odds per crate');
-    expect(t('vo.odds', 'zh')).toBe('每个宝箱的概率');
+    expect(t('vo.odds', 'en')).toBe('Crate odds');
+    expect(t('vo.odds', 'zh')).toBe('宝箱概率');
     expect(t('vo.bundle', 'en')).toBe('{n} crates, {sparks} SPARKS');
     expect(t('vo.bundle', 'zh')).toBe('{n} 个宝箱，{sparks} 火花');
     expect(t('vo.claim', 'en')).toBe('Claim: {n} SPARKS');

@@ -240,16 +240,16 @@ export const WAVE6_EN_CRATE_NAMES: Readonly<Record<string, string>> = {
 };
 
 export const WAVE6_ZH_CRATE_NAMES: Readonly<Record<string, string>> = {
-  volcano: '火山',
-  arcade: '街机厅',
-  desert: '沙漠',
-  knight: '骑士',
-  jungle: '丛林',
-  clock_tower: '钟楼',
-  dream: '梦境',
-  puzzle: '拼图',
-  night_market: '夜市',
-  fireworks: '烟花',
+  volcano: '火山宝箱',
+  arcade: '街机厅宝箱',
+  desert: '沙漠宝箱',
+  knight: '骑士宝箱',
+  jungle: '丛林宝箱',
+  clock_tower: '钟楼宝箱',
+  dream: '梦境宝箱',
+  puzzle: '拼图宝箱',
+  night_market: '夜市宝箱',
+  fireworks: '烟花宝箱',
 };
 
 export const WAVE6_EN_CRATE_DESCS: Readonly<Record<string, string>> = {

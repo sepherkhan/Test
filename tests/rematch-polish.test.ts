@@ -83,9 +83,9 @@ describe('PASS H item 5: Friend rematch polish strings', () => {
     expect(STRINGS.en['duel.newRoom']).toBe('New room');
     expect(STRINGS.zh['duel.newRoom']).toBe('新建房间');
     expect(STRINGS.en['duel.copy']).toBe('Copy code');
-    expect(STRINGS.zh['duel.copy']).toBe('复制房间码');
+    expect(STRINGS.zh['duel.copy']).toBe('复制房间代码');
     expect(STRINGS.en['duel.copied']).toBe('Code copied');
-    expect(STRINGS.zh['duel.copied']).toBe('已复制房间码');
+    expect(STRINGS.zh['duel.copied']).toBe('已复制房间代码');
 
     expect(STRINGS.en['rematch.closed'].length).toBeLessThanOrEqual(12);
     expect(STRINGS.zh['rematch.closed'].length).toBeLessThanOrEqual(6);

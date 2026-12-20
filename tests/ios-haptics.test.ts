@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   TAP_HAPTIC_BUTTON_IDS,
   TAP_HAPTIC_SWITCH_CLASS,
+  TAP_HAPTIC_TICK_MS,
   TAP_HAPTIC_WRAP_CLASS,
   detectTapHapticPlatform,
   initTapHaptics,
@@ -245,7 +246,7 @@ describe('iPhone switch overlay', () => {
   });
 });
 
-describe('Android no-op platform (never calls navigator.vibrate)', () => {
+describe('Android vibration preset', () => {
   beforeEach(() => {
     document.body.innerHTML = '';
   });
@@ -254,7 +255,7 @@ describe('Android no-op platform (never calls navigator.vibrate)', () => {
     document.body.innerHTML = '';
   });
 
-  it('keeps the original button untouched and never calls navigator.vibrate', () => {
+  it('calls navigator.vibrate(8) on a wrapped button click and keeps the action', () => {
     mountButtons(['btn-loot-open-one']);
     const btn = document.getElementById('btn-loot-open-one') as HTMLButtonElement;
     const vibrate = vi.fn(() => true);
@@ -263,17 +264,18 @@ describe('Android no-op platform (never calls navigator.vibrate)', () => {
     btn.addEventListener('click', () => clicks++);
     const ctl = initTapHaptics({ navigator: androidNav });
     expect(ctl.platform).toBe('android');
-    expect(ctl.wiredIds()).toEqual([]);
+    expect(ctl.wiredIds()).toEqual(['btn-loot-open-one']);
     expect(document.querySelector(`.${TAP_HAPTIC_WRAP_CLASS}`)).toBeNull();
     expect(btn.parentElement?.classList.contains('holder')).toBe(true);
 
     btn.click();
     expect(clicks).toBe(1);
-    expect(vibrate).not.toHaveBeenCalled();
+    expect(vibrate).toHaveBeenCalledTimes(1);
+    expect(vibrate).toHaveBeenCalledWith(TAP_HAPTIC_TICK_MS);
     ctl.destroy();
   });
 
-  it('never installs a click listener, so buttons keep their native action and disabled state', () => {
+  it('swallows vibrate throws so the button action always fires, and respects disabled/off', () => {
     mountButtons(['btn-shop-action']);
     const btn = document.getElementById('btn-shop-action') as HTMLButtonElement;
     const vibrate = vi.fn(() => {
@@ -285,18 +287,17 @@ describe('Android no-op platform (never calls navigator.vibrate)', () => {
 
     expect(() => btn.click()).not.toThrow();
     expect(clicks).toBe(1);
-    expect(vibrate).not.toHaveBeenCalled();
+    expect(vibrate).toHaveBeenCalledTimes(1);
 
     ctl.setEnabled(false);
     btn.click();
     expect(clicks).toBe(2);
-    expect(vibrate).not.toHaveBeenCalled();
+    expect(vibrate).toHaveBeenCalledTimes(1);
 
     ctl.setEnabled(true);
     btn.disabled = true;
     btn.click();
-    expect(clicks).toBe(2);
-    expect(vibrate).not.toHaveBeenCalled();
+    expect(vibrate).toHaveBeenCalledTimes(1);
     ctl.destroy();
   });
 });

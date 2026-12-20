@@ -4,7 +4,7 @@
  *
  * Draws onto the reveal canvas with requestAnimationFrame while the Secret
  * reveal is open. The card, art and name stay at full opacity in normal motion
- * like every other crate; Reduce Motion uses the shared CSS 0.3 s name fade.
+ * like every other crate; Reduce Motion keeps the name fully opaque and static.
  * Reduce Motion draws one static tile frame (no rings, bubbles or sparks).
  */
 
@@ -69,8 +69,8 @@ export function startWave3Reveal(
   };
 
   if (nameEl) {
-    // Use the shared reveal CSS for older Secrets: normal motion shows the
-    // name at full brightness at once, and Reduce Motion uses one 0.3 s fade.
+    // Normal motion shows older Secret names at full brightness at once;
+    // Reduce Motion keeps them fully opaque and static.
     nameEl.style.transition = '';
     nameEl.style.transitionDelay = '';
     nameEl.style.opacity = '';

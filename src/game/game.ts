@@ -880,8 +880,6 @@ export class Game {
   private lastNow = 0;
   private destroyed = false;
   private layoutQueued = false;
-  private autoResumeAfterHide = false;
-  private autoResumeDuelAfterHide = false;
 
   // 1v1 duel state (link challenge; never touches save, best, sparks, board or campaign).
   private duelSim: DuelSimState | null = null;
@@ -1592,8 +1590,6 @@ export class Game {
       'orientationchange',
       () => {
         if (this.screen === 'duel-run') this.pauseDuel(true);
-        else if (this.screen === 'playing') this.pause(true);
-        this.lastNow = 0;
         this.scheduleLayout();
       },
       { signal },
@@ -1607,8 +1603,6 @@ export class Game {
     );
     if (window.visualViewport) {
       window.visualViewport.addEventListener('resize', relayout, { signal });
-      // The iOS address bar also moves the visual viewport without a window resize.
-      window.visualViewport.addEventListener('scroll', relayout, { signal });
     }
     if (typeof ResizeObserver !== 'undefined') {
       this.observer = new ResizeObserver(relayout);
@@ -1640,48 +1634,24 @@ export class Game {
           if (this.screen === 'levels') this.ui.saveLevelScroll();
           if (this.reviveFlow.isCountingDown) this.cancelRevive('hide');
           if (this.screen === 'duel-lobby') this.backgroundDuelLobby();
-          else if (this.screen === 'duel-run') {
-            this.pauseDuel(true);
-            if ((this.screen as GameScreen) === 'duel-paused') this.autoResumeDuelAfterHide = true;
-          } else if (this.screen === 'playing') {
-            this.pause(true);
-            if ((this.screen as GameScreen) === 'paused') this.autoResumeAfterHide = true;
-          } else if (this.onboardingActive) {
+          else if (this.screen === 'duel-run') this.pauseDuel(true);
+          else if (this.screen === 'playing') this.pause(true);
+          else if (this.onboardingActive) {
             this.input.releaseAll();
             this.input.setEnabled(false);
           }
           this.lastNow = 0;
         } else {
+          // Never auto-resume: a hidden tab or lost focus waits for a tap.
           this.lastNow = 0;
           this.onAppVisible();
-          this.resumeAfterInterruption();
         }
       },
       { signal },
     );
 
-    // Focus loss (window blur) pauses the run and drops accumulated frame delta; return resumes only auto-paused runs.
+    // Focus loss (window blur) pauses the run and drops accumulated frame delta; never auto-resumes.
     window.addEventListener('blur', () => this.handleFocusLoss(), { signal });
-    window.addEventListener(
-      'focus',
-      () => {
-        if (!document.hidden) {
-          this.lastNow = 0;
-          this.resumeAfterInterruption();
-        }
-      },
-      { signal },
-    );
-    window.addEventListener(
-      'pageshow',
-      () => {
-        if (!document.hidden) {
-          this.lastNow = 0;
-          this.resumeAfterInterruption();
-        }
-      },
-      { signal },
-    );
 
     // Run-end screens ignore taps for 300 ms (death/finish tap cannot skip or restart).
     const guardRunEndTap = (event: Event): void => {
@@ -4060,18 +4030,6 @@ export class Game {
     return weeklyMissionWeekKey();
   }
 
-  /** Auto-resume a run paused by tab hide, app switch or window blur. Manual pause stays paused. */
-  private resumeAfterInterruption(): void {
-    if (this.destroyed || document.hidden) return;
-    if (this.autoResumeDuelAfterHide) {
-      this.autoResumeDuelAfterHide = false;
-      if (this.screen === 'duel-paused' && !this.overlayDialogOpen()) this.resumeDuel();
-    }
-    if (!this.autoResumeAfterHide) return;
-    this.autoResumeAfterHide = false;
-    if (this.screen === 'paused' && !this.overlayDialogOpen()) this.resume();
-  }
-
   /** App became visible: rollover, season recompute and redraw, with no timers. */
   private onAppVisible(): void {
     const rolled = this.save.dailyRollover(this.todayHubKey(), Date.now(), this.dailyWeekKey());
@@ -5341,8 +5299,6 @@ export class Game {
 
   private pause(silent = false): void {
     if (this.screen !== 'playing' || this.engine.mode === 'dying') return;
-    this.autoResumeAfterHide = false;
-    this.autoResumeDuelAfterHide = false;
     this.engine.cancelFreeze();
     this.screen = 'paused';
     this.input.setEnabled(false);
@@ -5404,8 +5360,6 @@ export class Game {
 
   private resume(): void {
     if (this.screen !== 'paused') return;
-    this.autoResumeAfterHide = false;
-    this.autoResumeDuelAfterHide = false;
     this.screen = 'playing';
     clearAnnouncement();
     this.ui.setState('playing');
@@ -5829,20 +5783,16 @@ export class Game {
     else if (this.screen === 'duel-paused') this.resumeDuel();
   }
 
-  /** Window blur: pause the active run, drop accumulated delta and resume when focus returns. */
+  /** Window blur / tab hide: pause the active run, drop accumulated delta, stay paused. */
   private handleFocusLoss(): void {
     if (this.destroyed) return;
     if (this.reviveFlow.isCountingDown) this.cancelRevive('hide');
     if (this.screen === 'duel-run') {
       this.pauseDuel(true);
-      if ((this.screen as GameScreen) === 'duel-paused') this.autoResumeDuelAfterHide = true;
       this.lastNow = 0;
       return;
     }
-    if (this.screen === 'playing') {
-      this.pause(true);
-      if ((this.screen as GameScreen) === 'paused') this.autoResumeAfterHide = true;
-    }
+    if (this.screen === 'playing') this.pause(true);
     this.lastNow = 0;
   }
 
@@ -7269,8 +7219,6 @@ export class Game {
 
   private pauseDuel(silent = false): void {
     if (this.screen !== 'duel-run') return;
-    this.autoResumeAfterHide = false;
-    this.autoResumeDuelAfterHide = false;
     this.screen = 'duel-paused';
     this.input.setEnabled(false);
     this.input.releaseAll();
@@ -7284,8 +7232,6 @@ export class Game {
 
   private resumeDuel(): void {
     if (this.screen !== 'duel-paused' || !this.duelSim) return;
-    this.autoResumeAfterHide = false;
-    this.autoResumeDuelAfterHide = false;
     this.screen = 'duel-run';
     this.ui.setState('duel-run');
     this.duelUI.setPaused(false);

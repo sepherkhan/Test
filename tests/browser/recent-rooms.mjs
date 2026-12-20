@@ -402,7 +402,7 @@ async function reloadMenu(page) {
 
 const TEXT = {
   en: { title: 'Recent rooms', copied: 'Code copied', copyLabel: 'Copy code' },
-  zh: { title: '最近房间', copied: '已复制房间码', copyLabel: '复制房间码' },
+  zh: { title: '最近房间', copied: '已复制房间代码', copyLabel: '复制房间代码' },
 };
 
 const chromium = await loadPlaywright();
@@ -623,7 +623,7 @@ try {
       await page.locator('#duel-recent-list button[data-recent-copy="JKMN"]').click();
       await page.waitForFunction(() => window.__copied === 'JKMN', null, { timeout: 4_000 });
       s = await inspect(page);
-      eq(s.copiedText, '已复制房间码', 'zh: copied status exact');
+      eq(s.copiedText, '已复制房间代码', 'zh: copied status exact');
       eq(s.clipboard, 'JKMN', 'zh: copy code exact');
       eq(errors.length, 0, `zh: no errors (${errors.join('; ')})`);
       console.log('  PASS zh copy status');

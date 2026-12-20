@@ -361,9 +361,9 @@ try {
     const { context, page, errors } = await openApp(browser, { width: 343, lang: 'zh', quietOn: true });
     await openSettings(page);
     const s = await settingsState(page);
-    eq(s.labelText, '每日中心免打扰', 'zh: label');
+    eq(s.labelText, '安静中心', 'zh: label');
     eq(s.descText, '隐藏提示时，奖励仍会累计。', 'zh: helper');
-    eq(s.inputAria, '每日中心免打扰', 'zh: aria label');
+    eq(s.inputAria, '安静中心', 'zh: aria label');
     ok(s.row && s.row.height >= 48, `zh: row >= 48px (got ${s.row?.height})`);
     eq(s.inputChecked, true, 'zh: persisted quiet setting shows checked');
     await page.locator('#btn-settings-close').click();

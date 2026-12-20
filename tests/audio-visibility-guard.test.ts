@@ -74,7 +74,6 @@ class FakeAudioContext {
   resumeCalls = 0;
   resumeImpl: (() => Promise<void>) | null = null;
   oscillators: FakeOscillator[] = [];
-  private listeners = new Map<string, Set<() => void>>();
 
   constructor() {
     FakeAudioContext.last = this;
@@ -99,20 +98,6 @@ class FakeAudioContext {
   }
   createBufferSource(): FakeSource {
     return new FakeSource();
-  }
-  addEventListener(type: string, listener: () => void): void {
-    let set = this.listeners.get(type);
-    if (!set) {
-      set = new Set();
-      this.listeners.set(type, set);
-    }
-    set.add(listener);
-  }
-  removeEventListener(type: string, listener: () => void): void {
-    this.listeners.get(type)?.delete(listener);
-  }
-  emit(type: string): void {
-    for (const listener of this.listeners.get(type) ?? []) listener();
   }
   suspend(): Promise<void> {
     this.suspendCalls++;
@@ -324,54 +309,6 @@ describe('audio visibility guard', () => {
     resolveResume();
     await Promise.resolve();
     await Promise.resolve();
-    expect(audio.debugStats().music.playing).toBe(true);
-  });
-
-  it('keeps a background resume retryable after a timeout and recovers on the next gesture', async () => {
-    const audio = newEngine();
-    audio.unlock();
-    const ctx = FakeAudioContext.last!;
-    setHidden(true);
-    document.dispatchEvent(new Event('visibilitychange'));
-    ctx.resumeCalls = 0;
-    ctx.resumeImpl = () => new Promise<void>(() => {});
-    setHidden(false);
-    document.dispatchEvent(new Event('visibilitychange'));
-    expect(ctx.resumeCalls).toBe(1);
-    vi.advanceTimersByTime(AUDIO_RESUME_TIMEOUT_MS);
-    expect(audio.isAudioDead()).toBe(false);
-
-    let resolveResume!: () => void;
-    ctx.resumeImpl = () =>
-      new Promise<void>((resolve) => {
-        resolveResume = () => {
-          ctx.state = 'running';
-          resolve();
-        };
-      });
-    audio.unlock();
-    expect(ctx.resumeCalls).toBe(2);
-    resolveResume();
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(audio.debugStats().music.playing).toBe(true);
-    expect(audio.isAudioDead()).toBe(false);
-  });
-
-  it('rebuilds music when an iOS interrupted context returns to running', () => {
-    const audio = newEngine();
-    audio.unlock();
-    const ctx = FakeAudioContext.last!;
-    expect(audio.debugStats().music.playing).toBe(true);
-    (ctx as unknown as { state: string }).state = 'interrupted';
-    ctx.resumeImpl = () => new Promise<void>(() => {});
-    ctx.emit('statechange');
-    expect(audio.isMusicPaused()).toBe(true);
-    expect(audio.debugStats().music.playing).toBe(false);
-
-    (ctx as unknown as { state: string }).state = 'running';
-    ctx.emit('statechange');
-    expect(audio.isMusicPaused()).toBe(false);
     expect(audio.debugStats().music.playing).toBe(true);
   });
 

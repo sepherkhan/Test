@@ -46,7 +46,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'ghost_walker', name: 'Ghost Walker', rule: '10 hazards in one Ghost', shards: 20 },
   { id: 'marathon', name: 'Marathon', rule: '240 s in Infinite', shards: 40 },
   { id: 'redline_diver', name: 'Redline Diver', rule: 'reach REDLINE in Infinite', shards: 50 },
-  { id: 'shard_saver', name: 'Spark Saver', rule: 'hold 500 sparks', shards: 20 },
+  { id: 'shard_saver', name: 'Spark Saver', rule: 'hold 500 SPARKS', shards: 20 },
 ];
 
 export const ACHIEVEMENT_IDS: readonly AchievementId[] = ACHIEVEMENTS.map((a) => a.id);
