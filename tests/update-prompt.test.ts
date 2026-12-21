@@ -90,6 +90,7 @@ describe('service worker update line', () => {
     const block = pwaCss.slice(start);
     expect(block).toContain('#A9A3C9');
     expect(block).toContain('font-size: 14px');
+    expect(block).toContain('min-height: 44px');
     expect(block).not.toContain('@keyframes');
     expect(block).not.toMatch(/animation:[^;]*infinite/);
     expect(block).toContain('prefers-reduced-motion: reduce');

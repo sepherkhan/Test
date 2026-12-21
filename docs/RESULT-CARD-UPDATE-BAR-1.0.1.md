@@ -115,3 +115,109 @@ npm run release:check
 - **`npm run build`: PASS** — exit 0, release build succeeded.
 - **`npm run release:check`: FAIL with exactly the 6 expected legal placeholders** — `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `privacy.html`, `support.html`, and `terms.html`; no other forbidden strings. Log: `result-card-update-bar-1.0.1/gates.txt`.
 - No merge to `main` or any other branch, no deploy, production untouched. `fix/offline-shell` and `test/rollback-hotfix` remain unmerged.
+
+## Follow-up: clear/fail cards, large text and safe areas (2026-12-21)
+
+Base: `origin/feature/release-merge` at `167df22` (includes the bar fix `09d8cd0`).
+Branch: `fix/result-card-update-bar-limits`.
+Result: **a fix branch was needed.** At Large text the bar was 24 px tall, below the 44 px minimum tap target. No overlap or clip was found at Large text. No merge, no deploy; `main` untouched; `fix/offline-shell` not merged.
+
+### Build and method
+
+- Site build: the default `npm run build` in this base has DEV tools OFF. For these checks the same build was made with `VITE_DEV_TOOLS=1 npm run build` (`<meta name="neon-build-dev-tools" content="on">`) so the hidden DEV panel is available in the site build. The gates below still use the default `npm run build`.
+- Active fixed build: service-worker version `f6597bc84348e90f` (`Build f6597bc84348e90f` / `版本 f6597bc84348e90f`); waiting update staged as `f6597bc84348e910`. Before-fix baseline: active `9b566aa068950815`, waiting `ce5be52f254f8e9a`.
+- Each page started from a returning save with a real waiting service worker before the checks.
+- Hidden DEV panel path: Settings → 7 taps on the version row → type `UNLOCKALL` → Apply. Result in all 16 runs: `UNLOCKALL applied. All 100 levels unlocked.`
+- Clear card: Campaign → Level 1 → Play, auto-steered to the normal 0:31 clear card (3/3 stars). Fail card: Campaign → Level 100 → Play, orb stayed still, hit a hazard at 0:01 (0/3 stars) → fail card. The pause quit path returns to Levels, so the fail card is the quit/lose result card tested.
+
+### 1. Clear and fail cards at 390 × 844 (normal text)
+
+All 4 runs: bar visible, parent `#app`, 44 px tall, text fully inside, 3/3 hit points (`elementFromPoint` at 5 px, center, height − 5 px) resolve inside `#sw-update`, no overlap with the card, no clip, inside the viewport, 0 page errors. EN text: “Update ready. Tap to restart.”; ZH text: “更新已就绪，点击重启。”
+
+| Card | Lang | Bar w × h @ top–bottom | Card bottom | Gap below card | Hit test top / mid / bottom | Overlap / clip |
+| --- | --- | --- | --- | --- | --- | --- |
+| Clear | EN | 370 × 44 @ 788–832 | 663 | 125 px | bar / bar / bar | none / none |
+| Clear | ZH | 370 × 44 @ 788–832 | 663 | 125 px | bar / bar / bar | none / none |
+| Fail | EN | 370 × 44 @ 788–832 | 691 | 97 px | bar / bar / bar | none / none |
+| Fail | ZH | 370 × 44 @ 788–832 | 691 | 97 px | bar / bar / bar | none / none |
+
+Screenshots — clear and fail cards, 390 × 844, EN and ZH:
+
+![EN 390 clear card with update bar](result-card-update-bar-1.0.1/clear-en-390.png)
+
+![ZH 390 clear card with update bar](result-card-update-bar-1.0.1/clear-zh-390.png)
+
+![EN 390 fail card with update bar](result-card-update-bar-1.0.1/fail-en-390.png)
+
+![ZH 390 fail card with update bar](result-card-update-bar-1.0.1/fail-zh-390.png)
+
+### 2. Largest text size — 390 × 844 and 1024 × 768
+
+The largest text size the game offers is **Large**: `html[data-text-size='l']` sets `--text-scale: 1.15` (Small 0.92 / Medium 1 / Large 1.15). The game does **not** follow iOS Accessibility larger text: it uses px/rem font sizes with `-webkit-text-size-adjust: 100%` and has no Dynamic Type (`-apple-system-body` etc.) text styles, so only the in-game Text size setting applies.
+
+Before the fix, at Large the bar was **24 px tall (24.1 measured)** on clear/fail at 390 × 844 and clear at 1024 × 768. It did not overlap or clip (gaps 101–143 px) and hit tests landed on the bar, but it failed the 44 px minimum tap target. That is the fix on this branch:
+
+- `src/pwa.css`: `.menu-update` gets `min-height: 44px`. Global `box-sizing: border-box` and flex centering keep the line centered. It applies on result cards and Home. No card CSS or markup changed.
+- `tests/update-prompt.test.ts`: asserts `min-height: 44px` in the bar rule.
+
+After the fix, all 12 Large-text runs pass: bar 44 px tall, text inside, no clip, no overlap, inside viewport, 3/3 hits on bar, 0 page errors.
+
+| Card | Viewport | Lang | Scale | Bar w × h @ top–bottom | Card bottom / gap | Hit test | Overlap / clip |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Clear | 390 × 844 | EN | 1.15 | 370 × 44 @ 788–832 | 665 / 123 px | 3/3 bar | none / none |
+| Clear | 390 × 844 | ZH | 1.15 | 370 × 44 @ 788–832 | 665 / 123 px | 3/3 bar | none / none |
+| Clear | 1024 × 768 | EN | 1.15 | 760 × 44 @ 712–756 | 631 / 81 px | 3/3 bar | none / none |
+| Clear | 1024 × 768 | ZH | 1.15 | 760 × 44 @ 712–756 | 631 / 81 px | 3/3 bar | none / none |
+| Fail | 390 × 844 | EN | 1.15 | 370 × 44 @ 788–832 | 693 / 95 px | 3/3 bar | none / none |
+| Fail | 390 × 844 | ZH | 1.15 | 370 × 44 @ 788–832 | 693 / 95 px | 3/3 bar | none / none |
+| Fail | 1024 × 768 | EN | 1.15 | 760 × 44 @ 712–756 | 688 / 24 px | 3/3 bar | none / none |
+| Fail | 1024 × 768 | ZH | 1.15 | 760 × 44 @ 712–756 | 688 / 24 px | 3/3 bar | none / none |
+| Game over | 390 × 844 | EN | 1.15 | 370 × 44 @ 788–832 | 598 / 190 px | 3/3 bar | none / none |
+| Game over | 390 × 844 | ZH | 1.15 | 370 × 44 @ 788–832 | 598 / 190 px | 3/3 bar | none / none |
+| Game over | 1024 × 768 | EN | 1.15 | 760 × 44 @ 712–756 | 550 / 162 px | 3/3 bar | none / none |
+| Game over | 1024 × 768 | ZH | 1.15 | 760 × 44 @ 712–756 | 550 / 162 px | 3/3 bar | none / none |
+
+The tightest clear space is the fail card at 1024 × 768 with Large text: 24 px between the card bottom and the bar. There is no overlap, the bar text is fully inside, the bar is 44 px tall and all hit points land on it.
+
+Representative Large-text screenshots (all 12 are saved as `large-*.png` in `docs/result-card-update-bar-1.0.1/`):
+
+![Large text EN 390 clear card with update bar](result-card-update-bar-1.0.1/large-clear-en-390.png)
+
+![Large text ZH 390 fail card with update bar](result-card-update-bar-1.0.1/large-fail-zh-390.png)
+
+![Large text EN 1024 fail card with update bar, 24 px gap](result-card-update-bar-1.0.1/large-fail-en-1024.png)
+
+![Large text ZH 1024 clear card with update bar](result-card-update-bar-1.0.1/large-clear-zh-1024.png)
+
+Home check with the 44 px tap box and a waiting update: at 390 × 844 the menu still does not scroll (EN scrollHeight = clientHeight = 738; ZH 689 = 689); the bar is 370 × 44, fully inside `.menu`, visible and the hit test lands on it. At 1024 × 768 Home already scrolled before this change; the bar sits in menu flow below the fold at scroll top and scrolls into view as before.
+
+### 3. Safe areas
+
+- **Result cards:** `#app > .menu-update` is `position: absolute; bottom: calc(var(--safe-bottom) + 12px)` with `width: min(calc(100% - var(--safe-left) - var(--safe-right) - 20px), 760px)` centered, `z-index: 37`. `--safe-top/right/bottom/left` are the existing tokens `env(safe-area-inset-*, 0px)` in `src/style.css`. A bottom home indicator therefore lifts the bar 12 px above the inset, and left/right notch insets shrink and shift it inward. The bar cannot sit under the home indicator or a side notch.
+- **Home:** the bar is in normal flow at the bottom of `.menu`. `.screen` has `padding-bottom: calc(var(--safe-bottom) + var(--s4))` (`--s4: 16px`) and side padding using `--safe-left/right`, so the menu bottom clears the inset.
+- **No new safe-area CSS values were added**; the bar uses only the existing `--safe-*` tokens.
+- **Local browser:** headless Chromium reports `--safe-bottom/left/right: 0px`. To simulate a home indicator on the clear card (EN, 390 × 844), `--safe-bottom` was set to `34px` on `:root` (existing variable only): `bottom` computed to `46px` (34 + 12), bar rect y 754–798 (44 px tall), card bottom 646 (`.screen` padding shifted the card up 17 px), gap 108 px, 3/3 hit points on bar, no overlap, no clip, inside viewport. Screenshot: `safe-area-sim-en-390.png`. A physical iPhone notch/home indicator was not tested here.
+
+![Simulated 34 px bottom safe area on EN 390 clear card](result-card-update-bar-1.0.1/safe-area-sim-en-390.png)
+
+Raw data: `docs/result-card-update-bar-1.0.1/limits-after.json` (16 runs + safe-area simulation) and `limits-before.json` (pre-fix baseline).
+
+### 4. Gates on `fix/result-card-update-bar-limits`
+
+```bash
+NODE_OPTIONS=--max-old-space-size=4096 npx vitest run --maxWorkers=4 --testTimeout=15000
+npm run build
+npm run release:check
+```
+
+- **Vitest: PASS** — exit 0, 113 files, 1287 tests passed, 0 failed.
+- **`npm run build`: PASS** — exit 0, release build succeeded.
+- **`npm run release:check`: expected FAIL** — exit 1 with exactly the 6 legal placeholders: `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `privacy.html`, `support.html`, and `terms.html`; no other forbidden strings. Log: `result-card-update-bar-1.0.1/gates-limits.txt`.
+- `release:check` runs `build:app` with DEV tools OFF and overwrites `dist/`; that does not affect the branch sources.
+
+### Limits of this follow-up
+
+- Checked in local headless Chromium only; no physical iPhone was used. Safe-area behavior was verified from the existing CSS values plus a CSS-variable override (`--safe-bottom: 34px`), not on real notch hardware.
+- The game follows only its own Text size setting (largest Large, 1.15), not iOS Accessibility larger text.
+- The hidden DEV panel was reached in a site build made with `VITE_DEV_TOOLS=1`; the default gate build has DEV tools OFF.
+- No merge to `main` or any other branch, no deploy. `fix/offline-shell` was not merged.
