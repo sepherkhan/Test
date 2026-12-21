@@ -1,23 +1,23 @@
 # Deploy Rehearsal 1.0.1
 
 Date: 2026-12-21 (UTC).
-Scratch branches: `fix/deploy-rehearsal` (rehearsal report), `fix/deploy-blockers` (fixes and this doc update).
-Base: `origin/feature/release-merge` at `2d40563bd3c2e1d8e674bf00a997f01cc29b48e0`.
+Fix branch: `fix/deploy-blockers` (cut from `2d40563bd3c2e1d8e674bf00a997f01cc29b48e0`), merged into `feature/release-merge` by fast-forward.
+Merged head: `7e5cc933f76e57d5bff53de3b54b6ade26413b5c` on `feature/release-merge`. The doc commit that records this update is on top of the merged head.
 `main` stayed at `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516`.
 
 This was a local dry run only. Nothing was deployed. No live D1 database was touched. No request went to the live Worker.
 
-Update on `fix/deploy-blockers`: Problems 1 and 2 below are fixed on this branch. `hosting/worker.js` now has only `export default`. The test-only values and `rateLimitWait` moved to `hosting/worker-internals.js`. `hosting/manifest.json` now lists all four shipping modules: `worker.js`, `leaderboard-rules.js`, `duel-powerups.js`, and `worker-internals.js`. Local workerd starts the unmodified shipping Worker with no export-type error.
+Status: Problems 1 and 2 below are fixed and merged into `feature/release-merge` at `7e5cc93`. `hosting/worker.js` now has only `export default`. The test-only values and `rateLimitWait` moved to `hosting/worker-internals.js`. `hosting/manifest.json` now lists all four shipping modules: `worker.js`, `leaderboard-rules.js`, `duel-powerups.js`, and `worker-internals.js`. Local workerd starts the unmodified shipping Worker with no export-type error.
 
-## Fix verification (`fix/deploy-blockers`)
+## Fix verification (merged head `7e5cc93`)
 
-- Branch base: `origin/feature/release-merge` at `2d40563bd3c2e1d8e674bf00a997f01cc29b48e0`. `main` stayed at `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516`.
-- `hosting/worker.js` has only `export default` (line 2804).
+- Merged head: `7e5cc933f76e57d5bff53de3b54b6ade26413b5c` on `feature/release-merge`. Fix branch base: `2d40563bd3c2e1d8e674bf00a997f01cc29b48e0`. `main` stayed at `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516`.
+- `hosting/worker.js` has only `export default` (line 2804). No test-only named export is left in it.
 - Manifest modules (full import chain, no missing local module): `worker.js` -> `leaderboard-rules.js`, `worker-internals.js`; `leaderboard-rules.js` -> `duel-powerups.js`. Manifest list: `worker.js`, `leaderboard-rules.js`, `duel-powerups.js`, `worker-internals.js`.
-- `wrangler dev --local` on the unmodified shipping Worker with local D1 started and logged `Ready on http://127.0.0.1:8793`; no export-type error. Routes: `/` 200, `/support.html` 200, `/api/scores?period=all` 200, `/api/runs/start` 200, `POST /api/scores` 200 (verified row `REHEARSAL`), `POST /api/report` 200, `POST /api/quick/join` and `/leave` 200, `POST /api/rooms/create` and `/join` 200. Fake rows only; local D1 only.
-- `wrangler deploy --dry-run` exits 0 with the repo `hosting/wrangler.toml` and with the local D1/assets config.
-- The 5 constants and `rateLimitWait` are imported from `hosting/worker-internals.js` by the Worker and tests. The rate-limit tests in `tests/rate-limit-d1.test.mjs` still test the real `RATE_LIMIT_UPSERT` and `rateLimitWait` code.
-- Gate on `fix/deploy-blockers`: site build pass (`VITE_DEV_TOOLS=0`), typecheck pass, unit 409/409, vitest 111 files / 1275 tests pass, browser 59/60 in parallel (only `juice-pass.mjs` failed play FPS in parallel; rerun alone passed 25 assertions), `npm run release:check` exit 1 with only the 6 legal placeholders. `npm run release:check` leaves the Capacitor build in `dist/`; `npm run build` must run last before deploy.
+- Rate limiting did not change: `RATE_LIMIT_WINDOW_MS`, `RATE_LIMIT_LIMITS`, `RATE_LIMIT_UPSERT` and `rateLimitWait` moved to `hosting/worker-internals.js` with the same code. The Worker imports them from there. Worker tests import the constants and `rateLimitWait` from `hosting/worker-internals.js`. The tests in `tests/rate-limit-d1.test.mjs` still test the real `RATE_LIMIT_UPSERT` and `rateLimitWait` code.
+- `wrangler dev --local` on the unmodified shipping Worker with local D1 started and logged `Ready on http://127.0.0.1:8794`; no export-type error. Routes: `GET /` 200, `GET /api/scores?period=all` 200, `GET /support.html` 307 to `/support` which answers 200, `POST /api/runs/start` 200, `POST /api/rooms/create` 200, `POST /api/quick/join` and `/api/quick/leave` 200, `GET /api/health` 404. Fake rows only; local D1 only.
+- `wrangler deploy --dry-run` exits 0 with 0 errors, with the repo `hosting/wrangler.toml` and with the local D1/assets config.
+- Gate on merged head `7e5cc93`: plain build pass (2.69 s), dev build pass (2.68 s), typecheck pass, unit 409/409, vitest 111 files / 1275 tests pass, store shots 20/20, en-only-audit 28 checks 0 failures, boot-guard 51 checks 0 failures, browser 60/60 exit 0 in the parallel suite (no flake), `npm run release:check` exit 1 with only the 6 legal placeholders. `npm run release:check` leaves the Capacitor build in `dist/`; `npm run build` must run last before deploy.
 
 ## Results
 
@@ -28,14 +28,14 @@ Update on `fix/deploy-blockers`: Problems 1 and 2 below are fixed on this branch
 | 2. `npm run release:check` | Exit 1, only the 6 allowed legal placeholders: `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `dist/privacy.html`, `dist/support.html`, and `dist/terms.html`. No DEV token, cheat string, or other forbidden token matched. |
 | 3. Local D1 migrations pass 1 (empty DB, 0001 to 0010, then 0011) | Pass. All 11 files exited 0. |
 | 3. Local D1 migrations pass 2 (same DB, 0001 to 0011 again) | **Fail.** `0004_run_tickets.sql` exited 1: `duplicate column name: verified: SQLITE_ERROR`. `0006_steady.sql` exited 1: `duplicate column name: steady: SQLITE_ERROR`. All other files exited 0, including `0011_duel_seat_grace.sql`. |
-| 4. Local Worker with local D1, main routes | **Unmodified Worker failed to start in workerd.** See Problem 1. A temporary test copy (named exports removed) answered all routes; see Route check below. |
-| 5. Read `hosting/manifest.json` and check paths | Named paths exist, but the import graph needs a module that the manifest does not list. See Problem 2. |
+| 4. Local Worker with local D1, main routes | **Pass on merged head `7e5cc93`.** The unmodified shipping Worker starts in `wrangler dev --local` and answers all routes; see Fix verification and Route check below. |
+| 5. Read `hosting/manifest.json` and check paths | **Pass on merged head `7e5cc93`.** All four modules in the Worker import graph are listed in `hosting/manifest.json`. |
 | 6. This report | Done. |
 | 7. Commit only this doc, push branch, no merge | Done. |
 
 ## Problems found
 
-1. **Blocker: named value exports in `hosting/worker.js` stop workerd from starting. (Fixed on `fix/deploy-blockers`.)**
+1. **Blocker: named value exports in `hosting/worker.js` stop workerd from starting. (Fixed and merged at `7e5cc93`.)**
    - Fixed: the 5 constants and `rateLimitWait` are now in `hosting/worker-internals.js`; `hosting/worker.js` has only `export default`; worker tests import the internals module.
    - Command: `wrangler dev --local` against the unmodified `hosting/worker.js` with a local D1 binding.
    - Error: `Uncaught TypeError: Incorrect type for map entry 'RATE_LIMIT_UPSERT': the provided value is not of type 'function or ExportedHandler'`.
@@ -44,7 +44,7 @@ Update on `fix/deploy-blockers`: Problems 1 and 2 below are fixed on this branch
    - Fix before deploy: keep only the default handler export in the shipping `hosting/worker.js`. Move test-only constants and helpers to a separate module and update the worker tests that import them.
    - I did not change Worker code on this branch.
 
-2. **Blocker if the Sites deploy uses the manifest module list without bundling: `hosting/manifest.json` is missing `duel-powerups.js`. (Fixed on `fix/deploy-blockers`.)**
+2. **Blocker if the Sites deploy uses the manifest module list without bundling: `hosting/manifest.json` is missing `duel-powerups.js`. (Fixed and merged at `7e5cc93`.)**
    - Fixed: `hosting/manifest.json` now lists `worker.js`, `leaderboard-rules.js`, `duel-powerups.js`, and `worker-internals.js`. The full Worker import chain has no missing module.
    - The old manifest named only `worker.js` and `leaderboard-rules.js`.
    - `hosting/leaderboard-rules.js` imports `./duel-powerups.js`. That file exists at `hosting/duel-powerups.js` but is not listed under `modules`.
@@ -99,12 +99,12 @@ Tables and indexes present after both passes include `duel_uses`, `leaderboard_h
 
 ## Route check on local Worker
 
-The unmodified Worker did not start (Problem 1). To check routes, I copied `hosting/*.js` to `/tmp` and removed the named `export` keywords from the copy only. The repo Worker files were not changed. I started `wrangler dev --local` on port 8792 with a temp config and the local D1 above. All data was fake.
+On merged head `7e5cc93` the unmodified shipping Worker started with `wrangler dev --local` on port 8794 with a temp config outside the repo and a local D1 (no live database, no live Worker). All data was fake. The earlier copy workaround was removed.
 
 | Route | Status | Result |
 | --- | --- | --- |
 | `GET /` | 200 | HTML shell served. |
-| `GET /support.html` | 200 | Support page served. |
+| `GET /support.html` | 307 to `/support` | `/support` serves the support page with 200. |
 | `GET /api/health` | 404 | No health route. |
 | `GET /api/scores?period=all` | 200 | `{"rows":[],"total":0}` before submit. |
 | `POST /api/runs/start` | 200 | Returned `runId`, `seed`, `simVersion`. |
@@ -122,7 +122,7 @@ The unmodified Worker did not start (Problem 1). To check routes, I copied `host
 
 ## Deploy-day checklist
 
-Do these in order. Stop at the first failed check. Problems 1 and 2 are fixed on `fix/deploy-blockers`; stop if the step 2 checks fail.
+Do these in order. Stop at the first failed check. Problems 1 and 2 are fixed and merged at `7e5cc93`; stop if the step 2 checks fail.
 
 1. Check the branch and rollback base:
 
@@ -206,11 +206,11 @@ All four modules (`worker.js`, `leaderboard-rules.js`, `duel-powerups.js`, `work
 curl -fsS -o /dev/null -w "HTTP %{http_code}\n" https://neon-dodge-2xp8rz.freebuff.site/
 curl -fsS https://neon-dodge-2xp8rz.freebuff.site/sw.js | grep -aE "^const VERSION"
 curl -fsS -o /dev/null -w "HTTP %{http_code}\n" https://neon-dodge-2xp8rz.freebuff.site/api/scores?period=all
-curl -fsS -o /dev/null -w "HTTP %{http_code}\n" https://neon-dodge-2xp8rz.freebuff.site/support.html
-curl -fsS https://neon-dodge-2xp8rz.freebuff.site/support.html | grep -F '{{' || echo "No placeholders"
+curl -fsSL -o /dev/null -w "HTTP %{http_code}\n" https://neon-dodge-2xp8rz.freebuff.site/support.html
+curl -fsSL https://neon-dodge-2xp8rz.freebuff.site/support.html | grep -F '{{' || echo "No placeholders"
 ```
 
-Expect HTTP 200 on `/`, `/api/scores?period=all`, and `/support.html`; the live `VERSION` line must match `dist/sw.js`; and the support page must print `No placeholders`. Do not use `/api/health`: it returns 404. Then open the live URL in Safari and check that the game loads and saves progress.
+Expect HTTP 200 on `/` and `/api/scores?period=all`. On the local Worker, `/support.html` answers 307 to `/support`, which answers 200; with `-L` the support check must print HTTP 200 and `No placeholders`. The live `VERSION` line must match `dist/sw.js`. Do not use `/api/health`: it returns 404. Then open the live URL in Safari and check that the game loads and saves progress.
 
 12. Rollback if something fails:
 
