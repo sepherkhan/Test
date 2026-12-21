@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { LootUI } from '../src/ui/loot';
+import type { CrateId } from '../src/game/crates';
 import { setLang } from '../src/i18n';
 
 const ROOT = path.resolve(__dirname, '..');
@@ -12,13 +13,13 @@ const CJK = /[\u3400-\u9fff]/;
 
 let ui: LootUI | null = null;
 
-function viewState() {
+function viewState(crate: CrateId = 'spaceship') {
   return {
     balance: 5000,
     owned: new Set<string>(),
     reduceMotion: false,
     calm: false,
-    crate: 'spaceship' as const,
+    crate,
   };
 }
 
@@ -155,7 +156,7 @@ describe('visible crate odds entry', () => {
   });
 
   it('opens the existing odds panel from the crate sheet and returns to the sheet', () => {
-    const tile = document.querySelector<HTMLButtonElement>('.shop-tile');
+    const tile = document.querySelector<HTMLButtonElement>('.shop-tile[data-crate="spaceship"]');
     expect(tile).not.toBeNull();
     tile!.click();
     expect(document.getElementById('shop-sheet')!.hidden).toBe(false);
@@ -214,5 +215,95 @@ describe('visible crate odds entry', () => {
     expect(CSS).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.odds-entry\s*\{[^}]*transition:\s*none !important/s);
     expect(CSS).toMatch(/\.shop-sheet--bundles \.shop-open-row\s*\{[^}]*top:\s*548px/s);
     expect(CSS).toMatch(/\.odds-entry--sheet\s*\{[^}]*top:\s*612px/s);
+  });
+
+  it('shows each crate the odds it really rolls and says plainly when there is no Secret', async () => {
+    ui!.close();
+    ui!.open(viewState('volcano'));
+    rowButton('btn-loot-odds-picker').click();
+    expect(panelNumbers()).toEqual([
+      ['Common', '49.9%'],
+      ['Uncommon', '30%'],
+      ['Rare', '15%'],
+      ['Epic', '5.1%'],
+      ['Secret', '0%'],
+    ]);
+    expect(document.querySelector('#loot-odds-body .loot-odds-no-secret')?.textContent).toBe(
+      'No Secret skin in this crate',
+    );
+
+    ui!.close();
+    ui!.open(viewState('frost'));
+    rowButton('btn-loot-odds-picker').click();
+    expect(panelNumbers()).toEqual([
+      ['Common', '49.9%'],
+      ['Uncommon', '30%'],
+      ['Rare', '20.1%'],
+      ['Epic', '0%'],
+      ['Secret', '0%'],
+    ]);
+    expect(document.querySelector('#loot-odds-body .loot-odds-no-secret')?.textContent).toBe(
+      'No Secret skin in this crate',
+    );
+
+    ui!.close();
+    ui!.open(viewState('spellbook'));
+    rowButton('btn-loot-odds-picker').click();
+    expect(panelNumbers()).toEqual([
+      ['Common', '49.9%'],
+      ['Uncommon', '30%'],
+      ['Rare', '20%'],
+      ['Epic', '0%'],
+      ['Secret', '0.1%'],
+    ]);
+    expect(document.querySelector('#loot-odds-body .loot-odds-no-secret')).toBeNull();
+
+    setLang('zh');
+    ui!.close();
+    ui!.open(viewState('volcano'));
+    rowButton('btn-loot-odds-picker').click();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(panelNumbers()).toEqual([
+      ['普通', '49.9%'],
+      ['精良', '30%'],
+      ['稀有', '15%'],
+      ['史诗', '5.1%'],
+      ['隐藏', '0%'],
+    ]);
+    expect(document.querySelector('#loot-odds-body .loot-odds-no-secret')?.textContent).toBe(
+      '这个宝箱没有隐藏皮肤',
+    );
+
+    setLang('en');
+    ui!.close();
+    ui!.open(viewState('volcano'));
+    document.querySelector<HTMLButtonElement>('.shop-tile[data-crate="volcano"]')!.click();
+    expect(document.querySelector('#shop-odds-secret')?.textContent).toBe('No Secret skin in this crate');
+    expect(
+      Array.from(document.querySelectorAll('#shop-odds-body .shop-odds-row')).map((row) => [
+        row.querySelector('span')?.textContent,
+        row.querySelectorAll('span')[1]?.textContent,
+      ]),
+    ).toEqual([
+      ['Common', '49.9%'],
+      ['Uncommon', '30%'],
+      ['Rare', '15%'],
+      ['Epic', '5.1%'],
+    ]);
+    rowButton('btn-loot-open-ten').click();
+    expect(
+      Array.from(document.querySelectorAll('#loot-bundle-confirm-odds .loot-bundle-confirm__odds-row')).map(
+        (row) => [row.querySelector('b')?.textContent, row.dataset.tier],
+      ),
+    ).toEqual([
+      ['49.9%', 'common'],
+      ['30%', 'rare'],
+      ['15%', 'epic'],
+      ['5.1%', 'legendary'],
+      ['0%', 'secret'],
+    ]);
+    expect(document.querySelector('#loot-bundle-confirm-odds .loot-odds-no-secret')?.textContent).toBe(
+      'No Secret skin in this crate',
+    );
   });
 });

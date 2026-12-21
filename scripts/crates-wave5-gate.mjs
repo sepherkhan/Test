@@ -187,6 +187,43 @@ try {
     }
   }
 
+  // Per-crate truth: the panel table equals the roll table, and every advertised Secret is reachable.
+  for (const crateId of WAVE5) {
+    const catalogue = skins.CRATE_LOOT_CATALOGUES[crateId] ?? [];
+    const odds = loot.crateLootOdds(catalogue);
+    const total = loot.LOOT_TIERS.reduce((sum, tier) => sum + odds[tier], 0);
+    if (total !== loot.LOOT_ODDS_TOTAL) extra.push(`${crateId} odds sum is ${total}, expected ${loot.LOOT_ODDS_TOTAL}`);
+    const hasLegendary = catalogue.some((entry) => entry.tier === 'legendary');
+    const hasSecretRow = catalogue.some((entry) => entry.tier === 'secret');
+    const expectedCrateOdds = {
+      common: 499000,
+      rare: 300000,
+      epic: 150000 + (hasLegendary ? 0 : 50000 + (hasSecretRow ? 0 : 1000)),
+      legendary: hasLegendary ? 50000 + (hasSecretRow ? 0 : 1000) : 0,
+      secret: hasSecretRow ? 1000 : 0,
+    };
+    for (const tier of loot.LOOT_TIERS) {
+      if (odds[tier] !== expectedCrateOdds[tier]) {
+        extra.push(`${crateId} panel odds ${tier} is ${odds[tier]}, roll table is ${expectedCrateOdds[tier]}`);
+      }
+    }
+    const advertised = crates.CRATE_SECRET_IDS[crateId];
+    const reachable = loot.crateHasReachableSecret(catalogue);
+    if (Boolean(advertised) !== reachable) {
+      extra.push(`${crateId} advertises Secret=${Boolean(advertised)} but reachable=${reachable}`);
+    }
+    const secretRoll = loot.resolveLootOpen({ balance: 50, owned: [], count: 1, seed: 43, catalogue });
+    if (advertised) {
+      if (!secretRoll.ok || secretRoll.results[0].tier !== 'secret') {
+        extra.push(`${crateId} advertised Secret ${advertised} is not produced by a Secret roll`);
+      } else if (secretRoll.results[0].skinId !== advertised) {
+        extra.push(`${crateId} Secret roll gives ${secretRoll.results[0].skinId}, expected ${advertised}`);
+      }
+    } else if (secretRoll.ok && secretRoll.results[0].tier === 'secret') {
+      extra.push(`${crateId} has no advertised Secret but still produces a Secret result`);
+    }
+  }
+
   if (extra.length > 0) {
     throw new Error(`CRATE WAVE 5 catalogue gate failed:\n- ${extra.join('\n- ')}`);
   }

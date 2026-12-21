@@ -356,8 +356,8 @@ try {
       ['common', exp.tiers.common, '49.9%'],
       ['rare', exp.tiers.rare, '30%'],
       ['epic', exp.tiers.epic, '15%'],
-      ['legendary', exp.tiers.legendary, '5%'],
-      ['secret', exp.tiers.secret, '0.1%'],
+      ['legendary', exp.tiers.legendary, '5.1%'],
+      ['secret', exp.tiers.secret, '0%'],
     ];
     ok(confirm.odds.length === 5, `en-343: 5 odds rows (${confirm.odds.length})`);
     for (let i = 0; i < expectedOdds.length; i++) {
