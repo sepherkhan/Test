@@ -1,0 +1,1750 @@
+{
+  "size": "820x1180",
+  "tag": "final",
+  "steps": {
+    "boot": {
+      "state": "menu",
+      "orientation": "portrait-primary",
+      "inner": [
+        820,
+        1180
+      ],
+      "viewportMeta": "width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover",
+      "themeColor": "#03040e",
+      "appleStatus": "black-translucent",
+      "devToolsMeta": "on",
+      "hasDevPanel": true,
+      "safeProbe": {
+        "top": "0px",
+        "right": "0px",
+        "bottom": "0px",
+        "left": "0px"
+      },
+      "cssVars": {
+        "--safe-top": "0px",
+        "--safe-right": "0px",
+        "--safe-bottom": "0px",
+        "--safe-left": "0px"
+      },
+      "screenPadding": {
+        "top": "184px",
+        "right": "24px",
+        "bottom": "16px",
+        "left": "24px"
+      },
+      "menuScroll": {
+        "sh": 850,
+        "ch": 850,
+        "sw": 760,
+        "cw": 760,
+        "scrollTop": 0
+      },
+      "bottomBarCount": 9,
+      "bottomBarIds": [
+        "btn-daily",
+        "btn-season",
+        "btn-levels",
+        "btn-shop",
+        "btn-collection",
+        "btn-badges",
+        "btn-board",
+        "btn-achievements",
+        "btn-settings"
+      ],
+      "runningAnimations": 3,
+      "onboarding": {
+        "hidden": true,
+        "visible": false
+      }
+    },
+    "menuBottom": {
+      "scrollTop": 0,
+      "scrollHeight": 850,
+      "clientHeight": 850,
+      "bar": {
+        "top": 887.2,
+        "bottom": 1067.2,
+        "height": 180
+      },
+      "count": 9,
+      "btns": [
+        {
+          "id": "btn-daily",
+          "text": "DAILY",
+          "x": 50,
+          "y": 887.2,
+          "w": 137.6,
+          "h": 96,
+          "bottom": 983.2,
+          "right": 187.6,
+          "inViewport": true
+        },
+        {
+          "id": "btn-season",
+          "text": "SEASON",
+          "x": 195.6,
+          "y": 887.2,
+          "w": 137.6,
+          "h": 96,
+          "bottom": 983.2,
+          "right": 333.2,
+          "inViewport": true
+        },
+        {
+          "id": "btn-levels",
+          "text": "LEVELS",
+          "x": 341.2,
+          "y": 887.2,
+          "w": 137.6,
+          "h": 96,
+          "bottom": 983.2,
+          "right": 478.8,
+          "inViewport": true
+        },
+        {
+          "id": "btn-shop",
+          "text": "SHOP",
+          "x": 486.8,
+          "y": 887.2,
+          "w": 137.6,
+          "h": 96,
+          "bottom": 983.2,
+          "right": 624.4,
+          "inViewport": true
+        },
+        {
+          "id": "btn-collection",
+          "text": "COLLECTION",
+          "x": 653.2,
+          "y": 887.2,
+          "w": 96,
+          "h": 96,
+          "bottom": 983.2,
+          "right": 749.2,
+          "inViewport": true
+        },
+        {
+          "id": "btn-badges",
+          "text": "BADGES 0 / 116",
+          "x": 50,
+          "y": 991.2,
+          "w": 137.6,
+          "h": 76,
+          "bottom": 1067.2,
+          "right": 187.6,
+          "inViewport": true
+        },
+        {
+          "id": "btn-board",
+          "text": "LEADERBOARD",
+          "x": 195.6,
+          "y": 991.2,
+          "w": 137.6,
+          "h": 76,
+          "bottom": 1067.2,
+          "right": 333.2,
+          "inViewport": true
+        },
+        {
+          "id": "btn-achievements",
+          "text": "ACHIEVEMENTS",
+          "x": 341.2,
+          "y": 991.2,
+          "w": 137.6,
+          "h": 76,
+          "bottom": 1067.2,
+          "right": 478.8,
+          "inViewport": true
+        },
+        {
+          "id": "btn-settings",
+          "text": "SETTINGS",
+          "x": 486.8,
+          "y": 991.2,
+          "w": 137.6,
+          "h": 76,
+          "bottom": 1067.2,
+          "right": 624.4,
+          "inViewport": true
+        }
+      ],
+      "allInViewport": true
+    },
+    "save_initial": {
+      "sparks": 5020,
+      "best": 12000,
+      "ownedCount": 1,
+      "ownedHash": 1007999404,
+      "calmPlay": false,
+      "reduceMotion": false,
+      "skin": "ship-starhopper"
+    },
+    "cheats": {
+      "SPARKS50000": "Added 50,000 SPARKS. Balance: 55,020 SPARKS.",
+      "ALLSKINS": "ALLSKINS applied. All 410 skins, including crate secrets, are owned.",
+      "UNLOCKALL": "UNLOCKALL applied. All 100 levels unlocked.",
+      "STARS25": "STARS25 applied. 2 stars on levels 1 to 25. Level 26 unlocked."
+    },
+    "save_after_cheats": {
+      "sparks": 55020,
+      "best": 12000,
+      "ownedCount": 410,
+      "ownedHash": 2389747733,
+      "calmPlay": false,
+      "reduceMotion": false,
+      "skin": "ship-starhopper"
+    },
+    "shop": {
+      "tiles": 41,
+      "balance": "55,020",
+      "grid": {
+        "sh": 1392,
+        "ch": 946,
+        "sw": 820,
+        "cw": 820
+      },
+      "viewport": [
+        820,
+        1180
+      ]
+    },
+    "crateSheet": {
+      "title": "VOLCANO",
+      "sheet": {
+        "x": 130,
+        "y": 254,
+        "w": 560,
+        "h": 672,
+        "bottom": 926,
+        "sh": 672,
+        "ch": 672,
+        "sw": 560,
+        "cw": 560,
+        "overflowY": "auto"
+      },
+      "oddsBtn": {
+        "x": 150,
+        "y": 874,
+        "w": 520,
+        "h": 44,
+        "bottom": 918,
+        "insideSheet": true,
+        "text": "Crate odds"
+      },
+      "oddsPanel": {
+        "x": 150,
+        "y": 454,
+        "w": 520,
+        "h": 104,
+        "bottom": 558,
+        "sh": 104,
+        "ch": 104,
+        "sw": 520,
+        "cw": 520,
+        "title": "Crate odds",
+        "rows": [
+          "Common 49.9%",
+          "Uncommon 30%",
+          "Rare 15%",
+          "Epic 5.1%"
+        ],
+        "secret": "No Secret skin in this crate",
+        "bodyH": 60
+      }
+    },
+    "crateSheetScrolled": {
+      "scrollTop": 0,
+      "maxScroll": 0,
+      "oddsBtnInside": true,
+      "oddsBtn": {
+        "top": 874,
+        "bottom": 918
+      },
+      "sheetBottom": 926
+    },
+    "reveal_normal": {
+      "mode": "normal",
+      "revealDurationMs": 5973,
+      "totalFromClickMs": 9108,
+      "frameCount": 10,
+      "frameTimesMs": [
+        559,
+        1164,
+        1664,
+        2247,
+        2877,
+        3590,
+        4216,
+        4789,
+        5385,
+        5973
+      ],
+      "meanDeltas": [
+        -0.03,
+        0.04,
+        0.02,
+        0.02,
+        -0.01,
+        -0.05,
+        -0.02,
+        1.25,
+        0
+      ],
+      "stats": [
+        {
+          "mean": 17.11,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0004,
+          "meanRGB": [
+            14.1,
+            17.1,
+            26.5
+          ]
+        },
+        {
+          "mean": 17.08,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0005,
+          "meanRGB": [
+            14.1,
+            17,
+            26.5
+          ]
+        },
+        {
+          "mean": 17.12,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0005,
+          "meanRGB": [
+            14.1,
+            17,
+            26.5
+          ]
+        },
+        {
+          "mean": 17.14,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0005,
+          "meanRGB": [
+            14.2,
+            17.1,
+            26.6
+          ]
+        },
+        {
+          "mean": 17.16,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0005,
+          "meanRGB": [
+            14.2,
+            17.1,
+            26.6
+          ]
+        },
+        {
+          "mean": 17.15,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0005,
+          "meanRGB": [
+            14.2,
+            17.1,
+            26.6
+          ]
+        },
+        {
+          "mean": 17.1,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0005,
+          "meanRGB": [
+            14.1,
+            17,
+            26.5
+          ]
+        },
+        {
+          "mean": 17.08,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0005,
+          "meanRGB": [
+            14.1,
+            17,
+            26.5
+          ]
+        },
+        {
+          "mean": 18.33,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0009,
+          "meanRGB": [
+            14.8,
+            18.3,
+            29
+          ]
+        },
+        {
+          "mean": 18.33,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0009,
+          "meanRGB": [
+            14.8,
+            18.3,
+            29
+          ]
+        }
+      ],
+      "revealInfo": {
+        "stage": "complete",
+        "tier": "COMMON · VOLCANO CRATE",
+        "name": "Magma Lamp",
+        "note": "Already owned. 5 SPARKS back.",
+        "card": {
+          "x": 230,
+          "y": 56,
+          "w": 360,
+          "h": 346.2,
+          "bottom": 402.2
+        },
+        "actions": {
+          "x": 170,
+          "y": 414.2,
+          "w": 480,
+          "h": 166,
+          "right": 650,
+          "bottom": 580.2
+        },
+        "btns": [
+          {
+            "id": "btn-loot-again-one",
+            "text": "OPEN AGAIN · 50",
+            "x": 170,
+            "y": 414.2,
+            "w": 236,
+            "h": 50,
+            "right": 406,
+            "bottom": 464.2
+          },
+          {
+            "id": "btn-loot-again-ten",
+            "text": "OPEN 10 · 500",
+            "x": 414,
+            "y": 414.2,
+            "w": 236,
+            "h": 50,
+            "right": 650,
+            "bottom": 464.2
+          },
+          {
+            "id": "btn-loot-reveal-collection",
+            "text": "COLLECTION",
+            "x": 170,
+            "y": 472.2,
+            "w": 236,
+            "h": 50,
+            "right": 406,
+            "bottom": 522.2
+          },
+          {
+            "id": "btn-loot-reveal-done",
+            "text": "Done",
+            "x": 170,
+            "y": 530.2,
+            "w": 480,
+            "h": 50,
+            "right": 650,
+            "bottom": 580.2
+          }
+        ],
+        "cardBg": "radial-gradient(circle at 50% 38%, rgba(255, 92, 244, 0.16), rgba(5, 9, 22, 0.92) 72%)",
+        "cardBorder": "rgba(255, 92, 244, 0.55)",
+        "cardAnim": "secret-reveal-aura",
+        "appCalm": "false",
+        "appSofter": "false",
+        "appReduce": "false",
+        "screenClass": "screen screen--overlay screen--loot show"
+      }
+    },
+    "save_after_crate": {
+      "sparks": 55325,
+      "best": 12000,
+      "ownedCount": 410,
+      "ownedHash": 2389747733,
+      "calmPlay": false,
+      "reduceMotion": false,
+      "skin": "ship-starhopper"
+    },
+    "collection": {
+      "title": "Collection",
+      "count": "Collected 410 of 410",
+      "showing": "Showing 410 of 410",
+      "cards": 410,
+      "card": {
+        "x": 50,
+        "y": 16,
+        "w": 720,
+        "h": 1148,
+        "bottom": 1164
+      },
+      "grid": {
+        "sh": 786,
+        "ch": 786,
+        "sw": 692,
+        "cw": 692
+      }
+    },
+    "levels": {
+      "tiles": 100,
+      "tile15": true,
+      "tile40": true,
+      "scroll": {
+        "sh": 4456,
+        "ch": 942,
+        "sw": 820,
+        "cw": 820,
+        "top": 0
+      },
+      "head": {
+        "top": 0,
+        "bottom": 60
+      },
+      "scrollRect": {
+        "top": 132.1,
+        "bottom": 1074
+      }
+    },
+    "bossIntro": {
+      "eyebrow": "LEVEL 15",
+      "title": "PULSE WARDEN",
+      "bossHidden": false,
+      "bossText": "Boss",
+      "goal": "SURVIVE 45 s"
+    },
+    "bossPlay": {
+      "state": "playing",
+      "campaignHudHidden": false,
+      "bossHudHidden": true,
+      "campaignLabel": "LEVEL 15 · PULSE WARDEN",
+      "bossName": "BOUNCE CORE",
+      "bossPhase": "Phase 1 of 3",
+      "levelChip": "LVL 1 · WARM UP · x1.0"
+    },
+    "level40Intro": {
+      "eyebrow": "LEVEL 40",
+      "title": "GATEKEEPER",
+      "goal": "SURVIVE 70 s",
+      "bossHidden": true
+    },
+    "level40Play": {
+      "state": "playing",
+      "bossHudHidden": true,
+      "campaignLabel": "LEVEL 40 · GATEKEEPER"
+    },
+    "duel": {
+      "state": "duel-lobby",
+      "screen": "screen screen--duel show is-lobby",
+      "lobby": {
+        "x": 64,
+        "y": 12,
+        "w": 692,
+        "h": 757.6,
+        "bottom": 769.6
+      },
+      "buttons": [
+        {
+          "id": "btn-duel-lobby-back",
+          "text": "",
+          "h": 48
+        },
+        {
+          "id": "btn-duel-create",
+          "text": "Create room",
+          "h": 64
+        },
+        {
+          "id": "btn-duel-join",
+          "text": "Join with code",
+          "h": 64
+        }
+      ]
+    },
+    "board": {
+      "rows": 6,
+      "rowTexts": [
+        "1 Adong 5,231",
+        "2 Player 2,834",
+        "3 LiveQA616 YOU 175",
+        "4 Player 52",
+        "5 REVPROOF 52",
+        "6 DepthProbe 42"
+      ],
+      "title": "LEADERBOARD",
+      "card": {
+        "x": 110,
+        "y": 234.8,
+        "w": 600,
+        "h": 710.4,
+        "bottom": 945.2
+      },
+      "tabs": [
+        {
+          "text": "THIS WEEK",
+          "h": 44
+        },
+        {
+          "text": "TODAY",
+          "h": 44
+        },
+        {
+          "text": "ALL TIME",
+          "h": 44
+        },
+        {
+          "text": "STEADY FIELD",
+          "h": 44
+        }
+      ]
+    },
+    "save_after_main": {
+      "sparks": 55325,
+      "best": 12000,
+      "ownedCount": 410,
+      "ownedHash": 2389747733,
+      "calmPlay": false,
+      "reduceMotion": false,
+      "skin": "ship-starhopper"
+    },
+    "save_before_calm": {
+      "sparks": 55325,
+      "best": 12000,
+      "ownedCount": 410,
+      "ownedHash": 2389747733,
+      "calmPlay": false,
+      "reduceMotion": false,
+      "skin": "ship-starhopper"
+    },
+    "calmState": {
+      "checked": true,
+      "appCalm": "true",
+      "appSofter": "true",
+      "appStillBg": "true",
+      "saveCalm": true
+    },
+    "save_after_calm_toggle": {
+      "sparks": 55325,
+      "best": 12000,
+      "ownedCount": 410,
+      "ownedHash": 2389747733,
+      "calmPlay": true,
+      "reduceMotion": false,
+      "skin": "ship-starhopper"
+    },
+    "animations": {
+      "animBeforeCalm": 3,
+      "animAfterCalm": 0
+    },
+    "reveal_calm": {
+      "mode": "calm",
+      "revealDurationMs": 1846,
+      "totalFromClickMs": 1846,
+      "frameCount": 4,
+      "frameTimesMs": [
+        358,
+        874,
+        1352,
+        1846
+      ],
+      "meanDeltas": [
+        0,
+        0,
+        1.26
+      ],
+      "stats": [
+        {
+          "mean": 17.02,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0005,
+          "meanRGB": [
+            14,
+            17,
+            26.3
+          ]
+        },
+        {
+          "mean": 17.02,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0005,
+          "meanRGB": [
+            14,
+            17,
+            26.3
+          ]
+        },
+        {
+          "mean": 17.02,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0005,
+          "meanRGB": [
+            14,
+            17,
+            26.3
+          ]
+        },
+        {
+          "mean": 18.28,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0009,
+          "meanRGB": [
+            14.8,
+            18.3,
+            28.8
+          ]
+        }
+      ],
+      "revealInfo": {
+        "stage": "complete",
+        "tier": "EPIC · VOLCANO CRATE",
+        "name": "Magma Titan",
+        "note": "Already owned. 40 SPARKS back.",
+        "card": {
+          "x": 230,
+          "y": 56,
+          "w": 360,
+          "h": 346.2,
+          "bottom": 402.2
+        },
+        "actions": {
+          "x": 170,
+          "y": 414.2,
+          "w": 480,
+          "h": 166,
+          "right": 650,
+          "bottom": 580.2
+        },
+        "btns": [
+          {
+            "id": "btn-loot-again-one",
+            "text": "OPEN AGAIN · 50",
+            "x": 170,
+            "y": 414.2,
+            "w": 236,
+            "h": 50,
+            "right": 406,
+            "bottom": 464.2
+          },
+          {
+            "id": "btn-loot-again-ten",
+            "text": "OPEN 10 · 500",
+            "x": 414,
+            "y": 414.2,
+            "w": 236,
+            "h": 50,
+            "right": 650,
+            "bottom": 464.2
+          },
+          {
+            "id": "btn-loot-reveal-collection",
+            "text": "COLLECTION",
+            "x": 170,
+            "y": 472.2,
+            "w": 236,
+            "h": 50,
+            "right": 406,
+            "bottom": 522.2
+          },
+          {
+            "id": "btn-loot-reveal-done",
+            "text": "Done",
+            "x": 170,
+            "y": 530.2,
+            "w": 480,
+            "h": 50,
+            "right": 650,
+            "bottom": 580.2
+          }
+        ],
+        "cardBg": "radial-gradient(circle at 50% 38%, rgba(255, 92, 244, 0.16), rgba(5, 9, 22, 0.92) 72%)",
+        "cardBorder": "rgba(255, 92, 244, 0.55)",
+        "cardAnim": "none",
+        "appCalm": "true",
+        "appSofter": "true",
+        "appReduce": "true",
+        "screenClass": "screen screen--overlay screen--loot show is-calm-open"
+      }
+    },
+    "save_after_calm_crate": {
+      "sparks": 55315,
+      "best": 12000,
+      "ownedCount": 410,
+      "ownedHash": 2389747733,
+      "calmPlay": true,
+      "reduceMotion": false,
+      "skin": "ship-starhopper"
+    },
+    "calmOff": {
+      "checked": false,
+      "appCalm": "false",
+      "saveCalm": false
+    },
+    "save_after_calm_off": {
+      "sparks": 55315,
+      "best": 12000,
+      "ownedCount": 410,
+      "ownedHash": 2389747733,
+      "calmPlay": false,
+      "reduceMotion": false,
+      "skin": "ship-starhopper"
+    },
+    "save_before_reduce": {
+      "sparks": 55315,
+      "best": 12000,
+      "ownedCount": 410,
+      "ownedHash": 2389747733,
+      "calmPlay": false,
+      "reduceMotion": false,
+      "skin": "ship-starhopper"
+    },
+    "save_after_reduce_reload": {
+      "sparks": 55315,
+      "best": 12000,
+      "ownedCount": 410,
+      "ownedHash": 2389747733,
+      "calmPlay": false,
+      "reduceMotion": false,
+      "skin": "ship-starhopper"
+    },
+    "reduceState": {
+      "appReduce": "true",
+      "media": true,
+      "runningAnimations": 0
+    },
+    "reveal_reduce": {
+      "mode": "reduce",
+      "revealDurationMs": 1864,
+      "totalFromClickMs": 1866,
+      "frameCount": 4,
+      "frameTimesMs": [
+        366,
+        871,
+        1363,
+        1864
+      ],
+      "meanDeltas": [
+        0,
+        0,
+        1.25
+      ],
+      "stats": [
+        {
+          "mean": 16.96,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0005,
+          "meanRGB": [
+            13.8,
+            16.9,
+            26.4
+          ]
+        },
+        {
+          "mean": 16.96,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0005,
+          "meanRGB": [
+            13.8,
+            16.9,
+            26.4
+          ]
+        },
+        {
+          "mean": 16.96,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0005,
+          "meanRGB": [
+            13.8,
+            16.9,
+            26.4
+          ]
+        },
+        {
+          "mean": 18.21,
+          "max": 255,
+          "blackFrac": 0.0002,
+          "purpleFrac": 0.0009,
+          "meanRGB": [
+            14.5,
+            18.2,
+            28.9
+          ]
+        }
+      ],
+      "revealInfo": {
+        "stage": "complete",
+        "tier": "COMMON · VOLCANO CRATE",
+        "name": "Rock Heap",
+        "note": "Already owned. 5 SPARKS back.",
+        "card": {
+          "x": 230,
+          "y": 56,
+          "w": 360,
+          "h": 346.2,
+          "bottom": 402.2
+        },
+        "actions": {
+          "x": 170,
+          "y": 414.2,
+          "w": 480,
+          "h": 166,
+          "right": 650,
+          "bottom": 580.2
+        },
+        "btns": [
+          {
+            "id": "btn-loot-again-one",
+            "text": "OPEN AGAIN · 50",
+            "x": 170,
+            "y": 414.2,
+            "w": 236,
+            "h": 50,
+            "right": 406,
+            "bottom": 464.2
+          },
+          {
+            "id": "btn-loot-again-ten",
+            "text": "OPEN 10 · 500",
+            "x": 414,
+            "y": 414.2,
+            "w": 236,
+            "h": 50,
+            "right": 650,
+            "bottom": 464.2
+          },
+          {
+            "id": "btn-loot-reveal-collection",
+            "text": "COLLECTION",
+            "x": 170,
+            "y": 472.2,
+            "w": 236,
+            "h": 50,
+            "right": 406,
+            "bottom": 522.2
+          },
+          {
+            "id": "btn-loot-reveal-done",
+            "text": "Done",
+            "x": 170,
+            "y": 530.2,
+            "w": 480,
+            "h": 50,
+            "right": 650,
+            "bottom": 580.2
+          }
+        ],
+        "cardBg": "radial-gradient(circle at 50% 38%, rgba(255, 92, 244, 0.16), rgba(5, 9, 22, 0.92) 72%)",
+        "cardBorder": "rgba(255, 92, 244, 0.55)",
+        "cardAnim": "none",
+        "appCalm": "false",
+        "appSofter": "true",
+        "appReduce": "true",
+        "screenClass": "screen screen--overlay screen--loot show is-calm-open"
+      }
+    },
+    "save_after_reduce_crate": {
+      "sparks": 55270,
+      "best": 12000,
+      "ownedCount": 410,
+      "ownedHash": 2389747733,
+      "calmPlay": false,
+      "reduceMotion": false,
+      "skin": "ship-starhopper"
+    },
+    "freshLoad": {
+      "state": "menu",
+      "onboardingVisible": false,
+      "onboardingText": "Skip",
+      "docSW": 820,
+      "iw": 820,
+      "devToolsMeta": "on",
+      "errors": [],
+      "launch": {
+        "state": "launch",
+        "launchVisible": true,
+        "launchText": "NEON DODGE Drag on the field to move, or use the pads on the left and right. No timers. No rush. Start",
+        "docSW": 820,
+        "iw": 820
+      },
+      "launchClicked": true
+    }
+  },
+  "audits": {
+    "menu": {
+      "label": "#screen-menu",
+      "rootRect": {
+        "left": 0,
+        "top": 0,
+        "right": 820,
+        "bottom": 1180,
+        "width": 820,
+        "height": 1180
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 16,
+      "smallTargets": [],
+      "overlaps": [],
+      "cutText": [],
+      "offViewport": []
+    },
+    "settings": {
+      "label": "#screen-settings",
+      "rootRect": {
+        "left": 0,
+        "top": 0,
+        "right": 820,
+        "bottom": 1180,
+        "width": 820,
+        "height": 1180
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 19,
+      "smallTargets": [],
+      "overlaps": [],
+      "cutText": [],
+      "offViewport": []
+    },
+    "dev_panel": {
+      "label": "#dev-panel",
+      "rootRect": {
+        "left": 111,
+        "top": 17,
+        "right": 709,
+        "bottom": 1163,
+        "width": 598,
+        "height": 1146
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 4,
+      "smallTargets": [],
+      "overlaps": [],
+      "cutText": [],
+      "offViewport": []
+    },
+    "shop": {
+      "label": "#screen-loot",
+      "rootRect": {
+        "left": 0,
+        "top": 0,
+        "right": 820,
+        "bottom": 1180,
+        "width": 820,
+        "height": 1180
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 48,
+      "smallTargets": [],
+      "overlaps": [
+        [
+          "button[DEEP SEA, 10/10 owned] \"DEEP SEA 10/10 50 NEW\"",
+          "#btn-loot-odds-picker[Crate odds] \"Crate odds\"",
+          120,
+          44
+        ]
+      ],
+      "cutText": [],
+      "offViewport": []
+    },
+    "crate_sheet": {
+      "label": "#shop-sheet",
+      "rootRect": {
+        "left": 130,
+        "top": 254,
+        "right": 690,
+        "bottom": 926,
+        "width": 560,
+        "height": 672
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 16,
+      "smallTargets": [],
+      "overlaps": [],
+      "cutText": [],
+      "offViewport": []
+    },
+    "reveal": {
+      "label": "#loot-view-reveal",
+      "rootRect": {
+        "left": 0,
+        "top": 56,
+        "right": 820,
+        "bottom": 580.2,
+        "width": 820,
+        "height": 524.2
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 4,
+      "smallTargets": [],
+      "overlaps": [],
+      "cutText": [],
+      "offViewport": []
+    },
+    "collection": {
+      "label": "#screen-collection",
+      "rootRect": {
+        "left": 0,
+        "top": 0,
+        "right": 820,
+        "bottom": 1180,
+        "width": 820,
+        "height": 1180
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 101,
+      "smallTargets": [],
+      "overlaps": [
+        [
+          "button[STARHOPPER, owned, equipped] \"STARHOPPER Selected\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[RED COMET, owned] \"RED COMET Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[LUNAR SCOUT, owned] \"LUNAR SCOUT Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[ASTRO BLAZE, owned] \"ASTRO BLAZE Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[NEBULA WING, owned] \"NEBULA WING Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[QUASAR JET, owned] \"QUASAR JET Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[GALAXY CRUISER, owned] \"GALAXY CRUISER Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[NOVA TITAN, owned] \"NOVA TITAN Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[SOLAR PHOENIX, owned] \"SOLAR PHOENIX Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[VOID STAR, owned] \"VOID STAR Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[TABBY CAT, owned] \"TABBY CAT Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[HAPPY PUP, owned] \"HAPPY PUP Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[GOLDEN CHICK, owned] \"GOLDEN CHICK Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[RED PANDA, owned] \"RED PANDA Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[SNOW BUNNY, owned] \"SNOW BUNNY Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[KING LION, owned] \"KING LION Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[POLAR BEAR, owned] \"POLAR BEAR Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[FIRE FOX, owned] \"FIRE FOX Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[RAINBOW UNI, owned] \"RAINBOW UNI Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ],
+        [
+          "button[AURORA WHALE, owned] \"AURORA WHALE Owned\"",
+          "button[Favorites] \"Favorites\"",
+          48,
+          48
+        ]
+      ],
+      "cutText": [
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowX",
+          "sw": 60,
+          "cw": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowY",
+          "sh": 15,
+          "ch": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowX",
+          "sw": 60,
+          "cw": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowY",
+          "sh": 15,
+          "ch": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowX",
+          "sw": 60,
+          "cw": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowY",
+          "sh": 15,
+          "ch": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowX",
+          "sw": 60,
+          "cw": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowY",
+          "sh": 15,
+          "ch": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowX",
+          "sw": 60,
+          "cw": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowY",
+          "sh": 15,
+          "ch": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowX",
+          "sw": 60,
+          "cw": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowY",
+          "sh": 15,
+          "ch": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowX",
+          "sw": 60,
+          "cw": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowY",
+          "sh": 15,
+          "ch": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowX",
+          "sw": 60,
+          "cw": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowY",
+          "sh": 15,
+          "ch": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowX",
+          "sw": 60,
+          "cw": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowY",
+          "sh": 15,
+          "ch": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowX",
+          "sw": 60,
+          "cw": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowY",
+          "sh": 15,
+          "ch": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowX",
+          "sw": 60,
+          "cw": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowY",
+          "sh": 15,
+          "ch": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowX",
+          "sw": 60,
+          "cw": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowY",
+          "sh": 15,
+          "ch": 1,
+          "text": "Favorites"
+        },
+        {
+          "name": "span \"Favorites\"",
+          "why": "overflowX",
+          "sw": 60,
+          "cw": 1,
+          "text": "Favorites"
+        }
+      ],
+      "offViewport": []
+    },
+    "levels": {
+      "label": "#screen-levels",
+      "rootRect": {
+        "left": 0,
+        "top": 0,
+        "right": 820,
+        "bottom": 1180,
+        "width": 820,
+        "height": 1180
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 208,
+      "smallTargets": [],
+      "overlaps": [
+        [
+          "button[24, TIGHTEN, 3 ★, Best 10,302] \"24 TIGHTEN Best 10,302\"",
+          "#btn-chain-start[START CHAIN · 5 BOSSES] \"START CHAIN\"",
+          11.4,
+          48
+        ],
+        [
+          "button[25, OVERDRIVE LANE, 3 ★, Best 10,532] \"25 OVERDRIVE LANE Best 10,532\"",
+          "#btn-chain-start[START CHAIN · 5 BOSSES] \"START CHAIN\"",
+          119.8,
+          48
+        ]
+      ],
+      "cutText": [],
+      "offViewport": []
+    },
+    "boss_intro": {
+      "label": "#screen-intro",
+      "rootRect": {
+        "left": 0,
+        "top": 0,
+        "right": 820,
+        "bottom": 1180,
+        "width": 820,
+        "height": 1180
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 3,
+      "smallTargets": [],
+      "overlaps": [],
+      "cutText": [],
+      "offViewport": []
+    },
+    "boss_play_visible": {
+      "label": ".hud",
+      "rootRect": {
+        "left": 0,
+        "top": 0,
+        "right": 820,
+        "bottom": 1180,
+        "width": 820,
+        "height": 1180
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 2,
+      "smallTargets": [],
+      "overlaps": [],
+      "cutText": [],
+      "offViewport": []
+    },
+    "pause": {
+      "label": "#screen-pause",
+      "rootRect": {
+        "left": 0,
+        "top": 0,
+        "right": 820,
+        "bottom": 1180,
+        "width": 820,
+        "height": 1180
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 7,
+      "smallTargets": [],
+      "overlaps": [],
+      "cutText": [],
+      "offViewport": []
+    },
+    "level40_intro": {
+      "label": "#screen-intro",
+      "rootRect": {
+        "left": 0,
+        "top": 0,
+        "right": 820,
+        "bottom": 1180,
+        "width": 820,
+        "height": 1180
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 3,
+      "smallTargets": [],
+      "overlaps": [],
+      "cutText": [],
+      "offViewport": []
+    },
+    "duel": {
+      "label": "#screen-duel",
+      "rootRect": {
+        "left": 0,
+        "top": 0,
+        "right": 820,
+        "bottom": 1180,
+        "width": 820,
+        "height": 1180
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 3,
+      "smallTargets": [],
+      "overlaps": [],
+      "cutText": [],
+      "offViewport": []
+    },
+    "board": {
+      "label": "#screen-board",
+      "rootRect": {
+        "left": 0,
+        "top": 0,
+        "right": 820,
+        "bottom": 1180,
+        "width": 820,
+        "height": 1180
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 11,
+      "smallTargets": [],
+      "overlaps": [],
+      "cutText": [],
+      "offViewport": []
+    },
+    "settings_calm": {
+      "label": "#screen-settings",
+      "rootRect": {
+        "left": 0,
+        "top": 0,
+        "right": 820,
+        "bottom": 1180,
+        "width": 820,
+        "height": 1180
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 19,
+      "smallTargets": [],
+      "overlaps": [],
+      "cutText": [],
+      "offViewport": []
+    },
+    "calm_reveal": {
+      "label": "#loot-view-reveal",
+      "rootRect": {
+        "left": 0,
+        "top": 56,
+        "right": 820,
+        "bottom": 580.2,
+        "width": 820,
+        "height": 524.2
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 4,
+      "smallTargets": [],
+      "overlaps": [],
+      "cutText": [],
+      "offViewport": []
+    },
+    "menu_reduce_motion": {
+      "label": "#screen-menu",
+      "rootRect": {
+        "left": 0,
+        "top": 0,
+        "right": 820,
+        "bottom": 1180,
+        "width": 820,
+        "height": 1180
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 19,
+      "smallTargets": [],
+      "overlaps": [],
+      "cutText": [],
+      "offViewport": []
+    },
+    "reduce_reveal": {
+      "label": "#loot-view-reveal",
+      "rootRect": {
+        "left": 0,
+        "top": 56,
+        "right": 820,
+        "bottom": 580.2,
+        "width": 820,
+        "height": 524.2
+      },
+      "inner": [
+        820,
+        1180
+      ],
+      "docSW": 820,
+      "docSH": 1180,
+      "bodySW": 820,
+      "horizontalScroll": false,
+      "buttonCount": 4,
+      "smallTargets": [],
+      "overlaps": [],
+      "cutText": [],
+      "offViewport": []
+    }
+  },
+  "errors": [],
+  "failed": [],
+  "bad": [],
+  "consoleWarnings": [
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+  ]
+}
