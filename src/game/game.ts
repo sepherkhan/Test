@@ -1895,7 +1895,7 @@ export class Game {
     const effectiveSofter = this.calmPlay || this.softerFx || state.calmSofter || this.systemReducedMotion || softer;
     const effectiveStill = this.reducedMotion || this.calmPlay || this.stillBg || state.calmNoBg || noBg;
     this.engine.setCalm(this.calmPlay, effectiveSofter);
-    this.renderer.setReducedMotion(this.reducedMotion);
+    this.renderer.setReducedMotion(this.reducedMotion, baseReduced);
     this.renderer.setCalm(this.calmPlay, effectiveSofter, effectiveStill);
     // Lower-effects mode adds caps only. Calm Play and Reduce Motion keep their rules.
     this.engine.setLowFx(this.lowFx);
