@@ -1,0 +1,21 @@
+{
+ "baselineCommit": "03f889ba0e97bbbcabf2522843a47b76ffefa73f",
+ "hotfixFixCommit": "e5b9c0ae0088505559762aa8437985bf1db9f495",
+ "hotfixMergeCommit": "120e403cfff4672f35ddad2155ab31a0f2a857f1",
+ "oldVersion": "b499fe43b5fcee14",
+ "newVersion": "8e10ebaeb23cf2af",
+ "workerServedVersion": "8e10ebaeb23cf2af",
+ "phasesMs": {
+  "branch": 3,
+  "edit": 23,
+  "tokenCheckAndTargetedTests": 1225,
+  "releaseCheck": 9766,
+  "commit": 15,
+  "merge": 21,
+  "buildLast": 9802,
+  "deployCopy": 20,
+  "workerServedWait": 25,
+  "smoke": 1185
+ },
+ "totalMs": 22085
+}

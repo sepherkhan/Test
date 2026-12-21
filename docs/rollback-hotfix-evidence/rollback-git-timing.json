@@ -1,0 +1,9 @@
+{
+ "mergeCommit": "a9c74d60153458be46f1aa343554f57a23f7ba0b",
+ "revertedCommit": "ed68e54dba5db62fb3a6696f2a0fb090f3b9ac11",
+ "revertMs": 1245,
+ "buildMs": 5189,
+ "totalMs": 6434,
+ "newVersion": "b499fe43b5fcee14",
+ "oldVersion": "7f5e9e3ff69b5dc9"
+}

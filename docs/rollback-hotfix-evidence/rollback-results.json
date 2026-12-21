@@ -1,0 +1,676 @@
+{
+  "startedAt": "2026-12-21T14:19:54.475Z",
+  "checks": [
+    {
+      "ok": true,
+      "msg": "new build boots to Home"
+    },
+    {
+      "ok": true,
+      "msg": "new build line is Build b499fe43b5fcee14 (Build b499fe43b5fcee14)"
+    },
+    {
+      "ok": true,
+      "msg": "new build uses hashed chunk scripts"
+    },
+    {
+      "ok": true,
+      "msg": "new service worker is active and controls the page"
+    },
+    {
+      "ok": true,
+      "msg": "new cache nd-shell-b499fe43b5fcee14 only ({\"nd-shell-b499fe43b5fcee14\":69})"
+    },
+    {
+      "ok": true,
+      "msg": "new build writes a v3 save (got v 3)"
+    },
+    {
+      "ok": true,
+      "msg": "new save has a best score (266)"
+    },
+    {
+      "ok": true,
+      "msg": "new shell shows the saved best (266)"
+    },
+    {
+      "ok": true,
+      "msg": "deployed build is now old sw.js VERSION 7f5e9e3ff69b5dc9 (7f5e9e3ff69b5dc9)"
+    },
+    {
+      "ok": true,
+      "msg": "open tab keeps the new shell after rollback deploy (no white screen)"
+    },
+    {
+      "ok": true,
+      "msg": "open tab still runs new scripts"
+    },
+    {
+      "ok": true,
+      "msg": "open tab update check sees the old worker (installs/waits)"
+    },
+    {
+      "ok": true,
+      "msg": "new cache still present in open tab"
+    },
+    {
+      "ok": true,
+      "msg": "reload after rollback boots Home"
+    },
+    {
+      "ok": true,
+      "msg": "reload loads the old shell script /assets/index-BEnqgCYC.js"
+    },
+    {
+      "ok": true,
+      "msg": "old shell shows version button v1.0.0 (v1.0.0)"
+    },
+    {
+      "ok": true,
+      "msg": "old shell has no new build line"
+    },
+    {
+      "ok": true,
+      "msg": "old shell shows the old update prompt (Update ready — tap to reload 更新已就绪 — 点击刷新 RELOAD · 刷新)"
+    },
+    {
+      "ok": true,
+      "msg": "old shell shows the new save best (266)"
+    },
+    {
+      "ok": true,
+      "msg": "old shell shows the new save SPARKS (329)"
+    },
+    {
+      "ok": true,
+      "msg": "old shell is still served after old worker activation"
+    },
+    {
+      "ok": true,
+      "msg": "old worker is active with no waiting worker"
+    },
+    {
+      "ok": true,
+      "msg": "old cache neon-dodge-precache-7f5e9e3ff69b5dc9 exists"
+    },
+    {
+      "ok": true,
+      "msg": "old worker leaves the new nd-shell cache in place ({\"nd-shell-b499fe43b5fcee14\":69,\"neon-dodge-precache-7f5e9e3ff69b5dc9\":16})"
+    },
+    {
+      "ok": true,
+      "msg": "browser is offline"
+    },
+    {
+      "ok": true,
+      "msg": "old shell boots offline"
+    },
+    {
+      "ok": true,
+      "msg": "offline old shell is v1.0.0"
+    },
+    {
+      "ok": true,
+      "msg": "before old write: stored save is still the new v3 save with the same best"
+    },
+    {
+      "ok": true,
+      "msg": "old shell next write saves v1 (got v 1)"
+    },
+    {
+      "ok": true,
+      "msg": "old v1 save keeps best and SPARKS"
+    },
+    {
+      "ok": true,
+      "msg": "old shell also rewrites the backup slot as v1"
+    },
+    {
+      "ok": true,
+      "msg": "new-only save fields dropped by old write (achPaid, badgeAchBackfill, badgePaid, badgeWave3Backfill, badgeWave4Backfill, bestSteady, calmNoBg, calmNoBgAt, calmPlay, calmPlayAt, calmSofter, calmSofterAt, calmSteady, calmSteadyAt, contrast, contrastAt, dupCount, dupRefundTotal, lang, langAt, mute, muteAt, muted, mutedAt, newSeen, oneThumb, oneThumbAt, season, softerFx, softerFxAt, steadyField, steadyFieldAt, stillBg, stillBgAt, textSize, textSizeAt, volMusic, volMusicAt, volSfx, volSfxAt)"
+    },
+    {
+      "ok": true,
+      "msg": "old shell still shows the same best after its write (266)"
+    }
+  ],
+  "errors": {
+    "page": [],
+    "console": []
+  },
+  "screenshots": [
+    {
+      "name": "01-new-shell-home-before-rollback.png",
+      "bytes": 206562
+    },
+    {
+      "name": "02-open-tab-after-rollback-deploy.png",
+      "bytes": 205295
+    },
+    {
+      "name": "03-reload-old-shell-with-update-prompt.png",
+      "bytes": 290014
+    },
+    {
+      "name": "04-old-shell-after-reload-tap.png",
+      "bytes": 288234
+    },
+    {
+      "name": "05-old-shell-offline.png",
+      "bytes": 291976
+    },
+    {
+      "name": "06-old-shell-after-save-write.png",
+      "bytes": 273416
+    }
+  ],
+  "base": "http://127.0.0.1:39283",
+  "newBuild": {
+    "loadMs": 815,
+    "shell": {
+      "online": true,
+      "menuShown": true,
+      "appState": "menu",
+      "scripts": [
+        "/assets/chunk-01-DxXLi2Rn.js",
+        "/assets/chunk-02-DzwjeHl6.js",
+        "/assets/chunk-03-CXM_rS3R.js",
+        "/assets/chunk-04-FDz5T-oJ.js",
+        "/assets/chunk-05-BUjknKic.js",
+        "/assets/chunk-06-DBQ7XWY_.js",
+        "/assets/chunk-07-BUXOS4vP.js"
+      ],
+      "styles": [
+        "/assets/chunk-07-Bu3w3HsX.css"
+      ],
+      "buildLine": "Build b499fe43b5fcee14",
+      "versionButton": "Version 1.0.0 (1)",
+      "best": "0",
+      "coins": "300",
+      "offlineChipVisible": false,
+      "updatePromptVisible": false,
+      "updatePromptText": "",
+      "updateButtonVisible": false
+    },
+    "sw": {
+      "controller": true,
+      "active": "activated",
+      "waiting": null,
+      "installing": null,
+      "online": true,
+      "cacheKeys": [
+        "nd-shell-b499fe43b5fcee14"
+      ],
+      "cacheCounts": {
+        "nd-shell-b499fe43b5fcee14": 69
+      }
+    }
+  },
+  "newRun": {
+    "state": "gameover",
+    "ended": false,
+    "score": "266",
+    "failScore": "SCORE 0 · BEST 0"
+  },
+  "newSave": {
+    "version": 3,
+    "best": 266,
+    "sparks": 329,
+    "keys": [
+      "achPaid",
+      "badgeAchBackfill",
+      "badgeMigration",
+      "badgePaid",
+      "badgeWave3Backfill",
+      "badgeWave4Backfill",
+      "badges",
+      "ballSpeed",
+      "ballSpeedAt",
+      "best",
+      "bestSteady",
+      "calmNoBg",
+      "calmNoBgAt",
+      "calmPlay",
+      "calmPlayAt",
+      "calmSofter",
+      "calmSofterAt",
+      "calmSteady",
+      "calmSteadyAt",
+      "contrast",
+      "contrastAt",
+      "controls",
+      "controlsAt",
+      "daily",
+      "dailyHub",
+      "dupCount",
+      "dupRefundTotal",
+      "haptics",
+      "hapticsAt",
+      "lang",
+      "langAt",
+      "leftHanded",
+      "leftHandedAt",
+      "music",
+      "musicAt",
+      "mute",
+      "muteAt",
+      "muted",
+      "mutedAt",
+      "newSeen",
+      "onboarded",
+      "onboardedAt",
+      "oneThumb",
+      "oneThumbAt",
+      "owned",
+      "premiumPity",
+      "premiumPityAt",
+      "reduceMotion",
+      "reduceMotionAt",
+      "season",
+      "shake",
+      "shakeAt",
+      "skin",
+      "skinAt",
+      "softerFx",
+      "softerFxAt",
+      "sound",
+      "soundAt",
+      "sparks",
+      "sparksAt",
+      "stats",
+      "steadyField",
+      "steadyFieldAt",
+      "stillBg",
+      "stillBgAt",
+      "textSize",
+      "textSizeAt",
+      "theme",
+      "themeAt",
+      "updatedAt",
+      "v",
+      "volMusic",
+      "volMusicAt",
+      "volSfx",
+      "volSfxAt",
+      "volume",
+      "volumeAt"
+    ],
+    "rawBytes": 3009,
+    "storageKeys": [
+      "nd.bk.dayCount",
+      "nd.bk.dayLast",
+      "nd.calmPlay",
+      "nd.controlMode",
+      "nd.installHint",
+      "nd.mute",
+      "nd.name",
+      "nd.newsSeen",
+      "nd.qclaim",
+      "nd.qday",
+      "nd.qhi",
+      "nd.qprog",
+      "nd.qrun",
+      "nd.seenIntro",
+      "nd.sessions",
+      "nd.set.contrast",
+      "nd.set.muted",
+      "nd.set.oneThumb",
+      "nd.set.textSize",
+      "nd.set.volMusic",
+      "nd.set.volSfx",
+      "nd.softerFx",
+      "nd.st.cratePaidMigrated",
+      "nd.st.history",
+      "nd.st.last",
+      "nd.st.modRuns",
+      "nd.stats",
+      "nd.steadyField",
+      "nd.stillBg",
+      "nd.tutBeat",
+      "nd.tutDone",
+      "nd.volume",
+      "nd.wgoal",
+      "nd.wgprog",
+      "nd.wmprog",
+      "nd.wmweek",
+      "neonDodge.best",
+      "neonDodge.campaign",
+      "neonDodge.campaign.backup",
+      "neonDodge.hintShown",
+      "neonDodge.playerId",
+      "neonDodge.save",
+      "neonDodge.save.backup",
+      "rh.seeded"
+    ],
+    "menuBest": "266",
+    "menuCoins": "329"
+  },
+  "rollbackDeploy": {
+    "deploySwapMs": 35,
+    "oldVersionServed": "7f5e9e3ff69b5dc9"
+  },
+  "openTab": {
+    "beforeUpdateCheck": {
+      "online": true,
+      "menuShown": true,
+      "appState": "menu",
+      "scripts": [
+        "/assets/chunk-01-DxXLi2Rn.js",
+        "/assets/chunk-02-DzwjeHl6.js",
+        "/assets/chunk-03-CXM_rS3R.js",
+        "/assets/chunk-04-FDz5T-oJ.js",
+        "/assets/chunk-05-BUjknKic.js",
+        "/assets/chunk-06-DBQ7XWY_.js",
+        "/assets/chunk-07-BUXOS4vP.js"
+      ],
+      "styles": [
+        "/assets/chunk-07-Bu3w3HsX.css"
+      ],
+      "buildLine": "Build b499fe43b5fcee14",
+      "versionButton": "Version 1.0.0 (1)",
+      "best": "266",
+      "coins": "329",
+      "offlineChipVisible": false,
+      "updatePromptVisible": false,
+      "updatePromptText": "",
+      "updateButtonVisible": false
+    },
+    "afterUpdateCheck": {
+      "online": true,
+      "menuShown": true,
+      "appState": "menu",
+      "scripts": [
+        "/assets/chunk-01-DxXLi2Rn.js",
+        "/assets/chunk-02-DzwjeHl6.js",
+        "/assets/chunk-03-CXM_rS3R.js",
+        "/assets/chunk-04-FDz5T-oJ.js",
+        "/assets/chunk-05-BUjknKic.js",
+        "/assets/chunk-06-DBQ7XWY_.js",
+        "/assets/chunk-07-BUXOS4vP.js"
+      ],
+      "styles": [
+        "/assets/chunk-07-Bu3w3HsX.css"
+      ],
+      "buildLine": "Build b499fe43b5fcee14",
+      "versionButton": "Version 1.0.0 (1)",
+      "best": "266",
+      "coins": "329",
+      "offlineChipVisible": false,
+      "updatePromptVisible": false,
+      "updatePromptText": "",
+      "updateButtonVisible": false
+    },
+    "sw": {
+      "controller": true,
+      "active": "activated",
+      "waiting": "installed",
+      "installing": null,
+      "online": true,
+      "cacheKeys": [
+        "nd-shell-b499fe43b5fcee14",
+        "neon-dodge-precache-7f5e9e3ff69b5dc9"
+      ],
+      "cacheCounts": {
+        "nd-shell-b499fe43b5fcee14": 69,
+        "neon-dodge-precache-7f5e9e3ff69b5dc9": 16
+      }
+    },
+    "updateCheckSawOldWorker": true
+  },
+  "reloadAfterDeploy": {
+    "reloadMs": 223,
+    "shell": {
+      "online": true,
+      "menuShown": true,
+      "appState": "menu",
+      "scripts": [
+        "/assets/index-BEnqgCYC.js"
+      ],
+      "styles": [
+        "/assets/index-BjGLr8Hq.css"
+      ],
+      "buildLine": "",
+      "versionButton": "v1.0.0",
+      "best": "266",
+      "coins": "329",
+      "offlineChipVisible": false,
+      "updatePromptVisible": true,
+      "updatePromptText": "Update ready — tap to reload 更新已就绪 — 点击刷新 RELOAD · 刷新",
+      "updateButtonVisible": true
+    },
+    "sw": {
+      "controller": true,
+      "active": "activated",
+      "waiting": "installed",
+      "installing": null,
+      "online": true,
+      "cacheKeys": [
+        "nd-shell-b499fe43b5fcee14",
+        "neon-dodge-precache-7f5e9e3ff69b5dc9"
+      ],
+      "cacheCounts": {
+        "nd-shell-b499fe43b5fcee14": 69,
+        "neon-dodge-precache-7f5e9e3ff69b5dc9": 16
+      }
+    }
+  },
+  "oldWorker": {
+    "activateMs": 1630,
+    "shell": {
+      "online": true,
+      "menuShown": true,
+      "appState": "menu",
+      "scripts": [
+        "/assets/index-BEnqgCYC.js"
+      ],
+      "styles": [
+        "/assets/index-BjGLr8Hq.css"
+      ],
+      "buildLine": "",
+      "versionButton": "v1.0.0",
+      "best": "266",
+      "coins": "329",
+      "offlineChipVisible": false,
+      "updatePromptVisible": false,
+      "updatePromptText": "",
+      "updateButtonVisible": false
+    },
+    "sw": {
+      "controller": true,
+      "active": "activated",
+      "waiting": null,
+      "installing": null,
+      "online": true,
+      "cacheKeys": [
+        "nd-shell-b499fe43b5fcee14",
+        "neon-dodge-precache-7f5e9e3ff69b5dc9"
+      ],
+      "cacheCounts": {
+        "nd-shell-b499fe43b5fcee14": 69,
+        "neon-dodge-precache-7f5e9e3ff69b5dc9": 16
+      }
+    }
+  },
+  "offline": {
+    "offlineMs": 154,
+    "shell": {
+      "online": false,
+      "menuShown": true,
+      "appState": "menu",
+      "scripts": [
+        "/assets/index-BEnqgCYC.js"
+      ],
+      "styles": [
+        "/assets/index-BjGLr8Hq.css"
+      ],
+      "buildLine": "",
+      "versionButton": "v1.0.0",
+      "best": "266",
+      "coins": "329",
+      "offlineChipVisible": false,
+      "updatePromptVisible": false,
+      "updatePromptText": "",
+      "updateButtonVisible": false
+    },
+    "sw": {
+      "controller": true,
+      "active": "activated",
+      "waiting": null,
+      "installing": null,
+      "online": false,
+      "cacheKeys": [
+        "nd-shell-b499fe43b5fcee14",
+        "neon-dodge-precache-7f5e9e3ff69b5dc9"
+      ],
+      "cacheCounts": {
+        "nd-shell-b499fe43b5fcee14": 69,
+        "neon-dodge-precache-7f5e9e3ff69b5dc9": 16
+      }
+    }
+  },
+  "save": {
+    "beforeWrite": {
+      "version": 3,
+      "best": 266,
+      "sparks": 329,
+      "bytes": 3009
+    },
+    "afterWrite": {
+      "version": 1,
+      "best": 266,
+      "sparks": 329,
+      "bytes": 999,
+      "keys": [
+        "badgeMigration",
+        "badges",
+        "ballSpeed",
+        "ballSpeedAt",
+        "best",
+        "controls",
+        "controlsAt",
+        "daily",
+        "dailyHub",
+        "haptics",
+        "hapticsAt",
+        "leftHanded",
+        "leftHandedAt",
+        "music",
+        "musicAt",
+        "onboarded",
+        "onboardedAt",
+        "owned",
+        "premiumPity",
+        "premiumPityAt",
+        "reduceMotion",
+        "reduceMotionAt",
+        "shake",
+        "shakeAt",
+        "skin",
+        "skinAt",
+        "sound",
+        "soundAt",
+        "sparks",
+        "sparksAt",
+        "stats",
+        "theme",
+        "themeAt",
+        "updatedAt",
+        "v",
+        "volume",
+        "volumeAt"
+      ]
+    },
+    "backupVersion": 1,
+    "lostKeys": [
+      "achPaid",
+      "badgeAchBackfill",
+      "badgePaid",
+      "badgeWave3Backfill",
+      "badgeWave4Backfill",
+      "bestSteady",
+      "calmNoBg",
+      "calmNoBgAt",
+      "calmPlay",
+      "calmPlayAt",
+      "calmSofter",
+      "calmSofterAt",
+      "calmSteady",
+      "calmSteadyAt",
+      "contrast",
+      "contrastAt",
+      "dupCount",
+      "dupRefundTotal",
+      "lang",
+      "langAt",
+      "mute",
+      "muteAt",
+      "muted",
+      "mutedAt",
+      "newSeen",
+      "oneThumb",
+      "oneThumbAt",
+      "season",
+      "softerFx",
+      "softerFxAt",
+      "steadyField",
+      "steadyFieldAt",
+      "stillBg",
+      "stillBgAt",
+      "textSize",
+      "textSizeAt",
+      "volMusic",
+      "volMusicAt",
+      "volSfx",
+      "volSfxAt"
+    ],
+    "oldMenuBefore": {
+      "best": "266",
+      "coins": "329"
+    },
+    "oldMenuAfter": {
+      "best": "266",
+      "coins": "329"
+    },
+    "newOnlyLocalKeysStillPresent": [
+      "nd.bk.dayCount",
+      "nd.bk.dayLast",
+      "nd.calmPlay",
+      "nd.controlMode",
+      "nd.installHint",
+      "nd.mute",
+      "nd.name",
+      "nd.newsSeen",
+      "nd.qclaim",
+      "nd.qday",
+      "nd.qhi",
+      "nd.qprog",
+      "nd.qrun",
+      "nd.seenIntro",
+      "nd.sessions",
+      "nd.set.contrast",
+      "nd.set.muted",
+      "nd.set.oneThumb",
+      "nd.set.textSize",
+      "nd.set.volMusic",
+      "nd.set.volSfx",
+      "nd.softerFx",
+      "nd.st.cratePaidMigrated",
+      "nd.st.history",
+      "nd.st.last",
+      "nd.st.modRuns",
+      "nd.stats",
+      "nd.steadyField",
+      "nd.stillBg",
+      "nd.tutBeat",
+      "nd.tutDone",
+      "nd.volume",
+      "nd.wgoal",
+      "nd.wgprog",
+      "nd.wmprog",
+      "nd.wmweek"
+    ]
+  },
+  "serverHits": 103,
+  "finishedAt": "2026-12-21T14:20:49.390Z",
+  "failed": 0
+}
