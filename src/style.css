@@ -15509,6 +15509,7 @@ html[lang^='zh'] .board-hidden__en {
 }
 
 .col-tile {
+  --col-tile-box-size: 97px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -15971,6 +15972,7 @@ html[lang^='zh'] .board-hidden__en {
   }
 
   .col-tile {
+    --col-tile-box-size: 128px;
     width: 128px;
   }
 
@@ -16015,6 +16017,10 @@ html[lang^='zh'] .board-hidden__en {
     width: 100%;
     height: auto;
     aspect-ratio: 1 / 1;
+  }
+
+  .col-tile__equipped {
+    bottom: calc(8px + 1.4666667em);
   }
 }
 
@@ -16272,8 +16278,10 @@ html[lang^='zh'] .board-hidden__en {
 
 .col-tile__equipped {
   position: absolute;
-  /* Bottom-left inside the tile box, clear of the top-left state badge and the top-right star. */
-  bottom: calc(8px + 1.4666667em);
+  /* Bottom-left inside the tile box, clear of the top-left state badge and the top-right star.
+     100% is the tile height, so this keeps the pill 4 px above the box bottom even when
+     a wrapped name or a taller grid row grows the tile. */
+  bottom: calc(100% - var(--col-tile-box-size) + 4px);
   left: 4px;
   z-index: 2;
   display: inline-flex;
@@ -24481,6 +24489,14 @@ html[data-text-size='l'] .mode-card-quick .mode-card__title {
   html[data-text-size='l'] .mode-card--campaign .mode-card__title {
     font-size: min(calc(1.25rem * var(--text-scale)), 21px);
   }
+}
+
+/* Large text: Collection skin names wrap at word boundaries inside the 97/128 px
+   tile, like crate tile names; a long single word can break instead of pushing
+   out into the next tile. */
+html[data-text-size='l'] .col-tile__name {
+  white-space: normal;
+  overflow-wrap: break-word;
 }
 
 /* Large text: pause stats share one row when they fit and wrap when they do not. */

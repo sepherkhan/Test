@@ -1,0 +1,3289 @@
+{
+  "run": "390x844 EN Large (1x)",
+  "fontSize": "12.65px",
+  "lineHeight": "15.18px",
+  "contentWidth": 97,
+  "count": 410,
+  "names": [
+    {
+      "id": "ship-starhopper",
+      "text": "STARHOPPER",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 95.48,
+      "overflow": -1.52
+    },
+    {
+      "id": "ship-red-comet",
+      "text": "RED COMET",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 84.73,
+      "overflow": -12.27
+    },
+    {
+      "id": "ship-lunar-scout",
+      "text": "LUNAR SCOUT",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 102.22,
+      "overflow": 5.22
+    },
+    {
+      "id": "ship-astro-blaze",
+      "text": "ASTRO BLAZE",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 97.22,
+      "overflow": 0.22
+    },
+    {
+      "id": "ship-nebula-wing",
+      "text": "NEBULA WING",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 102.22,
+      "overflow": 5.22
+    },
+    {
+      "id": "ship-quasar-jet",
+      "text": "QUASAR JET",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 86.48,
+      "overflow": -10.52
+    },
+    {
+      "id": "ship-galaxy-cruiser",
+      "text": "GALAXY CRUISER",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 123.47,
+      "overflow": 26.47
+    },
+    {
+      "id": "ship-nova-titan",
+      "text": "NOVA TITAN",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 86.48,
+      "overflow": -10.52
+    },
+    {
+      "id": "ship-solar-phoenix",
+      "text": "SOLAR PHOENIX",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 116.72,
+      "overflow": 19.72
+    },
+    {
+      "id": "ship-void-star",
+      "text": "???",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 23.25,
+      "overflow": -73.75
+    },
+    {
+      "id": "animal-tabby-cat",
+      "text": "TABBY CAT",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 76.73,
+      "overflow": -20.27
+    },
+    {
+      "id": "animal-happy-pup",
+      "text": "HAPPY PUP",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 83.73,
+      "overflow": -13.27
+    },
+    {
+      "id": "animal-golden-chick",
+      "text": "GOLDEN CHICK",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 108.97,
+      "overflow": 11.97
+    },
+    {
+      "id": "animal-red-panda",
+      "text": "RED PANDA",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 83.73,
+      "overflow": -13.27
+    },
+    {
+      "id": "animal-snow-bunny",
+      "text": "SNOW BUNNY",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 99.48,
+      "overflow": 2.48
+    },
+    {
+      "id": "animal-king-lion",
+      "text": "KING LION",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 74.73,
+      "overflow": -22.27
+    },
+    {
+      "id": "animal-polar-bear",
+      "text": "POLAR BEAR",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 90.48,
+      "overflow": -6.52
+    },
+    {
+      "id": "animal-fire-fox",
+      "text": "FIRE FOX",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 65.98,
+      "overflow": -31.02
+    },
+    {
+      "id": "animal-rainbow-unicorn",
+      "text": "RAINBOW UNI",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 100.22,
+      "overflow": 3.22
+    },
+    {
+      "id": "animal-aurora-whale",
+      "text": "???",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 23.25,
+      "overflow": -73.75
+    },
+    {
+      "id": "alien-slime-buddy",
+      "text": "SLIME BUDDY",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 97.22,
+      "overflow": 0.22
+    },
+    {
+      "id": "alien-martian-mite",
+      "text": "MARTIAN MITE",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 104.97,
+      "overflow": 7.97
+    },
+    {
+      "id": "alien-glorp",
+      "text": "GLORP",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 48.75,
+      "overflow": -48.25
+    },
+    {
+      "id": "alien-zorg",
+      "text": "ZORG",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 40,
+      "overflow": -57
+    },
+    {
+      "id": "alien-space-squid",
+      "text": "SPACE SQUID",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 96.22,
+      "overflow": -0.78
+    },
+    {
+      "id": "alien-cyber-mantis",
+      "text": "CYBER MANTIS",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 106.97,
+      "overflow": 9.97
+    },
+    {
+      "id": "alien-crystal-grey",
+      "text": "CRYSTAL GREY",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 103.97,
+      "overflow": 6.97
+    },
+    {
+      "id": "alien-galaxy-brain",
+      "text": "GALAXY BRAIN",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 105.97,
+      "overflow": 8.97
+    },
+    {
+      "id": "alien-overlord-zrg",
+      "text": "OVERLORD ZRG",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 111.97,
+      "overflow": 14.97
+    },
+    {
+      "id": "alien-xeno-queen",
+      "text": "???",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 23.25,
+      "overflow": -73.75
+    },
+    {
+      "id": "car-mini-coupe",
+      "text": "MINI COUPE",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 87.48,
+      "overflow": -9.52
+    },
+    {
+      "id": "car-beach-buggy",
+      "text": "BEACH BUGGY",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 104.22,
+      "overflow": 7.22
+    },
+    {
+      "id": "car-taxi-cab",
+      "text": "TAXI CAB",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 65.98,
+      "overflow": -31.02
+    },
+    {
+      "id": "car-rally-racer",
+      "text": "RALLY RACER",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 94.22,
+      "overflow": -2.78
+    },
+    {
+      "id": "car-hot-rod",
+      "text": "HOT ROD",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 66.23,
+      "overflow": -30.77
+    },
+    {
+      "id": "car-neon-drift",
+      "text": "NEON DRIFT",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 88.48,
+      "overflow": -8.52
+    },
+    {
+      "id": "car-monster-truck",
+      "text": "MONSTER TRUCK",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 123.72,
+      "overflow": 26.72
+    },
+    {
+      "id": "car-golden-gt",
+      "text": "GOLDEN GT",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 83.73,
+      "overflow": -13.27
+    },
+    {
+      "id": "car-turbo-titan",
+      "text": "TURBO TITAN",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 96.22,
+      "overflow": -0.78
+    },
+    {
+      "id": "car-phantom-racer",
+      "text": "???",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 23.25,
+      "overflow": -73.75
+    },
+    {
+      "id": "xmas-snowman",
+      "text": "SNOWMAN",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 77.23,
+      "overflow": -19.77
+    },
+    {
+      "id": "xmas-gingerbread",
+      "text": "GINGERBREAD",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 104.22,
+      "overflow": 7.22
+    },
+    {
+      "id": "xmas-elf",
+      "text": "ELF",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 25.25,
+      "overflow": -71.75
+    },
+    {
+      "id": "xmas-reindeer",
+      "text": "REINDEER",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 71.98,
+      "overflow": -25.02
+    },
+    {
+      "id": "xmas-toy-soldier",
+      "text": "TOY SOLDIER",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 94.22,
+      "overflow": -2.78
+    },
+    {
+      "id": "xmas-snow-queen",
+      "text": "SNOW QUEEN",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 98.48,
+      "overflow": 1.48
+    },
+    {
+      "id": "xmas-yeti",
+      "text": "YETI",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 31,
+      "overflow": -66
+    },
+    {
+      "id": "xmas-frost-king",
+      "text": "FROST KING",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 87.48,
+      "overflow": -9.52
+    },
+    {
+      "id": "xmas-rudolph",
+      "text": "RUDOLPH",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 70.23,
+      "overflow": -26.77
+    },
+    {
+      "id": "xmas-santa",
+      "text": "???",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 23.25,
+      "overflow": -73.75
+    },
+    {
+      "id": "sport_kick",
+      "text": "Kick Kid",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 56.98,
+      "overflow": -40.02
+    },
+    {
+      "id": "sport_hoop",
+      "text": "Hoopster",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 64.98,
+      "overflow": -32.02
+    },
+    {
+      "id": "sport_ace",
+      "text": "Ace Bat",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 55.23,
+      "overflow": -41.77
+    },
+    {
+      "id": "sport_rally",
+      "text": "Racket Kid",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 76.48,
+      "overflow": -20.52
+    },
+    {
+      "id": "sport_boxer",
+      "text": "Boxer",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 40.75,
+      "overflow": -56.25
+    },
+    {
+      "id": "sport_blade",
+      "text": "Ice Blade",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 65.73,
+      "overflow": -31.27
+    },
+    {
+      "id": "sport_drift",
+      "text": "Drift Racer",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 77.22,
+      "overflow": -19.78
+    },
+    {
+      "id": "sport_wave",
+      "text": "Wave Rider",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 80.48,
+      "overflow": -16.52
+    },
+    {
+      "id": "sport_general",
+      "text": "Field General",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 93.72,
+      "overflow": -3.28
+    },
+    {
+      "id": "sport_champ",
+      "text": "???",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 23.25,
+      "overflow": -73.75
+    },
+    {
+      "id": "food_burger",
+      "text": "Burger",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 47.48,
+      "overflow": -49.52
+    },
+    {
+      "id": "food_donut",
+      "text": "Donut",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 42.75,
+      "overflow": -54.25
+    },
+    {
+      "id": "food_sushi",
+      "text": "Sushi",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 37.75,
+      "overflow": -59.25
+    },
+    {
+      "id": "food_pizza",
+      "text": "Pizza",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 37.75,
+      "overflow": -59.25
+    },
+    {
+      "id": "food_taco",
+      "text": "Taco",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 32,
+      "overflow": -65
+    },
+    {
+      "id": "food_icecream",
+      "text": "Ice Cream",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 72.73,
+      "overflow": -24.27
+    },
+    {
+      "id": "food_watermelon",
+      "text": "Watermelon",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 86.48,
+      "overflow": -10.52
+    },
+    {
+      "id": "food_hotdog",
+      "text": "Hot Dog",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 58.23,
+      "overflow": -38.77
+    },
+    {
+      "id": "food_candy",
+      "text": "Candy",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 43.75,
+      "overflow": -53.25
+    },
+    {
+      "id": "food_goldchef",
+      "text": "???",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 23.25,
+      "overflow": -73.75
+    },
+    {
+      "id": "music_cassette",
+      "text": "Tape Pal",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 59.98,
+      "overflow": -37.02
+    },
+    {
+      "id": "music_drum",
+      "text": "Drum Bud",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 70.98,
+      "overflow": -26.02
+    },
+    {
+      "id": "music_disc",
+      "text": "Disc Spin",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 64.73,
+      "overflow": -32.27
+    },
+    {
+      "id": "music_phones",
+      "text": "Sound Cans",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 83.48,
+      "overflow": -13.52
+    },
+    {
+      "id": "music_box",
+      "text": "Boombox",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 66.23,
+      "overflow": -30.77
+    },
+    {
+      "id": "music_mic",
+      "text": "Mic Drop",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 62.98,
+      "overflow": -34.02
+    },
+    {
+      "id": "music_guitar",
+      "text": "Guitar Kid",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 70.48,
+      "overflow": -26.52
+    },
+    {
+      "id": "music_sax",
+      "text": "Sax Star",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 58.98,
+      "overflow": -38.02
+    },
+    {
+      "id": "music_ball",
+      "text": "Disco Ball",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 69.48,
+      "overflow": -27.52
+    },
+    {
+      "id": "music_gold",
+      "text": "???",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 23.25,
+      "overflow": -73.75
+    },
+    {
+      "id": "fantasy_slime",
+      "text": "Moss Slime",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 80.48,
+      "overflow": -16.52
+    },
+    {
+      "id": "fantasy_elf",
+      "text": "Star Elf",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 51.98,
+      "overflow": -45.02
+    },
+    {
+      "id": "fantasy_pixie",
+      "text": "Dew Pixie",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 69.73,
+      "overflow": -27.27
+    },
+    {
+      "id": "fantasy_knight",
+      "text": "Iron Knight",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 78.22,
+      "overflow": -18.78
+    },
+    {
+      "id": "fantasy_wizard",
+      "text": "Rune Wizard",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 89.22,
+      "overflow": -7.78
+    },
+    {
+      "id": "fantasy_unicorn",
+      "text": "Moon Unicorn",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 97.97,
+      "overflow": 0.97
+    },
+    {
+      "id": "fantasy_castle",
+      "text": "Sky Keep",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 65.98,
+      "overflow": -31.02
+    },
+    {
+      "id": "fantasy_wyrm",
+      "text": "Ember Wyrm",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 91.48,
+      "overflow": -5.52
+    },
+    {
+      "id": "fantasy_phoenix",
+      "text": "Sun Phoenix",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 87.22,
+      "overflow": -9.78
+    },
+    {
+      "id": "fantasy_fairyqueen",
+      "text": "???",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 23.25,
+      "overflow": -73.75
+    },
+    {
+      "id": "robot_tin",
+      "text": "Tin Pal",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 48.23,
+      "overflow": -48.77
+    },
+    {
+      "id": "robot_toast",
+      "text": "Toast Bot",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 66.73,
+      "overflow": -30.27
+    },
+    {
+      "id": "robot_vac",
+      "text": "Vac Bot",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 54.23,
+      "overflow": -42.77
+    },
+    {
+      "id": "robot_clock",
+      "text": "Clockwork",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 73.73,
+      "overflow": -23.27
+    },
+    {
+      "id": "robot_drone",
+      "text": "Hover Drone",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 89.22,
+      "overflow": -7.78
+    },
+    {
+      "id": "robot_sat",
+      "text": "Orbit Bot",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 63.73,
+      "overflow": -33.27
+    },
+    {
+      "id": "robot_droid",
+      "text": "Droid Kid",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 64.73,
+      "overflow": -32.27
+    },
+    {
+      "id": "robot_mech",
+      "text": "Mech Pilot",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 74.48,
+      "overflow": -22.52
+    },
+    {
+      "id": "robot_titan",
+      "text": "Giant Bot",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 66.73,
+      "overflow": -30.27
+    },
+    {
+      "id": "robot_core",
+      "text": "???",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 23.25,
+      "overflow": -73.75
+    },
+    {
+      "id": "ocean_bubbleray",
+      "text": "Bubble Ray",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 79.48,
+      "overflow": -17.52
+    },
+    {
+      "id": "ocean_coralcrab",
+      "text": "Coral Crab",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 74.48,
+      "overflow": -22.52
+    },
+    {
+      "id": "ocean_tidepony",
+      "text": "Tide Pony",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 69.73,
+      "overflow": -27.27
+    },
+    {
+      "id": "ocean_reefturtle",
+      "text": "Reef Turtle",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 78.22,
+      "overflow": -18.78
+    },
+    {
+      "id": "ocean_lanternfish",
+      "text": "Lantern Fish",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 87.97,
+      "overflow": -9.03
+    },
+    {
+      "id": "ocean_coralguardian",
+      "text": "Coral Guardian",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 105.47,
+      "overflow": 8.47
+    },
+    {
+      "id": "ocean_pearlbloom",
+      "text": "Pearl Bloom",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 86.22,
+      "overflow": -10.78
+    },
+    {
+      "id": "ocean_stormeel",
+      "text": "Storm Eel",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 68.73,
+      "overflow": -28.27
+    },
+    {
+      "id": "ocean_icebergtitan",
+      "text": "Iceberg Titan",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 93.72,
+      "overflow": -3.28
+    },
+    {
+      "id": "ocean_kraken",
+      "text": "???",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 23.25,
+      "overflow": -73.75
+    },
+    {
+      "id": "dino_hatchling",
+      "text": "Egg Hatchling",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 97.72,
+      "overflow": 0.72
+    },
+    {
+      "id": "dino_leafstego",
+      "text": "Leaf Stego",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 76.48,
+      "overflow": -20.52
+    },
+    {
+      "id": "dino_trihorn",
+      "text": "Trihorn Tot",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 75.22,
+      "overflow": -21.78
+    },
+    {
+      "id": "dino_swiftclaw",
+      "text": "Swift Claw",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 74.48,
+      "overflow": -22.52
+    },
+    {
+      "id": "dino_skypterry",
+      "text": "Sky Pterry",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 73.48,
+      "overflow": -23.52
+    },
+    {
+      "id": "dino_mossback",
+      "text": "Mossback",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 70.98,
+      "overflow": -26.02
+    },
+    {
+      "id": "dino_magmashell",
+      "text": "Magma Shell",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 91.22,
+      "overflow": -5.78
+    },
+    {
+      "id": "dino_sailspino",
+      "text": "Sail Spino",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 68.48,
+      "overflow": -28.52
+    },
+    {
+      "id": "dino_prismhorn",
+      "text": "Prism Horn",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 79.48,
+      "overflow": -17.52
+    },
+    {
+      "id": "dino_trexking",
+      "text": "???",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 23.25,
+      "overflow": -73.75
+    },
+    {
+      "id": "pickleball_paddle",
+      "text": "Paddle Pal",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 75.48,
+      "overflow": -21.52
+    },
+    {
+      "id": "pickleball_dinkdot",
+      "text": "Dink Dot",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 61.98,
+      "overflow": -35.02
+    },
+    {
+      "id": "pickleball_netnewbie",
+      "text": "Net Newbie",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 82.48,
+      "overflow": -14.52
+    },
+    {
+      "id": "pickleball_kitchenkeeper",
+      "text": "Kitchen Keeper",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 108.47,
+      "overflow": 11.47
+    },
+    {
+      "id": "pickleball_servestar",
+      "text": "Serve Star",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 73.48,
+      "overflow": -23.52
+    },
+    {
+      "id": "pickleball_rallyduo",
+      "text": "Rally Duo",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 66.73,
+      "overflow": -30.27
+    },
+    {
+      "id": "pickleball_smashslice",
+      "text": "Smash Slice",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 85.22,
+      "overflow": -11.78
+    },
+    {
+      "id": "pickleball_courtcrown",
+      "text": "Court Crown",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 88.22,
+      "overflow": -8.78
+    },
+    {
+      "id": "pickleball_picklepower",
+      "text": "Pickle Power",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 91.97,
+      "overflow": -5.03
+    },
+    {
+      "id": "pickleball_dinklegend",
+      "text": "???",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 23.25,
+      "overflow": -73.75
+    },
+    {
+      "id": "garden_sprout",
+      "text": "Sprout Pal",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 73.48,
+      "overflow": -23.52
+    },
+    {
+      "id": "garden_ladybug",
+      "text": "Dot Ladybug",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 89.22,
+      "overflow": -7.78
+    },
+    {
+      "id": "garden_wateringcan",
+      "text": "Watering Can",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 95.97,
+      "overflow": -1.03
+    },
+    {
+      "id": "garden_snail",
+      "text": "Garden Snail",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 89.97,
+      "overflow": -7.03
+    },
+    {
+      "id": "garden_mushroom",
+      "text": "Moss Mushroom",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 116.72,
+      "overflow": 19.72
+    },
+    {
+      "id": "garden_bee",
+      "text": "Busy Bee",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 65.98,
+      "overflow": -31.02
+    },
+    {
+      "id": "garden_trowel",
+      "text": "Tiny Trowel",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 80.22,
+      "overflow": -16.78
+    },
+    {
+      "id": "garden_rose",
+      "text": "Rose Knight",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 85.22,
+      "overflow": -11.78
+    },
+    {
+      "id": "garden_sunflower",
+      "text": "Sunny Bloom",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 92.22,
+      "overflow": -4.78
+    },
+    {
+      "id": "garden_gnome",
+      "text": "Garden Keeper",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 106.72,
+      "overflow": 9.72
+    },
+    {
+      "id": "weather_sun",
+      "text": "Sunny Pal",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 69.73,
+      "overflow": -27.27
+    },
+    {
+      "id": "weather_cloud",
+      "text": "Puff Cloud",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 74.48,
+      "overflow": -22.52
+    },
+    {
+      "id": "weather_rain",
+      "text": "Rainy Drop",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 77.48,
+      "overflow": -19.52
+    },
+    {
+      "id": "weather_snow",
+      "text": "Snow Flake",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 81.48,
+      "overflow": -15.52
+    },
+    {
+      "id": "weather_wind",
+      "text": "Breezy Wind",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 88.22,
+      "overflow": -8.78
+    },
+    {
+      "id": "weather_rainbow",
+      "text": "Mini Rainbow",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 93.97,
+      "overflow": -3.03
+    },
+    {
+      "id": "weather_fog",
+      "text": "Misty Fog",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 67.73,
+      "overflow": -29.27
+    },
+    {
+      "id": "weather_storm",
+      "text": "Storm Cloud",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 87.22,
+      "overflow": -9.78
+    },
+    {
+      "id": "weather_sunset",
+      "text": "Sunset Glow",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 88.22,
+      "overflow": -8.78
+    },
+    {
+      "id": "weather_thunder",
+      "text": "Thunder King",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 93.97,
+      "overflow": -3.03
+    },
+    {
+      "id": "toybox_block",
+      "text": "Toy Block",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 66.73,
+      "overflow": -30.27
+    },
+    {
+      "id": "toybox_ball",
+      "text": "Bouncy Ball",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 82.22,
+      "overflow": -14.78
+    },
+    {
+      "id": "toybox_top",
+      "text": "Spinning Top",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 88.97,
+      "overflow": -8.03
+    },
+    {
+      "id": "toybox_kite",
+      "text": "Paper Kite",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 74.48,
+      "overflow": -22.52
+    },
+    {
+      "id": "toybox_windup",
+      "text": "Wind-Up Bot",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 88.22,
+      "overflow": -8.78
+    },
+    {
+      "id": "toybox_train",
+      "text": "Toy Train",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 62.73,
+      "overflow": -34.27
+    },
+    {
+      "id": "toybox_drum",
+      "text": "Toy Drum",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 66.98,
+      "overflow": -30.02
+    },
+    {
+      "id": "toybox_teddy",
+      "text": "Teddy Bear",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 78.48,
+      "overflow": -18.52
+    },
+    {
+      "id": "toybox_plane",
+      "text": "Sky Toy",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 53.23,
+      "overflow": -43.77
+    },
+    {
+      "id": "toybox_king",
+      "text": "Toybox King",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 84.22,
+      "overflow": -12.78
+    },
+    {
+      "id": "school_book",
+      "text": "Book Buddy",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 84.48,
+      "overflow": -12.52
+    },
+    {
+      "id": "school_pencil",
+      "text": "Pencil Pal",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 69.48,
+      "overflow": -27.52
+    },
+    {
+      "id": "school_apple",
+      "text": "Red Apple",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 71.73,
+      "overflow": -25.27
+    },
+    {
+      "id": "school_bag",
+      "text": "Book Bag",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 67.98,
+      "overflow": -29.02
+    },
+    {
+      "id": "school_ruler",
+      "text": "Ruler Kid",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 63.73,
+      "overflow": -33.27
+    },
+    {
+      "id": "school_globe",
+      "text": "Tiny Globe",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 74.48,
+      "overflow": -22.52
+    },
+    {
+      "id": "school_brush",
+      "text": "Paint Brush",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 82.22,
+      "overflow": -14.78
+    },
+    {
+      "id": "school_science",
+      "text": "Science Kid",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 81.22,
+      "overflow": -15.78
+    },
+    {
+      "id": "school_bell",
+      "text": "School Bell",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 77.22,
+      "overflow": -19.78
+    },
+    {
+      "id": "school_honor",
+      "text": "Honor Student",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 102.72,
+      "overflow": 5.72
+    },
+    {
+      "id": "camping_tent",
+      "text": "Camp Tent",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 75.73,
+      "overflow": -21.27
+    },
+    {
+      "id": "camping_fire",
+      "text": "Camp Fire",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 72.73,
+      "overflow": -24.27
+    },
+    {
+      "id": "camping_pack",
+      "text": "Trail Pack",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 69.48,
+      "overflow": -27.52
+    },
+    {
+      "id": "camping_pinecone",
+      "text": "Pine Cone",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 71.73,
+      "overflow": -25.27
+    },
+    {
+      "id": "camping_marshmallow",
+      "text": "Toasty Marsh",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 93.97,
+      "overflow": -3.03
+    },
+    {
+      "id": "camping_lantern",
+      "text": "Glow Lantern",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 93.97,
+      "overflow": -3.03
+    },
+    {
+      "id": "camping_map",
+      "text": "Trail Map",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 64.73,
+      "overflow": -32.27
+    },
+    {
+      "id": "camping_canoe",
+      "text": "Lake Canoe",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 83.48,
+      "overflow": -13.52
+    },
+    {
+      "id": "camping_pines",
+      "text": "Tall Pines",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 66.48,
+      "overflow": -30.52
+    },
+    {
+      "id": "camping_ranger",
+      "text": "Park Ranger",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 88.22,
+      "overflow": -8.78
+    },
+    {
+      "id": "cinema_reel",
+      "text": "Film Reel",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 65.73,
+      "overflow": -31.27
+    },
+    {
+      "id": "cinema_popcorn",
+      "text": "Popcorn",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 58.23,
+      "overflow": -38.77
+    },
+    {
+      "id": "cinema_ticket",
+      "text": "Ticket Stub",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 80.22,
+      "overflow": -16.78
+    },
+    {
+      "id": "cinema_poster",
+      "text": "Movie Poster",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 92.97,
+      "overflow": -4.03
+    },
+    {
+      "id": "cinema_projector",
+      "text": "Projector",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 64.73,
+      "overflow": -32.27
+    },
+    {
+      "id": "cinema_carpet",
+      "text": "Red Carpet",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 79.48,
+      "overflow": -17.52
+    },
+    {
+      "id": "cinema_chair",
+      "text": "Director Chair",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 98.47,
+      "overflow": 1.47
+    },
+    {
+      "id": "cinema_hero",
+      "text": "Hero Cutout",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 86.22,
+      "overflow": -10.78
+    },
+    {
+      "id": "cinema_plane",
+      "text": "Stunt Plane",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 82.22,
+      "overflow": -14.78
+    },
+    {
+      "id": "cinema_oscar",
+      "text": "Golden Oscar",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 94.97,
+      "overflow": -2.03
+    },
+    {
+      "id": "ninja_scroll",
+      "text": "Scroll Kid",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 65.48,
+      "overflow": -31.52
+    },
+    {
+      "id": "ninja_star",
+      "text": "Throwing Star",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 98.72,
+      "overflow": 1.72
+    },
+    {
+      "id": "ninja_bento",
+      "text": "Bento Box",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 72.73,
+      "overflow": -24.27
+    },
+    {
+      "id": "ninja_pack",
+      "text": "Stealth Pack",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 89.97,
+      "overflow": -7.03
+    },
+    {
+      "id": "ninja_dart",
+      "text": "Bamboo Dart",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 94.22,
+      "overflow": -2.78
+    },
+    {
+      "id": "ninja_smoke",
+      "text": "Smoke Bomb",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 94.48,
+      "overflow": -2.52
+    },
+    {
+      "id": "ninja_brush",
+      "text": "Brush Stroke",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 91.97,
+      "overflow": -5.03
+    },
+    {
+      "id": "ninja_clone",
+      "text": "Shadow Clone",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 99.97,
+      "overflow": 2.97
+    },
+    {
+      "id": "ninja_bell",
+      "text": "Temple Bell",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 81.22,
+      "overflow": -15.78
+    },
+    {
+      "id": "ninja_master",
+      "text": "Ninja Master",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 89.97,
+      "overflow": -7.03
+    },
+    {
+      "id": "clinic_cap",
+      "text": "Nurse Cap",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 73.73,
+      "overflow": -23.27
+    },
+    {
+      "id": "clinic_pill",
+      "text": "Pill Pal",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 47.98,
+      "overflow": -49.02
+    },
+    {
+      "id": "clinic_pack",
+      "text": "Cool Pack",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 70.73,
+      "overflow": -26.27
+    },
+    {
+      "id": "clinic_blanket",
+      "text": "Warm Blanket",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 100.97,
+      "overflow": 3.97
+    },
+    {
+      "id": "clinic_scope",
+      "text": "Stethoscope",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 88.22,
+      "overflow": -8.78
+    },
+    {
+      "id": "clinic_bandage",
+      "text": "Bandage Bud",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 94.22,
+      "overflow": -2.78
+    },
+    {
+      "id": "clinic_card",
+      "text": "Get Well Card",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 97.72,
+      "overflow": 0.72
+    },
+    {
+      "id": "clinic_cloud",
+      "text": "Care Cloud",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 77.48,
+      "overflow": -19.52
+    },
+    {
+      "id": "clinic_heart",
+      "text": "Heart Beat",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 77.48,
+      "overflow": -19.52
+    },
+    {
+      "id": "clinic_doctor",
+      "text": "Head Doctor",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 89.22,
+      "overflow": -7.78
+    },
+    {
+      "id": "detective_magnifier",
+      "text": "Magnifier",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 66.73,
+      "overflow": -30.27
+    },
+    {
+      "id": "detective_inkpad",
+      "text": "Ink Pad",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 54.23,
+      "overflow": -42.77
+    },
+    {
+      "id": "detective_clue",
+      "text": "Clue Note",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 69.73,
+      "overflow": -27.27
+    },
+    {
+      "id": "detective_casefile",
+      "text": "Case File",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 64.73,
+      "overflow": -32.27
+    },
+    {
+      "id": "detective_spyglass",
+      "text": "Spyglass",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 61.98,
+      "overflow": -35.02
+    },
+    {
+      "id": "detective_print",
+      "text": "Fingerprint",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 77.22,
+      "overflow": -19.78
+    },
+    {
+      "id": "detective_coat",
+      "text": "Trench Coat",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 85.22,
+      "overflow": -11.78
+    },
+    {
+      "id": "detective_watch",
+      "text": "Night Watch",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 87.22,
+      "overflow": -9.78
+    },
+    {
+      "id": "detective_code",
+      "text": "Secret Code",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 86.22,
+      "overflow": -10.78
+    },
+    {
+      "id": "detective_sleuth",
+      "text": "Top Sleuth",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 73.48,
+      "overflow": -23.52
+    },
+    {
+      "id": "deep_sea_bubble_helm",
+      "text": "Bubble Helm",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 90.22,
+      "overflow": -6.78
+    },
+    {
+      "id": "deep_sea_kelp_cape",
+      "text": "Kelp Cape",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 71.73,
+      "overflow": -25.27
+    },
+    {
+      "id": "deep_sea_clam_shell",
+      "text": "Clam Shell",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 74.48,
+      "overflow": -22.52
+    },
+    {
+      "id": "deep_sea_tiny_seahorse",
+      "text": "Tiny Seahorse",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 99.72,
+      "overflow": 2.72
+    },
+    {
+      "id": "deep_sea_pearl_dot",
+      "text": "Pearl Dot",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 66.73,
+      "overflow": -30.27
+    },
+    {
+      "id": "deep_sea_angler_lamp",
+      "text": "Angler Lamp",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 89.22,
+      "overflow": -7.78
+    },
+    {
+      "id": "deep_sea_pincer_pair",
+      "text": "Pincer Pair",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 77.22,
+      "overflow": -19.78
+    },
+    {
+      "id": "deep_sea_coral_crest",
+      "text": "Coral Crest",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 79.22,
+      "overflow": -17.78
+    },
+    {
+      "id": "deep_sea_reef_warden",
+      "text": "Reef Warden",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 92.22,
+      "overflow": -4.78
+    },
+    {
+      "id": "deep_sea_deep_whale",
+      "text": "Deep Whale",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 85.48,
+      "overflow": -11.52
+    },
+    {
+      "id": "big_top_clown_nose",
+      "text": "Clown Nose",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 83.48,
+      "overflow": -13.52
+    },
+    {
+      "id": "big_top_tall_hat",
+      "text": "Tall Hat",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 52.98,
+      "overflow": -44.02
+    },
+    {
+      "id": "big_top_juggling_ball",
+      "text": "Juggling Ball",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 86.72,
+      "overflow": -10.28
+    },
+    {
+      "id": "big_top_trapeze_bar",
+      "text": "Trapeze Bar",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 85.22,
+      "overflow": -11.78
+    },
+    {
+      "id": "big_top_popcorn_box",
+      "text": "Popcorn Box",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 89.22,
+      "overflow": -7.78
+    },
+    {
+      "id": "big_top_stilt_boot",
+      "text": "Stilt Boot",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 65.48,
+      "overflow": -31.52
+    },
+    {
+      "id": "big_top_lion_hoop",
+      "text": "Lion Hoop",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 70.73,
+      "overflow": -26.27
+    },
+    {
+      "id": "big_top_ferris_dot",
+      "text": "Ferris Dot",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 69.48,
+      "overflow": -27.52
+    },
+    {
+      "id": "big_top_ringmaster",
+      "text": "Ringmaster",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 81.48,
+      "overflow": -15.52
+    },
+    {
+      "id": "big_top_striped_tent",
+      "text": "Striped Tent",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 84.97,
+      "overflow": -12.03
+    },
+    {
+      "id": "robot_lab_bolt_head",
+      "text": "Bolt Head",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 69.73,
+      "overflow": -27.27
+    },
+    {
+      "id": "robot_lab_gear_eye",
+      "text": "Gear Eye",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 63.98,
+      "overflow": -33.02
+    },
+    {
+      "id": "robot_lab_antenna_bot",
+      "text": "Antenna Bot",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 88.22,
+      "overflow": -8.78
+    },
+    {
+      "id": "robot_lab_tin_arm",
+      "text": "Tin Arm",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 55.23,
+      "overflow": -41.77
+    },
+    {
+      "id": "robot_lab_spring_leg",
+      "text": "Spring Leg",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 74.48,
+      "overflow": -22.52
+    },
+    {
+      "id": "robot_lab_circuit_cat",
+      "text": "Circuit Cat",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 74.22,
+      "overflow": -22.78
+    },
+    {
+      "id": "robot_lab_battery_pack",
+      "text": "Battery Pack",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 91.97,
+      "overflow": -5.03
+    },
+    {
+      "id": "robot_lab_wrench_pal",
+      "text": "Wrench Pal",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 80.48,
+      "overflow": -16.52
+    },
+    {
+      "id": "robot_lab_lab_keeper",
+      "text": "Lab Keeper",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 80.48,
+      "overflow": -16.52
+    },
+    {
+      "id": "robot_lab_mega_mech",
+      "text": "Mega Mech",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 81.73,
+      "overflow": -15.27
+    },
+    {
+      "id": "pirate_crew_eye_patch",
+      "text": "Eye Patch",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 70.73,
+      "overflow": -26.27
+    },
+    {
+      "id": "pirate_crew_peg_leg",
+      "text": "Peg Leg",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 57.23,
+      "overflow": -39.77
+    },
+    {
+      "id": "pirate_crew_parrot_pet",
+      "text": "Parrot Pet",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 73.48,
+      "overflow": -23.52
+    },
+    {
+      "id": "pirate_crew_long_scope",
+      "text": "Long Scope",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 81.48,
+      "overflow": -15.52
+    },
+    {
+      "id": "pirate_crew_skull_flag",
+      "text": "Skull Flag",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 68.48,
+      "overflow": -28.52
+    },
+    {
+      "id": "pirate_crew_anchor_arm",
+      "text": "Anchor Arm",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 83.48,
+      "overflow": -13.52
+    },
+    {
+      "id": "pirate_crew_ship_wheel",
+      "text": "Ship Wheel",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 78.48,
+      "overflow": -18.52
+    },
+    {
+      "id": "pirate_crew_cannon_ball",
+      "text": "Cannon Ball",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 84.22,
+      "overflow": -12.78
+    },
+    {
+      "id": "pirate_crew_sea_captain",
+      "text": "Sea Captain",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 85.22,
+      "overflow": -11.78
+    },
+    {
+      "id": "pirate_crew_ghost_galleon",
+      "text": "Ghost Galleon",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 99.72,
+      "overflow": 2.72
+    },
+    {
+      "id": "frost_crystal_star",
+      "text": "Crystal Star",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 82.97,
+      "overflow": -14.03
+    },
+    {
+      "id": "frost_ice_block",
+      "text": "Ice Block",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 64.73,
+      "overflow": -32.27
+    },
+    {
+      "id": "frost_knit_scarf",
+      "text": "Knit Scarf",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 69.48,
+      "overflow": -27.52
+    },
+    {
+      "id": "frost_fur_boot",
+      "text": "Fur Boot",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 59.98,
+      "overflow": -37.02
+    },
+    {
+      "id": "frost_ice_wing",
+      "text": "Ice Wing",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 60.98,
+      "overflow": -36.02
+    },
+    {
+      "id": "frost_ice_skater",
+      "text": "Ice Skater",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 72.48,
+      "overflow": -24.52
+    },
+    {
+      "id": "frost_snow_globe",
+      "text": "Snow Globe",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 83.48,
+      "overflow": -13.52
+    },
+    {
+      "id": "frost_polar_pal",
+      "text": "Polar Pal",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 63.73,
+      "overflow": -33.27
+    },
+    {
+      "id": "frost_glacier_guard",
+      "text": "Glacier Guard",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 96.72,
+      "overflow": -0.28
+    },
+    {
+      "id": "frost_aurora_crown",
+      "text": "Aurora Crown",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 96.97,
+      "overflow": -0.03
+    },
+    {
+      "id": "dino_park_speckled_egg",
+      "text": "Speckled Egg",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 94.97,
+      "overflow": -2.03
+    },
+    {
+      "id": "dino_park_bone_horn",
+      "text": "Bone Horn",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 74.73,
+      "overflow": -22.27
+    },
+    {
+      "id": "dino_park_tiny_claw",
+      "text": "Tiny Claw",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 67.73,
+      "overflow": -29.27
+    },
+    {
+      "id": "dino_park_tail_spike",
+      "text": "Tail Spike",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 66.48,
+      "overflow": -30.52
+    },
+    {
+      "id": "dino_park_diplodocus",
+      "text": "Diplodocus",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 77.48,
+      "overflow": -19.52
+    },
+    {
+      "id": "dino_park_raptor_foot",
+      "text": "Raptor Foot",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 83.22,
+      "overflow": -13.78
+    },
+    {
+      "id": "dino_park_amber_drop",
+      "text": "Amber Drop",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 85.48,
+      "overflow": -11.52
+    },
+    {
+      "id": "dino_park_fern_snack",
+      "text": "Fern Snack",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 78.48,
+      "overflow": -18.52
+    },
+    {
+      "id": "dino_park_fossil_king",
+      "text": "Fossil King",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 75.22,
+      "overflow": -21.78
+    },
+    {
+      "id": "dino_park_meteor_rex",
+      "text": "Meteor Rex",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 81.48,
+      "overflow": -15.52
+    },
+    {
+      "id": "bloom_petal_puff",
+      "text": "Petal Puff",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 71.48,
+      "overflow": -25.52
+    },
+    {
+      "id": "bloom_pot_sprout",
+      "text": "Pot Sprout",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 75.48,
+      "overflow": -21.52
+    },
+    {
+      "id": "bloom_spot_bug",
+      "text": "Spot Bug",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 63.98,
+      "overflow": -33.02
+    },
+    {
+      "id": "bloom_dew_drop",
+      "text": "Dew Drop",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 69.98,
+      "overflow": -27.02
+    },
+    {
+      "id": "bloom_bumble_pal",
+      "text": "Bumble Pal",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 80.48,
+      "overflow": -16.52
+    },
+    {
+      "id": "bloom_sun_bloom",
+      "text": "Sun Bloom",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 75.73,
+      "overflow": -21.27
+    },
+    {
+      "id": "bloom_vine_wrap",
+      "text": "Vine Wrap",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 72.73,
+      "overflow": -24.27
+    },
+    {
+      "id": "bloom_splash_can",
+      "text": "Splash Can",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 78.48,
+      "overflow": -18.52
+    },
+    {
+      "id": "bloom_flower_queen",
+      "text": "Flower Queen",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 97.97,
+      "overflow": 0.97
+    },
+    {
+      "id": "bloom_tiny_biome",
+      "text": "Tiny Biome",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 78.48,
+      "overflow": -18.52
+    },
+    {
+      "id": "ghosts_blanket_boo",
+      "text": "Blanket Boo",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 86.22,
+      "overflow": -10.78
+    },
+    {
+      "id": "ghosts_boo_lantern",
+      "text": "Boo Lantern",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 86.22,
+      "overflow": -10.78
+    },
+    {
+      "id": "ghosts_chain_link",
+      "text": "Chain Link",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 73.48,
+      "overflow": -23.52
+    },
+    {
+      "id": "ghosts_tomb_slab",
+      "text": "Tomb Slab",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 72.73,
+      "overflow": -24.27
+    },
+    {
+      "id": "ghosts_bat_wing",
+      "text": "Bat Wing",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 63.98,
+      "overflow": -33.02
+    },
+    {
+      "id": "ghosts_web_spinner",
+      "text": "Web Spinner",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 89.22,
+      "overflow": -7.78
+    },
+    {
+      "id": "ghosts_mist_puff",
+      "text": "Mist Puff",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 64.73,
+      "overflow": -32.27
+    },
+    {
+      "id": "ghosts_bone_key",
+      "text": "Bone Key",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 66.98,
+      "overflow": -30.02
+    },
+    {
+      "id": "ghosts_spectral_duke",
+      "text": "Spectral Duke",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 99.72,
+      "overflow": 2.72
+    },
+    {
+      "id": "ghosts_phantom_gate",
+      "text": "Phantom Gate",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 102.97,
+      "overflow": 5.97
+    },
+    {
+      "id": "spellbook_rune_rock",
+      "text": "Rune Rock",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 75.73,
+      "overflow": -21.27
+    },
+    {
+      "id": "spellbook_wand_spark",
+      "text": "Wand Spark",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 85.48,
+      "overflow": -11.52
+    },
+    {
+      "id": "spellbook_cape_clasp",
+      "text": "Cape Clasp",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 79.48,
+      "overflow": -17.52
+    },
+    {
+      "id": "spellbook_potion_flask",
+      "text": "Potion Flask",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 87.97,
+      "overflow": -9.03
+    },
+    {
+      "id": "spellbook_moon_book",
+      "text": "Moon Book",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 79.73,
+      "overflow": -17.27
+    },
+    {
+      "id": "spellbook_scry_orb",
+      "text": "Scry Orb",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 59.98,
+      "overflow": -37.02
+    },
+    {
+      "id": "spellbook_old_scroll",
+      "text": "Old Scroll",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 66.48,
+      "overflow": -30.52
+    },
+    {
+      "id": "spellbook_wizard_hat",
+      "text": "Wizard Hat",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 78.48,
+      "overflow": -18.52
+    },
+    {
+      "id": "spellbook_archmage_staff",
+      "text": "Archmage Staff",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 111.47,
+      "overflow": 14.47
+    },
+    {
+      "id": "spellbook_eclipse_owl",
+      "text": "???",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 23.25,
+      "overflow": -73.75
+    },
+    {
+      "id": "volcano_magma_lamp",
+      "text": "Magma Lamp",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 96.48,
+      "overflow": -0.52
+    },
+    {
+      "id": "volcano_ash_puff",
+      "text": "Ash Puff",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 60.98,
+      "overflow": -36.02
+    },
+    {
+      "id": "volcano_steam_vent",
+      "text": "Steam Vent",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 82.48,
+      "overflow": -14.52
+    },
+    {
+      "id": "volcano_fire_gem",
+      "text": "Fire Gem",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 64.98,
+      "overflow": -32.02
+    },
+    {
+      "id": "volcano_rock_heap",
+      "text": "Rock Heap",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 76.73,
+      "overflow": -20.27
+    },
+    {
+      "id": "volcano_lava_flow",
+      "text": "Lava Flow",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 70.73,
+      "overflow": -26.27
+    },
+    {
+      "id": "volcano_ember_spark",
+      "text": "Ember Spark",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 91.22,
+      "overflow": -5.78
+    },
+    {
+      "id": "volcano_black_glass",
+      "text": "Black Glass",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 82.22,
+      "overflow": -14.78
+    },
+    {
+      "id": "volcano_caldera_king",
+      "text": "Caldera King",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 89.97,
+      "overflow": -7.03
+    },
+    {
+      "id": "volcano_magma_titan",
+      "text": "Magma Titan",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 93.22,
+      "overflow": -3.78
+    },
+    {
+      "id": "arcade_pixel_heart",
+      "text": "Pixel Heart",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 78.22,
+      "overflow": -18.78
+    },
+    {
+      "id": "arcade_coin_slot",
+      "text": "Coin Slot",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 62.73,
+      "overflow": -34.27
+    },
+    {
+      "id": "arcade_joystick",
+      "text": "Joystick",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 54.98,
+      "overflow": -42.02
+    },
+    {
+      "id": "arcade_high_score",
+      "text": "High Score",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 76.48,
+      "overflow": -20.52
+    },
+    {
+      "id": "arcade_claw_prize",
+      "text": "Claw Prize",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 74.48,
+      "overflow": -22.52
+    },
+    {
+      "id": "arcade_neon_token",
+      "text": "Neon Token",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 83.48,
+      "overflow": -13.52
+    },
+    {
+      "id": "arcade_pixel_cat",
+      "text": "Pixel Cat",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 62.73,
+      "overflow": -34.27
+    },
+    {
+      "id": "arcade_boss_sprite",
+      "text": "Boss Sprite",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 80.22,
+      "overflow": -16.78
+    },
+    {
+      "id": "arcade_game_champ",
+      "text": "Game Champ",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 96.48,
+      "overflow": -0.52
+    },
+    {
+      "id": "arcade_neon_sprinter",
+      "text": "Neon Sprinter",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 97.72,
+      "overflow": 0.72
+    },
+    {
+      "id": "desert_sand_castle",
+      "text": "Sand Castle",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 84.22,
+      "overflow": -12.78
+    },
+    {
+      "id": "desert_cactus_pal",
+      "text": "Cactus Pal",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 75.48,
+      "overflow": -21.52
+    },
+    {
+      "id": "desert_camel_hump",
+      "text": "Camel Hump",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 91.48,
+      "overflow": -5.52
+    },
+    {
+      "id": "desert_sun_visor",
+      "text": "Sun Visor",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 66.73,
+      "overflow": -30.27
+    },
+    {
+      "id": "desert_dune_wave",
+      "text": "Dune Wave",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 80.73,
+      "overflow": -16.27
+    },
+    {
+      "id": "desert_scarab_shell",
+      "text": "Scarab Shell",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 86.97,
+      "overflow": -10.03
+    },
+    {
+      "id": "desert_oasis_palm",
+      "text": "Oasis Palm",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 79.48,
+      "overflow": -17.52
+    },
+    {
+      "id": "desert_mirage_gate",
+      "text": "Mirage Gate",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 87.22,
+      "overflow": -9.78
+    },
+    {
+      "id": "desert_pharaoh_mask",
+      "text": "Pharaoh Mask",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 101.97,
+      "overflow": 4.97
+    },
+    {
+      "id": "desert_sun_serpent",
+      "text": "Sun Serpent",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 86.22,
+      "overflow": -10.78
+    },
+    {
+      "id": "knight_tin_shield",
+      "text": "Tin Shield",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 68.48,
+      "overflow": -28.52
+    },
+    {
+      "id": "knight_plume_helm",
+      "text": "Plume Helm",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 86.48,
+      "overflow": -10.52
+    },
+    {
+      "id": "knight_metal_glove",
+      "text": "Metal Glove",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 84.22,
+      "overflow": -12.78
+    },
+    {
+      "id": "knight_cross_visor",
+      "text": "Cross Visor",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 80.22,
+      "overflow": -16.78
+    },
+    {
+      "id": "knight_short_sword",
+      "text": "Short Sword",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 86.22,
+      "overflow": -10.78
+    },
+    {
+      "id": "knight_pony_helm",
+      "text": "Pony Helm",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 76.73,
+      "overflow": -20.27
+    },
+    {
+      "id": "knight_herald_flag",
+      "text": "Herald Flag",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 81.22,
+      "overflow": -15.78
+    },
+    {
+      "id": "knight_tower_shield",
+      "text": "Tower Shield",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 88.97,
+      "overflow": -8.03
+    },
+    {
+      "id": "knight_royal_guard",
+      "text": "Royal Guard",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 86.22,
+      "overflow": -10.78
+    },
+    {
+      "id": "knight_gilded_dragon",
+      "text": "Gilded Dragon",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 100.72,
+      "overflow": 3.72
+    },
+    {
+      "id": "jungle_leaf_crown",
+      "text": "Leaf Crown",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 80.48,
+      "overflow": -16.52
+    },
+    {
+      "id": "jungle_monkey_tail",
+      "text": "Monkey Tail",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 83.22,
+      "overflow": -13.78
+    },
+    {
+      "id": "jungle_big_leaf",
+      "text": "Big Leaf",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 57.98,
+      "overflow": -39.02
+    },
+    {
+      "id": "jungle_tree_frog",
+      "text": "Tree Frog",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 66.73,
+      "overflow": -30.27
+    },
+    {
+      "id": "jungle_vine_swing",
+      "text": "Vine Swing",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 77.48,
+      "overflow": -19.52
+    },
+    {
+      "id": "jungle_river_boat",
+      "text": "River Boat",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 73.48,
+      "overflow": -23.52
+    },
+    {
+      "id": "jungle_tiger_stripe",
+      "text": "Tiger Stripe",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 81.97,
+      "overflow": -15.03
+    },
+    {
+      "id": "jungle_toucan_beak",
+      "text": "Toucan Beak",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 90.22,
+      "overflow": -6.78
+    },
+    {
+      "id": "jungle_leaf_idol",
+      "text": "Leaf Idol",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 61.73,
+      "overflow": -35.27
+    },
+    {
+      "id": "jungle_golden_jaguar",
+      "text": "Golden Jaguar",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 99.72,
+      "overflow": 2.72
+    },
+    {
+      "id": "clock_tower_gear_tick",
+      "text": "Gear Tick",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 67.73,
+      "overflow": -29.27
+    },
+    {
+      "id": "clock_tower_bell_clapper",
+      "text": "Bell Clapper",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 84.97,
+      "overflow": -12.03
+    },
+    {
+      "id": "clock_tower_hour_hand",
+      "text": "Hour Hand",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 75.73,
+      "overflow": -21.27
+    },
+    {
+      "id": "clock_tower_pendulum",
+      "text": "Pendulum",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 70.98,
+      "overflow": -26.02
+    },
+    {
+      "id": "clock_tower_cuckoo_bird",
+      "text": "Cuckoo Bird",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 85.22,
+      "overflow": -11.78
+    },
+    {
+      "id": "clock_tower_roof_spire",
+      "text": "Roof Spire",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 73.48,
+      "overflow": -23.52
+    },
+    {
+      "id": "clock_tower_cog_stack",
+      "text": "Cog Stack",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 71.73,
+      "overflow": -25.27
+    },
+    {
+      "id": "clock_tower_sand_timer",
+      "text": "Sand Timer",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 80.48,
+      "overflow": -16.52
+    },
+    {
+      "id": "clock_tower_clock_keeper",
+      "text": "Clock Keeper",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 93.97,
+      "overflow": -3.03
+    },
+    {
+      "id": "clock_tower_midnight_chime",
+      "text": "Midnight Chime",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 110.47,
+      "overflow": 13.47
+    },
+    {
+      "id": "dream_pillow_puff",
+      "text": "Pillow Puff",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 76.22,
+      "overflow": -20.78
+    },
+    {
+      "id": "dream_night_cap",
+      "text": "Night Cap",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 69.73,
+      "overflow": -27.27
+    },
+    {
+      "id": "dream_sleepy_moon",
+      "text": "Sleepy Moon",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 90.22,
+      "overflow": -6.78
+    },
+    {
+      "id": "dream_cloud_bed",
+      "text": "Cloud Bed",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 71.73,
+      "overflow": -25.27
+    },
+    {
+      "id": "dream_star_door",
+      "text": "Star Door",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 67.73,
+      "overflow": -29.27
+    },
+    {
+      "id": "dream_catcher_hoop",
+      "text": "Catcher Hoop",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 96.97,
+      "overflow": -0.03
+    },
+    {
+      "id": "dream_counting_sheep",
+      "text": "Counting Sheep",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 111.47,
+      "overflow": 14.47
+    },
+    {
+      "id": "dream_twinkle_trail",
+      "text": "Twinkle Trail",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 87.72,
+      "overflow": -9.28
+    },
+    {
+      "id": "dream_lullaby_bird",
+      "text": "Lullaby Bird",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 81.97,
+      "overflow": -15.03
+    },
+    {
+      "id": "dream_moon_rider",
+      "text": "Moon Rider",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 80.48,
+      "overflow": -16.52
+    },
+    {
+      "id": "puzzle_odd_piece",
+      "text": "Odd Piece",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 71.73,
+      "overflow": -25.27
+    },
+    {
+      "id": "puzzle_square_pair",
+      "text": "Square Pair",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 82.22,
+      "overflow": -14.78
+    },
+    {
+      "id": "puzzle_dot_grid",
+      "text": "Dot Grid",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 58.98,
+      "overflow": -38.02
+    },
+    {
+      "id": "puzzle_maze_ball",
+      "text": "Maze Ball",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 68.73,
+      "overflow": -28.27
+    },
+    {
+      "id": "puzzle_match_pair",
+      "text": "Match Pair",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 76.48,
+      "overflow": -20.52
+    },
+    {
+      "id": "puzzle_cube_fold",
+      "text": "Cube Fold",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 69.73,
+      "overflow": -27.27
+    },
+    {
+      "id": "puzzle_hidden_piece",
+      "text": "Hidden Piece",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 92.97,
+      "overflow": -4.03
+    },
+    {
+      "id": "puzzle_tangram_cat",
+      "text": "Tangram Cat",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 90.22,
+      "overflow": -6.78
+    },
+    {
+      "id": "puzzle_grid_master",
+      "text": "Grid Master",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 83.22,
+      "overflow": -13.78
+    },
+    {
+      "id": "puzzle_logic_core",
+      "text": "Logic Core",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 74.48,
+      "overflow": -22.52
+    },
+    {
+      "id": "night_market_lantern_row",
+      "text": "Lantern Row",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 89.22,
+      "overflow": -7.78
+    },
+    {
+      "id": "night_market_skewer_stick",
+      "text": "Skewer Stick",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 91.97,
+      "overflow": -5.03
+    },
+    {
+      "id": "night_market_steamed_bun",
+      "text": "Steamed Bun",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 95.22,
+      "overflow": -1.78
+    },
+    {
+      "id": "night_market_bubble_tea",
+      "text": "Bubble Tea",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 77.48,
+      "overflow": -19.52
+    },
+    {
+      "id": "night_market_fish_ball",
+      "text": "Fish Ball",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 59.73,
+      "overflow": -37.27
+    },
+    {
+      "id": "night_market_folding_fan",
+      "text": "Folding Fan",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 80.22,
+      "overflow": -16.78
+    },
+    {
+      "id": "night_market_dragon_kite",
+      "text": "Dragon Kite",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 84.22,
+      "overflow": -12.78
+    },
+    {
+      "id": "night_market_sugar_dragon",
+      "text": "Sugar Dragon",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 96.97,
+      "overflow": -0.03
+    },
+    {
+      "id": "night_market_stall_keeper",
+      "text": "Stall Keeper",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 85.97,
+      "overflow": -11.03
+    },
+    {
+      "id": "night_market_neon_lion",
+      "text": "Neon Lion",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 70.73,
+      "overflow": -26.27
+    },
+    {
+      "id": "fireworks_sparkler",
+      "text": "Sparkler",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 58.98,
+      "overflow": -38.02
+    },
+    {
+      "id": "fireworks_rocket_pop",
+      "text": "Rocket Pop",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 81.48,
+      "overflow": -15.52
+    },
+    {
+      "id": "fireworks_fuse_coil",
+      "text": "Fuse Coil",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 63.73,
+      "overflow": -33.27
+    },
+    {
+      "id": "fireworks_paper_tube",
+      "text": "Paper Tube",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 80.48,
+      "overflow": -16.52
+    },
+    {
+      "id": "fireworks_peony_burst",
+      "text": "Peony Burst",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 86.22,
+      "overflow": -10.78
+    },
+    {
+      "id": "fireworks_ring_burst",
+      "text": "Ring Burst",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 73.48,
+      "overflow": -23.52
+    },
+    {
+      "id": "fireworks_willow_fall",
+      "text": "Willow Fall",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 74.22,
+      "overflow": -22.78
+    },
+    {
+      "id": "fireworks_double_bloom",
+      "text": "Double Bloom",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 98.97,
+      "overflow": 1.97
+    },
+    {
+      "id": "fireworks_finale_sky",
+      "text": "Finale Sky",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 72.48,
+      "overflow": -24.52
+    },
+    {
+      "id": "fireworks_eclipse_comet",
+      "text": "???",
+      "contentWidth": 97,
+      "lineCount": 1,
+      "maxLineWidth": 23.25,
+      "overflow": -73.75
+    }
+  ]
+}
