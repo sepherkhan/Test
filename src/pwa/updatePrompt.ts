@@ -102,6 +102,7 @@ export class UpdateNotice {
   private reloaded = false;
   private controllerChanged = false;
   private waitForHome = false;
+  private sameBuildActivated: string | null = null;
   private readonly holds = new Set<string>();
 
   constructor(options: UpdateNoticeOptions = {}) {
@@ -139,7 +140,20 @@ export class UpdateNotice {
   /** A worker announced itself as waiting for this build id. */
   announce(waiting: WaitingWorkerLike | null | undefined, buildId: string | null | undefined): boolean {
     if (!waiting || !buildId || this.reloadRequested) return false;
-    if (buildId === this.currentBuildId) return false;
+    if (buildId === this.currentBuildId) {
+      // The page already runs this build (for example after an online reload
+      // following an offline load) while the old worker still controls it.
+      // Activate the waiting worker now so the shell cache matches the page.
+      if (this.sameBuildActivated !== buildId) {
+        this.sameBuildActivated = buildId;
+        try {
+          waiting.postMessage({ type: 'SKIP_WAITING' });
+        } catch {
+          /* A worker that went away leaves the old worker in control; next load retries. */
+        }
+      }
+      return false;
+    }
     if (this.waitingBuildId === buildId) {
       this.waiting = waiting;
       return false;
