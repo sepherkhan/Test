@@ -16272,7 +16272,8 @@ html[lang^='zh'] .board-hidden__en {
 
 .col-tile__equipped {
   position: absolute;
-  top: 4px;
+  /* Bottom-left inside the tile box, clear of the top-left state badge and the top-right star. */
+  bottom: calc(8px + 1.4666667em);
   left: 4px;
   z-index: 2;
   display: inline-flex;

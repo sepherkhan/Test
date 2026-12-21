@@ -1,0 +1,3 @@
+vitest exit 0: 113 test files passed, 1288 tests passed
+npm run build exit 0
+npm run release:check exit 1: only the 6 legal placeholders ({{CONTACT_EMAIL}}, {{GOVERNING_LAW}} in privacy.html, support.html, terms.html)

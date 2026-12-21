@@ -449,6 +449,16 @@ describe('collection filter and search: state, favourites, equipped and calm mod
     expect(Object.keys(window.localStorage).sort()).toEqual(keysBefore);
   });
 
+  it('keeps the Selected and Equipped labels on separate tile edges', () => {
+    const stateBlock = CSS.match(/\.col-tile__state,\s*\.skin-tile__state,\s*\.theme-tile__state\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(stateBlock).toContain('top: 2px;');
+    expect(stateBlock).toContain('left: 2px;');
+    const equippedBlock = CSS_BLOCK.match(/\.col-tile__equipped\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(equippedBlock).toContain('bottom: calc(8px + 1.4666667em);');
+    expect(equippedBlock).toContain('left: 4px;');
+    expect(equippedBlock).not.toContain('top:');
+  });
+
   it('is static under Calm Play and Reduce Motion, works offline and keeps save version 3 and dev tools on', () => {
     expect(CSS_BLOCK).toContain('transition: none !important;');
     expect(CSS_BLOCK).toContain("animation: none !important;");
