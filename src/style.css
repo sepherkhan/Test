@@ -15393,9 +15393,10 @@ html[lang^='zh'] .board-hidden__en {
 
 .col-crate-tile__name {
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  overflow-wrap: break-word;
   font-size: 11px;
   font-size: calc((11px) * var(--text-scale));
   line-height: 1.2;
@@ -24464,6 +24465,21 @@ html[data-text-size='l'] .help-close {
 html[data-text-size='l'] .btn {
   height: auto;
   min-height: var(--h-btn);
+}
+
+/* Large text: mode card titles wrap at word boundaries only. In the four-card
+   row the Campaign label would otherwise split mid-word, so cap that title at
+   a size that fits the narrow card. */
+html[data-text-size='l'] .mode-cards .mode-card__title,
+html[data-text-size='l'] .mode-card-quick .mode-card__title {
+  overflow-wrap: normal;
+  word-break: keep-all;
+}
+
+@media (min-width: 720px) and (min-height: 560px) {
+  html[data-text-size='l'] .mode-card--campaign .mode-card__title {
+    font-size: min(calc(1.25rem * var(--text-scale)), 21px);
+  }
 }
 
 /* Large text: pause stats share one row when they fit and wrap when they do not. */
