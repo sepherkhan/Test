@@ -519,6 +519,9 @@ svg {
   align-items: center;
   gap: var(--s2);
   pointer-events: auto;
+  /* Keep the HUD sound toggle beside, not under, the fixed Pause button. */
+  padding-top: 8px;
+  padding-right: 60px;
 }
 
 /* HUD and pause sound toggles share the menu toggle's two icons. */
@@ -13481,12 +13484,6 @@ html[lang^='zh'] .board-hidden__en {
   #btn-pause {
     top: calc(var(--safe-top) + 16px);
     right: calc(var(--safe-right) + 16px);
-  }
-
-  /* Keep the HUD sound toggle beside, not under, the fixed Pause button. */
-  .hud__actions {
-    padding-top: 8px;
-    padding-right: 60px;
   }
 }
 
