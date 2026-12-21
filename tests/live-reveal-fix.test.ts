@@ -171,18 +171,22 @@ describe('OPEN 1 single near-miss reveal', () => {
 });
 
 describe('Reduce Motion static reveal', () => {
-  it('shows the OPEN 10 summary at once with no reels or glide', () => {
+  it('uses the short shared reveal before the OPEN 10 summary with no reels or glide', () => {
     const results = Array.from({ length: 10 }, (_, index) => nonSecretResult(index));
     ui!.open(viewState(true));
     ui!.play(openResult(results), viewState(true));
 
     expect(document.querySelectorAll('#loot-wheels .loot-wheel')).toHaveLength(0);
-    expect(document.getElementById('loot-view-summary')!.hidden).toBe(false);
-    expect(document.querySelectorAll('#loot-summary-grid .loot-card')).toHaveLength(10);
+    expect(document.getElementById('loot-view-reveal')!.hidden).toBe(false);
+    expect(document.getElementById('loot-reveal-actions')!.hidden).toBe(true);
+    expect(document.getElementById('loot-view-summary')!.hidden).toBe(true);
     expect(document.getElementById('loot-near-miss')!.hidden).toBe(true);
 
-    vi.advanceTimersByTime(5000);
+    vi.advanceTimersByTime(1549);
+    expect(document.getElementById('loot-view-summary')!.hidden).toBe(true);
+    vi.advanceTimersByTime(1);
     expect(document.getElementById('loot-view-summary')!.hidden).toBe(false);
+    expect(document.querySelectorAll('#loot-summary-grid .loot-card')).toHaveLength(10);
     expect(document.querySelectorAll('#loot-wheels .loot-wheel')).toHaveLength(0);
   });
 

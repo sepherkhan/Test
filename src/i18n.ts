@@ -288,8 +288,8 @@ export function translateToZh(text: string): string {
     return text.replace(core, `已找到 ${m[1]} / ${m[2]} · 隐藏：${translateExact(m[3])}`);
   if ((m = core.match(/^ONE OPEN 50 SPARKS · TEN OPEN 500 SPARKS · (.+) CRATE$/)))
     return text.replace(core, `单开 50 火花 · 十连开 500 火花 · ${crateLabel(m[1])}`);
-  if ((m = core.match(/^(.+) CRATE · SAME ODDS IN EVERY CRATE$/)))
-    return text.replace(core, `${crateLabel(m[1])} · 每个宝箱概率相同`);
+  if ((m = core.match(/^(.+) CRATE · LIVE ODDS$/)))
+    return text.replace(core, `${crateLabel(m[1])} · 实时概率`);
   if ((m = core.match(/^(COMMON|UNCOMMON|RARE|EPIC|LEGENDARY|SECRET) · (.+) CRATE$/)))
     return text.replace(core, `${translateExact(m[1])} · ${crateLabel(m[2])}`);
   if ((m = core.match(/^(.+) CRATE$/))) return text.replace(core, crateLabel(m[1]));

@@ -489,6 +489,52 @@ test('wave 6: missing-tier loot falls back to the nearest present tier without c
   assert.equal(Object.values(sim.counts).reduce((a, b) => a + b, 0), 5000);
 });
 
+test('wave 6: panel odds equal roll table and every advertised Secret is reachable', () => {
+  for (const crateId of WAVE6) {
+    const catalogue = skinsMod.CRATE_LOOT_CATALOGUES[crateId];
+    const odds = lootMod.crateLootOdds(catalogue);
+    assert.equal(Object.values(odds).reduce((sum, weight) => sum + weight, 0), 1_000_000, `${crateId} odds sum`);
+    const hasLegendary = catalogue.some((entry) => entry.tier === 'legendary');
+    const hasSecretRow = catalogue.some((entry) => entry.tier === 'secret');
+    const expected = {
+      common: 499000,
+      rare: 300000,
+      epic: 150000 + (hasLegendary ? 0 : 50000 + (hasSecretRow ? 0 : 1000)),
+      legendary: hasLegendary ? 50000 + (hasSecretRow ? 0 : 1000) : 0,
+      secret: hasSecretRow ? 1000 : 0,
+    };
+    assert.deepEqual({ ...odds }, expected, `${crateId} panel odds match roll table`);
+
+    const advertised = cratesMod.CRATE_SECRET_IDS[crateId];
+    const reachable = lootMod.crateHasReachableSecret(catalogue);
+    const roll = lootMod.resolveLootOpen({ balance: 50, owned: [], count: 1, seed: 43, catalogue });
+    assert.equal(roll.ok, true, `${crateId} secret seed opens`);
+    if (advertised) {
+      assert.equal(reachable, true, `${crateId} advertised Secret is reachable`);
+      assert.equal(roll.results[0].tier, 'secret', `${crateId} secret seed is Secret`);
+      assert.equal(roll.results[0].skinId, advertised, `${crateId} Secret seed gives the advertised Secret`);
+    } else {
+      assert.equal(reachable, false, `${crateId} has no reachable Secret`);
+      assert.equal(odds.secret, 0, `${crateId} Secret row is 0`);
+      assert.notEqual(roll.results[0].tier, 'secret', `${crateId} secret seed folds down, no fake Secret`);
+    }
+  }
+  assert.deepEqual({ ...lootMod.crateLootOdds(skinsMod.CRATE_LOOT_CATALOGUES.volcano) }, {
+    common: 499000,
+    rare: 300000,
+    epic: 150000,
+    legendary: 51000,
+    secret: 0,
+  });
+  assert.deepEqual({ ...lootMod.crateLootOdds(skinsMod.CRATE_LOOT_CATALOGUES.clock_tower) }, {
+    common: 499000,
+    rare: 300000,
+    epic: 201000,
+    legendary: 0,
+    secret: 0,
+  });
+});
+
 test('wave 6: UI copy and dynamic collection filters include the new crates', async () => {
   const html = await readFile(path.resolve('index.html'), 'utf8');
   assert.ok(html.includes('41 THEMED CRATES · 410 CHARACTERS'));

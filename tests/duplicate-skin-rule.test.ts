@@ -4,6 +4,7 @@ import path from 'node:path';
 import {
   DUPLICATE_REFUND,
   createLootRng,
+  duplicateRefundFor,
   pickLootSkin,
   resolveLootOpen,
   rollLootTier,
@@ -12,6 +13,7 @@ import {
   type LootResult,
   type LootTier,
 } from '../src/game/loot';
+import { CRATE_SECRET_IDS } from '../src/game/crates';
 import { CRATE_LOOT_CATALOGUES, crateSkins } from '../src/game/skins';
 import { SaveStore, SAVE_VERSION, defaultSave, sanitizeSave } from '../src/game/save';
 import { t } from '../src/game/strings';
@@ -139,6 +141,42 @@ describe('duplicate refund rules', () => {
     ]);
     expect(result.balanceAfter).toBe(50);
   });
+
+  it('pays live rarity on all 9 four-tier crates and Garden Keeper now pays 20', () => {
+    const fourTier = ['garden', 'weather', 'toybox', 'school', 'camping', 'cinema', 'ninja', 'clinic', 'detective'];
+    expect(duplicateRefundFor('common')).toBe(5);
+    expect(duplicateRefundFor('uncommon')).toBe(10);
+    expect(duplicateRefundFor('rare')).toBe(10);
+    expect(duplicateRefundFor('epic')).toBe(20);
+    expect(duplicateRefundFor('legendary')).toBe(40);
+    expect(duplicateRefundFor('secret')).toBe(50);
+    const secretSeed = seedForTier('secret');
+    for (const crateId of fourTier) {
+      const catalogue = CRATE_LOOT_CATALOGUES[crateId as keyof typeof CRATE_LOOT_CATALOGUES];
+      const liveTier = new Map(catalogue.map((entry) => [entry.id, entry.tier]));
+      const allOwned = catalogue.map((entry) => entry.id);
+      const batch = resolveLootOpen({ balance: 500, owned: allOwned, count: 10, seed: 9123, catalogue });
+      expect(batch.ok).toBe(true);
+      if (!batch.ok) continue;
+      for (const row of batch.results) {
+        expect(row.duplicate).toBe(true);
+        expect(row.refund).toBe(duplicateRefundFor(liveTier.get(row.skinId)!));
+      }
+      const sealId = CRATE_SECRET_IDS[crateId as keyof typeof CRATE_SECRET_IDS]!;
+      const seal = resolveLootOpen({
+        balance: 50,
+        owned: [sealId],
+        count: 1,
+        seed: secretSeed,
+        catalogue,
+      });
+      expect(seal.ok).toBe(true);
+      if (!seal.ok) continue;
+      expect(seal.results[0]).toMatchObject({ skinId: sealId, tier: 'secret', duplicate: true, refund: 20 });
+      expect(seal.balanceAfter).toBe(20);
+    }
+    expect(CRATE_SECRET_IDS.garden).toBe('garden_gnome');
+  });
 });
 
 describe('duplicate save keys and migration', () => {
@@ -247,6 +285,8 @@ describe('duplicate save keys and migration', () => {
 
 describe('duplicate reveal UI and strings', () => {
   let ui: LootUI | null = null;
+  let soundSpy: ReturnType<typeof vi.fn>;
+  let hapticSpy: ReturnType<typeof vi.fn>;
 
   const NON_SECRET_POOL = CRATE_LOOT_CATALOGUES.spaceship.filter((entry) => entry.tier !== 'secret');
 
@@ -325,13 +365,15 @@ describe('duplicate reveal UI and strings', () => {
       }) as unknown as CanvasRenderingContext2D;
     } as unknown as typeof HTMLCanvasElement.prototype.getContext);
     document.body.innerHTML = LOOT_MARKUP;
+    soundSpy = vi.fn();
+    hapticSpy = vi.fn();
     ui = new LootUI({
       onClose: vi.fn(),
       onOpen: vi.fn(),
       onCrate: vi.fn(),
       onCollection: vi.fn(),
-      onSound: vi.fn(),
-      onHaptic: vi.fn(),
+      onSound: soundSpy,
+      onHaptic: hapticSpy,
     });
   });
 
@@ -421,7 +463,7 @@ describe('duplicate reveal UI and strings', () => {
     const withDup = makeResult(results);
     ui!.open(viewState(false));
     ui!.play(withDup, viewState(false, withDup.balanceAfter));
-    vi.advanceTimersByTime(8000);
+    vi.advanceTimersByTime(13000);
     expect(document.getElementById('loot-view-summary')!.hidden).toBe(false);
     const cards = [...document.querySelectorAll<HTMLElement>('#loot-summary-grid .loot-card')];
     expect(cards).toHaveLength(10);
@@ -450,10 +492,62 @@ describe('duplicate reveal UI and strings', () => {
     ui!.close();
     ui!.open(viewState(false));
     ui!.play(noDup, viewState(false, noDup.balanceAfter));
-    vi.advanceTimersByTime(8000);
+    vi.advanceTimersByTime(13000);
     expect(document.getElementById('loot-view-summary')!.hidden).toBe(false);
     expect(document.querySelectorAll('#loot-summary-grid .loot-dup-pill')).toHaveLength(0);
     expect(document.getElementById('loot-summary-refund')!.hidden).toBe(true);
     expect(document.getElementById('loot-summary-refund')!.textContent).toBe('');
+  });
+
+  it('uses the same reveal timing, cues, glow class and action delay for common and Secret', () => {
+    const run = (result: LootResult, reduceMotion: boolean) => {
+      ui!.close();
+      ui!.open(viewState(reduceMotion));
+      soundSpy.mockClear();
+      const open = makeResult([result]);
+      ui!.play(open, viewState(reduceMotion, open.balanceAfter));
+      if (reduceMotion) {
+        vi.advanceTimersByTime(1349);
+        const before = document.getElementById('loot-reveal-actions')!.hidden;
+        vi.advanceTimersByTime(1);
+        return {
+          revealHidden: document.getElementById('loot-view-reveal')!.hidden,
+          before,
+          after: document.getElementById('loot-reveal-actions')!.hidden,
+          glowing: document.getElementById('loot-reveal-card')!.classList.contains('is-revealing'),
+          sounds: soundSpy.mock.calls.map((call) => call[0]),
+        };
+      }
+      vi.advanceTimersByTime(2970 + 180);
+      expect(document.getElementById('loot-view-reveal')!.hidden).toBe(false);
+      const before = document.getElementById('loot-reveal-actions')!.hidden;
+      vi.advanceTimersByTime(5099);
+      const stillPending = document.getElementById('loot-reveal-actions')!.hidden;
+      vi.advanceTimersByTime(1);
+      return {
+        revealHidden: document.getElementById('loot-view-reveal')!.hidden,
+        before,
+        stillPending,
+        after: document.getElementById('loot-reveal-actions')!.hidden,
+        glowing: document.getElementById('loot-reveal-card')!.classList.contains('is-revealing'),
+        sounds: soundSpy.mock.calls.map((call) => call[0]),
+      };
+    };
+    const secretEntry = CRATE_LOOT_CATALOGUES.spaceship.find((entry) => entry.tier === 'secret')!;
+    const common = run(nonSecretResult(0), false);
+    const secret = run({ skinId: secretEntry.id, tier: 'secret', duplicate: false, refund: 0 }, false);
+    expect(common).toEqual(secret);
+    expect(common).toMatchObject({ revealHidden: false, before: true, stillPending: true, after: false, glowing: true });
+    expect(common.sounds).toEqual(secret.sounds);
+    expect(common.sounds).toContain('secret_tell');
+    expect(common.sounds).toContain('secret-swell');
+
+    const reducedCommon = run(nonSecretResult(0), true);
+    const reducedSecret = run(
+      { skinId: secretEntry.id, tier: 'secret', duplicate: false, refund: 0 },
+      true,
+    );
+    expect(reducedCommon).toEqual(reducedSecret);
+    expect(reducedCommon).toMatchObject({ revealHidden: false, before: true, after: false, glowing: true });
   });
 });

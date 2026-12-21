@@ -127,8 +127,8 @@ const EXPECTED_ODDS_ROWS = [
   ['Common', '49.9%', '1 in 2.004', 'DUPLICATE +5'],
   ['Uncommon', '30%', '1 in 3.333', 'DUPLICATE +10'],
   ['Rare', '15%', '1 in 6.667', 'DUPLICATE +20'],
-  ['Epic', '5%', '1 in 20', 'DUPLICATE +40'],
-  ['Secret', '0.1%', '1 in 1,000', 'DUPLICATE +50'],
+  ['Epic', '5.1%', '1 in 19.608', 'DUPLICATE +40'],
+  ['Secret', '0%', '—', '—'],
 ];
 const EXPECTED_RARITY_CHIPS = ['All', 'Common', 'Uncommon', 'Rare', 'Epic', 'Secret'];
 const EXPECTED_COLLECTION_SKINS = ['Magma Lamp', 'Ash Puff', 'Steam Vent', 'Fire Gem', 'Rock Heap'];
@@ -1660,7 +1660,7 @@ async function prepareSlot9(page) {
   assert(state.oddsTitle === EXPECTED_ODDS_TITLE, `slot 9: odds title is ${JSON.stringify(state.oddsTitle)}`);
   assert(state.oddsLine === EXPECTED_ODDS_LINE, `slot 9: odds note is ${JSON.stringify(state.oddsLine)}`);
   assert(
-    state.oddsCrate === 'VOLCANO CRATE · SAME ODDS IN EVERY CRATE',
+    state.oddsCrate === 'VOLCANO CRATE · LIVE ODDS',
     `slot 9: crate line is ${JSON.stringify(state.oddsCrate)}`,
   );
   assert(
