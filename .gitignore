@@ -7,3 +7,5 @@ dist
 # Local test artefacts and hosting metadata (not part of the app)
 shots
 hosting/site.json
+.tmp-deploy-order/
+.wrangler/

@@ -1,0 +1,695 @@
+{
+  "startedAt": "2026-12-21T12:27:59.914Z",
+  "repoRoot": "/workspace/chats/917dd38d14a6d00c1af23f19/.worktrees/deploy-order",
+  "wrangler": "4.176.1",
+  "migrations": [
+    {
+      "at": "2026-12-21T12:28:02.348Z",
+      "file": "0001_scores.sql",
+      "label": "fresh apply",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 5 commands executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:28:05.175Z",
+      "file": "0002_quick.sql",
+      "label": "fresh apply",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 7 commands executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:28:08.234Z",
+      "file": "0003_reports.sql",
+      "label": "fresh apply",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 3 commands executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 1\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:28:10.865Z",
+      "file": "0004_run_tickets.sql",
+      "label": "fresh apply",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 9 commands executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 1\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:28:13.455Z",
+      "file": "0005_ugc_names.sql",
+      "label": "fresh apply",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 1 command executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:28:15.775Z",
+      "file": "0006_steady.sql",
+      "label": "fresh apply",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 2 commands executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 1\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:28:18.159Z",
+      "file": "0007_duel_uses.sql",
+      "label": "fresh apply",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 2 commands executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:28:20.499Z",
+      "file": "0008_rate_limit.sql",
+      "label": "fresh apply",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 2 commands executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 1\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:28:22.751Z",
+      "file": "0009_moderation_hide.sql",
+      "label": "fresh apply",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 1 command executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:28:24.918Z",
+      "file": "0010_rate_limit_counters.sql",
+      "label": "fresh apply",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 2 commands executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    }
+  ],
+  "reruns": [
+    {
+      "at": "2026-12-21T12:28:36.413Z",
+      "file": "0001_scores.sql",
+      "label": "rerun",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 5 commands executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:28:41.053Z",
+      "file": "0002_quick.sql",
+      "label": "rerun",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 7 commands executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:28:45.546Z",
+      "file": "0003_reports.sql",
+      "label": "rerun",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 3 commands executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:28:50.322Z",
+      "file": "0005_ugc_names.sql",
+      "label": "rerun",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 1 command executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:28:55.570Z",
+      "file": "0007_duel_uses.sql",
+      "label": "rerun",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 2 commands executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:29:00.197Z",
+      "file": "0008_rate_limit.sql",
+      "label": "rerun",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 2 commands executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:29:04.750Z",
+      "file": "0009_moderation_hide.sql",
+      "label": "rerun",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 1 command executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:29:09.078Z",
+      "file": "0010_rate_limit_counters.sql",
+      "label": "rerun",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 2 commands executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    },
+    {
+      "at": "2026-12-21T12:29:16.003Z",
+      "file": "0004_run_tickets.sql",
+      "label": "rerun",
+      "exitCode": 1,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n\n\n✘ [ERROR] duplicate column name: verified: SQLITE_ERROR\n\n\n🪵  Logs were written to \"/workspace/homes/917dd38d14a6d00c1af23f19/.config/.wrangler/logs/wrangler-2026-12-21_12-29-15_224.log\"",
+      "rowsBefore": "KEEP,QATMPKEEP",
+      "rowsAfter": "KEEP,QATMPKEEP"
+    },
+    {
+      "file": "0004_run_tickets.sql",
+      "rowCheck": {
+        "file": "0004_run_tickets.sql",
+        "before": "KEEP,QATMPKEEP",
+        "after": "KEEP,QATMPKEEP",
+        "qatmpKept": true,
+        "keepKept": true
+      }
+    },
+    {
+      "at": "2026-12-21T12:29:21.002Z",
+      "file": "0006_steady.sql",
+      "label": "rerun",
+      "exitCode": 1,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n\n\n✘ [ERROR] duplicate column name: steady: SQLITE_ERROR\n\n\n🪵  Logs were written to \"/workspace/homes/917dd38d14a6d00c1af23f19/.config/.wrangler/logs/wrangler-2026-12-21_12-29-20_171.log\"",
+      "rowsBefore": "KEEP,QATMPKEEP",
+      "rowsAfter": "KEEP,QATMPKEEP"
+    },
+    {
+      "file": "0006_steady.sql",
+      "rowCheck": {
+        "file": "0006_steady.sql",
+        "before": "KEEP,QATMPKEEP",
+        "after": "KEEP,QATMPKEEP",
+        "qatmpKept": true,
+        "keepKept": true
+      }
+    },
+    {
+      "at": "2026-12-21T12:30:06.334Z",
+      "file": "0011_duel_seat_grace.sql",
+      "label": "0011 after Worker ensureSchema",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 3 commands executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  },\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    }
+  ],
+  "seeds": [
+    {
+      "at": "2026-12-21T12:28:31.759Z",
+      "reason": "seed rows before migration rerun test",
+      "sql": "INSERT INTO scores (name, score, mode, created_at, day, verified, steady) VALUES ('KEEP', 123, 'infinite', 1, '2026-01-01', 1, 0), ('QATMPKEEP', 50, 'infinite', 2, '2026-01-01', 1, 0)"
+    },
+    {
+      "at": "2026-12-21T12:29:25.796Z",
+      "reason": "clean rerun test rows before API test",
+      "sql": "DELETE FROM scores WHERE name IN ('KEEP','QATMPKEEP')"
+    }
+  ],
+  "schemaQueries": [
+    {
+      "label": "tables after 0010",
+      "tables": [
+        "duel_uses",
+        "leaderboard_hidden_names",
+        "leaderboard_reports",
+        "matches",
+        "queue",
+        "rate_limit_counters",
+        "rate_limits",
+        "report_rate_limits",
+        "reports",
+        "results",
+        "runs",
+        "scores"
+      ]
+    },
+    {
+      "label": "rooms query after 0010 only",
+      "exitCode": 1,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n\n\n✘ [ERROR] no such table: rooms: SQLITE_ERROR\n\n\n🪵  Logs were written to \"/workspace/homes/917dd38d14a6d00c1af23f19/.config/.wrangler/logs/wrangler-2026-12-21_12-28-30_954.log\""
+    },
+    {
+      "label": "seed rows before migration rerun test",
+      "sql": "INSERT INTO scores (name, score, mode, created_at, day, verified, steady) VALUES ('KEEP', 123, 'infinite', 1, '2026-01-01', 1, 0), ('QATMPKEEP', 50, 'infinite', 2, '2026-01-01', 1, 0)",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 1 command executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    },
+    {
+      "label": "clean rerun test rows before API test",
+      "sql": "DELETE FROM scores WHERE name IN ('KEEP','QATMPKEEP')",
+      "exitCode": 0,
+      "output": "⛅️ wrangler 4.176.1\n────────────────────\nResource location: local \n\nUse --remote if you want to access the remote instance.\n\n🌀 Executing on local database DB (00000000-0000-0000-0000-000000000000) from .tmp-deploy-order/state/v3/d1:\n🌀 To execute on your remote database, add a --remote flag to your wrangler command.\n🚣 1 command executed successfully.\n[\n  {\n    \"results\": [],\n    \"success\": true,\n    \"meta\": {\n      \"duration\": 0\n    }\n  }\n]"
+    }
+  ],
+  "requests": [
+    {
+      "seq": 1,
+      "label": "fresh board before writes",
+      "method": "GET",
+      "path": "/api/scores?period=all&cb=1797856174823-1",
+      "ip": null,
+      "requestBody": null,
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null
+      },
+      "responseBody": "{\"rows\":[],\"total\":0}"
+    },
+    {
+      "seq": 2,
+      "label": "create run ticket",
+      "method": "POST",
+      "path": "/api/runs/start",
+      "ip": "203.0.113.10",
+      "requestBody": {
+        "name": "ORDER1"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null
+      },
+      "responseBody": "{\"ok\":true,\"runId\":\"run_3273cd48f0b9f95631de83351e874042\",\"id\":\"run_3273cd48f0b9f95631de83351e874042\",\"seed\":10792,\"simVersion\":1}"
+    },
+    {
+      "seq": 3,
+      "label": "submit score via run ticket",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.11",
+      "requestBody": {
+        "name": "ORDER1",
+        "score": 250,
+        "mode": "infinite",
+        "durationMs": 0,
+        "runId": "run_3273cd48f0b9f95631de83351e874042",
+        "seed": 10792,
+        "simVersion": 1
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":1,\"best\":250,\"rows\":[{\"rank\":1,\"name\":\"ORDER1\",\"score\":250,\"mode\":\"infinite\",\"when\":1797856183625,\"steady\":false}],\"total\":1}"
+    },
+    {
+      "seq": 4,
+      "label": "GET scores all after insert",
+      "method": "GET",
+      "path": "/api/scores?period=all&cb=1797856190332-2",
+      "ip": null,
+      "requestBody": null,
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null
+      },
+      "responseBody": "{\"rows\":[{\"rank\":1,\"name\":\"ORDER1\",\"score\":250,\"mode\":\"infinite\",\"when\":1797856183625,\"steady\":false}],\"total\":1}"
+    },
+    {
+      "seq": 5,
+      "label": "room create",
+      "method": "POST",
+      "path": "/api/rooms/create",
+      "ip": "203.0.113.12",
+      "requestBody": {
+        "playerId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "name": "OWNER1"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null
+      },
+      "responseBody": "{\"ok\":true,\"room\":{\"code\":\"95XB\",\"status\":\"open\",\"seed\":32304,\"roundNo\":1,\"owner\":{\"name\":\"OWNER1\",\"host\":true,\"you\":true,\"side\":\"a\"},\"guest\":null,\"hostName\":\"OWNER1\",\"guestName\":null,\"opponent\":null,\"you\":{\"side\":\"a\",\"isOwner\":true,\"isGuest\":false,\"name\":\"OWNER1\",\"seatToken\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"seatToken\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bot\":false,\"botTier\":\"normal\",\"botInfo\":{\"available\":false,\"ready\":false,\"joined\":false,\"afterMs\":10000,\"waitMs\":0,\"tier\":\"normal\"},\"waitingMs\":0,\"waitingSince\":1797856190361,\"createdAt\":1797856190361,\"updatedAt\":1797856190361,\"expiresAt\":1797857990361,\"startAt\":null,\"matchId\":null,\"match\":null,\"powerUps\":null,\"powerupTimes\":null,\"serverNow\":1797856190361},\"serverTime\":1797856190361}"
+    },
+    {
+      "seq": 6,
+      "label": "room join",
+      "method": "POST",
+      "path": "/api/rooms/join",
+      "ip": "203.0.113.13",
+      "requestBody": {
+        "playerId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "name": "GUEST1",
+        "code": "95XB"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null
+      },
+      "responseBody": "{\"ok\":true,\"room\":{\"code\":\"95XB\",\"status\":\"open\",\"seed\":32304,\"roundNo\":1,\"owner\":{\"name\":\"OWNER1\",\"host\":true,\"you\":false,\"side\":\"a\"},\"guest\":{\"name\":\"GUEST1\",\"host\":false,\"you\":true,\"side\":\"b\",\"bot\":false},\"hostName\":\"OWNER1\",\"guestName\":\"GUEST1\",\"opponent\":{\"kind\":\"player\",\"side\":\"b\",\"name\":\"GUEST1\",\"bot\":false},\"you\":{\"side\":\"b\",\"isOwner\":false,\"isGuest\":true,\"name\":\"GUEST1\",\"seatToken\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"seatToken\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"bot\":false,\"botTier\":\"normal\",\"botInfo\":{\"available\":false,\"ready\":false,\"joined\":false,\"afterMs\":10000,\"waitMs\":0,\"tier\":\"normal\"},\"waitingMs\":0,\"waitingSince\":1797856190385,\"createdAt\":1797856190361,\"updatedAt\":1797856190385,\"expiresAt\":1797857990385,\"startAt\":null,\"matchId\":null,\"match\":null,\"powerUps\":null,\"powerupTimes\":null,\"serverNow\":1797856190385},\"serverTime\":1797856190385}"
+    },
+    {
+      "seq": 7,
+      "label": "leaderboard report",
+      "method": "POST",
+      "path": "/api/report",
+      "ip": "203.0.113.14",
+      "requestBody": {
+        "name": "ORDER1",
+        "mode": "infinite",
+        "day": "2026-12-21"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null
+      },
+      "responseBody": "{\"ok\":true}"
+    }
+  ],
+  "checks": [
+    {
+      "name": "migrations 0001..0010 exist in filename order",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh apply 0001_scores.sql exits 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh apply 0002_quick.sql exits 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh apply 0003_reports.sql exits 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh apply 0004_run_tickets.sql exits 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh apply 0005_ugc_names.sql exits 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh apply 0006_steady.sql exits 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh apply 0007_duel_uses.sql exits 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh apply 0008_rate_limit.sql exits 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh apply 0009_moderation_hide.sql exits 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh apply 0010_rate_limit_counters.sql exits 0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "all tables expected from 0001..0010 exist",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rooms table does NOT exist after 0001..0010 (0011 or Worker ensureSchema adds it)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "scores has verified, run_id and steady columns after chain",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "SQL query on rooms after 0010 only fails with no such table",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rerun 0001_scores.sql exits 0 (idempotent)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "KEEP row still exists after rerun 0001_scores.sql",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rerun 0002_quick.sql exits 0 (idempotent)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "KEEP row still exists after rerun 0002_quick.sql",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rerun 0003_reports.sql exits 0 (idempotent)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "KEEP row still exists after rerun 0003_reports.sql",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rerun 0005_ugc_names.sql exits 0 (idempotent)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "KEEP row still exists after rerun 0005_ugc_names.sql",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rerun 0007_duel_uses.sql exits 0 (idempotent)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "KEEP row still exists after rerun 0007_duel_uses.sql",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rerun 0008_rate_limit.sql exits 0 (idempotent)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "KEEP row still exists after rerun 0008_rate_limit.sql",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rerun 0009_moderation_hide.sql exits 0 (idempotent)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "KEEP row still exists after rerun 0009_moderation_hide.sql",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rerun 0010_rate_limit_counters.sql exits 0 (idempotent)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "KEEP row still exists after rerun 0010_rate_limit_counters.sql",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rows before dangerous reruns are KEEP and QATMPKEEP",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rerun 0004_run_tickets.sql exits non-zero",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rerun 0004_run_tickets.sql reports duplicate column",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "KEEP row survives failed rerun 0004_run_tickets.sql",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rerun 0006_steady.sql exits non-zero",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rerun 0006_steady.sql reports duplicate column",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "KEEP row survives failed rerun 0006_steady.sql",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "scores table is empty before API test",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh board before writes returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh board is empty",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "Worker ensureSchema created rooms without applying 0011",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rooms has last_seen, owner_last_seen, guest_last_seen after Worker first request",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "create run ticket returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "run ticket response has runId, id, seed, simVersion",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "runs row inserted by API has used=0",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rate_limit_counters row inserted for run path",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "submit score via run ticket returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "score response is ok, rank 1, best 250, total 1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "scores row inserted verified=1 with run_id",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "runs row consumed (used=1) after score",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rate_limit_counters row inserted for score path",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "GET scores all after insert returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "GET /api/scores?period=all shows the inserted score",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room create returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room create returns ok true with room code and 30-minute expiry",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room join returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room join returns ok true with guest seated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rooms row inserted with both seats and presence columns filled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rate_limit_counters rows inserted for room_create and room_join",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "leaderboard report returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report response is {ok:true}",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "leaderboard_reports row inserted by API",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rate_limit_counters row inserted for report path",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no HTTP 5xx responses in API flow",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no API response leaks a stack trace or table/schema detail",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "0011 applies cleanly after Worker ensureSchema (no-op)",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "error": null,
+  "finishedAt": "2026-12-21T12:30:06.834Z",
+  "summary": {
+    "migrationsApplied": 10,
+    "reruns": 13,
+    "requests": 7,
+    "passed": 67,
+    "failed": 0
+  }
+}

@@ -25,7 +25,8 @@
     "boss3:check": "node scripts/boss3-check.mjs",
     "boss4:check": "node scripts/boss4-check.mjs",
     "boss5:check": "node scripts/boss5-check.mjs",
-    "icons": "node scripts/generate-icons.mjs"
+    "icons": "node scripts/generate-icons.mjs",
+    "test:deploy-order": "node scripts/deploy-order-test.mjs"
   },
   "devDependencies": {
     "@capacitor/cli": "^9.2.0",
