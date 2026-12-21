@@ -1,0 +1,170 @@
+{
+  "size": "390x844",
+  "dist": "/workspace/chats/bac29dbc5dfc3f944530dad2/dist",
+  "startedAt": "2026-12-21T11:22:17.114Z",
+  "online": {
+    "firstScreenMs": 910,
+    "first": {
+      "state": "launch",
+      "devToolsMeta": "off",
+      "launchVisible": true,
+      "startLabel": "Start",
+      "viewport": [
+        390,
+        844
+      ],
+      "docSW": 390,
+      "controller": true
+    },
+    "swControllerMs": 1119,
+    "swReadyMs": 1124,
+    "homeVisible": false,
+    "launchStillVisible": true
+  },
+  "cache": {
+    "keys": [
+      "nd-shell-3e9a455159ef0a19"
+    ],
+    "key": "nd-shell-3e9a455159ef0a19",
+    "urls": 69,
+    "bytes": 3013125,
+    "hasIndex": true,
+    "hasHelpIndex": true,
+    "hasSupport": true,
+    "swVersion": "3e9a455159ef0a19"
+  },
+  "offline": {
+    "reloadError": null,
+    "reloadMs": 264,
+    "appOpened": true,
+    "afterReload": {
+      "state": "menu",
+      "launchVisible": false,
+      "startLabel": "",
+      "offlineChip": false,
+      "online": true,
+      "docSW": 390,
+      "iw": 390,
+      "bodyText": "Play area. Use arrow keys or drag to move. Arrow keys move, Space pauses, Enter activates the focused button, Esc closes the top sheet. DRAG TO MOVE ARCADE SURVIVAL NEON DODGE DODG",
+      "bootError": false,
+      "controller": true
+    },
+    "postLaunch": {
+      "state": "menu",
+      "calmTour": true,
+      "news": false,
+      "menuVisible": true,
+      "campaignBtn": true
+    },
+    "firstRunGuide": true,
+    "newsCard": true
+  },
+  "campaign": {
+    "levelsOpened": true,
+    "introOpened": true,
+    "playingStarted": true,
+    "startMs": 597,
+    "duringPlay": {
+      "state": "playing",
+      "hudVisible": true,
+      "hudScore": "100",
+      "hudTime": "30 s",
+      "canvas": {
+        "w": 390,
+        "h": 844
+      }
+    },
+    "samples": {
+      "a": {
+        "score": "100",
+        "time": "30 s"
+      },
+      "b": {
+        "score": "300",
+        "time": "28 s",
+        "state": "playing"
+      },
+      "changed": true
+    },
+    "endState": "fail",
+    "runMs": 20507,
+    "saveChanged": true,
+    "screenEnd": {
+      "clear": false,
+      "fail": true,
+      "gameover": false,
+      "body": "Play area. Use arrow keys or drag to move. Arrow keys move, Space pauses, Enter activates the focused button, Esc closes the top sheet. SLOW-MO · hazards fall 4"
+    }
+  },
+  "onlineScreens": {
+    "backToMenu": "menu",
+    "board": {
+      "offlineNote": null,
+      "error": "Can't load the board. Check your connection and try again. Retry",
+      "loading": null,
+      "rows": 0
+    },
+    "duel": {
+      "offlineNote": null,
+      "error": ""
+    },
+    "duelAfterCreate": {
+      "error": "Could not connect. Try again.",
+      "status": null,
+      "copyStatus": null,
+      "errorAnywhere": "Could not connect"
+    }
+  },
+  "errors": [
+    {
+      "phase": "offline",
+      "console": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+    },
+    {
+      "phase": "offline",
+      "console": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+    },
+    {
+      "phase": "offline",
+      "console": "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+    }
+  ],
+  "failed": [
+    {
+      "phase": "offline",
+      "url": "http://127.0.0.1:38489/api/runs/start",
+      "err": "net::ERR_CONNECTION_REFUSED"
+    },
+    {
+      "phase": "offline",
+      "url": "http://127.0.0.1:38489/api/scores?period=week&name=Player",
+      "err": "net::ERR_CONNECTION_REFUSED"
+    },
+    {
+      "phase": "offline",
+      "url": "http://127.0.0.1:38489/api/rooms/create",
+      "err": "net::ERR_CONNECTION_REFUSED"
+    }
+  ],
+  "bad": [],
+  "consoleWarnings": [
+    "Canvas2D: Multiple readback operations using getImageData are faster with the willReadFrequently attribute set to true. See: https://html.spec.whatwg.org/multipage/canvas.html#concept-canvas-will-read-frequently"
+  ],
+  "phase": "offline",
+  "screenshots": [
+    "plans/claims-walk/screenshots/390x844-offline-online-first.png",
+    "plans/claims-walk/screenshots/390x844-offline-reloaded.png",
+    "plans/claims-walk/screenshots/390x844-offline-first-run-guide.png",
+    "plans/claims-walk/screenshots/390x844-offline-news-card.png",
+    "plans/claims-walk/screenshots/390x844-offline-menu.png",
+    "plans/claims-walk/screenshots/390x844-offline-campaign-intro.png",
+    "plans/claims-walk/screenshots/390x844-offline-campaign-play.png",
+    "plans/claims-walk/screenshots/390x844-offline-campaign-end.png",
+    "plans/claims-walk/screenshots/390x844-offline-board.png",
+    "plans/claims-walk/screenshots/390x844-offline-duel.png",
+    "plans/claims-walk/screenshots/390x844-offline-duel-create.png"
+  ],
+  "base": "http://127.0.0.1:38489",
+  "serverStopped": true,
+  "finishedAt": "2026-12-21T11:23:56.135Z"
+}

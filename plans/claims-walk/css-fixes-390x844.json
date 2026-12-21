@@ -1,0 +1,405 @@
+{
+  "size": "390x844",
+  "base": "http://127.0.0.1:4174",
+  "startedAt": "2026-12-21T11:48:20.954Z",
+  "fixes": {
+    "seeded": {
+      "docSW": 390,
+      "bodySW": 390,
+      "iw": 390,
+      "ih": 844,
+      "horizontalScroll": false,
+      "metaDevTools": "on"
+    },
+    "hudActions": {
+      "appState": "playing",
+      "pause": {
+        "x": 330,
+        "left": 330,
+        "y": 12,
+        "w": 48,
+        "h": 48,
+        "top": 12,
+        "bottom": 60,
+        "right": 378
+      },
+      "sound": {
+        "x": 330,
+        "left": 330,
+        "y": 8,
+        "w": 48,
+        "h": 48,
+        "top": 8,
+        "bottom": 56,
+        "right": 378
+      },
+      "overlapAreaPx2": 2112,
+      "pauseVisible": true,
+      "soundVisible": true,
+      "pausePaint": {
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "pointerEvents": "auto",
+        "hidden": false
+      },
+      "soundPaint": {
+        "display": "flex",
+        "visibility": "visible",
+        "opacity": "1",
+        "pointerEvents": "auto",
+        "hidden": false
+      },
+      "soundPainted": true,
+      "pausePaintZ": {
+        "pause": "70",
+        "sound": "auto",
+        "pauseParent": "auto",
+        "soundParent": "auto"
+      },
+      "insideViewport": true,
+      "hitAtSoundCenter": {
+        "id": null,
+        "cls": "[object SVGAnimatedString]",
+        "insideSound": false
+      },
+      "docSW": 390,
+      "iw": 390
+    },
+    "crateSheet": {
+      "noSecretBefore": {
+        "sheetBox": {
+          "x": 0,
+          "left": 0,
+          "y": 404,
+          "w": 390,
+          "h": 440,
+          "top": 404,
+          "bottom": 844,
+          "right": 390
+        },
+        "sheetScroll": {
+          "sh": 656,
+          "ch": 440,
+          "sw": 390,
+          "cw": 390,
+          "scrollTop": 0,
+          "overflowY": "auto"
+        },
+        "btn": {
+          "x": 16,
+          "left": 16,
+          "y": 1016,
+          "w": 358,
+          "h": 44,
+          "top": 1016,
+          "bottom": 1060,
+          "right": 374
+        },
+        "btnText": "Crate odds",
+        "btnInsideSheet": false,
+        "btnInViewport": false,
+        "oddsPanelH": 100,
+        "oddsRows": [
+          "Common 49.9%",
+          "Uncommon 30%",
+          "Rare 15%",
+          "Epic 5.1%"
+        ],
+        "secretText": "No Secret skin in this crate",
+        "secretNoSecret": "true",
+        "docSW": 390,
+        "iw": 390
+      },
+      "noSecretScrolled": {
+        "sheetBox": {
+          "x": 0,
+          "left": 0,
+          "y": 404,
+          "w": 390,
+          "h": 440,
+          "top": 404,
+          "bottom": 844,
+          "right": 390
+        },
+        "sheetScroll": {
+          "sh": 656,
+          "ch": 440,
+          "sw": 390,
+          "cw": 390,
+          "scrollTop": 216,
+          "overflowY": "auto"
+        },
+        "btn": {
+          "x": 16,
+          "left": 16,
+          "y": 800,
+          "w": 358,
+          "h": 44,
+          "top": 800,
+          "bottom": 844,
+          "right": 374
+        },
+        "btnText": "Crate odds",
+        "btnInsideSheet": true,
+        "btnInViewport": true,
+        "oddsPanelH": 100,
+        "oddsRows": [
+          "Common 49.9%",
+          "Uncommon 30%",
+          "Rare 15%",
+          "Epic 5.1%"
+        ],
+        "secretText": "No Secret skin in this crate",
+        "secretNoSecret": "true",
+        "docSW": 390,
+        "iw": 390
+      },
+      "secretCrateSheet": {
+        "sheetBox": {
+          "x": 0,
+          "left": 0,
+          "y": 404,
+          "w": 390,
+          "h": 440,
+          "top": 404,
+          "bottom": 844,
+          "right": 390
+        },
+        "sheetScroll": {
+          "sh": 656,
+          "ch": 440,
+          "sw": 390,
+          "cw": 390,
+          "scrollTop": 0,
+          "overflowY": "auto"
+        },
+        "btn": {
+          "x": 16,
+          "left": 16,
+          "y": 1016,
+          "w": 358,
+          "h": 44,
+          "top": 1016,
+          "bottom": 1060,
+          "right": 374
+        },
+        "btnText": "Crate odds",
+        "btnInsideSheet": false,
+        "btnInViewport": false,
+        "oddsPanelH": 100,
+        "oddsRows": [
+          "Common 49.9%",
+          "Uncommon 30%",
+          "Rare 15%",
+          "Epic 5%"
+        ],
+        "secretText": "Secret 0.1%",
+        "secretNoSecret": "false",
+        "docSW": 390,
+        "iw": 390
+      }
+    },
+    "revealActions": {
+      "actionsBox": {
+        "x": 0,
+        "left": 0,
+        "y": 405.4,
+        "w": 390,
+        "h": 224,
+        "top": 405.4,
+        "bottom": 629.4,
+        "right": 390
+      },
+      "expectedW": 390,
+      "centeredOffsetPx": 0,
+      "insideViewport": true,
+      "docSW": 390,
+      "iw": 390,
+      "ih": 844,
+      "buttons": [
+        {
+          "id": "btn-loot-again-one",
+          "text": "OPEN AGAIN · 50",
+          "w": 390,
+          "h": 50
+        },
+        {
+          "id": "btn-loot-again-ten",
+          "text": "OPEN 10 · 500",
+          "w": 390,
+          "h": 50
+        },
+        {
+          "id": "btn-loot-reveal-collection",
+          "text": "COLLECTION",
+          "w": 390,
+          "h": 50
+        },
+        {
+          "id": "btn-loot-reveal-done",
+          "text": "Done",
+          "w": 390,
+          "h": 50
+        }
+      ],
+      "cardBox": {
+        "x": 15,
+        "left": 15,
+        "y": 56,
+        "w": 360,
+        "h": 337.4,
+        "top": 56,
+        "bottom": 393.4,
+        "right": 375
+      },
+      "runningAnimations": 4
+    },
+    "practiceButtons": {
+      "practiceCount": 5,
+      "btns": [
+        {
+          "level": "15",
+          "text": "PRACTICE",
+          "w": 112.7,
+          "h": 44,
+          "x": 138.7,
+          "right": 251.3,
+          "insideCell": true
+        },
+        {
+          "level": "30",
+          "text": "PRACTICE",
+          "w": 112.7,
+          "h": 44,
+          "x": 16,
+          "right": 128.7,
+          "insideCell": true
+        },
+        {
+          "level": "45",
+          "text": "PRACTICE",
+          "w": 112.7,
+          "h": 44,
+          "x": 138.7,
+          "right": 251.3,
+          "insideCell": true
+        },
+        {
+          "level": "60",
+          "text": "PRACTICE",
+          "w": 112.7,
+          "h": 44,
+          "x": 16,
+          "right": 128.7,
+          "insideCell": true
+        },
+        {
+          "level": "75",
+          "text": "PRACTICE",
+          "w": 112.7,
+          "h": 44,
+          "x": 138.7,
+          "right": 251.3,
+          "insideCell": true
+        }
+      ],
+      "minH": 44,
+      "minW": 112.7,
+      "maxW": 112.7,
+      "allInsideCell": true,
+      "halfwayCount": 100,
+      "halfwayMaxW": 112.7,
+      "docSW": 390,
+      "iw": 390
+    },
+    "installBanner": {
+      "visible": true,
+      "buttons": [
+        {
+          "id": "btn-install-add",
+          "text": "Add",
+          "w": 76,
+          "h": 44
+        },
+        {
+          "id": "btn-install-later",
+          "text": "Later",
+          "w": 76,
+          "h": 44
+        }
+      ],
+      "add": {
+        "w": 76,
+        "h": 44
+      },
+      "later": {
+        "w": 76,
+        "h": 44
+      },
+      "docSW": 390,
+      "iw": 390
+    }
+  },
+  "phone": {
+    "hud": {
+      "docSW": 390,
+      "bodySW": 390,
+      "iw": 390,
+      "ih": 844,
+      "horizontalScroll": false,
+      "metaDevTools": "on"
+    },
+    "crate-sheet": {
+      "docSW": 390,
+      "bodySW": 390,
+      "iw": 390,
+      "ih": 844,
+      "horizontalScroll": false,
+      "metaDevTools": "on"
+    },
+    "reveal": {
+      "docSW": 390,
+      "bodySW": 390,
+      "iw": 390,
+      "ih": 844,
+      "horizontalScroll": false,
+      "metaDevTools": "on"
+    },
+    "levels": {
+      "docSW": 390,
+      "bodySW": 390,
+      "iw": 390,
+      "ih": 844,
+      "horizontalScroll": false,
+      "metaDevTools": "on"
+    },
+    "menu": {
+      "docSW": 390,
+      "bodySW": 390,
+      "iw": 390,
+      "ih": 844,
+      "horizontalScroll": false,
+      "metaDevTools": "on"
+    }
+  },
+  "errors": [],
+  "failed": [],
+  "bad": [],
+  "screenshots": [
+    "390x844-css-05-hud-actions.png",
+    "390x844-css-01-no-secret-sheet.png",
+    "390x844-css-02-no-secret-sheet-scrolled.png",
+    "390x844-css-03-secret-crate-sheet.png",
+    "390x844-css-04-reveal-actions.png",
+    "390x844-css-06-levels-practice.png",
+    "390x844-css-07-install-banner.png"
+  ],
+  "cheats": {
+    "SPARKS50000": "Added 50,000 SPARKS. Balance: 55,020 SPARKS.",
+    "ALLSKINS": "ALLSKINS applied. All 410 skins, including crate secrets, are owned.",
+    "UNLOCKALL": "UNLOCKALL applied. All 100 levels unlocked.",
+    "STARS25": "STARS25 applied. 2 stars on levels 1 to 25. Level 26 unlocked."
+  },
+  "finishedAt": "2026-12-21T11:48:43.451Z"
+}
