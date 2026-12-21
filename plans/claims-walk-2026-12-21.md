@@ -98,9 +98,10 @@ and **no link to the 42 static pages**. The in-game help link is Settings → `S
 (`#link-support`, target `_blank`, href
 `https://neon-dodge-2xp8rz.freebuff.site/support.html`). Its path was mapped to the local
 candidate build (`/support.html`); that page links `help/index.html` ("Help and how-to
-pages") and `help/zh/index.html` ("帮助与说明"). Each index links 19 topic pages (the EN
-list also repeats `../support.html` twice; `support-replies.html` exists in both languages
-but is not linked from the help index — observed only).
+pages") and `help/zh/index.html` ("帮助与说明"). At the walk tip each index linked 19
+topic pages (the EN list also repeats `../support.html` twice; `support-replies.html`
+exists in both languages but is not linked from the help index — observed only). After
+the walk fix (defect 4) both indexes link 20 topic pages.
 
 Random picks (`crypto.randomInt`, without replacement, at run time):
 
@@ -135,7 +136,9 @@ language link. Evidence: `help-random.json`, `screenshots/help-*.png` and
    merged tablet fix holds (overlap 0, Sound centre hits Sound). Screenshot:
    `390x844-css-05-hud-actions.png`.
 4. **Help index omits `support-replies.html` in both languages** (minor navigation gap;
-   page is reachable by direct URL and passed the earlier 45-page sweep).
+   page is reachable by direct URL and passed the earlier 45-page sweep). **Fixed on
+   `feature/release-merge` after the walk:** both help homes now link it (20 topic pages
+   per language).
 5. **Environment limits:** Playwright WebKit is unavailable here, so this is Chromium
    touch emulation, not real iPad/iPhone Safari; safe-area insets read 0 px; real-device
    iOS Reduce Motion, production `/api/**` and the live support URL content were not
