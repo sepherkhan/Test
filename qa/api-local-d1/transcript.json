@@ -1,0 +1,1977 @@
+{
+  "startedAt": "2026-12-21T11:25:42.888Z",
+  "repoRoot": "/workspace/chats/917dd38d14a6d00c1af23f19/.worktrees/api-local-d1",
+  "wrangler": "4.176.0",
+  "migrations": [
+    {
+      "file": "0001_scores.sql",
+      "exitCode": 0,
+      "output": "ok"
+    },
+    {
+      "file": "0002_quick.sql",
+      "exitCode": 0,
+      "output": "ok"
+    },
+    {
+      "file": "0003_reports.sql",
+      "exitCode": 0,
+      "output": "ok"
+    },
+    {
+      "file": "0004_run_tickets.sql",
+      "exitCode": 0,
+      "output": "ok"
+    },
+    {
+      "file": "0005_ugc_names.sql",
+      "exitCode": 0,
+      "output": "ok"
+    },
+    {
+      "file": "0006_steady.sql",
+      "exitCode": 0,
+      "output": "ok"
+    },
+    {
+      "file": "0007_duel_uses.sql",
+      "exitCode": 0,
+      "output": "ok"
+    },
+    {
+      "file": "0008_rate_limit.sql",
+      "exitCode": 0,
+      "output": "ok"
+    },
+    {
+      "file": "0009_moderation_hide.sql",
+      "exitCode": 0,
+      "output": "ok"
+    },
+    {
+      "file": "0010_rate_limit_counters.sql",
+      "exitCode": 0,
+      "output": "ok"
+    }
+  ],
+  "waits": [
+    {
+      "reason": "rate-limit fixed 60 s window reset",
+      "waitMs": 45875
+    },
+    {
+      "reason": "wait past the duel start slack so tMs 0 is valid",
+      "waitMs": 800
+    },
+    {
+      "reason": "real 45-second rematch close window",
+      "waitMs": 46000
+    }
+  ],
+  "seeds": [
+    {
+      "at": "2026-12-21T11:27:05.031Z",
+      "reason": "Simulate 30 minutes passed for room2: set expires_at to 60 s in the past (real wait is 30 minutes).",
+      "sql": "UPDATE rooms SET expires_at = 1797852365031 WHERE code = 'J9AA';"
+    },
+    {
+      "at": "2026-12-21T11:27:58.374Z",
+      "reason": "Seed 3 older UTC+8 report days for TROLLNAME. The API only accepts today or yesterday UTC+8, so real requests cannot create days -2, -3 and -4.",
+      "sql": "INSERT INTO leaderboard_reports (name, day, count) VALUES ('TROLLNAME', '2026-12-19', 1), ('TROLLNAME', '2026-12-18', 1), ('TROLLNAME', '2026-12-17', 1);"
+    },
+    {
+      "at": "2026-12-21T11:28:07.411Z",
+      "reason": "Seed old and fresh rows for every retention query. Timestamps are fabricated in the past because the cron uses real time.",
+      "sql": "INSERT INTO scores (name, score, mode, created_at, day, verified, steady) VALUES ('OLDSCORE', 100, 'infinite', 1782214087411, '2026-06-23', 1, 0), ('NEWSCORE', 100, 'infinite', 1797852487411, '2026-12-21', 1, 0);\nINSERT INTO runs (id, name, started_at, seed, sim_version, used) VALUES ('run_old', NULL, 1782214087411, 1, 1, 0), ('run_new', NULL, 1797852487411, 1, 1, 0);\nINSERT INTO reports (name, reason, source, created_at) VALUES ('OLDLEGACY', 'x', 'other', 1789990087411), ('NEWLEGACY', 'x', 'other', 1797852487411);\nINSERT INTO leaderboard_reports (name, day, count) VALUES ('OLDDAY', '2026-09-21', 1), ('KEEPDAY', '2026-12-11', 1);\nINSERT INTO matches (match_id, seed, player_a, player_b, name_a, name_b, status, created_at, finished_at) VALUES ('m_oldfinished', 1, 'p_old1', 'p_old2', 'OLD1', 'OLD2', 'finished', 1797762487411, 1797762487411), ('m_newfinished', 1, 'p_new1', 'p_new2', 'NEW1', 'NEW2', 'finished', 1797852487411, 1797852487411);\nINSERT INTO results (match_id, player_id, side, score, t_ms, final, finished, updated_at) VALUES ('m_oldfinished', 'p_old1', 'a', 5, 1000, 1, 1, 1797762487411), ('m_newfinished', 'p_new1', 'a', 5, 1000, 1, 1, 1797852487411);\nINSERT INTO rooms (code, owner_id, owner_name, status, seed, created_at, updated_at, waiting_since, expires_at) VALUES ('OLD1', 'cccccccccccccccccccccccccccccccc', 'CAROL', 'closed', 1, 1797762487411, 1797762487411, 1797762487411, 1797848887411), ('NEW1', 'cccccccccccccccccccccccccccccccc', 'CAROL', 'open', 1, 1797852487411, 1797852487411, 1797852487411, 1797854287411);\nINSERT INTO rate_limits (ip, last_at) VALUES ('198.51.100.241', 1797161287411), ('198.51.100.242', 1797852487411);\nINSERT INTO report_rate_limits (ip, last_at) VALUES ('198.51.100.243', 1797161287411), ('198.51.100.244', 1797852487411);\nINSERT INTO rate_limit_counters (key, window_start, count) VALUES ('retention_old', 1797161287411, 1), ('retention_new', 1797852487411, 1);"
+    }
+  ],
+  "fetchRetries": [
+    {
+      "label": "unknown API route",
+      "attempt": 1,
+      "error": "UND_ERR_SOCKET"
+    }
+  ],
+  "requests": [
+    {
+      "seq": 1,
+      "label": "readiness GET scores all",
+      "method": "GET",
+      "path": "/api/scores?period=all&cb=1797852366248-1",
+      "ip": null,
+      "requestBody": null,
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"rows\":[],\"total\":0}"
+    },
+    {
+      "seq": 2,
+      "label": "cache probe before writes",
+      "method": "GET",
+      "path": "/api/scores?period=all&cachecheck=1",
+      "ip": null,
+      "requestBody": null,
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"rows\":[],\"total\":0}"
+    },
+    {
+      "seq": 3,
+      "label": "run-start ALPHA",
+      "method": "POST",
+      "path": "/api/runs/start",
+      "ip": "198.51.100.11",
+      "requestBody": {
+        "name": "ALPHA"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"runId\":\"run_993add9366569322ffce55c46f91b868\",\"id\":\"run_993add9366569322ffce55c46f91b868\",\"seed\":1749,\"simVersion\":1}"
+    },
+    {
+      "seq": 4,
+      "label": "score ALPHA 300",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "198.51.100.11",
+      "requestBody": {
+        "name": "ALPHA",
+        "score": 300,
+        "mode": "infinite",
+        "durationMs": 0,
+        "runId": "run_993add9366569322ffce55c46f91b868",
+        "seed": 1749,
+        "simVersion": 1
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":1,\"best\":300,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false}],\"total\":1}"
+    },
+    {
+      "seq": 5,
+      "label": "run-start BRAVO",
+      "method": "POST",
+      "path": "/api/runs/start",
+      "ip": "198.51.100.12",
+      "requestBody": {
+        "name": "BRAVO"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"runId\":\"run_1e3d6e9c808ad3db8e7204383e415267\",\"id\":\"run_1e3d6e9c808ad3db8e7204383e415267\",\"seed\":14083,\"simVersion\":1}"
+    },
+    {
+      "seq": 6,
+      "label": "score BRAVO 300",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "198.51.100.12",
+      "requestBody": {
+        "name": "BRAVO",
+        "score": 300,
+        "mode": "infinite",
+        "durationMs": 0,
+        "runId": "run_1e3d6e9c808ad3db8e7204383e415267",
+        "seed": 14083,
+        "simVersion": 1
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":2,\"best\":300,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":2,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":2}"
+    },
+    {
+      "seq": 7,
+      "label": "run-start CHARLIE",
+      "method": "POST",
+      "path": "/api/runs/start",
+      "ip": "198.51.100.13",
+      "requestBody": {
+        "name": "CHARLIE"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"runId\":\"run_ea7f6ba8aabbf2bb025c54fe06ea6c48\",\"id\":\"run_ea7f6ba8aabbf2bb025c54fe06ea6c48\",\"seed\":35975,\"simVersion\":1}"
+    },
+    {
+      "seq": 8,
+      "label": "score CHARLIE 400",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "198.51.100.13",
+      "requestBody": {
+        "name": "CHARLIE",
+        "score": 400,
+        "mode": "infinite",
+        "durationMs": 0,
+        "runId": "run_ea7f6ba8aabbf2bb025c54fe06ea6c48",
+        "seed": 35975,
+        "simVersion": 1
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":1,\"best\":400,\"rows\":[{\"rank\":1,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":2,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":3,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":3}"
+    },
+    {
+      "seq": 9,
+      "label": "run-start ALPHA",
+      "method": "POST",
+      "path": "/api/runs/start",
+      "ip": "198.51.100.14",
+      "requestBody": {
+        "name": "ALPHA"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"runId\":\"run_57702952a1480f559b0be12e6e7e8d62\",\"id\":\"run_57702952a1480f559b0be12e6e7e8d62\",\"seed\":45066,\"simVersion\":1}"
+    },
+    {
+      "seq": 10,
+      "label": "score ALPHA 450",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "198.51.100.14",
+      "requestBody": {
+        "name": "ALPHA",
+        "score": 450,
+        "mode": "infinite",
+        "durationMs": 0,
+        "runId": "run_57702952a1480f559b0be12e6e7e8d62",
+        "seed": 45066,
+        "simVersion": 1
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":1,\"best\":450,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 11,
+      "label": "cache probe after writes (same URL)",
+      "method": "GET",
+      "path": "/api/scores?period=all&cachecheck=1",
+      "ip": null,
+      "requestBody": null,
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"rows\":[],\"total\":0}"
+    },
+    {
+      "seq": 12,
+      "label": "GET scores all",
+      "method": "GET",
+      "path": "/api/scores?period=all&cb=1797852366419-2",
+      "ip": null,
+      "requestBody": null,
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 13,
+      "label": "GET scores today",
+      "method": "GET",
+      "path": "/api/scores?period=today&cb=1797852366431-3",
+      "ip": null,
+      "requestBody": null,
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 14,
+      "label": "GET scores week",
+      "method": "GET",
+      "path": "/api/scores?period=week&cb=1797852366444-4",
+      "ip": null,
+      "requestBody": null,
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366},{\"rank\":3,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334}],\"total\":3}"
+    },
+    {
+      "seq": 15,
+      "label": "GET scores bad period",
+      "method": "GET",
+      "path": "/api/scores?period=month",
+      "ip": null,
+      "requestBody": null,
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":false,\"error\":\"invalid_period\"}"
+    },
+    {
+      "seq": 16,
+      "label": "score-submit 1",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE1",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 17,
+      "label": "score-submit 2",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE2",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 18,
+      "label": "score-submit 3",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE3",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 19,
+      "label": "score-submit 4",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE4",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 20,
+      "label": "score-submit 5",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE5",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 21,
+      "label": "score-submit 6",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE6",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 22,
+      "label": "score-submit 7",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE7",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 23,
+      "label": "score-submit 8",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE8",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 24,
+      "label": "score-submit 9",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE9",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 25,
+      "label": "score-submit 10",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE10",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 26,
+      "label": "score-submit 11",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE11",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 27,
+      "label": "score-submit 12",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE12",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 28,
+      "label": "score-submit 13",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE13",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 29,
+      "label": "score-submit 14",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE14",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 30,
+      "label": "score-submit 15",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE15",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 31,
+      "label": "score-submit 16",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE16",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 32,
+      "label": "score-submit 17",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE17",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 33,
+      "label": "score-submit 18",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE18",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 34,
+      "label": "score-submit 19",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE19",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 35,
+      "label": "score-submit 20",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE20",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 36,
+      "label": "score-submit 21",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "RATE21",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 429,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": "52",
+        "allow": null
+      },
+      "responseBody": "{\"ok\":false,\"error\":\"rate_limited\"}"
+    },
+    {
+      "seq": 37,
+      "label": "report 1",
+      "method": "POST",
+      "path": "/api/report",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "FLOODNAME",
+        "mode": "infinite",
+        "day": "2026-12-21"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true}"
+    },
+    {
+      "seq": 38,
+      "label": "report 2",
+      "method": "POST",
+      "path": "/api/report",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "FLOODNAME",
+        "mode": "infinite",
+        "day": "2026-12-21"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true}"
+    },
+    {
+      "seq": 39,
+      "label": "report 3",
+      "method": "POST",
+      "path": "/api/report",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "FLOODNAME",
+        "mode": "infinite",
+        "day": "2026-12-21"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true}"
+    },
+    {
+      "seq": 40,
+      "label": "report 4",
+      "method": "POST",
+      "path": "/api/report",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "FLOODNAME",
+        "mode": "infinite",
+        "day": "2026-12-21"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true}"
+    },
+    {
+      "seq": 41,
+      "label": "report 5",
+      "method": "POST",
+      "path": "/api/report",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "FLOODNAME",
+        "mode": "infinite",
+        "day": "2026-12-21"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true}"
+    },
+    {
+      "seq": 42,
+      "label": "report 6",
+      "method": "POST",
+      "path": "/api/report",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "FLOODNAME",
+        "mode": "infinite",
+        "day": "2026-12-21"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true}"
+    },
+    {
+      "seq": 43,
+      "label": "report 7",
+      "method": "POST",
+      "path": "/api/report",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "FLOODNAME",
+        "mode": "infinite",
+        "day": "2026-12-21"
+      },
+      "status": 429,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": "50",
+        "allow": null
+      },
+      "responseBody": "{\"ok\":false,\"error\":\"rate_limited\"}"
+    },
+    {
+      "seq": 44,
+      "label": "score-submit after window",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "AFTERWIN",
+        "score": 10,
+        "mode": "infinite",
+        "durationMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":0,\"best\":10,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 45,
+      "label": "report after window",
+      "method": "POST",
+      "path": "/api/report",
+      "ip": "203.0.113.77",
+      "requestBody": {
+        "name": "FLOODNAME",
+        "mode": "infinite",
+        "day": "2026-12-21"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true}"
+    },
+    {
+      "seq": 46,
+      "label": "room create",
+      "method": "POST",
+      "path": "/api/rooms/create",
+      "ip": "198.51.100.15",
+      "requestBody": {
+        "playerId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "name": "ALICE"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"room\":{\"code\":\"DTPD\",\"status\":\"open\",\"seed\":9344,\"roundNo\":1,\"owner\":{\"name\":\"ALICE\",\"host\":true,\"you\":true,\"side\":\"a\"},\"guest\":null,\"hostName\":\"ALICE\",\"guestName\":null,\"opponent\":null,\"you\":{\"side\":\"a\",\"isOwner\":true,\"isGuest\":false,\"name\":\"ALICE\",\"seatToken\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"seatToken\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bot\":false,\"botTier\":\"normal\",\"botInfo\":{\"available\":false,\"ready\":false,\"joined\":false,\"afterMs\":10000,\"waitMs\":0,\"tier\":\"normal\"},\"waitingMs\":0,\"waitingSince\":1797852424968,\"createdAt\":1797852424968,\"updatedAt\":1797852424968,\"expiresAt\":1797854224968,\"startAt\":null,\"matchId\":null,\"match\":null,\"powerUps\":null,\"powerupTimes\":null,\"serverNow\":1797852424968},\"serverTime\":1797852424968}"
+    },
+    {
+      "seq": 47,
+      "label": "room join",
+      "method": "POST",
+      "path": "/api/rooms/join",
+      "ip": "198.51.100.16",
+      "requestBody": {
+        "playerId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "name": "BOB",
+        "code": "DTPD"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"room\":{\"code\":\"DTPD\",\"status\":\"open\",\"seed\":9344,\"roundNo\":1,\"owner\":{\"name\":\"ALICE\",\"host\":true,\"you\":false,\"side\":\"a\"},\"guest\":{\"name\":\"BOB\",\"host\":false,\"you\":true,\"side\":\"b\",\"bot\":false},\"hostName\":\"ALICE\",\"guestName\":\"BOB\",\"opponent\":{\"kind\":\"player\",\"side\":\"b\",\"name\":\"BOB\",\"bot\":false},\"you\":{\"side\":\"b\",\"isOwner\":false,\"isGuest\":true,\"name\":\"BOB\",\"seatToken\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"},\"seatToken\":\"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"bot\":false,\"botTier\":\"normal\",\"botInfo\":{\"available\":false,\"ready\":false,\"joined\":false,\"afterMs\":10000,\"waitMs\":0,\"tier\":\"normal\"},\"waitingMs\":0,\"waitingSince\":1797852424989,\"createdAt\":1797852424968,\"updatedAt\":1797852424989,\"expiresAt\":1797854224989,\"startAt\":null,\"matchId\":null,\"match\":null,\"powerUps\":null,\"powerupTimes\":null,\"serverNow\":1797852424989},\"serverTime\":1797852424989}"
+    },
+    {
+      "seq": 48,
+      "label": "room join wrong code",
+      "method": "POST",
+      "path": "/api/rooms/join",
+      "ip": "198.51.100.17",
+      "requestBody": {
+        "playerId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "name": "BOB",
+        "code": "AAAA"
+      },
+      "status": 404,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":false,\"error\":\"not_found\",\"serverTime\":1797852425005}"
+    },
+    {
+      "seq": 49,
+      "label": "room2 create",
+      "method": "POST",
+      "path": "/api/rooms/create",
+      "ip": "198.51.100.18",
+      "requestBody": {
+        "playerId": "cccccccccccccccccccccccccccccccc",
+        "name": "CAROL"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"room\":{\"code\":\"J9AA\",\"status\":\"open\",\"seed\":58773,\"roundNo\":1,\"owner\":{\"name\":\"CAROL\",\"host\":true,\"you\":true,\"side\":\"a\"},\"guest\":null,\"hostName\":\"CAROL\",\"guestName\":null,\"opponent\":null,\"you\":{\"side\":\"a\",\"isOwner\":true,\"isGuest\":false,\"name\":\"CAROL\",\"seatToken\":\"cccccccccccccccccccccccccccccccc\"},\"seatToken\":\"cccccccccccccccccccccccccccccccc\",\"bot\":false,\"botTier\":\"normal\",\"botInfo\":{\"available\":false,\"ready\":false,\"joined\":false,\"afterMs\":10000,\"waitMs\":0,\"tier\":\"normal\"},\"waitingMs\":0,\"waitingSince\":1797852425017,\"createdAt\":1797852425017,\"updatedAt\":1797852425017,\"expiresAt\":1797854225017,\"startAt\":null,\"matchId\":null,\"match\":null,\"powerUps\":null,\"powerupTimes\":null,\"serverNow\":1797852425017},\"serverTime\":1797852425017}"
+    },
+    {
+      "seq": 50,
+      "label": "room2 join expired",
+      "method": "POST",
+      "path": "/api/rooms/join",
+      "ip": "198.51.100.19",
+      "requestBody": {
+        "playerId": "dddddddddddddddddddddddddddddddd",
+        "name": "DAVE",
+        "code": "J9AA"
+      },
+      "status": 410,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":false,\"error\":\"ended\",\"serverTime\":1797852427125}"
+    },
+    {
+      "seq": 51,
+      "label": "room start",
+      "method": "POST",
+      "path": "/api/rooms/start",
+      "ip": "198.51.100.20",
+      "requestBody": {
+        "playerId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "code": "DTPD"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"room\":{\"code\":\"DTPD\",\"status\":\"racing\",\"seed\":9344,\"roundNo\":1,\"owner\":{\"name\":\"ALICE\",\"host\":true,\"you\":true,\"side\":\"a\"},\"guest\":{\"name\":\"BOB\",\"host\":false,\"you\":false,\"side\":\"b\",\"bot\":false},\"hostName\":\"ALICE\",\"guestName\":\"BOB\",\"opponent\":{\"kind\":\"player\",\"side\":\"b\",\"name\":\"BOB\",\"bot\":false},\"you\":{\"side\":\"a\",\"isOwner\":true,\"isGuest\":false,\"name\":\"ALICE\",\"seatToken\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"seatToken\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bot\":false,\"botTier\":\"normal\",\"botInfo\":{\"available\":false,\"ready\":false,\"joined\":false,\"afterMs\":10000,\"waitMs\":4239,\"tier\":\"normal\"},\"waitingMs\":4239,\"waitingSince\":1797852424989,\"createdAt\":1797852424968,\"updatedAt\":1797852429228,\"expiresAt\":1797854229228,\"startAt\":1797852431728,\"matchId\":\"m_c8d45c564f0f067f\",\"match\":{\"matchId\":\"m_c8d45c564f0f067f\",\"seed\":9344,\"target\":0,\"status\":\"racing\",\"startAt\":1797852431728,\"endsAt\":1797852731728,\"deadlineAt\":1797852746728,\"you\":{\"side\":\"a\",\"name\":\"ALICE\",\"score\":0,\"tMs\":0,\"final\":0,\"finished\":0,\"ready\":false,\"rematch\":false},\"opponent\":{\"side\":\"b\",\"name\":\"BOB\",\"score\":0,\"tMs\":0,\"final\":0,\"finished\":0,\"ready\":false,\"rematch\":false},\"winner\":null,\"reason\":null,\"finishedAt\":null,\"rematchClosed\":false,\"roomCode\":\"DTPD\",\"ownerSide\":\"a\",\"room\":true,\"noCountdown\":true,\"roundNo\":1,\"rematchCountdown\":false,\"roomBot\":false,\"botTier\":null,\"powerUps\":[{\"index\":0,\"at\":1797852451728,\"offsetMs\":20000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000},{\"index\":1,\"at\":1797852473728,\"offsetMs\":42000,\"kind\":\"blink\",\"color\":\"#FFD36B\",\"durationMs\":6000,\"cooldownMs\":20000},{\"index\":2,\"at\":1797852495728,\"offsetMs\":64000,\"kind\":\"slow\",\"color\":\"#8A5CFF\",\"durationMs\":3000,\"cooldownMs\":0},{\"index\":3,\"at\":1797852517728,\"offsetMs\":86000,\"kind\":\"surge\",\"color\":\"#FF3EA5\",\"durationMs\":2500,\"cooldownMs\":0},{\"index\":4,\"at\":1797852539728,\"offsetMs\":108000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000},{\"index\":5,\"at\":1797852561728,\"offsetMs\":130000,\"kind\":\"blink\",\"color\":\"#FFD36B\",\"durationMs\":6000,\"cooldownMs\":20000},{\"index\":6,\"at\":1797852583728,\"offsetMs\":152000,\"kind\":\"slow\",\"color\":\"#8A5CFF\",\"durationMs\":3000,\"cooldownMs\":0},{\"index\":7,\"at\":1797852605728,\"offsetMs\":174000,\"kind\":\"surge\",\"color\":\"#FF3EA5\",\"durationMs\":2500,\"cooldownMs\":0},{\"index\":8,\"at\":1797852627728,\"offsetMs\":196000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000},{\"index\":9,\"at\":1797852649728,\"offsetMs\":218000,\"kind\":\"blink\",\"color\":\"#FFD36B\",\"durationMs\":6000,\"cooldownMs\":20000},{\"index\":10,\"at\":1797852671728,\"offsetMs\":240000,\"kind\":\"slow\",\"color\":\"#8A5CFF\",\"durationMs\":3000,\"cooldownMs\":0},{\"index\":11,\"at\":1797852693728,\"offsetMs\":262000,\"kind\":\"surge\",\"color\":\"#FF3EA5\",\"durationMs\":2500,\"cooldownMs\":0},{\"index\":12,\"at\":1797852715728,\"offsetMs\":284000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000}]},\"powerUps\":[{\"index\":0,\"at\":1797852451728,\"offsetMs\":20000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000},{\"index\":1,\"at\":1797852473728,\"offsetMs\":42000,\"kind\":\"blink\",\"color\":\"#FFD36B\",\"durationMs\":6000,\"cooldownMs\":20000},{\"index\":2,\"at\":1797852495728,\"offsetMs\":64000,\"kind\":\"slow\",\"color\":\"#8A5CFF\",\"durationMs\":3000,\"cooldownMs\":0},{\"index\":3,\"at\":1797852517728,\"offsetMs\":86000,\"kind\":\"surge\",\"color\":\"#FF3EA5\",\"durationMs\":2500,\"cooldownMs\":0},{\"index\":4,\"at\":1797852539728,\"offsetMs\":108000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000},{\"index\":5,\"at\":1797852561728,\"offsetMs\":130000,\"kind\":\"blink\",\"color\":\"#FFD36B\",\"durationMs\":6000,\"cooldownMs\":20000},{\"index\":6,\"at\":1797852583728,\"offsetMs\":152000,\"kind\":\"slow\",\"color\":\"#8A5CFF\",\"durationMs\":3000,\"cooldownMs\":0},{\"index\":7,\"at\":1797852605728,\"offsetMs\":174000,\"kind\":\"surge\",\"color\":\"#FF3EA5\",\"durationMs\":2500,\"cooldownMs\":0},{\"index\":8,\"at\":1797852627728,\"offsetMs\":196000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000},{\"index\":9,\"at\":1797852649728,\"offsetMs\":218000,\"kind\":\"blink\",\"color\":\"#FFD36B\",\"durationMs\":6000,\"cooldownMs\":20000},{\"index\":10,\"at\":1797852671728,\"offsetMs\":240000,\"kind\":\"slow\",\"color\":\"#8A5CFF\",\"durationMs\":3000,\"cooldownMs\":0},{\"index\":11,\"at\":1797852693728,\"offsetMs\":262000,\"kind\":\"surge\",\"color\":\"#FF3EA5\",\"durationMs\":2500,\"cooldownMs\":0},{\"index\":12,\"at\":1797852715728,\"offsetMs\":284000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000}],\"powerupTimes\":[1797852451728,1797852473728,1797852495728,1797852517728,1797852539728,1797852561728,1797852583728,1797852605728,1797852627728,1797852649728,1797852671728,1797852693728,1797852715728],\"serverNow\":1797852429228},\"serverTime\":1797852429228}"
+    },
+    {
+      "seq": 52,
+      "label": "quick result A",
+      "method": "POST",
+      "path": "/api/quick/result",
+      "ip": "198.51.100.21",
+      "requestBody": {
+        "playerId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "matchId": "m_c8d45c564f0f067f",
+        "score": 0,
+        "tMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"match\":{\"matchId\":\"m_c8d45c564f0f067f\",\"seed\":9344,\"target\":0,\"status\":\"racing\",\"startAt\":1797852431728,\"endsAt\":1797852731728,\"deadlineAt\":1797852746728,\"you\":{\"side\":\"a\",\"name\":\"ALICE\",\"score\":0,\"tMs\":0,\"final\":1,\"finished\":1,\"ready\":false,\"rematch\":false},\"opponent\":{\"side\":\"b\",\"name\":\"BOB\",\"score\":0,\"tMs\":0,\"final\":0,\"finished\":0,\"ready\":false,\"rematch\":false},\"winner\":null,\"reason\":null,\"finishedAt\":null,\"rematchClosed\":false},\"searching\":false,\"serverTime\":1797852430049}"
+    },
+    {
+      "seq": 53,
+      "label": "quick result B",
+      "method": "POST",
+      "path": "/api/quick/result",
+      "ip": "198.51.100.22",
+      "requestBody": {
+        "playerId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "matchId": "m_c8d45c564f0f067f",
+        "score": 0,
+        "tMs": 0
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"match\":{\"matchId\":\"m_c8d45c564f0f067f\",\"seed\":9344,\"target\":0,\"status\":\"finished\",\"startAt\":1797852431728,\"endsAt\":1797852731728,\"deadlineAt\":1797852746728,\"you\":{\"side\":\"b\",\"name\":\"BOB\",\"score\":0,\"tMs\":0,\"final\":1,\"finished\":1,\"ready\":false,\"rematch\":false},\"opponent\":{\"side\":\"a\",\"name\":\"ALICE\",\"score\":0,\"tMs\":0,\"final\":1,\"finished\":1,\"ready\":false,\"rematch\":false},\"winner\":\"draw\",\"reason\":\"finished\",\"finishedAt\":1797852430091,\"rematchClosed\":false},\"searching\":false,\"serverTime\":1797852430091}"
+    },
+    {
+      "seq": 54,
+      "label": "room poll at close+1s",
+      "method": "GET",
+      "path": "/api/rooms/poll?playerId=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&code=DTPD",
+      "ip": "198.51.100.23",
+      "requestBody": null,
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"room\":{\"code\":\"DTPD\",\"status\":\"racing\",\"seed\":9344,\"roundNo\":1,\"owner\":{\"name\":\"ALICE\",\"host\":true,\"you\":true,\"side\":\"a\"},\"guest\":{\"name\":\"BOB\",\"host\":false,\"you\":false,\"side\":\"b\",\"bot\":false},\"hostName\":\"ALICE\",\"guestName\":\"BOB\",\"opponent\":{\"kind\":\"player\",\"side\":\"b\",\"name\":\"BOB\",\"bot\":false},\"you\":{\"side\":\"a\",\"isOwner\":true,\"isGuest\":false,\"name\":\"ALICE\",\"seatToken\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"},\"seatToken\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"bot\":false,\"botTier\":\"normal\",\"botInfo\":{\"available\":false,\"ready\":false,\"joined\":false,\"afterMs\":10000,\"waitMs\":5136,\"tier\":\"normal\"},\"waitingMs\":5136,\"waitingSince\":1797852424989,\"createdAt\":1797852424968,\"updatedAt\":1797852429228,\"expiresAt\":1797854229228,\"startAt\":1797852431728,\"matchId\":\"m_c8d45c564f0f067f\",\"match\":{\"matchId\":\"m_c8d45c564f0f067f\",\"seed\":9344,\"target\":0,\"status\":\"finished\",\"startAt\":1797852431728,\"endsAt\":1797852731728,\"deadlineAt\":1797852746728,\"you\":{\"side\":\"a\",\"name\":\"ALICE\",\"score\":0,\"tMs\":0,\"final\":1,\"finished\":1,\"ready\":false,\"rematch\":false},\"opponent\":{\"side\":\"b\",\"name\":\"BOB\",\"score\":0,\"tMs\":0,\"final\":1,\"finished\":1,\"ready\":false,\"rematch\":false},\"winner\":\"draw\",\"reason\":\"finished\",\"finishedAt\":1797852430091,\"rematchClosed\":false,\"roomCode\":\"DTPD\",\"ownerSide\":\"a\",\"room\":true,\"noCountdown\":true,\"roundNo\":1,\"rematchCountdown\":false,\"roomBot\":false,\"botTier\":null,\"powerUps\":[{\"index\":0,\"at\":1797852451728,\"offsetMs\":20000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000},{\"index\":1,\"at\":1797852473728,\"offsetMs\":42000,\"kind\":\"blink\",\"color\":\"#FFD36B\",\"durationMs\":6000,\"cooldownMs\":20000},{\"index\":2,\"at\":1797852495728,\"offsetMs\":64000,\"kind\":\"slow\",\"color\":\"#8A5CFF\",\"durationMs\":3000,\"cooldownMs\":0},{\"index\":3,\"at\":1797852517728,\"offsetMs\":86000,\"kind\":\"surge\",\"color\":\"#FF3EA5\",\"durationMs\":2500,\"cooldownMs\":0},{\"index\":4,\"at\":1797852539728,\"offsetMs\":108000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000},{\"index\":5,\"at\":1797852561728,\"offsetMs\":130000,\"kind\":\"blink\",\"color\":\"#FFD36B\",\"durationMs\":6000,\"cooldownMs\":20000},{\"index\":6,\"at\":1797852583728,\"offsetMs\":152000,\"kind\":\"slow\",\"color\":\"#8A5CFF\",\"durationMs\":3000,\"cooldownMs\":0},{\"index\":7,\"at\":1797852605728,\"offsetMs\":174000,\"kind\":\"surge\",\"color\":\"#FF3EA5\",\"durationMs\":2500,\"cooldownMs\":0},{\"index\":8,\"at\":1797852627728,\"offsetMs\":196000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000},{\"index\":9,\"at\":1797852649728,\"offsetMs\":218000,\"kind\":\"blink\",\"color\":\"#FFD36B\",\"durationMs\":6000,\"cooldownMs\":20000},{\"index\":10,\"at\":1797852671728,\"offsetMs\":240000,\"kind\":\"slow\",\"color\":\"#8A5CFF\",\"durationMs\":3000,\"cooldownMs\":0},{\"index\":11,\"at\":1797852693728,\"offsetMs\":262000,\"kind\":\"surge\",\"color\":\"#FF3EA5\",\"durationMs\":2500,\"cooldownMs\":0},{\"index\":12,\"at\":1797852715728,\"offsetMs\":284000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000}]},\"powerUps\":[{\"index\":0,\"at\":1797852451728,\"offsetMs\":20000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000},{\"index\":1,\"at\":1797852473728,\"offsetMs\":42000,\"kind\":\"blink\",\"color\":\"#FFD36B\",\"durationMs\":6000,\"cooldownMs\":20000},{\"index\":2,\"at\":1797852495728,\"offsetMs\":64000,\"kind\":\"slow\",\"color\":\"#8A5CFF\",\"durationMs\":3000,\"cooldownMs\":0},{\"index\":3,\"at\":1797852517728,\"offsetMs\":86000,\"kind\":\"surge\",\"color\":\"#FF3EA5\",\"durationMs\":2500,\"cooldownMs\":0},{\"index\":4,\"at\":1797852539728,\"offsetMs\":108000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000},{\"index\":5,\"at\":1797852561728,\"offsetMs\":130000,\"kind\":\"blink\",\"color\":\"#FFD36B\",\"durationMs\":6000,\"cooldownMs\":20000},{\"index\":6,\"at\":1797852583728,\"offsetMs\":152000,\"kind\":\"slow\",\"color\":\"#8A5CFF\",\"durationMs\":3000,\"cooldownMs\":0},{\"index\":7,\"at\":1797852605728,\"offsetMs\":174000,\"kind\":\"surge\",\"color\":\"#FF3EA5\",\"durationMs\":2500,\"cooldownMs\":0},{\"index\":8,\"at\":1797852627728,\"offsetMs\":196000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000},{\"index\":9,\"at\":1797852649728,\"offsetMs\":218000,\"kind\":\"blink\",\"color\":\"#FFD36B\",\"durationMs\":6000,\"cooldownMs\":20000},{\"index\":10,\"at\":1797852671728,\"offsetMs\":240000,\"kind\":\"slow\",\"color\":\"#8A5CFF\",\"durationMs\":3000,\"cooldownMs\":0},{\"index\":11,\"at\":1797852693728,\"offsetMs\":262000,\"kind\":\"surge\",\"color\":\"#FF3EA5\",\"durationMs\":2500,\"cooldownMs\":0},{\"index\":12,\"at\":1797852715728,\"offsetMs\":284000,\"kind\":\"shield\",\"color\":\"#35F2FF\",\"durationMs\":8000,\"cooldownMs\":15000}],\"powerupTimes\":[1797852451728,1797852473728,1797852495728,1797852517728,1797852539728,1797852561728,1797852583728,1797852605728,1797852627728,1797852649728,1797852671728,1797852693728,1797852715728],\"serverNow\":1797852430125},\"serverTime\":1797852430125}"
+    },
+    {
+      "seq": 55,
+      "label": "room poll after 46s",
+      "method": "GET",
+      "path": "/api/rooms/poll?playerId=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa&code=DTPD",
+      "ip": "198.51.100.24",
+      "requestBody": null,
+      "status": 409,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":false,\"error\":\"ROOM_CLOSED\",\"serverTime\":1797852476149}"
+    },
+    {
+      "seq": 56,
+      "label": "run-start TROLLNAME",
+      "method": "POST",
+      "path": "/api/runs/start",
+      "ip": "198.51.100.25",
+      "requestBody": {
+        "name": "TROLLNAME"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"runId\":\"run_79de067bcdd7b86b1cee692832cb6488\",\"id\":\"run_79de067bcdd7b86b1cee692832cb6488\",\"seed\":48263,\"simVersion\":1}"
+    },
+    {
+      "seq": 57,
+      "label": "score TROLLNAME 200",
+      "method": "POST",
+      "path": "/api/scores",
+      "ip": "198.51.100.25",
+      "requestBody": {
+        "name": "TROLLNAME",
+        "score": 200,
+        "mode": "infinite",
+        "durationMs": 0,
+        "runId": "run_79de067bcdd7b86b1cee692832cb6488",
+        "seed": 48263,
+        "simVersion": 1
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true,\"rank\":5,\"best\":200,\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false},{\"rank\":5,\"name\":\"TROLLNAME\",\"score\":200,\"mode\":\"infinite\",\"when\":1797852478350,\"steady\":false}],\"total\":5}"
+    },
+    {
+      "seq": 58,
+      "label": "report day 4 (yesterday)",
+      "method": "POST",
+      "path": "/api/report",
+      "ip": "198.51.100.26",
+      "requestBody": {
+        "name": "TROLLNAME",
+        "mode": "infinite",
+        "day": "2026-12-20"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true}"
+    },
+    {
+      "seq": 59,
+      "label": "board after 4 days",
+      "method": "GET",
+      "path": "/api/scores?period=all&name=TROLLNAME&cb=1797852480537-5",
+      "ip": null,
+      "requestBody": null,
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false},{\"rank\":5,\"name\":\"TROLLNAME\",\"score\":200,\"mode\":\"infinite\",\"when\":1797852478350,\"steady\":false}],\"total\":5}"
+    },
+    {
+      "seq": 60,
+      "label": "report day 5 (today)",
+      "method": "POST",
+      "path": "/api/report",
+      "ip": "198.51.100.27",
+      "requestBody": {
+        "name": "TROLLNAME",
+        "mode": "infinite",
+        "day": "2026-12-21"
+      },
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":true}"
+    },
+    {
+      "seq": 61,
+      "label": "board hidden name query",
+      "method": "GET",
+      "path": "/api/scores?period=all&name=TROLLNAME&cb=1797852487365-6",
+      "ip": null,
+      "requestBody": null,
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4,\"hidden\":true}"
+    },
+    {
+      "seq": 62,
+      "label": "board without name param",
+      "method": "GET",
+      "path": "/api/scores?period=all&cb=1797852487382-7",
+      "ip": null,
+      "requestBody": null,
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"rows\":[{\"rank\":1,\"name\":\"ALPHA\",\"score\":450,\"mode\":\"infinite\",\"when\":1797852366396,\"steady\":false},{\"rank\":2,\"name\":\"CHARLIE\",\"score\":400,\"mode\":\"infinite\",\"when\":1797852366366,\"steady\":false},{\"rank\":3,\"name\":\"ALPHA\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366301,\"steady\":false},{\"rank\":4,\"name\":\"BRAVO\",\"score\":300,\"mode\":\"infinite\",\"when\":1797852366334,\"steady\":false}],\"total\":4}"
+    },
+    {
+      "seq": 63,
+      "label": "report old day rejected",
+      "method": "POST",
+      "path": "/api/report",
+      "ip": "198.51.100.28",
+      "requestBody": {
+        "name": "TROLLNAME",
+        "mode": "infinite",
+        "day": "2026-12-16"
+      },
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":false,\"error\":\"invalid_day\"}"
+    },
+    {
+      "seq": 64,
+      "label": "trigger scheduled cron",
+      "method": "GET",
+      "path": "/__scheduled?cron=*/10+*+*+*+*",
+      "ip": null,
+      "requestBody": null,
+      "status": 200,
+      "responseHeaders": {
+        "content-type": "text/plain;charset=UTF-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "Ran scheduled event"
+    },
+    {
+      "seq": 65,
+      "label": "unknown API route",
+      "method": "GET",
+      "path": "/api/nope",
+      "ip": null,
+      "requestBody": null,
+      "status": 404,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":false,\"error\":\"not_found\"}"
+    },
+    {
+      "seq": 66,
+      "label": "report malformed JSON",
+      "method": "POST",
+      "path": "/api/report",
+      "ip": "198.51.100.29",
+      "requestBody": "{not json",
+      "status": 400,
+      "responseHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "retry-after": null,
+        "allow": null
+      },
+      "responseBody": "{\"ok\":false,\"error\":\"bad_json\"}"
+    }
+  ],
+  "checks": [
+    {
+      "name": "migrations 0001..0010 found in order",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "migration 0001_scores.sql applies to fresh local D1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "migration 0002_quick.sql applies to fresh local D1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "migration 0003_reports.sql applies to fresh local D1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "migration 0004_run_tickets.sql applies to fresh local D1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "migration 0005_ugc_names.sql applies to fresh local D1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "migration 0006_steady.sql applies to fresh local D1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "migration 0007_duel_uses.sql applies to fresh local D1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "migration 0008_rate_limit.sql applies to fresh local D1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "migration 0009_moderation_hide.sql applies to fresh local D1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "migration 0010_rate_limit_counters.sql applies to fresh local D1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "readiness GET scores all returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "empty fresh board is {rows:[],total:0}",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cache probe before writes returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cache probe starts empty and is cached",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "run-start ALPHA returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "score ALPHA 300 returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "run-start BRAVO returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "score BRAVO 300 returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "run-start CHARLIE returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "score CHARLIE 400 returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "run-start ALPHA returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "score ALPHA 450 returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "POST score response shape is {ok,rank,best,rows,total}",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "POST score row shape is {rank,name,score,mode,when,steady}",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tie score ranks older row first",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "duplicate name adds a second row and best is the max for that name",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "cache probe after writes returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "30 s edge cache serves the pre-write board for the same URL within 30 s",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "GET scores all returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "all board shape, duplicate rows and order",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "GET scores today returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "today board shape, duplicate rows and order",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "GET scores week returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "week board keeps one best row per name and orders score desc",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "GET scores bad period returns HTTP 400",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "bad period body is invalid_period",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "first 20 score submits from one IP are 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "score submit 21 returns HTTP 429",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "score submit 21 body is rate_limited",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "score submit 21 has retry-after >= 1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "score counter is 21 after 21 attempts",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "first 6 reports from one IP are 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report 7 returns HTTP 429",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report 7 body is rate_limited",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report 7 has retry-after >= 1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report 7 was not stored (6 stored)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report counter is 7 after 7 attempts",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "score submit after window returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "score counter resets to 1 in the next window",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report after window returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report counter resets to 1 in the next window",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room create returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room create returns ok, 4-char code and open status",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room life is 30 minutes (expiresAt - createdAt = 1800000 ms)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room join returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room join seats BOB as guest",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room join wrong code returns HTTP 404",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "wrong code returns not_found",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room2 create returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room2 join after expiry returns HTTP 410",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "expired room join returns ended",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "expired room row is closed in D1",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room start returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room start sets racing and a match id",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "quick result A returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "quick result B returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "both results finish the room match",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room poll right after result returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room is still open for rematch right after the result",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room poll after 46 s returns HTTP 409",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room poll after 45 s returns ROOM_CLOSED",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "room row is closed after 45 s",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "run-start TROLLNAME returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "score TROLLNAME 200 returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "TROLLNAME is on the board before reports",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report day 4 returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "board after 4 days returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "4 distinct report days do not hide the name",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report day 5 returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report day 5 returns {ok:true}",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "name is hidden in leaderboard_hidden_names",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "5 distinct UTC+8 report days are stored",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "hiding does not delete the score row",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "board hidden name query returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "hidden name is absent from rows and flagged hidden:true",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "board plain after hide returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "hidden name is absent from the public board",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report old day returns HTTP 400",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report with a day older than yesterday is invalid_day",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "source has score 180-day delete query",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "source has legacy report 90-day delete query",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "source has leaderboard report 90-day delete query",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "source selects rooms by expires_at and deletes them",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "source has 24-hour match delete query",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "source has 24-hour result delete query",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "source has 7-day rate_limit_counters delete query",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "source has 7-day rate_limits delete query",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "source has 7-day report_rate_limits delete query",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "scheduled() calls ensureSchema then runQuickCron",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no room 24-hour age query exists (rooms delete by expires_at)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "scheduled cron trigger returns HTTP 200",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "scheduled handler ran",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "score older than 180 days is deleted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh score is kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "run older than 180 days is deleted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh run is kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "legacy report older than 90 days is deleted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh legacy report is kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "leaderboard report older than 90 days is deleted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "10-day leaderboard report is kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "finished match older than 24 hours is deleted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh finished match is kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "result of match older than 24 hours is deleted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "result of fresh match is kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "expired room row is deleted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unexpired room row is kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rate_limits row older than 7 days is deleted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh rate_limits row is kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "report_rate_limits row older than 7 days is deleted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh report_rate_limits row is kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rate_limit_counters row older than 7 days is deleted",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "fresh rate_limit_counters row is kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unknown API route returns HTTP 404",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "unknown API route returns JSON not_found",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "malformed JSON report returns HTTP 400",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "malformed JSON returns bad_json",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no HTTP 5xx responses in any recorded request",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no response leaks a stack trace or table/schema detail",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "error": null,
+  "finishedAt": "2026-12-21T11:28:55.764Z",
+  "summary": {
+    "requests": 66,
+    "passed": 129,
+    "failed": 0,
+    "waitsMs": 92675
+  }
+}
