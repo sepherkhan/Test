@@ -1,0 +1,4821 @@
+{
+  "title": "NEON DODGE 1.0.1 offline proof: airplane mode after one online load",
+  "startedAt": "2026-12-21T13:52:44.943Z",
+  "base": "http://127.0.0.1:42645",
+  "builds": {
+    "v1": {
+      "mode": "production",
+      "version": "f0b3b742184437ff",
+      "cacheName": "nd-shell-f0b3b742184437ff",
+      "precacheCount": 69,
+      "precache": [
+        "apple-touch-icon.png",
+        "assets/chunk-01-CmaDLq81.js",
+        "assets/chunk-02-B6pV7x3Y.js",
+        "assets/chunk-03-CBEqHsWj.js",
+        "assets/chunk-04-B3W3rU0k.js",
+        "assets/chunk-05-BzPIhX3Y.js",
+        "assets/chunk-06-BISvdVLw.js",
+        "assets/chunk-07-BdPk2s2r.js",
+        "assets/chunk-07-CpMk_T9O.css",
+        "favicon.svg",
+        "fixtures/golden.json",
+        "help/add-to-home-screen.html",
+        "help/calm-settings.html",
+        "help/collection.html",
+        "help/contact.html",
+        "help/crates-odds.html",
+        "help/daily-practice.html",
+        "help/duel.html",
+        "help/faq.html",
+        "help/game-modes.html",
+        "help/index.html",
+        "help/one-minute.html",
+        "help/parent-note.html",
+        "help/progress-saved.html",
+        "help/report-block.html",
+        "help/score-not-posted.html",
+        "help/sparks.html",
+        "help/starting-page.html",
+        "help/support-replies.html",
+        "help/text-size.html",
+        "help/troubleshooting.html",
+        "help/wont-load.html",
+        "help/zh/add-to-home-screen.html",
+        "help/zh/calm-settings.html",
+        "help/zh/collection.html",
+        "help/zh/contact.html",
+        "help/zh/crates-odds.html",
+        "help/zh/daily-practice.html",
+        "help/zh/duel.html",
+        "help/zh/faq.html",
+        "help/zh/game-modes.html",
+        "help/zh/index.html",
+        "help/zh/one-minute.html",
+        "help/zh/parent-note.html",
+        "help/zh/progress-saved.html",
+        "help/zh/report-block.html",
+        "help/zh/score-not-posted.html",
+        "help/zh/sparks.html",
+        "help/zh/starting-page.html",
+        "help/zh/support-replies.html",
+        "help/zh/text-size.html",
+        "help/zh/troubleshooting.html",
+        "help/zh/wont-load.html",
+        "icons/icon-1024.png",
+        "icons/icon-120.png",
+        "icons/icon-152.png",
+        "icons/icon-167.png",
+        "icons/icon-180.png",
+        "icons/icon-192.png",
+        "icons/icon-512.png",
+        "index.html",
+        "legal/privacy.html",
+        "legal/privacy.zh.html",
+        "legal/terms.html",
+        "legal/terms.zh.html",
+        "manifest.webmanifest",
+        "privacy.html",
+        "support.html",
+        "terms.html"
+      ],
+      "refs": {
+        "scripts": [
+          "/assets/chunk-01-CmaDLq81.js",
+          "/assets/chunk-02-B6pV7x3Y.js",
+          "/assets/chunk-03-CBEqHsWj.js",
+          "/assets/chunk-04-B3W3rU0k.js",
+          "/assets/chunk-05-BzPIhX3Y.js",
+          "/assets/chunk-06-BISvdVLw.js",
+          "/assets/chunk-07-BdPk2s2r.js"
+        ],
+        "styles": [
+          "/assets/chunk-07-CpMk_T9O.css"
+        ]
+      }
+    },
+    "v2": {
+      "mode": "staging",
+      "version": "3e53ea74dc2ba904",
+      "cacheName": "nd-shell-3e53ea74dc2ba904",
+      "precacheCount": 69,
+      "precache": [
+        "apple-touch-icon.png",
+        "assets/chunk-01-CmaDLq81.js",
+        "assets/chunk-02-B6pV7x3Y.js",
+        "assets/chunk-03-CBEqHsWj.js",
+        "assets/chunk-04-B3W3rU0k.js",
+        "assets/chunk-05-D-DWGFEN.js",
+        "assets/chunk-06-Bj08RfEV.js",
+        "assets/chunk-07-CpMk_T9O.css",
+        "assets/chunk-07-NZfOpOPQ.js",
+        "favicon.svg",
+        "fixtures/golden.json",
+        "help/add-to-home-screen.html",
+        "help/calm-settings.html",
+        "help/collection.html",
+        "help/contact.html",
+        "help/crates-odds.html",
+        "help/daily-practice.html",
+        "help/duel.html",
+        "help/faq.html",
+        "help/game-modes.html",
+        "help/index.html",
+        "help/one-minute.html",
+        "help/parent-note.html",
+        "help/progress-saved.html",
+        "help/report-block.html",
+        "help/score-not-posted.html",
+        "help/sparks.html",
+        "help/starting-page.html",
+        "help/support-replies.html",
+        "help/text-size.html",
+        "help/troubleshooting.html",
+        "help/wont-load.html",
+        "help/zh/add-to-home-screen.html",
+        "help/zh/calm-settings.html",
+        "help/zh/collection.html",
+        "help/zh/contact.html",
+        "help/zh/crates-odds.html",
+        "help/zh/daily-practice.html",
+        "help/zh/duel.html",
+        "help/zh/faq.html",
+        "help/zh/game-modes.html",
+        "help/zh/index.html",
+        "help/zh/one-minute.html",
+        "help/zh/parent-note.html",
+        "help/zh/progress-saved.html",
+        "help/zh/report-block.html",
+        "help/zh/score-not-posted.html",
+        "help/zh/sparks.html",
+        "help/zh/starting-page.html",
+        "help/zh/support-replies.html",
+        "help/zh/text-size.html",
+        "help/zh/troubleshooting.html",
+        "help/zh/wont-load.html",
+        "icons/icon-1024.png",
+        "icons/icon-120.png",
+        "icons/icon-152.png",
+        "icons/icon-167.png",
+        "icons/icon-180.png",
+        "icons/icon-192.png",
+        "icons/icon-512.png",
+        "index.html",
+        "legal/privacy.html",
+        "legal/privacy.zh.html",
+        "legal/terms.html",
+        "legal/terms.zh.html",
+        "manifest.webmanifest",
+        "privacy.html",
+        "support.html",
+        "terms.html"
+      ],
+      "refs": {
+        "scripts": [
+          "/assets/chunk-01-CmaDLq81.js",
+          "/assets/chunk-02-B6pV7x3Y.js",
+          "/assets/chunk-03-CBEqHsWj.js",
+          "/assets/chunk-04-B3W3rU0k.js",
+          "/assets/chunk-05-D-DWGFEN.js",
+          "/assets/chunk-06-Bj08RfEV.js",
+          "/assets/chunk-07-NZfOpOPQ.js"
+        ],
+        "styles": [
+          "/assets/chunk-07-CpMk_T9O.css"
+        ]
+      }
+    }
+  },
+  "phases": {
+    "onlineFirstLoad": {
+      "bootMs": 547,
+      "sw": {
+        "controller": true,
+        "controllerUrl": "http://127.0.0.1:42645/sw.js",
+        "scope": "http://127.0.0.1:42645/",
+        "active": "activated",
+        "activeUrl": "http://127.0.0.1:42645/sw.js",
+        "installing": null,
+        "waiting": null,
+        "online": true
+      },
+      "cache": {
+        "keys": [
+          "nd-shell-f0b3b742184437ff"
+        ],
+        "caches": {
+          "nd-shell-f0b3b742184437ff": {
+            "count": 69,
+            "bytes": 3067673,
+            "urls": [
+              "/apple-touch-icon.png",
+              "/assets/chunk-01-CmaDLq81.js",
+              "/assets/chunk-02-B6pV7x3Y.js",
+              "/assets/chunk-03-CBEqHsWj.js",
+              "/assets/chunk-04-B3W3rU0k.js",
+              "/assets/chunk-05-BzPIhX3Y.js",
+              "/assets/chunk-06-BISvdVLw.js",
+              "/assets/chunk-07-BdPk2s2r.js",
+              "/assets/chunk-07-CpMk_T9O.css",
+              "/favicon.svg",
+              "/fixtures/golden.json",
+              "/help/add-to-home-screen.html",
+              "/help/calm-settings.html",
+              "/help/collection.html",
+              "/help/contact.html",
+              "/help/crates-odds.html",
+              "/help/daily-practice.html",
+              "/help/duel.html",
+              "/help/faq.html",
+              "/help/game-modes.html",
+              "/help/index.html",
+              "/help/one-minute.html",
+              "/help/parent-note.html",
+              "/help/progress-saved.html",
+              "/help/report-block.html",
+              "/help/score-not-posted.html",
+              "/help/sparks.html",
+              "/help/starting-page.html",
+              "/help/support-replies.html",
+              "/help/text-size.html",
+              "/help/troubleshooting.html",
+              "/help/wont-load.html",
+              "/help/zh/add-to-home-screen.html",
+              "/help/zh/calm-settings.html",
+              "/help/zh/collection.html",
+              "/help/zh/contact.html",
+              "/help/zh/crates-odds.html",
+              "/help/zh/daily-practice.html",
+              "/help/zh/duel.html",
+              "/help/zh/faq.html",
+              "/help/zh/game-modes.html",
+              "/help/zh/index.html",
+              "/help/zh/one-minute.html",
+              "/help/zh/parent-note.html",
+              "/help/zh/progress-saved.html",
+              "/help/zh/report-block.html",
+              "/help/zh/score-not-posted.html",
+              "/help/zh/sparks.html",
+              "/help/zh/starting-page.html",
+              "/help/zh/support-replies.html",
+              "/help/zh/text-size.html",
+              "/help/zh/troubleshooting.html",
+              "/help/zh/wont-load.html",
+              "/icons/icon-1024.png",
+              "/icons/icon-120.png",
+              "/icons/icon-152.png",
+              "/icons/icon-167.png",
+              "/icons/icon-180.png",
+              "/icons/icon-192.png",
+              "/icons/icon-512.png",
+              "/index.html",
+              "/legal/privacy.html",
+              "/legal/privacy.zh.html",
+              "/legal/terms.html",
+              "/legal/terms.zh.html",
+              "/manifest.webmanifest",
+              "/privacy.html",
+              "/support.html",
+              "/terms.html"
+            ]
+          }
+        }
+      },
+      "state": {
+        "online": true,
+        "appState": "menu",
+        "appOffline": "false",
+        "chipVisible": false,
+        "chipText": "",
+        "bootErrorVisible": false,
+        "menuShown": true,
+        "buildLine": "Build f0b3b742184437ff",
+        "scripts": [
+          "/assets/chunk-01-CmaDLq81.js",
+          "/assets/chunk-02-B6pV7x3Y.js",
+          "/assets/chunk-03-CBEqHsWj.js",
+          "/assets/chunk-04-B3W3rU0k.js",
+          "/assets/chunk-05-BzPIhX3Y.js",
+          "/assets/chunk-06-BISvdVLw.js",
+          "/assets/chunk-07-BdPk2s2r.js"
+        ],
+        "styles": [
+          "/assets/chunk-07-CpMk_T9O.css"
+        ]
+      },
+      "responseCount": 9,
+      "responses": [
+        {
+          "phase": "online-first-load",
+          "atMs": 1797861172456,
+          "status": 200,
+          "url": "http://127.0.0.1:42645/",
+          "fromServiceWorker": false
+        },
+        {
+          "phase": "online-first-load",
+          "atMs": 1797861172483,
+          "status": 200,
+          "url": "http://127.0.0.1:42645/assets/chunk-07-CpMk_T9O.css",
+          "fromServiceWorker": false
+        },
+        {
+          "phase": "online-first-load",
+          "atMs": 1797861172516,
+          "status": 200,
+          "url": "http://127.0.0.1:42645/assets/chunk-01-CmaDLq81.js",
+          "fromServiceWorker": false
+        },
+        {
+          "phase": "online-first-load",
+          "atMs": 1797861172517,
+          "status": 200,
+          "url": "http://127.0.0.1:42645/assets/chunk-03-CBEqHsWj.js",
+          "fromServiceWorker": false
+        },
+        {
+          "phase": "online-first-load",
+          "atMs": 1797861172520,
+          "status": 200,
+          "url": "http://127.0.0.1:42645/assets/chunk-02-B6pV7x3Y.js",
+          "fromServiceWorker": false
+        },
+        {
+          "phase": "online-first-load",
+          "atMs": 1797861172521,
+          "status": 200,
+          "url": "http://127.0.0.1:42645/assets/chunk-05-BzPIhX3Y.js",
+          "fromServiceWorker": false
+        },
+        {
+          "phase": "online-first-load",
+          "atMs": 1797861172521,
+          "status": 200,
+          "url": "http://127.0.0.1:42645/assets/chunk-04-B3W3rU0k.js",
+          "fromServiceWorker": false
+        },
+        {
+          "phase": "online-first-load",
+          "atMs": 1797861172522,
+          "status": 200,
+          "url": "http://127.0.0.1:42645/assets/chunk-07-BdPk2s2r.js",
+          "fromServiceWorker": false
+        },
+        {
+          "phase": "online-first-load",
+          "atMs": 1797861172524,
+          "status": 200,
+          "url": "http://127.0.0.1:42645/assets/chunk-06-BISvdVLw.js",
+          "fromServiceWorker": false
+        }
+      ],
+      "failedRequests": [],
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    "airplaneOffline": {
+      "cacheBeforeReload": {
+        "keys": [
+          "nd-shell-f0b3b742184437ff"
+        ],
+        "caches": {
+          "nd-shell-f0b3b742184437ff": {
+            "count": 69,
+            "bytes": 3067673,
+            "urls": [
+              "/apple-touch-icon.png",
+              "/assets/chunk-01-CmaDLq81.js",
+              "/assets/chunk-02-B6pV7x3Y.js",
+              "/assets/chunk-03-CBEqHsWj.js",
+              "/assets/chunk-04-B3W3rU0k.js",
+              "/assets/chunk-05-BzPIhX3Y.js",
+              "/assets/chunk-06-BISvdVLw.js",
+              "/assets/chunk-07-BdPk2s2r.js",
+              "/assets/chunk-07-CpMk_T9O.css",
+              "/favicon.svg",
+              "/fixtures/golden.json",
+              "/help/add-to-home-screen.html",
+              "/help/calm-settings.html",
+              "/help/collection.html",
+              "/help/contact.html",
+              "/help/crates-odds.html",
+              "/help/daily-practice.html",
+              "/help/duel.html",
+              "/help/faq.html",
+              "/help/game-modes.html",
+              "/help/index.html",
+              "/help/one-minute.html",
+              "/help/parent-note.html",
+              "/help/progress-saved.html",
+              "/help/report-block.html",
+              "/help/score-not-posted.html",
+              "/help/sparks.html",
+              "/help/starting-page.html",
+              "/help/support-replies.html",
+              "/help/text-size.html",
+              "/help/troubleshooting.html",
+              "/help/wont-load.html",
+              "/help/zh/add-to-home-screen.html",
+              "/help/zh/calm-settings.html",
+              "/help/zh/collection.html",
+              "/help/zh/contact.html",
+              "/help/zh/crates-odds.html",
+              "/help/zh/daily-practice.html",
+              "/help/zh/duel.html",
+              "/help/zh/faq.html",
+              "/help/zh/game-modes.html",
+              "/help/zh/index.html",
+              "/help/zh/one-minute.html",
+              "/help/zh/parent-note.html",
+              "/help/zh/progress-saved.html",
+              "/help/zh/report-block.html",
+              "/help/zh/score-not-posted.html",
+              "/help/zh/sparks.html",
+              "/help/zh/starting-page.html",
+              "/help/zh/support-replies.html",
+              "/help/zh/text-size.html",
+              "/help/zh/troubleshooting.html",
+              "/help/zh/wont-load.html",
+              "/icons/icon-1024.png",
+              "/icons/icon-120.png",
+              "/icons/icon-152.png",
+              "/icons/icon-167.png",
+              "/icons/icon-180.png",
+              "/icons/icon-192.png",
+              "/icons/icon-512.png",
+              "/index.html",
+              "/legal/privacy.html",
+              "/legal/privacy.zh.html",
+              "/legal/terms.html",
+              "/legal/terms.zh.html",
+              "/manifest.webmanifest",
+              "/privacy.html",
+              "/support.html",
+              "/terms.html"
+            ]
+          }
+        }
+      },
+      "offlineReloadMs": 427,
+      "state": {
+        "online": false,
+        "appState": "menu",
+        "appOffline": "true",
+        "chipVisible": true,
+        "chipText": "Offline",
+        "bootErrorVisible": false,
+        "menuShown": true,
+        "buildLine": "Build f0b3b742184437ff",
+        "scripts": [
+          "/assets/chunk-01-CmaDLq81.js",
+          "/assets/chunk-02-B6pV7x3Y.js",
+          "/assets/chunk-03-CBEqHsWj.js",
+          "/assets/chunk-04-B3W3rU0k.js",
+          "/assets/chunk-05-BzPIhX3Y.js",
+          "/assets/chunk-06-BISvdVLw.js",
+          "/assets/chunk-07-BdPk2s2r.js"
+        ],
+        "styles": [
+          "/assets/chunk-07-CpMk_T9O.css"
+        ]
+      },
+      "sw": {
+        "controller": true,
+        "controllerUrl": "http://127.0.0.1:42645/sw.js",
+        "scope": "http://127.0.0.1:42645/",
+        "active": "activated",
+        "installing": null,
+        "waiting": null,
+        "online": false
+      },
+      "cacheAfterReload": {
+        "keys": [
+          "nd-shell-f0b3b742184437ff"
+        ],
+        "caches": {
+          "nd-shell-f0b3b742184437ff": {
+            "count": 69,
+            "bytes": 3067673,
+            "urls": [
+              "/apple-touch-icon.png",
+              "/assets/chunk-01-CmaDLq81.js",
+              "/assets/chunk-02-B6pV7x3Y.js",
+              "/assets/chunk-03-CBEqHsWj.js",
+              "/assets/chunk-04-B3W3rU0k.js",
+              "/assets/chunk-05-BzPIhX3Y.js",
+              "/assets/chunk-06-BISvdVLw.js",
+              "/assets/chunk-07-BdPk2s2r.js",
+              "/assets/chunk-07-CpMk_T9O.css",
+              "/favicon.svg",
+              "/fixtures/golden.json",
+              "/help/add-to-home-screen.html",
+              "/help/calm-settings.html",
+              "/help/collection.html",
+              "/help/contact.html",
+              "/help/crates-odds.html",
+              "/help/daily-practice.html",
+              "/help/duel.html",
+              "/help/faq.html",
+              "/help/game-modes.html",
+              "/help/index.html",
+              "/help/one-minute.html",
+              "/help/parent-note.html",
+              "/help/progress-saved.html",
+              "/help/report-block.html",
+              "/help/score-not-posted.html",
+              "/help/sparks.html",
+              "/help/starting-page.html",
+              "/help/support-replies.html",
+              "/help/text-size.html",
+              "/help/troubleshooting.html",
+              "/help/wont-load.html",
+              "/help/zh/add-to-home-screen.html",
+              "/help/zh/calm-settings.html",
+              "/help/zh/collection.html",
+              "/help/zh/contact.html",
+              "/help/zh/crates-odds.html",
+              "/help/zh/daily-practice.html",
+              "/help/zh/duel.html",
+              "/help/zh/faq.html",
+              "/help/zh/game-modes.html",
+              "/help/zh/index.html",
+              "/help/zh/one-minute.html",
+              "/help/zh/parent-note.html",
+              "/help/zh/progress-saved.html",
+              "/help/zh/report-block.html",
+              "/help/zh/score-not-posted.html",
+              "/help/zh/sparks.html",
+              "/help/zh/starting-page.html",
+              "/help/zh/support-replies.html",
+              "/help/zh/text-size.html",
+              "/help/zh/troubleshooting.html",
+              "/help/zh/wont-load.html",
+              "/icons/icon-1024.png",
+              "/icons/icon-120.png",
+              "/icons/icon-152.png",
+              "/icons/icon-167.png",
+              "/icons/icon-180.png",
+              "/icons/icon-192.png",
+              "/icons/icon-512.png",
+              "/index.html",
+              "/legal/privacy.html",
+              "/legal/privacy.zh.html",
+              "/legal/terms.html",
+              "/legal/terms.zh.html",
+              "/manifest.webmanifest",
+              "/privacy.html",
+              "/support.html",
+              "/terms.html"
+            ]
+          }
+        }
+      },
+      "campaign": {
+        "levelTileCount": 100,
+        "levelOneOpen": {
+          "exists": true,
+          "visible": true
+        },
+        "intro": {
+          "title": "FIRST LIGHT",
+          "level": "",
+          "playVisible": true,
+          "online": false
+        },
+        "beforeRun": {
+          "saveLen": 2903,
+          "campaignLen": 77
+        },
+        "playStart": {
+          "state": "playing",
+          "score": "0",
+          "time": "31 s",
+          "online": false
+        },
+        "playMid": {
+          "state": "playing",
+          "score": "100",
+          "time": "30 s",
+          "online": false
+        },
+        "run": {
+          "state": "fail",
+          "clearVisible": false,
+          "failVisible": true,
+          "clearLevel": "LEVEL 1 · FIRST LIGHT",
+          "clearScore": "SCORE 0 · BEST 0 · NEW BEST",
+          "failLevel": "LEVEL 1 · 8 s / 31 s",
+          "failScore": "SCORE 800 · BEST 800",
+          "online": false,
+          "appOffline": "true",
+          "bootErrorVisible": false,
+          "saveChanged": true,
+          "campaignChanged": true
+        }
+      },
+      "leaderboard": {
+        "elapsedMs": 107,
+        "online": false,
+        "appOffline": "true",
+        "noteVisible": true,
+        "noteEn": "Leaderboard needs a connection. Your scores are saved on this device.",
+        "loadingVisible": false,
+        "errorVisible": false,
+        "offlineTagVisible": true,
+        "rowCount": 0,
+        "firstRows": [],
+        "noteAnimation": "none",
+        "noteTransition": "0s",
+        "noteRole": ""
+      },
+      "quickMatch": {
+        "elapsedMs": 75,
+        "online": false,
+        "panelOfflineVisible": true,
+        "noteVisible": true,
+        "noteEn": "Duels need a connection. You can play levels and Infinite offline.",
+        "headingHidden": true,
+        "bodyHidden": true,
+        "searchPanelVisible": false,
+        "searchSpinnerVisible": false,
+        "backVisible": true,
+        "botVisible": true,
+        "retryVisible": true
+      },
+      "coldOpen": {
+        "elapsedMs": 492,
+        "state": {
+          "online": false,
+          "appState": "menu",
+          "appOffline": "true",
+          "chipVisible": true,
+          "chipText": "Offline",
+          "bootErrorVisible": false,
+          "menuShown": true,
+          "buildLine": "Build f0b3b742184437ff",
+          "scripts": [
+            "/assets/chunk-01-CmaDLq81.js",
+            "/assets/chunk-02-B6pV7x3Y.js",
+            "/assets/chunk-03-CBEqHsWj.js",
+            "/assets/chunk-04-B3W3rU0k.js",
+            "/assets/chunk-05-BzPIhX3Y.js",
+            "/assets/chunk-06-BISvdVLw.js",
+            "/assets/chunk-07-BdPk2s2r.js"
+          ],
+          "styles": [
+            "/assets/chunk-07-CpMk_T9O.css"
+          ]
+        },
+        "sw": {
+          "controller": true,
+          "controllerUrl": "http://127.0.0.1:42645/sw.js",
+          "scope": "http://127.0.0.1:42645/",
+          "active": "activated",
+          "installing": null,
+          "waiting": null,
+          "online": false
+        }
+      },
+      "network": {
+        "failed": [],
+        "httpErrors": [],
+        "serverBlocked": [
+          {
+            "phase": "airplane-offline",
+            "atMs": 1797861176288,
+            "method": "GET",
+            "path": "/sw.js",
+            "dist": "v1",
+            "action": "blocked-socket-destroyed",
+            "status": null
+          },
+          {
+            "phase": "airplane-offline",
+            "atMs": 1797861176290,
+            "method": "GET",
+            "path": "/sw.js",
+            "dist": "v1",
+            "action": "blocked-socket-destroyed",
+            "status": null
+          },
+          {
+            "phase": "airplane-offline",
+            "atMs": 1797861176290,
+            "method": "GET",
+            "path": "/sw.js",
+            "dist": "v1",
+            "action": "blocked-socket-destroyed",
+            "status": null
+          },
+          {
+            "phase": "airplane-offline",
+            "atMs": 1797861176290,
+            "method": "GET",
+            "path": "/sw.js",
+            "dist": "v1",
+            "action": "blocked-socket-destroyed",
+            "status": null
+          },
+          {
+            "phase": "airplane-offline",
+            "atMs": 1797861176291,
+            "method": "GET",
+            "path": "/sw.js",
+            "dist": "v1",
+            "action": "blocked-socket-destroyed",
+            "status": null
+          },
+          {
+            "phase": "airplane-offline",
+            "atMs": 1797861176291,
+            "method": "GET",
+            "path": "/sw.js",
+            "dist": "v1",
+            "action": "blocked-socket-destroyed",
+            "status": null
+          },
+          {
+            "phase": "airplane-offline",
+            "atMs": 1797861176292,
+            "method": "GET",
+            "path": "/sw.js",
+            "dist": "v1",
+            "action": "blocked-socket-destroyed",
+            "status": null
+          }
+        ],
+        "serverServed": [],
+        "pageErrors": [],
+        "consoleErrors": []
+      }
+    },
+    "requestBlockedFlagOnline": {
+      "reloadMs": 415,
+      "state": {
+        "online": true,
+        "appState": "menu",
+        "appOffline": "false",
+        "chipVisible": false,
+        "chipText": "",
+        "bootErrorVisible": false,
+        "menuShown": true,
+        "buildLine": "Build f0b3b742184437ff",
+        "scripts": [
+          "/assets/chunk-01-CmaDLq81.js",
+          "/assets/chunk-02-B6pV7x3Y.js",
+          "/assets/chunk-03-CBEqHsWj.js",
+          "/assets/chunk-04-B3W3rU0k.js",
+          "/assets/chunk-05-BzPIhX3Y.js",
+          "/assets/chunk-06-BISvdVLw.js",
+          "/assets/chunk-07-BdPk2s2r.js"
+        ],
+        "styles": [
+          "/assets/chunk-07-CpMk_T9O.css"
+        ]
+      },
+      "sw": {
+        "controller": true,
+        "controllerUrl": "http://127.0.0.1:42645/sw.js",
+        "scope": "http://127.0.0.1:42645/",
+        "active": "activated",
+        "installing": null,
+        "waiting": null,
+        "online": true
+      },
+      "leaderboard": {
+        "elapsedMs": 84,
+        "online": true,
+        "errorVisible": true,
+        "errorText": "Can't load the board. Check your connection and try again. Retry",
+        "retryVisible": true,
+        "noteVisible": false,
+        "loadingVisible": false,
+        "slowLineVisible": false,
+        "rowsVisible": false,
+        "rowCount": 0
+      },
+      "quickMatch": {
+        "elapsedMs": 86,
+        "online": true,
+        "panelOfflineVisible": true,
+        "headingVisible": true,
+        "headingText": "NO ONE IS ONLINE",
+        "bodyVisible": true,
+        "bodyText": "Add a computer player or try again.",
+        "noteVisible": false,
+        "searchPanelVisible": false,
+        "searchSpinnerVisible": false,
+        "backVisible": true
+      },
+      "network": {
+        "failed": [
+          {
+            "phase": "request-blocked-flag-online",
+            "atMs": 1797861189967,
+            "method": "GET",
+            "url": "http://127.0.0.1:42645/api/scores?period=week&name=Player",
+            "resourceType": "fetch",
+            "failure": "net::ERR_INTERNET_DISCONNECTED",
+            "source": "page"
+          },
+          {
+            "phase": "request-blocked-flag-online",
+            "atMs": 1797861190595,
+            "method": "POST",
+            "url": "http://127.0.0.1:42645/api/quick/join",
+            "resourceType": "fetch",
+            "failure": "net::ERR_INTERNET_DISCONNECTED",
+            "source": "page"
+          },
+          {
+            "phase": "request-blocked-flag-online",
+            "atMs": 1797861190891,
+            "method": "POST",
+            "url": "http://127.0.0.1:42645/api/quick/cancel",
+            "resourceType": "fetch",
+            "failure": "net::ERR_INTERNET_DISCONNECTED",
+            "source": "page"
+          }
+        ],
+        "held": [],
+        "httpErrors": [],
+        "serverBlocked": [],
+        "serverServed": [],
+        "pageErrors": [],
+        "consoleErrors": [
+          {
+            "phase": "request-blocked-flag-online",
+            "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+          },
+          {
+            "phase": "request-blocked-flag-online",
+            "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+          },
+          {
+            "phase": "request-blocked-flag-online",
+            "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+          }
+        ]
+      }
+    },
+    "hangingApi": {
+      "at1s": {
+        "loadingVisible": true,
+        "slowLineVisible": false,
+        "retryVisible": false,
+        "errorVisible": false
+      },
+      "slowMs": 8045,
+      "slow": {
+        "loadingVisible": true,
+        "slowLineVisible": true,
+        "slowLineText": "Still loading. Check your connection.",
+        "retryVisible": true,
+        "errorVisible": false
+      },
+      "errorMs": 10045,
+      "error": {
+        "loadingVisible": false,
+        "slowLineVisible": false,
+        "errorVisible": true,
+        "errorText": "Can't load the board. Check your connection and try again. Retry",
+        "retryVisible": true,
+        "noteVisible": false
+      },
+      "network": {
+        "failed": [
+          {
+            "phase": "hanging-api",
+            "atMs": 1797861201451,
+            "method": "GET",
+            "url": "http://127.0.0.1:42645/api/scores?period=week&name=Player",
+            "resourceType": "fetch",
+            "failure": "net::ERR_ABORTED",
+            "source": "page"
+          }
+        ],
+        "held": [
+          {
+            "phase": "hanging-api",
+            "atMs": 1797861191451,
+            "method": "GET",
+            "url": "http://127.0.0.1:42645/api/scores?period=week&name=Player",
+            "resourceType": "fetch"
+          }
+        ],
+        "pageErrors": [],
+        "consoleErrors": []
+      }
+    },
+    "onlineNewBuild": {
+      "beforeUpdate": {
+        "buildLine": "Build f0b3b742184437ff",
+        "scripts": [
+          "/assets/chunk-01-CmaDLq81.js",
+          "/assets/chunk-02-B6pV7x3Y.js",
+          "/assets/chunk-03-CBEqHsWj.js",
+          "/assets/chunk-04-B3W3rU0k.js",
+          "/assets/chunk-05-BzPIhX3Y.js",
+          "/assets/chunk-06-BISvdVLw.js",
+          "/assets/chunk-07-BdPk2s2r.js"
+        ],
+        "cacheKeys": [
+          "nd-shell-f0b3b742184437ff"
+        ],
+        "sw": {
+          "controller": true,
+          "controllerUrl": "http://127.0.0.1:42645/sw.js",
+          "scope": "http://127.0.0.1:42645/",
+          "active": "activated",
+          "installing": null,
+          "waiting": null,
+          "online": true
+        }
+      },
+      "afterOnlineReload": {
+        "elapsedMs": 460,
+        "state": {
+          "online": true,
+          "appState": "menu",
+          "appOffline": "false",
+          "chipVisible": false,
+          "chipText": "",
+          "bootErrorVisible": false,
+          "menuShown": true,
+          "buildLine": "Build 3e53ea74dc2ba904",
+          "scripts": [
+            "/assets/chunk-01-CmaDLq81.js",
+            "/assets/chunk-02-B6pV7x3Y.js",
+            "/assets/chunk-03-CBEqHsWj.js",
+            "/assets/chunk-04-B3W3rU0k.js",
+            "/assets/chunk-05-D-DWGFEN.js",
+            "/assets/chunk-06-Bj08RfEV.js",
+            "/assets/chunk-07-NZfOpOPQ.js"
+          ],
+          "styles": [
+            "/assets/chunk-07-CpMk_T9O.css"
+          ]
+        },
+        "sw": {
+          "controller": true,
+          "controllerUrl": "http://127.0.0.1:42645/sw.js",
+          "scope": "http://127.0.0.1:42645/",
+          "active": "activated",
+          "installing": null,
+          "waiting": "installed",
+          "online": true
+        },
+        "bannerHidden": true,
+        "bannerText": "Update ready. Tap to restart. 更新已就绪，点击重启。"
+      },
+      "workerInstall": {
+        "elapsedMs": 2899,
+        "controller": true,
+        "active": "activated",
+        "waiting": "installed",
+        "installing": null,
+        "online": true,
+        "cacheKeys": [
+          "nd-shell-3e53ea74dc2ba904",
+          "nd-shell-f0b3b742184437ff"
+        ],
+        "cacheCounts": {
+          "nd-shell-3e53ea74dc2ba904": 69,
+          "nd-shell-f0b3b742184437ff": 69
+        },
+        "cacheUrls": {
+          "nd-shell-3e53ea74dc2ba904": [
+            "/apple-touch-icon.png",
+            "/assets/chunk-01-CmaDLq81.js",
+            "/assets/chunk-02-B6pV7x3Y.js",
+            "/assets/chunk-03-CBEqHsWj.js",
+            "/assets/chunk-04-B3W3rU0k.js",
+            "/assets/chunk-05-D-DWGFEN.js",
+            "/assets/chunk-06-Bj08RfEV.js",
+            "/assets/chunk-07-CpMk_T9O.css",
+            "/assets/chunk-07-NZfOpOPQ.js",
+            "/favicon.svg",
+            "/fixtures/golden.json",
+            "/help/add-to-home-screen.html",
+            "/help/calm-settings.html",
+            "/help/collection.html",
+            "/help/contact.html",
+            "/help/crates-odds.html",
+            "/help/daily-practice.html",
+            "/help/duel.html",
+            "/help/faq.html",
+            "/help/game-modes.html",
+            "/help/index.html",
+            "/help/one-minute.html",
+            "/help/parent-note.html",
+            "/help/progress-saved.html",
+            "/help/report-block.html",
+            "/help/score-not-posted.html",
+            "/help/sparks.html",
+            "/help/starting-page.html",
+            "/help/support-replies.html",
+            "/help/text-size.html",
+            "/help/troubleshooting.html",
+            "/help/wont-load.html",
+            "/help/zh/add-to-home-screen.html",
+            "/help/zh/calm-settings.html",
+            "/help/zh/collection.html",
+            "/help/zh/contact.html",
+            "/help/zh/crates-odds.html",
+            "/help/zh/daily-practice.html",
+            "/help/zh/duel.html",
+            "/help/zh/faq.html",
+            "/help/zh/game-modes.html",
+            "/help/zh/index.html",
+            "/help/zh/one-minute.html",
+            "/help/zh/parent-note.html",
+            "/help/zh/progress-saved.html",
+            "/help/zh/report-block.html",
+            "/help/zh/score-not-posted.html",
+            "/help/zh/sparks.html",
+            "/help/zh/starting-page.html",
+            "/help/zh/support-replies.html",
+            "/help/zh/text-size.html",
+            "/help/zh/troubleshooting.html",
+            "/help/zh/wont-load.html",
+            "/icons/icon-1024.png",
+            "/icons/icon-120.png",
+            "/icons/icon-152.png",
+            "/icons/icon-167.png",
+            "/icons/icon-180.png",
+            "/icons/icon-192.png",
+            "/icons/icon-512.png",
+            "/index.html",
+            "/legal/privacy.html",
+            "/legal/privacy.zh.html",
+            "/legal/terms.html",
+            "/legal/terms.zh.html",
+            "/manifest.webmanifest",
+            "/privacy.html",
+            "/support.html",
+            "/terms.html"
+          ],
+          "nd-shell-f0b3b742184437ff": [
+            "/apple-touch-icon.png",
+            "/assets/chunk-01-CmaDLq81.js",
+            "/assets/chunk-02-B6pV7x3Y.js",
+            "/assets/chunk-03-CBEqHsWj.js",
+            "/assets/chunk-04-B3W3rU0k.js",
+            "/assets/chunk-05-BzPIhX3Y.js",
+            "/assets/chunk-06-BISvdVLw.js",
+            "/assets/chunk-07-BdPk2s2r.js",
+            "/assets/chunk-07-CpMk_T9O.css",
+            "/favicon.svg",
+            "/fixtures/golden.json",
+            "/help/add-to-home-screen.html",
+            "/help/calm-settings.html",
+            "/help/collection.html",
+            "/help/contact.html",
+            "/help/crates-odds.html",
+            "/help/daily-practice.html",
+            "/help/duel.html",
+            "/help/faq.html",
+            "/help/game-modes.html",
+            "/help/index.html",
+            "/help/one-minute.html",
+            "/help/parent-note.html",
+            "/help/progress-saved.html",
+            "/help/report-block.html",
+            "/help/score-not-posted.html",
+            "/help/sparks.html",
+            "/help/starting-page.html",
+            "/help/support-replies.html",
+            "/help/text-size.html",
+            "/help/troubleshooting.html",
+            "/help/wont-load.html",
+            "/help/zh/add-to-home-screen.html",
+            "/help/zh/calm-settings.html",
+            "/help/zh/collection.html",
+            "/help/zh/contact.html",
+            "/help/zh/crates-odds.html",
+            "/help/zh/daily-practice.html",
+            "/help/zh/duel.html",
+            "/help/zh/faq.html",
+            "/help/zh/game-modes.html",
+            "/help/zh/index.html",
+            "/help/zh/one-minute.html",
+            "/help/zh/parent-note.html",
+            "/help/zh/progress-saved.html",
+            "/help/zh/report-block.html",
+            "/help/zh/score-not-posted.html",
+            "/help/zh/sparks.html",
+            "/help/zh/starting-page.html",
+            "/help/zh/support-replies.html",
+            "/help/zh/text-size.html",
+            "/help/zh/troubleshooting.html",
+            "/help/zh/wont-load.html",
+            "/icons/icon-1024.png",
+            "/icons/icon-120.png",
+            "/icons/icon-152.png",
+            "/icons/icon-167.png",
+            "/icons/icon-180.png",
+            "/icons/icon-192.png",
+            "/icons/icon-512.png",
+            "/index.html",
+            "/legal/privacy.html",
+            "/legal/privacy.zh.html",
+            "/legal/terms.html",
+            "/legal/terms.zh.html",
+            "/manifest.webmanifest",
+            "/privacy.html",
+            "/support.html",
+            "/terms.html"
+          ]
+        }
+      },
+      "workerTakeover": {
+        "elapsedMs": 11120,
+        "controller": true,
+        "active": "activated",
+        "waiting": "installed",
+        "installing": null,
+        "online": true,
+        "cacheKeys": [
+          "nd-shell-3e53ea74dc2ba904",
+          "nd-shell-f0b3b742184437ff"
+        ],
+        "cacheCounts": {
+          "nd-shell-3e53ea74dc2ba904": 69,
+          "nd-shell-f0b3b742184437ff": 69
+        },
+        "cacheUrls": {
+          "nd-shell-3e53ea74dc2ba904": [
+            "/apple-touch-icon.png",
+            "/assets/chunk-01-CmaDLq81.js",
+            "/assets/chunk-02-B6pV7x3Y.js",
+            "/assets/chunk-03-CBEqHsWj.js",
+            "/assets/chunk-04-B3W3rU0k.js",
+            "/assets/chunk-05-D-DWGFEN.js",
+            "/assets/chunk-06-Bj08RfEV.js",
+            "/assets/chunk-07-CpMk_T9O.css",
+            "/assets/chunk-07-NZfOpOPQ.js",
+            "/favicon.svg",
+            "/fixtures/golden.json",
+            "/help/add-to-home-screen.html",
+            "/help/calm-settings.html",
+            "/help/collection.html",
+            "/help/contact.html",
+            "/help/crates-odds.html",
+            "/help/daily-practice.html",
+            "/help/duel.html",
+            "/help/faq.html",
+            "/help/game-modes.html",
+            "/help/index.html",
+            "/help/one-minute.html",
+            "/help/parent-note.html",
+            "/help/progress-saved.html",
+            "/help/report-block.html",
+            "/help/score-not-posted.html",
+            "/help/sparks.html",
+            "/help/starting-page.html",
+            "/help/support-replies.html",
+            "/help/text-size.html",
+            "/help/troubleshooting.html",
+            "/help/wont-load.html",
+            "/help/zh/add-to-home-screen.html",
+            "/help/zh/calm-settings.html",
+            "/help/zh/collection.html",
+            "/help/zh/contact.html",
+            "/help/zh/crates-odds.html",
+            "/help/zh/daily-practice.html",
+            "/help/zh/duel.html",
+            "/help/zh/faq.html",
+            "/help/zh/game-modes.html",
+            "/help/zh/index.html",
+            "/help/zh/one-minute.html",
+            "/help/zh/parent-note.html",
+            "/help/zh/progress-saved.html",
+            "/help/zh/report-block.html",
+            "/help/zh/score-not-posted.html",
+            "/help/zh/sparks.html",
+            "/help/zh/starting-page.html",
+            "/help/zh/support-replies.html",
+            "/help/zh/text-size.html",
+            "/help/zh/troubleshooting.html",
+            "/help/zh/wont-load.html",
+            "/icons/icon-1024.png",
+            "/icons/icon-120.png",
+            "/icons/icon-152.png",
+            "/icons/icon-167.png",
+            "/icons/icon-180.png",
+            "/icons/icon-192.png",
+            "/icons/icon-512.png",
+            "/index.html",
+            "/legal/privacy.html",
+            "/legal/privacy.zh.html",
+            "/legal/terms.html",
+            "/legal/terms.zh.html",
+            "/manifest.webmanifest",
+            "/privacy.html",
+            "/support.html",
+            "/terms.html"
+          ],
+          "nd-shell-f0b3b742184437ff": [
+            "/apple-touch-icon.png",
+            "/assets/chunk-01-CmaDLq81.js",
+            "/assets/chunk-02-B6pV7x3Y.js",
+            "/assets/chunk-03-CBEqHsWj.js",
+            "/assets/chunk-04-B3W3rU0k.js",
+            "/assets/chunk-05-BzPIhX3Y.js",
+            "/assets/chunk-06-BISvdVLw.js",
+            "/assets/chunk-07-BdPk2s2r.js",
+            "/assets/chunk-07-CpMk_T9O.css",
+            "/favicon.svg",
+            "/fixtures/golden.json",
+            "/help/add-to-home-screen.html",
+            "/help/calm-settings.html",
+            "/help/collection.html",
+            "/help/contact.html",
+            "/help/crates-odds.html",
+            "/help/daily-practice.html",
+            "/help/duel.html",
+            "/help/faq.html",
+            "/help/game-modes.html",
+            "/help/index.html",
+            "/help/one-minute.html",
+            "/help/parent-note.html",
+            "/help/progress-saved.html",
+            "/help/report-block.html",
+            "/help/score-not-posted.html",
+            "/help/sparks.html",
+            "/help/starting-page.html",
+            "/help/support-replies.html",
+            "/help/text-size.html",
+            "/help/troubleshooting.html",
+            "/help/wont-load.html",
+            "/help/zh/add-to-home-screen.html",
+            "/help/zh/calm-settings.html",
+            "/help/zh/collection.html",
+            "/help/zh/contact.html",
+            "/help/zh/crates-odds.html",
+            "/help/zh/daily-practice.html",
+            "/help/zh/duel.html",
+            "/help/zh/faq.html",
+            "/help/zh/game-modes.html",
+            "/help/zh/index.html",
+            "/help/zh/one-minute.html",
+            "/help/zh/parent-note.html",
+            "/help/zh/progress-saved.html",
+            "/help/zh/report-block.html",
+            "/help/zh/score-not-posted.html",
+            "/help/zh/sparks.html",
+            "/help/zh/starting-page.html",
+            "/help/zh/support-replies.html",
+            "/help/zh/text-size.html",
+            "/help/zh/troubleshooting.html",
+            "/help/zh/wont-load.html",
+            "/icons/icon-1024.png",
+            "/icons/icon-120.png",
+            "/icons/icon-152.png",
+            "/icons/icon-167.png",
+            "/icons/icon-180.png",
+            "/icons/icon-192.png",
+            "/icons/icon-512.png",
+            "/index.html",
+            "/legal/privacy.html",
+            "/legal/privacy.zh.html",
+            "/legal/terms.html",
+            "/legal/terms.zh.html",
+            "/manifest.webmanifest",
+            "/privacy.html",
+            "/support.html",
+            "/terms.html"
+          ]
+        }
+      },
+      "offlineReloadAfterUpdate": {
+        "elapsedMs": 379,
+        "state": {
+          "online": false,
+          "appState": "menu",
+          "appOffline": "true",
+          "chipVisible": true,
+          "chipText": "Offline",
+          "bootErrorVisible": false,
+          "menuShown": true,
+          "buildLine": "Build f0b3b742184437ff",
+          "scripts": [
+            "/assets/chunk-01-CmaDLq81.js",
+            "/assets/chunk-02-B6pV7x3Y.js",
+            "/assets/chunk-03-CBEqHsWj.js",
+            "/assets/chunk-04-B3W3rU0k.js",
+            "/assets/chunk-05-BzPIhX3Y.js",
+            "/assets/chunk-06-BISvdVLw.js",
+            "/assets/chunk-07-BdPk2s2r.js"
+          ],
+          "styles": [
+            "/assets/chunk-07-CpMk_T9O.css"
+          ]
+        },
+        "sw": {
+          "controller": true,
+          "controllerUrl": "http://127.0.0.1:42645/sw.js",
+          "scope": "http://127.0.0.1:42645/",
+          "active": "activated",
+          "installing": null,
+          "waiting": "installed",
+          "online": false
+        },
+        "cacheKeys": [
+          "nd-shell-3e53ea74dc2ba904",
+          "nd-shell-f0b3b742184437ff"
+        ],
+        "cacheCounts": {
+          "nd-shell-3e53ea74dc2ba904": 69,
+          "nd-shell-f0b3b742184437ff": 69
+        }
+      },
+      "onlineReloadAfterOffline": {
+        "elapsedMs": 449,
+        "state": {
+          "online": true,
+          "appState": "menu",
+          "appOffline": "false",
+          "chipVisible": false,
+          "chipText": "",
+          "bootErrorVisible": false,
+          "menuShown": true,
+          "buildLine": "Build 3e53ea74dc2ba904",
+          "scripts": [
+            "/assets/chunk-01-CmaDLq81.js",
+            "/assets/chunk-02-B6pV7x3Y.js",
+            "/assets/chunk-03-CBEqHsWj.js",
+            "/assets/chunk-04-B3W3rU0k.js",
+            "/assets/chunk-05-D-DWGFEN.js",
+            "/assets/chunk-06-Bj08RfEV.js",
+            "/assets/chunk-07-NZfOpOPQ.js"
+          ],
+          "styles": [
+            "/assets/chunk-07-CpMk_T9O.css"
+          ]
+        },
+        "sw": {
+          "controller": true,
+          "active": "activated",
+          "waiting": "installed",
+          "installing": null,
+          "online": true,
+          "cacheKeys": [
+            "nd-shell-3e53ea74dc2ba904",
+            "nd-shell-f0b3b742184437ff"
+          ],
+          "cacheCounts": {
+            "nd-shell-3e53ea74dc2ba904": 69,
+            "nd-shell-f0b3b742184437ff": 69
+          },
+          "cacheUrls": {
+            "nd-shell-3e53ea74dc2ba904": [
+              "/apple-touch-icon.png",
+              "/assets/chunk-01-CmaDLq81.js",
+              "/assets/chunk-02-B6pV7x3Y.js",
+              "/assets/chunk-03-CBEqHsWj.js",
+              "/assets/chunk-04-B3W3rU0k.js",
+              "/assets/chunk-05-D-DWGFEN.js",
+              "/assets/chunk-06-Bj08RfEV.js",
+              "/assets/chunk-07-CpMk_T9O.css",
+              "/assets/chunk-07-NZfOpOPQ.js",
+              "/favicon.svg",
+              "/fixtures/golden.json",
+              "/help/add-to-home-screen.html",
+              "/help/calm-settings.html",
+              "/help/collection.html",
+              "/help/contact.html",
+              "/help/crates-odds.html",
+              "/help/daily-practice.html",
+              "/help/duel.html",
+              "/help/faq.html",
+              "/help/game-modes.html",
+              "/help/index.html",
+              "/help/one-minute.html",
+              "/help/parent-note.html",
+              "/help/progress-saved.html",
+              "/help/report-block.html",
+              "/help/score-not-posted.html",
+              "/help/sparks.html",
+              "/help/starting-page.html",
+              "/help/support-replies.html",
+              "/help/text-size.html",
+              "/help/troubleshooting.html",
+              "/help/wont-load.html",
+              "/help/zh/add-to-home-screen.html",
+              "/help/zh/calm-settings.html",
+              "/help/zh/collection.html",
+              "/help/zh/contact.html",
+              "/help/zh/crates-odds.html",
+              "/help/zh/daily-practice.html",
+              "/help/zh/duel.html",
+              "/help/zh/faq.html",
+              "/help/zh/game-modes.html",
+              "/help/zh/index.html",
+              "/help/zh/one-minute.html",
+              "/help/zh/parent-note.html",
+              "/help/zh/progress-saved.html",
+              "/help/zh/report-block.html",
+              "/help/zh/score-not-posted.html",
+              "/help/zh/sparks.html",
+              "/help/zh/starting-page.html",
+              "/help/zh/support-replies.html",
+              "/help/zh/text-size.html",
+              "/help/zh/troubleshooting.html",
+              "/help/zh/wont-load.html",
+              "/icons/icon-1024.png",
+              "/icons/icon-120.png",
+              "/icons/icon-152.png",
+              "/icons/icon-167.png",
+              "/icons/icon-180.png",
+              "/icons/icon-192.png",
+              "/icons/icon-512.png",
+              "/index.html",
+              "/legal/privacy.html",
+              "/legal/privacy.zh.html",
+              "/legal/terms.html",
+              "/legal/terms.zh.html",
+              "/manifest.webmanifest",
+              "/privacy.html",
+              "/support.html",
+              "/terms.html"
+            ],
+            "nd-shell-f0b3b742184437ff": [
+              "/apple-touch-icon.png",
+              "/assets/chunk-01-CmaDLq81.js",
+              "/assets/chunk-02-B6pV7x3Y.js",
+              "/assets/chunk-03-CBEqHsWj.js",
+              "/assets/chunk-04-B3W3rU0k.js",
+              "/assets/chunk-05-BzPIhX3Y.js",
+              "/assets/chunk-06-BISvdVLw.js",
+              "/assets/chunk-07-BdPk2s2r.js",
+              "/assets/chunk-07-CpMk_T9O.css",
+              "/favicon.svg",
+              "/fixtures/golden.json",
+              "/help/add-to-home-screen.html",
+              "/help/calm-settings.html",
+              "/help/collection.html",
+              "/help/contact.html",
+              "/help/crates-odds.html",
+              "/help/daily-practice.html",
+              "/help/duel.html",
+              "/help/faq.html",
+              "/help/game-modes.html",
+              "/help/index.html",
+              "/help/one-minute.html",
+              "/help/parent-note.html",
+              "/help/progress-saved.html",
+              "/help/report-block.html",
+              "/help/score-not-posted.html",
+              "/help/sparks.html",
+              "/help/starting-page.html",
+              "/help/support-replies.html",
+              "/help/text-size.html",
+              "/help/troubleshooting.html",
+              "/help/wont-load.html",
+              "/help/zh/add-to-home-screen.html",
+              "/help/zh/calm-settings.html",
+              "/help/zh/collection.html",
+              "/help/zh/contact.html",
+              "/help/zh/crates-odds.html",
+              "/help/zh/daily-practice.html",
+              "/help/zh/duel.html",
+              "/help/zh/faq.html",
+              "/help/zh/game-modes.html",
+              "/help/zh/index.html",
+              "/help/zh/one-minute.html",
+              "/help/zh/parent-note.html",
+              "/help/zh/progress-saved.html",
+              "/help/zh/report-block.html",
+              "/help/zh/score-not-posted.html",
+              "/help/zh/sparks.html",
+              "/help/zh/starting-page.html",
+              "/help/zh/support-replies.html",
+              "/help/zh/text-size.html",
+              "/help/zh/troubleshooting.html",
+              "/help/zh/wont-load.html",
+              "/icons/icon-1024.png",
+              "/icons/icon-120.png",
+              "/icons/icon-152.png",
+              "/icons/icon-167.png",
+              "/icons/icon-180.png",
+              "/icons/icon-192.png",
+              "/icons/icon-512.png",
+              "/index.html",
+              "/legal/privacy.html",
+              "/legal/privacy.zh.html",
+              "/legal/terms.html",
+              "/legal/terms.zh.html",
+              "/manifest.webmanifest",
+              "/privacy.html",
+              "/support.html",
+              "/terms.html"
+            ]
+          }
+        }
+      },
+      "stableReload": {
+        "elapsedMs": 836,
+        "buildLine": "Build 3e53ea74dc2ba904",
+        "menuShown": true,
+        "cacheKeys": [
+          "nd-shell-3e53ea74dc2ba904",
+          "nd-shell-f0b3b742184437ff"
+        ],
+        "cacheCounts": {
+          "nd-shell-3e53ea74dc2ba904": 69,
+          "nd-shell-f0b3b742184437ff": 69
+        },
+        "sw": {
+          "controller": true,
+          "controllerUrl": "http://127.0.0.1:42645/sw.js",
+          "scope": "http://127.0.0.1:42645/",
+          "active": "activated",
+          "installing": null,
+          "waiting": "installed",
+          "online": true
+        }
+      },
+      "network": {
+        "failed": [],
+        "httpErrors": [],
+        "serverHits": [
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861202428,
+            "method": "GET",
+            "path": "/",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861202550,
+            "method": "GET",
+            "path": "/assets/chunk-05-D-DWGFEN.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861202557,
+            "method": "GET",
+            "path": "/assets/chunk-06-Bj08RfEV.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861202558,
+            "method": "GET",
+            "path": "/assets/chunk-07-NZfOpOPQ.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204909,
+            "method": "GET",
+            "path": "/sw.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204926,
+            "method": "GET",
+            "path": "/apple-touch-icon.png",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204926,
+            "method": "GET",
+            "path": "/assets/chunk-01-CmaDLq81.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204927,
+            "method": "GET",
+            "path": "/assets/chunk-02-B6pV7x3Y.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204937,
+            "method": "GET",
+            "path": "/assets/chunk-03-CBEqHsWj.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204940,
+            "method": "GET",
+            "path": "/assets/chunk-04-B3W3rU0k.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204940,
+            "method": "GET",
+            "path": "/assets/chunk-05-D-DWGFEN.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204950,
+            "method": "GET",
+            "path": "/assets/chunk-06-Bj08RfEV.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204950,
+            "method": "GET",
+            "path": "/assets/chunk-07-CpMk_T9O.css",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204951,
+            "method": "GET",
+            "path": "/assets/chunk-07-NZfOpOPQ.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204974,
+            "method": "GET",
+            "path": "/favicon.svg",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204983,
+            "method": "GET",
+            "path": "/fixtures/golden.json",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204984,
+            "method": "GET",
+            "path": "/help/add-to-home-screen.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204988,
+            "method": "GET",
+            "path": "/help/calm-settings.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204993,
+            "method": "GET",
+            "path": "/help/collection.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204996,
+            "method": "GET",
+            "path": "/help/contact.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204996,
+            "method": "GET",
+            "path": "/help/crates-odds.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204996,
+            "method": "GET",
+            "path": "/help/daily-practice.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205002,
+            "method": "GET",
+            "path": "/help/duel.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205002,
+            "method": "GET",
+            "path": "/help/faq.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205002,
+            "method": "GET",
+            "path": "/help/game-modes.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205010,
+            "method": "GET",
+            "path": "/help/index.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205011,
+            "method": "GET",
+            "path": "/help/one-minute.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205012,
+            "method": "GET",
+            "path": "/help/parent-note.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205014,
+            "method": "GET",
+            "path": "/help/progress-saved.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205014,
+            "method": "GET",
+            "path": "/help/report-block.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205015,
+            "method": "GET",
+            "path": "/help/score-not-posted.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205022,
+            "method": "GET",
+            "path": "/help/sparks.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205027,
+            "method": "GET",
+            "path": "/help/starting-page.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205027,
+            "method": "GET",
+            "path": "/help/support-replies.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205035,
+            "method": "GET",
+            "path": "/help/text-size.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205035,
+            "method": "GET",
+            "path": "/help/troubleshooting.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205035,
+            "method": "GET",
+            "path": "/help/wont-load.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205048,
+            "method": "GET",
+            "path": "/help/zh/add-to-home-screen.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205049,
+            "method": "GET",
+            "path": "/help/zh/calm-settings.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205049,
+            "method": "GET",
+            "path": "/help/zh/collection.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205052,
+            "method": "GET",
+            "path": "/help/zh/contact.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205052,
+            "method": "GET",
+            "path": "/help/zh/crates-odds.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205053,
+            "method": "GET",
+            "path": "/help/zh/daily-practice.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205056,
+            "method": "GET",
+            "path": "/help/zh/duel.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205057,
+            "method": "GET",
+            "path": "/help/zh/faq.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205057,
+            "method": "GET",
+            "path": "/help/zh/game-modes.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205060,
+            "method": "GET",
+            "path": "/help/zh/index.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205061,
+            "method": "GET",
+            "path": "/help/zh/one-minute.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205061,
+            "method": "GET",
+            "path": "/help/zh/parent-note.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205064,
+            "method": "GET",
+            "path": "/help/zh/progress-saved.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205064,
+            "method": "GET",
+            "path": "/help/zh/report-block.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205065,
+            "method": "GET",
+            "path": "/help/zh/score-not-posted.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205067,
+            "method": "GET",
+            "path": "/help/zh/sparks.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205067,
+            "method": "GET",
+            "path": "/help/zh/starting-page.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205068,
+            "method": "GET",
+            "path": "/help/zh/support-replies.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205072,
+            "method": "GET",
+            "path": "/help/zh/text-size.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205074,
+            "method": "GET",
+            "path": "/help/zh/troubleshooting.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205075,
+            "method": "GET",
+            "path": "/help/zh/wont-load.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205077,
+            "method": "GET",
+            "path": "/icons/icon-1024.png",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205080,
+            "method": "GET",
+            "path": "/icons/icon-120.png",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205082,
+            "method": "GET",
+            "path": "/icons/icon-152.png",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205084,
+            "method": "GET",
+            "path": "/icons/icon-167.png",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205088,
+            "method": "GET",
+            "path": "/icons/icon-180.png",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205088,
+            "method": "GET",
+            "path": "/icons/icon-192.png",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205091,
+            "method": "GET",
+            "path": "/icons/icon-512.png",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205093,
+            "method": "GET",
+            "path": "/index.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205094,
+            "method": "GET",
+            "path": "/legal/privacy.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205095,
+            "method": "GET",
+            "path": "/legal/privacy.zh.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205097,
+            "method": "GET",
+            "path": "/legal/terms.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205098,
+            "method": "GET",
+            "path": "/legal/terms.zh.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205099,
+            "method": "GET",
+            "path": "/manifest.webmanifest",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205101,
+            "method": "GET",
+            "path": "/privacy.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205104,
+            "method": "GET",
+            "path": "/support.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861205105,
+            "method": "GET",
+            "path": "/terms.html",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861215241,
+            "method": "GET",
+            "path": "/",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861215374,
+            "method": "GET",
+            "path": "/assets/chunk-05-D-DWGFEN.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861215376,
+            "method": "GET",
+            "path": "/assets/chunk-06-Bj08RfEV.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861215376,
+            "method": "GET",
+            "path": "/assets/chunk-07-NZfOpOPQ.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861217721,
+            "method": "GET",
+            "path": "/sw.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861221113,
+            "method": "GET",
+            "path": "/",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861221333,
+            "method": "GET",
+            "path": "/assets/chunk-05-D-DWGFEN.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861221339,
+            "method": "GET",
+            "path": "/assets/chunk-06-Bj08RfEV.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861221339,
+            "method": "GET",
+            "path": "/assets/chunk-07-NZfOpOPQ.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          }
+        ],
+        "pageErrors": [],
+        "consoleErrors": [],
+        "newBuildResponses": [
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861202544,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-01-CmaDLq81.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861202603,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-02-B6pV7x3Y.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861202603,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-03-CBEqHsWj.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861202603,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-04-B3W3rU0k.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861202604,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-06-Bj08RfEV.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861202608,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-05-D-DWGFEN.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861202608,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-07-NZfOpOPQ.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861214167,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-01-CmaDLq81.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861214171,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-02-B6pV7x3Y.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861214177,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-03-CBEqHsWj.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861214180,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-04-B3W3rU0k.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861215376,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-02-B6pV7x3Y.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861215376,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-01-CmaDLq81.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861215384,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-03-CBEqHsWj.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861215384,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-04-B3W3rU0k.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861215427,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-05-D-DWGFEN.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861215428,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-06-Bj08RfEV.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861215430,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-07-NZfOpOPQ.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861221346,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-01-CmaDLq81.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861221446,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-02-B6pV7x3Y.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861221446,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-03-CBEqHsWj.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861221466,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-04-B3W3rU0k.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861221466,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-05-D-DWGFEN.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861221467,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-06-Bj08RfEV.js",
+            "fromServiceWorker": true
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861221467,
+            "status": 200,
+            "url": "http://127.0.0.1:42645/assets/chunk-07-NZfOpOPQ.js",
+            "fromServiceWorker": true
+          }
+        ],
+        "v2AssetServerHits": [
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861202550,
+            "method": "GET",
+            "path": "/assets/chunk-05-D-DWGFEN.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861202557,
+            "method": "GET",
+            "path": "/assets/chunk-06-Bj08RfEV.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861202558,
+            "method": "GET",
+            "path": "/assets/chunk-07-NZfOpOPQ.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204926,
+            "method": "GET",
+            "path": "/assets/chunk-01-CmaDLq81.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204927,
+            "method": "GET",
+            "path": "/assets/chunk-02-B6pV7x3Y.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204937,
+            "method": "GET",
+            "path": "/assets/chunk-03-CBEqHsWj.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204940,
+            "method": "GET",
+            "path": "/assets/chunk-04-B3W3rU0k.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204940,
+            "method": "GET",
+            "path": "/assets/chunk-05-D-DWGFEN.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204950,
+            "method": "GET",
+            "path": "/assets/chunk-06-Bj08RfEV.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861204951,
+            "method": "GET",
+            "path": "/assets/chunk-07-NZfOpOPQ.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861215374,
+            "method": "GET",
+            "path": "/assets/chunk-05-D-DWGFEN.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861215376,
+            "method": "GET",
+            "path": "/assets/chunk-06-Bj08RfEV.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861215376,
+            "method": "GET",
+            "path": "/assets/chunk-07-NZfOpOPQ.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861221333,
+            "method": "GET",
+            "path": "/assets/chunk-05-D-DWGFEN.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861221339,
+            "method": "GET",
+            "path": "/assets/chunk-06-Bj08RfEV.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          },
+          {
+            "phase": "online-new-build",
+            "atMs": 1797861221339,
+            "method": "GET",
+            "path": "/assets/chunk-07-NZfOpOPQ.js",
+            "dist": "v2",
+            "action": "served",
+            "status": 200
+          }
+        ]
+      }
+    }
+  },
+  "checks": {
+    "total": 138,
+    "passed": 128,
+    "failed": 10
+  },
+  "failures": [
+    "no V2 worker is left waiting after the online reload (got \"installed\", expected null)",
+    "only one shell cache exists after the online reload (got 2, expected 1)",
+    "offline reload after the online update keeps the V2 build (got \"Build f0b3b742184437ff\", expected \"Build 3e53ea74dc2ba904\")",
+    "offline reload after the online update keeps the V2 scripts (got \"[\\\"/assets/chunk-01-CmaDLq81.js\\\",\\\"/assets/chunk-02-B6pV7x3Y.js\\\",\\\"/assets/chunk-03-CBEqHsWj.js\\\",\\\"/assets/chunk-04-B3W3rU0k.js\\\",\\\"/assets/chunk-05-BzPIhX3Y.js\\\",\\\"/assets/chunk-06-BISvdVLw.js\\\",\\\"/assets/chunk-07-BdPk2s2r.js\\\"]\", expected \"[\\\"/assets/chunk-01-CmaDLq81.js\\\",\\\"/assets/chunk-02-B6pV7x3Y.js\\\",\\\"/assets/chunk-03-CBEqHsWj.js\\\",\\\"/assets/chunk-04-B3W3rU0k.js\\\",\\\"/assets/chunk-05-D-DWGFEN.js\\\",\\\"/assets/chunk-06-Bj08RfEV.js\\\",\\\"/assets/chunk-07-NZfOpOPQ.js\\\"]\")",
+    "offline reload after the online update has one shell cache (got 2, expected 1)",
+    "offline reload after the online update has no waiting worker (got \"installed\", expected null)",
+    "online reload after the offline check has one shell cache (got 2, expected 1)",
+    "online reload after the offline check has no waiting worker (got \"installed\", expected null)",
+    "a further online reload keeps one shell cache (got 2, expected 1)",
+    "a further online reload has no waiting worker (got \"installed\", expected null)"
+  ],
+  "requests": {
+    "failed": [
+      {
+        "phase": "request-blocked-flag-online",
+        "atMs": 1797861189967,
+        "method": "GET",
+        "url": "http://127.0.0.1:42645/api/scores?period=week&name=Player",
+        "resourceType": "fetch",
+        "failure": "net::ERR_INTERNET_DISCONNECTED",
+        "source": "page"
+      },
+      {
+        "phase": "request-blocked-flag-online",
+        "atMs": 1797861190595,
+        "method": "POST",
+        "url": "http://127.0.0.1:42645/api/quick/join",
+        "resourceType": "fetch",
+        "failure": "net::ERR_INTERNET_DISCONNECTED",
+        "source": "page"
+      },
+      {
+        "phase": "request-blocked-flag-online",
+        "atMs": 1797861190891,
+        "method": "POST",
+        "url": "http://127.0.0.1:42645/api/quick/cancel",
+        "resourceType": "fetch",
+        "failure": "net::ERR_INTERNET_DISCONNECTED",
+        "source": "page"
+      },
+      {
+        "phase": "hanging-api",
+        "atMs": 1797861201451,
+        "method": "GET",
+        "url": "http://127.0.0.1:42645/api/scores?period=week&name=Player",
+        "resourceType": "fetch",
+        "failure": "net::ERR_ABORTED",
+        "source": "page"
+      }
+    ],
+    "httpErrors": [],
+    "held": [
+      {
+        "phase": "hanging-api",
+        "atMs": 1797861191451,
+        "method": "GET",
+        "url": "http://127.0.0.1:42645/api/scores?period=week&name=Player",
+        "resourceType": "fetch"
+      }
+    ],
+    "responses": [
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172456,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/",
+        "fromServiceWorker": false
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172483,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-CpMk_T9O.css",
+        "fromServiceWorker": false
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172516,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-01-CmaDLq81.js",
+        "fromServiceWorker": false
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172517,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-03-CBEqHsWj.js",
+        "fromServiceWorker": false
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172520,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-02-B6pV7x3Y.js",
+        "fromServiceWorker": false
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172521,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-05-BzPIhX3Y.js",
+        "fromServiceWorker": false
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172521,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-04-B3W3rU0k.js",
+        "fromServiceWorker": false
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172522,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-BdPk2s2r.js",
+        "fromServiceWorker": false
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172524,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-06-BISvdVLw.js",
+        "fromServiceWorker": false
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861174031,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861174141,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-01-CmaDLq81.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861174142,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-03-CBEqHsWj.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861174155,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-CpMk_T9O.css",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861174155,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-02-B6pV7x3Y.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861174155,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-04-B3W3rU0k.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861174155,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-05-BzPIhX3Y.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861174155,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-06-BISvdVLw.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861174155,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-BdPk2s2r.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861187976,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861188017,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-01-CmaDLq81.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861188024,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-CpMk_T9O.css",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861188034,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-02-B6pV7x3Y.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861188037,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-03-CBEqHsWj.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861188037,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-05-BzPIhX3Y.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861188040,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-06-BISvdVLw.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861188043,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-BdPk2s2r.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861188045,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-04-B3W3rU0k.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "request-blocked-flag-online",
+        "atMs": 1797861189175,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "request-blocked-flag-online",
+        "atMs": 1797861189253,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-CpMk_T9O.css",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "request-blocked-flag-online",
+        "atMs": 1797861189258,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-01-CmaDLq81.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "request-blocked-flag-online",
+        "atMs": 1797861189258,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-02-B6pV7x3Y.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "request-blocked-flag-online",
+        "atMs": 1797861189259,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-03-CBEqHsWj.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "request-blocked-flag-online",
+        "atMs": 1797861189261,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-05-BzPIhX3Y.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "request-blocked-flag-online",
+        "atMs": 1797861189261,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-06-BISvdVLw.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "request-blocked-flag-online",
+        "atMs": 1797861189262,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-04-B3W3rU0k.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "request-blocked-flag-online",
+        "atMs": 1797861189262,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-BdPk2s2r.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861202432,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861202544,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-01-CmaDLq81.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861202558,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-CpMk_T9O.css",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861202603,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-02-B6pV7x3Y.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861202603,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-03-CBEqHsWj.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861202603,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-04-B3W3rU0k.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861202604,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-06-Bj08RfEV.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861202608,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-05-D-DWGFEN.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861202608,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-NZfOpOPQ.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861214084,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861214167,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-01-CmaDLq81.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861214171,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-02-B6pV7x3Y.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861214177,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-CpMk_T9O.css",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861214177,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-03-CBEqHsWj.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861214180,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-05-BzPIhX3Y.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861214180,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-04-B3W3rU0k.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861214181,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-06-BISvdVLw.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861214181,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-BdPk2s2r.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861215276,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861215376,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-02-B6pV7x3Y.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861215376,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-CpMk_T9O.css",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861215376,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-01-CmaDLq81.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861215384,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-03-CBEqHsWj.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861215384,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-04-B3W3rU0k.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861215427,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-05-D-DWGFEN.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861215428,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-06-Bj08RfEV.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861215430,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-NZfOpOPQ.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861221123,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861221346,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-CpMk_T9O.css",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861221346,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-01-CmaDLq81.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861221446,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-02-B6pV7x3Y.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861221446,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-03-CBEqHsWj.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861221466,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-04-B3W3rU0k.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861221466,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-05-D-DWGFEN.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861221467,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-06-Bj08RfEV.js",
+        "fromServiceWorker": true
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861221467,
+        "status": 200,
+        "url": "http://127.0.0.1:42645/assets/chunk-07-NZfOpOPQ.js",
+        "fromServiceWorker": true
+      }
+    ]
+  },
+  "server": {
+    "hits": [
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172444,
+        "method": "GET",
+        "path": "/",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172469,
+        "method": "GET",
+        "path": "/assets/chunk-01-CmaDLq81.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172473,
+        "method": "GET",
+        "path": "/assets/chunk-07-CpMk_T9O.css",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172474,
+        "method": "GET",
+        "path": "/assets/chunk-02-B6pV7x3Y.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172475,
+        "method": "GET",
+        "path": "/assets/chunk-03-CBEqHsWj.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172475,
+        "method": "GET",
+        "path": "/assets/chunk-04-B3W3rU0k.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172478,
+        "method": "GET",
+        "path": "/assets/chunk-05-BzPIhX3Y.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172478,
+        "method": "GET",
+        "path": "/assets/chunk-06-BISvdVLw.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172486,
+        "method": "GET",
+        "path": "/assets/chunk-07-BdPk2s2r.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172835,
+        "method": "GET",
+        "path": "/sw.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172847,
+        "method": "GET",
+        "path": "/apple-touch-icon.png",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172848,
+        "method": "GET",
+        "path": "/assets/chunk-01-CmaDLq81.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172849,
+        "method": "GET",
+        "path": "/assets/chunk-02-B6pV7x3Y.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172867,
+        "method": "GET",
+        "path": "/assets/chunk-03-CBEqHsWj.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172867,
+        "method": "GET",
+        "path": "/assets/chunk-04-B3W3rU0k.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172867,
+        "method": "GET",
+        "path": "/assets/chunk-05-BzPIhX3Y.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172883,
+        "method": "GET",
+        "path": "/assets/chunk-06-BISvdVLw.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172884,
+        "method": "GET",
+        "path": "/assets/chunk-07-BdPk2s2r.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172884,
+        "method": "GET",
+        "path": "/assets/chunk-07-CpMk_T9O.css",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172896,
+        "method": "GET",
+        "path": "/favicon.svg",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172896,
+        "method": "GET",
+        "path": "/fixtures/golden.json",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172912,
+        "method": "GET",
+        "path": "/help/add-to-home-screen.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172913,
+        "method": "GET",
+        "path": "/help/calm-settings.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172921,
+        "method": "GET",
+        "path": "/help/collection.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172927,
+        "method": "GET",
+        "path": "/help/contact.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172928,
+        "method": "GET",
+        "path": "/help/crates-odds.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172928,
+        "method": "GET",
+        "path": "/help/daily-practice.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172937,
+        "method": "GET",
+        "path": "/help/duel.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172939,
+        "method": "GET",
+        "path": "/help/faq.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172941,
+        "method": "GET",
+        "path": "/help/game-modes.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172953,
+        "method": "GET",
+        "path": "/help/index.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172953,
+        "method": "GET",
+        "path": "/help/one-minute.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172953,
+        "method": "GET",
+        "path": "/help/parent-note.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172967,
+        "method": "GET",
+        "path": "/help/progress-saved.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172967,
+        "method": "GET",
+        "path": "/help/report-block.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172967,
+        "method": "GET",
+        "path": "/help/score-not-posted.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172977,
+        "method": "GET",
+        "path": "/help/sparks.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172977,
+        "method": "GET",
+        "path": "/help/starting-page.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172979,
+        "method": "GET",
+        "path": "/help/support-replies.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172987,
+        "method": "GET",
+        "path": "/help/text-size.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172987,
+        "method": "GET",
+        "path": "/help/troubleshooting.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172988,
+        "method": "GET",
+        "path": "/help/wont-load.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172996,
+        "method": "GET",
+        "path": "/help/zh/add-to-home-screen.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172996,
+        "method": "GET",
+        "path": "/help/zh/calm-settings.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861172996,
+        "method": "GET",
+        "path": "/help/zh/collection.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173000,
+        "method": "GET",
+        "path": "/help/zh/contact.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173001,
+        "method": "GET",
+        "path": "/help/zh/crates-odds.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173001,
+        "method": "GET",
+        "path": "/help/zh/daily-practice.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173007,
+        "method": "GET",
+        "path": "/help/zh/duel.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173007,
+        "method": "GET",
+        "path": "/help/zh/faq.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173007,
+        "method": "GET",
+        "path": "/help/zh/game-modes.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173011,
+        "method": "GET",
+        "path": "/help/zh/index.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173011,
+        "method": "GET",
+        "path": "/help/zh/one-minute.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173011,
+        "method": "GET",
+        "path": "/help/zh/parent-note.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173014,
+        "method": "GET",
+        "path": "/help/zh/progress-saved.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173015,
+        "method": "GET",
+        "path": "/help/zh/report-block.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173015,
+        "method": "GET",
+        "path": "/help/zh/score-not-posted.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173018,
+        "method": "GET",
+        "path": "/help/zh/sparks.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173018,
+        "method": "GET",
+        "path": "/help/zh/starting-page.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173018,
+        "method": "GET",
+        "path": "/help/zh/support-replies.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173022,
+        "method": "GET",
+        "path": "/help/zh/text-size.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173022,
+        "method": "GET",
+        "path": "/help/zh/troubleshooting.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173022,
+        "method": "GET",
+        "path": "/help/zh/wont-load.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173026,
+        "method": "GET",
+        "path": "/icons/icon-1024.png",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173027,
+        "method": "GET",
+        "path": "/icons/icon-120.png",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173029,
+        "method": "GET",
+        "path": "/icons/icon-152.png",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173030,
+        "method": "GET",
+        "path": "/icons/icon-167.png",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173030,
+        "method": "GET",
+        "path": "/icons/icon-180.png",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173031,
+        "method": "GET",
+        "path": "/icons/icon-192.png",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173032,
+        "method": "GET",
+        "path": "/icons/icon-512.png",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173033,
+        "method": "GET",
+        "path": "/index.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173033,
+        "method": "GET",
+        "path": "/legal/privacy.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173036,
+        "method": "GET",
+        "path": "/legal/privacy.zh.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173036,
+        "method": "GET",
+        "path": "/legal/terms.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173036,
+        "method": "GET",
+        "path": "/legal/terms.zh.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173039,
+        "method": "GET",
+        "path": "/manifest.webmanifest",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173041,
+        "method": "GET",
+        "path": "/privacy.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173041,
+        "method": "GET",
+        "path": "/support.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-first-load",
+        "atMs": 1797861173042,
+        "method": "GET",
+        "path": "/terms.html",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861176288,
+        "method": "GET",
+        "path": "/sw.js",
+        "dist": "v1",
+        "action": "blocked-socket-destroyed",
+        "status": null
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861176290,
+        "method": "GET",
+        "path": "/sw.js",
+        "dist": "v1",
+        "action": "blocked-socket-destroyed",
+        "status": null
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861176290,
+        "method": "GET",
+        "path": "/sw.js",
+        "dist": "v1",
+        "action": "blocked-socket-destroyed",
+        "status": null
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861176290,
+        "method": "GET",
+        "path": "/sw.js",
+        "dist": "v1",
+        "action": "blocked-socket-destroyed",
+        "status": null
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861176291,
+        "method": "GET",
+        "path": "/sw.js",
+        "dist": "v1",
+        "action": "blocked-socket-destroyed",
+        "status": null
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861176291,
+        "method": "GET",
+        "path": "/sw.js",
+        "dist": "v1",
+        "action": "blocked-socket-destroyed",
+        "status": null
+      },
+      {
+        "phase": "airplane-offline",
+        "atMs": 1797861176292,
+        "method": "GET",
+        "path": "/sw.js",
+        "dist": "v1",
+        "action": "blocked-socket-destroyed",
+        "status": null
+      },
+      {
+        "phase": "hanging-api",
+        "atMs": 1797861191407,
+        "method": "GET",
+        "path": "/sw.js",
+        "dist": "v1",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861202428,
+        "method": "GET",
+        "path": "/",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861202550,
+        "method": "GET",
+        "path": "/assets/chunk-05-D-DWGFEN.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861202557,
+        "method": "GET",
+        "path": "/assets/chunk-06-Bj08RfEV.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861202558,
+        "method": "GET",
+        "path": "/assets/chunk-07-NZfOpOPQ.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204909,
+        "method": "GET",
+        "path": "/sw.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204926,
+        "method": "GET",
+        "path": "/apple-touch-icon.png",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204926,
+        "method": "GET",
+        "path": "/assets/chunk-01-CmaDLq81.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204927,
+        "method": "GET",
+        "path": "/assets/chunk-02-B6pV7x3Y.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204937,
+        "method": "GET",
+        "path": "/assets/chunk-03-CBEqHsWj.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204940,
+        "method": "GET",
+        "path": "/assets/chunk-04-B3W3rU0k.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204940,
+        "method": "GET",
+        "path": "/assets/chunk-05-D-DWGFEN.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204950,
+        "method": "GET",
+        "path": "/assets/chunk-06-Bj08RfEV.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204950,
+        "method": "GET",
+        "path": "/assets/chunk-07-CpMk_T9O.css",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204951,
+        "method": "GET",
+        "path": "/assets/chunk-07-NZfOpOPQ.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204974,
+        "method": "GET",
+        "path": "/favicon.svg",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204983,
+        "method": "GET",
+        "path": "/fixtures/golden.json",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204984,
+        "method": "GET",
+        "path": "/help/add-to-home-screen.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204988,
+        "method": "GET",
+        "path": "/help/calm-settings.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204993,
+        "method": "GET",
+        "path": "/help/collection.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204996,
+        "method": "GET",
+        "path": "/help/contact.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204996,
+        "method": "GET",
+        "path": "/help/crates-odds.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861204996,
+        "method": "GET",
+        "path": "/help/daily-practice.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205002,
+        "method": "GET",
+        "path": "/help/duel.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205002,
+        "method": "GET",
+        "path": "/help/faq.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205002,
+        "method": "GET",
+        "path": "/help/game-modes.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205010,
+        "method": "GET",
+        "path": "/help/index.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205011,
+        "method": "GET",
+        "path": "/help/one-minute.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205012,
+        "method": "GET",
+        "path": "/help/parent-note.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205014,
+        "method": "GET",
+        "path": "/help/progress-saved.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205014,
+        "method": "GET",
+        "path": "/help/report-block.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205015,
+        "method": "GET",
+        "path": "/help/score-not-posted.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205022,
+        "method": "GET",
+        "path": "/help/sparks.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205027,
+        "method": "GET",
+        "path": "/help/starting-page.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205027,
+        "method": "GET",
+        "path": "/help/support-replies.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205035,
+        "method": "GET",
+        "path": "/help/text-size.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205035,
+        "method": "GET",
+        "path": "/help/troubleshooting.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205035,
+        "method": "GET",
+        "path": "/help/wont-load.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205048,
+        "method": "GET",
+        "path": "/help/zh/add-to-home-screen.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205049,
+        "method": "GET",
+        "path": "/help/zh/calm-settings.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205049,
+        "method": "GET",
+        "path": "/help/zh/collection.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205052,
+        "method": "GET",
+        "path": "/help/zh/contact.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205052,
+        "method": "GET",
+        "path": "/help/zh/crates-odds.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205053,
+        "method": "GET",
+        "path": "/help/zh/daily-practice.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205056,
+        "method": "GET",
+        "path": "/help/zh/duel.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205057,
+        "method": "GET",
+        "path": "/help/zh/faq.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205057,
+        "method": "GET",
+        "path": "/help/zh/game-modes.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205060,
+        "method": "GET",
+        "path": "/help/zh/index.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205061,
+        "method": "GET",
+        "path": "/help/zh/one-minute.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205061,
+        "method": "GET",
+        "path": "/help/zh/parent-note.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205064,
+        "method": "GET",
+        "path": "/help/zh/progress-saved.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205064,
+        "method": "GET",
+        "path": "/help/zh/report-block.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205065,
+        "method": "GET",
+        "path": "/help/zh/score-not-posted.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205067,
+        "method": "GET",
+        "path": "/help/zh/sparks.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205067,
+        "method": "GET",
+        "path": "/help/zh/starting-page.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205068,
+        "method": "GET",
+        "path": "/help/zh/support-replies.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205072,
+        "method": "GET",
+        "path": "/help/zh/text-size.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205074,
+        "method": "GET",
+        "path": "/help/zh/troubleshooting.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205075,
+        "method": "GET",
+        "path": "/help/zh/wont-load.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205077,
+        "method": "GET",
+        "path": "/icons/icon-1024.png",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205080,
+        "method": "GET",
+        "path": "/icons/icon-120.png",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205082,
+        "method": "GET",
+        "path": "/icons/icon-152.png",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205084,
+        "method": "GET",
+        "path": "/icons/icon-167.png",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205088,
+        "method": "GET",
+        "path": "/icons/icon-180.png",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205088,
+        "method": "GET",
+        "path": "/icons/icon-192.png",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205091,
+        "method": "GET",
+        "path": "/icons/icon-512.png",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205093,
+        "method": "GET",
+        "path": "/index.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205094,
+        "method": "GET",
+        "path": "/legal/privacy.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205095,
+        "method": "GET",
+        "path": "/legal/privacy.zh.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205097,
+        "method": "GET",
+        "path": "/legal/terms.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205098,
+        "method": "GET",
+        "path": "/legal/terms.zh.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205099,
+        "method": "GET",
+        "path": "/manifest.webmanifest",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205101,
+        "method": "GET",
+        "path": "/privacy.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205104,
+        "method": "GET",
+        "path": "/support.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861205105,
+        "method": "GET",
+        "path": "/terms.html",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861215241,
+        "method": "GET",
+        "path": "/",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861215374,
+        "method": "GET",
+        "path": "/assets/chunk-05-D-DWGFEN.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861215376,
+        "method": "GET",
+        "path": "/assets/chunk-06-Bj08RfEV.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861215376,
+        "method": "GET",
+        "path": "/assets/chunk-07-NZfOpOPQ.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861217721,
+        "method": "GET",
+        "path": "/sw.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861221113,
+        "method": "GET",
+        "path": "/",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861221333,
+        "method": "GET",
+        "path": "/assets/chunk-05-D-DWGFEN.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861221339,
+        "method": "GET",
+        "path": "/assets/chunk-06-Bj08RfEV.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      },
+      {
+        "phase": "online-new-build",
+        "atMs": 1797861221339,
+        "method": "GET",
+        "path": "/assets/chunk-07-NZfOpOPQ.js",
+        "dist": "v2",
+        "action": "served",
+        "status": 200
+      }
+    ]
+  },
+  "consoleErrors": [
+    {
+      "phase": "request-blocked-flag-online",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "request-blocked-flag-online",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    },
+    {
+      "phase": "request-blocked-flag-online",
+      "text": "Failed to load resource: net::ERR_INTERNET_DISCONNECTED"
+    }
+  ],
+  "pageErrors": [],
+  "screenshots": [
+    {
+      "name": "01-online-first-load-home.png",
+      "file": "docs/offline-proof-1.0.1/01-online-first-load-home.png",
+      "bytes": 206580
+    },
+    {
+      "name": "02-airplane-offline-home.png",
+      "file": "docs/offline-proof-1.0.1/02-airplane-offline-home.png",
+      "bytes": 209591
+    },
+    {
+      "name": "03-airplane-offline-levels.png",
+      "file": "docs/offline-proof-1.0.1/03-airplane-offline-levels.png",
+      "bytes": 86751
+    },
+    {
+      "name": "04-airplane-offline-level-intro.png",
+      "file": "docs/offline-proof-1.0.1/04-airplane-offline-level-intro.png",
+      "bytes": 128648
+    },
+    {
+      "name": "05-airplane-offline-playing.png",
+      "file": "docs/offline-proof-1.0.1/05-airplane-offline-playing.png",
+      "bytes": 92404
+    },
+    {
+      "name": "06-airplane-offline-level-result.png",
+      "file": "docs/offline-proof-1.0.1/06-airplane-offline-level-result.png",
+      "bytes": 96794
+    },
+    {
+      "name": "07-airplane-offline-leaderboard.png",
+      "file": "docs/offline-proof-1.0.1/07-airplane-offline-leaderboard.png",
+      "bytes": 94868
+    },
+    {
+      "name": "08-airplane-offline-quick-match.png",
+      "file": "docs/offline-proof-1.0.1/08-airplane-offline-quick-match.png",
+      "bytes": 60542
+    },
+    {
+      "name": "09-request-blocked-flag-online-home.png",
+      "file": "docs/offline-proof-1.0.1/09-request-blocked-flag-online-home.png",
+      "bytes": 207360
+    },
+    {
+      "name": "10-request-blocked-leaderboard.png",
+      "file": "docs/offline-proof-1.0.1/10-request-blocked-leaderboard.png",
+      "bytes": 123153
+    },
+    {
+      "name": "11-request-blocked-quick-match.png",
+      "file": "docs/offline-proof-1.0.1/11-request-blocked-quick-match.png",
+      "bytes": 77714
+    },
+    {
+      "name": "12-hanging-network-leaderboard-slow.png",
+      "file": "docs/offline-proof-1.0.1/12-hanging-network-leaderboard-slow.png",
+      "bytes": 97906
+    },
+    {
+      "name": "13-hanging-network-leaderboard-final.png",
+      "file": "docs/offline-proof-1.0.1/13-hanging-network-leaderboard-final.png",
+      "bytes": 86975
+    },
+    {
+      "name": "14-online-new-build-after-reload.png",
+      "file": "docs/offline-proof-1.0.1/14-online-new-build-after-reload.png",
+      "bytes": 203821
+    },
+    {
+      "name": "15-offline-reload-after-update.png",
+      "file": "docs/offline-proof-1.0.1/15-offline-reload-after-update.png",
+      "bytes": 206849
+    }
+  ],
+  "fatal": null,
+  "finishedAt": "2026-12-21T13:53:42.795Z",
+  "git": "a819350574bfcd0c231b7c7ae78e584c00c69de9"
+}
