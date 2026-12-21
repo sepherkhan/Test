@@ -241,6 +241,12 @@ describe('crate milestones layout and calm rules', () => {
     expect(tileRules).toContain('#35F2FF');
     expect(tileRules).toContain('#38E07B');
     expect(tileRules).toContain('#143326');
+    // Long crate names wrap to a second line inside the tile instead of clipping.
+    const nameRules = tileRules.slice(tileRules.indexOf('.col-crate-tile__name {'), tileRules.indexOf('.col-crate-tile__progress {'));
+    expect(nameRules).toContain('white-space: normal;');
+    expect(nameRules).toContain('overflow-wrap: break-word;');
+    expect(nameRules).not.toContain('white-space: nowrap;');
+    expect(nameRules).not.toContain('text-overflow: ellipsis;');
     expect(getCrate('animal').name).toBe('ANIMAL');
   });
 

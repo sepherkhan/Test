@@ -295,6 +295,9 @@ describe('display options: strings, markup and tokens', () => {
     const nonFontScaleUse = STYLE.split('\n').filter((line) => line.includes('var(--text-scale)') && !line.includes('font-size:'));
     expect(nonFontScaleUse).toEqual([]);
     expect(SETTINGS_CSS.split('\n').filter((line) => line.includes('var(--text-scale)') && !line.includes('font-size:'))).toEqual([]);
+    // Mode card titles keep whole words at Large text; the Campaign title fits the narrow card.
+    expect(STYLE).toMatch(/html\[data-text-size='l'\] \.mode-cards \.mode-card__title,\s*html\[data-text-size='l'\] \.mode-card-quick \.mode-card__title\s*\{[^}]*overflow-wrap:\s*normal;[^}]*word-break:\s*keep-all;/s);
+    expect(STYLE).toMatch(/html\[data-text-size='l'\] \.mode-card--campaign \.mode-card__title\s*\{[^}]*font-size:\s*min\(calc\(1\.25rem \* var\(--text-scale\)\), 21px\);/s);
   });
 
   it('swaps the contrast tokens exactly and keeps red out of the higher-contrast rules', () => {
