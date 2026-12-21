@@ -6,6 +6,7 @@ import worker, { RATE_LIMIT_LIMITS } from '../hosting/worker.js';
 import {
   MAX_SCORE_PER_SEC,
   QUICK,
+  duelBaseScoreForTime,
   maxScoreAt,
   normalizeMatchId,
   normalizePlayerId,
@@ -389,7 +390,8 @@ test('progress rules: rate limit, time slack, monotonic values, 400 ms minimum a
   clock.now = start + 2000; // elapsed 2000 ms
   let r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 200, tMs: 1500 });
   assert.equal(r.res.status, 200);
-  assert.equal(r.data.match.you.score, 200);
+  // The server computes the accepted score from tMs, not the client value.
+  assert.equal(r.data.match.you.score, duelBaseScoreForTime(1500));
   assert.equal(r.data.match.you.tMs, 1500);
   assert.equal(r.data.match.you.final, 0);
   assert.equal(r.data.match.you.finished, 0);
@@ -402,10 +404,10 @@ test('progress rules: rate limit, time slack, monotonic values, 400 ms minimum a
 
   // Stored values never go down.
   clock.now += 500;
-  r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 190, tMs: 1700 });
+  r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 190, tMs: 1400 });
   assert.equal(r.res.status, 409);
   assert.equal(r.data.error, 'stale');
-  r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 205, tMs: 1400 });
+  r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 150, tMs: 1300 });
   assert.equal(r.res.status, 409);
   assert.equal(r.data.error, 'stale');
 
@@ -436,7 +438,7 @@ test('progress rules: rate limit, time slack, monotonic values, 400 ms minimum a
   clock.now = start + 4000;
   r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 300, tMs: 3000 });
   assert.equal(r.res.status, 200);
-  assert.equal(r.data.match.you.score, 300);
+  assert.equal(r.data.match.you.score, duelBaseScoreForTime(3000));
   assert.equal(r.data.match.you.tMs, 3000);
 
   // Final result locks the row: later result/progress are rejected and the row stays unchanged.
@@ -445,14 +447,14 @@ test('progress rules: rate limit, time slack, monotonic values, 400 ms minimum a
   assert.equal(r.data.match.you.final, 1);
   assert.equal(r.data.match.you.finished, 1);
   assert.equal(r.data.match.status, 'racing');
-  r = await postRoute('result', { playerId: A, matchId: m.matchId, score: 999, tMs: 3500 });
+  r = await postRoute('result', { playerId: A, matchId: m.matchId, score: 100, tMs: 3500 });
   assert.equal(r.res.status, 409);
   assert.equal(r.data.error, 'already_submitted');
-  r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 999, tMs: 3600 });
+  r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 100, tMs: 3600 });
   assert.equal(r.res.status, 409);
   assert.equal(r.data.error, 'already_submitted');
   const saved = env.DB.db.prepare('SELECT score, t_ms, final, finished FROM results WHERE match_id = ? AND player_id = ?').get(m.matchId, A);
-  assert.equal(Number(saved.score), 320);
+  assert.equal(Number(saved.score), duelBaseScoreForTime(3200));
   assert.equal(Number(saved.t_ms), 3200);
   assert.equal(Number(saved.final), 1);
   assert.equal(Number(saved.finished), 1);
@@ -489,7 +491,7 @@ test('deadline finalize: missing sides keep last score with finished=0; late res
   let r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 240, tMs: 2500 });
   assert.equal(r.res.status, 200);
   clock.now = m.startAt + 4000;
-  r = await postRoute('progress', { playerId: B, matchId: m.matchId, score: 120, tMs: 2500 });
+  r = await postRoute('progress', { playerId: B, matchId: m.matchId, score: 120, tMs: 2000 });
   assert.equal(r.res.status, 200);
 
   clock.now = m.deadlineAt + 1;
@@ -504,8 +506,8 @@ test('deadline finalize: missing sides keep last score with finished=0; late res
   assert.equal(Number(row.finished_at), clock.now);
   const a = env.DB.db.prepare('SELECT score, t_ms, final, finished FROM results WHERE match_id = ? AND player_id = ?').get(m.matchId, A);
   const b = env.DB.db.prepare('SELECT score, t_ms, final, finished FROM results WHERE match_id = ? AND player_id = ?').get(m.matchId, B);
-  assert.deepEqual({ ...a }, { score: 240, t_ms: 2500, final: 1, finished: 0 });
-  assert.deepEqual({ ...b }, { score: 120, t_ms: 2500, final: 1, finished: 0 });
+  assert.deepEqual({ ...a }, { score: duelBaseScoreForTime(2500), t_ms: 2500, final: 1, finished: 0 });
+  assert.deepEqual({ ...b }, { score: duelBaseScoreForTime(2000), t_ms: 2000, final: 1, finished: 0 });
   const p = await poll(A, m.matchId);
   assert.equal(p.match.status, 'finished');
   assert.equal(p.match.winner, 'a');
@@ -597,9 +599,9 @@ test('leave during racing locks the leaver with last score (finished=0)', async 
   assert.equal(r.res.status, 200);
   assert.equal(r.data.match.you.final, 1);
   assert.equal(r.data.match.you.finished, 0);
-  assert.equal(r.data.match.you.score, 180);
+  assert.equal(r.data.match.you.score, duelBaseScoreForTime(2000));
   const row = env.DB.db.prepare('SELECT score, final, finished FROM results WHERE match_id = ? AND player_id = ?').get(m.matchId, A);
-  assert.deepEqual({ ...row }, { score: 180, final: 1, finished: 0 });
+  assert.deepEqual({ ...row }, { score: duelBaseScoreForTime(2000), final: 1, finished: 0 });
   // B finalizes and wins by score.
   clock.now += 500;
   r = await postRoute('result', { playerId: B, matchId: m.matchId, score: 200, tMs: 2500 });
@@ -665,7 +667,7 @@ test('cron: drops stale queue, abandons timed-out ready + requeues survivor, fin
   assert.equal(fin.winner, 'a');
   assert.equal(fin.reason, 'deadline');
   const ar = env.DB.db.prepare('SELECT score, final, finished FROM results WHERE match_id = ? AND player_id = ?').get(m.matchId, C);
-  assert.deepEqual({ ...ar }, { score: 180, final: 1, finished: 0 });
+  assert.deepEqual({ ...ar }, { score: duelBaseScoreForTime(2000), final: 1, finished: 0 });
 
   // Old finished match + results removed; recent finished match kept.
   assert.equal(count("SELECT COUNT(*) AS n FROM matches WHERE match_id = 'm_0000000000000001'"), 0);

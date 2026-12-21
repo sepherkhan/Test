@@ -1602,7 +1602,8 @@ export class Game {
     this.duelPowerUI.destroy();
     this.quickUI.destroy();
     this.duelResultUI.destroy();
-    this.endDuelLobby(true);
+    // A reload or tab close keeps the server seat for the 60 s grace; do not send leave.
+    this.endDuelLobby(false);
     this.duelLobbyUI.destroy();
     this.duelUI.destroy();
     this.renderer.destroy();
@@ -4220,6 +4221,17 @@ export class Game {
       updateHomeStreak(this.save.current.dailyHub.streak);
       this.maybeShowDailyReminderCard();
     }
+    if (this.screen === 'duel-lobby' && this.duelLobbyCode) {
+      this.duelLobbyUI.setOffline(!this.isOnline());
+      if (this.isOnline()) this.scheduleDuelLobbyPoll(0);
+    }
+    if (
+      this.screen === 'quick' &&
+      this.quickState.match &&
+      (this.quickState.view === 'racing' || this.quickState.view === 'ready')
+    ) {
+      this.quickPoller.configure('match', this.quickState.match.matchId, true);
+    }
     this.refreshQuietHubDots();
   }
 
@@ -6652,10 +6664,9 @@ export class Game {
 
   private backgroundDuelLobby(): void {
     if (this.screen !== 'duel-lobby') return;
+    // Phone lock or app switch pauses polling only. The server holds the seat for 60 s.
     this.duelLobbyUI.suspend();
-    this.endDuelLobby(true);
-    this.duelLobbyUI.showStart();
-    this.duelLobbyUI.setOffline(!this.isOnline());
+    this.stopDuelLobbyPoll();
   }
 
   private scheduleDuelLobbyPoll(delayMs = 500): void {

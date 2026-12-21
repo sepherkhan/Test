@@ -318,10 +318,10 @@ test('SURGE applies x1.5 only for 2.5 s and server accepted score and winner win
   assert.equal(surge.data.startsAt, clock.now);
   assert.equal(surge.data.endsAt, clock.now + 2_500);
 
-  // Submit bogus client points; the server recomputes accepted score from tMs + surge.
+  // Submit bogus client points below the hard cap; the server recomputes accepted score from tMs + surge.
   clock.now = duel.startAt + 88_000;
   const prog = await worker.fetch(
-    post('/api/quick/progress', { playerId: A, matchId: duel.matchId, score: 999_999, tMs: 88_000 }),
+    post('/api/quick/progress', { playerId: A, matchId: duel.matchId, score: 5000, tMs: 88_000 }),
     env,
   );
   assert.equal(prog.status, 200);
@@ -340,7 +340,7 @@ test('SURGE applies x1.5 only for 2.5 s and server accepted score and winner win
   );
   assert.equal(aRes.status, 200);
   const bRes = await worker.fetch(
-    post('/api/quick/result', { playerId: B, matchId: duel.matchId, score: 24_100, tMs: 80_000 }),
+    post('/api/quick/result', { playerId: B, matchId: duel.matchId, score: 5000, tMs: 80_000 }),
     env,
   );
   assert.equal(bRes.status, 200);

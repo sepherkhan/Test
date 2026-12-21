@@ -352,6 +352,14 @@ export function normalizeRoomBotTier(raw) {
 export const ROOM_TTL_MS = 30 * 60 * 1000;
 /** Closed rooms stay readable briefly so a guest sees duel.closed. */
 export const ROOM_CLOSED_TTL_MS = 10 * 60 * 1000;
+/** A silent Duel seat is held this long before the server frees it. */
+export const ROOM_SEAT_GRACE_MS = 60_000;
+/** Queue rows older than this are stale and may be deleted on join. */
+export const QUEUE_ROW_MAX_AGE_MS = 10 * 60 * 1000;
+/** Extra grace after a Duel room end time before cleanup deletes it. */
+export const ROOM_CLEANUP_GRACE_MS = 10 * 60 * 1000;
+/** Maximum rows one bounded cleanup statement may touch. */
+export const CLEANUP_BATCH_LIMIT = 50;
 
 /** Friend-room rematch timing (all measured from result finalize or new start). */
 export const DUEL_REMATCH_WINDOW_MS = 30_000;
