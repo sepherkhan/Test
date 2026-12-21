@@ -312,6 +312,44 @@ const FOUR_TIER_BUCKET: Readonly<Record<LootTier, LootCatalogueTier>> = Object.f
   secret: 'epic',
 });
 
+/** True for the 9 Wave 4 crates that use uncommon and no raw secret row. */
+function isFourTierCatalogue(catalogue: readonly LootCatalogueEntry[]): boolean {
+  return catalogue.some((entry) => entry.tier === 'uncommon') && !catalogue.some((entry) => entry.tier === 'secret');
+}
+
+/** Map a skin's live catalogue tier to the five player-facing rarity buckets. */
+export function liveLootTier(tier: LootCatalogueTier): LootTier {
+  if (tier === 'uncommon') return 'rare';
+  if (tier === 'rare') return 'rare';
+  if (tier === 'epic') return 'epic';
+  if (tier === 'legendary') return 'legendary';
+  if (tier === 'secret') return 'secret';
+  return 'common';
+}
+
+/** Refund by the skin's own live rarity, never by the rolled bucket. */
+export function duplicateRefundFor(skinTier: LootCatalogueTier): number {
+  return DUPLICATE_REFUND[liveLootTier(skinTier)];
+}
+
+/** The raw catalogue tier a rolled bucket lands on for this crate. */
+function targetCatalogueTier(
+  tier: LootTier,
+  catalogue: readonly LootCatalogueEntry[],
+): LootCatalogueTier | null {
+  if (isFourTierCatalogue(catalogue)) return FOUR_TIER_BUCKET[tier];
+  if (catalogue.some((entry) => entry.tier === tier)) return tier;
+  const targetIndex = LOOT_TIERS.indexOf(tier);
+  for (let distance = 1; distance < LOOT_TIERS.length; distance++) {
+    for (const index of [targetIndex - distance, targetIndex + distance]) {
+      if (index < 0 || index >= LOOT_TIERS.length) continue;
+      const candidate = LOOT_TIERS[index];
+      if (catalogue.some((entry) => entry.tier === candidate)) return candidate;
+    }
+  }
+  return null;
+}
+
 export interface LootResult {
   skinId: string;
   tier: LootTier;
@@ -365,34 +403,46 @@ export function rollLootTier(rng: () => number, odds: Readonly<Record<LootTier, 
  * Pick one skin uniformly from the supplied catalogue entries of that tier.
  * When a crate has no skin in the rolled tier (some themed crates have no
  * legendary or secret row), fall back to the nearest tier it does have, lower
- * first. Four-tier crates (with uncommon, no secret) keep their rolled bucket;
- * other crates use the returned skin's real tier for reveal and refund.
+ * first. Four-tier crates (with uncommon, no secret) map the Secret bucket to
+ * their single Epic seal and keep the rolled result bucket for the reveal.
  */
 export function pickLootSkin<T extends LootCatalogueEntry>(
   tier: LootTier,
   rng: () => number,
   catalogue: readonly T[],
 ): T {
-  let pool = catalogue.filter((entry) => entry.tier === tier);
-  if (pool.length === 0) {
-    // GARDEN, WEATHER, TOYBOX and SCHOOL use the 4/3/2/1 crate tiers.
-    const fourTier = catalogue.some((entry) => entry.tier === 'uncommon') && !catalogue.some((entry) => entry.tier === 'secret');
-    if (fourTier) pool = catalogue.filter((entry) => entry.tier === FOUR_TIER_BUCKET[tier]);
-  }
-  if (pool.length === 0) {
-    // Crates without a tier roll fall back to the nearest present tier, lower first.
-    const targetIndex = LOOT_TIERS.indexOf(tier);
-    for (let distance = 1; distance < LOOT_TIERS.length && pool.length === 0; distance++) {
-      for (const index of [targetIndex - distance, targetIndex + distance]) {
-        if (index < 0 || index >= LOOT_TIERS.length) continue;
-        pool = catalogue.filter((entry) => entry.tier === LOOT_TIERS[index]);
-        if (pool.length > 0) break;
-      }
-    }
-  }
+  const target = targetCatalogueTier(tier, catalogue);
+  const pool = target ? catalogue.filter((entry) => entry.tier === target) : [];
   if (pool.length === 0) throw new Error(`CRATE: no skins for tier ${tier}`);
   const index = Math.min(pool.length - 1, Math.floor(Math.max(0, Math.min(0.999999999999, rng())) * pool.length));
   return pool[index];
+}
+
+/**
+ * Exact odds this crate really rolls, in result-tier weights out of 1,000,000.
+ * Missing tiers fold down exactly as `pickLootSkin` does. A crate with no
+ * reachable Secret therefore shows 0 in the Secret row, with the 0.1% moved
+ * into the tier that actually receives it.
+ */
+export function crateLootOdds(catalogue: readonly LootCatalogueEntry[]): Readonly<Record<LootTier, number>> {
+  const odds: Record<LootTier, number> = { common: 0, rare: 0, epic: 0, legendary: 0, secret: 0 };
+  if (catalogue.length === 0) return odds;
+  const fourTier = isFourTierCatalogue(catalogue);
+  for (const rolledTier of LOOT_TIERS) {
+    let resultTier: LootTier = rolledTier;
+    if (!fourTier) {
+      const target = targetCatalogueTier(rolledTier, catalogue);
+      if (!target) continue;
+      resultTier = liveLootTier(target);
+    }
+    odds[resultTier] += LOOT_ODDS[rolledTier];
+  }
+  return odds;
+}
+
+/** True when at least one real roll gives this crate a Secret result. */
+export function crateHasReachableSecret(catalogue: readonly LootCatalogueEntry[]): boolean {
+  return crateLootOdds(catalogue).secret > 0;
 }
 
 /**
@@ -418,13 +468,15 @@ export function resolveLootOpen(input: {
   let refund = 0;
   const results: LootResult[] = [];
 
-  const fourTier = input.catalogue.some((entry) => entry.tier === 'uncommon') && !input.catalogue.some((entry) => entry.tier === 'secret');
+  const fourTier = isFourTierCatalogue(input.catalogue);
   for (let i = 0; i < count; i++) {
     const rolledTier = rollLootTier(rng);
     const skin = pickLootSkin(rolledTier, rng, input.catalogue);
-    const tier: LootTier = fourTier ? rolledTier : (skin.tier === 'uncommon' ? rolledTier : skin.tier);
+    // Four-tier crates keep the rolled result bucket so their Secret seal is a
+    // real Secret result. Refunds always use the skin's own live rarity.
+    const tier: LootTier = fourTier ? rolledTier : liveLootTier(skin.tier);
     const duplicate = owned.has(skin.id);
-    const skinRefund = duplicate ? DUPLICATE_REFUND[tier] : 0;
+    const skinRefund = duplicate ? duplicateRefundFor(skin.tier) : 0;
     if (duplicate) {
       refund += skinRefund;
       balanceAfter += skinRefund;
@@ -458,12 +510,12 @@ export function simulateLoot(
     secret: 0,
   };
   const total = Math.max(0, Math.floor(opens));
-  const fourTier = catalogue.some((entry) => entry.tier === 'uncommon') && !catalogue.some((entry) => entry.tier === 'secret');
+  const fourTier = isFourTierCatalogue(catalogue);
   for (let i = 0; i < total; i++) {
     const rng = createLootRng(seed + i);
     const rolledTier = rollLootTier(rng);
     const skin = pickLootSkin(rolledTier, rng, catalogue);
-    const tier: LootTier = fourTier ? rolledTier : (skin.tier === 'uncommon' ? rolledTier : skin.tier);
+    const tier: LootTier = fourTier ? rolledTier : liveLootTier(skin.tier);
     counts[tier]++;
   }
   return { total, counts };

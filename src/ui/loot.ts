@@ -12,11 +12,11 @@ import {
   CRATE_BUNDLES,
   DUPLICATE_REFUND,
   LOOT_COST,
-  LOOT_ODDS,
   LOOT_TEN_COST,
   LOOT_TIERS,
   SECRET_REVEAL_TIMING,
   SPIN_FEEL,
+  crateLootOdds,
   spinStageFrameAt,
   WHEEL_NEAR_MISS,
   planSpinStrip,
@@ -28,9 +28,9 @@ import {
   type LootTier,
 } from '../game/loot';
 import { CRATE_TIER_COLORS, CRATES, getCrate, type CrateDef, type CrateId } from '../game/crates';
-import { playCrateCue, wheelTierFor, type SoundName } from '../game/cues';
+import { playCrateCue, type SoundName } from '../game/cues';
 import { CRATE_SECRET_IDS } from '../game/crates';
-import { crateSkins, drawOrbArt, getSkin, isSkinId, type SkinDef } from '../game/skins';
+import { CRATE_LOOT_CATALOGUES, crateSkins, drawOrbArt, getSkin, isSkinId, type SkinDef } from '../game/skins';
 import { TapGuard } from '../game/tapGuard';
 import { openCratesLabel, t } from '../game/strings';
 import { TIER_LABEL_KEYS, tierBucketLabel } from '../game/tierLabels';
@@ -139,6 +139,15 @@ function formatPercent(weight: number): string {
   const pct = weight / 10_000;
   if (Number.isInteger(pct)) return `${pct}%`;
   return `${pct.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')}%`;
+}
+
+/** Exact odds for the selected crate, shared by every odds view. */
+function crateOddsFor(crateId: CrateId): Readonly<Record<LootTier, number>> {
+  return crateLootOdds(CRATE_LOOT_CATALOGUES[crateId] ?? []);
+}
+
+function noSecretText(): string {
+  return t('loot.noSecret', 'en');
 }
 
 /** Exact 1-in figure from the data weight, never a rounded-down integer. */
@@ -566,10 +575,12 @@ export class LootUI {
   }
 
   private renderShopOdds(): void {
+    const crateId = this.sheetCrate ?? this.state.crate;
+    const odds = crateOddsFor(crateId);
     this.shopOddsBody.replaceChildren();
     for (const tier of LOOT_TIERS) {
       if (tier === 'secret') continue;
-      const weight = LOOT_ODDS[tier];
+      const weight = odds[tier];
       const el = document.createElement('div');
       el.className = 'shop-odds-row';
       el.dataset.tier = tier;
@@ -582,12 +593,23 @@ export class LootUI {
       el.append(label, value);
       this.shopOddsBody.appendChild(el);
     }
-    const secretLabel = document.createElement('span');
-    secretLabel.textContent = ODDS_TIER_LABEL.secret;
-    secretLabel.dataset.zh = ODDS_TIER_LABEL_ZH.secret;
-    const secretValue = document.createElement('b');
-    secretValue.textContent = formatPercent(LOOT_ODDS.secret);
-    this.shopOddsSecret.replaceChildren(secretLabel, secretValue);
+    if (odds.secret > 0) {
+      const secretLabel = document.createElement('span');
+      secretLabel.textContent = ODDS_TIER_LABEL.secret;
+      secretLabel.dataset.zh = ODDS_TIER_LABEL_ZH.secret;
+      const secretValue = document.createElement('b');
+      secretValue.textContent = formatPercent(odds.secret);
+      this.shopOddsSecret.dataset.noSecret = 'false';
+      this.shopOddsSecret.replaceChildren(secretLabel, secretValue);
+    } else {
+      const note = document.createElement('p');
+      note.className = 'shop-odds__no-secret';
+      note.dataset.noSecret = 'true';
+      note.textContent = noSecretText();
+      note.dataset.zh = t('loot.noSecret', 'zh');
+      this.shopOddsSecret.dataset.noSecret = 'true';
+      this.shopOddsSecret.replaceChildren(note);
+    }
   }
 
   private renderSheet(): void {
@@ -896,18 +918,12 @@ export class LootUI {
     this.currentCount = result.results.length === 10 ? 10 : 1;
     this.currentCrate = state.crate;
 
-    const secretResult = result.results.find((item) => item.tier === 'secret') ?? null;
     if (state.calm || state.reduceMotion) {
-      // Calm Play and Reduce Motion: static result at once. No spin, glide, burst or wheel ticks.
+      // Calm Play and Reduce Motion: short staged reveal for every tier. No spin,
+      // glide, burst or wheel ticks. Single and OPEN 10 paths stay equal per tier.
       this.screen.classList.add('is-calm-open');
-      if (secretResult) {
-        if (this.currentCount === 10) this.showSecretReveal(secretResult, 10, 'summary');
-        else this.showSecretReveal(secretResult, 1, 'reveal');
-      } else if (this.currentCount === 10) {
-        this.showSummary();
-      } else {
-        this.showReveal(result.results[0]);
-      }
+      const featured = this.featuredResult(result.results);
+      this.showStagedReveal(featured, this.currentCount === 10 ? 10 : 1, this.currentCount === 10 ? 'summary' : 'reveal');
       return;
     }
 
@@ -965,6 +981,7 @@ export class LootUI {
     this.bundleConfirmShort.hidden = affordable;
     this.bundleConfirmBtn.textContent = this.tpl('loot.bundle.openN', { n: String(offer.count) });
     this.bundleConfirmBtn.disabled = !affordable || this.bundleConfirmLocked;
+    const odds = crateOddsFor(crateId);
     this.bundleConfirmOdds.replaceChildren();
     for (const tier of LOOT_TIERS) {
       const row = document.createElement('div');
@@ -973,9 +990,17 @@ export class LootUI {
       const label = document.createElement('span');
       label.textContent = this.tpl(`loot.bundle.tier.${tier}`);
       const value = document.createElement('b');
-      value.textContent = formatPercent(LOOT_ODDS[tier]);
+      value.textContent = formatPercent(odds[tier]);
       row.append(label, value);
       this.bundleConfirmOdds.appendChild(row);
+    }
+    if (odds.secret <= 0) {
+      const note = document.createElement('p');
+      note.className = 'loot-odds-no-secret';
+      note.dataset.noSecret = 'true';
+      note.textContent = noSecretText();
+      note.dataset.zh = t('loot.noSecret', 'zh');
+      this.bundleConfirmOdds.appendChild(note);
     }
   }
 
@@ -1220,15 +1245,16 @@ export class LootUI {
 
   private renderOdds(): void {
     const crate = getCrate(this.state.crate);
-    this.oddsCrate.textContent = `${crate.name} CRATE · SAME ODDS IN EVERY CRATE`;
+    const odds = crateOddsFor(this.state.crate);
+    this.oddsCrate.textContent = `${crate.name} CRATE · LIVE ODDS`;
     this.oddsBody.replaceChildren();
     for (const tier of LOOT_TIERS) {
-      const weight = LOOT_ODDS[tier];
+      const weight = odds[tier];
       const cells: Array<{ text: string; cls: string }> = [
         { text: ODDS_TIER_LABEL[tier], cls: 'loot-odds-row__name' },
         { text: formatPercent(weight), cls: 'loot-odds-row__pct' },
-        { text: `1 in ${formatOneIn(weight)}`, cls: 'loot-odds-row__count' },
-        { text: `DUPLICATE +${formatNumber(DUPLICATE_REFUND[tier])}`, cls: 'loot-odds-row__dup' },
+        { text: weight > 0 ? `1 in ${formatOneIn(weight)}` : '—', cls: 'loot-odds-row__count' },
+        { text: weight > 0 ? `DUPLICATE +${formatNumber(DUPLICATE_REFUND[tier])}` : '—', cls: 'loot-odds-row__dup' },
       ];
       const row = document.createElement('div');
       row.className = 'loot-odds-row';
@@ -1240,6 +1266,14 @@ export class LootUI {
         row.append(cell);
       }
       this.oddsBody.append(row);
+    }
+    if (odds.secret <= 0) {
+      const note = document.createElement('p');
+      note.className = 'loot-odds-no-secret';
+      note.dataset.noSecret = 'true';
+      note.textContent = noSecretText();
+      note.dataset.zh = t('loot.noSecret', 'zh');
+      this.oddsBody.append(note);
     }
     this.oddsRefunds.textContent = `DUPLICATE REFUNDS: ${ODDS_TIER_LABEL.common.toUpperCase()} +${DUPLICATE_REFUND.common} · ${ODDS_TIER_LABEL.rare.toUpperCase()} +${DUPLICATE_REFUND.rare} · ${ODDS_TIER_LABEL.epic.toUpperCase()} +${DUPLICATE_REFUND.epic} · ${ODDS_TIER_LABEL.legendary.toUpperCase()} +${DUPLICATE_REFUND.legendary} · ${ODDS_TIER_LABEL.secret.toUpperCase()} +${formatNumber(DUPLICATE_REFUND.secret)} SPARKS`;
     // SPEC A: the real odds panel stays visible on screen during every spin.
@@ -1311,15 +1345,11 @@ export class LootUI {
     this.later(() => {
       this.skipAction = () => this.finishWheelsNow();
       if (single) {
-        if (results[0].tier === 'secret') {
-          this.showSecretReveal(results[0], 1, 'reveal');
-          return;
-        }
-        // Hold the landed near-miss for a calm beat so the Secret tile next to the
-        // result is readable before the result card appears.
+        // Every tier holds the landed wheel for the same calm beat, then enters
+        // the one shared reveal path.
         this.settleSingleWheel(results[0]);
-        this.showNearMissLine();
-        this.later(() => this.showReveal(results[0]), NEAR_MISS_HOLD_MS);
+        if (results[0].tier !== 'secret') this.showNearMissLine();
+        this.later(() => this.showStagedReveal(results[0], 1, 'reveal'), NEAR_MISS_HOLD_MS);
         return;
       }
       this.later(() => {
@@ -1420,7 +1450,7 @@ export class LootUI {
     pulse.className = 'loot-wheel__pulse';
     pulse.setAttribute('aria-hidden', 'true');
 
-    const particleCount = result.tier === 'secret' ? 12 : result.tier === 'legendary' ? 9 : 7;
+    const particleCount = 8;
     for (let p = 0; p < particleCount; p++) {
       const dot = document.createElement('span');
       dot.className = 'loot-wheel__particle';
@@ -1626,15 +1656,17 @@ export class LootUI {
     this.stripRuns = [];
   }
 
+  private featuredResult(results: LootResult[]): LootResult {
+    const rank: Record<LootTier, number> = { common: 0, rare: 1, epic: 2, legendary: 3, secret: 4 };
+    return results.reduce((best, result) => (rank[result.tier] > rank[best.tier] ? result : best), results[0]);
+  }
+
   private revealNext(results: LootResult[], index: number): void {
     if (index >= results.length) {
       this.skipAction = () => this.finishWheelsNow();
       this.spinLabel.textContent = '10 / 10 REVEALED';
-      const secret = results.find((item) => item.tier === 'secret');
-      this.later(() => {
-        if (secret) this.showSecretReveal(secret, 10, 'summary');
-        else this.showSummary();
-      }, AFTER_REVEAL_MS);
+      const featured = this.featuredResult(results);
+      this.later(() => this.showStagedReveal(featured, 10, 'summary'), AFTER_REVEAL_MS);
       return;
     }
     const wheel = this.wheelEls[index];
@@ -1712,24 +1744,17 @@ export class LootUI {
     this.skipAction = null;
     if (single) {
       const result = results[0];
-      if (result.tier === 'secret') {
-        this.showSecretReveal(result, 1, 'reveal');
-        return;
-      }
       this.settleSingleWheel(result);
-      this.showNearMissLine();
-      this.later(() => this.showReveal(result), NEAR_MISS_HOLD_MS);
+      if (result.tier !== 'secret') this.showNearMissLine();
+      this.later(() => this.showStagedReveal(result, 1, 'reveal'), NEAR_MISS_HOLD_MS);
       return;
     }
     for (let i = 0; i < this.wheelEls.length; i++) this.revealWheel(this.wheelEls[i], results[i]);
     this.wheelRevealed = results.length;
     this.spinLabel.textContent = '10 / 10 REVEALED';
     this.showNearMissLine();
-    this.later(() => {
-      const secret = results.find((item) => item.tier === 'secret');
-      if (secret) this.showSecretReveal(secret, 10, 'summary');
-      else this.showSummary();
-    }, NEAR_MISS_HOLD_MS);
+    const featured = this.featuredResult(results);
+    this.later(() => this.showStagedReveal(featured, 10, 'summary'), NEAR_MISS_HOLD_MS);
   }
 
   private drawWheelArt(wheel: HTMLElement, result: LootResult): void {
@@ -1755,23 +1780,16 @@ export class LootUI {
     this.skipAction = null;
     const results = this.currentResult.results;
     if (this.wheelSingle) {
-      if (results[0].tier === 'secret') {
-        this.showSecretReveal(results[0], 1, 'reveal');
-        this.finishSecretReveal('skip');
-      } else {
-        this.settleSingleWheel(results[0]);
-        this.showReveal(results[0]);
-      }
+      this.settleSingleWheel(results[0]);
+      this.showStagedReveal(results[0], 1, 'reveal');
+      this.finishSecretReveal('skip');
       return;
     }
     for (let i = 0; i < this.wheelEls.length; i++) this.revealWheel(this.wheelEls[i], results[i]);
     playCrateCue(this.cueSink(), { type: 'ten-open-land' });
     this.wheelRevealed = results.length;
-    const secret = results.find((item) => item.tier === 'secret');
-    if (secret) {
-      this.showSecretReveal(secret, 10, 'summary');
-      this.finishSecretReveal('skip');
-    } else this.showSummary();
+    this.showStagedReveal(this.featuredResult(results), 10, 'summary');
+    this.finishSecretReveal('skip');
   }
 
   private showSummary(): void {
@@ -1784,7 +1802,7 @@ export class LootUI {
     this.screen.querySelector('.card--loot')?.classList.remove('is-skipping');
     this.nearMissLine.hidden = true;
     this.revealNear.hidden = true;
-    this.revealCard.classList.remove('is-secret');
+    this.revealCard.classList.remove('is-secret', 'is-revealing');
     this.viewReveal.classList.remove('is-secret-pending', 'is-secret-complete');
     this.viewReveal.removeAttribute('data-secret-stage');
     this.revealActions.hidden = false;
@@ -1829,37 +1847,26 @@ export class LootUI {
     this.drawReveal(result.skinId);
   }
 
-  private showReveal(result: LootResult): void {
-    this.clearTimers();
-    this.secretPending = null;
-    this.revealCard.classList.remove('is-secret');
-    this.viewReveal.classList.remove('is-secret-pending', 'is-secret-complete');
-    this.viewReveal.removeAttribute('data-secret-stage');
-    this.revealActions.hidden = false;
-    this.showView('reveal');
-    this.setRevealCard(result);
-    this.balance.textContent = formatNumber(this.state.balance);
-    this.playResultSound(result);
-  }
-
   /**
-   * SECRET reveal: calm staged build with the live secret cues.
-   * Single 5,100 ms, OPEN 10 with a secret 5,400 ms. Tap skips.
-   * Reduce Motion is static: 1,350 ms single / 1,550 ms OPEN 10.
+   * One shared staged reveal for every tier and every crate. Timing, cues,
+   * haptic, glow and action delay are identical; only colour and name differ.
+   * Single 5,100 ms, OPEN 10 5,400 ms. Tap skips.
+   * Calm Play and Reduce Motion share the short 1,350 / 1,550 ms path.
    */
-  private showSecretReveal(result: LootResult, count: 1 | 10, after: 'reveal' | 'summary'): void {
+  private showStagedReveal(result: LootResult, count: 1 | 10, after: 'reveal' | 'summary'): void {
     this.clearTimers();
     this.secretPending = { result, count, after };
     this.showView('reveal');
     this.skipAction = () => this.finishSecretReveal('skip');
-    this.revealCard.classList.add('is-secret');
+    this.revealCard.classList.add('is-revealing');
+    this.revealCard.classList.toggle('is-secret', result.tier === 'secret');
     this.viewReveal.classList.add('is-secret-pending');
     this.viewReveal.classList.remove('is-secret-complete');
     this.revealActions.hidden = true;
     this.setRevealCard(result);
 
-    const reduced = this.state.reduceMotion;
-    const total = reduced
+    const short = Boolean(this.state.reduceMotion || this.state.calm);
+    const total = short
       ? count === 10
         ? SECRET_REVEAL_TIMING.reduceTenMs
         : SECRET_REVEAL_TIMING.reduceSingleMs
@@ -1873,7 +1880,7 @@ export class LootUI {
       playCrateCue(this.cueSink(), { type });
     };
 
-    if (reduced) {
+    if (short) {
       stage('reveal');
       cue('secret_tell');
       this.later(() => cue('secret_reveal'), Math.round(total * 0.18));
@@ -1956,7 +1963,8 @@ export class LootUI {
   }
 
   private drawReveal(skinId: string): void {
-    if (this.secretPending && startWave3Reveal(this.revealCanvas, skinId, this.revealName, this.state.reduceMotion)) {
+    const short = Boolean(this.state.reduceMotion || this.state.calm);
+    if (this.secretPending && startWave3Reveal(this.revealCanvas, skinId, this.revealName, short)) {
       return;
     }
     stopWave3Reveal();
@@ -2041,12 +2049,8 @@ export class LootUI {
     }, 150);
   }
 
-  private playResultSound(result: LootResult): void {
-    if (result.tier === 'secret') playCrateCue(this.cueSink(), { type: 'secret-swell' });
-    else playCrateCue(this.cueSink(), { type: 'wheel-land', tier: wheelTierFor(result.tier) });
-    if (result.tier === 'secret' || result.tier === 'legendary') this.handlers.onSound('record');
-    else if (result.duplicate) this.handlers.onSound('bonus');
-    else this.handlers.onSound('unlock');
+  private playResultSound(_result: LootResult): void {
+    playCrateCue(this.cueSink(), { type: 'secret-swell' });
   }
 
   /** Debug snapshot of the picker and secret timing for automated checks. */

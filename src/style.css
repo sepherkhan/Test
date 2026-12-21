@@ -10560,6 +10560,15 @@ html[lang^='zh'] .board-hidden__en {
   color: var(--dim);
 }
 
+.loot-odds-no-secret {
+  margin: 6px 0 0;
+  font-size: var(--fs-meta);
+  font-size: calc((var(--fs-meta)) * var(--text-scale));
+  line-height: var(--lh-meta);
+  font-weight: 800;
+  color: #ffd166;
+}
+
 /* Shop entry card */
 .shop-loot-entry {
   display: flex;
@@ -12101,6 +12110,7 @@ html[lang^='zh'] .board-hidden__en {
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.8), 0 0 18px -4px rgba(255, 92, 244, 0.7);
 }
 .loot-wheel--secret .loot-wheel__tier { color: #ff8af5; }
+.loot-wheel.is-revealed .loot-wheel__glow,
 .loot-wheel--secret.is-revealed .loot-wheel__glow {
   animation: secret-wheel-aura 2.4s ease-in-out infinite alternate;
 }
@@ -12153,6 +12163,7 @@ html[lang^='zh'] .board-hidden__en {
   font-size: calc((7px) * var(--text-scale)); }
 }
 
+#app[data-reduce-motion='true'] .loot-wheel.is-revealed .loot-wheel__glow,
 #app[data-reduce-motion='true'] .loot-wheel--secret.is-revealed .loot-wheel__glow {
   animation: none;
   opacity: 0.7;
@@ -12698,7 +12709,14 @@ html[lang^='zh'] .board-hidden__en {
   }
 }
 
-/* Calm SECRET reveal: soft glow only, never a screen flash. */
+/* Shared reveal: soft glow only, never a screen flash. Every tier runs it. */
+.loot-reveal-card.is-revealing {
+  background: radial-gradient(circle at 50% 38%, rgba(255, 92, 244, 0.16), rgba(5, 9, 22, 0.92) 72%);
+  border-color: rgba(255, 92, 244, 0.55);
+  opacity: 1;
+  animation: secret-reveal-aura 2.6s ease-in-out infinite alternate;
+}
+
 .loot-reveal-card.is-secret {
   background: radial-gradient(circle at 50% 38%, rgba(255, 92, 244, 0.16), rgba(5, 9, 22, 0.92) 72%);
   border-color: rgba(255, 92, 244, 0.55);
@@ -12736,6 +12754,13 @@ html[lang^='zh'] .board-hidden__en {
   box-shadow: 0 0 24px -12px rgba(255, 92, 244, 0.3);
 }
 
+#app[data-reduce-motion='true'] .loot-reveal-card.is-revealing {
+  animation: none;
+  opacity: 1;
+  transition: none;
+  box-shadow: 0 0 24px -12px rgba(255, 92, 244, 0.3);
+}
+
 #app[data-reduce-motion='true'] #loot-view-reveal .loot-reveal__name,
 #app[data-reduce-motion='true'] #loot-view-reveal .loot-reveal__tier,
 #app[data-reduce-motion='true'] #loot-view-reveal .loot-reveal__note {
@@ -12746,6 +12771,7 @@ html[lang^='zh'] .board-hidden__en {
 
 @media (prefers-reduced-motion: reduce) {
   .loot-reveal-card.is-secret { animation: none !important; }
+  .loot-reveal-card.is-revealing { animation: none !important; }
   .loot-reveal__name,
   .loot-reveal__tier,
   .loot-reveal__note { transition: none !important; }
@@ -23409,6 +23435,13 @@ html[lang^='zh'] .board-hidden__en {
   color: #93A0B8;
 }
 .shop-odds__secret b { color: #F2F6FF; }
+.shop-odds__no-secret {
+  margin: 0;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 12px;
+  color: #ffd166;
+}
 .shop-balance {
   position: absolute;
   left: 16px;
