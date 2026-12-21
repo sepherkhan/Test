@@ -1,0 +1,884 @@
+{
+  "size": "390x844",
+  "base": "http://127.0.0.1:4174",
+  "startedAt": "2026-12-21T11:28:44.719Z",
+  "fresh": {
+    "firstScreen": {
+      "state": "launch",
+      "launchVisible": true,
+      "screenLabel": "Welcome to Neon Dodge",
+      "launchText": "NEON DODGE Drag on the field to move, or use the pads on the left and right. No timers. No rush. Start",
+      "button": {
+        "text": "Start",
+        "visible": true,
+        "x": 105,
+        "y": 479.9,
+        "w": 180,
+        "h": 44,
+        "inside": true
+      },
+      "docSW": 390,
+      "iw": 390
+    },
+    "afterStart": {
+      "state": "menu",
+      "calmTourOpen": true,
+      "newsOpen": false,
+      "tourCard": {
+        "step": "1",
+        "card": "move",
+        "title": "Move",
+        "progress": "1 of 3",
+        "next": "Next",
+        "skip": "Skip"
+      },
+      "menuVisible": true
+    },
+    "guideCard3": {
+      "step": "3",
+      "title": "One-thumb",
+      "primary": "Start First Run"
+    },
+    "afterGuidePrimary": {
+      "state": "playing",
+      "calmTourOpen": false,
+      "newsOpen": false,
+      "campaignHudVisible": true,
+      "campaignLabel": "LEVEL 1 · FIRST LIGHT",
+      "hudScore": "0",
+      "started": true
+    },
+    "tapsToCampaign": [
+      {
+        "n": 1,
+        "tap": "Start (#btn-launch-start)"
+      },
+      {
+        "n": 2,
+        "tap": "Next (#btn-calm-tour-next)"
+      },
+      {
+        "n": 3,
+        "tap": "Next (#btn-calm-tour-next)"
+      },
+      {
+        "n": 4,
+        "tap": "guide primary \"Start First Run\""
+      }
+    ]
+  },
+  "claims": {
+    "campaignTwoTaps": {
+      "state": "playing",
+      "campaignHudVisible": true,
+      "campaignLabel": "LEVEL 1 · FIRST LIGHT",
+      "hudTime": "31 s",
+      "score": "0",
+      "msFromPlayTap": 772,
+      "before": {
+        "docSW": 390,
+        "bodySW": 390,
+        "iw": 390,
+        "ih": 844,
+        "horizontalScroll": false,
+        "metaDevTools": "on"
+      },
+      "taps": [
+        "Home is the first screen for a returning save (launch card was already seen)",
+        "tap Play (#btn-home-play)"
+      ]
+    },
+    "campaignCardRoute": {
+      "levelsOpened": true,
+      "intro": {
+        "eyebrow": "LEVEL 1",
+        "title": "FIRST LIGHT",
+        "play": "PLAY"
+      },
+      "playing": {
+        "state": "playing",
+        "label": "LEVEL 1 · FIRST LIGHT"
+      },
+      "tapsFromHome": [
+        "CAMPAIGN (#btn-campaign)",
+        "level tile 1 (.level-tile[data-level=\"1\"])",
+        "Play (#btn-intro-play)"
+      ]
+    },
+    "collection": {
+      "button": {
+        "inBottomBar": true,
+        "label": "Collection",
+        "text": "COLLECTION",
+        "x": 273,
+        "y": 683.5,
+        "w": 96,
+        "h": 96
+      },
+      "screen": {
+        "title": "Collection",
+        "count": "Collected 410 of 410",
+        "showing": "Showing 410 of 410",
+        "cards": 410,
+        "card": {
+          "x": 12,
+          "y": 12,
+          "w": 366,
+          "h": 820,
+          "bottom": 832
+        },
+        "grid": {
+          "sh": 1020,
+          "ch": 1020,
+          "sw": 320,
+          "cw": 319
+        },
+        "docSW": 390,
+        "iw": 390,
+        "ih": 844
+      }
+    },
+    "crates": {
+      "picker": {
+        "title": "SHOP",
+        "tiles": 41,
+        "crateIds": [
+          "volcano",
+          "arcade",
+          "desert",
+          "knight",
+          "jungle",
+          "clock_tower",
+          "dream",
+          "puzzle",
+          "night_market",
+          "fireworks",
+          "spaceship",
+          "animal",
+          "alien",
+          "car",
+          "christmas",
+          "sports",
+          "food",
+          "music",
+          "fantasy",
+          "robot",
+          "ocean",
+          "dinosaur",
+          "pickleball",
+          "garden",
+          "weather",
+          "toybox",
+          "school",
+          "camping",
+          "cinema",
+          "ninja",
+          "clinic",
+          "detective",
+          "deep_sea",
+          "big_top",
+          "robot_lab",
+          "pirate_crew",
+          "frost",
+          "dino_park",
+          "bloom",
+          "ghosts",
+          "spellbook"
+        ],
+        "balance": "55,020",
+        "grid": {
+          "sh": 1970,
+          "ch": 612,
+          "sw": 390,
+          "cw": 390
+        },
+        "docSW": 390,
+        "iw": 390
+      },
+      "noSecretCrate": "volcano",
+      "sheet": {
+        "title": "VOLCANO",
+        "sheet": {
+          "x": 0,
+          "y": 404,
+          "w": 390,
+          "h": 440,
+          "bottom": 844,
+          "sh": 656,
+          "ch": 440,
+          "sw": 390,
+          "cw": 390,
+          "scrollTop": 0,
+          "overflowY": "auto"
+        },
+        "oddsBtn": {
+          "visible": true,
+          "x": 16,
+          "y": 1016,
+          "w": 358,
+          "h": 44,
+          "top": 1016,
+          "bottom": 1060,
+          "insideSheet": false,
+          "inViewport": false,
+          "text": "Crate odds"
+        },
+        "oddsPanel": {
+          "x": 16,
+          "y": 604,
+          "w": 358,
+          "h": 100,
+          "bottom": 704,
+          "sh": 100,
+          "ch": 100,
+          "title": "Crate odds",
+          "rows": [
+            "Common 49.9%",
+            "Uncommon 30%",
+            "Rare 15%",
+            "Epic 5.1%"
+          ],
+          "secretText": "No Secret skin in this crate",
+          "secretNoSecret": "true",
+          "secretVisible": true
+        },
+        "docSW": 390,
+        "iw": 390,
+        "ih": 844
+      },
+      "sheetScrolled": {
+        "scrollTop": 216,
+        "maxScroll": 216,
+        "oddsBtnInside": true,
+        "oddsBtn": {
+          "top": 800,
+          "bottom": 844
+        },
+        "sheetBottom": 844,
+        "sheetTop": 404
+      },
+      "oddsView": {
+        "title": "Crate odds",
+        "crateLine": "VOLCANO CRATE · LIVE ODDS",
+        "rows": [
+          {
+            "tier": "common",
+            "text": "Common 49.9% 1 in 2.004 DUPLICATE +5"
+          },
+          {
+            "tier": "rare",
+            "text": "Uncommon 30% 1 in 3.333 DUPLICATE +10"
+          },
+          {
+            "tier": "epic",
+            "text": "Rare 15% 1 in 6.667 DUPLICATE +20"
+          },
+          {
+            "tier": "legendary",
+            "text": "Epic 5.1% 1 in 19.608 DUPLICATE +40"
+          },
+          {
+            "tier": "secret",
+            "text": "Secret 0% — —"
+          }
+        ],
+        "secretRowText": "Secret 0% — —",
+        "secretRowHas0": true,
+        "noSecretNote": "No Secret skin in this crate",
+        "noSecretNoteVisible": true,
+        "view": {
+          "x": 0,
+          "y": 56,
+          "w": 390,
+          "h": 788,
+          "bottom": 844,
+          "sh": 788,
+          "ch": 788
+        },
+        "balance": "55,020",
+        "docSW": 390,
+        "iw": 390,
+        "ih": 844,
+        "balanceUnchanged": true
+      }
+    },
+    "board": {
+      "rows": [
+        {
+          "text": "1 Adong 5,231",
+          "hasMenu": true,
+          "menuLabel": "Name options for Adong"
+        },
+        {
+          "text": "2 Player 2,834",
+          "hasMenu": true,
+          "menuLabel": "Name options for Player"
+        },
+        {
+          "text": "3 LiveQA616 YOU 175",
+          "hasMenu": false,
+          "menuLabel": null
+        },
+        {
+          "text": "4 Player 52",
+          "hasMenu": true,
+          "menuLabel": "Name options for Player"
+        },
+        {
+          "text": "5 REVPROOF 52",
+          "hasMenu": true,
+          "menuLabel": "Name options for REVPROOF"
+        },
+        {
+          "text": "6 DepthProbe 42",
+          "hasMenu": true,
+          "menuLabel": "Name options for DepthProbe"
+        }
+      ],
+      "nameMenu": {
+        "title": "Name options昵称选项",
+        "text": "Name options Report Block Cancel",
+        "report": {
+          "visible": true,
+          "text": "Report",
+          "disabled": false,
+          "x": 44.5,
+          "y": 669,
+          "w": 301,
+          "h": 52
+        },
+        "block": {
+          "visible": true,
+          "text": "Block",
+          "disabled": false,
+          "x": 44.5,
+          "y": 721,
+          "w": 301,
+          "h": 52
+        },
+        "cancel": {
+          "visible": true,
+          "text": "Cancel",
+          "disabled": false,
+          "x": 44.5,
+          "y": 775,
+          "w": 301,
+          "h": 48
+        },
+        "docSW": 390,
+        "iw": 390,
+        "ih": 844
+      },
+      "afterBlock": {
+        "blocked": "[\"adong\"]",
+        "rowCount": 5,
+        "firstName": "Player",
+        "nameStillShown": false,
+        "rows": [
+          "2 Player 2,834",
+          "3 LiveQA616 YOU 175",
+          "4 Player 52",
+          "5 REVPROOF 52",
+          "6 DepthProbe 42"
+        ],
+        "blockedNameBefore": "Adong"
+      }
+    },
+    "duel": {
+      "lobby": {
+        "title": "DUEL",
+        "lobbyVisible": true,
+        "createText": "Create room",
+        "joinLabel": "Room code",
+        "codeBoxes": [
+          {
+            "text": "",
+            "w": 56,
+            "h": 56
+          },
+          {
+            "text": "",
+            "w": 56,
+            "h": 56
+          },
+          {
+            "text": "",
+            "w": 56,
+            "h": 56
+          },
+          {
+            "text": "",
+            "w": 56,
+            "h": 56
+          }
+        ],
+        "input": {
+          "id": "duel-lobby-code-input",
+          "ariaLabel": "Enter 4-character code",
+          "maxLength": 24,
+          "autocapitalize": "characters",
+          "rect": {
+            "x": 50.5,
+            "y": 215.6,
+            "w": 289,
+            "h": 56
+          },
+          "hiddenClass": "duel-code-hidden"
+        },
+        "hint": "Enter 4-character code",
+        "joinBtn": {
+          "text": "Join with code",
+          "disabled": true,
+          "w": 289,
+          "h": 52
+        },
+        "waitingHidden": true,
+        "docSW": 390,
+        "iw": 390,
+        "ih": 844
+      },
+      "typed": {
+        "inputValue": "GEP9",
+        "activeElement": "duel-lobby-code-input",
+        "boxes": [
+          "G",
+          "E",
+          "P",
+          "9"
+        ],
+        "joinDisabled": false,
+        "joinText": "Join with code",
+        "hint": "Enter 4-character code"
+      },
+      "created": {
+        "waitingVisible": true,
+        "code": "GEP9",
+        "codeAriaLabel": "Room code",
+        "cells": [
+          {
+            "text": "G",
+            "w": 64,
+            "h": 72
+          },
+          {
+            "text": "E",
+            "w": 64,
+            "h": 72
+          },
+          {
+            "text": "P",
+            "w": 64,
+            "h": 72
+          },
+          {
+            "text": "9",
+            "w": 64,
+            "h": 72
+          }
+        ],
+        "displayRect": {
+          "x": 50.5,
+          "y": 108.4,
+          "w": 289,
+          "h": 72
+        },
+        "label": "Room code",
+        "copy": {
+          "text": "Copy code",
+          "w": 289,
+          "h": 52,
+          "visible": true
+        },
+        "status": "Waiting for a player.",
+        "error": "",
+        "docSW": 390,
+        "iw": 390,
+        "ih": 844
+      }
+    },
+    "settings": {
+      "deviceOff": {
+        "open": true,
+        "calmPlay": {
+          "exists": true,
+          "visible": true,
+          "checked": false,
+          "rowText": "Calm play Turns on softer effects, no moving background and steady field.",
+          "rowRect": {
+            "w": 354,
+            "h": 76.8
+          },
+          "ariaLabel": "Calm Play, off"
+        },
+        "reduceMotionControls": [],
+        "allControls": [
+          {
+            "id": "set-contrast",
+            "type": "checkbox",
+            "label": "Higher contrast",
+            "checked": false
+          },
+          {
+            "id": "set-low-fx",
+            "type": "checkbox",
+            "label": "Low-end mode",
+            "checked": false
+          },
+          {
+            "id": "set-vol-sfx",
+            "type": "range",
+            "label": "Sound effects",
+            "checked": false
+          },
+          {
+            "id": "set-vol-music",
+            "type": "range",
+            "label": "Music",
+            "checked": false
+          },
+          {
+            "id": "set-end-summary",
+            "type": "checkbox",
+            "label": "Spoken end summary",
+            "checked": false
+          },
+          {
+            "id": "set-calm-play",
+            "type": "checkbox",
+            "label": "Calm play",
+            "checked": false
+          },
+          {
+            "id": "set-calm-softer",
+            "type": "checkbox",
+            "label": "Softer effects",
+            "checked": false
+          },
+          {
+            "id": "set-calm-nobg",
+            "type": "checkbox",
+            "label": "No moving background",
+            "checked": false
+          },
+          {
+            "id": "set-calm-steady",
+            "type": "checkbox",
+            "label": "Steady field",
+            "checked": false
+          },
+          {
+            "id": "set-one-thumb",
+            "type": "checkbox",
+            "label": "One-thumb layout",
+            "checked": false
+          },
+          {
+            "id": "set-quiet-hub",
+            "type": "checkbox",
+            "label": "Quiet Daily Hub",
+            "checked": false
+          },
+          {
+            "id": "set-remind",
+            "type": "checkbox",
+            "label": "Daily Challenge reminder",
+            "checked": false
+          },
+          {
+            "id": "set-softer-fx",
+            "type": "checkbox",
+            "label": "",
+            "checked": false
+          },
+          {
+            "id": "set-still-bg",
+            "type": "checkbox",
+            "label": "",
+            "checked": false
+          },
+          {
+            "id": "set-steady-field",
+            "type": "checkbox",
+            "label": "",
+            "checked": false
+          },
+          {
+            "id": "set-name-input",
+            "type": "text",
+            "label": "Leaderboard name",
+            "checked": false
+          },
+          {
+            "id": "dev-cheat-input",
+            "type": "text",
+            "label": "CHEAT CODE",
+            "checked": false
+          }
+        ],
+        "reduceMotionTextVisible": [],
+        "rmNote": {
+          "hidden": true,
+          "visible": false,
+          "text": "Reduce Motion is on. Fades are off."
+        },
+        "devicePrefersReduce": false,
+        "appReduceMotion": "false",
+        "appCalm": "false",
+        "runningAnimations": 2,
+        "docSW": 390,
+        "iw": 390,
+        "ih": 844
+      },
+      "calmToggle": {
+        "before": {
+          "sparks": 55020,
+          "best": 12000,
+          "ownedCount": 410,
+          "ownedHash": 2389747733,
+          "calmPlay": false,
+          "reduceMotion": false
+        },
+        "after": {
+          "sparks": 55020,
+          "best": 12000,
+          "ownedCount": 410,
+          "ownedHash": 2389747733,
+          "calmPlay": true,
+          "reduceMotion": false
+        },
+        "delta": {
+          "sparks": 0,
+          "ownedCount": 0,
+          "ownedHashSame": true,
+          "calmPlay": true
+        },
+        "appCalm": "true"
+      },
+      "deviceOn": {
+        "open": true,
+        "calmPlay": {
+          "exists": true,
+          "visible": true,
+          "checked": false,
+          "rowText": "Calm play Turns on softer effects, no moving background and steady field.",
+          "rowRect": {
+            "w": 354,
+            "h": 76.8
+          },
+          "ariaLabel": "Calm Play, off"
+        },
+        "reduceMotionControls": [],
+        "allControls": [
+          {
+            "id": "set-contrast",
+            "type": "checkbox",
+            "label": "Higher contrast",
+            "checked": false
+          },
+          {
+            "id": "set-low-fx",
+            "type": "checkbox",
+            "label": "Low-end mode",
+            "checked": false
+          },
+          {
+            "id": "set-vol-sfx",
+            "type": "range",
+            "label": "Sound effects",
+            "checked": false
+          },
+          {
+            "id": "set-vol-music",
+            "type": "range",
+            "label": "Music",
+            "checked": false
+          },
+          {
+            "id": "set-end-summary",
+            "type": "checkbox",
+            "label": "Spoken end summary",
+            "checked": false
+          },
+          {
+            "id": "set-calm-play",
+            "type": "checkbox",
+            "label": "Calm play",
+            "checked": false
+          },
+          {
+            "id": "set-calm-softer",
+            "type": "checkbox",
+            "label": "Softer effects",
+            "checked": false
+          },
+          {
+            "id": "set-calm-nobg",
+            "type": "checkbox",
+            "label": "No moving background",
+            "checked": false
+          },
+          {
+            "id": "set-calm-steady",
+            "type": "checkbox",
+            "label": "Steady field",
+            "checked": false
+          },
+          {
+            "id": "set-one-thumb",
+            "type": "checkbox",
+            "label": "One-thumb layout",
+            "checked": false
+          },
+          {
+            "id": "set-quiet-hub",
+            "type": "checkbox",
+            "label": "Quiet Daily Hub",
+            "checked": false
+          },
+          {
+            "id": "set-remind",
+            "type": "checkbox",
+            "label": "Daily Challenge reminder",
+            "checked": false
+          },
+          {
+            "id": "set-softer-fx",
+            "type": "checkbox",
+            "label": "",
+            "checked": false
+          },
+          {
+            "id": "set-still-bg",
+            "type": "checkbox",
+            "label": "",
+            "checked": false
+          },
+          {
+            "id": "set-steady-field",
+            "type": "checkbox",
+            "label": "",
+            "checked": false
+          },
+          {
+            "id": "set-name-input",
+            "type": "text",
+            "label": "Leaderboard name",
+            "checked": false
+          },
+          {
+            "id": "dev-cheat-input",
+            "type": "text",
+            "label": "CHEAT CODE",
+            "checked": false
+          }
+        ],
+        "reduceMotionTextVisible": [
+          {
+            "tag": "P",
+            "id": "settings-rm-note",
+            "cls": "set-group__note set-rm-note",
+            "text": "Reduce Motion is on. Fades are off."
+          }
+        ],
+        "rmNote": {
+          "hidden": false,
+          "visible": true,
+          "text": "Reduce Motion is on. Fades are off."
+        },
+        "devicePrefersReduce": true,
+        "appReduceMotion": "true",
+        "appCalm": "false",
+        "runningAnimations": 0,
+        "docSW": 390,
+        "iw": 390,
+        "ih": 844
+      }
+    }
+  },
+  "cssFixes": {
+    "installBanner": {
+      "bannerVisible": true,
+      "add": {
+        "visible": true,
+        "text": "Add",
+        "x": 204,
+        "y": 104.9,
+        "w": 76,
+        "h": 44,
+        "right": 280,
+        "bottom": 148.9
+      },
+      "later": {
+        "visible": true,
+        "text": "Later",
+        "x": 288,
+        "y": 104.9,
+        "w": 76,
+        "h": 44,
+        "right": 364,
+        "bottom": 148.9
+      },
+      "docSW": 390,
+      "iw": 390
+    }
+  },
+  "errors": [],
+  "failed": [],
+  "bad": [],
+  "consoleWarnings": [],
+  "screenshots": [
+    "390x844-claim-01-first-screen.png",
+    "390x844-claim-02-fresh-after-start.png",
+    "390x844-claim-03-fresh-guide-card3.png",
+    "390x844-claim-04-fresh-guide-started.png",
+    "390x844-claim-05-campaign-playing.png",
+    "390x844-claim-06-campaign-levels.png",
+    "390x844-claim-07-campaign-intro.png",
+    "390x844-claim-08-collection.png",
+    "390x844-claim-09-crates-picker.png",
+    "390x844-claim-10-no-secret-sheet.png",
+    "390x844-claim-11-no-secret-sheet-scrolled.png",
+    "390x844-claim-12-odds-view.png",
+    "390x844-claim-13-board.png",
+    "390x844-claim-14-board-name-menu.png",
+    "390x844-claim-15-board-after-block.png",
+    "390x844-claim-16-duel-lobby.png",
+    "390x844-claim-17-duel-code-typed.png",
+    "390x844-claim-18-duel-room-code.png",
+    "390x844-claim-19-settings.png",
+    "390x844-claim-20-settings-calm.png",
+    "390x844-claim-21-settings-reduce-device.png"
+  ],
+  "seededBoot": {
+    "state": "menu",
+    "menuVisible": true,
+    "user": "LiveQA616",
+    "devToolsMeta": "on",
+    "hasDevPanel": true
+  },
+  "cheats": {
+    "messages": {
+      "SPARKS50000": "Added 50,000 SPARKS. Balance: 55,020 SPARKS.",
+      "ALLSKINS": "ALLSKINS applied. All 410 skins, including crate secrets, are owned.",
+      "UNLOCKALL": "UNLOCKALL applied. All 100 levels unlocked.",
+      "STARS25": "STARS25 applied. 2 stars on levels 1 to 25. Level 26 unlocked."
+    },
+    "save": {
+      "sparks": 55020,
+      "best": 12000,
+      "ownedCount": 410,
+      "ownedHash": 2389747733,
+      "calmPlay": false,
+      "reduceMotion": false
+    }
+  },
+  "menuDoc": {
+    "docSW": 390,
+    "bodySW": 390,
+    "iw": 390,
+    "ih": 844,
+    "horizontalScroll": false,
+    "metaDevTools": "on"
+  },
+  "finishedAt": "2026-12-21T11:29:13.343Z"
+}

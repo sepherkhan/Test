@@ -1,0 +1,1404 @@
+{
+  "size": "1024x768",
+  "base": "http://127.0.0.1:4174",
+  "startedAt": "2026-12-21T11:36:49.614Z",
+  "env": {
+    "mediaReduce": true,
+    "appReduce": "true",
+    "appCalm": "false",
+    "runningAnimationsAtHome": 0,
+    "devToolsMeta": "on"
+  },
+  "reveal": {
+    "revealDurationMs": 1394,
+    "totalFromClickMs": 1469,
+    "spinMs": null,
+    "frames": 13,
+    "timesMs": [
+      189,
+      311,
+      426,
+      545,
+      658,
+      779,
+      897,
+      1063,
+      1190,
+      1326,
+      1438,
+      1564,
+      1730
+    ],
+    "means": [
+      18.04,
+      18.04,
+      18.04,
+      18.04,
+      18.04,
+      18.04,
+      18.04,
+      18.04,
+      18.04,
+      18.04,
+      18.04,
+      19.8,
+      19.8
+    ],
+    "meanMin": 18.04,
+    "meanMax": 19.8,
+    "deltas": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1.76,
+      0
+    ],
+    "maxAbsDeltaMean": 1.76,
+    "maxDeltaAtMs": 1564,
+    "maxMad": 3.87,
+    "maxBrightFrac": 0.0035,
+    "maxDarkFrac": 0.0002,
+    "maxRedFrac": 0,
+    "maxPurpleFrac": 0.0045,
+    "signReversalsOver2_5": 0,
+    "stats": [
+      {
+        "mean": 18.04,
+        "max": 255,
+        "darkFrac": 0.0002,
+        "brightFrac": 0.0033,
+        "redFrac": 0,
+        "purpleFrac": 0.0039,
+        "mad": 0
+      },
+      {
+        "mean": 18.04,
+        "max": 255,
+        "darkFrac": 0.0002,
+        "brightFrac": 0.0033,
+        "redFrac": 0,
+        "purpleFrac": 0.0039,
+        "mad": 0
+      },
+      {
+        "mean": 18.04,
+        "max": 255,
+        "darkFrac": 0.0002,
+        "brightFrac": 0.0033,
+        "redFrac": 0,
+        "purpleFrac": 0.0039,
+        "mad": 0
+      },
+      {
+        "mean": 18.04,
+        "max": 255,
+        "darkFrac": 0.0002,
+        "brightFrac": 0.0033,
+        "redFrac": 0,
+        "purpleFrac": 0.0039,
+        "mad": 0
+      },
+      {
+        "mean": 18.04,
+        "max": 255,
+        "darkFrac": 0.0002,
+        "brightFrac": 0.0033,
+        "redFrac": 0,
+        "purpleFrac": 0.0039,
+        "mad": 0
+      },
+      {
+        "mean": 18.04,
+        "max": 255,
+        "darkFrac": 0.0002,
+        "brightFrac": 0.0033,
+        "redFrac": 0,
+        "purpleFrac": 0.0039,
+        "mad": 0
+      },
+      {
+        "mean": 18.04,
+        "max": 255,
+        "darkFrac": 0.0002,
+        "brightFrac": 0.0033,
+        "redFrac": 0,
+        "purpleFrac": 0.0039,
+        "mad": 0
+      },
+      {
+        "mean": 18.04,
+        "max": 255,
+        "darkFrac": 0.0002,
+        "brightFrac": 0.0033,
+        "redFrac": 0,
+        "purpleFrac": 0.0039,
+        "mad": 0
+      },
+      {
+        "mean": 18.04,
+        "max": 255,
+        "darkFrac": 0.0002,
+        "brightFrac": 0.0033,
+        "redFrac": 0,
+        "purpleFrac": 0.0039,
+        "mad": 0
+      },
+      {
+        "mean": 18.04,
+        "max": 255,
+        "darkFrac": 0.0002,
+        "brightFrac": 0.0033,
+        "redFrac": 0,
+        "purpleFrac": 0.0039,
+        "mad": 0
+      },
+      {
+        "mean": 18.04,
+        "max": 255,
+        "darkFrac": 0.0002,
+        "brightFrac": 0.0033,
+        "redFrac": 0,
+        "purpleFrac": 0.0039,
+        "mad": 0
+      },
+      {
+        "mean": 19.8,
+        "max": 255,
+        "darkFrac": 0.0002,
+        "brightFrac": 0.0035,
+        "redFrac": 0,
+        "purpleFrac": 0.0045,
+        "mad": 3.87
+      },
+      {
+        "mean": 19.8,
+        "max": 255,
+        "darkFrac": 0.0002,
+        "brightFrac": 0.0035,
+        "redFrac": 0,
+        "purpleFrac": 0.0045,
+        "mad": 0
+      }
+    ],
+    "canvas": {
+      "frames": 102,
+      "window": "all",
+      "durationMs": 1714,
+      "meanMin": 12.7,
+      "meanMax": 12.7,
+      "maxAbsDeltaMean": 0,
+      "maxDeltaAtMs": 4,
+      "maxBrightFrac": 0,
+      "maxDarkFrac": 0,
+      "maxRedFrac": 0,
+      "maxPurpleFrac": 0,
+      "signReversalsOver2_5": 0,
+      "states": [
+        "loot"
+      ],
+      "stateTransitions": [
+        {
+          "t": 4,
+          "state": "loot"
+        }
+      ],
+      "topDeltas": []
+    },
+    "animLog": [],
+    "stageLog": [
+      {
+        "at": 75,
+        "stage": "reveal",
+        "cls": "loot-reveal-card is-revealing",
+        "actions": false,
+        "running": []
+      },
+      {
+        "at": 1469,
+        "stage": "complete",
+        "cls": "loot-reveal-card is-revealing",
+        "actions": true,
+        "running": []
+      }
+    ],
+    "post": {
+      "tier": "RARE · SPACESHIP CRATE",
+      "name": "QUASAR JET",
+      "note": "NEW SKIN",
+      "stage": "complete",
+      "viewClass": "loot-view loot-view--reveal is-secret-complete",
+      "cardClass": "loot-reveal-card is-revealing",
+      "cardAnim": "none",
+      "cardTransition": "0s",
+      "cardOpacity": "1",
+      "cardTransform": "none",
+      "actionsAnim": "none",
+      "actionsTransition": "0s",
+      "nameAnim": "none",
+      "nameTransition": "0s",
+      "actionsBox": {
+        "x": 272,
+        "y": 393.4,
+        "w": 480,
+        "h": 166,
+        "right": 752,
+        "bottom": 559.4
+      },
+      "cardBox": {
+        "x": 332,
+        "y": 56,
+        "w": 360,
+        "h": 325.4
+      },
+      "appReduce": "true",
+      "runningAnimations": 0,
+      "buttons": [
+        {
+          "id": "btn-loot-again-one",
+          "text": "OPEN AGAIN · 50",
+          "w": 236,
+          "h": 50,
+          "bottom": 443.4
+        },
+        {
+          "id": "btn-loot-again-ten",
+          "text": "OPEN 10 · 500",
+          "w": 236,
+          "h": 50,
+          "bottom": 443.4
+        },
+        {
+          "id": "btn-loot-reveal-collection",
+          "text": "COLLECTION",
+          "w": 236,
+          "h": 50,
+          "bottom": 501.4
+        },
+        {
+          "id": "btn-loot-reveal-done",
+          "text": "Done",
+          "w": 480,
+          "h": 50,
+          "bottom": 559.4
+        }
+      ]
+    },
+    "framesSaved": [
+      "reveal-early",
+      "reveal-mid",
+      "reveal-done"
+    ]
+  },
+  "revealSecret": {
+    "revealDurationMs": 1378,
+    "totalFromClickMs": 1453,
+    "spinMs": null,
+    "frames": 14,
+    "timesMs": [
+      158,
+      267,
+      393,
+      501,
+      616,
+      716,
+      825,
+      933,
+      1068,
+      1198,
+      1303,
+      1423,
+      1537,
+      1686
+    ],
+    "means": [
+      18.55,
+      18.55,
+      18.55,
+      18.55,
+      18.55,
+      18.55,
+      18.55,
+      18.55,
+      18.55,
+      18.55,
+      18.55,
+      18.55,
+      20.26,
+      20.26
+    ],
+    "meanMin": 18.55,
+    "meanMax": 20.26,
+    "deltas": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      1.71,
+      0
+    ],
+    "maxAbsDeltaMean": 1.71,
+    "maxDeltaAtMs": 1537,
+    "maxMad": 3.82,
+    "maxBrightFrac": 0.0031,
+    "maxDarkFrac": 0.0014,
+    "maxRedFrac": 0,
+    "maxPurpleFrac": 0.0072,
+    "signReversalsOver2_5": 0,
+    "stats": [
+      {
+        "mean": 18.55,
+        "max": 255,
+        "darkFrac": 0.0014,
+        "brightFrac": 0.0029,
+        "redFrac": 0,
+        "purpleFrac": 0.0066,
+        "mad": 0
+      },
+      {
+        "mean": 18.55,
+        "max": 255,
+        "darkFrac": 0.0014,
+        "brightFrac": 0.0029,
+        "redFrac": 0,
+        "purpleFrac": 0.0066,
+        "mad": 0
+      },
+      {
+        "mean": 18.55,
+        "max": 255,
+        "darkFrac": 0.0014,
+        "brightFrac": 0.0029,
+        "redFrac": 0,
+        "purpleFrac": 0.0066,
+        "mad": 0
+      },
+      {
+        "mean": 18.55,
+        "max": 255,
+        "darkFrac": 0.0014,
+        "brightFrac": 0.0029,
+        "redFrac": 0,
+        "purpleFrac": 0.0066,
+        "mad": 0
+      },
+      {
+        "mean": 18.55,
+        "max": 255,
+        "darkFrac": 0.0014,
+        "brightFrac": 0.0029,
+        "redFrac": 0,
+        "purpleFrac": 0.0066,
+        "mad": 0
+      },
+      {
+        "mean": 18.55,
+        "max": 255,
+        "darkFrac": 0.0014,
+        "brightFrac": 0.0029,
+        "redFrac": 0,
+        "purpleFrac": 0.0066,
+        "mad": 0
+      },
+      {
+        "mean": 18.55,
+        "max": 255,
+        "darkFrac": 0.0014,
+        "brightFrac": 0.0029,
+        "redFrac": 0,
+        "purpleFrac": 0.0066,
+        "mad": 0
+      },
+      {
+        "mean": 18.55,
+        "max": 255,
+        "darkFrac": 0.0014,
+        "brightFrac": 0.0029,
+        "redFrac": 0,
+        "purpleFrac": 0.0066,
+        "mad": 0
+      },
+      {
+        "mean": 18.55,
+        "max": 255,
+        "darkFrac": 0.0014,
+        "brightFrac": 0.0029,
+        "redFrac": 0,
+        "purpleFrac": 0.0066,
+        "mad": 0
+      },
+      {
+        "mean": 18.55,
+        "max": 255,
+        "darkFrac": 0.0014,
+        "brightFrac": 0.0029,
+        "redFrac": 0,
+        "purpleFrac": 0.0066,
+        "mad": 0
+      },
+      {
+        "mean": 18.55,
+        "max": 255,
+        "darkFrac": 0.0014,
+        "brightFrac": 0.0029,
+        "redFrac": 0,
+        "purpleFrac": 0.0066,
+        "mad": 0
+      },
+      {
+        "mean": 18.55,
+        "max": 255,
+        "darkFrac": 0.0014,
+        "brightFrac": 0.0029,
+        "redFrac": 0,
+        "purpleFrac": 0.0066,
+        "mad": 0
+      },
+      {
+        "mean": 20.26,
+        "max": 255,
+        "darkFrac": 0.0014,
+        "brightFrac": 0.0031,
+        "redFrac": 0,
+        "purpleFrac": 0.0072,
+        "mad": 3.82
+      },
+      {
+        "mean": 20.26,
+        "max": 255,
+        "darkFrac": 0.0014,
+        "brightFrac": 0.0031,
+        "redFrac": 0,
+        "purpleFrac": 0.0072,
+        "mad": 0
+      }
+    ],
+    "canvas": {
+      "frames": 101,
+      "window": "all",
+      "durationMs": 1683,
+      "meanMin": 12.7,
+      "meanMax": 12.7,
+      "maxAbsDeltaMean": 0,
+      "maxDeltaAtMs": 6,
+      "maxBrightFrac": 0,
+      "maxDarkFrac": 0,
+      "maxRedFrac": 0,
+      "maxPurpleFrac": 0,
+      "signReversalsOver2_5": 0,
+      "states": [
+        "loot"
+      ],
+      "stateTransitions": [
+        {
+          "t": 6,
+          "state": "loot"
+        }
+      ],
+      "topDeltas": []
+    },
+    "animLog": [],
+    "stageLog": [
+      {
+        "at": 75,
+        "stage": "reveal",
+        "cls": "loot-reveal-card is-revealing is-secret",
+        "actions": false,
+        "running": []
+      },
+      {
+        "at": 1453,
+        "stage": "complete",
+        "cls": "loot-reveal-card is-revealing is-secret",
+        "actions": true,
+        "running": []
+      }
+    ],
+    "post": {
+      "tier": "SECRET · SPACESHIP CRATE",
+      "name": "VOID STAR",
+      "note": "NEW SECRET SKIN!",
+      "stage": "complete",
+      "viewClass": "loot-view loot-view--reveal is-secret-complete",
+      "cardClass": "loot-reveal-card is-revealing is-secret",
+      "cardAnim": "none",
+      "cardTransition": "0s",
+      "cardOpacity": "1",
+      "cardTransform": "none",
+      "actionsAnim": "none",
+      "actionsTransition": "0s",
+      "nameAnim": "none",
+      "nameTransition": "0s",
+      "actionsBox": {
+        "x": 272,
+        "y": 371.5,
+        "w": 480,
+        "h": 166,
+        "right": 752,
+        "bottom": 537.5
+      },
+      "cardBox": {
+        "x": 332,
+        "y": 56,
+        "w": 360,
+        "h": 303.5
+      },
+      "appReduce": "true",
+      "runningAnimations": 0,
+      "buttons": [
+        {
+          "id": "btn-loot-again-one",
+          "text": "OPEN AGAIN · 50",
+          "w": 236,
+          "h": 50,
+          "bottom": 421.5
+        },
+        {
+          "id": "btn-loot-again-ten",
+          "text": "OPEN 10 · 500",
+          "w": 236,
+          "h": 50,
+          "bottom": 421.5
+        },
+        {
+          "id": "btn-loot-reveal-collection",
+          "text": "COLLECTION",
+          "w": 236,
+          "h": 50,
+          "bottom": 479.5
+        },
+        {
+          "id": "btn-loot-reveal-done",
+          "text": "Done",
+          "w": 480,
+          "h": 50,
+          "bottom": 537.5
+        }
+      ]
+    },
+    "framesSaved": [
+      "reveal-secret-early",
+      "reveal-secret-mid",
+      "reveal-secret-done"
+    ]
+  },
+  "levelStart": {
+    "domAt_1": {
+      "state": "playing",
+      "countdownText": "",
+      "countdownClass": "countdown",
+      "countdownAnim": "none",
+      "countdownTransform": "none",
+      "bannerText": "",
+      "bannerAnim": "none"
+    },
+    "domAt_3": {
+      "state": "playing",
+      "countdownText": "",
+      "countdownClass": "countdown",
+      "countdownAnim": "none",
+      "countdownTransform": "none",
+      "bannerText": "",
+      "bannerAnim": "none"
+    },
+    "domAt_6": {
+      "state": "playing",
+      "countdownText": "",
+      "countdownClass": "countdown",
+      "countdownAnim": "none",
+      "countdownTransform": "none",
+      "bannerText": "",
+      "bannerAnim": "none"
+    },
+    "startState": "playing",
+    "totalMs": 2304,
+    "frames": 21,
+    "timesMs": [
+      152,
+      250,
+      352,
+      455,
+      564,
+      656,
+      760,
+      865,
+      988,
+      1178,
+      1271,
+      1382,
+      1486,
+      1589,
+      1693,
+      1791,
+      1898,
+      1989,
+      2085,
+      2209,
+      2304
+    ],
+    "means": [
+      14.47,
+      14.47,
+      14.47,
+      14.48,
+      14.48,
+      14.48,
+      14.48,
+      14.48,
+      14.49,
+      14.57,
+      14.7,
+      14.66,
+      14.82,
+      14.82,
+      14.84,
+      14.97,
+      14.91,
+      14.97,
+      14.91,
+      15.04,
+      15.25
+    ],
+    "meanMin": 14.47,
+    "meanMax": 15.25,
+    "deltas": [
+      0,
+      0,
+      0,
+      0.01,
+      0,
+      0,
+      0,
+      0,
+      0.01,
+      0.08,
+      0.13,
+      -0.04,
+      0.16,
+      0,
+      0.02,
+      0.13,
+      -0.06,
+      0.06,
+      -0.06,
+      0.13,
+      0.21
+    ],
+    "maxAbsDeltaMean": 0.21,
+    "maxDeltaAtMs": 2304,
+    "maxMad": 0.49,
+    "maxBrightFrac": 0.0014,
+    "maxDarkFrac": 0,
+    "maxRedFrac": 0.0021,
+    "maxPurpleFrac": 0.0004,
+    "signReversalsOver2_5": 0,
+    "stats": [
+      {
+        "mean": 14.47,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0006,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0
+      },
+      {
+        "mean": 14.47,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0006,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0.01
+      },
+      {
+        "mean": 14.47,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0006,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0.01
+      },
+      {
+        "mean": 14.48,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0006,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0.01
+      },
+      {
+        "mean": 14.48,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0006,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0.01
+      },
+      {
+        "mean": 14.48,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0006,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0.01
+      },
+      {
+        "mean": 14.48,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0006,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0
+      },
+      {
+        "mean": 14.48,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0006,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0.01
+      },
+      {
+        "mean": 14.49,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0006,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0.01
+      },
+      {
+        "mean": 14.57,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0006,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0.17
+      },
+      {
+        "mean": 14.7,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0009,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0.22
+      },
+      {
+        "mean": 14.66,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0007,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0.1
+      },
+      {
+        "mean": 14.82,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0014,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0.3
+      },
+      {
+        "mean": 14.82,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0013,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0.01
+      },
+      {
+        "mean": 14.84,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0013,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0.02
+      },
+      {
+        "mean": 14.97,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0014,
+        "redFrac": 0.0011,
+        "purpleFrac": 0.0004,
+        "mad": 0.16
+      },
+      {
+        "mean": 14.91,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0014,
+        "redFrac": 0.0006,
+        "purpleFrac": 0,
+        "mad": 0.22
+      },
+      {
+        "mean": 14.97,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0013,
+        "redFrac": 0.0011,
+        "purpleFrac": 0.0001,
+        "mad": 0.23
+      },
+      {
+        "mean": 14.91,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0013,
+        "redFrac": 0.0009,
+        "purpleFrac": 0,
+        "mad": 0.2
+      },
+      {
+        "mean": 15.04,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0013,
+        "redFrac": 0.0009,
+        "purpleFrac": 0,
+        "mad": 0.29
+      },
+      {
+        "mean": 15.25,
+        "max": 255,
+        "darkFrac": 0,
+        "brightFrac": 0.0012,
+        "redFrac": 0.0021,
+        "purpleFrac": 0.0001,
+        "mad": 0.49
+      }
+    ],
+    "canvas": {
+      "frames": 136,
+      "window": "all",
+      "durationMs": 2292,
+      "meanMin": 11.87,
+      "meanMax": 12.7,
+      "maxAbsDeltaMean": 0.83,
+      "maxDeltaAtMs": 68,
+      "maxBrightFrac": 0.0003,
+      "maxDarkFrac": 0,
+      "maxRedFrac": 0.0026,
+      "maxPurpleFrac": 0.001,
+      "signReversalsOver2_5": 0,
+      "states": [
+        "menu",
+        "playing"
+      ],
+      "stateTransitions": [
+        {
+          "t": 6,
+          "state": "menu"
+        },
+        {
+          "t": 68,
+          "state": "playing"
+        }
+      ],
+      "topDeltas": []
+    },
+    "animLog": [
+      {
+        "t": 68,
+        "name": "opacity",
+        "target": "hud"
+      },
+      {
+        "t": 1068,
+        "name": "opacity",
+        "target": "hud-newbest"
+      }
+    ],
+    "framesSaved": [
+      "plans/claims-walk/screenshots/1024x768-reduce-levelstart-0.png",
+      "plans/claims-walk/screenshots/1024x768-reduce-levelstart-early.png",
+      "plans/claims-walk/screenshots/1024x768-reduce-levelstart-mid.png",
+      "plans/claims-walk/screenshots/1024x768-reduce-levelstart-play.png"
+    ],
+    "stateAfterQuit": "menu"
+  },
+  "death": {
+    "sawPlaying": true,
+    "endState": "fail",
+    "deathAfterClickMs": 7987,
+    "canvasWholeRun": {
+      "frames": 706,
+      "window": "all",
+      "durationMs": 11881,
+      "meanMin": 11.87,
+      "meanMax": 14.35,
+      "maxAbsDeltaMean": 1.32,
+      "maxDeltaAtMs": 5457,
+      "maxBrightFrac": 0.0055,
+      "maxDarkFrac": 0,
+      "maxRedFrac": 0.0055,
+      "maxPurpleFrac": 0.0042,
+      "signReversalsOver2_5": 0,
+      "states": [
+        "menu",
+        "playing",
+        "fail"
+      ],
+      "stateTransitions": [
+        {
+          "t": 8,
+          "state": "menu"
+        },
+        {
+          "t": 42,
+          "state": "playing"
+        },
+        {
+          "t": 7981,
+          "state": "fail"
+        }
+      ],
+      "topDeltas": []
+    },
+    "canvasAroundDeath": {
+      "frames": 296,
+      "window": "death+-3s/2s (state change at t=7981ms)",
+      "durationMs": 4989,
+      "meanMin": 12.53,
+      "meanMax": 14.35,
+      "maxAbsDeltaMean": 1.32,
+      "maxDeltaAtMs": 5457,
+      "maxBrightFrac": 0.0055,
+      "maxDarkFrac": 0,
+      "maxRedFrac": 0.0052,
+      "maxPurpleFrac": 0.0042,
+      "signReversalsOver2_5": 0,
+      "states": [
+        "playing",
+        "fail"
+      ],
+      "stateTransitions": [
+        {
+          "t": 8,
+          "state": "menu"
+        },
+        {
+          "t": 42,
+          "state": "playing"
+        },
+        {
+          "t": 7981,
+          "state": "fail"
+        }
+      ],
+      "topDeltas": []
+    },
+    "animLog": [
+      {
+        "t": 42,
+        "name": "opacity",
+        "target": "hud"
+      },
+      {
+        "t": 1024,
+        "name": "opacity",
+        "target": "hud-newbest"
+      },
+      {
+        "t": 7057,
+        "name": "opacity",
+        "target": "hud-newbest"
+      },
+      {
+        "t": 7057,
+        "name": "visibility",
+        "target": "hud-newbest"
+      },
+      {
+        "t": 7981,
+        "name": "visibility",
+        "target": "hud"
+      }
+    ],
+    "postAnimAtDeath": [
+      {
+        "name": "opacity",
+        "target": "hud"
+      },
+      {
+        "name": "visibility",
+        "target": "hud"
+      }
+    ],
+    "postDeath": {
+      "state": "fail",
+      "failVisible": true,
+      "clearVisible": false,
+      "overVisible": false,
+      "runningAnimations": [],
+      "failCardAnim": "none",
+      "docSW": 1024,
+      "iw": 1024
+    },
+    "postFrames": {
+      "frames": 24,
+      "timesMs": [
+        163,
+        318,
+        536,
+        679,
+        829,
+        995,
+        1156,
+        1299,
+        1446,
+        1604,
+        1753,
+        1917,
+        2075,
+        2244,
+        2421,
+        2592,
+        2760,
+        2964,
+        3130,
+        3281,
+        3438,
+        3601,
+        3746,
+        3879
+      ],
+      "means": [
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82,
+        13.82
+      ],
+      "meanMin": 13.82,
+      "meanMax": 13.82,
+      "deltas": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "maxAbsDeltaMean": 0,
+      "maxDeltaAtMs": 163,
+      "maxMad": 0,
+      "maxBrightFrac": 0.0036,
+      "maxDarkFrac": 0.6623,
+      "maxRedFrac": 0,
+      "maxPurpleFrac": 0,
+      "signReversalsOver2_5": 0,
+      "stats": [
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        },
+        {
+          "mean": 13.82,
+          "max": 246.8,
+          "darkFrac": 0.6623,
+          "brightFrac": 0.0036,
+          "redFrac": 0,
+          "purpleFrac": 0,
+          "mad": 0
+        }
+      ],
+      "framesSaved": [
+        "plans/claims-walk/screenshots/1024x768-reduce-death-0.png",
+        "plans/claims-walk/screenshots/1024x768-reduce-death-early.png",
+        "plans/claims-walk/screenshots/1024x768-reduce-death-mid.png",
+        "plans/claims-walk/screenshots/1024x768-reduce-death-done.png"
+      ]
+    }
+  },
+  "errors": [],
+  "failed": [],
+  "bad": [],
+  "screenshots": [
+    "plans/claims-walk/screenshots/1024x768-reduce-reveal-early.png",
+    "plans/claims-walk/screenshots/1024x768-reduce-reveal-mid.png",
+    "plans/claims-walk/screenshots/1024x768-reduce-reveal-done.png",
+    "plans/claims-walk/screenshots/1024x768-reduce-reveal-secret-early.png",
+    "plans/claims-walk/screenshots/1024x768-reduce-reveal-secret-mid.png",
+    "plans/claims-walk/screenshots/1024x768-reduce-reveal-secret-done.png",
+    "plans/claims-walk/screenshots/1024x768-reduce-levelstart-0.png",
+    "plans/claims-walk/screenshots/1024x768-reduce-levelstart-early.png",
+    "plans/claims-walk/screenshots/1024x768-reduce-levelstart-mid.png",
+    "plans/claims-walk/screenshots/1024x768-reduce-levelstart-play.png",
+    "plans/claims-walk/screenshots/1024x768-reduce-death-0.png",
+    "plans/claims-walk/screenshots/1024x768-reduce-death-early.png",
+    "plans/claims-walk/screenshots/1024x768-reduce-death-mid.png",
+    "plans/claims-walk/screenshots/1024x768-reduce-death-done.png"
+  ],
+  "finishedAt": "2026-12-21T11:37:14.351Z"
+}

@@ -1,0 +1,868 @@
+{
+  "base": "http://127.0.0.1:4174",
+  "startedAt": "2026-12-21T11:41:40.545Z",
+  "route": {
+    "inGameHelpSheet": {
+      "anchors": [
+        {
+          "text": "Basics",
+          "href": "#help-topic-1"
+        },
+        {
+          "text": "Controls",
+          "href": "#help-topic-2"
+        },
+        {
+          "text": "Pause",
+          "href": "#help-topic-3"
+        },
+        {
+          "text": "Calm Play",
+          "href": "#help-topic-4"
+        },
+        {
+          "text": "Reduce Motion",
+          "href": "#help-topic-5"
+        },
+        {
+          "text": "Crates and SPARKS",
+          "href": "#help-topic-6"
+        },
+        {
+          "text": "Daily and Weekly",
+          "href": "#help-topic-7"
+        },
+        {
+          "text": "Duel",
+          "href": "#help-topic-8"
+        },
+        {
+          "text": "Save and Backup",
+          "href": "#help-topic-9"
+        },
+        {
+          "text": "Support",
+          "href": "#help-topic-10"
+        },
+        {
+          "text": "Names and Reports",
+          "href": "#help-topic-11"
+        }
+      ],
+      "topicButtons": [
+        "Back to Topics",
+        "Close"
+      ],
+      "visibleContainers": [
+        "help-sheet",
+        "help-scroll",
+        "help-list",
+        "help-topic-1",
+        "help-topic-2",
+        "help-topic-3",
+        "help-topic-4",
+        "help-topic-5",
+        "help-topic-6",
+        "help-topic-7",
+        "help-topic-8",
+        "help-topic-9",
+        "help-topic-10",
+        "help-topic-11"
+      ]
+    },
+    "supportLink": {
+      "href": "https://neon-dodge-2xp8rz.freebuff.site/support.html",
+      "resolved": "https://neon-dodge-2xp8rz.freebuff.site/support.html",
+      "target": "_blank",
+      "text": "Support",
+      "visible": true
+    },
+    "supportPathUsed": "/support.html",
+    "supportPage": {
+      "title": "NEON DODGE — Support",
+      "lang": "en",
+      "helpLinks": [
+        {
+          "text": "Help and how-to pages",
+          "href": "help/index.html"
+        },
+        {
+          "text": "帮助与说明",
+          "href": "help/zh/index.html"
+        }
+      ]
+    },
+    "indexes": {
+      "en": {
+        "url": "/help/index.html",
+        "lang": "en",
+        "title": "NEON DODGE — Help",
+        "topics": 21,
+        "slugs": [
+          "one-minute.html",
+          "starting-page.html",
+          "game-modes.html",
+          "daily-practice.html",
+          "duel.html",
+          "sparks.html",
+          "crates-odds.html",
+          "collection.html",
+          "parent-note.html",
+          "progress-saved.html",
+          "add-to-home-screen.html",
+          "score-not-posted.html",
+          "report-block.html",
+          "wont-load.html",
+          "troubleshooting.html",
+          "text-size.html",
+          "calm-settings.html",
+          "faq.html",
+          "contact.html",
+          "../support.html",
+          "../support.html"
+        ]
+      },
+      "zh": {
+        "url": "/help/zh/index.html",
+        "lang": "zh-Hans",
+        "title": "NEON DODGE — 帮助页面",
+        "topics": 19,
+        "slugs": [
+          "one-minute.html",
+          "starting-page.html",
+          "game-modes.html",
+          "daily-practice.html",
+          "duel.html",
+          "sparks.html",
+          "crates-odds.html",
+          "collection.html",
+          "parent-note.html",
+          "progress-saved.html",
+          "add-to-home-screen.html",
+          "score-not-posted.html",
+          "report-block.html",
+          "wont-load.html",
+          "troubleshooting.html",
+          "text-size.html",
+          "calm-settings.html",
+          "faq.html",
+          "contact.html"
+        ]
+      }
+    }
+  },
+  "picks": {
+    "method": "crypto.randomInt uniform pick without replacement, 3 from each index page at run time",
+    "en": [
+      "/help/collection.html",
+      "/help/daily-practice.html",
+      "/help/game-modes.html"
+    ],
+    "zh": [
+      "/help/zh/faq.html",
+      "/help/zh/one-minute.html",
+      "/help/zh/wont-load.html"
+    ]
+  },
+  "pages": [
+    {
+      "size": "390x844",
+      "lang": "en",
+      "path": "/help/collection.html",
+      "status": 200,
+      "title": "NEON DODGE — Collection and skins",
+      "h1": "Collection and skins",
+      "docSW": 390,
+      "bodySW": 390,
+      "iw": 390,
+      "ih": 844,
+      "horizontalScroll": false,
+      "textTokens": [],
+      "htmlTokenCount": 0,
+      "suspiciousText": [],
+      "overflow": [],
+      "back": {
+        "tag": "A",
+        "cls": "back",
+        "href": "../",
+        "text": "← Back to NEON DODGE",
+        "visible": true,
+        "inside": true
+      },
+      "imgs": [],
+      "brokenImgs": 0,
+      "hasCjk": true,
+      "textLen": 648,
+      "minBodyFontPx": 11,
+      "anchors": [
+        {
+          "href": "../",
+          "text": "← Back to NEON DODGE",
+          "visible": true
+        },
+        {
+          "href": "index.html",
+          "text": "Help home",
+          "visible": true
+        },
+        {
+          "href": "zh/collection.html",
+          "text": "简体中文",
+          "visible": true
+        }
+      ],
+      "screenshot": "plans/claims-walk/screenshots/390x844-help-en-collection.png",
+      "backTarget": {
+        "href": "../",
+        "resolvedPath": "/",
+        "status": 200
+      },
+      "ok": true
+    },
+    {
+      "size": "390x844",
+      "lang": "en",
+      "path": "/help/daily-practice.html",
+      "status": 200,
+      "title": "NEON DODGE — Daily Challenge and Practice",
+      "h1": "Daily Challenge and Practice",
+      "docSW": 390,
+      "bodySW": 390,
+      "iw": 390,
+      "ih": 844,
+      "horizontalScroll": false,
+      "textTokens": [],
+      "htmlTokenCount": 0,
+      "suspiciousText": [],
+      "overflow": [],
+      "back": {
+        "tag": "A",
+        "cls": "back",
+        "href": "../",
+        "text": "← Back to NEON DODGE",
+        "visible": true,
+        "inside": true
+      },
+      "imgs": [],
+      "brokenImgs": 0,
+      "hasCjk": true,
+      "textLen": 764,
+      "minBodyFontPx": 11,
+      "anchors": [
+        {
+          "href": "../",
+          "text": "← Back to NEON DODGE",
+          "visible": true
+        },
+        {
+          "href": "index.html",
+          "text": "Help home",
+          "visible": true
+        },
+        {
+          "href": "zh/daily-practice.html",
+          "text": "简体中文",
+          "visible": true
+        }
+      ],
+      "screenshot": "plans/claims-walk/screenshots/390x844-help-en-daily-practice.png",
+      "backTarget": {
+        "href": "../",
+        "resolvedPath": "/",
+        "status": 200
+      },
+      "ok": true
+    },
+    {
+      "size": "390x844",
+      "lang": "en",
+      "path": "/help/game-modes.html",
+      "status": 200,
+      "title": "NEON DODGE — Game modes",
+      "h1": "Game modes",
+      "docSW": 390,
+      "bodySW": 390,
+      "iw": 390,
+      "ih": 844,
+      "horizontalScroll": false,
+      "textTokens": [],
+      "htmlTokenCount": 0,
+      "suspiciousText": [],
+      "overflow": [],
+      "back": {
+        "tag": "A",
+        "cls": "back",
+        "href": "../",
+        "text": "← Back to NEON DODGE",
+        "visible": true,
+        "inside": true
+      },
+      "imgs": [],
+      "brokenImgs": 0,
+      "hasCjk": true,
+      "textLen": 760,
+      "minBodyFontPx": 11,
+      "anchors": [
+        {
+          "href": "../",
+          "text": "← Back to NEON DODGE",
+          "visible": true
+        },
+        {
+          "href": "index.html",
+          "text": "Help home",
+          "visible": true
+        },
+        {
+          "href": "zh/game-modes.html",
+          "text": "简体中文",
+          "visible": true
+        }
+      ],
+      "screenshot": "plans/claims-walk/screenshots/390x844-help-en-game-modes.png",
+      "backTarget": {
+        "href": "../",
+        "resolvedPath": "/",
+        "status": 200
+      },
+      "ok": true
+    },
+    {
+      "size": "390x844",
+      "lang": "zh-Hans",
+      "path": "/help/zh/faq.html",
+      "status": 200,
+      "title": "NEON DODGE — 常见问题",
+      "h1": "常见问题",
+      "docSW": 390,
+      "bodySW": 390,
+      "iw": 390,
+      "ih": 844,
+      "horizontalScroll": false,
+      "textTokens": [],
+      "htmlTokenCount": 0,
+      "suspiciousText": [],
+      "overflow": [],
+      "back": {
+        "tag": "A",
+        "cls": "back",
+        "href": "../../",
+        "text": "← 返回 NEON DODGE",
+        "visible": true,
+        "inside": true
+      },
+      "imgs": [],
+      "brokenImgs": 0,
+      "hasCjk": true,
+      "textLen": 784,
+      "minBodyFontPx": 11,
+      "anchors": [
+        {
+          "href": "../../",
+          "text": "← 返回 NEON DODGE",
+          "visible": true
+        },
+        {
+          "href": "index.html",
+          "text": "帮助首页",
+          "visible": true
+        },
+        {
+          "href": "../faq.html",
+          "text": "English",
+          "visible": true
+        },
+        {
+          "href": "../../support.html",
+          "text": "支持页面",
+          "visible": true
+        },
+        {
+          "href": "../../support.html",
+          "text": "支持页面",
+          "visible": true
+        }
+      ],
+      "screenshot": "plans/claims-walk/screenshots/390x844-help-zh-faq.png",
+      "backTarget": {
+        "href": "../../",
+        "resolvedPath": "/",
+        "status": 200
+      },
+      "ok": true
+    },
+    {
+      "size": "390x844",
+      "lang": "zh-Hans",
+      "path": "/help/zh/one-minute.html",
+      "status": 200,
+      "title": "NEON DODGE — 一分钟玩霓虹闪避",
+      "h1": "一分钟玩霓虹闪避",
+      "docSW": 390,
+      "bodySW": 390,
+      "iw": 390,
+      "ih": 844,
+      "horizontalScroll": false,
+      "textTokens": [],
+      "htmlTokenCount": 0,
+      "suspiciousText": [],
+      "overflow": [],
+      "back": {
+        "tag": "A",
+        "cls": "back",
+        "href": "../../",
+        "text": "← 返回 NEON DODGE",
+        "visible": true,
+        "inside": true
+      },
+      "imgs": [],
+      "brokenImgs": 0,
+      "hasCjk": true,
+      "textLen": 208,
+      "minBodyFontPx": 11,
+      "anchors": [
+        {
+          "href": "../../",
+          "text": "← 返回 NEON DODGE",
+          "visible": true
+        },
+        {
+          "href": "index.html",
+          "text": "帮助首页",
+          "visible": true
+        },
+        {
+          "href": "../one-minute.html",
+          "text": "English",
+          "visible": true
+        }
+      ],
+      "screenshot": "plans/claims-walk/screenshots/390x844-help-zh-one-minute.png",
+      "backTarget": {
+        "href": "../../",
+        "resolvedPath": "/",
+        "status": 200
+      },
+      "ok": true
+    },
+    {
+      "size": "390x844",
+      "lang": "zh-Hans",
+      "path": "/help/zh/wont-load.html",
+      "status": 200,
+      "title": "NEON DODGE — 游戏打不开怎么办",
+      "h1": "游戏打不开怎么办",
+      "docSW": 390,
+      "bodySW": 390,
+      "iw": 390,
+      "ih": 844,
+      "horizontalScroll": false,
+      "textTokens": [],
+      "htmlTokenCount": 0,
+      "suspiciousText": [],
+      "overflow": [],
+      "back": {
+        "tag": "A",
+        "cls": "back",
+        "href": "../../",
+        "text": "← 返回 NEON DODGE",
+        "visible": true,
+        "inside": true
+      },
+      "imgs": [],
+      "brokenImgs": 0,
+      "hasCjk": true,
+      "textLen": 399,
+      "minBodyFontPx": 11,
+      "anchors": [
+        {
+          "href": "../../",
+          "text": "← 返回 NEON DODGE",
+          "visible": true
+        },
+        {
+          "href": "index.html",
+          "text": "帮助首页",
+          "visible": true
+        },
+        {
+          "href": "../wont-load.html",
+          "text": "English",
+          "visible": true
+        },
+        {
+          "href": "../../support.html",
+          "text": "支持页面",
+          "visible": true
+        }
+      ],
+      "screenshot": "plans/claims-walk/screenshots/390x844-help-zh-wont-load.png",
+      "backTarget": {
+        "href": "../../",
+        "resolvedPath": "/",
+        "status": 200
+      },
+      "ok": true
+    },
+    {
+      "size": "1024x768",
+      "lang": "en",
+      "path": "/help/collection.html",
+      "status": 200,
+      "title": "NEON DODGE — Collection and skins",
+      "h1": "Collection and skins",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "iw": 1024,
+      "ih": 768,
+      "horizontalScroll": false,
+      "textTokens": [],
+      "htmlTokenCount": 0,
+      "suspiciousText": [],
+      "overflow": [],
+      "back": {
+        "tag": "A",
+        "cls": "back",
+        "href": "../",
+        "text": "← Back to NEON DODGE",
+        "visible": true,
+        "inside": true
+      },
+      "imgs": [],
+      "brokenImgs": 0,
+      "hasCjk": true,
+      "textLen": 648,
+      "minBodyFontPx": 11,
+      "anchors": [
+        {
+          "href": "../",
+          "text": "← Back to NEON DODGE",
+          "visible": true
+        },
+        {
+          "href": "index.html",
+          "text": "Help home",
+          "visible": true
+        },
+        {
+          "href": "zh/collection.html",
+          "text": "简体中文",
+          "visible": true
+        }
+      ],
+      "screenshot": "plans/claims-walk/screenshots/1024x768-help-en-collection.png",
+      "backTarget": {
+        "href": "../",
+        "resolvedPath": "/",
+        "status": 200
+      },
+      "ok": true
+    },
+    {
+      "size": "1024x768",
+      "lang": "en",
+      "path": "/help/daily-practice.html",
+      "status": 200,
+      "title": "NEON DODGE — Daily Challenge and Practice",
+      "h1": "Daily Challenge and Practice",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "iw": 1024,
+      "ih": 768,
+      "horizontalScroll": false,
+      "textTokens": [],
+      "htmlTokenCount": 0,
+      "suspiciousText": [],
+      "overflow": [],
+      "back": {
+        "tag": "A",
+        "cls": "back",
+        "href": "../",
+        "text": "← Back to NEON DODGE",
+        "visible": true,
+        "inside": true
+      },
+      "imgs": [],
+      "brokenImgs": 0,
+      "hasCjk": true,
+      "textLen": 764,
+      "minBodyFontPx": 11,
+      "anchors": [
+        {
+          "href": "../",
+          "text": "← Back to NEON DODGE",
+          "visible": true
+        },
+        {
+          "href": "index.html",
+          "text": "Help home",
+          "visible": true
+        },
+        {
+          "href": "zh/daily-practice.html",
+          "text": "简体中文",
+          "visible": true
+        }
+      ],
+      "screenshot": "plans/claims-walk/screenshots/1024x768-help-en-daily-practice.png",
+      "backTarget": {
+        "href": "../",
+        "resolvedPath": "/",
+        "status": 200
+      },
+      "ok": true
+    },
+    {
+      "size": "1024x768",
+      "lang": "en",
+      "path": "/help/game-modes.html",
+      "status": 200,
+      "title": "NEON DODGE — Game modes",
+      "h1": "Game modes",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "iw": 1024,
+      "ih": 768,
+      "horizontalScroll": false,
+      "textTokens": [],
+      "htmlTokenCount": 0,
+      "suspiciousText": [],
+      "overflow": [],
+      "back": {
+        "tag": "A",
+        "cls": "back",
+        "href": "../",
+        "text": "← Back to NEON DODGE",
+        "visible": true,
+        "inside": true
+      },
+      "imgs": [],
+      "brokenImgs": 0,
+      "hasCjk": true,
+      "textLen": 760,
+      "minBodyFontPx": 11,
+      "anchors": [
+        {
+          "href": "../",
+          "text": "← Back to NEON DODGE",
+          "visible": true
+        },
+        {
+          "href": "index.html",
+          "text": "Help home",
+          "visible": true
+        },
+        {
+          "href": "zh/game-modes.html",
+          "text": "简体中文",
+          "visible": true
+        }
+      ],
+      "screenshot": "plans/claims-walk/screenshots/1024x768-help-en-game-modes.png",
+      "backTarget": {
+        "href": "../",
+        "resolvedPath": "/",
+        "status": 200
+      },
+      "ok": true
+    },
+    {
+      "size": "1024x768",
+      "lang": "zh-Hans",
+      "path": "/help/zh/faq.html",
+      "status": 200,
+      "title": "NEON DODGE — 常见问题",
+      "h1": "常见问题",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "iw": 1024,
+      "ih": 768,
+      "horizontalScroll": false,
+      "textTokens": [],
+      "htmlTokenCount": 0,
+      "suspiciousText": [],
+      "overflow": [],
+      "back": {
+        "tag": "A",
+        "cls": "back",
+        "href": "../../",
+        "text": "← 返回 NEON DODGE",
+        "visible": true,
+        "inside": true
+      },
+      "imgs": [],
+      "brokenImgs": 0,
+      "hasCjk": true,
+      "textLen": 784,
+      "minBodyFontPx": 11,
+      "anchors": [
+        {
+          "href": "../../",
+          "text": "← 返回 NEON DODGE",
+          "visible": true
+        },
+        {
+          "href": "index.html",
+          "text": "帮助首页",
+          "visible": true
+        },
+        {
+          "href": "../faq.html",
+          "text": "English",
+          "visible": true
+        },
+        {
+          "href": "../../support.html",
+          "text": "支持页面",
+          "visible": true
+        },
+        {
+          "href": "../../support.html",
+          "text": "支持页面",
+          "visible": true
+        }
+      ],
+      "screenshot": "plans/claims-walk/screenshots/1024x768-help-zh-faq.png",
+      "backTarget": {
+        "href": "../../",
+        "resolvedPath": "/",
+        "status": 200
+      },
+      "ok": true
+    },
+    {
+      "size": "1024x768",
+      "lang": "zh-Hans",
+      "path": "/help/zh/one-minute.html",
+      "status": 200,
+      "title": "NEON DODGE — 一分钟玩霓虹闪避",
+      "h1": "一分钟玩霓虹闪避",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "iw": 1024,
+      "ih": 768,
+      "horizontalScroll": false,
+      "textTokens": [],
+      "htmlTokenCount": 0,
+      "suspiciousText": [],
+      "overflow": [],
+      "back": {
+        "tag": "A",
+        "cls": "back",
+        "href": "../../",
+        "text": "← 返回 NEON DODGE",
+        "visible": true,
+        "inside": true
+      },
+      "imgs": [],
+      "brokenImgs": 0,
+      "hasCjk": true,
+      "textLen": 208,
+      "minBodyFontPx": 11,
+      "anchors": [
+        {
+          "href": "../../",
+          "text": "← 返回 NEON DODGE",
+          "visible": true
+        },
+        {
+          "href": "index.html",
+          "text": "帮助首页",
+          "visible": true
+        },
+        {
+          "href": "../one-minute.html",
+          "text": "English",
+          "visible": true
+        }
+      ],
+      "screenshot": "plans/claims-walk/screenshots/1024x768-help-zh-one-minute.png",
+      "backTarget": {
+        "href": "../../",
+        "resolvedPath": "/",
+        "status": 200
+      },
+      "ok": true
+    },
+    {
+      "size": "1024x768",
+      "lang": "zh-Hans",
+      "path": "/help/zh/wont-load.html",
+      "status": 200,
+      "title": "NEON DODGE — 游戏打不开怎么办",
+      "h1": "游戏打不开怎么办",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "iw": 1024,
+      "ih": 768,
+      "horizontalScroll": false,
+      "textTokens": [],
+      "htmlTokenCount": 0,
+      "suspiciousText": [],
+      "overflow": [],
+      "back": {
+        "tag": "A",
+        "cls": "back",
+        "href": "../../",
+        "text": "← 返回 NEON DODGE",
+        "visible": true,
+        "inside": true
+      },
+      "imgs": [],
+      "brokenImgs": 0,
+      "hasCjk": true,
+      "textLen": 399,
+      "minBodyFontPx": 11,
+      "anchors": [
+        {
+          "href": "../../",
+          "text": "← 返回 NEON DODGE",
+          "visible": true
+        },
+        {
+          "href": "index.html",
+          "text": "帮助首页",
+          "visible": true
+        },
+        {
+          "href": "../wont-load.html",
+          "text": "English",
+          "visible": true
+        },
+        {
+          "href": "../../support.html",
+          "text": "支持页面",
+          "visible": true
+        }
+      ],
+      "screenshot": "plans/claims-walk/screenshots/1024x768-help-zh-wont-load.png",
+      "backTarget": {
+        "href": "../../",
+        "resolvedPath": "/",
+        "status": 200
+      },
+      "ok": true
+    }
+  ],
+  "errors": [],
+  "failed": [],
+  "bad": [],
+  "screenshots": [
+    "screenshots/help-00-in-game-help-sheet.png",
+    "screenshots/help-01-support-page.png",
+    "screenshots/help-02-en-index.png",
+    "screenshots/390x844-help-en-collection.png",
+    "screenshots/390x844-help-en-daily-practice.png",
+    "screenshots/390x844-help-en-game-modes.png",
+    "screenshots/390x844-help-zh-faq.png",
+    "screenshots/390x844-help-zh-one-minute.png",
+    "screenshots/390x844-help-zh-wont-load.png",
+    "screenshots/1024x768-help-en-collection.png",
+    "screenshots/1024x768-help-en-daily-practice.png",
+    "screenshots/1024x768-help-en-game-modes.png",
+    "screenshots/1024x768-help-zh-faq.png",
+    "screenshots/1024x768-help-zh-one-minute.png",
+    "screenshots/1024x768-help-zh-wont-load.png"
+  ],
+  "finishedAt": "2026-12-21T11:41:49.051Z"
+}
