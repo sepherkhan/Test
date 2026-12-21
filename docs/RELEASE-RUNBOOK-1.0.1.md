@@ -14,7 +14,7 @@ git merge --ff-only origin/feature/release-merge
 ```bash
 npm ci
 ```
-3. **Fill the 6 legal values if empty.** Open `legal-tokens.json` in Freebuff. Fill `CONTACT_EMAIL` with your support email and `GOVERNING_LAW` with your law; save. These 2 values fill 6 spots (privacy, support, terms; 2 each). If changed, paste:
+3. **Fill the 6 legal values if empty.** Open `legal-tokens.json` in Freebuff. Fill `CONTACT_EMAIL` with your support email and `GOVERNING_LAW` with your law; save. These 2 values fill 6 spots (3 pages, 2 each). If changed, paste:
 ```bash
 git add legal-tokens.json
 git commit -m "Fill legal tokens for 1.0.1"
@@ -31,7 +31,7 @@ Expect `TOKENS FILLED`.
 npm run release:check
 ```
 Expect exit 0 and `RELEASE STRING CHECK PASSED`. It rebuilds `dist/` (site files) as the app build.
-6. **Check the app on your iPad.** Tap the NEON DODGE icon; the home screen must load. Unverified: the code cannot check your iPad.
+6. **Check the app on your iPad.** Tap the NEON DODGE icon; the home screen must load. Unverified: the code cannot check this.
 
 ## 2. The merge
 
@@ -48,7 +48,7 @@ Write down the printed merge ID (commit hash).
 ```bash
 git push origin main
 ```
-If GitHub asks for a login, use the connected push. Never paste a token.
+If GitHub asks for a login, use the connected push. Never paste a token. Unverified: push to `main` was not rehearsed.
 9. **If the merge conflicts**, paste:
 ```bash
 git merge --abort
@@ -63,7 +63,7 @@ for f in migrations/00{01,02,03,05,07,08,09,10}_*.sql; do
   npx wrangler d1 execute "the production database in hosting/manifest.json" --remote --file="$f" || break
 done
 ```
-For a new database, run all ten in order. Unverified: only a local database was tested.
+New database: run all ten in order. Unverified: only a local database was tested.
 11. **Build `main` LAST.** Paste:
 ```bash
 git switch main
@@ -84,7 +84,7 @@ Live results are unverified; expected values come from the local test run.
 ```bash
 curl -fsS -o /dev/null -w "HTTP %{http_code}\n" https://neon-dodge-2xp8rz.freebuff.site/
 ```
-Expect `HTTP 200`; open in Safari and see the home screen with Play. Unverified live.
+Expect `HTTP 200`; open in Safari and see Home with Play. Unverified live.
 15. **Scores URL.** Paste:
 ```bash
 curl -fsS "https://neon-dodge-2xp8rz.freebuff.site/api/scores?period=all"
@@ -101,7 +101,7 @@ Expect redirect to `/support`, then `HTTP 200`, real email and law, `No placehol
 curl -fsS https://neon-dodge-2xp8rz.freebuff.site/sw.js | grep -aE "^const VERSION"
 grep -aE "^const VERSION" dist/sw.js
 ```
-Expect HTTP 200 and both `const VERSION` lines match step 11. Unverified live.
+Expect HTTP 200 and both `VERSION` lines match step 11. Unverified live.
 
 ## 5. If it goes wrong
 
