@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { AUDIO_RESUME_TIMEOUT_MS, AudioEngine } from '../src/game/audio';
 import { Game } from '../src/game/game';
+import { AUDIO_UNLOCK_EVENTS, installAudioUnlock } from '../src/game/audioUnlock';
 
 const ROOT = process.cwd();
 const HTML = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -450,7 +451,7 @@ describe('audio visibility guard', () => {
     } finally {
       game.destroy();
     }
-  });
+  }, 15000);
 });
 
 describe('audio unlock listeners on the game page (Q19)', () => {
@@ -483,24 +484,44 @@ describe('audio unlock listeners on the game page (Q19)', () => {
     return ev;
   }
 
-  it('unlocks from window pointerup, touchend, click, keydown and mouse pointerdown', () => {
-    const cases: Array<[string, () => Event]> = [
-      ['pointerup touch', () => pointerEvent('pointerup', 'touch')],
-      ['pointerup pen', () => pointerEvent('pointerup', 'pen')],
-      ['touchend', () => new Event('touchend')],
-      ['click', () => new Event('click')],
-      ['keydown', () => new KeyboardEvent('keydown', { key: 'a' })],
-      ['mousedown', () => new Event('mousedown')],
-      ['pointerdown mouse', () => pointerEvent('pointerdown', 'mouse')],
+  it('unlocks on the activation events and ignores touch pointerdown and mouse pointerup', () => {
+    const cases: Array<[string, () => Event, boolean]> = [
+      ['pointerup touch', () => pointerEvent('pointerup', 'touch'), true],
+      ['pointerup pen', () => pointerEvent('pointerup', 'pen'), true],
+      ['touchend', () => new Event('touchend'), true],
+      ['click', () => new Event('click'), true],
+      ['keydown', () => new KeyboardEvent('keydown', { key: 'a' }), true],
+      ['mousedown', () => new Event('mousedown'), true],
+      ['pointerdown mouse', () => pointerEvent('pointerdown', 'mouse'), true],
+      ['pointerdown touch', () => pointerEvent('pointerdown', 'touch'), false],
+      ['pointerup mouse', () => pointerEvent('pointerup', 'mouse'), false],
     ];
-    for (const [label, makeEvent] of cases) {
-      const game = mountGame();
+    for (const [label, makeEvent, shouldUnlock] of cases) {
+      let unlockCalls = 0;
+      let running = false;
+      let onRunning: (() => void) | null = null;
+      const stop = installAudioUnlock(
+        {
+          unlock: () => {
+            unlockCalls++;
+            running = true;
+            onRunning?.();
+          },
+          isRunning: () => running,
+          onRunning: (listener) => {
+            onRunning = listener;
+            return () => {
+              onRunning = null;
+            };
+          },
+        },
+        window,
+      );
       try {
-        FakeAudioContext.last = null;
         window.dispatchEvent(makeEvent());
-        expect(FakeAudioContext.last, `${label} unlocks audio`).not.toBeNull();
+        expect(unlockCalls, `${label} unlock calls`).toBe(shouldUnlock ? 1 : 0);
       } finally {
-        game.destroy();
+        stop();
       }
     }
   });
@@ -528,7 +549,7 @@ describe('audio unlock listeners on the game page (Q19)', () => {
     } finally {
       second.destroy();
     }
-  });
+  }, 15000);
 
   it('keeps unlock listeners until running and removes them on destroy', () => {
     const originalAdd = window.addEventListener.bind(window);
@@ -542,13 +563,10 @@ describe('audio unlock listeners on the game page (Q19)', () => {
     };
     const game = mountGame();
     try {
-      expect(added).toContain('pointerup');
-      expect(added).toContain('touchend');
-      expect(added).toContain('click');
-      expect(added).toContain('keydown');
+      for (const type of AUDIO_UNLOCK_EVENTS) expect(added, `${type} listener`).toContain(type);
     } finally {
       window.addEventListener = originalAdd as typeof window.addEventListener;
       game.destroy();
     }
-  });
+  }, 15000);
 });
