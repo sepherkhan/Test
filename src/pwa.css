@@ -157,6 +157,7 @@ html[lang^='zh'] .sw-update__btn {
   justify-content: center;
   gap: 0;
   width: 100%;
+  min-height: 44px;
   margin: 0;
   padding: 2px 4px;
   border: 0;
