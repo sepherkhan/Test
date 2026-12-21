@@ -183,7 +183,14 @@ describe('PWA update safety', () => {
     click('over-name-skip');
     expect(byId('over-name').hidden).toBe(true);
     expect(line.hidden).toBe(false);
+    expect(line.closest('#screen-menu')).toBeNull();
+    expect(line.parentElement?.id).toBe('app');
     expect(window.localStorage.getItem(UPDATE_SHOWN_KEY)).toBe('build-next');
+
+    click('btn-over-close');
+    expect(g.debugState().screen).toBe('menu');
+    expect(line.closest('#screen-menu')).not.toBeNull();
+    expect(line.hidden).toBe(false);
   });
 
   it('holds the update prompt during an in-flight score post; a reload while posting keeps the full save and backup', async () => {
@@ -280,6 +287,7 @@ describe('PWA update safety', () => {
     releasePost();
     await flush(60);
     expect(line.hidden).toBe(false);
+    expect(line.closest('#screen-menu')).not.toBeNull();
     expect(window.localStorage.getItem(UPDATE_SHOWN_KEY)).toBe('build-next');
   });
 

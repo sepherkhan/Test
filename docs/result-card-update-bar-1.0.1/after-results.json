@@ -1,0 +1,666 @@
+{
+  "combos": {
+    "en-390": {
+      "waiting": true,
+      "ready": {
+        "controller": true,
+        "state": "menu",
+        "menu": true,
+        "htmlLang": "en",
+        "build": "Build 9b566aa068950815"
+      },
+      "homeMeasure": {
+        "state": "menu",
+        "htmlLang": "en",
+        "barHiddenAttr": false,
+        "barRect": {
+          "x": 10,
+          "y": 758,
+          "w": 370,
+          "h": 22,
+          "bottom": 780
+        },
+        "barComputed": {
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1",
+          "fontSize": "14px",
+          "pointerEvents": "auto"
+        },
+        "barVisible": true,
+        "barInViewport": true,
+        "menu": {
+          "rect": {
+            "x": 10,
+            "y": 64,
+            "w": 370,
+            "h": 715
+          },
+          "scrollTop": 0,
+          "scrollHeight": 715,
+          "clientHeight": 715
+        },
+        "viewport": {
+          "w": 390,
+          "h": 844
+        },
+        "text": "Update ready. Tap to restart."
+      },
+      "homeScrolled": {
+        "scrollTop": 0,
+        "barRect": {
+          "y": 758,
+          "bottom": 780
+        },
+        "barInViewport": true
+      },
+      "duringRun": {
+        "state": "playing",
+        "barHiddenAttr": true,
+        "barInMenu": true,
+        "barVisible": false,
+        "barRect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "gameoverWaitMs": 24543,
+      "barReleased": true,
+      "resultMeasure": {
+        "state": "gameover",
+        "htmlLang": "en",
+        "build": "Build 9b566aa068950815",
+        "barHiddenAttr": false,
+        "barRect": {
+          "x": 10,
+          "y": 811,
+          "w": 370,
+          "h": 22,
+          "bottom": 832
+        },
+        "barComputed": {
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1",
+          "fontSize": "14px",
+          "pointerEvents": "auto"
+        },
+        "barVisible": true,
+        "barAncestors": [],
+        "menuScreen": {
+          "show": false,
+          "visibility": "hidden",
+          "opacity": "0",
+          "inert": true
+        },
+        "menu": {
+          "rect": {
+            "x": 10,
+            "y": 51,
+            "w": 370,
+            "h": 742
+          },
+          "scrollTop": 0,
+          "scrollHeight": 742,
+          "clientHeight": 742
+        },
+        "card": {
+          "rect": {
+            "x": 19,
+            "y": 260,
+            "w": 352,
+            "h": 367,
+            "top": 260,
+            "bottom": 628,
+            "left": 19,
+            "right": 371
+          },
+          "scrollHeight": 389,
+          "clientHeight": 389,
+          "overflowY": "auto"
+        },
+        "overScreen": {
+          "show": true,
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 390,
+            "h": 844
+          }
+        },
+        "viewport": {
+          "w": 390,
+          "h": 844
+        },
+        "freeAbove": 260,
+        "freeBelow": 216,
+        "cardText": "GAME OVER 583 Best 583 New best Infinite · 0:22 +47 SPARKS Daily run cap: 47 / 150 RANK 2 · 11,762 TO RANK 1 You are #1 this season. SAVE RESULT IMAGE",
+        "barHit": {
+          "topId": "",
+          "topTag": "SPAN",
+          "isBarOrChild": true
+        }
+      },
+      "tapResult": {
+        "loadsBefore": 1,
+        "loadsAfter": 2,
+        "buildLine": "Build ce5be52f254f8e9a",
+        "barHidden": true,
+        "barInMenu": true,
+        "state": "menu",
+        "hasController": true
+      },
+      "errors": []
+    },
+    "zh-390": {
+      "waiting": true,
+      "ready": {
+        "controller": true,
+        "state": "menu",
+        "menu": true,
+        "htmlLang": "zh-CN",
+        "build": "版本 9b566aa068950815"
+      },
+      "homeMeasure": {
+        "state": "menu",
+        "htmlLang": "zh-CN",
+        "barHiddenAttr": false,
+        "barRect": {
+          "x": 10,
+          "y": 734,
+          "w": 370,
+          "h": 22,
+          "bottom": 755
+        },
+        "barComputed": {
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1",
+          "fontSize": "14px",
+          "pointerEvents": "auto"
+        },
+        "barVisible": true,
+        "barInViewport": true,
+        "menu": {
+          "rect": {
+            "x": 10,
+            "y": 89,
+            "w": 370,
+            "h": 667
+          },
+          "scrollTop": 0,
+          "scrollHeight": 667,
+          "clientHeight": 667
+        },
+        "viewport": {
+          "w": 390,
+          "h": 844
+        },
+        "text": "更新已就绪，点击重启。"
+      },
+      "homeScrolled": {
+        "scrollTop": 0,
+        "barRect": {
+          "y": 734,
+          "bottom": 755
+        },
+        "barInViewport": true
+      },
+      "duringRun": {
+        "state": "playing",
+        "barHiddenAttr": true,
+        "barInMenu": true,
+        "barVisible": false,
+        "barRect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "gameoverWaitMs": 6100,
+      "barReleased": true,
+      "resultMeasure": {
+        "state": "gameover",
+        "htmlLang": "zh-CN",
+        "build": "版本 9b566aa068950815",
+        "barHiddenAttr": false,
+        "barRect": {
+          "x": 10,
+          "y": 811,
+          "w": 370,
+          "h": 22,
+          "bottom": 832
+        },
+        "barComputed": {
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1",
+          "fontSize": "14px",
+          "pointerEvents": "auto"
+        },
+        "barVisible": true,
+        "barAncestors": [],
+        "menuScreen": {
+          "show": false,
+          "visibility": "hidden",
+          "opacity": "0",
+          "inert": true
+        },
+        "menu": {
+          "rect": {
+            "x": 10,
+            "y": 75,
+            "w": 370,
+            "h": 694
+          },
+          "scrollTop": 0,
+          "scrollHeight": 694,
+          "clientHeight": 694
+        },
+        "card": {
+          "rect": {
+            "x": 8,
+            "y": 227,
+            "w": 374,
+            "h": 389,
+            "top": 227,
+            "bottom": 617,
+            "left": 8,
+            "right": 382
+          },
+          "scrollHeight": 387,
+          "clientHeight": 387,
+          "overflowY": "auto"
+        },
+        "overScreen": {
+          "show": true,
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 390,
+            "h": 844
+          }
+        },
+        "viewport": {
+          "w": 390,
+          "h": 844
+        },
+        "freeAbove": 227,
+        "freeBelow": 227,
+        "cardText": "游戏结束 766 最佳 766 新纪录 无尽模式 · 0:22 +57 火花 今日上限：57 / 150 第 2 名 · 距第 1 名还差 11,579 分 你是本赛季第 1 名。 保存成绩图片",
+        "barHit": {
+          "topId": "",
+          "topTag": "SPAN",
+          "isBarOrChild": true
+        }
+      },
+      "tapResult": {
+        "loadsBefore": 1,
+        "loadsAfter": 2,
+        "buildLine": "版本 ce5be52f254f8e9a",
+        "barHidden": true,
+        "barInMenu": true,
+        "state": "menu",
+        "hasController": true
+      },
+      "errors": []
+    },
+    "en-1024": {
+      "waiting": true,
+      "ready": {
+        "controller": true,
+        "state": "menu",
+        "menu": true,
+        "htmlLang": "en",
+        "build": "Build 9b566aa068950815"
+      },
+      "homeMeasure": {
+        "state": "menu",
+        "htmlLang": "en",
+        "barHiddenAttr": false,
+        "barRect": {
+          "x": 132,
+          "y": 879,
+          "w": 760,
+          "h": 22,
+          "bottom": 901
+        },
+        "barComputed": {
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1",
+          "fontSize": "14px",
+          "pointerEvents": "auto"
+        },
+        "barVisible": false,
+        "barInViewport": false,
+        "menu": {
+          "rect": {
+            "x": 132,
+            "y": 16,
+            "w": 760,
+            "h": 736
+          },
+          "scrollTop": 0,
+          "scrollHeight": 885,
+          "clientHeight": 736
+        },
+        "viewport": {
+          "w": 1024,
+          "h": 768
+        },
+        "text": "Update ready. Tap to restart."
+      },
+      "homeScrolled": {
+        "scrollTop": 149,
+        "barRect": {
+          "y": 730,
+          "bottom": 752
+        },
+        "barInViewport": true
+      },
+      "duringRun": {
+        "state": "playing",
+        "barHiddenAttr": true,
+        "barInMenu": true,
+        "barVisible": false,
+        "barRect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "gameoverWaitMs": 20949,
+      "barReleased": true,
+      "resultMeasure": {
+        "state": "gameover",
+        "htmlLang": "en",
+        "build": "Build 9b566aa068950815",
+        "barHiddenAttr": false,
+        "barRect": {
+          "x": 132,
+          "y": 735,
+          "w": 760,
+          "h": 22,
+          "bottom": 756
+        },
+        "barComputed": {
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1",
+          "fontSize": "14px",
+          "pointerEvents": "auto"
+        },
+        "barVisible": true,
+        "barAncestors": [],
+        "menuScreen": {
+          "show": false,
+          "visibility": "hidden",
+          "opacity": "0",
+          "inert": true
+        },
+        "menu": {
+          "rect": {
+            "x": 132,
+            "y": 16,
+            "w": 760,
+            "h": 736
+          },
+          "scrollTop": 0,
+          "scrollHeight": 911,
+          "clientHeight": 736
+        },
+        "card": {
+          "rect": {
+            "x": 297,
+            "y": 203,
+            "w": 430,
+            "h": 363,
+            "top": 203,
+            "bottom": 565,
+            "left": 297,
+            "right": 727
+          },
+          "scrollHeight": 361,
+          "clientHeight": 361,
+          "overflowY": "auto"
+        },
+        "overScreen": {
+          "show": true,
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 1024,
+            "h": 768
+          }
+        },
+        "viewport": {
+          "w": 1024,
+          "h": 768
+        },
+        "freeAbove": 203,
+        "freeBelow": 203,
+        "cardText": "GAME OVER 266 Best 516 Infinite · 0:22 +19 SPARKS Daily run cap: 19 / 150 RANK 2 · 12,079 TO RANK 1 You are #1 this season. SAVE RESULT IMAGE",
+        "barHit": {
+          "topId": "",
+          "topTag": "SPAN",
+          "isBarOrChild": true
+        }
+      },
+      "tapResult": {
+        "loadsBefore": 1,
+        "loadsAfter": 2,
+        "buildLine": "Build ce5be52f254f8e9a",
+        "barHidden": true,
+        "barInMenu": true,
+        "state": "menu",
+        "hasController": true
+      },
+      "errors": []
+    },
+    "zh-1024": {
+      "waiting": true,
+      "ready": {
+        "controller": true,
+        "state": "menu",
+        "menu": true,
+        "htmlLang": "zh-CN",
+        "build": "版本 9b566aa068950815"
+      },
+      "homeMeasure": {
+        "state": "menu",
+        "htmlLang": "zh-CN",
+        "barHiddenAttr": false,
+        "barRect": {
+          "x": 132,
+          "y": 846,
+          "w": 760,
+          "h": 22,
+          "bottom": 868
+        },
+        "barComputed": {
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1",
+          "fontSize": "14px",
+          "pointerEvents": "auto"
+        },
+        "barVisible": false,
+        "barInViewport": false,
+        "menu": {
+          "rect": {
+            "x": 132,
+            "y": 16,
+            "w": 760,
+            "h": 736
+          },
+          "scrollTop": 0,
+          "scrollHeight": 852,
+          "clientHeight": 736
+        },
+        "viewport": {
+          "w": 1024,
+          "h": 768
+        },
+        "text": "更新已就绪，点击重启。"
+      },
+      "homeScrolled": {
+        "scrollTop": 116,
+        "barRect": {
+          "y": 730,
+          "bottom": 752
+        },
+        "barInViewport": true
+      },
+      "duringRun": {
+        "state": "playing",
+        "barHiddenAttr": true,
+        "barInMenu": true,
+        "barVisible": false,
+        "barRect": {
+          "x": 0,
+          "y": 0,
+          "w": 0,
+          "h": 0
+        }
+      },
+      "gameoverWaitMs": 5479,
+      "barReleased": true,
+      "resultMeasure": {
+        "state": "gameover",
+        "htmlLang": "zh-CN",
+        "build": "版本 9b566aa068950815",
+        "barHiddenAttr": false,
+        "barRect": {
+          "x": 132,
+          "y": 735,
+          "w": 760,
+          "h": 22,
+          "bottom": 756
+        },
+        "barComputed": {
+          "display": "flex",
+          "visibility": "visible",
+          "opacity": "1",
+          "fontSize": "14px",
+          "pointerEvents": "auto"
+        },
+        "barVisible": true,
+        "barAncestors": [],
+        "menuScreen": {
+          "show": false,
+          "visibility": "hidden",
+          "opacity": "0",
+          "inert": true
+        },
+        "menu": {
+          "rect": {
+            "x": 132,
+            "y": 16,
+            "w": 760,
+            "h": 736
+          },
+          "scrollTop": 0,
+          "scrollHeight": 878,
+          "clientHeight": 736
+        },
+        "card": {
+          "rect": {
+            "x": 297,
+            "y": 203,
+            "w": 430,
+            "h": 361,
+            "top": 203,
+            "bottom": 565,
+            "left": 297,
+            "right": 727
+          },
+          "scrollHeight": 359,
+          "clientHeight": 359,
+          "overflowY": "auto"
+        },
+        "overScreen": {
+          "show": true,
+          "rect": {
+            "x": 0,
+            "y": 0,
+            "w": 1024,
+            "h": 768
+          }
+        },
+        "viewport": {
+          "w": 1024,
+          "h": 768
+        },
+        "freeAbove": 203,
+        "freeBelow": 203,
+        "cardText": "游戏结束 265 最佳 516 无尽模式 · 0:22 +19 火花 今日上限：19 / 150 第 2 名 · 距第 1 名还差 12,080 分 你是本赛季第 1 名。 保存成绩图片",
+        "barHit": {
+          "topId": "",
+          "topTag": "SPAN",
+          "isBarOrChild": true
+        }
+      },
+      "tapResult": {
+        "loadsBefore": 1,
+        "loadsAfter": 2,
+        "buildLine": "版本 ce5be52f254f8e9a",
+        "barHidden": true,
+        "barInMenu": true,
+        "state": "menu",
+        "hasController": true
+      },
+      "errors": []
+    }
+  },
+  "serverRequested": [
+    {
+      "url": "/sw.js",
+      "dist": "v1"
+    },
+    {
+      "url": "/sw.js",
+      "dist": "v1"
+    },
+    {
+      "url": "/sw.js",
+      "dist": "v1"
+    },
+    {
+      "url": "/sw.js",
+      "dist": "v1"
+    },
+    {
+      "url": "/sw.js",
+      "dist": "v2"
+    },
+    {
+      "url": "/sw.js",
+      "dist": "v2"
+    },
+    {
+      "url": "/sw.js",
+      "dist": "v2"
+    },
+    {
+      "url": "/sw.js",
+      "dist": "v2"
+    },
+    {
+      "url": "/sw.js",
+      "dist": "v2"
+    },
+    {
+      "url": "/sw.js",
+      "dist": "v2"
+    },
+    {
+      "url": "/sw.js",
+      "dist": "v2"
+    }
+  ]
+}

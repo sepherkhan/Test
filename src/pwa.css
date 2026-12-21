@@ -180,6 +180,19 @@ html[lang^='zh'] .sw-update__btn {
   display: none !important;
 }
 
+/* On result screens the line sits in a static bottom layer above the overlay.
+   The card layout does not change. Home keeps the line in its own menu flow. */
+#app > .menu-update {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--safe-bottom) + 12px);
+  z-index: 37;
+  width: min(calc(100% - var(--safe-left) - var(--safe-right) - 20px), 760px);
+  margin: 0 auto;
+  pointer-events: auto;
+}
+
 .menu-update__line {
   display: block;
   color: #A9A3C9;
