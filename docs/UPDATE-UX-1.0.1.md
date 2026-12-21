@@ -10,6 +10,7 @@ Scope: local browser checks only. No merge, no deploy, no production change. No 
 - The fix's automatic `SKIP_WAITING` runs only when the **page already runs the same build as the waiting worker** (for example an online reload after an offline load). In that case the bar was already hidden before the fix, the page does not reload, and the worker catches up to the page.
 - **One visibility gap (pre-existing, not caused by the fix):** the code releases the update line on result cards (`gameover`, `clear`, `fail`), but the line sits inside the Home screen. On the result card the line's `hidden` flag is false, yet the player cannot see it. The player sees the bar after returning to Home. Details are in check 2.
 - **Recommendation:** **keep the bar and never auto-take over** for a new build. Keep the fix's same-build worker catch-up only (it does not reload and shows no bar).
+- **In one plain line:** Keep the “Update ready. Tap to restart.” line and let the player tap it when a new version is ready, instead of restarting the game for them.
 
 ## Method and evidence
 
