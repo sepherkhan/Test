@@ -8,6 +8,7 @@ import {
   UPDATE_SHOWN_KEY,
   UpdateNotice,
   canShowUpdateLine,
+  isCardResultScreen,
   isInRunScreen,
   type StorageLike,
 } from '../src/pwa/updatePrompt';
@@ -93,6 +94,16 @@ describe('service worker update line', () => {
     expect(block).not.toMatch(/animation:[^;]*infinite/);
     expect(block).toContain('prefers-reduced-motion: reduce');
     expect(block).toContain("data-reduce-motion='true'");
+  });
+
+  it('puts the result-card update line in a static bottom layer above overlays', () => {
+    const start = pwaCss.indexOf('#app > .menu-update');
+    const rule = pwaCss.slice(start, pwaCss.indexOf('}', start));
+    expect(rule).toContain('position: absolute');
+    expect(rule).toContain('bottom: calc(var(--safe-bottom) + 12px)');
+    expect(rule).toContain('z-index: 37');
+    expect(rule).not.toContain('animation');
+    expect(rule).not.toContain('transition');
   });
 
   it('a waiting worker produces the line once and stores the waiting build id', () => {
@@ -215,6 +226,12 @@ describe('service worker update line', () => {
     }
     expect(canShowUpdateLine('menu')).toBe(true);
     expect(canShowUpdateLine('gameover')).toBe(true);
+    expect(isCardResultScreen('gameover')).toBe(true);
+    expect(isCardResultScreen('clear')).toBe(true);
+    expect(isCardResultScreen('fail')).toBe(true);
+    expect(isCardResultScreen('menu')).toBe(false);
+    expect(isCardResultScreen('duel-win')).toBe(false);
+    expect(isCardResultScreen('settings')).toBe(false);
 
     const line = makeLine();
     const storage = makeStorage();

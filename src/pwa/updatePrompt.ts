@@ -47,10 +47,9 @@ export interface UpdateNoticeOptions {
   initialScreen?: string;
 }
 
+const CARD_RESULT_SCREENS: ReadonlySet<string> = new Set(['gameover', 'clear', 'fail']);
 const RESULT_SCREENS: ReadonlySet<string> = new Set([
-  'gameover',
-  'clear',
-  'fail',
+  ...CARD_RESULT_SCREENS,
   'duel-setter-result',
   'duel-win',
   'duel-loss',
@@ -66,6 +65,11 @@ export function isInRunScreen(state: string): boolean {
     state === 'duel-paused' ||
     state === 'quick'
   );
+}
+
+/** Result cards that cover Home; the line can show in a layer above these. */
+export function isCardResultScreen(state: string): boolean {
+  return CARD_RESULT_SCREENS.has(state);
 }
 
 /** The line is only allowed on the menu or a result screen. */

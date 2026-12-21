@@ -28,7 +28,7 @@ import type { GameScreen, PowerKind, PowerSlot, RunResult } from '../game/types'
 import type { RetentionLine } from '../game/retention';
 import { formatString, openCratesLabel, t } from '../game/strings';
 import type { DailyChallengeResultView } from '../game/dailyChallenge';
-import { setUpdateHold, setUpdatePromptScreen } from '../pwa/updatePrompt';
+import { isCardResultScreen, setUpdateHold, setUpdatePromptScreen } from '../pwa/updatePrompt';
 import { setRetentionLine } from './retention';
 import { controlLine, getLang, type ControlMode } from '../game/firstRun';
 import { isBossLevelDef, lvString } from '../game/levelSelect';
@@ -1208,6 +1208,14 @@ export class UI {
     }
     this.currentState = state;
     setUpdatePromptScreen(state);
+    // Result cards cover Home, so show the update line in a bottom layer there.
+    // Home keeps the line in its own scroll flow; other screens keep it hidden.
+    const updateLine = document.getElementById('sw-update');
+    const homeMenu = this.screenMenu.querySelector<HTMLElement>('.menu');
+    if (updateLine && homeMenu) {
+      const host = isCardResultScreen(state) ? this.app : homeMenu;
+      if (updateLine.parentElement !== host) host.appendChild(updateLine);
+    }
     if (state !== 'paused') {
       this.closePauseRestartConfirm();
       this.btnRestartPause.hidden = true;
