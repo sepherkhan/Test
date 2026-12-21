@@ -44,7 +44,7 @@ const BUILD_INPUT_FILES = [
 
 /** Static public files that belong to the shell (besides manifest assets). */
 const STATIC_SHELL_FILES = new Set(['index.html', 'manifest.webmanifest', 'privacy.html', 'terms.html', 'support.html']);
-const STATIC_SHELL_PREFIXES = ['legal/'];
+const STATIC_SHELL_PREFIXES = ['legal/', 'help/'];
 
 const FONT_RE = /\.(?:woff2?|ttf|otf|eot)$/i;
 const ICON_RE = /^(?:icons\/|apple-touch-icon|favicon|icon-)/i;
