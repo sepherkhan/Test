@@ -11,6 +11,16 @@
       "name": "leaderboard-rules.js",
       "type": "esm",
       "path": "leaderboard-rules.js"
+    },
+    {
+      "name": "duel-powerups.js",
+      "type": "esm",
+      "path": "duel-powerups.js"
+    },
+    {
+      "name": "worker-internals.js",
+      "type": "esm",
+      "path": "worker-internals.js"
     }
   ],
   "assetsDirectory": "../dist",

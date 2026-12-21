@@ -4,12 +4,13 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
-import worker, {
+import worker from '../hosting/worker.js';
+import {
   LEADERBOARD_HIDE_RULE,
   RATE_LIMIT_LIMITS,
   RATE_LIMIT_WINDOW_MS,
   SCORES_CACHE_TTL_SECONDS,
-} from '../hosting/worker.js';
+} from '../hosting/worker-internals.js';
 import {
   LEADERBOARD_MAX_DURATION_MS,
   LEADERBOARD_MAX_SCORE_PER_SEC,

@@ -2,7 +2,8 @@ import test, { before, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 
-import worker, { RATE_LIMIT_LIMITS } from '../hosting/worker.js';
+import worker from '../hosting/worker.js';
+import { RATE_LIMIT_LIMITS } from '../hosting/worker-internals.js';
 import {
   MAX_SCORE_PER_SEC,
   QUICK,

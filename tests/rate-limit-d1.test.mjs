@@ -6,7 +6,7 @@ import {
   RATE_LIMIT_UPSERT,
   RATE_LIMIT_WINDOW_MS,
   rateLimitWait,
-} from '../hosting/worker.js';
+} from '../hosting/worker-internals.js';
 
 /**
  * Small fake D1 that emulates only the rate_limit_counters upsert:
