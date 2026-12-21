@@ -186,6 +186,7 @@ export interface Boss4SweeperRuntime {
   maxX: number;
   gapCentre: number;
   gapWidth: number;
+  spawnTime: number;
   expiresAt: number;
 }
 
@@ -2151,6 +2152,7 @@ export class GameEngine {
         maxX: def.maxX,
         gapCentre: def.gapCentre,
         gapWidth: def.gapWidth,
+        spawnTime: def.spawnTime,
         expiresAt: def.expiresAt,
       });
       this.boss4Log.push({

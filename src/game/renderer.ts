@@ -8,7 +8,7 @@ import { BOSS3 } from './boss3';
 import { BOSS4 } from './boss4';
 import { BOSS5 } from './boss5';
 import { clamp, lerp, rand, TAU } from './math';
-import { MECH, wallSegments } from './mechanics';
+import { MECH, wallSegments, type WallEntity } from './mechanics';
 import { drawOrbArt, drawShieldArt, getSkin, type SkinDef } from './skins';
 import { GLOW_PALETTE, glowCache } from './glowCache';
 import { releaseCanvas } from './canvasRecovery';
@@ -47,6 +47,9 @@ const DASH_8_7: number[] = [8, 7];
 const DASH_12_9: number[] = [12, 9];
 const DASH_14_10: number[] = [14, 10];
 const DASH_10_8: number[] = [10, 8];
+/** BOSS 60 ECHO CORE bars under Calm Play: slower sweep and lower opacity. */
+const BOSS60_CALM_BAR_SPEED = 0.4;
+const BOSS60_CALM_BAR_ALPHA = 0.5;
 /** Half-size of the cached lowFx orb sprite in world units (art radius 24 plus pad). */
 const LOW_FX_ORB_HALF = 78;
 /** Reserve headroom for any offscreen sprite cache build so all canvases stay within 40 calls. */
@@ -150,6 +153,11 @@ export class Renderer {
   private readonly attractHero: PlayerView = { x: 0, y: 0, radius: PLAYER.radius * 1.25, vx: 0, tilt: 0, pulse: 0, alive: true };
   private clock = 0;
   private reducedMotion = false;
+  /** Real Reduce Motion (setting or OS), not Calm Play alone. */
+  private reduceSetting = false;
+  /** Last BOSS 60 gate drawn under Reduce Motion / Calm Play, held over a 1-frame group gap. */
+  private boss60HeldGate: WallEntity | null = null;
+  private boss60HeldAt = -1;
   private contrast = false;
   private noMovingBackground = false;
   private calm = false;
@@ -171,11 +179,17 @@ export class Renderer {
     if (!ctx) throw new Error('Canvas 2D is not supported in this browser.');
     this.ctx = ctx;
     this.reducedMotion = reducedMotion;
+    this.reduceSetting = reducedMotion;
     this.lowFxWrappedCtx = this.makeBudgetContext(ctx);
   }
 
-  setReducedMotion(value: boolean): void {
+  /**
+   * value: effective Reduce Motion (setting/OS or Calm Play).
+   * setting: the real Reduce Motion switch/OS state. Calm Play alone keeps it false.
+   */
+  setReducedMotion(value: boolean, setting = value): void {
     this.reducedMotion = value;
+    this.reduceSetting = setting;
   }
 
   /**
@@ -272,6 +286,16 @@ export class Renderer {
   /** True when decorative pulses, twinkles and bobbing must stay still. */
   private get motionOff(): boolean {
     return this.reducedMotion || this.calm;
+  }
+
+  /**
+   * BOSS 60 ECHO CORE bar motion. Reduce Motion wins: bars hold still.
+   * Calm Play: slower, dimmer bars. Default: unchanged.
+   */
+  private get boss60BarMode(): 'normal' | 'rm' | 'calm' {
+    if (this.reduceSetting) return 'rm';
+    if (this.calm) return 'calm';
+    return this.reducedMotion ? 'rm' : 'normal';
   }
 
   /** Screen-shake setting: OFF = 0, LOW = 0.4x, FULL = 1x. Reduce Motion always gives 0. */
@@ -1631,13 +1655,25 @@ export class Renderer {
 
   /** P3 side sweepers: slow solid bars, never drawn inside the open gap span. */
   private drawBoss4Sweepers(ctx: CanvasRenderingContext2D, engine: GameEngine): void {
+    const mode = this.boss60BarMode;
     for (const s of engine.boss4Sweepers) {
       const top = s.y - s.h / 2;
+      // Reduce Motion holds each bar still at the middle of its side corridor.
+      // Calm Play sweeps at 0.4x speed and half opacity. Hitboxes stay in the engine.
+      let drawX = s.x;
+      let alpha = 1;
+      if (mode === 'rm') {
+        drawX = (s.minX + s.maxX) / 2;
+      } else if (mode === 'calm') {
+        drawX = calmSweeperX(s, engine.time);
+        alpha = BOSS60_CALM_BAR_ALPHA;
+      }
       ctx.save();
+      ctx.globalAlpha = alpha;
       ctx.fillStyle = '#FFB84D';
       ctx.strokeStyle = '#F4F1FF';
       ctx.lineWidth = 2;
-      const x = s.x - s.w / 2;
+      const x = drawX - s.w / 2;
       const r = Math.min(8, s.h / 2);
       ctx.beginPath();
       ctx.moveTo(x + r, top);
@@ -1652,7 +1688,7 @@ export class Renderer {
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      this.drawHazardMarks(ctx, s.x, s.y, s.w, s.h, 'boss4Sweeper', '#FFB84D', true);
+      this.drawHazardMarks(ctx, drawX, s.y, s.w, s.h, 'boss4Sweeper', '#FFB84D', true);
       ctx.restore();
     }
   }
@@ -1665,8 +1701,47 @@ export class Renderer {
     const bossWalls = boss || engine.boss5Active;
     const bossStill = boss && (this.reducedMotion || this.calm);
     const trailOn = boss && !bossStill && !this.lowFx;
-    for (const w of engine.mechs.walls) {
-      const top = w.y - w.h / 2;
+    const barMode = boss ? this.boss60BarMode : 'normal';
+    // A gate pair leaves a 1-frame gap at some group changes. In Reduce Motion
+    // and Calm Play, hold the last gate for that frame so the bars do not blink.
+    let heldGate: WallEntity | null = null;
+    if (boss && barMode !== 'normal') {
+      const walls = engine.mechs.walls;
+      if (walls.length > 0) {
+        this.boss60HeldGate = walls[walls.length - 1];
+        this.boss60HeldAt = engine.time;
+      } else if (
+        !engine.boss4Info.clearing &&
+        !engine.boss4Info.finished &&
+        this.boss60HeldGate &&
+        engine.time >= this.boss60HeldAt &&
+        engine.time - this.boss60HeldAt <= 0.15
+      ) {
+        heldGate = this.boss60HeldGate;
+      } else {
+        this.boss60HeldGate = null;
+        this.boss60HeldAt = -1;
+      }
+    } else {
+      this.boss60HeldGate = null;
+      this.boss60HeldAt = -1;
+    }
+    const wallsToDraw = heldGate ? [heldGate] : engine.mechs.walls;
+    for (const w of wallsToDraw) {
+      const isBossGate = boss && w.gauntlet;
+      let top = w.y - w.h / 2;
+      let gateAlpha = 1;
+      if (isBossGate && barMode === 'rm') {
+        // Reduce Motion: hold the gate bars still just above the player plane.
+        top = engine.player.y - 110 - w.h;
+      } else if (isBossGate && barMode === 'calm') {
+        // Calm Play: compress the descent toward the player plane so the bars
+        // move at 0.4x speed and stay visible, then draw them dimmer.
+        const pivot = engine.player.y;
+        const calmY = pivot + (w.y - pivot) * BOSS60_CALM_BAR_SPEED;
+        top = calmY - w.h / 2;
+        gateAlpha = BOSS60_CALM_BAR_ALPHA;
+      }
       const segments = wallSegments(w, W);
       // BOSS 04 gates draw a short trail in normal play; off under Calm Play / Reduce Motion.
       if (trailOn && w.h === BOSS4.gateHeightPhone) {
@@ -1681,14 +1756,23 @@ export class Renderer {
         for (const seg of segments) ctx.drawImage(trail, seg.x, top - 90, seg.w, 90);
         ctx.restore();
       }
+      if (gateAlpha < 1) {
+        ctx.save();
+        ctx.globalAlpha = gateAlpha;
+      }
       for (const seg of segments) {
         this.drawWallRect(ctx, seg.x, top, seg.w, w.h, engine.level, 'wall', bossWalls);
       }
+      if (gateAlpha < 1) ctx.restore();
       // Gap markers.
       ctx.save();
       for (let gi = 0; gi < w.gaps.length; gi++) {
         const g = w.gaps[gi];
-        const alpha = clamp(1 - w.y / 1200, 0.25, 1);
+        const alpha = isBossGate && barMode === 'rm'
+          ? 1
+          : isBossGate && barMode === 'calm'
+            ? BOSS60_CALM_BAR_ALPHA
+            : clamp(1 - w.y / 1200, 0.25, 1);
         const half = g.width / 2;
         const closing = w.kind === 'CG' && w.closeIndex === gi;
         ctx.globalAlpha = alpha;
@@ -2299,6 +2383,24 @@ export class Renderer {
 // --------------------------------------------------------------------------
 // Path helpers
 // --------------------------------------------------------------------------
+
+/** Visual x for a BOSS 60 P3 side sweeper under Calm Play: 0.4x bounce speed. */
+function calmSweeperX(
+  s: { side: 'left' | 'right'; minX: number; maxX: number; speed: number; spawnTime: number },
+  time: number,
+): number {
+  const range = s.maxX - s.minX;
+  if (range <= 0.5) return s.minX;
+  const period = range * 2;
+  const dist = s.speed * BOSS60_CALM_BAR_SPEED * Math.max(0, time - s.spawnTime);
+  const start = s.side === 'left' ? range : 0;
+  const dir = s.side === 'left' ? -1 : 1;
+  let m = (start + dir * dist) % period;
+  if (m < 0) m += period;
+  const u = m <= range ? m : period - m;
+  return s.minX + u;
+}
+
 
 function roundRectPath(c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
   const radius = Math.min(r, w / 2, h / 2);
