@@ -29,6 +29,7 @@ import type { RetentionLine } from '../game/retention';
 import { formatString, openCratesLabel, t } from '../game/strings';
 import type { DailyChallengeResultView } from '../game/dailyChallenge';
 import { setUpdateHold, setUpdatePromptScreen } from '../pwa/updatePrompt';
+import { TAB_SAVE_NOTICE_COPY, TAB_SAVE_NOTICE_HELP_ID } from '../pwa/tabSaveNotice';
 import { setRetentionLine } from './retention';
 import { controlLine, getLang, type ControlMode } from '../game/firstRun';
 import { isBossLevelDef, lvString } from '../game/levelSelect';
@@ -57,6 +58,7 @@ export interface UIHandlers {
   onInstallAdd: () => void;
   onInstallLater: () => void;
   onInstallNoteDismiss: () => void;
+  onTabSaveNoticeLink: () => void;
   onStart: () => void;
   onHomePlay: () => void;
   /** PASS G item 1: open the last mode or level setup, never start a run. */
@@ -185,6 +187,7 @@ export class UI {
   private readonly installBanner: HTMLElement;
   private readonly installBannerLine: HTMLElement;
   private readonly installSaveNote: HTMLElement;
+  private readonly tabSaveNotice: HTMLElement;
   private readonly screenPause: HTMLElement;
   private readonly screenOver: HTMLElement;
   private readonly screenShop: HTMLElement;
@@ -471,6 +474,8 @@ export class UI {
     this.installBanner = byId('install-banner');
     this.installBannerLine = byId('install-banner-line');
     this.installSaveNote = byId('install-save-note');
+    this.tabSaveNotice = byId('tab-save-notice');
+    this.fillTabSaveNoticeCopy();
     this.screenPause = byId('screen-pause');
     this.screenOver = byId('screen-over');
     this.screenShop = byId('screen-shop');
@@ -874,6 +879,18 @@ export class UI {
     wire('btn-install-add', () => this.handlers.onInstallAdd());
     wire('btn-install-later', () => this.handlers.onInstallLater());
     wire('btn-install-note-dismiss', () => this.handlers.onInstallNoteDismiss());
+    for (const link of Array.from(document.querySelectorAll<HTMLAnchorElement>('.tab-save-notice__link'))) {
+      link.setAttribute('href', `#${TAB_SAVE_NOTICE_HELP_ID}`);
+      link.addEventListener(
+        'click',
+        (e) => {
+          e.preventDefault();
+          link.blur();
+          this.handlers.onTabSaveNoticeLink();
+        },
+        { signal },
+      );
+    }
     wire('btn-start', () => this.handlers.onStart());
     wire('btn-home-play', () => this.handlers.onHomePlay());
     wire('btn-home-continue', () => this.handlers.onHomeContinue());
@@ -1395,6 +1412,22 @@ export class UI {
   hideInstallSaveNote(): void {
     this.installSaveNote.classList.remove('is-show');
     this.installSaveNote.hidden = true;
+  }
+
+  /** One calm browser-tab line after the third session. Static; no motion, no sound. */
+  showTabSaveNotice(): void {
+    this.tabSaveNotice.hidden = false;
+  }
+
+  private fillTabSaveNoticeCopy(): void {
+    const set = (id: string, text: string): void => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    set('tab-save-notice-lead-en', TAB_SAVE_NOTICE_COPY.en.lead);
+    set('tab-save-notice-step-en', TAB_SAVE_NOTICE_COPY.en.step);
+    set('tab-save-notice-lead-zh', TAB_SAVE_NOTICE_COPY.zh.lead);
+    set('tab-save-notice-step-zh', TAB_SAVE_NOTICE_COPY.zh.step);
   }
 
   /** Fade the steering pads out while a finger drags close to the orb. */

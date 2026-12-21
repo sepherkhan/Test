@@ -50,16 +50,9 @@ export class HelpUI {
         'click',
         (e) => {
           const href = link.getAttribute('href') ?? '';
-          const target = document.querySelector<HTMLElement>(href);
-          if (!target) return;
+          if (!href.startsWith('#')) return;
           e.preventDefault();
-          target.scrollIntoView({ block: 'start' });
-          const heading = target.querySelector<HTMLElement>('.help-question');
-          if (heading) {
-            if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
-            focusElement(heading);
-          }
-          if (this.backTopicsBtn) this.backTopicsBtn.hidden = false;
+          this.focusTopic(href.slice(1));
         },
         { signal },
       );
@@ -125,8 +118,23 @@ export class HelpUI {
     }
   }
 
-  /** Open the Help sheet over Settings. Static content; no save or network work. */
-  open(): void {
+  /** Focus one topic card or help text block and show Back to Topics. */
+  private focusTopic(topicId: string): void {
+    const target = document.getElementById(topicId);
+    if (!target) return;
+    try {
+      target.scrollIntoView({ block: 'start' });
+    } catch {
+      /* Scroll is best effort only. */
+    }
+    const heading = target.querySelector<HTMLElement>('.help-question') ?? target;
+    if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+    focusElement(heading);
+    if (this.backTopicsBtn) this.backTopicsBtn.hidden = false;
+  }
+
+  /** Open the Help sheet over Settings, optionally at one topic or text block. */
+  open(topicId?: string): void {
     if (!this.sheet || this.openState) return;
     this.applyLabels();
     const active = document.activeElement;
@@ -137,7 +145,8 @@ export class HelpUI {
     this.sheet.classList.add('is-open');
     if (this.scroll) this.scroll.scrollTop = 0;
     if (this.backTopicsBtn) this.backTopicsBtn.hidden = true;
-    focusElement(document.getElementById('help-title'));
+    if (topicId && document.getElementById(topicId)) this.focusTopic(topicId);
+    else focusElement(document.getElementById('help-title'));
   }
 
   /** Close the Help sheet and return focus to the Help row. */

@@ -314,7 +314,14 @@ describe('PWA update safety', () => {
     expect(save.sparks).toBe(800);
     expect(save.stats.runs).toBe(0);
     expect(reloaded.debugState().campaign.levels['1']).toMatchObject({ cleared: true, stars: 2 });
-    expect(saveSnapshot()).toEqual(seeded);
+    const afterReload = saveSnapshot();
+    const seededSave = JSON.parse(seeded.save ?? '{}') as Record<string, unknown>;
+    const reloadedSave = JSON.parse(afterReload.save ?? '{}') as Record<string, unknown>;
+    expect(reloadedSave.tabSessions).toBe((seededSave.tabSessions as number) + 1);
+    expect({ ...reloadedSave, tabSessions: 0, updatedAt: 0 }).toEqual({ ...seededSave, tabSessions: 0, updatedAt: 0 });
+    expect(afterReload.saveBackup).toBe(afterReload.save);
+    expect(afterReload.campaign).toBe(seeded.campaign);
+    expect(afterReload.campaignBackup).toBe(seeded.campaignBackup);
   });
 
   it('a forced reload after a half-written main save restores the last-good backup', () => {

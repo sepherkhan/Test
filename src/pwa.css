@@ -99,14 +99,16 @@
 html:not([lang^='zh']) .install-hint__zh,
 html:not([lang^='zh']) .install-hint__line--zh,
 html:not([lang^='zh']) .sw-update__zh,
-html:not([lang^='zh']) .sw-update__line--zh {
+html:not([lang^='zh']) .sw-update__line--zh,
+html:not([lang^='zh']) .tab-save-notice__zh {
   display: none !important;
 }
 
 html[lang^='zh'] .install-hint__en,
 html[lang^='zh'] .install-hint__line--en,
 html[lang^='zh'] .sw-update__en,
-html[lang^='zh'] .sw-update__line--en {
+html[lang^='zh'] .sw-update__line--en,
+html[lang^='zh'] .tab-save-notice__en {
   display: none !important;
 }
 
@@ -218,6 +220,77 @@ html[lang^='zh'] .sw-update__btn {
   transition: none !important;
 }
 
+
+/* One calm browser-tab week-save notice: static, quiet, no red, no motion. */
+.tab-save-notice {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  padding: 8px 12px;
+  border: 1px solid #2b2456;
+  border-radius: 14px;
+  background: #171233;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  color: #eef4ff;
+  text-align: left;
+  animation: none !important;
+  transition: none !important;
+}
+
+.tab-save-notice[hidden] {
+  display: none !important;
+}
+
+.tab-save-notice__line {
+  margin: 0;
+  font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
+  font-weight: 700;
+  line-height: 1.35;
+  color: #eef4ff;
+  animation: none !important;
+  transition: none !important;
+}
+
+.tab-save-notice__en,
+.tab-save-notice__zh {
+  display: inline;
+}
+
+.tab-save-notice__link {
+  color: #9be8ff;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  touch-action: manipulation;
+  animation: none !important;
+  transition: none !important;
+}
+
+.tab-save-notice__link:focus-visible {
+  outline: 2px solid #9be8ff;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab-save-notice,
+  .tab-save-notice__line,
+  .tab-save-notice__link {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+#app[data-reduce-motion='true'] .tab-save-notice,
+#app[data-reduce-motion='true'] .tab-save-notice__line,
+#app[data-reduce-motion='true'] .tab-save-notice__link,
+#app[data-calm='true'] .tab-save-notice,
+#app[data-calm='true'] .tab-save-notice__line,
+#app[data-calm='true'] .tab-save-notice__link {
+  animation: none !important;
+  transition: none !important;
+}
 
 /* Offline chip and calm static notes: no red, no animation, no layout jump. */
 .offline-chip {

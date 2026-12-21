@@ -251,6 +251,10 @@ export interface SaveState {
   /** True once the first-run onboarding was completed or skipped. */
   onboarded: boolean;
   onboardedAt: number;
+  /** Browser-tab launches counted in this save (standalone launches do not count). */
+  tabSessions: number;
+  /** True once the one-time browser-tab week-save notice has been shown. One-way. */
+  tabSaveNoticeSeen: boolean;
   /** Crates whose NEW pill was cleared by the first paid open. Only a full reset clears it. */
   newSeen: Record<string, boolean>;
   /** Earned badges, one record per id (missing in saves made before the badges wall). */
@@ -523,6 +527,7 @@ const SAVE_NUMBER_RANGES: Readonly<Record<string, readonly [number, number]>> = 
   oneThumbAt: [0, MAX_SAVE_STAMP],
   premiumPityAt: [0, MAX_SAVE_STAMP],
   onboardedAt: [0, MAX_SAVE_STAMP],
+  tabSessions: [0, MAX_SAVE_BALANCE],
   updatedAt: [0, MAX_SAVE_STAMP],
 };
 
@@ -543,6 +548,7 @@ const SAVE_BOOLEAN_FIELDS = [
   'steadyField',
   'oneThumb',
   'onboarded',
+  'tabSaveNoticeSeen',
 ] as const;
 
 const SAVE_OBJECT_FIELDS = ['dailyHub', 'season', 'stats', 'badgePaid', 'achPaid', 'newSeen'] as const;
@@ -574,6 +580,8 @@ const SAVE_KNOWN_KEYS = [
   'textSize',
   'contrast',
   'calmPlay',
+  'tabSessions',
+  'tabSaveNoticeSeen',
   'newSeen',
   'badges',
   'stats',
@@ -832,6 +840,8 @@ export function defaultSave(): SaveState {
     premiumPityAt: 0,
     onboarded: false,
     onboardedAt: 0,
+    tabSessions: 0,
+    tabSaveNoticeSeen: false,
     newSeen: {},
     badges: [],
     badgePaid: {},
@@ -966,6 +976,8 @@ export function sanitizeSave(raw: unknown): SaveState {
     premiumPityAt: stamp(r.premiumPityAt),
     onboarded: hasOnboarded ? (r.onboarded as boolean) : true,
     onboardedAt: hasOnboarded ? stamp(r.onboardedAt) : 1,
+    tabSessions: clampInt(r.tabSessions, 0, MAX_SAVE_BALANCE, 0),
+    tabSaveNoticeSeen: r.tabSaveNoticeSeen === true,
     newSeen: sanitizeNewSeen(r.newSeen),
     badges,
     badgePaid,
@@ -1120,6 +1132,8 @@ export function mergeSaves(a: SaveState, b: SaveState): SaveState {
     // Onboarding completion is one-way: a stale tab never brings the tutorial back.
     onboarded: a.onboarded || b.onboarded,
     onboardedAt: Math.max(a.onboardedAt, b.onboardedAt),
+    tabSessions: Math.max(a.tabSessions ?? 0, b.tabSessions ?? 0),
+    tabSaveNoticeSeen: a.tabSaveNoticeSeen === true || b.tabSaveNoticeSeen === true,
     newSeen,
     badges,
     badgePaid,
@@ -1198,6 +1212,8 @@ export function sameSave(a: SaveState, b: SaveState): boolean {
     a.premiumPityAt !== b.premiumPityAt ||
     a.onboarded !== b.onboarded ||
     a.onboardedAt !== b.onboardedAt ||
+    (a.tabSessions ?? 0) !== (b.tabSessions ?? 0) ||
+    (a.tabSaveNoticeSeen === true) !== (b.tabSaveNoticeSeen === true) ||
     !sameNewSeen(a.newSeen ?? {}, b.newSeen ?? {}) ||
     a.badgeMigration !== b.badgeMigration ||
     (a.badgeAchBackfill ?? 0) !== (b.badgeAchBackfill ?? 0) ||
@@ -3657,6 +3673,28 @@ export class SaveStore {
     return this.persist(s);
   }
 
+  /** Count one browser-tab launch in the save. Standalone launches never call this. */
+  noteTabSession(): number {
+    const s = this.base();
+    const next = Math.min(MAX_SAVE_BALANCE, Math.max(0, Math.trunc(s.tabSessions ?? 0)) + 1);
+    s.tabSessions = next;
+    s.updatedAt = nextStamp(s.updatedAt);
+    const out = this.persist(s);
+    return out.tabSessions ?? next;
+  }
+
+  /** Mind the one-time browser-tab week-save notice as shown. One-way. */
+  markTabSaveNoticeSeen(): SaveState {
+    const s = this.base();
+    if (s.tabSaveNoticeSeen) {
+      this.state = s;
+      return s;
+    }
+    s.tabSaveNoticeSeen = true;
+    s.updatedAt = nextStamp(s.updatedAt);
+    return this.persist(s);
+  }
+
   /**
    * Reset progress. Both paths clear the best score, sparks daily history and keep every
    * preference setting. `full` also wipes sparks, bought cosmetics, the selected skin/theme
@@ -3722,6 +3760,8 @@ export class SaveStore {
       // Resetting progress never brings the first-run onboarding back.
       onboarded: true,
       onboardedAt: nextStamp(cur.onboardedAt),
+      tabSessions: cur.tabSessions,
+      tabSaveNoticeSeen: cur.tabSaveNoticeSeen,
       best: 0,
       updatedAt: nextStamp(cur.updatedAt),
     };

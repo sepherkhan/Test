@@ -1699,6 +1699,12 @@ export class SettingsUI {
     this.helpUI.close();
   }
 
+  /** Open the Help sheet directly at one topic or text block. */
+  openHelpTopic(topicId: string): void {
+    this.bgSheet.hidden = true;
+    this.helpUI.open(topicId);
+  }
+
   get helpOpen(): boolean {
     return this.helpUI.isOpen;
   }

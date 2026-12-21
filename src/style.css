@@ -13885,6 +13885,9 @@ html[lang^='zh'] .board-hidden__en {
 .help-detail-zh {
   display: block;
 }
+#help-add-to-home {
+  margin-top: 6px;
+}
 .help-question-zh,
 .help-answer-zh,
 .help-entry-zh,

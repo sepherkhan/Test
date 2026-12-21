@@ -376,6 +376,15 @@
             </button>
           </aside>
 
+          <!-- One calm browser-tab notice after the third tab session. -->
+          <!-- PLACEHOLDER WORDS: RIGBY must approve the final EN and ZH copy (src/pwa/tabSaveNotice.ts). -->
+          <aside id="tab-save-notice" class="tab-save-notice" role="note" hidden>
+            <p class="tab-save-notice__line">
+              <span class="tab-save-notice__en"><span id="tab-save-notice-lead-en"></span> <a class="tab-save-notice__link" href="#help-add-to-home"><span id="tab-save-notice-step-en"></span></a></span>
+              <span class="tab-save-notice__zh" lang="zh-CN"><span id="tab-save-notice-lead-zh"></span> <a class="tab-save-notice__link" href="#help-add-to-home"><span id="tab-save-notice-step-zh"></span></a></span>
+            </p>
+          </aside>
+
           <aside id="backup-reminder" class="bk-card" aria-labelledby="bk-title" hidden>
             <div class="bk-card__top">
               <h2 id="bk-title" class="bk-card__title">
@@ -2086,6 +2095,10 @@
                   <p class="help-answer help-a">
                     <span class="help-answer-en">Your save is stored in this browser on this device. Use Export and Import in Settings to move your save with a backup code. A backup code contains your progress, so keep it private. Export a backup before you clear browser data.</span>
                     <span class="help-answer-zh" lang="zh-CN">存档保存在本设备此浏览器中。你可以在设置中使用“导出”和“导入”，用备份码转移存档。备份码包含你的进度，请妥善保管。清除浏览器数据前，请先导出备份。</span>
+                  </p>
+                  <p class="help-answer help-a" id="help-add-to-home">
+                    <span class="help-answer-en">Add to Home Screen. Tap Share, then Add to Home Screen.</span>
+                    <span class="help-answer-zh" lang="zh-CN">添加到主屏幕。点“分享”，再点“添加到主屏幕”。</span>
                   </p>
                   <ul class="help-entries">
                     <li class="help-entry">

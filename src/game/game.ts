@@ -195,6 +195,7 @@ import {
   writeSeenIntro,
 } from './meta';
 import { isStandaloneMode } from '../pwa/installHint';
+import { TAB_SAVE_NOTICE_HELP_ID, TAB_SAVE_NOTICE_SESSION } from '../pwa/tabSaveNotice';
 import {
   FIRST_RUN_KEYS,
   ONBOARDING_LEVEL,
@@ -789,6 +790,7 @@ export class Game {
   /** First-launch card and install hint metadata. */
   private launchPending = false;
   private sessionCount = 0;
+  private tabSessionCount = 0;
   private installHintState = 0;
   /** True when the player already had save data before this launch. */
   private readonly hadSaveAtLaunch: boolean;
@@ -1000,6 +1002,8 @@ export class Game {
     if (this.save.current.lang !== bootLang) this.save.setLang(bootLang);
     this.campaignStore = new CampaignStore();
     this.sessionCount = countSession();
+    // Count browser-tab sessions in the save only. The installed app is exempt from the 7-day cap.
+    this.tabSessionCount = isStandaloneMode() ? this.save.current.tabSessions : this.save.noteTabSession();
     this.installHintState = ensureInstallHint();
     this.installNoteSeen = readInstallNote();
     this.launchPending = !readSeenIntro(hadOldSave);
@@ -1053,6 +1057,7 @@ export class Game {
       onInstallAdd: () => this.installAdd(),
       onInstallLater: () => this.installLater(),
       onInstallNoteDismiss: () => this.installNoteDismiss(),
+      onTabSaveNoticeLink: () => this.openTabSaveNoticeHelp(),
       onStart: () => this.startRun(),
       onHomePlay: () => this.startHomePlay(),
       onHomeContinue: () => this.openHomeContinue(),
@@ -1367,6 +1372,7 @@ export class Game {
     this.maybeShowInstallBanner();
     this.maybeShowNews();
     this.maybeShowBackupReminder();
+    this.maybeShowTabSaveNotice();
   }
 
   /** First launch Start: remember it, save, and open the menu even when storage fails. */
@@ -1385,6 +1391,7 @@ export class Game {
     this.maybeShowInstallBanner();
     this.maybeShowNews();
     this.maybeShowBackupReminder();
+    this.maybeShowTabSaveNotice();
   }
 
   /** P6: one-time home banner after the second launch, never in standalone mode. */
@@ -1405,6 +1412,27 @@ export class Game {
     this.installNoteSeen = true;
     writeInstallNote();
     this.ui.hideInstallSaveNote();
+  }
+
+  /**
+   * One calm browser-tab notice after the third tab session. Never shown in standalone.
+   * No deletion detection: it only counts sessions and remembers one flag in the save.
+   */
+  private maybeShowTabSaveNotice(): void {
+    if (this.screen !== 'menu') return;
+    if (isStandaloneMode()) return;
+    if (this.save.current.tabSaveNoticeSeen) return;
+    if (this.tabSessionCount < TAB_SAVE_NOTICE_SESSION) return;
+    this.tabSessionCount = Math.max(this.tabSessionCount, TAB_SAVE_NOTICE_SESSION);
+    this.save.markTabSaveNoticeSeen();
+    this.ui.showTabSaveNotice();
+  }
+
+  /** Open the existing Help page at the add-to-home-screen text. */
+  private openTabSaveNoticeHelp(): void {
+    if (this.screen !== 'menu') return;
+    this.openSettings(true);
+    this.settingsUI.openHelpTopic(TAB_SAVE_NOTICE_HELP_ID);
   }
 
   // ------------------------------------------------------------------------
