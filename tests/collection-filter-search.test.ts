@@ -453,10 +453,28 @@ describe('collection filter and search: state, favourites, equipped and calm mod
     const stateBlock = CSS.match(/\.col-tile__state,\s*\.skin-tile__state,\s*\.theme-tile__state\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(stateBlock).toContain('top: 2px;');
     expect(stateBlock).toContain('left: 2px;');
-    const equippedBlock = CSS_BLOCK.match(/\.col-tile__equipped\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(equippedBlock).toContain('bottom: calc(8px + 1.4666667em);');
+    const equippedBlocks = Array.from(CSS_BLOCK.matchAll(/\.col-tile__equipped\s*\{([^}]*)\}/g)).map((m) => m[1]);
+    const equippedBlock = equippedBlocks.find((block) => block.includes('left: 4px;')) ?? '';
+    expect(equippedBlock).toContain('bottom: calc(100% - var(--col-tile-box-size) + 4px);');
     expect(equippedBlock).toContain('left: 4px;');
     expect(equippedBlock).not.toContain('top:');
+  });
+
+  it('wraps Large-text skin names inside the tile at word boundaries', () => {
+    const rule = CSS.match(/html\[data-text-size='l'\] \.col-tile__name\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(rule).toContain('white-space: normal;');
+    expect(rule).toContain('overflow-wrap: break-word;');
+    const base = CSS_BLOCK.match(/\.col-tile__name\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(base).toContain('white-space: nowrap;');
+
+    // The one long single word breaks at a sensible compound point, not before one letter.
+    const screen = mount();
+    screen.open(state());
+    const name = tiles().find((tile) => tile.dataset.skin === 'xmas-gingerbread')?.querySelector('.col-tile__name');
+    expect(name?.textContent).toBe('GINGERBREAD');
+    const wbr = name?.querySelector('wbr');
+    expect(wbr?.previousSibling?.textContent).toBe('GINGER');
+    expect(wbr?.nextSibling?.textContent).toBe('BREAD');
   });
 
   it('is static under Calm Play and Reduce Motion, works offline and keeps save version 3 and dev tools on', () => {

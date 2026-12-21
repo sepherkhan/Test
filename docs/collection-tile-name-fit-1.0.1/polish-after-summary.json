@@ -1,0 +1,1810 @@
+{
+  "label": "polish-after",
+  "dist": "/tmp/ctn-2/after",
+  "runs": [
+    {
+      "run": {
+        "name": "390x844-en-m",
+        "width": 390,
+        "height": 844,
+        "lang": "en",
+        "size": "m",
+        "dpr": 1,
+        "viewport": {
+          "name": "",
+          "width": 390,
+          "height": 844,
+          "dpr": 1,
+          "lang": "en",
+          "textSize": "m",
+          "scale": "1"
+        }
+      },
+      "errors": [],
+      "consoleErrors": [],
+      "reqfail": [],
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 4,
+        "namesWiderThanContent06": 3,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "minLineWidth": 17.34,
+        "maxLineWidth": 104.14,
+        "minLastLineWidthWrapping": 999,
+        "tapCount": 427,
+        "minTapW": 48,
+        "minTapH": 44,
+        "gridTemplateColumns": "97px 97px 97px",
+        "colWidths": [
+          97,
+          97,
+          97
+        ],
+        "columnGap": "14px",
+        "rowGap": "14px",
+        "gridWidth": 319,
+        "gridHeight": 17764.05,
+        "wrapWidth": 366,
+        "wrapClientHeight": 292,
+        "wrapScrollHeight": 18616,
+        "tileBoxSizes": [
+          "97x97"
+        ],
+        "tileSizes": [
+          "97x114.19",
+          "97x128.08"
+        ],
+        "rows": 137,
+        "rowHeights": [
+          128.18,
+          128.19,
+          142.08,
+          142.07
+        ]
+      },
+      "badBreaks": [],
+      "wrapping": [],
+      "issues": {
+        "nameNameOverlaps": [],
+        "badgeNameOverlaps": [],
+        "starNameOverlaps": [],
+        "clippedNames": [],
+        "shortTapTargets": []
+      }
+    },
+    {
+      "run": {
+        "name": "390x844-en-l",
+        "width": 390,
+        "height": 844,
+        "lang": "en",
+        "size": "l",
+        "dpr": 1,
+        "viewport": {
+          "name": "",
+          "width": 390,
+          "height": 844,
+          "dpr": 1,
+          "lang": "en",
+          "textSize": "l",
+          "scale": "1.15"
+        }
+      },
+      "errors": [],
+      "consoleErrors": [],
+      "reqfail": [],
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 0,
+        "namesWiderThanContent06": 0,
+        "namesWrapping": 43,
+        "maxLines": 2,
+        "minLineWidth": 23.25,
+        "maxLineWidth": 96.97,
+        "minLastLineWidthWrapping": 26.25,
+        "tapCount": 427,
+        "minTapW": 48,
+        "minTapH": 44,
+        "gridTemplateColumns": "97px 97px 97px",
+        "colWidths": [
+          97,
+          97,
+          97
+        ],
+        "columnGap": "14px",
+        "rowGap": "14px",
+        "gridWidth": 319,
+        "gridHeight": 18546.31,
+        "wrapWidth": 366,
+        "wrapClientHeight": 280,
+        "wrapScrollHeight": 19444,
+        "tileBoxSizes": [
+          "97x97"
+        ],
+        "tileSizes": [
+          "97x131.38",
+          "97x131.56",
+          "97x116.19"
+        ],
+        "rows": 137,
+        "rowHeights": [
+          145.38,
+          145.37,
+          145.56,
+          130.18,
+          145.57,
+          130.19
+        ]
+      },
+      "badBreaks": [],
+      "wrapping": [
+        {
+          "id": "ship-lunar-scout",
+          "text": "LUNAR SCOUT",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "LUNAR",
+              "width": 48.75
+            },
+            {
+              "text": "SCOUT",
+              "width": 48.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "ship-astro-blaze",
+          "text": "ASTRO BLAZE",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "ASTRO",
+              "width": 47.75
+            },
+            {
+              "text": "BLAZE",
+              "width": 44.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "ship-nebula-wing",
+          "text": "NEBULA WING",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "NEBULA",
+              "width": 57.48
+            },
+            {
+              "text": "WING",
+              "width": 40
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "GALAXY CRUISER",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "GALAXY",
+              "width": 56.48
+            },
+            {
+              "text": "CRUISER",
+              "width": 62.23
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "ship-solar-phoenix",
+          "text": "SOLAR PHOENIX",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "SOLAR",
+              "width": 46.75
+            },
+            {
+              "text": "PHOENIX",
+              "width": 65.23
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "animal-golden-chick",
+          "text": "GOLDEN CHICK",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "GOLDEN",
+              "width": 59.48
+            },
+            {
+              "text": "CHICK",
+              "width": 44.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "animal-snow-bunny",
+          "text": "SNOW BUNNY",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "SNOW",
+              "width": 44
+            },
+            {
+              "text": "BUNNY",
+              "width": 50.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "animal-rainbow-unicorn",
+          "text": "RAINBOW UNI",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "RAINBOW",
+              "width": 69.23
+            },
+            {
+              "text": "UNI",
+              "width": 26.25
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "alien-slime-buddy",
+          "text": "SLIME BUDDY",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "SLIME",
+              "width": 42.75
+            },
+            {
+              "text": "BUDDY",
+              "width": 49.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "alien-martian-mite",
+          "text": "MARTIAN MITE",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "MARTIAN",
+              "width": 65.23
+            },
+            {
+              "text": "MITE",
+              "width": 35
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "alien-cyber-mantis",
+          "text": "CYBER MANTIS",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "CYBER",
+              "width": 46.75
+            },
+            {
+              "text": "MANTIS",
+              "width": 55.48
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "alien-crystal-grey",
+          "text": "CRYSTAL GREY",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "CRYSTAL",
+              "width": 61.23
+            },
+            {
+              "text": "GREY",
+              "width": 38
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "alien-galaxy-brain",
+          "text": "GALAXY BRAIN",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "GALAXY",
+              "width": 56.48
+            },
+            {
+              "text": "BRAIN",
+              "width": 44.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "alien-overlord-zrg",
+          "text": "OVERLORD ZRG",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "OVERLORD",
+              "width": 77.98
+            },
+            {
+              "text": "ZRG",
+              "width": 29.25
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "car-beach-buggy",
+          "text": "BEACH BUGGY",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "BEACH",
+              "width": 48.75
+            },
+            {
+              "text": "BUGGY",
+              "width": 50.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "car-monster-truck",
+          "text": "MONSTER TRUCK",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "MONSTER",
+              "width": 70.23
+            },
+            {
+              "text": "TRUCK",
+              "width": 48.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "xmas-gingerbread",
+          "text": "GINGERBREAD",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "GINGER",
+              "width": 55.48
+            },
+            {
+              "text": "BREAD",
+              "width": 48.75
+            }
+          ],
+          "wbrCount": 1
+        },
+        {
+          "id": "xmas-snow-queen",
+          "text": "SNOW QUEEN",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "SNOW",
+              "width": 44
+            },
+            {
+              "text": "QUEEN",
+              "width": 49.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "fantasy_unicorn",
+          "text": "Moon Unicorn",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Moon",
+              "width": 39
+            },
+            {
+              "text": "Unicorn",
+              "width": 54.23
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "ocean_coralguardian",
+          "text": "Coral Guardian",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Coral",
+              "width": 36.75
+            },
+            {
+              "text": "Guardian",
+              "width": 63.98
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "dino_hatchling",
+          "text": "Egg Hatchling",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Egg",
+              "width": 26.25
+            },
+            {
+              "text": "Hatchling",
+              "width": 66.73
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "pickleball_kitchenkeeper",
+          "text": "Kitchen Keeper",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Kitchen",
+              "width": 53.23
+            },
+            {
+              "text": "Keeper",
+              "width": 50.48
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "garden_mushroom",
+          "text": "Moss Mushroom",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Moss",
+              "width": 37
+            },
+            {
+              "text": "Mushroom",
+              "width": 74.98
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "garden_gnome",
+          "text": "Garden Keeper",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Garden",
+              "width": 51.48
+            },
+            {
+              "text": "Keeper",
+              "width": 50.48
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "school_honor",
+          "text": "Honor Student",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Honor",
+              "width": 42.75
+            },
+            {
+              "text": "Student",
+              "width": 55.23
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "cinema_chair",
+          "text": "Director Chair",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Director",
+              "width": 56.98
+            },
+            {
+              "text": "Chair",
+              "width": 36.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "ninja_star",
+          "text": "Throwing Star",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Throwing",
+              "width": 64.98
+            },
+            {
+              "text": "Star",
+              "width": 29
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "ninja_clone",
+          "text": "Shadow Clone",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Shadow",
+              "width": 55.48
+            },
+            {
+              "text": "Clone",
+              "width": 39.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "clinic_blanket",
+          "text": "Warm Blanket",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Warm",
+              "width": 42
+            },
+            {
+              "text": "Blanket",
+              "width": 54.23
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "clinic_card",
+          "text": "Get Well Card",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Get Well",
+              "width": 59.98
+            },
+            {
+              "text": "Card",
+              "width": 33
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "deep_sea_tiny_seahorse",
+          "text": "Tiny Seahorse",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Tiny",
+              "width": 29
+            },
+            {
+              "text": "Seahorse",
+              "width": 65.98
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "pirate_crew_ghost_galleon",
+          "text": "Ghost Galleon",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Ghost",
+              "width": 41.75
+            },
+            {
+              "text": "Galleon",
+              "width": 53.23
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "bloom_flower_queen",
+          "text": "Flower Queen",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Flower",
+              "width": 47.48
+            },
+            {
+              "text": "Queen",
+              "width": 45.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "ghosts_spectral_duke",
+          "text": "Spectral Duke",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Spectral",
+              "width": 57.98
+            },
+            {
+              "text": "Duke",
+              "width": 37
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "ghosts_phantom_gate",
+          "text": "Phantom Gate",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Phantom",
+              "width": 64.23
+            },
+            {
+              "text": "Gate",
+              "width": 34
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "spellbook_archmage_staff",
+          "text": "Archmage Staff",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Archmage",
+              "width": 71.98
+            },
+            {
+              "text": "Staff",
+              "width": 34.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "arcade_neon_sprinter",
+          "text": "Neon Sprinter",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Neon",
+              "width": 37
+            },
+            {
+              "text": "Sprinter",
+              "width": 55.98
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "desert_pharaoh_mask",
+          "text": "Pharaoh Mask",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Pharaoh",
+              "width": 59.23
+            },
+            {
+              "text": "Mask",
+              "width": 38
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "knight_gilded_dragon",
+          "text": "Gilded Dragon",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Gilded",
+              "width": 44.48
+            },
+            {
+              "text": "Dragon",
+              "width": 51.48
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "jungle_golden_jaguar",
+          "text": "Golden Jaguar",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Golden",
+              "width": 49.48
+            },
+            {
+              "text": "Jaguar",
+              "width": 45.48
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "clock_tower_midnight_chime",
+          "text": "Midnight Chime",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Midnight",
+              "width": 60.98
+            },
+            {
+              "text": "Chime",
+              "width": 44.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "dream_counting_sheep",
+          "text": "Counting Sheep",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Counting",
+              "width": 62.98
+            },
+            {
+              "text": "Sheep",
+              "width": 43.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "fireworks_double_bloom",
+          "text": "Double Bloom",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Double",
+              "width": 49.48
+            },
+            {
+              "text": "Bloom",
+              "width": 44.75
+            }
+          ],
+          "wbrCount": 0
+        }
+      ],
+      "issues": {
+        "nameNameOverlaps": [],
+        "badgeNameOverlaps": [],
+        "starNameOverlaps": [],
+        "clippedNames": [],
+        "shortTapTargets": []
+      }
+    },
+    {
+      "run": {
+        "name": "390x844-en-l-2x",
+        "width": 390,
+        "height": 844,
+        "lang": "en",
+        "size": "l",
+        "dpr": 2,
+        "viewport": {
+          "name": "",
+          "width": 390,
+          "height": 844,
+          "dpr": 2,
+          "lang": "en",
+          "textSize": "l",
+          "scale": "1.15"
+        }
+      },
+      "errors": [],
+      "consoleErrors": [],
+      "reqfail": [],
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 0,
+        "namesWiderThanContent06": 0,
+        "namesWrapping": 28,
+        "maxLines": 2,
+        "minLineWidth": 21.25,
+        "maxLineWidth": 96.98,
+        "minLastLineWidthWrapping": 28.53,
+        "tapCount": 427,
+        "minTapW": 48,
+        "minTapH": 44,
+        "gridTemplateColumns": "97px 97px 97px",
+        "colWidths": [
+          97,
+          97,
+          97
+        ],
+        "columnGap": "14px",
+        "rowGap": "14px",
+        "gridWidth": 319,
+        "gridHeight": 18409.63,
+        "wrapWidth": 366,
+        "wrapClientHeight": 280,
+        "wrapScrollHeight": 19307,
+        "tileBoxSizes": [
+          "97x97"
+        ],
+        "tileSizes": [
+          "97x131.38",
+          "97x131.56",
+          "97x116.19"
+        ],
+        "rows": 137,
+        "rowHeights": [
+          145.38,
+          145.37,
+          145.56,
+          130.18,
+          145.57,
+          130.19
+        ]
+      },
+      "badBreaks": [],
+      "wrapping": [
+        {
+          "id": "ship-lunar-scout",
+          "text": "LUNAR SCOUT",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "LUNAR",
+              "width": 46.7
+            },
+            {
+              "text": "SCOUT",
+              "width": 46.75
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "ship-nebula-wing",
+          "text": "NEBULA WING",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "NEBULA",
+              "width": 55.44
+            },
+            {
+              "text": "WING",
+              "width": 38.59
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "GALAXY CRUISER",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "GALAXY",
+              "width": 55.39
+            },
+            {
+              "text": "CRUISER",
+              "width": 59.69
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "ship-solar-phoenix",
+          "text": "SOLAR PHOENIX",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "SOLAR",
+              "width": 46.16
+            },
+            {
+              "text": "PHOENIX",
+              "width": 62.48
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "animal-golden-chick",
+          "text": "GOLDEN CHICK",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "GOLDEN",
+              "width": 57.38
+            },
+            {
+              "text": "CHICK",
+              "width": 42.38
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "alien-martian-mite",
+          "text": "MARTIAN MITE",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "MARTIAN",
+              "width": 63.45
+            },
+            {
+              "text": "MITE",
+              "width": 33.53
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "alien-cyber-mantis",
+          "text": "CYBER MANTIS",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "CYBER",
+              "width": 45.17
+            },
+            {
+              "text": "MANTIS",
+              "width": 53.86
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "alien-crystal-grey",
+          "text": "CRYSTAL GREY",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "CRYSTAL",
+              "width": 60.3
+            },
+            {
+              "text": "GREY",
+              "width": 36.89
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "alien-galaxy-brain",
+          "text": "GALAXY BRAIN",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "GALAXY",
+              "width": 55.39
+            },
+            {
+              "text": "BRAIN",
+              "width": 43.17
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "alien-overlord-zrg",
+          "text": "OVERLORD ZRG",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "OVERLORD",
+              "width": 75.11
+            },
+            {
+              "text": "ZRG",
+              "width": 28.53
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "car-beach-buggy",
+          "text": "BEACH BUGGY",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "BEACH",
+              "width": 46.66
+            },
+            {
+              "text": "BUGGY",
+              "width": 48.27
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "car-monster-truck",
+          "text": "MONSTER TRUCK",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "MONSTER",
+              "width": 68.23
+            },
+            {
+              "text": "TRUCK",
+              "width": 46.44
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "xmas-gingerbread",
+          "text": "GINGERBREAD",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "GINGER",
+              "width": 52.89
+            },
+            {
+              "text": "BREAD",
+              "width": 47.02
+            }
+          ],
+          "wbrCount": 1
+        },
+        {
+          "id": "ocean_coralguardian",
+          "text": "Coral Guardian",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Coral",
+              "width": 35.8
+            },
+            {
+              "text": "Guardian",
+              "width": 63.03
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "pickleball_kitchenkeeper",
+          "text": "Kitchen Keeper",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Kitchen",
+              "width": 52.47
+            },
+            {
+              "text": "Keeper",
+              "width": 49.06
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "garden_mushroom",
+          "text": "Moss Mushroom",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Moss",
+              "width": 35.31
+            },
+            {
+              "text": "Mushroom",
+              "width": 72.86
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "garden_gnome",
+          "text": "Garden Keeper",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Garden",
+              "width": 50.25
+            },
+            {
+              "text": "Keeper",
+              "width": 49.06
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "school_honor",
+          "text": "Honor Student",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Honor",
+              "width": 41.92
+            },
+            {
+              "text": "Student",
+              "width": 55.05
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "ninja_star",
+          "text": "Throwing Star",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Throwing",
+              "width": 64.58
+            },
+            {
+              "text": "Star",
+              "width": 28.91
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "ninja_clone",
+          "text": "Shadow Clone",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Shadow",
+              "width": 54.53
+            },
+            {
+              "text": "Clone",
+              "width": 38.61
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "deep_sea_tiny_seahorse",
+          "text": "Tiny Seahorse",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Tiny",
+              "width": 29.19
+            },
+            {
+              "text": "Seahorse",
+              "width": 64.2
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "ghosts_phantom_gate",
+          "text": "Phantom Gate",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Phantom",
+              "width": 61.92
+            },
+            {
+              "text": "Gate",
+              "width": 32.52
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "spellbook_archmage_staff",
+          "text": "Archmage Staff",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Archmage",
+              "width": 69.81
+            },
+            {
+              "text": "Staff",
+              "width": 33.42
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "desert_pharaoh_mask",
+          "text": "Pharaoh Mask",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Pharaoh",
+              "width": 57.48
+            },
+            {
+              "text": "Mask",
+              "width": 36.03
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "knight_gilded_dragon",
+          "text": "Gilded Dragon",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Gilded",
+              "width": 44.2
+            },
+            {
+              "text": "Dragon",
+              "width": 50.48
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "jungle_golden_jaguar",
+          "text": "Golden Jaguar",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Golden",
+              "width": 48.5
+            },
+            {
+              "text": "Jaguar",
+              "width": 44.53
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "clock_tower_midnight_chime",
+          "text": "Midnight Chime",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Midnight",
+              "width": 61.36
+            },
+            {
+              "text": "Chime",
+              "width": 43.09
+            }
+          ],
+          "wbrCount": 0
+        },
+        {
+          "id": "dream_counting_sheep",
+          "text": "Counting Sheep",
+          "contentWidth": 97,
+          "lines": [
+            {
+              "text": "Counting",
+              "width": 62.36
+            },
+            {
+              "text": "Sheep",
+              "width": 43.05
+            }
+          ],
+          "wbrCount": 0
+        }
+      ],
+      "issues": {
+        "nameNameOverlaps": [],
+        "badgeNameOverlaps": [],
+        "starNameOverlaps": [],
+        "clippedNames": [],
+        "shortTapTargets": []
+      }
+    },
+    {
+      "run": {
+        "name": "390x844-zh-m",
+        "width": 390,
+        "height": 844,
+        "lang": "zh",
+        "size": "m",
+        "dpr": 1,
+        "viewport": {
+          "name": "",
+          "width": 390,
+          "height": 844,
+          "dpr": 1,
+          "lang": "zh-CN",
+          "textSize": "m",
+          "scale": "1"
+        }
+      },
+      "errors": [],
+      "consoleErrors": [],
+      "reqfail": [],
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 0,
+        "namesWiderThanContent06": 0,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "minLineWidth": 17.34,
+        "maxLineWidth": 53.91,
+        "minLastLineWidthWrapping": 999,
+        "tapCount": 427,
+        "minTapW": 48,
+        "minTapH": 44,
+        "gridTemplateColumns": "97px 97px 97px",
+        "colWidths": [
+          97,
+          97,
+          97
+        ],
+        "columnGap": "14px",
+        "rowGap": "14px",
+        "gridWidth": 319,
+        "gridHeight": 17764.05,
+        "wrapWidth": 366,
+        "wrapClientHeight": 293,
+        "wrapScrollHeight": 18616,
+        "tileBoxSizes": [
+          "97x97"
+        ],
+        "tileSizes": [
+          "97x114.19",
+          "97x128.08"
+        ],
+        "rows": 137,
+        "rowHeights": [
+          128.18,
+          128.19,
+          142.08,
+          142.07
+        ]
+      },
+      "badBreaks": [],
+      "wrapping": [],
+      "issues": {
+        "nameNameOverlaps": [],
+        "badgeNameOverlaps": [],
+        "starNameOverlaps": [],
+        "clippedNames": [],
+        "shortTapTargets": []
+      }
+    },
+    {
+      "run": {
+        "name": "390x844-zh-l",
+        "width": 390,
+        "height": 844,
+        "lang": "zh",
+        "size": "l",
+        "dpr": 1,
+        "viewport": {
+          "name": "",
+          "width": 390,
+          "height": 844,
+          "dpr": 1,
+          "lang": "zh-CN",
+          "textSize": "l",
+          "scale": "1.15"
+        }
+      },
+      "errors": [],
+      "consoleErrors": [],
+      "reqfail": [],
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 0,
+        "namesWiderThanContent06": 0,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "minLineWidth": 23.25,
+        "maxLineWidth": 63.75,
+        "minLastLineWidthWrapping": 999,
+        "tapCount": 427,
+        "minTapW": 48,
+        "minTapH": 44,
+        "gridTemplateColumns": "97px 97px 97px",
+        "colWidths": [
+          97,
+          97,
+          97
+        ],
+        "columnGap": "14px",
+        "rowGap": "14px",
+        "gridWidth": 319,
+        "gridHeight": 18060.31,
+        "wrapWidth": 366,
+        "wrapClientHeight": 281,
+        "wrapScrollHeight": 18958,
+        "tileBoxSizes": [
+          "97x97"
+        ],
+        "tileSizes": [
+          "97x116.19",
+          "97x131.56"
+        ],
+        "rows": 137,
+        "rowHeights": [
+          130.19,
+          130.18,
+          145.57,
+          145.56
+        ]
+      },
+      "badBreaks": [],
+      "wrapping": [],
+      "issues": {
+        "nameNameOverlaps": [],
+        "badgeNameOverlaps": [],
+        "starNameOverlaps": [],
+        "clippedNames": [],
+        "shortTapTargets": []
+      }
+    },
+    {
+      "run": {
+        "name": "1024x768-en-m",
+        "width": 1024,
+        "height": 768,
+        "lang": "en",
+        "size": "m",
+        "dpr": 1,
+        "viewport": {
+          "name": "",
+          "width": 1024,
+          "height": 768,
+          "dpr": 1,
+          "lang": "en",
+          "textSize": "m",
+          "scale": "1"
+        }
+      },
+      "errors": [],
+      "consoleErrors": [],
+      "reqfail": [],
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 0,
+        "namesWiderThanContent06": 0,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "minLineWidth": 17.34,
+        "maxLineWidth": 104.14,
+        "minLastLineWidthWrapping": 999,
+        "tapCount": 427,
+        "minTapW": 48,
+        "minTapH": 44,
+        "gridTemplateColumns": "128px 128px 128px 128px 128px",
+        "colWidths": [
+          128,
+          128,
+          128,
+          128,
+          128
+        ],
+        "columnGap": "13px",
+        "rowGap": "13px",
+        "gridWidth": 692,
+        "gridHeight": 13174.73,
+        "wrapWidth": 720,
+        "wrapClientHeight": 282,
+        "wrapScrollHeight": 13623,
+        "tileBoxSizes": [
+          "128x128"
+        ],
+        "tileSizes": [
+          "128x145.19",
+          "128x159.08"
+        ],
+        "rows": 82,
+        "rowHeights": [
+          158.19,
+          172.07,
+          172.08,
+          158.18
+        ]
+      },
+      "badBreaks": [],
+      "wrapping": [],
+      "issues": {
+        "nameNameOverlaps": [],
+        "badgeNameOverlaps": [],
+        "starNameOverlaps": [],
+        "clippedNames": [],
+        "shortTapTargets": []
+      }
+    },
+    {
+      "run": {
+        "name": "1024x768-en-l",
+        "width": 1024,
+        "height": 768,
+        "lang": "en",
+        "size": "l",
+        "dpr": 1,
+        "viewport": {
+          "name": "",
+          "width": 1024,
+          "height": 768,
+          "dpr": 1,
+          "lang": "en",
+          "textSize": "l",
+          "scale": "1.15"
+        }
+      },
+      "errors": [],
+      "consoleErrors": [],
+      "reqfail": [],
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 0,
+        "namesWiderThanContent06": 0,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "minLineWidth": 23.25,
+        "maxLineWidth": 123.72,
+        "minLastLineWidthWrapping": 999,
+        "tapCount": 427,
+        "minTapW": 48,
+        "minTapH": 44,
+        "gridTemplateColumns": "128px 128px 128px 128px 128px",
+        "colWidths": [
+          128,
+          128,
+          128,
+          128,
+          128
+        ],
+        "columnGap": "13px",
+        "rowGap": "13px",
+        "gridWidth": 692,
+        "gridHeight": 13361,
+        "wrapWidth": 720,
+        "wrapClientHeight": 272,
+        "wrapScrollHeight": 13847,
+        "tileBoxSizes": [
+          "128x128"
+        ],
+        "tileSizes": [
+          "128x147.19",
+          "128x162.56"
+        ],
+        "rows": 82,
+        "rowHeights": [
+          160.18,
+          175.57,
+          160.19,
+          175.56
+        ]
+      },
+      "badBreaks": [],
+      "wrapping": [],
+      "issues": {
+        "nameNameOverlaps": [],
+        "badgeNameOverlaps": [],
+        "starNameOverlaps": [],
+        "clippedNames": [],
+        "shortTapTargets": []
+      }
+    },
+    {
+      "run": {
+        "name": "1024x768-zh-m",
+        "width": 1024,
+        "height": 768,
+        "lang": "zh",
+        "size": "m",
+        "dpr": 1,
+        "viewport": {
+          "name": "",
+          "width": 1024,
+          "height": 768,
+          "dpr": 1,
+          "lang": "zh-CN",
+          "textSize": "m",
+          "scale": "1"
+        }
+      },
+      "errors": [],
+      "consoleErrors": [],
+      "reqfail": [],
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 0,
+        "namesWiderThanContent06": 0,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "minLineWidth": 17.34,
+        "maxLineWidth": 53.91,
+        "minLastLineWidthWrapping": 999,
+        "tapCount": 427,
+        "minTapW": 48,
+        "minTapH": 44,
+        "gridTemplateColumns": "128px 128px 128px 128px 128px",
+        "colWidths": [
+          128,
+          128,
+          128,
+          128,
+          128
+        ],
+        "columnGap": "13px",
+        "rowGap": "13px",
+        "gridWidth": 692,
+        "gridHeight": 13174.73,
+        "wrapWidth": 720,
+        "wrapClientHeight": 283,
+        "wrapScrollHeight": 13623,
+        "tileBoxSizes": [
+          "128x128"
+        ],
+        "tileSizes": [
+          "128x145.19",
+          "128x159.08"
+        ],
+        "rows": 82,
+        "rowHeights": [
+          158.19,
+          172.07,
+          172.08,
+          158.18
+        ]
+      },
+      "badBreaks": [],
+      "wrapping": [],
+      "issues": {
+        "nameNameOverlaps": [],
+        "badgeNameOverlaps": [],
+        "starNameOverlaps": [],
+        "clippedNames": [],
+        "shortTapTargets": []
+      }
+    },
+    {
+      "run": {
+        "name": "1024x768-zh-l",
+        "width": 1024,
+        "height": 768,
+        "lang": "zh",
+        "size": "l",
+        "dpr": 1,
+        "viewport": {
+          "name": "",
+          "width": 1024,
+          "height": 768,
+          "dpr": 1,
+          "lang": "zh-CN",
+          "textSize": "l",
+          "scale": "1.15"
+        }
+      },
+      "errors": [],
+      "consoleErrors": [],
+      "reqfail": [],
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 0,
+        "namesWiderThanContent06": 0,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "minLineWidth": 23.25,
+        "maxLineWidth": 63.75,
+        "minLastLineWidthWrapping": 999,
+        "tapCount": 427,
+        "minTapW": 48,
+        "minTapH": 44,
+        "gridTemplateColumns": "128px 128px 128px 128px 128px",
+        "colWidths": [
+          128,
+          128,
+          128,
+          128,
+          128
+        ],
+        "columnGap": "13px",
+        "rowGap": "13px",
+        "gridWidth": 692,
+        "gridHeight": 13361,
+        "wrapWidth": 720,
+        "wrapClientHeight": 274,
+        "wrapScrollHeight": 13833,
+        "tileBoxSizes": [
+          "128x128"
+        ],
+        "tileSizes": [
+          "128x147.19",
+          "128x162.56"
+        ],
+        "rows": 82,
+        "rowHeights": [
+          160.19,
+          175.56,
+          160.18
+        ]
+      },
+      "badBreaks": [],
+      "wrapping": [],
+      "issues": {
+        "nameNameOverlaps": [],
+        "badgeNameOverlaps": [],
+        "starNameOverlaps": [],
+        "clippedNames": [],
+        "shortTapTargets": []
+      }
+    }
+  ],
+  "shots": [
+    {
+      "label": "GINGERBREAD",
+      "slug": "gingerbread",
+      "row": "/tmp/ctn-2/out/shots/after-gingerbread-row.png",
+      "screen": "/tmp/ctn-2/out/shots/after-gingerbread-screen.png"
+    },
+    {
+      "label": "MONSTER TRUCK",
+      "slug": "monster-truck",
+      "row": "/tmp/ctn-2/out/shots/after-monster-truck-row.png",
+      "screen": "/tmp/ctn-2/out/shots/after-monster-truck-screen.png"
+    }
+  ]
+}

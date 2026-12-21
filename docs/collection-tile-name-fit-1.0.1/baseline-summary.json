@@ -1,0 +1,2060 @@
+{
+  "label": "beforeclean",
+  "runs": [
+    {
+      "run": "390x844-en-m",
+      "viewport": "390x844",
+      "lang": "en",
+      "textSize": "m",
+      "dpr": 1,
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 4,
+        "namesWiderThanContent1px": 3,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "nameNameOverlapPairs": 0,
+        "overflowingNames": 3,
+        "clippedNames": 0,
+        "clippedAncestors": [
+          {
+            "tag": "div",
+            "id": "",
+            "cls": "card card--collection col-card",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "relative"
+          },
+          {
+            "tag": "section",
+            "id": "screen-collection",
+            "cls": "screen screen--overlay screen--collection col-screen show",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "absolute"
+          },
+          {
+            "tag": "div",
+            "id": "app",
+            "cls": "has-touch is-ready",
+            "overflowX": "clip",
+            "overflowY": "clip",
+            "position": "fixed"
+          },
+          {
+            "tag": "body",
+            "id": "",
+            "cls": "",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "fixed"
+          }
+        ],
+        "badgeNameOverlaps": 0,
+        "starNameOverlaps": 0,
+        "equippedIssues": 0,
+        "controls": 427,
+        "controlsBelow44": 0,
+        "minControlW": 48,
+        "minControlH": 44,
+        "stateBadges": 410,
+        "stars": 4,
+        "equipped": 1
+      },
+      "widest": [
+        {
+          "id": "car-monster-truck",
+          "text": "MONSTER TRUCK",
+          "width": 104.14,
+          "contentWidth": 97,
+          "overflow": 7.14,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "GALAXY CRUISER",
+          "width": 103.92,
+          "contentWidth": 97,
+          "overflow": 6.92,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "garden_mushroom",
+          "text": "Moss Mushroom",
+          "width": 100.14,
+          "contentWidth": 97,
+          "overflow": 3.14,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "ship-solar-phoenix",
+          "text": "SOLAR PHOENIX",
+          "width": 97.14,
+          "contentWidth": 97,
+          "overflow": 0.14,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "dream_counting_sheep",
+          "text": "Counting Sheep",
+          "width": 95.92,
+          "contentWidth": 97,
+          "overflow": -1.08,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "clock_tower_midnight_chime",
+          "text": "Midnight Chime",
+          "width": 94.92,
+          "contentWidth": 97,
+          "overflow": -2.08,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "alien-overlord-zrg",
+          "text": "OVERLORD ZRG",
+          "width": 93.38,
+          "contentWidth": 97,
+          "overflow": -3.62,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "spellbook_archmage_staff",
+          "text": "Archmage Staff",
+          "width": 92.92,
+          "contentWidth": 97,
+          "overflow": -4.08,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "pickleball_kitchenkeeper",
+          "text": "Kitchen Keeper",
+          "width": 91.92,
+          "contentWidth": 97,
+          "overflow": -5.08,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "animal-golden-chick",
+          "text": "GOLDEN CHICK",
+          "width": 90.38,
+          "contentWidth": 97,
+          "overflow": -6.62,
+          "lineCount": 1,
+          "fontSize": "11px"
+        }
+      ],
+      "top2": [
+        {
+          "id": "car-monster-truck",
+          "text": "MONSTER TRUCK",
+          "width": 104.14,
+          "contentWidth": 97,
+          "overflow": 7.14,
+          "lineCount": 1
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "GALAXY CRUISER",
+          "width": 103.92,
+          "contentWidth": 97,
+          "overflow": 6.92,
+          "lineCount": 1
+        }
+      ],
+      "nameOverlaps": [],
+      "overflowingNames": [
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "GALAXY CRUISER",
+          "name": {
+            "x": 35.5,
+            "y": 1749.75,
+            "w": 97,
+            "h": 13.1875,
+            "l": 35.5,
+            "t": 1749.75,
+            "r": 132.5,
+            "b": 1762.9375
+          },
+          "why": [
+            "horizontal line 35.50..139.42 vs box 35.50..132.50"
+          ],
+          "lines": [
+            {
+              "x": 35.5,
+              "y": 1749.75,
+              "w": 103.92,
+              "h": 13,
+              "l": 35.5,
+              "t": 1749.75,
+              "r": 139.42,
+              "b": 1762.75
+            }
+          ],
+          "fontSize": "11px",
+          "overflow": 6.92
+        },
+        {
+          "id": "car-monster-truck",
+          "text": "MONSTER TRUCK",
+          "name": {
+            "x": 35.5,
+            "y": 3073.296875,
+            "w": 97,
+            "h": 13.1875,
+            "l": 35.5,
+            "t": 3073.296875,
+            "r": 132.5,
+            "b": 3086.484375
+          },
+          "why": [
+            "horizontal line 35.50..139.64 vs box 35.50..132.50"
+          ],
+          "lines": [
+            {
+              "x": 35.5,
+              "y": 3073.3,
+              "w": 104.14,
+              "h": 13,
+              "l": 35.5,
+              "t": 3073.3,
+              "r": 139.64,
+              "b": 3086.3
+            }
+          ],
+          "fontSize": "11px",
+          "overflow": 7.14
+        },
+        {
+          "id": "garden_mushroom",
+          "text": "Moss Mushroom",
+          "name": {
+            "x": 257.5,
+            "y": 7314.203125,
+            "w": 97,
+            "h": 13.1875,
+            "l": 257.5,
+            "t": 7314.203125,
+            "r": 354.5,
+            "b": 7327.390625
+          },
+          "why": [
+            "horizontal line 257.50..357.64 vs box 257.50..354.50"
+          ],
+          "lines": [
+            {
+              "x": 257.5,
+              "y": 7314.2,
+              "w": 100.14,
+              "h": 13,
+              "l": 257.5,
+              "t": 7314.2,
+              "r": 357.64,
+              "b": 7327.2
+            }
+          ],
+          "fontSize": "11px",
+          "overflow": 3.14
+        }
+      ],
+      "clippedNames": [],
+      "badgeOverlaps": [],
+      "starOverlaps": [],
+      "equippedIssues": [],
+      "tapBelow44": [],
+      "errors": [],
+      "requestFailures": []
+    },
+    {
+      "run": "390x844-en-l",
+      "viewport": "390x844",
+      "lang": "en",
+      "textSize": "l",
+      "dpr": 1,
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 43,
+        "namesWiderThanContent1px": 36,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "nameNameOverlapPairs": 2,
+        "overflowingNames": 41,
+        "clippedNames": 0,
+        "clippedAncestors": [
+          {
+            "tag": "div",
+            "id": "",
+            "cls": "card card--collection col-card",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "relative"
+          },
+          {
+            "tag": "section",
+            "id": "screen-collection",
+            "cls": "screen screen--overlay screen--collection col-screen show",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "absolute"
+          },
+          {
+            "tag": "div",
+            "id": "app",
+            "cls": "has-touch is-ready",
+            "overflowX": "clip",
+            "overflowY": "clip",
+            "position": "fixed"
+          },
+          {
+            "tag": "body",
+            "id": "",
+            "cls": "",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "fixed"
+          }
+        ],
+        "badgeNameOverlaps": 0,
+        "starNameOverlaps": 0,
+        "equippedIssues": 0,
+        "controls": 427,
+        "controlsBelow44": 0,
+        "minControlW": 48,
+        "minControlH": 44,
+        "stateBadges": 410,
+        "stars": 4,
+        "equipped": 1
+      },
+      "widest": [
+        {
+          "id": "car-monster-truck",
+          "text": "MONSTER TRUCK",
+          "width": 123.72,
+          "contentWidth": 97,
+          "overflow": 26.72,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "GALAXY CRUISER",
+          "width": 123.47,
+          "contentWidth": 97,
+          "overflow": 26.47,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "ship-solar-phoenix",
+          "text": "SOLAR PHOENIX",
+          "width": 116.72,
+          "contentWidth": 97,
+          "overflow": 19.72,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "garden_mushroom",
+          "text": "Moss Mushroom",
+          "width": 116.72,
+          "contentWidth": 97,
+          "overflow": 19.72,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "alien-overlord-zrg",
+          "text": "OVERLORD ZRG",
+          "width": 111.97,
+          "contentWidth": 97,
+          "overflow": 14.97,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "spellbook_archmage_staff",
+          "text": "Archmage Staff",
+          "width": 111.47,
+          "contentWidth": 97,
+          "overflow": 14.47,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "dream_counting_sheep",
+          "text": "Counting Sheep",
+          "width": 111.47,
+          "contentWidth": 97,
+          "overflow": 14.47,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "clock_tower_midnight_chime",
+          "text": "Midnight Chime",
+          "width": 110.47,
+          "contentWidth": 97,
+          "overflow": 13.47,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "animal-golden-chick",
+          "text": "GOLDEN CHICK",
+          "width": 108.97,
+          "contentWidth": 97,
+          "overflow": 11.97,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "pickleball_kitchenkeeper",
+          "text": "Kitchen Keeper",
+          "width": 108.47,
+          "contentWidth": 97,
+          "overflow": 11.47,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        }
+      ],
+      "top2": [
+        {
+          "id": "car-monster-truck",
+          "text": "MONSTER TRUCK",
+          "width": 123.72,
+          "contentWidth": 97,
+          "overflow": 26.72,
+          "lineCount": 1
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "GALAXY CRUISER",
+          "width": 123.47,
+          "contentWidth": 97,
+          "overflow": 26.47,
+          "lineCount": 1
+        }
+      ],
+      "nameOverlaps": [
+        {
+          "a": "ship-galaxy-cruiser",
+          "b": "ship-nova-titan",
+          "aText": "GALAXY CRUISER",
+          "bText": "NOVA TITAN",
+          "w": 7.22,
+          "h": 15,
+          "area": 108.3
+        },
+        {
+          "a": "car-monster-truck",
+          "b": "car-golden-gt",
+          "aText": "MONSTER TRUCK",
+          "bText": "GOLDEN GT",
+          "w": 6.09,
+          "h": 15,
+          "area": 91.35
+        }
+      ],
+      "overflowingNames": [
+        {
+          "id": "ship-lunar-scout",
+          "text": "LUNAR SCOUT",
+          "name": {
+            "x": 257.5,
+            "y": 1550.703125,
+            "w": 97,
+            "h": 15.1875,
+            "l": 257.5,
+            "t": 1550.703125,
+            "r": 354.5,
+            "b": 1565.890625
+          },
+          "why": [
+            "horizontal line 257.50..359.72 vs box 257.50..354.50"
+          ],
+          "lines": [
+            {
+              "x": 257.5,
+              "y": 1550.7,
+              "w": 102.22,
+              "h": 15,
+              "l": 257.5,
+              "t": 1550.7,
+              "r": 359.72,
+              "b": 1565.7
+            }
+          ],
+          "fontSize": "12.65px",
+          "overflow": 5.22
+        },
+        {
+          "id": "ship-nebula-wing",
+          "text": "NEBULA WING",
+          "name": {
+            "x": 146.5,
+            "y": 1680.890625,
+            "w": 97,
+            "h": 15.1875,
+            "l": 146.5,
+            "t": 1680.890625,
+            "r": 243.5,
+            "b": 1696.078125
+          },
+          "why": [
+            "horizontal line 146.50..248.72 vs box 146.50..243.50"
+          ],
+          "lines": [
+            {
+              "x": 146.5,
+              "y": 1680.89,
+              "w": 102.22,
+              "h": 15,
+              "l": 146.5,
+              "t": 1680.89,
+              "r": 248.72,
+              "b": 1695.89
+            }
+          ],
+          "fontSize": "12.65px",
+          "overflow": 5.22
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "GALAXY CRUISER",
+          "name": {
+            "x": 35.5,
+            "y": 1811.078125,
+            "w": 97,
+            "h": 15.1875,
+            "l": 35.5,
+            "t": 1811.078125,
+            "r": 132.5,
+            "b": 1826.265625
+          },
+          "why": [
+            "horizontal line 35.50..158.97 vs box 35.50..132.50"
+          ],
+          "lines": [
+            {
+              "x": 35.5,
+              "y": 1811.08,
+              "w": 123.47,
+              "h": 15,
+              "l": 35.5,
+              "t": 1811.08,
+              "r": 158.97,
+              "b": 1826.08
+            }
+          ],
+          "fontSize": "12.65px",
+          "overflow": 26.47
+        },
+        {
+          "id": "ship-solar-phoenix",
+          "text": "SOLAR PHOENIX",
+          "name": {
+            "x": 257.5,
+            "y": 1811.078125,
+            "w": 97,
+            "h": 15.1875,
+            "l": 257.5,
+            "t": 1811.078125,
+            "r": 354.5,
+            "b": 1826.265625
+          },
+          "why": [
+            "horizontal line 257.50..374.22 vs box 257.50..354.50"
+          ],
+          "lines": [
+            {
+              "x": 257.5,
+              "y": 1811.08,
+              "w": 116.72,
+              "h": 15,
+              "l": 257.5,
+              "t": 1811.08,
+              "r": 374.22,
+              "b": 1826.08
+            }
+          ],
+          "fontSize": "12.65px",
+          "overflow": 19.72
+        },
+        {
+          "id": "animal-golden-chick",
+          "text": "GOLDEN CHICK",
+          "name": {
+            "x": 35.5,
+            "y": 2086.828125,
+            "w": 97,
+            "h": 15.1875,
+            "l": 35.5,
+            "t": 2086.828125,
+            "r": 132.5,
+            "b": 2102.015625
+          },
+          "why": [
+            "horizontal line 35.50..144.47 vs box 35.50..132.50"
+          ],
+          "lines": [
+            {
+              "x": 35.5,
+              "y": 2086.83,
+              "w": 108.97,
+              "h": 15,
+              "l": 35.5,
+              "t": 2086.83,
+              "r": 144.47,
+              "b": 2101.83
+            }
+          ],
+          "fontSize": "12.65px",
+          "overflow": 11.97
+        }
+      ],
+      "clippedNames": [],
+      "badgeOverlaps": [],
+      "starOverlaps": [],
+      "equippedIssues": [],
+      "tapBelow44": [],
+      "errors": [],
+      "requestFailures": []
+    },
+    {
+      "run": "390x844-zh-m",
+      "viewport": "390x844",
+      "lang": "zh",
+      "textSize": "m",
+      "dpr": 1,
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 0,
+        "namesWiderThanContent1px": 0,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "nameNameOverlapPairs": 0,
+        "overflowingNames": 0,
+        "clippedNames": 0,
+        "clippedAncestors": [
+          {
+            "tag": "div",
+            "id": "",
+            "cls": "card card--collection col-card",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "relative"
+          },
+          {
+            "tag": "section",
+            "id": "screen-collection",
+            "cls": "screen screen--overlay screen--collection col-screen show",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "absolute"
+          },
+          {
+            "tag": "div",
+            "id": "app",
+            "cls": "has-touch is-ready",
+            "overflowX": "clip",
+            "overflowY": "clip",
+            "position": "fixed"
+          },
+          {
+            "tag": "body",
+            "id": "",
+            "cls": "",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "fixed"
+          }
+        ],
+        "badgeNameOverlaps": 0,
+        "starNameOverlaps": 0,
+        "equippedIssues": 0,
+        "controls": 427,
+        "controlsBelow44": 0,
+        "minControlW": 48,
+        "minControlH": 44,
+        "stateBadges": 410,
+        "stars": 4,
+        "equipped": 1
+      },
+      "widest": [
+        {
+          "id": "ship-lunar-scout",
+          "text": "\u6708\u7403\u4fa6\u5bdf\u673a",
+          "width": 53.91,
+          "contentWidth": 97,
+          "overflow": -43.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "ship-quasar-jet",
+          "text": "\u7c7b\u661f\u55b7\u6c14\u673a",
+          "width": 53.91,
+          "contentWidth": 97,
+          "overflow": -43.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "\u94f6\u6cb3\u5de1\u6d0b\u8230",
+          "width": 53.91,
+          "contentWidth": 97,
+          "overflow": -43.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "animal-rainbow-unicorn",
+          "text": "\u5f69\u8679\u72ec\u89d2\u517d",
+          "width": 53.91,
+          "contentWidth": 97,
+          "overflow": -43.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "alien-slime-buddy",
+          "text": "\u53f2\u83b1\u59c6\u4f19\u4f34",
+          "width": 53.91,
+          "contentWidth": 97,
+          "overflow": -43.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "car-beach-buggy",
+          "text": "\u6c99\u6ee9\u8d8a\u91ce\u8f66",
+          "width": 53.91,
+          "contentWidth": 97,
+          "overflow": -43.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "car-taxi-cab",
+          "text": "\u51fa\u79df\u8f66\u7684\u58eb",
+          "width": 53.91,
+          "contentWidth": 97,
+          "overflow": -43.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "fantasy_slime",
+          "text": "\u82d4\u85d3\u53f2\u83b1\u59c6",
+          "width": 53.91,
+          "contentWidth": 97,
+          "overflow": -43.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "fantasy_unicorn",
+          "text": "\u6708\u5149\u72ec\u89d2\u517d",
+          "width": 53.91,
+          "contentWidth": 97,
+          "overflow": -43.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "dino_hatchling",
+          "text": "\u7834\u58f3\u5c0f\u6050\u9f99",
+          "width": 53.91,
+          "contentWidth": 97,
+          "overflow": -43.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        }
+      ],
+      "top2": [
+        {
+          "id": "ship-lunar-scout",
+          "text": "\u6708\u7403\u4fa6\u5bdf\u673a",
+          "width": 53.91,
+          "contentWidth": 97,
+          "overflow": -43.09,
+          "lineCount": 1
+        },
+        {
+          "id": "ship-quasar-jet",
+          "text": "\u7c7b\u661f\u55b7\u6c14\u673a",
+          "width": 53.91,
+          "contentWidth": 97,
+          "overflow": -43.09,
+          "lineCount": 1
+        }
+      ],
+      "nameOverlaps": [],
+      "overflowingNames": [],
+      "clippedNames": [],
+      "badgeOverlaps": [],
+      "starOverlaps": [],
+      "equippedIssues": [],
+      "tapBelow44": [],
+      "errors": [],
+      "requestFailures": []
+    },
+    {
+      "run": "390x844-zh-l",
+      "viewport": "390x844",
+      "lang": "zh",
+      "textSize": "l",
+      "dpr": 1,
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 0,
+        "namesWiderThanContent1px": 0,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "nameNameOverlapPairs": 0,
+        "overflowingNames": 0,
+        "clippedNames": 0,
+        "clippedAncestors": [
+          {
+            "tag": "div",
+            "id": "",
+            "cls": "card card--collection col-card",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "relative"
+          },
+          {
+            "tag": "section",
+            "id": "screen-collection",
+            "cls": "screen screen--overlay screen--collection col-screen show",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "absolute"
+          },
+          {
+            "tag": "div",
+            "id": "app",
+            "cls": "has-touch is-ready",
+            "overflowX": "clip",
+            "overflowY": "clip",
+            "position": "fixed"
+          },
+          {
+            "tag": "body",
+            "id": "",
+            "cls": "",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "fixed"
+          }
+        ],
+        "badgeNameOverlaps": 0,
+        "starNameOverlaps": 0,
+        "equippedIssues": 0,
+        "controls": 427,
+        "controlsBelow44": 0,
+        "minControlW": 48,
+        "minControlH": 44,
+        "stateBadges": 410,
+        "stars": 4,
+        "equipped": 1
+      },
+      "widest": [
+        {
+          "id": "ship-lunar-scout",
+          "text": "\u6708\u7403\u4fa6\u5bdf\u673a",
+          "width": 63.75,
+          "contentWidth": 97,
+          "overflow": -33.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "ship-quasar-jet",
+          "text": "\u7c7b\u661f\u55b7\u6c14\u673a",
+          "width": 63.75,
+          "contentWidth": 97,
+          "overflow": -33.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "\u94f6\u6cb3\u5de1\u6d0b\u8230",
+          "width": 63.75,
+          "contentWidth": 97,
+          "overflow": -33.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "animal-rainbow-unicorn",
+          "text": "\u5f69\u8679\u72ec\u89d2\u517d",
+          "width": 63.75,
+          "contentWidth": 97,
+          "overflow": -33.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "alien-slime-buddy",
+          "text": "\u53f2\u83b1\u59c6\u4f19\u4f34",
+          "width": 63.75,
+          "contentWidth": 97,
+          "overflow": -33.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "car-beach-buggy",
+          "text": "\u6c99\u6ee9\u8d8a\u91ce\u8f66",
+          "width": 63.75,
+          "contentWidth": 97,
+          "overflow": -33.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "car-taxi-cab",
+          "text": "\u51fa\u79df\u8f66\u7684\u58eb",
+          "width": 63.75,
+          "contentWidth": 97,
+          "overflow": -33.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "fantasy_slime",
+          "text": "\u82d4\u85d3\u53f2\u83b1\u59c6",
+          "width": 63.75,
+          "contentWidth": 97,
+          "overflow": -33.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "fantasy_unicorn",
+          "text": "\u6708\u5149\u72ec\u89d2\u517d",
+          "width": 63.75,
+          "contentWidth": 97,
+          "overflow": -33.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "dino_hatchling",
+          "text": "\u7834\u58f3\u5c0f\u6050\u9f99",
+          "width": 63.75,
+          "contentWidth": 97,
+          "overflow": -33.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        }
+      ],
+      "top2": [
+        {
+          "id": "ship-lunar-scout",
+          "text": "\u6708\u7403\u4fa6\u5bdf\u673a",
+          "width": 63.75,
+          "contentWidth": 97,
+          "overflow": -33.25,
+          "lineCount": 1
+        },
+        {
+          "id": "ship-quasar-jet",
+          "text": "\u7c7b\u661f\u55b7\u6c14\u673a",
+          "width": 63.75,
+          "contentWidth": 97,
+          "overflow": -33.25,
+          "lineCount": 1
+        }
+      ],
+      "nameOverlaps": [],
+      "overflowingNames": [],
+      "clippedNames": [],
+      "badgeOverlaps": [],
+      "starOverlaps": [],
+      "equippedIssues": [],
+      "tapBelow44": [],
+      "errors": [],
+      "requestFailures": []
+    },
+    {
+      "run": "1024x768-en-m",
+      "viewport": "1024x768",
+      "lang": "en",
+      "textSize": "m",
+      "dpr": 1,
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 0,
+        "namesWiderThanContent1px": 0,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "nameNameOverlapPairs": 0,
+        "overflowingNames": 0,
+        "clippedNames": 0,
+        "clippedAncestors": [
+          {
+            "tag": "div",
+            "id": "",
+            "cls": "card card--collection col-card",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "relative"
+          },
+          {
+            "tag": "section",
+            "id": "screen-collection",
+            "cls": "screen screen--overlay screen--collection col-screen show",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "absolute"
+          },
+          {
+            "tag": "div",
+            "id": "app",
+            "cls": "is-ready",
+            "overflowX": "clip",
+            "overflowY": "clip",
+            "position": "fixed"
+          },
+          {
+            "tag": "body",
+            "id": "",
+            "cls": "",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "fixed"
+          }
+        ],
+        "badgeNameOverlaps": 0,
+        "starNameOverlaps": 0,
+        "equippedIssues": 0,
+        "controls": 427,
+        "controlsBelow44": 0,
+        "minControlW": 48,
+        "minControlH": 44,
+        "stateBadges": 410,
+        "stars": 4,
+        "equipped": 1
+      },
+      "widest": [
+        {
+          "id": "car-monster-truck",
+          "text": "MONSTER TRUCK",
+          "width": 104.14,
+          "contentWidth": 128,
+          "overflow": -23.86,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "GALAXY CRUISER",
+          "width": 103.92,
+          "contentWidth": 128,
+          "overflow": -24.08,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "garden_mushroom",
+          "text": "Moss Mushroom",
+          "width": 100.14,
+          "contentWidth": 128,
+          "overflow": -27.86,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "ship-solar-phoenix",
+          "text": "SOLAR PHOENIX",
+          "width": 97.14,
+          "contentWidth": 128,
+          "overflow": -30.86,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "dream_counting_sheep",
+          "text": "Counting Sheep",
+          "width": 95.92,
+          "contentWidth": 128,
+          "overflow": -32.08,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "clock_tower_midnight_chime",
+          "text": "Midnight Chime",
+          "width": 94.92,
+          "contentWidth": 128,
+          "overflow": -33.08,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "alien-overlord-zrg",
+          "text": "OVERLORD ZRG",
+          "width": 93.38,
+          "contentWidth": 128,
+          "overflow": -34.62,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "spellbook_archmage_staff",
+          "text": "Archmage Staff",
+          "width": 92.92,
+          "contentWidth": 128,
+          "overflow": -35.08,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "pickleball_kitchenkeeper",
+          "text": "Kitchen Keeper",
+          "width": 91.92,
+          "contentWidth": 128,
+          "overflow": -36.08,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "animal-golden-chick",
+          "text": "GOLDEN CHICK",
+          "width": 90.38,
+          "contentWidth": 128,
+          "overflow": -37.62,
+          "lineCount": 1,
+          "fontSize": "11px"
+        }
+      ],
+      "top2": [
+        {
+          "id": "car-monster-truck",
+          "text": "MONSTER TRUCK",
+          "width": 104.14,
+          "contentWidth": 128,
+          "overflow": -23.86,
+          "lineCount": 1
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "GALAXY CRUISER",
+          "width": 103.92,
+          "contentWidth": 128,
+          "overflow": -24.08,
+          "lineCount": 1
+        }
+      ],
+      "nameOverlaps": [],
+      "overflowingNames": [],
+      "clippedNames": [],
+      "badgeOverlaps": [],
+      "starOverlaps": [],
+      "equippedIssues": [],
+      "tapBelow44": [],
+      "errors": [],
+      "requestFailures": []
+    },
+    {
+      "run": "1024x768-en-l",
+      "viewport": "1024x768",
+      "lang": "en",
+      "textSize": "l",
+      "dpr": 1,
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 0,
+        "namesWiderThanContent1px": 0,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "nameNameOverlapPairs": 0,
+        "overflowingNames": 0,
+        "clippedNames": 0,
+        "clippedAncestors": [
+          {
+            "tag": "div",
+            "id": "",
+            "cls": "card card--collection col-card",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "relative"
+          },
+          {
+            "tag": "section",
+            "id": "screen-collection",
+            "cls": "screen screen--overlay screen--collection col-screen show",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "absolute"
+          },
+          {
+            "tag": "div",
+            "id": "app",
+            "cls": "is-ready",
+            "overflowX": "clip",
+            "overflowY": "clip",
+            "position": "fixed"
+          },
+          {
+            "tag": "body",
+            "id": "",
+            "cls": "",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "fixed"
+          }
+        ],
+        "badgeNameOverlaps": 0,
+        "starNameOverlaps": 0,
+        "equippedIssues": 0,
+        "controls": 427,
+        "controlsBelow44": 0,
+        "minControlW": 48,
+        "minControlH": 44,
+        "stateBadges": 410,
+        "stars": 4,
+        "equipped": 1
+      },
+      "widest": [
+        {
+          "id": "car-monster-truck",
+          "text": "MONSTER TRUCK",
+          "width": 123.72,
+          "contentWidth": 128,
+          "overflow": -4.28,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "GALAXY CRUISER",
+          "width": 123.47,
+          "contentWidth": 128,
+          "overflow": -4.53,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "ship-solar-phoenix",
+          "text": "SOLAR PHOENIX",
+          "width": 116.72,
+          "contentWidth": 128,
+          "overflow": -11.28,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "garden_mushroom",
+          "text": "Moss Mushroom",
+          "width": 116.72,
+          "contentWidth": 128,
+          "overflow": -11.28,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "alien-overlord-zrg",
+          "text": "OVERLORD ZRG",
+          "width": 111.97,
+          "contentWidth": 128,
+          "overflow": -16.03,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "spellbook_archmage_staff",
+          "text": "Archmage Staff",
+          "width": 111.47,
+          "contentWidth": 128,
+          "overflow": -16.53,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "dream_counting_sheep",
+          "text": "Counting Sheep",
+          "width": 111.47,
+          "contentWidth": 128,
+          "overflow": -16.53,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "clock_tower_midnight_chime",
+          "text": "Midnight Chime",
+          "width": 110.47,
+          "contentWidth": 128,
+          "overflow": -17.53,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "animal-golden-chick",
+          "text": "GOLDEN CHICK",
+          "width": 108.97,
+          "contentWidth": 128,
+          "overflow": -19.03,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "pickleball_kitchenkeeper",
+          "text": "Kitchen Keeper",
+          "width": 108.47,
+          "contentWidth": 128,
+          "overflow": -19.53,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        }
+      ],
+      "top2": [
+        {
+          "id": "car-monster-truck",
+          "text": "MONSTER TRUCK",
+          "width": 123.72,
+          "contentWidth": 128,
+          "overflow": -4.28,
+          "lineCount": 1
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "GALAXY CRUISER",
+          "width": 123.47,
+          "contentWidth": 128,
+          "overflow": -4.53,
+          "lineCount": 1
+        }
+      ],
+      "nameOverlaps": [],
+      "overflowingNames": [],
+      "clippedNames": [],
+      "badgeOverlaps": [],
+      "starOverlaps": [],
+      "equippedIssues": [],
+      "tapBelow44": [],
+      "errors": [],
+      "requestFailures": []
+    },
+    {
+      "run": "1024x768-zh-m",
+      "viewport": "1024x768",
+      "lang": "zh",
+      "textSize": "m",
+      "dpr": 1,
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 0,
+        "namesWiderThanContent1px": 0,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "nameNameOverlapPairs": 0,
+        "overflowingNames": 0,
+        "clippedNames": 0,
+        "clippedAncestors": [
+          {
+            "tag": "div",
+            "id": "",
+            "cls": "card card--collection col-card",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "relative"
+          },
+          {
+            "tag": "section",
+            "id": "screen-collection",
+            "cls": "screen screen--overlay screen--collection col-screen show",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "absolute"
+          },
+          {
+            "tag": "div",
+            "id": "app",
+            "cls": "is-ready",
+            "overflowX": "clip",
+            "overflowY": "clip",
+            "position": "fixed"
+          },
+          {
+            "tag": "body",
+            "id": "",
+            "cls": "",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "fixed"
+          }
+        ],
+        "badgeNameOverlaps": 0,
+        "starNameOverlaps": 0,
+        "equippedIssues": 0,
+        "controls": 427,
+        "controlsBelow44": 0,
+        "minControlW": 48,
+        "minControlH": 44,
+        "stateBadges": 410,
+        "stars": 4,
+        "equipped": 1
+      },
+      "widest": [
+        {
+          "id": "ship-lunar-scout",
+          "text": "\u6708\u7403\u4fa6\u5bdf\u673a",
+          "width": 53.91,
+          "contentWidth": 128,
+          "overflow": -74.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "ship-quasar-jet",
+          "text": "\u7c7b\u661f\u55b7\u6c14\u673a",
+          "width": 53.91,
+          "contentWidth": 128,
+          "overflow": -74.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "\u94f6\u6cb3\u5de1\u6d0b\u8230",
+          "width": 53.91,
+          "contentWidth": 128,
+          "overflow": -74.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "animal-rainbow-unicorn",
+          "text": "\u5f69\u8679\u72ec\u89d2\u517d",
+          "width": 53.91,
+          "contentWidth": 128,
+          "overflow": -74.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "alien-slime-buddy",
+          "text": "\u53f2\u83b1\u59c6\u4f19\u4f34",
+          "width": 53.91,
+          "contentWidth": 128,
+          "overflow": -74.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "car-beach-buggy",
+          "text": "\u6c99\u6ee9\u8d8a\u91ce\u8f66",
+          "width": 53.91,
+          "contentWidth": 128,
+          "overflow": -74.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "car-taxi-cab",
+          "text": "\u51fa\u79df\u8f66\u7684\u58eb",
+          "width": 53.91,
+          "contentWidth": 128,
+          "overflow": -74.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "fantasy_slime",
+          "text": "\u82d4\u85d3\u53f2\u83b1\u59c6",
+          "width": 53.91,
+          "contentWidth": 128,
+          "overflow": -74.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "fantasy_unicorn",
+          "text": "\u6708\u5149\u72ec\u89d2\u517d",
+          "width": 53.91,
+          "contentWidth": 128,
+          "overflow": -74.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        },
+        {
+          "id": "dino_hatchling",
+          "text": "\u7834\u58f3\u5c0f\u6050\u9f99",
+          "width": 53.91,
+          "contentWidth": 128,
+          "overflow": -74.09,
+          "lineCount": 1,
+          "fontSize": "11px"
+        }
+      ],
+      "top2": [
+        {
+          "id": "ship-lunar-scout",
+          "text": "\u6708\u7403\u4fa6\u5bdf\u673a",
+          "width": 53.91,
+          "contentWidth": 128,
+          "overflow": -74.09,
+          "lineCount": 1
+        },
+        {
+          "id": "ship-quasar-jet",
+          "text": "\u7c7b\u661f\u55b7\u6c14\u673a",
+          "width": 53.91,
+          "contentWidth": 128,
+          "overflow": -74.09,
+          "lineCount": 1
+        }
+      ],
+      "nameOverlaps": [],
+      "overflowingNames": [],
+      "clippedNames": [],
+      "badgeOverlaps": [],
+      "starOverlaps": [],
+      "equippedIssues": [],
+      "tapBelow44": [],
+      "errors": [],
+      "requestFailures": []
+    },
+    {
+      "run": "1024x768-zh-l",
+      "viewport": "1024x768",
+      "lang": "zh",
+      "textSize": "l",
+      "dpr": 1,
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 0,
+        "namesWiderThanContent1px": 0,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "nameNameOverlapPairs": 0,
+        "overflowingNames": 0,
+        "clippedNames": 0,
+        "clippedAncestors": [
+          {
+            "tag": "div",
+            "id": "",
+            "cls": "card card--collection col-card",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "relative"
+          },
+          {
+            "tag": "section",
+            "id": "screen-collection",
+            "cls": "screen screen--overlay screen--collection col-screen show",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "absolute"
+          },
+          {
+            "tag": "div",
+            "id": "app",
+            "cls": "is-ready",
+            "overflowX": "clip",
+            "overflowY": "clip",
+            "position": "fixed"
+          },
+          {
+            "tag": "body",
+            "id": "",
+            "cls": "",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "fixed"
+          }
+        ],
+        "badgeNameOverlaps": 0,
+        "starNameOverlaps": 0,
+        "equippedIssues": 0,
+        "controls": 427,
+        "controlsBelow44": 0,
+        "minControlW": 48,
+        "minControlH": 44,
+        "stateBadges": 410,
+        "stars": 4,
+        "equipped": 1
+      },
+      "widest": [
+        {
+          "id": "ship-lunar-scout",
+          "text": "\u6708\u7403\u4fa6\u5bdf\u673a",
+          "width": 63.75,
+          "contentWidth": 128,
+          "overflow": -64.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "ship-quasar-jet",
+          "text": "\u7c7b\u661f\u55b7\u6c14\u673a",
+          "width": 63.75,
+          "contentWidth": 128,
+          "overflow": -64.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "\u94f6\u6cb3\u5de1\u6d0b\u8230",
+          "width": 63.75,
+          "contentWidth": 128,
+          "overflow": -64.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "animal-rainbow-unicorn",
+          "text": "\u5f69\u8679\u72ec\u89d2\u517d",
+          "width": 63.75,
+          "contentWidth": 128,
+          "overflow": -64.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "alien-slime-buddy",
+          "text": "\u53f2\u83b1\u59c6\u4f19\u4f34",
+          "width": 63.75,
+          "contentWidth": 128,
+          "overflow": -64.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "car-beach-buggy",
+          "text": "\u6c99\u6ee9\u8d8a\u91ce\u8f66",
+          "width": 63.75,
+          "contentWidth": 128,
+          "overflow": -64.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "car-taxi-cab",
+          "text": "\u51fa\u79df\u8f66\u7684\u58eb",
+          "width": 63.75,
+          "contentWidth": 128,
+          "overflow": -64.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "fantasy_slime",
+          "text": "\u82d4\u85d3\u53f2\u83b1\u59c6",
+          "width": 63.75,
+          "contentWidth": 128,
+          "overflow": -64.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "fantasy_unicorn",
+          "text": "\u6708\u5149\u72ec\u89d2\u517d",
+          "width": 63.75,
+          "contentWidth": 128,
+          "overflow": -64.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "dino_hatchling",
+          "text": "\u7834\u58f3\u5c0f\u6050\u9f99",
+          "width": 63.75,
+          "contentWidth": 128,
+          "overflow": -64.25,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        }
+      ],
+      "top2": [
+        {
+          "id": "ship-lunar-scout",
+          "text": "\u6708\u7403\u4fa6\u5bdf\u673a",
+          "width": 63.75,
+          "contentWidth": 128,
+          "overflow": -64.25,
+          "lineCount": 1
+        },
+        {
+          "id": "ship-quasar-jet",
+          "text": "\u7c7b\u661f\u55b7\u6c14\u673a",
+          "width": 63.75,
+          "contentWidth": 128,
+          "overflow": -64.25,
+          "lineCount": 1
+        }
+      ],
+      "nameOverlaps": [],
+      "overflowingNames": [],
+      "clippedNames": [],
+      "badgeOverlaps": [],
+      "starOverlaps": [],
+      "equippedIssues": [],
+      "tapBelow44": [],
+      "errors": [],
+      "requestFailures": []
+    },
+    {
+      "run": "390x844-en-l-2x",
+      "viewport": "390x844",
+      "lang": "en",
+      "textSize": "l",
+      "dpr": 2,
+      "stats": {
+        "names": 410,
+        "namesWiderThanContent": 28,
+        "namesWiderThanContent1px": 22,
+        "namesWrapping": 0,
+        "maxLines": 1,
+        "nameNameOverlapPairs": 1,
+        "overflowingNames": 25,
+        "clippedNames": 0,
+        "clippedAncestors": [
+          {
+            "tag": "div",
+            "id": "",
+            "cls": "card card--collection col-card",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "relative"
+          },
+          {
+            "tag": "section",
+            "id": "screen-collection",
+            "cls": "screen screen--overlay screen--collection col-screen show",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "absolute"
+          },
+          {
+            "tag": "div",
+            "id": "app",
+            "cls": "has-touch is-ready",
+            "overflowX": "clip",
+            "overflowY": "clip",
+            "position": "fixed"
+          },
+          {
+            "tag": "body",
+            "id": "",
+            "cls": "",
+            "overflowX": "hidden",
+            "overflowY": "hidden",
+            "position": "fixed"
+          }
+        ],
+        "badgeNameOverlaps": 0,
+        "starNameOverlaps": 0,
+        "equippedIssues": 0,
+        "controls": 427,
+        "controlsBelow44": 0,
+        "minControlW": 48,
+        "minControlH": 44,
+        "stateBadges": 410,
+        "stars": 4,
+        "equipped": 1
+      },
+      "widest": [
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "GALAXY CRUISER",
+          "width": 119.22,
+          "contentWidth": 97,
+          "overflow": 22.22,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "car-monster-truck",
+          "text": "MONSTER TRUCK",
+          "width": 118.81,
+          "contentWidth": 97,
+          "overflow": 21.81,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "ship-solar-phoenix",
+          "text": "SOLAR PHOENIX",
+          "width": 112.8,
+          "contentWidth": 97,
+          "overflow": 15.8,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "garden_mushroom",
+          "text": "Moss Mushroom",
+          "width": 112.31,
+          "contentWidth": 97,
+          "overflow": 15.31,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "dream_counting_sheep",
+          "text": "Counting Sheep",
+          "width": 109.55,
+          "contentWidth": 97,
+          "overflow": 12.55,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "clock_tower_midnight_chime",
+          "text": "Midnight Chime",
+          "width": 108.61,
+          "contentWidth": 97,
+          "overflow": 11.61,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "alien-overlord-zrg",
+          "text": "OVERLORD ZRG",
+          "width": 107.78,
+          "contentWidth": 97,
+          "overflow": 10.78,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "spellbook_archmage_staff",
+          "text": "Archmage Staff",
+          "width": 107.38,
+          "contentWidth": 97,
+          "overflow": 10.38,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "pickleball_kitchenkeeper",
+          "text": "Kitchen Keeper",
+          "width": 105.67,
+          "contentWidth": 97,
+          "overflow": 8.67,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        },
+        {
+          "id": "animal-golden-chick",
+          "text": "GOLDEN CHICK",
+          "width": 103.89,
+          "contentWidth": 97,
+          "overflow": 6.89,
+          "lineCount": 1,
+          "fontSize": "12.65px"
+        }
+      ],
+      "top2": [
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "GALAXY CRUISER",
+          "width": 119.22,
+          "contentWidth": 97,
+          "overflow": 22.22,
+          "lineCount": 1
+        },
+        {
+          "id": "car-monster-truck",
+          "text": "MONSTER TRUCK",
+          "width": 118.81,
+          "contentWidth": 97,
+          "overflow": 21.81,
+          "lineCount": 1
+        }
+      ],
+      "nameOverlaps": [
+        {
+          "a": "ship-galaxy-cruiser",
+          "b": "ship-nova-titan",
+          "aText": "GALAXY CRUISER",
+          "bText": "NOVA TITAN",
+          "w": 1.17,
+          "h": 15,
+          "area": 17.55
+        }
+      ],
+      "overflowingNames": [
+        {
+          "id": "ship-lunar-scout",
+          "text": "LUNAR SCOUT",
+          "name": {
+            "x": 257.5,
+            "y": 1550.703125,
+            "w": 97,
+            "h": 15.1875,
+            "l": 257.5,
+            "t": 1550.703125,
+            "r": 354.5,
+            "b": 1565.890625
+          },
+          "why": [
+            "horizontal line 257.50..355.11 vs box 257.50..354.50"
+          ],
+          "lines": [
+            {
+              "x": 257.5,
+              "y": 1550.7,
+              "w": 97.61,
+              "h": 15,
+              "l": 257.5,
+              "t": 1550.7,
+              "r": 355.11,
+              "b": 1565.7
+            }
+          ],
+          "fontSize": "12.65px",
+          "overflow": 0.61
+        },
+        {
+          "id": "ship-nebula-wing",
+          "text": "NEBULA WING",
+          "name": {
+            "x": 146.5,
+            "y": 1680.890625,
+            "w": 97,
+            "h": 15.1875,
+            "l": 146.5,
+            "t": 1680.890625,
+            "r": 243.5,
+            "b": 1696.078125
+          },
+          "why": [
+            "horizontal line 146.50..244.67 vs box 146.50..243.50"
+          ],
+          "lines": [
+            {
+              "x": 146.5,
+              "y": 1680.89,
+              "w": 98.17,
+              "h": 15,
+              "l": 146.5,
+              "t": 1680.89,
+              "r": 244.67,
+              "b": 1695.89
+            }
+          ],
+          "fontSize": "12.65px",
+          "overflow": 1.17
+        },
+        {
+          "id": "ship-galaxy-cruiser",
+          "text": "GALAXY CRUISER",
+          "name": {
+            "x": 35.5,
+            "y": 1811.078125,
+            "w": 97,
+            "h": 15.1875,
+            "l": 35.5,
+            "t": 1811.078125,
+            "r": 132.5,
+            "b": 1826.265625
+          },
+          "why": [
+            "horizontal line 35.50..154.72 vs box 35.50..132.50"
+          ],
+          "lines": [
+            {
+              "x": 35.5,
+              "y": 1811.08,
+              "w": 119.22,
+              "h": 15,
+              "l": 35.5,
+              "t": 1811.08,
+              "r": 154.72,
+              "b": 1826.08
+            }
+          ],
+          "fontSize": "12.65px",
+          "overflow": 22.22
+        },
+        {
+          "id": "ship-solar-phoenix",
+          "text": "SOLAR PHOENIX",
+          "name": {
+            "x": 257.5,
+            "y": 1811.078125,
+            "w": 97,
+            "h": 15.1875,
+            "l": 257.5,
+            "t": 1811.078125,
+            "r": 354.5,
+            "b": 1826.265625
+          },
+          "why": [
+            "horizontal line 257.50..370.30 vs box 257.50..354.50"
+          ],
+          "lines": [
+            {
+              "x": 257.5,
+              "y": 1811.08,
+              "w": 112.8,
+              "h": 15,
+              "l": 257.5,
+              "t": 1811.08,
+              "r": 370.3,
+              "b": 1826.08
+            }
+          ],
+          "fontSize": "12.65px",
+          "overflow": 15.8
+        },
+        {
+          "id": "animal-golden-chick",
+          "text": "GOLDEN CHICK",
+          "name": {
+            "x": 35.5,
+            "y": 2086.828125,
+            "w": 97,
+            "h": 15.1875,
+            "l": 35.5,
+            "t": 2086.828125,
+            "r": 132.5,
+            "b": 2102.015625
+          },
+          "why": [
+            "horizontal line 35.50..139.39 vs box 35.50..132.50"
+          ],
+          "lines": [
+            {
+              "x": 35.5,
+              "y": 2086.83,
+              "w": 103.89,
+              "h": 15,
+              "l": 35.5,
+              "t": 2086.83,
+              "r": 139.39,
+              "b": 2101.83
+            }
+          ],
+          "fontSize": "12.65px",
+          "overflow": 6.89
+        }
+      ],
+      "clippedNames": [],
+      "badgeOverlaps": [],
+      "starOverlaps": [],
+      "equippedIssues": [],
+      "tapBelow44": [],
+      "errors": [],
+      "requestFailures": []
+    }
+  ]
+}

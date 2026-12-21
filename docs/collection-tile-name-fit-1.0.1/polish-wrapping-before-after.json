@@ -1,0 +1,2878 @@
+{
+  "criterion": "Bad break = last line of 1 or 2 characters, or last line width below 15% of the 97 px tile content width (14.55 px).",
+  "runs": {
+    "390x844-en-l-1x": {
+      "before": {
+        "label": "before1x",
+        "dpr": 1,
+        "htmlSize": "l",
+        "namesChecked": 410,
+        "wrappingCount": 43,
+        "wrapping": [
+          {
+            "id": "ship-lunar-scout",
+            "text": "LUNAR SCOUT",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "LUNAR",
+                "width": 48.75
+              },
+              {
+                "text": "SCOUT",
+                "width": 48.75
+              }
+            ]
+          },
+          {
+            "id": "ship-astro-blaze",
+            "text": "ASTRO BLAZE",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "ASTRO",
+                "width": 47.75
+              },
+              {
+                "text": "BLAZE",
+                "width": 44.75
+              }
+            ]
+          },
+          {
+            "id": "ship-nebula-wing",
+            "text": "NEBULA WING",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "NEBULA",
+                "width": 57.48
+              },
+              {
+                "text": "WING",
+                "width": 40
+              }
+            ]
+          },
+          {
+            "id": "ship-galaxy-cruiser",
+            "text": "GALAXY CRUISER",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GALAXY",
+                "width": 56.48
+              },
+              {
+                "text": "CRUISER",
+                "width": 62.23
+              }
+            ]
+          },
+          {
+            "id": "ship-solar-phoenix",
+            "text": "SOLAR PHOENIX",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "SOLAR",
+                "width": 46.75
+              },
+              {
+                "text": "PHOENIX",
+                "width": 65.23
+              }
+            ]
+          },
+          {
+            "id": "animal-golden-chick",
+            "text": "GOLDEN CHICK",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GOLDEN",
+                "width": 59.48
+              },
+              {
+                "text": "CHICK",
+                "width": 44.75
+              }
+            ]
+          },
+          {
+            "id": "animal-snow-bunny",
+            "text": "SNOW BUNNY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "SNOW",
+                "width": 44
+              },
+              {
+                "text": "BUNNY",
+                "width": 50.75
+              }
+            ]
+          },
+          {
+            "id": "animal-rainbow-unicorn",
+            "text": "RAINBOW UNI",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "RAINBOW",
+                "width": 69.23
+              },
+              {
+                "text": "UNI",
+                "width": 26.25
+              }
+            ]
+          },
+          {
+            "id": "alien-slime-buddy",
+            "text": "SLIME BUDDY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "SLIME",
+                "width": 42.75
+              },
+              {
+                "text": "BUDDY",
+                "width": 49.75
+              }
+            ]
+          },
+          {
+            "id": "alien-martian-mite",
+            "text": "MARTIAN MITE",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "MARTIAN",
+                "width": 65.23
+              },
+              {
+                "text": "MITE",
+                "width": 35
+              }
+            ]
+          },
+          {
+            "id": "alien-cyber-mantis",
+            "text": "CYBER MANTIS",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "CYBER",
+                "width": 46.75
+              },
+              {
+                "text": "MANTIS",
+                "width": 55.48
+              }
+            ]
+          },
+          {
+            "id": "alien-crystal-grey",
+            "text": "CRYSTAL GREY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "CRYSTAL",
+                "width": 61.23
+              },
+              {
+                "text": "GREY",
+                "width": 38
+              }
+            ]
+          },
+          {
+            "id": "alien-galaxy-brain",
+            "text": "GALAXY BRAIN",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GALAXY",
+                "width": 56.48
+              },
+              {
+                "text": "BRAIN",
+                "width": 44.75
+              }
+            ]
+          },
+          {
+            "id": "alien-overlord-zrg",
+            "text": "OVERLORD ZRG",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "OVERLORD",
+                "width": 77.98
+              },
+              {
+                "text": "ZRG",
+                "width": 29.25
+              }
+            ]
+          },
+          {
+            "id": "car-beach-buggy",
+            "text": "BEACH BUGGY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "BEACH",
+                "width": 48.75
+              },
+              {
+                "text": "BUGGY",
+                "width": 50.75
+              }
+            ]
+          },
+          {
+            "id": "car-monster-truck",
+            "text": "MONSTER TRUCK",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "MONSTER",
+                "width": 70.23
+              },
+              {
+                "text": "TRUCK",
+                "width": 48.75
+              }
+            ]
+          },
+          {
+            "id": "xmas-gingerbread",
+            "text": "GINGERBREAD",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GINGERBREA",
+                "width": 93.48
+              },
+              {
+                "text": "D",
+                "width": 10.75
+              }
+            ]
+          },
+          {
+            "id": "xmas-snow-queen",
+            "text": "SNOW QUEEN",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "SNOW",
+                "width": 44
+              },
+              {
+                "text": "QUEEN",
+                "width": 49.75
+              }
+            ]
+          },
+          {
+            "id": "fantasy_unicorn",
+            "text": "Moon Unicorn",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Moon",
+                "width": 39
+              },
+              {
+                "text": "Unicorn",
+                "width": 54.23
+              }
+            ]
+          },
+          {
+            "id": "ocean_coralguardian",
+            "text": "Coral Guardian",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Coral",
+                "width": 36.75
+              },
+              {
+                "text": "Guardian",
+                "width": 63.98
+              }
+            ]
+          },
+          {
+            "id": "dino_hatchling",
+            "text": "Egg Hatchling",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Egg",
+                "width": 26.25
+              },
+              {
+                "text": "Hatchling",
+                "width": 66.73
+              }
+            ]
+          },
+          {
+            "id": "pickleball_kitchenkeeper",
+            "text": "Kitchen Keeper",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Kitchen",
+                "width": 53.23
+              },
+              {
+                "text": "Keeper",
+                "width": 50.48
+              }
+            ]
+          },
+          {
+            "id": "garden_mushroom",
+            "text": "Moss Mushroom",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Moss",
+                "width": 37
+              },
+              {
+                "text": "Mushroom",
+                "width": 74.98
+              }
+            ]
+          },
+          {
+            "id": "garden_gnome",
+            "text": "Garden Keeper",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Garden",
+                "width": 51.48
+              },
+              {
+                "text": "Keeper",
+                "width": 50.48
+              }
+            ]
+          },
+          {
+            "id": "school_honor",
+            "text": "Honor Student",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Honor",
+                "width": 42.75
+              },
+              {
+                "text": "Student",
+                "width": 55.23
+              }
+            ]
+          },
+          {
+            "id": "cinema_chair",
+            "text": "Director Chair",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Director",
+                "width": 56.98
+              },
+              {
+                "text": "Chair",
+                "width": 36.75
+              }
+            ]
+          },
+          {
+            "id": "ninja_star",
+            "text": "Throwing Star",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Throwing",
+                "width": 64.98
+              },
+              {
+                "text": "Star",
+                "width": 29
+              }
+            ]
+          },
+          {
+            "id": "ninja_clone",
+            "text": "Shadow Clone",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Shadow",
+                "width": 55.48
+              },
+              {
+                "text": "Clone",
+                "width": 39.75
+              }
+            ]
+          },
+          {
+            "id": "clinic_blanket",
+            "text": "Warm Blanket",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Warm",
+                "width": 42
+              },
+              {
+                "text": "Blanket",
+                "width": 54.23
+              }
+            ]
+          },
+          {
+            "id": "clinic_card",
+            "text": "Get Well Card",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Get Well",
+                "width": 59.98
+              },
+              {
+                "text": "Card",
+                "width": 33
+              }
+            ]
+          },
+          {
+            "id": "deep_sea_tiny_seahorse",
+            "text": "Tiny Seahorse",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Tiny",
+                "width": 29
+              },
+              {
+                "text": "Seahorse",
+                "width": 65.98
+              }
+            ]
+          },
+          {
+            "id": "pirate_crew_ghost_galleon",
+            "text": "Ghost Galleon",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Ghost",
+                "width": 41.75
+              },
+              {
+                "text": "Galleon",
+                "width": 53.23
+              }
+            ]
+          },
+          {
+            "id": "bloom_flower_queen",
+            "text": "Flower Queen",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Flower",
+                "width": 47.48
+              },
+              {
+                "text": "Queen",
+                "width": 45.75
+              }
+            ]
+          },
+          {
+            "id": "ghosts_spectral_duke",
+            "text": "Spectral Duke",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Spectral",
+                "width": 57.98
+              },
+              {
+                "text": "Duke",
+                "width": 37
+              }
+            ]
+          },
+          {
+            "id": "ghosts_phantom_gate",
+            "text": "Phantom Gate",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Phantom",
+                "width": 64.23
+              },
+              {
+                "text": "Gate",
+                "width": 34
+              }
+            ]
+          },
+          {
+            "id": "spellbook_archmage_staff",
+            "text": "Archmage Staff",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Archmage",
+                "width": 71.98
+              },
+              {
+                "text": "Staff",
+                "width": 34.75
+              }
+            ]
+          },
+          {
+            "id": "arcade_neon_sprinter",
+            "text": "Neon Sprinter",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Neon",
+                "width": 37
+              },
+              {
+                "text": "Sprinter",
+                "width": 55.98
+              }
+            ]
+          },
+          {
+            "id": "desert_pharaoh_mask",
+            "text": "Pharaoh Mask",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Pharaoh",
+                "width": 59.23
+              },
+              {
+                "text": "Mask",
+                "width": 38
+              }
+            ]
+          },
+          {
+            "id": "knight_gilded_dragon",
+            "text": "Gilded Dragon",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Gilded",
+                "width": 44.48
+              },
+              {
+                "text": "Dragon",
+                "width": 51.48
+              }
+            ]
+          },
+          {
+            "id": "jungle_golden_jaguar",
+            "text": "Golden Jaguar",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Golden",
+                "width": 49.48
+              },
+              {
+                "text": "Jaguar",
+                "width": 45.48
+              }
+            ]
+          },
+          {
+            "id": "clock_tower_midnight_chime",
+            "text": "Midnight Chime",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Midnight",
+                "width": 60.98
+              },
+              {
+                "text": "Chime",
+                "width": 44.75
+              }
+            ]
+          },
+          {
+            "id": "dream_counting_sheep",
+            "text": "Counting Sheep",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Counting",
+                "width": 62.98
+              },
+              {
+                "text": "Sheep",
+                "width": 43.75
+              }
+            ]
+          },
+          {
+            "id": "fireworks_double_bloom",
+            "text": "Double Bloom",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Double",
+                "width": 49.48
+              },
+              {
+                "text": "Bloom",
+                "width": 44.75
+              }
+            ]
+          }
+        ],
+        "badCount": 1,
+        "bad": [
+          {
+            "id": "xmas-gingerbread",
+            "text": "GINGERBREAD",
+            "lines": [
+              "GINGERBREA (93.48)",
+              "D (10.75)"
+            ],
+            "lastLine": "D",
+            "lastChars": 1,
+            "lastWidth": 10.75,
+            "ratio": 0.11
+          }
+        ]
+      },
+      "after": {
+        "label": "after1x",
+        "dpr": 1,
+        "htmlSize": "l",
+        "namesChecked": 410,
+        "wrappingCount": 43,
+        "wrapping": [
+          {
+            "id": "ship-lunar-scout",
+            "text": "LUNAR SCOUT",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "LUNAR",
+                "width": 48.75
+              },
+              {
+                "text": "SCOUT",
+                "width": 48.75
+              }
+            ]
+          },
+          {
+            "id": "ship-astro-blaze",
+            "text": "ASTRO BLAZE",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "ASTRO",
+                "width": 47.75
+              },
+              {
+                "text": "BLAZE",
+                "width": 44.75
+              }
+            ]
+          },
+          {
+            "id": "ship-nebula-wing",
+            "text": "NEBULA WING",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "NEBULA",
+                "width": 57.48
+              },
+              {
+                "text": "WING",
+                "width": 40
+              }
+            ]
+          },
+          {
+            "id": "ship-galaxy-cruiser",
+            "text": "GALAXY CRUISER",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GALAXY",
+                "width": 56.48
+              },
+              {
+                "text": "CRUISER",
+                "width": 62.23
+              }
+            ]
+          },
+          {
+            "id": "ship-solar-phoenix",
+            "text": "SOLAR PHOENIX",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "SOLAR",
+                "width": 46.75
+              },
+              {
+                "text": "PHOENIX",
+                "width": 65.23
+              }
+            ]
+          },
+          {
+            "id": "animal-golden-chick",
+            "text": "GOLDEN CHICK",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GOLDEN",
+                "width": 59.48
+              },
+              {
+                "text": "CHICK",
+                "width": 44.75
+              }
+            ]
+          },
+          {
+            "id": "animal-snow-bunny",
+            "text": "SNOW BUNNY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "SNOW",
+                "width": 44
+              },
+              {
+                "text": "BUNNY",
+                "width": 50.75
+              }
+            ]
+          },
+          {
+            "id": "animal-rainbow-unicorn",
+            "text": "RAINBOW UNI",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "RAINBOW",
+                "width": 69.23
+              },
+              {
+                "text": "UNI",
+                "width": 26.25
+              }
+            ]
+          },
+          {
+            "id": "alien-slime-buddy",
+            "text": "SLIME BUDDY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "SLIME",
+                "width": 42.75
+              },
+              {
+                "text": "BUDDY",
+                "width": 49.75
+              }
+            ]
+          },
+          {
+            "id": "alien-martian-mite",
+            "text": "MARTIAN MITE",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "MARTIAN",
+                "width": 65.23
+              },
+              {
+                "text": "MITE",
+                "width": 35
+              }
+            ]
+          },
+          {
+            "id": "alien-cyber-mantis",
+            "text": "CYBER MANTIS",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "CYBER",
+                "width": 46.75
+              },
+              {
+                "text": "MANTIS",
+                "width": 55.48
+              }
+            ]
+          },
+          {
+            "id": "alien-crystal-grey",
+            "text": "CRYSTAL GREY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "CRYSTAL",
+                "width": 61.23
+              },
+              {
+                "text": "GREY",
+                "width": 38
+              }
+            ]
+          },
+          {
+            "id": "alien-galaxy-brain",
+            "text": "GALAXY BRAIN",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GALAXY",
+                "width": 56.48
+              },
+              {
+                "text": "BRAIN",
+                "width": 44.75
+              }
+            ]
+          },
+          {
+            "id": "alien-overlord-zrg",
+            "text": "OVERLORD ZRG",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "OVERLORD",
+                "width": 77.98
+              },
+              {
+                "text": "ZRG",
+                "width": 29.25
+              }
+            ]
+          },
+          {
+            "id": "car-beach-buggy",
+            "text": "BEACH BUGGY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "BEACH",
+                "width": 48.75
+              },
+              {
+                "text": "BUGGY",
+                "width": 50.75
+              }
+            ]
+          },
+          {
+            "id": "car-monster-truck",
+            "text": "MONSTER TRUCK",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "MONSTER",
+                "width": 70.23
+              },
+              {
+                "text": "TRUCK",
+                "width": 48.75
+              }
+            ]
+          },
+          {
+            "id": "xmas-gingerbread",
+            "text": "GINGERBREAD",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GINGER",
+                "width": 55.48
+              },
+              {
+                "text": "BREAD",
+                "width": 48.75
+              }
+            ]
+          },
+          {
+            "id": "xmas-snow-queen",
+            "text": "SNOW QUEEN",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "SNOW",
+                "width": 44
+              },
+              {
+                "text": "QUEEN",
+                "width": 49.75
+              }
+            ]
+          },
+          {
+            "id": "fantasy_unicorn",
+            "text": "Moon Unicorn",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Moon",
+                "width": 39
+              },
+              {
+                "text": "Unicorn",
+                "width": 54.23
+              }
+            ]
+          },
+          {
+            "id": "ocean_coralguardian",
+            "text": "Coral Guardian",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Coral",
+                "width": 36.75
+              },
+              {
+                "text": "Guardian",
+                "width": 63.98
+              }
+            ]
+          },
+          {
+            "id": "dino_hatchling",
+            "text": "Egg Hatchling",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Egg",
+                "width": 26.25
+              },
+              {
+                "text": "Hatchling",
+                "width": 66.73
+              }
+            ]
+          },
+          {
+            "id": "pickleball_kitchenkeeper",
+            "text": "Kitchen Keeper",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Kitchen",
+                "width": 53.23
+              },
+              {
+                "text": "Keeper",
+                "width": 50.48
+              }
+            ]
+          },
+          {
+            "id": "garden_mushroom",
+            "text": "Moss Mushroom",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Moss",
+                "width": 37
+              },
+              {
+                "text": "Mushroom",
+                "width": 74.98
+              }
+            ]
+          },
+          {
+            "id": "garden_gnome",
+            "text": "Garden Keeper",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Garden",
+                "width": 51.48
+              },
+              {
+                "text": "Keeper",
+                "width": 50.48
+              }
+            ]
+          },
+          {
+            "id": "school_honor",
+            "text": "Honor Student",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Honor",
+                "width": 42.75
+              },
+              {
+                "text": "Student",
+                "width": 55.23
+              }
+            ]
+          },
+          {
+            "id": "cinema_chair",
+            "text": "Director Chair",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Director",
+                "width": 56.98
+              },
+              {
+                "text": "Chair",
+                "width": 36.75
+              }
+            ]
+          },
+          {
+            "id": "ninja_star",
+            "text": "Throwing Star",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Throwing",
+                "width": 64.98
+              },
+              {
+                "text": "Star",
+                "width": 29
+              }
+            ]
+          },
+          {
+            "id": "ninja_clone",
+            "text": "Shadow Clone",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Shadow",
+                "width": 55.48
+              },
+              {
+                "text": "Clone",
+                "width": 39.75
+              }
+            ]
+          },
+          {
+            "id": "clinic_blanket",
+            "text": "Warm Blanket",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Warm",
+                "width": 42
+              },
+              {
+                "text": "Blanket",
+                "width": 54.23
+              }
+            ]
+          },
+          {
+            "id": "clinic_card",
+            "text": "Get Well Card",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Get Well",
+                "width": 59.98
+              },
+              {
+                "text": "Card",
+                "width": 33
+              }
+            ]
+          },
+          {
+            "id": "deep_sea_tiny_seahorse",
+            "text": "Tiny Seahorse",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Tiny",
+                "width": 29
+              },
+              {
+                "text": "Seahorse",
+                "width": 65.98
+              }
+            ]
+          },
+          {
+            "id": "pirate_crew_ghost_galleon",
+            "text": "Ghost Galleon",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Ghost",
+                "width": 41.75
+              },
+              {
+                "text": "Galleon",
+                "width": 53.23
+              }
+            ]
+          },
+          {
+            "id": "bloom_flower_queen",
+            "text": "Flower Queen",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Flower",
+                "width": 47.48
+              },
+              {
+                "text": "Queen",
+                "width": 45.75
+              }
+            ]
+          },
+          {
+            "id": "ghosts_spectral_duke",
+            "text": "Spectral Duke",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Spectral",
+                "width": 57.98
+              },
+              {
+                "text": "Duke",
+                "width": 37
+              }
+            ]
+          },
+          {
+            "id": "ghosts_phantom_gate",
+            "text": "Phantom Gate",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Phantom",
+                "width": 64.23
+              },
+              {
+                "text": "Gate",
+                "width": 34
+              }
+            ]
+          },
+          {
+            "id": "spellbook_archmage_staff",
+            "text": "Archmage Staff",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Archmage",
+                "width": 71.98
+              },
+              {
+                "text": "Staff",
+                "width": 34.75
+              }
+            ]
+          },
+          {
+            "id": "arcade_neon_sprinter",
+            "text": "Neon Sprinter",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Neon",
+                "width": 37
+              },
+              {
+                "text": "Sprinter",
+                "width": 55.98
+              }
+            ]
+          },
+          {
+            "id": "desert_pharaoh_mask",
+            "text": "Pharaoh Mask",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Pharaoh",
+                "width": 59.23
+              },
+              {
+                "text": "Mask",
+                "width": 38
+              }
+            ]
+          },
+          {
+            "id": "knight_gilded_dragon",
+            "text": "Gilded Dragon",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Gilded",
+                "width": 44.48
+              },
+              {
+                "text": "Dragon",
+                "width": 51.48
+              }
+            ]
+          },
+          {
+            "id": "jungle_golden_jaguar",
+            "text": "Golden Jaguar",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Golden",
+                "width": 49.48
+              },
+              {
+                "text": "Jaguar",
+                "width": 45.48
+              }
+            ]
+          },
+          {
+            "id": "clock_tower_midnight_chime",
+            "text": "Midnight Chime",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Midnight",
+                "width": 60.98
+              },
+              {
+                "text": "Chime",
+                "width": 44.75
+              }
+            ]
+          },
+          {
+            "id": "dream_counting_sheep",
+            "text": "Counting Sheep",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Counting",
+                "width": 62.98
+              },
+              {
+                "text": "Sheep",
+                "width": 43.75
+              }
+            ]
+          },
+          {
+            "id": "fireworks_double_bloom",
+            "text": "Double Bloom",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Double",
+                "width": 49.48
+              },
+              {
+                "text": "Bloom",
+                "width": 44.75
+              }
+            ]
+          }
+        ],
+        "badCount": 0,
+        "bad": []
+      },
+      "balanceTest": {
+        "label": "balance1x",
+        "dpr": 1,
+        "htmlSize": "l",
+        "namesChecked": 410,
+        "wrappingCount": 43,
+        "wrapping": [
+          {
+            "id": "ship-lunar-scout",
+            "text": "LUNAR SCOUT",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "LUNAR",
+                "width": 48.75
+              },
+              {
+                "text": "SCOUT",
+                "width": 48.75
+              }
+            ]
+          },
+          {
+            "id": "ship-astro-blaze",
+            "text": "ASTRO BLAZE",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "ASTRO",
+                "width": 47.75
+              },
+              {
+                "text": "BLAZE",
+                "width": 44.75
+              }
+            ]
+          },
+          {
+            "id": "ship-nebula-wing",
+            "text": "NEBULA WING",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "NEBULA",
+                "width": 57.48
+              },
+              {
+                "text": "WING",
+                "width": 40
+              }
+            ]
+          },
+          {
+            "id": "ship-galaxy-cruiser",
+            "text": "GALAXY CRUISER",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GALAXY",
+                "width": 56.48
+              },
+              {
+                "text": "CRUISER",
+                "width": 62.23
+              }
+            ]
+          },
+          {
+            "id": "ship-solar-phoenix",
+            "text": "SOLAR PHOENIX",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "SOLAR",
+                "width": 46.75
+              },
+              {
+                "text": "PHOENIX",
+                "width": 65.23
+              }
+            ]
+          },
+          {
+            "id": "animal-golden-chick",
+            "text": "GOLDEN CHICK",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GOLDEN",
+                "width": 59.48
+              },
+              {
+                "text": "CHICK",
+                "width": 44.75
+              }
+            ]
+          },
+          {
+            "id": "animal-snow-bunny",
+            "text": "SNOW BUNNY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "SNOW",
+                "width": 44
+              },
+              {
+                "text": "BUNNY",
+                "width": 50.75
+              }
+            ]
+          },
+          {
+            "id": "animal-rainbow-unicorn",
+            "text": "RAINBOW UNI",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "RAINBOW",
+                "width": 69.23
+              },
+              {
+                "text": "UNI",
+                "width": 26.25
+              }
+            ]
+          },
+          {
+            "id": "alien-slime-buddy",
+            "text": "SLIME BUDDY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "SLIME",
+                "width": 42.75
+              },
+              {
+                "text": "BUDDY",
+                "width": 49.75
+              }
+            ]
+          },
+          {
+            "id": "alien-martian-mite",
+            "text": "MARTIAN MITE",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "MARTIAN",
+                "width": 65.23
+              },
+              {
+                "text": "MITE",
+                "width": 35
+              }
+            ]
+          },
+          {
+            "id": "alien-cyber-mantis",
+            "text": "CYBER MANTIS",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "CYBER",
+                "width": 46.75
+              },
+              {
+                "text": "MANTIS",
+                "width": 55.48
+              }
+            ]
+          },
+          {
+            "id": "alien-crystal-grey",
+            "text": "CRYSTAL GREY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "CRYSTAL",
+                "width": 61.23
+              },
+              {
+                "text": "GREY",
+                "width": 38
+              }
+            ]
+          },
+          {
+            "id": "alien-galaxy-brain",
+            "text": "GALAXY BRAIN",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GALAXY",
+                "width": 56.48
+              },
+              {
+                "text": "BRAIN",
+                "width": 44.75
+              }
+            ]
+          },
+          {
+            "id": "alien-overlord-zrg",
+            "text": "OVERLORD ZRG",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "OVERLORD",
+                "width": 77.98
+              },
+              {
+                "text": "ZRG",
+                "width": 29.25
+              }
+            ]
+          },
+          {
+            "id": "car-beach-buggy",
+            "text": "BEACH BUGGY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "BEACH",
+                "width": 48.75
+              },
+              {
+                "text": "BUGGY",
+                "width": 50.75
+              }
+            ]
+          },
+          {
+            "id": "car-monster-truck",
+            "text": "MONSTER TRUCK",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "MONSTER",
+                "width": 70.23
+              },
+              {
+                "text": "TRUCK",
+                "width": 48.75
+              }
+            ]
+          },
+          {
+            "id": "xmas-gingerbread",
+            "text": "GINGERBREAD",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GINGERBREA",
+                "width": 93.48
+              },
+              {
+                "text": "D",
+                "width": 10.75
+              }
+            ]
+          },
+          {
+            "id": "xmas-snow-queen",
+            "text": "SNOW QUEEN",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "SNOW",
+                "width": 44
+              },
+              {
+                "text": "QUEEN",
+                "width": 49.75
+              }
+            ]
+          },
+          {
+            "id": "fantasy_unicorn",
+            "text": "Moon Unicorn",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Moon",
+                "width": 39
+              },
+              {
+                "text": "Unicorn",
+                "width": 54.23
+              }
+            ]
+          },
+          {
+            "id": "ocean_coralguardian",
+            "text": "Coral Guardian",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Coral",
+                "width": 36.75
+              },
+              {
+                "text": "Guardian",
+                "width": 63.98
+              }
+            ]
+          },
+          {
+            "id": "dino_hatchling",
+            "text": "Egg Hatchling",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Egg",
+                "width": 26.25
+              },
+              {
+                "text": "Hatchling",
+                "width": 66.73
+              }
+            ]
+          },
+          {
+            "id": "pickleball_kitchenkeeper",
+            "text": "Kitchen Keeper",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Kitchen",
+                "width": 53.23
+              },
+              {
+                "text": "Keeper",
+                "width": 50.48
+              }
+            ]
+          },
+          {
+            "id": "garden_mushroom",
+            "text": "Moss Mushroom",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Moss",
+                "width": 37
+              },
+              {
+                "text": "Mushroom",
+                "width": 74.98
+              }
+            ]
+          },
+          {
+            "id": "garden_gnome",
+            "text": "Garden Keeper",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Garden",
+                "width": 51.48
+              },
+              {
+                "text": "Keeper",
+                "width": 50.48
+              }
+            ]
+          },
+          {
+            "id": "school_honor",
+            "text": "Honor Student",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Honor",
+                "width": 42.75
+              },
+              {
+                "text": "Student",
+                "width": 55.23
+              }
+            ]
+          },
+          {
+            "id": "cinema_chair",
+            "text": "Director Chair",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Director",
+                "width": 56.98
+              },
+              {
+                "text": "Chair",
+                "width": 36.75
+              }
+            ]
+          },
+          {
+            "id": "ninja_star",
+            "text": "Throwing Star",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Throwing",
+                "width": 64.98
+              },
+              {
+                "text": "Star",
+                "width": 29
+              }
+            ]
+          },
+          {
+            "id": "ninja_clone",
+            "text": "Shadow Clone",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Shadow",
+                "width": 55.48
+              },
+              {
+                "text": "Clone",
+                "width": 39.75
+              }
+            ]
+          },
+          {
+            "id": "clinic_blanket",
+            "text": "Warm Blanket",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Warm",
+                "width": 42
+              },
+              {
+                "text": "Blanket",
+                "width": 54.23
+              }
+            ]
+          },
+          {
+            "id": "clinic_card",
+            "text": "Get Well Card",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Get Well",
+                "width": 59.98
+              },
+              {
+                "text": "Card",
+                "width": 33
+              }
+            ]
+          },
+          {
+            "id": "deep_sea_tiny_seahorse",
+            "text": "Tiny Seahorse",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Tiny",
+                "width": 29
+              },
+              {
+                "text": "Seahorse",
+                "width": 65.98
+              }
+            ]
+          },
+          {
+            "id": "pirate_crew_ghost_galleon",
+            "text": "Ghost Galleon",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Ghost",
+                "width": 41.75
+              },
+              {
+                "text": "Galleon",
+                "width": 53.23
+              }
+            ]
+          },
+          {
+            "id": "bloom_flower_queen",
+            "text": "Flower Queen",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Flower",
+                "width": 47.48
+              },
+              {
+                "text": "Queen",
+                "width": 45.75
+              }
+            ]
+          },
+          {
+            "id": "ghosts_spectral_duke",
+            "text": "Spectral Duke",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Spectral",
+                "width": 57.98
+              },
+              {
+                "text": "Duke",
+                "width": 37
+              }
+            ]
+          },
+          {
+            "id": "ghosts_phantom_gate",
+            "text": "Phantom Gate",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Phantom",
+                "width": 64.23
+              },
+              {
+                "text": "Gate",
+                "width": 34
+              }
+            ]
+          },
+          {
+            "id": "spellbook_archmage_staff",
+            "text": "Archmage Staff",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Archmage",
+                "width": 71.98
+              },
+              {
+                "text": "Staff",
+                "width": 34.75
+              }
+            ]
+          },
+          {
+            "id": "arcade_neon_sprinter",
+            "text": "Neon Sprinter",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Neon",
+                "width": 37
+              },
+              {
+                "text": "Sprinter",
+                "width": 55.98
+              }
+            ]
+          },
+          {
+            "id": "desert_pharaoh_mask",
+            "text": "Pharaoh Mask",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Pharaoh",
+                "width": 59.23
+              },
+              {
+                "text": "Mask",
+                "width": 38
+              }
+            ]
+          },
+          {
+            "id": "knight_gilded_dragon",
+            "text": "Gilded Dragon",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Gilded",
+                "width": 44.48
+              },
+              {
+                "text": "Dragon",
+                "width": 51.48
+              }
+            ]
+          },
+          {
+            "id": "jungle_golden_jaguar",
+            "text": "Golden Jaguar",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Golden",
+                "width": 49.48
+              },
+              {
+                "text": "Jaguar",
+                "width": 45.48
+              }
+            ]
+          },
+          {
+            "id": "clock_tower_midnight_chime",
+            "text": "Midnight Chime",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Midnight",
+                "width": 60.98
+              },
+              {
+                "text": "Chime",
+                "width": 44.75
+              }
+            ]
+          },
+          {
+            "id": "dream_counting_sheep",
+            "text": "Counting Sheep",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Counting",
+                "width": 62.98
+              },
+              {
+                "text": "Sheep",
+                "width": 43.75
+              }
+            ]
+          },
+          {
+            "id": "fireworks_double_bloom",
+            "text": "Double Bloom",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Double",
+                "width": 49.48
+              },
+              {
+                "text": "Bloom",
+                "width": 44.75
+              }
+            ]
+          }
+        ],
+        "badCount": 1,
+        "bad": [
+          {
+            "id": "xmas-gingerbread",
+            "text": "GINGERBREAD",
+            "lines": [
+              "GINGERBREA (93.48)",
+              "D (10.75)"
+            ],
+            "lastLine": "D",
+            "lastChars": 1,
+            "lastWidth": 10.75,
+            "ratio": 0.11
+          }
+        ]
+      }
+    },
+    "390x844-en-l-2x": {
+      "before": {
+        "label": "before2x",
+        "dpr": 2,
+        "htmlSize": "l",
+        "namesChecked": 410,
+        "wrappingCount": 28,
+        "wrapping": [
+          {
+            "id": "ship-lunar-scout",
+            "text": "LUNAR SCOUT",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "LUNAR",
+                "width": 46.7
+              },
+              {
+                "text": "SCOUT",
+                "width": 46.75
+              }
+            ]
+          },
+          {
+            "id": "ship-nebula-wing",
+            "text": "NEBULA WING",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "NEBULA",
+                "width": 55.44
+              },
+              {
+                "text": "WING",
+                "width": 38.59
+              }
+            ]
+          },
+          {
+            "id": "ship-galaxy-cruiser",
+            "text": "GALAXY CRUISER",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GALAXY",
+                "width": 55.39
+              },
+              {
+                "text": "CRUISER",
+                "width": 59.69
+              }
+            ]
+          },
+          {
+            "id": "ship-solar-phoenix",
+            "text": "SOLAR PHOENIX",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "SOLAR",
+                "width": 46.16
+              },
+              {
+                "text": "PHOENIX",
+                "width": 62.48
+              }
+            ]
+          },
+          {
+            "id": "animal-golden-chick",
+            "text": "GOLDEN CHICK",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GOLDEN",
+                "width": 57.38
+              },
+              {
+                "text": "CHICK",
+                "width": 42.38
+              }
+            ]
+          },
+          {
+            "id": "alien-martian-mite",
+            "text": "MARTIAN MITE",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "MARTIAN",
+                "width": 63.45
+              },
+              {
+                "text": "MITE",
+                "width": 33.53
+              }
+            ]
+          },
+          {
+            "id": "alien-cyber-mantis",
+            "text": "CYBER MANTIS",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "CYBER",
+                "width": 45.17
+              },
+              {
+                "text": "MANTIS",
+                "width": 53.86
+              }
+            ]
+          },
+          {
+            "id": "alien-crystal-grey",
+            "text": "CRYSTAL GREY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "CRYSTAL",
+                "width": 60.3
+              },
+              {
+                "text": "GREY",
+                "width": 36.89
+              }
+            ]
+          },
+          {
+            "id": "alien-galaxy-brain",
+            "text": "GALAXY BRAIN",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GALAXY",
+                "width": 55.39
+              },
+              {
+                "text": "BRAIN",
+                "width": 43.17
+              }
+            ]
+          },
+          {
+            "id": "alien-overlord-zrg",
+            "text": "OVERLORD ZRG",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "OVERLORD",
+                "width": 75.11
+              },
+              {
+                "text": "ZRG",
+                "width": 28.53
+              }
+            ]
+          },
+          {
+            "id": "car-beach-buggy",
+            "text": "BEACH BUGGY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "BEACH",
+                "width": 46.66
+              },
+              {
+                "text": "BUGGY",
+                "width": 48.27
+              }
+            ]
+          },
+          {
+            "id": "car-monster-truck",
+            "text": "MONSTER TRUCK",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "MONSTER",
+                "width": 68.23
+              },
+              {
+                "text": "TRUCK",
+                "width": 46.44
+              }
+            ]
+          },
+          {
+            "id": "xmas-gingerbread",
+            "text": "GINGERBREAD",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GINGERBREA",
+                "width": 89.67
+              },
+              {
+                "text": "D",
+                "width": 10.25
+              }
+            ]
+          },
+          {
+            "id": "ocean_coralguardian",
+            "text": "Coral Guardian",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Coral",
+                "width": 35.8
+              },
+              {
+                "text": "Guardian",
+                "width": 63.03
+              }
+            ]
+          },
+          {
+            "id": "pickleball_kitchenkeeper",
+            "text": "Kitchen Keeper",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Kitchen",
+                "width": 52.47
+              },
+              {
+                "text": "Keeper",
+                "width": 49.06
+              }
+            ]
+          },
+          {
+            "id": "garden_mushroom",
+            "text": "Moss Mushroom",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Moss",
+                "width": 35.31
+              },
+              {
+                "text": "Mushroom",
+                "width": 72.86
+              }
+            ]
+          },
+          {
+            "id": "garden_gnome",
+            "text": "Garden Keeper",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Garden",
+                "width": 50.25
+              },
+              {
+                "text": "Keeper",
+                "width": 49.06
+              }
+            ]
+          },
+          {
+            "id": "school_honor",
+            "text": "Honor Student",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Honor",
+                "width": 41.92
+              },
+              {
+                "text": "Student",
+                "width": 55.05
+              }
+            ]
+          },
+          {
+            "id": "ninja_star",
+            "text": "Throwing Star",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Throwing",
+                "width": 64.58
+              },
+              {
+                "text": "Star",
+                "width": 28.91
+              }
+            ]
+          },
+          {
+            "id": "ninja_clone",
+            "text": "Shadow Clone",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Shadow",
+                "width": 54.53
+              },
+              {
+                "text": "Clone",
+                "width": 38.61
+              }
+            ]
+          },
+          {
+            "id": "deep_sea_tiny_seahorse",
+            "text": "Tiny Seahorse",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Tiny",
+                "width": 29.19
+              },
+              {
+                "text": "Seahorse",
+                "width": 64.2
+              }
+            ]
+          },
+          {
+            "id": "ghosts_phantom_gate",
+            "text": "Phantom Gate",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Phantom",
+                "width": 61.92
+              },
+              {
+                "text": "Gate",
+                "width": 32.52
+              }
+            ]
+          },
+          {
+            "id": "spellbook_archmage_staff",
+            "text": "Archmage Staff",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Archmage",
+                "width": 69.81
+              },
+              {
+                "text": "Staff",
+                "width": 33.42
+              }
+            ]
+          },
+          {
+            "id": "desert_pharaoh_mask",
+            "text": "Pharaoh Mask",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Pharaoh",
+                "width": 57.48
+              },
+              {
+                "text": "Mask",
+                "width": 36.03
+              }
+            ]
+          },
+          {
+            "id": "knight_gilded_dragon",
+            "text": "Gilded Dragon",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Gilded",
+                "width": 44.2
+              },
+              {
+                "text": "Dragon",
+                "width": 50.48
+              }
+            ]
+          },
+          {
+            "id": "jungle_golden_jaguar",
+            "text": "Golden Jaguar",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Golden",
+                "width": 48.5
+              },
+              {
+                "text": "Jaguar",
+                "width": 44.53
+              }
+            ]
+          },
+          {
+            "id": "clock_tower_midnight_chime",
+            "text": "Midnight Chime",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Midnight",
+                "width": 61.36
+              },
+              {
+                "text": "Chime",
+                "width": 43.09
+              }
+            ]
+          },
+          {
+            "id": "dream_counting_sheep",
+            "text": "Counting Sheep",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Counting",
+                "width": 62.36
+              },
+              {
+                "text": "Sheep",
+                "width": 43.05
+              }
+            ]
+          }
+        ],
+        "badCount": 1,
+        "bad": [
+          {
+            "id": "xmas-gingerbread",
+            "text": "GINGERBREAD",
+            "lines": [
+              "GINGERBREA (89.67)",
+              "D (10.25)"
+            ],
+            "lastLine": "D",
+            "lastChars": 1,
+            "lastWidth": 10.25,
+            "ratio": 0.11
+          }
+        ]
+      },
+      "after": {
+        "label": "after2x",
+        "dpr": 2,
+        "htmlSize": "l",
+        "namesChecked": 410,
+        "wrappingCount": 28,
+        "wrapping": [
+          {
+            "id": "ship-lunar-scout",
+            "text": "LUNAR SCOUT",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "LUNAR",
+                "width": 46.7
+              },
+              {
+                "text": "SCOUT",
+                "width": 46.75
+              }
+            ]
+          },
+          {
+            "id": "ship-nebula-wing",
+            "text": "NEBULA WING",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "NEBULA",
+                "width": 55.44
+              },
+              {
+                "text": "WING",
+                "width": 38.59
+              }
+            ]
+          },
+          {
+            "id": "ship-galaxy-cruiser",
+            "text": "GALAXY CRUISER",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GALAXY",
+                "width": 55.39
+              },
+              {
+                "text": "CRUISER",
+                "width": 59.69
+              }
+            ]
+          },
+          {
+            "id": "ship-solar-phoenix",
+            "text": "SOLAR PHOENIX",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "SOLAR",
+                "width": 46.16
+              },
+              {
+                "text": "PHOENIX",
+                "width": 62.48
+              }
+            ]
+          },
+          {
+            "id": "animal-golden-chick",
+            "text": "GOLDEN CHICK",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GOLDEN",
+                "width": 57.38
+              },
+              {
+                "text": "CHICK",
+                "width": 42.38
+              }
+            ]
+          },
+          {
+            "id": "alien-martian-mite",
+            "text": "MARTIAN MITE",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "MARTIAN",
+                "width": 63.45
+              },
+              {
+                "text": "MITE",
+                "width": 33.53
+              }
+            ]
+          },
+          {
+            "id": "alien-cyber-mantis",
+            "text": "CYBER MANTIS",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "CYBER",
+                "width": 45.17
+              },
+              {
+                "text": "MANTIS",
+                "width": 53.86
+              }
+            ]
+          },
+          {
+            "id": "alien-crystal-grey",
+            "text": "CRYSTAL GREY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "CRYSTAL",
+                "width": 60.3
+              },
+              {
+                "text": "GREY",
+                "width": 36.89
+              }
+            ]
+          },
+          {
+            "id": "alien-galaxy-brain",
+            "text": "GALAXY BRAIN",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GALAXY",
+                "width": 55.39
+              },
+              {
+                "text": "BRAIN",
+                "width": 43.17
+              }
+            ]
+          },
+          {
+            "id": "alien-overlord-zrg",
+            "text": "OVERLORD ZRG",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "OVERLORD",
+                "width": 75.11
+              },
+              {
+                "text": "ZRG",
+                "width": 28.53
+              }
+            ]
+          },
+          {
+            "id": "car-beach-buggy",
+            "text": "BEACH BUGGY",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "BEACH",
+                "width": 46.66
+              },
+              {
+                "text": "BUGGY",
+                "width": 48.27
+              }
+            ]
+          },
+          {
+            "id": "car-monster-truck",
+            "text": "MONSTER TRUCK",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "MONSTER",
+                "width": 68.23
+              },
+              {
+                "text": "TRUCK",
+                "width": 46.44
+              }
+            ]
+          },
+          {
+            "id": "xmas-gingerbread",
+            "text": "GINGERBREAD",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "GINGER",
+                "width": 52.89
+              },
+              {
+                "text": "BREAD",
+                "width": 47.02
+              }
+            ]
+          },
+          {
+            "id": "ocean_coralguardian",
+            "text": "Coral Guardian",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Coral",
+                "width": 35.8
+              },
+              {
+                "text": "Guardian",
+                "width": 63.03
+              }
+            ]
+          },
+          {
+            "id": "pickleball_kitchenkeeper",
+            "text": "Kitchen Keeper",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Kitchen",
+                "width": 52.47
+              },
+              {
+                "text": "Keeper",
+                "width": 49.06
+              }
+            ]
+          },
+          {
+            "id": "garden_mushroom",
+            "text": "Moss Mushroom",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Moss",
+                "width": 35.31
+              },
+              {
+                "text": "Mushroom",
+                "width": 72.86
+              }
+            ]
+          },
+          {
+            "id": "garden_gnome",
+            "text": "Garden Keeper",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Garden",
+                "width": 50.25
+              },
+              {
+                "text": "Keeper",
+                "width": 49.06
+              }
+            ]
+          },
+          {
+            "id": "school_honor",
+            "text": "Honor Student",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Honor",
+                "width": 41.92
+              },
+              {
+                "text": "Student",
+                "width": 55.05
+              }
+            ]
+          },
+          {
+            "id": "ninja_star",
+            "text": "Throwing Star",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Throwing",
+                "width": 64.58
+              },
+              {
+                "text": "Star",
+                "width": 28.91
+              }
+            ]
+          },
+          {
+            "id": "ninja_clone",
+            "text": "Shadow Clone",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Shadow",
+                "width": 54.53
+              },
+              {
+                "text": "Clone",
+                "width": 38.61
+              }
+            ]
+          },
+          {
+            "id": "deep_sea_tiny_seahorse",
+            "text": "Tiny Seahorse",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Tiny",
+                "width": 29.19
+              },
+              {
+                "text": "Seahorse",
+                "width": 64.2
+              }
+            ]
+          },
+          {
+            "id": "ghosts_phantom_gate",
+            "text": "Phantom Gate",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Phantom",
+                "width": 61.92
+              },
+              {
+                "text": "Gate",
+                "width": 32.52
+              }
+            ]
+          },
+          {
+            "id": "spellbook_archmage_staff",
+            "text": "Archmage Staff",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Archmage",
+                "width": 69.81
+              },
+              {
+                "text": "Staff",
+                "width": 33.42
+              }
+            ]
+          },
+          {
+            "id": "desert_pharaoh_mask",
+            "text": "Pharaoh Mask",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Pharaoh",
+                "width": 57.48
+              },
+              {
+                "text": "Mask",
+                "width": 36.03
+              }
+            ]
+          },
+          {
+            "id": "knight_gilded_dragon",
+            "text": "Gilded Dragon",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Gilded",
+                "width": 44.2
+              },
+              {
+                "text": "Dragon",
+                "width": 50.48
+              }
+            ]
+          },
+          {
+            "id": "jungle_golden_jaguar",
+            "text": "Golden Jaguar",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Golden",
+                "width": 48.5
+              },
+              {
+                "text": "Jaguar",
+                "width": 44.53
+              }
+            ]
+          },
+          {
+            "id": "clock_tower_midnight_chime",
+            "text": "Midnight Chime",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Midnight",
+                "width": 61.36
+              },
+              {
+                "text": "Chime",
+                "width": 43.09
+              }
+            ]
+          },
+          {
+            "id": "dream_counting_sheep",
+            "text": "Counting Sheep",
+            "lineCount": 2,
+            "lines": [
+              {
+                "text": "Counting",
+                "width": 62.36
+              },
+              {
+                "text": "Sheep",
+                "width": 43.05
+              }
+            ]
+          }
+        ],
+        "badCount": 0,
+        "bad": []
+      }
+    }
+  }
+}
