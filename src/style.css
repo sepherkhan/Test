@@ -4416,9 +4416,9 @@ html[lang^='zh'] .board-hidden__en {
   outline-offset: 2px;
 }
 
-/* Boss practice entry: a small second button under a cleared boss tile. */
+/* Boss practice entry: second button under a cleared boss tile, 44 px tap target. */
 .level-practice-btn {
-  min-height: 34px;
+  min-height: 44px;
   padding: 0 var(--s2);
   border-radius: var(--r-sm);
   border: 1px solid rgba(255, 197, 61, 0.55);
@@ -10347,6 +10347,13 @@ html[lang^='zh'] .board-hidden__en {
   grid-column: 1 / -1;
 }
 
+/* iPad / tablet: keep the reveal buttons centered under the result card. */
+@media (min-width: 600px) {
+  .screen--loot .loot-view--reveal .loot-reveal__actions {
+    width: min(100%, 480px);
+  }
+}
+
 /* Short phones: keep the stacked crate-reveal buttons, including Done, inside the view. */
 @media (max-height: 640px) {
   .loot-reveal__actions {
@@ -13474,6 +13481,12 @@ html[lang^='zh'] .board-hidden__en {
   #btn-pause {
     top: calc(var(--safe-top) + 16px);
     right: calc(var(--safe-right) + 16px);
+  }
+
+  /* Keep the HUD sound toggle beside, not under, the fixed Pause button. */
+  .hud__actions {
+    padding-top: 8px;
+    padding-right: 60px;
   }
 }
 
@@ -25376,7 +25389,8 @@ input[type='radio']:focus-visible + span {
 
 @media (min-width: 600px) {
   .shop-sheet.shop-sheet--bundles {
-    height: 640px;
+    height: 672px;
+    max-height: calc(100dvh - 24px);
   }
   .shop-sheet--bundles .shop-bundles {
     left: 20px;
@@ -25821,7 +25835,8 @@ input[type='radio']:focus-visible + span {
 }
 
 @media (min-width: 680px) {
-  .level-halfway-btn {
+  .level-halfway-btn,
+  .level-practice-btn {
     max-width: 128px;
   }
 }

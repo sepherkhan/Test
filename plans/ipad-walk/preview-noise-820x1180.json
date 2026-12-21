@@ -1,0 +1,86 @@
+{
+  "size": "820x1180",
+  "boardState": {
+    "rows": 0,
+    "errorVisible": true,
+    "errorText": "Can't load the board. Check your connection and try again. Retry Your best 12,000",
+    "cardText": "TOP SCORES LEADERBOARD Change name THIS WEEK TODAY ALL TIME STEADY FIELD # PLAYER SCORE Can't load the board. Check your connection and try again. Retry Your best 12,000 PLAYING AS LiveQA616 Your name and score show on the public leaderboard."
+  },
+  "duelBefore": {
+    "state": "duel-lobby",
+    "text": "DUEL Create room Room code Enter 4-character code Join with code Power-ups appear at set times and help both players. Po"
+  },
+  "duelAfter": {
+    "state": "duel-lobby",
+    "text": "DUEL Create room Room code Enter 4-character code Join with code Could not connect. Try again. Power-ups appear at set times and help both players. Power-ups Power-ups come at set times. Both players get the same ones. Shield Blocks all hit"
+  },
+  "events": {
+    "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "pageErrors": [],
+    "failedRequests": [],
+    "badResponses": [
+      {
+        "status": 404,
+        "url": "http://127.0.0.1:4174/api/scores?period=week&name=LiveQA616",
+        "method": "GET"
+      },
+      {
+        "status": 404,
+        "url": "http://127.0.0.1:4174/api/rooms/create",
+        "method": "POST"
+      }
+    ],
+    "apiRequests": [
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:4174/api/scores?period=week&name=LiveQA616",
+        "status": 404,
+        "contentType": ""
+      },
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:4174/api/rooms/create",
+        "status": 404,
+        "contentType": ""
+      }
+    ]
+  },
+  "previewHostNoise": {
+    "note": "Requests to the local Vite preview host /api/**; no API backend runs in vite preview.",
+    "apiRequests": [
+      {
+        "method": "GET",
+        "url": "http://127.0.0.1:4174/api/scores?period=week&name=LiveQA616",
+        "status": 404,
+        "contentType": ""
+      },
+      {
+        "method": "POST",
+        "url": "http://127.0.0.1:4174/api/rooms/create",
+        "status": 404,
+        "contentType": ""
+      }
+    ],
+    "consoleErrorsFromApi": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)",
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+    ],
+    "failedRequestsFromApi": [],
+    "badResponsesFromApi": [
+      {
+        "status": 404,
+        "url": "http://127.0.0.1:4174/api/scores?period=week&name=LiveQA616",
+        "method": "GET"
+      },
+      {
+        "status": 404,
+        "url": "http://127.0.0.1:4174/api/rooms/create",
+        "method": "POST"
+      }
+    ]
+  },
+  "otherBadResponses": []
+}

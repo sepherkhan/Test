@@ -1,0 +1,1938 @@
+{
+  "size": "1024x768",
+  "total": 45,
+  "helpPages": 42,
+  "pages": [
+    {
+      "path": "/help/add-to-home-screen.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Add the game to your home screen",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 1293,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/calm-settings.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Calm Play and display settings",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 444,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/collection.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Collection and skins",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 798,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/contact.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Contact us",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 416,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/crates-odds.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Crates and odds",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 974,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/daily-practice.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Daily Challenge and Practice",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 846,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/duel.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Duel and room codes",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 519,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/faq.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Questions and answers",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 1889,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/game-modes.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Game modes",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 839,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/index.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Help",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "Contact us",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 836,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/one-minute.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Play NEON DODGE in one minute",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 490,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/parent-note.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Crates and SPARKS: a note for parents",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 817,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/progress-saved.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Where your progress is saved",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 875,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/report-block.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Report a name and block a player",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 950,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/score-not-posted.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Score not posted",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 669,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/sparks.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — What SPARKS are",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 724,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/starting-page.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — How to play",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 1101,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/support-replies.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Support reply templates",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 4084,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/text-size.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Some text looks wrong",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 458,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/troubleshooting.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Troubleshooting",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 1115,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/wont-load.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — The game will not load",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 938,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/add-to-home-screen.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 把游戏加到主屏幕",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 586,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/calm-settings.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 平静模式和显示设置",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 179,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/collection.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 图鉴和皮肤",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 327,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/contact.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 联系支持",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 223,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/crates-odds.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 宝箱和宝箱概率",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 425,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/daily-practice.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 每日挑战和练习模式",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 185,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/duel.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 好友对战和房间代码",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 242,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/faq.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 常见问题",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 522,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/game-modes.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 游戏模式",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 372,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/index.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 帮助页面",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "「联系我们」页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 314,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/one-minute.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 一分钟玩霓虹闪避",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 175,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/parent-note.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 宝箱和火花：给家长的一句话说明",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 328,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/progress-saved.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 游戏进度存在哪里",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 373,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/report-block.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 举报名字和屏蔽玩家",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 463,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/score-not-posted.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 分数没有上榜",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 282,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/sparks.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 火花",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 326,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/starting-page.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 开始玩",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 438,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/support-replies.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 客服回复模板",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 1425,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/text-size.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 文字显示不对",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 300,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/troubleshooting.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 遇到问题怎么办",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 478,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/help/zh/wont-load.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — 游戏打不开怎么办",
+      "lang": "zh-Hans",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": false,
+      "back": {
+        "text": "← 返回 NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 177.7,
+          "h": 26.4,
+          "right": 319.7
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 302,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/privacy.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Privacy Policy",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": true,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 7153,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/support.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Support",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": true,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [],
+      "supportFallbackVisible": false,
+      "mainTextLen": 2923,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    },
+    {
+      "path": "/terms.html",
+      "ok": true,
+      "failures": [],
+      "status": 200,
+      "title": "NEON DODGE — Terms of Service & Children’s Note",
+      "lang": "en",
+      "docSW": 1024,
+      "bodySW": 1024,
+      "innerWidth": 1024,
+      "main": {
+        "left": 122,
+        "right": 902,
+        "width": 780
+      },
+      "outOfBounds": [],
+      "visibleToken": false,
+      "tokenMatches": [],
+      "rawTokenInSource": true,
+      "back": {
+        "text": "← Back to NEON DODGE",
+        "href": "http://127.0.0.1:4174/",
+        "visible": true,
+        "rect": {
+          "x": 142,
+          "y": 32,
+          "w": 213,
+          "h": 26.4,
+          "right": 355
+        }
+      },
+      "supportLinks": [
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "our Support page",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        },
+        {
+          "text": "支持页面",
+          "href": "http://127.0.0.1:4174/support.html"
+        }
+      ],
+      "supportFallbackVisible": true,
+      "mainTextLen": 8846,
+      "backClick": {
+        "landed": "/",
+        "status": 200
+      }
+    }
+  ],
+  "failures": [],
+  "consoleErrors": [],
+  "failedRequests": [],
+  "badResponses": [],
+  "screenshots": [
+    "plans/ipad-walk/screenshots/1024x768-help-en-collection.png",
+    "plans/ipad-walk/screenshots/1024x768-help-en-crates-odds.png",
+    "plans/ipad-walk/screenshots/1024x768-help-en-index.png",
+    "plans/ipad-walk/screenshots/1024x768-help-zh-collection.png",
+    "plans/ipad-walk/screenshots/1024x768-help-zh-index.png",
+    "plans/ipad-walk/screenshots/1024x768-legal-privacy.png",
+    "plans/ipad-walk/screenshots/1024x768-legal-support.png",
+    "plans/ipad-walk/screenshots/1024x768-legal-terms.png"
+  ],
+  "summary": {
+    "total": 45,
+    "passed": 45,
+    "failed": 0,
+    "consoleErrors": 0,
+    "failedRequests": 0,
+    "badResponses": 0
+  }
+}
