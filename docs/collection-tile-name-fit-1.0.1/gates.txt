@@ -1,11 +1,11 @@
-Branch: fix/collection-tile-name-fit (from origin/feature/release-merge 61ec2ab)
+Branch: fix/collection-tile-name-fit (polish pass; base 61ec2ab, previous tip f300525)
 Base: 61ec2ab6f6fadafed927284d94d0b77360a8fe1c
 
 1) NODE_OPTIONS=--max-old-space-size=4096 npx vitest run --maxWorkers=4 --testTimeout=15000
-   exit 0: 113 test files passed, 1289 tests passed (76.60 s)
+   exit 0: 113 test files passed, 1289 tests passed (78.36 s)
 
 2) npm run build
-   exit 0: tsc --noEmit + VITE_DEV_TOOLS=0 vite build, built in 2.59 s
+   exit 0: tsc --noEmit + VITE_DEV_TOOLS=0 vite build, built in 2.50 s
 
 3) npm run release:check
    exit 1: only the 6 allowed legal placeholders:

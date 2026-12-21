@@ -289,6 +289,21 @@ function skinLabel(skin: SkinDef, locale: Locale): string {
   return skin.name;
 }
 
+// Single-word skin names that need a sensible break point when Large text wraps them.
+// The <wbr> is invisible while the name fits or wraps at a space; normal text stays nowrap.
+const TILE_NAME_BREAKS: Record<string, readonly [string, string]> = {
+  GINGERBREAD: ['GINGER', 'BREAD'],
+};
+
+function setTileName(el: HTMLElement, text: string): void {
+  const parts = TILE_NAME_BREAKS[text];
+  if (!parts) {
+    el.textContent = text;
+    return;
+  }
+  el.replaceChildren(document.createTextNode(parts[0]), document.createElement('wbr'), document.createTextNode(parts[1]));
+}
+
 function tierLabel(tier: CollectionTier, locale: Locale): string {
   return tierBucketLabel(tier, locale);
 }
@@ -637,7 +652,7 @@ export class CollectionUI {
 
       const name = document.createElement('span');
       name.className = 'col-tile__name';
-      name.textContent = skin.name;
+      setTileName(name, skin.name);
 
       const tierLine = document.createElement('span');
       tierLine.className = 'col-tile__tierline';
@@ -1382,7 +1397,7 @@ export class CollectionUI {
 
       const nameEl = this.tileNames.get(item.skin.id);
       const tierLine = this.tileTierLines.get(item.skin.id);
-      if (nameEl) nameEl.textContent = secretMissing ? t('col.secret', this.locale) : skinLabel(item.skin, this.locale);
+      if (nameEl) setTileName(nameEl, secretMissing ? t('col.secret', this.locale) : skinLabel(item.skin, this.locale));
       if (tierLine) {
         tierLine.hidden = !secretMissing;
         tierLine.textContent = secretMissing ? t('col.secret.tag', this.locale) : '';

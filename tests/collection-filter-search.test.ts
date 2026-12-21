@@ -466,6 +466,15 @@ describe('collection filter and search: state, favourites, equipped and calm mod
     expect(rule).toContain('overflow-wrap: break-word;');
     const base = CSS_BLOCK.match(/\.col-tile__name\s*\{([^}]*)\}/)?.[1] ?? '';
     expect(base).toContain('white-space: nowrap;');
+
+    // The one long single word breaks at a sensible compound point, not before one letter.
+    const screen = mount();
+    screen.open(state());
+    const name = tiles().find((tile) => tile.dataset.skin === 'xmas-gingerbread')?.querySelector('.col-tile__name');
+    expect(name?.textContent).toBe('GINGERBREAD');
+    const wbr = name?.querySelector('wbr');
+    expect(wbr?.previousSibling?.textContent).toBe('GINGER');
+    expect(wbr?.nextSibling?.textContent).toBe('BREAD');
   });
 
   it('is static under Calm Play and Reduce Motion, works offline and keeps save version 3 and dev tools on', () => {

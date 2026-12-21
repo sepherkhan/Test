@@ -1,0 +1,36 @@
+{
+  "method": "Frozen #game canvas + animations/transitions off, Chromium --disable-gpu --force-color-profile=srgb --disable-lcd-text --font-render-hinting=none; full grid scroll sweep in overlapping segments at 1x CSS pixels; before build = 61ec2ab, after build = polish tip.",
+  "runs": [
+    {
+      "run": "390x844-en-m",
+      "segments": 72,
+      "identical": 72,
+      "different": 0,
+      "layoutGeometryIdentical": true
+    },
+    {
+      "run": "390x844-zh-m",
+      "segments": 72,
+      "identical": 72,
+      "different": 0,
+      "layoutGeometryIdentical": true
+    },
+    {
+      "run": "1024x768-en-m",
+      "segments": 53,
+      "identical": 53,
+      "different": 0,
+      "layoutGeometryIdentical": true
+    },
+    {
+      "run": "1024x768-zh-m",
+      "segments": 53,
+      "identical": 53,
+      "different": 0,
+      "layoutGeometryIdentical": true
+    }
+  ],
+  "totalSegments": 250,
+  "identical": 250,
+  "different": 0
+}
