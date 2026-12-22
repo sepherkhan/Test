@@ -39,7 +39,7 @@ Runs done (raw JSON in `plans/signoff-1.0.1-e/out/`, harness in `plans/signoff-1
 | Screens (`screens.mjs`) | 12 | 343/390/1024 × EN/ZH × normal/Large: Settings, Shop, crate sheet/spin/reveal, Collection search |
 | 343 audit sweep (probe) | 3 | Settings, Home, Shop, crate sheet/reveal at 343 EN Large, EN normal, ZH Large |
 
-Screenshots: **534 PNG files** in `docs/qa-signoff-1.0.1-e/` (every combo has 31 named screens plus extras; see section 6).
+Screenshots: **536 PNG files** in `docs/qa-signoff-1.0.1-e/` (every combo has 31 named screens plus extras; see section 6).
 
 ---
 
@@ -251,7 +251,7 @@ Both are at **343x740 English** in Campaign. Neither selector is in the merge di
 
 ## 6. Screenshots
 
-`docs/qa-signoff-1.0.1-e/` holds **534 PNG files** (no other file types). For each of the 12 combos (343/390/1024 × EN/ZH × normal/Large) the folder has: home; settings top + sliders; two slider-row crops (`slider-set-vol-sfx`, `slider-set-vol-music`); shop top; crate sheet, spin and reveal; Collection top, search, selected tile (+ zoom), GINGERBREAD tile (EN); Campaign top, boss 15/30/60, last level, longest-name zoom, tiles 39/40/41 with zooms; duel lobby, challenge, setter result, win result, loss result. Collection 2× runs add 78 files (`-2x-…`). Extra evidence: `343x740-en-{m,l}-tile-{moss-mushroom,solar-phoenix}.png`, `probe-best-343x740-{en-l,en-m,zh-l}-tile{31,39}.png`, `390x844-en-m-levels-scrolled-34.png`, `390x844-en-l-levels-auditlast.png`.
+`docs/qa-signoff-1.0.1-e/` holds **536 PNG files** (no other file types). For each of the 12 combos (343/390/1024 × EN/ZH × normal/Large) the folder has: home; settings top + sliders; two slider-row crops (`slider-set-vol-sfx`, `slider-set-vol-music`); shop top; crate sheet, spin and reveal; Collection top, search, selected tile (+ zoom), GINGERBREAD tile (EN); Campaign top, boss 15/30/60, last level, longest-name zoom, tiles 39/40/41 with zooms; duel lobby, challenge, setter result, win result, loss result. Collection 2× runs add 78 files (`-2x-…`). Extra evidence: `343x740-en-{m,l}-tile-{moss-mushroom,solar-phoenix}.png`, `probe-best-343x740-{en-l,en-m,zh-l}-tile{31,39}.png`, `390x844-en-m-levels-scrolled-34.png`, `390x844-en-l-levels-auditlast.png`.
 
 | | | |
 | --- | --- | --- |
