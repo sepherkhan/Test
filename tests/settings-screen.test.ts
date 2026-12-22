@@ -109,7 +109,7 @@ describe('settings screen: static markup and copy', () => {
       ['set.terms', 'Terms of Use', '使用条款'],
       ['set.privacy', 'Privacy Policy', '隐私政策'],
       ['set.support', 'Support', '支持'],
-      ['set.version', 'Version 1.0.0 (1)', '版本 1.0.0 (1)'],
+      ['set.version', 'Version 1.0.1 (1)', '版本 1.0.1 (1)'],
     ];
     for (const [key, en, zh] of rows) {
       expect(t(key, 'en')).toBe(en);
@@ -187,7 +187,7 @@ describe('settings screen: static markup and copy', () => {
 
     const about = doc.querySelector('.set-group[data-group="about"]')!;
     const versionRow = about.querySelector('#set-version-row')!;
-    expect(versionRow.querySelector('#btn-settings-version')?.textContent).toBe('Version 1.0.0 (1)');
+    expect(versionRow.querySelector('#btn-settings-version')?.textContent).toBe('Version 1.0.1 (1)');
     expect(versionRow.querySelector('#btn-settings-version')?.tagName).toBe('SPAN');
     expect(versionRow.querySelector('button, a, .set-chevron')).toBeNull();
     expect(versionRow.getAttribute('role')).toBeNull();
@@ -543,7 +543,7 @@ describe('settings screen: interactive behaviour', () => {
     expect(el('screen-settings').dataset.lang).toBe('zh');
     expect(el('screen-settings').lang).toBe('zh-CN');
     expect(document.querySelector('.set-title')?.textContent).toBe('设置');
-    expect(el('btn-settings-version').textContent).toBe('版本 1.0.0 (1)');
+    expect(el('btn-settings-version').textContent).toBe('版本 1.0.1 (1)');
     expect(el('set-lang-value').textContent).toBe('简体中文');
     expect(el('link-terms').textContent?.trim()).toBe('使用条款');
     expect(el('link-privacy').textContent?.trim()).toBe('隐私政策');
@@ -554,7 +554,7 @@ describe('settings screen: interactive behaviour', () => {
     el('set-lang-en').click();
     expect(handlers.onLang).toHaveBeenCalledWith('en');
     expect(el('screen-settings').dataset.lang).toBe('en');
-    expect(el('btn-settings-version').textContent).toBe('Version 1.0.0 (1)');
+    expect(el('btn-settings-version').textContent).toBe('Version 1.0.1 (1)');
   });
 
   it('re-arms Settings status lines only while the screen is shown', () => {

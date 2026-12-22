@@ -1,7 +1,7 @@
 {
   "name": "neon-dodge",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "NEON DODGE - a fast, polished neon arcade survival game for touch and keyboard.",
   "type": "module",
   "scripts": {
