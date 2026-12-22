@@ -17,9 +17,15 @@ import type { CapacitorConfig } from '@capacitor/cli';
  */
 const appId = process.env.CAPACITOR_APP_ID || 'com.example.neondodge';
 
-const config: CapacitorConfig = {
+// Capacitor has no version field in its config type. Keep this wrapper version
+// equal to package.json and IOS_MARKETING_VERSION in codemagic.yaml; the
+// ios:precheck script reads it.
+type WrapperConfig = CapacitorConfig & { version: string };
+
+const config: WrapperConfig = {
   appId,
   appName: 'NEON DODGE',
+  version: '1.0.1',
   webDir: 'dist',
   backgroundColor: '#000000',
   zoomEnabled: false,
