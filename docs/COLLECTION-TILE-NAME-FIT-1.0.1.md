@@ -220,7 +220,7 @@ Only **2 names** clip, and only at 343x740 EN normal text (both sit in the right
 
 - **0 name-name overlaps and 0 overlaps with badge, star, tier line or neighbour tile** in all 24 baseline runs.
 - 0 clips in the other 22 baseline runs: 343 ZH all, 343 EN Large, all 390, all 1024.
-- 343 EN normal 1x also has 4 more names wider than the 97 px tile, but they sit in inner columns and overflow into the 14 px gap without clipping: `PHANTOM RACER` +8.141, `MONSTER TRUCK` +7.141, `GALAXY CRUISER` +6.922, `AURORA WHALE` +1.375.
+- 343 EN normal 1x also has 2 more names wider than the 97 px tile, but they sit in inner columns and overflow into the 14 px gap without clipping: `GALAXY CRUISER` +6.922 and `MONSTER TRUCK` +7.141. (`PHANTOM RACER` +8.141 and `AURORA WHALE` +1.375 are `secret` tier: on the release build a save that does not own them shows `???` on those tiles, so their names do not render; they were measured here only because the baseline run owned every ship. With those two owned, 4 names are wider.)
 - 390 EN normal has the same 6 wider names and 0 clips (card has side margin); 1024 has 0 wider names.
 - Baseline details: [before-summary.json](collection-343-clip/before-summary.json).
 
@@ -275,7 +275,7 @@ At 390 EN normal `Moss Mushroom` is unchanged: 1 line 100.141 px, clip 0. At 102
 | 390x844 ZH normal/Large 1x/2x (4 runs) | 410 each | **0** | 0 | 0 | 0 |
 | 1024x768 all 8 runs (EN/ZH, normal/Large, 1x/2x) | 410 each | **0** | 0 | 0 | 0 |
 
-- 343 EN normal 1x still has 4 names wider than 97 px (`PHANTOM RACER`, `MONSTER TRUCK`, `GALAXY CRUISER`, `AURORA WHALE`); those 4 are unchanged from baseline and stay in the gap with clip 0. 390 EN normal keeps all 6 baseline wider names (Moss and Solar unchanged at 100.141 / 97.141; clip 0).
+- 343 EN normal 1x shows 2 names wider than 97 px on the release build: `GALAXY CRUISER` +6.922 and `MONSTER TRUCK` +7.141; they are unchanged from baseline and stay in the gap with clip 0. (`PHANTOM RACER` and `AURORA WHALE` are secret tier and show `???` until owned, so they add no wider names on the release build; see the baseline note above.) 390 EN normal keeps its baseline wider names (Moss and Solar unchanged at 100.141 / 97.141; clip 0).
 - All 24 runs: 410 tiles, grid 3 x 97 px gap 14 px at 343/390 and 5 x 128 px gap 13 px at 1024, name font 11 px normal / 12.65 px Large, 0 page errors, 0 console errors.
 - After summaries: [after-summary.json](collection-343-clip/after-summary.json).
 
