@@ -145,13 +145,18 @@ function runPrecheck(root) {
   } else if (capacitorAppId && /com\.example/i.test(capacitorAppId)) {
     fail(`capacitor.config.ts resolves the app id to "${capacitorAppId}", which still contains "com.example". Set CAPACITOR_APP_ID to the real App Store bundle ID.`);
   }
+  // Automatic signing fetches signing files for CAPACITOR_APP_ID at build time,
+  // so the literal ios_signing.bundle_identifier is not needed in that case.
+  const automaticSigning = /app-store-connect\s+fetch-signing-files\b/.test(yaml);
   if (yamlText !== null) {
     for (const [label, value] of [
       ['CAPACITOR_APP_ID', codemagicAppId],
       ['ios_signing.bundle_identifier', bundleId],
     ]) {
-      if (value === null) fail(`codemagic.yaml is missing ${label}.`);
-      else if (!value) fail(`codemagic.yaml has an empty ${label}.`);
+      if (value === null) {
+        if (label === 'ios_signing.bundle_identifier' && automaticSigning) continue;
+        fail(`codemagic.yaml is missing ${label}.`);
+      } else if (!value) fail(`codemagic.yaml has an empty ${label}.`);
       else if (/com\.example/i.test(value)) {
         fail(`codemagic.yaml ${label} is "${value}", which still contains "com.example". Set the real App Store bundle ID.`);
       }

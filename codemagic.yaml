@@ -5,6 +5,10 @@
 # build machine, then adds the app icon, launch screen, Info.plist settings,
 # version numbers and code signing.
 #
+# Code signing uses automatic signing with the App Store Connect API key and
+# the CERTIFICATE_PRIVATE_KEY secret (see the "Fetch signing certificate and
+# provisioning profile" step).
+#
 # Items marked CHECK cannot be verified in the Linux sandbox. Confirm them on
 # the first Codemagic build.
 workflows:
@@ -18,22 +22,20 @@ workflows:
       # Manage keys).
       app_store_connect: NEON_DODGE_ASC_KEY
     environment:
-      ios_signing:
-        distribution_type: app_store
-        # CHECK: Codemagic needs a literal bundle ID here. It does not expand
-        # environment variables in this field. Keep it equal to CAPACITOR_APP_ID.
-        bundle_identifier: com.rigbyplayz.neondodge
       vars:
         # The one value to edit if the App Store bundle ID changes.
         CAPACITOR_APP_ID: "com.rigbyplayz.neondodge"
-        # Editable marketing version and build number. Increase the build
-        # number for each upload to App Store Connect.
+        # Editable marketing version.
         IOS_MARKETING_VERSION: "1.0.1"
+        # Manual build number fallback. It is used only when APP_STORE_APPLE_ID
+        # is not set. Set APP_STORE_APPLE_ID in the Codemagic environment
+        # variables (App Store Connect -> App Information -> Apple ID) to get
+        # the next build number from App Store Connect automatically.
         IOS_BUILD_NUMBER: "1"
         XCODE_PROJECT: "ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
       node: 24 # Node.js 24 LTS; Capacitor 9 requires Node.js 24 or newer.
-      xcode: latest # Capacitor 9 docs require Xcode 27 or newer; pin a version here for repeatable builds.
+      xcode: 27.2 # Pinned. Capacitor 9 needs Xcode 27 or newer; 27.2 was the current version at audit date.
     scripts:
       - name: Install npm dependencies
         script: npm ci
@@ -79,9 +81,36 @@ workflows:
           set -euo pipefail
           # CHECK: agvtool updates MARKETING_VERSION and CURRENT_PROJECT_VERSION
           # in ios/App/App.xcodeproj. Not run in the Linux sandbox.
+          BUILD_NUMBER="$IOS_BUILD_NUMBER"
+          if [ -n "${APP_STORE_APPLE_ID:-}" ]; then
+            # Ask App Store Connect for the latest uploaded build number and
+            # add 1. A failed lookup (for example no builds yet) falls back to 1.
+            LATEST="$(app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID" || echo 0)"
+            case "$LATEST" in
+              ''|*[!0-9]*) LATEST=0 ;;
+            esac
+            BUILD_NUMBER="$((LATEST + 1))"
+            echo "Using build number $BUILD_NUMBER from App Store Connect (latest: $LATEST)."
+          else
+            echo "APP_STORE_APPLE_ID is not set. Using manual IOS_BUILD_NUMBER=$BUILD_NUMBER."
+          fi
           cd ios/App
           agvtool new-marketing-version "$IOS_MARKETING_VERSION"
-          agvtool new-version -all "$IOS_BUILD_NUMBER"
+          agvtool new-version -all "$BUILD_NUMBER"
+
+      - name: Prepare keychain for code signing
+        script: keychain initialize
+
+      - name: Fetch signing certificate and provisioning profile
+        script: |
+          # CHECK: needs the App Store Connect API key and the secret
+          # CERTIFICATE_PRIVATE_KEY (RSA 2048 bit, PEM) in Codemagic.
+          app-store-connect fetch-signing-files "$CAPACITOR_APP_ID" \
+            --type IOS_APP_STORE \
+            --create
+
+      - name: Add signing certificate to keychain
+        script: keychain add-certificates
 
       - name: Set up code signing
         script: xcode-project use-profiles --project "$XCODE_PROJECT"
@@ -103,4 +132,11 @@ workflows:
         auth: integration
         # Upload to TestFlight.
         submit_to_testflight: true
+        # Tester groups that get each build automatically. The names must match
+        # groups in App Store Connect -> TestFlight -> Internal Testing.
+        beta_groups:
+          - Internal testers
+        # Keep false for TestFlight-only builds. Set to true only when the
+        # App Store listing is ready and the legal placeholders in
+        # legal-tokens.json are filled.
         submit_to_app_store: false
