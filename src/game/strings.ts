@@ -937,7 +937,7 @@ const EN_CHAIN_STRINGS: Readonly<Record<string, string>> = {
   'chain.entry': 'Boss Chain',
   'chain.count': '{n} BOSSES',
   'chain.empty': 'CLEAR A BOSS FIRST',
-  'chain.intro': 'CHAIN PRACTICE · NO REWARDS',
+  'chain.intro': 'PRACTICE · NO REWARDS',
   'chain.next': 'NEXT: {name}',
   'chain.start': 'START CHAIN',
   'chain.result': 'CHAIN {a} OF {b}',

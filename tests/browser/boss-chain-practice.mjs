@@ -187,7 +187,7 @@ const EXPECT = {
     count5: '5 BOSSES',
     count1: '1 BOSSES',
     start: 'START CHAIN',
-    intro: 'CHAIN PRACTICE · NO REWARDS',
+    intro: 'PRACTICE · NO REWARDS',
     next: (name) => `NEXT: ${name}`,
     result: (a, b) => `CHAIN ${a} OF ${b}`,
     failed: (name) => `FAILED AT ${name}`,
