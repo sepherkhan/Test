@@ -2,7 +2,7 @@
 /**
  * Browser check for the support page at 343 px and 1024 px and Large text.
  * Loads /support.html, checks the saved language picks one article, checks the
- * language switch links work, checks the five headings, and checks no {{ }} or
+ * language switch links work, checks the seven headings, and checks no {{ }} or
  * [ ] placeholder text reaches the page.
  */
 import assert from 'node:assert/strict';
@@ -82,50 +82,67 @@ const EXPECTED = {
   en: {
     title: 'NEON DODGE — Support',
     h1: 'NEON DODGE Support',
-    headings: ['Hidden names', 'Common problems', 'How to send a bug report', 'SPARKS and crates', 'For parents'],
-    subheadings: [
-      'Progress is missing',
-      'A bug or a blank screen',
-      'A name that should be hidden',
-      'Blocked names',
-      'A duel code that will not join',
-      'Move progress to a new device',
-    ],
+    headings: ['What the game is', 'How to play', 'Game modes', 'Help pages', 'Report a name', 'Contact support', 'Version'],
     text: [
-      'What to do when something in NEON DODGE does not work.',
-      'A name leaves the leaderboard after 5 reports on 5 different days.',
-      'Your scores are kept.',
-      'To ask for a check, send a message to the contact address on this page and tell us your name.',
-      'We check the reports, then restore the name or tell you it stays hidden.',
-      'Progress is saved on this device, not on an account. Check that you are on the same device you played on. If it is still missing, send a bug report and tell us the last level you played.',
-      'Report the name in the game: open Leaderboard, tap the three dots on that row, then Report, then Report again. If a name gets 5 reports on 5 different days, it is hidden from the leaderboard. Scores are kept.',
-      'The room stays open for 30 minutes. After about 10 seconds, a computer player button appears. The room closes 45 seconds after a match ends.',
-      'The Crate odds panel in Shop shows the odds before you open.',
-      'The game has no chat. It collects game scores and any name a player types. If a name gets 5 reports on 5 different days, it is hidden from the leaderboard. Scores are kept. To ask about a hidden name, email the contact address on this page.',
-      'Send a message to the contact address on this page and tell us:',
-      'We cannot promise to restore progress that is not saved on your device.',
-      'Last updated: 2026-12-19.',
+      'NEON DODGE is a free arcade game. Drag your thumb to dodge and survive longer.',
+      'It has 100 levels, with bosses at 15, 30, 45, 60 and 75.',
+      'It has 41 crates and 410 skins, including 24 Secret skins.',
+      'Drag one thumb left and right to move. Stay on the track and avoid what falls from above.',
+      'Lasers warn you before they fire. Dodge after the warning.',
+      'Portrait only. Works on iPhone and iPad with iOS 16 or later.',
+      'Campaign has 100 levels. Endless has no end. Practice slows the pace. Daily Challenge gives one fixed level each day.',
+      'Quick Match plays one run against another player. Duel plays one run against a friend with a 4-character room code.',
+      'A duel room stays open for 30 minutes. It closes 45 seconds after a match.',
+      'The help pages explain play, saves, SPARKS, crates and names.',
+      'Use the links below to open a group.',
+      'Start playing',
+      'Game modes',
+      'SPARKS and crates',
+      'Progress and saves',
+      'Leaderboard and names',
+      'Something is wrong',
+      'Contact us',
+      'On the leaderboard, you can report or block a name. Block hides the name on your device only.',
+      'A name hides after reports on 5 different days within 90 days.',
+      'Reports are kept for 90 days.',
+      'Write to the contact address on this page with your leaderboard name, device model and iOS version.',
+      'Tell us what went wrong. We read every message.',
+      'There are no accounts, no sign-in and no chat. We cannot look up a save for you.',
+      'Version: 1.0.1',
+      'Last updated:',
     ],
   },
   zh: {
     title: 'NEON DODGE — 支持',
     h1: 'NEON DODGE 支持',
-    headings: ['名字被隐藏', '常见问题', '如何发送问题报告', '火花与宝箱', '给家长'],
-    subheadings: ['进度不见了', '出错或黑屏', '需要隐藏的名字', '已屏蔽昵称', '对战房间代码无法加入', '把进度移到新设备'],
+    headings: ['游戏简介', '怎么玩', '游戏模式', '帮助页面', '举报名称', '联系支持', '版本'],
     text: [
-      '当 NEON DODGE 出现问题时的处理办法。',
-      '如果一个名字在 5 个不同的日子里收到 5 次举报，这个名字就会离开排行榜。',
-      '你的成绩会保留。',
-      '要申请核查，请给本页上的联系地址发消息，并在消息里告诉我们你的名字。',
-      '我们会查看举报，然后恢复这个名字，或者告诉你名字继续隐藏。',
-      '进度保存在此设备上，不在账号里。请确认你用的是游玩时的同一台设备。如果进度仍然不见，请发送问题报告，并告诉我们你最后玩到的关卡。',
-      '在游戏内举报：打开排行榜，点那一行的三个点，再点“举报”，再点一次“举报”。如果一个名字在 5 个不同的日子里收到 5 次举报，这个名字就会从排行榜上隐藏。成绩会保留。',
-      '请确认两台设备都已联网。请重新点“创建房间”或“用代码加入”，并请好友点“复制房间代码”把房间代码发给你。房间代码是 4 位。房间会保持开放 30 分钟。大约 10 秒后，会出现电脑玩家按钮。房间会在对战结束 45 秒后关闭。',
-      '商店里的“宝箱概率”面板会在开启前显示概率。',
-      '游戏没有聊天。游戏会收集成绩和玩家输入的任何名字。如果一个名字在 5 个不同的日子里收到 5 次举报，这个名字就会从排行榜上隐藏。成绩会保留。如需询问被隐藏的名字，请发邮件到本页上的联系地址。',
-      '请给本页上的联系地址发消息，并告诉我们：',
-      '我们无法承诺恢复未保存在你设备上的进度。',
-      '最后更新：2026-12-19。',
+      'NEON DODGE 是一款免费街机游戏。用拇指拖动来躲避，坚持更久。',
+      '游戏有 100 个关卡，在 15、30、45、60 和 75 关有首领。',
+      '游戏有 41 种宝箱和 410 款皮肤，其中 24 款是隐藏皮肤。',
+      '用一根拇指左右拖动来移动。留在轨道上，避开从上方落下的东西。',
+      '激光发射前会先发出警告。看到警告后再躲避。',
+      '仅支持竖屏。可在 iPhone 和 iPad 上运行，需要 iOS 16 或更高版本。',
+      '战役有 100 个关卡。无限模式没有终点。练习模式会放慢节奏。每日挑战每天提供一个固定关卡。',
+      '快速匹配让你与另一名玩家进行一局对战。好友对战让你用 4 个字符的房间代码与好友进行一局对战。',
+      '对战房间开放 30 分钟。一局对战结束后 45 秒关闭。',
+      '帮助页面介绍了玩法、存档、火花、宝箱和名字。',
+      '使用下面的链接打开一组页面。',
+      '开始玩',
+      '游戏模式',
+      '火花和宝箱',
+      '进度和存档',
+      '排行榜和名字',
+      '遇到问题',
+      '联系我们',
+      '在排行榜上，你可以举报或屏蔽一个名字。屏蔽只会在这台设备上隐藏这个名字。',
+      '如果一个名字在 90 天内收到 5 个不同日子的举报，这个名字会被隐藏。',
+      '举报记录保留 90 天。',
+      '请写信至本页上的联系地址，并附上你的排行榜名字、设备型号和 iOS 版本。',
+      '告诉我们哪里出了问题。我们会阅读每一条消息。',
+      '游戏没有账号、登录和聊天功能。我们无法为你查找存档。',
+      '版本：1.0.1',
+      '最后更新：',
     ],
   },
 };
@@ -190,14 +207,11 @@ async function readPage(page) {
 function checkContent(snap, lang, scope) {
   const expected = EXPECTED[lang];
   const article = snap.articles[lang];
-  eq(article.h2.length, 5, `${scope}: five section headings`);
-  for (let i = 0; i < 5; i++) {
+  eq(article.h2.length, expected.headings.length, `${scope}: seven section headings`);
+  for (let i = 0; i < expected.headings.length; i++) {
     eq(article.h2[i], expected.headings[i], `${scope}: heading ${i + 1}`);
   }
-  eq(article.h3.length, 6, `${scope}: six common-problem subheadings`);
-  for (let i = 0; i < 6; i++) {
-    eq(article.h3[i], expected.subheadings[i], `${scope}: subheading ${i + 1}`);
-  }
+  eq(article.h3.length, 0, `${scope}: no old common-problem subheadings`);
   for (const line of expected.text) {
     ok(article.text.includes(line), `${scope}: text includes ${JSON.stringify(line.slice(0, 40))}`);
   }
