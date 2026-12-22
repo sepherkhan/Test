@@ -57,7 +57,7 @@ No field is in the wrong place. No field is removed or deprecated in the current
 
 ### Problems found
 
-#### Problem 1 (blocking): the YAML does not create or fetch signing files
+#### Problem 1 (fixed): the YAML fetches and adds signing files with automatic signing
 
 The workflow uses automatic signing. It imports the Codemagic variable group `ios_signing` via `environment.groups` under `environment:`. That group must hold `CERTIFICATE_PRIVATE_KEY` (RSA 2048 bit, PEM) and `APP_STORE_APPLE_ID`. There is no `environment.ios_signing` block. The steps `keychain initialize`, `app-store-connect fetch-signing-files "$CAPACITOR_APP_ID" --type IOS_APP_STORE --create` and `keychain add-certificates` fetch or create the certificate and provisioning profile before `xcode-project use-profiles` applies them. The workflow does not use an `ios_signing` block under `environment:`, because that form only loads signing files that are already stored in Team settings -> Code signing identities. It does not create a certificate or a profile.
 
@@ -66,7 +66,7 @@ From the Codemagic docs:
 - [First Release Pipeline](https://docs.codemagic.io/yaml-quick-start/first-signed-build): "Add a Distribution certificate and an App Store provisioning profile under Team settings -> Code signing identities, or use Fetch after the API key is saved."
 - [Signing iOS apps](https://docs.codemagic.io/yaml-code-signing/signing-ios): the block fetches "uploaded signing files matching a specific distribution type and bundle identifier".
 
-So, as written, the workflow fails at the step "Set up code signing" (`xcode-project use-profiles`) when no signing files exist. The usual error is "No matching profiles found for bundle identifier ... and distribution type app_store".
+The workflow now creates the signing files before the step `Set up code signing` (`xcode-project use-profiles`). The steps `Prepare keychain for code signing`, `Fetch signing certificate and provisioning profile` and `Add signing certificate to keychain` run `keychain initialize`, `app-store-connect fetch-signing-files "$CAPACITOR_APP_ID" --type IOS_APP_STORE --create` and `keychain add-certificates`. Then `xcode-project use-profiles` applies the fetched profile, so the step does not fail for missing signing files.
 
 Two ways to fix this:
 
@@ -99,7 +99,7 @@ A value of `0` or an empty value (a new app with no builds yet) gives build 1. T
 
 #### Problem 3 (not blocking, check before upload): no TestFlight tester group
 
-`submit_to_testflight: true` uploads the build to TestFlight, but `beta_groups` is not set. No tester group is assigned automatically. Add a group name if internal testers should receive each build at once:
+`submit_to_testflight: true` uploads the build to TestFlight. `beta_groups` is set to `Internal testers`, so that tester group receives each build automatically. The block in `codemagic.yaml` is:
 
 ```yaml
 beta_groups:
@@ -276,7 +276,7 @@ The first real build will show, in order:
 **Bundle ID found:** `com.rigbyplayz.neondodge`.
 
 - It is declared in `codemagic.yaml` as `environment.vars.CAPACITOR_APP_ID`. The workflow has no `ios_signing` block; the signing steps use `$CAPACITOR_APP_ID`.
-- `capacitor.config.ts` reads `process.env.CAPACITOR_APP_ID` and falls back to `com.rigbyplayz.neondodge`. The fallback is a placeholder and is used only when the environment variable is not set. In Codemagic, the variable is set from `codemagic.yaml`.
+- `capacitor.config.ts` reads `process.env.CAPACITOR_APP_ID` and falls back to `com.rigbyplayz.neondodge`. The fallback is the real app bundle ID, not a placeholder. It is used only when the environment variable is not set. In Codemagic, the variable is set from `codemagic.yaml`.
 - Capacitor CLI 9.2.0 sets `PRODUCT_BUNDLE_IDENTIFIER` in the generated `project.pbxproj` from the configured app ID. The template starts with `com.getcapacitor.App`, and the CLI replaces all `PRODUCT_BUNDLE_IDENTIFIER = ...` values with `config.app.appId` (`node_modules/@capacitor/cli/dist/ios/common.js`).
 - Therefore, there is no Xcode project in the repo to check, but the generated project is expected to have bundle ID `com.rigbyplayz.neondodge`, which matches the requested value. The first Mac build must confirm this in `ios/App/App.xcodeproj/project.pbxproj` and in the signing profile.
 
