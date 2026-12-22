@@ -106,6 +106,8 @@ const SCHEMA_STATEMENTS = [
     start_at INTEGER,
     ends_at INTEGER,
     deadline_at INTEGER,
+    seen_a INTEGER NOT NULL DEFAULT 0,
+    seen_b INTEGER NOT NULL DEFAULT 0,
     ready_a INTEGER NOT NULL DEFAULT 0,
     ready_b INTEGER NOT NULL DEFAULT 0,
     finished_at INTEGER,
@@ -344,6 +346,19 @@ function ensureSchema(env) {
         await db.prepare(
           'UPDATE rooms SET guest_last_seen = CASE WHEN guest_id IS NULL THEN NULL ELSE COALESCE(NULLIF(last_seen, 0), updated_at, created_at) END',
         ).run();
+      }
+      // Existing D1 databases predate quick-match presence: start the 60 s grace at deploy time.
+      const matchInfo = await db.prepare('PRAGMA table_info(matches)').all();
+      const matchColumns = new Set(
+        (Array.isArray(matchInfo?.results) ? matchInfo.results : []).map((row) => String(row?.name ?? '')),
+      );
+      if (!matchColumns.has('seen_a')) {
+        await db.prepare('ALTER TABLE matches ADD COLUMN seen_a INTEGER NOT NULL DEFAULT 0').run();
+        await db.prepare('UPDATE matches SET seen_a = ? WHERE seen_a = 0').bind(Date.now()).run();
+      }
+      if (!matchColumns.has('seen_b')) {
+        await db.prepare('ALTER TABLE matches ADD COLUMN seen_b INTEGER NOT NULL DEFAULT 0').run();
+        await db.prepare('UPDATE matches SET seen_b = ? WHERE seen_b = 0').bind(Date.now()).run();
       }
     })().catch((err) => {
       schemaReady = null;
@@ -1060,15 +1075,59 @@ function validateQuickBody(body) {
 
 function roomSeatSeenAt(row, side) {
   const overall = Number(row?.last_seen ?? row?.updated_at ?? row?.created_at ?? 0);
-  const ownerSeen = Number(row?.owner_last_seen ?? 0);
   const safeOverall = Number.isFinite(overall) ? overall : 0;
-  if (side === 'a') return safeOverall;
+  const ownerRaw = Number(row?.owner_last_seen ?? 0);
+  const ownerSeen = Number.isFinite(ownerRaw) ? ownerRaw : 0;
+  const guestRaw = Number(row?.guest_last_seen ?? 0);
+  const guestSeen = Number.isFinite(guestRaw) ? guestRaw : 0;
+  if (side === 'a') {
+    const seat = ownerSeen > 0 ? ownerSeen : safeOverall;
+    // A direct room-row heartbeat (last_seen newer than the guest seat) counts for the owner seat.
+    if (safeOverall > guestSeen && safeOverall > seat) return safeOverall;
+    return Math.min(safeOverall, seat);
+  }
   const raw = row?.guest_last_seen;
   const seat = raw === null || raw === undefined ? safeOverall : Number(raw);
   const safeSeat = Number.isFinite(seat) ? seat : safeOverall;
-  // A direct room-row heartbeat (last_seen newer than owner_last_seen) counts for the guest seat.
   if (safeOverall > ownerSeen && safeOverall > safeSeat) return safeOverall;
   return Math.min(safeOverall, safeSeat);
+}
+
+/** Mark one seat final with its last accepted score (finished=0), like a mid-race leave. */
+async function lockResultForLeave(db, row, playerId, now) {
+  const side = matchSide(row, playerId);
+  if (!side) return;
+  const existing = await getResultRow(db, row.match_id, playerId);
+  if (!existing) {
+    await db
+      .prepare(
+        'INSERT INTO results (match_id, player_id, side, score, t_ms, final, finished, updated_at) VALUES (?, ?, ?, 0, 0, 1, 0, ?)',
+      )
+      .bind(row.match_id, playerId, side, now)
+      .run();
+  } else if (Number(existing.final) === 0) {
+    await db
+      .prepare('UPDATE results SET final = 1, finished = 0, updated_at = ? WHERE match_id = ? AND player_id = ? AND final = 0')
+      .bind(now, row.match_id, playerId)
+      .run();
+  }
+}
+
+function matchSeatSeenAt(row, side) {
+  const raw = Number(side === 'a' ? row?.seen_a : row?.seen_b);
+  if (Number.isFinite(raw) && raw > 0) return raw;
+  return Number(row?.start_at ?? row?.created_at ?? 0) || 0;
+}
+
+/** Quick-queue seat heartbeat: at most one write per 5 s per seat. */
+async function touchMatchSeat(db, row, playerId, now) {
+  const side = matchSide(row, playerId);
+  if (!side) return row;
+  const col = side === 'a' ? 'seen_a' : 'seen_b';
+  const prev = Number(row[col] ?? 0);
+  if (prev > 0 && now - prev < 5000) return row;
+  await db.prepare(`UPDATE matches SET ${col} = ? WHERE match_id = ?`).bind(now, row.match_id).run();
+  return { ...row, [col]: now };
 }
 
 async function touchRoomSeat(db, row, playerId, now) {
@@ -1085,9 +1144,25 @@ async function touchRoomForMatch(db, matchId, playerId, now) {
   return touchRoomSeat(db, room, playerId, now);
 }
 
-/** Free the guest seat only after the full 60 s of silence. */
-async function releaseStaleRoomSeat(db, row, now) {
-  if (!row || !row.guest_id) return row;
+/** Free the guest seat only after the full 60 s of silence; lock a silent racer's last score as final. */
+async function releaseStaleRoomSeat(db, row, now, viewerId = null) {
+  if (!row) return row;
+  if (row.status === 'racing' && row.match_id) {
+    const match = await getMatchRow(db, row.match_id);
+    if (match && match.status === 'racing') {
+      let changed = false;
+      if (row.owner_id && row.owner_id !== viewerId && now - roomSeatSeenAt(row, 'a') > ROOM_SEAT_GRACE_MS) {
+        await lockResultForLeave(db, match, row.owner_id, now);
+        changed = true;
+      }
+      if (row.guest_id && row.guest_id !== viewerId && now - roomSeatSeenAt(row, 'b') > ROOM_SEAT_GRACE_MS) {
+        await lockResultForLeave(db, match, row.guest_id, now);
+        changed = true;
+      }
+      if (changed) await finalizeIfBothFinal(db, match, now);
+    }
+  }
+  if (!row.guest_id) return row;
   if (now - roomSeatSeenAt(row, 'b') <= ROOM_SEAT_GRACE_MS) return row;
   await db
     .prepare(
@@ -1226,18 +1301,18 @@ async function handleQuickJoin(request, env) {
       .prepare(
         `INSERT INTO matches (
            match_id, parent_id, seed, target, player_a, player_b, name_a, name_b,
-           status, created_at, ready_a, ready_b, rematch_a, rematch_b, rematch_closed
+           status, created_at, ready_a, ready_b, rematch_a, rematch_b, rematch_closed, seen_a, seen_b
          )
          SELECT ?, NULL, ?, 0,
            (SELECT player_id FROM queue WHERE match_id = ? AND state = 'claimed' AND player_id <> ? LIMIT 1),
            ?,
            (SELECT username FROM queue WHERE match_id = ? AND state = 'claimed' AND player_id <> ? LIMIT 1),
            ?,
-           'ready', ?, 0, 0, 0, 0, 0
+           'ready', ?, 0, 0, 0, 0, 0, ?, ?
          WHERE EXISTS (SELECT 1 FROM queue WHERE match_id = ? AND state = 'claimed' AND player_id <> ?)
            AND EXISTS (SELECT 1 FROM queue WHERE match_id = ? AND state = 'claimed' AND player_id = ?)`,
       )
-      .bind(matchId, seed, matchId, playerId, playerId, matchId, playerId, name, now, matchId, playerId, matchId, playerId),
+      .bind(matchId, seed, matchId, playerId, playerId, matchId, playerId, name, now, now, now, matchId, playerId, matchId, playerId),
   ];
   await db.batch(statements);
   const row = await getMatchRow(db, matchId);
@@ -1307,7 +1382,7 @@ async function handleQuickPoll(request, env) {
   let roomRow = null;
   const roomHit = await findRoomForMatch(db, matchId);
   if (roomHit) {
-    let beforeRoom = await releaseStaleRoomSeat(db, roomHit.row, now);
+    let beforeRoom = await releaseStaleRoomSeat(db, roomHit.row, now, playerId);
     if (roomMemberSide(beforeRoom, playerId) && beforeRoom.status !== 'closed') {
       beforeRoom = await touchRoomSeat(db, beforeRoom, playerId, now);
     }
@@ -1329,6 +1404,19 @@ async function handleQuickPoll(request, env) {
     roomRow = closedRoom;
     const currentRow = roomRow.match_id ? await getMatchRow(db, roomRow.match_id) : null;
     if (currentRow) row = currentRow;
+  }
+
+  // Quick-queue matches: lock a silent opponent's last accepted score after the 60 s seat grace.
+  if (!roomHit && row.status === 'racing') {
+    const viewerSide = matchSide(row, playerId);
+    const otherSide = viewerSide === 'a' ? 'b' : 'a';
+    const otherId = otherSide === 'a' ? row.player_a : row.player_b;
+    const otherSeen = matchSeatSeenAt(row, otherSide);
+    if (otherSeen > 0 && now - otherSeen > ROOM_SEAT_GRACE_MS && now <= Number(row.deadline_at)) {
+      await lockResultForLeave(db, row, otherId, now);
+      row = await finalizeIfBothFinal(db, await getMatchRow(db, row.match_id), now);
+    }
+    row = await touchMatchSeat(db, row, playerId, now);
   }
 
   // Ready timeout: abandon at created_at + 10 s and requeue the ready survivor.
@@ -1756,13 +1844,13 @@ async function handleQuickRematch(request, env) {
       .prepare(
         `INSERT INTO matches (
            match_id, parent_id, seed, target, player_a, player_b, name_a, name_b,
-           status, created_at, ready_a, ready_b, rematch_a, rematch_b, rematch_closed
+           status, created_at, ready_a, ready_b, rematch_a, rematch_b, rematch_closed, seen_a, seen_b
          )
-         SELECT ?, match_id, ?, 0, player_a, player_b, name_a, name_b, 'ready', ?, 0, 0, 0, 0, 0
+         SELECT ?, match_id, ?, 0, player_a, player_b, name_a, name_b, 'ready', ?, 0, 0, 0, 0, 0, ?, ?
          FROM matches
          WHERE match_id = ? AND rematch_a = 1 AND rematch_b = 1 AND rematch_match IS NULL`,
       )
-      .bind(nextId, nextSeed, now, matchId),
+      .bind(nextId, nextSeed, now, now, now, matchId),
     db
       .prepare(
         'UPDATE matches SET rematch_match = ?, rematch_at = ? ' +
@@ -2125,7 +2213,7 @@ async function handleRoomJoin(request, env) {
   let row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
   if (!row) return quickError(now, 'not_found', 404);
   row = await expireRoomIfNeeded(db, row, now);
-  row = await releaseStaleRoomSeat(db, row, now);
+  row = await releaseStaleRoomSeat(db, row, now, playerId);
   if (row.status === 'closed') return quickError(now, 'ended', 410);
   const memberSide = roomMemberSide(row, playerId);
   if (memberSide) {
@@ -2164,7 +2252,7 @@ async function handleRoomPoll(request, env) {
   let row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
   if (!row) return quickJson(now, { ok: true, room: null, closed: true, ended: true });
   row = await expireRoomIfNeeded(db, row, now);
-  row = await releaseStaleRoomSeat(db, row, now);
+  row = await releaseStaleRoomSeat(db, row, now, playerId);
   const beforeAutoClose = row.status;
   row = await autoCloseFinishedRoom(db, row, now);
   if (row.status === 'closed') {
@@ -2208,7 +2296,7 @@ async function handleRoomBot(request, env) {
   let row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
   if (!row) return quickError(now, 'not_found', 404);
   row = await expireRoomIfNeeded(db, row, now);
-  row = await releaseStaleRoomSeat(db, row, now);
+  row = await releaseStaleRoomSeat(db, row, now, playerId);
   if (row.owner_id !== playerId) return quickError(now, 'owner_only', 403);
   row = await touchRoomSeat(db, row, playerId, now);
   if (row.status !== 'open') return quickError(now, 'ended', 409);
@@ -2244,7 +2332,7 @@ async function handleRoomTier(request, env) {
   let row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
   if (!row) return quickError(now, 'not_found', 404);
   row = await expireRoomIfNeeded(db, row, now);
-  row = await releaseStaleRoomSeat(db, row, now);
+  row = await releaseStaleRoomSeat(db, row, now, playerId);
   if (row.owner_id !== playerId) return quickError(now, 'owner_only', 403);
   row = await touchRoomSeat(db, row, playerId, now);
   // Tier is fixed once the match starts; it can only change during the open lobby.
@@ -2278,7 +2366,7 @@ async function handleRoomStart(request, env) {
   let row = await db.prepare('SELECT * FROM rooms WHERE code = ?').bind(code).first();
   if (!row) return quickError(now, 'not_found', 404);
   row = await expireRoomIfNeeded(db, row, now);
-  row = await releaseStaleRoomSeat(db, row, now);
+  row = await releaseStaleRoomSeat(db, row, now, playerId);
   if (row.owner_id !== playerId) return quickError(now, 'owner_only', 403);
   row = await touchRoomSeat(db, row, playerId, now);
   if (row.status === 'racing' && row.match_id) {
@@ -2301,10 +2389,10 @@ async function handleRoomStart(request, env) {
         `INSERT INTO matches (
            match_id, parent_id, seed, target, player_a, player_b, name_a, name_b,
            status, created_at, start_at, ends_at, deadline_at, ready_a, ready_b,
-           rematch_a, rematch_b, rematch_closed
-         ) VALUES (?, NULL, ?, 0, ?, ?, ?, ?, 'racing', ?, ?, ?, ?, 0, 0, 0, 0, 0)`,
+           rematch_a, rematch_b, rematch_closed, seen_a, seen_b
+         ) VALUES (?, NULL, ?, 0, ?, ?, ?, ?, 'racing', ?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?)`,
       )
-      .bind(matchId, seed, row.owner_id, playerB, row.owner_name, nameB, now, startAt, endsAt, deadlineAt),
+      .bind(matchId, seed, row.owner_id, playerB, row.owner_name, nameB, now, startAt, endsAt, deadlineAt, now, now),
     db
       .prepare("UPDATE rooms SET status = 'racing', match_id = ?, start_at = ?, updated_at = ?, expires_at = ? WHERE code = ? AND status = 'open'")
       .bind(matchId, startAt, now, now + ROOM_TTL_MS, code),
@@ -2596,14 +2684,14 @@ async function handleDuelRematch(request, env) {
         `INSERT INTO matches (
            match_id, parent_id, seed, target, player_a, player_b, name_a, name_b,
            status, created_at, start_at, ends_at, deadline_at, ready_a, ready_b,
-           rematch_a, rematch_b, rematch_closed
+           rematch_a, rematch_b, rematch_closed, seen_a, seen_b
          )
-         SELECT ?, ?, ?, 0, ?, ?, ?, ?, 'racing', ?, ?, ?, ?, 0, 0, 0, 0, 0
+         SELECT ?, ?, ?, 0, ?, ?, ?, ?, 'racing', ?, ?, ?, ?, 0, 0, 0, 0, 0, ?, ?
          WHERE EXISTS (
            SELECT 1 FROM rooms WHERE code = ? AND match_id = ? AND status = 'racing' AND round_no = ?
          )`,
       )
-      .bind(newId, current.match_id, seed, row.owner_id, row.guest_id, row.owner_name, guestName, now, startAt, endsAt, deadlineAt, code, current.match_id, oldRound),
+      .bind(newId, current.match_id, seed, row.owner_id, row.guest_id, row.owner_name, guestName, now, startAt, endsAt, deadlineAt, now, now, code, current.match_id, oldRound),
     db
       .prepare(
         `UPDATE rooms
