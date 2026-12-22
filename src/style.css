@@ -24701,10 +24701,11 @@ input[type='radio']:focus-visible + span {
 }
 
 /* Visible twin for audio cues (score / quest / boss warn / crate / error). */
+/* Keep it below the top bar so it never covers the top corner controls. */
 .a11y-visual {
   position: fixed;
   left: 50%;
-  top: calc(var(--safe-top) + 8px);
+  top: calc(var(--safe-top) + 68px);
   bottom: auto;
   z-index: 150;
   margin: 0;
@@ -24733,10 +24734,11 @@ input[type='radio']:focus-visible + span {
 }
 
 /* On the crate shop and its reveal views, keep the cue below the top bar and clear of the Share and Skip / Close controls. */
+/* Leave room for the Share button at Large text, where its label is wider. */
 #app[data-state='loot'] .a11y-visual {
   left: calc(var(--safe-left) + 12px);
   top: calc(var(--safe-top) + 60px);
-  max-width: calc(100vw - 152px);
+  max-width: calc(100vw - 192px);
   transform: none;
   text-align: left;
 }
@@ -25169,6 +25171,12 @@ input[type='radio']:focus-visible + span {
   white-space: normal;
   overflow-wrap: anywhere;
   box-shadow: none;
+}
+
+/* Large text: keep the short phone confirm sheet inside the viewport without a hidden scroll. */
+html[data-text-size='l'] .loot-bundle-confirm__sheet {
+  gap: 4px;
+  padding: 12px 16px calc(12px + var(--safe-bottom));
 }
 
 /* Calm reveal list */

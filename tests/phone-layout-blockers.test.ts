@@ -102,7 +102,7 @@ describe('phone layout blockers', () => {
   it('anchors the visual cue at the top and clear of live HUD controls, never at the bottom', () => {
     const cue = ruleBlocks(STYLE, '.a11y-visual').find((b) => b.includes('position: fixed'));
     expect(cue).toBeDefined();
-    expect(cue).toMatch(/top:\s*calc\(var\(--safe-top\) \+ 8px\);/);
+    expect(cue).toMatch(/top:\s*calc\(var\(--safe-top\) \+ 68px\);/);
     expect(cue).toMatch(/bottom:\s*auto;/);
     expect(cue).not.toMatch(/bottom:\s*calc\(/);
 
@@ -112,7 +112,7 @@ describe('phone layout blockers', () => {
     const loot = block(STYLE, "#app[data-state='loot'] .a11y-visual");
     expect(loot).toMatch(/left:\s*calc\(var\(--safe-left\) \+ 12px\);/);
     expect(loot).toMatch(/top:\s*calc\(var\(--safe-top\) \+ 60px\);/);
-    expect(loot).toMatch(/max-width:\s*calc\(100vw - 152px\);/);
+    expect(loot).toMatch(/max-width:\s*calc\(100vw - 192px\);/);
     expect(loot).toMatch(/transform:\s*none;/);
 
     const alert = block(STYLE, '.a11y-alert');

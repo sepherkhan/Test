@@ -679,6 +679,14 @@ try {
       await page.waitForFunction(() => !document.getElementById('shop-sheet')?.hidden);
       await page.locator('#btn-loot-open-one').click();
       await page.waitForFunction(() => !document.getElementById('loot-view-reveal')?.hidden, { timeout: 12000 });
+      // Reduce Motion uses the short reveal path (about 1.35 s); Done appears when it completes.
+      await page.waitForFunction(
+        () => {
+          const btn = document.getElementById('btn-loot-reveal-done');
+          return !!btn && btn.getClientRects().length > 0;
+        },
+        { timeout: 12000 },
+      );
       const loot = await page.evaluate(() => ({
         visual: document.getElementById('a11y-visual')?.textContent?.replace(/\s+/g, ' ').trim() || '',
         visualHidden: document.getElementById('a11y-visual')?.hidden,
