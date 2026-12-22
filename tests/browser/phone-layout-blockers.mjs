@@ -300,6 +300,7 @@ try {
   for (const { width, height } of [
     { width: 320, height: 568 },
     { width: 360, height: 640 },
+    { width: 375, height: 667 },
     { width: 390, height: 844 },
   ]) {
     const scope = `EN ${width}x${height}`;

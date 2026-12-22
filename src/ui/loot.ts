@@ -1970,6 +1970,7 @@ export class LootUI {
     this.viewReveal.dataset.secretStage = 'complete';
     this.viewReveal.classList.remove('is-secret-pending');
     this.viewReveal.classList.add('is-secret-complete');
+    this.screen.querySelector('.card--loot')?.classList.remove('is-skipping');
     this.revealActions.hidden = false;
     this.revealName.style.transition = '';
     this.revealName.style.opacity = '';
