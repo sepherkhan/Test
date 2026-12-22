@@ -151,6 +151,11 @@ try {
         if (nt) nt.textContent = text;
       }
     }, NAMES);
+    // Let the 0.4 s card scale-in finish before measuring 44 px hit targets.
+    await page.waitForFunction(() => {
+      const card = document.querySelector('#screen-board .card');
+      return !!card && card.getAnimations().every((a) => a.playState === 'finished');
+    }, { timeout: 3000 });
     await page.waitForTimeout(150);
     const m = await page.evaluate(() => {
       const R = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; };
