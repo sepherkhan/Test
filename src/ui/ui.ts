@@ -715,22 +715,22 @@ export class UI {
     this.bossPips = Array.from(byId('boss-bar').querySelectorAll<HTMLElement>('.boss-hud__group i'));
 
     this.setupReviveLabels();
-    // Keep any Home Continue button inside the shared action block when present.
+    // Accessibility 1.0.1: keep Play before Continue so Tab moves down the
+    // screen in reading order (Play is above Continue).
     const homeActions = document.getElementById('home-actions');
     const homeContinue = document.getElementById('btn-home-continue');
-    if (homeActions && homeContinue) {
-      if (homeContinue.parentElement !== homeActions) homeActions.appendChild(homeContinue);
-      // PASS I focus order: Continue is the first Home action, then Play/modes.
-      if (this.btnHomePlay && homeContinue.compareDocumentPosition(this.btnHomePlay) & Node.DOCUMENT_POSITION_PRECEDING) {
-        homeActions.insertBefore(homeContinue, this.btnHomePlay);
-      }
+    if (homeActions && homeContinue && homeContinue.parentElement !== homeActions) {
+      homeActions.appendChild(homeContinue);
     }
-    // PASS I focus order: top utility toggles are positioned; keep them last in Tab order after the main Home flow.
+    // Accessibility 1.0.1: top utility toggles come first in reading order
+    // (language at top-left, then sound at top-right), before the main menu.
     const menuScreen = document.getElementById('screen-menu');
     if (menuScreen) {
-      for (const id of ['btn-sound', 'btn-lang']) {
-        const utility = document.getElementById(id);
-        if (utility && utility.parentElement === menuScreen) menuScreen.appendChild(utility);
+      const langBtn = document.getElementById('btn-lang');
+      const soundBtn = document.getElementById('btn-sound');
+      if (langBtn && langBtn.parentElement === menuScreen) menuScreen.prepend(langBtn);
+      if (soundBtn && soundBtn.parentElement === menuScreen) {
+        menuScreen.insertBefore(soundBtn, langBtn && langBtn.parentElement === menuScreen ? langBtn.nextSibling : menuScreen.firstChild);
       }
     }
     installA11yRuntime();
@@ -833,7 +833,12 @@ export class UI {
     if (state === 'playing' || state === 'launch') return;
     const screen = document.querySelector<HTMLElement>(`#app .screen.show`);
     if (!screen) return;
-    const title = screen.querySelector<HTMLElement>('h1, h2');
+    // Use the first visible heading. Screens such as Duel contain hidden panels
+    // and a hidden lobby heading before the active result panel; focusing a
+    // hidden heading leaves focus on BODY.
+    const title = Array.from(screen.querySelectorAll<HTMLElement>('h1, h2')).find(
+      (el) => !el.hidden && !el.closest('[hidden]') && el.getClientRects().length > 0,
+    );
     if (title) {
       if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
       focusElement(title);

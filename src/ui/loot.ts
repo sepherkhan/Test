@@ -757,6 +757,14 @@ export class LootUI {
     this.showView('open');
     this.closeSheet();
     this.updateSheetState();
+    const active = document.activeElement as HTMLElement | null;
+    const lost = !active || active === document.body || active.closest('[hidden]') !== null;
+    if (lost) {
+      const opener = this.sheetOpener;
+      const target =
+        opener && opener.isConnected && opener.offsetParent !== null ? opener : this.closeBtn;
+      focusElement(target);
+    }
   }
 
   /** Show the opening screen and reset every transient view. */
@@ -1194,6 +1202,9 @@ export class LootUI {
     this.bundleRevealList.replaceChildren();
     this.bundleSummary.dataset.total = String(summary.total);
     this.bundleSummary.dataset.refunds = String(summary.refunds);
+    const active = document.activeElement as HTMLElement | null;
+    const inSummary = Boolean(active && this.viewBundleSummary.contains(active));
+    if (!inSummary) focusElement(byId<HTMLButtonElement>('btn-loot-bundle-close'));
   }
 
   showInsufficient(cost: number): void {
@@ -1223,6 +1234,7 @@ export class LootUI {
     this.viewBundleSummary.hidden = name !== 'bundle-summary';
     const showSkip =
       name === 'spin' || (name === 'reveal' && this.secretPending !== null) || name === 'bundle-reveal';
+    const skipWasHidden = this.skip.hidden;
     this.skip.hidden = !showSkip;
     this.closeBtn.hidden = showSkip || name === 'bundle-summary';
     this.screen.querySelector('.card--loot')?.classList.toggle('is-skipping', showSkip);
@@ -1230,6 +1242,13 @@ export class LootUI {
     this.confirm.hidden = true;
     this.bundleConfirm.hidden = true;
     this.status.hidden = true;
+    // The button that started the spin is now hidden. Keep focus on Skip so
+    // keyboard users can stop the animation and never drop back to the page body.
+    if (showSkip && !this.skip.hidden) {
+      const active = document.activeElement as HTMLElement | null;
+      const lost = !active || active === document.body || active.closest('[hidden]') !== null;
+      if (skipWasHidden || lost || active === this.skip) focusElement(this.skip);
+    }
   }
 
   /** Public so the collection's odds link can open the odds panel. */
@@ -1814,6 +1833,9 @@ export class LootUI {
     this.summarySpent.textContent = `SPENT: ${formatNumber(result.spent)} SPARKS`;
     this.balance.textContent = formatNumber(this.state.balance);
     this.handlers.onSound(hasRefund ? 'bonus' : 'click');
+    const active = document.activeElement as HTMLElement | null;
+    const inSummary = Boolean(active && this.viewSummary.contains(active));
+    if (!inSummary) focusElement(byId<HTMLButtonElement>('btn-loot-summary-done'));
   }
 
   // ---------------------------------------------------------------------
@@ -1959,6 +1981,9 @@ export class LootUI {
       this.showSummary();
     } else {
       this.playResultSound(pending.result);
+      const active = document.activeElement as HTMLElement | null;
+      const inActions = Boolean(active && this.revealActions.contains(active));
+      if (!inActions) focusElement(byId<HTMLButtonElement>('btn-loot-reveal-done'));
     }
   }
 

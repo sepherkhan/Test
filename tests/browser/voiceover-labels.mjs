@@ -259,11 +259,11 @@ try {
           ok(!home.contHidden, `${scope}: Continue is visible`);
           ok(home.contLabel.startsWith(tx.continuePrefix), `${scope}: Continue label starts with ${tx.continuePrefix} (${home.contLabel})`);
           eq(home.today, tx.today, `${scope}: Today card label`);
-          const order = ['btn-home-continue', 'btn-home-play', 'btn-start', 'btn-campaign', 'btn-quick', 'btn-duel', 'btn-daily'].map((id) => home.ids.indexOf(id));
+          const order = ['btn-lang', 'btn-sound', 'btn-home-play', 'btn-home-continue', 'btn-start', 'btn-campaign', 'btn-quick', 'btn-duel', 'btn-daily'].map((id) => home.ids.indexOf(id));
           ok(order.every((i) => i >= 0), `${scope}: home controls present`);
           ok(
-            order[0] < order[2] && order[2] < order[3] && order[3] < order[4] && order[4] < order[5] && order[5] < order[6],
-            `${scope}: Home order Continue -> modes -> Today (${JSON.stringify(order)})`,
+            order[0] < order[1] && order[1] < order[2] && order[2] < order[3] && order[3] < order[4] && order[4] < order[5] && order[5] < order[6] && order[6] < order[7] && order[7] < order[8],
+            `${scope}: Home reading order utilities -> Play -> Continue -> modes -> Today (${JSON.stringify(order)})`,
           );
           await page.evaluate(() => document.activeElement?.blur());
           await page.keyboard.press('Tab');
@@ -272,7 +272,7 @@ try {
             const cs = getComputedStyle(el);
             return { id: el?.id ?? '', width: cs.outlineWidth, style: cs.outlineStyle, color: cs.outlineColor };
           });
-          eq(ring.id, 'btn-home-continue', `${scope}: Tab starts on Continue`);
+          eq(ring.id, 'btn-lang', `${scope}: Tab starts on top-left utility control`);
           ok(
             ring.width === '3px' && ring.style === 'solid' && (ring.color === 'rgb(53, 242, 255)' || ring.color.toLowerCase() === '#35f2ff'),
             `${scope}: focus ring is 3px #35F2FF (${ring.width} ${ring.style} ${ring.color})`,
