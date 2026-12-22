@@ -228,14 +228,35 @@ try {
     ok(clearFps.fps >= 40, `343px: clear screen FPS looks fine (got ${clearFps.fps})`);
     ok(playFps.fps >= 40, `343px: play FPS looks fine (got ${playFps.fps})`);
 
-    // New best canvas confetti on the fail card.
+    // New best canvas confetti: the live score passes the best while the orb is
+    // dying, so the burst starts up to 0.9 s before the fail card opens and can
+    // expire first (confetti life is 0.62-0.95 s). Capture it when it fires.
     await page.evaluate(() => window.__neonDodge.debugStartLevel(1));
     await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'playing', { timeout: 6000 });
+    await page.evaluate(() => {
+      window.__newBestFx = { seen: false, maxConfetti: 0, lastConfetti: null };
+      const tick = () => {
+        const j = window.__neonDodge.debugState().juice;
+        if (j.lastConfetti?.kind === 'newBest') {
+          window.__newBestFx.seen = true;
+          window.__newBestFx.maxConfetti = Math.max(window.__newBestFx.maxConfetti, j.confetti);
+          window.__newBestFx.lastConfetti = j.lastConfetti;
+        }
+        if (document.getElementById('app')?.dataset.state !== 'fail') requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
     await page.evaluate(() => window.__neonDodge.debugKill(9999));
     await page.waitForFunction(() => document.getElementById('app')?.dataset.state === 'fail', { timeout: 5000 });
-    const failFx = await page.evaluate(() => window.__neonDodge.debugState().juice);
-    ok(failFx.confetti > 0 && failFx.confetti <= 60, '343px: new best spawns capped canvas confetti');
-    ok(failFx.lastConfetti?.kind === 'newBest', '343px: new best confetti event logged');
+    const failFx = await page.evaluate(() => {
+      const c = window.__newBestFx;
+      return { captured: c };
+    });
+    ok(
+      failFx.captured.seen && failFx.captured.maxConfetti > 0 && failFx.captured.maxConfetti <= 60,
+      `343px: new best spawns capped canvas confetti (captured ${failFx.captured.maxConfetti})`,
+    );
+    ok(failFx.captured.lastConfetti?.kind === 'newBest', '343px: new best confetti event logged');
     ok(errors.length === 0, `343px normal: no page/console errors (${errors.join('; ')})`);
     console.log(JSON.stringify({ mode: 'normal', playFps, clearFps, clear: { confetti: cleared.confetti, flash: +cleared.flash.toFixed(2), docSW: cleared.docSW } }));
     await context.close();
