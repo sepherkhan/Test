@@ -295,7 +295,12 @@ const TILE_NAME_BREAKS: Record<string, readonly [string, string]> = {
   GINGERBREAD: ['GINGER', 'BREAD'],
 };
 
+// Names with a natural space that can wrap at normal text on 360 px and narrower phones.
+// At wider sizes they stay on one line, so 390/1024 normal text is unchanged.
+const NARROW_TILE_NAME_WRAP = new Set(['Moss Mushroom', 'SOLAR PHOENIX']);
+
 function setTileName(el: HTMLElement, text: string): void {
+  el.classList.toggle('col-tile__name--wrap', NARROW_TILE_NAME_WRAP.has(text));
   const parts = TILE_NAME_BREAKS[text];
   if (!parts) {
     el.textContent = text;
