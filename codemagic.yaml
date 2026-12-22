@@ -1,0 +1,106 @@
+# Cloud macOS build for the NEON DODGE iOS app (Capacitor wrapper).
+# Docs: https://docs.codemagic.io/yaml-quick-start/building-an-ionic-app/
+#
+# `ios/` is not in git. This workflow creates it with `npx cap add ios` on the
+# build machine, then adds the app icon, launch screen, Info.plist settings,
+# version numbers and code signing.
+#
+# Items marked CHECK cannot be verified in the Linux sandbox. Confirm them on
+# the first Codemagic build.
+workflows:
+  neon-dodge-ios:
+    name: NEON DODGE iOS release
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    integrations:
+      # CHECK: this must be the name of the App Store Connect API key saved in
+      # Codemagic (Team settings -> Team integrations -> Developer Portal ->
+      # Manage keys).
+      app_store_connect: NEON_DODGE_ASC_KEY
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        # CHECK: Codemagic needs a literal bundle ID here. It does not expand
+        # environment variables in this field. Keep it equal to CAPACITOR_APP_ID.
+        bundle_identifier: com.rigbyplayz.neondodge
+      vars:
+        # The one value to edit if the App Store bundle ID changes.
+        CAPACITOR_APP_ID: "com.rigbyplayz.neondodge"
+        # Editable marketing version and build number. Increase the build
+        # number for each upload to App Store Connect.
+        IOS_MARKETING_VERSION: "1.0.1"
+        IOS_BUILD_NUMBER: "1"
+        XCODE_PROJECT: "ios/App/App.xcodeproj"
+        XCODE_SCHEME: "App"
+      node: 24 # Node.js 24 LTS; Capacitor 9 requires Node.js 24 or newer.
+      xcode: latest # Capacitor 9 docs require Xcode 27 or newer; pin a version here for repeatable builds.
+    scripts:
+      - name: Install npm dependencies
+        script: npm ci
+
+      - name: Build the web app for the iOS bundle
+        script: |
+          # `npm run build:app` is the same build as `npm run build` in
+          # Capacitor mode: .env.capacitor points the API at the live HTTPS
+          # Worker and sets VITE_DEV_TOOLS=0.
+          npm run build:app
+
+      - name: Add and sync the iOS project
+        script: |
+          set -euo pipefail
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Apply app icon, launch screen and Info.plist
+        script: |
+          set -euo pipefail
+          # App icon (1024x1024, no alpha) and launch images.
+          cp public/icons/icon-1024.png \
+            ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+          for name in splash-2732x2732.png splash-2732x2732-1.png splash-2732x2732-2.png; do
+            cp public/splash/apple-splash-2732x2732.png \
+              "ios/App/App/Assets.xcassets/Splash.imageset/$name"
+          done
+          # Info.plist and the dark LaunchScreen (same content as the former
+          # committed ios/ folder, kept in native/ios/).
+          cp native/ios/Info.plist ios/App/App/Info.plist
+          cp native/ios/LaunchScreen.storyboard \
+            ios/App/App/Base.lproj/LaunchScreen.storyboard
+          # Portrait only on iPhone and iPad, set explicitly in Info.plist.
+          PLIST=ios/App/App/Info.plist
+          for key in UISupportedInterfaceOrientations "UISupportedInterfaceOrientations~ipad"; do
+            /usr/libexec/PlistBuddy -c "Delete :$key" "$PLIST" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :$key array" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :$key:0 string UIInterfaceOrientationPortrait" "$PLIST"
+          done
+
+      - name: Set marketing version and build number
+        script: |
+          set -euo pipefail
+          # CHECK: agvtool updates MARKETING_VERSION and CURRENT_PROJECT_VERSION
+          # in ios/App/App.xcodeproj. Not run in the Linux sandbox.
+          cd ios/App
+          agvtool new-marketing-version "$IOS_MARKETING_VERSION"
+          agvtool new-version -all "$IOS_BUILD_NUMBER"
+
+      - name: Set up code signing
+        script: xcode-project use-profiles --project "$XCODE_PROJECT"
+
+      - name: Build the signed .ipa
+        script: |
+          # CHECK: the .ipa path build/ios/ipa/*.ipa matches the Codemagic
+          # Ionic Capacitor iOS example. Not run in the Linux sandbox.
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+    publishing:
+      app_store_connect:
+        # Use the App Store Connect API key from the integration above.
+        auth: integration
+        # Upload to TestFlight.
+        submit_to_testflight: true
+        submit_to_app_store: false
