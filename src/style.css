@@ -5626,41 +5626,6 @@ html[lang^='zh'] .board-hidden__en {
   align-self: center;
 }
 
-.settings-slider {
-  display: flex;
-  align-items: center;
-  gap: var(--s2);
-  min-width: 0;
-  width: 190px;
-  max-width: 100%;
-}
-
-.settings-slider input[type='range'] {
-  flex: 1 1 auto;
-  min-width: 0;
-  width: 100%;
-  height: 44px;
-  margin: 0;
-  accent-color: #22d3ee;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.settings-slider output {
-  flex: 0 0 auto;
-  min-width: 48px;
-  padding: var(--s2) var(--s2);
-  border-radius: var(--r-sm);
-  border: 1px solid var(--line);
-  background: rgba(10, 16, 42, 0.72);
-  font-size: var(--fs-body);
-  font-size: calc((var(--fs-body)) * var(--text-scale));
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-  color: var(--cyan-hi);
-  text-align: center;
-}
-
 /* Segmented radio groups (CONTROLS, SCREEN SHAKE). */
 .seg {
   display: grid;
@@ -6445,10 +6410,6 @@ html[lang^='zh'] .board-hidden__en {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .settings-slider {
-    width: 100%;
-  }
-
   .menu-bottom {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -6686,7 +6647,6 @@ html[lang^='zh'] .board-hidden__en {
 .ach-toast__eyebrow,
 .ach-toast__shards,
 .sparks-detail,
-.settings-slider output,
 .settings-status {
   line-height: var(--lh-label);
 }
@@ -8024,18 +7984,6 @@ html[lang^='zh'] .board-hidden__en {
   color: var(--muted);
 }
 
-.settings-slider {
-  gap: var(--s2);
-}
-
-.settings-slider output {
-  padding: var(--s1) var(--s2);
-  border-radius: var(--r-sm);
-  font-size: var(--fs-meta);
-  font-size: calc((var(--fs-meta)) * var(--text-scale));
-  line-height: var(--lh-label);
-}
-
 .seg {
   gap: var(--s1);
 }
@@ -8774,7 +8722,24 @@ html[lang^='zh'] .board-hidden__en {
 @media (max-aspect-ratio: 1/1) {
   :root {
     --duel-hud-h: 96px;
-    --duel-action-h: 96px;
+    /* Normal text wraps the duel result actions to 2 rows (98 px). */
+    --duel-action-h: 104px;
+  }
+
+  /* Large text wraps the duel result actions to 3 rows (160 px) at 390 and 343 px. */
+  html[data-text-size='l'] {
+    --duel-action-h: 176px;
+  }
+}
+
+/* Narrow phones: normal text also wraps the three setter buttons to 3 rows. */
+@media (max-width: 360px) and (max-aspect-ratio: 1/1) {
+  :root {
+    --duel-action-h: 160px;
+  }
+
+  html[data-text-size='l'] {
+    --duel-action-h: 176px;
   }
 }
 
@@ -13364,20 +13329,6 @@ html[lang^='zh'] .board-hidden__en {
   overflow: hidden;
 }
 
-.settings-row--volume .settings-slider {
-  width: 162px;
-  max-width: 56%;
-  gap: 6px;
-}
-
-.settings-row--volume .settings-slider output {
-  min-width: 34px;
-  padding: 2px 4px;
-  font-size: 13px;
-  font-size: calc(0.8125rem * var(--text-scale));
-  line-height: 1.2;
-}
-
 .settings-row--volume .settings-row__label b {
   font-size: 14px;
   font-size: calc((14px) * var(--text-scale));
@@ -13390,56 +13341,6 @@ html[lang^='zh'] .board-hidden__en {
   font-size: calc((12px) * var(--text-scale));
   line-height: 1.25;
   color: #A9A3C9;
-}
-
-.settings-slider input[type='range'] {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 44px;
-  background: transparent;
-  accent-color: #35F2FF;
-}
-
-.settings-slider input[type='range']::-webkit-slider-runnable-track {
-  height: 4px;
-  border-radius: 999px;
-  background: linear-gradient(to right, #35F2FF 0 var(--fill, 70%), #7A72A3 var(--fill, 70%) 100%);
-}
-
-.settings-slider input[type='range']::-moz-range-track {
-  height: 4px;
-  border-radius: 999px;
-  background: #7A72A3;
-}
-
-.settings-slider input[type='range']::-moz-range-progress {
-  height: 4px;
-  border-radius: 999px;
-  background: #35F2FF;
-}
-
-.settings-slider input[type='range']::-webkit-slider-thumb {
-  -webkit-appearance: none;
-  appearance: none;
-  width: 24px;
-  height: 24px;
-  margin-top: -10px;
-  border: 0;
-  border-radius: 50%;
-  background: #35F2FF;
-}
-
-.settings-slider input[type='range']::-moz-range-thumb {
-  width: 24px;
-  height: 24px;
-  border: 0;
-  border-radius: 50%;
-  background: #35F2FF;
-}
-
-.settings-slider.is-muted {
-  opacity: 0.42;
-  filter: grayscale(0.65);
 }
 
 /* Pause button: fixed top-right, 48 x 48 hit, static 18 px icon. */
@@ -21668,6 +21569,13 @@ html[lang^='zh'] .board-hidden__en {
   opacity: 1;
 }
 
+/* Tiles with the next-star hint grow to show the whole hint; no font shrink. */
+.screen--levels .level-tile.has-next-star {
+  height: 136px;
+  min-height: 136px;
+  max-height: 136px;
+}
+
 .screen--levels .level-tile__num {
   position: absolute;
   top: 10px;
@@ -22225,6 +22133,12 @@ html[lang^='zh'] .board-hidden__en {
     width: 100%;
     max-width: 128px;
     border-radius: 16px;
+  }
+
+  .screen--levels .level-tile.has-next-star {
+    height: 152px;
+    min-height: 152px;
+    max-height: 152px;
   }
 
   .screen--levels .level-tile.is-cleared,

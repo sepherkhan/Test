@@ -543,6 +543,7 @@ export class SettingsUI {
     // Sound group: both sliders and the Mute button save at once.
     const commitSfx = (): void => {
       const value = this.clampPercent(Number(this.inputVolSfx.value));
+      this.inputVolSfx.style.setProperty('--fill', `${value}%`);
       this.outputVolSfx.textContent = String(value);
       const changed = value !== this.sfxValue;
       this.sfxValue = value;
@@ -553,6 +554,7 @@ export class SettingsUI {
     this.inputVolSfx.addEventListener('change', commitSfx, { signal });
     const commitMusic = (): void => {
       const value = this.clampPercent(Number(this.inputVolMusic.value));
+      this.inputVolMusic.style.setProperty('--fill', `${value}%`);
       this.outputVolMusic.textContent = String(value);
       const changed = value !== this.musicValue;
       this.musicValue = value;
@@ -1354,9 +1356,11 @@ export class SettingsUI {
     this.musicValue = music;
     this.mutedValue = Boolean(view.muted);
     this.inputVolSfx.value = String(sfx);
+    this.inputVolSfx.style.setProperty('--fill', `${sfx}%`);
     this.outputVolSfx.textContent = String(sfx);
     this.inputVolSfx.setAttribute('aria-valuetext', `${sfx}%`);
     this.inputVolMusic.value = String(music);
+    this.inputVolMusic.style.setProperty('--fill', `${music}%`);
     this.outputVolMusic.textContent = String(music);
     this.inputVolMusic.setAttribute('aria-valuetext', `${music}%`);
     this.inputEndSummary.checked = isEndSummaryEnabled();
