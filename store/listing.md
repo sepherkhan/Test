@@ -47,7 +47,7 @@ Pick up shield, slow-mo, ghost, magnet and double-score power-ups. The AEGIS shi
 Every run counts toward daily play and badges. The game has 16 achievements and 116 badges to earn.
 
 **PRIVACY**
-No accounts. No ads. No trackers. No analytics. No data selling. Your save stays on your device. Playing offline sends nothing. If you use the optional leaderboard, Quick Match 1v1 or REPORT, the game sends only what those features need: nickname, score, mode and time played; random player ID, nickname, match ID, race seed, race progress and score, match result and race time; reported nickname, game mode and day; and your IP address for rate limiting. Leaderboard scores are deleted after 180 days. Leaderboard reports are deleted after 90 days. Quick Match rows are deleted after 24 hours. Rate-limit IP entries are deleted after 7 days. The game does not collect contacts, photos, precise location, advertising ID or account credentials. Read the privacy policy at https://neon-dodge-2xp8rz.freebuff.site/privacy.html.
+No accounts. No ads. No trackers. No analytics. No data selling. Your save stays on your device. The game sends your name and score when a run ends. Duels and Quick Match use the network. The game sends only what these features need: nickname, score, mode and time played; random player ID, nickname, match ID, race seed, race progress and score, match result and race time; reported nickname, game mode and day; and your IP address for rate limiting. Leaderboard scores are deleted after 180 days. Leaderboard reports are deleted after 90 days. Quick Match rows are deleted after 24 hours. Rate-limit IP entries are deleted after 7 days. The game does not collect contacts, photos, precise location, advertising ID or account credentials. Read the privacy policy at https://neon-dodge-2xp8rz.freebuff.site/privacy.html.
 
 NEON DODGE is not directed to children under 13. Children under 13 must not use the game. Minors aged 13 or older may use the game and its online features only with a parent or guardian's permission and supervision.
 
@@ -59,7 +59,7 @@ neon,arcade,dodge,survival,leaderboard,1v1,skins,crates,daily,offline
 
 - No accounts, no ads, no trackers, no analytics and no data selling.
 - The save stays on the device and playing offline sends nothing.
-- Optional online features send only what they need: nickname, score, mode and time played for the leaderboard; random player ID, nickname, match ID, race seed, race progress and score, match result and race time for Quick Match 1v1; reported nickname, game mode and day for REPORT; and IP address for rate limiting.
+- The game sends your name and score when a run ends, and duels and Quick Match use the network. It sends only what these features need: nickname, score, mode and time played for the leaderboard; random player ID, nickname, match ID, race seed, race progress and score, match result and race time for Quick Match 1v1; reported nickname, game mode and day for REPORT; and IP address for rate limiting.
 - Leaderboard scores are deleted after 180 days. Leaderboard reports are deleted after 90 days. Quick Match rows are deleted after 24 hours. Rate-limit IP entries are deleted after 7 days.
 - The game does not collect contacts, photos, precise location, advertising ID or account credentials.
 - The full policy is `public/privacy.html` at https://neon-dodge-2xp8rz.freebuff.site/privacy.html.
