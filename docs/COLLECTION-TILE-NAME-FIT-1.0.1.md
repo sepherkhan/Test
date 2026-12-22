@@ -200,3 +200,133 @@ Two worst names per size and language at Large (`worst1` = widest overflow; wher
 | `npm run release:check` | 1 | Only the 6 allowed placeholders: `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `dist/privacy.html`, `dist/support.html`, `dist/terms.html` |
 
 Gate summary: [gates.txt](collection-tile-name-fit-1.0.1/gates.txt). First-fix after numbers: [after-summary.json](collection-tile-name-fit-1.0.1/after-summary.json), all 410 after line widths: [after-390x844-en-l-names.json](collection-tile-name-fit-1.0.1/after-390x844-en-l-names.json).
+
+## 2026-12-22 — 343 px clip fix (branch fix/collection-343-clip)
+
+Follow-up from the merge walk on `feature/release-merge` `ba02faef07a3fb34c737bc92176577680812d823` (merge of `6d62430` + `fix/signoff-d2-1.0.1` `014d007`). It found a pre-existing clip at 343x740: the Collection tile name `Moss Mushroom` clips on the card edge. Branch `fix/collection-343-clip` is cut from `origin/feature/release-merge` `ba02fae`. No merge, no deploy, `main` untouched.
+
+### Baseline (ba02fae): all 410 names, 24 runs
+
+Runs: 343x740, 390x844, 1024x768 x EN/ZH x normal/Large x 1x/2x DPR = 24 runs, 410 names each (9,840 name measurements). Same measurement method as above (text `Range` line rects against horizontal clipping ancestors).
+
+Only **2 names** clip, and only at 343x740 EN normal text (both sit in the rightmost column, where the tile meets the card edge):
+
+| Run | Name | Text width | Content width | Clipped right |
+| --- | --- | ---: | ---: | ---: |
+| 343x740 EN normal 1x | `Moss Mushroom` | 100.141 | 97 | **3.141 px** |
+| 343x740 EN normal 1x | `SOLAR PHOENIX` | 97.141 | 97 | **0.141 px** |
+| 343x740 EN normal 2x | `Moss Mushroom` | 97.734 | 97 | **0.734 px** |
+| 343x740 EN normal 2x | `SOLAR PHOENIX` | 98.156 | 97 | **1.156 px** |
+
+- **0 name-name overlaps and 0 overlaps with badge, star, tier line or neighbour tile** in all 24 baseline runs.
+- 0 clips in the other 22 baseline runs: 343 ZH all, 343 EN Large, all 390, all 1024.
+- 343 EN normal 1x also has 4 more names wider than the 97 px tile, but they sit in inner columns and overflow into the 14 px gap without clipping: `PHANTOM RACER` +8.141, `MONSTER TRUCK` +7.141, `GALAXY CRUISER` +6.922, `AURORA WHALE` +1.375.
+- 390 EN normal has the same 6 wider names and 0 clips (card has side margin); 1024 has 0 wider names.
+- Baseline details: [before-summary.json](collection-343-clip/before-summary.json).
+
+### Change
+
+`src/ui/collection.ts` and `src/style.css` only (plus regression assertions in `tests/collection-filter-search.test.ts`):
+
+1. `src/ui/collection.ts`: add `NARROW_TILE_NAME_WRAP = new Set(['Moss Mushroom', 'SOLAR PHOENIX'])`. `setTileName` toggles the class `col-tile__name--wrap` for those two names. The existing `TILE_NAME_BREAKS` / `<wbr>` for `GINGERBREAD` is kept unchanged.
+   - Why no `<wbr>` for these two: both names already have a space to break at, and Chromium breaks at `<wbr>` even when `white-space: nowrap` is computed. Adding `<wbr>` made `Moss Mushroom` and `SOLAR PHOENIX` wrap at 390 normal text (not allowed). No `<wbr>` is added to them; their `textContent` and `innerHTML` stay exactly as baseline.
+2. `src/style.css`: add one narrow rule:
+   ```css
+   @media (max-width: 360px) {
+     .col-tile__name--wrap {
+       white-space: normal;
+       overflow-wrap: break-word;
+     }
+   }
+   ```
+   The Large-text wrap rule (`html[data-text-size='l'] .col-tile__name`) and base normal `white-space: nowrap` are unchanged.
+3. Not changed: tile size (97 / 128), grid (3 x 97 + 14 gap / 5 x 128 + 13 gap), font family, font size (11 normal / 12.65 Large), next-star tile heights (160 / 136 / 152), duel variables (`--duel-action-h`, `--duel-result-action-h`), or any other screen.
+
+### Before and after numbers
+
+`Moss Mushroom` at 343x740 EN:
+
+| Run | Before | After |
+| --- | --- | --- |
+| normal 1x | 1 line 100.141 px; clip right **3.141 px** | 2 lines `Moss` 32.125 / `Mushroom` 64.25; max line 64.25; clip **0**; overflow **-32.75 px** |
+| normal 2x | 1 line 97.734 px; clip right **0.734 px** | 2 lines `Moss` 30.719 / `Mushroom` 63.406; max line 63.406; clip **0**; overflow **-33.594 px** |
+| Large 1x | 2 lines 37 / 74.984 (unchanged) | 2 lines 37 / 74.984; clip 0 |
+
+`SOLAR PHOENIX` at 343x740 EN:
+
+| Run | Before | After |
+| --- | --- | --- |
+| normal 1x | 1 line 97.141 px; clip right **0.141 px** | 2 lines `SOLAR` 39.906 / `PHOENIX` 53.469; clip **0** |
+| normal 2x | 1 line 98.156 px; clip right **1.156 px** | 2 lines `SOLAR` 40.172 / `PHOENIX` 54.375; clip **0** |
+| Large 1x | 2 lines 46.75 / 65.234 (unchanged) | 2 lines 46.75 / 65.234; clip 0 |
+
+At 390 EN normal `Moss Mushroom` is unchanged: 1 line 100.141 px, clip 0. At 1024 EN normal it is unchanged: 1 line 100.141 px inside 128 px, clip 0. Full geometry: [moss-solar-geometry.json](collection-343-clip/moss-solar-geometry.json).
+
+### Full re-proof after fix (410 names x 24 runs)
+
+| Runs | Names | Clipped | Name overlaps | Other overlaps | Wrapped |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 343x740 EN normal 1x | 410 | **0** | 0 | 0 | 2 |
+| 343x740 EN normal 2x | 410 | **0** | 0 | 0 | 2 |
+| 343x740 EN Large 1x / 2x | 410 each | **0** | 0 | 0 | 47 / 31 (unchanged) |
+| 343x740 ZH normal/Large 1x/2x (4 runs) | 410 each | **0** | 0 | 0 | 0 |
+| 390x844 EN normal 1x/2x | 410 each | **0** | 0 | 0 | 0 |
+| 390x844 EN Large 1x/2x | 410 each | **0** | 0 | 0 | 47 / 31 (unchanged) |
+| 390x844 ZH normal/Large 1x/2x (4 runs) | 410 each | **0** | 0 | 0 | 0 |
+| 1024x768 all 8 runs (EN/ZH, normal/Large, 1x/2x) | 410 each | **0** | 0 | 0 | 0 |
+
+- 343 EN normal 1x still has 4 names wider than 97 px (`PHANTOM RACER`, `MONSTER TRUCK`, `GALAXY CRUISER`, `AURORA WHALE`); those 4 are unchanged from baseline and stay in the gap with clip 0. 390 EN normal keeps all 6 baseline wider names (Moss and Solar unchanged at 100.141 / 97.141; clip 0).
+- All 24 runs: 410 tiles, grid 3 x 97 px gap 14 px at 343/390 and 5 x 128 px gap 13 px at 1024, name font 11 px normal / 12.65 px Large, 0 page errors, 0 console errors.
+- After summaries: [after-summary.json](collection-343-clip/after-summary.json).
+
+### Normal text at 390 and 1024 is byte-identical to ba02fae
+
+Full scroll sweep of the Collection list, normal text, hidden `#game`, animations/transitions off, deterministic Chromium raster flags (`--disable-gpu --force-color-profile=srgb --disable-lcd-text --font-render-hinting=none --hide-scrollbars`), grid-wrap viewport segments every `clientHeight - 60` px plus the last page:
+
+| Run | Segments | Byte-identical PNG | Different | Scroll height / client height |
+| --- | ---: | ---: | ---: | --- |
+| 390x844 EN normal 1x | 77 | 77 | 0 | 19542 / 316 |
+| 390x844 EN normal 2x | 77 | 77 | 0 | 19542 / 316 |
+| 390x844 ZH normal 1x | 77 | 77 | 0 | 19542 / 316 |
+| 390x844 ZH normal 2x | 77 | 77 | 0 | 19542 / 316 |
+| 1024x768 EN normal 1x | 57 | 57 | 0 | 14009 / 307 |
+| 1024x768 EN normal 2x | 57 | 57 | 0 | 14009 / 307 |
+| 1024x768 ZH normal 1x | 57 | 57 | 0 | 14009 / 307 |
+| 1024x768 ZH normal 2x | 57 | 57 | 0 | 14009 / 307 |
+| **Total** | **536** | **536** | **0** | |
+
+At 390 and 1024 normal text the narrow media rule does not match, computed `white-space` stays `nowrap`, and the name markup for `Moss Mushroom` / `SOLAR PHOENIX` has no `<wbr>` and is unchanged. Compare data: [normal-pixel-compare.json](collection-343-clip/normal-pixel-compare.json).
+
+### Screenshots (before ba02fae -> after fix)
+
+Row shots show the target row with its neighbours; screen shots show the full Collection view at the same scroll position. All files are under [docs/collection-343-clip](collection-343-clip).
+
+| Run / name | Before | After |
+| --- | --- | --- |
+| 343x740 EN normal 1x, `Moss Mushroom` | [row](collection-343-clip/before/343x740-en-m-1x-moss-mushroom-row.png), [screen](collection-343-clip/before/343x740-en-m-1x-moss-mushroom-screen.png) | [row](collection-343-clip/after/343x740-en-m-1x-moss-mushroom-row.png), [screen](collection-343-clip/after/343x740-en-m-1x-moss-mushroom-screen.png) |
+| 343x740 EN normal 1x, `SOLAR PHOENIX` | [row](collection-343-clip/before/343x740-en-m-1x-solar-phoenix-row.png), [screen](collection-343-clip/before/343x740-en-m-1x-solar-phoenix-screen.png) | [row](collection-343-clip/after/343x740-en-m-1x-solar-phoenix-row.png), [screen](collection-343-clip/after/343x740-en-m-1x-solar-phoenix-screen.png) |
+| 343x740 EN normal 2x, `Moss Mushroom` | [row](collection-343-clip/before/343x740-en-m-2x-moss-mushroom-row.png) | [row](collection-343-clip/after/343x740-en-m-2x-moss-mushroom-row.png) |
+| 343x740 EN normal 2x, `SOLAR PHOENIX` | [row](collection-343-clip/before/343x740-en-m-2x-solar-phoenix-row.png) | [row](collection-343-clip/after/343x740-en-m-2x-solar-phoenix-row.png) |
+| 343x740 EN Large 1x, `Moss Mushroom` | [row](collection-343-clip/before/343x740-en-l-1x-moss-mushroom-row.png) | [row](collection-343-clip/after/343x740-en-l-1x-moss-mushroom-row.png) |
+| 343x740 EN Large 1x, `SOLAR PHOENIX` | [row](collection-343-clip/before/343x740-en-l-1x-solar-phoenix-row.png) | [row](collection-343-clip/after/343x740-en-l-1x-solar-phoenix-row.png) |
+
+### Gates (fix/collection-343-clip)
+
+| Gate | Exit | Result |
+| --- | --- | --- |
+| `npx tsc --noEmit` | 0 | no errors |
+| `NODE_OPTIONS=--max-old-space-size=4096 npx vitest run --maxWorkers=4 --testTimeout=15000` | 0 | 113 files passed, 1289 tests passed (88.19 s) |
+| `npm run build` | 0 | 174 modules transformed, built in 2.74 s |
+| `npm run release:check` | 1 | only the 6 legal placeholders: `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `dist/privacy.html`, `dist/support.html`, `dist/terms.html` |
+| `npm run boss4:check` | 0 | BOSS 04 ECHO CORE check passed |
+| Help pages (production `dist`) | 0 | 26 EN + 26 ZH pages, 104 loads (390x844 and 1024x768), 0 bad |
+
+### Limits of this round
+
+- Headless Chromium only (Playwright), not a real iPhone, iPad or Safari.
+- Checked 343x740, 390x844, 1024x768; EN and Simplified Chinese; normal and Large text; 1x and 2x DPR. Small text (0.92) was not re-walked.
+- Normal-text pixel comparison covers 390x844 and 1024x768 normal text at 1x and 2x (EN/ZH). 343 normal text changes by design for the two clipped names.
+- The 2x runs use the same CSS pixel layout with `deviceScaleFactor: 2`; measurements are CSS px.
+- No real screen-reader run; no online quick-match or API path was exercised for this CSS/text change.
+- The `max-width: 342px` layout was not re-walked; the fix applies at `max-width: 360px`, but only 343 is measured.
+- Other screens that show these skin names (detail sheet, loot, shop) are unchanged.

@@ -475,6 +475,18 @@ describe('collection filter and search: state, favourites, equipped and calm mod
     const wbr = name?.querySelector('wbr');
     expect(wbr?.previousSibling?.textContent).toBe('GINGER');
     expect(wbr?.nextSibling?.textContent).toBe('BREAD');
+
+    // Narrow 343 px phones: only the two names that clip on the card edge get narrow wrap.
+    const narrow = CSS.match(/@media \(max-width: 360px\) \{\s*\.col-tile__name--wrap\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(narrow).toContain('white-space: normal;');
+    expect(narrow).toContain('overflow-wrap: break-word;');
+    for (const [skin, label] of [['garden_mushroom', 'Moss Mushroom'], ['ship-solar-phoenix', 'SOLAR PHOENIX']]) {
+      const el = tiles().find((tile) => tile.dataset.skin === skin)?.querySelector('.col-tile__name');
+      expect(el?.textContent).toBe(label);
+      expect(el?.classList.contains('col-tile__name--wrap')).toBe(true);
+      expect(el?.querySelector('wbr')).toBeNull();
+    }
+    expect(name?.classList.contains('col-tile__name--wrap')).toBe(false);
   });
 
   it('is static under Calm Play and Reduce Motion, works offline and keeps save version 3 and dev tools on', () => {

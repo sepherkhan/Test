@@ -24433,6 +24433,15 @@ html[data-text-size='l'] .col-tile__name {
   overflow-wrap: break-word;
 }
 
+/* Narrow phones (343 px): the two names that clip on the card edge may wrap at normal
+   text so they stay inside the tile; wider sizes keep the base nowrap rule. */
+@media (max-width: 360px) {
+  .col-tile__name--wrap {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+}
+
 /* Large text: pause stats share one row when they fit and wrap when they do not. */
 html[data-text-size='l'] .pause-card .pause-stats {
   gap: 4px;
