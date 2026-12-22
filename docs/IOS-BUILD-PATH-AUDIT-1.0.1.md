@@ -32,18 +32,21 @@ The file has one workflow, `neon-dodge-ios`.
 | `environment.ios_signing` | not set | There is no `ios_signing` block. Signing uses the automatic signing steps (`keychain initialize`, `app-store-connect fetch-signing-files`, `keychain add-certificates`) before `xcode-project use-profiles`. |
 | `environment.vars.CAPACITOR_APP_ID` | `com.rigbyplayz.neondodge` | Correct. Passed to `npx cap add ios` so the generated Xcode project gets this bundle ID. |
 | `environment.vars.IOS_MARKETING_VERSION` | `1.0.1` | Correct. Matches `package.json` and `capacitor.config.ts`. |
-| `environment.vars.IOS_BUILD_NUMBER` | `1` | Valid for the first upload only. See problem 2 below. |
+| `environment.vars.IOS_BUILD_NUMBER` | `1` | Checked only by `npm run ios:precheck`. The workflow does not use it for the build number. The build number comes from the App Store Connect lookup plus 1 (see problem 2). |
 | `environment.vars.XCODE_PROJECT` | `ios/App/App.xcodeproj` | Correct for a fresh `npx cap add ios` project. The path is relative to the repository root. |
 | `environment.vars.XCODE_SCHEME` | `App` | Correct for the Capacitor iOS template. |
 | `environment.node` | `24` | Correct. Capacitor 9 needs Node.js 24 or newer. Codemagic macOS images include Node 24. |
-| `environment.xcode` | `latest` | Valid. `latest` is Xcode 27.2 at audit date. Capacitor 9 needs Xcode 27 or newer, so this is safe now. Pinning `27.2` would make builds repeatable. |
+| `environment.xcode` | `27.2` | Correct. Pinned to Xcode 27.2, the current version at audit date. Capacitor 9 needs Xcode 27 or newer. The pin makes builds repeatable. |
 | `scripts[0]` | `npm ci` | Correct. `package-lock.json` is in the repository. |
 | `scripts[1]` | `npm run build:app` | Correct. This sets `VITE_DEV_TOOLS=0` and uses `--mode capacitor` (`.env.capacitor`). |
 | `scripts[2]` | `npx cap add ios` then `npx cap sync ios` | Correct for this repository because `ios/` is not in git. |
 | `scripts[3]` | Copy icon, splash images, Info.plist and LaunchScreen; run PlistBuddy | Source paths exist. Target paths match the Capacitor 9 template that `npx cap add ios` writes. See sections 2 and 3. |
-| `scripts[4]` | `agvtool` in `ios/App` | Correct command and folder. It sets `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`. Mac only. |
-| `scripts[5]` | `xcode-project use-profiles --project "$XCODE_PROJECT"` | Correct syntax. The `--project` flag is valid. This step needs signing files to exist. See problem 1. |
-| `scripts[6]` | `xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"` | Correct syntax. Capacitor 9 uses Swift Package Manager (`CapApp-SPM`), so `--project` is right and no `.xcworkspace` or CocoaPods step is needed. |
+| `scripts[4]` | Set marketing version and build number: `app-store-connect get-latest-build-number`, then `agvtool` in `ios/App` | Correct command and folder. The step fails before `agvtool` when `APP_STORE_APPLE_ID` is not set, when the lookup fails, or when the value is non-numeric or has a leading zero. A value of `0` or empty (a new app with no builds yet) gives build 1. `agvtool` sets `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION`. Mac only. |
+| `scripts[5]` | `keychain initialize` | Correct. Prepares a temporary keychain for code signing. |
+| `scripts[6]` | `app-store-connect fetch-signing-files "$CAPACITOR_APP_ID" --type IOS_APP_STORE --create` | Correct. Fetches or creates the App Store signing certificate and provisioning profile before `xcode-project use-profiles`. Uses the `NEON_DODGE_ASC_KEY` integration and `CERTIFICATE_PRIVATE_KEY` in the `ios_signing` group. |
+| `scripts[7]` | `keychain add-certificates` | Correct. Adds the signing certificate to the keychain. Uses `CERTIFICATE_PRIVATE_KEY` in the `ios_signing` group. |
+| `scripts[8]` | `xcode-project use-profiles --project "$XCODE_PROJECT"` | Correct syntax. The `--project` flag is valid. Runs after the signing files are fetched and added. |
+| `scripts[9]` | `xcode-project build-ipa --project "$XCODE_PROJECT" --scheme "$XCODE_SCHEME"` | Correct syntax. Capacitor 9 uses Swift Package Manager (`CapApp-SPM`), so `--project` is right and no `.xcworkspace` or CocoaPods step is needed. |
 | `artifacts` | `build/ios/ipa/*.ipa`, `/tmp/xcodebuild_logs/*.log`, `$HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM` | Correct. These are the standard Codemagic iOS artifact patterns. |
 | `publishing.app_store_connect.auth` | `integration` | Correct. It reuses `integrations.app_store_connect`. |
 | `publishing.app_store_connect.submit_to_testflight` | `true` | Correct for a TestFlight upload. |
@@ -56,7 +59,7 @@ No field is in the wrong place. No field is removed or deprecated in the current
 
 #### Problem 1 (blocking): the YAML does not create or fetch signing files
 
-The workflow uses automatic signing. It imports the Codemagic variable group `ios_signing` via `environment.groups` under `environment:`. That group must hold `CERTIFICATE_PRIVATE_KEY` (RSA 2048 bit, PEM) and `APP_STORE_APPLE_ID`. There is no `environment.ios_signing` block. The steps `keychain initialize`, `app-store-connect fetch-signing-files "$CAPACITOR_APP_ID" --type IOS_APP_STORE --create` and `keychain add-certificates` fetch or create the certificate and provisioning profile before `xcode-project use-profiles` applies them. An old `environment.ios_signing` block with `distribution_type` and `bundle_identifier` would tell Codemagic to load **already stored** signing files from Team settings -> Code signing identities. It would not create a certificate or a profile.
+The workflow uses automatic signing. It imports the Codemagic variable group `ios_signing` via `environment.groups` under `environment:`. That group must hold `CERTIFICATE_PRIVATE_KEY` (RSA 2048 bit, PEM) and `APP_STORE_APPLE_ID`. There is no `environment.ios_signing` block. The steps `keychain initialize`, `app-store-connect fetch-signing-files "$CAPACITOR_APP_ID" --type IOS_APP_STORE --create` and `keychain add-certificates` fetch or create the certificate and provisioning profile before `xcode-project use-profiles` applies them. The workflow does not use an `ios_signing` block under `environment:`, because that form only loads signing files that are already stored in Team settings -> Code signing identities. It does not create a certificate or a profile.
 
 From the Codemagic docs:
 
@@ -81,18 +84,18 @@ Two ways to fix this:
 
   Then `xcode-project use-profiles --project "$XCODE_PROJECT"` applies the fetched profile as it does now.
 
-#### Problem 2 (blocks the second upload): build number is fixed at `1`
+#### Problem 2 (fixed): build number comes from App Store Connect
 
-`IOS_BUILD_NUMBER: "1"` is static. App Store Connect rejects a new upload with the same build number for the same version. The first upload works. The second upload fails in publishing unless you edit the file and raise the number.
+The step `Set marketing version and build number` reads the latest build number from App Store Connect with `app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID"` and adds 1 before `agvtool`. `IOS_BUILD_NUMBER: "1"` is only checked by `npm run ios:precheck`; the build does not use this variable, and there is no manual build-number fallback.
 
-Fix: raise `IOS_BUILD_NUMBER` before each upload. To do it automatically, add an `APP_STORE_APPLE_ID` variable (the app's Apple ID from App Store Connect) and set the build number from App Store Connect before `agvtool`:
+The step stops the build before `agvtool` in these cases:
 
-```bash
-LATEST="$(app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID")"  # no `|| echo 0` fallback; a failed lookup, a non-numeric value or a leading zero stops the build
-agvtool new-version -all "$((LATEST + 1))"
-```
+- `APP_STORE_APPLE_ID` is not set.
+- The `get-latest-build-number` command fails.
+- The value is not numeric.
+- The value has a leading zero (for example `07`).
 
-This needs the app record in App Store Connect to exist. A simple manual bump of `IOS_BUILD_NUMBER` is fine for the first builds.
+A value of `0` or an empty value (a new app with no builds yet) gives build 1. This needs the app record in App Store Connect to exist.
 
 #### Problem 3 (not blocking, check before upload): no TestFlight tester group
 
@@ -131,10 +134,13 @@ Linux commands were run in this workspace at commit `62f356e1` with Node.js v24.
 | 2 | Build web app for iOS bundle | `npm run build:app` | No | No | Yes, exit 0 |
 | 3 | Add and sync iOS project | `npx cap add ios` then `npx cap sync ios` | Yes in practice | No | No. Writes the Xcode project, runs Apple/Xcode steps (`cap sync` calls `xcodebuild clean` on a Mac). |
 | 4 | Apply icon, splash, Info.plist, LaunchScreen | `cp` plus `/usr/libexec/PlistBuddy` | Partly. `cp` runs on Linux. `PlistBuddy` exists only on macOS. | No | Source files and template target names checked here. `PlistBuddy` edits not run. |
-| 5 | Set marketing version and build number | `agvtool new-marketing-version`, `agvtool new-version -all` | Yes (Xcode tool, reads `.xcodeproj`) | No | No |
-| 6 | Set up code signing | `xcode-project use-profiles --project "$XCODE_PROJECT"` | Yes | Yes. Uses the `NEON_DODGE_ASC_KEY` integration and the stored signing files. No secret env var in the YAML. | No. Also requires signing files to exist (problem 1). |
-| 7 | Build signed `.ipa` | `xcode-project build-ipa --project ... --scheme "App"` | Yes | Yes. Uses the integration and profiles from step 6. | No |
-| 8 | Publish to App Store Connect / TestFlight | `publishing.app_store_connect` (post-processing) | Runs on Codemagic after the Mac build | Yes. Uses the `NEON_DODGE_ASC_KEY` integration. | No |
+| 5 | Set marketing version and build number | `app-store-connect get-latest-build-number` then `agvtool new-marketing-version`, `agvtool new-version -all` | Yes (Xcode tool, reads `.xcodeproj`) | Yes. Uses `APP_STORE_APPLE_ID` from the `ios_signing` variable group and the `NEON_DODGE_ASC_KEY` integration. The step fails if the variable is missing or the lookup fails. | No |
+| 6 | Prepare keychain for code signing | `keychain initialize` | Yes | No | No |
+| 7 | Fetch signing certificate and provisioning profile | `app-store-connect fetch-signing-files "$CAPACITOR_APP_ID" --type IOS_APP_STORE --create` | Yes | Yes. Uses the `NEON_DODGE_ASC_KEY` integration and `CERTIFICATE_PRIVATE_KEY` in the `ios_signing` group. | No |
+| 8 | Add signing certificate to keychain | `keychain add-certificates` | Yes | Yes. Uses `CERTIFICATE_PRIVATE_KEY` in the `ios_signing` group. | No |
+| 9 | Set up code signing | `xcode-project use-profiles --project "$XCODE_PROJECT"` | Yes | No secret env var in the YAML. Uses the profile fetched in step 7. | No |
+| 10 | Build signed `.ipa` | `xcode-project build-ipa --project ... --scheme "App"` | Yes | Yes. Uses the `NEON_DODGE_ASC_KEY` integration and the profile from steps 7 and 9. | No |
+| 11 | Publish to App Store Connect / TestFlight | `publishing.app_store_connect` (post-processing) | Runs on Codemagic after the Mac build | Yes. Uses the `NEON_DODGE_ASC_KEY` integration. | No |
 
 ### Linux runs with exit codes and output tails
 
@@ -238,7 +244,7 @@ These steps cannot run in the Linux sandbox:
 1. `npx cap add ios` generates `ios/App/App.xcodeproj` and the Swift Package setup. It also runs Apple tooling.
 2. `npx cap sync ios` copies `dist/` into the iOS app and runs `xcodebuild clean` on a Mac.
 3. `/usr/libexec/PlistBuddy` edits `Info.plist`. The copy of `native/ios/Info.plist` already has the portrait keys, so the edit is redundant. Still, the `PlistBuddy` syntax is not tested.
-4. `agvtool` writes `MARKETING_VERSION = 1.0.1` and `CURRENT_PROJECT_VERSION = 1` into the generated Xcode project.
+4. `agvtool` writes `MARKETING_VERSION = 1.0.1` and `CURRENT_PROJECT_VERSION` set to the next build number from App Store Connect into the generated Xcode project.
 5. `xcode-project use-profiles` finds the provisioning profile and writes signing settings into the Xcode project.
 6. `xcode-project build-ipa` archives the app and exports a signed `.ipa` under `build/ios/ipa/`.
 7. The App Store Connect upload accepts the `.ipa` and the key has the right access. TestFlight post-processing also runs here.
@@ -280,9 +286,9 @@ The first real build will show, in order:
    - `keychain initialize`
    - `app-store-connect fetch-signing-files "$CAPACITOR_APP_ID" --type IOS_APP_STORE --create`
    - `keychain add-certificates`
-2. **Build number (blocks the second upload).** Raise `IOS_BUILD_NUMBER` for every upload, or add an `APP_STORE_APPLE_ID` variable and set the build number from App Store Connect (`app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID"` plus 1) before `agvtool new-version -all`.
+2. **Build number (fixed).** The step `Set marketing version and build number` reads the latest build number with `app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID"`, adds 1, and then runs `agvtool new-version -all`. It fails before `agvtool` if `APP_STORE_APPLE_ID` is not set, if the lookup fails, or if the value is non-numeric or has a leading zero. A value of `0` or empty gives build 1. There is no manual build-number fallback; `IOS_BUILD_NUMBER` is only checked by `npm run ios:precheck`.
 3. **Optional before TestFlight distribution.** Add `beta_groups` under `publishing.app_store_connect` to assign the build to a tester group.
 4. **Optional when ready for release.** Set `submit_to_app_store: true` only when the App Store listing and legal placeholders are ready.
-5. **Optional repeatability.** Pin `xcode: 27.2` instead of `latest`.
+5. **Repeatability (fixed).** `xcode` is pinned to `27.2`.
 
 No field in `codemagic.yaml` is invalid, deprecated or in the wrong place.
