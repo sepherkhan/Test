@@ -1,0 +1,62 @@
+# iOS wrapper: what to set and what to check on the first Codemagic run
+
+The iOS app is built by Codemagic (a cloud build service with Mac machines).
+The build steps are in `codemagic.yaml` at the root of the repository.
+The iOS project folder (`ios/`) is not stored in the repository; Codemagic makes it fresh on every build.
+
+Some steps could not be tested on a Linux computer.
+These steps are marked `CHECK` in `codemagic.yaml`.
+Look at each one on the first build.
+
+## Values to set before the first run
+
+1. **Bundle ID** (`CAPACITOR_APP_ID` and `bundle_identifier`)
+   - Open `codemagic.yaml`.
+   - Set `CAPACITOR_APP_ID` under `environment.vars` to the real App Store bundle ID.
+   - Set `ios_signing.bundle_identifier` under `environment` to the same value.
+     This field must be plain text, not a variable.
+   - The current value is `com.rigbyplayz.neondodge`. Change it if Apple gave you a different ID.
+   - The fallback in `capacitor.config.ts` is `com.example.neondodge`. It is a placeholder. Do not ship it.
+
+2. **App Store Connect API key** (`NEON_DODGE_ASC_KEY`)
+   - In App Store Connect, make an API key with the App Manager role. Download the `.p8` key file one time.
+   - In Codemagic, go to Team settings > Team integrations > Developer Portal > Manage keys.
+   - Add the key with the name `NEON_DODGE_ASC_KEY`. This name must match `integrations.app_store_connect` in `codemagic.yaml`.
+
+3. **Version numbers**
+   - `IOS_MARKETING_VERSION` is the version the user sees. It is `1.0.1` now.
+   - `IOS_BUILD_NUMBER` is the build number. It is `1` now.
+   - Raise `IOS_BUILD_NUMBER` by 1 before each new upload to App Store Connect.
+
+## Steps marked CHECK in `codemagic.yaml`
+
+1. **App Store Connect key name** (`integrations.app_store_connect: NEON_DODGE_ASC_KEY`)
+   - On the first run, the signing step fails if Codemagic cannot find a key with this name.
+   - Fix: add the key with this exact name, or change the name in the file to match your key.
+
+2. **Bundle ID in signing** (`ios_signing.bundle_identifier: com.rigbyplayz.neondodge`)
+   - This value must match `CAPACITOR_APP_ID` and the bundle ID of the app in App Store Connect.
+   - Fix: if the signing step reports a profile or bundle ID error, make all three values the same.
+
+3. **Version number step** (`agvtool new-marketing-version` and `agvtool new-version -all`)
+   - This step writes the version and build number into the Xcode project.
+   - Look at the log: it should show the new version and build number with no error.
+   - Fix: if it fails, check that `ios/App/App.xcodeproj` exists after the "Add and sync" step.
+
+4. **Signed `.ipa` output** (`xcode-project build-ipa` and `build/ios/ipa/*.ipa`)
+   - Look at the artifacts of the run. A file that ends in `.ipa` must be there.
+   - Look at the "Build the signed .ipa" log: it should end with success.
+   - Fix: if the log shows a scheme or project error, check `XCODE_PROJECT` and `XCODE_SCHEME` against the generated `ios/App` folder.
+
+## Other things to look at on the first run
+
+- **Node and Xcode versions**: Capacitor 9 needs Node.js 24 or newer and Xcode 27 or newer.
+  The file uses `node: 24` and `xcode: latest`.
+  If the build fails on a tool version, pin an exact Xcode version in `xcode:`.
+- **Upload to TestFlight**: after the build, the run uploads the `.ipa` to TestFlight.
+  Check that the app appears in TestFlight in App Store Connect.
+- **Portrait lock**: the build sets portrait only for iPhone and iPad in `Info.plist`.
+  After you install the TestFlight build, turn the phone and check that the game stays upright.
+- **Offline start**: the game works without a network connection. Turn on airplane mode and open the app.
+- **Signing permission**: the API key must have access to the app in App Store Connect.
+  If the upload fails with a permission error, check the key role and the app's team.
