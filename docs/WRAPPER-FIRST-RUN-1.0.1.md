@@ -31,6 +31,7 @@ Look at each one on the first build.
    - Add `CERTIFICATE_PRIVATE_KEY` as a secret environment variable in Codemagic.
    - Use the private key of your Apple Distribution certificate, or make a new 2048 bit RSA key (see the Codemagic automatic code signing docs).
    - The build uses it to fetch or create the certificate and provisioning profile for `CAPACITOR_APP_ID`.
+   - Put `APP_STORE_APPLE_ID` and `CERTIFICATE_PRIVATE_KEY` in the Codemagic variable group named `ios_signing`, because `codemagic.yaml` imports that group with `groups: [ios_signing]`.
 
 5. **TestFlight tester group** (`beta_groups`)
    - `codemagic.yaml` names the group `Internal testers`.

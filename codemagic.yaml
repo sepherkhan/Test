@@ -22,6 +22,11 @@ workflows:
       # Manage keys).
       app_store_connect: NEON_DODGE_ASC_KEY
     environment:
+      # This group name must match the variable group that the owner creates in
+      # the Codemagic UI. That group must hold CERTIFICATE_PRIVATE_KEY and
+      # APP_STORE_APPLE_ID, so the scripts can read them.
+      groups:
+        - ios_signing
       vars:
         # The one value to edit if the App Store bundle ID changes.
         CAPACITOR_APP_ID: "com.rigbyplayz.neondodge"
@@ -84,10 +89,27 @@ workflows:
           BUILD_NUMBER="$IOS_BUILD_NUMBER"
           if [ -n "${APP_STORE_APPLE_ID:-}" ]; then
             # Ask App Store Connect for the latest uploaded build number and
-            # add 1. A failed lookup (for example no builds yet) falls back to 1.
-            LATEST="$(app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID" || echo 0)"
+            # add 1. A valid answer of 0 or empty (a new app with no builds
+            # yet) gives build 1. Any other failure stops the build.
+            # Owner will see: "ERROR: ... get-latest-build-number failed" or
+            # "ERROR: ... returned a non-numeric value", and the build ends
+            # before agvtool runs. Check APP_STORE_APPLE_ID, the API key name
+            # and the key access to the app.
+            if ! LATEST="$(app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID")"; then
+              echo "ERROR: app-store-connect get-latest-build-number failed for APP_STORE_APPLE_ID=$APP_STORE_APPLE_ID." >&2
+              echo "ERROR: Check APP_STORE_APPLE_ID, the API key name and the key access to the app." >&2
+              exit 1
+            fi
+            LATEST="$(printf '%s' "$LATEST" | tr -d '[:space:]')"
             case "$LATEST" in
-              ''|*[!0-9]*) LATEST=0 ;;
+              '')
+                LATEST=0
+                ;;
+              *[!0-9]*)
+                echo "ERROR: app-store-connect get-latest-build-number returned a non-numeric value: '$LATEST'." >&2
+                echo "ERROR: Check APP_STORE_APPLE_ID and the API key access to the app." >&2
+                exit 1
+                ;;
             esac
             BUILD_NUMBER="$((LATEST + 1))"
             echo "Using build number $BUILD_NUMBER from App Store Connect (latest: $LATEST)."
@@ -104,7 +126,8 @@ workflows:
       - name: Fetch signing certificate and provisioning profile
         script: |
           # CHECK: needs the App Store Connect API key and the secret
-          # CERTIFICATE_PRIVATE_KEY (RSA 2048 bit, PEM) in Codemagic.
+          # CERTIFICATE_PRIVATE_KEY (RSA 2048 bit, PEM) in the ios_signing
+          # variable group in Codemagic.
           app-store-connect fetch-signing-files "$CAPACITOR_APP_ID" \
             --type IOS_APP_STORE \
             --create

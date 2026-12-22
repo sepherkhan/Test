@@ -270,7 +270,7 @@ The first real build will show, in order:
 **Bundle ID found:** `com.rigbyplayz.neondodge`.
 
 - It is declared in `codemagic.yaml` as `environment.vars.CAPACITOR_APP_ID` and as `environment.ios_signing.bundle_identifier`.
-- `capacitor.config.ts` reads `process.env.CAPACITOR_APP_ID` and falls back to `com.example.neondodge`. The fallback is a placeholder and is used only when the environment variable is not set. In Codemagic, the variable is set from `codemagic.yaml`.
+- `capacitor.config.ts` reads `process.env.CAPACITOR_APP_ID` and falls back to `com.rigbyplayz.neondodge`. The fallback is a placeholder and is used only when the environment variable is not set. In Codemagic, the variable is set from `codemagic.yaml`.
 - Capacitor CLI 9.2.0 sets `PRODUCT_BUNDLE_IDENTIFIER` in the generated `project.pbxproj` from the configured app ID. The template starts with `com.getcapacitor.App`, and the CLI replaces all `PRODUCT_BUNDLE_IDENTIFIER = ...` values with `config.app.appId` (`node_modules/@capacitor/cli/dist/ios/common.js`).
 - Therefore, there is no Xcode project in the repo to check, but the generated project is expected to have bundle ID `com.rigbyplayz.neondodge`, which matches the requested value. The first Mac build must confirm this in `ios/App/App.xcodeproj/project.pbxproj` and in the signing profile.
 
