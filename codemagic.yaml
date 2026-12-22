@@ -32,10 +32,11 @@ workflows:
         CAPACITOR_APP_ID: "com.rigbyplayz.neondodge"
         # Editable marketing version.
         IOS_MARKETING_VERSION: "1.0.1"
-        # Manual build number fallback. It is used only when APP_STORE_APPLE_ID
-        # is not set. Set APP_STORE_APPLE_ID in the Codemagic environment
-        # variables (App Store Connect -> App Information -> Apple ID) to get
-        # the next build number from App Store Connect automatically.
+        # Manual build number value, checked by npm run ios:precheck. The
+        # build step fails when APP_STORE_APPLE_ID is not set. Put
+        # APP_STORE_APPLE_ID in the ios_signing variable group (App Store
+        # Connect -> App Information -> Apple ID) to get the next build number
+        # from App Store Connect automatically.
         IOS_BUILD_NUMBER: "1"
         XCODE_PROJECT: "ios/App/App.xcodeproj"
         XCODE_SCHEME: "App"
@@ -86,36 +87,42 @@ workflows:
           set -euo pipefail
           # CHECK: agvtool updates MARKETING_VERSION and CURRENT_PROJECT_VERSION
           # in ios/App/App.xcodeproj. Not run in the Linux sandbox.
-          BUILD_NUMBER="$IOS_BUILD_NUMBER"
-          if [ -n "${APP_STORE_APPLE_ID:-}" ]; then
-            # Ask App Store Connect for the latest uploaded build number and
-            # add 1. A valid answer of 0 or empty (a new app with no builds
-            # yet) gives build 1. Any other failure stops the build.
-            # Owner will see: "ERROR: ... get-latest-build-number failed" or
-            # "ERROR: ... returned a non-numeric value", and the build ends
-            # before agvtool runs. Check APP_STORE_APPLE_ID, the API key name
-            # and the key access to the app.
-            if ! LATEST="$(app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID")"; then
-              echo "ERROR: app-store-connect get-latest-build-number failed for APP_STORE_APPLE_ID=$APP_STORE_APPLE_ID." >&2
-              echo "ERROR: Check APP_STORE_APPLE_ID, the API key name and the key access to the app." >&2
-              exit 1
-            fi
-            LATEST="$(printf '%s' "$LATEST" | tr -d '[:space:]')"
-            case "$LATEST" in
-              '')
-                LATEST=0
-                ;;
-              *[!0-9]*)
-                echo "ERROR: app-store-connect get-latest-build-number returned a non-numeric value: '$LATEST'." >&2
-                echo "ERROR: Check APP_STORE_APPLE_ID and the API key access to the app." >&2
-                exit 1
-                ;;
-            esac
-            BUILD_NUMBER="$((LATEST + 1))"
-            echo "Using build number $BUILD_NUMBER from App Store Connect (latest: $LATEST)."
-          else
-            echo "APP_STORE_APPLE_ID is not set. Using manual IOS_BUILD_NUMBER=$BUILD_NUMBER."
+          if [ -z "${APP_STORE_APPLE_ID:-}" ]; then
+            echo "ERROR: APP_STORE_APPLE_ID is not set." >&2
+            echo "ERROR: Add APP_STORE_APPLE_ID to the ios_signing variable group in Codemagic." >&2
+            exit 1
           fi
+          # Ask App Store Connect for the latest uploaded build number and
+          # add 1. A valid answer of 0 or empty (a new app with no builds
+          # yet) gives build 1. Any other failure stops the build.
+          # Owner will see: "ERROR: ... get-latest-build-number failed",
+          # "ERROR: ... returned a non-numeric value" or "ERROR: ... returned
+          # a leading-zero value", and the build ends before agvtool runs.
+          # Check APP_STORE_APPLE_ID, the API key name and the key access to
+          # the app.
+          if ! LATEST="$(app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID")"; then
+            echo "ERROR: app-store-connect get-latest-build-number failed for APP_STORE_APPLE_ID=$APP_STORE_APPLE_ID." >&2
+            echo "ERROR: Check APP_STORE_APPLE_ID, the API key name and the key access to the app." >&2
+            exit 1
+          fi
+          LATEST="$(printf '%s' "$LATEST" | tr -d '[:space:]')"
+          case "$LATEST" in
+            '')
+              LATEST=0
+              ;;
+            0[0-9]*)
+              echo "ERROR: app-store-connect get-latest-build-number returned a leading-zero value: '$LATEST'." >&2
+              echo "ERROR: Check APP_STORE_APPLE_ID and the API key access to the app." >&2
+              exit 1
+              ;;
+            *[!0-9]*)
+              echo "ERROR: app-store-connect get-latest-build-number returned a non-numeric value: '$LATEST'." >&2
+              echo "ERROR: Check APP_STORE_APPLE_ID and the API key access to the app." >&2
+              exit 1
+              ;;
+          esac
+          BUILD_NUMBER="$((LATEST + 1))"
+          echo "Using build number $BUILD_NUMBER from App Store Connect (latest: $LATEST)."
           cd ios/App
           agvtool new-marketing-version "$IOS_MARKETING_VERSION"
           agvtool new-version -all "$BUILD_NUMBER"

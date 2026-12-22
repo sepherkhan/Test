@@ -28,8 +28,8 @@ The file has one workflow, `neon-dodge-ios`.
 | `max_build_duration` | `120` | Correct. Codemagic allows 1 to 120 minutes. |
 | `instance_type` | `mac_mini_m2` | Correct. `mac_mini_m2` is a current instance type. Note: personal free M2 minutes dropped to 250 per month on 2026-12-16, and M2 queues can be long. `mac_mini_m4` needs billing enabled. |
 | `integrations.app_store_connect` | `NEON_DODGE_ASC_KEY` | Correct place and syntax. The name must match an App Store Connect API key saved in Team settings -> Team integrations -> Developer Portal -> Manage keys. See owner steps below. |
-| `environment.ios_signing.distribution_type` | `app_store` | Correct. Required for TestFlight and App Store. |
-| `environment.ios_signing.bundle_identifier` | `com.rigbyplayz.neondodge` | Correct. It is a literal value. Codemagic docs require a literal bundle ID here. It matches `CAPACITOR_APP_ID`. |
+| `environment.groups` | `[ios_signing]` | Correct. Imports the Codemagic variable group `ios_signing` via `environment.groups` under `environment:`. That group must hold `CERTIFICATE_PRIVATE_KEY` and `APP_STORE_APPLE_ID`, and its name must match the group the owner creates in the Codemagic UI. |
+| `environment.ios_signing` | not set | There is no `ios_signing` block. Signing uses the automatic signing steps (`keychain initialize`, `app-store-connect fetch-signing-files`, `keychain add-certificates`) before `xcode-project use-profiles`. |
 | `environment.vars.CAPACITOR_APP_ID` | `com.rigbyplayz.neondodge` | Correct. Passed to `npx cap add ios` so the generated Xcode project gets this bundle ID. |
 | `environment.vars.IOS_MARKETING_VERSION` | `1.0.1` | Correct. Matches `package.json` and `capacitor.config.ts`. |
 | `environment.vars.IOS_BUILD_NUMBER` | `1` | Valid for the first upload only. See problem 2 below. |
@@ -56,7 +56,7 @@ No field is in the wrong place. No field is removed or deprecated in the current
 
 #### Problem 1 (blocking): the YAML does not create or fetch signing files
 
-The `environment.ios_signing` block with `distribution_type` and `bundle_identifier` tells Codemagic to load **already stored** signing files that match that distribution type and bundle ID from Team settings -> Code signing identities. It does not create a certificate or a profile.
+The workflow uses automatic signing. It imports the Codemagic variable group `ios_signing` via `environment.groups` under `environment:`. That group must hold `CERTIFICATE_PRIVATE_KEY` (RSA 2048 bit, PEM) and `APP_STORE_APPLE_ID`. There is no `environment.ios_signing` block. The steps `keychain initialize`, `app-store-connect fetch-signing-files "$CAPACITOR_APP_ID" --type IOS_APP_STORE --create` and `keychain add-certificates` fetch or create the certificate and provisioning profile before `xcode-project use-profiles` applies them. An old `environment.ios_signing` block with `distribution_type` and `bundle_identifier` would tell Codemagic to load **already stored** signing files from Team settings -> Code signing identities. It would not create a certificate or a profile.
 
 From the Codemagic docs:
 
@@ -88,7 +88,7 @@ Two ways to fix this:
 Fix: raise `IOS_BUILD_NUMBER` before each upload. To do it automatically, add an `APP_STORE_APPLE_ID` variable (the app's Apple ID from App Store Connect) and set the build number from App Store Connect before `agvtool`:
 
 ```bash
-LATEST=$(app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID" || echo 0)
+LATEST="$(app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID")"  # no `|| echo 0` fallback; a failed lookup, a non-numeric value or a leading zero stops the build
 agvtool new-version -all "$((LATEST + 1))"
 ```
 
@@ -119,7 +119,7 @@ The workflow does not run `npm run release:check`. The build succeeds, but `priv
 2. **App Store Connect API key:** make a **Team** key (an Individual key cannot use provisioning endpoints) with **App Manager** access. Save it in Codemagic Team settings -> Team integrations -> Developer Portal -> Manage keys with the name `NEON_DODGE_ASC_KEY`. Upload the `.p8`, Issuer ID and Key ID.
 3. **Code signing files:** fetch or upload the Apple Distribution certificate and the App Store provisioning profile for `com.rigbyplayz.neondodge` under Team settings -> Code signing identities (Option A above). Match the profile to bundle ID `com.rigbyplayz.neondodge`.
 4. **App Store Connect app record:** create the app for `com.rigbyplayz.neondodge` in App Store Connect before the first upload. Apple and Codemagic recommend a manual first upload or a complete app record.
-5. **Code signing method:** if the Codemagic app uses the UI setting for iOS code signing, confirm it does not conflict with the YAML `ios_signing` block.
+5. **Code signing method:** if the Codemagic app uses the UI setting for iOS code signing, confirm it does not conflict with the automatic signing steps in `codemagic.yaml`. The workflow imports the `ios_signing` variable group via `environment.groups` and has no `ios_signing` block.
 
 ## 2. Build command walk, in order
 
@@ -269,14 +269,14 @@ The first real build will show, in order:
 
 **Bundle ID found:** `com.rigbyplayz.neondodge`.
 
-- It is declared in `codemagic.yaml` as `environment.vars.CAPACITOR_APP_ID` and as `environment.ios_signing.bundle_identifier`.
+- It is declared in `codemagic.yaml` as `environment.vars.CAPACITOR_APP_ID`. The workflow has no `ios_signing` block; the signing steps use `$CAPACITOR_APP_ID`.
 - `capacitor.config.ts` reads `process.env.CAPACITOR_APP_ID` and falls back to `com.rigbyplayz.neondodge`. The fallback is a placeholder and is used only when the environment variable is not set. In Codemagic, the variable is set from `codemagic.yaml`.
 - Capacitor CLI 9.2.0 sets `PRODUCT_BUNDLE_IDENTIFIER` in the generated `project.pbxproj` from the configured app ID. The template starts with `com.getcapacitor.App`, and the CLI replaces all `PRODUCT_BUNDLE_IDENTIFIER = ...` values with `config.app.appId` (`node_modules/@capacitor/cli/dist/ios/common.js`).
 - Therefore, there is no Xcode project in the repo to check, but the generated project is expected to have bundle ID `com.rigbyplayz.neondodge`, which matches the requested value. The first Mac build must confirm this in `ios/App/App.xcodeproj/project.pbxproj` and in the signing profile.
 
 ## Summary: exact `codemagic.yaml` fixes needed
 
-1. **Signing files (blocking).** The current `ios_signing` block is valid, but it only loads stored signing files. Either fetch or upload the Apple Distribution certificate and App Store provisioning profile for `com.rigbyplayz.neondodge` in Codemagic Team settings -> Code signing identities (no YAML change), OR add automatic signing to `codemagic.yaml` with a `CERTIFICATE_PRIVATE_KEY` secret and these steps before `xcode-project use-profiles`:
+1. **Signing files (blocking).** The workflow uses automatic signing. It imports the Codemagic variable group `ios_signing` via `environment.groups` under `environment:`; that group must hold `CERTIFICATE_PRIVATE_KEY` and `APP_STORE_APPLE_ID`. There is no `ios_signing` block. The workflow runs these steps before `xcode-project use-profiles`:
    - `keychain initialize`
    - `app-store-connect fetch-signing-files "$CAPACITOR_APP_ID" --type IOS_APP_STORE --create`
    - `keychain add-certificates`
