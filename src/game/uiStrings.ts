@@ -211,7 +211,7 @@ const STATIC_PAIRS: readonly Pair[] = [
       ] as const)
     : []),
   ['Version', '版本'],
-  ['Version 1.0.0', '版本 1.0.0'],
+  ['Version 1.0.1', '版本 1.0.1'],
   ['Back to menu', '返回主菜单'],
   ['Back to levels', '返回关卡'],
   ['Close settings', '关闭设置'],
