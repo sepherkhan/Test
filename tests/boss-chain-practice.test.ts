@@ -180,7 +180,7 @@ describe('boss chain strings, markup and layout contract', () => {
     expect(zh['chain.count']).toBe('{n} 个首领');
     expect(en['chain.empty']).toBe('CLEAR A BOSS FIRST');
     expect(zh['chain.empty']).toBe('先击败一个首领');
-    expect(en['chain.intro']).toBe('CHAIN PRACTICE · NO REWARDS');
+    expect(en['chain.intro']).toBe('PRACTICE · NO REWARDS');
     expect(zh['chain.intro']).toBe('连战练习 · 无奖励');
     expect(en['chain.next']).toBe('NEXT: {name}');
     expect(zh['chain.next']).toBe('下一个：{name}');
@@ -275,7 +275,7 @@ describe('boss chain real game flow', () => {
     expect(byId('chain-entry-title').textContent).toBe('Boss Chain');
     expect(byId('chain-entry-count').textContent).toBe('2 BOSSES');
     expect(byId('btn-chain-start').textContent).toBe('START CHAIN');
-    expect(byId('chain-entry-intro').textContent).toBe('CHAIN PRACTICE · NO REWARDS');
+    expect(byId('chain-entry-intro').textContent).toBe('PRACTICE · NO REWARDS');
     expect(t('chain.entry', 'zh')).toBe('首领连战');
     expect(t('chain.count', 'zh').replace('{n}', '2')).toBe('2 个首领');
 

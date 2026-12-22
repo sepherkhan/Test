@@ -21594,6 +21594,13 @@ html[lang^='zh'] .board-hidden__en {
     min-height: 160px;
     max-height: 160px;
   }
+
+  /* 343 px phones at Large text: a wrapped best score adds one line; keep the hint inside the tile. */
+  html[data-text-size='l'] .screen--levels .level-tile.has-next-star {
+    height: 176px;
+    min-height: 176px;
+    max-height: 176px;
+  }
 }
 
 .screen--levels .level-tile__num {
@@ -21710,6 +21717,15 @@ html[lang^='zh'] .board-hidden__en {
   letter-spacing: 0;
   color: #F4F1FF;
   font-variant-numeric: tabular-nums;
+}
+
+/* 343 px phones: the best score wraps instead of clipping at Large text or with longer scores. */
+@media (max-width: 360px) {
+  .screen--levels .level-tile__best {
+    white-space: normal;
+    overflow-wrap: break-word;
+    text-overflow: clip;
+  }
 }
 
 .screen--levels .level-tile__next {
