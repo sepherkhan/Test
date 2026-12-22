@@ -109,7 +109,7 @@ try {
             h1: h1 ? h1.innerText.replace(/\s+/g, ' ').trim() : '',
             hasGameCanvas: !!game,
             hasBoard: !!board,
-            bodyHasCommonProblems: document.body.innerText.includes('Common problems'),
+            bodyHasSupportContent: document.body.innerText.includes('What the game is'),
             path: location.pathname,
           };
         });
@@ -118,7 +118,7 @@ try {
         ok(snap.h1.includes('NEON DODGE Support'), `${urlPath} ${width}: support heading shows`);
         ok(!snap.hasGameCanvas, `${urlPath} ${width}: game canvas is not loaded`);
         ok(!snap.hasBoard, `${urlPath} ${width}: game shell is not loaded`);
-        ok(snap.bodyHasCommonProblems, `${urlPath} ${width}: support content shows`);
+        ok(snap.bodyHasSupportContent, `${urlPath} ${width}: support content shows`);
         ok(errors.length === 0, `${urlPath} ${width}: no page errors (${errors.join(' | ')})`);
       } finally {
         await context.close();
