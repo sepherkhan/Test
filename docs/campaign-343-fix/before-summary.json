@@ -1,0 +1,4761 @@
+{
+  "phase": "before",
+  "best": 12000,
+  "generatedAt": "2026-12-22T06:18:20.139Z",
+  "combos": {
+    "343x740 EN normal": {
+      "combo": "343x740 EN normal",
+      "viewport": {
+        "w": 343,
+        "h": 740
+      },
+      "htmlTextSize": "m",
+      "lang": "en",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 68,
+        "minClientWidth": 68,
+        "fontSizes": [
+          "10px"
+        ],
+        "minBottomGap": 19.5,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "Best 12,000",
+          "scrollWidth": 68,
+          "clientWidth": 68,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 96,
+              "top": -7242.813,
+              "bottom": -7231.813,
+              "w": 68,
+              "h": 11
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7242.813,
+            "w": 68,
+            "h": 11.5,
+            "left": 28,
+            "right": 96,
+            "top": -7242.813,
+            "bottom": -7231.313
+          },
+          "tile": {
+            "x": 16,
+            "y": -7313.813,
+            "w": 97,
+            "h": 104,
+            "left": 16,
+            "right": 113,
+            "top": -7313.813,
+            "bottom": -7209.813
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 19.5,
+          "style": {
+            "fontSize": "10px",
+            "lineHeight": "11.5px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "Best 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 242,
+            "y": -4526.813,
+            "w": 68,
+            "h": 11.5,
+            "left": 242,
+            "right": 310,
+            "top": -4526.813,
+            "bottom": -4515.313
+          },
+          "nextStarRect": {
+            "x": 242,
+            "y": -4508.313,
+            "w": 73,
+            "h": 48.75,
+            "left": 242,
+            "right": 315,
+            "top": -4508.313,
+            "bottom": -4459.563
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 19.75,
+          "nextBottomOverTileClip": -19.75,
+          "tile": {
+            "x": 230,
+            "y": -4597.813,
+            "w": 97,
+            "h": 160,
+            "left": 230,
+            "right": 327,
+            "top": -4597.813,
+            "bottom": -4437.813
+          },
+          "tileSh": 156,
+          "tileCh": 156,
+          "nextStarStyle": {
+            "fontSize": "13px",
+            "lineHeight": "16.25px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "CHAIN PRACTICE · NO REWARDS",
+        "countdownText": "CHAIN PRACTICE · NO REWARDS",
+        "resultText": "CHAIN PRACTICE · NO REWARDS",
+        "sameTextEverywhere": true,
+        "scrollWidth": 179,
+        "clientWidth": 161,
+        "overflowX": 18,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 211.594,
+            "top": 707.844,
+            "bottom": 717.844,
+            "w": 178.594,
+            "h": 10
+          }
+        ],
+        "clipped": true,
+        "rect": {
+          "x": 33,
+          "y": 707.844,
+          "w": 161,
+          "h": 10.797,
+          "left": 33,
+          "right": 194,
+          "top": 707.844,
+          "bottom": 718.641
+        },
+        "entry": {
+          "x": 16,
+          "y": 658,
+          "w": 311,
+          "h": 72,
+          "left": 16,
+          "right": 327,
+          "top": 658,
+          "bottom": 730
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [
+          "chain-entry-intro"
+        ],
+        "style": {
+          "fontSize": "9px",
+          "lineHeight": "10.8px",
+          "letterSpacing": "0.54px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "343x740 EN Large": {
+      "combo": "343x740 EN Large",
+      "viewport": {
+        "w": 343,
+        "h": 740
+      },
+      "htmlTextSize": "l",
+      "lang": "en",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 100,
+        "overflowCount": 100,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 6,
+        "maxScrollWidth": 79,
+        "minClientWidth": 73,
+        "fontSizes": [
+          "11.5px"
+        ],
+        "minBottomGap": 10.719,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 100,
+        "clippedLevels": [
+          {
+            "level": 1,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 2,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 3,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 4,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 5,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 6,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 7,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 8,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 9,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 10,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 11,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 12,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 13,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 14,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 15,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 16,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 17,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 18,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 19,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 20,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 21,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 22,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 23,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 24,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 25,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 26,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 27,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 28,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 29,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 30,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 31,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 32,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 33,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 34,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 35,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 36,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 37,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 38,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 39,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 40,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 41,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 42,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 43,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 44,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 45,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 46,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 47,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 48,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 49,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 50,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 51,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 52,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 53,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 54,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 55,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 56,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 57,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 58,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 59,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 60,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 61,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 62,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 63,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 64,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 65,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 66,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 67,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 68,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 69,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 70,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 71,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 72,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 73,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 74,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 75,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 76,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 77,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 78,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 79,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 80,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 81,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 82,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 83,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 84,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 85,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 86,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 87,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 88,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 89,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 90,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 91,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 92,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 93,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 94,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 95,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 96,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 97,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 98,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 99,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          },
+          {
+            "level": 100,
+            "text": "Best 12,000",
+            "overflowX": 6,
+            "lines": 1
+          }
+        ],
+        "tileIssues": [
+          {
+            "level": 1,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 2,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 3,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 4,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 5,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 6,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 7,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 8,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 9,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 10,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 11,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 12,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 13,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 14,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 15,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 16,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 17,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 18,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 19,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 20,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 21,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 22,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 23,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 24,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 25,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 26,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 27,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 28,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 29,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 30,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 31,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 32,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 33,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 34,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 35,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 36,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 37,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 38,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 39,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -73.782,
+            "nextBottomOverTileClip": -10.719,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 10.719
+          },
+          {
+            "level": 40,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -73.782,
+            "nextBottomOverTileClip": -10.719,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 10.719
+          },
+          {
+            "level": 41,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -73.782,
+            "nextBottomOverTileClip": -10.719,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 10.719
+          },
+          {
+            "level": 42,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 43,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 44,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 45,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 46,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 47,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 48,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 49,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 50,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 51,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 52,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 53,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 54,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 55,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 56,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 57,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 58,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 59,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 60,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 61,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 62,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 63,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 64,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 65,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 66,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 67,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 68,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 69,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 70,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 71,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 72,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 73,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 74,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 75,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 76,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 77,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 78,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 79,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 80,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 81,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 82,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 83,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 84,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 85,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 86,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 87,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 88,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 89,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 90,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 91,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 92,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 93,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 94,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 95,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 96,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 97,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 98,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 99,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          },
+          {
+            "level": 100,
+            "text": "Best 12,000",
+            "clipped": true,
+            "overflowX": 6,
+            "lines": 1,
+            "bestRectOverTileClip": -17.782,
+            "nextBottomOverTileClip": null,
+            "tileVerticalOverflow": 0,
+            "overlaps": {
+              "nextStar": 0,
+              "num": 0,
+              "name": 0,
+              "pegs": 0
+            },
+            "bottomGapToTileClip": 17.782
+          }
+        ],
+        "tile1": {
+          "text": "Best 12,000",
+          "scrollWidth": 79,
+          "clientWidth": 73,
+          "overflowX": 6,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 107,
+              "top": -7245.609,
+              "bottom": -7231.609,
+              "w": 79,
+              "h": 14
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7244.609,
+            "w": 73,
+            "h": 13.219,
+            "left": 28,
+            "right": 101,
+            "top": -7244.609,
+            "bottom": -7231.391
+          },
+          "tile": {
+            "x": 16,
+            "y": -7315.609,
+            "w": 97,
+            "h": 104,
+            "left": 16,
+            "right": 113,
+            "top": -7315.609,
+            "bottom": -7211.609
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 17.782,
+          "style": {
+            "fontSize": "11.5px",
+            "lineHeight": "13.225px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "Best 12,000",
+          "overflowX": 6,
+          "lines": 1,
+          "rect": {
+            "x": 242,
+            "y": -4528.609,
+            "w": 73,
+            "h": 13.219,
+            "left": 242,
+            "right": 315,
+            "top": -4528.609,
+            "bottom": -4515.391
+          },
+          "nextStarRect": {
+            "x": 242,
+            "y": -4508.391,
+            "w": 73,
+            "h": 56.063,
+            "left": 242,
+            "right": 315,
+            "top": -4508.391,
+            "bottom": -4452.328
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 10.719,
+          "nextBottomOverTileClip": -10.719,
+          "tile": {
+            "x": 230,
+            "y": -4599.609,
+            "w": 97,
+            "h": 160,
+            "left": 230,
+            "right": 327,
+            "top": -4599.609,
+            "bottom": -4439.609
+          },
+          "tileSh": 156,
+          "tileCh": 156,
+          "nextStarStyle": {
+            "fontSize": "14.95px",
+            "lineHeight": "18.6875px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "CHAIN PRACTICE · NO REWARDS",
+        "countdownText": "CHAIN PRACTICE · NO REWARDS",
+        "resultText": "CHAIN PRACTICE · NO REWARDS",
+        "sameTextEverywhere": true,
+        "scrollWidth": 197,
+        "clientWidth": 161,
+        "overflowX": 36,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 229.781,
+            "top": 709.625,
+            "bottom": 721.625,
+            "w": 196.781,
+            "h": 12
+          }
+        ],
+        "clipped": true,
+        "rect": {
+          "x": 33,
+          "y": 709.625,
+          "w": 161,
+          "h": 12.406,
+          "left": 33,
+          "right": 194,
+          "top": 709.625,
+          "bottom": 722.031
+        },
+        "entry": {
+          "x": 16,
+          "y": 658,
+          "w": 311,
+          "h": 72,
+          "left": 16,
+          "right": 327,
+          "top": 658,
+          "bottom": 730
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [
+          "chain-entry-intro"
+        ],
+        "style": {
+          "fontSize": "10.35px",
+          "lineHeight": "12.42px",
+          "letterSpacing": "0.621px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "343x740 ZH normal": {
+      "combo": "343x740 ZH normal",
+      "viewport": {
+        "w": 343,
+        "h": 740
+      },
+      "htmlTextSize": "m",
+      "lang": "zh-CN",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 62,
+        "minClientWidth": 62,
+        "fontSizes": [
+          "10px"
+        ],
+        "minBottomGap": 19.5,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "最佳 12,000",
+          "scrollWidth": 62,
+          "clientWidth": 62,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 90,
+              "top": -7243.109,
+              "bottom": -7232.109,
+              "w": 62,
+              "h": 11
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7243.109,
+            "w": 62,
+            "h": 11.5,
+            "left": 28,
+            "right": 90,
+            "top": -7243.109,
+            "bottom": -7231.609
+          },
+          "tile": {
+            "x": 16,
+            "y": -7314.109,
+            "w": 97,
+            "h": 104,
+            "left": 16,
+            "right": 113,
+            "top": -7314.109,
+            "bottom": -7210.109
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 19.5,
+          "style": {
+            "fontSize": "10px",
+            "lineHeight": "11.5px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "最佳 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 242,
+            "y": -4527.109,
+            "w": 62,
+            "h": 11.5,
+            "left": 242,
+            "right": 304,
+            "top": -4527.109,
+            "bottom": -4515.609
+          },
+          "nextStarRect": {
+            "x": 242,
+            "y": -4508.609,
+            "w": 73,
+            "h": 32.5,
+            "left": 242,
+            "right": 315,
+            "top": -4508.609,
+            "bottom": -4476.109
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 36,
+          "nextBottomOverTileClip": -36,
+          "tile": {
+            "x": 230,
+            "y": -4598.109,
+            "w": 97,
+            "h": 160,
+            "left": 230,
+            "right": 327,
+            "top": -4598.109,
+            "bottom": -4438.109
+          },
+          "tileSh": 156,
+          "tileCh": 156,
+          "nextStarStyle": {
+            "fontSize": "13px",
+            "lineHeight": "16.25px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "连战练习 · 无奖励",
+        "countdownText": "连战练习 · 无奖励",
+        "resultText": "连战练习 · 无奖励",
+        "sameTextEverywhere": true,
+        "scrollWidth": 161,
+        "clientWidth": 161,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 110.406,
+            "top": 707.844,
+            "bottom": 717.844,
+            "w": 77.406,
+            "h": 10
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 33,
+          "y": 707.844,
+          "w": 161,
+          "h": 10.797,
+          "left": 33,
+          "right": 194,
+          "top": 707.844,
+          "bottom": 718.641
+        },
+        "entry": {
+          "x": 16,
+          "y": 658,
+          "w": 311,
+          "h": 72,
+          "left": 16,
+          "right": 327,
+          "top": 658,
+          "bottom": 730
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "9px",
+          "lineHeight": "10.8px",
+          "letterSpacing": "0.54px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "343x740 ZH Large": {
+      "combo": "343x740 ZH Large",
+      "viewport": {
+        "w": 343,
+        "h": 740
+      },
+      "htmlTextSize": "l",
+      "lang": "zh-CN",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 71,
+        "minClientWidth": 71,
+        "fontSizes": [
+          "11.5px"
+        ],
+        "minBottomGap": 10.719,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "最佳 12,000",
+          "scrollWidth": 71,
+          "clientWidth": 71,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 99,
+              "top": -7245.609,
+              "bottom": -7231.609,
+              "w": 71,
+              "h": 14
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7244.609,
+            "w": 71,
+            "h": 13.219,
+            "left": 28,
+            "right": 99,
+            "top": -7244.609,
+            "bottom": -7231.391
+          },
+          "tile": {
+            "x": 16,
+            "y": -7315.609,
+            "w": 97,
+            "h": 104,
+            "left": 16,
+            "right": 113,
+            "top": -7315.609,
+            "bottom": -7211.609
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 17.782,
+          "style": {
+            "fontSize": "11.5px",
+            "lineHeight": "13.225px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "最佳 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 242,
+            "y": -4528.609,
+            "w": 71,
+            "h": 13.219,
+            "left": 242,
+            "right": 313,
+            "top": -4528.609,
+            "bottom": -4515.391
+          },
+          "nextStarRect": {
+            "x": 242,
+            "y": -4508.391,
+            "w": 73,
+            "h": 56.063,
+            "left": 242,
+            "right": 315,
+            "top": -4508.391,
+            "bottom": -4452.328
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 10.719,
+          "nextBottomOverTileClip": -10.719,
+          "tile": {
+            "x": 230,
+            "y": -4599.609,
+            "w": 97,
+            "h": 160,
+            "left": 230,
+            "right": 327,
+            "top": -4599.609,
+            "bottom": -4439.609
+          },
+          "tileSh": 156,
+          "tileCh": 156,
+          "nextStarStyle": {
+            "fontSize": "14.95px",
+            "lineHeight": "18.6875px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "连战练习 · 无奖励",
+        "countdownText": "连战练习 · 无奖励",
+        "resultText": "连战练习 · 无奖励",
+        "sameTextEverywhere": true,
+        "scrollWidth": 161,
+        "clientWidth": 161,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 119.219,
+            "top": 709.625,
+            "bottom": 721.625,
+            "w": 86.219,
+            "h": 12
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 33,
+          "y": 709.625,
+          "w": 161,
+          "h": 12.406,
+          "left": 33,
+          "right": 194,
+          "top": 709.625,
+          "bottom": 722.031
+        },
+        "entry": {
+          "x": 16,
+          "y": 658,
+          "w": 311,
+          "h": 72,
+          "left": 16,
+          "right": 327,
+          "top": 658,
+          "bottom": 730
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "10.35px",
+          "lineHeight": "12.42px",
+          "letterSpacing": "0.621px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "390x844 EN normal": {
+      "combo": "390x844 EN normal",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "htmlTextSize": "m",
+      "lang": "en",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 68,
+        "minClientWidth": 68,
+        "fontSizes": [
+          "10px"
+        ],
+        "minBottomGap": 12,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "Best 12,000",
+          "scrollWidth": 68,
+          "clientWidth": 68,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 96,
+              "top": -7066.813,
+              "bottom": -7055.813,
+              "w": 68,
+              "h": 11
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7066.813,
+            "w": 68,
+            "h": 11.5,
+            "left": 28,
+            "right": 96,
+            "top": -7066.813,
+            "bottom": -7055.313
+          },
+          "tile": {
+            "x": 16,
+            "y": -7137.813,
+            "w": 112.656,
+            "h": 104,
+            "left": 16,
+            "right": 128.656,
+            "top": -7137.813,
+            "bottom": -7033.813
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 19.5,
+          "style": {
+            "fontSize": "10px",
+            "lineHeight": "11.5px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "Best 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 273.328,
+            "y": -4350.813,
+            "w": 68,
+            "h": 11.5,
+            "left": 273.328,
+            "right": 341.328,
+            "top": -4350.813,
+            "bottom": -4339.313
+          },
+          "nextStarRect": {
+            "x": 273.328,
+            "y": -4332.313,
+            "w": 88.656,
+            "h": 32.5,
+            "left": 273.328,
+            "right": 361.984,
+            "top": -4332.313,
+            "bottom": -4299.813
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 12,
+          "nextBottomOverTileClip": -12,
+          "tile": {
+            "x": 261.328,
+            "y": -4421.813,
+            "w": 112.656,
+            "h": 136,
+            "left": 261.328,
+            "right": 373.984,
+            "top": -4421.813,
+            "bottom": -4285.813
+          },
+          "tileSh": 132,
+          "tileCh": 132,
+          "nextStarStyle": {
+            "fontSize": "13px",
+            "lineHeight": "16.25px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "CHAIN PRACTICE · NO REWARDS",
+        "countdownText": "CHAIN PRACTICE · NO REWARDS",
+        "resultText": "CHAIN PRACTICE · NO REWARDS",
+        "sameTextEverywhere": true,
+        "scrollWidth": 208,
+        "clientWidth": 208,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 211.594,
+            "top": 811.844,
+            "bottom": 821.844,
+            "w": 178.594,
+            "h": 10
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 33,
+          "y": 811.844,
+          "w": 208,
+          "h": 10.797,
+          "left": 33,
+          "right": 241,
+          "top": 811.844,
+          "bottom": 822.641
+        },
+        "entry": {
+          "x": 16,
+          "y": 762,
+          "w": 358,
+          "h": 72,
+          "left": 16,
+          "right": 374,
+          "top": 762,
+          "bottom": 834
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "9px",
+          "lineHeight": "10.8px",
+          "letterSpacing": "0.54px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "390x844 EN Large": {
+      "combo": "390x844 EN Large",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "htmlTextSize": "l",
+      "lang": "en",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 79,
+        "minClientWidth": 79,
+        "fontSizes": [
+          "11.5px"
+        ],
+        "minBottomGap": 5.407,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "Best 12,000",
+          "scrollWidth": 79,
+          "clientWidth": 79,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 107,
+              "top": -7069.609,
+              "bottom": -7055.609,
+              "w": 79,
+              "h": 14
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7068.609,
+            "w": 79,
+            "h": 13.219,
+            "left": 28,
+            "right": 107,
+            "top": -7068.609,
+            "bottom": -7055.391
+          },
+          "tile": {
+            "x": 16,
+            "y": -7139.609,
+            "w": 112.656,
+            "h": 104,
+            "left": 16,
+            "right": 128.656,
+            "top": -7139.609,
+            "bottom": -7035.609
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 17.782,
+          "style": {
+            "fontSize": "11.5px",
+            "lineHeight": "13.225px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "Best 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 273.328,
+            "y": -4352.609,
+            "w": 79,
+            "h": 13.219,
+            "left": 273.328,
+            "right": 352.328,
+            "top": -4352.609,
+            "bottom": -4339.391
+          },
+          "nextStarRect": {
+            "x": 273.328,
+            "y": -4332.391,
+            "w": 88.656,
+            "h": 37.375,
+            "left": 273.328,
+            "right": 361.984,
+            "top": -4332.391,
+            "bottom": -4295.016
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 5.407,
+          "nextBottomOverTileClip": -5.407,
+          "tile": {
+            "x": 261.328,
+            "y": -4423.609,
+            "w": 112.656,
+            "h": 136,
+            "left": 261.328,
+            "right": 373.984,
+            "top": -4423.609,
+            "bottom": -4287.609
+          },
+          "tileSh": 132,
+          "tileCh": 132,
+          "nextStarStyle": {
+            "fontSize": "14.95px",
+            "lineHeight": "18.6875px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "CHAIN PRACTICE · NO REWARDS",
+        "countdownText": "CHAIN PRACTICE · NO REWARDS",
+        "resultText": "CHAIN PRACTICE · NO REWARDS",
+        "sameTextEverywhere": true,
+        "scrollWidth": 208,
+        "clientWidth": 208,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 229.781,
+            "top": 813.625,
+            "bottom": 825.625,
+            "w": 196.781,
+            "h": 12
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 33,
+          "y": 813.625,
+          "w": 208,
+          "h": 12.406,
+          "left": 33,
+          "right": 241,
+          "top": 813.625,
+          "bottom": 826.031
+        },
+        "entry": {
+          "x": 16,
+          "y": 762,
+          "w": 358,
+          "h": 72,
+          "left": 16,
+          "right": 374,
+          "top": 762,
+          "bottom": 834
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "10.35px",
+          "lineHeight": "12.42px",
+          "letterSpacing": "0.621px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "390x844 ZH normal": {
+      "combo": "390x844 ZH normal",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "htmlTextSize": "m",
+      "lang": "zh-CN",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 62,
+        "minClientWidth": 62,
+        "fontSizes": [
+          "10px"
+        ],
+        "minBottomGap": 12,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "最佳 12,000",
+          "scrollWidth": 62,
+          "clientWidth": 62,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 90,
+              "top": -7067.109,
+              "bottom": -7056.109,
+              "w": 62,
+              "h": 11
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7067.109,
+            "w": 62,
+            "h": 11.5,
+            "left": 28,
+            "right": 90,
+            "top": -7067.109,
+            "bottom": -7055.609
+          },
+          "tile": {
+            "x": 16,
+            "y": -7138.109,
+            "w": 112.656,
+            "h": 104,
+            "left": 16,
+            "right": 128.656,
+            "top": -7138.109,
+            "bottom": -7034.109
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 19.5,
+          "style": {
+            "fontSize": "10px",
+            "lineHeight": "11.5px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "最佳 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 273.328,
+            "y": -4351.109,
+            "w": 62,
+            "h": 11.5,
+            "left": 273.328,
+            "right": 335.328,
+            "top": -4351.109,
+            "bottom": -4339.609
+          },
+          "nextStarRect": {
+            "x": 273.328,
+            "y": -4332.609,
+            "w": 88.656,
+            "h": 32.5,
+            "left": 273.328,
+            "right": 361.984,
+            "top": -4332.609,
+            "bottom": -4300.109
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 12,
+          "nextBottomOverTileClip": -12,
+          "tile": {
+            "x": 261.328,
+            "y": -4422.109,
+            "w": 112.656,
+            "h": 136,
+            "left": 261.328,
+            "right": 373.984,
+            "top": -4422.109,
+            "bottom": -4286.109
+          },
+          "tileSh": 132,
+          "tileCh": 132,
+          "nextStarStyle": {
+            "fontSize": "13px",
+            "lineHeight": "16.25px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "连战练习 · 无奖励",
+        "countdownText": "连战练习 · 无奖励",
+        "resultText": "连战练习 · 无奖励",
+        "sameTextEverywhere": true,
+        "scrollWidth": 208,
+        "clientWidth": 208,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 110.406,
+            "top": 811.844,
+            "bottom": 821.844,
+            "w": 77.406,
+            "h": 10
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 33,
+          "y": 811.844,
+          "w": 208,
+          "h": 10.797,
+          "left": 33,
+          "right": 241,
+          "top": 811.844,
+          "bottom": 822.641
+        },
+        "entry": {
+          "x": 16,
+          "y": 762,
+          "w": 358,
+          "h": 72,
+          "left": 16,
+          "right": 374,
+          "top": 762,
+          "bottom": 834
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "9px",
+          "lineHeight": "10.8px",
+          "letterSpacing": "0.54px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "390x844 ZH Large": {
+      "combo": "390x844 ZH Large",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "htmlTextSize": "l",
+      "lang": "zh-CN",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 71,
+        "minClientWidth": 71,
+        "fontSizes": [
+          "11.5px"
+        ],
+        "minBottomGap": 5.406,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "最佳 12,000",
+          "scrollWidth": 71,
+          "clientWidth": 71,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 99,
+              "top": -7070.063,
+              "bottom": -7056.063,
+              "w": 71,
+              "h": 14
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7069.063,
+            "w": 71,
+            "h": 13.219,
+            "left": 28,
+            "right": 99,
+            "top": -7069.063,
+            "bottom": -7055.844
+          },
+          "tile": {
+            "x": 16,
+            "y": -7140.063,
+            "w": 112.656,
+            "h": 104,
+            "left": 16,
+            "right": 128.656,
+            "top": -7140.063,
+            "bottom": -7036.063
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 17.781,
+          "style": {
+            "fontSize": "11.5px",
+            "lineHeight": "13.225px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "最佳 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 273.328,
+            "y": -4353.063,
+            "w": 71,
+            "h": 13.219,
+            "left": 273.328,
+            "right": 344.328,
+            "top": -4353.063,
+            "bottom": -4339.844
+          },
+          "nextStarRect": {
+            "x": 273.328,
+            "y": -4332.844,
+            "w": 88.656,
+            "h": 37.375,
+            "left": 273.328,
+            "right": 361.984,
+            "top": -4332.844,
+            "bottom": -4295.469
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 5.406,
+          "nextBottomOverTileClip": -5.406,
+          "tile": {
+            "x": 261.328,
+            "y": -4424.063,
+            "w": 112.656,
+            "h": 136,
+            "left": 261.328,
+            "right": 373.984,
+            "top": -4424.063,
+            "bottom": -4288.063
+          },
+          "tileSh": 132,
+          "tileCh": 132,
+          "nextStarStyle": {
+            "fontSize": "14.95px",
+            "lineHeight": "18.6875px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "连战练习 · 无奖励",
+        "countdownText": "连战练习 · 无奖励",
+        "resultText": "连战练习 · 无奖励",
+        "sameTextEverywhere": true,
+        "scrollWidth": 208,
+        "clientWidth": 208,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 119.219,
+            "top": 813.625,
+            "bottom": 825.625,
+            "w": 86.219,
+            "h": 12
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 33,
+          "y": 813.625,
+          "w": 208,
+          "h": 12.406,
+          "left": 33,
+          "right": 241,
+          "top": 813.625,
+          "bottom": 826.031
+        },
+        "entry": {
+          "x": 16,
+          "y": 762,
+          "w": 358,
+          "h": 72,
+          "left": 16,
+          "right": 374,
+          "top": 762,
+          "bottom": 834
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "10.35px",
+          "lineHeight": "12.42px",
+          "letterSpacing": "0.621px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "1024x1366 EN normal": {
+      "combo": "1024x1366 EN normal",
+      "viewport": {
+        "w": 1024,
+        "h": 1366
+      },
+      "htmlTextSize": "m",
+      "lang": "en",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 75,
+        "minClientWidth": 75,
+        "fontSizes": [
+          "11px"
+        ],
+        "minBottomGap": 10.359,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "Best 12,000",
+          "scrollWidth": 75,
+          "clientWidth": 75,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 38,
+              "right": 113,
+              "top": -3105.922,
+              "bottom": -3092.922,
+              "w": 75,
+              "h": 13
+            }
+          ],
+          "rect": {
+            "x": 38,
+            "y": -3104.922,
+            "w": 75,
+            "h": 12.641,
+            "left": 38,
+            "right": 113,
+            "top": -3104.922,
+            "bottom": -3092.281
+          },
+          "tile": {
+            "x": 24,
+            "y": -3183.922,
+            "w": 128,
+            "h": 104,
+            "left": 24,
+            "right": 152,
+            "top": -3183.922,
+            "bottom": -3079.922
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 10.359,
+          "style": {
+            "fontSize": "11px",
+            "lineHeight": "12.65px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "Best 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 630.797,
+            "y": -1580.922,
+            "w": 75,
+            "h": 12.641,
+            "left": 630.797,
+            "right": 705.797,
+            "top": -1580.922,
+            "bottom": -1568.281
+          },
+          "nextStarRect": {
+            "x": 630.797,
+            "y": -1559.281,
+            "w": 100,
+            "h": 37.5,
+            "left": 630.797,
+            "right": 730.797,
+            "top": -1559.281,
+            "bottom": -1521.781
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 11.859,
+          "nextBottomOverTileClip": -11.859,
+          "tile": {
+            "x": 616.797,
+            "y": -1659.922,
+            "w": 128,
+            "h": 152,
+            "left": 616.797,
+            "right": 744.797,
+            "top": -1659.922,
+            "bottom": -1507.922
+          },
+          "tileSh": 148,
+          "tileCh": 148,
+          "nextStarStyle": {
+            "fontSize": "15px",
+            "lineHeight": "18.75px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "CHAIN PRACTICE · NO REWARDS",
+        "countdownText": "CHAIN PRACTICE · NO REWARDS",
+        "resultText": "CHAIN PRACTICE · NO REWARDS",
+        "sameTextEverywhere": true,
+        "scrollWidth": 742,
+        "clientWidth": 742,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 55,
+            "right": 233.594,
+            "top": 1323.844,
+            "bottom": 1333.844,
+            "w": 178.594,
+            "h": 10
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 55,
+          "y": 1323.844,
+          "w": 742,
+          "h": 10.797,
+          "left": 55,
+          "right": 797,
+          "top": 1323.844,
+          "bottom": 1334.641
+        },
+        "entry": {
+          "x": 34,
+          "y": 1270,
+          "w": 956,
+          "h": 80,
+          "left": 34,
+          "right": 990,
+          "top": 1270,
+          "bottom": 1350
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "9px",
+          "lineHeight": "10.8px",
+          "letterSpacing": "0.54px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "1024x1366 EN Large": {
+      "combo": "1024x1366 EN Large",
+      "viewport": {
+        "w": 1024,
+        "h": 1366
+      },
+      "htmlTextSize": "l",
+      "lang": "en",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 88,
+        "minClientWidth": 88,
+        "fontSizes": [
+          "12.65px"
+        ],
+        "minBottomGap": 4.328,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "Best 12,000",
+          "scrollWidth": 88,
+          "clientWidth": 88,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 38,
+              "right": 126,
+              "top": -3108.422,
+              "bottom": -3093.422,
+              "w": 88,
+              "h": 15
+            }
+          ],
+          "rect": {
+            "x": 38,
+            "y": -3107.422,
+            "w": 88,
+            "h": 14.547,
+            "left": 38,
+            "right": 126,
+            "top": -3107.422,
+            "bottom": -3092.875
+          },
+          "tile": {
+            "x": 24,
+            "y": -3186.422,
+            "w": 128,
+            "h": 104,
+            "left": 24,
+            "right": 152,
+            "top": -3186.422,
+            "bottom": -3082.422
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 8.453,
+          "style": {
+            "fontSize": "12.65px",
+            "lineHeight": "14.5475px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "Best 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 630.797,
+            "y": -1583.422,
+            "w": 88,
+            "h": 14.547,
+            "left": 630.797,
+            "right": 718.797,
+            "top": -1583.422,
+            "bottom": -1568.875
+          },
+          "nextStarRect": {
+            "x": 630.797,
+            "y": -1559.875,
+            "w": 100,
+            "h": 43.125,
+            "left": 630.797,
+            "right": 730.797,
+            "top": -1559.875,
+            "bottom": -1516.75
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 4.328,
+          "nextBottomOverTileClip": -4.328,
+          "tile": {
+            "x": 616.797,
+            "y": -1662.422,
+            "w": 128,
+            "h": 152,
+            "left": 616.797,
+            "right": 744.797,
+            "top": -1662.422,
+            "bottom": -1510.422
+          },
+          "tileSh": 148,
+          "tileCh": 148,
+          "nextStarStyle": {
+            "fontSize": "17.25px",
+            "lineHeight": "21.5625px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "CHAIN PRACTICE · NO REWARDS",
+        "countdownText": "CHAIN PRACTICE · NO REWARDS",
+        "resultText": "CHAIN PRACTICE · NO REWARDS",
+        "sameTextEverywhere": true,
+        "scrollWidth": 742,
+        "clientWidth": 742,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 55,
+            "right": 251.781,
+            "top": 1325.625,
+            "bottom": 1337.625,
+            "w": 196.781,
+            "h": 12
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 55,
+          "y": 1325.625,
+          "w": 742,
+          "h": 12.406,
+          "left": 55,
+          "right": 797,
+          "top": 1325.625,
+          "bottom": 1338.031
+        },
+        "entry": {
+          "x": 34,
+          "y": 1270,
+          "w": 956,
+          "h": 80,
+          "left": 34,
+          "right": 990,
+          "top": 1270,
+          "bottom": 1350
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "10.35px",
+          "lineHeight": "12.42px",
+          "letterSpacing": "0.621px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "1024x1366 ZH normal": {
+      "combo": "1024x1366 ZH normal",
+      "viewport": {
+        "w": 1024,
+        "h": 1366
+      },
+      "htmlTextSize": "m",
+      "lang": "zh-CN",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 70,
+        "minClientWidth": 70,
+        "fontSizes": [
+          "11px"
+        ],
+        "minBottomGap": 10.359,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "最佳 12,000",
+          "scrollWidth": 70,
+          "clientWidth": 70,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 38,
+              "right": 108,
+              "top": -3105.922,
+              "bottom": -3092.922,
+              "w": 70,
+              "h": 13
+            }
+          ],
+          "rect": {
+            "x": 38,
+            "y": -3104.922,
+            "w": 70,
+            "h": 12.641,
+            "left": 38,
+            "right": 108,
+            "top": -3104.922,
+            "bottom": -3092.281
+          },
+          "tile": {
+            "x": 24,
+            "y": -3183.922,
+            "w": 128,
+            "h": 104,
+            "left": 24,
+            "right": 152,
+            "top": -3183.922,
+            "bottom": -3079.922
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 10.359,
+          "style": {
+            "fontSize": "11px",
+            "lineHeight": "12.65px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "最佳 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 630.797,
+            "y": -1580.922,
+            "w": 70,
+            "h": 12.641,
+            "left": 630.797,
+            "right": 700.797,
+            "top": -1580.922,
+            "bottom": -1568.281
+          },
+          "nextStarRect": {
+            "x": 630.797,
+            "y": -1559.281,
+            "w": 100,
+            "h": 37.5,
+            "left": 630.797,
+            "right": 730.797,
+            "top": -1559.281,
+            "bottom": -1521.781
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 11.859,
+          "nextBottomOverTileClip": -11.859,
+          "tile": {
+            "x": 616.797,
+            "y": -1659.922,
+            "w": 128,
+            "h": 152,
+            "left": 616.797,
+            "right": 744.797,
+            "top": -1659.922,
+            "bottom": -1507.922
+          },
+          "tileSh": 148,
+          "tileCh": 148,
+          "nextStarStyle": {
+            "fontSize": "15px",
+            "lineHeight": "18.75px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "连战练习 · 无奖励",
+        "countdownText": "连战练习 · 无奖励",
+        "resultText": "连战练习 · 无奖励",
+        "sameTextEverywhere": true,
+        "scrollWidth": 742,
+        "clientWidth": 742,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 55,
+            "right": 132.406,
+            "top": 1323.844,
+            "bottom": 1333.844,
+            "w": 77.406,
+            "h": 10
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 55,
+          "y": 1323.844,
+          "w": 742,
+          "h": 10.797,
+          "left": 55,
+          "right": 797,
+          "top": 1323.844,
+          "bottom": 1334.641
+        },
+        "entry": {
+          "x": 34,
+          "y": 1270,
+          "w": 956,
+          "h": 80,
+          "left": 34,
+          "right": 990,
+          "top": 1270,
+          "bottom": 1350
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "9px",
+          "lineHeight": "10.8px",
+          "letterSpacing": "0.54px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "1024x1366 ZH Large": {
+      "combo": "1024x1366 ZH Large",
+      "viewport": {
+        "w": 1024,
+        "h": 1366
+      },
+      "htmlTextSize": "l",
+      "lang": "zh-CN",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 81,
+        "minClientWidth": 81,
+        "fontSizes": [
+          "12.65px"
+        ],
+        "minBottomGap": 4.328,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "最佳 12,000",
+          "scrollWidth": 81,
+          "clientWidth": 81,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 38,
+              "right": 119,
+              "top": -3108.422,
+              "bottom": -3093.422,
+              "w": 81,
+              "h": 15
+            }
+          ],
+          "rect": {
+            "x": 38,
+            "y": -3107.422,
+            "w": 81,
+            "h": 14.547,
+            "left": 38,
+            "right": 119,
+            "top": -3107.422,
+            "bottom": -3092.875
+          },
+          "tile": {
+            "x": 24,
+            "y": -3186.422,
+            "w": 128,
+            "h": 104,
+            "left": 24,
+            "right": 152,
+            "top": -3186.422,
+            "bottom": -3082.422
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 8.453,
+          "style": {
+            "fontSize": "12.65px",
+            "lineHeight": "14.5475px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "最佳 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 630.797,
+            "y": -1583.422,
+            "w": 81,
+            "h": 14.547,
+            "left": 630.797,
+            "right": 711.797,
+            "top": -1583.422,
+            "bottom": -1568.875
+          },
+          "nextStarRect": {
+            "x": 630.797,
+            "y": -1559.875,
+            "w": 100,
+            "h": 43.125,
+            "left": 630.797,
+            "right": 730.797,
+            "top": -1559.875,
+            "bottom": -1516.75
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 4.328,
+          "nextBottomOverTileClip": -4.328,
+          "tile": {
+            "x": 616.797,
+            "y": -1662.422,
+            "w": 128,
+            "h": 152,
+            "left": 616.797,
+            "right": 744.797,
+            "top": -1662.422,
+            "bottom": -1510.422
+          },
+          "tileSh": 148,
+          "tileCh": 148,
+          "nextStarStyle": {
+            "fontSize": "17.25px",
+            "lineHeight": "21.5625px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "连战练习 · 无奖励",
+        "countdownText": "连战练习 · 无奖励",
+        "resultText": "连战练习 · 无奖励",
+        "sameTextEverywhere": true,
+        "scrollWidth": 742,
+        "clientWidth": 742,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 55,
+            "right": 141.219,
+            "top": 1325.625,
+            "bottom": 1337.625,
+            "w": 86.219,
+            "h": 12
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 55,
+          "y": 1325.625,
+          "w": 742,
+          "h": 12.406,
+          "left": 55,
+          "right": 797,
+          "top": 1325.625,
+          "bottom": 1338.031
+        },
+        "entry": {
+          "x": 34,
+          "y": 1270,
+          "w": 956,
+          "h": 80,
+          "left": 34,
+          "right": 990,
+          "top": 1270,
+          "bottom": 1350
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "10.35px",
+          "lineHeight": "12.42px",
+          "letterSpacing": "0.621px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    }
+  }
+}

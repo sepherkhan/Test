@@ -1,0 +1,2463 @@
+{
+  "phase": "after",
+  "best": 12000,
+  "generatedAt": "2026-12-22T06:21:10.063Z",
+  "combos": {
+    "343x740 EN normal": {
+      "combo": "343x740 EN normal",
+      "viewport": {
+        "w": 343,
+        "h": 740
+      },
+      "htmlTextSize": "m",
+      "lang": "en",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 68,
+        "minClientWidth": 68,
+        "fontSizes": [
+          "10px"
+        ],
+        "minBottomGap": 19.5,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "Best 12,000",
+          "scrollWidth": 68,
+          "clientWidth": 68,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 96,
+              "top": -7242.813,
+              "bottom": -7231.813,
+              "w": 68,
+              "h": 11
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7242.813,
+            "w": 68,
+            "h": 11.5,
+            "left": 28,
+            "right": 96,
+            "top": -7242.813,
+            "bottom": -7231.313
+          },
+          "tile": {
+            "x": 16,
+            "y": -7313.813,
+            "w": 97,
+            "h": 104,
+            "left": 16,
+            "right": 113,
+            "top": -7313.813,
+            "bottom": -7209.813
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 19.5,
+          "style": {
+            "fontSize": "10px",
+            "lineHeight": "11.5px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "hidden",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "Best 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 242,
+            "y": -4526.813,
+            "w": 68,
+            "h": 11.5,
+            "left": 242,
+            "right": 310,
+            "top": -4526.813,
+            "bottom": -4515.313
+          },
+          "nextStarRect": {
+            "x": 242,
+            "y": -4508.313,
+            "w": 73,
+            "h": 48.75,
+            "left": 242,
+            "right": 315,
+            "top": -4508.313,
+            "bottom": -4459.563
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 19.75,
+          "nextBottomOverTileClip": -19.75,
+          "tile": {
+            "x": 230,
+            "y": -4597.813,
+            "w": 97,
+            "h": 160,
+            "left": 230,
+            "right": 327,
+            "top": -4597.813,
+            "bottom": -4437.813
+          },
+          "tileSh": 156,
+          "tileCh": 156,
+          "nextStarStyle": {
+            "fontSize": "13px",
+            "lineHeight": "16.25px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "PRACTICE · NO REWARDS",
+        "countdownText": "PRACTICE · NO REWARDS",
+        "resultText": "PRACTICE · NO REWARDS",
+        "sameTextEverywhere": true,
+        "scrollWidth": 161,
+        "clientWidth": 161,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 172.344,
+            "top": 707.844,
+            "bottom": 717.844,
+            "w": 139.344,
+            "h": 10
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 33,
+          "y": 707.844,
+          "w": 161,
+          "h": 10.797,
+          "left": 33,
+          "right": 194,
+          "top": 707.844,
+          "bottom": 718.641
+        },
+        "entry": {
+          "x": 16,
+          "y": 658,
+          "w": 311,
+          "h": 72,
+          "left": 16,
+          "right": 327,
+          "top": 658,
+          "bottom": 730
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "9px",
+          "lineHeight": "10.8px",
+          "letterSpacing": "0.54px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "343x740 EN Large": {
+      "combo": "343x740 EN Large",
+      "viewport": {
+        "w": 343,
+        "h": 740
+      },
+      "htmlTextSize": "l",
+      "lang": "en",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 100,
+        "maxLines": 2,
+        "maxOverflow": 0,
+        "maxScrollWidth": 73,
+        "minClientWidth": 73,
+        "fontSizes": [
+          "11.5px"
+        ],
+        "minBottomGap": 4.563,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "Best 12,000",
+          "scrollWidth": 73,
+          "clientWidth": 73,
+          "overflowX": 0,
+          "lines": 2,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 58,
+              "top": -7293.609,
+              "bottom": -7279.609,
+              "w": 30,
+              "h": 14
+            },
+            {
+              "left": 28,
+              "right": 73,
+              "top": -7280.391,
+              "bottom": -7266.391,
+              "w": 45,
+              "h": 14
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7292.609,
+            "w": 73,
+            "h": 26.438,
+            "left": 28,
+            "right": 101,
+            "top": -7292.609,
+            "bottom": -7266.172
+          },
+          "tile": {
+            "x": 16,
+            "y": -7363.609,
+            "w": 97,
+            "h": 104,
+            "left": 16,
+            "right": 113,
+            "top": -7363.609,
+            "bottom": -7259.609
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 4.563,
+          "style": {
+            "fontSize": "11.5px",
+            "lineHeight": "13.225px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "hidden",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "Best 12,000",
+          "overflowX": 0,
+          "lines": 2,
+          "rect": {
+            "x": 242,
+            "y": -4576.609,
+            "w": 73,
+            "h": 26.438,
+            "left": 242,
+            "right": 315,
+            "top": -4576.609,
+            "bottom": -4550.172
+          },
+          "nextStarRect": {
+            "x": 242,
+            "y": -4543.172,
+            "w": 73,
+            "h": 56.063,
+            "left": 242,
+            "right": 315,
+            "top": -4543.172,
+            "bottom": -4487.109
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 13.5,
+          "nextBottomOverTileClip": -13.5,
+          "tile": {
+            "x": 230,
+            "y": -4647.609,
+            "w": 97,
+            "h": 176,
+            "left": 230,
+            "right": 327,
+            "top": -4647.609,
+            "bottom": -4471.609
+          },
+          "tileSh": 172,
+          "tileCh": 172,
+          "nextStarStyle": {
+            "fontSize": "14.95px",
+            "lineHeight": "18.6875px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "PRACTICE · NO REWARDS",
+        "countdownText": "PRACTICE · NO REWARDS",
+        "resultText": "PRACTICE · NO REWARDS",
+        "sameTextEverywhere": true,
+        "scrollWidth": 161,
+        "clientWidth": 161,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 188.047,
+            "top": 709.625,
+            "bottom": 721.625,
+            "w": 155.047,
+            "h": 12
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 33,
+          "y": 709.625,
+          "w": 161,
+          "h": 12.406,
+          "left": 33,
+          "right": 194,
+          "top": 709.625,
+          "bottom": 722.031
+        },
+        "entry": {
+          "x": 16,
+          "y": 658,
+          "w": 311,
+          "h": 72,
+          "left": 16,
+          "right": 327,
+          "top": 658,
+          "bottom": 730
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "10.35px",
+          "lineHeight": "12.42px",
+          "letterSpacing": "0.621px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "343x740 ZH normal": {
+      "combo": "343x740 ZH normal",
+      "viewport": {
+        "w": 343,
+        "h": 740
+      },
+      "htmlTextSize": "m",
+      "lang": "zh-CN",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 62,
+        "minClientWidth": 62,
+        "fontSizes": [
+          "10px"
+        ],
+        "minBottomGap": 19.5,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "最佳 12,000",
+          "scrollWidth": 62,
+          "clientWidth": 62,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 90,
+              "top": -7243.109,
+              "bottom": -7232.109,
+              "w": 62,
+              "h": 11
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7243.109,
+            "w": 62,
+            "h": 11.5,
+            "left": 28,
+            "right": 90,
+            "top": -7243.109,
+            "bottom": -7231.609
+          },
+          "tile": {
+            "x": 16,
+            "y": -7314.109,
+            "w": 97,
+            "h": 104,
+            "left": 16,
+            "right": 113,
+            "top": -7314.109,
+            "bottom": -7210.109
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 19.5,
+          "style": {
+            "fontSize": "10px",
+            "lineHeight": "11.5px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "hidden",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "最佳 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 242,
+            "y": -4527.109,
+            "w": 62,
+            "h": 11.5,
+            "left": 242,
+            "right": 304,
+            "top": -4527.109,
+            "bottom": -4515.609
+          },
+          "nextStarRect": {
+            "x": 242,
+            "y": -4508.609,
+            "w": 73,
+            "h": 32.5,
+            "left": 242,
+            "right": 315,
+            "top": -4508.609,
+            "bottom": -4476.109
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 36,
+          "nextBottomOverTileClip": -36,
+          "tile": {
+            "x": 230,
+            "y": -4598.109,
+            "w": 97,
+            "h": 160,
+            "left": 230,
+            "right": 327,
+            "top": -4598.109,
+            "bottom": -4438.109
+          },
+          "tileSh": 156,
+          "tileCh": 156,
+          "nextStarStyle": {
+            "fontSize": "13px",
+            "lineHeight": "16.25px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "连战练习 · 无奖励",
+        "countdownText": "连战练习 · 无奖励",
+        "resultText": "连战练习 · 无奖励",
+        "sameTextEverywhere": true,
+        "scrollWidth": 161,
+        "clientWidth": 161,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 110.406,
+            "top": 707.844,
+            "bottom": 717.844,
+            "w": 77.406,
+            "h": 10
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 33,
+          "y": 707.844,
+          "w": 161,
+          "h": 10.797,
+          "left": 33,
+          "right": 194,
+          "top": 707.844,
+          "bottom": 718.641
+        },
+        "entry": {
+          "x": 16,
+          "y": 658,
+          "w": 311,
+          "h": 72,
+          "left": 16,
+          "right": 327,
+          "top": 658,
+          "bottom": 730
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "9px",
+          "lineHeight": "10.8px",
+          "letterSpacing": "0.54px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "343x740 ZH Large": {
+      "combo": "343x740 ZH Large",
+      "viewport": {
+        "w": 343,
+        "h": 740
+      },
+      "htmlTextSize": "l",
+      "lang": "zh-CN",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 71,
+        "minClientWidth": 71,
+        "fontSizes": [
+          "11.5px"
+        ],
+        "minBottomGap": 17.782,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "最佳 12,000",
+          "scrollWidth": 71,
+          "clientWidth": 71,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 99,
+              "top": -7293.609,
+              "bottom": -7279.609,
+              "w": 71,
+              "h": 14
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7292.609,
+            "w": 71,
+            "h": 13.219,
+            "left": 28,
+            "right": 99,
+            "top": -7292.609,
+            "bottom": -7279.391
+          },
+          "tile": {
+            "x": 16,
+            "y": -7363.609,
+            "w": 97,
+            "h": 104,
+            "left": 16,
+            "right": 113,
+            "top": -7363.609,
+            "bottom": -7259.609
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 17.782,
+          "style": {
+            "fontSize": "11.5px",
+            "lineHeight": "13.225px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "hidden",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "最佳 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 242,
+            "y": -4576.609,
+            "w": 71,
+            "h": 13.219,
+            "left": 242,
+            "right": 313,
+            "top": -4576.609,
+            "bottom": -4563.391
+          },
+          "nextStarRect": {
+            "x": 242,
+            "y": -4556.391,
+            "w": 73,
+            "h": 56.063,
+            "left": 242,
+            "right": 315,
+            "top": -4556.391,
+            "bottom": -4500.328
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 26.719,
+          "nextBottomOverTileClip": -26.719,
+          "tile": {
+            "x": 230,
+            "y": -4647.609,
+            "w": 97,
+            "h": 176,
+            "left": 230,
+            "right": 327,
+            "top": -4647.609,
+            "bottom": -4471.609
+          },
+          "tileSh": 172,
+          "tileCh": 172,
+          "nextStarStyle": {
+            "fontSize": "14.95px",
+            "lineHeight": "18.6875px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "连战练习 · 无奖励",
+        "countdownText": "连战练习 · 无奖励",
+        "resultText": "连战练习 · 无奖励",
+        "sameTextEverywhere": true,
+        "scrollWidth": 161,
+        "clientWidth": 161,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 119.219,
+            "top": 709.625,
+            "bottom": 721.625,
+            "w": 86.219,
+            "h": 12
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 33,
+          "y": 709.625,
+          "w": 161,
+          "h": 12.406,
+          "left": 33,
+          "right": 194,
+          "top": 709.625,
+          "bottom": 722.031
+        },
+        "entry": {
+          "x": 16,
+          "y": 658,
+          "w": 311,
+          "h": 72,
+          "left": 16,
+          "right": 327,
+          "top": 658,
+          "bottom": 730
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "10.35px",
+          "lineHeight": "12.42px",
+          "letterSpacing": "0.621px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "390x844 EN normal": {
+      "combo": "390x844 EN normal",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "htmlTextSize": "m",
+      "lang": "en",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 68,
+        "minClientWidth": 68,
+        "fontSizes": [
+          "10px"
+        ],
+        "minBottomGap": 12,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "Best 12,000",
+          "scrollWidth": 68,
+          "clientWidth": 68,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 96,
+              "top": -7066.813,
+              "bottom": -7055.813,
+              "w": 68,
+              "h": 11
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7066.813,
+            "w": 68,
+            "h": 11.5,
+            "left": 28,
+            "right": 96,
+            "top": -7066.813,
+            "bottom": -7055.313
+          },
+          "tile": {
+            "x": 16,
+            "y": -7137.813,
+            "w": 112.656,
+            "h": 104,
+            "left": 16,
+            "right": 128.656,
+            "top": -7137.813,
+            "bottom": -7033.813
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 19.5,
+          "style": {
+            "fontSize": "10px",
+            "lineHeight": "11.5px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "Best 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 273.328,
+            "y": -4350.813,
+            "w": 68,
+            "h": 11.5,
+            "left": 273.328,
+            "right": 341.328,
+            "top": -4350.813,
+            "bottom": -4339.313
+          },
+          "nextStarRect": {
+            "x": 273.328,
+            "y": -4332.313,
+            "w": 88.656,
+            "h": 32.5,
+            "left": 273.328,
+            "right": 361.984,
+            "top": -4332.313,
+            "bottom": -4299.813
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 12,
+          "nextBottomOverTileClip": -12,
+          "tile": {
+            "x": 261.328,
+            "y": -4421.813,
+            "w": 112.656,
+            "h": 136,
+            "left": 261.328,
+            "right": 373.984,
+            "top": -4421.813,
+            "bottom": -4285.813
+          },
+          "tileSh": 132,
+          "tileCh": 132,
+          "nextStarStyle": {
+            "fontSize": "13px",
+            "lineHeight": "16.25px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "PRACTICE · NO REWARDS",
+        "countdownText": "PRACTICE · NO REWARDS",
+        "resultText": "PRACTICE · NO REWARDS",
+        "sameTextEverywhere": true,
+        "scrollWidth": 208,
+        "clientWidth": 208,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 172.344,
+            "top": 811.844,
+            "bottom": 821.844,
+            "w": 139.344,
+            "h": 10
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 33,
+          "y": 811.844,
+          "w": 208,
+          "h": 10.797,
+          "left": 33,
+          "right": 241,
+          "top": 811.844,
+          "bottom": 822.641
+        },
+        "entry": {
+          "x": 16,
+          "y": 762,
+          "w": 358,
+          "h": 72,
+          "left": 16,
+          "right": 374,
+          "top": 762,
+          "bottom": 834
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "9px",
+          "lineHeight": "10.8px",
+          "letterSpacing": "0.54px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "390x844 EN Large": {
+      "combo": "390x844 EN Large",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "htmlTextSize": "l",
+      "lang": "en",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 79,
+        "minClientWidth": 79,
+        "fontSizes": [
+          "11.5px"
+        ],
+        "minBottomGap": 5.407,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "Best 12,000",
+          "scrollWidth": 79,
+          "clientWidth": 79,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 107,
+              "top": -7069.609,
+              "bottom": -7055.609,
+              "w": 79,
+              "h": 14
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7068.609,
+            "w": 79,
+            "h": 13.219,
+            "left": 28,
+            "right": 107,
+            "top": -7068.609,
+            "bottom": -7055.391
+          },
+          "tile": {
+            "x": 16,
+            "y": -7139.609,
+            "w": 112.656,
+            "h": 104,
+            "left": 16,
+            "right": 128.656,
+            "top": -7139.609,
+            "bottom": -7035.609
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 17.782,
+          "style": {
+            "fontSize": "11.5px",
+            "lineHeight": "13.225px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "Best 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 273.328,
+            "y": -4352.609,
+            "w": 79,
+            "h": 13.219,
+            "left": 273.328,
+            "right": 352.328,
+            "top": -4352.609,
+            "bottom": -4339.391
+          },
+          "nextStarRect": {
+            "x": 273.328,
+            "y": -4332.391,
+            "w": 88.656,
+            "h": 37.375,
+            "left": 273.328,
+            "right": 361.984,
+            "top": -4332.391,
+            "bottom": -4295.016
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 5.407,
+          "nextBottomOverTileClip": -5.407,
+          "tile": {
+            "x": 261.328,
+            "y": -4423.609,
+            "w": 112.656,
+            "h": 136,
+            "left": 261.328,
+            "right": 373.984,
+            "top": -4423.609,
+            "bottom": -4287.609
+          },
+          "tileSh": 132,
+          "tileCh": 132,
+          "nextStarStyle": {
+            "fontSize": "14.95px",
+            "lineHeight": "18.6875px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "PRACTICE · NO REWARDS",
+        "countdownText": "PRACTICE · NO REWARDS",
+        "resultText": "PRACTICE · NO REWARDS",
+        "sameTextEverywhere": true,
+        "scrollWidth": 208,
+        "clientWidth": 208,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 188.047,
+            "top": 813.625,
+            "bottom": 825.625,
+            "w": 155.047,
+            "h": 12
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 33,
+          "y": 813.625,
+          "w": 208,
+          "h": 12.406,
+          "left": 33,
+          "right": 241,
+          "top": 813.625,
+          "bottom": 826.031
+        },
+        "entry": {
+          "x": 16,
+          "y": 762,
+          "w": 358,
+          "h": 72,
+          "left": 16,
+          "right": 374,
+          "top": 762,
+          "bottom": 834
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "10.35px",
+          "lineHeight": "12.42px",
+          "letterSpacing": "0.621px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "390x844 ZH normal": {
+      "combo": "390x844 ZH normal",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "htmlTextSize": "m",
+      "lang": "zh-CN",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 62,
+        "minClientWidth": 62,
+        "fontSizes": [
+          "10px"
+        ],
+        "minBottomGap": 12,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "最佳 12,000",
+          "scrollWidth": 62,
+          "clientWidth": 62,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 90,
+              "top": -7067.109,
+              "bottom": -7056.109,
+              "w": 62,
+              "h": 11
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7067.109,
+            "w": 62,
+            "h": 11.5,
+            "left": 28,
+            "right": 90,
+            "top": -7067.109,
+            "bottom": -7055.609
+          },
+          "tile": {
+            "x": 16,
+            "y": -7138.109,
+            "w": 112.656,
+            "h": 104,
+            "left": 16,
+            "right": 128.656,
+            "top": -7138.109,
+            "bottom": -7034.109
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 19.5,
+          "style": {
+            "fontSize": "10px",
+            "lineHeight": "11.5px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "最佳 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 273.328,
+            "y": -4351.109,
+            "w": 62,
+            "h": 11.5,
+            "left": 273.328,
+            "right": 335.328,
+            "top": -4351.109,
+            "bottom": -4339.609
+          },
+          "nextStarRect": {
+            "x": 273.328,
+            "y": -4332.609,
+            "w": 88.656,
+            "h": 32.5,
+            "left": 273.328,
+            "right": 361.984,
+            "top": -4332.609,
+            "bottom": -4300.109
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 12,
+          "nextBottomOverTileClip": -12,
+          "tile": {
+            "x": 261.328,
+            "y": -4422.109,
+            "w": 112.656,
+            "h": 136,
+            "left": 261.328,
+            "right": 373.984,
+            "top": -4422.109,
+            "bottom": -4286.109
+          },
+          "tileSh": 132,
+          "tileCh": 132,
+          "nextStarStyle": {
+            "fontSize": "13px",
+            "lineHeight": "16.25px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "连战练习 · 无奖励",
+        "countdownText": "连战练习 · 无奖励",
+        "resultText": "连战练习 · 无奖励",
+        "sameTextEverywhere": true,
+        "scrollWidth": 208,
+        "clientWidth": 208,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 110.406,
+            "top": 811.844,
+            "bottom": 821.844,
+            "w": 77.406,
+            "h": 10
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 33,
+          "y": 811.844,
+          "w": 208,
+          "h": 10.797,
+          "left": 33,
+          "right": 241,
+          "top": 811.844,
+          "bottom": 822.641
+        },
+        "entry": {
+          "x": 16,
+          "y": 762,
+          "w": 358,
+          "h": 72,
+          "left": 16,
+          "right": 374,
+          "top": 762,
+          "bottom": 834
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "9px",
+          "lineHeight": "10.8px",
+          "letterSpacing": "0.54px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "390x844 ZH Large": {
+      "combo": "390x844 ZH Large",
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "htmlTextSize": "l",
+      "lang": "zh-CN",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 71,
+        "minClientWidth": 71,
+        "fontSizes": [
+          "11.5px"
+        ],
+        "minBottomGap": 5.406,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "最佳 12,000",
+          "scrollWidth": 71,
+          "clientWidth": 71,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 28,
+              "right": 99,
+              "top": -7070.063,
+              "bottom": -7056.063,
+              "w": 71,
+              "h": 14
+            }
+          ],
+          "rect": {
+            "x": 28,
+            "y": -7069.063,
+            "w": 71,
+            "h": 13.219,
+            "left": 28,
+            "right": 99,
+            "top": -7069.063,
+            "bottom": -7055.844
+          },
+          "tile": {
+            "x": 16,
+            "y": -7140.063,
+            "w": 112.656,
+            "h": 104,
+            "left": 16,
+            "right": 128.656,
+            "top": -7140.063,
+            "bottom": -7036.063
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 17.781,
+          "style": {
+            "fontSize": "11.5px",
+            "lineHeight": "13.225px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "最佳 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 273.328,
+            "y": -4353.063,
+            "w": 71,
+            "h": 13.219,
+            "left": 273.328,
+            "right": 344.328,
+            "top": -4353.063,
+            "bottom": -4339.844
+          },
+          "nextStarRect": {
+            "x": 273.328,
+            "y": -4332.844,
+            "w": 88.656,
+            "h": 37.375,
+            "left": 273.328,
+            "right": 361.984,
+            "top": -4332.844,
+            "bottom": -4295.469
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 5.406,
+          "nextBottomOverTileClip": -5.406,
+          "tile": {
+            "x": 261.328,
+            "y": -4424.063,
+            "w": 112.656,
+            "h": 136,
+            "left": 261.328,
+            "right": 373.984,
+            "top": -4424.063,
+            "bottom": -4288.063
+          },
+          "tileSh": 132,
+          "tileCh": 132,
+          "nextStarStyle": {
+            "fontSize": "14.95px",
+            "lineHeight": "18.6875px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "连战练习 · 无奖励",
+        "countdownText": "连战练习 · 无奖励",
+        "resultText": "连战练习 · 无奖励",
+        "sameTextEverywhere": true,
+        "scrollWidth": 208,
+        "clientWidth": 208,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 33,
+            "right": 119.219,
+            "top": 813.625,
+            "bottom": 825.625,
+            "w": 86.219,
+            "h": 12
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 33,
+          "y": 813.625,
+          "w": 208,
+          "h": 12.406,
+          "left": 33,
+          "right": 241,
+          "top": 813.625,
+          "bottom": 826.031
+        },
+        "entry": {
+          "x": 16,
+          "y": 762,
+          "w": 358,
+          "h": 72,
+          "left": 16,
+          "right": 374,
+          "top": 762,
+          "bottom": 834
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "10.35px",
+          "lineHeight": "12.42px",
+          "letterSpacing": "0.621px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "1024x1366 EN normal": {
+      "combo": "1024x1366 EN normal",
+      "viewport": {
+        "w": 1024,
+        "h": 1366
+      },
+      "htmlTextSize": "m",
+      "lang": "en",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 75,
+        "minClientWidth": 75,
+        "fontSizes": [
+          "11px"
+        ],
+        "minBottomGap": 10.359,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "Best 12,000",
+          "scrollWidth": 75,
+          "clientWidth": 75,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 38,
+              "right": 113,
+              "top": -3105.922,
+              "bottom": -3092.922,
+              "w": 75,
+              "h": 13
+            }
+          ],
+          "rect": {
+            "x": 38,
+            "y": -3104.922,
+            "w": 75,
+            "h": 12.641,
+            "left": 38,
+            "right": 113,
+            "top": -3104.922,
+            "bottom": -3092.281
+          },
+          "tile": {
+            "x": 24,
+            "y": -3183.922,
+            "w": 128,
+            "h": 104,
+            "left": 24,
+            "right": 152,
+            "top": -3183.922,
+            "bottom": -3079.922
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 10.359,
+          "style": {
+            "fontSize": "11px",
+            "lineHeight": "12.65px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "Best 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 630.797,
+            "y": -1580.922,
+            "w": 75,
+            "h": 12.641,
+            "left": 630.797,
+            "right": 705.797,
+            "top": -1580.922,
+            "bottom": -1568.281
+          },
+          "nextStarRect": {
+            "x": 630.797,
+            "y": -1559.281,
+            "w": 100,
+            "h": 37.5,
+            "left": 630.797,
+            "right": 730.797,
+            "top": -1559.281,
+            "bottom": -1521.781
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 11.859,
+          "nextBottomOverTileClip": -11.859,
+          "tile": {
+            "x": 616.797,
+            "y": -1659.922,
+            "w": 128,
+            "h": 152,
+            "left": 616.797,
+            "right": 744.797,
+            "top": -1659.922,
+            "bottom": -1507.922
+          },
+          "tileSh": 148,
+          "tileCh": 148,
+          "nextStarStyle": {
+            "fontSize": "15px",
+            "lineHeight": "18.75px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "PRACTICE · NO REWARDS",
+        "countdownText": "PRACTICE · NO REWARDS",
+        "resultText": "PRACTICE · NO REWARDS",
+        "sameTextEverywhere": true,
+        "scrollWidth": 742,
+        "clientWidth": 742,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 55,
+            "right": 194.344,
+            "top": 1323.844,
+            "bottom": 1333.844,
+            "w": 139.344,
+            "h": 10
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 55,
+          "y": 1323.844,
+          "w": 742,
+          "h": 10.797,
+          "left": 55,
+          "right": 797,
+          "top": 1323.844,
+          "bottom": 1334.641
+        },
+        "entry": {
+          "x": 34,
+          "y": 1270,
+          "w": 956,
+          "h": 80,
+          "left": 34,
+          "right": 990,
+          "top": 1270,
+          "bottom": 1350
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "9px",
+          "lineHeight": "10.8px",
+          "letterSpacing": "0.54px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "1024x1366 EN Large": {
+      "combo": "1024x1366 EN Large",
+      "viewport": {
+        "w": 1024,
+        "h": 1366
+      },
+      "htmlTextSize": "l",
+      "lang": "en",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 88,
+        "minClientWidth": 88,
+        "fontSizes": [
+          "12.65px"
+        ],
+        "minBottomGap": 4.328,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "Best 12,000",
+          "scrollWidth": 88,
+          "clientWidth": 88,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 38,
+              "right": 126,
+              "top": -3108.422,
+              "bottom": -3093.422,
+              "w": 88,
+              "h": 15
+            }
+          ],
+          "rect": {
+            "x": 38,
+            "y": -3107.422,
+            "w": 88,
+            "h": 14.547,
+            "left": 38,
+            "right": 126,
+            "top": -3107.422,
+            "bottom": -3092.875
+          },
+          "tile": {
+            "x": 24,
+            "y": -3186.422,
+            "w": 128,
+            "h": 104,
+            "left": 24,
+            "right": 152,
+            "top": -3186.422,
+            "bottom": -3082.422
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 8.453,
+          "style": {
+            "fontSize": "12.65px",
+            "lineHeight": "14.5475px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "Best 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 630.797,
+            "y": -1583.422,
+            "w": 88,
+            "h": 14.547,
+            "left": 630.797,
+            "right": 718.797,
+            "top": -1583.422,
+            "bottom": -1568.875
+          },
+          "nextStarRect": {
+            "x": 630.797,
+            "y": -1559.875,
+            "w": 100,
+            "h": 43.125,
+            "left": 630.797,
+            "right": 730.797,
+            "top": -1559.875,
+            "bottom": -1516.75
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 4.328,
+          "nextBottomOverTileClip": -4.328,
+          "tile": {
+            "x": 616.797,
+            "y": -1662.422,
+            "w": 128,
+            "h": 152,
+            "left": 616.797,
+            "right": 744.797,
+            "top": -1662.422,
+            "bottom": -1510.422
+          },
+          "tileSh": 148,
+          "tileCh": 148,
+          "nextStarStyle": {
+            "fontSize": "17.25px",
+            "lineHeight": "21.5625px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "PRACTICE · NO REWARDS",
+        "countdownText": "PRACTICE · NO REWARDS",
+        "resultText": "PRACTICE · NO REWARDS",
+        "sameTextEverywhere": true,
+        "scrollWidth": 742,
+        "clientWidth": 742,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 55,
+            "right": 210.047,
+            "top": 1325.625,
+            "bottom": 1337.625,
+            "w": 155.047,
+            "h": 12
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 55,
+          "y": 1325.625,
+          "w": 742,
+          "h": 12.406,
+          "left": 55,
+          "right": 797,
+          "top": 1325.625,
+          "bottom": 1338.031
+        },
+        "entry": {
+          "x": 34,
+          "y": 1270,
+          "w": 956,
+          "h": 80,
+          "left": 34,
+          "right": 990,
+          "top": 1270,
+          "bottom": 1350
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "10.35px",
+          "lineHeight": "12.42px",
+          "letterSpacing": "0.621px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "1024x1366 ZH normal": {
+      "combo": "1024x1366 ZH normal",
+      "viewport": {
+        "w": 1024,
+        "h": 1366
+      },
+      "htmlTextSize": "m",
+      "lang": "zh-CN",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 70,
+        "minClientWidth": 70,
+        "fontSizes": [
+          "11px"
+        ],
+        "minBottomGap": 10.359,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "最佳 12,000",
+          "scrollWidth": 70,
+          "clientWidth": 70,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 38,
+              "right": 108,
+              "top": -3105.922,
+              "bottom": -3092.922,
+              "w": 70,
+              "h": 13
+            }
+          ],
+          "rect": {
+            "x": 38,
+            "y": -3104.922,
+            "w": 70,
+            "h": 12.641,
+            "left": 38,
+            "right": 108,
+            "top": -3104.922,
+            "bottom": -3092.281
+          },
+          "tile": {
+            "x": 24,
+            "y": -3183.922,
+            "w": 128,
+            "h": 104,
+            "left": 24,
+            "right": 152,
+            "top": -3183.922,
+            "bottom": -3079.922
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 10.359,
+          "style": {
+            "fontSize": "11px",
+            "lineHeight": "12.65px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "最佳 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 630.797,
+            "y": -1580.922,
+            "w": 70,
+            "h": 12.641,
+            "left": 630.797,
+            "right": 700.797,
+            "top": -1580.922,
+            "bottom": -1568.281
+          },
+          "nextStarRect": {
+            "x": 630.797,
+            "y": -1559.281,
+            "w": 100,
+            "h": 37.5,
+            "left": 630.797,
+            "right": 730.797,
+            "top": -1559.281,
+            "bottom": -1521.781
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 11.859,
+          "nextBottomOverTileClip": -11.859,
+          "tile": {
+            "x": 616.797,
+            "y": -1659.922,
+            "w": 128,
+            "h": 152,
+            "left": 616.797,
+            "right": 744.797,
+            "top": -1659.922,
+            "bottom": -1507.922
+          },
+          "tileSh": 148,
+          "tileCh": 148,
+          "nextStarStyle": {
+            "fontSize": "15px",
+            "lineHeight": "18.75px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "连战练习 · 无奖励",
+        "countdownText": "连战练习 · 无奖励",
+        "resultText": "连战练习 · 无奖励",
+        "sameTextEverywhere": true,
+        "scrollWidth": 742,
+        "clientWidth": 742,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 55,
+            "right": 132.406,
+            "top": 1323.844,
+            "bottom": 1333.844,
+            "w": 77.406,
+            "h": 10
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 55,
+          "y": 1323.844,
+          "w": 742,
+          "h": 10.797,
+          "left": 55,
+          "right": 797,
+          "top": 1323.844,
+          "bottom": 1334.641
+        },
+        "entry": {
+          "x": 34,
+          "y": 1270,
+          "w": 956,
+          "h": 80,
+          "left": 34,
+          "right": 990,
+          "top": 1270,
+          "bottom": 1350
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "9px",
+          "lineHeight": "10.8px",
+          "letterSpacing": "0.54px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    },
+    "1024x1366 ZH Large": {
+      "combo": "1024x1366 ZH Large",
+      "viewport": {
+        "w": 1024,
+        "h": 1366
+      },
+      "htmlTextSize": "l",
+      "lang": "zh-CN",
+      "pageOverflowX": false,
+      "tileCount": 100,
+      "bestCount": 100,
+      "best": {
+        "clippedCount": 0,
+        "overflowCount": 0,
+        "wrappedCount": 0,
+        "maxLines": 1,
+        "maxOverflow": 0,
+        "maxScrollWidth": 81,
+        "minClientWidth": 81,
+        "fontSizes": [
+          "12.65px"
+        ],
+        "minBottomGap": 4.328,
+        "maxTileVerticalOverflow": 0,
+        "tileVerticalOverflowCount": 0,
+        "tileIssueCount": 0,
+        "clippedLevels": [],
+        "tileIssues": [],
+        "tile1": {
+          "text": "最佳 12,000",
+          "scrollWidth": 81,
+          "clientWidth": 81,
+          "overflowX": 0,
+          "lines": 1,
+          "lineRects": [
+            {
+              "left": 38,
+              "right": 119,
+              "top": -3108.422,
+              "bottom": -3093.422,
+              "w": 81,
+              "h": 15
+            }
+          ],
+          "rect": {
+            "x": 38,
+            "y": -3107.422,
+            "w": 81,
+            "h": 14.547,
+            "left": 38,
+            "right": 119,
+            "top": -3107.422,
+            "bottom": -3092.875
+          },
+          "tile": {
+            "x": 24,
+            "y": -3186.422,
+            "w": 128,
+            "h": 104,
+            "left": 24,
+            "right": 152,
+            "top": -3186.422,
+            "bottom": -3082.422
+          },
+          "tileSh": 100,
+          "tileCh": 100,
+          "bottomGapToTileClip": 8.453,
+          "style": {
+            "fontSize": "12.65px",
+            "lineHeight": "14.5475px",
+            "letterSpacing": "normal",
+            "whiteSpace": "nowrap",
+            "overflow": "hidden",
+            "textOverflow": "ellipsis",
+            "overflowWrap": "normal",
+            "display": "block",
+            "color": "rgb(244, 241, 255)"
+          }
+        },
+        "nextStar": {
+          "level": 39,
+          "text": "最佳 12,000",
+          "overflowX": 0,
+          "lines": 1,
+          "rect": {
+            "x": 630.797,
+            "y": -1583.422,
+            "w": 81,
+            "h": 14.547,
+            "left": 630.797,
+            "right": 711.797,
+            "top": -1583.422,
+            "bottom": -1568.875
+          },
+          "nextStarRect": {
+            "x": 630.797,
+            "y": -1559.875,
+            "w": 100,
+            "h": 43.125,
+            "left": 630.797,
+            "right": 730.797,
+            "top": -1559.875,
+            "bottom": -1516.75
+          },
+          "nextStarLines": 3,
+          "bottomGapToTileClip": 4.328,
+          "nextBottomOverTileClip": -4.328,
+          "tile": {
+            "x": 616.797,
+            "y": -1662.422,
+            "w": 128,
+            "h": 152,
+            "left": 616.797,
+            "right": 744.797,
+            "top": -1662.422,
+            "bottom": -1510.422
+          },
+          "tileSh": 148,
+          "tileCh": 148,
+          "nextStarStyle": {
+            "fontSize": "17.25px",
+            "lineHeight": "21.5625px",
+            "letterSpacing": "normal",
+            "whiteSpace": "normal",
+            "overflow": "visible",
+            "textOverflow": "clip",
+            "overflowWrap": "break-word",
+            "display": "block",
+            "color": "rgb(169, 163, 201)"
+          },
+          "overlaps": {
+            "nextStar": 0,
+            "num": 0,
+            "name": 0,
+            "pegs": 0
+          }
+        }
+      },
+      "e2": {
+        "hidden": false,
+        "text": "连战练习 · 无奖励",
+        "countdownText": "连战练习 · 无奖励",
+        "resultText": "连战练习 · 无奖励",
+        "sameTextEverywhere": true,
+        "scrollWidth": 742,
+        "clientWidth": 742,
+        "overflowX": 0,
+        "lines": 1,
+        "lineRects": [
+          {
+            "left": 55,
+            "right": 141.219,
+            "top": 1325.625,
+            "bottom": 1337.625,
+            "w": 86.219,
+            "h": 12
+          }
+        ],
+        "clipped": false,
+        "rect": {
+          "x": 55,
+          "y": 1325.625,
+          "w": 742,
+          "h": 12.406,
+          "left": 55,
+          "right": 797,
+          "top": 1325.625,
+          "bottom": 1338.031
+        },
+        "entry": {
+          "x": 34,
+          "y": 1270,
+          "w": 956,
+          "h": 80,
+          "left": 34,
+          "right": 990,
+          "top": 1270,
+          "bottom": 1350
+        },
+        "entryVerticalOverflow": 0,
+        "titleClipped": false,
+        "countClipped": false,
+        "insideEntry": true,
+        "overlapsButton": 0,
+        "clippedElements": [],
+        "style": {
+          "fontSize": "10.35px",
+          "lineHeight": "12.42px",
+          "letterSpacing": "0.621px",
+          "whiteSpace": "nowrap",
+          "overflow": "hidden",
+          "textOverflow": "ellipsis",
+          "overflowWrap": "normal",
+          "display": "block",
+          "color": "rgba(245, 247, 255, 0.68)"
+        }
+      },
+      "stats": {
+        "errors": [],
+        "consoleErrors": [],
+        "failed": [],
+        "apiCalls": 0
+      }
+    }
+  }
+}
