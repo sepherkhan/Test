@@ -10,19 +10,29 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * - The WebView origin is `capacitor://localhost` on iOS, so `.env.capacitor`
  *   points the API base URL at the live HTTPS Worker and the Worker CORS headers
  *   allow the Capacitor origins.
+ *
+ * Bundle ID: set `CAPACITOR_APP_ID` in the environment (for example in
+ * `codemagic.yaml` vars) to the real App Store bundle ID. The fallback below is
+ * a placeholder and must not be shipped.
  */
+const appId = process.env.CAPACITOR_APP_ID || 'com.example.neondodge';
+
 const config: CapacitorConfig = {
-  appId: 'com.rigbyplayz.neondodge',
+  appId,
   appName: 'NEON DODGE',
   webDir: 'dist',
-  backgroundColor: '#03040e',
+  backgroundColor: '#000000',
+  zoomEnabled: false,
   loggingBehavior: 'production',
   ios: {
     // CSS uses env(safe-area-inset-*) with viewport-fit=cover. Keep the WebView
     // edge to edge and do not add a second UIKit inset.
     contentInset: 'never',
-    backgroundColor: '#03040e',
+    backgroundColor: '#000000',
+    scrollEnabled: false,
     zoomEnabled: false,
+    allowsLinkPreview: false,
+    preferredContentMode: 'mobile',
   },
   plugins: {
     // Registers the native @capacitor/haptics plugin used by src/haptics.ts.
