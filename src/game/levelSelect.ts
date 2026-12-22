@@ -242,6 +242,16 @@ function printedAllCleared(levels: readonly LevelSelectDef[], cleared: ReadonlyS
   return levels.every((def) => cleared.has(def.id));
 }
 
+/** Localized level name for visible text and screen-reader labels. */
+export function levelDisplayName(
+  def: Pick<LevelSelectDef, 'id' | 'name'>,
+  lang: Locale = getLevelSelectLang(),
+): string {
+  const key = `level.${def.id}.name`;
+  const name = t(key, lang);
+  return name && name !== key ? name : def.name;
+}
+
 /** All display data for one tile. Locked tiles carry no score, stars, next-star or boss data. */
 export function levelTileModel(
   def: LevelSelectDef,
@@ -255,11 +265,12 @@ export function levelTileModel(
   const newestUnlocked = open && progress.newestUnlockedId === def.id;
   const highestCleared = cleared && progress.highestClearedId === def.id;
   const boss = open && progress.bossIds.has(def.id);
+  const name = levelDisplayName(def, lang);
 
   if (!open) {
     return {
       id: def.id,
-      name: def.name,
+      name,
       state: 'locked',
       open: false,
       cleared: false,
@@ -290,7 +301,7 @@ export function levelTileModel(
     ? formatString(t('level.nextstar', lang), { n: nextStar.shown, s: nextStar.stars })
     : null;
 
-  const parts = [`${def.id}`, def.name];
+  const parts = [`${def.id}`, name];
   if (cleared) {
     parts.push(`${stars} ★`, bestLabel);
   } else if (current) {
@@ -300,7 +311,7 @@ export function levelTileModel(
 
   return {
     id: def.id,
-    name: def.name,
+    name,
     state: cleared ? 'cleared' : current ? 'current' : 'open',
     open: true,
     cleared,

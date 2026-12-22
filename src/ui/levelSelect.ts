@@ -18,6 +18,7 @@ import {
   formatLevelScore,
   getLevelSelectLang,
   isBossLevelDef,
+  levelDisplayName,
   isLevelSelectTap,
   levelSelectProgress,
   levelTileModel,
@@ -212,7 +213,7 @@ export class LevelSelectUI {
     const cleared = this.progress.clearedIds.length;
     const percent = total > 0 ? Math.round((stars / (total * 3)) * 100) : 0;
     this.summaryEl.textContent = `${cleared}/${total} CLEARED · ${stars}/${total * 3} ★ · ${percent}%`;
-    this.grid.setAttribute('aria-label', `${total} campaign levels`);
+    this.grid.setAttribute('aria-label', lvString('lv.grid', this.lang, { n: total }));
     this.grid.dataset.total = String(total);
     if (!preserve) this.mastery?.close();
     this.mastery?.render(state, this.lang);
@@ -234,14 +235,15 @@ export class LevelSelectUI {
           const halfway = el('button', 'level-halfway-btn', t('practice.halfway', this.lang));
           halfway.type = 'button';
           halfway.dataset.halfwayLevel = String(def.id);
-          halfway.setAttribute('aria-label', `${t('practice.halfway', this.lang)} — ${def.name}`);
+          halfway.setAttribute('aria-label', `${t('practice.halfway', this.lang)} — ${levelDisplayName(def, this.lang)}`);
           cell.appendChild(halfway);
         }
         if (cleared && isPracticeBoss(def) && this.handlers.onPractice) {
-          const practice = el('button', 'level-practice-btn', t('practice.tag'));
+          const practiceLabel = t('practice.tag', this.lang);
+          const practice = el('button', 'level-practice-btn', practiceLabel);
           practice.type = 'button';
           practice.dataset.practiceLevel = String(def.id);
-          practice.setAttribute('aria-label', `Practice ${bossPracticeEntry(def.id)?.name ?? def.name}`);
+          practice.setAttribute('aria-label', `${practiceLabel} — ${bossPracticeEntry(def.id)?.name ?? levelDisplayName(def, this.lang)}`);
           cell.appendChild(practice);
         }
         grid.appendChild(cell);
@@ -299,7 +301,7 @@ export class LevelSelectUI {
     if (model.highestCleared) pegs.appendChild(this.buildPeg('cleared', svgIcon('peg-cleared')));
     if (pegs.childElementCount > 0) btn.appendChild(pegs);
 
-    const name = el('span', 'level-tile__name', def.name);
+    const name = el('span', 'level-tile__name', model.name);
     name.dataset.maxChars = this.lang === 'zh' ? '8' : '14';
     btn.appendChild(name);
 

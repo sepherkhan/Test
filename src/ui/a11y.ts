@@ -588,12 +588,44 @@ function onGlobalKeyDown(event: KeyboardEvent): void {
   }
   const active = document.activeElement as HTMLElement | null;
   const index = active ? focusables.indexOf(active) : -1;
+  if (index === -1) {
+    // Focus is on a heading, a browser-focusable scroll container (for example
+    // a scrollable Duel panel) or outside the dialog. Move to the next control
+    // in DOM order from that position; wrap only when there is none.
+    if (!active || !dialog.contains(active)) {
+      event.preventDefault();
+      (event.shiftKey ? focusables[focusables.length - 1] : focusables[0]).focus();
+      return;
+    }
+    let target: HTMLElement | null = null;
+    if (event.shiftKey) {
+      for (let i = focusables.length - 1; i >= 0; i--) {
+        const f = focusables[i];
+        if (active.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_PRECEDING) {
+          target = f;
+          break;
+        }
+      }
+      target ??= focusables[focusables.length - 1];
+    } else {
+      for (const f of focusables) {
+        if (active.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) {
+          target = f;
+          break;
+        }
+      }
+      target ??= focusables[0];
+    }
+    event.preventDefault();
+    target.focus();
+    return;
+  }
   if (event.shiftKey) {
-    if (index <= 0) {
+    if (index === 0) {
       event.preventDefault();
       focusables[focusables.length - 1].focus();
     }
-  } else if (index === -1 || index === focusables.length - 1) {
+  } else if (index === focusables.length - 1) {
     event.preventDefault();
     focusables[0].focus();
   }

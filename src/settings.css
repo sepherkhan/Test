@@ -658,7 +658,7 @@ html[data-text-size='l'] #screen-settings .runs-confirm__btn {
   width: 52px;
   height: 32px;
   border-radius: 999px;
-  border: 1px solid rgba(130, 165, 255, 0.28);
+  border: 1px solid #6B6394;
   background: rgba(10, 16, 42, 0.85);
   pointer-events: none;
   transition: background-color 0.18s ease, border-color 0.18s ease;
