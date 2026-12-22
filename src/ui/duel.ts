@@ -371,6 +371,7 @@ export class DuelUI {
     this.hudMax.hidden = true;
     this.copyStatus.textContent = '';
     this.copyStatusText = '';
+    this.screen.classList.remove('is-result');
     this.actionbar.classList.remove('is-inert');
     this.actionbar.inert = false;
   }
@@ -431,6 +432,7 @@ export class DuelUI {
   showSetterResult(opts: DuelSetterView): void {
     this.resetTransient();
     this.view = 'setter-result';
+    this.screen.classList.add('is-result');
     this.hidePanels();
     this.panelSetter.hidden = false;
     this.setHudTag('DUEL A FRIEND');
@@ -469,6 +471,7 @@ export class DuelUI {
   showWin(myCentis: number, targetCs: number): void {
     this.resetTransient();
     this.view = 'win';
+    this.screen.classList.add('is-result');
     this.hidePanels();
     this.panelWin.hidden = false;
     this.setHudTag('DUEL RESULT');
@@ -487,6 +490,7 @@ export class DuelUI {
   showLoss(myCentis: number, targetCs: number): void {
     this.resetTransient();
     this.view = 'loss';
+    this.screen.classList.add('is-result');
     this.hidePanels();
     this.panelLoss.hidden = false;
     this.setHudTag('DUEL RESULT');
@@ -505,6 +509,7 @@ export class DuelUI {
   showDraw(myCentis: number, targetCs: number): void {
     this.resetTransient();
     this.view = 'draw';
+    this.screen.classList.add('is-result');
     this.hidePanels();
     this.panelDraw.hidden = false;
     this.setHudTag('DUEL RESULT');

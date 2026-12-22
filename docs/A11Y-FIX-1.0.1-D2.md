@@ -175,3 +175,83 @@ The tile height change is **+32 px on phone (104 → 136) and +48 px on tablet (
 - Real screen-reader output (VoiceOver / NVDA) was not run; labels and ARIA were measured from the live DOM.
 - Online quick-match dialog was not exercised; the Playwright API routes were stubbed as offline for the seeded QA.
 - Browser proof used Vite dev servers with `?debug` seed hooks (base `ced7a1e` vs this branch), not the production bundle; the help-page check used the production `dist`.
+
+---
+
+## 2026-12-22 — Merge-round fixes (branch `fix/signoff-d2-1.0.1`)
+
+Branch: `fix/signoff-d2-1.0.1`, cut from `origin/feature/release-merge` (`6d6243051294a93cead4d3de076b51c95146f71f`, which includes `b47cc21`).
+This round fixes the two findings from the merge check of `b47cc21` and republishes the branches.
+
+- **Fix 1 (F1 at 343x740):** `@media (max-width: 360px)` grows `.screen--levels .level-tile.has-next-star` to **160 px** so the EN/ZH hint fits in 3 lines at the same font size. 390 stays 136 px, 1024 stays 152 px, the other 97 tiles stay 104 px.
+- **Fix 2 (live duel geometry):** the result height moved to a new variable `--duel-result-action-h` (64 base, 104 portrait, 160 at ≤360 px normal, 176 Large) and a new rule `.screen--duel.is-result > .duel-playfield` / `.screen--duel.is-result > .duel-actionbar`. `--duel-action-h` is back to its base values (64 landscape, 96 portrait). `src/ui/duel.ts` adds `is-result` to the screen only in setter/win/loss/draw result views and removes it in `resetTransient`.
+- **Fix 3 (push):** `origin/fix/signoff-d-1.0.1` moved from `6495673` to `b47cc21` with an explicit ref push; `fix/signoff-d2-1.0.1` is pushed from this branch head and its remote ref is reported below.
+
+**Proof method.** Playwright Chromium against three Vite dev servers with `?debug`: before = `6d6243` tree (same tree as `b47cc21`, worktree `.worktrees/signoff-d-1.0.1`), after = this branch, and baseline `ced7a1e` for live-duel geometry. All 12 combinations: 390x844, 343x740, 1024x768 × EN/ZH × normal (`m`)/Large (`l`). `m` = `--text-scale: 1`, `l` = 1.15. API routes were stubbed offline. Screenshots: 96 JPEGs in `docs/a11y-fix-1.0.1-d2-round2/{before,after}/<combo>/<screen>.jpg` (4 screens: `levels-hint`, `live-duel`, `duel-setter-result`, `duel-win-result`).
+
+### Fix 1 — F1 next-star hint at 343x740
+
+Tiles 39/40/41 behave the same; numbers below are tile 39, with 40 and 41 identical.
+
+| Combo at 343x740 | Before: tile height / hint lines / last-line margin | After: tile height / hint lines / last-line margin | Font before → after | Fully visible (after) |
+|---|---|---|---|---|
+| EN normal | 136 / 3 / **−1.00 px (outside)** | 160 / 3 / **+23.00 px** | 13 → 13 px | yes (3/3 tiles) |
+| EN Large | 136 / 3 / **−10.59 px (outside)** | 160 / 3 / **+13.41 px** | 14.95 → 14.95 px | yes (3/3 tiles) |
+| ZH normal | 136 / 2 / +15.25 px | 160 / 2 / +39.25 px | 13 → 13 px | yes (3/3 tiles) |
+| ZH Large | 136 / 3 / **−10.59 px (outside)** | 160 / 3 / **+13.41 px** | 14.95 → 14.95 px | yes (3/3 tiles) |
+
+- Tile heights at 390x844 stay **136 px** (3 tiles) with margins 15.25 px normal / 8.09 px Large; at 1024x768 **152 px** with margins 14.61 px normal / 7.89 px Large. All 24 hint instances × 12 runs fully visible.
+- The other **97 tiles are 104 px** in every run (height histogram `{104: 97, 136: 3}` at 390, `{104: 97, 160: 3}` at 343, `{104: 97, 152: 3}` at 1024).
+- 0 overlaps between tiles 36–44 in all 12 runs. The Campaign list scrolls internally (`overflow-y: auto`; client/scroll heights: 390 604–631/7484, 343 500–527/7556, 1024 517–530/4280; `canScroll = true`); the page does not scroll (`scrollHeight == clientHeight`). No font size, grid column or hint copy change.
+
+### Fix 2 — Live duel geometry restored; result bars kept
+
+Live duel `.duel-playfield` height / `.duel-actionbar` height (CSS px):
+
+| Combo | Before `6d6243` (regression) | Baseline `ced7a1e` | After | `--duel-action-h` after | `--duel-result-action-h` after |
+|---|---|---|---|---|---|
+| 390x844 EN/ZH normal | 644 / 104 | 652 / 96 | **652 / 96** | 96px | 104px |
+| 390x844 EN/ZH Large | 572 / 176 | 652 / 96 | **652 / 96** | 96px | 176px |
+| 343x740 EN/ZH normal | 484 / 160 | 548 / 96 | **548 / 96** | 96px | 160px |
+| 343x740 EN/ZH Large | 468 / 176 | 548 / 96 | **548 / 96** | 96px | 176px |
+| 1024x768 EN/ZH normal & Large | 640 / 64 | 640 / 64 | **640 / 64** | 64px | 64px |
+
+All 12 runs match `ced7a1e` exactly on both the playfield and the action bar; the result variable does not affect the live `.screen--duel.show` (no `is-result` class in the live run).
+
+Result bars after (same as `b47cc21`, all 12 runs, 0 button overlaps, 0 clipped button px):
+
+| Combo | Setter bar client/scroll | Win bar client/scroll | Buttons visible/total px | Panel client/scroll | Page client/scroll |
+|---|---|---|---|---|---|
+| 390 normal EN/ZH | 103/103 | 103/103 | 46/46, 44/44, 44/44 | EN: setter 235/235, win 129/129; ZH: setter 220/220, win 132/132 | 844/844 |
+| 390 Large EN/ZH | **175/175** | **175/175** | **48/48, 48/48, 48/48** | EN: setter 302/302, win 139/139; ZH: setter 237/237, win 143/143 | 844/844 |
+| 343 normal EN/ZH | 159/159 | 159/159 | 46/46, 44/44, 44/44 | EN: setter 276/276, win 129/129; ZH: setter 236/236, win 132/132 | 740/740 |
+| 343 Large EN/ZH | **175/175** | **175/175** | **48/48, 48/48, 48/48** | EN: setter 302/302, win 139/139; ZH: setter 308/308, win 143/143 | 740/740 |
+| 1024 normal EN/ZH | 63/63 | 63/63 | 46/46, 44/44, 44/44 | EN: setter 229/229, win 155/155; ZH: setter 235/235, win 158/158 | 768/768 |
+| 1024 Large EN/ZH | 63/63 | 63/63 | 48/48, 48/48, 48/48 | EN: setter 294/294, win 169/169; ZH: setter 254/254, win 172/172 | 768/768 |
+
+(Each panel `scrollHeight == clientHeight` in every run; values are panel client/scroll height.) Focus opens on the panel heading (`isHeading = true`; setter `duel-setter-title`, win heading) and Tab/Shift+Tab cycles are identical before/after in all 12 runs: setter `btn-duel-copy-link > btn-duel-ipad > btn-duel-newfield > btn-duel-menu > …`, reverse `btn-duel-menu > btn-duel-newfield > btn-duel-ipad > btn-duel-copy-link`; win `btn-duel-sendback > btn-duel-copy-result-win > btn-duel-play-solo > btn-duel-menu > …`, reverse `btn-duel-menu > btn-duel-play-solo > btn-duel-copy-result-win > btn-duel-sendback`.
+
+### No-regression checks (before/after, all 12 runs)
+
+- **D2 sliders:** both `#set-vol-sfx` and `#set-vol-music` sampled unfilled track is `#7A72A3` (`rgb 122,114,163`) in all 24 samples, `appearance: none`, `--fill: 70%`; measured contrast on the sampled row background is **4.29:1–4.40:1** (minimum 4.294, maximum 4.400), identical before/after. `rg -n "settings-slider" src` returns no match.
+- **D3 ZH practice labels:** levels 15/30/45/60/75 visible `练习`; ZH aria-labels `练习 — 脉冲守卫`, `练习 — 双子潮汐`, `练习 — 锁定核心`, `练习 — 回声核心`, `练习 — 反弹核心`; EN labels unchanged (`PRACTICE — PULSE WARDEN` …) in all 12 runs.
+- **Collection:** 410 tiles / 410 names in every run; names and order identical before/after in all 12 runs; 0 name overlaps; 0 names outside the tile; the single `GALAXY CRUISER` width clip seen at 390 EN normal and 343 EN normal is identical before/after.
+- **Home Tab order:** identical before/after in all 12 runs; 17-stop visible-control cycle repeats: `btn-lang > btn-sound > btn-home-play > btn-start > btn-campaign > btn-quick > btn-duel > btn-daily > btn-season > btn-levels > btn-shop > btn-collection > btn-badges > btn-board > btn-achievements > btn-settings > BODY`. (Continue and the install banner were not shown in this offline seeded context, same as before.)
+- **Duel focus / Tab wrap:** identical sequences and heading focus in all 12 runs (detail above).
+- **Reduce Motion crate reveal:** complete stage + Done visible + no pending reveal: after 390 EN **1371.7 ms**, 390 ZH **1386.7 ms**, 1024 EN **1385.9 ms**, 1024 ZH **1378.4 ms** (before 1370.8–1384.7 ms; nominal `reduceSingleMs = 1350 ms`).
+
+### Gates on `fix/signoff-d2-1.0.1` head
+
+| Gate | Result |
+|---|---|
+| `npx tsc --noEmit` | pass (exit 0) |
+| Full Vitest (`NODE_OPTIONS=--max-old-space-size=4096 --maxWorkers=4 --testTimeout=15000`) | pass: 113 files / 1289 tests |
+| `npm run build` | pass (174 modules, production build) |
+| `npm run release:check` | exit 1 with only the 6 legal placeholders: `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `dist/privacy.html`, `dist/support.html`, `dist/terms.html`; no other match |
+| `npm run boss4:check` | pass: BOSS 04 ECHO CORE check passed |
+| Help pages | 26 EN + 26 ZH present; 104 Playwright loads of the production `dist` (each page at 390x844 and 1024x768): all HTTP 200, EN `lang="en"`, ZH `lang="zh-Hans"`, non-empty title/H1, 0 horizontal overflow, 0 page/console errors |
+
+### Not checked this round
+
+- Real screen-reader output, the online quick-match dialog (API stubbed offline), and production-bundle browser proof of the app screens (browser proof used Vite dev `?debug`; help pages used production `dist`).
+- The 17-stop Home Tab order was measured with the visible controls in the offline seed; Continue/install-banner-specific stops were not shown in that seed.

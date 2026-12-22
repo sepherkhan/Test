@@ -8717,29 +8717,31 @@ html[lang^='zh'] .board-hidden__en {
 :root {
   --duel-hud-h: 64px;
   --duel-action-h: 64px;
+  --duel-result-action-h: 64px;
 }
 
 @media (max-aspect-ratio: 1/1) {
   :root {
     --duel-hud-h: 96px;
+    --duel-action-h: 96px;
     /* Normal text wraps the duel result actions to 2 rows (98 px). */
-    --duel-action-h: 104px;
+    --duel-result-action-h: 104px;
   }
 
   /* Large text wraps the duel result actions to 3 rows (160 px) at 390 and 343 px. */
   html[data-text-size='l'] {
-    --duel-action-h: 176px;
+    --duel-result-action-h: 176px;
   }
 }
 
 /* Narrow phones: normal text also wraps the three setter buttons to 3 rows. */
 @media (max-width: 360px) and (max-aspect-ratio: 1/1) {
   :root {
-    --duel-action-h: 160px;
+    --duel-result-action-h: 160px;
   }
 
   html[data-text-size='l'] {
-    --duel-action-h: 176px;
+    --duel-result-action-h: 176px;
   }
 }
 
@@ -9131,6 +9133,15 @@ html[lang^='zh'] .board-hidden__en {
 
 .duel-actionbar.is-inert {
   pointer-events: none;
+}
+
+/* Result views use their own bar height; the live duel keeps the old geometry. */
+.screen--duel.is-result > .duel-playfield {
+  bottom: calc(var(--duel-result-action-h) + var(--safe-bottom));
+}
+
+.screen--duel.is-result > .duel-actionbar {
+  height: calc(var(--duel-result-action-h) + var(--safe-bottom));
 }
 
 .duel-actionbar__inner {
@@ -21574,6 +21585,15 @@ html[lang^='zh'] .board-hidden__en {
   height: 136px;
   min-height: 136px;
   max-height: 136px;
+}
+
+/* 343 px phones: the EN hint wraps to 3 lines; room for 3 lines at the same font size. */
+@media (max-width: 360px) {
+  .screen--levels .level-tile.has-next-star {
+    height: 160px;
+    min-height: 160px;
+    max-height: 160px;
+  }
 }
 
 .screen--levels .level-tile__num {
