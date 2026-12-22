@@ -369,6 +369,36 @@ describe('service worker update line', () => {
     expect(storage.getItem(UPDATE_SHOWN_KEY)).toBe('build-b');
   });
 
+  it('activates a waiting worker that matches the page build, without a line or reload', () => {
+    const line = makeLine();
+    const storage = makeStorage({ [UPDATE_SHOWN_KEY]: 'build-b' });
+    const reload = vi.fn();
+    const controllerChange = fakeControllerChange();
+    const worker = waitingWorker();
+    const updated = new UpdateNotice({
+      doc: document,
+      line,
+      storage,
+      currentBuildId: 'build-b',
+      controllerChangeTarget: controllerChange.target,
+      reload,
+    });
+
+    expect(updated.announce(worker, 'build-b')).toBe(false);
+    expect(worker.postMessage).toHaveBeenCalledTimes(1);
+    expect(worker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' });
+    expect(line.hidden).toBe(true);
+    expect(storage.getItem(UPDATE_SHOWN_KEY)).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+
+    controllerChange.fire('controllerchange');
+    expect(reload).not.toHaveBeenCalled();
+
+    // A repeated announcement for the same build does not send a second message.
+    expect(updated.announce(worker, 'build-b')).toBe(false);
+    expect(worker.postMessage).toHaveBeenCalledTimes(1);
+  });
+
   it('clears the stored build after the reload and shows no repeat line after the update', () => {
     const line = makeLine();
     const storage = makeStorage({ [UPDATE_SHOWN_KEY]: 'build-b' });
