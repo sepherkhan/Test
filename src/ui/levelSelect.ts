@@ -4,7 +4,7 @@
  */
 
 import type { CampaignState } from '../game/campaignSave';
-import { bossPracticeEntry, isPracticeBoss } from '../game/bossPractice';
+import { isPracticeBoss } from '../game/bossPractice';
 import { LevelMasteryUI, type LevelMasteryElements } from './levelMastery';
 import { LEVELS_TABLE, type LevelDef } from '../game/levels';
 import { formatString, t } from '../game/strings';
@@ -243,7 +243,7 @@ export class LevelSelectUI {
           const practice = el('button', 'level-practice-btn', practiceLabel);
           practice.type = 'button';
           practice.dataset.practiceLevel = String(def.id);
-          practice.setAttribute('aria-label', `${practiceLabel} — ${bossPracticeEntry(def.id)?.name ?? levelDisplayName(def, this.lang)}`);
+          practice.setAttribute('aria-label', `${practiceLabel} — ${levelDisplayName(def, this.lang)}`);
           cell.appendChild(practice);
         }
         grid.appendChild(cell);
@@ -345,6 +345,7 @@ export class LevelSelectUI {
       nextStarLine.dataset.zh = zh;
       nextStarLine.append(buildLine('en'), buildLine('zh'));
       body.appendChild(nextStarLine);
+      btn.classList.add('has-next-star');
       btn.setAttribute('aria-label', `${model.ariaLabel}, ${activeLine}`);
     }
     btn.appendChild(body);
