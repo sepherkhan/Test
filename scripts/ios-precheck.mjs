@@ -271,6 +271,38 @@ function runPrecheck(root) {
     }
   }
 
+  // 7. iPhone-only device family (App Store build).
+  // An iPad app must support all four orientations unless it opts out with
+  // UIRequiresFullScreen; that key is absent, and iPadOS 26 and later ignore it.
+  // This portrait game ships as iPhone-only: TARGETED_DEVICE_FAMILY = 1.
+  const deviceFamilyRe = /TARGETED_DEVICE_FAMILY\s*=\s*["']?([0-9][0-9,]*)["']?/g;
+  const deviceFamilyValues = (text) => [...text.matchAll(deviceFamilyRe)].map((match) => match[1]);
+  if (yamlText !== null) {
+    const values = deviceFamilyValues(yaml);
+    if (values.length === 0) {
+      fail('codemagic.yaml does not set TARGETED_DEVICE_FAMILY = 1 (iPhone-only). An iPad app must support all four orientations; patch the generated Xcode project to TARGETED_DEVICE_FAMILY = 1.');
+    } else {
+      for (const value of values) {
+        if (value !== '1') {
+          fail(`codemagic.yaml sets TARGETED_DEVICE_FAMILY to "${value}"; the App Store build must be iPhone-only (TARGETED_DEVICE_FAMILY = 1).`);
+          break;
+        }
+      }
+    }
+  }
+  const pbxText = readIfExists(path.join(root, 'ios', 'App', 'App.xcodeproj', 'project.pbxproj'));
+  if (pbxText !== null) {
+    const values = deviceFamilyValues(pbxText);
+    if (values.length === 0) {
+      fail('ios/App/App.xcodeproj/project.pbxproj has no TARGETED_DEVICE_FAMILY setting; the App Store build must be iPhone-only (TARGETED_DEVICE_FAMILY = 1).');
+    } else {
+      const bad = [...new Set(values.filter((value) => value !== '1'))];
+      if (bad.length > 0) {
+        fail(`ios/App/App.xcodeproj/project.pbxproj sets TARGETED_DEVICE_FAMILY to "${bad.join('", "')}"; the App Store build must be iPhone-only (TARGETED_DEVICE_FAMILY = 1).`);
+      }
+    }
+  }
+
   // Report.
   if (devToolsLine) console.log(devToolsLine);
   if (failures.length > 0) {
@@ -279,7 +311,7 @@ function runPrecheck(root) {
     return 1;
   }
   console.log(
-    `IOS PRECHECK PASSED: app id ${capacitorAppId}; version ${EXPECTED_VERSION}; build ${buildNumber}; API key ${ascKey}.`,
+    `IOS PRECHECK PASSED: app id ${capacitorAppId}; version ${EXPECTED_VERSION}; build ${buildNumber}; API key ${ascKey}; device family iPhone-only.`,
   );
   return 0;
 }

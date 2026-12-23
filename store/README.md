@@ -3,7 +3,7 @@
 This folder has the App Store deliverables that are ready to use:
 
 - `listing.md` — name, subtitle, description, keywords and privacy summary.
-- `screenshots-final/` — the only upload set: 20 real-game PNGs for iPhone 6.9-inch (1320 × 2868) and iPad 13-inch (2048 × 2732), plus `README.md` and `SHOT-LIST.md`. The 20 PNGs come from build `79a9f3519611f9c8a97a94cb0eb9b5d7666fdcc7` (short `79a9f35`). The current release head and gate results are in `docs/RELEASE-GATE-1.0.1.md`.
+- `screenshots-final/` — the screenshot set: 20 real-game PNGs, 10 for iPhone 6.9-inch (1320 × 2868) and 10 for iPad 13-inch (2048 × 2732), plus `README.md` and `SHOT-LIST.md`. The App Store build is iPhone only and portrait only, so upload only the 10 phone PNGs for this release; the 10 iPad PNGs stay for a future iPad build (an iPad portrait lock needs `UIRequiresFullScreen`, which iPadOS 26 ignores, so Apple can reject the build). The 20 PNGs come from build `79a9f3519611f9c8a97a94cb0eb9b5d7666fdcc7` (short `79a9f35`). The current release head and gate results are in `docs/RELEASE-GATE-1.0.1.md`.
 - App icon source: `public/icons/icon-1024.png`, plus `icon-180.png`, `icon-167.png`, `icon-152.png` and `icon-120.png`.
 - Launch art: `public/splash/apple-splash-*.png`, with `apple-touch-startup-image` media queries in `index.html`.
 - Native copies: `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` and `ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732*.png`.
@@ -44,17 +44,17 @@ The owner must do the following on their own Apple account and Mac. Building, si
 
 ## 3. Upload the build
 
-1. In Xcode, connect a real iPhone and iPad and press **Run** (⌘R) to test the release build.
+1. In Xcode, connect a real iPhone and press **Run** (⌘R) to test the release build (the App Store build is iPhone only and portrait only).
 2. Select **Any iOS Device (arm64)** and choose **Product → Archive**.
 3. In Organizer, select the archive → **Distribute App → App Store Connect → Upload**. Keep the default options and upload.
-4. In App Store Connect, open the app → **TestFlight**. Add the processed build to an internal group and test it on a real iPhone and iPad.
+4. In App Store Connect, open the app → **TestFlight**. Add the processed build to an internal group and test it on a real iPhone.
 
 ## 4. Fill the version page
 
 1. Copy the name, subtitle, description, keywords and privacy summary from `store/listing.md`.
 2. Upload the screenshots from `store/screenshots-final/` only (no other folder or file):
-   - iPhone 6.9-inch (1320 × 2868): `slot-01-phone.png` to `slot-10-phone.png`.
-   - iPad 13-inch (2048 × 2732): `slot-01-ipad.png` to `slot-10-ipad.png`.
+   - iPhone 6.9-inch (1320 × 2868): `slot-01-phone.png` to `slot-10-phone.png` — upload these 10 files.
+   - iPad 13-inch (2048 × 2732): `slot-01-ipad.png` to `slot-10-ipad.png` — not uploaded for the iPhone-only app; kept for a future iPad build.
    - See `store/screenshots-final/README.md` for the 10-slot list and `store/screenshots-final/SHOT-LIST.md` for the full map. Do not upload any file outside `store/screenshots-final/`.
 3. In **App Review Information**, write:
    - No login or demo account is needed.

@@ -22,8 +22,12 @@ prepare the scaffold, web build, icons and docs.
   `CORS_ORIGINS=https://neon-dodge-2xp8rz.freebuff.site,capacitor://localhost,http://localhost`
 - `@capacitor/haptics` is included in `package.json` and in the iOS `Package.swift`
   (`CapacitorHaptics`). `src/haptics.ts` uses the native plugin on a native platform and does
-  nothing on the web (iOS Safari has no Vibration API; iPad has no Taptic Engine).
+  nothing on the web (iOS Safari has no Vibration API).
 - App id: `com.rigbyplayz.neondodge`. App name: `NEON DODGE`. iOS deployment target: 16.0.
+- **iPhone only, portrait only.** The App Store build sets `TARGETED_DEVICE_FAMILY = 1` and
+  portrait only. An iPad portrait lock needs `UIRequiresFullScreen`, which iPadOS 26 and later
+  ignore, so Apple can reject an iPad build that stays portrait. See
+  [WRAPPER-FIRST-RUN-1.0.1.md](WRAPPER-FIRST-RUN-1.0.1.md).
 - Native icon: `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` (1024×1024,
   copied from `public/icons/icon-1024.png`). Native launch images:
   `ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732*.png` (copied from
@@ -80,8 +84,8 @@ prepare the scaffold, web build, icons and docs.
 
 ## Build, TestFlight and App Store upload
 
-1. Connect an iPhone and/or iPad, trust the Mac, and select the device in Xcode. Press **Run**
-   (⌘R) to test on the device.
+1. Connect an iPhone, trust the Mac, and select the device in Xcode. Press **Run** (⌘R) to
+   test on the device.
 2. For a release build: select **Any iOS Device (arm64)** as the destination, then
    **Product → Archive**.
 3. When Organizer opens, select the archive → **Distribute App → App Store Connect → Upload**.
@@ -147,21 +151,21 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 - **Version information:** description (mention INFINITE, 100-level CAMPAIGN, QUICK MATCH,
   DUEL A FRIEND, 410 collectible skins, 16 achievements, free Sparks loot boxes), keywords
   (neon, arcade, dodge, survival, leaderboard, 1v1, skins), support URL and marketing URL.
-- **Screenshots:** upload current sizes (portrait, no simulator chrome). iPhone 6.9"
-  1320×2868 or 1290×2796; iPhone 6.5" 1284×2778 or 1242×2688; iPad 13" 2064×2752 or
-  2048×2732; iPad 11" 1668×2420 or 1640×2360. Show the menu, gameplay, campaign, Quick Match,
+- **Screenshots:** upload iPhone sizes only (portrait, no simulator chrome): iPhone 6.9"
+  1320×2868 or 1290×2796; iPhone 6.5" 1284×2778 or 1242×2688. The app is iPhone only and
+  portrait only, so iPad screenshots are not required. Show the menu, gameplay, campaign, Quick Match,
   leaderboard and loot box.
 
 ## What to test on a device
 
 - **Launch:** native icon shows on the home screen; the launch screen is dark with the orb art;
   no white flash; status bar text is readable; safe areas clear the notch / Dynamic Island,
-  rounded corners and the home indicator on iPhone and iPad, in portrait and landscape.
+  rounded corners and the home indicator on iPhone, in portrait only. The app is iPhone only and
+  portrait only because an iPad portrait lock needs `UIRequiresFullScreen`, which iPadOS 26 ignores, so Apple can reject the build.
 - **Gameplay:** touch drag and pads, pause/resume, game over, restart; sound on/off and volume;
   ball speed and controls; screen shake and reduce motion.
 - **Haptics:** toggle HAPTICS in Settings; hits / smash / game over tap the Taptic Engine on
-  iPhone; iPad does not vibrate and shows no error or crash. The switch is disabled only when no
-  plugin is available (browser).
+  iPhone. The switch is disabled only when no plugin is available (browser).
 - **Backend:** save a name and score; leaderboard loads and submits; create a Quick Match race
   (two testers or a second device) and complete it; if these fail, check the Worker is live at
   `https://neon-dodge-2xp8rz.freebuff.site`, check `CORS_ORIGINS` includes
@@ -197,9 +201,9 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 - [ ] App Privacy answers match the live privacy page.
 - [ ] Worker cron trigger `*/10 * * * *` is declared in `hosting/wrangler.toml` and attached in the Cloudflare dashboard.
 - [ ] Age rating questionnaire completed (13+ as above; user-generated content, chance-based activities and Contests answered Frequent marked).
-- [ ] Current iPhone and iPad screenshots uploaded for every required size.
+- [ ] Current iPhone screenshots uploaded for every required size (the app is iPhone only).
 - [ ] App icon has no transparency (1024×1024), launch screen checked, version/build bumped.
-- [ ] TestFlight build tested on a real iPhone and iPad with the checklist above.
+- [ ] TestFlight build tested on a real iPhone with the checklist above.
 - [ ] Loot-box wording says clearly: free Sparks only, no real-money purchases. Odds are visible in the game: the crate sheet shows odds before an open, and the crate picker has a Crate odds row that opens the odds sheet.
 - [ ] No test scores left on the live leaderboard; Worker CORS/live API checked.
 - [ ] If the Worker host ever changes, update `.env.capacitor` and rerun `npm run cap:sync`.

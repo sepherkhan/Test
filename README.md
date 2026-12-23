@@ -1,7 +1,8 @@
 # NEON DODGE
 
-A fast, polished neon arcade survival game for iPad, iPhone, mobile and desktop. Dodge the red
+A fast, polished neon arcade survival game for iPhone, mobile and desktop. Dodge the red
 neon blocks, grab the gold power-ups, earn Sparks, unlock character skins and survive as long as you can.
+The iOS App Store build is iPhone only and portrait only: an iPad portrait lock needs `UIRequiresFullScreen`, which iPadOS 26 ignores, so Apple can reject the build.
 Built with Vite + TypeScript on one HTML canvas. A small Cloudflare Worker + D1 backend runs the
 shared leaderboard and live 1v1 **QUICK MATCH**. There are no accounts, no ads, no third-party
 trackers and no real-money purchases.
@@ -18,7 +19,7 @@ trackers and no real-money purchases.
 - **QUICK MATCH** — live 1v1 against a random player. Same seed, same start, 5-minute race with
   progress updates and a rematch flow. Needs the Worker backend.
 - **DUEL A FRIEND** — a no-backend link challenge. One run each on the same seeded field; share a
-  short code or link, or pass the iPad.
+  short code or link, or pass the phone.
 
 ## Game features
 

@@ -32,4 +32,4 @@
 4. Build from `main` and deploy production from `hosting/manifest.json`. Check the live home page returns HTTP 200 and the live update file version matches `dist/sw.js`.
 5. Check the live support page returns HTTP 200 with the real email and law and no `{{` text. On a real iPhone in Safari, change a saved value, close the tab, open the site again, and confirm the value is still there.
 6. Capture all 20 screenshots from the merged `main` build with `node scripts/capture-store-slots.mjs --out store/screenshots-next`, check the 20 files and sizes, copy them into `store/screenshots-final/`, update the build hash in `README.md` and `SHOT-LIST.md`, update the byte sizes and SHA-256 values in `docs/store-screenshots-upload-1.0.1.md`, and run `npm run store:shots:check`. Commit and push.
-7. Upload the final 20 screenshots and finish the App Store Connect checks.
+7. Upload the final 10 iPhone screenshots and finish the App Store Connect checks. The App Store build is iPhone only and portrait only, so the 10 iPad PNGs stay for a future iPad build (an iPad portrait lock needs `UIRequiresFullScreen`, which iPadOS 26 ignores, so Apple can reject the build).

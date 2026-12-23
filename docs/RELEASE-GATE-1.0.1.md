@@ -279,7 +279,7 @@ Exit code: `1` (Run B; Run A gave the same 6 placeholders with `✓ built in 4.0
 
 ## What only a real device can confirm
 
-- iOS Safari real-device pass: safe areas in portrait and landscape, viewport height during address bar changes, audio recovery after interruptions, touch input, Chinese button text wrapping, and the home screen web app manifest.
+- iOS Safari real-device pass (web Safari only; the App Store app is iPhone only and portrait locked): safe areas in portrait and landscape, viewport height during address bar changes, audio recovery after interruptions, touch input, Chinese button text wrapping, and the home screen web app manifest.
 - iOS Safari below 27.3 with a cached failed dynamic import, and recovery by page reload (Apple bug 182908208). The browser audit ran in Chromium.
 - Installed iOS PWA in standalone mode: offline boot, service worker update, boot guard missing-chunk check (no automatic reload; one tap on Try again reloads), and recovery after real network loss.
 - iOS Safari address-bar navigation while a page has a missing hashed chunk: the guard must not cancel the navigation and must not reload the page.
@@ -288,5 +288,5 @@ Exit code: `1` (Run B; Run A gave the same 6 placeholders with `✓ built in 4.0
 - Real save durability on iPhone Safari and installed PWA: save write, relaunch, last-good backup recovery after a bad or half-written save, and version 4 saves kept with writes blocked.
 - iOS app shell behavior on a physical device or TestFlight build: portrait lock, status bar, safe areas, haptics, audio, and legal links.
 - Final App Store screenshots on target devices and the App Store Connect upload checks.
-- Real iPhone or iPad, audio unlock (Q19): first tap or drag after load makes sound and music; the first audio starts from a tap release, not only from a touch press; audio still starts after a silent-switch or phone-call interruption; no extra resume calls or delay when resume hangs.
-- Real iPhone or iPad with Safari below 27.3: after a new deploy, an old page with a cached failed chunk recovers through one forced fetch and one reload with `?r=<ts>`; a second boot failure in the same tab session shows the retry card and does not reload again; offline shows the retry card.
+- Real iPhone, audio unlock (Q19): first tap or drag after load makes sound and music; the first audio starts from a tap release, not only from a touch press; audio still starts after a silent-switch or phone-call interruption; no extra resume calls or delay when resume hangs.
+- Real iPhone with Safari below 27.3: after a new deploy, an old page with a cached failed chunk recovers through one forced fetch and one reload with `?r=<ts>`; a second boot failure in the same tab session shows the retry card and does not reload again; offline shows the retry card.

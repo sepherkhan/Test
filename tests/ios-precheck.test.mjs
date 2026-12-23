@@ -50,6 +50,10 @@ export default config;
       - name: Build the web app for the iOS bundle
         script: |
           npm run build:app
+      - name: Apply app icon, launch screen and Info.plist
+        script: |
+          PBXPROJ=ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' -E 's/TARGETED_DEVICE_FAMILY = "?[0-9,]+"?;/TARGETED_DEVICE_FAMILY = 1;/g' "$PBXPROJ"
 `,
     'src/config/flags.ts': `const devToolsSetting = import.meta.env?.VITE_DEV_TOOLS;
 export const DEV_TOOLS_ENABLED = devToolsSetting === undefined || devToolsSetting === '1';
@@ -270,6 +274,58 @@ test('fails when the release path does not set the dev-tools switch OFF', () => 
       const result = runPrecheck(root);
       assert.equal(result.status, 1);
       assert.match(result.stderr, /does not set VITE_DEV_TOOLS=0/);
+    },
+  );
+});
+
+test('fails when codemagic.yaml does not set the iPhone-only device family', () => {
+  withFixture(
+    {
+      'codemagic.yaml': fixtureFiles()['codemagic.yaml'].replace(
+        /TARGETED_DEVICE_FAMILY = 1;/g,
+        'TARGETED_DEVICE_FAMILY = "1,2";',
+      ),
+    },
+    (root) => {
+      const result = runPrecheck(root);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /IOS PRECHECK FAILED/);
+      assert.match(result.stderr, /iPhone-only/);
+    },
+  );
+
+  withFixture(
+    {
+      'codemagic.yaml': fixtureFiles()['codemagic.yaml'].replace(/TARGETED_DEVICE_FAMILY/g, 'DEVICE_FAMILY_OTHER'),
+    },
+    (root) => {
+      const result = runPrecheck(root);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /codemagic\.yaml does not set TARGETED_DEVICE_FAMILY = 1/);
+    },
+  );
+});
+
+test('fails when the generated Xcode project is not iPhone-only', () => {
+  withFixture(
+    {
+      'ios/App/App.xcodeproj/project.pbxproj': `\t\t\t\tTARGETED_DEVICE_FAMILY = "1,2";\n`,
+    },
+    (root) => {
+      const result = runPrecheck(root);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /project\.pbxproj sets TARGETED_DEVICE_FAMILY to "1,2"/);
+    },
+  );
+
+  withFixture(
+    {
+      'ios/App/App.xcodeproj/project.pbxproj': `\t\t\t\tTARGETED_DEVICE_FAMILY = 1;\n`,
+    },
+    (root) => {
+      const result = runPrecheck(root);
+      assert.equal(result.status, 0, result.stderr || result.stdout);
+      assert.match(result.stdout, /device family iPhone-only/);
     },
   );
 });

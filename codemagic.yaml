@@ -74,13 +74,28 @@ workflows:
           cp native/ios/Info.plist ios/App/App/Info.plist
           cp native/ios/LaunchScreen.storyboard \
             ios/App/App/Base.lproj/LaunchScreen.storyboard
-          # Portrait only on iPhone and iPad, set explicitly in Info.plist.
+          # Portrait only (iPhone-only App Store build), set explicitly in Info.plist.
           PLIST=ios/App/App/Info.plist
           for key in UISupportedInterfaceOrientations "UISupportedInterfaceOrientations~ipad"; do
             /usr/libexec/PlistBuddy -c "Delete :$key" "$PLIST" 2>/dev/null || true
             /usr/libexec/PlistBuddy -c "Add :$key array" "$PLIST"
             /usr/libexec/PlistBuddy -c "Add :$key:0 string UIInterfaceOrientationPortrait" "$PLIST"
           done
+          # App Store build is iPhone-only: TARGETED_DEVICE_FAMILY = 1.
+          # An iPad app must support all four orientations unless it opts out
+          # with UIRequiresFullScreen; that key is absent, and iPadOS 26 and
+          # later ignore it. `npx cap add ios` generates "1,2", so patch the
+          # generated Xcode project here and check the result.
+          PBXPROJ=ios/App/App.xcodeproj/project.pbxproj
+          sed -i '' -E 's/TARGETED_DEVICE_FAMILY = "?[0-9,]+"?;/TARGETED_DEVICE_FAMILY = 1;/g' "$PBXPROJ"
+          grep -q 'TARGETED_DEVICE_FAMILY = 1;' "$PBXPROJ"
+          if grep -E 'TARGETED_DEVICE_FAMILY = ' "$PBXPROJ" | grep -vq 'TARGETED_DEVICE_FAMILY = 1;'; then
+            echo "TARGETED_DEVICE_FAMILY must be 1 (iPhone-only) in $PBXPROJ" >&2
+            exit 1
+          fi
+
+      - name: iOS precheck (iPhone-only guard)
+        script: npm run ios:precheck
 
       - name: Set marketing version and build number
         script: |

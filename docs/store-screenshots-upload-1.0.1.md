@@ -10,13 +10,13 @@ Source: Apple App Store Connect Help, "Screenshot specifications":
 https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications?lang=en
 
 - **Phone section: `6.9" Display`** under iPhone. Accepted portrait size: **1320 × 2868**. This is the exact section name Apple uses (not "6.9-inch iPhone"). Put the `slot-XX-phone.png` files in `6.9" Display`.
-- **iPad section: `13" Display`** under iPad. Accepted portrait sizes: **2064 × 2752** and **2048 × 2732**. Our `slot-XX-ipad.png` files are 2048 × 2732, so they belong in `13" Display`; Apple lists this size as accepted for the 13" Display slot.
-- **Current requirement note:** Apple's current "Required device sizes" lists at least one screenshot for **`iPhone with Dynamic Island (medium display)`** (portrait 1206 × 2622 or 1179 × 2556) and **`13" Display`** if the app runs on iPad. The `6.9" Display` section is still listed and accepts 1320 × 2868; it is the large iPhone display set, and Apple says App Store Connect can scale a larger set down for smaller device sizes when the UI is consistent. Upload the phone files to `6.9" Display`; if App Store Connect shows a separate medium-display slot, use the slot label it shows and do not hand-resize these files into it.
+- **iPad section: `13" Display`** under iPad (future iPad build only; do not upload iPad files for the current iPhone-only release). Accepted portrait sizes: **2064 × 2752** and **2048 × 2732**. Our `slot-XX-ipad.png` files are 2048 × 2732, so they would belong in `13" Display` if an iPad build is added later.
+- **Current requirement note:** Apple's current "Required device sizes" lists at least one screenshot for **`iPhone with Dynamic Island (medium display)`** (portrait 1206 × 2622 or 1179 × 2556) and **`13" Display`** if the app runs on iPad. The App Store build is iPhone only and portrait only, so upload only the 10 phone files to `6.9" Display`; the 10 iPad files stay in the folder for a future iPad build. An iPad portrait lock needs `UIRequiresFullScreen`, which iPadOS 26 ignores, so Apple can reject the build. The `6.9" Display` section is still listed and accepts 1320 × 2868; it is the large iPhone display set, and Apple says App Store Connect can scale a larger set down for smaller device sizes when the UI is consistent. Upload the phone files to `6.9" Display`; if App Store Connect shows a separate medium-display slot, use the slot label it shows and do not hand-resize these files into it.
 - Apple accepts `.png`, `.jpg`, and `.jpeg` with no alpha channel or transparency. These PNGs are RGB with no alpha channel.
 
 ## Slots and destinations
 
-| Slot | Phone file → App Store Connect | iPad file → App Store Connect | What the image shows |
+| Slot | Phone file → App Store Connect (upload) | iPad file (future iPad build only) | What the image shows |
 | --- | --- | --- | --- |
 | 1 | `slot-01-phone.png` → iPhone → `6.9" Display` | `slot-01-ipad.png` → iPad → `13" Display` | Home screen with Play, BEST 55, SPARKS 5,020 and CAMPAIGN 6% / NEXT: LEVEL 7. |
 | 2 | `slot-02-phone.png` → iPhone → `6.9" Display` | `slot-02-ipad.png` → iPad → `13" Display` | Live Campaign level 07 LASER LINE run: SCORE 260, BEST 260, NEW BEST!, 35 s, hazards and touch pads. |
