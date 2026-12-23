@@ -12,6 +12,25 @@ import {
 import { Game } from '../src/game/game';
 import { SharePreviewUI } from '../src/share/sharePreview';
 
+// This file mounts the full Game UI against the real index.html markup. The
+// a11y helpers scan the whole document on every screen change; they are not
+// under test here, so stub the scans to keep the counter tests fast.
+vi.mock('../src/ui/a11y', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/ui/a11y')>();
+  return {
+    ...actual,
+    initA11y: () => {},
+    refreshA11yDialogs: () => {},
+    refreshA11yLabels: () => {},
+    consolidateLiveRegions: () => {},
+    installA11yRuntime: () => {},
+  };
+});
+
+// This file mounts the full game in a happy-dom document. Keep an explicit limit
+// for slow CI machines; the timers and clocks below are fixed, so it is stable.
+vi.setConfig({ testTimeout: 30_000 });
+
 const ROOT = path.resolve(__dirname, '..');
 const HTML = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const BODY = HTML.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1] ?? '';
@@ -75,6 +94,8 @@ function freshMenu(): Game {
   // These counter hooks test returning players: skip the first-run calm tour.
   window.localStorage.setItem('nd.tour.done', '1');
   document.body.innerHTML = MARKUP;
+  // The help sheet is ~half the DOM nodes and is not used by counter tests.
+  document.getElementById('help-sheet')?.remove();
   game = new Game();
   click('btn-launch-start');
   expect(game.debugState().screen).toBe('menu');
@@ -92,6 +113,9 @@ function openLevelSelectPick(level = 1): void {
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.setSystemTime(new Date(2026, 11, 18, 12, 0));
+  // The game asks the API to start a run; these tests are offline and local.
+  vi.stubGlobal('fetch', () => Promise.reject(new Error('offline-test')));
   window.localStorage.clear();
   document.body.innerHTML = '';
   counterWrites = [];

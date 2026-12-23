@@ -21,6 +21,25 @@ import {
 } from '../src/game/runHistory';
 import { SettingsUI, type SettingsHandlers, type SettingsView } from '../src/ui/settings';
 
+// This file mounts the full Game UI against the real index.html markup. The
+// a11y helpers scan the whole document on every screen change; they are not
+// under test here, so stub the scans to keep the run-history tests fast.
+vi.mock('../src/ui/a11y', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/ui/a11y')>();
+  return {
+    ...actual,
+    initA11y: () => {},
+    refreshA11yDialogs: () => {},
+    refreshA11yLabels: () => {},
+    consolidateLiveRegions: () => {},
+    installA11yRuntime: () => {},
+  };
+});
+
+// This file mounts the full game in a happy-dom document. Keep an explicit limit
+// for slow CI machines; the timers and clocks below are fixed, so it is stable.
+vi.setConfig({ testTimeout: 30_000 });
+
 const ROOT = path.resolve(__dirname, '..');
 const HTML = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const CSS = readFileSync(path.join(ROOT, 'src', 'settings.css'), 'utf8');
@@ -380,7 +399,9 @@ describe('MY LAST 20 RUNS entry rules: Campaign, Infinite, Practice, Daily; Duel
   function stepFrames(g: Game, count: number, dtMs = 16): void {
     const frame = (g as unknown as { frame: (now: number) => void }).frame.bind(g);
     for (let i = 0; i < count; i++) {
-      frameClock = Math.max(frameClock + dtMs, performance.now() + dtMs);
+      // Drive the game frame and the fake timers together; never read the real clock.
+      vi.advanceTimersByTime(dtMs);
+      frameClock += dtMs;
       frame(frameClock);
     }
   }
@@ -392,6 +413,8 @@ describe('MY LAST 20 RUNS entry rules: Campaign, Infinite, Practice, Daily; Duel
 
   function freshMenu(): Game {
     document.body.innerHTML = MARKUP;
+    // The help sheet is ~half the DOM nodes and is not used by run-history tests.
+    document.getElementById('help-sheet')?.remove();
     stubCanvasAndDom();
     game = new Game();
     if (game.debugState().screen === 'launch') click('btn-launch-start');
@@ -405,9 +428,13 @@ describe('MY LAST 20 RUNS entry rules: Campaign, Infinite, Practice, Daily; Duel
   }
 
   beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 18, 12, 0));
+    // The game asks the API to start a run; these tests are offline and local.
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline-test')));
     window.localStorage.clear();
     window.localStorage.setItem('nd.tour.done', '1');
-    frameClock = performance.now();
+    frameClock = 0;
   });
 
   afterEach(() => {
@@ -420,6 +447,7 @@ describe('MY LAST 20 RUNS entry rules: Campaign, Infinite, Practice, Daily; Duel
       game = null;
     }
     document.body.innerHTML = '';
+    vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
