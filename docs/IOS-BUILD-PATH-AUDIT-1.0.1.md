@@ -257,7 +257,7 @@ The first real build will show, in order:
 - Whether `cap add ios` and `cap sync ios` succeed with Node 24 and Xcode 27.2.
 - Whether step 4 copies and PlistBuddy edits succeed.
 - Whether `agvtool` changes both version values.
-- Whether matching signing files exist. This is the most likely early failure (problem 1).
+- Whether the `ios_signing` variable group exists in Codemagic with `CERTIFICATE_PRIVATE_KEY` and `APP_STORE_APPLE_ID`. This is the most likely early failure: the group is not in Codemagic yet, because the owner has not made it.
 - Whether `xcode-project build-ipa` creates a signed `.ipa` and where it lands.
 - Whether the upload to App Store Connect succeeds and the build appears in TestFlight.
 - Any Xcode compile or Swift package error from the Capacitor project.
@@ -282,7 +282,7 @@ The first real build will show, in order:
 
 ## Summary: exact `codemagic.yaml` fixes needed
 
-1. **Signing files (blocking).** The workflow uses automatic signing. It imports the Codemagic variable group `ios_signing` via `environment.groups` under `environment:`; that group must hold `CERTIFICATE_PRIVATE_KEY` and `APP_STORE_APPLE_ID`. There is no `ios_signing` block. The workflow runs these steps before `xcode-project use-profiles`:
+1. **`ios_signing` variable group (blocking).** The group must exist in Codemagic before the first run. The owner has not made it yet. The workflow uses automatic signing. It imports the Codemagic variable group `ios_signing` via `environment.groups` under `environment:`; that group must hold `CERTIFICATE_PRIVATE_KEY` and `APP_STORE_APPLE_ID`. There is no `ios_signing` block. The workflow runs these steps before `xcode-project use-profiles`:
    - `keychain initialize`
    - `app-store-connect fetch-signing-files "$CAPACITOR_APP_ID" --type IOS_APP_STORE --create`
    - `keychain add-certificates`
