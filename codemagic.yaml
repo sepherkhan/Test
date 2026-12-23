@@ -86,13 +86,7 @@ workflows:
           # with UIRequiresFullScreen; that key is absent, and iPadOS 26 and
           # later ignore it. `npx cap add ios` generates "1,2", so patch the
           # generated Xcode project here and check the result.
-          PBXPROJ=ios/App/App.xcodeproj/project.pbxproj
-          sed -i '' -E 's/TARGETED_DEVICE_FAMILY = "?[0-9,]+"?;/TARGETED_DEVICE_FAMILY = 1;/g' "$PBXPROJ"
-          grep -q 'TARGETED_DEVICE_FAMILY = 1;' "$PBXPROJ"
-          if grep -E 'TARGETED_DEVICE_FAMILY = ' "$PBXPROJ" | grep -vq 'TARGETED_DEVICE_FAMILY = 1;'; then
-            echo "TARGETED_DEVICE_FAMILY must be 1 (iPhone-only) in $PBXPROJ" >&2
-            exit 1
-          fi
+          node scripts/patch-ios-device-family.mjs ios/App/App.xcodeproj/project.pbxproj
 
       - name: iOS precheck (iPhone-only guard)
         script: npm run ios:precheck
