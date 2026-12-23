@@ -20,12 +20,13 @@ Look at each one on the first build.
    - In App Store Connect, make an API key with the App Manager role. Download the `.p8` key file one time.
    - In Codemagic, go to Team settings > Team integrations > Developer Portal > Manage keys.
    - Add the key with the name `NEON_DODGE_ASC_KEY`. This name must match `integrations.app_store_connect` in `codemagic.yaml`.
+   - This is a Team key in Codemagic (Team settings > Team integrations > Developer Portal), not an environment variable. The key needs App Manager access in App Store Connect.
 
 3. **Version numbers**
-   - `IOS_MARKETING_VERSION` is the version the user sees. It is `1.0.1` now.
-   - `IOS_BUILD_NUMBER` is the manual build number fallback. It is `1` now.
-   - Set `APP_STORE_APPLE_ID` in the Codemagic environment variables (the app's Apple ID from App Store Connect) to get the next build number from App Store Connect on each build.
-   - Without `APP_STORE_APPLE_ID`, raise `IOS_BUILD_NUMBER` by 1 before each new upload.
+   - `IOS_MARKETING_VERSION` is the version the user sees. It must match `version` in `package.json` and `capacitor.config.ts`. On this branch (`02bb562`), all three are `1.0.1`; the 1.0.2 release needs `1.0.2` in all three.
+   - `IOS_BUILD_NUMBER` is only checked by `npm run ios:precheck`. It is `1` now. The build does not use it for the build number.
+   - The "Set marketing version and build number" step reads the latest build number from App Store Connect (`app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID"`), adds 1, and sets the version and build number with `agvtool`. A new app with no earlier build gets build 1.
+   - That step exits 1 if `APP_STORE_APPLE_ID` is not set. Put `APP_STORE_APPLE_ID` (the app's Apple ID from App Store Connect) in the `ios_signing` variable group in Codemagic.
 
 4. **Certificate private key** (`CERTIFICATE_PRIVATE_KEY`)
    - Add `CERTIFICATE_PRIVATE_KEY` as a secret environment variable in Codemagic.
@@ -35,7 +36,8 @@ Look at each one on the first build.
 
 5. **TestFlight tester group** (`beta_groups`)
    - `codemagic.yaml` names the group `Internal testers`.
-   - Make sure a group with this name exists in App Store Connect under TestFlight, or change the name in `codemagic.yaml`.
+   - Make sure a group with this name exists in App Store Connect under TestFlight > Internal Testing, or change the name in `codemagic.yaml`.
+   - Set the group to Manual distribution. Codemagic cannot add a build to a group set to Automatic.
 
 ## iPhone-only App Store build
 
@@ -76,3 +78,4 @@ Look at each one on the first build.
 - **Offline start**: the game works without a network connection. Turn on airplane mode and open the app.
 - **Signing permission**: the API key must have access to the app in App Store Connect.
   If the upload fails with a permission error, check the key role and the app's team.
+- **Optional - internal-only TestFlight builds**: `xcode-project use-profiles` in `codemagic.yaml` can take `--custom-export-options='{"testFlightInternalTestingOnly": true}'`. Use this only when a build should go to internal testers only, without Apple beta review.
