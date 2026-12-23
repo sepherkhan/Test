@@ -14,18 +14,18 @@ Stop if a check fails.
 1. **Get the release code (branch). (coding chat)** Paste:
 ```bash
 git fetch origin '+refs/heads/*:refs/remotes/origin/*'
-git switch feature/release-merge
-git merge --ff-only origin/feature/release-merge
+git switch release/1.0.1-integration
+git merge --ff-only origin/release/1.0.1-integration
 ```
 2. **Install the tools (dependencies). (coding chat)** Paste:
 ```bash
 npm ci
 ```
-3. **Fill the 6 legal values if empty. (you, in the Freebuff editor)** Open `legal-tokens.json` in Freebuff. Fill `CONTACT_EMAIL` with your support email and `GOVERNING_LAW` with your law; save. These 2 values fill 6 spots (3 pages, 2 each). If changed, paste this into the Freebuff coding chat:
+3. **Fill the 2 legal values if empty. (you, in the Freebuff editor)** Open `legal-tokens.json` in Freebuff. Fill `CONTACT_EMAIL` with your support email and `GOVERNING_LAW` with your law; save. While a value is empty, the build writes a hidden marker comment for it in each of the 3 bilingual legal pages (English and Chinese together), so `npm run release:check` lists 6 marker comments (2 per page): only the support-email token and the governing-law token. If changed, paste this into the Freebuff coding chat:
 ```bash
 git add legal-tokens.json
 git commit -m "Fill legal tokens for 1.0.1"
-git push origin feature/release-merge
+git push origin release/1.0.1-integration
 ```
 If push asks for a login, use the connected GitHub push.
 4. **Check the legal values. (coding chat)** Paste:
@@ -47,7 +47,7 @@ Expect exit 0 and `RELEASE STRING CHECK PASSED`. It rebuilds `dist/` (site files
 git fetch origin '+refs/heads/*:refs/remotes/origin/*'
 git switch main
 git merge --ff-only origin/main
-git merge --no-ff origin/feature/release-merge -m "Release 1.0.1"
+git merge --no-ff origin/release/1.0.1-integration -m "Release 1.0.1"
 git rev-parse HEAD
 ```
 Write down the printed merge ID (commit hash). Tell the coding chat to report the merge ID and the `VERSION` line in step 11 back to you.

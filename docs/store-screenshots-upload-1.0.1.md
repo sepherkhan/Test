@@ -64,10 +64,10 @@ All 20 entries below were read from the committed files in `HEAD` and checked fo
 ## How to get these onto the phone
 
 Repository folder on GitHub:
-https://github.com/sepherkhan/Test/tree/feature/release-merge/store/screenshots-final
+https://github.com/sepherkhan/Test/tree/release/1.0.1-integration/store/screenshots-final
 
 Direct raw file pattern for each phone image:
-`https://raw.githubusercontent.com/sepherkhan/Test/feature/release-merge/store/screenshots-final/slot-01-phone.png` (change the slot number `01`–`10`). After the release merge, use `main` in place of `feature/release-merge`.
+`https://raw.githubusercontent.com/sepherkhan/Test/release/1.0.1-integration/store/screenshots-final/slot-01-phone.png` (change the slot number `01`–`10`). After the release merge, use `main` in place of `release/1.0.1-integration`.
 
 Steps on an iPhone:
 

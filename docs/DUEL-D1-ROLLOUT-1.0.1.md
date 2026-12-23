@@ -257,13 +257,13 @@ Worker live and the fix does not go out. You must merge the release branch into 
 
 In the Freebuff chat, paste:
 
-> Read only; do not merge and do not deploy yet. Confirm that `origin/feature/release-merge`
+> Read only; do not merge and do not deploy yet. Confirm that `origin/release/1.0.1-integration`
 > still contains commit `24b0057`, and show its head hash and the `hosting/worker.js` blob
-> hash. Show `origin/main`, and how many commits `origin/main..origin/feature/release-merge`
+> hash. Show `origin/main`, and how many commits `origin/main..origin/release/1.0.1-integration`
 > is ahead. Also confirm `legal-tokens.json` has real values and `npm run release:check` passes.
 
-Expected: `git merge-base --is-ancestor 24b0057 origin/feature/release-merge` exits 0;
-`git rev-parse origin/feature/release-merge:hosting/worker.js` prints
+Expected: `git merge-base --is-ancestor 24b0057 origin/release/1.0.1-integration` exits 0;
+`git rev-parse origin/release/1.0.1-integration:hosting/worker.js` prints
 `b6751433193b7408d8eb2b9a6d816fd6627122a5`; `origin/main` is
 `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516`; the count is the whole release (523 commits when
 this plan was written); `npm run release:check` exits 0 with `RELEASE STRING CHECK PASSED`.
@@ -322,7 +322,7 @@ the deploy ships the old `main` Worker, with no `seen_a` / `seen_b` change.
 
 What you do: in the Freebuff chat, write:
 
-> Merge feature/release-merge into main now. I approve this merge. Then push `main`, run
+> Merge release/1.0.1-integration into main now. I approve this merge. Then push `main`, run
 > steps 7-8 and 11 of docs/RELEASE-RUNBOOK-1.0.1.md (build `main` last), and tell me the
 > merge hash and the `dist/sw.js` VERSION line. Do not deploy and do not touch D1.
 
@@ -333,7 +333,7 @@ What the coding chat runs (same commands as `docs/RELEASE-RUNBOOK-1.0.1.md` step
 git fetch origin '+refs/heads/*:refs/remotes/origin/*'
 git switch main
 git merge --ff-only origin/main
-git merge --no-ff origin/feature/release-merge -m "Release 1.0.1"
+git merge --no-ff origin/release/1.0.1-integration -m "Release 1.0.1"
 git rev-parse HEAD
 ```
 

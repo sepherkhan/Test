@@ -4,7 +4,7 @@ The dry run was first done at `19c5f1f` against the earlier release-day guide. T
 
 ## Current state of the guide
 
-- **Order:** step 3 merges `feature/release-merge` into `main` first, step 4 builds and deploys from `main`, and step 6 captures the 20 screenshots from the merged `main` build. The earlier guide deployed before the merge; that is fixed.
+- **Order:** step 3 merges `release/1.0.1-integration` into `main` first, step 4 builds and deploys from `main`, and step 6 captures the 20 screenshots from the merged `main` build. The earlier guide deployed before the merge; that is fixed.
 - **Main before release:** `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516` (checked with `git ls-remote origin refs/heads/main`). It is an ancestor of the current release head `b0dcab1`, so the merge has no expected conflict.
 - **Legal values:** `legal-tokens.json` still has empty `CONTACT_EMAIL` and `GOVERNING_LAW`. Filling both is enough; there is no `[support email]` text in the legal pages. Until they are filled, `npm run release:check` exits 1 only for the 6 allowed placeholders.
 - **Store screenshots:** `scripts/capture-store-slots.mjs` now captures all 10 slots (20 PNGs) in one run. Step 6 checks all 20 files and sizes, copies them into `store/screenshots-final/`, updates the build hash in `README.md` and `SHOT-LIST.md`, updates the byte sizes and SHA-256 table in `docs/store-screenshots-upload-1.0.1.md`, and runs `npm run store:shots:check`. The commit and push step is included.

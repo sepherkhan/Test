@@ -22,14 +22,14 @@
 
 ## Still red and owner
 
-- `release:check`: 6 placeholders in `dist/privacy.html`, `dist/support.html` and `dist/terms.html` (`{{CONTACT_EMAIL}}`, `{{GOVERNING_LAW}}`). Owner: RIGBY fills `CONTACT_EMAIL` and `GOVERNING_LAW` in `legal-tokens.json`.
+- `release:check`: 6 marker comments (2 per page) in the three bilingual legal pages (`dist/privacy.html`, `dist/support.html`, `dist/terms.html`; English and Chinese together): only the support-email token `{{CONTACT_EMAIL}}` and the governing-law token `{{GOVERNING_LAW}}`. Owner: RIGBY fills `CONTACT_EMAIL` and `GOVERNING_LAW` in `legal-tokens.json`.
 - No other gate check is red.
 
 ## Steps still needed before `main` can merge and deploy
 
-1. RIGBY fills `CONTACT_EMAIL` and `GOVERNING_LAW` in `legal-tokens.json` and commits the change on `feature/release-merge`.
+1. RIGBY fills `CONTACT_EMAIL` and `GOVERNING_LAW` in `legal-tokens.json` and commits the change on `release/1.0.1-integration`.
 2. The coding chat reruns `npm run release:check` and confirms it passes with no placeholders.
-3. RIGBY approves the merge to `main`. The coding chat merges `feature/release-merge` into `main` (rollback base `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516`) and pushes `main`.
+3. RIGBY approves the merge to `main`. The coding chat merges `release/1.0.1-integration` into `main` (rollback base `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516`) and pushes `main`.
 4. The coding chat builds `main` and RIGBY deploys production with `hosting/manifest.json` (steps in `docs/RELEASE-DAY-1.0.1.md`).
 5. On deploy day, apply the D1 migrations in order, 0001 to 0010. `migrations/0011_duel_seat_grace.sql` (the Duel seat grace work) is optional because the Worker `ensureSchema` adds the same three columns and two indexes on the first API request.
 6. After deploy, check the live site: no legal placeholders, save keeps progress, Duel seat grace holds a silent seat for 60 s and returns score and role on rejoin, the server decides the result, and the rate limit returns 429 across isolates. Do the real-device checks in `docs/RELEASE-GATE-1.0.1.md`.

@@ -17,19 +17,19 @@ Who does what:
 
 ```bash
 git fetch origin '+refs/heads/*:refs/remotes/origin/*'
-git rev-parse origin/feature/release-merge
+git rev-parse origin/release/1.0.1-integration
 git rev-parse origin/main
 ```
 
-Expect `origin/main` = `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516`. Expect `origin/feature/release-merge` at the release head or later. Write down `origin/main` for rollback.
+Expect `origin/main` = `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516`. Expect `origin/release/1.0.1-integration` at the release head or later. Write down `origin/main` for rollback.
 
 If this fails: stop. Do not merge. Ask the coding chat to check fetch and push access first.
 
 2. **Install on the release branch (coding chat).**
 
 ```bash
-git switch feature/release-merge
-git merge --ff-only origin/feature/release-merge
+git switch release/1.0.1-integration
+git merge --ff-only origin/release/1.0.1-integration
 npm ci
 ```
 
@@ -68,20 +68,20 @@ Dry run: 9 s. This command rebuilds `dist/` as the Capacitor build, so step 8 mu
 
 If `{{CONTACT_EMAIL}}` or `{{GOVERNING_LAW}}` is listed: save the file and run again. For any other red line: stop and send the full output.
 
-5. **Save and push the legal values on `feature/release-merge` (coding chat).**
+5. **Save and push the legal values on `release/1.0.1-integration` (coding chat).**
 
 ```bash
 git add legal-tokens.json
 git commit -m "Fill legal tokens for 1.0.1"
 ```
 
-Push `feature/release-merge` with the connected GitHub push in Freebuff. Plain `git push origin feature/release-merge` is also fine if it works. Do this before step 6: `git switch main` refuses to overwrite an uncommitted `legal-tokens.json`. The dry run did not commit the fake file; it had to restore the file before the switch and add the fake values again for the build.
+Push `release/1.0.1-integration` with the connected GitHub push in Freebuff. Plain `git push origin release/1.0.1-integration` is also fine if it works. Do this before step 6: `git switch main` refuses to overwrite an uncommitted `legal-tokens.json`. The dry run did not commit the fake file; it had to restore the file before the switch and add the fake values again for the build.
 
 If this fails: use the connected GitHub push. Do not paste a token. Do not merge until the push succeeds.
 
 6. **Approve the merge, then merge `--no-ff` into `main` (you approve; coding chat runs the commands).**
 
-You: post `Merge feature/release-merge into main now. I approve this merge.` in the Freebuff chat.
+You: post `Merge release/1.0.1-integration into main now. I approve this merge.` in the Freebuff chat.
 
 Coding chat:
 
@@ -89,7 +89,7 @@ Coding chat:
 git fetch origin '+refs/heads/*:refs/remotes/origin/*'
 git switch main
 git merge --ff-only origin/main
-git merge --no-ff origin/feature/release-merge -m "Release 1.0.1"
+git merge --no-ff origin/release/1.0.1-integration -m "Release 1.0.1"
 git rev-parse HEAD
 ```
 

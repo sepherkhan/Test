@@ -114,7 +114,7 @@ The group name must match a group in App Store Connect. Without it, you can stil
 
 #### Problem 5 (not a YAML fault): the legal placeholders still ship in the bundle
 
-The workflow does not run `npm run release:check`. The build succeeds, but `privacy.html`, `support.html` and `terms.html` inside the app show the literal text `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}`. Fill `CONTACT_EMAIL` and `GOVERNING_LAW` in `legal-tokens.json` before the App Store submission. This is a product data item, not a `codemagic.yaml` fix.
+The workflow does not run `npm run release:check`. The build succeeds, and the three bilingual legal pages (`privacy.html`, `support.html`, `terms.html`; English and Chinese together) do not show raw braces: the build replaces each empty token with calm fallback text. It leaves 6 hidden HTML marker comments, 2 per page, for the support-email token (`{{CONTACT_EMAIL}}`) and the governing-law token (`{{GOVERNING_LAW}}`). Fill `CONTACT_EMAIL` and `GOVERNING_LAW` in `legal-tokens.json` before the App Store submission; `npm run release:check` fails only on these 6 marker comments. This is a product data item, not a `codemagic.yaml` fix.
 
 ### Owner setup steps in the Codemagic and Apple UIs (not in the YAML)
 
@@ -203,7 +203,7 @@ IOS PRECHECK PASSED: app id com.rigbyplayz.neondodge; version 1.0.1; build 1; AP
 
 **`npm run release:check`** (check script, not called by `codemagic.yaml`) — exit code **1**
 
-The build part passed. The scan failed on the 6 known legal placeholders and nothing else:
+The build part passed. The scan failed only on the 6 marker comments in the three bilingual legal pages (English and Chinese together), 2 per page: the support-email token and the governing-law token.
 
 ```
 RELEASE STRING CHECK FAILED: 6 forbidden string match(es) in dist:

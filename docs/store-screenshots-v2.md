@@ -41,8 +41,8 @@ The committed PNGs in `store/screenshots-final/` were captured at `79a9f35`. To 
 
 ```bash
 git fetch origin '+refs/heads/*:refs/remotes/origin/*'
-git switch feature/release-merge
-git merge --ff-only origin/feature/release-merge
+git switch release/1.0.1-integration
+git merge --ff-only origin/release/1.0.1-integration
 npm ci
 npx playwright install chromium   # only if Chromium is missing
 npm run typecheck
@@ -388,6 +388,6 @@ All 20 files passed every script check. Full-size visual review of all 20 final 
 
 ## After approval
 
-1. The 20 PNGs in `store/screenshots-final/` are committed on `feature/release-merge`. `docs/store-screenshots-upload-1.0.1.md` holds the byte-size and SHA-256 table.
+1. The 20 PNGs in `store/screenshots-final/` are committed on `release/1.0.1-integration`. `docs/store-screenshots-upload-1.0.1.md` holds the byte-size and SHA-256 table.
 2. Run `npm run store:shots:check` before upload. It must print `STORE SCREENSHOT CHECK PASSED`.
 3. If the game changes or a new build is captured, run the script from the merged `main` build, update the build hash in `store/screenshots-final/README.md` and `SHOT-LIST.md`, update the SHA-256 and byte-size values in `docs/store-screenshots-upload-1.0.1.md`, and run `npm run store:shots:check` again. `docs/RELEASE-DAY-1.0.1.md` step 6 lists the commands.

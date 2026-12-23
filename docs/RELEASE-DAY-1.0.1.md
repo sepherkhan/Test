@@ -16,11 +16,11 @@ Do this before any other step.
 
 ```bash
 git fetch origin '+refs/heads/*:refs/remotes/origin/*'
-git rev-parse origin/feature/release-merge
+git rev-parse origin/release/1.0.1-integration
 git rev-parse origin/main
 ```
 
-`origin/main` must be `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516`. Confirm the connected GitHub push works on `feature/release-merge`. The first real push is in step 2. If it fails, stop and fix access before the merge.
+`origin/main` must be `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516`. Confirm the connected GitHub push works on `release/1.0.1-integration`. The first real push is in step 2. If it fails, stop and fix access before the merge.
 
 - If plain `git push` fails with `could not read Username`, do not use plain `git push`. Use the connected GitHub push in Freebuff for every push in this guide.
 - If the rollback force push fails, do not force push. Use the undo-with-a-new-commit method in step 7 and push it with the connected GitHub push.
@@ -32,8 +32,8 @@ git rev-parse origin/main
 
 ```bash
 git fetch origin '+refs/heads/*:refs/remotes/origin/*'
-git switch feature/release-merge
-git merge --ff-only origin/feature/release-merge
+git switch release/1.0.1-integration
+git merge --ff-only origin/release/1.0.1-integration
 ```
 
 2. **You:** open `legal-tokens.json` in the Freebuff editor. Put your real support email in `CONTACT_EMAIL`. Put the law that governs the game in `GOVERNING_LAW`. Keep the quotes and the comma. Save the file.
@@ -52,20 +52,20 @@ git add legal-tokens.json
 git commit -m "Fill legal tokens for 1.0.1"
 ```
 
-Push `feature/release-merge` with the connected GitHub push. Plain `git push origin feature/release-merge` is also fine if it works.
+Push `release/1.0.1-integration` with the connected GitHub push. Plain `git push origin release/1.0.1-integration` is also fine if it works.
 
 ## 3. Merge into main first
 
 Why this order: the old guide deployed before the merge. That could put code live that was not in `main`. If the merge failed, live and `main` would not match. A rollback would not restore the live site, and screenshots could come from a different build. Do it in this order: merge to `main` first, deploy from `main` second, and post screenshots last.
 
-1. **You:** paste this in the Freebuff chat: `Merge feature/release-merge into main now. I approve this merge.` You are the only one who can approve this step.
+1. **You:** paste this in the Freebuff chat: `Merge release/1.0.1-integration into main now. I approve this merge.` You are the only one who can approve this step.
 2. **For the coding chat:** run:
 
 ```bash
 git fetch origin '+refs/heads/*:refs/remotes/origin/*'
 git switch main
 git merge --ff-only origin/main
-git merge --no-ff origin/feature/release-merge -m "Release 1.0.1"
+git merge --no-ff origin/release/1.0.1-integration -m "Release 1.0.1"
 git rev-parse HEAD
 ```
 
