@@ -21,7 +21,11 @@ git merge --ff-only origin/release/1.0.1-integration
 ```bash
 npm ci
 ```
-3. **Fill the 2 legal values if empty. (you, in the Freebuff editor)** Open `legal-tokens.json` in Freebuff. Fill `CONTACT_EMAIL` with your support email and `GOVERNING_LAW` with your law; save. While a value is empty, the build writes a hidden marker comment for it in each of the 3 bilingual legal pages (English and Chinese together), so `npm run release:check` lists 6 marker comments (2 per page): only the support-email token and the governing-law token. If changed, paste this into the Freebuff coding chat:
+3. **Fill the 2 legal values if empty. (coding chat)** Paste this into the Freebuff coding chat, and replace the two `<...>` parts with the email and the law that you choose:
+```bash
+npm run legal:fill -- --email "<your support email>" --law "<the law you choose>"
+```
+You choose both values; they must match the privacy policy and the terms you want to stand behind. See `docs/LEGAL-TOKENS-FILL-1.0.1.md` for what each value should look like. The command writes only `CONTACT_EMAIL` and `GOVERNING_LAW` in `legal-tokens.json`, keeps all other keys, then runs the same check as `npm run release:check` and prints the result. It exits 0 only when that check passes. While a value is empty, the build writes a hidden marker comment for it in each of the 3 bilingual legal pages (English and Chinese together), so `npm run release:check` lists 6 marker comments (2 per page): only the support-email token and the governing-law token. If the file changed, paste this into the Freebuff coding chat:
 ```bash
 git add legal-tokens.json
 git commit -m "Fill legal tokens for 1.0.1"
