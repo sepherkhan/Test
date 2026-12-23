@@ -28,6 +28,6 @@ Calm play facts are kept: the game has `Calm play` and its own calm rows (`Softe
 | `public/help/zh/one-minute.html:61` | `5 设置里开平静模式和减少动态效果。` | `5 设置里开平静模式。减少动态效果跟随手机设置。` | Same fix in Chinese. |
 | `public/help/starting-page.html:89` | `Settings has Calm play and Reduce Motion.` | `Settings has Calm play. Reduce Motion follows the phone setting.` | Reduce Motion is not a game setting. |
 | `public/help/zh/starting-page.html:89` | `设置里有平静模式和减少动态效果。` | `设置里有平静模式。减少动态效果跟随手机设置。` | Same fix in Chinese. |
-| `store/listing.md:41` | `Adjust ball speed, controls, sound, music, haptics, screen shake and Reduce Motion.` | `Adjust ball speed, controls, sound, music, haptics and screen shake. Turn on Calm play for a calmer game. Reduce Motion follows the phone setting.` | The store listing also said a player can adjust Reduce Motion in the game. |
+| `store/listing.md:41` | `Adjust ball speed, controls, sound, music, haptics, screen shake and Reduce Motion.` | `Adjust drag sensitivity, sound effects, music, mute, spoken end summary, Calm play, text size and higher contrast. Reduce Motion follows the phone setting.` | The store listing also said a player can adjust Reduce Motion in the game. The settings screen has no rows for ball speed, controls, haptics or screen shake, so the sentence now names only real rows. |
 
 Guard test: `tests/help-reduce-motion.test.ts`. It fails if a help page calls Reduce Motion an in-game switch, says it is separate from the phone setting, or places it in the game settings.
