@@ -20,7 +20,7 @@ It fails with a clear message when any of these is wrong:
    In `src/config/flags.ts`, DEV tools are OFF when `VITE_DEV_TOOLS` is set to `0` (or any value other than `1`).
    The script checks that the Codemagic release path (`npm run build:app`) sets `VITE_DEV_TOOLS=0`, and that `.env.capacitor` does not turn it back on.
    If no switch exists in the repository, the script prints `no release dev-tools switch found` and stops that check without failing.
-7. **iPhone-only device family**: `codemagic.yaml` must set `TARGETED_DEVICE_FAMILY = 1` (iPhone-only) for the generated Xcode project.
+7. **iPhone-only device family**: `codemagic.yaml` must set `TARGETED_DEVICE_FAMILY = 1` (iPhone-only) for the generated Xcode project, and calls `scripts/patch-ios-device-family.mjs` to set it.
    If `ios/App/App.xcodeproj/project.pbxproj` exists (after `npx cap add ios`), the script checks that file too and fails on any value other than `1`.
    An iPad app must support all four orientations unless it opts out with `UIRequiresFullScreen`, and iPadOS 26 and later ignore that key.
 
@@ -46,7 +46,7 @@ The test builds a passing fixture and one failing fixture per check in a temp fo
 These steps only run on the Codemagic macOS machine. The script cannot confirm them:
 
 - `npx cap add ios` and `npx cap sync ios` create the Xcode project.
-- `PlistBuddy` edits `Info.plist` (portrait lock) and `sed` patches `TARGETED_DEVICE_FAMILY` in `App.xcodeproj` (the precheck checks that file when it is present). The `sed` pattern is not proven on a Mac until the first Codemagic build; check the log that the patch step and the precheck pass.
+- `PlistBuddy` edits `Info.plist` (portrait lock) and `scripts/patch-ios-device-family.mjs` sets `TARGETED_DEVICE_FAMILY = 1` in `App.xcodeproj` (the precheck checks that file when it is present). The patch script is proven against a fixture on Linux only, not on a real Codemagic Mac build; check the log that the patch step and the precheck pass.
 - `agvtool` writes the version and build number into `App.xcodeproj`.
 - `xcode-project use-profiles` sets up code signing with the API key and bundle ID.
 - `xcode-project build-ipa` produces the signed `.ipa` in `build/ios/ipa/`.

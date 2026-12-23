@@ -39,10 +39,10 @@ Look at each one on the first build.
 
 ## iPhone-only App Store build
 
-- **What changed**: after `npx cap add ios`, the Codemagic step that patches the generated iOS project sets `TARGETED_DEVICE_FAMILY = 1` in `ios/App/App.xcodeproj/project.pbxproj`, so the app is iPhone-only. `npm run ios:precheck` fails if `codemagic.yaml` or the generated project is not iPhone-only, and Codemagic runs that check after the patch and before signing.
+- **What changed**: after `npx cap add ios`, the Codemagic step calls `scripts/patch-ios-device-family.mjs`, which sets `TARGETED_DEVICE_FAMILY = 1` in `ios/App/App.xcodeproj/project.pbxproj`, so the app is iPhone-only. `npm run ios:precheck` fails if `codemagic.yaml` or the generated project is not iPhone-only, and Codemagic runs that check after the patch and before signing.
 - **Why**: Apple rejects an iPad app that does not support all four orientations unless it opts out with `UIRequiresFullScreen`. That key is absent, and iPadOS 26 and later ignore it. This portrait game therefore ships as an iPhone-only app.
 - **If you later want the iPad app**: change the Codemagic patch and the precheck to `TARGETED_DEVICE_FAMILY = 1,2` (or `2`), and add all four orientations for iPad in `Info.plist` and the Codemagic plist step; `UIRequiresFullScreen` is not enough on iPadOS 26 and later.
-- **Not yet proven on a Mac**: the `sed` pattern in `codemagic.yaml` has not run on a Codemagic Mac. On the first build, check the log shows the patch step succeeded and `npm run ios:precheck` passed. Until then, treat the patch as untested.
+- **Proven on a fixture on Linux, not on a Mac**: `scripts/patch-ios-device-family.mjs` passes its test against a copy of a Capacitor `project.pbxproj` (`tests/fixtures/capacitor-project.pbxproj`). It has not run on a real project from `npx cap add ios` on a Codemagic Mac. On the first build, check the log shows the patch step succeeded and `npm run ios:precheck` passed.
 
 ## Steps marked CHECK in `codemagic.yaml`
 

@@ -38,7 +38,7 @@ Expect `TOKENS FILLED`.
 npm run release:check
 ```
 Expect exit 0 and `RELEASE STRING CHECK PASSED`. It rebuilds `dist/` (site files) as the app build.
-6. **Check the app on your iPhone. (you tap)** Tap the NEON DODGE icon; the home screen must load. The App Store build is iPhone only and portrait only (an iPad portrait lock needs `UIRequiresFullScreen`, which iPadOS 26 ignores, so Apple can reject the build). Unverified: the code cannot check this. The `sed` patch of `TARGETED_DEVICE_FAMILY` in `codemagic.yaml` is unproven until the first Codemagic Mac build. Check the build log that the patch step ran and `npm run ios:precheck` passed.
+6. **Check the app on your iPhone. (you tap)** Tap the NEON DODGE icon; the home screen must load. The App Store build is iPhone only and portrait only (an iPad portrait lock needs `UIRequiresFullScreen`, which iPadOS 26 ignores, so Apple can reject the build). Unverified: the code cannot check this. The `scripts/patch-ios-device-family.mjs` patch of `TARGETED_DEVICE_FAMILY`, called by `codemagic.yaml`, is proven against a fixture on Linux but is still unproven on a real Codemagic Mac build. Check the build log that the patch step ran and `npm run ios:precheck` passed.
 
 ## 2. The merge
 
