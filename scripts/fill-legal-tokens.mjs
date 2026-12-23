@@ -26,6 +26,10 @@ import { fileURLToPath } from 'node:url';
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const LEGAL_TOKENS_FILE = 'legal-tokens.json';
 export const EMAIL_RE = /^[^\s@<>{}]+@[^\s@<>{}]+\.[^\s@<>{}]+$/;
+const PLACEHOLDER_DOMAINS = new Set(['example.com', 'example.org', 'example.net']);
+const PLACEHOLDER_LOCAL_PARTS = new Set(['test', 'example']);
+// A template note: text that starts with "the " and ends with " you choose".
+const TEMPLATE_NOTE_RE = /^the [\s\S]* you choose$/i;
 
 const USAGE = 'Usage: npm run legal:fill -- --email <address> --law "<governing law text>"';
 
@@ -56,14 +60,36 @@ function validate({ email, law }) {
   const cleanLaw = law.trim();
   if (!cleanEmail) fail('--email is empty.');
   if (!cleanLaw) fail('--law is empty.');
-  if (cleanEmail.includes('{{') || cleanEmail.includes('}}')) {
-    fail('--email must not contain {{ or }}.');
-  }
-  if (cleanLaw.includes('{{') || cleanLaw.includes('}}')) {
-    fail('--law must not contain {{ or }}.');
+  for (const [flag, value] of [['--email', cleanEmail], ['--law', cleanLaw]]) {
+    if (value.includes('{{') || value.includes('}}')) {
+      fail(`${flag} must not contain {{ or }}. Remove the braces and write your real value.`);
+    }
+    if (/[<>]/.test(value)) {
+      fail(`${flag} must not contain < or >. Remove the brackets and write your real value.`);
+    }
+    if (TEMPLATE_NOTE_RE.test(value)) {
+      fail(
+        `${flag} looks like a template note: ${JSON.stringify(value)}. ` +
+          'Do not paste the text from the instruction. Write the real value you choose.',
+      );
+    }
   }
   if (!EMAIL_RE.test(cleanEmail)) {
     fail(`--email is not a plain email address: ${JSON.stringify(cleanEmail)}`);
+  }
+  const lowerEmail = cleanEmail.toLowerCase();
+  const [localPart, domain] = lowerEmail.split('@');
+  if (PLACEHOLDER_DOMAINS.has(domain)) {
+    fail(
+      `--email uses the placeholder domain ${domain}. ` +
+        'Write the real support email address that you own and read.',
+    );
+  }
+  if (PLACEHOLDER_LOCAL_PARTS.has(localPart) || lowerEmail.startsWith('support@example')) {
+    fail(
+      `--email looks like a placeholder address: ${JSON.stringify(cleanEmail)}. ` +
+        'Write the real support email address that you own and read.',
+    );
   }
   return { email: cleanEmail, law: cleanLaw };
 }
