@@ -14,11 +14,11 @@ What this plan is about: the duel fix commit `24b0057` is already in the release
 (`origin/feature/release-merge` = `62f356e` contains `24b0057`; `hosting/worker.js` is the same
 file at both commits, blob `b6751433193b7408d8eb2b9a6d816fd6627122a5`). On the first production
 deploy of this Worker, the Worker itself adds two columns to the `matches` table in D1 (the
-site database). The earlier landing review
-([DUEL-FIX-LANDING-1.0.1.md](DUEL-FIX-LANDING-1.0.1.md)) found that this one-time change could
-be slow or hit a limit on a large production table. Production size and concurrency were never
-measured. This plan closes that gap: measure first, use exact cut-off numbers, deploy in a
-controlled order, and roll back without a laptop if needed.
+site database). An earlier local review found that this one-time change could be slow or hit a
+limit on a large production table. Those review notes are not on this branch or at `62f356e`.
+Production size and concurrency were never measured. This plan closes that gap: measure first,
+use exact cut-off numbers, deploy in a controlled order, and roll back without a laptop if
+needed.
 
 **Read this first:** nothing in this plan was run against production. No production database
 was queried, no production deploy was made, and no iPhone screen was touched. Section 6 lists
@@ -74,10 +74,14 @@ UPDATE matches SET seen_b = ? WHERE seen_b = 0;   -- ? = the current time in ms
   until midnight UTC. The backfill counts `2 × rows` rows written.
 - **What happens if an `UPDATE` fails.** The request that ran it returns an error (500 on the
   site). The column already exists (the `ALTER` committed first), so later requests skip the
-  backfill: `ensureSchema` only runs the `UPDATE` inside the "column is missing" branch. The
-  fix still works, because the code falls back to the match start time when `seen_a` or
-  `seen_b` is `0`, but that fallback has a risk for matches already running (Section 5). You
-  can finish the backfill by hand in small batches (Section 3).
+  backfill: `ensureSchema` only runs the `UPDATE` inside the "column is missing" branch. If
+  the first `UPDATE` (`seen_a`) fails after its `ALTER`, the column exists, but the next
+  request still finds `seen_b` missing: it runs the `seen_b` `ALTER` and a second full-table
+  `UPDATE` over every row. The failed attempt may also count rows written. So total attempted
+  writes can be more than `2 × rows` (Section 2.4). The fix still works, because the code
+  falls back to the match start time when `seen_a` or `seen_b` is `0`, but that fallback has
+  a risk for matches already running (Section 5). You can finish the backfill by hand in
+  small batches (Section 3).
 
 ### How big the table should normally be
 
@@ -97,10 +101,11 @@ A large `matches` table is itself a signal: the cleanup timer may be missing or 
 
 ### Local measurements (not production, not D1)
 
-- Old-schema local D1 run (from the landing review): a local database with a 23-column
+- Old-schema local D1 run (from the earlier local review): a local database with a 23-column
   `matches` table and 1 old row. The new Worker's first request added the 2 columns and
   backfilled the row; a full friend-room duel and a full public Quick match then passed with
-  correct result cards and no page errors (`qa/duel-e2e/landing-new-on-old.json`).
+  correct result cards and no page errors. That run was done in the earlier workspace; its
+  evidence files are not committed to this branch.
 - Local SQLite benchmark on this machine (Node `node:sqlite`, in-memory, **not D1**): one
   `UPDATE` over all rows took 0.6 ms at 1,000 rows, 15 ms at 10,000, 51 ms at 50,000 and
   137 ms at 100,000. The second `UPDATE` took 0.6 / 9 / 28 / 80 ms. `ALTER TABLE` took under
@@ -199,6 +204,11 @@ covers all tables, so it is a second check only.
 - Estimated backfill writes `2 × rows`: **20,000 or fewer**.
 - On Workers Free: today's rows written plus `2 × rows` is **80,000 or fewer** (leaves 20% of
   the 100,000 daily limit for players).
+- The write count assumes one clean run. If the first `UPDATE` fails after its `ALTER`, the
+  next request runs the `seen_b` `ALTER` and a second full-table `UPDATE`, so attempted writes
+  can exceed `2 × rows` (Section 1). On a SAFE table (10,000 rows or fewer) the 20% margin
+  (20,000 rows on Free) covers one extra full-table attempt. A bigger table does not have that
+  room. If the Step 8 trigger request fails, check today's rows written again before you retry.
 - `oldest_utc`: **48 hours old or newer** (cleanup timer is working).
 - `active` (rows in `ready` or `racing`): **50 or fewer**.
 - Database size is under **450 MB** on Free (limit 500 MB) or under **9 GB** on Paid (limit
@@ -237,21 +247,33 @@ the `UPDATE` has never been measured.
 Do the steps in order. Check the result of each step before you go to the next. If a step says
 "stop", stop and send the step number and the exact error to the coding chat.
 
-### Step 1 — Confirm the code (coding chat, read only)
+### Step 1 — Confirm the branches and the code (coding chat, read only)
+
+The live site is built from `main`. `origin/main` is `9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516`.
+It does not contain `24b0057`, and its `hosting/worker.js` has no `seen_a` / `seen_b` code (blob
+`5b26eea244b000260dfbd0a38c4b1b93088d49a3`). So a deploy from the current `main` puts the old
+Worker live and the fix does not go out. You must merge the release branch into `main`
+(Step 6) and build `main` before you deploy (Step 7).
 
 In the Freebuff chat, paste:
 
-> Confirm that `origin/feature/release-merge` still contains commit `24b0057`, and show the
-> head hash and the `hosting/worker.js` blob hash. Do not merge and do not deploy.
+> Read only; do not merge and do not deploy yet. Confirm that `origin/feature/release-merge`
+> still contains commit `24b0057`, and show its head hash and the `hosting/worker.js` blob
+> hash. Show `origin/main`, and how many commits `origin/main..origin/feature/release-merge`
+> is ahead. Also confirm `legal-tokens.json` has real values and `npm run release:check` passes.
 
-Expected: `git merge-base --is-ancestor 24b0057 origin/feature/release-merge` exits 0, and
+Expected: `git merge-base --is-ancestor 24b0057 origin/feature/release-merge` exits 0;
 `git rev-parse origin/feature/release-merge:hosting/worker.js` prints
-`b6751433193b7408d8eb2b9a6d816fd6627122a5`.
+`b6751433193b7408d8eb2b9a6d816fd6627122a5`; `origin/main` is
+`9b2e0b7ba88a8e91a05d6a201ce2e3e0dae39516`; the count is the whole release (523 commits when
+this plan was written); `npm run release:check` exits 0 with `RELEASE STRING CHECK PASSED`.
 
-- Matches: the release head has the fix with the same Worker file this plan was written for.
+- All as expected: write down `origin/main` = `9b2e0b7...` (your rollback base), then go to
+  Step 2.
 - Different Worker hash: stop. A newer commit changed the Worker; this plan must be checked
   again before deploy.
-- Command fails or `24b0057` is missing: stop.
+- `origin/main` moved: stop. Ask the coding chat what is on `main` now before you merge.
+- `release:check` fails, `legal-tokens.json` is empty, or `24b0057` is missing: stop.
 
 As of this writing, `origin/feature/release-merge` = `62f356e`, and the check passes.
 
@@ -286,20 +308,72 @@ point.
 
 D1 Time Travel is always on and takes automatic bookmarks. It keeps 7 days on Workers Free and
 30 days on Workers Paid. It is for data damage only, not for rolling back the Worker
-(Section 4). I could not find a database export button in the Cloudflare dashboard for a phone;
-Cloudflare's export methods are Wrangler or the REST API, which the coding chat can run
-(untested). Do not plan to restore the database for this change.
+(Section 4). Cloudflare's documented export methods are Wrangler or the REST API. They need a
+computer or the coding chat (untested). This plan did not open the Cloudflare dashboard on a
+phone, so it makes no claim about whether the dashboard has an export button on a phone
+screen. Do not plan to restore the database for this change.
 
-### Step 6 — Deploy production
+### Step 6 — Merge the release into `main` and build it (you approve; coding chat runs commands)
+
+The deploy uploads the files in the workspace checkout, so `main` must hold the release code
+and a fresh `dist/` before you deploy. `dist/` is in `.gitignore`, not in the repo: without
+`npm run build`, `hosting/manifest.json` has no new site files to upload. Without the merge,
+the deploy ships the old `main` Worker, with no `seen_a` / `seen_b` change.
+
+What you do: in the Freebuff chat, write:
+
+> Merge feature/release-merge into main now. I approve this merge. Then push `main`, run
+> steps 7-8 and 11 of docs/RELEASE-RUNBOOK-1.0.1.md (build `main` last), and tell me the
+> merge hash and the `dist/sw.js` VERSION line. Do not deploy and do not touch D1.
+
+What the coding chat runs (same commands as `docs/RELEASE-RUNBOOK-1.0.1.md` steps 7-8, 11 and
+`docs/DEPLOY-REHEARSAL-1.0.1.md` steps 6 and 8):
+
+```bash
+git fetch origin '+refs/heads/*:refs/remotes/origin/*'
+git switch main
+git merge --ff-only origin/main
+git merge --no-ff origin/feature/release-merge -m "Release 1.0.1"
+git rev-parse HEAD
+```
+
+Push `main` with the connected GitHub push. Then, still on `main`:
+
+```bash
+git switch main
+git merge --ff-only origin/main
+npm ci
+npm run build
+grep -aE "^const VERSION" dist/sw.js
+```
+
+Expected: a merge commit hash prints; `main` is pushed; `npm ci` and `npm run build` exit 0;
+a `const VERSION = '...'` line prints. Write down the merge hash and `VERSION`.
+
+- All good: go to Step 7.
+- Merge conflict: the coding chat runs `git merge --abort` and stops. Do not deploy. Do not
+  resolve on the phone.
+- Push fails: stop. Do not deploy. Use the connected GitHub push; never paste a token.
+- Build fails: stop. Do not deploy. Send the full output.
+
+`npm run build` must be the last build before deploy. Do not run `npm run release:check` after
+it: that command replaces `dist/` with the Capacitor build. Do not run `wrangler deploy` from
+the phone. Do not run the migration loop from a phone: the Worker's `ensureSchema` does the
+schema change itself.
+
+### Step 7 — Deploy production (you, in the Freebuff app)
 
 In the Freebuff app: Sites → NEON DODGE → production → deploy from `hosting/manifest.json`.
-This is the same deploy path as the release runbook. Do not run `wrangler deploy` from the
-phone. Do not touch D1 first.
+Or write in the Freebuff chat: "Deploy the site to production with hosting/manifest.json."
+This is the same deploy path as the release runbook. Do not touch D1 first.
+
+This deploy ships the whole release branch, not only the duel fix. To go back, you go back to
+the whole previous build (Section 4).
 
 Expected: the deploy finishes without error. Open `https://neon-dodge-2xp8rz.freebuff.site/`
 in Safari and see the Home screen.
 
-- Home loads: go to Step 7.
+- Home loads: go to Step 8.
 - Deploy fails or the site is down: stop. The old Worker stays live and the database has not
   changed. Send the exact error.
 
@@ -307,7 +381,7 @@ in Safari and see the Home screen.
 Worker sees them as present and skips the backfill: old rows keep `0`. Let the Worker do the
 `ALTER` and the `UPDATE` together.
 
-### Step 7 — Trigger the schema step yourself
+### Step 8 — Trigger the schema step yourself
 
 In Safari, open this URL (keep the whole line):
 
@@ -323,21 +397,21 @@ Expected: a page of JSON text with `rows` and `total`, loaded in a few seconds.
 
 What the result means:
 
-- **Loads in a few seconds:** the Worker and D1 answered normally. Go to Step 8 to confirm the
+- **Loads in a few seconds:** the Worker and D1 answered normally. Go to Step 9 to confirm the
   columns and the backfill.
 - **Spins for more than about 10 seconds, then loads:** the `UPDATE` is running and D1 is
   making other queries wait. Do not open more tabs or repeat the request. Wait for it. When it
-  loads, go to Step 8. If it is still spinning after 2 minutes, stop using the game and go to
-  Step 8 from another Safari tab (the Console query will also wait for the `UPDATE`).
+  loads, go to Step 9. If it is still spinning after 2 minutes, stop using the game and go to
+  Step 9 from another Safari tab (the Console query will also wait for the `UPDATE`).
 - **Error page, or `{"ok":false,"error":"server_error"}` (HTTP 500):** the first request
   failed. Open the same address once more with `rollout=2`.
   - Second try loads: a one-time failure (for example a second Worker instance tried the same
-    `ALTER` and got "duplicate column name"). Go to Step 8.
+    `ALTER` and got "duplicate column name"). Go to Step 9.
   - Second try also fails: stop. Do not loop. Go to "If the first trigger fails" below.
 - **`{"ok":false,"error":"..."}` with another message:** write it down and send it to the
   coding chat.
 
-### Step 8 — Check the database (D1 Console, read only)
+### Step 9 — Check the database (D1 Console, read only)
 
 Back in Cloudflare → D1 → the database → Console.
 
@@ -350,7 +424,7 @@ SELECT name FROM pragma_table_info('matches') WHERE name IN ('seen_a','seen_b');
 Expected: exactly two rows, `seen_a` and `seen_b`.
 
 - Two rows: go to Check 2.
-- No rows: the schema step did not run. Try the Step 7 address once with a new number. If the
+- No rows: the schema step did not run. Try the Step 8 address once with a new number. If the
   columns are still missing after the 500 retry, roll back the Worker (Section 4). The old
   Worker does not need these columns.
 - One row: partial change. Roll back the Worker and tell the coding chat.
@@ -367,7 +441,7 @@ FROM matches;
 
 - `rows` is about your pre-deploy count, `zero_a = 0`, `zero_b = 0` (or the table was empty
   before deploy), and `newest_seen_a_utc` is about the current UTC time: the backfill is done.
-  Go to Step 9.
+  Go to Step 10.
 - `zero_a` or `zero_b` is large (close to `rows`, thousands): the backfill `UPDATE` did not
   finish. Go to "If the backfill did not finish".
 - Only a few zeros (say 20 or fewer) and the rest filled: these are rows written by the old
@@ -387,11 +461,11 @@ Expect mostly `finished`, with only a few `ready` or `racing`.
 
 ### If the first trigger fails
 
-If Step 7 still returns 500 after one retry, or Step 8 Check 1 still shows no columns:
+If Step 8 still returns 500 after one retry, or Step 9 Check 1 still shows no columns:
 
 1. Do not keep opening the game or retrying in a loop.
 2. Roll back the Worker (Section 4). The old Worker works with the old table.
-3. Send the coding chat: the HTTP status, the JSON error text, and the Step 8 results.
+3. Send the coding chat: the HTTP status, the JSON error text, and the Step 9 results.
 4. If Check 1 shows both columns but Check 2 shows many zeros, rolling back the Worker is
    still safe: the old Worker ignores `seen_a` and `seen_b` completely, so the zero fallback
    cannot lock anyone. Then finish the backfill later with the coding chat or the small-batch
@@ -416,7 +490,7 @@ WHERE rowid IN (
 );
 ```
 
-Tap Run again until Step 8 Check 2 shows `zero_a = 0`. Then do the same for `seen_b`:
+Tap Run again until Step 9 Check 2 shows `zero_a = 0`. Then do the same for `seen_b`:
 
 ```sql
 UPDATE matches
@@ -430,7 +504,7 @@ Tap Run again until `zero_b = 0`. Each tap touches at most 1,000 rows, so one ta
 under the 30-second query limit. The SQL syntax was tested on local SQLite only; the D1
 Console row-change output on iPhone was not tested. If a tap errors, stop and roll back.
 
-### Step 9 — Smoke test on your iPhone
+### Step 10 — Smoke test on your iPhone
 
 1. Open the game Home screen in Safari. Home must load.
 2. Open the leaderboard (scores). It must load.
@@ -452,10 +526,10 @@ FROM matches ORDER BY created_at DESC LIMIT 5;
 Expected: the newest row is your room duel, `created_utc` is about now, and `seen_a` and
 `seen_b` are numbers greater than 0 (the new Worker filled them at match start).
 
-- All four checks pass: go to Step 10.
+- All four checks pass: go to Step 11.
 - Result card fails, the API returns errors, or scores do not save: roll back (Section 4).
 
-### Step 10 — Watch, then close the rollout
+### Step 11 — Watch, then close the rollout
 
 For the next 30 minutes:
 
@@ -477,15 +551,24 @@ columns now exist, so they only run fast checks and never repeat the backfill.
 
 ## 4. Rollback plan that works without a laptop
 
-Rollback here means: put the **previous Worker code** back on production. It does not mean
-touching the database. The fix is one Worker file with no client change, so no client deploy
-or cache purge is needed.
+Rollback here means: put the **previous production build** back. It does not mean touching the
+database. Commit `24b0057` itself changes one Worker file and no client code. But the production
+deploy ships the whole release branch, not one commit: `origin/feature/release-merge` is 523
+commits and 1,439 files ahead of `origin/main` (`9b2e0b7`), including `hosting/worker.js`, new
+Worker modules, `hosting/manifest.json`, migrations, client code and `public/` pages. So a Site
+rollback (or a revert of the release on `main`) also reverts every other release change that
+went live with the duel fix. Nothing smaller than the whole build was tested or is offered here.
 
 ### Route A — Cloudflare dashboard (try this first)
 
 1. Open `https://dash.cloudflare.com/?to=/:account/workers-and-pages`.
-2. Select the production NEON DODGE Worker (its name in `hosting/wrangler.toml` is
-   `neon-dodge`).
+2. Look for the production NEON DODGE Worker. The repo file `hosting/wrangler.toml` has
+   `name = "neon-dodge"` and the cron, but it has **no D1 binding**: `wrangler deploy --dry-run`
+   with that file prints "No bindings found" (see `docs/DEPLOY-REHEARSAL-1.0.1.md`). The real
+   `DB` binding lives in the Freebuff Sites production settings for NEON DODGE, not in the
+   repo. To confirm it on your phone: open Freebuff → Sites → NEON DODGE → production settings
+   and look for a D1 database binding named `DB`. If the screen shows a database name or ID,
+   check it is the database you measured in Section 2.
 3. Open **Deployments**.
 4. Find the deployment that was live before today's deploy (date and time before your Step 4
    UTC note).
@@ -493,9 +576,11 @@ or cache purge is needed.
 6. Confirm.
 
 Cloudflare's documentation says a rollback makes the chosen version serve 100% of traffic.
-Not tested: whether the Freebuff Sites production deploy appears in your Cloudflare account's
-Workers list under this name, and how this screen looks on an iPhone. If you do not see the
-Worker or the Deployments list, use Route B.
+A Worker rollback reverts the whole deployed version, not just the duel fix. Not tested:
+whether the Freebuff Sites production deploy appears in your Cloudflare account's Workers list
+under the name `neon-dodge`, what a rollback does to the site files (assets) deployed with the
+Worker, and how this screen looks on an iPhone. If you do not see the Worker or the
+Deployments list, use Route B.
 
 ### Route B — Freebuff app
 
@@ -511,23 +596,24 @@ Worker or the Deployments list, use Route B.
 - The site Home loads in Safari.
 - The leaderboard loads.
 - A friend-room duel against the computer plays to the result card.
-- Steps 7's address (with a new `rollout=` number) returns JSON, not a 500.
+- Step 8's address (with a new `rollout=` number) returns JSON, not a 500.
 
 ### Do not do this during rollback
 
 - Do not run `DROP COLUMN`, `ALTER TABLE`, `DELETE` or any SQL on the database.
 - Do not use D1 Time Travel restore.
-- Do not roll back the client build; the Worker rollback is enough.
+- Do not do a separate client or App Store rollback; the Site rollback goes back to the whole
+  previous build, site files included.
 
 ### Why the old Worker works on the new table
 
 The old Worker never reads `seen_a` or `seen_b`. Its inserts use explicit column lists, so new
 rows get the default `0`. This was tested locally: the old Worker (`8da6a33`) ran a full
 friend-room duel and a full public Quick match on a migrated database, both passed, and the
-matches it created had `seen_a = 0, seen_b = 0` (`qa/duel-e2e/landing-old-on-new.json`). The
-protocol did not change (`qa/duel-e2e/landing-protocol-compare.json`). No down-migration is
-needed. Do not drop the columns; if they are ever removed, do it later with a separate
-planned migration.
+matches it created had `seen_a = 0, seen_b = 0`. The protocol did not change. (That run was done
+in the earlier workspace; its evidence files are not committed to this branch.) No
+down-migration is needed. Do not drop the columns; if they are ever removed, do it later with
+a separate planned migration.
 
 ### What rollback cannot undo
 
@@ -555,7 +641,7 @@ itself is damaged, and ask the coding chat first. It was not tested here.
 ## 5. What happens to duels in progress when the deploy lands
 
 First, when the change actually starts: the deploy button does not run SQL. The new Worker
-runs `ensureSchema` on its first call. That can be your Step 7 request, any player's API
+runs `ensureSchema` on its first call. That can be your Step 8 request, any player's API
 request or poll, or the 10-minute cleanup timer (the timer also calls `ensureSchema`). Because
 of this, a player's request can be the one that starts the backfill.
 
@@ -619,12 +705,13 @@ through a real production deploy is still unproven (Section 6).
 - The schema code on a local Wrangler + local D1 database with the old schema (23-column
   `matches`, one old match row): the new Worker's first request added the 2 columns, backfilled
   the row, and a full friend-room duel and a full public Quick match both finished with correct
-  result cards and no page errors (`qa/duel-e2e/landing-new-on-old.json` and the other
-  `landing-*` files listed in `docs/DUEL-FIX-LANDING-1.0.1.md`).
+  result cards and no page errors.
 - The old Worker (`8da6a33`) on the migrated schema: full duel and Quick match passed; its new
-  rows had `seen_a = 0, seen_b = 0` (`qa/duel-e2e/landing-old-on-new.json`).
+  rows had `seen_a = 0, seen_b = 0`.
 - The old client build with the new Worker: full duel and Quick match passed; the protocol was
-  identical (`qa/duel-e2e/landing-old-client.json`, `landing-protocol-compare.json`).
+  identical.
+- Those three runs were done in the earlier workspace. Their evidence files are not committed to
+  this branch and do not exist at `62f356e`.
 - Local SQLite syntax check of every SQL block in this plan (column check, count queries,
   single and batched `UPDATE` with the `julianday('now')` timestamp) on a 2,500-row test table
   (`node:sqlite`, not D1).
@@ -634,6 +721,9 @@ through a real production deploy is still unproven (Section 6).
   as a D1 prediction.
 - Git check on 2026-12-23: `origin/feature/release-merge` = `62f356e` contains `24b0057`;
   `hosting/worker.js` blob is `b6751433193b7408d8eb2b9a6d816fd6627122a5` at both.
+  `origin/main` = `9b2e0b7` does not contain `24b0057`; its `hosting/worker.js` blob is
+  `5b26eea244b000260dfbd0a38c4b1b93088d49a3`. `origin/feature/release-merge` is 523 commits
+  and 1,439 files ahead of `origin/main`. `dist/` is in `.gitignore`.
 
 ### Not tested (no claim is made)
 
@@ -644,19 +734,22 @@ through a real production deploy is still unproven (Section 6).
 - **The iPhone screens:** the Cloudflare D1 Console, Metrics, Workers Logs and Deployments
   rollback, and the Freebuff Sites production screens were not opened on an iPhone. Menu
   names can differ; the paths in this plan come from Cloudflare documentation.
+- **A database export button on the dashboard:** not checked, on a phone or on a computer.
+  Cloudflare's documented export path is Wrangler or the REST API.
 - **Production duration of the `UPDATE` and the pause it causes:** whether it stays far below
   30 seconds on the real table, and how player polls and saves behave during it.
 - **Two Worker instances racing on the first call:** the code shows the risk (one may fail
   with "duplicate column name" and the next request works). This was not reproduced on
   production.
-- **Freebuff Sites deploy and rollback:** whether the production deploy shows in Cloudflare
-  Worker Deployments, whether one-tap rollback works, and whether the Sites screen offers a
-  previous version.
+- **Freebuff Sites deploy and rollback:** whether the production deploy uploads the workspace
+  `main` checkout (the plan assumes it, as in `docs/DEPLOY-REHEARSAL-1.0.1.md`), whether it
+  shows in Cloudflare Worker Deployments, whether one-tap rollback works, and whether the Sites
+  screen offers a previous version.
 - **Time Travel restore** in any form, including from a phone.
 - **Two real phones in a public Quick match**, including a mid-race leave and the 60-second
   result, and a match running while a deploy lands. The earlier end-to-end runs used two
   Chromium browser contexts with emulated phone size, not real phones.
-- **The friend-room computer-player duel on a real iPhone** (the Step 9 smoke test): the local
+- **The friend-room computer-player duel on a real iPhone** (the Step 10 smoke test): the local
   runs used two browser contexts; a single-phone bot path was not part of them.
 - **The batched manual `UPDATE` in the D1 Console:** SQL syntax only was tested, locally. D1
   Console output, row-change counts and time per tap were not.
@@ -684,7 +777,5 @@ to the coding chat.
 - SQLite `ALTER TABLE`:
   https://www.sqlite.org/lang_altertable.html (`ADD COLUMN` is independent of table size;
   constant default).
-- Earlier local landing review and evidence: `docs/DUEL-FIX-LANDING-1.0.1.md`,
-  `qa/duel-e2e/landing-*.json`, `qa/duel-e2e/landing-*.png`.
-- Release steps and deploy path: `docs/RELEASE-RUNBOOK-1.0.1.md`,
-  `docs/DEPLOY-REHEARSAL-1.0.1.md`.
+- Release steps and deploy path: `docs/RELEASE-RUNBOOK-1.0.1.md` (steps 1-13) and
+  `docs/DEPLOY-REHEARSAL-1.0.1.md` (steps 6-10), both on this branch.
