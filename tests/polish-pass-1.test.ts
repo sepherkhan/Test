@@ -21,6 +21,10 @@ import { QuickMatchUI } from '../src/ui/quickMatch';
 import { LootUI } from '../src/ui/loot';
 import { setLang } from '../src/i18n';
 
+// This file mounts the full game many times and takes about 19 s alone. Give it
+// its own 30 s limit so a busy parallel run does not fail a deterministic test.
+vi.setConfig({ testTimeout: 30_000 });
+
 const ROOT = path.resolve(__dirname, '..');
 const HTML = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const POLISH_CSS = readFileSync(path.join(ROOT, 'src/polish.css'), 'utf8');
