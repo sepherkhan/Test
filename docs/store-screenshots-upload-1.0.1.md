@@ -75,7 +75,7 @@ Steps on an iPhone:
 2. Open the GitHub folder link above, tap a file such as `slot-01-phone.png`, then tap the download/raw button. You can also open the raw URL directly.
 3. Long-press the image and tap **Save to Photos**, or tap **Share → Save Image**.
 4. Repeat in slot order `slot-01-phone.png` through `slot-10-phone.png`. Do the same for the `ipad` files if you need them on the iPhone.
-5. App Store Connect media upload is easiest in a desktop browser: open your app version → **App Store** → **Screenshots**, choose the `6.9" Display` section, and upload the saved phone files. Use the `13" Display` section for the iPad files.
+5. App Store Connect media upload is easiest in a desktop browser: open your app version → **App Store** → **Screenshots**, choose the `6.9" Display` section, and upload the saved phone files only for this iPhone-only build. Keep the iPad screenshots for a later build that adds iPad.
 
 ## Check before upload
 
@@ -89,7 +89,7 @@ The command checks the 20 PNGs in `store/screenshots-final/` against this docume
 
 ## Upload order (first image = Home screen)
 
-Use the same order for phone (`6.9" Display`) and iPad (`13" Display`):
+Use the same order for the phone screenshots (`6.9" Display`). Upload the phone screenshots only for this iPhone-only build. Keep the iPad screenshots for a later build that adds iPad:
 
 1. `slot-01-phone.png` / `slot-01-ipad.png` — Home screen with Play (first image)
 2. `slot-02-phone.png` / `slot-02-ipad.png` — run in play
