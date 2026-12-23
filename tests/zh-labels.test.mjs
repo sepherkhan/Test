@@ -32,6 +32,7 @@ test('Chinese UI labels never bring back a duplicate name for the same thing', (
     ['已屏蔽玩家', 'The blocked list is 已屏蔽昵称'],
     ['没有已屏蔽的玩家', 'The empty blocked list is 没有已屏蔽的昵称。'],
     ['胜利', 'Win is 获胜 everywhere'],
+    ['柔和特效', 'Calm softer effects is 柔和效果 everywhere'],
   ];
   for (const file of UI_FILES) {
     const text = read(file);
