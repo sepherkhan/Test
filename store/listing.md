@@ -38,7 +38,7 @@ Claim a free box, daily SPARKS and a daily challenge. Complete up to three quest
 Submit your best scores to the shared leaderboard, or keep them on the local board. The game works offline.
 
 **FEEL AND ACCESS**
-Drag to move, or use on-screen pads and keyboard controls. Adjust ball speed, controls, sound, music, haptics, screen shake and Reduce Motion. Choose from several dark neon themes. Play in English or Simplified Chinese. The core game works offline.
+Drag to move, or use on-screen pads and keyboard controls. Adjust ball speed, controls, sound, music, haptics and screen shake. Turn on Calm play for a calmer game. Reduce Motion follows the phone setting. Choose from several dark neon themes. Play in English or Simplified Chinese. The core game works offline.
 
 **POWER-UPS AND HAZARDS**
 Pick up shield, slow-mo, ghost, magnet and double-score power-ups. The AEGIS shield absorbs one hit. Slow-mo slows hazards, ghost lets the orb pass through hazards, magnet pulls in stars and double score doubles points. Dodge red blocks, moving walls, lasers, fans and other hazards across the campaign.
