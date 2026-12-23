@@ -171,7 +171,7 @@ const COPY = {
     cancel: '取消',
     cleared: '记录已清除。',
     level: (n) => `第 ${n} 关`,
-    infinite: '无尽模式',
+    infinite: '无限模式',
     practice: (n) => `练习 · 第 ${n} 关`,
     daily: '每日挑战',
   },

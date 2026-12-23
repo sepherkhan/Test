@@ -171,7 +171,7 @@ describe('MY LAST 20 RUNS module: cap, default, dates and formats', () => {
     expect(formatRunMode({ mode: 'campaign', level: 7 }, 'en')).toBe('Level 7');
     expect(formatRunMode({ mode: 'campaign', level: 7 }, 'zh')).toBe('第 7 关');
     expect(formatRunMode({ mode: 'infinite', level: 0 }, 'en')).toBe('Infinite');
-    expect(formatRunMode({ mode: 'infinite', level: 0 }, 'zh')).toBe('无尽模式');
+    expect(formatRunMode({ mode: 'infinite', level: 0 }, 'zh')).toBe('无限模式');
     expect(formatRunMode({ mode: 'practice', level: 15 }, 'en')).toBe('Practice · Level 15');
     expect(formatRunMode({ mode: 'practice', level: 15 }, 'zh')).toBe('练习 · 第 15 关');
     expect(formatRunMode({ mode: 'daily', level: 0 }, 'en')).toBe('Daily Challenge');
@@ -257,7 +257,7 @@ describe('MY LAST 20 RUNS UI: list, empty state, clear confirm and layout contra
     const zhRows = Array.from(document.querySelectorAll('#stats-runs-list .run-row'));
     expect(zhRows[0].querySelector('.run-row__mode')!.textContent).toBe('每日挑战');
     expect(zhRows[1].querySelector('.run-row__mode')!.textContent).toBe('练习 · 第 15 关');
-    expect(zhRows[2].querySelector('.run-row__mode')!.textContent).toBe('无尽模式');
+    expect(zhRows[2].querySelector('.run-row__mode')!.textContent).toBe('无限模式');
     expect(zhRows[3].querySelector('.run-row__mode')!.textContent).toBe('第 4 关');
     expect(document.getElementById('stats-recent-title')!.textContent).toBe('最近记录');
     expect(document.getElementById('stats-runs-empty')!.textContent).toBe('还没有记录。完成一局后会显示在这里。');

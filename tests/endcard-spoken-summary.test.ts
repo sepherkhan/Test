@@ -62,7 +62,7 @@ describe('PASS J end-card spoken summary', () => {
     ).toBe('战役。第 12 关。分数 48,250。最佳 50,000。');
     expect(
       formatEndSummary({ runId: 'z2', mode: 'infinite', score: 48250, best: 50000, locale: 'zh' }),
-    ).toBe('无尽模式。分数 48,250。最佳 50,000。');
+    ).toBe('无限模式。分数 48,250。最佳 50,000。');
     expect(
       formatEndSummary({ runId: 'z3', mode: 'practice', level: null, score: 500, best: 500, locale: 'zh' }),
     ).toBe('练习。分数 500。最佳 500。');
@@ -207,7 +207,7 @@ describe('PASS J end-card spoken summary', () => {
       'Infinite. Score 10. Best 20.',
     );
     expect(formatEndSummary({ runId: 'c2', mode: 'infinite', score: 10, best: 20, locale: 'zh' })).toBe(
-      '无尽模式。分数 10。最佳 20。',
+      '无限模式。分数 10。最佳 20。',
     );
   });
 

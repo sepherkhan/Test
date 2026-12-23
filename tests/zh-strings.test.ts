@@ -246,7 +246,7 @@ describe('zh-Hans string tables', () => {
   });
 
   it('translates the new help and duel static copy', () => {
-    expect(translateToZh('Duel')).toBe('对战');
+    expect(translateToZh('Duel')).toBe('好友对战');
     expect(translateToZh('Blocks all hits for 8 s.')).toBe('8 秒内挡下所有碰撞。');
     expect(translateToZh('Skips up to 2 hazards for 6 s.')).toBe('6 秒内最多跳过 2 个障碍。');
     expect(translateToZh('Hazards slow to 0.75 speed for 3 s after 70 ms.')).toBe(

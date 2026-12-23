@@ -478,7 +478,7 @@ export const BADGES: readonly BadgeDef[] = [
     id: 'wins_10',
     group: 'online',
     name: '10 Wins',
-    nameZh: '10 场胜利',
+    nameZh: '获胜 10 场',
     rule: 'Win 10 1v1 matches.',
     ruleZh: '赢得 10 场 1v1 对战。',
     shape: 'trophy',

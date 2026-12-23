@@ -37,7 +37,7 @@ function addPairs(en: Readonly<Record<string, string>>, zh: Readonly<Record<stri
   }
 }
 // Central STRINGS win over the legacy UI table when two pairs share English
-// text (for example REMATCH -> 再来一局 must win over the old 再战一局).
+// text (for example REMATCH -> 再来一局 must win over a legacy pair).
 addPairs(UI_EN, UI_ZH);
 addPairs(STRINGS.en, STRINGS.zh);
 

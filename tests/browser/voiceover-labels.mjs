@@ -158,7 +158,7 @@ const TX = {
     openCrates: (n) => `打开 ${n} 个宝箱`,
     pause: '暂停',
     score: (n) => `分数 ${n}`,
-    end: /^无尽模式。分数 48,250。最佳 [\d,]+。(新最佳成绩。)?$/,
+    end: /^无限模式。分数 48,250。最佳 [\d,]+。(新最佳成绩。)?$/,
   },
 };
 function initScript(lang) {

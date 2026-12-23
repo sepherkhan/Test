@@ -506,7 +506,7 @@ export class QuickMatchUI {
       this.actionsResult.hidden = false;
       this.btnRematch.disabled = info.rematchClosed;
       this.btnRematch.hidden = false;
-      this.btnRematch.textContent = lang === 'zh' ? '再战一局' : 'REMATCH';
+      this.btnRematch.textContent = lang === 'zh' ? '再来一局' : 'REMATCH';
       this.btnRematch.setAttribute('aria-disabled', info.rematchClosed ? 'true' : 'false');
     }
     if (fresh) {
