@@ -2,7 +2,7 @@
 
 `npm run release:check` fails until two values in `legal-tokens.json` are filled: `CONTACT_EMAIL` and `GOVERNING_LAW`. One command fills both. You choose both values. Do not let anyone guess them for you.
 
-Before you choose the two values, read the current contact sentence and the current governing-law sentence in `public/privacy.html`, `public/support.html` and `public/terms.html`. Each page has both sentences in English and in Chinese. You must read them first. You can read them on a phone at `https://neon-dodge-2xp8rz.freebuff.site/privacy.html`, `https://neon-dodge-2xp8rz.freebuff.site/support.html` and `https://neon-dodge-2xp8rz.freebuff.site/terms.html`, in English and Chinese; these are the pages players see now, because the site serves these pages now.
+Before you choose the two values, read the current contact sentence and the current governing-law sentence in `public/privacy.html`, `public/support.html` and `public/terms.html`. Each page has both sentences in English and in Chinese. You must read them first. Read the current contact and governing-law sentences in the files `public/privacy.html`, `public/support.html` and `public/terms.html` on branch `release/1.0.1-integration`, in English and Chinese. The live site does not show these files yet, so the files on the branch are the ones to read. To read them from a phone, ask the coding chat to show you those three files, or open them in the Freebuff app.
 
 ## 1. Fill the values
 
