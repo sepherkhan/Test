@@ -28,6 +28,12 @@ Look at each one on the first build.
    - `IOS_BUILD_NUMBER` is the build number. It is `1` now.
    - Raise `IOS_BUILD_NUMBER` by 1 before each new upload to App Store Connect.
 
+## iPhone-only App Store build
+
+- **What changed**: after `npx cap add ios`, the Codemagic step that patches the generated iOS project sets `TARGETED_DEVICE_FAMILY = 1` in `ios/App/App.xcodeproj/project.pbxproj`, so the app is iPhone-only. `npm run ios:precheck` fails if `codemagic.yaml` or the generated project is not iPhone-only, and Codemagic runs that check after the patch and before signing.
+- **Why**: Apple rejects an iPad app that does not support all four orientations unless it opts out with `UIRequiresFullScreen`. That key is absent, and iPadOS 26 and later ignore it. This portrait game therefore ships as an iPhone-only app.
+- **If you later want the iPad app**: change the Codemagic patch and the precheck to `TARGETED_DEVICE_FAMILY = 1,2` (or `2`), and add all four orientations for iPad in `Info.plist` and the Codemagic plist step; `UIRequiresFullScreen` is not enough on iPadOS 26 and later.
+
 ## Steps marked CHECK in `codemagic.yaml`
 
 1. **App Store Connect key name** (`integrations.app_store_connect: NEON_DODGE_ASC_KEY`)
@@ -55,7 +61,7 @@ Look at each one on the first build.
   If the build fails on a tool version, pin an exact Xcode version in `xcode:`.
 - **Upload to TestFlight**: after the build, the run uploads the `.ipa` to TestFlight.
   Check that the app appears in TestFlight in App Store Connect.
-- **Portrait lock**: the build sets portrait only for iPhone and iPad in `Info.plist`.
+- **Portrait lock (iPhone)**: the App Store build is iPhone-only and the build sets portrait only in `Info.plist`.
   After you install the TestFlight build, turn the phone and check that the game stays upright.
 - **Offline start**: the game works without a network connection. Turn on airplane mode and open the app.
 - **Signing permission**: the API key must have access to the app in App Store Connect.
