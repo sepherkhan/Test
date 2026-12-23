@@ -52,8 +52,8 @@ export default config;
           npm run build:app
       - name: Apply app icon, launch screen and Info.plist
         script: |
-          PBXPROJ=ios/App/App.xcodeproj/project.pbxproj
-          sed -i '' -E 's/TARGETED_DEVICE_FAMILY = "?[0-9,]+"?;/TARGETED_DEVICE_FAMILY = 1;/g' "$PBXPROJ"
+          # App Store build is iPhone-only: TARGETED_DEVICE_FAMILY = 1.
+          node scripts/patch-ios-device-family.mjs ios/App/App.xcodeproj/project.pbxproj
 `,
     'src/config/flags.ts': `const devToolsSetting = import.meta.env?.VITE_DEV_TOOLS;
 export const DEV_TOOLS_ENABLED = devToolsSetting === undefined || devToolsSetting === '1';
@@ -282,8 +282,8 @@ test('fails when codemagic.yaml does not set the iPhone-only device family', () 
   withFixture(
     {
       'codemagic.yaml': fixtureFiles()['codemagic.yaml'].replace(
-        /TARGETED_DEVICE_FAMILY = 1;/g,
-        'TARGETED_DEVICE_FAMILY = "1,2";',
+        /TARGETED_DEVICE_FAMILY = 1/g,
+        'TARGETED_DEVICE_FAMILY = "1,2"',
       ),
     },
     (root) => {

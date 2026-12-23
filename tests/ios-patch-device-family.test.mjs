@@ -42,7 +42,7 @@ test('patches a Capacitor-shaped project.pbxproj from "1,2" to 1', () => {
     assert.doesNotMatch(patched, /1,2/);
     assert.doesNotMatch(patched, /"1"/);
     const lines = patched.split('\n').filter((line) => line.includes('TARGETED_DEVICE_FAMILY'));
-    assert.equal(lines.length, 4);
+    assert.equal(lines.length, 2);
     for (const line of lines) {
       assert.equal(line, '\t\t\t\tTARGETED_DEVICE_FAMILY = 1;');
     }
@@ -62,7 +62,7 @@ test('keeps TARGETED_DEVICE_FAMILY = 1 when it is already 1', () => {
     assert.equal(second.status, 0, second.stderr || second.stdout);
     assert.equal(readFileSync(file, 'utf8'), once);
     const lines = once.split('\n').filter((line) => line.includes('TARGETED_DEVICE_FAMILY'));
-    assert.equal(lines.length, 4);
+    assert.equal(lines.length, 2);
     for (const line of lines) {
       assert.equal(line, '\t\t\t\tTARGETED_DEVICE_FAMILY = 1;');
     }

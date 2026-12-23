@@ -1,6 +1,7 @@
 # Pre-release clean room - NEON DODGE 1.0.1
 
 - Date: 2026-12-20
+- Current head: `release/1.0.1-integration`. The `feature/release-merge` lines below are kept as the record of the 2026-12-20 snapshot.
 - Release branch: `feature/release-merge`
 - Current head: `b0dcab12d23bff243ecab09fe7679db4adb95dc2` (`b0dcab1`)
 - Code head tested at the gate: `5135f053ed4f3948054f2756b8c9927e1d8f7286` (`5135f05`). The only later commit, `b0dcab1`, updates `docs/RELEASE-GATE-1.0.1.md`.

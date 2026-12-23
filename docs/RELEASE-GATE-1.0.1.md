@@ -1,5 +1,7 @@
 # Release Gate 1.0.1
 
+> Current head: `release/1.0.1-integration`. The `feature/release-merge` status below is kept as the record of that earlier tested head.
+
 ## Current status (tested head `7e5cc93`)
 
 - Branch: `feature/release-merge`. Tested head: `7e5cc933f76e57d5bff53de3b54b6ade26413b5c`. The doc commit that records this gate is on top of the tested head; no source file changed after the tested head.

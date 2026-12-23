@@ -1,5 +1,7 @@
 # Store screenshots v2: slots 1–10
 
+> Current head: `release/1.0.1-integration`. The `feature/release-merge` head named below is kept as a record of the capture snapshot.
+
 Status: all 10 slots (20 PNGs, one phone and one iPad image each) were captured in one run from build `79a9f3519611f9c8a97a94cb0eb9b5d7666fdcc7` (`79a9f35`) and pass the script checks and full-size visual review. The 20 PNGs are committed in `store/screenshots-final/` with the names `slot-01-phone.png` … `slot-10-ipad.png` (added in `0aef47b`, merged into `feature/release-merge` in `595485c`). They are the only screenshot upload set in the release folder. The App Store build is iPhone only and portrait only, so only the 10 phone PNGs are uploaded for this release; the 10 iPad PNGs stay for a future iPad build (an iPad portrait lock needs `UIRequiresFullScreen`, which iPadOS 26 ignores, so Apple can reject the build). Byte sizes and SHA-256 values are in `docs/store-screenshots-upload-1.0.1.md`; `npm run store:shots:check` passes on `feature/release-merge` at `b0dcab1`.
 
 ## Reviewed build
