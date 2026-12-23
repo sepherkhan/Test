@@ -4,8 +4,15 @@
  */
 
 import type { QuickMatchJson } from '../net/quickClient';
-import { blockName, isBlockedName, reportPlayer } from '../moderation';
+import { safeDisplayName, QUICK } from '../../hosting/leaderboard-rules.js';
+import { isBlockedName } from '../moderation';
+import type { NameActionTarget } from './nameActions';
+import { runEndModel } from '../game/runEnd';
+import { renderRunBreakdown } from './runBreakdown';
+import { t } from '../game/strings';
+import { getLang } from '../i18n';
 import { quickBarFraction, quickBarScale, type QuickOutcome, type QuickView } from './quickState';
+import { clearEndSummary, presentEndSummary } from './endSummary';
 
 export interface QuickMatchUIHandlers {
   onCancel: () => void;
@@ -17,6 +24,7 @@ export interface QuickMatchUIHandlers {
   onRematch: () => void;
   onResultMenu: () => void;
   onRematchMenu: () => void;
+  onMenu: (target: NameActionTarget) => void;
 }
 
 function byId<T extends HTMLElement>(id: string): T {
@@ -42,6 +50,7 @@ export interface QuickHudInfo {
   youScore: number;
   rivalScore: number;
   timeLeftMs: number;
+  rivalLabel?: string;
 }
 
 export interface QuickResultView {
@@ -71,19 +80,39 @@ export class QuickMatchUI {
 
   private readonly panelSearch: HTMLElement;
   private readonly panelOffline: HTMLElement;
+  private readonly offlineHeading: HTMLElement | null;
+  private readonly offlineBody: HTMLElement | null;
+  private readonly offlineNote: HTMLElement | null;
   private readonly panelReady: HTMLElement;
   private readonly panelWaiting: HTMLElement;
   private readonly panelResult: HTMLElement;
 
   private readonly searchElapsed: HTMLElement;
   private readonly searchAgain: HTMLElement;
+  private readonly searchWait: HTMLElement;
+  private readonly searchLoadingLine: HTMLElement;
+  private readonly searchSlowLine: HTMLElement;
+  private readonly searchSlowRetry: HTMLButtonElement;
+  private waitShowTimer = 0;
+  private waitSlowTimer = 0;
+  private readonly searchBot: HTMLButtonElement;
+  private readonly searchBotNote: HTMLElement;
   private readonly readyYou: HTMLElement;
   private readonly readyRival: HTMLElement;
   private readonly readyStatus: HTMLElement;
   private readonly waitScore: HTMLElement;
   private readonly resultTitle: HTMLElement;
   private readonly resultLine: HTMLElement;
+  private readonly resultYouScore: HTMLElement;
+  private readonly resultOppRow: HTMLElement;
+  private readonly resultOppName: HTMLElement;
+  private readonly resultOppScore: HTMLElement;
   private readonly resultNote: HTMLElement;
+  private readonly readyRivalWrap: HTMLElement;
+  private readonly readyMenu: HTMLButtonElement;
+  private readonly oppMenu: HTMLButtonElement;
+  private readonly runEnd: HTMLElement;
+  private readonly botOut: HTMLElement;
 
   private readonly actionsSearch: HTMLElement;
   private readonly actionsOffline: HTMLElement;
@@ -93,10 +122,6 @@ export class QuickMatchUI {
   private readonly actionsRematchWait: HTMLElement;
   private readonly btnReady: HTMLButtonElement;
   private readonly btnRematch: HTMLButtonElement;
-  private readonly btnReportReady: HTMLButtonElement;
-  private readonly btnBlockReady: HTMLButtonElement;
-  private readonly btnReport: HTMLButtonElement;
-  private readonly btnBlock: HTMLButtonElement;
 
   private view: QuickView = 'menu';
   private countdownLabel: string | null = null;
@@ -117,19 +142,39 @@ export class QuickMatchUI {
 
     this.panelSearch = byId('quick-panel-search');
     this.panelOffline = byId('quick-panel-offline');
+    this.offlineHeading = document.getElementById('quick-offline-heading');
+    this.offlineBody = document.getElementById('quick-offline-body');
+    this.offlineNote = document.getElementById('quick-offline-note');
     this.panelReady = byId('quick-panel-ready');
     this.panelWaiting = byId('quick-panel-waiting');
     this.panelResult = byId('quick-panel-result');
 
     this.searchElapsed = byId('quick-search-elapsed');
     this.searchAgain = byId('quick-search-again');
+    this.searchWait = byId('quick-search-wait');
+    this.searchLoadingLine = byId('quick-loading-line');
+    this.searchSlowLine = byId('quick-slow-line');
+    this.searchSlowRetry = byId<HTMLButtonElement>('btn-quick-slow-retry');
+    this.searchBot = byId<HTMLButtonElement>('btn-quick-search-bot');
+    this.searchBotNote = byId('quick-search-bot-note');
     this.readyYou = byId('quick-ready-you');
     this.readyRival = byId('quick-ready-rival');
     this.readyStatus = byId('quick-ready-status');
     this.waitScore = byId('quick-wait-score');
     this.resultTitle = byId('quick-result-title');
     this.resultLine = byId('quick-result-line');
+    this.resultYouScore = byId('quick-result-you-score');
+    this.resultOppRow = byId('quick-result-opp-row');
+    this.resultOppName = byId('quick-result-opp-name');
+    this.resultOppScore = byId('quick-result-opp-score');
     this.resultNote = byId('quick-result-note');
+    this.readyRivalWrap = byId('quick-ready-rival').parentElement as HTMLElement;
+    this.readyMenu = byId<HTMLButtonElement>('btn-quick-ready-menu');
+    this.oppMenu = byId<HTMLButtonElement>('btn-quick-opp-menu');
+    this.runEnd = byId('run-end-quick');
+    this.botOut = byId('quick-bot-out');
+    this.botOut.textContent = t('duel.botOut', 'en');
+    this.botOut.dataset.i18n = 'duel.botOut';
 
     this.actionsSearch = byId('quick-actions-search');
     this.actionsOffline = byId('quick-actions-offline');
@@ -139,10 +184,6 @@ export class QuickMatchUI {
     this.actionsRematchWait = byId('quick-actions-rematch');
     this.btnReady = byId<HTMLButtonElement>('btn-quick-ready');
     this.btnRematch = byId<HTMLButtonElement>('btn-quick-rematch');
-    this.btnReportReady = byId<HTMLButtonElement>('btn-quick-report-ready');
-    this.btnBlockReady = byId<HTMLButtonElement>('btn-quick-block-ready');
-    this.btnReport = byId<HTMLButtonElement>('btn-quick-report');
-    this.btnBlock = byId<HTMLButtonElement>('btn-quick-block');
 
     this.bind();
   }
@@ -163,6 +204,10 @@ export class QuickMatchUI {
     };
     wire('btn-quick-cancel', () => this.handlers.onCancel());
     wire('btn-quick-bot', () => this.handlers.onBot());
+    wire('btn-quick-search-bot', () => this.handlers.onBot());
+    byId<HTMLButtonElement>('btn-quick-bot').textContent = t('duel.botBtn', 'en');
+    this.searchBot.textContent = t('duel.botBtn', 'en');
+    this.searchBotNote.textContent = t('duel.botNote', 'en');
     wire('btn-quick-retry', () => this.handlers.onRetry());
     wire('btn-quick-back', () => this.handlers.onBack());
     wire('btn-quick-ready', () => this.handlers.onReady());
@@ -170,87 +215,83 @@ export class QuickMatchUI {
     wire('btn-quick-rematch', () => this.handlers.onRematch());
     wire('btn-quick-menu', () => this.handlers.onResultMenu());
     wire('btn-quick-menu-wait', () => this.handlers.onRematchMenu());
-    this.bindModeration(this.btnReportReady, this.btnBlockReady);
-    this.bindModeration(this.btnReport, this.btnBlock);
-  }
-
-  private bindModeration(reportBtn: HTMLButtonElement, blockBtn: HTMLButtonElement): void {
-    const { signal } = this.abort;
-    reportBtn.addEventListener(
+    wire('btn-quick-slow-retry', () => this.handlers.onRetry());
+    this.readyMenu.addEventListener(
       'click',
       (e) => {
         e.preventDefault();
-        reportBtn.blur();
-        void this.reportOpponent(reportBtn);
+        const name = this.opponentName;
+        if (!name) return;
+        this.handlers.onMenu({ name: safeDisplayName(name), mode: 'quick', source: 'quick' });
       },
       { signal },
     );
-    blockBtn.addEventListener(
+    this.oppMenu.addEventListener(
       'click',
       (e) => {
         e.preventDefault();
-        blockBtn.blur();
-        this.blockOpponent();
+        const name = this.lastResult?.rivalName || this.opponentName;
+        if (!name) return;
+        this.handlers.onMenu({ name: safeDisplayName(name), mode: 'quick', source: 'quick' });
       },
       { signal },
     );
   }
 
-  private opponentLabel(name: string): string {
-    if (!name) return 'RIVAL';
-    return isBlockedName(name) ? 'BLOCKED PLAYER' : name;
-  }
+  /** Update opponent names and row visibility; hiding blocked opponents on this device only. */
+  refreshOpponentLabels(): void {
+    const lang = getLang();
+    const placeholder = t('first.name.default', lang);
+    const readyRaw = this.opponentName.trim();
+    const readyBlocked = readyRaw.length > 0 && isBlockedName(this.opponentName);
+    const hasReadyOpponent = readyRaw.length > 0;
+    this.readyRivalWrap.hidden = readyBlocked;
+    this.readyRival.textContent = hasReadyOpponent ? safeDisplayName(this.opponentName) : placeholder;
+    this.readyMenu.hidden = !hasReadyOpponent || readyBlocked;
 
-  private refreshOpponentLabels(): void {
-    this.readyRival.textContent = this.opponentLabel(this.opponentName);
-    this.renderResultLine();
-  }
-
-  private renderResultLine(): void {
     const info = this.lastResult;
     if (!info) return;
-    const rival = info.bot ? info.rivalName || 'RIVAL' : this.opponentLabel(info.rivalName || this.opponentName);
-    this.resultLine.textContent = `YOU ${formatQuickScore(info.youScore)} · ${rival} ${formatQuickScore(info.rivalScore)}`;
-  }
-
-  private setModButtons(reportBtn: HTMLButtonElement, blockBtn: HTMLButtonElement, visible: boolean): void {
-    reportBtn.hidden = !visible;
-    blockBtn.hidden = !visible;
-    reportBtn.disabled = false;
-    reportBtn.textContent = 'REPORT';
-    blockBtn.disabled = false;
-    blockBtn.textContent = isBlockedName(this.opponentName) ? 'BLOCKED' : 'BLOCK';
-  }
-
-  private async reportOpponent(reportBtn: HTMLButtonElement): Promise<void> {
-    const name = this.opponentName;
-    if (!name || reportBtn.disabled) return;
-    reportBtn.disabled = true;
-    reportBtn.textContent = '...';
-    const res = await reportPlayer({ name, source: 'quick' });
-    reportBtn.textContent = res.ok ? 'REPORTED' : 'REPORT';
-    reportBtn.disabled = res.ok;
-  }
-
-  private blockOpponent(): void {
-    if (!this.opponentName) return;
-    blockName(this.opponentName);
-    this.refreshOpponentLabels();
-    const readyVisible = this.view === 'ready' && this.opponentName.trim().length > 0;
-    const resultVisible =
-      (this.view === 'result' || this.view === 'rematch_wait') &&
-      !!this.lastResult &&
-      !this.lastResult.bot &&
-      (this.lastResult.rivalName ?? '').trim().length > 0;
-    this.setModButtons(this.btnReportReady, this.btnBlockReady, readyVisible);
-    this.setModButtons(this.btnReport, this.btnBlock, resultVisible);
+    const rivalRaw = info.bot ? t('duel.stationComputer', lang) : info.rivalName || this.opponentName;
+    const resultBlocked = !info.bot && rivalRaw.trim().length > 0 && isBlockedName(rivalRaw);
+    const hasResultOpponent = rivalRaw.trim().length > 0;
+    const rivalName = info.bot
+      ? t('duel.stationComputer', lang)
+      : resultBlocked
+        ? placeholder
+        : hasResultOpponent
+          ? safeDisplayName(rivalRaw)
+          : placeholder;
+    this.resultYouScore.textContent = formatQuickScore(info.youScore);
+    this.resultOppScore.textContent = formatQuickScore(info.rivalScore);
+    this.resultOppName.textContent = rivalName;
+    this.resultOppRow.hidden = resultBlocked;
+    this.oppMenu.hidden = info.bot || !hasResultOpponent || resultBlocked;
+    this.resultLine.textContent = `${t('duel.stationYou', lang)} ${formatQuickScore(info.youScore)} · ${resultBlocked ? '' : rivalName} ${formatQuickScore(info.rivalScore)}`.trim();
   }
 
   destroy(): void {
+    this.cancelWaitTimers();
     this.abort.abort();
   }
 
-  sharesScreen(el: HTMLElement): boolean {
+  /** Cancel both slow-network timers (answer, error, close or Cancel). */
+  cancelWaitTimers(): void {
+    if (this.waitShowTimer) {
+      window.clearTimeout(this.waitShowTimer);
+      this.waitShowTimer = 0;
+    }
+    if (this.waitSlowTimer) {
+      window.clearTimeout(this.waitSlowTimer);
+      this.waitSlowTimer = 0;
+    }
+    this.searchWait.hidden = true;
+    this.searchWait.classList.remove('is-slow');
+    this.searchLoadingLine.hidden = false;
+    this.searchSlowLine.hidden = true;
+    this.searchSlowRetry.hidden = true;
+  }
+
+  usesScreen(el: HTMLElement): boolean {
     return this.screen === el;
   }
 
@@ -277,8 +318,10 @@ export class QuickMatchUI {
   }
 
   private setView(view: QuickView): void {
+    if (view !== 'result' && view !== 'rematch_wait') clearEndSummary();
     this.view = view;
     this.screen.classList.toggle('is-race', view === 'racing' || view === 'waiting_rival' || view === 'bot_race');
+    this.screen.classList.toggle('has-run-end', view === 'result' || view === 'rematch_wait');
   }
 
   setCountdown(text: string | null): void {
@@ -299,47 +342,109 @@ export class QuickMatchUI {
     this.countdown.classList.add('pop');
   }
 
-  showSearching(opts: { elapsedMs: number; timedOut: boolean; lookingAgain: boolean }): void {
+  /** The tap-only computer player button appears after the 10 s wait, never automatically. */
+  setSearchBotVisible(visible: boolean): void {
+    const show = Boolean(visible) && !this.panelSearch.hidden;
+    this.searchBot.hidden = !show;
+    this.searchBotNote.hidden = !show;
+  }
+
+  showSearching(opts: { elapsedMs: number; timedOut: boolean; lookingAgain: boolean; offline?: boolean }): void {
     this.setView('searching');
+    this.setBotOut(false);
     this.setCountdown(null);
     this.hidePanels();
     this.hideActions();
+    this.cancelWaitTimers();
+    this.searchBot.hidden = true;
+    this.searchBotNote.hidden = true;
     if (opts.timedOut) {
+      const offline = Boolean(opts.offline);
       this.panelOffline.hidden = false;
       this.actionsOffline.hidden = false;
+      if (this.offlineHeading) this.offlineHeading.hidden = offline;
+      if (this.offlineBody) this.offlineBody.hidden = offline;
+      if (this.offlineNote) this.offlineNote.hidden = !offline;
     } else {
       this.panelSearch.hidden = false;
       this.actionsSearch.hidden = false;
       this.searchAgain.hidden = !opts.lookingAgain;
       this.searchElapsed.textContent = formatQuickTime(opts.elapsedMs);
+      const showAfter = Math.max(0, 300 - opts.elapsedMs);
+      const slowAfter = Math.max(0, 8000 - opts.elapsedMs);
+      const revealWait = () => {
+        this.searchWait.hidden = false;
+        this.searchWait.classList.remove('is-slow');
+        this.searchLoadingLine.hidden = false;
+        this.searchSlowLine.hidden = true;
+        this.searchSlowRetry.hidden = true;
+      };
+      const revealSlow = () => {
+        this.searchWait.hidden = false;
+        this.searchWait.classList.add('is-slow');
+        this.searchLoadingLine.hidden = true;
+        this.searchSlowLine.hidden = false;
+        this.searchSlowRetry.hidden = false;
+      };
+      if (opts.elapsedMs >= 8000) {
+        revealSlow();
+      } else {
+        if (opts.elapsedMs >= 300) revealWait();
+        else {
+          this.waitShowTimer = window.setTimeout(() => {
+            this.waitShowTimer = 0;
+            if (this.view === 'searching' && !this.panelSearch.hidden) revealWait();
+          }, showAfter);
+        }
+        this.waitSlowTimer = window.setTimeout(() => {
+          this.waitSlowTimer = 0;
+          if (this.view === 'searching' && !this.panelSearch.hidden) revealSlow();
+        }, slowAfter);
+      }
     }
   }
 
-  updateSearchElapsed(elapsedMs: number): void {
-    if (this.view !== 'searching' || this.panelSearch.hidden) return;
-    const text = formatQuickTime(elapsedMs);
-    if (this.searchElapsed.textContent !== text) this.searchElapsed.textContent = text;
+  updateSearchElapsed(_elapsedMs: number): void {
+    /* Static waiting panel: no ticking elapsed timer or animated dots. */
   }
 
-  showReady(match: QuickMatchJson, youReady: boolean): void {
+  /** One static line shown while a bot is out; never a timer or moving text. */
+  setBotOut(visible: boolean): void {
+    const show = Boolean(visible);
+    if (this.botOut.hidden === !show) return;
+    this.botOut.hidden = !show;
+    if (show) {
+      this.botOut.textContent = t('duel.botOut', 'en');
+      this.botOut.dataset.i18n = 'duel.botOut';
+    }
+  }
+
+  showReady(match: QuickMatchJson, _youReady: boolean): void {
+    this.cancelWaitTimers();
     this.setView('ready');
+    this.setBotOut(false);
     this.hidePanels();
     this.hideActions();
     this.panelReady.hidden = false;
     this.actionsReady.hidden = false;
-    const youName = match.you.name || 'YOU';
+    const owner = match.you.side === 'a';
+    const lang = getLang();
+    const youLabel = t('duel.stationYou', lang);
+    const youName = match.you.name || youLabel;
     this.opponentName = match.opponent.name || '';
-    this.readyYou.textContent = youName;
-    this.readyRival.textContent = this.opponentLabel(this.opponentName);
-    this.setModButtons(this.btnReportReady, this.btnBlockReady, this.opponentName.trim().length > 0);
-    const status = youReady ? 'WAITING FOR RIVAL' : 'GET READY';
+    this.readyYou.textContent = `${youLabel} ${safeDisplayName(youName)}`;
+    this.refreshOpponentLabels();
+    if (this.opponentName === 'Computer') this.readyRival.textContent = t('duel.stationComputer', lang);
+    const status = owner ? t('duel.start', lang) : t('duel.ownerOnly', lang);
     this.readyStatus.textContent = status;
     this.btnReady.textContent = status;
-    this.btnReady.disabled = youReady;
-    this.btnReady.setAttribute('aria-disabled', youReady ? 'true' : 'false');
+    this.btnReady.disabled = !owner;
+    this.btnReady.setAttribute('aria-disabled', owner ? 'false' : 'true');
+    this.btnReady.hidden = !owner;
   }
 
   showRacing(): void {
+    this.cancelWaitTimers();
     this.setView('racing');
     this.hidePanels();
     this.hideActions();
@@ -347,32 +452,50 @@ export class QuickMatchUI {
   }
 
   showWaiting(score: number): void {
+    this.cancelWaitTimers();
     this.setView('waiting_rival');
+    this.setBotOut(false);
     this.setCountdown(null);
     this.hidePanels();
     this.hideActions();
     this.panelWaiting.hidden = false;
     this.actionsWait.hidden = false;
-    this.waitScore.textContent = `YOU ${formatQuickScore(score)}`;
+    this.waitScore.textContent = `${t('duel.stationYou', getLang())} ${formatQuickScore(score)}`;
   }
 
-  showResult(info: QuickResultView): void {
+  showResult(info: QuickResultView, runId = ''): void {
+    const fresh = this.view !== 'result' && this.view !== 'rematch_wait';
+    this.cancelWaitTimers();
     this.setView(info.rematchWaiting ? 'rematch_wait' : 'result');
+    this.setBotOut(false);
     this.setCountdown(null);
     this.hidePanels();
     this.hideActions();
     this.panelResult.hidden = false;
-    let title = 'DRAW';
-    if (info.outcome === 'win') title = 'WIN';
-    else if (info.outcome === 'lose') title = 'LOSE';
+    const lang = getLang();
+    let title = lang === 'zh' ? '平局' : 'DRAW';
+    if (info.outcome === 'win') title = t('duel.win', lang);
+    else if (info.outcome === 'lose') title = t('duel.lose', lang);
     this.resultTitle.textContent = title;
     this.lastResult = info;
     if (!info.bot) this.opponentName = info.rivalName || this.opponentName;
-    this.renderResultLine();
-    this.setModButtons(this.btnReport, this.btnBlock, !info.bot && (info.rivalName ?? '').trim().length > 0);
+    this.refreshOpponentLabels();
+    const quickModel = runEndModel({
+      mode: 'quick',
+      score: info.youScore,
+      best: info.youScore,
+      timeSec: QUICK.MATCH_MS / 1000,
+      isNewBest: false,
+      sparks: 0,
+    });
+    renderRunBreakdown(this.runEnd, quickModel);
+    this.panelResult.classList.add('has-run-end');
+    const menuLabel = lang === 'zh' ? quickModel.buttonLabelZh : quickModel.buttonLabel;
+    byId<HTMLButtonElement>('btn-quick-menu').textContent = menuLabel;
+    byId<HTMLButtonElement>('btn-quick-menu-wait').textContent = menuLabel;
     let note = '';
-    if (info.rematchClosed) note = 'RIVAL LEFT';
-    else if (info.rematchWaiting) note = 'WAITING FOR RIVAL';
+    if (info.rematchClosed) note = lang === 'zh' ? '对手已离开。' : 'Opponent left.';
+    else if (info.rematchWaiting) note = lang === 'zh' ? '正在等待对手。' : 'Waiting for opponent.';
     this.resultNote.textContent = note;
     this.resultNote.hidden = note === '';
     this.resultNote.classList.toggle('is-closed', info.rematchClosed);
@@ -383,17 +506,32 @@ export class QuickMatchUI {
       this.actionsResult.hidden = false;
       this.btnRematch.disabled = info.rematchClosed;
       this.btnRematch.hidden = false;
-      this.btnRematch.textContent = info.bot ? 'REMATCH' : 'REMATCH';
+      this.btnRematch.textContent = lang === 'zh' ? '再来一局' : 'REMATCH';
       this.btnRematch.setAttribute('aria-disabled', info.rematchClosed ? 'true' : 'false');
     }
+    if (fresh) {
+      if (!this.resultTitle.hasAttribute('tabindex')) this.resultTitle.setAttribute('tabindex', '-1');
+      this.resultTitle.focus({ preventScroll: true });
+    }
+    presentEndSummary({
+      runId: runId || `quick:${info.outcome ?? 'none'}:${info.youScore}:${info.rivalScore}`,
+      mode: 'quick',
+      level: null,
+      score: info.youScore,
+      best: info.youScore,
+      newBest: false,
+      locale: lang,
+    });
   }
 
   updateHud(info: QuickHudInfo): void {
     const tag = info.tag;
     if (this.hudTag.textContent !== tag) this.hudTag.textContent = tag;
-    const youText = `YOU ${formatQuickScore(info.youScore)}`;
+    const lang = getLang();
+    const youText = `${t('duel.stationYou', lang)} ${formatQuickScore(info.youScore)}`;
     if (this.hudYou.textContent !== youText) this.hudYou.textContent = youText;
-    const rivalText = `RIVAL ${formatQuickScore(info.rivalScore)}`;
+    const rivalLabel = info.rivalLabel ?? t('duel.stationOpponent', lang);
+    const rivalText = `${rivalLabel} ${formatQuickScore(info.rivalScore)}`;
     if (this.hudRival.textContent !== rivalText) this.hudRival.textContent = rivalText;
     const timeText = formatQuickTime(info.timeLeftMs);
     if (this.hudTimer.textContent !== timeText) this.hudTimer.textContent = timeText;
@@ -402,6 +540,7 @@ export class QuickMatchUI {
     this.barRival.style.transform = `scaleX(${quickBarFraction(info.rivalScore, scale).toFixed(3)})`;
   }
 
+  // DEV_TOOLS_START
   debugInfo(): Record<string, unknown> {
     const vis = (el: HTMLElement) => !el.hidden;
     return {
@@ -414,12 +553,19 @@ export class QuickMatchUI {
       barRival: this.barRival.style.transform,
       countdown: this.countdownLabel,
       searchElapsed: this.searchElapsed.textContent ?? '',
+      searchWaitVisible: vis(this.searchWait),
+      searchLoadingVisible: vis(this.searchLoadingLine),
+      searchSlowVisible: vis(this.searchSlowLine),
+      searchSlowRetryVisible: vis(this.searchSlowRetry),
       lookingAgain: vis(this.searchAgain),
+      searchBotVisible: vis(this.searchBot),
       readyYou: this.readyYou.textContent ?? '',
       readyRival: this.readyRival.textContent ?? '',
       readyStatus: this.readyStatus.textContent ?? '',
       readyDisabled: this.btnReady.disabled,
       waitScore: this.waitScore.textContent ?? '',
+      botOutVisible: vis(this.botOut),
+      botOut: this.botOut.textContent ?? '',
       resultTitle: this.resultTitle.textContent ?? '',
       resultLine: this.resultLine.textContent ?? '',
       resultNote: this.resultNote.textContent ?? '',
@@ -427,6 +573,7 @@ export class QuickMatchUI {
       panels: {
         search: vis(this.panelSearch),
         offline: vis(this.panelOffline),
+        offlineNote: this.offlineNote ? vis(this.offlineNote) : false,
         ready: vis(this.panelReady),
         waiting: vis(this.panelWaiting),
         result: vis(this.panelResult),
@@ -444,4 +591,6 @@ export class QuickMatchUI {
       screenVisible: this.screen.classList.contains('show'),
     };
   }
+  // DEV_TOOLS_END
+
 }

@@ -9,6 +9,7 @@ import { themeRewardKey } from '../game/levels';
 import { drawOrbArt, drawShieldArt, getSkin, isSkinId, type SkinDef, SKINS } from '../game/skins';
 import { TapGuard } from '../game/tapGuard';
 import { THEMES, type ThemeDef } from '../game/themes';
+import { getLang } from '../i18n';
 
 export interface ShopState {
   coins: number;
@@ -41,11 +42,30 @@ interface TileRefs {
   price: HTMLElement;
   /** "120 more" line under the price of a locked tile. */
   more: HTMLElement;
+  state?: HTMLElement;
 }
 
 interface ThemeRefs {
   button: HTMLButtonElement;
   need: HTMLElement;
+  state?: HTMLElement;
+}
+
+function stateIcon(kind: 'locked' | 'owned' | 'selected'): string {
+  if (kind === 'locked') {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2" /><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" /></svg>';
+  }
+  if (kind === 'selected') {
+    return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7" /><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none" /></svg>';
+  }
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.2 4.4 4.3L19 7" /></svg>';
+}
+
+function stateLabel(kind: 'locked' | 'owned' | 'selected'): string {
+  const zh = getLang() === 'zh';
+  if (kind === 'selected') return zh ? '已选中' : 'Selected';
+  if (kind === 'owned') return zh ? '已拥有' : 'Owned';
+  return zh ? '未解锁' : 'Locked';
 }
 
 function themeIsOpen(theme: ThemeDef, state: ShopState): boolean {
@@ -99,10 +119,10 @@ export class ShopUI {
   constructor(handlers: ShopHandlers) {
     this.handlers = handlers;
     this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.grid = byId('shop-grid');
+    this.grid = byId('shop-skin-grid');
     this.gridWrap = this.grid.parentElement as HTMLElement;
     this.themeGrid = byId('theme-grid');
-    this.previewCanvas = byId<HTMLCanvasElement>('shop-preview');
+    this.previewCanvas = byId<HTMLCanvasElement>('shop-skin-preview');
     this.previewCtx = this.previewCanvas.getContext('2d');
     this.previewName = byId('shop-skin-name');
     this.previewBlurb = byId('shop-skin-blurb');
@@ -387,6 +407,15 @@ export class ShopUI {
       refs.price.textContent = owned ? (selected ? 'EQUIPPED' : 'OWNED') : 'CRATE SKIN';
       refs.more.textContent = '';
       refs.more.classList.add('is-hidden');
+      const skinState: 'locked' | 'owned' | 'selected' = selected ? 'selected' : owned ? 'owned' : 'locked';
+      refs.button.dataset.state = skinState;
+      if (!refs.state) {
+        refs.state = document.createElement('span');
+        refs.state.className = 'skin-tile__state';
+        refs.button.appendChild(refs.state);
+      }
+      refs.state.dataset.kind = skinState;
+      refs.state.innerHTML = `${stateIcon(skinState)}<span class="state-text">${stateLabel(skinState)}</span>`;
     }
 
     this.grid.setAttribute('aria-activedescendant', `skin-tile-${preview.id}`);
@@ -422,6 +451,15 @@ export class ShopUI {
       refs.button.dataset.levelLocked = String(!themeOpen);
       refs.button.setAttribute('aria-checked', String(active));
       refs.need.textContent = themeOpen ? '' : `CLEAR LEVEL ${theme.unlockLevel}`;
+      const themeState: 'locked' | 'owned' | 'selected' = active ? 'selected' : themeOpen ? 'owned' : 'locked';
+      refs.button.dataset.state = themeState;
+      if (!refs.state) {
+        refs.state = document.createElement('span');
+        refs.state.className = 'theme-tile__state';
+        refs.button.appendChild(refs.state);
+      }
+      refs.state.dataset.kind = themeState;
+      refs.state.innerHTML = `${stateIcon(themeState)}<span class="state-text">${stateLabel(themeState)}</span>`;
       refs.button.tabIndex = active ? 0 : -1;
     }
     this.updateScrollFade();

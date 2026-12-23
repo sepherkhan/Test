@@ -139,7 +139,14 @@ function memoryStorage(initial = {}) {
 }
 
 const WAVE3 = ['ocean', 'dinosaur'];
-const ALL_CRATES = ['spaceship', 'animal', 'alien', 'car', 'christmas', 'sports', 'food', 'music', 'fantasy', 'robot', ...WAVE3];
+const PICKLEBALL = ['pickleball'];
+const WAVE4 = ['garden', 'weather', 'toybox', 'school'];
+const WAVE4B = ['camping', 'cinema', 'ninja', 'clinic', 'detective'];
+const WAVE5 = ['deep_sea', 'big_top', 'robot_lab', 'pirate_crew', 'frost', 'dino_park', 'bloom', 'ghosts', 'spellbook'];
+const WAVE6 = ['volcano', 'arcade', 'desert', 'knight', 'jungle', 'clock_tower', 'dream', 'puzzle', 'night_market', 'fireworks'];
+const WAVE3_LIVE = ['spaceship', 'animal', 'alien', 'car', 'christmas', 'sports', 'food', 'music', 'fantasy', 'robot'];
+const LIVE_12 = WAVE3_LIVE;
+const ALL_CRATES = [...LIVE_12, ...WAVE3, ...PICKLEBALL, ...WAVE4, ...WAVE4B, ...WAVE5, ...WAVE6];
 
 const EXPECTED_NAMES = {
   ocean_bubbleray: ['Bubble Ray', '泡泡鳐鱼'],
@@ -171,8 +178,9 @@ const EXPECTED_TIERS = {
 
 test('wave 3: name and duplicate gate passes live 100 vs new 20 and catches collisions', () => {
   const rows = cratesMod.CRATE_SKIN_ROWS;
+  const baseCrates = LIVE_12;
   const live = rows
-    .filter((row) => !WAVE3.includes(row.crate))
+    .filter((row) => WAVE3_LIVE.includes(row.crate))
     .map((row) => ({ id: row.id, name: row.name, zhName: stringsMod.STRINGS.zh[`skin.${row.id}.name`] }));
   const added = rows
     .filter((row) => WAVE3.includes(row.crate))
@@ -207,10 +215,14 @@ test('wave 3: name and duplicate gate passes live 100 vs new 20 and catches coll
 test('wave 3: OCEAN is picker 11, DINOSAUR is picker 12, ids, tiers, names and secrets match', () => {
   assert.deepEqual(cratesMod.CRATES.map((crate) => crate.id), ALL_CRATES);
   assert.deepEqual(cratesMod.CRATE_WAVE3_IDS, WAVE3);
-  assert.equal(cratesMod.CRATES.length, 12);
+  assert.equal(cratesMod.CRATES.length, 41);
+  assert.equal(cratesMod.CRATES[10].id, 'ocean');
+  assert.equal(cratesMod.CRATES[11].id, 'dinosaur');
+  assert.equal(cratesMod.CRATES[12].id, 'pickleball');
   assert.deepEqual(cratesMod.CRATE_SECRET_IDS.ocean, 'ocean_kraken');
   assert.deepEqual(cratesMod.CRATE_SECRET_IDS.dinosaur, 'dino_trexking');
-  assert.equal(Object.keys(cratesMod.CRATE_SECRET_IDS).length, 12);
+  assert.deepEqual(cratesMod.CRATE_SECRET_IDS.pickleball, 'pickleball_dinklegend');
+  assert.equal(Object.keys(cratesMod.CRATE_SECRET_IDS).length, 24);
 
   for (const crate of WAVE3) {
     const rows = cratesMod.skinsInCrate(crate);
@@ -248,17 +260,29 @@ test('wave 3: crate strings in EN and zh match the spec', () => {
   assert.equal(cratesMod.getCrate('dinosaur').glow, '110,155,47');
 });
 
-test('wave 3: costs 50/500 and odds are identical across all 12 crates', () => {
+test('wave 3: costs 50/500 and odds are identical across all 41 crates', () => {
   assert.equal(lootMod.LOOT_COST, 50);
   assert.equal(lootMod.LOOT_TEN_COST, 500);
   assert.deepEqual(lootMod.LOOT_ODDS, { common: 499000, rare: 300000, epic: 150000, legendary: 50000, secret: 1000 });
   for (const crate of ALL_CRATES) {
     const catalogue = skinsMod.CRATE_LOOT_CATALOGUES[crate];
     assert.equal(catalogue.length, 10, `${crate} catalogue has 10 skins`);
-    assert.deepEqual(
-      catalogue.map((entry) => entry.tier).sort(),
-      ['common', 'common', 'common', 'epic', 'epic', 'legendary', 'legendary', 'rare', 'rare', 'secret'],
-    );
+    const sorted = catalogue.map((entry) => entry.tier).sort();
+    if (WAVE4.includes(crate) || WAVE4B.includes(crate)) {
+      assert.deepEqual(sorted, ['common', 'common', 'common', 'common', 'epic', 'rare', 'rare', 'uncommon', 'uncommon', 'uncommon']);
+    } else if (['deep_sea', 'big_top', 'robot_lab', 'pirate_crew'].includes(crate)) {
+      assert.deepEqual(sorted, ['common', 'common', 'common', 'common', 'common', 'epic', 'legendary', 'rare', 'rare', 'rare']);
+    } else if (['frost', 'dino_park', 'bloom', 'ghosts'].includes(crate)) {
+      assert.deepEqual(sorted, ['common', 'common', 'common', 'common', 'common', 'epic', 'epic', 'rare', 'rare', 'rare']);
+    } else if (['volcano', 'arcade', 'desert', 'knight', 'jungle'].includes(crate)) {
+      assert.deepEqual(sorted, ['common', 'common', 'common', 'common', 'common', 'epic', 'legendary', 'rare', 'rare', 'rare']);
+    } else if (['clock_tower', 'dream', 'puzzle', 'night_market'].includes(crate)) {
+      assert.deepEqual(sorted, ['common', 'common', 'common', 'common', 'common', 'epic', 'epic', 'rare', 'rare', 'rare']);
+    } else if (crate === 'spellbook' || crate === 'fireworks') {
+      assert.deepEqual(sorted, ['common', 'common', 'common', 'common', 'common', 'epic', 'rare', 'rare', 'rare', 'secret']);
+    } else {
+      assert.deepEqual(sorted, ['common', 'common', 'common', 'epic', 'epic', 'legendary', 'legendary', 'rare', 'rare', 'secret']);
+    }
     for (const count of [1, 10]) {
       const result = lootMod.resolveLootOpen({ balance: 1000, owned: [], count, seed: 4242, catalogue });
       assert.equal(result.ok, true);
@@ -297,25 +321,25 @@ test('wave 3: old saves get both crates at 0/10 with no free SPARKS and migratio
   }
 });
 
-test('wave 3: DEV ALLSKINS owns all 120 skins and 12 seals', () => {
+test('wave 3: DEV ALLSKINS owns all 410 skins and 24 seals', () => {
   const storage = memoryStorage();
   globalThis.window = { localStorage: storage };
   storage.setItem('neonDodge.save', JSON.stringify({ ...saveMod.defaultSave(), sparks: 60, sparksAt: 100, updatedAt: 100 }));
   const result = cheatsMod.applyCheatCode('ALLSKINS');
   assert.equal(result.ok, true);
-  assert.match(result.message, /120/);
+  assert.match(result.message, /410/);
   const store = new saveMod.SaveStore();
-  assert.equal(store.current.owned.length, 120);
-  assert.equal(store.current.owned.filter((id) => skinsMod.isSkinId(id)).length, 120);
+  assert.equal(store.current.owned.length, 410);
+  assert.equal(store.current.owned.filter((id) => skinsMod.isSkinId(id)).length, 410);
   const secretIds = Object.values(skinsMod.CRATE_SECRET_IDS);
-  assert.equal(secretIds.length, 12);
+  assert.equal(secretIds.length, 24);
   for (const id of secretIds) assert.ok(store.current.owned.includes(id), `${id} owned by ALLSKINS`);
   assert.equal(store.current.sparks, 60, 'ALLSKINS does not add SPARKS');
   const info = cheatsMod.CHEAT_CODES.find((entry) => entry.code === 'ALLSKINS');
-  assert.match(info.description, /120/);
+  assert.match(info.description, /410/);
 });
 
-test('wave 3: all 120 skins draw at 48 px and big sizes, normal and Reduce Motion, no images', () => {
+test('wave 3: all 410 skins draw at 48 px and big sizes, normal and Reduce Motion, no images', () => {
   for (const skin of skinsMod.ALL_SKINS) {
     for (const radius of [12, 24, 64]) {
       for (const reducedMotion of [false, true]) {

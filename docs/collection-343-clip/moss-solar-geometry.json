@@ -1,0 +1,468 @@
+{
+  "343x740-en-m-1x": {
+    "moss-mushroom": {
+      "before": {
+        "wrap": {
+          "x": 12,
+          "y": 515.67,
+          "w": 319,
+          "h": 212.33
+        },
+        "tile": {
+          "x": 234,
+          "y": 564.11,
+          "w": 97,
+          "h": 114.19
+        },
+        "name": {
+          "x": 234,
+          "y": 665.11,
+          "w": 97,
+          "h": 13.19
+        },
+        "nameText": "Moss Mushroom",
+        "nameHtml": "Moss Mushroom",
+        "lines": [
+          {
+            "left": 234,
+            "right": 334.14,
+            "top": 665.11,
+            "bottom": 678.11,
+            "width": 100.14,
+            "height": 13
+          }
+        ]
+      },
+      "after": {
+        "wrap": {
+          "x": 12,
+          "y": 515.67,
+          "w": 319,
+          "h": 212.33
+        },
+        "tile": {
+          "x": 234,
+          "y": 558.3,
+          "w": 97,
+          "h": 127.38
+        },
+        "name": {
+          "x": 234,
+          "y": 659.3,
+          "w": 97,
+          "h": 26.38
+        },
+        "nameText": "Moss Mushroom",
+        "nameHtml": "Moss Mushroom",
+        "lines": [
+          {
+            "left": 266.44,
+            "right": 298.56,
+            "top": 659.3,
+            "bottom": 672.3,
+            "width": 32.13,
+            "height": 13
+          },
+          {
+            "left": 250.38,
+            "right": 314.63,
+            "top": 672.48,
+            "bottom": 685.48,
+            "width": 64.25,
+            "height": 13
+          }
+        ]
+      }
+    },
+    "solar-phoenix": {
+      "before": {
+        "wrap": {
+          "x": 12,
+          "y": 515.67,
+          "w": 319,
+          "h": 212.33
+        },
+        "tile": {
+          "x": 234,
+          "y": 564.23,
+          "w": 97,
+          "h": 114.19
+        },
+        "name": {
+          "x": 234,
+          "y": 665.23,
+          "w": 97,
+          "h": 13.19
+        },
+        "nameText": "SOLAR PHOENIX",
+        "nameHtml": "SOLAR PHOENIX",
+        "lines": [
+          {
+            "left": 234,
+            "right": 331.14,
+            "top": 665.23,
+            "bottom": 678.23,
+            "width": 97.14,
+            "height": 13
+          }
+        ]
+      },
+      "after": {
+        "wrap": {
+          "x": 12,
+          "y": 515.67,
+          "w": 319,
+          "h": 212.33
+        },
+        "tile": {
+          "x": 234,
+          "y": 558.23,
+          "w": 97,
+          "h": 127.38
+        },
+        "name": {
+          "x": 234,
+          "y": 659.23,
+          "w": 97,
+          "h": 26.38
+        },
+        "nameText": "SOLAR PHOENIX",
+        "nameHtml": "SOLAR PHOENIX",
+        "lines": [
+          {
+            "left": 262.55,
+            "right": 302.45,
+            "top": 659.23,
+            "bottom": 672.23,
+            "width": 39.91,
+            "height": 13
+          },
+          {
+            "left": 255.77,
+            "right": 309.23,
+            "top": 672.42,
+            "bottom": 685.42,
+            "width": 53.47,
+            "height": 13
+          }
+        ]
+      }
+    }
+  },
+  "343x740-en-m-2x": {
+    "moss-mushroom": {
+      "before": {
+        "wrap": {
+          "x": 12,
+          "y": 515.67,
+          "w": 319,
+          "h": 212.33
+        },
+        "tile": {
+          "x": 234,
+          "y": 564.11,
+          "w": 97,
+          "h": 114.19
+        },
+        "name": {
+          "x": 234,
+          "y": 665.11,
+          "w": 97,
+          "h": 13.19
+        },
+        "nameText": "Moss Mushroom",
+        "nameHtml": "Moss Mushroom",
+        "lines": [
+          {
+            "left": 234,
+            "right": 331.73,
+            "top": 665.11,
+            "bottom": 678.11,
+            "width": 97.73,
+            "height": 13
+          }
+        ]
+      },
+      "after": {
+        "wrap": {
+          "x": 12,
+          "y": 515.67,
+          "w": 319,
+          "h": 212.33
+        },
+        "tile": {
+          "x": 234,
+          "y": 558.3,
+          "w": 97,
+          "h": 127.38
+        },
+        "name": {
+          "x": 234,
+          "y": 659.3,
+          "w": 97,
+          "h": 26.38
+        },
+        "nameText": "Moss Mushroom",
+        "nameHtml": "Moss Mushroom",
+        "lines": [
+          {
+            "left": 267.14,
+            "right": 297.86,
+            "top": 659.3,
+            "bottom": 672.3,
+            "width": 30.72,
+            "height": 13
+          },
+          {
+            "left": 250.8,
+            "right": 314.2,
+            "top": 672.48,
+            "bottom": 685.48,
+            "width": 63.41,
+            "height": 13
+          }
+        ]
+      }
+    },
+    "solar-phoenix": {
+      "before": {
+        "wrap": {
+          "x": 12,
+          "y": 515.67,
+          "w": 319,
+          "h": 212.33
+        },
+        "tile": {
+          "x": 234,
+          "y": 564.23,
+          "w": 97,
+          "h": 114.19
+        },
+        "name": {
+          "x": 234,
+          "y": 665.23,
+          "w": 97,
+          "h": 13.19
+        },
+        "nameText": "SOLAR PHOENIX",
+        "nameHtml": "SOLAR PHOENIX",
+        "lines": [
+          {
+            "left": 234,
+            "right": 332.16,
+            "top": 665.23,
+            "bottom": 678.23,
+            "width": 98.16,
+            "height": 13
+          }
+        ]
+      },
+      "after": {
+        "wrap": {
+          "x": 12,
+          "y": 515.67,
+          "w": 319,
+          "h": 212.33
+        },
+        "tile": {
+          "x": 234,
+          "y": 558.23,
+          "w": 97,
+          "h": 127.38
+        },
+        "name": {
+          "x": 234,
+          "y": 659.23,
+          "w": 97,
+          "h": 26.38
+        },
+        "nameText": "SOLAR PHOENIX",
+        "nameHtml": "SOLAR PHOENIX",
+        "lines": [
+          {
+            "left": 262.41,
+            "right": 302.58,
+            "top": 659.23,
+            "bottom": 672.23,
+            "width": 40.17,
+            "height": 13
+          },
+          {
+            "left": 255.31,
+            "right": 309.69,
+            "top": 672.42,
+            "bottom": 685.42,
+            "width": 54.38,
+            "height": 13
+          }
+        ]
+      }
+    }
+  },
+  "343x740-en-l-1x": {
+    "moss-mushroom": {
+      "before": {
+        "wrap": {
+          "x": 12,
+          "y": 525.84,
+          "w": 319,
+          "h": 202.16
+        },
+        "tile": {
+          "x": 234,
+          "y": 561.56,
+          "w": 97,
+          "h": 131.38
+        },
+        "name": {
+          "x": 234,
+          "y": 662.56,
+          "w": 97,
+          "h": 30.38
+        },
+        "nameText": "Moss Mushroom",
+        "nameHtml": "Moss Mushroom",
+        "lines": [
+          {
+            "left": 264,
+            "right": 301,
+            "top": 662.56,
+            "bottom": 677.56,
+            "width": 37,
+            "height": 15
+          },
+          {
+            "left": 245,
+            "right": 319.98,
+            "top": 677.75,
+            "bottom": 692.75,
+            "width": 74.98,
+            "height": 15
+          }
+        ]
+      },
+      "after": {
+        "wrap": {
+          "x": 12,
+          "y": 525.84,
+          "w": 319,
+          "h": 202.16
+        },
+        "tile": {
+          "x": 234,
+          "y": 561.56,
+          "w": 97,
+          "h": 131.38
+        },
+        "name": {
+          "x": 234,
+          "y": 662.56,
+          "w": 97,
+          "h": 30.38
+        },
+        "nameText": "Moss Mushroom",
+        "nameHtml": "Moss Mushroom",
+        "lines": [
+          {
+            "left": 264,
+            "right": 301,
+            "top": 662.56,
+            "bottom": 677.56,
+            "width": 37,
+            "height": 15
+          },
+          {
+            "left": 245,
+            "right": 319.98,
+            "top": 677.75,
+            "bottom": 692.75,
+            "width": 74.98,
+            "height": 15
+          }
+        ]
+      }
+    },
+    "solar-phoenix": {
+      "before": {
+        "wrap": {
+          "x": 12,
+          "y": 525.84,
+          "w": 319,
+          "h": 202.16
+        },
+        "tile": {
+          "x": 234,
+          "y": 560.88,
+          "w": 97,
+          "h": 131.38
+        },
+        "name": {
+          "x": 234,
+          "y": 661.88,
+          "w": 97,
+          "h": 30.38
+        },
+        "nameText": "SOLAR PHOENIX",
+        "nameHtml": "SOLAR PHOENIX",
+        "lines": [
+          {
+            "left": 259.13,
+            "right": 305.88,
+            "top": 661.88,
+            "bottom": 676.88,
+            "width": 46.75,
+            "height": 15
+          },
+          {
+            "left": 249.88,
+            "right": 315.11,
+            "top": 677.06,
+            "bottom": 692.06,
+            "width": 65.23,
+            "height": 15
+          }
+        ]
+      },
+      "after": {
+        "wrap": {
+          "x": 12,
+          "y": 525.84,
+          "w": 319,
+          "h": 202.16
+        },
+        "tile": {
+          "x": 234,
+          "y": 560.88,
+          "w": 97,
+          "h": 131.38
+        },
+        "name": {
+          "x": 234,
+          "y": 661.88,
+          "w": 97,
+          "h": 30.38
+        },
+        "nameText": "SOLAR PHOENIX",
+        "nameHtml": "SOLAR PHOENIX",
+        "lines": [
+          {
+            "left": 259.13,
+            "right": 305.88,
+            "top": 661.88,
+            "bottom": 676.88,
+            "width": 46.75,
+            "height": 15
+          },
+          {
+            "left": 249.88,
+            "right": 315.11,
+            "top": 677.06,
+            "bottom": 692.06,
+            "width": 65.23,
+            "height": 15
+          }
+        ]
+      }
+    }
+  }
+}

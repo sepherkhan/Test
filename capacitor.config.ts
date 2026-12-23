@@ -10,19 +10,35 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * - The WebView origin is `capacitor://localhost` on iOS, so `.env.capacitor`
  *   points the API base URL at the live HTTPS Worker and the Worker CORS headers
  *   allow the Capacitor origins.
+ *
+ * Bundle ID: `CAPACITOR_APP_ID` can override it in the environment (for
+ * example in `codemagic.yaml` vars). The fallback is the real App Store bundle
+ * ID.
  */
-const config: CapacitorConfig = {
-  appId: 'com.rigbyplayz.neondodge',
+const appId = process.env.CAPACITOR_APP_ID || 'com.rigbyplayz.neondodge';
+
+// Capacitor has no version field in its config type. Keep this wrapper version
+// equal to package.json and IOS_MARKETING_VERSION in codemagic.yaml; the
+// ios:precheck script reads it.
+type WrapperConfig = CapacitorConfig & { version: string };
+
+const config: WrapperConfig = {
+  appId,
   appName: 'NEON DODGE',
+  version: '1.0.1',
   webDir: 'dist',
-  backgroundColor: '#03040e',
-  loggingBehavior: 'debug',
+  backgroundColor: '#000000',
+  zoomEnabled: false,
+  loggingBehavior: 'production',
   ios: {
     // CSS uses env(safe-area-inset-*) with viewport-fit=cover. Keep the WebView
     // edge to edge and do not add a second UIKit inset.
     contentInset: 'never',
-    backgroundColor: '#03040e',
+    backgroundColor: '#000000',
+    scrollEnabled: false,
     zoomEnabled: false,
+    allowsLinkPreview: false,
+    preferredContentMode: 'mobile',
   },
   plugins: {
     // Registers the native @capacitor/haptics plugin used by src/haptics.ts.

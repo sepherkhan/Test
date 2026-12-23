@@ -5,6 +5,7 @@ import { DAILY_HUB_CLAIM_IDS, emptyDailyHub, freeBoxCrateFor, type DailyHubClaim
 import { getCrate } from '../src/game/crates';
 import { SaveStore } from '../src/game/save';
 import { DailyUI } from '../src/ui/daily';
+import { setLang } from '../src/i18n';
 import { dailyFlagSvg, dailyIconSvg } from '../src/ui/dailyArt';
 
 const HTML = readFileSync(path.resolve('index.html'), 'utf8');
@@ -139,11 +140,11 @@ describe('Daily Hub drawing', () => {
 });
 
 describe('Daily Hub screen', () => {
-  it('shows seven rows with one button each, icons, rules in EN + zh and one static flag only', () => {
+  it('shows three hub rows plus the three daily quests, with no legacy quest rows', () => {
     const save = new SaveStore();
     const { ui } = mount(save);
-    expect(rows()).toHaveLength(7);
-    expect(rows().map((el) => el.dataset.row)).toEqual([...DAILY_HUB_CLAIM_IDS]);
+    expect(rows()).toHaveLength(3);
+    expect(rows().map((el) => el.dataset.row)).toEqual(['free_box', 'sparks', 'challenge']);
     for (const el of rows()) {
       const buttons = el.querySelectorAll('button');
       expect(buttons).toHaveLength(1);
@@ -164,7 +165,7 @@ describe('Daily Hub screen', () => {
     expect(button('free_box').textContent).toContain('领取');
     expect(button('free_box').disabled).toBe(false);
     expect(row('free_box').textContent).toContain(getCrate(freeBoxCrateFor(DAY1)).name);
-    expect(row('free_box').textContent).toContain('免费箱');
+    expect(row('free_box').textContent).toContain('免费宝箱');
     // SPARKS row: streak 0 and day 1 pays +10.
     expect(row('sparks').textContent).toContain('Streak 0');
     expect(row('sparks').textContent).toContain('+10 SPARKS');
@@ -173,11 +174,12 @@ describe('Daily Hub screen', () => {
     expect(button('challenge').textContent).toContain('GO');
     expect(button('challenge').textContent).toContain('开始');
     expect(button('challenge').dataset.dailyAction).toBe('go');
-    expect(button('challenge').getAttribute('aria-label')).toContain('每日挑战');
-    // Quests and bonus start disabled.
-    for (const id of ['quest_level', 'quest_crate', 'quest_quick', 'quest_bonus'] as DailyHubClaimId[]) {
-      expect(button(id).disabled).toBe(true);
-      expect(button(id).dataset.dailyAction).toBe('claim');
+    expect(button('challenge').getAttribute('aria-label')).toBe('Go to Daily Challenge');
+    expect(button('challenge').getAttribute('aria-label')).not.toContain('每日挑战');
+    // Only the three real daily quests render; legacy quest rows are gone.
+    expect(document.querySelectorAll('#daily-quests .dq-row')).toHaveLength(3);
+    for (const id of ['quest_level', 'quest_crate', 'quest_quick', 'quest_bonus']) {
+      expect(document.querySelector(`#daily-list .daily-row--${id}`)).toBeNull();
     }
     expect(document.getElementById('daily-status')?.textContent).toBe('');
     ui.clearStatus();
@@ -194,8 +196,26 @@ describe('Daily Hub screen', () => {
     expect(onClaim).toHaveBeenCalledTimes(3); // a second tap still routes; the save store dedupes the payout
     button('challenge').click();
     expect(onGo).toHaveBeenCalledTimes(1);
-    button('quest_quick').click();
-    expect(onClaim).toHaveBeenCalledTimes(3); // disabled: no handler call
+    expect(document.querySelector('#daily-quest-level button')).toBeNull();
+    expect(onClaim).toHaveBeenCalledTimes(3); // locked quest: no button, no handler call
+  });
+
+  it('labels and announces in Chinese only when the active language is Chinese', () => {
+    setLang('zh');
+    try {
+      const save = new SaveStore();
+      const { ui } = mount(save);
+      expect(button('challenge').getAttribute('aria-label')).toBe('开始每日挑战');
+      expect(button('challenge').getAttribute('aria-label')).not.toContain('Go to');
+      const out = save.dailyClaim('sparks', DAY1, 1, 1000);
+      ui.render(save.current.dailyHub, DAY1);
+      ui.announce(out);
+      const status = document.getElementById('daily-status')?.textContent ?? '';
+      expect(status).toContain('已领取');
+      expect(status).not.toContain('SPARKS claimed');
+    } finally {
+      setLang('en');
+    }
   });
 
   it('switches buttons to Claimed and announces the payout after a claim', () => {
@@ -210,7 +230,7 @@ describe('Daily Hub screen', () => {
     expect(row('sparks').textContent).toContain('Streak 1 day');
     expect(row('sparks').textContent).toContain('+10 SPARKS');
     expect(document.getElementById('daily-status')?.textContent).toContain('+10 SPARKS');
-    expect(document.getElementById('daily-status')?.textContent).toContain('已领取');
+    expect(document.getElementById('daily-status')?.textContent).not.toContain('已领取');
     // Free box claimed: flag disappears and the result stays visible after a reload render.
     const fb = save.dailyClaim('free_box', DAY1, 4, 1001);
     ui.render(save.current.dailyHub, DAY1);
@@ -219,10 +239,10 @@ describe('Daily Hub screen', () => {
     expect(button('free_box').disabled).toBe(true);
     expect(button('free_box').textContent).toContain('Claimed');
     expect(row('free_box').textContent).toMatch(/Claimed:|Duplicate/);
-    // The free box counts for the crate quest, so its claim button unlocks.
-    expect(button('quest_crate').disabled).toBe(false);
-    expect(button('quest_crate').classList.contains('is-claim')).toBe(true);
-    expect(button('quest_bonus').disabled).toBe(true);
+    // No legacy quest rows appear after the free box claim.
+    expect(document.querySelectorAll('#daily-quests .dq-row')).toHaveLength(3);
+    expect(document.querySelector('#daily-list .daily-row--quest_crate')).toBeNull();
+    expect(document.querySelector('#daily-list .daily-row--quest_bonus')).toBeNull();
     // Already-claimed announcement is quiet and makes no payout claim.
     const again = save.dailyClaim('free_box', DAY1, 4, 1002);
     ui.announce(again);
@@ -234,7 +254,7 @@ describe('Daily Hub screen', () => {
     const { ui } = mount(save);
     save.dailyMark('level', DAY1);
     save.dailyMark('quick', DAY1);
-    for (const id of ['free_box', 'sparks', 'challenge', 'quest_level', 'quest_crate', 'quest_quick', 'quest_bonus'] as DailyHubClaimId[]) {
+    for (const id of ['free_box', 'sparks', 'challenge'] as DailyHubClaimId[]) {
       const out = save.dailyClaim(id, DAY1, 9, 1000);
       expect(out.ok).toBe(true);
     }
@@ -248,21 +268,65 @@ describe('Daily Hub screen', () => {
     expect(document.querySelectorAll('#daily-list .daily-flag')).toHaveLength(1);
     expect(button('sparks').disabled).toBe(false);
     expect(row('sparks').textContent).toContain('Streak 1 day');
-    expect(row('sparks').textContent).toContain('+10 SPARKS');
+    expect(row('sparks').textContent).toContain('+20 SPARKS');
     expect(button('challenge').dataset.dailyAction).toBe('go');
     expect(button('challenge').disabled).toBe(false);
-    expect(button('quest_level').disabled).toBe(true);
-    expect(button('quest_crate').disabled).toBe(true);
-    expect(button('quest_quick').disabled).toBe(true);
-    expect(button('quest_bonus').disabled).toBe(true);
+    expect(document.querySelectorAll('#daily-quests .dq-row')).toHaveLength(3);
+    for (const id of ['quest_level', 'quest_crate', 'quest_quick', 'quest_bonus']) {
+      expect(document.querySelector(`#daily-list .daily-row--${id}`)).toBeNull();
+    }
     // And the next claim on the new day pays once.
     const before = save.current.sparks;
     const paid = save.dailyClaim('sparks', DAY2, 1, 2000);
     expect(paid.ok).toBe(true);
-    expect(paid.sparks).toBe(10);
-    expect(save.current.sparks).toBe(before + 10);
+    expect(paid.sparks).toBe(20);
+    expect(save.current.sparks).toBe(before + 20);
     ui.render(save.current.dailyHub, DAY2);
     expect(button('sparks').disabled).toBe(true);
+  });
+
+  it('shows the day 8 bonus copy, wraps to day 8 after day 14 and keeps claimed copy', () => {
+    const save = new SaveStore();
+    save.mergeWrite({
+      dailyHub: {
+        ...save.current.dailyHub,
+        streak: 7,
+        lastStreakDate: DAY1,
+        date: DAY1,
+      },
+    });
+    const { ui } = mount(save);
+    ui.render(save.current.dailyHub, DAY2);
+    expect(row('sparks').dataset.streakDay).toBe('8');
+    expect(row('sparks').textContent).toContain('Streak 7 days');
+    expect(row('sparks').textContent).toContain('+20 SPARKS');
+    expect(button('sparks').textContent).toContain('Claim 20 SPARKS');
+    expect(button('sparks').textContent).toContain('领取 20 火花');
+    const out = save.dailyClaim('sparks', DAY2, 1, 2000);
+    expect(out).toMatchObject({ ok: true, sparks: 20, streak: 8 });
+    ui.render(save.current.dailyHub, DAY2);
+    expect(button('sparks').disabled).toBe(true);
+    expect(button('sparks').textContent).toContain('Claimed');
+    expect(button('sparks').textContent).toContain('已领取');
+    expect(row('sparks').textContent).toContain("Today's reward is claimed.");
+    expect(row('sparks').textContent).toContain('今日奖励已领取。');
+
+    window.localStorage.clear();
+    const wrapSave = new SaveStore();
+    wrapSave.mergeWrite({
+      dailyHub: {
+        ...emptyDailyHub(),
+        streak: 14,
+        lastStreakDate: DAY1,
+        date: DAY1,
+        claims: [],
+      },
+    });
+    ui.render(wrapSave.current.dailyHub, DAY2);
+    expect(row('sparks').dataset.streakDay).toBe('8');
+    expect(row('sparks').textContent).toContain('Streak 14 days');
+    const wrapped = wrapSave.dailyClaim('sparks', DAY2, 1, 3000);
+    expect(wrapped).toMatchObject({ ok: true, sparks: 20, streak: 8 });
   });
 
   it('back and close call the back handler; empty hub renders the same as a fresh save', () => {

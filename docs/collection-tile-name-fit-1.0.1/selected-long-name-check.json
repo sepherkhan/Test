@@ -1,0 +1,92 @@
+{
+  "run": "390x844 EN Large, selected=ship-galaxy-cruiser",
+  "selectedName": "GALAXY CRUISER",
+  "selectedNameLines": 2,
+  "selectedNameBox": {
+    "x": 35.5,
+    "y": 1841.453125,
+    "w": 97,
+    "h": 30.375,
+    "l": 35.5,
+    "t": 1841.453125,
+    "r": 132.5,
+    "b": 1871.828125
+  },
+  "selectedTileBox": {
+    "x": 35.5,
+    "y": 1740.453125,
+    "w": 97,
+    "h": 97,
+    "l": 35.5,
+    "t": 1740.453125,
+    "r": 132.5,
+    "b": 1837.453125
+  },
+  "equippedBadge": {
+    "x": 39.5,
+    "y": 1816.078125,
+    "w": 73,
+    "h": 17.375,
+    "l": 39.5,
+    "t": 1816.078125,
+    "r": 112.5,
+    "b": 1833.453125
+  },
+  "stats": {
+    "names": 410,
+    "namesWiderThanContent": 0,
+    "namesWiderThanContent1px": 0,
+    "namesWrapping": 43,
+    "maxLines": 2,
+    "nameNameOverlapPairs": 0,
+    "overflowingNames": 0,
+    "clippedNames": 0,
+    "clippedAncestors": [
+      {
+        "tag": "div",
+        "id": "",
+        "cls": "card card--collection col-card",
+        "overflowX": "hidden",
+        "overflowY": "hidden",
+        "position": "relative"
+      },
+      {
+        "tag": "section",
+        "id": "screen-collection",
+        "cls": "screen screen--overlay screen--collection col-screen show",
+        "overflowX": "hidden",
+        "overflowY": "hidden",
+        "position": "absolute"
+      },
+      {
+        "tag": "div",
+        "id": "app",
+        "cls": "has-touch is-ready",
+        "overflowX": "clip",
+        "overflowY": "clip",
+        "position": "fixed"
+      },
+      {
+        "tag": "body",
+        "id": "",
+        "cls": "",
+        "overflowX": "hidden",
+        "overflowY": "hidden",
+        "position": "fixed"
+      }
+    ],
+    "badgeNameOverlaps": 0,
+    "starNameOverlaps": 0,
+    "equippedIssues": 0,
+    "controls": 428,
+    "controlsBelow44": 0,
+    "minControlW": 48,
+    "minControlH": 44,
+    "stateBadges": 410,
+    "stars": 5,
+    "equipped": 1
+  },
+  "badgeOverlaps": [],
+  "equippedIssues": [],
+  "nameOverlaps": []
+}

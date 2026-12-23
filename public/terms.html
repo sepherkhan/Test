@@ -4,11 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#03040e" />
-    <meta name="description" content="NEON DODGE Terms of Service & Children's Note — fair play, SPARKS and crates, optional online features, age limit and governing law." />
+    <meta name="description" content="NEON DODGE Terms of Service & Children's Note — fair play, SPARKS and crates, online features, age limit and governing law." />
     <title>NEON DODGE — Terms of Service &amp; Children’s Note</title>
     <style>
       :root { color-scheme: dark; }
       * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
       html { scroll-behavior: smooth; }
       body { margin: 0; background: #050818; color: #dbe9ff; font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
       main { max-width: 780px; margin: 0 auto; padding: 32px 20px 72px; }
@@ -34,13 +35,13 @@
       .note { padding: 12px 14px; border: 1px solid rgba(103, 232, 249, 0.35); border-radius: 10px; background: rgba(10, 20, 50, 0.7); }
     </style>
   </head>
-  <body>
+  <body data-title-en="NEON DODGE — Terms of Service &amp; Children’s Note" data-title-zh="NEON DODGE — 服务条款与儿童须知" data-desc-en="NEON DODGE Terms of Service &amp; Children's Note — fair play, SPARKS and crates, online features, age limit and governing law." data-desc-zh="NEON DODGE 服务条款与儿童须知 — 公平游戏、火花与宝箱、在线功能、年龄限制与适用法律。">
     <main>
-      <a class="back" href="./">← Back to NEON DODGE</a>
+      <a class="back" href="./"><span lang="en">← Back to NEON DODGE</span><span lang="zh-Hans">← 返回 NEON DODGE</span></a>
       <header>
-        <p class="eyebrow">NEON DODGE · LEGAL</p>
+        <p class="eyebrow"><span lang="en">NEON DODGE · LEGAL</span><span lang="zh-Hans">NEON DODGE · 法律</span></p>
         <h1><span lang="en">Terms of Service &amp; Children’s Note</span> <span class="slash" aria-hidden="true">/</span> <span lang="zh-Hans">服务条款与儿童须知</span></h1>
-        <p class="updated">Last updated: December 15, 2026 <span aria-hidden="true">·</span> <span lang="zh-Hans">最后更新：2026年12月15日</span></p>
+        <p class="updated"><span lang="en">Last updated: December 15, 2026</span> <span aria-hidden="true">·</span> <span lang="zh-Hans">最后更新：2026年12月15日</span></p>
         <p class="summary" lang="en"><strong>In one line:</strong> NEON DODGE is a free arcade game with no accounts, no ads and no real-money purchases; SPARKS are earned only by playing and crate odds are shown in the game, and you must be 13 or older (or have a parent’s permission) and play fairly online.</p>
         <p class="summary" lang="zh-Hans"><strong>简要说明：</strong>NEON DODGE 是一款免费街机游戏，没有账号、广告或真钱购买；SPARKS 只能通过游戏获得，宝箱概率已在游戏内显示；你必须年满 13 岁（或获得父母同意）并在线公平游戏。</p>
         <nav class="lang-nav" aria-label="Language">
@@ -56,7 +57,7 @@
         <p>
           These Terms of Service &amp; Children’s Note (“Terms”) are an agreement between you and
           RIGBY PLAYZ (“we”, “us”, “our”) for NEON DODGE, including the web version, home-screen/PWA
-          version and iOS app (the “Game”), and the optional leaderboard, Quick Match 1v1 and
+          version and iOS app (the “Game”), and the leaderboard, Quick Match 1v1 and
           reporting features (the “Online Features”). By installing, opening, playing or using the
           Online Features, you accept these Terms. If you do not agree, do not use the Game.
         </p>
@@ -73,7 +74,7 @@
           The Game has no chat, no accounts, no ads and no real-money purchases. A nickname and
           score on the shared leaderboard can be seen by other players, so always use a nickname
           and never a real name or personal details. Players can REPORT and BLOCK names; blocked
-          names are hidden locally on the device. Parents and guardians can contact
+          names are hidden           locally on the device. Parents and guardians can reach us through
           <span class="placeholder">{{CONTACT_EMAIL}}</span> with questions or to ask us to remove a
           child’s leaderboard entry or other online data.
         </p>
@@ -93,9 +94,9 @@
           The Game has no accounts, sign-up or login. Your progress, SPARKS, skins, themes,
           achievements, settings and nickname are stored locally on your device. If you delete the
           app, clear your browser or site data, use RESET PROGRESS or lose your device, local
-          progress may be lost and cannot be recovered by us. Backup codes, where available, are
-          created and used on your device only; keep them safe. You are responsible for your
-          device and for the nickname you choose.
+          progress may be lost and cannot be recovered by us. The game also keeps a backup on this
+          device. Backup codes, where available, can move your progress to another device; keep
+          them safe. You are responsible for your device and for the nickname you choose.
         </p>
 
         <h3>5. Fair play, nicknames and reports</h3>
@@ -107,8 +108,8 @@
         </ul>
         <p>
           We may filter or reject nicknames, reject or remove scores, reset SPARKS or virtual items
-          obtained unfairly, and limit or suspend access to the Online Features. Reports store the
-          reported nickname and optional reason briefly and are used only for moderation. BLOCK
+          obtained unfairly, and limit or suspend access to the Online Features. REPORT sends the
+          reported nickname, game mode and day, and reports are used only for moderation. BLOCK
           hides a name locally on your device; you can manage blocked names in Settings.
         </p>
 
@@ -120,7 +121,7 @@
         </p>
         <p>
           SPARKS can open themed crates for character skins. The odds for each crate are shown in
-          the game (ODDS). Opening a crate may give an item you already own; duplicate refunds and
+          the game (Crate odds). Opening a crate may give an item you already own; duplicate refunds and
           crate costs are also shown in the game. We may adjust SPARKS rewards, crate costs, odds or
           duplicate refunds for game balance or to fix abuse, and the current odds will be shown in
           the game. Virtual items have no monetary value, are not your property, and are licensed
@@ -135,13 +136,14 @@
           your responsibility.
         </p>
 
-        <h3>8. Optional online features</h3>
+        <h3>8. Online features</h3>
         <p>
-          The leaderboard, Quick Match 1v1 and REPORT are optional and need an internet connection.
-          When you use them, the Game sends your nickname, score or match result and a random
-          player ID, as described in the <a href="./privacy.html">Privacy Policy</a>. Our server
-          may read and briefly store your IP address for rate limiting, and may briefly store
-          reports (the reported nickname and reason).
+          The game sends your name and score when a run ends. Duels and Quick Match use the network,
+          and REPORT needs an internet connection. The Game sends your nickname, score or match
+          result, game mode, time played and a random player ID, as described in the
+          <a href="./privacy.html">Privacy Policy</a>. Our server may read and briefly store your
+          IP address for rate limiting, and may briefly store reports (the reported nickname, game
+          mode and day).
         </p>
         <p>
           Online features are provided on a best-effort basis. Matches and leaderboard entries may
@@ -200,11 +202,11 @@
 
         <h3>13. Governing law and disputes</h3>
         <p>
-          These Terms are governed by the laws of {{GOVERNING_LAW}}, without regard to
+          <span data-legal-sentence="governing-law">These Terms are governed by the laws of {{GOVERNING_LAW}}, without regard to
           conflict-of-law rules. The courts of {{GOVERNING_LAW}} have non-exclusive jurisdiction
           over disputes, except where mandatory consumer law where you live gives you the right to
-          bring a claim in your local courts or requires a different law to apply. Before starting
-          a formal claim, please contact us at
+          bring a claim in your local courts or requires a different law to apply.</span>
+          Before starting a formal claim, please contact us through
           <span class="placeholder">{{CONTACT_EMAIL}}</span> so we can try to resolve the issue
           informally.
         </p>
@@ -219,11 +221,14 @@
 
         <h3>15. Contact and privacy</h3>
         <p>
-          Questions about these Terms or children’s privacy:
+          Questions about these Terms or children’s privacy: reach us through
           <span class="placeholder">{{CONTACT_EMAIL}}</span>. Our
           <a href="./privacy.html">Privacy Policy</a> explains what the Game stores and sends,
           how long data is kept and the choices you have.
         </p>
+
+        <h3 id="leaderboard-names">16. Leaderboard names</h3>
+        <p>Names on the leaderboard are typed by players. Do not use names that are rude, hateful, sexual, or that pretend to be another person or brand. A reported name is hidden from the leaderboard after 5 reports on 5 different days. The scores are kept. You can report or block any name on the leaderboard.</p>
       </article>
 
       <article id="zh-hans" lang="zh-Hans">
@@ -231,7 +236,7 @@
 
         <h3>1. 条款的接受</h3>
         <p>
-          本服务条款与儿童须知（“本条款”）是你与 RIGBY PLAYZ（“我们”）之间就 NEON DODGE 达成的协议，适用于网页版、主屏幕/PWA 版本和 iOS 应用（“游戏”），以及可选的排行榜、快速匹配 1v1 和举报功能（“在线功能”）。安装、打开、游玩游戏或使用在线功能，即表示你接受本条款。如果你不同意，请勿使用游戏。
+          本服务条款与儿童须知（“本条款”）是你与 RIGBY PLAYZ（“我们”）之间就 NEON DODGE 达成的协议，适用于网页版、主屏幕/PWA 版本和 iOS 应用（“游戏”），以及排行榜、快速匹配 1v1 和举报功能（“在线功能”）。安装、打开、游玩游戏或使用在线功能，即表示你接受本条款。如果你不同意，请勿使用游戏。
         </p>
 
         <h3>2. 儿童须知、年龄限制与父母同意</h3>
@@ -239,7 +244,7 @@
           NEON DODGE 不面向未满 13 岁的儿童。你必须年满 13 岁才能使用本游戏。如果你未达到所在地区的成年年龄（即未成年人），只有在父母或法定监护人同意本条款并监督你使用的情况下，你才可以使用游戏。允许未成年人使用游戏的父母或监护人须对未成年人的使用行为负责。
         </p>
         <p>
-          游戏没有聊天、账号、广告，也没有真钱购买。共享排行榜上的昵称和分数可被其他玩家看到，因此请始终使用昵称，切勿使用真实姓名或个人资料。玩家可以举报和屏蔽昵称；被屏蔽的昵称只在本地设备上隐藏。父母和监护人可通过 <span class="placeholder">{{CONTACT_EMAIL}}</span> 联系我们咨询，或要求删除儿童的排行榜条目或其他在线数据。
+          游戏没有聊天、账号、广告，也没有真钱购买。共享排行榜上的昵称和分数可被其他玩家看到，因此请始终使用昵称，切勿使用真实姓名或个人资料。玩家可以举报和屏蔽昵称；被屏蔽的昵称只在本地设备上隐藏。父母和监护人可通过<span class="placeholder">{{CONTACT_EMAIL}}</span>联系我们咨询，或要求删除儿童的排行榜条目或其他在线数据。
         </p>
 
         <h3>3. 游戏与使用许可</h3>
@@ -249,7 +254,7 @@
 
         <h3>4. 无账号与本地存档</h3>
         <p>
-          游戏没有账号、注册或登录。你的进度、SPARKS、皮肤、主题、成就、设置和昵称保存在你的设备本地。如果你删除应用、清除浏览器或网站数据、使用“重置进度”或丢失设备，本地进度可能会丢失，我们无法恢复。备份代码（如可用）只会在你的设备上创建和使用；请妥善保管。你需要对自己的设备以及所选择的昵称负责。
+          游戏没有账号、注册或登录。你的进度、SPARKS、皮肤、主题、成就、设置和昵称保存在你的设备本地。如果你删除应用、清除浏览器或网站数据、使用“重置进度”或丢失设备，本地进度可能会丢失，我们无法恢复。游戏也会在本设备上保留一份备份。备份码（如可用）可以把进度移到另一台设备上；请妥善保管。你需要对自己的设备以及所选择的昵称负责。
         </p>
 
         <h3>5. 公平游戏、昵称与举报</h3>
@@ -260,7 +265,7 @@
           <li>滥用举报功能、冒充其他玩家，或干扰其他玩家或服务。</li>
         </ul>
         <p>
-          我们可能会过滤或拒绝昵称、拒绝或删除分数、重置通过不公平方式获得的 SPARKS 或虚拟物品，并限制或暂停你使用在线功能。举报信息会短暂保存被举报的昵称和可选原因，且仅用于内容审核。屏蔽功能只在你的设备本地隐藏该昵称；你可以在“设置”中管理屏蔽名单。
+          我们可能会过滤或拒绝昵称、拒绝或删除分数、重置通过不公平方式获得的 SPARKS 或虚拟物品，并限制或暂停你使用在线功能。举报功能会发送被举报的昵称、游戏模式和日期，举报信息仅用于内容审核。屏蔽功能只在你的设备本地隐藏该昵称；你可以在“设置”中管理屏蔽名单。
         </p>
 
         <h3>6. SPARKS、宝箱与虚拟物品</h3>
@@ -268,7 +273,7 @@
           SPARKS 是游戏内免费的虚拟货币。SPARKS 只能通过游玩游戏获得，不能使用真钱购买，不能兑换成金钱、商品或奖品，不具有现金价值，也不能转让给他人。
         </p>
         <p>
-          SPARKS 可用于开启主题宝箱以获得角色皮肤。每个宝箱的概率已在游戏内显示（“概率”）。开启宝箱可能会获得你已经拥有的物品；重复物品的返还和宝箱费用也已在游戏内显示。我们可能会为了游戏平衡或修复滥用问题而调整 SPARKS 奖励、宝箱费用、概率或重复返还，当前概率会在游戏内显示。虚拟物品不具有货币价值，不属于你的财产，仅授权你在游戏内使用。
+          SPARKS 可用于开启主题宝箱以获得角色皮肤。每个宝箱的概率已在游戏内显示（“宝箱概率”）。开启宝箱可能会获得你已经拥有的物品；重复物品的返还和宝箱费用也已在游戏内显示。我们可能会为了游戏平衡或修复滥用问题而调整 SPARKS 奖励、宝箱费用、概率或重复返还，当前概率会在游戏内显示。虚拟物品不具有货币价值，不属于你的财产，仅授权你在游戏内使用。
         </p>
 
         <h3>7. 无真钱购买</h3>
@@ -276,9 +281,9 @@
           NEON DODGE 没有真钱购买、应用内购买、付费宝箱、付费 SPARKS、订阅或广告。你无需向我们支付任何费用即可游玩或获得虚拟物品。因网络接入、移动数据或设备使用产生的任何费用由你自行承担。
         </p>
 
-        <h3>8. 可选的在线功能</h3>
+        <h3>8. 在线功能</h3>
         <p>
-          排行榜、快速匹配 1v1 和举报功能均为可选功能，需要连接互联网。使用这些功能时，游戏会按<a href="./privacy.html">隐私政策</a>所述发送你的昵称、分数或比赛结果以及随机玩家 ID。我们的服务器可能会读取并短暂保存你的 IP 地址以进行频率限制，也可能会短暂保存举报信息（被举报的昵称和原因）。
+          一局结束时，游戏会发送你的名字和分数。好友对战和快速匹配需要网络，举报功能需要连接互联网。游戏会按<a href="./privacy.html">隐私政策</a>所述发送你的昵称、分数或比赛结果、游戏模式、游玩时长以及随机玩家 ID。我们的服务器可能会读取并短暂保存你的 IP 地址以进行频率限制，也可能会短暂保存举报信息（被举报的昵称、游戏模式和日期）。
         </p>
         <p>
           在线功能按尽力而为的原则提供。比赛和排行榜条目可能会延迟、不可用、不准确或被删除；对手可能暂时无法匹配；服务器可能会检查并拒绝分数。我们不保证在线数据会被保留；保留期限见隐私政策。我们不对第三方网络、设备或托管服务负责。
@@ -309,7 +314,7 @@
 
         <h3>13. 适用法律与争议</h3>
         <p>
-          本条款受 {{GOVERNING_LAW}} 的法律管辖，不适用法律冲突规则。{{GOVERNING_LAW}} 的法院对争议拥有非排他性管辖权，但如果适用于你居住地的强制性消费者法律赋予你在当地法院提起诉讼的权利或要求适用其他法律，则从其规定。在提起正式索赔前，请先通过 <span class="placeholder">{{CONTACT_EMAIL}}</span> 联系我们，以便尝试非正式解决争议。
+          <span data-legal-sentence="governing-law">本条款受 {{GOVERNING_LAW}} 的法律管辖，不适用法律冲突规则。{{GOVERNING_LAW}} 的法院对争议拥有非排他性管辖权，但如果适用于你居住地的强制性消费者法律赋予你在当地法院提起诉讼的权利或要求适用其他法律，则从其规定。</span>在提起正式索赔前，请先通过<span class="placeholder">{{CONTACT_EMAIL}}</span>联系我们，以便尝试非正式解决争议。
         </p>
 
         <h3>14. 条款变更</h3>
@@ -319,9 +324,71 @@
 
         <h3>15. 联系方式与隐私</h3>
         <p>
-          如对本条款或儿童隐私有疑问，请联系 <span class="placeholder">{{CONTACT_EMAIL}}</span>。我们的<a href="./privacy.html">隐私政策</a>说明了游戏保存和发送哪些信息、数据保留多久以及你可以做出的选择。
+          如对本条款或儿童隐私有疑问，请通过<span class="placeholder">{{CONTACT_EMAIL}}</span>联系我们。我们的<a href="./privacy.html">隐私政策</a>说明了游戏保存和发送哪些信息、数据保留多久以及你可以做出的选择。
         </p>
+
+        <h3 id="leaderboard-names-zh">16. 排行榜昵称</h3>
+        <p>排行榜昵称由玩家填写。请不要使用粗俗、仇恨、色情，或冒充他人、品牌的昵称。被举报的昵称在 5 个不同的日子里收到 5 次举报后，会从排行榜上隐藏。成绩会保留。你可以在排行榜上举报或屏蔽任何昵称。</p>
       </article>
     </main>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var body = document.body;
+        var nav = document.querySelector('.lang-nav');
+        function stored() {
+          try {
+            var value = localStorage.getItem('nd.lang');
+            return value === 'zh' ? 'zh' : value === 'en' ? 'en' : null;
+          } catch (e) { return null; }
+        }
+        function hashLang() {
+          if (location.hash === '#zh-hans') return 'zh';
+          if (location.hash === '#en') return 'en';
+          return null;
+        }
+        function apply(lang) {
+          var zh = lang === 'zh';
+          root.lang = zh ? 'zh-Hans' : 'en';
+          var show = zh ? 'zh-hans' : 'en';
+          var articles = document.querySelectorAll('article');
+          for (var i = 0; i < articles.length; i++) articles[i].hidden = articles[i].id !== show;
+          var paired = document.querySelectorAll('[lang="en"], [lang="zh-Hans"]');
+          for (var j = 0; j < paired.length; j++) {
+            var el = paired[j];
+            if (el === root || el.tagName === 'ARTICLE' || el.closest('article') || el.closest('.lang-nav')) continue;
+            el.hidden = (el.getAttribute('lang') === 'zh-Hans') !== zh;
+          }
+          var singles = document.querySelectorAll('.slash, .updated [aria-hidden="true"]');
+          for (var k = 0; k < singles.length; k++) singles[k].hidden = true;
+          if (body.dataset.titleZh) document.title = zh ? body.dataset.titleZh : body.dataset.titleEn;
+          var desc = document.querySelector('meta[name="description"]');
+          if (desc && body.dataset.descZh) desc.setAttribute('content', zh ? body.dataset.descZh : body.dataset.descEn);
+          if (nav) {
+            nav.setAttribute('aria-label', zh ? '语言' : 'Language');
+            var links = nav.querySelectorAll('a');
+            for (var n = 0; n < links.length; n++) {
+              if ((links[n].getAttribute('lang') === 'zh-Hans') === zh) links[n].setAttribute('aria-current', 'true');
+              else links[n].removeAttribute('aria-current');
+            }
+          }
+        }
+        function current() { return hashLang() || stored() || 'en'; }
+        apply(current());
+        window.addEventListener('hashchange', function () { apply(current()); });
+        if (nav) {
+          nav.addEventListener('click', function (event) {
+            var link = event.target && event.target.closest ? event.target.closest('a') : null;
+            if (!link) return;
+            var lang = link.getAttribute('lang') === 'zh-Hans' ? 'zh' : 'en';
+            event.preventDefault();
+            if (history.replaceState) history.replaceState(null, '', link.getAttribute('href'));
+            else location.hash = link.getAttribute('href');
+            apply(lang);
+            window.scrollTo(0, 0);
+          });
+        }
+      })();
+    </script>
   </body>
 </html>

@@ -96,7 +96,7 @@ test('GET board maps /api/scores rows, own rank and total', async () => {
   const service = new mod.LeaderboardService('');
   const snap = await service.board('all', 'tester');
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].url, '/api/scores?period=all');
+  assert.equal(calls[0].url, '/api/scores?period=all&name=tester');
   assert.equal(calls[0].method, 'GET');
   assert.equal(snap.source, 'remote');
   assert.equal(snap.filter, 'all');
@@ -116,7 +116,7 @@ test('GET board maps /api/scores rows, own rank and total', async () => {
 
   const today = await service.board('today', 'TESTER');
   assert.equal(calls.length, 2);
-  assert.equal(calls[1].url, '/api/scores?period=today');
+  assert.equal(calls[1].url, '/api/scores?period=today&name=TESTER');
   assert.equal(today.filter, 'today');
   assert.equal(today.source, 'remote');
 });
@@ -184,19 +184,19 @@ test('POST submits {name, score, mode, durationMs} and uses the returned rank/ne
       best: 6500,
       rows: [
         { rank: 1, name: 'ACE', score: 9000, mode: 'infinite', when: 1700000000000 },
-        { rank: 2, name: '小笼包-1', score: 6000, mode: 'infinite', when: 1700000001000 },
+        { rank: 2, name: '小笼包_1', score: 6000, mode: 'infinite', when: 1700000001000 },
       ],
       total: 3,
     });
   };
   const service = new mod.LeaderboardService('');
-  const outcome = await service.submit({ username: ' 小笼包-1 ', score: 6000, level: 4, durationMs: 90_000 });
+  const outcome = await service.submit({ username: ' 小笼包_1 ', score: 6000, level: 4, durationMs: 90_000 });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, '/api/scores');
   assert.equal(calls[0].method, 'POST');
   assert.match(calls[0].headers['Content-Type'], /application\/json/);
   assert.deepEqual(JSON.parse(calls[0].body), {
-    name: '小笼包-1',
+    name: '小笼包_1',
     score: 6000,
     mode: 'infinite',
     durationMs: 90_000,
@@ -207,12 +207,12 @@ test('POST submits {name, score, mode, durationMs} and uses the returned rank/ne
   assert.equal(outcome.rank, 2);
   assert.equal(outcome.best, 6500);
   assert.deepEqual(outcome.next, { rank: 1, gap: 3000 });
-  assert.equal(outcome.entry.username, '小笼包-1');
+  assert.equal(outcome.entry.username, '小笼包_1');
   assert.equal(outcome.entry.mode, 'infinite');
   // A local mirror is still kept for the offline fallback.
   const local = JSON.parse(storage.getItem('neonDodge.leaderboard'));
   assert.equal(local.length, 1);
-  assert.equal(local[0].username, '小笼包-1');
+  assert.equal(local[0].username, '小笼包_1');
 });
 
 test('POST rejection falls back to local silently; invalid name sends nothing', async () => {
@@ -267,7 +267,7 @@ test('run ticket: start is called once, id stays in memory and is sent with one 
   globalThis.fetch = async (url, init = {}) => {
     calls.push({ url, method: init.method || 'GET', headers: init.headers, body: init.body });
     if (url === '/api/runs/start') {
-      return jsonResponse({ ok: true, runId: 'run_0123456789abcdef0123456789abcdef', id: 'run_0123456789abcdef0123456789abcdef', seed: 42 });
+      return jsonResponse({ ok: true, runId: 'run_0123456789abcdef0123456789abcdef', id: 'run_0123456789abcdef0123456789abcdef', seed: 42, simVersion: 1 });
     }
     return jsonResponse({
       ok: true,
@@ -308,6 +308,8 @@ test('run ticket: start is called once, id stays in memory and is sent with one 
     mode: 'infinite',
     durationMs: 60_000,
     runId: 'run_0123456789abcdef0123456789abcdef',
+    seed: 42,
+    simVersion: 1,
   });
 
   // The same run id is never sent a second time.
@@ -354,7 +356,7 @@ test('run ticket: failed, slow or offline start never blocks submission and neve
     if (url === '/api/runs/start') {
       startCalls++;
       return new Promise((resolve) => {
-        finishStart = () => resolve(jsonResponse({ ok: true, runId: 'run_late', seed: 1 }));
+        finishStart = () => resolve(jsonResponse({ ok: true, runId: 'run_late', seed: 1, simVersion: 1 }));
       });
     }
     posts.push(JSON.parse(init.body || '{}'));
@@ -402,4 +404,330 @@ test('board fallback filters local Today rows and ranks own local row', async ()
   assert.equal(snap.rows.length, 1);
   assert.equal(snap.rows[0].username, 'ME');
   assert.equal(snap.me.rank, 1);
+});
+
+test('board GET sends the player name on every tab and keeps the hidden flag', async () => {
+  const calls = [];
+  globalThis.fetch = async (url) => {
+    calls.push(url);
+    return jsonResponse({ rows: [], total: 0, hidden: true });
+  };
+  const service = new mod.LeaderboardService('');
+  const all = await service.board('all', 'ME');
+  assert.equal(calls[0], '/api/scores?period=all&name=ME');
+  assert.equal(all.hidden, true);
+  const steady = await service.board('steady', 'ME');
+  assert.equal(calls[1], '/api/scores?period=steady&name=ME');
+  assert.equal(steady.hidden, true);
+  const clear = await new mod.LeaderboardService('').board('today', 'ME');
+  assert.equal(clear.hidden, true);
+});
+
+test('hidden own name is filtered from the local and offline board too', async () => {
+  const now = Date.now();
+  seedLocal([
+    { id: 'bad', username: 'BADNAME', score: 9000, level: 1, createdAt: now },
+    { id: 'ok', username: 'GOOD', score: 100, level: 1, createdAt: now },
+  ]);
+  globalThis.fetch = async () =>
+    jsonResponse({
+      rows: [{ rank: 1, name: 'GOOD', score: 100, mode: 'infinite', when: now }],
+      total: 1,
+      hidden: true,
+    });
+  const service = new mod.LeaderboardService('');
+  const remote = await service.board('all', 'badname');
+  assert.equal(remote.hidden, true);
+  assert.equal(service.isNameHidden('BADNAME'), true);
+
+  globalThis.fetch = async () => {
+    throw new Error('offline');
+  };
+  const fallback = await service.board('all', 'BADNAME');
+  assert.equal(fallback.source, 'local');
+  assert.equal(fallback.hidden, true);
+  assert.equal(fallback.me, null);
+  assert.ok(!fallback.rows.some((r) => r.username === 'BADNAME'));
+  assert.ok(fallback.rows.some((r) => r.username === 'GOOD'));
+
+  // A successful remote answer without the hidden flag restores local rows too.
+  globalThis.fetch = async () => jsonResponse({ rows: [], total: 0 });
+  await service.board('all', 'BADNAME');
+  assert.equal(service.isNameHidden('BADNAME'), false);
+  globalThis.fetch = async () => {
+    throw new Error('offline');
+  };
+  const restored = await service.board('all', 'BADNAME');
+  assert.ok(restored.rows.some((r) => r.username === 'BADNAME'));
+  assert.equal(restored.hidden, undefined);
+});
+
+test('hidden flag in a submit response marks the own local mirror row hidden', async () => {
+  seedLocal([{ id: 'old', username: 'BADNAME', score: 9000, level: 1, createdAt: Date.now() }]);
+  globalThis.fetch = async () =>
+    jsonResponse({ ok: true, rank: 1, best: 9000, rows: [], total: 0, hidden: true });
+  const service = new mod.LeaderboardService('');
+  const outcome = await service.submit({ username: 'BADNAME', score: 9000, level: 1 });
+  assert.equal(outcome.ok, true);
+  assert.equal(outcome.hidden, true);
+  assert.equal(service.isNameHidden('BADNAME'), true);
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { onLine: false },
+    configurable: true,
+    writable: true,
+  });
+  const snap = await service.board('all', 'BADNAME');
+  assert.equal(snap.source, 'local');
+  assert.equal(snap.hidden, true);
+  assert.ok(!snap.rows.some((r) => r.username === 'BADNAME'));
+});
+
+test('weekly board is the default filter and GET calls period=week with the player name', async () => {
+  assert.equal(mod.DEFAULT_BOARD_FILTER, 'week');
+  const calls = [];
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push({ url, method: init.method || 'GET' });
+    return jsonResponse({
+      rows: [
+        { rank: 1, name: 'ACE', score: 9000, mode: 'infinite', when: 1700000000000 },
+        { rank: 2, name: 'BETA', score: 5000, mode: 'campaign', when: 1700000001000 },
+      ],
+      total: 42,
+      me: { rank: 25, name: 'TESTER', score: 1234, mode: 'campaign', when: 1700000002000 },
+    });
+  };
+  const service = new mod.LeaderboardService('');
+  const snap = await service.board('week', 'tester');
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/api/scores?period=week&name=tester');
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(snap.source, 'remote');
+  assert.equal(snap.filter, 'week');
+  assert.equal(snap.poolSize, 42);
+  assert.equal(snap.rows.length, 2);
+  assert.equal(snap.me.name, 'TESTER');
+  assert.equal(snap.me.rank, 25);
+  assert.equal(snap.me.score, 1234);
+  assert.equal(snap.me.mode, 'campaign');
+  assert.equal(snap.me.createdAt, 1700000002000);
+
+  const cjk = await service.board('week', '小笼包');
+  assert.equal(calls[1].url, '/api/scores?period=week&name=%E5%B0%8F%E7%AC%BC%E5%8C%85');
+  assert.equal(cjk.me.rank, 25);
+
+  // The server's me:null means no weekly run yet; do not invent a rank.
+  globalThis.fetch = async () => jsonResponse({ rows: [], total: 0, me: null });
+  const none = await new mod.LeaderboardService('').board('week', 'NEW');
+  assert.equal(none.me, null);
+  assert.equal(none.rows.length, 0);
+});
+
+test('local weekly fallback keeps only this week, best row per player, and a real own rank', async () => {
+  const win = mod.weekWindow(Date.now());
+  assert.ok(win);
+  const rows = [];
+  for (let i = 0; i < 21; i++) {
+    rows.push({ id: `p${i}`, username: `P${i}`, score: 2000 + i, level: 1, createdAt: win.start + 1000 + i });
+  }
+  rows.push({ id: 'me1', username: 'ME', score: 100, level: 2, createdAt: win.start + 500 });
+  rows.push({ id: 'me2', username: 'me', score: 500, level: 3, createdAt: win.start + 600 });
+  rows.push({ id: 'old', username: 'OLD', score: 99999, level: 4, createdAt: win.start - 1 });
+  rows.push({ id: 'next', username: 'NEXT', score: 99999, level: 4, createdAt: win.end });
+  seedLocal(rows);
+  globalThis.fetch = async () => {
+    throw new Error('offline');
+  };
+  const snap = await new mod.LeaderboardService('').board('week', 'ME');
+  assert.equal(snap.source, 'local');
+  assert.equal(snap.filter, 'week');
+  assert.equal(snap.poolSize, 22);
+  assert.equal(snap.rows.length, 20);
+  assert.ok(!snap.rows.some((r) => r.username === 'OLD' || r.username === 'NEXT'));
+  assert.equal(snap.rows.filter((r) => r.username.toLowerCase() === 'me').length, 0);
+  assert.equal(snap.me.name, 'me');
+  assert.equal(snap.me.rank, 22);
+  assert.equal(snap.me.score, 500);
+  assert.equal(snap.me.createdAt, win.start + 600);
+});
+
+test('state good: a good remote response loads rows and the own row', async () => {
+  const now = Date.now();
+  globalThis.fetch = async () =>
+    jsonResponse({
+      rows: [
+        { rank: 1, name: 'ACE', score: 9000, mode: 'infinite', when: now },
+        { rank: 2, name: 'ME', score: 500, mode: 'infinite', when: now },
+      ],
+      total: 2,
+    });
+  const snap = await new mod.LeaderboardService('').board('all', 'me');
+  assert.equal(snap.source, 'remote');
+  assert.equal(snap.failed, undefined);
+  assert.deepEqual(snap.rows.map((r) => r.username), ['ACE', 'ME']);
+  assert.equal(snap.me.name, 'ME');
+  assert.equal(snap.me.rank, 2);
+});
+
+test('state slow: a pending request aborts at the timeout and falls back to local', async () => {
+  seedLocal([{ id: 'l1', username: 'LOCAL', score: 10, level: 1, createdAt: Date.now() }]);
+  const timers = [];
+  globalThis.window.setTimeout = (fn, ms) => {
+    timers.push({ fn, ms });
+    return timers.length;
+  };
+  globalThis.window.clearTimeout = () => {};
+  let aborted = false;
+  globalThis.fetch = (url, init = {}) =>
+    new Promise((resolve, reject) => {
+      init.signal?.addEventListener('abort', () => {
+        aborted = true;
+        reject(new Error('aborted'));
+      });
+    });
+  const pending = new mod.LeaderboardService('').board('all', 'LOCAL');
+  await Promise.resolve();
+  assert.equal(aborted, false);
+  assert.ok(timers.some((t) => t.ms === mod.BOARD.timeoutMs));
+  for (const timer of timers) timer.fn();
+  const snap = await pending;
+  assert.equal(aborted, true);
+  assert.equal(snap.source, 'local');
+  assert.equal(snap.failed, true);
+  assert.deepEqual(snap.rows.map((r) => r.username), ['LOCAL']);
+});
+
+test('state server error: a 500 falls back to local once with the failed flag', async () => {
+  seedLocal([{ id: 'l1', username: 'LOCAL', score: 10, level: 1, createdAt: Date.now() }]);
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return jsonResponse({ ok: false }, 500);
+  };
+  const snap = await new mod.LeaderboardService('').board('all', 'LOCAL');
+  assert.equal(calls, 1);
+  assert.equal(snap.source, 'local');
+  assert.equal(snap.failed, true);
+  assert.deepEqual(snap.rows.map((r) => r.username), ['LOCAL']);
+});
+
+test('state offline: a thrown fetch falls back to local; offline skips the request', async () => {
+  seedLocal([{ id: 'l1', username: 'LOCAL', score: 10, level: 1, createdAt: Date.now() }]);
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    throw new Error('network down');
+  };
+  let snap = await new mod.LeaderboardService('').board('all', 'LOCAL');
+  assert.equal(calls, 1);
+  assert.equal(snap.source, 'local');
+  assert.equal(snap.failed, true);
+  assert.deepEqual(snap.rows.map((r) => r.username), ['LOCAL']);
+
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { onLine: false },
+    configurable: true,
+    writable: true,
+  });
+  calls = 0;
+  snap = await new mod.LeaderboardService('').board('all', 'LOCAL');
+  assert.equal(calls, 0);
+  assert.equal(snap.source, 'local');
+  assert.equal(snap.failed, true);
+  assert.deepEqual(snap.rows.map((r) => r.username), ['LOCAL']);
+});
+
+test('state rate limited: a 429 GET falls back once; a 429 POST is saved locally', async () => {
+  seedLocal([{ id: 'l1', username: 'LOCAL', score: 10, level: 1, createdAt: Date.now() }]);
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls++;
+    return jsonResponse({ ok: false, error: 'rate_limited' }, 429);
+  };
+  const service = new mod.LeaderboardService('');
+  const snap = await service.board('all', 'LOCAL');
+  assert.equal(calls, 1);
+  assert.equal(snap.source, 'local');
+  assert.equal(snap.failed, true);
+
+  const outcome = await service.submit({ username: 'LOCAL', score: 2500, level: 2 });
+  assert.equal(calls, 2);
+  assert.equal(outcome.ok, true);
+  assert.equal(outcome.source, 'local');
+  assert.equal(outcome.rank, undefined);
+  const again = await service.submit({ username: 'LOCAL', score: 2600, level: 2 });
+  assert.deepEqual(again, { ok: false, reason: 'rate' });
+  assert.equal(calls, 2);
+  const local = JSON.parse(storage.getItem('neonDodge.leaderboard'));
+  assert.equal(local.length, 2);
+  assert.ok(local.some((r) => r.username === 'LOCAL' && r.score === 2500));
+});
+
+test('state hidden name: hidden names never appear in remote rows or me on any tab', async () => {
+  const now = Date.now();
+  const hiddenResponse = () =>
+    jsonResponse({
+      rows: [
+        { rank: 1, name: 'BADNAME', score: 9000, mode: 'infinite', when: now },
+        { rank: 2, name: 'GOOD', score: 100, mode: 'infinite', when: now },
+      ],
+      total: 2,
+      me: { rank: 1, name: 'BADNAME', score: 9000, mode: 'infinite', when: now },
+      hidden: true,
+    });
+  for (const filter of ['week', 'today', 'all', 'steady']) {
+    globalThis.fetch = async () => hiddenResponse();
+    const service = new mod.LeaderboardService('');
+    const snap = await service.board(filter, 'badname');
+    assert.equal(snap.hidden, true, filter);
+    assert.equal(snap.me, null, filter);
+    assert.ok(!snap.rows.some((r) => r.username === 'BADNAME'), filter);
+    assert.ok(snap.rows.some((r) => r.username === 'GOOD'), filter);
+  }
+
+  seedLocal([
+    { id: 'bad', username: 'BADNAME', score: 9000, level: 1, createdAt: now, steady: true },
+    { id: 'ok', username: 'GOOD', score: 100, level: 1, createdAt: now, steady: true },
+  ]);
+  globalThis.fetch = async () => hiddenResponse();
+  const service = new mod.LeaderboardService('');
+  await service.board('all', 'badname');
+  Object.defineProperty(globalThis, 'navigator', {
+    value: { onLine: false },
+    configurable: true,
+    writable: true,
+  });
+  for (const filter of ['week', 'today', 'all', 'steady']) {
+    const snap = await service.board(filter, 'badname');
+    assert.equal(snap.hidden, true, filter);
+    assert.equal(snap.me, null, filter);
+    assert.ok(!snap.rows.some((r) => r.username === 'BADNAME'), filter);
+  }
+});
+
+test('state bad shape: a bad payload falls back to local; bad rows are dropped, never shown', async () => {
+  seedLocal([{ id: 'l1', username: 'LOCAL', score: 10, level: 1, createdAt: Date.now() }]);
+  const badPayloads = [{ rows: 'nope', total: 1 }, [], null, { total: 2 }];
+  for (const payload of badPayloads) {
+    globalThis.fetch = async () => jsonResponse(payload);
+    const snap = await new mod.LeaderboardService('').board('all', 'LOCAL');
+    assert.equal(snap.source, 'local');
+    assert.equal(snap.failed, true);
+    assert.deepEqual(snap.rows.map((r) => r.username), ['LOCAL']);
+  }
+
+  globalThis.fetch = async () =>
+    jsonResponse({
+      rows: [
+        { rank: 1, name: 'GOOD', score: 100, mode: 'infinite', when: 1 },
+        { rank: 2, name: 'BAD SCORE', score: '9000', mode: 'infinite', when: 1 },
+        { rank: 3, name: 'BAD MODE', score: 9000, mode: 'bogus', when: 1 },
+        { rank: 4, name: 'TOO HIGH', score: 99999999, mode: 'infinite', when: 1 },
+      ],
+      total: 4,
+    });
+  const snap = await new mod.LeaderboardService('').board('all', 'GOOD');
+  assert.equal(snap.source, 'remote');
+  assert.equal(snap.failed, undefined);
+  assert.deepEqual(snap.rows.map((r) => r.username), ['GOOD']);
+  assert.equal(snap.me.name, 'GOOD');
 });

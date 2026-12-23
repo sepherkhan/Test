@@ -1,0 +1,224 @@
+{
+  "compared": "ba02fae vs fix",
+  "totalSegments": 536,
+  "byteIdentical": 536,
+  "different": 0,
+  "runs": [
+    {
+      "run": "390x844-en-m-1x",
+      "beforeSegments": 77,
+      "afterSegments": 77,
+      "geoBefore": {
+        "clientH": 316,
+        "scrollH": 19542,
+        "rect": {
+          "x": 12,
+          "y": 515.671875,
+          "w": 366,
+          "h": 316.328125
+        }
+      },
+      "geoAfter": {
+        "clientH": 316,
+        "scrollH": 19542,
+        "rect": {
+          "x": 12,
+          "y": 515.671875,
+          "w": 366,
+          "h": 316.328125
+        }
+      },
+      "byteIdentical": 77,
+      "different": 0
+    },
+    {
+      "run": "390x844-en-m-2x",
+      "beforeSegments": 77,
+      "afterSegments": 77,
+      "geoBefore": {
+        "clientH": 316,
+        "scrollH": 19542,
+        "rect": {
+          "x": 12,
+          "y": 515.671875,
+          "w": 366,
+          "h": 316.328125
+        }
+      },
+      "geoAfter": {
+        "clientH": 316,
+        "scrollH": 19542,
+        "rect": {
+          "x": 12,
+          "y": 515.671875,
+          "w": 366,
+          "h": 316.328125
+        }
+      },
+      "byteIdentical": 77,
+      "different": 0
+    },
+    {
+      "run": "390x844-zh-m-1x",
+      "beforeSegments": 77,
+      "afterSegments": 77,
+      "geoBefore": {
+        "clientH": 316,
+        "scrollH": 19542,
+        "rect": {
+          "x": 12,
+          "y": 515.671875,
+          "w": 366,
+          "h": 316.328125
+        }
+      },
+      "geoAfter": {
+        "clientH": 316,
+        "scrollH": 19542,
+        "rect": {
+          "x": 12,
+          "y": 515.671875,
+          "w": 366,
+          "h": 316.328125
+        }
+      },
+      "byteIdentical": 77,
+      "different": 0
+    },
+    {
+      "run": "390x844-zh-m-2x",
+      "beforeSegments": 77,
+      "afterSegments": 77,
+      "geoBefore": {
+        "clientH": 316,
+        "scrollH": 19542,
+        "rect": {
+          "x": 12,
+          "y": 515.671875,
+          "w": 366,
+          "h": 316.328125
+        }
+      },
+      "geoAfter": {
+        "clientH": 316,
+        "scrollH": 19542,
+        "rect": {
+          "x": 12,
+          "y": 515.671875,
+          "w": 366,
+          "h": 316.328125
+        }
+      },
+      "byteIdentical": 77,
+      "different": 0
+    },
+    {
+      "run": "1024x768-en-m-1x",
+      "beforeSegments": 57,
+      "afterSegments": 57,
+      "geoBefore": {
+        "clientH": 307,
+        "scrollH": 14009,
+        "rect": {
+          "x": 152,
+          "y": 445.28125,
+          "w": 720,
+          "h": 306.71875
+        }
+      },
+      "geoAfter": {
+        "clientH": 307,
+        "scrollH": 14009,
+        "rect": {
+          "x": 152,
+          "y": 445.28125,
+          "w": 720,
+          "h": 306.71875
+        }
+      },
+      "byteIdentical": 57,
+      "different": 0
+    },
+    {
+      "run": "1024x768-en-m-2x",
+      "beforeSegments": 57,
+      "afterSegments": 57,
+      "geoBefore": {
+        "clientH": 307,
+        "scrollH": 14009,
+        "rect": {
+          "x": 152,
+          "y": 445.28125,
+          "w": 720,
+          "h": 306.71875
+        }
+      },
+      "geoAfter": {
+        "clientH": 307,
+        "scrollH": 14009,
+        "rect": {
+          "x": 152,
+          "y": 445.28125,
+          "w": 720,
+          "h": 306.71875
+        }
+      },
+      "byteIdentical": 57,
+      "different": 0
+    },
+    {
+      "run": "1024x768-zh-m-1x",
+      "beforeSegments": 57,
+      "afterSegments": 57,
+      "geoBefore": {
+        "clientH": 307,
+        "scrollH": 14009,
+        "rect": {
+          "x": 152,
+          "y": 445.28125,
+          "w": 720,
+          "h": 306.71875
+        }
+      },
+      "geoAfter": {
+        "clientH": 307,
+        "scrollH": 14009,
+        "rect": {
+          "x": 152,
+          "y": 445.28125,
+          "w": 720,
+          "h": 306.71875
+        }
+      },
+      "byteIdentical": 57,
+      "different": 0
+    },
+    {
+      "run": "1024x768-zh-m-2x",
+      "beforeSegments": 57,
+      "afterSegments": 57,
+      "geoBefore": {
+        "clientH": 307,
+        "scrollH": 14009,
+        "rect": {
+          "x": 152,
+          "y": 445.28125,
+          "w": 720,
+          "h": 306.71875
+        }
+      },
+      "geoAfter": {
+        "clientH": 307,
+        "scrollH": 14009,
+        "rect": {
+          "x": 152,
+          "y": 445.28125,
+          "w": 720,
+          "h": 306.71875
+        }
+      },
+      "byteIdentical": 57,
+      "different": 0
+    }
+  ]
+}

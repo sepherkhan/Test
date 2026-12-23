@@ -1,6 +1,7 @@
 /** Shared types for NEON DODGE. */
 
 export type GameScreen =
+  | 'launch'
   | 'menu'
   | 'playing'
   | 'paused'
@@ -8,13 +9,21 @@ export type GameScreen =
   | 'shop'
   | 'leaderboard'
   | 'levels'
+  | 'infinite'
   | 'intro'
   | 'settings'
   | 'clear'
   | 'fail'
+  | 'practice-result'
+  | 'practice-review'
+  | 'chain-countdown'
+  | 'chain-result'
   | 'achievements'
   | 'badges'
   | 'daily'
+  | 'daily-result'
+  | 'season'
+  | 'duel-lobby'
   | 'duel-start'
   | 'duel-challenge'
   | 'duel-setter-result'
@@ -166,6 +175,8 @@ export interface ControlState {
   snap: boolean;
   /** Ball move-speed multiplier from the settings slider (0.5..1.5). Input feel only. */
   speedScale?: number;
+  /** Long press on the playfield (>= 350 ms): hold-to-slow only, never pause or kill. */
+  holdSlow?: boolean;
 }
 
 export type GameEvent =
@@ -183,6 +194,8 @@ export type GameEvent =
   | { type: 'bomb'; cleared: number; points: number }
   | { type: 'banner'; text: string }
   | { type: 'gauntlet'; wave: number }
+  | { type: 'boss-pip'; pips: number; kind: 'wall' | 'volley' }
+  | { type: 'boss-phase'; phase: number }
   | { type: 'win' }
   | { type: 'death' };
 

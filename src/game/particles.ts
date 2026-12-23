@@ -1,6 +1,8 @@
 /** Lightweight particle system for trails, sparks, shards and shockwaves. */
 
 import { TUNING } from './config';
+import { lowFxParticleLimit } from './lowFx';
+import { JUICE_PASS } from './juice';
 import { clamp, pick, rand, TAU } from './math';
 import type { Particle, ParticleShape } from './types';
 
@@ -35,27 +37,94 @@ export interface BurstOptions {
 
 export class ParticleSystem {
   readonly items: Particle[] = [];
+  /** Reused particle records so bursts do not allocate a new object per particle. */
+  private readonly pool: Particle[] = [];
+  /** Cached `rgb(...)` fill strings keyed by the colour triplet. */
+  private readonly fills = new Map<string, string>();
   /** Emission budget multiplier, 1 normally and lower during heavy gauntlet phases. */
   private budget = 1;
+  /** Calm Play: no particle bursts; static rings still draw. */
+  private calm = false;
+  /** PASS K item 6: low-end mode caps live particles without touching calm. */
+  private lowFx = false;
 
   get density(): number {
     return this.budget;
   }
 
+  /** Current active particle limit after density and low-end caps. */
+  get maxActive(): number {
+    return this.limitFor(this.budget);
+  }
+
+  get isLowFx(): boolean {
+    return this.lowFx;
+  }
+
+  private limitFor(budget: number): number {
+    return lowFxParticleLimit(TUNING.maxParticles * budget, this.lowFx);
+  }
+
   /** Lower the particle budget during heavy phases without changing the visual style. */
   setDensity(factor: number): void {
     const next = Math.max(0.35, Math.min(1, Number.isFinite(factor) ? factor : 1));
-    if (next === this.budget) return;
+    const prevLimit = this.limitFor(this.budget);
+    if (next === this.budget) {
+      if (this.items.length > prevLimit) this.dropOldest(this.items.length - prevLimit);
+      return;
+    }
     this.budget = next;
-    const limit = Math.max(1, Math.round(TUNING.maxParticles * next));
-    if (this.items.length > limit) this.items.splice(0, this.items.length - limit);
+    const limit = this.limitFor(next);
+    if (this.items.length > limit) this.dropOldest(this.items.length - limit);
+  }
+
+  /** Low-end mode caps the live count at 60 while keeping any lower current count. */
+  setLowFx(value: boolean): void {
+    this.lowFx = Boolean(value);
+    const limit = this.limitFor(this.budget);
+    if (this.items.length > limit) this.dropOldest(this.items.length - limit);
+  }
+
+  setCalm(value: boolean): void {
+    this.calm = Boolean(value);
+    if (this.calm) this.items.length = 0;
+  }
+
+  get isCalm(): boolean {
+    return this.calm;
   }
 
   clear(): void {
+    for (const p of this.items) this.release(p);
     this.items.length = 0;
   }
 
+  private fillFor(rgb: string): string {
+    let fill = this.fills.get(rgb);
+    if (!fill) {
+      fill = `rgb(${rgb})`;
+      this.fills.set(rgb, fill);
+    }
+    return fill;
+  }
+
+  private acquire(): Particle {
+    return this.pool.pop() ?? ({} as Particle);
+  }
+
+  private release(p: Particle): void {
+    if (this.pool.length < 512) this.pool.push(p);
+  }
+
+  private dropOldest(count: number): void {
+    if (count <= 0) return;
+    for (let i = 0; i < count; i++) this.release(this.items[i]);
+    this.items.copyWithin(0, count);
+    this.items.length -= count;
+  }
+
   emit(opts: BurstOptions): void {
+    if (this.calm) return;
     const shape = opts.shape ?? 'dot';
     const spread = opts.spread ?? TAU;
     const hasAngle = opts.angle !== undefined && opts.angle !== null;
@@ -68,48 +137,50 @@ export class ParticleSystem {
       const offset = opts.offset ? rand(0, opts.offset) : 0;
       const rgb = pick(opts.colors);
       const life = rand(opts.lifeMin, opts.lifeMax);
-      this.push({
-        shape,
-        x: opts.x + Math.cos(a) * offset,
-        y: opts.y + Math.sin(a) * offset,
-        vx: Math.cos(a) * speed + (opts.biasX ?? 0),
-        vy: Math.sin(a) * speed + (opts.biasY ?? 0),
-        life,
-        maxLife: life,
-        size: rand(opts.sizeMin, opts.sizeMax),
-        grow: opts.grow ?? 0,
-        drag: opts.drag ?? 2.2,
-        gravity: opts.gravity ?? 0,
-        alpha: opts.alpha ?? 1,
-        rot: rand(0, TAU),
-        vr: shape === 'shard' || shape === 'confetti' ? rand(-1, 1) * (opts.rotSpeed ?? 6) : shape === 'sparkle' ? rand(-1, 1) * 2 : 0,
-        width: 0,
-        rgb,
-        fill: `rgb(${rgb})`,
-      });
+      const cosA = Math.cos(a);
+      const sinA = Math.sin(a);
+      const p = this.acquire();
+      p.shape = shape;
+      p.x = opts.x + cosA * offset;
+      p.y = opts.y + sinA * offset;
+      p.vx = cosA * speed + (opts.biasX ?? 0);
+      p.vy = sinA * speed + (opts.biasY ?? 0);
+      p.life = life;
+      p.maxLife = life;
+      p.size = rand(opts.sizeMin, opts.sizeMax);
+      p.grow = opts.grow ?? 0;
+      p.drag = opts.drag ?? 2.2;
+      p.gravity = opts.gravity ?? 0;
+      p.alpha = opts.alpha ?? 1;
+      p.rot = rand(0, TAU);
+      p.vr = shape === 'shard' || shape === 'confetti' ? rand(-1, 1) * (opts.rotSpeed ?? 6) : shape === 'sparkle' ? rand(-1, 1) * 2 : 0;
+      p.width = 0;
+      p.rgb = rgb;
+      p.fill = this.fillFor(rgb);
+      this.push(p);
     }
   }
 
-  ring(x: number, y: number, startRadius: number, grow: number, life: number, width: number, rgb: string): void {
-    this.push({
-      shape: 'ring',
-      x,
-      y,
-      vx: 0,
-      vy: 0,
-      life,
-      maxLife: life,
-      size: startRadius,
-      grow,
-      drag: 0,
-      gravity: 0,
-      alpha: 1,
-      rot: 0,
-      vr: 0,
-      width,
-      rgb,
-      fill: `rgb(${rgb})`,
-    });
+  ring(x: number, y: number, startRadius: number, grow: number, life: number, width: number, rgb: string, alpha = 1): void {
+    const p = this.acquire();
+    p.shape = 'ring';
+    p.x = x;
+    p.y = y;
+    p.vx = 0;
+    p.vy = 0;
+    p.life = life;
+    p.maxLife = life;
+    p.size = startRadius;
+    p.grow = grow;
+    p.drag = 0;
+    p.gravity = 0;
+    p.alpha = alpha;
+    p.rot = 0;
+    p.vr = 0;
+    p.width = width;
+    p.rgb = rgb;
+    p.fill = this.fillFor(rgb);
+    this.push(p);
   }
 
   update(dt: number): void {
@@ -118,6 +189,7 @@ export class ParticleSystem {
       const p = items[i];
       p.life -= dt;
       if (p.life <= 0) {
+        this.release(p);
         items[i] = items[items.length - 1];
         items.pop();
         continue;
@@ -208,11 +280,31 @@ export class ParticleSystem {
     ctx.restore();
   }
 
+  private dropOldestConfetti(): void {
+    for (let i = 0; i < this.items.length; i++) {
+      if (this.items[i].shape !== 'confetti') continue;
+      this.release(this.items[i]);
+      this.items.splice(i, 1);
+      return;
+    }
+  }
+
   private push(p: Particle): void {
-    const limit = Math.max(1, Math.round(TUNING.maxParticles * this.budget));
+    if (p.shape === 'confetti') {
+      const maxLife = Math.min(JUICE_PASS.confetti.maxLife, 1.19);
+      p.life = Math.min(p.life, maxLife);
+      p.maxLife = Math.min(p.maxLife, maxLife);
+      let confetti = 0;
+      for (const item of this.items) if (item.shape === 'confetti') confetti++;
+      while (confetti >= JUICE_PASS.confetti.max) {
+        this.dropOldestConfetti();
+        confetti--;
+      }
+    }
+    const limit = this.limitFor(this.budget);
     if (this.items.length >= limit) {
       // Recycle the oldest particle(s) to keep the frame cost bounded.
-      this.items.splice(0, this.items.length - limit + 1);
+      this.dropOldest(this.items.length - limit + 1);
     }
     this.items.push(p);
   }

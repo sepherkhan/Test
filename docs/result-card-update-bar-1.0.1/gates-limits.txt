@@ -1,0 +1,28 @@
+VITEST_EXIT=0
+$ NODE_OPTIONS=--max-old-space-size=4096 npx vitest run --maxWorkers=4 --testTimeout=15000
+[2m Test Files [22m [1m[32m113 passed[39m[22m[90m (113)[39m
+[2m      Tests [22m [1m[32m1287 passed[39m[22m[90m (1287)[39m
+[2m   Start at [22m 17:34:28
+[2m   Duration [22m 97.30s[2m (tests 78%, environment 12%, import 5%, transform 3%, worker 1%)[22m
+
+BUILD_EXIT=0
+$ npm run build
+dist/assets/chunk-03-Bdww5Peq.js   224.44 kB │ gzip: 71.56 kB
+dist/assets/chunk-02-Bs1dLaon.js   253.47 kB │ gzip: 74.99 kB
+dist/assets/chunk-07-0qVBJnDv.js   259.45 kB │ gzip: 60.70 kB
+dist/assets/chunk-04-pCr7KRvx.js   304.20 kB │ gzip: 94.87 kB
+✓ built in 2.53s
+
+RELEASE_CHECK_EXIT=1 (expected: only 6 legal placeholders)
+$ npm run release:check
+dist/assets/chunk-07-Cc2Uzh9R.js   259.45 kB │ gzip: 60.70 kB
+dist/assets/chunk-04-DCdTzKpP.js   304.20 kB │ gzip: 94.87 kB
+✓ built in 2.92s
+RELEASE STRING CHECK FAILED: 6 forbidden string match(es) in dist:
+  - dist/privacy.html: {{CONTACT_EMAIL}} (unfilled placeholder)
+  - dist/privacy.html: {{GOVERNING_LAW}} (unfilled placeholder)
+  - dist/support.html: {{CONTACT_EMAIL}} (unfilled placeholder)
+  - dist/support.html: {{GOVERNING_LAW}} (unfilled placeholder)
+  - dist/terms.html: {{CONTACT_EMAIL}} (unfilled placeholder)
+  - dist/terms.html: {{GOVERNING_LAW}} (unfilled placeholder)
+  Fill CONTACT_EMAIL and GOVERNING_LAW in legal-tokens.json, and remove any [support email] text, then rerun.

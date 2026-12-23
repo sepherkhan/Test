@@ -1,0 +1,793 @@
+{
+  "phase": "all",
+  "when": "2026-12-21T15:02:34.961Z",
+  "builds": {
+    "v1": {
+      "version": "c23f42b2168c91e0",
+      "cacheName": "nd-shell-c23f42b2168c91e0",
+      "precacheCount": 69,
+      "scripts": [
+        "/assets/chunk-01-DxXLi2Rn.js",
+        "/assets/chunk-02-DzwjeHl6.js",
+        "/assets/chunk-03-CXM_rS3R.js",
+        "/assets/chunk-04-FDz5T-oJ.js",
+        "/assets/chunk-05-DqqPK2Wk.js",
+        "/assets/chunk-06-szK95qHq.js",
+        "/assets/chunk-07-DVerhp1e.js"
+      ]
+    },
+    "v2": {
+      "version": "e3d9f9d51d5ec285",
+      "cacheName": "nd-shell-e3d9f9d51d5ec285",
+      "precacheCount": 69,
+      "scripts": [
+        "/assets/chunk-01-DxXLi2Rn.js",
+        "/assets/chunk-02-DzwjeHl6.js",
+        "/assets/chunk-03-CXM_rS3R.js",
+        "/assets/chunk-04-FDz5T-oJ.js",
+        "/assets/chunk-05-YVP9gJpE.js",
+        "/assets/chunk-06-BTOru5-j.js",
+        "/assets/chunk-07-8rGx4hhp.js"
+      ]
+    },
+    "v3": {
+      "version": "183d84c82470bece",
+      "cacheName": "nd-shell-183d84c82470bece",
+      "precacheCount": 70,
+      "scripts": [
+        "/assets/chunk-01-DCAYTqNw.js",
+        "/assets/chunk-02-Bs1dLaon.js",
+        "/assets/chunk-03-CJJGlmxC.js",
+        "/assets/chunk-04-olDOlfvs.js",
+        "/assets/chunk-05-CJvSomF2.js",
+        "/assets/chunk-06-KOUc4sBR.js",
+        "/assets/chunk-07-CcP8uMLZ.js"
+      ]
+    }
+  },
+  "total": 86,
+  "failed": 0,
+  "failures": [],
+  "checks": [
+    {
+      "pass": true,
+      "msg": "V1 controls Home with nd-shell-c23f42b2168c91e0 (69 entries)"
+    },
+    {
+      "pass": true,
+      "msg": "V2 worker installs and waits during the run with its full cache"
+    },
+    {
+      "pass": true,
+      "msg": "V1 cache stays while V2 waits"
+    },
+    {
+      "pass": true,
+      "msg": "run stays in playing state after V2 worker is waiting (no jump)"
+    },
+    {
+      "pass": true,
+      "msg": "no page reload during the run after V2 installs (loadSeq and timeOrigin unchanged)"
+    },
+    {
+      "pass": true,
+      "msg": "no navigation event during the run after V2 installs"
+    },
+    {
+      "pass": true,
+      "msg": "update bar is not visible during the run"
+    },
+    {
+      "pass": true,
+      "msg": "score/time keeps moving while V2 waits (11->25, 0:00->0:02)"
+    },
+    {
+      "pass": true,
+      "msg": "run finishes cleanly on gameover"
+    },
+    {
+      "pass": true,
+      "msg": "run finishes without any reload (loadSeq and timeOrigin unchanged until takeover)"
+    },
+    {
+      "pass": true,
+      "msg": "no navigation happened during the whole run"
+    },
+    {
+      "pass": true,
+      "msg": "no page errors during the run and update wait"
+    },
+    {
+      "pass": true,
+      "msg": "update line flag is released on the result screen"
+    },
+    {
+      "pass": true,
+      "msg": "update bar is not actually visible on the result card (it sits inside the Home screen)"
+    },
+    {
+      "pass": true,
+      "msg": "run saved v3 save with best 516 and SPARKS 343"
+    },
+    {
+      "pass": true,
+      "msg": "update bar is visible on Home with the V2 update waiting"
+    },
+    {
+      "pass": true,
+      "msg": "Home bar shows the existing copy (Update ready. Tap to restart.)"
+    },
+    {
+      "pass": true,
+      "msg": "exactly one reload on the bar tap"
+    },
+    {
+      "pass": true,
+      "msg": "one navigation event for the takeover reload"
+    },
+    {
+      "pass": true,
+      "msg": "reload lands on Home (no white screen)"
+    },
+    {
+      "pass": true,
+      "msg": "Settings shows the new build line Build e3d9f9d51d5ec285"
+    },
+    {
+      "pass": true,
+      "msg": "page runs exactly the V2 hashed scripts"
+    },
+    {
+      "pass": true,
+      "msg": "V2 worker is active and only the V2 cache remains"
+    },
+    {
+      "pass": true,
+      "msg": "save (best, SPARKS, version 3) survives the takeover reload"
+    },
+    {
+      "pass": true,
+      "msg": "no page errors through the takeover reload"
+    },
+    {
+      "pass": true,
+      "msg": "no bar before a new build exists"
+    },
+    {
+      "pass": true,
+      "msg": "bar is hidden while Settings is open"
+    },
+    {
+      "pass": true,
+      "msg": "V2 worker waits while the player is in Settings"
+    },
+    {
+      "pass": true,
+      "msg": "bar stays hidden in Settings even after V2 installs"
+    },
+    {
+      "pass": true,
+      "msg": "bar is visible on Home when a different build waits"
+    },
+    {
+      "pass": true,
+      "msg": "bar shows the EN update copy"
+    },
+    {
+      "pass": true,
+      "msg": "online reload after an offline load shows the V2 page"
+    },
+    {
+      "pass": true,
+      "msg": "no update bar in the same-build case"
+    },
+    {
+      "pass": true,
+      "msg": "same-build waiting worker is activated automatically, only V2 cache remains"
+    },
+    {
+      "pass": true,
+      "msg": "no page errors in the same-build path"
+    },
+    {
+      "pass": true,
+      "msg": "no update worker appears while the tab sits visible and idle (no polling timer)"
+    },
+    {
+      "pass": true,
+      "msg": "shell cache stays V1 while no check happens"
+    },
+    {
+      "pass": true,
+      "msg": "bar stays hidden until a foreground/update check"
+    },
+    {
+      "pass": true,
+      "msg": "foreground visibility check finds V2 and installs it"
+    },
+    {
+      "pass": true,
+      "msg": "bar appears on Home after the foreground check"
+    },
+    {
+      "pass": true,
+      "msg": "tab takes over V2 without being closed"
+    },
+    {
+      "pass": true,
+      "msg": "leaderboard renders the server row after V2 takeover"
+    },
+    {
+      "pass": true,
+      "msg": "leaderboard has no offline note, error card or spinner after takeover"
+    },
+    {
+      "pass": true,
+      "msg": "leaderboard /api/scores response is not served by the service worker"
+    },
+    {
+      "pass": true,
+      "msg": "after V2 takeover the active shell is still V2 while V3 waits to be taken over"
+    },
+    {
+      "pass": true,
+      "msg": "V3 either waits with the bar visible (browser auto-check) or stays unseen until the next check"
+    },
+    {
+      "pass": true,
+      "msg": "a later foreground check finds V3 and installs it"
+    },
+    {
+      "pass": true,
+      "msg": "bar appears again for V3"
+    },
+    {
+      "pass": true,
+      "msg": "same open tab takes over V3"
+    },
+    {
+      "pass": true,
+      "msg": "tab now runs Build 183d84c82470bece"
+    },
+    {
+      "pass": true,
+      "msg": "leaderboard still renders server rows after the V3 takeover"
+    },
+    {
+      "pass": true,
+      "msg": "leaderboard stays clean after the second takeover"
+    },
+    {
+      "pass": true,
+      "msg": "leaderboard request after V3 is still a direct network request"
+    },
+    {
+      "pass": true,
+      "msg": "no page errors during the long-lived tab checks"
+    },
+    {
+      "pass": true,
+      "msg": "both tabs start on the V1 build"
+    },
+    {
+      "pass": true,
+      "msg": "V2 waits in two-tab context"
+    },
+    {
+      "pass": true,
+      "msg": "both Home tabs show the update bar while V2 waits"
+    },
+    {
+      "pass": true,
+      "msg": "Tab A takes over V2"
+    },
+    {
+      "pass": true,
+      "msg": "old Tab B does not reload when Tab A activates the new worker"
+    },
+    {
+      "pass": true,
+      "msg": "old Tab B has no page errors after Tab A takes over"
+    },
+    {
+      "pass": true,
+      "msg": "old Tab B still shows its update bar after Tab A took over"
+    },
+    {
+      "pass": true,
+      "msg": "old Tab B save write stays v3 and keeps best 1500 / SPARKS 420"
+    },
+    {
+      "pass": true,
+      "msg": "old Tab B backup is also valid v3 with best and SPARKS"
+    },
+    {
+      "pass": true,
+      "msg": "old Tab B update bar is still visible after its save write"
+    },
+    {
+      "pass": true,
+      "msg": "Tab B ends on V2 worker/cache"
+    },
+    {
+      "pass": true,
+      "msg": "Tab B is back on Home"
+    },
+    {
+      "pass": true,
+      "msg": "save written by old Tab B stays correct after Tab B updates"
+    },
+    {
+      "pass": true,
+      "msg": "no page errors on Tab B through the whole two-tab flow"
+    },
+    {
+      "pass": true,
+      "msg": "no page errors on Tab A"
+    },
+    {
+      "pass": true,
+      "msg": "V1 loads seeded save with best 4,321 and SPARKS from the save"
+    },
+    {
+      "pass": true,
+      "msg": "Reduce Motion is on at start (OS emulation + saved field)"
+    },
+    {
+      "pass": true,
+      "msg": "Calm Play toggled on in Settings"
+    },
+    {
+      "pass": true,
+      "msg": "sound Mute toggled on"
+    },
+    {
+      "pass": true,
+      "msg": "SFX volume set to 35"
+    },
+    {
+      "pass": true,
+      "msg": "Language switched to Chinese"
+    },
+    {
+      "pass": true,
+      "msg": "Reduce Motion stays on for the player"
+    },
+    {
+      "pass": true,
+      "msg": "update bar appears on Home before takeover"
+    },
+    {
+      "pass": true,
+      "msg": "update bar copy is localized (更新已就绪，点击重启。)"
+    },
+    {
+      "pass": true,
+      "msg": "Settings shows V2 build after takeover (版本 e3d9f9d51d5ec285)"
+    },
+    {
+      "pass": true,
+      "msg": "best 4,321 and SPARKS 1,007 survive takeover"
+    },
+    {
+      "pass": true,
+      "msg": "Calm Play stays on after takeover"
+    },
+    {
+      "pass": true,
+      "msg": "Reduce Motion stays on after takeover"
+    },
+    {
+      "pass": true,
+      "msg": "Mute and SFX 35 survive takeover"
+    },
+    {
+      "pass": true,
+      "msg": "Chinese language survives takeover"
+    },
+    {
+      "pass": true,
+      "msg": "save is still v3 after takeover"
+    },
+    {
+      "pass": true,
+      "msg": "no page errors in save/settings check"
+    }
+  ],
+  "shots": [
+    "01a-mid-run-before-new-build.png",
+    "01b-mid-run-v2-worker-waiting.png",
+    "01c-run-ended-cleanly.png",
+    "01d-home-update-bar.png",
+    "01e-after-takeover-v2-home.png",
+    "01f-after-takeover-v2-settings-build.png",
+    "02a-settings-bar-not-visible.png",
+    "02b-home-bar-visible.png",
+    "02c-same-build-auto-takeover-home.png",
+    "03a-leaderboard-after-takeover.png",
+    "03b-leaderboard-after-second-takeover.png",
+    "04a-two-tabs-before-takeover-a.png",
+    "04b-two-tabs-before-takeover-b.png",
+    "04c-old-tab-b-still-v1.png",
+    "04d-old-tab-b-settings-after-save-write.png",
+    "04e-old-tab-b-build-v1-after-save-write.png",
+    "04f-old-tab-b-after-update.png",
+    "05a-settings-before-takeover-v1.png",
+    "05b-settings-v1-build-line.png",
+    "05c-home-zh-update-bar.png",
+    "05d-home-zh-after-takeover-v2.png",
+    "05e-settings-after-takeover-v2.png",
+    "05f-settings-v2-build-line.png"
+  ],
+  "notes": {
+    "startState": {
+      "loadSeq": 1,
+      "timeOrigin": 1797865276147,
+      "state": "menu",
+      "menuShown": true,
+      "buildLine": "Build c23f42b2168c91e0",
+      "scripts": [
+        "/assets/chunk-01-DxXLi2Rn.js",
+        "/assets/chunk-02-DzwjeHl6.js",
+        "/assets/chunk-03-CXM_rS3R.js",
+        "/assets/chunk-04-FDz5T-oJ.js",
+        "/assets/chunk-05-DqqPK2Wk.js",
+        "/assets/chunk-06-szK95qHq.js",
+        "/assets/chunk-07-DVerhp1e.js"
+      ],
+      "htmlLang": "en",
+      "appLang": "en",
+      "barHiddenAttr": true,
+      "barVisible": false,
+      "barEnabled": true,
+      "barText": "Update ready. Tap to restart. 更新已就绪，点击重启。",
+      "bestText": "0",
+      "coinsText": "300",
+      "hudScore": "0",
+      "hudTime": "0:00",
+      "finalScore": "0",
+      "offNameHidden": true,
+      "calmPlay": "false",
+      "calm": "false",
+      "reduceMotion": "false",
+      "reduceMotionSetting": "false",
+      "soundPressed": "true",
+      "mutedPressed": "false",
+      "sfxValue": "70",
+      "settingsCalm": false,
+      "settingsLangValue": "English"
+    },
+    "updateCheckResult": "ok",
+    "midRunBefore": {
+      "state": "playing",
+      "score": "11",
+      "time": "0:00",
+      "loadSeq": 1,
+      "timeOrigin": 1797865276147,
+      "barVisible": false
+    },
+    "midRunAfter": {
+      "state": "playing",
+      "score": "25",
+      "time": "0:02",
+      "loadSeq": 1,
+      "timeOrigin": 1797865276147,
+      "barVisible": false,
+      "barHiddenAttr": true,
+      "sw": {
+        "controller": true,
+        "active": "activated",
+        "installing": null,
+        "waiting": "installed",
+        "waitingScript": "http://127.0.0.1:34525/sw.js",
+        "cacheKeys": [
+          "nd-shell-c23f42b2168c91e0",
+          "nd-shell-e3d9f9d51d5ec285"
+        ]
+      },
+      "caches": {
+        "keys": [
+          "nd-shell-c23f42b2168c91e0",
+          "nd-shell-e3d9f9d51d5ec285"
+        ],
+        "counts": {
+          "nd-shell-c23f42b2168c91e0": 69,
+          "nd-shell-e3d9f9d51d5ec285": 69
+        }
+      }
+    },
+    "runEnd": {
+      "state": "gameover",
+      "finalScore": "516",
+      "loadSeq": 1,
+      "timeOrigin": 1797865276147,
+      "navigations": 1,
+      "barHiddenAttr": false,
+      "barVisible": false,
+      "namePromptOpen": false,
+      "pageErrors": []
+    },
+    "saveAfterRun": {
+      "version": 3,
+      "best": 516,
+      "sparks": 343,
+      "backupVersion": 3
+    },
+    "takeover": {
+      "navigationsAdded": 1,
+      "loadSeqBefore": 1,
+      "loadSeqAfter": 2,
+      "buildLine": "Build e3d9f9d51d5ec285",
+      "scriptsAfter": [
+        "/assets/chunk-01-DxXLi2Rn.js",
+        "/assets/chunk-02-DzwjeHl6.js",
+        "/assets/chunk-03-CXM_rS3R.js",
+        "/assets/chunk-04-FDz5T-oJ.js",
+        "/assets/chunk-05-YVP9gJpE.js",
+        "/assets/chunk-06-BTOru5-j.js",
+        "/assets/chunk-07-8rGx4hhp.js"
+      ],
+      "sw": {
+        "controller": true,
+        "active": "activated",
+        "installing": null,
+        "waiting": null,
+        "waitingScript": null,
+        "cacheKeys": [
+          "nd-shell-e3d9f9d51d5ec285"
+        ]
+      },
+      "caches": {
+        "keys": [
+          "nd-shell-e3d9f9d51d5ec285"
+        ],
+        "counts": {
+          "nd-shell-e3d9f9d51d5ec285": 69
+        }
+      },
+      "saveVersion": 3,
+      "saveBest": 516,
+      "pageErrors": []
+    },
+    "sameBuild": {
+      "loadSeq": 3,
+      "navigations": 3,
+      "buildLine": "Build e3d9f9d51d5ec285",
+      "barHiddenAttr": true,
+      "barVisible": false,
+      "sw": {
+        "controller": true,
+        "active": "activated",
+        "installing": null,
+        "waiting": null,
+        "waitingScript": null,
+        "cacheKeys": [
+          "nd-shell-e3d9f9d51d5ec285"
+        ]
+      },
+      "caches": {
+        "keys": [
+          "nd-shell-e3d9f9d51d5ec285"
+        ],
+        "counts": {
+          "nd-shell-e3d9f9d51d5ec285": 69
+        }
+      },
+      "pageErrors": []
+    },
+    "idleAfterDeploy": {
+      "sw": {
+        "controller": true,
+        "active": "activated",
+        "installing": null,
+        "waiting": null,
+        "waitingScript": null,
+        "cacheKeys": [
+          "nd-shell-c23f42b2168c91e0"
+        ]
+      },
+      "caches": {
+        "keys": [
+          "nd-shell-c23f42b2168c91e0"
+        ],
+        "counts": {
+          "nd-shell-c23f42b2168c91e0": 69
+        }
+      },
+      "barHiddenAttr": true,
+      "barVisible": false
+    },
+    "leaderboardAfterV2": {
+      "board": {
+        "rows": [
+          "1 NOVA YOU 12,345"
+        ],
+        "offlineNoteHidden": true,
+        "offlineTagHidden": true,
+        "errorHidden": true,
+        "loadingHidden": true
+      },
+      "api": [
+        {
+          "url": "http://127.0.0.1:34525/api/scores?period=week&name=NOVA",
+          "status": 200,
+          "fromServiceWorker": false
+        }
+      ],
+      "pageErrors": []
+    },
+    "v3DeployDebug": {
+      "v3DeployAt": 1797865334460,
+      "swDebug": {
+        "updates": [],
+        "vis": []
+      },
+      "swJsHits": [
+        {
+          "dist": "v1",
+          "path": "/sw.js"
+        },
+        {
+          "dist": "v2",
+          "path": "/sw.js"
+        },
+        {
+          "dist": "v3",
+          "path": "/sw.js"
+        }
+      ]
+    },
+    "idleAfterV3Deploy": {
+      "autoDetectedV3": true,
+      "sw": {
+        "controller": true,
+        "active": "activated",
+        "installing": null,
+        "waiting": "installed",
+        "waitingScript": "http://127.0.0.1:34525/sw.js",
+        "cacheKeys": [
+          "nd-shell-183d84c82470bece",
+          "nd-shell-e3d9f9d51d5ec285"
+        ]
+      },
+      "caches": {
+        "keys": [
+          "nd-shell-183d84c82470bece",
+          "nd-shell-e3d9f9d51d5ec285"
+        ],
+        "counts": {
+          "nd-shell-183d84c82470bece": 70,
+          "nd-shell-e3d9f9d51d5ec285": 69
+        }
+      },
+      "barHiddenAttr": false,
+      "barVisible": true
+    },
+    "leaderboardAfterV3": {
+      "board": {
+        "rows": [
+          "1 NOVA YOU 12,345"
+        ],
+        "offlineNoteHidden": true,
+        "offlineErrorHidden": true
+      },
+      "api": [
+        {
+          "url": "http://127.0.0.1:34525/api/scores?period=week&name=NOVA",
+          "status": 200,
+          "fromServiceWorker": false
+        }
+      ]
+    },
+    "twoTabsBefore": {
+      "aBar": true,
+      "bBar": true,
+      "bBarHiddenAttr": false,
+      "v2Waiting": "installed"
+    },
+    "tabBAfterATakeover": {
+      "loadSeq": 1,
+      "state": "menu",
+      "barVisible": true,
+      "barHiddenAttr": false,
+      "barEnabled": true,
+      "navs": 1,
+      "pageErrors": [],
+      "consoleErrors": []
+    },
+    "oldTabSaveWrite": {
+      "saveVersion": 3,
+      "best": 1500,
+      "sparks": 420,
+      "muted": true,
+      "backupVersion": 3,
+      "backupBest": 1500,
+      "backupSparks": 420,
+      "saveLength": 2914,
+      "backupLength": 2914,
+      "buildLine": "Build c23f42b2168c91e0"
+    },
+    "oldTabBarTap": {
+      "reloaded": true,
+      "navsAdded": 1,
+      "loadSeq": 2,
+      "state": "menu"
+    },
+    "beforeEdits": {
+      "home": {
+        "bestText": "4,321",
+        "coinsText": "1,007",
+        "reduceMotion": "true",
+        "reduceMotionSetting": "true",
+        "htmlLang": "en"
+      },
+      "save": {
+        "v": 3,
+        "best": 4321,
+        "sparks": 1007,
+        "reduceMotion": true
+      }
+    },
+    "beforeTakeover": {
+      "state": {
+        "calmPlay": "true",
+        "calm": "true",
+        "reduceMotion": "true",
+        "reduceMotionSetting": "true",
+        "mutedPressed": "true",
+        "sfxValue": "35",
+        "htmlLang": "zh-CN",
+        "appLang": "zh",
+        "settingsCalm": true,
+        "settingsLangValue": "简体中文"
+      },
+      "save": {
+        "v": 3,
+        "best": 4321,
+        "sparks": 1007,
+        "calmPlay": true,
+        "reduceMotion": true,
+        "muted": true,
+        "volSfx": 35,
+        "lang": "zh",
+        "ndLang": "zh"
+      }
+    },
+    "beforeTap": {
+      "waiting": "installed",
+      "barVisible": true,
+      "barText": "更新已就绪，点击重启。",
+      "htmlLang": "zh-CN"
+    },
+    "afterTakeover": {
+      "home": {
+        "bestText": "4,321",
+        "coinsText": "1,007",
+        "htmlLang": "zh-CN",
+        "appLang": "zh"
+      },
+      "state": {
+        "calmPlay": "true",
+        "calm": "true",
+        "reduceMotion": "true",
+        "reduceMotionSetting": "true",
+        "mutedPressed": "true",
+        "sfxValue": "35",
+        "settingsCalm": true,
+        "settingsLangValue": "简体中文",
+        "buildLine": "版本 e3d9f9d51d5ec285"
+      },
+      "save": {
+        "v": 3,
+        "best": 4321,
+        "sparks": 1007,
+        "calmPlay": true,
+        "reduceMotion": true,
+        "muted": true,
+        "volSfx": 35,
+        "lang": "zh",
+        "ndLang": "zh"
+      }
+    }
+  }
+}

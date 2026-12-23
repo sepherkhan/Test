@@ -8,9 +8,17 @@
  */
 
 import { getAchievement, type AchievementId } from './achievements';
-import { CRATES, CRATE_SKIN_ROWS, type CrateDef, type CrateId } from './crates';
+import {
+  CRATES,
+  CRATE_SECRET_IDS,
+  CRATE_SKIN_ROWS,
+  CRATE_UNLOCK_LEVELS,
+  type CrateDef,
+  type CrateId,
+} from './crates';
+import type { BoardSnapshot } from './leaderboard';
 import { LOOT_COST } from './loot';
-import { goldFor, silverFor, MAX_LEVEL } from './levels';
+import { goldFor, goldValueFor, silverFor, MAX_LEVEL } from './levels';
 
 export interface RetentionLine {
   en: string;
@@ -196,12 +204,12 @@ export function nextUnlockLine(input: NextUnlockInput): RetentionLine | null {
   const sparks = Math.max(0, Math.floor(Number(input.sparks) || 0));
   const need = LOOT_COST - sparks;
   if (need <= 0) {
-    return { en: 'Crate open ready', zh: '可开 1 个箱子' };
+    return { en: 'Crate open ready', zh: '可开 1 个宝箱' };
   }
   if (need <= NEXT_UNLOCK_LIMITS.sparks) {
     return {
       en: `${need} SPARKS to open a crate`,
-      zh: `还差 ${need} SPARKS 开箱`,
+      zh: `还差 ${need} 火花开箱`,
     };
   }
   return null;
@@ -229,10 +237,11 @@ export interface CrateCardStatus {
 /** Owned counts for one crate card, from the real crate roster. */
 export function crateCardStatus(crateId: CrateId, owned: ReadonlySet<string>): CrateCardStatus {
   const rows = CRATE_SKIN_ROWS.filter((row) => row.crate === crateId);
-  const secret = rows.find((row) => row.tier === 'secret');
+  const sealId = CRATE_SECRET_IDS[crateId];
+  const secret = rows.find((row) => row.id === sealId) ?? rows.find((row) => row.tier === 'secret');
   const count = rows.filter((row) => owned.has(row.id)).length;
   const secretOwned = Boolean(secret && owned.has(secret.id));
-  const nearSecret = rows.length > 0 && count === rows.length - 1 && !secretOwned;
+  const nearSecret = Boolean(secret) && rows.length > 0 && count === rows.length - 1 && !secretOwned;
   return {
     owned: count,
     total: rows.length,
@@ -284,3 +293,234 @@ export const FEATURED_TEXT: RetentionLine = {
   en: 'FEATURED',
   zh: '今日精选',
 };
+
+/* -------------------------------------------------------------------------- */
+/* 5. SPARKS chime eligibility                                                 */
+/* -------------------------------------------------------------------------- */
+
+export type SparkChangeReason = 'earn' | 'spend' | 'load' | 'migration' | 'dev' | 'other';
+
+/** Only a real positive earn after a save may play the soft chime. */
+export function sparkChimeApplies(
+  previousBalance: number,
+  nextBalance: number,
+  reason: SparkChangeReason,
+): boolean {
+  return (
+    reason === 'earn' &&
+    Number.isFinite(previousBalance) &&
+    Number.isFinite(nextBalance) &&
+    nextBalance > previousBalance
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* 6. Rival line under result / leaderboard submit                            */
+/* -------------------------------------------------------------------------- */
+
+export const RIVAL_NAME_MAX = 12;
+
+/** Cut a rival name to 12 visible characters. */
+export function cutRivalName(raw: string): string {
+  return Array.from(String(raw ?? '').trim()).slice(0, RIVAL_NAME_MAX).join('');
+}
+
+interface RivalRow {
+  row: BoardSnapshot['rows'][number];
+  rank: number;
+}
+
+function rivalRows(snap: BoardSnapshot): RivalRow[] {
+  return snap.rows.map((row, index) => ({ row, rank: row.rank ?? index + 1 }));
+}
+
+/**
+ * One calm rival line from the previous and new remote board snapshots.
+ * Returns null on missing data, ties, local/offline fallback or absent rivals.
+ */
+export function rivalLine(
+  previous: BoardSnapshot | null,
+  next: BoardSnapshot | null,
+  offlineFailure = false,
+): RetentionLine | null {
+  if (offlineFailure || !previous || !next) return null;
+  if (previous.source !== 'remote' || next.source !== 'remote') return null;
+  const me = next.me;
+  if (!me || !Number.isFinite(me.score) || !Number.isFinite(me.rank) || me.rank <= 0) return null;
+  const myKey = me.name.trim().toLowerCase();
+  if (!myKey) return null;
+  const nextRows = rivalRows(next);
+  // A tie is never a pass or an ahead gap.
+  if (nextRows.some(({ row }) => row.username.trim().toLowerCase() !== myKey && row.score === me.score)) {
+    return null;
+  }
+  if (me.rank === 1) {
+    return { en: 'You are #1 this season.', zh: '你是本赛季第 1 名。' };
+  }
+
+  const prevMe = previous.me;
+  if (prevMe && prevMe.rank > me.rank) {
+    const passed = rivalRows(previous)
+      .filter(
+        ({ row, rank }) =>
+          row.username.trim().toLowerCase() !== myKey &&
+          rank >= me.rank &&
+          rank < prevMe.rank &&
+          row.score < me.score,
+      )
+      .sort((a, b) => a.rank - b.rank)[0];
+    if (passed) {
+      const name = cutRivalName(passed.row.username);
+      if (name) return { en: `You passed ${name}`, zh: `你超过了 ${name}` };
+    }
+  }
+
+  const above = nextRows
+    .filter(({ row }) => row.username.trim().toLowerCase() !== myKey && row.score > me.score)
+    .sort((a, b) => a.row.score - b.row.score || a.rank - b.rank)[0];
+  if (!above) return null;
+  const gap = Math.floor(above.row.score - me.score);
+  if (gap <= 0) return null;
+  const name = cutRivalName(above.row.username);
+  if (!name) return null;
+  return { en: `${name} is ${gap} ahead`, zh: `${name} 领先 ${gap} 分` };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 7. Near-win line for 1 and 2 stars                                          */
+/* -------------------------------------------------------------------------- */
+
+export const NEAR_WIN_MAX_TIME_MISS = 2.0;
+
+export interface NearWinInput {
+  level: number;
+  /** Current result stars: 0 on a fail card, 1 or 2 on a clear card. */
+  stars: number;
+  score: number;
+  time: number;
+  target: number;
+  /** Leaving a level is never a near win. */
+  quit?: boolean;
+}
+
+function shortSeconds(value: number): string {
+  return (Math.round(value * 10) / 10).toFixed(1).replace(/\.0$/, '');
+}
+
+/**
+ * SO CLOSE line for a missed 1-star or 2-star goal.
+ * A clear can miss the next star by one gold-star pickup value; a fail can miss
+ * the 1-star clear clock by more than 0 s and at most 2.0 s. Static only.
+ */
+export function nearWinLine(input: NearWinInput): RetentionLine | null {
+  if (input.quit) return null;
+  if (!Number.isFinite(input.level) || !Number.isFinite(input.stars)) return null;
+  const level = Math.max(1, Math.min(MAX_LEVEL, Math.round(input.level)));
+  const stars = Math.max(0, Math.min(3, Math.floor(input.stars)));
+  if (stars >= 3) return null;
+  if (stars === 0) {
+    const target = Number.isFinite(input.target) ? Math.max(0, input.target) : 0;
+    const time = Number.isFinite(input.time) ? Math.max(0, input.time) : 0;
+    const missed = target - time;
+    if (!(missed > 0 && missed <= NEAR_WIN_MAX_TIME_MISS)) return null;
+    const secs = shortSeconds(missed);
+    return {
+      en: `SO CLOSE! ${secs} s from 1 star`,
+      zh: `就差一点！还差 ${secs} 秒到一星`,
+    };
+  }
+  const score = Number.isFinite(input.score) ? Math.max(0, Math.floor(input.score)) : 0;
+  const nextStars = stars + 1;
+  const goal = nextStars === 2 ? silverFor(level) : goldFor(level);
+  const gap = goal - score;
+  if (gap <= 0) return null;
+  if (nextStars === 3) {
+    const existing = nearStar3Line(level, score);
+    if (existing) return existing;
+  }
+  // One more gold-star pickup ("hit") is enough to reach the next star.
+  if (gap > goldValueFor(level)) return null;
+  const pts = gap.toLocaleString('en-US');
+  const zhStar = nextStars === 2 ? '二' : '三';
+  return {
+    en: `SO CLOSE! ${pts} ${gap === 1 ? 'point' : 'points'} from ${nextStars} stars`,
+    zh: `就差一点！还差 ${pts} 分到${zhStar}星`,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 8. Collection "left to finish" counts                                      */
+/* -------------------------------------------------------------------------- */
+
+export interface CrateLeftStatus {
+  id: CrateId;
+  name: string;
+  owned: number;
+  total: number;
+  left: number;
+}
+
+export interface CollectionLeft {
+  owned: number;
+  total: number;
+  left: number;
+  crates: CrateLeftStatus[];
+}
+
+/** Counts only, from the live crate catalogue; never names an unowned Secret. */
+export function collectionLeft(owned: ReadonlySet<string>): CollectionLeft {
+  const crates = CRATES.map((crate) => {
+    const rows = CRATE_SKIN_ROWS.filter((row) => row.crate === crate.id);
+    const have = rows.reduce((count, row) => count + (owned.has(row.id) ? 1 : 0), 0);
+    return {
+      id: crate.id,
+      name: crate.name,
+      owned: have,
+      total: rows.length,
+      left: Math.max(0, rows.length - have),
+    };
+  });
+  const total = CRATE_SKIN_ROWS.length;
+  const have = CRATE_SKIN_ROWS.reduce((count, row) => count + (owned.has(row.id) ? 1 : 0), 0);
+  return { owned: have, total, left: Math.max(0, total - have), crates };
+}
+
+export function crateLeftLine(leftRaw: number): RetentionLine | null {
+  const left = Math.max(0, Math.floor(Number(leftRaw) || 0));
+  if (left <= 0) return null;
+  return { en: `${left} left`, zh: `还差 ${left} 个` };
+}
+
+export function collectionTotalLeftLine(leftRaw: number): RetentionLine | null {
+  const left = Math.max(0, Math.floor(Number(leftRaw) || 0));
+  if (left <= 0) return null;
+  return { en: `${left} skin${left === 1 ? '' : 's'} left`, zh: `全部图鉴还差 ${left} 个` };
+}
+
+/* -------------------------------------------------------------------------- */
+/* 9. Crate unlock line on a first clear                                      */
+/* -------------------------------------------------------------------------- */
+
+/** Static crate unlock line from the live unlock table; hidden on any replay. */
+export function clearUnlockLine(levelRaw: number, firstClear = true): RetentionLine | null {
+  if (!firstClear) return null;
+  if (!Number.isFinite(levelRaw)) return null;
+  const level = Math.max(1, Math.min(MAX_LEVEL, Math.round(levelRaw)));
+  const unlocked = CRATES.find((crate) => CRATE_UNLOCK_LEVELS[crate.id] === level);
+  if (unlocked) {
+    return {
+      en: `New crate unlocked: ${unlocked.name}`,
+      zh: `新宝箱已解锁：${unlocked.name}`,
+    };
+  }
+  const next = CRATES.map((crate) => ({ crate, level: CRATE_UNLOCK_LEVELS[crate.id] ?? 0 }))
+    .filter((entry) => entry.level > level)
+    .sort((a, b) => a.level - b.level)[0];
+  if (next) {
+    return {
+      en: `Next: new crate at L${next.level}`,
+      zh: `下一个新宝箱：第 ${next.level} 关`,
+    };
+  }
+  return { en: 'All crates unlocked.', zh: '全部宝箱已解锁。' };
+}

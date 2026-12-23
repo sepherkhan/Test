@@ -22,8 +22,12 @@ prepare the scaffold, web build, icons and docs.
   `CORS_ORIGINS=https://neon-dodge-2xp8rz.freebuff.site,capacitor://localhost,http://localhost`
 - `@capacitor/haptics` is included in `package.json` and in the iOS `Package.swift`
   (`CapacitorHaptics`). `src/haptics.ts` uses the native plugin on a native platform and does
-  nothing on the web (iOS Safari has no Vibration API; iPad has no Taptic Engine).
+  nothing on the web (iOS Safari has no Vibration API).
 - App id: `com.rigbyplayz.neondodge`. App name: `NEON DODGE`. iOS deployment target: 16.0.
+- **iPhone only, portrait only.** The App Store build sets `TARGETED_DEVICE_FAMILY = 1` and
+  portrait only. An iPad portrait lock needs `UIRequiresFullScreen`, which iPadOS 26 and later
+  ignore, so Apple can reject an iPad build that stays portrait. See
+  [WRAPPER-FIRST-RUN-1.0.1.md](WRAPPER-FIRST-RUN-1.0.1.md).
 - Native icon: `ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png` (1024×1024,
   copied from `public/icons/icon-1024.png`). Native launch images:
   `ios/App/App/Assets.xcassets/Splash.imageset/splash-2732x2732*.png` (copied from
@@ -80,8 +84,8 @@ prepare the scaffold, web build, icons and docs.
 
 ## Build, TestFlight and App Store upload
 
-1. Connect an iPhone and/or iPad, trust the Mac, and select the device in Xcode. Press **Run**
-   (⌘R) to test on the device.
+1. Connect an iPhone, trust the Mac, and select the device in Xcode. Press **Run** (⌘R) to
+   test on the device.
 2. For a release build: select **Any iOS Device (arm64)** as the destination, then
    **Product → Archive**.
 3. When Organizer opens, select the archive → **Distribute App → App Store Connect → Upload**.
@@ -97,8 +101,10 @@ prepare the scaffold, web build, icons and docs.
 ## Worker cron trigger (Cloudflare dashboard)
 
 The deploy manifest (`hosting/manifest.json`) cannot declare cron triggers: the Sites manifest
-schema does not accept a `triggers` field. Attach the trigger to the Worker in the Cloudflare
-dashboard instead (one-time per Worker/environment):
+schema does not accept a `triggers` field. `hosting/wrangler.toml` declares the schedule in
+`[triggers] crons = ["*/10 * * * *"]` with a comment (every 10 minutes). For the Sites deploy,
+also attach the same trigger to the Worker in the Cloudflare dashboard (one-time per
+Worker/environment):
 
 1. Open the Cloudflare dashboard → **Workers & Pages** and select the NEON DODGE Worker (the one
    with the `DB` D1 binding that serves `https://neon-dodge-2xp8rz.freebuff.site`).
@@ -108,7 +114,8 @@ dashboard instead (one-time per Worker/environment):
 4. Confirm the schedule now appears under Cron Triggers. The `scheduled()` handler in
    `hosting/worker.js` then runs the cleanup every 10 minutes: it drops stale queue rows,
    abandons timed-out ready matches, finalizes racing matches, deletes matches/results older
-   than 24 h, scores and reports older than 180 days and IP rate-limit rows older than 7 days.
+   than 24 h, scores and run tickets older than 180 days, leaderboard reports older than 90 days
+   and IP rate-limit rows older than 7 days.
 
 If the Worker is moved or a new Worker is created, attach the same trigger again. Check the
 Worker logs or the `scheduled()` result if cleanup does not run.
@@ -120,9 +127,10 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 - **App Information:**
   - Subtitle: e.g. `Neon arcade survival game`
   - Primary category: Games → Arcade (secondary: Games → Action, optional)
-  - Age rating: complete Apple's questionnaire. Expected **4+** (no violence, no chat, no ads,
-    no purchases). Use **9+** if you mark infrequent/mild cartoon or fantasy violence or flashing
-    lights.
+  - Age rating: complete Apple's questionnaire. The rating is **13+** because typed leaderboard
+    names are shared content and crates are chance-based, with **Contests** answered **Frequent**.
+    Mark **user-generated content** and **chance-based activities** on the questionnaire. Use a
+    higher rating if you also mark cartoon/fantasy violence or flashing lights.
   - Content rights: does not contain third-party content.
   - Privacy Policy URL: `https://neon-dodge-2xp8rz.freebuff.site/privacy.html` (Terms:
     `https://neon-dodge-2xp8rz.freebuff.site/terms.html`). If the pages move to a real domain,
@@ -132,31 +140,32 @@ Worker logs or the `scheduled()` result if cleanup does not run.
   **Sparks**, a free soft currency earned only by playing; there is no paid currency and no
   real-money loot box.
 - **App Privacy:** declare truthfully. The game has no accounts, no ads, no analytics and no
-  third-party trackers. Data sent when a player uses the shared leaderboard / Quick Match:
-  nickname, score, mode, time played, match data, reported nickname (REPORT), and IP address for
-  rate limiting. The random Quick Match player ID is stored on the device. Mark data as **not
-  used to track** the user.
+  third-party trackers. Data sent when a player uses the shared leaderboard, Quick Match or
+  REPORT: nickname, score, mode and time played (leaderboard); match ID, race seed, race
+  progress and score, match result and race time (match data); the random Quick Match player ID;
+  reported nickname, mode and day (REPORT); and IP address for rate limiting. The random player
+  ID is sent to the server for Quick Match. Mark data as **not used to track** the user.
 - **App Review Information:** contact name/email/phone; notes: no login needed; Quick Match uses
-  a random player id; REPORT/BLOCK hides names locally; loot boxes use only free Sparks; all
-  gameplay works offline. No demo account is needed.
-- **Version information:** description (mention INFINITE, 60-level CAMPAIGN, QUICK MATCH,
-  DUEL A FRIEND, 306 collectible skins, 16 achievements, free Sparks loot boxes), keywords
+  a random player id; BLOCK hides names locally; REPORT sends name, mode and day to the server;
+  loot boxes use only free Sparks; all gameplay works offline. No demo account is needed.
+- **Version information:** description (mention INFINITE, 100-level CAMPAIGN, QUICK MATCH,
+  DUEL A FRIEND, 410 collectible skins, 16 achievements, free Sparks loot boxes), keywords
   (neon, arcade, dodge, survival, leaderboard, 1v1, skins), support URL and marketing URL.
-- **Screenshots:** upload current sizes (portrait, no simulator chrome). iPhone 6.9"
-  1320×2868 or 1290×2796; iPhone 6.5" 1284×2778 or 1242×2688; iPad 13" 2064×2752 or
-  2048×2732; iPad 11" 1668×2420 or 1640×2360. Show the menu, gameplay, campaign, Quick Match,
+- **Screenshots:** upload iPhone sizes only (portrait, no simulator chrome): iPhone 6.9"
+  1320×2868 or 1290×2796; iPhone 6.5" 1284×2778 or 1242×2688. The app is iPhone only and
+  portrait only, so iPad screenshots are not required. Show the menu, gameplay, campaign, Quick Match,
   leaderboard and loot box.
 
 ## What to test on a device
 
 - **Launch:** native icon shows on the home screen; the launch screen is dark with the orb art;
   no white flash; status bar text is readable; safe areas clear the notch / Dynamic Island,
-  rounded corners and the home indicator on iPhone and iPad, in portrait and landscape.
+  rounded corners and the home indicator on iPhone, in portrait only. The app is iPhone only and
+  portrait only because an iPad portrait lock needs `UIRequiresFullScreen`, which iPadOS 26 ignores, so Apple can reject the build.
 - **Gameplay:** touch drag and pads, pause/resume, game over, restart; sound on/off and volume;
   ball speed and controls; screen shake and reduce motion.
 - **Haptics:** toggle HAPTICS in Settings; hits / smash / game over tap the Taptic Engine on
-  iPhone; iPad does not vibrate and shows no error or crash. The switch is disabled only when no
-  plugin is available (browser).
+  iPhone. The switch is disabled only when no plugin is available (browser).
 - **Backend:** save a name and score; leaderboard loads and submits; create a Quick Match race
   (two testers or a second device) and complete it; if these fail, check the Worker is live at
   `https://neon-dodge-2xp8rz.freebuff.site`, check `CORS_ORIGINS` includes
@@ -164,6 +173,9 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 - **Moderation and legal:** REPORT and BLOCK on a leaderboard row and on a Quick Match result;
   blocked name hides; Settings → BLOCKED PLAYERS → UNBLOCK; PRIVACY POLICY and TERMS &
   CHILDREN links open the pages; RESET PROGRESS works.
+- **Legal rows on iPhone (check before submit):** inside the iOS build, tap Settings → legal
+  rows Terms of Use, Privacy Policy, and Support on an iPhone. Each row must open its live
+  page at `https://neon-dodge-2xp8rz.freebuff.site` in the system browser.
 - **Offline:** turn on Airplane mode and launch; the bundled game still opens, the board shows
   OFFLINE and local scores still save. Turn networking back on and confirm the board reconnects.
 - **Background/foreground:** pause audio when backgrounded and resume correctly; no stuck input
@@ -171,21 +183,27 @@ Worker logs or the `scheduled()` result if cleanup does not run.
 
 ## Pre-ship checklist (RIGBY's later word)
 
-- [ ] When RIGBY says to remove the test tools: set `DEV_TOOLS_ENABLED = false` in
-      `src/config/flags.ts` (hides the hidden DEV panel, cheat codes and backup code), then run
-      `npm run cap:sync` and archive again. The `?debug` URL hook is already dev-only and is not
-      in production builds.
-- [ ] Confirm `dist/` from `npm run build:app` has no `__neonDodge` and no test cheat panel.
+- [ ] `npm run build` (site) and `npm run build:app` / `npm run cap:sync` (iOS) set
+      `VITE_DEV_TOOLS=0`, so all release builds hide and drop the hidden DEV panel, cheat codes
+      and DEV backup tools. DEV tools stay ON only for `npm run dev` and opt-in test builds
+      (`npm run build:dev` or `VITE_DEV_TOOLS=1 npm run build`). Do not edit `src/config/flags.ts`.
+      The `?debug` URL hook is already dev-only and is not in production builds.
+- [ ] Run `npm run release:check` (builds the app release and scans `dist/`). It fails if the
+      output has `__neonDodge`, `dev-panel`, a cheat code string or an unfilled placeholder
+      (`{{CONTACT_EMAIL}}`, `{{GOVERNING_LAW}}`, `[support email]`).
 - [ ] Privacy Policy and Terms pages are live and linked from Settings; update
       `src/config/appLinks.ts` if the domain changes.
-- [ ] Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `public/privacy.html` and
-      `public/terms.html` before the live deploy.
+- [ ] Replace `{{CONTACT_EMAIL}}` and `{{GOVERNING_LAW}}` in `legal-tokens.json` (one place),
+      then build. While a value is empty, privacy/terms show a calm Support link and the Support
+      page says "the contact address on this page"; the governing-law sentence is dropped.
+      `npm run release:check` fails until both are filled. The Help text (`index.html`) points to
+      the Support page and has no placeholder.
 - [ ] App Privacy answers match the live privacy page.
-- [ ] Worker cron trigger `*/10 * * * *` is attached in the Cloudflare dashboard.
-- [ ] Age rating questionnaire completed (4+ or 9+ as above).
-- [ ] Current iPhone and iPad screenshots uploaded for every required size.
+- [ ] Worker cron trigger `*/10 * * * *` is declared in `hosting/wrangler.toml` and attached in the Cloudflare dashboard.
+- [ ] Age rating questionnaire completed (13+ as above; user-generated content, chance-based activities and Contests answered Frequent marked).
+- [ ] Current iPhone screenshots uploaded for every required size (the app is iPhone only).
 - [ ] App icon has no transparency (1024×1024), launch screen checked, version/build bumped.
-- [ ] TestFlight build tested on a real iPhone and iPad with the checklist above.
-- [ ] Loot-box wording says clearly: free Sparks only, no real-money purchases.
+- [ ] TestFlight build tested on a real iPhone with the checklist above.
+- [ ] Loot-box wording says clearly: free Sparks only, no real-money purchases. Odds are visible in the game: the crate sheet shows odds before an open, and the crate picker has a Crate odds row that opens the odds sheet.
 - [ ] No test scores left on the live leaderboard; Worker CORS/live API checked.
 - [ ] If the Worker host ever changes, update `.env.capacitor` and rerun `npm run cap:sync`.

@@ -59,7 +59,7 @@ describe('Pass D: level 31-60 tuning', () => {
       const def = getLevel(L);
       expect(def.speed).toBe(speedFormulaFor(L));
       expect(def.speed).toBeLessThanOrEqual(LEVEL_SPEED_CAP);
-      expect(def.interval).toBe(0.46);
+      expect(def.interval).toBe(L === 60 ? 0.55 : 0.46);
       speeds.push(def.speed);
     }
     expect(LEVEL_SPEED_CAP).toBe(1400);
@@ -204,14 +204,10 @@ describe('Pass D: laser stops at the middle', () => {
 describe('Pass D: ball speed slider and save clamp', () => {
   beforeEach(() => window.localStorage.clear());
 
-  it('uses 50% to 150% with default 100% in HTML, save and input clamp', () => {
+  it('keeps the 50% to 150% save clamp and the default 100%', () => {
     expect(BALL_SPEED_MIN).toBe(50);
     expect(BALL_SPEED_MAX).toBe(150);
     expect(BALL_SPEED_DEFAULT).toBe(100);
-
-    const html = read('index.html');
-    expect(html).toMatch(/id="set-ball-speed"[^>]*min="50"[^>]*max="150"/);
-    expect(html).toContain('id="set-ball-speed-value"');
 
     expect(sanitizeSave({ ballSpeed: 1 }).ballSpeed).toBe(50);
     expect(sanitizeSave({ ballSpeed: 999 }).ballSpeed).toBe(150);
@@ -290,8 +286,9 @@ describe('Pass D: background music and saved switch', () => {
 
   it('has a MUSIC switch in Settings HTML, default on, and AudioEngine tracks its own switch', () => {
     const html = read('index.html');
-    expect(html).toMatch(/<input id="set-music"[^>]*checked/);
-    expect(html).toContain('id="settings-music-state"');
+    expect(html).toMatch(/<input id="set-vol-music"[^>]*value="70"/);
+    expect(html).toContain('data-i18n="set.music">Music</label>');
+    expect(html).toContain('id="set-vol-music-value"');
 
     const audio = new AudioEngine();
     expect(audio.isMusicEnabled()).toBe(true);

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { BADGES, BADGE_GROUPS, getBadge } from '../src/game/badges';
+import { BADGES, BADGE_GROUPS, WAVE5A_BADGE_IDS, WAVE5B_BADGE_IDS, getBadge } from '../src/game/badges';
 import { defaultSave, type SaveState } from '../src/game/save';
 import { ALL_SKINS, CRATE_LOOT_CATALOGUES, STARTER_SKIN_ID } from '../src/game/skins';
 import { LOCKED_BADGE_COLORS, badgeIconSvg, iconSvgForBadge } from '../src/ui/badgeArt';
@@ -12,10 +12,10 @@ const HTML = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
 const CSS = readFileSync(path.join(ROOT, 'src/style.css'), 'utf8');
 
 const MARKUP = `
-<button id="btn-badges" type="button"><b id="menu-badges-count">0/21</b></button>
+<button id="btn-badges" type="button"><b id="menu-badges-count">0 / 116</b></button>
 <section id="screen-badges" class="screen screen--overlay screen--badges">
   <div class="card card--badges">
-    <b id="badges-count">0/21</b>
+    <b id="badges-count">0 / 116</b>
     <button id="btn-badges-close" type="button"></button>
     <div id="badges-scroll" class="badges-scroll"></div>
     <button id="btn-badges-back" type="button"></button>
@@ -95,8 +95,9 @@ describe('badge icons are drawn in code', () => {
 });
 
 describe('badges wall render', () => {
-  it('shows the earned count, four groups, all 21 tiles and the plain rule on every locked tile', () => {
+  it('shows the earned count, nine groups, all 115 tiles and the plain rule on every locked tile', () => {
     const ship = CRATE_LOOT_CATALOGUES.spaceship.map((e) => e.id);
+    const base = state();
     const save = state({
       owned: [STARTER_SKIN_ID, ...ship],
       badges: [
@@ -104,15 +105,15 @@ describe('badges wall render', () => {
         { id: 'level_10', at: 2000, date: '2026-12-11' },
         { id: 'first_skin', at: 3000, date: '2026-12-12' },
       ],
-      stats: { runs: 4, streak: 2, bestStreak: 2, lastPlayDate: '2026-12-12', matches: 0, wins: 0, sparksEarned: 500 },
+      stats: { ...base.stats, runs: 4, streak: 2, bestStreak: 2, lastPlayDate: '2026-12-12', sparksEarned: 500 },
     });
     ui!.render(save, null);
 
-    expect(el('badges-count').textContent).toBe('3/21');
+    expect(el('badges-count').textContent).toBe('3 / 116');
     const groups = Array.from(el('badges-scroll').querySelectorAll<HTMLElement>('.badges-group'));
     expect(groups.map((g) => g.dataset.group)).toEqual(BADGE_GROUPS.map((g) => g.id));
     const tiles = Array.from(el('badges-scroll').querySelectorAll<HTMLButtonElement>('.badge-tile'));
-    expect(tiles).toHaveLength(21);
+    expect(tiles).toHaveLength(116);
 
     // Every tile shows its rule in English and simplified Chinese, locked or not.
     for (const def of BADGES) {
@@ -142,10 +143,25 @@ describe('badges wall render', () => {
     expect(locked.querySelector('.badge-tile__icon')!.innerHTML).not.toContain(lockDef.colors[0]);
 
     // Group tally: first three progress badges earned here are first_run and level_10.
-    expect(groups[0].querySelector('.badges-group__count')!.textContent).toBe('2/8');
-    expect(groups[1].querySelector('.badges-group__count')!.textContent).toBe('1/5');
-    expect(groups[2].querySelector('.badges-group__count')!.textContent).toBe('0/5');
-    expect(groups[3].querySelector('.badges-group__count')!.textContent).toBe('0/3');
+    expect(groups[0].querySelector('.badges-group__count')!.textContent).toBe('2/18');
+    expect(groups[1].querySelector('.badges-group__count')!.textContent).toBe('1/10');
+    expect(groups[2].querySelector('.badges-group__count')!.textContent).toBe('0/12');
+    expect(groups[3].querySelector('.badges-group__count')!.textContent).toBe('0/7');
+    expect(groups[4].querySelector('.badges-group__count')!.textContent).toBe('0/13');
+    expect(groups[5].querySelector('.badges-group__count')!.textContent).toBe('0/16');
+    expect(groups[6].querySelector('.badges-group__count')!.textContent).toBe('0/13');
+    expect(groups[7].querySelector('.badges-group__count')!.textContent).toBe('0/11');
+    expect(groups[8].querySelector('.badges-group__count')!.textContent).toBe('0/16');
+    // One code-drawn static 48 px icon per group, in the group colour.
+    for (let i = 0; i < BADGE_GROUPS.length; i++) {
+      const icon = groups[i].querySelector('.badges-group__icon svg');
+      expect(icon, `group ${BADGE_GROUPS[i].id} icon`).toBeTruthy();
+      expect(icon!.getAttribute('width')).toBe('48');
+      expect(icon!.getAttribute('height')).toBe('48');
+      if (BADGE_GROUPS[i].color) {
+        expect(groups[i].querySelector('.badges-group__icon')!.innerHTML.toLowerCase()).toContain(BADGE_GROUPS[i].color!.toLowerCase());
+      }
+    }
     // Group headings are bilingual.
     expect(groups[0].querySelector('.badges-group__title')!.textContent).toContain('PROGRESS');
     expect(groups[0].querySelector('.badges-group__title')!.textContent).toContain('进度');
@@ -154,20 +170,52 @@ describe('badges wall render', () => {
 
   it('shows a progress bar only for countable badges, capped at the target', () => {
     const all = ALL_SKINS.map((s) => s.id);
+    const base = state();
     const save = state({
       owned: [STARTER_SKIN_ID, ...all],
-      stats: { runs: 150, streak: 3, bestStreak: 12, lastPlayDate: '2026-12-16', matches: 4, wins: 3, sparksEarned: 12_345 },
+      stats: {
+        ...base.stats,
+        runs: 150,
+        streak: 3,
+        bestStreak: 12,
+        lastPlayDate: '2026-12-16',
+        matches: 4,
+        wins: 3,
+        quickWins: 3,
+        sparksEarned: 12_345,
+      },
     });
     ui!.render(save, null);
 
-    const countable = ['boss_clears', 'crate_complete', 'three_secrets', 'all_crates', 'streak_3', 'streak_7', 'streak_30', 'runs_10', 'runs_100', 'wins_10', 'sparks_10k'];
+    const countable = [
+      'boss_clears', 'crate_complete', 'three_secrets', 'all_crates',
+      'streak_3', 'streak_7', 'streak_30', 'runs_10', 'runs_100', 'wins_10', 'sparks_10k',
+      'ach_col_25', 'ach_col_50', 'ach_col_75', 'ach_col_100', 'ach_col_120',
+      'ach_camp_20', 'ach_camp_40', 'ach_camp_60', 'ach_stars_90', 'ach_stars_180',
+      'ach_daily_7', 'ach_daily_30', 'ach_streak_30',
+      'ach_score_1k', 'ach_score_5k', 'ach_score_10k', 'ach_score_25k',
+      'ach_clean_10', 'ach_revive_10', 'ach_quick_10', 'ach_inf_300', 'ach_ticket_5',
+      // Wave 3 counters with target > 1; ach_revive1 and ach_questall target 1 have no tile bar.
+      'ach_glow800', 'ach_run3min', 'ach_star15', 'ach_combo50', 'ach_crate5',
+      'ach_streak7', 'ach_duel5', 'ach_lvl65', 'ach_skins30', 'ach_season5',
+      'ach_week100', 'ach_lvl70', 'ach_skins60', 'ach_glow10000', 'ach_streak28',
+      'ach_run10min', 'ach_star210', 'ach_lvl100', 'ach_allquest30',
+      // Wave 4 counters with target > 1; boss flags, weekly counts, full crate and top tier checks use target 1 / flags.
+      'w4_skins_25', 'w4_skins_75', 'w4_crates_20', 'w4_epic_10',
+      'w4_daily_25', 'w4_daily_100', 'w4_season_10', 'w4_season_top',
+      'w4_calm_10', 'w4_calm_50', 'w4_level_65', 'w4_level_70',
+      'w4_inf_60', 'w4_inf_150', 'w4_quick_5', 'w4_quick_25',
+      'w4_duel_power_10', 'w4_duel_power_50',
+      ...WAVE5A_BADGE_IDS,
+      ...WAVE5B_BADGE_IDS,
+    ];
     for (const def of BADGES) {
       const t = tile(def.id);
       const bar = t.querySelector<HTMLElement>('.badge-tile__bar');
       if (countable.includes(def.id)) {
         expect(bar, `${def.id} should have a progress bar`).toBeTruthy();
         const text = t.querySelector('.badge-tile__progress')!.textContent ?? '';
-        expect(text).toMatch(/^\d+ \/ \d+/);
+        expect(text, `${def.id} progress line`).toMatch(/^(Best )?\d+ \/ \d+/);
       } else {
         expect(bar, `${def.id} should not have a progress bar`).toBeFalsy();
       }
@@ -178,22 +226,30 @@ describe('badges wall render', () => {
     expect(tile('streak_30').querySelector('.badge-tile__progress')!.textContent).toBe('12 / 30 days');
     expect(tile('sparks_10k').querySelector('.badge-tile__progress')!.textContent).toBe('10000 / 10000');
     expect(tile('wins_10').querySelector('.badge-tile__progress')!.textContent).toBe('3 / 10');
+    expect(tile('ach_daily_1').querySelector('.badge-tile__bar')).toBeFalsy();
+    expect(tile('ach_revive1').querySelector('.badge-tile__bar')).toBeFalsy();
+    expect(tile('ach_questall').querySelector('.badge-tile__bar')).toBeFalsy();
+    expect(tile('ach_col_25').querySelector('.badge-tile__progress')!.textContent).toBe('25 / 25');
+    expect(tile('ach_glow800').querySelector('.badge-tile__progress')!.textContent).toBe('0 / 800');
+    expect(tile('ach_skins60').querySelector('.badge-tile__progress')!.textContent).toBe('Best 60 / 60');
+    expect(tile('ach_week100').querySelector('.badge-tile__progress')!.textContent).toBe('0 / 100');
     // 12/30 days = 40% fill.
     expect((tile('streak_30').querySelector('.badge-tile__bar i') as HTMLElement).style.width).toBe('40%');
   });
 
   it('re-rendering updates the count and closes an open popup', () => {
     ui!.render(state(), null);
-    expect(el('badges-count').textContent).toBe('0/21');
+    expect(el('badges-count').textContent).toBe('0 / 116');
     tile('first_run').click();
     expect(el('badge-detail').hidden).toBe(false);
 
+    const base = state();
     const save = state({
       badges: [{ id: 'first_run', at: 1000, date: '2026-12-10' }],
-      stats: { runs: 1, streak: 1, bestStreak: 1, lastPlayDate: '2026-12-10', matches: 0, wins: 0, sparksEarned: 0 },
+      stats: { ...base.stats, runs: 1, streak: 1, bestStreak: 1, lastPlayDate: '2026-12-10' },
     });
     ui!.render(save, null);
-    expect(el('badges-count').textContent).toBe('1/21');
+    expect(el('badges-count').textContent).toBe('1 / 116');
     expect(el('badge-detail').hidden).toBe(true);
   });
 });
@@ -211,7 +267,7 @@ describe('badge detail popup', () => {
     expect(el('badge-detail-rule').textContent).toBe(def.rule);
     expect(el('badge-detail-rule-zh').textContent).toBe(def.ruleZh);
     expect(el('badge-detail-group').textContent).toContain('ONLINE & SPARKS');
-    expect(el('badge-detail-group').textContent).toContain('对战与 SPARKS');
+    expect(el('badge-detail-group').textContent).toContain('对战与火花');
     expect(el('badge-detail-state').textContent).toContain('LOCKED');
     expect(el('badge-detail-state').textContent).toContain('未获得');
     expect(el('badge-detail-state').dataset.state).toBe('locked');
@@ -227,9 +283,10 @@ describe('badge detail popup', () => {
   });
 
   it('shows earned date, progress fill and both names for countable earned badges', () => {
+    const base = state();
     const save = state({
       badges: [{ id: 'sparks_10k', at: 5000, date: '2026-12-14' }],
-      stats: { runs: 3, streak: 3, bestStreak: 3, lastPlayDate: '2026-12-14', matches: 0, wins: 0, sparksEarned: 10_000 },
+      stats: { ...base.stats, runs: 3, streak: 3, bestStreak: 3, lastPlayDate: '2026-12-14', sparksEarned: 10_000 },
     });
     ui!.render(save, null);
     const def = getBadge('sparks_10k')!;
@@ -295,9 +352,12 @@ describe('badges wall markup and calm styling', () => {
     expect(HTML).toContain('id="screen-badges"');
     expect(HTML).toContain('id="badges-scroll"');
     expect(HTML).toContain('id="badge-detail"');
+    expect(HTML).toContain('<b id="badges-count">0 / 116</b>');
     expect(HTML).toContain('lang="zh-CN"');
-    expect(HTML).toContain('徽章墙');
-    expect(HTML).toContain('关闭徽章墙');
+    expect(HTML).toContain('aria-label="Badge wall"');
+    expect(HTML).toContain('aria-label="Close badges"');
+    expect(BADGES_TEXT.closeWallZh).toBe('关闭徽章墙');
+    expect(BADGES_TEXT.backZh).toBe('返回');
     // The home entry is the sixth bottom menu button, placed in the first row on phones.
     const menu = HTML.slice(HTML.indexOf('id="screen-menu"'), HTML.indexOf('id="screen-duel"'));
     const bottomStart = menu.indexOf('class="menu-bottom"');
@@ -323,7 +383,8 @@ describe('badges wall markup and calm styling', () => {
     // Only the Reduce Motion overrides may set `animation: none` / `transition: none`.
     const stripped = block
       .replace(/animation:\s*none\s*!important;/g, '')
-      .replace(/transition:\s*none\s*!important;/g, '');
+      .replace(/transition:\s*none\s*!important;/g, '')
+      .replace(/transition:\s*opacity 160ms[^;]*;/g, '');
     expect(stripped).not.toContain('animation:');
     expect(stripped).not.toContain('transition:');
     expect(block).toContain('grid-template-columns: repeat(2, minmax(0, 1fr))');
@@ -339,8 +400,16 @@ describe('badges wall markup and calm styling', () => {
     expect(block).toContain('overflow-wrap: anywhere');
     expect(block).toContain('min-width: 0');
     expect(block).toContain('.badge-detail[hidden]');
-    // The wall card has a scroll area, so the 21 tiles never push the Back button off screen.
+    // The wall card has a scroll area, so the 115 tiles never push the Back button off screen.
     expect(block).toContain('overflow-y: auto');
+    // Wave 5a claim badges keep a static 160 ms fade in calm and reduce motion.
+    expect(CSS).toContain('transition-duration: 160ms');
+    expect(CSS).toContain("#app[data-calm='true']");
+    expect(CSS).toContain('.badge-tile__claim');
+    // Group icons are static 48 px code-drawn SVGs in the group colour.
+    expect(block).toContain('.badges-group__icon');
+    expect(block).toContain('width: 48px');
+    expect(block).toContain('height: 48px');
     // All UI chrome strings exist in English and simplified Chinese.
     for (const value of Object.values(BADGES_TEXT)) {
       expect(value.length).toBeGreaterThan(0);

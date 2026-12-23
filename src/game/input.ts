@@ -9,6 +9,7 @@
  */
 
 import { PLAYER } from './config';
+import { normalizeDragScale, type DragScale } from './dragTuning';
 import { clamp } from './math';
 import { BALL_SPEED_MAX, BALL_SPEED_MIN, type ControlsMode } from './save';
 import type { ControlState } from './types';
@@ -16,7 +17,9 @@ import type { ControlState } from './types';
 export interface InputHandlers {
   /** Escape / P pressed. */
   onPauseToggle: () => void;
-  /** Enter / Space pressed while no button is focused. */
+  /** Space pressed while no button is focused: pause or resume only, never start a run. */
+  onSpaceToggle: () => void;
+  /** Enter pressed while no button is focused. */
   onConfirm: () => void;
   /** First user gesture: unlock audio and detect touch devices. */
   onGesture: () => void;
@@ -27,6 +30,7 @@ export interface InputHandlers {
 /** Keys are stored lower-case so Caps Lock and Shift never break steering. */
 const LEFT_KEYS = new Set(['arrowleft', 'a']);
 const RIGHT_KEYS = new Set(['arrowright', 'd']);
+const SLOW_KEYS = new Set(['arrowdown', 's']);
 /** Pad dead zone in milliseconds: the time a pad needs to travel PLAYER.padDeadZone units. */
 const PAD_DEAD_ZONE_MS = (PLAYER.padDeadZone / PLAYER.padSpeed) * 1000;
 
@@ -34,11 +38,12 @@ export class InputController {
   /** Steering is only accepted while the game is running. */
   enabled = false;
 
-  private readonly canvas: HTMLCanvasElement;
+  private canvas: HTMLCanvasElement;
   private readonly leftBtn: HTMLButtonElement;
   private readonly rightBtn: HTMLButtonElement;
   private readonly handlers: InputHandlers;
   private readonly abort = new AbortController();
+  private canvasAbort = new AbortController();
 
   private worldWidth = 750;
   private minX = 38;
@@ -46,10 +51,18 @@ export class InputController {
 
   private targetX: number | null = null;
   private keys = new Set<string>();
+  private pointerHeldSince = 0;
+  private slowKeyHeldSince = 0;
+  private padHeldSince = 0;
+  private tapTargetX: number | null = null;
+  private tapAxis: -1 | 0 | 1 = 0;
 
   // Settings: control scheme and input-speed scale. Keyboard steering always works.
   private controlsMode: ControlsMode = 'drag';
   private speedScale = 1;
+  // PASS K: drag delta scale only. The raw anchor keeps the touch start point exact.
+  private dragScale: DragScale = 1;
+  private dragRawX = 0;
 
   // One active drag pointer only.
   private dragPointer: number | null = null;
@@ -62,6 +75,10 @@ export class InputController {
   private lastPointerTime = 0;
   private grabUntil = 0;
   private snapPending = false;
+  // Playfield long press (>= 350 ms): hold-to-slow only.
+  private slowHold = false;
+  private slowHoldTimer = 0;
+  private slowHoldPointer: number | null = null;
   // Duel: pointerdowns outside the playfield band (HUD / action bar) never steer.
   private dragBandTop = -Infinity;
   private dragBandBottom = Infinity;
@@ -83,6 +100,7 @@ export class InputController {
     this.rightBtn = rightBtn;
     this.handlers = handlers;
     this.attach();
+    this.attachCanvas();
   }
 
   setBounds(minX: number, maxX: number, worldWidth: number): void {
@@ -133,6 +151,15 @@ export class InputController {
     return this.speedScale;
   }
 
+  /** Drag sensitivity (0.8 Slow, 1.0 Normal, 1.25 Fast). Applies to the next drag move. */
+  setDragScale(scale: number): void {
+    this.dragScale = normalizeDragScale(scale);
+  }
+
+  getDragScale(): DragScale {
+    return this.dragScale;
+  }
+
   /** Follow the player position (used after steering with keys/pads or after a reset). */
   setTargetX(x: number): void {
     this.targetX = clamp(x, this.minX, this.maxX);
@@ -147,9 +174,16 @@ export class InputController {
     return this.dragPointer !== null;
   }
 
+  /** True while a playfield long press is slowing hazards (never pauses or ends a run). */
+  get holdSlow(): boolean {
+    return this.slowHold;
+  }
+
   /** Forget any in-progress drag and place the steering target at x. */
   reset(x: number): void {
     this.clearPointer();
+    this.tapTargetX = null;
+    this.tapAxis = 0;
     this.targetX = clamp(x, this.minX, this.maxX);
   }
 
@@ -159,28 +193,63 @@ export class InputController {
     this.padPointers.clear();
     this.padDir = 0;
     this.padHeldUntil = 0;
+    this.slowKeyHeldSince = 0;
+    this.padHeldSince = 0;
+    this.tapTargetX = null;
+    this.tapAxis = 0;
     this.leftBtn.classList.remove('is-held');
     this.rightBtn.classList.remove('is-held');
     this.clearPointer();
+  }
+
+  /** True while the player holds a slow input: Down / S, a canvas hold or a pad hold. */
+  isSlowHeld(): boolean {
+    if (this.dragPointer !== null) return true;
+    if (this.padPointers.size > 0) return true;
+    return this.keys.has('arrowdown') || this.keys.has('s');
+  }
+
+  /** How long the current slow input has been held, in milliseconds. */
+  getHoldMs(): number {
+    const now = performance.now();
+    let ms = 0;
+    if (this.dragPointer !== null && this.pointerHeldSince > 0) ms = Math.max(ms, now - this.pointerHeldSince);
+    if (this.padPointers.size > 0 && this.padHeldSince > 0) ms = Math.max(ms, now - this.padHeldSince);
+    if ((this.keys.has('arrowdown') || this.keys.has('s')) && this.slowKeyHeldSince > 0) {
+      ms = Math.max(ms, now - this.slowKeyHeldSince);
+    }
+    return ms;
   }
 
   getState(): ControlState {
     const now = performance.now();
     const snap = this.snapPending;
     this.snapPending = false;
+    const slow = this.isSlowHeld();
+    const speedScale = this.speedScale * (slow ? 0.5 : 1);
 
     // A field drag always wins over the pads (DRAG mode only).
     if (this.dragPointer !== null && this.controlsMode === 'drag') {
-      return { axis: 0, dragTargetX: this.targetX, snap, speedScale: this.speedScale };
+      return { axis: 0, dragTargetX: this.targetX, snap, speedScale, holdSlow: this.slowHold };
+    }
+
+    // Quick tap latched between frames: move to the tap point once.
+    if (this.tapTargetX !== null && this.controlsMode === 'drag') {
+      const tapTarget = this.tapTargetX;
+      this.tapTargetX = null;
+      this.targetX = tapTarget;
+      return { axis: 0, dragTargetX: tapTarget, snap: true, speedScale, holdSlow: this.slowHold };
     }
 
     let axis = 0;
     const left = this.keys.has('arrowleft') || this.keys.has('a');
     const right = this.keys.has('arrowright') || this.keys.has('d');
     if (left !== right) axis = left ? -1 : 1;
+    if (axis === 0 && this.tapAxis !== 0) axis = this.tapAxis;
+    if (axis !== 0 && this.tapAxis !== 0) this.tapAxis = 0;
 
     if (this.controlsMode === 'keys') {
-      return { axis, dragTargetX: null, snap: false, speedScale: this.speedScale };
+      return { axis, dragTargetX: null, snap: false, speedScale, holdSlow: this.slowHold };
     }
 
     if (this.padPointers.size > 0) {
@@ -197,11 +266,22 @@ export class InputController {
       }
     }
 
-    return { axis, dragTargetX: null, snap: false, speedScale: this.speedScale };
+    return { axis, dragTargetX: null, snap: false, speedScale, holdSlow: this.slowHold };
+  }
+
+  /** Move playfield drag/touch listeners to a fresh canvas after context recovery. */
+  rebindCanvas(canvas: HTMLCanvasElement): void {
+    if (this.canvas === canvas) return;
+    this.clearPointer();
+    this.canvasAbort.abort();
+    this.canvasAbort = new AbortController();
+    this.canvas = canvas;
+    this.attachCanvas();
   }
 
   destroy(): void {
     this.abort.abort();
+    this.canvasAbort.abort();
   }
 
   // ------------------------------------------------------------------------
@@ -210,19 +290,50 @@ export class InputController {
 
   private clearPointer(): void {
     this.dragPointer = null;
+    this.dragRawX = 0;
     this.targetX = null;
     this.snapPending = false;
     this.grabUntil = 0;
+    this.pointerHeldSince = 0;
+    this.clearSlowHold();
   }
 
-  /** Map clientX to field units and store it as the drag target. */
-  private setTargetFromClientX(clientX: number, force: boolean): void {
+  private clearSlowHold(): void {
+    if (this.slowHoldTimer) window.clearTimeout(this.slowHoldTimer);
+    this.slowHoldTimer = 0;
+    this.slowHoldPointer = null;
+    this.slowHold = false;
+  }
+
+  /** Start the 350 ms playfield long-press timer (hold-to-slow only). */
+  private beginSlowHold(pointerId: number): void {
+    this.clearSlowHold();
+    this.slowHoldPointer = pointerId;
+    this.slowHoldTimer = window.setTimeout(() => {
+      this.slowHoldTimer = 0;
+      if (!this.enabled || this.slowHoldPointer !== pointerId) return;
+      this.slowHold = true;
+    }, 350);
+  }
+
+  /** Map clientX to unclamped field units (the drag anchor). */
+  private rawWorldXFromClientX(clientX: number): number {
     const screenFrac = (clientX - this.dragRectLeft) / Math.max(1, this.dragRectWidth);
-    const worldX = ((screenFrac - this.fieldLeftFrac) / this.fieldWidthFrac) * this.worldWidth;
-    const next = clamp(worldX, this.minX, this.maxX);
+    return ((screenFrac - this.fieldLeftFrac) / this.fieldWidthFrac) * this.worldWidth;
+  }
+
+  /** Clamp a raw drag position to the playfield and apply the small-move dead zone. */
+  private setTargetFromRawX(rawX: number, force: boolean): void {
+    const next = clamp(rawX, this.minX, this.maxX);
     // Dead zone: ignore tiny finger jitter unless this move must snap.
     if (!force && this.targetX !== null && Math.abs(next - this.targetX) < PLAYER.dragDeadZone) return;
     this.targetX = next;
+  }
+
+  /** Start a drag at clientX: the touch start point is never scaled. */
+  private setTargetFromClientX(clientX: number, force: boolean): void {
+    this.dragRawX = this.rawWorldXFromClientX(clientX);
+    this.setTargetFromRawX(this.dragRawX, force);
   }
 
   private attach(): void {
@@ -245,6 +356,15 @@ export class InputController {
           e.preventDefault();
           if (e.repeat) return;
           this.keys.add(key);
+          this.tapAxis = LEFT_KEYS.has(key) ? -1 : 1;
+          this.handlers.onGesture();
+          return;
+        }
+        if (SLOW_KEYS.has(key)) {
+          e.preventDefault();
+          if (e.repeat) return;
+          if (!this.keys.has(key)) this.slowKeyHeldSince = performance.now();
+          this.keys.add(key);
           this.handlers.onGesture();
           return;
         }
@@ -252,11 +372,36 @@ export class InputController {
           if (!e.repeat) this.handlers.onPauseToggle();
           return;
         }
-        if (key === ' ' || key === 'enter') {
+        if (key === ' ' || key === 'enter' || key === 'spacebar') {
           const target = e.target as HTMLElement | null;
-          if (target && typeof target.closest === 'function' && target.closest('button')) return;
+          const control =
+            target && typeof target.closest === 'function'
+              ? target.closest<HTMLElement>('button, a, [role="button"], [role="option"], [role="radio"]')
+              : null;
+          // A focused control that is still visible handles Enter natively.
+          // Space never starts a run: block it on run-start controls.
+          // A hidden control left over from a closed screen must not swallow the key.
+          if (control && control.getClientRects().length > 0) {
+            if (
+              key !== ' ' &&
+              key !== 'spacebar'
+            ) {
+              return;
+            }
+            if (
+              control.matches(
+                '#btn-launch-start, #btn-home-play, #btn-start, #btn-campaign, #btn-quick, #btn-duel, #btn-levels, #btn-chain-start, #btn-intro-play, .level-card, .level-tile, [data-level-id], #btn-duel-start, #btn-duel-challenge-start, #btn-duel-lobby-start, #btn-duel-resume, #btn-quick-ready, #btn-quick-rematch, [id$="-retry"], [id$="-replay"]',
+              )
+            ) {
+              e.preventDefault();
+              return;
+            }
+            return;
+          }
           e.preventDefault();
-          if (!e.repeat) this.handlers.onConfirm();
+          if (e.repeat) return;
+          if (key === 'enter') this.handlers.onConfirm();
+          else this.handlers.onSpaceToggle();
         }
       },
       { signal },
@@ -279,67 +424,6 @@ export class InputController {
       { signal },
     );
 
-    // Drag steering on the playfield: one pointer, absolute position, no inertia.
-    this.canvas.addEventListener(
-      'pointerdown',
-      (e: PointerEvent) => {
-        if (e.pointerType === 'mouse' && e.button !== 0) return;
-        this.handlers.onGesture();
-        if (e.pointerType === 'touch') this.handlers.onTouchDetected();
-        if (!this.enabled) return;
-        // PADS and KEYS modes ignore field drags.
-        if (this.controlsMode !== 'drag') return;
-        if (this.dragPointer !== null) return;
-        // One primary pointer only: a palm or second finger never steers.
-        if (e.pointerType === 'touch' && e.isPrimary === false) return;
-        const rect = this.canvas.getBoundingClientRect();
-        const localY = e.clientY - rect.top;
-        if (localY < this.dragBandTop || localY > this.dragBandBottom) return;
-        e.preventDefault();
-        this.dragPointer = e.pointerId;
-        this.dragRectLeft = rect.left;
-        this.dragRectWidth = Math.max(1, rect.width);
-        this.lastPointerX = e.clientX;
-        this.lastPointerTime = e.timeStamp || performance.now();
-        this.grabUntil = performance.now() + PLAYER.grabSnap * 1000;
-        this.snapPending = true;
-        this.setTargetFromClientX(e.clientX, true);
-        try {
-          this.canvas.setPointerCapture(e.pointerId);
-        } catch {
-          /* Pointer capture is best-effort. */
-        }
-      },
-      { signal },
-    );
-
-    this.canvas.addEventListener(
-      'pointermove',
-      (e: PointerEvent) => {
-        if (e.pointerId !== this.dragPointer) return;
-        const now = e.timeStamp || performance.now();
-        const dt = Math.max(0.001, (now - this.lastPointerTime) / 1000);
-        const dxWorld =
-          ((e.clientX - this.lastPointerX) / Math.max(1, this.dragRectWidth) / this.fieldWidthFrac) * this.worldWidth;
-        const speed = Math.abs(dxWorld) / dt;
-        this.lastPointerX = e.clientX;
-        this.lastPointerTime = now;
-        const snap =
-          Math.abs(dxWorld) > PLAYER.snapDistance || speed > PLAYER.snapSpeed || now < this.grabUntil;
-        if (snap) this.snapPending = true;
-        this.setTargetFromClientX(e.clientX, snap);
-      },
-      { signal },
-    );
-
-    const endDrag = (e: PointerEvent) => {
-      if (e.pointerId !== this.dragPointer) return;
-      this.clearPointer();
-    };
-    this.canvas.addEventListener('pointerup', endDrag, { signal });
-    this.canvas.addEventListener('pointercancel', endDrag, { signal });
-    this.canvas.addEventListener('lostpointercapture', endDrag, { signal });
-
     // On-screen steering pads.
     const bindPad = (btn: HTMLButtonElement, dir: -1 | 1) => {
       btn.addEventListener(
@@ -353,9 +437,12 @@ export class InputController {
           // KEYS mode disables the touch pads; otherwise a field drag wins over a pad.
           if (this.controlsMode === 'keys') return;
           if (this.dragPointer !== null && this.controlsMode === 'drag') return;
+          // One pad pointer only: a second finger never changes or releases steering.
+          if (this.padPointers.size > 0) return;
           this.padPointers.set(e.pointerId, dir);
           this.padPressedAt = performance.now();
           this.padHeldUntil = 0;
+          this.padHeldSince = performance.now();
           btn.classList.add('is-held');
           try {
             btn.setPointerCapture(e.pointerId);
@@ -380,6 +467,95 @@ export class InputController {
     };
     bindPad(this.leftBtn, -1);
     bindPad(this.rightBtn, 1);
+  }
+
+  private attachCanvas(): void {
+    const { signal } = this.canvasAbort;
+
+    // Drag steering on the playfield: one pointer, absolute position, no inertia.
+    this.canvas.addEventListener(
+      'pointerdown',
+      (e: PointerEvent) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        this.handlers.onGesture();
+        if (e.pointerType === 'touch') this.handlers.onTouchDetected();
+        if (!this.enabled) return;
+        // PADS and KEYS modes ignore field drags.
+        if (this.controlsMode !== 'drag') return;
+        if (this.dragPointer !== null) return;
+        // One primary pointer only: a palm or second finger never steers or steals hold-to-slow.
+        if (e.pointerType === 'touch' && e.isPrimary === false) return;
+        const rect = this.canvas.getBoundingClientRect();
+        const localY = e.clientY - rect.top;
+        if (localY < this.dragBandTop || localY > this.dragBandBottom) return;
+        // Ignore touches in the letterbox bands outside the playfield.
+        const fieldLeft = rect.left + rect.width * this.fieldLeftFrac;
+        const fieldRight = fieldLeft + rect.width * this.fieldWidthFrac;
+        if (e.clientX < fieldLeft - 1 || e.clientX > fieldRight + 1) return;
+        this.beginSlowHold(e.pointerId);
+        e.preventDefault();
+        this.dragPointer = e.pointerId;
+        this.pointerHeldSince = performance.now();
+        this.dragRectLeft = rect.left;
+        this.dragRectWidth = Math.max(1, rect.width);
+        this.lastPointerX = e.clientX;
+        this.lastPointerTime = e.timeStamp || performance.now();
+        this.grabUntil = performance.now() + PLAYER.grabSnap * 1000;
+        this.snapPending = true;
+        this.setTargetFromClientX(e.clientX, true);
+        try {
+          this.canvas.setPointerCapture(e.pointerId);
+        } catch {
+          /* Pointer capture is best-effort. */
+        }
+      },
+      { signal },
+    );
+
+    this.canvas.addEventListener(
+      'pointermove',
+      (e: PointerEvent) => {
+        if (e.pointerId !== this.dragPointer) return;
+        const now = e.timeStamp || performance.now();
+        const dt = Math.max(0.001, (now - this.lastPointerTime) / 1000);
+        const dxWorld =
+          ((e.clientX - this.lastPointerX) / Math.max(1, this.dragRectWidth) / this.fieldWidthFrac) * this.worldWidth;
+        // PASS K: only the move delta is scaled. The touch start/anchor stays unscaled.
+        const scaledDx = dxWorld * this.dragScale;
+        const speed = Math.abs(scaledDx) / dt;
+        this.lastPointerX = e.clientX;
+        this.lastPointerTime = now;
+        this.dragRawX += scaledDx;
+        const snap =
+          Math.abs(scaledDx) > PLAYER.snapDistance || speed > PLAYER.snapSpeed || now < this.grabUntil;
+        if (snap) this.snapPending = true;
+        this.setTargetFromRawX(this.dragRawX, snap);
+      },
+      { signal },
+    );
+
+    const endDrag = (e: PointerEvent) => {
+      if (this.slowHoldPointer === e.pointerId) this.clearSlowHold();
+      if (e.pointerId !== this.dragPointer) return;
+      // A very quick tap can go down and up between two frames: latch its target
+      // for one frame so "drag to move" always moves the orb.
+      const pendingSnap = this.snapPending;
+      const tappedX = this.targetX;
+      this.clearPointer();
+      if (pendingSnap && tappedX !== null) this.tapTargetX = tappedX;
+    };
+    this.canvas.addEventListener('pointerup', endDrag, { signal });
+    this.canvas.addEventListener('pointercancel', endDrag, { signal });
+    this.canvas.addEventListener('lostpointercapture', endDrag, { signal });
+
+    // Stop iOS page scroll, rubber-band and pinch while a run accepts touch steering.
+    this.canvas.addEventListener(
+      'touchmove',
+      (e: TouchEvent) => {
+        if (this.enabled) e.preventDefault();
+      },
+      { signal, passive: false },
+    );
   }
 
   private syncPadClasses(): void {

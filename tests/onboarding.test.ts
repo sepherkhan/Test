@@ -2,32 +2,47 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  ONBOARDING_BEATS,
-  ONBOARDING_COPY,
-  onboardingNextLabel,
-  shouldShowOnboarding,
-} from '../src/game/onboarding';
-import { defaultSave, SaveStore, sameSave, sanitizeSave } from '../src/game/save';
+  DEFAULT_NAME,
+  DEFAULT_NAME_ZH,
+  FIRST_RUN_KEYS,
+  HOME_READY_MS,
+  RUN_END_TAP_GUARD_MS,
+  SPLASH_FADE_MS,
+  SPLASH_FILL,
+  SPLASH_WORDMARK_COLOR,
+  SPLASH_WORDMARK_SIZE,
+  TUTORIAL_BEATS,
+  TUTORIAL_PANEL,
+  controlLine,
+  defaultName,
+  initFirstRunKeys,
+  isTutorialDone,
+  markTutorialDone,
+  readTutorialBeat,
+  saveTutorialBeat,
+  setLang,
+  tutorialLine,
+} from '../src/game/firstRun';
+import { shouldShowOnboarding } from '../src/game/onboarding';
+import { defaultSave, SaveStore } from '../src/game/save';
 import { OnboardingUI } from '../src/ui/onboarding';
 import { STORAGE_KEYS } from '../src/game/config';
-import { applyCheatCode } from '../src/cheats';
+import { normalizeUsername, usernameError } from '../src/game/leaderboard';
+import { STRINGS, t } from '../src/game/strings';
 
 const MARKUP = `
-<section id="onboarding" aria-label="Welcome to Neon Dodge" data-phase="closed" hidden>
-  <button id="btn-onboarding-start" type="button"></button>
+<section id="onboarding" aria-label="How to play" data-phase="closed" hidden>
   <div id="onboarding-tutorial" hidden>
-    <span id="onboarding-step">1 / 3</span>
-    <div id="onboarding-dots" aria-hidden="true"><i></i><i></i><i></i></div>
-    <p id="onboarding-line"></p>
-    <button id="btn-onboarding-next" type="button">NEXT</button>
+    <div id="onboarding-panel"><span id="onboarding-glyph"></span><p id="onboarding-line"></p></div>
   </div>
-  <button id="btn-onboarding-skip" type="button">SKIP</button>
+  <button id="btn-onboarding-skip" type="button">Skip</button>
 </section>`;
 
 let active: OnboardingUI | null = null;
 
 beforeEach(() => {
   window.localStorage.clear();
+  document.documentElement.lang = 'en';
   document.body.innerHTML = MARKUP;
 });
 
@@ -41,255 +56,233 @@ function el<T extends HTMLElement>(id: string): T {
   return document.getElementById(id) as T;
 }
 
-/** Mimic the Game glue: cover -> level 1 tutorial -> complete/skip saves the flag. */
-function boot(save: SaveStore) {
-  const calls = { start: 0, complete: 0, skip: 0 };
-  const ui = new OnboardingUI({
-    onStart: () => {
-      calls.start++;
-      ui.openTutorial(0);
-    },
-    onComplete: () => {
-      calls.complete++;
-      save.setOnboarded();
-      ui.close();
-    },
-    onSkip: () => {
-      calls.skip++;
-      save.setOnboarded();
-      ui.close();
-    },
-  });
-  active = ui;
-  if (shouldShowOnboarding(save.current)) ui.openCover();
-  return { ui, calls };
-}
-
-function click(id: string): void {
-  el<HTMLButtonElement>(id).click();
-}
-
-describe('first-run onboarding', () => {
-  it('shows the whole-screen tap-to-start cover and picks drag controls on a fresh save', () => {
-    const save = new SaveStore();
-    expect(save.current.onboarded).toBe(false);
-    expect(save.current.controls).toBe('drag');
-    expect(defaultSave().controls).toBe('drag');
-    expect(shouldShowOnboarding(save.current)).toBe(true);
-
-    const { ui } = boot(save);
-    expect(ui.currentPhase).toBe('cover');
-    const root = el('onboarding');
-    const cover = el('btn-onboarding-start');
-    expect(root.hidden).toBe(false);
-    expect(root.dataset.phase).toBe('cover');
-    expect(cover.hidden).toBe(false);
-    expect(el('onboarding-tutorial').hidden).toBe(true);
-    expect(cover.textContent).toContain(ONBOARDING_COPY.title);
-    expect(cover.textContent).toContain('TAP TO START');
-    expect(cover.textContent).toContain('Learn to play in 10 seconds.');
-    expect(el('btn-onboarding-skip').hidden).toBe(false);
+describe('first-run state and strings', () => {
+  it('uses the exact nd.* keys and defaults from the brief', () => {
+    expect(FIRST_RUN_KEYS).toEqual({
+      name: 'nd.name',
+      seenIntro: 'nd.seenIntro',
+      tutDone: 'nd.tutDone',
+      tutBeat: 'nd.tutBeat',
+      controlMode: 'nd.controlMode',
+      lang: 'nd.lang',
+    });
+    expect(DEFAULT_NAME).toBe('Player');
+    expect(DEFAULT_NAME_ZH).toBe('玩家');
+    expect(defaultName('en')).toBe('Player');
+    expect(defaultName('zh')).toBe('玩家');
+    expect(SPLASH_FILL.toLowerCase()).toBe('#0b0a1f');
+    expect(SPLASH_WORDMARK_COLOR.toLowerCase()).toBe('#35f2ff');
+    expect(SPLASH_WORDMARK_SIZE).toBe(34);
+    expect(SPLASH_FADE_MS).toBe(120);
+    expect(HOME_READY_MS).toBe(400);
+    expect(RUN_END_TAP_GUARD_MS).toBe(300);
+    expect(TUTORIAL_PANEL).toMatchObject({
+      width: 311,
+      fill: '#171233',
+      fillAlpha: 0.8,
+      radius: 16,
+      textColor: '#F4F1FF',
+      fontSize: 18,
+      bottomGap: 40,
+      glyphSize: 28,
+      glyphColor: '#35F2FF',
+      skipHit: 44,
+    });
   });
 
-  it('shows three calm beats in level 1 context and saves completion on PLAY', () => {
-    const save = new SaveStore();
-    const { ui, calls } = boot(save);
-    click('btn-onboarding-start');
-    expect(calls.start).toBe(1);
-    expect(ui.currentPhase).toBe('tutorial');
-    expect(ui.currentBeat).toBe(0);
-    expect(el('onboarding-step').textContent).toBe('1 / 3');
-    expect(el('onboarding-line').textContent).toMatch(/thumb/i);
-    expect(el('onboarding-line').textContent).toMatch(/left or right/i);
-    expect(el('btn-onboarding-next').textContent).toBe('NEXT');
-
-    click('btn-onboarding-next');
-    expect(ui.currentBeat).toBe(1);
-    expect(el('onboarding-step').textContent).toBe('2 / 3');
-    expect(el('onboarding-line').textContent).toMatch(/red blocks/i);
-    expect(el('onboarding-line').textContent).toMatch(/gap/i);
-    expect(el('btn-onboarding-next').textContent).toBe('NEXT');
-
-    click('btn-onboarding-next');
-    expect(ui.currentBeat).toBe(2);
-    expect(el('onboarding-step').textContent).toBe('3 / 3');
-    expect(el('onboarding-line').textContent).toMatch(/glowing pickups/i);
-    expect(el('onboarding-line').textContent).toMatch(/gold stars/i);
-    expect(el('btn-onboarding-next').textContent).toBe('PLAY');
-    expect(calls.complete).toBe(0);
-
-    click('btn-onboarding-next');
-    expect(calls.complete).toBe(1);
-    expect(ui.isOpen).toBe(false);
-    expect(el('onboarding').hidden).toBe(true);
-
-    // Completion is saved in the main save and its backup.
-    expect(save.current.onboarded).toBe(true);
-    expect(save.current.onboardedAt).toBeGreaterThan(0);
-    const raw = JSON.parse(window.localStorage.getItem(STORAGE_KEYS.save) as string);
-    expect(raw.onboarded).toBe(true);
-    expect(raw.onboardedAt).toBe(save.current.onboardedAt);
-    const reloaded = new SaveStore();
-    expect(reloaded.current.onboarded).toBe(true);
-    expect(shouldShowOnboarding(reloaded.current)).toBe(false);
+  it('has every first-run string in English and Chinese', () => {
+    const expected = {
+      'home.play': ['Play', '开始'],
+      'first.name.default': ['Player', '玩家'],
+      'name.public': [
+        'Your name and score show on the public leaderboard.',
+        '昵称和分数会显示在公开排行榜上。',
+      ],
+      'tut.skip': ['Skip', '跳过'],
+      'tut.turn': ['Drag on the field to move.', '在场上拖动来移动。'],
+      'tut.slow': ['Hold the field to slow.', '在场上按住来减速。'],
+      'tut.dodge': ['Dodge the hazards.', '躲开障碍。'],
+      'ctrl.line.touch': ['Drag on the field to move, or use the pads on the left and right.', '在场上拖动来移动，或使用左右两侧的按键。'],
+      'ctrl.line.keys': ['Arrow keys to steer. Hold Down to slow.', '方向键转向，按住下键减速。'],
+      'first.clear.tag': ['First clear', '首次通关'],
+      'first.clear.next': ['Next level', '下一关'],
+    } as const;
+    for (const [key, [en, zh]] of Object.entries(expected)) {
+      expect(STRINGS.en[key]).toBe(en);
+      expect(STRINGS.zh[key]).toBe(zh);
+      expect(t(key, 'en')).toBe(en);
+      expect(t(key, 'zh')).toBe(zh);
+    }
+    expect(TUTORIAL_BEATS.map((b) => b.id)).toEqual(['turn', 'slow', 'dodge']);
+    expect(TUTORIAL_BEATS.map((b) => tutorialLine(TUTORIAL_BEATS.indexOf(b), 'en'))).toEqual([
+      'Drag on the field to move.',
+      'Hold the field to slow.',
+      'Dodge the hazards.',
+    ]);
+    expect(tutorialLine(0, 'zh')).toBe('在场上拖动来移动。');
+    expect(tutorialLine(2, 'zh')).toBe('躲开障碍。');
+    expect(controlLine('touch', 'en')).toBe('Drag on the field to move, or use the pads on the left and right.');
+    expect(controlLine('keys', 'zh')).toBe('方向键转向，按住下键减速。');
   });
 
-  it('a single SKIP tap skips all remaining beats and saves completion', () => {
-    const save = new SaveStore();
-    const { ui, calls } = boot(save);
-    click('btn-onboarding-start');
-    click('btn-onboarding-next');
-    expect(ui.currentBeat).toBe(1);
-    click('btn-onboarding-skip');
-    expect(calls.skip).toBe(1);
-    expect(calls.complete).toBe(0);
-    expect(ui.isOpen).toBe(false);
-    expect(el('onboarding').hidden).toBe(true);
-    expect(save.current.onboarded).toBe(true);
-    expect(new SaveStore().current.onboarded).toBe(true);
+  it('treats the default name as valid for the board and saves it to nd.name', () => {
+    expect(normalizeUsername('Player')).toBe('Player');
+    expect(normalizeUsername('玩家')).toBe('玩家');
+    expect(usernameError('Player')).toBe('');
+    expect(usernameError('玩家')).toBe('');
+    const fresh = new SaveStore();
+    expect(fresh.current.onboarded).toBe(false);
+    expect(shouldShowOnboarding(fresh.current)).toBe(true);
+    initFirstRunKeys(fresh.current, 'touch', 'Player');
+    expect(window.localStorage.getItem('nd.name')).toBe('Player');
+    expect(window.localStorage.getItem('nd.tutDone')).toBe('false');
+    expect(window.localStorage.getItem('nd.tutBeat')).toBe('0');
+    expect(window.localStorage.getItem('nd.controlMode')).toBe('touch');
+    expect(window.localStorage.getItem('nd.seenIntro')).toBe('false');
   });
 
-  it('SKIP on the cover skips the whole tutorial too', () => {
-    const save = new SaveStore();
-    const { ui, calls } = boot(save);
-    click('btn-onboarding-skip');
-    expect(calls.skip).toBe(1);
-    expect(calls.start).toBe(0);
-    expect(ui.isOpen).toBe(false);
-    expect(save.current.onboarded).toBe(true);
-  });
+  it('persists tutorial progress and makes old saves skip the tutorial', () => {
+    saveTutorialBeat(1);
+    expect(readTutorialBeat()).toBe(1);
+    expect(window.localStorage.getItem('nd.seenIntro')).toBe('true');
+    saveTutorialBeat(99);
+    expect(window.localStorage.getItem('nd.tutBeat')).toBe('2');
+    markTutorialDone();
+    expect(window.localStorage.getItem('nd.tutDone')).toBe('true');
+    expect(window.localStorage.getItem('nd.tutBeat')).toBe('0');
+    expect(isTutorialDone({ onboarded: false })).toBe(true);
 
-  it('a returning player does not see the onboarding', () => {
-    const completed = new SaveStore();
-    completed.setOnboarded();
-
-    // Reload after completion: no cover.
-    const reloaded = new SaveStore();
-    expect(shouldShowOnboarding(reloaded.current)).toBe(false);
-    const { ui } = boot(reloaded);
-    expect(ui.isOpen).toBe(false);
-    expect(el('onboarding').hidden).toBe(true);
-
-    // An older save with no onboarded field is also a returning player.
-    const oldSave = {
-      v: 1,
-      best: 4200,
-      sparks: 120,
-      owned: ['classic'],
-      skin: 'classic',
-      theme: 'midnight',
-      sound: true,
-      controls: 'drag',
-      updatedAt: 10,
-    };
     window.localStorage.clear();
+    // An old save (missing onboarded) sanitises to onboarded: true and skips the tutorial.
+    const oldSave = { v: 1, best: 4200, sparks: 120, owned: ['classic'], controls: 'drag', updatedAt: 10 };
     window.localStorage.setItem(STORAGE_KEYS.save, JSON.stringify(oldSave));
     const migrated = new SaveStore();
     expect(migrated.current.onboarded).toBe(true);
+    expect(isTutorialDone(migrated.current)).toBe(true);
     expect(shouldShowOnboarding(migrated.current)).toBe(false);
-    expect(sanitizeSave(oldSave).onboarded).toBe(true);
-    document.body.innerHTML = MARKUP;
-    const oldBoot = boot(migrated);
-    expect(oldBoot.ui.isOpen).toBe(false);
+
+    // Even an explicit old save with onboarded: true skips a missing nd.tutDone.
+    window.localStorage.clear();
+    window.localStorage.setItem(
+      STORAGE_KEYS.save,
+      JSON.stringify({ ...defaultSave(), onboarded: true, onboardedAt: 5 }),
+    );
+    const returning = new SaveStore();
+    expect(isTutorialDone(returning.current)).toBe(true);
+    expect(shouldShowOnboarding(returning.current)).toBe(false);
   });
 
-  it('a fresh save after clearing storage shows the onboarding again', () => {
-    const first = new SaveStore();
-    first.setOnboarded();
-    expect(shouldShowOnboarding(new SaveStore().current)).toBe(false);
+  it('setLang stores nd.lang and updates the document language', () => {
+    setLang('zh');
+    expect(window.localStorage.getItem('nd.lang')).toBe('zh');
+    expect(document.documentElement.lang).toBe('zh-CN');
+    expect(t('tut.skip', 'zh')).toBe('跳过');
+    setLang('en');
+    expect(document.documentElement.lang).toBe('en');
+  });
+});
 
-    window.localStorage.clear();
-    const fresh = new SaveStore();
-    expect(fresh.current.onboarded).toBe(false);
-    expect(fresh.current.onboardedAt).toBe(0);
-    expect(shouldShowOnboarding(fresh.current)).toBe(true);
+describe('first-run tutorial UI', () => {
+  it('opens directly at a beat with a calm bottom panel and Skip', () => {
+    const calls = { skip: 0 };
+    const ui = new OnboardingUI({ onSkip: () => calls.skip++ });
+    active = ui;
+    expect(ui.currentPhase).toBe('closed');
+    expect(el('onboarding').hidden).toBe(true);
 
-    document.body.innerHTML = MARKUP;
-    const { ui } = boot(fresh);
-    expect(ui.currentPhase).toBe('cover');
+    ui.openTutorial(0);
+    expect(ui.currentPhase).toBe('tutorial');
+    expect(ui.currentBeat).toBe(0);
     expect(el('onboarding').hidden).toBe(false);
+    expect(el('onboarding').dataset.phase).toBe('tutorial');
+    expect(el('onboarding-line').textContent).toBe('Drag on the field to move.');
+    expect(el('btn-onboarding-skip').textContent).toBe('Skip');
+    expect(el('btn-onboarding-skip').hidden).toBe(false);
+    expect(el('onboarding-glyph').querySelector('svg')).not.toBeNull();
+
+    ui.setBeat(1);
+    expect(el('onboarding-line').textContent).toBe('Hold the field to slow.');
+    expect(el('onboarding').dataset.beat).toBe('1');
+    ui.setBeat(2);
+    expect(el('onboarding-line').textContent).toBe('Dodge the hazards.');
+
+    el<HTMLButtonElement>('btn-onboarding-skip').click();
+    expect(calls.skip).toBe(1);
+    // Extra taps on the Skip while closed do nothing.
+    ui.close();
+    el<HTMLButtonElement>('btn-onboarding-skip').click();
+    expect(calls.skip).toBe(1);
+    expect(ui.isOpen).toBe(false);
+    expect(el('onboarding').hidden).toBe(true);
   });
 
-  it('DEV RESETPROGRESS and resetProgress do not re-trigger onboarding', () => {
-    const save = new SaveStore();
-    save.setOnboarded();
-    expect(applyCheatCode('RESETPROGRESS').ok).toBe(true);
-
-    const afterReset = new SaveStore().current;
-    expect(afterReset.best).toBe(0);
-    expect(afterReset.onboarded).toBe(true);
-    expect(shouldShowOnboarding(afterReset)).toBe(false);
-    const raw = JSON.parse(window.localStorage.getItem(STORAGE_KEYS.save) as string);
-    expect(raw.onboarded).toBe(true);
-
-    // Even a full reset (or reset from an unseen flag) leaves a returning player past onboarding.
-    const full = save.resetProgress(true);
-    expect(full.onboarded).toBe(true);
-    expect(shouldShowOnboarding(full)).toBe(false);
-
-    window.localStorage.clear();
-    const unseen = new SaveStore();
-    expect(unseen.current.onboarded).toBe(false);
-    expect(unseen.resetProgress(false).onboarded).toBe(true);
-    expect(shouldShowOnboarding(new SaveStore().current)).toBe(false);
+  it('updates the panel and Skip label when the language changes', () => {
+    const ui = new OnboardingUI({ onSkip: () => undefined });
+    active = ui;
+    ui.openTutorial(1);
+    expect(el('onboarding-line').textContent).toBe('Hold the field to slow.');
+    setLang('zh');
+    expect(el('onboarding-line').textContent).toBe('在场上按住来减速。');
+    expect(el('btn-onboarding-skip').textContent).toBe('跳过');
+    ui.setBeat(2);
+    expect(el('onboarding-line').textContent).toBe('躲开障碍。');
+    setLang('en');
   });
+});
 
-  it('merges onboarding one-way so a stale tab cannot bring the tutorial back', () => {
-    const first = new SaveStore();
-    const stale = new SaveStore();
-    first.setOnboarded();
-    const completedAt = first.current.onboardedAt;
-    expect(completedAt).toBeGreaterThan(0);
+describe('first-run markup and CSS', () => {
+  const root = path.resolve(process.cwd());
+  const html = readFileSync(path.join(root, 'index.html'), 'utf8');
+  const css = readFileSync(path.join(root, 'src/style.css'), 'utf8') + '\n' + readFileSync(path.join(root, 'src/firstRun.css'), 'utf8');
+  const onboardingCss = readFileSync(path.join(root, 'src/onboarding.css'), 'utf8');
 
-    // Stale tab writes an unrelated setting after completion.
-    stale.setSound(false);
-    const raw = JSON.parse(window.localStorage.getItem(STORAGE_KEYS.save) as string);
-    expect(raw.onboarded).toBe(true);
-    expect(raw.onboardedAt).toBeGreaterThanOrEqual(completedAt);
-    expect(raw.sound).toBe(false);
-
-    // A merge with an explicit false cannot undo completion.
-    const merged = first.mergeWrite({ onboarded: false, onboardedAt: 0 });
-    expect(merged.onboarded).toBe(true);
-    expect(sameSave(merged, new SaveStore().current)).toBe(true);
-  });
-
-  it('keeps the copy short, calm and bilingual-ready', () => {
-    expect(ONBOARDING_BEATS.map((b) => b.id)).toEqual(['move', 'dodge', 'collect']);
-    expect(ONBOARDING_BEATS).toHaveLength(3);
-    for (const beat of ONBOARDING_BEATS) {
-      expect(beat.line.length).toBeLessThanOrEqual(80);
-      expect(beat.line.includes('!')).toBe(false);
-      expect(beat.line.endsWith('.')).toBe(true);
-    }
-    expect(onboardingNextLabel(0)).toBe('NEXT');
-    expect(onboardingNextLabel(1)).toBe('NEXT');
-    expect(onboardingNextLabel(2)).toBe('PLAY');
-    expect(ONBOARDING_COPY.start).toBe('TAP TO START');
-  });
-
-  it('ships accessible markup and large, phone-friendly CSS', () => {
-    const root = path.resolve(process.cwd());
-    const html = readFileSync(path.join(root, 'index.html'), 'utf8');
-    for (const id of [
-      'id="onboarding"',
-      'id="btn-onboarding-start"',
-      'id="onboarding-tutorial"',
-      'id="onboarding-line"',
-      'id="onboarding-dots"',
-      'id="btn-onboarding-next"',
-      'id="btn-onboarding-skip"',
+  it('ships splash, Home Play, SPARKS/Daily, language switch and public name lines', () => {
+    for (const marker of [
+      'id="splash"',
+      'NEON DODGE',
+      'id="btn-home-play"',
+      'id="home-control-line"',
+      'id="btn-lang"',
+      'id="btn-daily"',
+      'SPARKS',
+      'id="over-name-public"',
+      'id="board-name-public"',
+      'id="pause-control-line"',
+      'id="clear-first-tag"',
     ]) {
-      expect(html).toContain(id);
+      expect(html).toContain(marker);
     }
-    expect(html).toContain('aria-live="polite"');
-    expect(html).toContain('>SKIP<');
-    const css = readFileSync(path.join(root, 'src/onboarding.css'), 'utf8');
-    expect(css).toMatch(/\.onboarding__line[\s\S]*font-size:\s*clamp\(19px/);
-    expect(css).toMatch(/\.onboarding__next[\s\S]*min-height:\s*56px/);
+    expect(html).toContain('Your name and score show on the public leaderboard.');
+    expect(html).not.toContain('btn-onboarding-start');
+    expect(html).not.toContain('onboarding__cover');
+    expect(html).not.toContain('btn-onboarding-next');
+    expect(html).toContain('400');
+  });
+
+  it('matches the splash, panel, Skip and reduced-motion numbers', () => {
+    expect(css).toMatch(/#splash\s*\{[\s\S]*background:\s*#0b0a1f/i);
+    expect(css).toMatch(/\.splash__wordmark\s*\{[\s\S]*font-size:\s*34px/);
+    expect(css).toMatch(/\.splash__wordmark\s*\{[\s\S]*color:\s*#35f2ff/i);
+    expect(css).toMatch(/animation:\s*first-run-splash-fade\s+120ms/);
+    expect(css).toContain('120ms');
+    expect(css).toMatch(/\.btn\.home-play\s*\{[\s\S]*min-height:\s*56px/);
+    expect(css).toMatch(/\.lang-btn\s*\{/);
     expect(css).toContain('prefers-reduced-motion: reduce');
     expect(css).toContain("[data-reduce-motion='true']");
-    const main = readFileSync(path.join(root, 'src/main.ts'), 'utf8');
-    expect(main).toContain("import './onboarding.css';");
+
+    expect(onboardingCss).toMatch(/\.onboarding__panel\s*\{[\s\S]*width:\s*311px/);
+    expect(onboardingCss).toMatch(/\.onboarding__panel\s*\{[\s\S]*background:\s*rgba\(23,\s*18,\s*51,\s*0\.8\)/);
+    expect(onboardingCss).toMatch(/\.onboarding__panel\s*\{[\s\S]*border-radius:\s*16px/);
+    expect(onboardingCss).toMatch(/\.onboarding__panel\s*\{[\s\S]*color:\s*#f4f1ff/i);
+    expect(onboardingCss).toMatch(/\.onboarding__panel\s*\{[\s\S]*font-size:\s*18px/);
+    expect(onboardingCss).toMatch(/\.onboarding__tutorial\s*\{[\s\S]*var\(--safe-bottom\)\s*\+\s*40px\)/);
+    expect(onboardingCss).toMatch(/\.onboarding__glyph\s*\{[\s\S]*width:\s*28px/);
+    expect(onboardingCss).toMatch(/\.onboarding__glyph\s*\{[\s\S]*color:\s*#35f2ff/i);
+    expect(onboardingCss).toMatch(/\.onboarding__skip\s*\{[\s\S]*width:\s*44px/);
+    expect(onboardingCss).toMatch(/\.onboarding__skip\s*\{[\s\S]*height:\s*44px/);
+    expect(onboardingCss).not.toMatch(/glyph[\s\S]*animation:\s*(pulse|blink|flash)/i);
+    expect(onboardingCss).toContain('prefers-reduced-motion: reduce');
+    expect(onboardingCss).toContain("[data-reduce-motion='true']");
+    expect(css).toMatch(/touch-action:\s*none/);
   });
 });

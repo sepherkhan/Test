@@ -41,6 +41,7 @@ export const NEW_CUES = [
   'revive-tick',
   'revive-success',
   'new-best',
+  'spark-chime',
 ] as const;
 
 export type NewCueName = (typeof NEW_CUES)[number];
@@ -88,6 +89,16 @@ export interface CueTone {
   delay?: number;
   attack?: number;
 }
+
+/** Soft two-note SPARKS chime: 523 Hz then 659 Hz, 180 ms each, 60 ms overlap, 40% of UI click gain. */
+export const SPARK_CHIME = Object.freeze({
+  hz: [523, 659] as const,
+  durationMs: 180,
+  overlapMs: 60,
+  maxDurationMs: 420,
+  clickGain: 0.1,
+  peakGain: 0.04,
+});
 
 /** Safety limits for every new cue recipe. */
 export const CUE_SAFETY = Object.freeze({
@@ -207,7 +218,65 @@ export const CUE_TONES: Readonly<Record<NewCueName, readonly CueTone[]>> = Objec
     { f: 523.25, type: 'triangle', d: 0.34, v: 0.048, attack: 0.032, delay: 0.1 },
     { f: 659.25, type: 'sine', d: 0.36, v: 0.04, attack: 0.035, delay: 0.2 },
   ],
+  'spark-chime': [
+    { f: SPARK_CHIME.hz[0], type: 'sine', d: 0.18, v: SPARK_CHIME.peakGain, attack: 0.012 },
+    { f: SPARK_CHIME.hz[1], type: 'sine', d: 0.18, v: SPARK_CHIME.peakGain, attack: 0.012, delay: 0.12 },
+  ],
 });
+
+
+/** UI click recipe peak (v: 0.1). Calm sound forms stay at or below this level. */
+export const UI_CLICK_PEAK = 0.1;
+
+/** Calm Play sound spec: soft attack and capped peaks, no layered stab. */
+export const CALM_SOUND_SPEC = Object.freeze({
+  minAttackSeconds: 0.03,
+  maxPeak: UI_CLICK_PEAK,
+  secretRevealPeak: UI_CLICK_PEAK * 0.4,
+  secretRevealMs: 240,
+  hitPeak: UI_CLICK_PEAK * 0.4,
+  hitMs: 120,
+  nearMissPeak: UI_CLICK_PEAK * 0.25,
+  nearMissMs: 20,
+  wheelTickGapMs: 70,
+});
+
+/** Four loudest cues and their calm forms. */
+export const CALM_CUE_TONES: Readonly<Record<string, readonly CueTone[]>> = Object.freeze({
+  // One soft two-note chime, 240 ms total, peak 40% of UI click.
+  secret_reveal: [
+    { f: 440, type: 'sine', d: 0.12, v: CALM_SOUND_SPEC.secretRevealPeak, attack: 0.03 },
+    { f: 659.25, type: 'sine', d: 0.12, v: CALM_SOUND_SPEC.secretRevealPeak, attack: 0.03, delay: 0.12 },
+  ],
+  // Hit / crash: soft low thud, 120 ms, peak 40% of UI click, no noise burst.
+  smash: [{ f: 120, f2: 70, type: 'sine', d: 0.12, v: CALM_SOUND_SPEC.hitPeak, attack: CALM_SOUND_SPEC.minAttackSeconds }],
+  death: [{ f: 120, f2: 64, type: 'sine', d: 0.12, v: CALM_SOUND_SPEC.hitPeak, attack: CALM_SOUND_SPEC.minAttackSeconds }],
+  'shield-hit': [{ f: 120, f2: 74, type: 'sine', d: 0.12, v: CALM_SOUND_SPEC.hitPeak, attack: CALM_SOUND_SPEC.minAttackSeconds }],
+  fail: [{ f: 120, f2: 68, type: 'sine', d: 0.12, v: CALM_SOUND_SPEC.hitPeak, attack: CALM_SOUND_SPEC.minAttackSeconds }],
+  bomb: [{ f: 110, f2: 62, type: 'sine', d: 0.12, v: CALM_SOUND_SPEC.hitPeak, attack: CALM_SOUND_SPEC.minAttackSeconds }],
+  // Near-miss whoosh: short soft click, 20 ms, peak 25% of UI click.
+  'near-miss': [
+    { f: 520, type: 'triangle', d: 0.02, v: CALM_SOUND_SPEC.nearMissPeak, attack: 0.03 },
+  ],
+  // Crate wheel ticks: all ticks off, one soft land click only.
+  'wheel-land-common': [{ f: 330, type: 'sine', d: 0.08, v: 0.03, attack: 0.03 }],
+  'wheel-land-rare': [{ f: 360, type: 'sine', d: 0.08, v: 0.03, attack: 0.03 }],
+  'wheel-land-epic': [{ f: 392, type: 'sine', d: 0.09, v: 0.035, attack: 0.03 }],
+  'wheel-land-legendary': [{ f: 440, type: 'sine', d: 0.1, v: 0.04, attack: 0.03 }],
+  'ten-open-land': [{ f: 330, type: 'sine', d: 0.08, v: 0.03, attack: 0.03 }],
+});
+
+/** True when a calm cue recipe stays within the 30 ms attack and UI-click peak caps. */
+export function isCalmCueTone(tone: CueTone): boolean {
+  return (
+    Number.isFinite(tone.f) &&
+    tone.f >= CUE_SAFETY.minHz &&
+    tone.f <= CUE_SAFETY.maxHz &&
+    tone.v > 0 &&
+    tone.v <= CALM_SOUND_SPEC.maxPeak &&
+    (tone.attack ?? 0) >= CALM_SOUND_SPEC.minAttackSeconds
+  );
+}
 
 /** True when a new-cue tone respects the gentle limits. */
 export function isSoftCueTone(tone: CueTone): boolean {

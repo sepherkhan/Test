@@ -455,15 +455,18 @@ describe('sound polish: separate toggles and Reduce Motion', () => {
     restoreFakeAudio();
   });
 
-  it('shows a small SOUND heading with separate Music and Sound Effects rows', () => {
+  it('shows a Sound group with Sound effects and Music sliders plus a Mute button', () => {
     const html = read('index.html');
-    expect(html).toMatch(/<section class="settings-group" aria-label="Sound">\s*<p class="settings-group__title">SOUND<\/p>/);
-    expect(html).toMatch(/<input id="set-music"[^>]*checked/);
-    expect(html).toMatch(/<input id="set-sound"[^>]*checked/);
-    expect(html).toContain('id="settings-music-state"');
-    expect(html).toContain('id="settings-sound-state"');
-    const css = read('src', 'style.css');
-    expect(css).toContain('.settings-group__title');
+    expect(html).toMatch(/<section class="set-group" data-group="sound"[^>]*>\s*<h3 class="set-group__title"[^>]*data-i18n="set\.group\.sound">Sound<\/h3>/);
+    expect(html).toMatch(/<input id="set-vol-sfx" type="range" min="0" max="100" step="1" value="70"/);
+    expect(html).toMatch(/<input id="set-vol-music" type="range" min="0" max="100" step="1" value="70"/);
+    expect(html).toContain('data-i18n="set.soundEffects">Sound effects</label>');
+    expect(html).toContain('data-i18n="set.music">Music</label>');
+    expect(html).toMatch(/<button id="set-mute"[^>]*type="button"[^>]*aria-pressed="false"/);
+    expect(html).toContain('data-i18n="set.mute">Mute</button>');
+    const css = read('src', 'settings.css');
+    expect(css).toContain('.set-group__title');
+    expect(css).toContain('.set-mute-btn');
   });
 
   it('saves Sound Effects and Music independently', () => {

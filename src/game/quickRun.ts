@@ -8,7 +8,7 @@
  */
 
 import { SCORING } from './config';
-import { DUEL, createDuelState, stepDuel, type DuelInput, type DuelSimState } from './duelSim';
+import { DUEL, createDuelState, stepDuel, type DuelInput, type DuelPowerStep, type DuelSimState } from './duelSim';
 import { infiniteMultiplierFor, levelFor } from './spawner';
 
 export type QuickRunMode = 'running' | 'dead' | 'max';
@@ -29,7 +29,7 @@ export function quickScoreRateAt(timeSec: number): number {
   return (SCORING.baseRate + SCORING.ratePerLevel * (level - 1)) * levelMultiplier;
 }
 
-/** Deterministic score after exactly ms milliseconds of survival (used by the local bot). */
+/** Deterministic score after exactly ms milliseconds of survival (legacy helper/tests). */
 export function quickScoreForTime(ms: number): number {
   const steps = Math.max(0, Math.min(DUEL.maxSteps, Math.floor((ms / 1000) * DUEL.stepHz + 1e-9)));
   let score = 0;
@@ -45,7 +45,7 @@ export function createQuickRun(seed: number): QuickRun {
 }
 
 /** Step one fixed 60 Hz step and add survival score with the real scoring rules. */
-export function stepQuickRun(run: QuickRun, input: DuelInput): QuickRun {
+export function stepQuickRun(run: QuickRun, input: DuelInput, power: DuelPowerStep | null = null): QuickRun {
   if (run.finished || run.sim.mode !== 'running') {
     run.finished = true;
     run.reason = run.sim.mode === 'max' ? 'max' : 'dead';
@@ -57,9 +57,13 @@ export function stepQuickRun(run: QuickRun, input: DuelInput): QuickRun {
     run.reason = 'max';
     return run;
   }
-  stepDuel(run.sim, input);
+  stepDuel(run.sim, input, power);
   const t = Math.min(DUEL.maxSteps / DUEL.stepHz, run.sim.step / DUEL.stepHz);
-  run.score += quickScoreRateAt(t) / DUEL.stepHz;
+  const scoreGain =
+    power && typeof power.scoreMultiplier === 'number' && Number.isFinite(power.scoreMultiplier)
+      ? Math.max(1, Math.min(1.5, power.scoreMultiplier))
+      : 1;
+  run.score += (quickScoreRateAt(t) / DUEL.stepHz) * scoreGain;
   if (run.sim.mode !== 'running') {
     run.finished = true;
     run.reason = run.sim.mode === 'max' ? 'max' : 'dead';

@@ -12,7 +12,7 @@ export const QUICK_PLAYER_KEY = 'neonDodge.playerId';
 export const QUICK_POLL_SEARCH_MS = 750;
 export const QUICK_POLL_MATCH_MS = 500;
 export const QUICK_POLL_MAX_BACKOFF_MS = 5_000;
-export const QUICK_REQUEST_TIMEOUT_MS = 5_000;
+export const QUICK_REQUEST_TIMEOUT_MS = 10_000;
 
 export interface QuickPlayerJson {
   side: 'a' | 'b';
@@ -38,6 +38,29 @@ export interface QuickMatchJson {
   winner: 'a' | 'b' | 'draw' | null;
   reason: string | null;
   rematchClosed: boolean;
+  /** Server result finalize time, when present. */
+  finishedAt?: number | null;
+  /** Duel room match: server-owned start, no ready flags and no countdown. */
+  room?: boolean;
+  noCountdown?: boolean;
+  roomCode?: string;
+  /** Friend-room round number (1 for the first round; 2+ for rematches). */
+  roundNo?: number;
+  /** Friend-room rematch rounds show a live countdown from startAt. */
+  rematchCountdown?: boolean;
+  roomOwnerSide?: 'a';
+  powerUps?: Array<{
+    index: number;
+    at: number;
+    offsetMs: number;
+    kind?: 'shield' | 'blink' | 'slow' | 'surge';
+    color?: string;
+    durationMs?: number;
+    cooldownMs?: number;
+  }> | null;
+  /** Friend-room computer match: fixed tier picked before start. */
+  roomBot?: boolean;
+  botTier?: 'none' | 'easy' | 'normal' | null;
 }
 
 export interface QuickResponse {
@@ -161,9 +184,12 @@ export class QuickClock {
     return this.nowFn() + this.offsetMs;
   }
 
+  // DEV_TOOLS_START
   debugInfo(): { samples: number; offsetMs: number } {
     return { samples: this.samples.length, offsetMs: this.offsetMs };
   }
+  // DEV_TOOLS_END
+
 }
 
 export interface QuickClientOptions {
@@ -197,7 +223,9 @@ export class QuickClient {
     path: string,
     init: { method: 'GET' | 'POST'; body?: Record<string, unknown> },
   ): Promise<T> {
-    if (!this.fetchImpl) throw new QuickApiError('offline', 0);
+    if (!this.fetchImpl || (typeof navigator !== 'undefined' && navigator.onLine === false)) {
+      throw new QuickApiError('offline', 0);
+    }
     const sentAt = this.clock.localNow();
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timer =
@@ -267,6 +295,14 @@ export class QuickClient {
     });
   }
 
+  /** Owner start: the server sets the start time; no ready flags or countdown. */
+  startMatch(matchId: string): Promise<QuickResponse> {
+    return this.request('/api/quick/start', {
+      method: 'POST',
+      body: { playerId: this.playerId, matchId },
+    });
+  }
+
   progress(matchId: string, score: number, tMs: number): Promise<QuickResponse> {
     return this.request('/api/quick/progress', {
       method: 'POST',
@@ -276,6 +312,14 @@ export class QuickClient {
 
   result(matchId: string, score: number, tMs: number): Promise<QuickResponse> {
     return this.request('/api/quick/result', {
+      method: 'POST',
+      body: { playerId: this.playerId, matchId, score: Math.max(0, Math.floor(score)), tMs: Math.max(0, Math.floor(tMs)) },
+    });
+  }
+
+  /** Friend-room computer final result: owner reports the frozen real bot run; server validates and stores side B. */
+  botResult(matchId: string, score: number, tMs: number): Promise<QuickResponse> {
+    return this.request('/api/quick/bot-result', {
       method: 'POST',
       body: { playerId: this.playerId, matchId, score: Math.max(0, Math.floor(score)), tMs: Math.max(0, Math.floor(tMs)) },
     });
@@ -295,6 +339,7 @@ export class QuickClient {
     });
   }
 
+  // DEV_TOOLS_START
   debugInfo(): Record<string, unknown> {
     return {
       playerId: this.playerIdValue,
@@ -302,6 +347,8 @@ export class QuickClient {
       clock: this.clock.debugInfo(),
     };
   }
+  // DEV_TOOLS_END
+
 }
 
 export type QuickPollMode = 'off' | 'searching' | 'match';
@@ -412,6 +459,7 @@ export class QuickPoller {
     }
   }
 
+  // DEV_TOOLS_START
   debugInfo(): Record<string, unknown> {
     return {
       mode: this.mode,
@@ -422,4 +470,6 @@ export class QuickPoller {
       scheduled: this.timer !== null,
     };
   }
+  // DEV_TOOLS_END
+
 }

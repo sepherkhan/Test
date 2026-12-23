@@ -1,5 +1,6 @@
 /**
- * Skin catalogue: 120 themed crate characters (12 crates x 10).
+ * Skin catalogue: 410 themed crate characters (41 crates x 10).
+ * The 410 existing skins stay unchanged; Wave 6 adds 10 crates and 100 skins.
  * Old box, shop, event and level skins are retired and no longer exist in the
  * game. Drawing uses the layered character art in `characters.ts`.
  */
@@ -8,6 +9,7 @@ import { SHIELD } from './config';
 import { TAU } from './math';
 import { CRATE_SKIN_ROWS, type CrateId, type CrateTier } from './crates';
 import { drawCharacterArt, type CharacterSpec } from './characters';
+import { glowCache } from './glowCache';
 
 export type { CrateId, CrateTier } from './crates';
 export type { CharacterSpec } from './characters';
@@ -145,7 +147,7 @@ function mixHex(a: string, b: string, t: number): string {
   return `#${to(ca.r, cb.r)}${to(ca.g, cb.g)}${to(ca.b, cb.b)}`;
 }
 
-/** 120 themed crate characters (12 crates x 10). Only these drop from crates. */
+/** 410 themed crate characters (41 crates x 10). Only these drop from crates. */
 export const CRATE_SKINS: readonly SkinDef[] = CRATE_SKIN_ROWS.map((row, i) => {
   const [light, main, accent] = row.palette;
   const ink = row.ink ?? row.palette[3] ?? '#14102e';
@@ -190,13 +192,13 @@ export const CRATE_SKINS: readonly SkinDef[] = CRATE_SKIN_ROWS.map((row, i) => {
 /** The starter character is always owned and equipped on a fresh save. */
 export const STARTER_SKIN_ID = CRATE_SKINS[0].id;
 
-/** All skins in the game (120 crate characters). */
+/** All skins in the game (410 crate characters). */
 export const ALL_SKINS: readonly SkinDef[] = CRATE_SKINS;
 
-/** Shop grid shows the same 120 crate characters (to preview and equip owned ones). */
+/** Shop grid shows the same 410 crate characters (to preview and equip owned ones). */
 export const SKINS: readonly SkinDef[] = CRATE_SKINS;
 
-/** Every skin shown in the collection grid (120 skins). */
+/** Every skin shown in the collection grid (410 skins). */
 export const COLLECTION_SKINS: readonly SkinDef[] = ALL_SKINS;
 
 /** Counts of skins by source for the collection header and tests. */
@@ -218,6 +220,35 @@ export const CRATE_LOOT_CATALOGUES: Readonly<Record<CrateId, readonly { id: stri
   robot: [],
   ocean: [],
   dinosaur: [],
+  pickleball: [],
+  garden: [],
+  weather: [],
+  toybox: [],
+  school: [],
+  camping: [],
+  cinema: [],
+  ninja: [],
+  clinic: [],
+  detective: [],
+  deep_sea: [],
+  big_top: [],
+  robot_lab: [],
+  pirate_crew: [],
+  frost: [],
+  dino_park: [],
+  bloom: [],
+  ghosts: [],
+  spellbook: [],
+  volcano: [],
+  arcade: [],
+  desert: [],
+  knight: [],
+  jungle: [],
+  clock_tower: [],
+  dream: [],
+  puzzle: [],
+  night_market: [],
+  fireworks: [],
 } as Record<CrateId, readonly { id: string; tier: CrateTier }[]>;
 for (const skin of CRATE_SKINS) {
   if (!skin.crate || !skin.character) continue;
@@ -288,7 +319,7 @@ export function drawOrbArt(
     });
     return;
   }
-  // Defensive fallback: a simple cyan orb. Never reached by the 120 crate skins.
+  // Defensive fallback: a simple cyan orb. Never reached by the 410 crate skins.
   ctx.save();
   ctx.fillStyle = '#22c1e8';
   ctx.beginPath();
@@ -330,17 +361,21 @@ export function drawShieldArt(
 
   ctx.save();
 
-  // Soft bubble.
+  // Soft bubble (cached radial sprite; blink applied with globalAlpha).
   ctx.globalCompositeOperation = 'lighter';
-  const bubble = ctx.createRadialGradient(0, 0, R * 0.3, 0, 0, R * 1.28);
-  bubble.addColorStop(0, `rgba(${tint.rgb},${(0.05 * blink).toFixed(3)})`);
-  bubble.addColorStop(0.7, `rgba(${tint.rgb},${(0.11 * blink).toFixed(3)})`);
-  bubble.addColorStop(0.92, `rgba(${tint.rgbLight},${(0.34 * blink).toFixed(3)})`);
-  bubble.addColorStop(1, `rgba(${tint.rgb},0)`);
-  ctx.fillStyle = bubble;
-  ctx.beginPath();
-  ctx.arc(0, 0, R * 1.28, 0, TAU);
-  ctx.fill();
+  const bubble = glowCache.get(`shield:${tint.rgb}:${tint.rgbLight}`, tint.rgb, 128, (c, size) => {
+    const half = size / 2;
+    const grad = c.createRadialGradient(half, half, half * (0.3 / 1.28), half, half, half);
+    grad.addColorStop(0, `rgba(${tint.rgb},0.05)`);
+    grad.addColorStop(0.7, `rgba(${tint.rgb},0.11)`);
+    grad.addColorStop(0.92, `rgba(${tint.rgbLight},0.34)`);
+    grad.addColorStop(1, `rgba(${tint.rgb},0)`);
+    c.fillStyle = grad;
+    c.fillRect(0, 0, size, size);
+  });
+  ctx.globalAlpha = blink;
+  ctx.drawImage(bubble, -R * 1.28, -R * 1.28, R * 2.56, R * 2.56);
+  ctx.globalAlpha = 1;
   ctx.globalCompositeOperation = 'source-over';
 
   // Rotating hexagon.
@@ -352,14 +387,20 @@ export function drawShieldArt(
   hexPath(ctx, R, 6);
   ctx.stroke();
 
-  const ring = ctx.createLinearGradient(-R, -R, R, R);
-  ring.addColorStop(0, tint.light);
-  ring.addColorStop(0.5, tint.mid);
-  ring.addColorStop(1, tint.deep);
-  ctx.strokeStyle = ring;
-  ctx.lineWidth = 3.1;
-  hexPath(ctx, R, 6);
-  ctx.stroke();
+  // Ring: three stacked translucent strokes replace the per-frame linear gradient.
+  const ringLayers: ReadonlyArray<readonly [string, number, number]> = [
+    [tint.light, 3.1, 0.55],
+    [tint.mid, 2.2, 0.55],
+    [tint.deep, 1.3, 0.55],
+  ];
+  for (const [color, lineWidth, alpha] of ringLayers) {
+    ctx.globalAlpha = blink * alpha;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    hexPath(ctx, R, 6);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = blink;
 
   // Counter-rotating dashed inner ring.
   ctx.rotate(-time * 1.9);

@@ -21,6 +21,7 @@ import {
   sameDailyHub,
   sanitizeDailyHub,
   sparksForStreakDay,
+  nextStreakDay,
   type DailyHubClaimId,
   type DailyHubState,
 } from '../src/game/daily';
@@ -90,7 +91,7 @@ describe('rewards fixed by the brief', () => {
     expect(DAILY_REWARD.questCrate).toBe(35);
     expect(DAILY_REWARD.questQuick).toBe(55);
     expect(DAILY_REWARD.questBonus).toBe(150);
-    expect([1, 2, 3, 4, 5, 6, 7, 8, 30].map((d) => sparksForStreakDay(d))).toEqual([10, 10, 20, 20, 40, 40, 80, 80, 80]);
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 14, 15, 21, 30].map((d) => sparksForStreakDay(d))).toEqual([10, 20, 30, 40, 50, 60, 80, 20, 20, 20, 20, 20]);
   });
 
   it('rotates the free box crate across every crate, one per UTC+8 day', () => {
@@ -187,7 +188,8 @@ describe('claim idempotence', () => {
     expect(second.ok).toBe(false);
     expect(second.reason).toBe('already');
     expect(second.sparks).toBe(0);
-    expect(store.current.sparks).toBe(10);
+    // 10 claim SPARKS plus the 20 SPARKS First Daily (ach_daily_1) badge.
+    expect(store.current.sparks).toBe(30);
     expect(store.current.dailyHub.claims).toHaveLength(1);
     expect(store.current.dailyHub.claims[0]).toMatchObject({ id: 'sparks', date: DAY1, at: 1000 });
   });
@@ -215,8 +217,8 @@ describe('claim idempotence', () => {
     const b = storeB.dailyClaim('sparks', DAY1, 2, 1001);
     expect(b.ok).toBe(false);
     expect(b.reason).toBe('already');
-    expect(storeB.current.sparks).toBe(10);
-    expect(stored().sparks).toBe(10);
+    expect(storeB.current.sparks).toBe(30);
+    expect(stored().sparks).toBe(30);
     expect(stored().dailyHub.claims).toHaveLength(1);
 
     const fa = storeA.dailyClaim('free_box', DAY1, 11, 1002);
@@ -232,51 +234,67 @@ describe('claim idempotence', () => {
 });
 
 describe('Daily SPARKS streak', () => {
-  it('pays 10/10/20/20/40/40/80/80 and shows streak and today amount', () => {
+  it('pays 1..7 unchanged, then 20 for 8..14 and wraps 14 to 8, showing streak and today amount', () => {
     const store = new SaveStore();
-    const days = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04', '2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08', '2026-12-09'];
+    const days = Array.from({ length: 21 }, (_, i) => addHubDays('2026-12-01', i));
     const paid: number[] = [];
+    const storedDays: number[] = [];
+    const expectedDays = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 8, 9, 10, 11, 12, 13, 14];
     let balance = 0;
     for (let i = 0; i < days.length; i++) {
       const day = days[i];
+      const prevStored = i === 0 ? 0 : expectedDays[i - 1];
+      const nextDay = i === 0 ? 1 : nextStreakDay(prevStored);
       const before = dailyHubView(store.current.dailyHub, day);
       expect(before.sparks.claimed).toBe(false);
-      expect(before.sparks.streak).toBe(i);
-      expect(before.sparks.day).toBe(i + 1);
-      expect(before.sparks.amount).toBe(sparksForStreakDay(i + 1));
+      expect(before.sparks.streak).toBe(prevStored);
+      expect(before.sparks.day).toBe(nextDay);
+      expect(before.sparks.amount).toBe(sparksForStreakDay(nextDay));
       const out = store.dailyClaim('sparks', day, 1, 1000 + i);
       expect(out.ok).toBe(true);
       paid.push(out.sparks);
       balance += out.sparks;
+      // Different-day claims: day 1 earns ach_daily_1 (20), day 7 earns ach_daily_7 (30)
+      // and wave-3 ach_streak7 (40, stored streak counter reaches 7).
+      if (i === 0) balance += 20;
+      if (i === 6) balance += 30 + 40;
       expect(store.current.sparks).toBe(balance);
-      expect(out.streak).toBe(i + 1);
+      expect(out.streak).toBe(expectedDays[i]);
+      storedDays.push(store.current.dailyHub.streak);
       const after = dailyHubView(store.current.dailyHub, day);
       expect(after.sparks.claimed).toBe(true);
-      expect(after.sparks.streak).toBe(i + 1);
+      expect(after.sparks.streak).toBe(expectedDays[i]);
       expect(after.sparks.amount).toBe(out.sparks);
     }
-    expect(paid).toEqual([10, 10, 20, 20, 40, 40, 80, 80, 80]);
-    expect(balance).toBe(380);
-    expect(store.current.dailyHub.streak).toBe(9);
+    expect(paid).toEqual([10, 20, 30, 40, 50, 60, 80, ...Array(14).fill(20)]);
+    expect(storedDays).toEqual(expectedDays);
+    // 570 streak SPARKS plus ach_daily_1 (20), ach_daily_7 (30) and wave-3 ach_streak7 (40) badge SPARKS.
+    expect(balance).toBe(660);
+    expect(store.current.dailyHub.streak).toBe(14);
     expect(store.current.dailyHub.lastStreakDate).toBe(days[days.length - 1]);
   });
 
-  it('a missed day resets the streak before the next claim', () => {
+  it('a gap of 3+ days resets the streak without using the save', () => {
     const store = new SaveStore();
     expect(store.dailyClaim('sparks', '2026-12-01', 1, 1000).sparks).toBe(10);
-    expect(store.dailyClaim('sparks', '2026-12-02', 1, 1001).sparks).toBe(10);
+    expect(store.dailyClaim('sparks', '2026-12-02', 1, 1001).sparks).toBe(20);
     expect(store.current.dailyHub.streak).toBe(2);
-    // 2026-12-03 is missed.
-    const view = dailyHubView(store.current.dailyHub, '2026-12-04');
+    // 2026-12-03 and 2026-12-04 are missed: gap 3 resets and does not consume the save.
+    const rolled = store.dailyRollover('2026-12-05', 1002);
+    expect(rolled).toEqual({ changed: true, reset: true, graceApplied: false });
+    expect(store.current.dailyHub.streak).toBe(0);
+    expect(store.current.dailyHub.saveWeek).toBe('');
+    expect(store.current.dailyHub.graceUsed).toBe(false);
+    const view = dailyHubView(store.current.dailyHub, '2026-12-05');
     expect(view.sparks).toEqual({ claimed: false, streak: 0, day: 1, amount: 10 });
-    const back = store.dailyClaim('sparks', '2026-12-04', 1, 1002);
+    const back = store.dailyClaim('sparks', '2026-12-05', 1, 1003);
     expect(back.ok).toBe(true);
     expect(back.sparks).toBe(10);
     expect(back.streak).toBe(1);
     expect(store.current.dailyHub.streak).toBe(1);
-    expect(store.current.dailyHub.lastStreakDate).toBe('2026-12-04');
-    const nextDay = dailyHubView(store.current.dailyHub, '2026-12-05');
-    expect(nextDay.sparks).toEqual({ claimed: false, streak: 1, day: 2, amount: 10 });
+    expect(store.current.dailyHub.lastStreakDate).toBe('2026-12-05');
+    const nextDay = dailyHubView(store.current.dailyHub, '2026-12-06');
+    expect(nextDay.sparks).toEqual({ claimed: false, streak: 1, day: 2, amount: 20 });
   });
 
   it('DEV SPARKS cheat does not touch streak flags, claims or activity', () => {
@@ -290,7 +308,7 @@ describe('Daily SPARKS streak', () => {
     expect(reloaded.current.dailyHub).toEqual(hubBefore);
     // The cheat after a claim never turns a new day into a claimed day or extends the streak.
     const nextView = dailyHubView(reloaded.current.dailyHub, '2026-12-16');
-    expect(nextView.sparks).toEqual({ claimed: false, streak: 1, day: 2, amount: 10 });
+    expect(nextView.sparks).toEqual({ claimed: false, streak: 1, day: 2, amount: 20 });
     // And a cheat on a fresh save leaves the streak at 0.
     storage.clear();
     const fresh = new SaveStore();
@@ -323,7 +341,7 @@ describe('day change', () => {
     const next = '2026-12-16';
     const tomorrow = dailyHubView(store.current.dailyHub, next);
     expect(tomorrow.date).toBe(next);
-    expect(tomorrow.sparks).toEqual({ claimed: false, streak: 1, day: 2, amount: 10 });
+    expect(tomorrow.sparks).toEqual({ claimed: false, streak: 1, day: 2, amount: 20 });
     expect(tomorrow.challenge).toEqual({ cleared: false, claimed: false });
     expect(tomorrow.freeBox.claimed).toBe(false);
     expect(tomorrow.quests).toEqual({
@@ -345,7 +363,7 @@ describe('day change', () => {
     expect(store.dailyClaim('free_box', next, 5, 2004).ok).toBe(false);
     const sp = store.dailyClaim('sparks', next, 1, 2005);
     expect(sp.ok).toBe(true);
-    expect(sp.sparks).toBe(10);
+    expect(sp.sparks).toBe(20);
     expect(hasHubClaim(store.current.dailyHub, 'sparks', DAY1)).toBe(true);
     expect(hasHubClaim(store.current.dailyHub, 'sparks', next)).toBe(true);
   });
@@ -365,7 +383,7 @@ describe('free box', () => {
     expect(out.sparks).toBe(0);
     const claim = store.current.dailyHub.claims.find((c) => c.id === 'free_box');
     expect(claim).toMatchObject({ id: 'free_box', date: DAY1, at: 1000, skin: out.freeBox?.skinId, refund: 0 });
-    expect(store.current.sparks).toBe(before); // the free box never charges the real balance
+    expect(store.current.sparks).toBe(before + 20); // free box adds 0; first Daily claim pays ach_daily_1 +20
     expect(store.current.owned.length).toBe(ownedBefore.length + 1);
     expect(store.current.owned).toContain(out.freeBox?.skinId);
     // The free box counts as opening a crate for the crate quest.
@@ -379,7 +397,7 @@ describe('free box', () => {
     expect(again.ok).toBe(false);
     expect(again.reason).toBe('already');
     expect(store.current.owned.length).toBe(ownedBefore.length + 1);
-    expect(store.current.sparks).toBe(before);
+    expect(store.current.sparks).toBe(before + 20);
   });
 
   it('pays the existing duplicate refund when every skin in today\'s crate is owned', () => {
@@ -395,7 +413,7 @@ describe('free box', () => {
     const refund = DUPLICATE_REFUND[tier];
     expect(out.sparks).toBe(refund);
     expect(out.freeBox?.refund).toBe(refund);
-    expect(store.current.sparks).toBe(before + refund);
+    expect(store.current.sparks).toBe(before + refund + 20); // plus First Daily badge
     expect(store.current.owned.slice().sort()).toEqual(['ship-starhopper', ...ids].filter((v, i, a) => a.indexOf(v) === i).sort());
     const claim = store.current.dailyHub.claims.find((c) => c.id === 'free_box');
     expect(claim?.refund).toBe(refund);
@@ -416,9 +434,9 @@ describe('daily challenge and quests', () => {
     const out = store.dailyClaim('challenge', DAY1, 1, 1001);
     expect(out.ok).toBe(true);
     expect(out.sparks).toBe(100);
-    expect(store.current.sparks).toBe(100);
+    expect(store.current.sparks).toBe(120); // 100 plus First Daily badge
     expect(store.dailyClaim('challenge', DAY1, 1, 1002)).toMatchObject({ ok: false, reason: 'already', sparks: 0 });
-    expect(store.current.sparks).toBe(100);
+    expect(store.current.sparks).toBe(120);
     expect(dailyHubView(store.current.dailyHub, DAY1).challenge).toEqual({ cleared: true, claimed: true });
   });
 
@@ -464,9 +482,10 @@ describe('daily challenge and quests', () => {
     expect(store.dailyClaim('quest_bonus', D, 1, 1401)).toMatchObject({ ok: false, reason: 'already' });
     expect(dailyHubView(store.current.dailyHub, D).bonus).toEqual({ unlocked: true, claimed: true });
 
-    // 20 + 35 + 55 + 150 plus the duplicate-free free box (0 SPARKS unless duplicate).
+    // 20 + 35 + 55 + 150 plus the duplicate-free free box (0 SPARKS unless duplicate),
+    // plus First Daily (20) and wave-3 Full Day (30: all 3 quests claimed on one day).
     const refund = fb.freeBox?.duplicate ? fb.sparks : 0;
-    expect(store.current.sparks).toBe(20 + 35 + 55 + 150 + refund);
+    expect(store.current.sparks).toBe(20 + 35 + 55 + 150 + refund + 20 + 30);
 
     // Every claim has a clear id, its UTC+8 date key and a timestamp.
     const ids = store.current.dailyHub.claims.map((c) => c.id);
@@ -496,10 +515,9 @@ describe('daily challenge and quests', () => {
     const challenge = store.dailyClaim('challenge', DAY1, 1, 1000);
     expect(challenge).toMatchObject({ ok: true, sparks: DAILY_REWARD.challenge });
     expect(store.current.stats.sparksEarned).toBe(10_000);
-    expect(store.current.sparks).toBe(10_000);
+    expect(store.current.sparks).toBe(10_020); // plus First Daily badge
     expect(badgeProgress('sparks_10k', store.current, null)).toEqual({ value: 10_000, target: 10_000 });
-    const synced = store.syncBadges(null, DAY1, 1001);
-    expect(synced.newly).toContain('sparks_10k');
+    expect(challenge.newly).toContain('sparks_10k');
     expect(store.current.badges.map((b) => b.id)).toContain('sparks_10k');
 
     // Daily streak SPARKS and quest SPARKS also add to the lifetime earned total.
@@ -509,7 +527,7 @@ describe('daily challenge and quests', () => {
     const quest = store.dailyClaim('quest_crate', DAY1, 1, 1003);
     expect(quest).toMatchObject({ ok: true, sparks: DAILY_REWARD.questCrate });
     expect(store.current.stats.sparksEarned).toBe(10_000 + streak.sparks + quest.sparks);
-    expect(store.current.sparks).toBe(store.current.stats.sparksEarned);
+    expect(store.current.sparks).toBe(store.current.stats.sparksEarned + 20);
   });
 
   it('does not count a duplicate free-box refund as lifetime earned SPARKS', () => {
@@ -520,7 +538,9 @@ describe('daily challenge and quests', () => {
     expect(freeBox.ok).toBe(true);
     expect(freeBox.freeBox?.duplicate).toBe(true);
     expect(freeBox.sparks).toBeGreaterThan(0);
-    expect(store.current.sparks).toBe(freeBox.sparks);
+    // Daily claim pays First Daily (+20), the all-skins wave-2 collection badges (+250)
+    // and the wave-3 skin badges (+40 +60; no wave-3 badge for 100 skins because wave-2 owns that rule).
+    expect(store.current.sparks).toBe(freeBox.sparks + 20 + 250 + 40 + 60);
     expect(store.current.stats.sparksEarned).toBe(before);
   });
 });
@@ -535,6 +555,9 @@ describe('merge, compare and reset', () => {
       streak: 2,
       lastStreakDate: '2026-12-14',
       activity: { level: '2026-12-14', crate: '2026-12-14', quick: '' },
+      date: '2026-12-14',
+      saveWeek: '',
+      graceUsed: false,
     };
     const b: DailyHubState = {
       claims: [
@@ -544,6 +567,9 @@ describe('merge, compare and reset', () => {
       streak: 3,
       lastStreakDate: '2026-12-15',
       activity: { level: '2026-12-15', crate: '', quick: '2026-12-12' },
+      date: '2026-12-15',
+      saveWeek: '',
+      graceUsed: false,
     };
     const merged = mergeDailyHub(a, b);
     expect(merged.claims).toEqual([
@@ -553,6 +579,7 @@ describe('merge, compare and reset', () => {
     ]);
     expect(merged.streak).toBe(3);
     expect(merged.lastStreakDate).toBe('2026-12-15');
+    expect(merged.date).toBe('2026-12-15');
     expect(merged.activity).toEqual({ level: '2026-12-15', crate: '2026-12-14', quick: '2026-12-12' });
     expect(sameDailyHub(merged, a)).toBe(false);
     expect(sameDailyHub(a, a)).toBe(true);
@@ -572,9 +599,9 @@ describe('merge, compare and reset', () => {
     store.dailyMark('level', DAY1);
     store.dailyClaim('sparks', DAY1, 1, 1000);
     store.dailyClaim('challenge', DAY1, 1, 1001);
-    expect(store.current.sparks).toBe(110);
+    expect(store.current.sparks).toBe(130); // plus First Daily badge
     const kept = store.resetProgress(false);
-    expect(kept.sparks).toBe(110);
+    expect(kept.sparks).toBe(130);
     expect(kept.dailyHub).toEqual(emptyDailyHub());
     const full = store.resetProgress(true);
     expect(full.sparks).toBe(0);

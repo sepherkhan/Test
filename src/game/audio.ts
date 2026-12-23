@@ -4,7 +4,7 @@
  */
 
 import { MUSIC, musicBar, musicGainTarget, type MusicMode, type MusicNote } from './music';
-import { CUE_GATE, CUE_TONES, CueGate, type CueTone, type SoundName } from './cues';
+import { CALM_CUE_TONES, CALM_SOUND_SPEC, CUE_GATE, CUE_TONES, SPARK_CHIME, CueGate, UI_CLICK_PEAK, type CueTone, type SoundName } from './cues';
 
 export type { SoundName } from './cues';
 
@@ -27,6 +27,8 @@ const MIN_RETRIGGER_MS = CUE_GATE.minRetriggerMs;
 /** Keep every cue tone warm: no piercing highs and no abrupt attack. */
 const MAX_CUE_HZ = 1800;
 const MIN_ATTACK_SECONDS = 0.012;
+/** Max time to wait for AudioContext.resume() before audio is treated as dead for the session. */
+export const AUDIO_RESUME_TIMEOUT_MS = 1500;
 
 export interface AudioDebugStats {
   limiterThresholdDb: number;
@@ -36,7 +38,15 @@ export interface AudioDebugStats {
   maxOneshotsPerSecond: number;
   minRetriggerMs: number;
   soundEnabled: boolean;
+  audioDead: boolean;
   reducedMotion: boolean;
+  muted: boolean;
+  calm: boolean;
+  suppressed: boolean;
+  calmSoundMaxPeak: number;
+  volume: number;
+  sfxVolume: number;
+  musicVolume: number;
   played: number;
   blockedRetrigger: number;
   blockedRate: number;
@@ -63,8 +73,14 @@ export class AudioEngine {
   private master: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
   private enabled = true;
-  /** Player volume 0..1, applied on top of the master volume. */
+  /** Sound effects volume 0..1, applied on top of the master volume. */
   private volume = 1;
+  /** Music volume 0..1, separate from the sound effects volume. */
+  private musicVolume = 1;
+  private muted = false;
+  private calm = false;
+  private suppressed = false;
+  private calmVoicesThisPlay = 0;
   private broken = false;
   private activeSources = new Set<AudioScheduledSourceNode>();
   // Background music state: separate from the SFX switch and volume.
@@ -79,10 +95,19 @@ export class AudioEngine {
   private musicBarsScheduled = 0;
   private musicVoices = new Set<OscillatorNode>();
   private readonly musicAbort = new AbortController();
-  private visibilityBound = false;
+  private audioDead = false;
+  private resumePending = false;
+  private resumeTimer: number | null = null;
+  private suspendTimer: number | null = null;
+  private wasHidden = false;
+  private recoverableResume = false;
+  private stateChangeHandler: (() => void) | null = null;
+  private onAudioDead: (() => void) | null = null;
+  private readonly runningListeners = new Set<() => void>();
   private musicDucking = false;
   private musicDuckTimer: number | null = null;
   private reducedMotion = false;
+  private sparkChimeUntil = 0;
   private readonly gate = new CueGate();
   private stats = {
     played: 0,
@@ -93,12 +118,86 @@ export class AudioEngine {
     lastCue: '',
   };
 
+  constructor() {
+    if (typeof document !== 'undefined') {
+      document.addEventListener(
+        'visibilitychange',
+        () => {
+          if (document.hidden) this.handleHidden();
+          else this.handleVisible();
+        },
+        { signal: this.musicAbort.signal },
+      );
+    }
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pagehide', () => this.handleHidden(), { signal: this.musicAbort.signal });
+      window.addEventListener(
+        'pageshow',
+        () => {
+          if (!document.hidden) this.handleVisible();
+        },
+        { signal: this.musicAbort.signal },
+      );
+      window.addEventListener(
+        'focus',
+        () => {
+          if (!document.hidden && (this.wasHidden || this.recoverableResume)) this.handleVisible();
+        },
+        { signal: this.musicAbort.signal },
+      );
+    }
+  }
+
   private targetGain(): number {
-    return this.enabled ? MASTER_VOLUME * this.volume : 0;
+    return this.enabled && !this.muted ? MASTER_VOLUME * this.volume : 0;
   }
 
   private targetMusicGain(): number {
-    return musicGainTarget(this.musicEnabled, this.musicPaused, this.musicDucking, this.volume);
+    if (this.suppressed) return 0.0001;
+    const gain = musicGainTarget(this.musicEnabled, this.musicPaused, this.musicDucking, this.musicVolume);
+    return this.muted ? 0.0001 : gain;
+  }
+
+  /** Calm Play Boss Chain: mute every SFX and music voice without changing saved settings. */
+  setSuppressed(suppressed: boolean): void {
+    const next = Boolean(suppressed);
+    if (this.suppressed === next) return;
+    this.suppressed = next;
+    try {
+      if (next) {
+        this.haltMusic();
+        this.stopAll();
+      } else if (this.ctx && this.musicEnabled && !this.musicPaused && !(typeof document !== 'undefined' && document.hidden)) {
+        if (this.ctx.state !== 'running') this.resumeContext(this.recoverableResume);
+        else this.beginMusic();
+      }
+    } catch {
+      /* Audio suppression must never break the game. */
+    }
+  }
+
+  isSuppressed(): boolean {
+    return this.suppressed;
+  }
+
+  /** Mute all sound (SFX and music) without changing the saved volume. */
+  setMuted(muted: boolean): void {
+    this.muted = Boolean(muted);
+    this.applyGain();
+    this.applyMusicGain();
+  }
+
+  isMuted(): boolean {
+    return this.muted;
+  }
+
+  /** Calm Play sound forms and caps. Reduce Motion never changes audio. */
+  setCalm(calm: boolean): void {
+    this.calm = Boolean(calm);
+  }
+
+  isCalm(): boolean {
+    return this.calm;
   }
 
   /** Sound effects switch. It does not change the separate music switch. */
@@ -112,8 +211,16 @@ export class AudioEngine {
     const next = Boolean(enabled);
     if (this.musicEnabled === next) return;
     this.musicEnabled = next;
-    if (next && this.ctx && !this.musicPaused) this.beginMusic();
-    else if (!next) this.haltMusic();
+    try {
+      if (next && this.ctx && !this.musicPaused) {
+        if (this.ctx.state !== 'running') this.resumeContext(this.recoverableResume);
+        else this.beginMusic();
+      } else if (!next) {
+        this.haltMusic();
+      }
+    } catch {
+      /* Music must never break the game. */
+    }
   }
 
   isMusicEnabled(): boolean {
@@ -125,16 +232,53 @@ export class AudioEngine {
     const next = Boolean(paused);
     if (this.musicPaused === next) return;
     this.musicPaused = next;
-    if (next) {
-      this.haltMusic();
-    } else if (this.ctx && this.musicEnabled) {
-      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
-      this.beginMusic();
+    try {
+      if (next) {
+        this.haltMusic();
+      } else if (this.ctx && this.musicEnabled) {
+        if (this.ctx.state !== 'running') this.resumeContext(this.recoverableResume);
+        else this.beginMusic();
+      }
+    } catch {
+      /* Music must never break the game. */
     }
   }
 
   isMusicPaused(): boolean {
     return this.musicPaused;
+  }
+
+  /** True after one resume timeout: audio stays off for this session with no retry loop. */
+  isAudioDead(): boolean {
+    return this.audioDead;
+  }
+
+  /** True only while the AudioContext exists and reports state "running". */
+  isRunning(): boolean {
+    return !!this.ctx && this.ctx.state === 'running';
+  }
+
+  /** Notify when the context reaches "running"; returns an unsubscribe function. */
+  onRunning(listener: () => void): () => void {
+    this.runningListeners.add(listener);
+    return () => {
+      this.runningListeners.delete(listener);
+    };
+  }
+
+  private notifyRunning(): void {
+    for (const listener of [...this.runningListeners]) {
+      try {
+        listener();
+      } catch {
+        /* A listener must not break audio. */
+      }
+    }
+  }
+
+  /** Called once when audio becomes dead so the UI can show Sound as off. */
+  setOnAudioDead(listener: (() => void) | null): void {
+    this.onAudioDead = listener;
   }
 
   /**
@@ -154,16 +298,41 @@ export class AudioEngine {
     this.reducedMotion = Boolean(enabled);
   }
 
-  /** Set the player volume 0..100 (percent). Applied live and persisted by the save layer. */
+  /** Set both volumes 0..100 (percent). Kept for older callers and tests. */
   setVolume(percentRaw: number): void {
-    const pct = Number.isFinite(percentRaw) ? Math.max(0, Math.min(100, percentRaw)) : 100;
+    const pct = this.clampPercent(percentRaw);
     this.volume = pct / 100;
+    this.musicVolume = pct / 100;
     this.applyGain();
     this.applyMusicGain();
   }
 
+  /** Set the Sound effects volume 0..100 (percent). Applied live. */
+  setSfxVolume(percentRaw: number): void {
+    this.volume = this.clampPercent(percentRaw) / 100;
+    this.applyGain();
+  }
+
+  /** Set the Music volume 0..100 (percent). Applied live. */
+  setMusicVolume(percentRaw: number): void {
+    this.musicVolume = this.clampPercent(percentRaw) / 100;
+    this.applyMusicGain();
+  }
+
+  private clampPercent(percentRaw: number): number {
+    return Number.isFinite(percentRaw) ? Math.max(0, Math.min(100, percentRaw)) : 70;
+  }
+
   getVolume(): number {
     return Math.round(this.volume * 100);
+  }
+
+  getSfxVolume(): number {
+    return Math.round(this.volume * 100);
+  }
+
+  getMusicVolume(): number {
+    return Math.round(this.musicVolume * 100);
   }
 
   private applyGain(): void {
@@ -180,7 +349,7 @@ export class AudioEngine {
 
   /** Create/resume the audio context. Safe to call from any user gesture. */
   unlock(): void {
-    if (this.broken) return;
+    if (this.broken || this.audioDead) return;
     try {
       if (!this.ctx) {
         const Ctor: typeof AudioContext | undefined =
@@ -219,22 +388,210 @@ export class AudioEngine {
           this.musicFilter = null;
         }
       }
-      if (this.ctx.state === 'suspended') {
-        void this.ctx.resume().catch(() => undefined);
+      if (this.stateChangeHandler === null) {
+        const target = this.ctx as AudioContext & { addEventListener?: (type: string, listener: () => void) => void };
+        if (typeof target.addEventListener === 'function') {
+          this.stateChangeHandler = () => this.handleContextStateChange();
+          target.addEventListener('statechange', this.stateChangeHandler);
+        }
       }
-      if (!this.visibilityBound && typeof document !== 'undefined') {
-        this.visibilityBound = true;
-        document.addEventListener(
-          'visibilitychange',
-          () => this.setMusicPaused(document.hidden),
-          { signal: this.musicAbort.signal },
-        );
+      if (this.ctx.state !== 'running') {
+        this.resumeContext(this.recoverableResume || this.wasHidden);
+      } else {
+        this.wasHidden = false;
+        this.recoverableResume = false;
+        if (this.musicEnabled && !this.musicPaused) this.beginMusic();
+        this.notifyRunning();
       }
-      if (this.musicEnabled && !this.musicPaused) this.beginMusic();
     } catch {
       this.broken = true;
       this.ctx = null;
       this.master = null;
+    }
+  }
+
+  /** Hidden tab or pagehide: pause music, stop voices and suspend without awaiting. */
+  private handleHidden(): void {
+    try {
+      this.musicPaused = true;
+      this.wasHidden = true;
+      if (this.ctx) this.recoverableResume = true;
+      this.haltMusic();
+      this.stopAll();
+      this.suspendContext();
+    } catch {
+      /* Audio lifecycle must never break the page. */
+    }
+  }
+
+  /** Visible again: resume behind the timeout guard, then rebuild music after it resolves. */
+  private handleVisible(): void {
+    try {
+      if (this.audioDead) return;
+      this.musicPaused = false;
+      if (!this.ctx) {
+        this.wasHidden = false;
+        return;
+      }
+      const recoverable = this.wasHidden || this.recoverableResume;
+      if (this.ctx.state !== 'running') this.resumeContext(recoverable);
+      else {
+        this.wasHidden = false;
+        this.recoverableResume = false;
+        if (this.musicEnabled) this.beginMusic();
+      }
+    } catch {
+      /* Audio lifecycle must never break the page. */
+    }
+  }
+
+  /**
+   * iOS Safari marks the context 'interrupted' for the ring/silent switch or a
+   * phone call and may suspend it without a visibility change. Recover from
+   * both, and rebuild music only once the context reports running again.
+   */
+  private handleContextStateChange(): void {
+    const ctx = this.ctx;
+    if (!ctx || this.audioDead) return;
+    const state = ctx.state as string;
+    if (state === 'running') {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      if (this.resumeTimer !== null) {
+        window.clearTimeout(this.resumeTimer);
+        this.resumeTimer = null;
+      }
+      this.resumePending = false;
+      this.musicPaused = false;
+      this.recoverableResume = false;
+      this.wasHidden = false;
+      this.onContextRunning();
+      return;
+    }
+    if (state !== 'interrupted' && state !== 'suspended') return;
+    if (typeof document !== 'undefined' && document.hidden) return;
+    this.recoverableResume = true;
+    this.musicPaused = true;
+    try {
+      this.haltMusic();
+      this.stopAll();
+    } catch {
+      /* Ignore cleanup errors. */
+    }
+    this.resumeContext(true);
+  }
+
+  /** Call ctx.suspend() without awaiting; race a 1500 ms timeout and catch errors. */
+  private suspendContext(): void {
+    const ctx = this.ctx;
+    if (!ctx || this.audioDead) return;
+    try {
+      const promise = ctx.suspend();
+      if (this.suspendTimer !== null) window.clearTimeout(this.suspendTimer);
+      let settled = false;
+      const timer = window.setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        if (this.suspendTimer === timer) this.suspendTimer = null;
+      }, AUDIO_RESUME_TIMEOUT_MS);
+      this.suspendTimer = timer;
+      const done = (): void => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        if (this.suspendTimer === timer) this.suspendTimer = null;
+      };
+      if (promise && typeof promise.then === 'function') promise.then(done, done);
+      else done();
+    } catch {
+      /* Ignore suspend errors. */
+    }
+  }
+
+  /**
+   * Call ctx.resume() behind a 1500 ms timeout. A hidden/background or
+   * interruption resume is retryable on the next gesture; an initial resume
+   * that never settles still marks audio dead. Never await.
+   */
+  private resumeContext(recoverable = false): void {
+    if (this.audioDead) return;
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (ctx.state === 'running') {
+      this.recoverableResume = false;
+      this.wasHidden = false;
+      this.onContextRunning();
+      return;
+    }
+    if (this.resumePending) return;
+    this.resumePending = true;
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      if (this.resumeTimer === timer) this.resumeTimer = null;
+      this.resumePending = false;
+      if (ctx.state === 'running') {
+        this.recoverableResume = false;
+        this.wasHidden = false;
+        this.onContextRunning();
+        return;
+      }
+      if (recoverable) {
+        this.recoverableResume = true;
+        return;
+      }
+      this.markAudioDead();
+    }, AUDIO_RESUME_TIMEOUT_MS);
+    this.resumeTimer = timer;
+    const done = (ok: boolean): void => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      if (this.resumeTimer === timer) this.resumeTimer = null;
+      this.resumePending = false;
+      if (!ok || this.audioDead) {
+        if (recoverable) this.recoverableResume = true;
+        return;
+      }
+      this.recoverableResume = false;
+      this.wasHidden = false;
+      this.onContextRunning();
+    };
+    try {
+      const promise = ctx.resume();
+      if (promise && typeof promise.then === 'function') promise.then(() => done(true), () => done(false));
+      else done(true);
+    } catch {
+      done(false);
+      if (!recoverable) this.markAudioDead();
+    }
+  }
+
+  /** Resume succeeded: rebuild music only now, never before. */
+  private onContextRunning(): void {
+    if (this.audioDead) return;
+    this.recoverableResume = false;
+    this.wasHidden = false;
+    if (this.musicEnabled && !this.musicPaused && !(typeof document !== 'undefined' && document.hidden)) {
+      this.beginMusic();
+    }
+    this.notifyRunning();
+  }
+
+  /** One resume timeout ends audio for this session: no retry loop and no console spam. */
+  private markAudioDead(): void {
+    if (this.audioDead) return;
+    this.audioDead = true;
+    try {
+      this.haltMusic();
+      this.stopAll();
+    } catch {
+      /* Ignore cleanup errors. */
+    }
+    try {
+      this.onAudioDead?.();
+    } catch {
+      /* Ignore UI callback errors. */
     }
   }
 
@@ -256,15 +613,24 @@ export class AudioEngine {
     return false;
   }
 
+  // DEV_TOOLS_START
   debugStats(): AudioDebugStats {
     return {
       limiterThresholdDb: LIMITER_THRESHOLD_DB,
       limiterRatio: 20,
       limiterKnee: 0,
       masterVolume: MASTER_VOLUME,
+      muted: this.muted,
+      calm: this.calm,
+      suppressed: this.suppressed,
+      calmSoundMaxPeak: this.calm ? UI_CLICK_PEAK : Math.max(UI_CLICK_PEAK, 0.26),
+      volume: this.getVolume(),
+      sfxVolume: this.getSfxVolume(),
+      musicVolume: this.getMusicVolume(),
       maxOneshotsPerSecond: MAX_ONESHOTS_PER_SECOND,
       minRetriggerMs: MIN_RETRIGGER_MS,
       soundEnabled: this.enabled,
+      audioDead: this.audioDead,
       reducedMotion: this.reducedMotion,
       ...this.stats,
       recent: this.gate.recentNames(),
@@ -282,18 +648,41 @@ export class AudioEngine {
       },
     };
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: clear the rate-limit window and counters. */
+  // DEV_TOOLS_START
   debugResetStats(): void {
     this.gate.reset();
+    this.sparkChimeUntil = 0;
     this.stats = { played: 0, blockedRetrigger: 0, blockedRate: 0, blockedCoalesced: 0, cancelledSequences: 0, lastCue: '' };
   }
+  // DEV_TOOLS_END
+
 
   /** Stop the music scheduler, its voices and the visibility listener. */
   destroy(): void {
     this.clearDuck();
     this.musicAbort.abort();
-    this.visibilityBound = false;
+    if (this.ctx && this.stateChangeHandler) {
+      try {
+        const target = this.ctx as AudioContext & { removeEventListener?: (type: string, listener: () => void) => void };
+        target.removeEventListener?.('statechange', this.stateChangeHandler);
+      } catch {
+        /* Ignore cleanup errors. */
+      }
+    }
+    this.stateChangeHandler = null;
+    if (this.resumeTimer !== null) {
+      window.clearTimeout(this.resumeTimer);
+      this.resumeTimer = null;
+    }
+    if (this.suspendTimer !== null) {
+      window.clearTimeout(this.suspendTimer);
+      this.suspendTimer = null;
+    }
+    this.resumePending = false;
     this.stopMusicTimer();
     for (const osc of this.musicVoices) {
       try {
@@ -320,14 +709,45 @@ export class AudioEngine {
   }
 
   play(name: SoundName): void {
-    if (!this.enabled) return;
+    if (!this.enabled || this.audioDead || this.suppressed) return;
+    try {
+      this.playUnsafe(name);
+    } catch {
+      /* Never let audio break the game. */
+    }
+  }
+
+  private playUnsafe(name: SoundName): void {
+    if (name === 'spark-chime') {
+      const now = performance.now();
+      if (now < this.sparkChimeUntil) {
+        this.stats.blockedRetrigger++;
+        return;
+      }
+      this.sparkChimeUntil = now + SPARK_CHIME.maxDurationMs;
+    }
+    if (this.calm && name === 'wheel-tick') return;
     if (!this.admit(name)) return;
-    this.unlock();
+    this.calmVoicesThisPlay = 0;
+    // Audio starts only after the first user gesture unlocks the context; a cue
+    // before that is counted but makes no sound and creates no AudioContext.
     if (!this.ctx || !this.master) return;
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume().catch(() => undefined);
+    if (this.ctx.state !== 'running') {
+      this.resumeContext(this.recoverableResume);
     }
     try {
+      const calmSound = this.calm;
+      if (calmSound) {
+        const calmSpec = (CALM_CUE_TONES as Partial<Record<SoundName, readonly CueTone[]>>)[name];
+        if (calmSpec) {
+          for (const tone of calmSpec) this.tone(tone, true);
+          return;
+        }
+        if (name.startsWith('wheel-land-')) {
+          for (const tone of CALM_CUE_TONES['wheel-land-common']) this.tone(tone, true);
+          return;
+        }
+      }
       // Polished cue list: warm, slow-attack recipes shared with crate hooks.
       const spec = (CUE_TONES as Partial<Record<SoundName, readonly CueTone[]>>)[name];
       if (spec) {
@@ -491,13 +911,17 @@ export class AudioEngine {
 
   /** Rising pitch for a near-miss combo. Step 1 is the base note. */
   combo(step: number): void {
-    if (!this.enabled) return;
-    if (!this.admit('combo')) return;
-    this.unlock();
-    if (!this.ctx || !this.master) return;
-    const safe = Math.max(1, Math.min(12, Math.floor(step)));
-    const f = Math.min(MAX_CUE_HZ, 880 * Math.pow(1.06, safe - 1));
-    this.tone({ f, type: 'triangle', d: 0.09, v: 0.06 });
+    if (!this.enabled || this.audioDead || this.suppressed) return;
+    try {
+      if (!this.admit('combo')) return;
+      if (!this.ctx || !this.master) return;
+      if (this.ctx.state !== 'running') this.resumeContext(this.recoverableResume);
+      const safe = Math.max(1, Math.min(12, Math.floor(step)));
+      const f = Math.min(MAX_CUE_HZ, 880 * Math.pow(1.06, safe - 1));
+      this.tone({ f, type: 'triangle', d: 0.09, v: 0.06 });
+    } catch {
+      /* Never let audio break the game. */
+    }
   }
 
   // ------------------------------------------------------------------------
@@ -564,19 +988,25 @@ export class AudioEngine {
   }
 
   private beginMusic(): void {
+    if (this.audioDead || this.suppressed) return;
     const ctx = this.ctx;
     if (!ctx || !this.musicGain || !this.musicFilter || this.broken) return;
     if (!this.musicEnabled || this.musicPaused) return;
     if (typeof document !== 'undefined' && document.hidden) return;
-    this.applyMusicGain();
-    if (this.musicTimer !== null) return;
-    this.musicNextAt = ctx.currentTime + 0.08;
-    this.musicBarIndex = 0;
-    this.scheduleMusic();
-    this.musicTimer = window.setInterval(() => this.scheduleMusic(), MUSIC.schedulerMs);
+    try {
+      this.applyMusicGain();
+      if (this.musicTimer !== null) return;
+      this.musicNextAt = ctx.currentTime + 0.08;
+      this.musicBarIndex = 0;
+      this.scheduleMusic();
+      this.musicTimer = window.setInterval(() => this.scheduleMusic(), MUSIC.schedulerMs);
+    } catch {
+      /* Music must never break the game. */
+    }
   }
 
   private scheduleMusic(): void {
+    if (this.audioDead || this.suppressed) return;
     const ctx = this.ctx;
     if (!ctx || !this.musicGain || !this.musicFilter || this.broken) return;
     if (!this.musicEnabled || this.musicPaused) return;
@@ -621,7 +1051,7 @@ export class AudioEngine {
     }
   }
 
-  private tone(opts: ToneOptions): void {
+  private tone(opts: ToneOptions, exactCalm = false): void {
     const ctx = this.ctx;
     const master = this.master;
     if (!ctx || !master) return;
@@ -633,9 +1063,16 @@ export class AudioEngine {
     if (opts.f2 !== undefined) {
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, Math.min(MAX_CUE_HZ, opts.f2)), t0 + opts.d);
     }
-    const attack = Math.min(Math.max(opts.attack ?? MIN_ATTACK_SECONDS, MIN_ATTACK_SECONDS), opts.d * 0.5);
+    const calmCaps = (this.calm) && !exactCalm;
+    if (calmCaps) {
+      if (this.calmVoicesThisPlay >= 1) return;
+      this.calmVoicesThisPlay += 1;
+    }
+    const peak = calmCaps ? Math.min(opts.v, UI_CLICK_PEAK) : opts.v;
+    const minAttack = calmCaps ? CALM_SOUND_SPEC.minAttackSeconds : MIN_ATTACK_SECONDS;
+    const attack = Math.min(Math.max(opts.attack ?? minAttack, minAttack), opts.d * 0.5);
     gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, opts.v), t0 + attack);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + attack);
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + opts.d);
     osc.connect(gain);
     gain.connect(master);
@@ -655,6 +1092,7 @@ export class AudioEngine {
     const ctx = this.ctx;
     const master = this.master;
     if (!ctx || !master) return;
+    if (this.calm) return;
     const t0 = ctx.currentTime + (opts.delay ?? 0);
     const frames = Math.max(1, Math.floor(ctx.sampleRate * opts.d));
     const buffer = ctx.createBuffer(1, frames, ctx.sampleRate);
@@ -670,8 +1108,11 @@ export class AudioEngine {
       filter.frequency.exponentialRampToValueAtTime(Math.max(40, opts.f2), t0 + opts.d);
     }
     const gain = ctx.createGain();
+    const calmCaps = this.calm;
+    const peak = calmCaps ? Math.min(opts.v, UI_CLICK_PEAK) : opts.v;
+    const attack = calmCaps ? CALM_SOUND_SPEC.minAttackSeconds : 0.012;
     gain.gain.setValueAtTime(0.0001, t0);
-    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, opts.v), t0 + 0.012);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t0 + Math.min(attack, opts.d * 0.5));
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + opts.d);
     src.connect(filter);
     filter.connect(gain);

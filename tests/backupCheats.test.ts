@@ -43,9 +43,13 @@ describe('cheat codes with the save backup slot and backup code', () => {
     const result = importSaveCode(code);
     expect(result.ok).toBe(true);
     const after = new SaveStore().readStored();
-    expect(sameSave(after, before)).toBe(true);
-    expect(after.sparks).toBe(before.sparks);
+    // Import runs checkAchievements once: all 120 owned skins pay the 5 wave-2 Crate Collector
+    // badges (250 SPARKS) plus wave-3 Thirty Skins (40) and Sixty Skins (60) while the cheated
+    // save itself never paid anything. (Spec ach_skins100 is dropped: wave-2 ach_col_100 owns the rule.)
+    expect(after.sparks).toBe(before.sparks + 250 + 40 + 60);
     expect(after.owned).toHaveLength(ALL_SKINS.length);
+    expect(after.badges.map((b) => b.id)).toEqual(expect.arrayContaining(['ach_col_25', 'ach_col_50', 'ach_col_75', 'ach_col_100', 'ach_col_120', 'ach_skins30', 'ach_skins60']));
+    expect(after.badgePaid.ach_col_25).toBe(true);
     expect(after.skin).toBe('animal-tabby-cat');
     expect(after.sound).toBe(false);
     expect(after.volume).toBe(65);

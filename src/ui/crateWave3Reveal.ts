@@ -1,13 +1,15 @@
 /**
- * CRATE WAVE 3 Secret reveal cues: Giant Kraken (OCEAN) and T-Rex King (DINOSAUR).
+ * CRATE Secret reveal cues: Giant Kraken (OCEAN), T-Rex King (DINOSAUR) and the
+ * Wave 4 Epic seals (GARDEN, WEATHER, TOYBOX, SCHOOL) and the live fifth-wave seals.
  *
  * Draws onto the reveal canvas with requestAnimationFrame while the Secret
  * reveal is open. The card, art and name stay at full opacity in normal motion
- * like every other crate; Reduce Motion uses the shared CSS 0.3 s name fade.
+ * like every other crate; Reduce Motion keeps the name fully opaque and static.
  * Reduce Motion draws one static tile frame (no rings, bubbles or sparks).
  */
 
 import { drawWave3SecretReveal, isWave3SecretSkinId } from '../game/charactersWave3';
+import { drawWave4SecretReveal, isWave4SecretSkinId } from '../game/charactersWave4';
 
 let frame = 0;
 let activeName: HTMLElement | null = null;
@@ -20,6 +22,7 @@ export function stopWave3Reveal(resetNameEl?: HTMLElement | null): void {
   const nameEl = resetNameEl ?? activeName;
   if (nameEl) {
     nameEl.style.transition = '';
+    nameEl.style.transitionDelay = '';
     nameEl.style.opacity = '';
   }
   activeName = null;
@@ -35,7 +38,9 @@ export function startWave3Reveal(
   nameEl: HTMLElement | null,
   reducedMotion: boolean,
 ): boolean {
-  if (!isWave3SecretSkinId(skinId)) return false;
+  const wave3 = isWave3SecretSkinId(skinId);
+  const wave4 = isWave4SecretSkinId(skinId);
+  if (!wave3 && !wave4) return false;
   if (frame) {
     cancelAnimationFrame(frame);
     frame = 0;
@@ -58,15 +63,27 @@ export function startWave3Reveal(
     ctx.clearRect(0, 0, size, size);
     ctx.save();
     ctx.translate(size / 2, size / 2);
-    drawWave3SecretReveal(ctx, skinId, tileRadius, elapsed, reducedMotion);
+    if (wave4) drawWave4SecretReveal(ctx, skinId, tileRadius, elapsed, reducedMotion);
+    else drawWave3SecretReveal(ctx, skinId, tileRadius, elapsed, reducedMotion);
     ctx.restore();
   };
 
   if (nameEl) {
-    // Use the shared reveal CSS for all 12 crates: normal motion shows the
-    // name at full brightness at once, and Reduce Motion uses one 0.3 s fade.
+    // Normal motion shows older Secret names at full brightness at once;
+    // Reduce Motion keeps them fully opaque and static.
     nameEl.style.transition = '';
+    nameEl.style.transitionDelay = '';
     nameEl.style.opacity = '';
+    // Dink Legend: the name fades in at 0.3 s in normal motion.
+    if (wave4 && !reducedMotion) {
+      nameEl.style.transition = 'opacity 0.35s ease-out';
+      nameEl.style.transitionDelay = '0.3s';
+      nameEl.style.opacity = '0';
+      void nameEl.offsetWidth;
+      requestAnimationFrame(() => {
+        if (activeName === nameEl) nameEl.style.opacity = '1';
+      });
+    }
   }
 
   if (reducedMotion) {

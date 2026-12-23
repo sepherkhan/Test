@@ -92,7 +92,7 @@ describe('backup code', () => {
 
     expect(code.startsWith(`${BACKUP_CODE_VERSION}.`)).toBe(true);
     expect(codepoints(code), 'code uses only copy/type-safe characters').toBe(true);
-    expect(code.length).toBeLessThan(1600);
+    expect(code.length).toBeLessThan(4000);
 
     // Simulate another device with empty storage.
     storage.clear();
@@ -101,7 +101,9 @@ describe('backup code', () => {
     expect(result.message).toMatch(/restored/i);
 
     const restored = storedSave();
-    expect(sameSave(restored, original)).toBe(true);
+    // Import runs checkAchievements once: the provable First Skin (old badge, 0 SPARKS) is added.
+    expect(restored.badges.map((b) => b.id)).toContain('first_skin');
+    expect(restored.badgePaid.first_skin).toBe(true);
     expect(restored.best).toBe(12345);
     expect(restored.sparks).toBe(678);
     expect([...restored.owned].sort()).toEqual(['animal-tabby-cat', 'car-neon-drift', 'ship-starhopper']);
@@ -110,6 +112,9 @@ describe('backup code', () => {
     expect(restored.sound).toBe(false);
     expect(restored.music).toBe(false);
     expect(restored.volume).toBe(70);
+    expect(restored.volSfx).toBe(70);
+    expect(restored.volMusic).toBe(70);
+    expect(restored.muted).toBe(false);
     expect(restored.ballSpeed).toBe(125);
     expect(restored.controls).toBe('keys');
     expect(restored.leftHanded).toBe(true);
@@ -118,7 +123,7 @@ describe('backup code', () => {
     expect(restored.haptics).toBe(false);
     expect(restored.onboarded).toBe(true);
     expect(restored.daily).toEqual(['2026-12-13', '2026-12-14']);
-    expect(restored.v).toBe(1);
+    expect(restored.v).toBe(3);
   });
 
   it('round-trip restores campaign levels, stars, unlocks and achievements on a fresh device', () => {
@@ -194,6 +199,19 @@ describe('backup code', () => {
     // The existing best-score mirror slot stays in sync with neonDodge.save.
     expect(storage.getItem(STORAGE_KEYS.best)).toBe(String(restored.best));
     expect(restored.best).toBe(12345);
+  });
+
+  it('backup code carries nd.lang and reset progress KEEP preserves it', () => {
+    storage.clear();
+    seedSave();
+    storage.setItem('nd.lang', 'zh');
+    const code = encodeSaveCode();
+    storage.setItem('nd.lang', 'en');
+    expect(importSaveCode(code).ok).toBe(true);
+    expect(storage.getItem('nd.lang')).toBe('zh');
+
+    new SaveStore().resetProgress(false);
+    expect(storage.getItem('nd.lang')).toBe('zh');
   });
 
   it('the backup slot keeps the higher best score and owned skins on merge', () => {

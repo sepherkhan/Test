@@ -1,0 +1,181 @@
+# Cloud macOS build for the NEON DODGE iOS app (Capacitor wrapper).
+# Docs: https://docs.codemagic.io/yaml-quick-start/building-an-ionic-app/
+#
+# `ios/` is not in git. This workflow creates it with `npx cap add ios` on the
+# build machine, then adds the app icon, launch screen, Info.plist settings,
+# version numbers and code signing.
+#
+# Code signing uses automatic signing with the App Store Connect API key and
+# the CERTIFICATE_PRIVATE_KEY secret (see the "Fetch signing certificate and
+# provisioning profile" step).
+#
+# Items marked CHECK cannot be verified in the Linux sandbox. Confirm them on
+# the first Codemagic build.
+workflows:
+  neon-dodge-ios:
+    name: NEON DODGE iOS release
+    max_build_duration: 120
+    instance_type: mac_mini_m2
+    integrations:
+      # CHECK: this must be the name of the App Store Connect API key saved in
+      # Codemagic (Team settings -> Team integrations -> Developer Portal ->
+      # Manage keys).
+      app_store_connect: NEON_DODGE_ASC_KEY
+    environment:
+      # This group name must match the variable group that the owner creates in
+      # the Codemagic UI. That group must hold CERTIFICATE_PRIVATE_KEY and
+      # APP_STORE_APPLE_ID, so the scripts can read them.
+      groups:
+        - ios_signing
+      vars:
+        # The one value to edit if the App Store bundle ID changes.
+        CAPACITOR_APP_ID: "com.rigbyplayz.neondodge"
+        # Editable marketing version.
+        IOS_MARKETING_VERSION: "1.0.1"
+        # Manual build number value, checked by npm run ios:precheck. The
+        # build step fails when APP_STORE_APPLE_ID is not set. Put
+        # APP_STORE_APPLE_ID in the ios_signing variable group (App Store
+        # Connect -> App Information -> Apple ID) to get the next build number
+        # from App Store Connect automatically.
+        IOS_BUILD_NUMBER: "1"
+        XCODE_PROJECT: "ios/App/App.xcodeproj"
+        XCODE_SCHEME: "App"
+      node: 24 # Node.js 24 LTS; Capacitor 9 requires Node.js 24 or newer.
+      xcode: 27.2 # Pinned. Capacitor 9 needs Xcode 27 or newer; 27.2 was the current version at audit date.
+    scripts:
+      - name: Install npm dependencies
+        script: npm ci
+
+      - name: Build the web app for the iOS bundle
+        script: |
+          # `npm run build:app` is the same build as `npm run build` in
+          # Capacitor mode: .env.capacitor points the API at the live HTTPS
+          # Worker and sets VITE_DEV_TOOLS=0.
+          npm run build:app
+
+      - name: Add and sync the iOS project
+        script: |
+          set -euo pipefail
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Apply app icon, launch screen and Info.plist
+        script: |
+          set -euo pipefail
+          # App icon (1024x1024, no alpha) and launch images.
+          cp public/icons/icon-1024.png \
+            ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png
+          for name in splash-2732x2732.png splash-2732x2732-1.png splash-2732x2732-2.png; do
+            cp public/splash/apple-splash-2732x2732.png \
+              "ios/App/App/Assets.xcassets/Splash.imageset/$name"
+          done
+          # Info.plist and the dark LaunchScreen (same content as the former
+          # committed ios/ folder, kept in native/ios/).
+          cp native/ios/Info.plist ios/App/App/Info.plist
+          cp native/ios/LaunchScreen.storyboard \
+            ios/App/App/Base.lproj/LaunchScreen.storyboard
+          # Portrait only (iPhone-only App Store build), set explicitly in Info.plist.
+          PLIST=ios/App/App/Info.plist
+          for key in UISupportedInterfaceOrientations "UISupportedInterfaceOrientations~ipad"; do
+            /usr/libexec/PlistBuddy -c "Delete :$key" "$PLIST" 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :$key array" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :$key:0 string UIInterfaceOrientationPortrait" "$PLIST"
+          done
+          # App Store build is iPhone-only: TARGETED_DEVICE_FAMILY = 1.
+          # An iPad app must support all four orientations unless it opts out
+          # with UIRequiresFullScreen; that key is absent, and iPadOS 26 and
+          # later ignore it. `npx cap add ios` generates "1,2", so patch the
+          # generated Xcode project here and check the result.
+          node scripts/patch-ios-device-family.mjs ios/App/App.xcodeproj/project.pbxproj
+
+      - name: iOS precheck (iPhone-only guard)
+        script: npm run ios:precheck
+
+      - name: Set marketing version and build number
+        script: |
+          set -euo pipefail
+          # CHECK: agvtool updates MARKETING_VERSION and CURRENT_PROJECT_VERSION
+          # in ios/App/App.xcodeproj. Not run in the Linux sandbox.
+          if [ -z "${APP_STORE_APPLE_ID:-}" ]; then
+            echo "ERROR: APP_STORE_APPLE_ID is not set." >&2
+            echo "ERROR: Add APP_STORE_APPLE_ID to the ios_signing variable group in Codemagic." >&2
+            exit 1
+          fi
+          # Ask App Store Connect for the latest uploaded build number and
+          # add 1. A valid answer of 0 or empty (a new app with no builds
+          # yet) gives build 1. Any other failure stops the build.
+          # Owner will see: "ERROR: ... get-latest-build-number failed",
+          # "ERROR: ... returned a non-numeric value" or "ERROR: ... returned
+          # a leading-zero value", and the build ends before agvtool runs.
+          # Check APP_STORE_APPLE_ID, the API key name and the key access to
+          # the app.
+          if ! LATEST="$(app-store-connect get-latest-build-number "$APP_STORE_APPLE_ID")"; then
+            echo "ERROR: app-store-connect get-latest-build-number failed for APP_STORE_APPLE_ID=$APP_STORE_APPLE_ID." >&2
+            echo "ERROR: Check APP_STORE_APPLE_ID, the API key name and the key access to the app." >&2
+            exit 1
+          fi
+          LATEST="$(printf '%s' "$LATEST" | tr -d '[:space:]')"
+          case "$LATEST" in
+            '')
+              LATEST=0
+              ;;
+            0[0-9]*)
+              echo "ERROR: app-store-connect get-latest-build-number returned a leading-zero value: '$LATEST'." >&2
+              echo "ERROR: Check APP_STORE_APPLE_ID and the API key access to the app." >&2
+              exit 1
+              ;;
+            *[!0-9]*)
+              echo "ERROR: app-store-connect get-latest-build-number returned a non-numeric value: '$LATEST'." >&2
+              echo "ERROR: Check APP_STORE_APPLE_ID and the API key access to the app." >&2
+              exit 1
+              ;;
+          esac
+          BUILD_NUMBER="$((LATEST + 1))"
+          echo "Using build number $BUILD_NUMBER from App Store Connect (latest: $LATEST)."
+          cd ios/App
+          agvtool new-marketing-version "$IOS_MARKETING_VERSION"
+          agvtool new-version -all "$BUILD_NUMBER"
+
+      - name: Prepare keychain for code signing
+        script: keychain initialize
+
+      - name: Fetch signing certificate and provisioning profile
+        script: |
+          # CHECK: needs the App Store Connect API key and the secret
+          # CERTIFICATE_PRIVATE_KEY (RSA 2048 bit, PEM) in the ios_signing
+          # variable group in Codemagic.
+          app-store-connect fetch-signing-files "$CAPACITOR_APP_ID" \
+            --type IOS_APP_STORE \
+            --create
+
+      - name: Add signing certificate to keychain
+        script: keychain add-certificates
+
+      - name: Set up code signing
+        script: xcode-project use-profiles --project "$XCODE_PROJECT"
+
+      - name: Build the signed .ipa
+        script: |
+          # CHECK: the .ipa path build/ios/ipa/*.ipa matches the Codemagic
+          # Ionic Capacitor iOS example. Not run in the Linux sandbox.
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+      - $HOME/Library/Developer/Xcode/DerivedData/**/Build/**/*.dSYM
+    publishing:
+      app_store_connect:
+        # Use the App Store Connect API key from the integration above.
+        auth: integration
+        # Upload to TestFlight.
+        submit_to_testflight: true
+        # Tester groups that get each build automatically. The names must match
+        # groups in App Store Connect -> TestFlight -> Internal Testing.
+        beta_groups:
+          - Internal testers
+        # Keep false for TestFlight-only builds. Set to true only when the
+        # App Store listing is ready and the legal placeholders in
+        # legal-tokens.json are filled.
+        submit_to_app_store: false

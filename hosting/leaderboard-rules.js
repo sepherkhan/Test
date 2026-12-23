@@ -3,9 +3,51 @@
  * Plain ESM JavaScript so the Worker can import it directly and Vite can bundle it.
  */
 
+import { DUEL_POWERUPS, duelPowerForSlot } from './duel-powerups.js';
+
+export {
+  DUEL_POWERUP_EARLY_MS,
+  DUEL_POWERUP_FIRST_MS,
+  DUEL_POWERUP_GAP_MS,
+  DUEL_POWERUP_HUD_HEIGHT_PX,
+  DUEL_POWERUP_MATCH_MS,
+  DUEL_POWERUP_ORDER,
+  DUEL_POWERUP_WAITING_MS,
+  DUEL_POWERUPS,
+  buildDuelPowerState,
+  duelAcceptedScore,
+  duelActiveEffect,
+  duelBaseScoreForTime,
+  duelBlinkEndsNow,
+  duelCooldownRemainingMs,
+  duelHudTiming,
+  duelPowerEffectWindow,
+  duelPowerForSlot,
+  duelSeatPowerState,
+  duelSlotAt,
+  duelSlotCountdownSec,
+  evaluateDuelPowerUse,
+} from './duel-powerups.js';
+
 export const NAME_MAX = 12;
+export const NAME_MIN = 1;
+export const DEFAULT_NAME = 'Player';
 export const SCORE_MAX = 1_000_000;
 export const SERVER_RATE_LIMIT_MS = 3_000;
+
+/** Weekly board: weeks start Monday 00:00 UTC+8, first week starts 2026-01-05. */
+export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+/** 2026-01-05 00:00 UTC+8 = 2026-01-04 16:00 UTC (a Monday). */
+export const WEEK_EPOCH_MS = Date.UTC(2026, 0, 4, 16, 0, 0, 0);
+
+/** Week window [start, end) in ms, or null before the first weekly board week. */
+export function weekWindow(ms) {
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) return null;
+  const t = Math.floor(ms);
+  if (t < WEEK_EPOCH_MS) return null;
+  const start = WEEK_EPOCH_MS + Math.floor((t - WEEK_EPOCH_MS) / WEEK_MS) * WEEK_MS;
+  return { start, end: start + WEEK_MS };
+}
 
 /**
  * Shared leaderboard run cap. Uses the same time-played cap approach as QUICK
@@ -89,70 +131,146 @@ export const PUBLIC_MODES = ['infinite', 'campaign', 'duel'];
 
 const USERNAME_RE = /^[\p{L}\p{N}_-]+$/u;
 
-/** Tiny word list. Compared against whole underscore/hyphen-separated tokens only. */
-const BLOCKED_WORDS = [
-  'arse',
-  'ass',
-  'asshole',
-  'bastard',
-  'bitch',
-  'bollocks',
-  'cock',
-  'cunt',
-  'dick',
-  'fag',
-  'faggot',
-  'fuck',
-  'fucker',
-  'fucking',
-  'nigga',
-  'nigger',
-  'penis',
-  'piss',
-  'prick',
-  'pussy',
-  'rape',
-  'shit',
-  'slut',
-  'tit',
-  'tits',
-  'twat',
-  'vagina',
-  'wank',
-  'whore',
-];
-
-const LEET = {
+export const LEET = Object.freeze({
   '0': 'o',
   '1': 'i',
   '3': 'e',
   '4': 'a',
   '5': 's',
   '7': 't',
+  '8': 'b',
   '@': 'a',
   '$': 's',
   '!': 'i',
-};
+});
 
-function unleet(text) {
-  let out = '';
-  for (const ch of text) out += LEET[ch] ?? ch;
-  return out;
+export const RESERVED = Object.freeze([
+  'admin',
+  'administrator',
+  'system',
+  'staff',
+  'neon',
+  'dev',
+  'developer',
+  'mod',
+  'moderator',
+  'support',
+  'help',
+  'official',
+  'rigby',
+  'rigbyplayz',
+  'owner',
+  'root',
+  'null',
+  'undefined',
+  'player',
+  'anonymous',
+  'ghost',
+  'bot',
+  '官方',
+  '管理员',
+  '管理',
+  '系统',
+  '客服',
+  '开发者',
+  '工作人员',
+]);
+
+export const BLOCKED = Object.freeze([
+  'fuck',
+  'shit',
+  'bitch',
+  'cunt',
+  'dick',
+  'cock',
+  'pussy',
+  'asshole',
+  'slut',
+  'whore',
+  'nigger',
+  'faggot',
+  'retard',
+  'rape',
+  'nazi',
+  'porn',
+  'sex',
+  'hitler',
+  '傻逼',
+  '煞笔',
+  '操你',
+  '草泥马',
+  '妈的',
+  '婊子',
+  '贱人',
+  '去死',
+  '色情',
+  '裸聊',
+]);
+
+/** Strip non-strings, normalize NFKC, drop controls and zero-width chars, trim spaces. */
+export function stripBadChars(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .normalize('NFKC')
+    .replace(/[\u0000-\u001F\u007F\u200B-\u200F\u2060\uFEFF]/g, '')
+    .trim();
 }
 
-/** True when a name contains a blocked word as a whole token (or the whole name). */
-export function isBlockedName(name) {
-  const lower = String(name).toLowerCase();
-  const tokens = lower.split(/[_-]/).filter(Boolean);
-  for (const token of tokens) {
-    const raw = token.replace(/[^a-z]/g, '');
-    const plain = unleet(token).replace(/[^a-z]/g, '');
-    if (BLOCKED_WORDS.includes(raw) || BLOCKED_WORDS.includes(plain)) return true;
+/** Count Unicode code points (each CJK character counts as 1). */
+export function countCodePoints(s) {
+  return Array.from(typeof s === 'string' ? s : '').length;
+}
+
+/** Lower-case, un-leet, remove underscores and collapse repeated characters to 2. */
+export function foldName(s) {
+  if (typeof s !== 'string') return '';
+  let out = '';
+  for (const ch of s.toLowerCase()) out += LEET[ch] ?? ch;
+  out = out.replace(/_/g, '');
+  return out.replace(/(.)\1+/gu, '$1$1');
+}
+
+function hitsList(list, text) {
+  if (!text) return false;
+  for (const word of list) {
+    if (word && text.includes(word)) return true;
   }
-  const whole = lower.replace(/[_-]/g, '');
-  const wholeRaw = whole.replace(/[^a-z]/g, '');
-  const wholeLeet = unleet(whole).replace(/[^a-z]/g, '');
-  return BLOCKED_WORDS.includes(wholeRaw) || BLOCKED_WORDS.includes(wholeLeet);
+  return false;
+}
+
+/** Validate a leaderboard name with the shared App Store safe-name rule. */
+export function validateName(raw) {
+  const cleaned = stripBadChars(raw);
+  if (cleaned === '') return { ok: false, cleaned, code: 'empty' };
+  if (countCodePoints(cleaned) > NAME_MAX) return { ok: false, cleaned, code: 'too_long' };
+  if (!/^[A-Za-z0-9_\u4E00-\u9FFF]+$/.test(cleaned)) return { ok: false, cleaned, code: 'bad_char' };
+  // The neutral default name stays valid even though its folded form is reserved.
+  if (cleaned === DEFAULT_NAME) return { ok: true, cleaned, code: 'ok' };
+  const folded = foldName(cleaned);
+  const flattened = folded.replace(/(.)\1+/gu, '$1');
+  if (hitsList(BLOCKED, folded) || hitsList(RESERVED, folded) || hitsList(BLOCKED, flattened) || hitsList(RESERVED, flattened)) {
+    return { ok: false, cleaned, code: 'blocked' };
+  }
+  return { ok: true, cleaned, code: 'ok' };
+}
+
+/** True when validateName accepts the input. */
+export function isValidName(raw) {
+  return validateName(raw).ok;
+}
+
+/** Name safe to draw: valid cleaned name or the neutral default. */
+export function safeDisplayName(raw) {
+  const result = validateName(raw);
+  return result.ok ? result.cleaned : DEFAULT_NAME;
+}
+
+/** Legacy helper: true when a name contains a blocked word after folding. */
+export function isBlockedName(name) {
+  const lower = String(name ?? '').toLowerCase().replace(/[-_\s]/g, '');
+  const folded = foldName(lower);
+  const flattened = folded.replace(/(.)\1+/gu, '$1');
+  return hitsList(BLOCKED, folded) || hitsList(BLOCKED, flattened);
 }
 
 /** Trim and validate a username. Returns the clean name or null. */
@@ -199,8 +317,9 @@ export function validateSubmission(input) {
     return { ok: false, field: 'body' };
   }
   const raw = /** @type {Record<string, unknown>} */ (input);
-  const name = normalizeUsername(raw.name);
-  if (!name) return { ok: false, field: 'name' };
+  const nameResult = validateName(raw.name);
+  if (!nameResult.ok) return { ok: false, field: 'name', code: nameResult.code };
+  const name = nameResult.cleaned;
   const score = validateScore(raw.score);
   if (score === null) return { ok: false, field: 'score' };
   const mode = validateMode(raw.mode);
@@ -208,5 +327,141 @@ export function validateSubmission(input) {
   const durationMs = validateDuration(raw.durationMs);
   if (durationMs === null) return { ok: false, field: 'duration' };
   if (score > maxLeaderboardScoreAt(durationMs)) return { ok: false, field: 'score', code: 'score_too_high' };
-  return { ok: true, value: { name, score, mode, durationMs } };
+  const steady = raw.steady === true;
+  return { ok: true, value: { name, score, mode, durationMs, steady } };
+}
+
+
+/**
+ * DUEL ROOM rules shared by the Worker and the browser.
+ * 4 characters from the 32-character set; no I, L, O, 0 or 1.
+ */
+export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+export const ROOM_CODE_LENGTH = 4;
+export const ROOM_CODE_RE = /^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}$/;
+/** Wait before the lobby offers the tap-only computer player button. */
+export const ROOM_BOT_WAIT_MS = 10_000;
+/** Friend-room computer tiers. Default is normal; none hides and disables the bot. */
+export const ROOM_BOT_TIERS = Object.freeze(['none', 'easy', 'normal']);
+export const ROOM_DEFAULT_BOT_TIER = 'normal';
+/** Any stored/unknown tier falls back to normal; API validation checks the raw value. */
+export function normalizeRoomBotTier(raw) {
+  return raw === 'none' || raw === 'easy' || raw === 'normal' ? raw : ROOM_DEFAULT_BOT_TIER;
+}
+/** One open room lives at most this long without a poll/update. */
+export const ROOM_TTL_MS = 30 * 60 * 1000;
+/** Closed rooms stay readable briefly so a guest sees duel.closed. */
+export const ROOM_CLOSED_TTL_MS = 10 * 60 * 1000;
+/** A silent Duel seat is held this long before the server frees it. */
+export const ROOM_SEAT_GRACE_MS = 60_000;
+/** Queue rows older than this are stale and may be deleted on join. */
+export const QUEUE_ROW_MAX_AGE_MS = 10 * 60 * 1000;
+/** Extra grace after a Duel room end time before cleanup deletes it. */
+export const ROOM_CLEANUP_GRACE_MS = 10 * 60 * 1000;
+/** Maximum rows one bounded cleanup statement may touch. */
+export const CLEANUP_BATCH_LIMIT = 50;
+
+/** Friend-room rematch timing (all measured from result finalize or new start). */
+export const DUEL_REMATCH_WINDOW_MS = 30_000;
+export const DUEL_REMATCH_CLOSE_MS = 45_000;
+export const DUEL_REMATCH_START_DELAY_MS = 3_000;
+export const DUEL_REMATCH_MATCH_MS = 180_000;
+export const DUEL_REMATCH_CLEANUP_MS = 3_600_000;
+
+/** Fixed duel schedule (coder reference; never drawn as a countdown). */
+export const DUEL_SCHEDULE = Object.freeze({
+  /** First four power-up windows in match milliseconds. */
+  firstTimesMs: Object.freeze([20_000, 42_000, 64_000, 86_000]),
+  intervalMs: 22_000,
+  slowTimeLagMs: 70,
+  slowTimeDurationMs: 3_000,
+  startDelayMs: 2_500,
+  matchMs: QUICK.MATCH_MS,
+  graceMs: QUICK.GRACE_MS,
+});
+/** Convenience aliases for source-level checks. */
+export const DUEL_POWERUP_TIMES_MS = DUEL_SCHEDULE.firstTimesMs;
+export const DUEL_POWERUP_INTERVAL_MS = DUEL_SCHEDULE.intervalMs;
+export const DUEL_SLOW_TIME_LAG_MS = DUEL_SCHEDULE.slowTimeLagMs;
+export const DUEL_SLOW_TIME_DURATION_MS = DUEL_SCHEDULE.slowTimeDurationMs;
+export const DUEL_START_DELAY_MS = DUEL_SCHEDULE.startDelayMs;
+
+/** Uppercase, strip spaces, drop characters outside the 32-char set, cap at 4. */
+export function normalizeRoomCodeInput(raw) {
+  if (typeof raw !== 'string') return '';
+  let out = '';
+  for (const ch of raw) {
+    if (/\s/.test(ch)) continue;
+    const up = ch.toUpperCase();
+    if (ROOM_CODE_ALPHABET.includes(up)) out += up;
+    if (out.length >= ROOM_CODE_LENGTH) break;
+  }
+  return out;
+}
+
+/** True only for exactly four valid uppercase room-code characters. */
+export function isValidRoomCode(raw) {
+  return typeof raw === 'string' && ROOM_CODE_RE.test(raw);
+}
+
+let roomCodeCounter = 0;
+/** Pick one 4-character code from the 32-character alphabet. */
+export function generateRoomCode(cryptoImpl = typeof globalThis !== 'undefined' ? globalThis.crypto : null) {
+  const bytes = new Uint8Array(ROOM_CODE_LENGTH);
+  if (cryptoImpl && typeof cryptoImpl.getRandomValues === 'function') {
+    cryptoImpl.getRandomValues(bytes);
+  } else {
+    roomCodeCounter = (roomCodeCounter + 1) >>> 0;
+    let state = (Date.now() ^ Math.imul(roomCodeCounter, 0x9e3779b1)) >>> 0;
+    if (state === 0) state = 0x6d2b79f5;
+    for (let i = 0; i < bytes.length; i++) {
+      state ^= state << 13;
+      state >>>= 0;
+      state ^= state >>> 17;
+      state ^= state << 5;
+      state >>>= 0;
+      bytes[i] = state & 0xff;
+    }
+  }
+  let code = '';
+  for (let i = 0; i < ROOM_CODE_LENGTH; i++) {
+    code += ROOM_CODE_ALPHABET[bytes[i] % ROOM_CODE_ALPHABET.length];
+  }
+  return code;
+}
+
+/**
+ * Server-owned power-up times for a duel starting at startAtMs.
+ * Fixed 20, 42, 64, 86 s, then every 22 s for the 300 s match.
+ */
+export function duelPowerupTimes(startAtMs, matchMs = QUICK.MATCH_MS) {
+  const start = typeof startAtMs === 'number' && Number.isFinite(startAtMs) ? startAtMs : 0;
+  const cap = typeof matchMs === 'number' && Number.isFinite(matchMs) ? Math.max(0, matchMs) : QUICK.MATCH_MS;
+  const offsets = [];
+  for (const t of DUEL_SCHEDULE.firstTimesMs) if (t < cap) offsets.push(t);
+  let next = DUEL_SCHEDULE.firstTimesMs[DUEL_SCHEDULE.firstTimesMs.length - 1] + DUEL_SCHEDULE.intervalMs;
+  while (next < cap) {
+    offsets.push(next);
+    next += DUEL_SCHEDULE.intervalMs;
+  }
+  return offsets.map((offset) => start + offset);
+}
+
+/** Power-up entries with both server timestamp and match offset. */
+export function duelPowerupSchedule(startAtMs, matchMs = QUICK.MATCH_MS) {
+  const start = typeof startAtMs === 'number' && Number.isFinite(startAtMs) ? startAtMs : 0;
+  const times = duelPowerupTimes(start, matchMs);
+  return times.map((at, index) => {
+    const kind = duelPowerForSlot(index);
+    const def = DUEL_POWERUPS[kind];
+    return {
+      index,
+      at,
+      offsetMs: at - start,
+      kind,
+      color: def.color,
+      durationMs: def.durationMs,
+      cooldownMs: def.cooldownMs,
+    };
+  });
 }

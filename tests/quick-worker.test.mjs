@@ -3,9 +3,11 @@ import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 
 import worker from '../hosting/worker.js';
+import { RATE_LIMIT_LIMITS } from '../hosting/worker-internals.js';
 import {
   MAX_SCORE_PER_SEC,
   QUICK,
+  duelBaseScoreForTime,
   maxScoreAt,
   normalizeMatchId,
   normalizePlayerId,
@@ -143,9 +145,32 @@ before(async () => {
 
 beforeEach(() => {
   clock.now = 2_000_000;
-  for (const table of ['queue', 'matches', 'results', 'scores', 'rate_limits']) {
+  for (const table of [
+    'queue',
+    'matches',
+    'results',
+    'scores',
+    'rate_limits',
+    'rate_limit_counters',
+    'leaderboard_reports',
+    'leaderboard_hidden_names',
+  ]) {
     env.DB.db.exec(`DELETE FROM ${table}`);
   }
+});
+
+test('quick match hides a moderated player name from match rows and keeps scores', async () => {
+  env.DB.db.prepare("INSERT INTO leaderboard_hidden_names (name, hidden, hidden_at) VALUES ('alice', 1, ?)").run(clock.now);
+  const m = await paired();
+  assert.equal(m.you.name, 'BOB');
+  assert.equal(m.opponent.name, '');
+  const aPoll = await poll(A, m.matchId);
+  assert.equal(aPoll.match.you.name, '');
+  assert.equal(aPoll.match.opponent.name, 'BOB');
+  assert.equal(aPoll.match.opponent.score, 0);
+  env.DB.db.prepare("UPDATE leaderboard_hidden_names SET hidden = 0 WHERE name = 'alice'").run();
+  const restored = await poll(B, m.matchId);
+  assert.equal(restored.match.opponent.name, 'ALICE');
 });
 
 test('shared quick rules: measured rate limit, player/match ids and maxScoreAt', () => {
@@ -366,7 +391,8 @@ test('progress rules: rate limit, time slack, monotonic values, 400 ms minimum a
   clock.now = start + 2000; // elapsed 2000 ms
   let r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 200, tMs: 1500 });
   assert.equal(r.res.status, 200);
-  assert.equal(r.data.match.you.score, 200);
+  // The server computes the accepted score from tMs, not the client value.
+  assert.equal(r.data.match.you.score, duelBaseScoreForTime(1500));
   assert.equal(r.data.match.you.tMs, 1500);
   assert.equal(r.data.match.you.final, 0);
   assert.equal(r.data.match.you.finished, 0);
@@ -379,10 +405,10 @@ test('progress rules: rate limit, time slack, monotonic values, 400 ms minimum a
 
   // Stored values never go down.
   clock.now += 500;
-  r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 190, tMs: 1700 });
+  r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 190, tMs: 1400 });
   assert.equal(r.res.status, 409);
   assert.equal(r.data.error, 'stale');
-  r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 205, tMs: 1400 });
+  r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 150, tMs: 1300 });
   assert.equal(r.res.status, 409);
   assert.equal(r.data.error, 'stale');
 
@@ -413,7 +439,7 @@ test('progress rules: rate limit, time slack, monotonic values, 400 ms minimum a
   clock.now = start + 4000;
   r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 300, tMs: 3000 });
   assert.equal(r.res.status, 200);
-  assert.equal(r.data.match.you.score, 300);
+  assert.equal(r.data.match.you.score, duelBaseScoreForTime(3000));
   assert.equal(r.data.match.you.tMs, 3000);
 
   // Final result locks the row: later result/progress are rejected and the row stays unchanged.
@@ -422,14 +448,14 @@ test('progress rules: rate limit, time slack, monotonic values, 400 ms minimum a
   assert.equal(r.data.match.you.final, 1);
   assert.equal(r.data.match.you.finished, 1);
   assert.equal(r.data.match.status, 'racing');
-  r = await postRoute('result', { playerId: A, matchId: m.matchId, score: 999, tMs: 3500 });
+  r = await postRoute('result', { playerId: A, matchId: m.matchId, score: 100, tMs: 3500 });
   assert.equal(r.res.status, 409);
   assert.equal(r.data.error, 'already_submitted');
-  r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 999, tMs: 3600 });
+  r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 100, tMs: 3600 });
   assert.equal(r.res.status, 409);
   assert.equal(r.data.error, 'already_submitted');
   const saved = env.DB.db.prepare('SELECT score, t_ms, final, finished FROM results WHERE match_id = ? AND player_id = ?').get(m.matchId, A);
-  assert.equal(Number(saved.score), 320);
+  assert.equal(Number(saved.score), duelBaseScoreForTime(3200));
   assert.equal(Number(saved.t_ms), 3200);
   assert.equal(Number(saved.final), 1);
   assert.equal(Number(saved.finished), 1);
@@ -466,7 +492,7 @@ test('deadline finalize: missing sides keep last score with finished=0; late res
   let r = await postRoute('progress', { playerId: A, matchId: m.matchId, score: 240, tMs: 2500 });
   assert.equal(r.res.status, 200);
   clock.now = m.startAt + 4000;
-  r = await postRoute('progress', { playerId: B, matchId: m.matchId, score: 120, tMs: 2500 });
+  r = await postRoute('progress', { playerId: B, matchId: m.matchId, score: 120, tMs: 2000 });
   assert.equal(r.res.status, 200);
 
   clock.now = m.deadlineAt + 1;
@@ -481,8 +507,8 @@ test('deadline finalize: missing sides keep last score with finished=0; late res
   assert.equal(Number(row.finished_at), clock.now);
   const a = env.DB.db.prepare('SELECT score, t_ms, final, finished FROM results WHERE match_id = ? AND player_id = ?').get(m.matchId, A);
   const b = env.DB.db.prepare('SELECT score, t_ms, final, finished FROM results WHERE match_id = ? AND player_id = ?').get(m.matchId, B);
-  assert.deepEqual({ ...a }, { score: 240, t_ms: 2500, final: 1, finished: 0 });
-  assert.deepEqual({ ...b }, { score: 120, t_ms: 2500, final: 1, finished: 0 });
+  assert.deepEqual({ ...a }, { score: duelBaseScoreForTime(2500), t_ms: 2500, final: 1, finished: 0 });
+  assert.deepEqual({ ...b }, { score: duelBaseScoreForTime(2000), t_ms: 2000, final: 1, finished: 0 });
   const p = await poll(A, m.matchId);
   assert.equal(p.match.status, 'finished');
   assert.equal(p.match.winner, 'a');
@@ -574,9 +600,9 @@ test('leave during racing locks the leaver with last score (finished=0)', async 
   assert.equal(r.res.status, 200);
   assert.equal(r.data.match.you.final, 1);
   assert.equal(r.data.match.you.finished, 0);
-  assert.equal(r.data.match.you.score, 180);
+  assert.equal(r.data.match.you.score, duelBaseScoreForTime(2000));
   const row = env.DB.db.prepare('SELECT score, final, finished FROM results WHERE match_id = ? AND player_id = ?').get(m.matchId, A);
-  assert.deepEqual({ ...row }, { score: 180, final: 1, finished: 0 });
+  assert.deepEqual({ ...row }, { score: duelBaseScoreForTime(2000), final: 1, finished: 0 });
   // B finalizes and wins by score.
   clock.now += 500;
   r = await postRoute('result', { playerId: B, matchId: m.matchId, score: 200, tMs: 2500 });
@@ -642,7 +668,7 @@ test('cron: drops stale queue, abandons timed-out ready + requeues survivor, fin
   assert.equal(fin.winner, 'a');
   assert.equal(fin.reason, 'deadline');
   const ar = env.DB.db.prepare('SELECT score, final, finished FROM results WHERE match_id = ? AND player_id = ?').get(m.matchId, C);
-  assert.deepEqual({ ...ar }, { score: 180, final: 1, finished: 0 });
+  assert.deepEqual({ ...ar }, { score: duelBaseScoreForTime(2000), final: 1, finished: 0 });
 
   // Old finished match + results removed; recent finished match kept.
   assert.equal(count("SELECT COUNT(*) AS n FROM matches WHERE match_id = 'm_0000000000000001'"), 0);
@@ -720,10 +746,18 @@ test('cron prune: deletes old scores and reports, keeps recent, and runs idempot
   env.DB.db
     .prepare('INSERT INTO reports (name, reason, source, created_at) VALUES (?, ?, ?, ?)')
     .run('NEWREPORT', '', 'other', recentAt);
+  const insertRun = env.DB.db.prepare(
+    'INSERT INTO runs (id, name, started_at, seed, sim_version, used) VALUES (?, ?, ?, ?, ?, 1)',
+  );
+  insertRun.run('run_old', 'OLD', oldAt, 1, 1);
+  insertRun.run('run_recent', 'RECENT', recentAt, 1, 1);
 
   const summary = await worker.scheduled({}, env);
   assert.equal(summary.scoresDeleted, 1);
+  assert.equal(summary.runsDeleted, 1);
   assert.equal(summary.reportsDeleted, 1);
+  assert.equal(count("SELECT COUNT(*) AS n FROM runs WHERE id = 'run_old'"), 0);
+  assert.equal(count("SELECT COUNT(*) AS n FROM runs WHERE id = 'run_recent'"), 1);
   assert.equal(count("SELECT COUNT(*) AS n FROM scores WHERE name = 'OLD'"), 0);
   assert.equal(count("SELECT COUNT(*) AS n FROM scores WHERE name = 'RECENT'"), 1);
   assert.equal(count("SELECT COUNT(*) AS n FROM reports WHERE name = 'OLDREPORT'"), 0);
@@ -732,8 +766,47 @@ test('cron prune: deletes old scores and reports, keeps recent, and runs idempot
   // A second run at the same time deletes nothing (idempotent).
   const again = await worker.scheduled({}, env);
   assert.equal(again.scoresDeleted, 0);
+  assert.equal(again.runsDeleted, 0);
   assert.equal(again.reportsDeleted, 0);
   assert.equal(again.oldDeleted, 0);
   assert.equal(count("SELECT COUNT(*) AS n FROM scores WHERE name = 'RECENT'"), 1);
+  assert.equal(count("SELECT COUNT(*) AS n FROM runs WHERE id = 'run_recent'"), 1);
   assert.equal(count("SELECT COUNT(*) AS n FROM reports WHERE name = 'NEWREPORT'"), 1);
+});
+
+test('quick write actions and poll have separate rate-limit buckets', async () => {
+  const postIp = '192.0.2.90';
+  const postAs = (path, payload) =>
+    worker.fetch(
+      req(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'cf-connecting-ip': postIp },
+        body: JSON.stringify(payload),
+      }),
+      env,
+    );
+  for (let i = 0; i < RATE_LIMIT_LIMITS.quick_cancel; i++) {
+    const res = await postAs('/api/quick/cancel', { playerId: A });
+    assert.equal(res.status, 200, `cancel ${i + 1}`);
+  }
+  const blockedCancel = await postAs('/api/quick/cancel', { playerId: A });
+  assert.equal(blockedCancel.status, 429);
+  assert.equal((await body(blockedCancel)).error, 'rate_limited');
+
+  // A different IP is unaffected; poll has its own 180/min bucket.
+  const pollIp = '192.0.2.91';
+  for (let i = 0; i < RATE_LIMIT_LIMITS.quick_poll; i++) {
+    const res = await worker.fetch(
+      req(`/api/quick/poll?playerId=${A}`, { headers: { 'cf-connecting-ip': pollIp } }),
+      env,
+    );
+    assert.equal(res.status, 200, `poll ${i + 1}`);
+  }
+  const blockedPoll = await worker.fetch(
+    req(`/api/quick/poll?playerId=${A}`, { headers: { 'cf-connecting-ip': pollIp } }),
+    env,
+  );
+  assert.equal(blockedPoll.status, 429);
+  assert.equal((await body(blockedPoll)).error, 'rate_limited');
+  assert.equal(RATE_LIMIT_LIMITS.quick_poll, 180);
 });

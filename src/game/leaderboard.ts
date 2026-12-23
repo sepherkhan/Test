@@ -14,19 +14,27 @@ import {
   NAME_MAX,
   PUBLIC_MODES,
   SCORE_MAX,
+  WEEK_EPOCH_MS,
+  WEEK_MS,
+  foldName,
   normalizeUsername,
+  safeDisplayName,
   usernameError,
+  validateName,
   validateScore,
+  weekWindow,
   type BoardMode,
 } from '../../hosting/leaderboard-rules.js';
 import { resolveApiBase } from '../config/api';
 import { STORAGE_KEYS } from './config';
 import { readNumber, writeNumber } from './storage';
 
-export { normalizeUsername, usernameError };
+export { normalizeUsername, usernameError, weekWindow, WEEK_EPOCH_MS, WEEK_MS };
 export type { BoardMode };
 
-export type BoardFilter = 'all' | 'today';
+export type BoardFilter = 'week' | 'today' | 'all' | 'steady';
+/** The board opens on the current week by default. */
+export const DEFAULT_BOARD_FILTER: BoardFilter = 'week';
 export type BoardSource = 'remote' | 'local';
 
 export interface BoardRow {
@@ -40,6 +48,8 @@ export interface BoardRow {
   mode?: BoardMode;
   /** Server-provided rank (remote rows only). */
   rank?: number;
+  /** True for a Steady field run. */
+  steady?: boolean;
 }
 
 export interface BoardMe {
@@ -48,6 +58,10 @@ export interface BoardMe {
   rank: number;
   /** Next rank to climb to and how many points it takes (1 to pass it). */
   next: { rank: number; gap: number } | null;
+  /** Mode of the player's best row when the server provides it. */
+  mode?: BoardMode;
+  /** Milliseconds since the epoch of the player's best row. */
+  createdAt?: number;
 }
 
 export interface BoardSnapshot {
@@ -58,6 +72,10 @@ export interface BoardSnapshot {
   /** Remote total rows for the filter, or local filtered rows before top-20 trim. */
   poolSize: number;
   me: BoardMe | null;
+  /** True when the requesting player's own name is hidden from the board. */
+  hidden?: boolean;
+  /** True when the remote board was requested and failed; rows are only the local fallback. */
+  failed?: boolean;
 }
 
 export interface SubmitOutcome {
@@ -68,6 +86,11 @@ export interface SubmitOutcome {
   rank?: number;
   best?: number;
   next?: { rank: number; gap: number } | null;
+  /** True when the server says this player's own name is hidden. */
+  hidden?: boolean;
+  /** Server-provided current-season score, when the server supports seasons. */
+  seasonId?: number;
+  seasonScore?: number;
 }
 
 export const BOARD = {
@@ -76,7 +99,7 @@ export const BOARD = {
   localLimit: 50,
   /** Client-side guard between submits (the server also limits per IP). */
   rateLimitMs: 20_000,
-  timeoutMs: 2_500,
+  timeoutMs: 10_000,
   maxScore: SCORE_MAX,
   maxLevel: 6,
 } as const;
@@ -149,38 +172,89 @@ export function buildSnapshot(
   const dayStart = new Date();
   dayStart.setHours(0, 0, 0, 0);
   const dayMs = dayStart.getTime();
-  const rows = sortRows(pool.filter((r) => filter === 'all' || r.createdAt >= dayMs));
-  const name = myName.trim().toLowerCase();
-  const mine = name ? rows.find((r) => r.username.toLowerCase() === name) : undefined;
+  const week = filter === 'week' ? weekWindow(Date.now()) : null;
+  const weekStart = week ? week.start : 0;
+  const weekEnd = week ? week.end : 0;
+  let rows = sortRows(
+    pool.filter((r) => {
+      if (filter === 'all') return true;
+      if (filter === 'steady') return r.steady === true;
+      if (filter === 'today') return r.createdAt >= dayMs;
+      return r.createdAt >= weekStart && r.createdAt < weekEnd;
+    }),
+  );
+  if (filter === 'week') {
+    // One best row per player, matching the server's weekly board.
+    const seen = new Set<string>();
+    rows = rows.filter((r) => {
+      const key = foldName(r.username);
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+  const name = foldName(myName.trim());
+  const mine = name ? rows.find((r) => foldName(r.username) === name) : undefined;
   let me: BoardMe | null = null;
   if (mine) {
     const info = rankFor(rows, mine.score);
-    me = { name: mine.username, score: mine.score, rank: info.rank, next: info.next };
+    me = {
+      name: mine.username,
+      score: mine.score,
+      rank: info.rank,
+      next: info.next,
+      createdAt: mine.createdAt,
+      ...(mine.mode ? { mode: mine.mode } : {}),
+    };
   }
   return { filter, source, rows: rows.slice(0, BOARD.topRows), poolSize: rows.length, me };
 }
 
-/** Build a remote snapshot from the API's already-sorted top 20 and total count. */
+/** Build a remote snapshot from the API's already-sorted top 20, total and optional own row. */
 function buildRemoteSnapshot(
   rows: BoardRow[],
   total: number,
   filter: BoardFilter,
   myName: string,
+  remoteMe?: { username: string; score: number; rank: number; createdAt: number; mode?: BoardMode } | null,
+  hidden = false,
 ): BoardSnapshot {
-  const name = myName.trim().toLowerCase();
-  const index = name ? rows.findIndex((r) => r.username.toLowerCase() === name) : -1;
+  const name = foldName(myName.trim());
   let me: BoardMe | null = null;
-  if (index >= 0) {
-    const mine = rows[index];
-    const rank = mine.rank ?? index + 1;
-    me = {
-      name: mine.username,
-      score: mine.score,
-      rank,
-      next: nextRankFromRows(rows, rank, mine.score),
-    };
+  if (remoteMe !== undefined) {
+    if (remoteMe) {
+      me = {
+        name: remoteMe.username,
+        score: remoteMe.score,
+        rank: remoteMe.rank,
+        next: nextRankFromRows(rows, remoteMe.rank, remoteMe.score),
+        createdAt: remoteMe.createdAt,
+        ...(remoteMe.mode ? { mode: remoteMe.mode } : {}),
+      };
+    }
+  } else {
+    const index = name ? rows.findIndex((r) => foldName(r.username) === name) : -1;
+    if (index >= 0) {
+      const mine = rows[index];
+      const rank = mine.rank ?? index + 1;
+      me = {
+        name: mine.username,
+        score: mine.score,
+        rank,
+        next: nextRankFromRows(rows, rank, mine.score),
+        createdAt: mine.createdAt,
+        ...(mine.mode ? { mode: mine.mode } : {}),
+      };
+    }
   }
-  return { filter, source: 'remote', rows: rows.slice(0, BOARD.topRows), poolSize: total, me };
+  return {
+    filter,
+    source: 'remote',
+    rows: rows.slice(0, BOARD.topRows),
+    poolSize: total,
+    me,
+    ...(hidden ? { hidden: true } : {}),
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -198,11 +272,12 @@ class LocalBoardStore {
       for (const item of parsed) {
         if (!item || typeof item !== 'object') continue;
         const r = item as Record<string, unknown>;
-        const name = normalizeUsername(r.username);
-        if (!name) continue;
+        const name = safeDisplayName(r.username);
         const created = typeof r.createdAt === 'number' && Number.isFinite(r.createdAt) ? r.createdAt : 0;
         const id = typeof r.id === 'string' && r.id.length > 0 ? r.id : `l${created}`;
-        out.push({ id, username: name, score: clampScore(r.score), level: clampLevel(r.level), createdAt: created });
+        const steady = r.steady === true || r.steady === 1;
+        const mode = (PUBLIC_MODES as readonly string[]).includes(String(r.mode ?? '')) ? (r.mode as BoardMode) : undefined;
+        out.push({ id, username: name, score: clampScore(r.score), level: clampLevel(r.level), createdAt: created, ...(steady ? { steady: true, mode: 'campaign' as const } : {}), ...(mode ? { mode } : {}) });
       }
     } catch {
       out = [];
@@ -221,12 +296,12 @@ class LocalBoardStore {
     }
   }
 
-  /** Remove every local row with this player name (case-insensitive). */
+  /** Remove every local row with this player name (folded compare). */
   removeByName(nameRaw: string): boolean {
-    const target = nameRaw.trim().toLowerCase();
+    const target = foldName(nameRaw.trim());
     if (!target) return false;
     const rows = this.read();
-    const kept = rows.filter((r) => r.username.toLowerCase() !== target);
+    const kept = rows.filter((r) => foldName(r.username) !== target);
     if (kept.length === rows.length) return false;
     try {
       window.localStorage.setItem(STORAGE_KEYS.leaderboard, JSON.stringify(kept));
@@ -255,16 +330,37 @@ interface ApiRow {
   score?: unknown;
   mode?: unknown;
   when?: unknown;
+  steady?: unknown;
+}
+
+interface ApiMeRow {
+  username: string;
+  score: number;
+  rank: number;
+  createdAt: number;
+  mode?: BoardMode;
 }
 
 interface ApiBoard {
   rows: BoardRow[];
   total: number;
+  /** Present only when the server returns the player's own weekly row. */
+  me?: ApiMeRow | null;
+  /** Present only when the requesting player's own name is hidden. */
+  hidden?: boolean;
 }
 
 interface ApiSubmitResult extends ApiBoard {
   rank: number;
   best: number;
+  seasonId?: number;
+  seasonScore?: number;
+}
+
+interface RunTicket {
+  id: string;
+  seed: number;
+  simVersion: number;
 }
 
 class ApiProvider {
@@ -284,7 +380,7 @@ class ApiProvider {
   }
 
   /** Request one run ticket. Returns null on any failure; callers never wait for it. */
-  async startRun(): Promise<string | null> {
+  async startRun(): Promise<RunTicket | null> {
     try {
       const res = await this.request(this.startEndpoint(), {
         method: 'POST',
@@ -298,13 +394,19 @@ class ApiProvider {
       if (raw.ok === false) return null;
       const value = typeof raw.runId === 'string' ? raw.runId : typeof raw.id === 'string' ? raw.id : '';
       const id = value.trim();
-      return id.length > 0 && id.length <= 128 ? id : null;
+      if (id.length === 0 || id.length > 128) return null;
+      const seed = raw.seed;
+      const simVersion = raw.simVersion !== undefined ? raw.simVersion : raw.sim_version;
+      if (typeof seed !== 'number' || !Number.isInteger(seed)) return null;
+      if (typeof simVersion !== 'number' || !Number.isInteger(simVersion)) return null;
+      return { id, seed, simVersion };
     } catch {
       return null;
     }
   }
 
   private async request(url: string, init: RequestInit): Promise<Response> {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('offline');
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), this.timeoutMs);
     try {
@@ -327,8 +429,7 @@ class ApiProvider {
       index++;
       if (!item || typeof item !== 'object') continue;
       const r = item as ApiRow;
-      const name = normalizeUsername(r.name);
-      if (!name) continue;
+      const name = safeDisplayName(r.name);
       if (typeof r.mode !== 'string' || !(PUBLIC_MODES as readonly string[]).includes(r.mode)) continue;
       const score = validateScore(r.score);
       if (score === null) continue;
@@ -343,18 +444,44 @@ class ApiProvider {
         createdAt: when,
         mode: r.mode as BoardMode,
         rank,
+        steady: r.steady === true || r.steady === 1 || r.steady === '1' || r.steady === 'true',
       });
     }
     const total =
       typeof raw.total === 'number' && Number.isFinite(raw.total) && raw.total >= 0
         ? Math.trunc(raw.total)
         : rows.length;
-    return { rows, total };
+    const me = this.parseMe(raw.me);
+    return { rows, total, ...(me !== undefined ? { me } : {}), ...(raw.hidden === true ? { hidden: true } : {}) };
   }
 
-  async fetchBoard(filter: BoardFilter): Promise<ApiBoard> {
-    const period = filter === 'today' ? 'today' : 'all';
-    const res = await this.request(`${this.endpoint()}?period=${period}`, {
+  /** Map the player's own weekly row; undefined means the API did not send one. */
+  private parseMe(data: unknown): ApiMeRow | null | undefined {
+    if (data === undefined) return undefined;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    const r = data as Record<string, unknown>;
+    const username = normalizeUsername(r.name);
+    if (!username) return null;
+    const score = validateScore(r.score);
+    if (score === null) return null;
+    const rank =
+      typeof r.rank === 'number' && Number.isFinite(r.rank) && r.rank > 0 ? Math.trunc(r.rank) : 0;
+    if (rank <= 0) return null;
+    const when = typeof r.when === 'number' && Number.isFinite(r.when) ? Math.trunc(r.when) : 0;
+    const mode =
+      typeof r.mode === 'string' && (PUBLIC_MODES as readonly string[]).includes(r.mode)
+        ? (r.mode as BoardMode)
+        : undefined;
+    return { username, score, rank, createdAt: when, ...(mode ? { mode } : {}) };
+  }
+
+  async fetchBoard(filter: BoardFilter, myName = ''): Promise<ApiBoard> {
+    const period =
+      filter === 'week' ? 'week' : filter === 'today' ? 'today' : filter === 'steady' ? 'steady' : 'all';
+    const params = new URLSearchParams({ period });
+    const cleanName = normalizeUsername(myName);
+    if (cleanName) params.set('name', cleanName);
+    const res = await this.request(`${this.endpoint()}?${params.toString()}`, {
       method: 'GET',
       headers: { Accept: 'application/json' },
     });
@@ -368,6 +495,9 @@ class ApiProvider {
     mode: BoardMode;
     durationMs: number;
     runId?: string;
+    seed?: number;
+    simVersion?: number;
+    steady?: boolean;
   }): Promise<ApiSubmitResult> {
     const body: Record<string, unknown> = {
       name: payload.name,
@@ -376,6 +506,9 @@ class ApiProvider {
       durationMs: payload.durationMs,
     };
     if (payload.runId) body.runId = payload.runId;
+    if (typeof payload.seed === 'number') body.seed = payload.seed;
+    if (typeof payload.simVersion === 'number') body.simVersion = payload.simVersion;
+    if (payload.steady === true) body.steady = true;
     const res = await this.request(this.endpoint(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -395,7 +528,31 @@ class ApiProvider {
       typeof raw.best === 'number' && Number.isFinite(raw.best) && raw.best >= 0
         ? Math.trunc(raw.best)
         : payload.score;
-    return { rank, best, rows: board.rows, total: board.total };
+    let seasonId: number | undefined;
+    let seasonScore: number | undefined;
+    const nested = raw.season ?? raw.currentSeason;
+    const nestedObj =
+      nested && typeof nested === 'object' && !Array.isArray(nested) ? (nested as Record<string, unknown>) : null;
+    const rawId = nestedObj?.id ?? raw.seasonId;
+    const rawScore = nestedObj?.score ?? nestedObj?.pts ?? raw.seasonScore;
+    if (
+      typeof rawId === 'number' &&
+      Number.isFinite(rawId) &&
+      typeof rawScore === 'number' &&
+      Number.isFinite(rawScore) &&
+      rawScore >= 0
+    ) {
+      seasonId = Math.trunc(rawId);
+      seasonScore = Math.floor(rawScore);
+    }
+    return {
+      rank,
+      best,
+      rows: board.rows,
+      total: board.total,
+      ...(board.hidden === true ? { hidden: true } : {}),
+      ...(seasonId !== undefined && seasonScore !== undefined ? { seasonId, seasonScore } : {}),
+    };
   }
 }
 
@@ -408,9 +565,29 @@ export class LeaderboardService {
   private api: ApiProvider | null;
   private lastSubmitAt = 0;
   private lastSubmitKey = '';
-  private runTicket: string | null = null;
+  private runTicket: RunTicket | null = null;
   private runSeq = 0;
   private readonly usedRunIds = new Set<string>();
+  private readonly runTicketMeta = new Map<string, { seed: number; simVersion: number }>();
+  /** Folded names the server marked hidden for this player; filtered from the local fallback too. */
+  private readonly hiddenNames = new Set<string>();
+
+  private noteHidden(nameRaw: string, hidden: boolean): void {
+    const key = foldName(String(nameRaw ?? '').trim());
+    if (!key) return;
+    if (hidden) this.hiddenNames.add(key);
+    else this.hiddenNames.delete(key);
+  }
+
+  /** True when the server has marked this name hidden. */
+  isNameHidden(nameRaw: string): boolean {
+    const key = foldName(String(nameRaw ?? '').trim());
+    return key.length > 0 && this.hiddenNames.has(key);
+  }
+
+  private visibleLocalRows(rows: BoardRow[]): BoardRow[] {
+    return rows.filter((r) => !this.isNameHidden(r.username));
+  }
 
   constructor(baseUrl = '') {
     this.api = new ApiProvider(baseUrl, BOARD.timeoutMs);
@@ -439,19 +616,25 @@ export class LeaderboardService {
     const api = this.api;
     return api
       .startRun()
-      .then((id) => {
-        if (seq === this.runSeq && id) this.runTicket = id;
-        return id;
+      .then((ticket) => {
+        if (seq === this.runSeq && ticket) this.runTicket = ticket;
+        return ticket ? ticket.id : null;
       })
       .catch(() => null);
   }
 
   /** Take the current run ticket once. Returns undefined when start failed, is slow or already used. */
   takeRunTicket(): string | undefined {
-    const id = this.runTicket;
+    const ticket = this.runTicket;
     this.runTicket = null;
     this.runSeq++;
-    return id ?? undefined;
+    if (!ticket) return undefined;
+    this.runTicketMeta.set(ticket.id, { seed: ticket.seed, simVersion: ticket.simVersion });
+    if (this.runTicketMeta.size > 8) {
+      const oldest = this.runTicketMeta.keys().next().value;
+      if (oldest !== undefined) this.runTicketMeta.delete(oldest);
+    }
+    return ticket.id;
   }
 
   /** Drop any ticket for the current run (leaving the run, reload, debug reset). */
@@ -484,27 +667,68 @@ export class LeaderboardService {
 
   private async pool(
     filter: BoardFilter,
-  ): Promise<{ rows: BoardRow[]; total: number; source: BoardSource }> {
-    if (this.api && this.online) {
-      try {
-        const result = await this.api.fetchBoard(filter);
-        return { rows: result.rows, total: result.total, source: 'remote' };
-      } catch {
-        /* Timeout, offline drop or bad payload: fall back to the local board. */
+    myName = '',
+  ): Promise<{
+    rows: BoardRow[];
+    total: number;
+    source: BoardSource;
+    failed: boolean;
+    me?: ApiMeRow | null;
+    hidden?: boolean;
+  }> {
+    if (this.api) {
+      if (this.online) {
+        try {
+          const result = await this.api.fetchBoard(filter, myName);
+          if (myName.trim()) this.noteHidden(myName, result.hidden === true);
+          const hidden = result.hidden === true;
+          const rows = this.visibleLocalRows(result.rows);
+          const me =
+            !hidden && result.me && !this.isNameHidden(result.me.username) ? result.me : undefined;
+          return {
+            rows,
+            total: result.total,
+            source: 'remote',
+            failed: false,
+            ...(me !== undefined ? { me } : {}),
+            ...(hidden ? { hidden: true } : {}),
+          };
+        } catch {
+          /* Timeout, offline drop or bad payload: fall back to the local board. */
+        }
       }
+      const rows = this.visibleLocalRows(this.local.read());
+      const hidden = this.isNameHidden(myName);
+      return { rows, total: rows.length, source: 'local', failed: true, ...(hidden ? { hidden: true } : {}) };
     }
-    const rows = this.local.read();
-    return { rows, total: rows.length, source: 'local' };
+    const rows = this.visibleLocalRows(this.local.read());
+    const hidden = this.isNameHidden(myName);
+    return { rows, total: rows.length, source: 'local', failed: false, ...(hidden ? { hidden: true } : {}) };
   }
 
   /** Rows for the board screen. Never rejects. */
   async board(filter: BoardFilter, myName: string): Promise<BoardSnapshot> {
     try {
-      const { rows, total, source } = await this.pool(filter);
-      if (source === 'remote') return buildRemoteSnapshot(rows, total, filter, myName);
-      return buildSnapshot(rows, filter, source, myName);
+      const { rows, total, source, failed, me, hidden } = await this.pool(filter, myName);
+      const snap =
+        source === 'remote'
+          ? buildRemoteSnapshot(rows, total, filter, myName, me, hidden === true)
+          : buildSnapshot(rows, filter, source, myName);
+      if (hidden === true && source === 'local') {
+        snap.hidden = true;
+        snap.me = null;
+      }
+      if (failed) snap.failed = true;
+      return snap;
     } catch {
-      return buildSnapshot(this.local.read(), filter, 'local', myName);
+      const hidden = this.isNameHidden(myName);
+      const snap = buildSnapshot(this.visibleLocalRows(this.local.read()), filter, 'local', myName);
+      if (hidden) {
+        snap.hidden = true;
+        snap.me = null;
+      }
+      if (this.api) snap.failed = true;
+      return snap;
     }
   }
 
@@ -524,7 +748,7 @@ export class LeaderboardService {
           /* Fall through to local. */
         }
       }
-      return rankFor(this.local.read(), clean);
+      return rankFor(this.visibleLocalRows(this.local.read()), clean);
     } catch {
       return null;
     }
@@ -541,15 +765,18 @@ export class LeaderboardService {
     durationMs?: number;
     /** Server run ticket. Used once; omitted when missing or already consumed. */
     runId?: string;
+    /** Steady field campaign run. */
+    steady?: boolean;
   }): Promise<SubmitOutcome> {
-    const name = normalizeUsername(input.username);
-    if (!name) return { ok: false, reason: 'invalid' };
+    const nameResult = validateName(input.username);
+    if (!nameResult.ok) return { ok: false, reason: 'invalid' };
+    const name = nameResult.cleaned;
     const score = clampScore(input.score);
     const level = clampLevel(input.level);
     const now = Date.now();
     const createdAt =
       typeof input.createdAt === 'number' && Number.isFinite(input.createdAt) ? input.createdAt : now;
-    const key = `${name.toLowerCase()}|${score}|${level}|${createdAt}`;
+    const key = `${foldName(name)}|${score}|${level}|${createdAt}`;
     if (key === this.lastSubmitKey) return { ok: false, reason: 'duplicate' };
     if (this.rateRemainingMs(now) > 0) return { ok: false, reason: 'rate' };
     this.lastSubmitAt = now;
@@ -562,26 +789,53 @@ export class LeaderboardService {
       typeof input.durationMs === 'number' && Number.isFinite(input.durationMs)
         ? Math.max(0, Math.round(input.durationMs))
         : 0;
+    const steady = input.steady === true;
     const localEntry: BoardRow = {
       id: `l${createdAt}-${Math.random().toString(36).slice(2, 8)}`,
       username: name,
       score,
       level,
       createdAt,
+      ...(steady ? { steady: true, mode: 'campaign' as const } : {}),
     };
     const rawRunId = typeof input.runId === 'string' ? input.runId.trim() : '';
-    const runId =
-      rawRunId.length > 0 && rawRunId.length <= 128 && !this.usedRunIds.has(rawRunId) ? rawRunId : undefined;
-    if (runId) this.usedRunIds.add(runId);
+    const ticketMeta =
+      rawRunId.length > 0 && rawRunId.length <= 128 && !this.usedRunIds.has(rawRunId)
+        ? this.runTicketMeta.get(rawRunId)
+        : undefined;
+    const runId = ticketMeta ? rawRunId : undefined;
+    if (runId) {
+      this.usedRunIds.add(runId);
+      this.runTicketMeta.delete(runId);
+    }
 
     if (this.api && this.online) {
       try {
-        const result = await this.api.insert({ name, score, mode, durationMs, ...(runId ? { runId } : {}) });
+        const result = await this.api.insert({
+          name,
+          score,
+          mode,
+          durationMs,
+          ...(runId && ticketMeta ? { runId, seed: ticketMeta.seed, simVersion: ticketMeta.simVersion } : {}),
+          ...(steady ? { steady: true } : {}),
+        });
         this.local.add(localEntry);
+        this.noteHidden(name, result.hidden === true);
         const rank = result.rank > 0 ? result.rank : undefined;
         const entry: BoardRow = { ...localEntry, mode, rank };
         const next = rank ? nextRankFromRows(result.rows, rank, score) : null;
-        return { ok: true, source: 'remote', entry, rank, best: result.best, next };
+        return {
+          ok: true,
+          source: 'remote',
+          entry,
+          rank,
+          best: result.best,
+          next,
+          ...(result.hidden === true ? { hidden: true } : {}),
+          ...(result.seasonId !== undefined && result.seasonScore !== undefined
+            ? { seasonId: result.seasonId, seasonScore: result.seasonScore }
+            : {}),
+        };
       } catch {
         /* Timeout, offline drop or rejected write: fall back to the local board. */
       }

@@ -139,7 +139,8 @@ describe('OPEN 1 single near-miss reveal', () => {
     const result = nonSecretResult(0);
     ui!.open(viewState(false));
     ui!.play(openResult([result]), viewState(false));
-    vi.advanceTimersByTime(1400);
+    // SPEC A single strip timeline is 2,970 ms for every tier.
+    vi.advanceTimersByTime(2970);
 
     const wheel = document.querySelector<HTMLElement>('#loot-single-wheel .loot-wheel');
     expect(wheel).not.toBeNull();
@@ -169,83 +170,39 @@ describe('OPEN 1 single near-miss reveal', () => {
   });
 });
 
-describe('Reduce Motion wheel timing', () => {
-  it('waits for every OPEN 10 reel transition before revealing wheels and showing the summary', () => {
+describe('Reduce Motion static reveal', () => {
+  it('uses the short shared reveal before the OPEN 10 summary with no reels or glide', () => {
     const results = Array.from({ length: 10 }, (_, index) => nonSecretResult(index));
     ui!.open(viewState(true));
     ui!.play(openResult(results), viewState(true));
 
-    // Longer than the old fixed 300/480 ms timers: only transitionend may settle the wheels.
-    vi.advanceTimersByTime(5000);
-    const wheels = [...document.querySelectorAll<HTMLElement>('#loot-wheels .loot-wheel')];
-    expect(wheels).toHaveLength(10);
-    expect(wheels.every((wheel) => !wheel.classList.contains('is-revealed'))).toBe(true);
+    expect(document.querySelectorAll('#loot-wheels .loot-wheel')).toHaveLength(0);
+    expect(document.getElementById('loot-view-reveal')!.hidden).toBe(false);
+    expect(document.getElementById('loot-reveal-actions')!.hidden).toBe(true);
+    expect(document.getElementById('loot-view-summary')!.hidden).toBe(true);
     expect(document.getElementById('loot-near-miss')!.hidden).toBe(true);
-    expect(document.getElementById('loot-view-summary')!.hidden).toBe(true);
 
-    const reels = wheels.map((wheel) => wheel.querySelector<HTMLElement>('.loot-wheel__reel')!);
-    for (const reel of reels) {
-      expect(reel.style.transition).toContain('300ms');
-      expect(reel.style.transform).toBe('translateY(-952px)');
-    }
-    for (const wheel of wheels) {
-      expect(wheel.querySelector('.loot-wheel__cell.is-secret-tile .loot-wheel__secret-tag')?.textContent).toBe('SECRET');
-      expect(wheel.dataset.secretCell).toBe('15');
-    }
-
-    // A zero-time transitionend at the start of a glide must not settle the wheel.
-    transitionEnd(reels[reels.length - 1], 0);
-    expect(wheels.every((wheel) => !wheel.classList.contains('is-revealed'))).toBe(true);
-    expect(document.getElementById('loot-view-summary')!.hidden).toBe(true);
-
-    for (const reel of reels.slice(0, -1)) transitionEnd(reel);
-    expect(wheels.every((wheel) => !wheel.classList.contains('is-revealed'))).toBe(true);
-    expect(document.getElementById('loot-near-miss')!.hidden).toBe(true);
-    expect(document.getElementById('loot-view-summary')!.hidden).toBe(true);
-
-    transitionEnd(reels[reels.length - 1]);
-    expect(wheels.every((wheel) => wheel.classList.contains('is-revealed'))).toBe(true);
-    expect(wheels.every((wheel) => !wheel.classList.contains('is-spinning'))).toBe(true);
-    expect(document.getElementById('loot-near-miss')!.hidden).toBe(false);
-    expect(document.getElementById('loot-spin-label')!.textContent).toBe('10 / 10 REVEALED');
-    expect(document.getElementById('loot-view-summary')!.hidden).toBe(true);
-
-    vi.advanceTimersByTime(179);
+    vi.advanceTimersByTime(1549);
     expect(document.getElementById('loot-view-summary')!.hidden).toBe(true);
     vi.advanceTimersByTime(1);
     expect(document.getElementById('loot-view-summary')!.hidden).toBe(false);
     expect(document.querySelectorAll('#loot-summary-grid .loot-card')).toHaveLength(10);
+    expect(document.querySelectorAll('#loot-wheels .loot-wheel')).toHaveLength(0);
   });
 
-  it('waits for the OPEN 1 reel transition before revealing the wheel and result card', () => {
+  it('shows the OPEN 1 result card at once with no reel or glide', () => {
     const result = nonSecretResult(0);
     ui!.open(viewState(true));
     ui!.play(openResult([result]), viewState(true));
 
-    vi.advanceTimersByTime(5000);
-    const wheel = document.querySelector<HTMLElement>('#loot-single-wheel .loot-wheel')!;
-    expect(wheel.classList.contains('is-revealed')).toBe(false);
-    expect(document.getElementById('loot-near-miss')!.hidden).toBe(true);
-    expect(document.getElementById('loot-view-reveal')!.hidden).toBe(true);
-
-    const reel = wheel.querySelector<HTMLElement>('.loot-wheel__reel')!;
-    expect(reel.style.transition).toContain('300ms');
-    expect(reel.style.transform).toBe('translateY(-1554px)');
-    transitionEnd(reel, 0);
-    expect(wheel.classList.contains('is-revealed')).toBe(false);
-    expect(document.getElementById('loot-view-reveal')!.hidden).toBe(true);
-    transitionEnd(reel);
-
-    expect(wheel.classList.contains('is-revealed')).toBe(true);
-    expect(wheel.classList.contains('is-spinning')).toBe(false);
-    expect(document.getElementById('loot-near-miss')!.hidden).toBe(false);
-    expect(document.getElementById('loot-spin-label')!.textContent).toBe('1 / 1 REVEALED');
-    expect(document.getElementById('loot-view-reveal')!.hidden).toBe(true);
-
-    vi.advanceTimersByTime(179);
-    expect(document.getElementById('loot-view-reveal')!.hidden).toBe(true);
-    vi.advanceTimersByTime(1);
+    expect(document.querySelectorAll('#loot-single-wheel .loot-wheel')).toHaveLength(0);
     expect(document.getElementById('loot-view-reveal')!.hidden).toBe(false);
+    expect(document.getElementById('loot-reveal-name')!.textContent?.length).toBeGreaterThan(0);
+    expect(document.getElementById('loot-reveal-near')!.hidden).toBe(false);
+
+    vi.advanceTimersByTime(5000);
+    expect(document.getElementById('loot-view-reveal')!.hidden).toBe(false);
+    expect(document.querySelectorAll('#loot-single-wheel .loot-wheel')).toHaveLength(0);
   });
 });
 
@@ -266,7 +223,7 @@ describe('Badges heading at 343 px', () => {
     expect(mobile).toMatch(/\.badges-count\s*\{[^}]*padding:\s*6px 8px/);
 
     expect(HTML).toContain('<h2 class="card__title card__title--cyan badges-title">BADGES</h2>');
-    expect(HTML).toContain('<b id="badges-count">0/21</b>');
+    expect(HTML).toContain('<b id="badges-count">0 / 116</b>');
     expect(HTML).toContain('<div class="badges-head__right">');
   });
 });

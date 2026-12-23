@@ -7,6 +7,7 @@
 import { DUEL_TARGET_MAX, duelSeconds } from '../game/duelCode';
 import { clamp } from '../game/math';
 import type { DuelRole } from '../game/duelSim';
+import { focusElement } from './a11y';
 
 export type DuelViewName =
   | 'start'
@@ -370,6 +371,7 @@ export class DuelUI {
     this.hudMax.hidden = true;
     this.copyStatus.textContent = '';
     this.copyStatusText = '';
+    this.screen.classList.remove('is-result');
     this.actionbar.classList.remove('is-inert');
     this.actionbar.inert = false;
   }
@@ -377,6 +379,14 @@ export class DuelUI {
   private showOnlyAction(group: HTMLElement): void {
     this.hideActions();
     group.hidden = false;
+  }
+
+  /** Move focus to the visible panel heading after a result/panel replaces the run. */
+  private focusPanelHeading(panel: HTMLElement): void {
+    const heading = panel.querySelector<HTMLElement>('h2');
+    if (!heading) return;
+    if (!heading.hasAttribute('tabindex')) heading.setAttribute('tabindex', '-1');
+    focusElement(heading);
   }
 
   showStart(): void {
@@ -394,6 +404,7 @@ export class DuelUI {
     this.showOnlyAction(this.actionsStart);
     this.codeForm.hidden = false;
     this.actionbar.inert = false;
+    this.focusPanelHeading(this.panelStart);
   }
 
   showChallenge(seed: number, targetCs: number): void {
@@ -415,11 +426,13 @@ export class DuelUI {
     this.showOnlyAction(this.actionsChallenge);
     this.actionbar.inert = false;
     this.clearCodeInput();
+    this.focusPanelHeading(this.panelChallenge);
   }
 
   showSetterResult(opts: DuelSetterView): void {
     this.resetTransient();
     this.view = 'setter-result';
+    this.screen.classList.add('is-result');
     this.hidePanels();
     this.panelSetter.hidden = false;
     this.setHudTag('DUEL A FRIEND');
@@ -452,11 +465,13 @@ export class DuelUI {
     this.showOnlyAction(this.actionsSetter);
     this.actionbar.inert = false;
     this.startCountUp(this.setterTitle, opts.centis, (cs) => `Your score — ${duelSeconds(cs)} s`);
+    this.focusPanelHeading(this.panelSetter);
   }
 
   showWin(myCentis: number, targetCs: number): void {
     this.resetTransient();
     this.view = 'win';
+    this.screen.classList.add('is-result');
     this.hidePanels();
     this.panelWin.hidden = false;
     this.setHudTag('DUEL RESULT');
@@ -469,11 +484,13 @@ export class DuelUI {
     this.showOnlyAction(this.actionsWin);
     this.actionbar.inert = false;
     this.startCountUp(this.winLine, myCentis, (cs) => `${duelSeconds(cs)} s beats ${duelSeconds(targetCs)} s.`);
+    this.focusPanelHeading(this.panelWin);
   }
 
   showLoss(myCentis: number, targetCs: number): void {
     this.resetTransient();
     this.view = 'loss';
+    this.screen.classList.add('is-result');
     this.hidePanels();
     this.panelLoss.hidden = false;
     this.setHudTag('DUEL RESULT');
@@ -486,11 +503,13 @@ export class DuelUI {
     this.showOnlyAction(this.actionsEnd);
     this.actionbar.inert = false;
     this.startCountUp(this.lossLine, myCentis, (cs) => `${duelSeconds(cs)} s vs ${duelSeconds(targetCs)} s.`);
+    this.focusPanelHeading(this.panelLoss);
   }
 
   showDraw(myCentis: number, targetCs: number): void {
     this.resetTransient();
     this.view = 'draw';
+    this.screen.classList.add('is-result');
     this.hidePanels();
     this.panelDraw.hidden = false;
     this.setHudTag('DUEL RESULT');
@@ -504,6 +523,7 @@ export class DuelUI {
     this.actionbar.inert = false;
     const fixed = targetCs === myCentis ? targetCs : myCentis;
     this.startCountUp(this.drawLine, fixed, (cs) => `${duelSeconds(cs)} s each.`);
+    this.focusPanelHeading(this.panelDraw);
   }
 
   showBad(message: string): void {
@@ -521,6 +541,7 @@ export class DuelUI {
     this.btnPause.hidden = true;
     this.showOnlyAction(this.actionsBad);
     this.actionbar.inert = false;
+    this.focusPanelHeading(this.panelBad);
   }
 
   /** Live run: HUD tag and opponent/target strip; action bar is inert and empty. */
@@ -630,6 +651,7 @@ export class DuelUI {
     this.countRaf = requestAnimationFrame(tick);
   }
 
+  // DEV_TOOLS_START
   debugInfo(): Record<string, unknown> {
     const vis = (el: HTMLElement) => !el.hidden;
     return {
@@ -674,4 +696,6 @@ export class DuelUI {
       hudVisible: vis(this.hud),
     };
   }
+  // DEV_TOOLS_END
+
 }

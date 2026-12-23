@@ -31,9 +31,9 @@ describe('revive offer', () => {
     expect(t('revive.title')).toBe('REVIVE');
     expect(t('revive.title', 'zh')).toBe('复活');
     expect(t('revive.cost')).toBe('250 SPARKS to continue');
-    expect(t('revive.cost', 'zh')).toBe('继续需要 250 SPARKS');
+    expect(t('revive.cost', 'zh')).toBe('继续需要 250 火花');
     expect(t('revive.short')).toBe('Not enough SPARKS');
-    expect(t('revive.short', 'zh')).toBe('SPARKS 不足');
+    expect(t('revive.short', 'zh')).toBe('火花不足');
     expect(t('revive.reviving')).toBe('Reviving...');
     expect(t('revive.reviving', 'zh')).toBe('正在复活...');
   });

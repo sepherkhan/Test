@@ -1,0 +1,1626 @@
+[
+  {
+    "state": "clear",
+    "htmlLang": "en",
+    "dataTextSize": "m",
+    "textScale": "1",
+    "safeBottom": "34px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 10,
+        "y": 754,
+        "w": 370,
+        "h": 44,
+        "bottom": 798,
+        "right": 380
+      },
+      "bottomCss": "46px",
+      "minHeight": "44px",
+      "fontSize": "14px",
+      "lineHeight": "17.5px",
+      "overflow": "visible",
+      "scrollWidth": 370,
+      "clientWidth": 370,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "Update ready. Tap to restart.",
+      "textRect": {
+        "x": 75.9375,
+        "y": 767.25,
+        "w": 238.125,
+        "h": 17.5,
+        "bottom": 784.75,
+        "right": 314.0625
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--clear has-run-end is-seq",
+      "rect": {
+        "x": 24,
+        "y": 163.875,
+        "w": 342,
+        "h": 482.25,
+        "bottom": 646.125,
+        "right": 366
+      },
+      "scrollHeight": 480,
+      "clientHeight": 480,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 107.875,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "pageState": "clear",
+    "id": "clear-en-390-safe-bottom-34",
+    "note": "Simulated home indicator inset: --safe-bottom forced to 34px on :root (env() reports 0 in headless Chromium).",
+    "errors": []
+  },
+  {
+    "state": "clear",
+    "htmlLang": "en",
+    "dataTextSize": "m",
+    "textScale": "1",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 10,
+        "y": 788,
+        "w": 370,
+        "h": 44,
+        "bottom": 832,
+        "right": 380
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "14px",
+      "lineHeight": "17.5px",
+      "overflow": "visible",
+      "scrollWidth": 370,
+      "clientWidth": 370,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "Update ready. Tap to restart.",
+      "textRect": {
+        "x": 75.9375,
+        "y": 801.25,
+        "w": 238.125,
+        "h": 17.5,
+        "bottom": 818.75,
+        "right": 314.0625
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--clear has-run-end is-seq",
+      "rect": {
+        "x": 24,
+        "y": 180.875,
+        "w": 342,
+        "h": 482.25,
+        "bottom": 663.125,
+        "right": 366
+      },
+      "scrollHeight": 480,
+      "clientHeight": 480,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 124.875,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "pageState": "clear",
+    "id": "clear-en-390",
+    "cardType": "clear",
+    "large": false,
+    "lang": "en",
+    "viewportSize": "390x844",
+    "buildLine": "Build f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 32389,
+    "barWaitMs": 9,
+    "screenshot": "clear-en-390.png"
+  },
+  {
+    "state": "gameover",
+    "htmlLang": "en",
+    "dataTextSize": "l",
+    "textScale": "1.15",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 10,
+        "y": 788,
+        "w": 370,
+        "h": 44,
+        "bottom": 832,
+        "right": 380
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "16.1px",
+      "lineHeight": "20.125px",
+      "overflow": "visible",
+      "scrollWidth": 370,
+      "clientWidth": 370,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "Update ready. Tap to restart.",
+      "textRect": {
+        "x": 57.828125,
+        "y": 799.9375,
+        "w": 274.34375,
+        "h": 20.109375,
+        "bottom": 820.046875,
+        "right": 332.171875
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--over is-record has-run-end is-seq",
+      "rect": {
+        "x": 8,
+        "y": 245.9375,
+        "w": 374,
+        "h": 352.109375,
+        "bottom": 598.046875,
+        "right": 382
+      },
+      "scrollHeight": 350,
+      "clientHeight": 350,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 189.953125,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "pageState": "gameover",
+    "id": "large-gameover-en-390",
+    "cardType": "gameover",
+    "large": true,
+    "lang": "en",
+    "viewportSize": "390x844",
+    "buildLine": "Build f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 23509,
+    "barWaitMs": 2,
+    "screenshot": "large-gameover-en-390.png"
+  },
+  {
+    "state": "fail",
+    "htmlLang": "en",
+    "dataTextSize": "m",
+    "textScale": "1",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 10,
+        "y": 788,
+        "w": 370,
+        "h": 44,
+        "bottom": 832,
+        "right": 380
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "14px",
+      "lineHeight": "17.5px",
+      "overflow": "visible",
+      "scrollWidth": 370,
+      "clientWidth": 370,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "Update ready. Tap to restart.",
+      "textRect": {
+        "x": 75.9375,
+        "y": 801.25,
+        "w": 238.125,
+        "h": 17.5,
+        "bottom": 818.75,
+        "right": 314.0625
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--fail has-run-end",
+      "rect": {
+        "x": 8,
+        "y": 152.875,
+        "w": 374,
+        "h": 538.25,
+        "bottom": 691.125,
+        "right": 382
+      },
+      "scrollHeight": 536,
+      "clientHeight": 536,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 96.875,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "pageState": "fail",
+    "id": "fail-en-390",
+    "cardType": "fail",
+    "large": false,
+    "lang": "en",
+    "viewportSize": "390x844",
+    "buildLine": "Build f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 3766,
+    "barWaitMs": 2,
+    "screenshot": "fail-en-390.png"
+  },
+  {
+    "state": "fail",
+    "htmlLang": "zh-CN",
+    "dataTextSize": "m",
+    "textScale": "1",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 10,
+        "y": 788,
+        "w": 370,
+        "h": 44,
+        "bottom": 832,
+        "right": 380
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "14px",
+      "lineHeight": "17.5px",
+      "overflow": "visible",
+      "scrollWidth": 370,
+      "clientWidth": 370,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "更新已就绪，点击重启。",
+      "textRect": {
+        "x": 118,
+        "y": 801.25,
+        "w": 154,
+        "h": 17.5,
+        "bottom": 818.75,
+        "right": 272
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--fail has-run-end",
+      "rect": {
+        "x": 8,
+        "y": 152.875,
+        "w": 374,
+        "h": 538.25,
+        "bottom": 691.125,
+        "right": 382
+      },
+      "scrollHeight": 536,
+      "clientHeight": 536,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 96.875,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "pageState": "fail",
+    "id": "fail-zh-390",
+    "cardType": "fail",
+    "large": false,
+    "lang": "zh",
+    "viewportSize": "390x844",
+    "buildLine": "版本 f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 3752,
+    "barWaitMs": 2,
+    "screenshot": "fail-zh-390.png"
+  },
+  {
+    "state": "fail",
+    "htmlLang": "en",
+    "dataTextSize": "l",
+    "textScale": "1.15",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 10,
+        "y": 788,
+        "w": 370,
+        "h": 44,
+        "bottom": 832,
+        "right": 380
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "16.1px",
+      "lineHeight": "20.125px",
+      "overflow": "visible",
+      "scrollWidth": 370,
+      "clientWidth": 370,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "Update ready. Tap to restart.",
+      "textRect": {
+        "x": 57.828125,
+        "y": 799.9375,
+        "w": 274.34375,
+        "h": 20.109375,
+        "bottom": 820.046875,
+        "right": 332.171875
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--fail has-run-end",
+      "rect": {
+        "x": 8,
+        "y": 150.96875,
+        "w": 374,
+        "h": 542.0625,
+        "bottom": 693.03125,
+        "right": 382
+      },
+      "scrollHeight": 540,
+      "clientHeight": 540,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 94.96875,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "pageState": "fail",
+    "id": "large-fail-en-390",
+    "cardType": "fail",
+    "large": true,
+    "lang": "en",
+    "viewportSize": "390x844",
+    "buildLine": "Build f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 3841,
+    "barWaitMs": 2,
+    "screenshot": "large-fail-en-390.png"
+  },
+  {
+    "state": "fail",
+    "htmlLang": "zh-CN",
+    "dataTextSize": "l",
+    "textScale": "1.15",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 10,
+        "y": 788,
+        "w": 370,
+        "h": 44,
+        "bottom": 832,
+        "right": 380
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "16.1px",
+      "lineHeight": "20.125px",
+      "overflow": "visible",
+      "scrollWidth": 370,
+      "clientWidth": 370,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "更新已就绪，点击重启。",
+      "textRect": {
+        "x": 107,
+        "y": 799.9375,
+        "w": 176,
+        "h": 20.109375,
+        "bottom": 820.046875,
+        "right": 283
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--fail has-run-end",
+      "rect": {
+        "x": 8,
+        "y": 150.96875,
+        "w": 374,
+        "h": 542.0625,
+        "bottom": 693.03125,
+        "right": 382
+      },
+      "scrollHeight": 540,
+      "clientHeight": 540,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 94.96875,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "pageState": "fail",
+    "id": "large-fail-zh-390",
+    "cardType": "fail",
+    "large": true,
+    "lang": "zh",
+    "viewportSize": "390x844",
+    "buildLine": "版本 f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 3797,
+    "barWaitMs": 1,
+    "screenshot": "large-fail-zh-390.png"
+  },
+  {
+    "state": "fail",
+    "htmlLang": "en",
+    "dataTextSize": "l",
+    "textScale": "1.15",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 132,
+        "y": 712,
+        "w": 760,
+        "h": 44,
+        "bottom": 756,
+        "right": 892
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "16.1px",
+      "lineHeight": "20.125px",
+      "overflow": "visible",
+      "scrollWidth": 760,
+      "clientWidth": 760,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "Update ready. Tap to restart.",
+      "textRect": {
+        "x": 374.828125,
+        "y": 723.9375,
+        "w": 274.34375,
+        "h": 20.109375,
+        "bottom": 744.046875,
+        "right": 649.171875
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--fail has-run-end",
+      "rect": {
+        "x": 297,
+        "y": 79.96875,
+        "w": 430,
+        "h": 608.0625,
+        "bottom": 688.03125,
+        "right": 727
+      },
+      "scrollHeight": 606,
+      "clientHeight": 606,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 23.96875,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "pageState": "fail",
+    "id": "large-fail-en-1024",
+    "cardType": "fail",
+    "large": true,
+    "lang": "en",
+    "viewportSize": "1024x768",
+    "buildLine": "Build f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 3806,
+    "barWaitMs": 2,
+    "screenshot": "large-fail-en-1024.png"
+  },
+  {
+    "state": "fail",
+    "htmlLang": "zh-CN",
+    "dataTextSize": "l",
+    "textScale": "1.15",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 132,
+        "y": 712,
+        "w": 760,
+        "h": 44,
+        "bottom": 756,
+        "right": 892
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "16.1px",
+      "lineHeight": "20.125px",
+      "overflow": "visible",
+      "scrollWidth": 760,
+      "clientWidth": 760,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "更新已就绪，点击重启。",
+      "textRect": {
+        "x": 424,
+        "y": 723.9375,
+        "w": 176,
+        "h": 20.109375,
+        "bottom": 744.046875,
+        "right": 600
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--fail has-run-end",
+      "rect": {
+        "x": 297,
+        "y": 79.96875,
+        "w": 430,
+        "h": 608.0625,
+        "bottom": 688.03125,
+        "right": 727
+      },
+      "scrollHeight": 606,
+      "clientHeight": 606,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 23.96875,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "pageState": "fail",
+    "id": "large-fail-zh-1024",
+    "cardType": "fail",
+    "large": true,
+    "lang": "zh",
+    "viewportSize": "1024x768",
+    "buildLine": "版本 f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 3888,
+    "barWaitMs": 6,
+    "screenshot": "large-fail-zh-1024.png"
+  },
+  {
+    "state": "gameover",
+    "htmlLang": "en",
+    "dataTextSize": "l",
+    "textScale": "1.15",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 132,
+        "y": 712,
+        "w": 760,
+        "h": 44,
+        "bottom": 756,
+        "right": 892
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "16.1px",
+      "lineHeight": "20.125px",
+      "overflow": "visible",
+      "scrollWidth": 760,
+      "clientWidth": 760,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "Update ready. Tap to restart.",
+      "textRect": {
+        "x": 374.828125,
+        "y": 723.9375,
+        "w": 274.34375,
+        "h": 20.109375,
+        "bottom": 744.046875,
+        "right": 649.171875
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--over is-record has-run-end is-seq",
+      "rect": {
+        "x": 297,
+        "y": 217.9375,
+        "w": 430,
+        "h": 332.109375,
+        "bottom": 550.046875,
+        "right": 727
+      },
+      "scrollHeight": 330,
+      "clientHeight": 330,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 161.953125,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "pageState": "gameover",
+    "id": "large-gameover-en-1024",
+    "cardType": "gameover",
+    "large": true,
+    "lang": "en",
+    "viewportSize": "1024x768",
+    "buildLine": "Build f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 24110,
+    "barWaitMs": 3,
+    "screenshot": "large-gameover-en-1024.png"
+  },
+  {
+    "state": "gameover",
+    "htmlLang": "zh-CN",
+    "dataTextSize": "l",
+    "textScale": "1.15",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 132,
+        "y": 712,
+        "w": 760,
+        "h": 44,
+        "bottom": 756,
+        "right": 892
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "16.1px",
+      "lineHeight": "20.125px",
+      "overflow": "visible",
+      "scrollWidth": 760,
+      "clientWidth": 760,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "更新已就绪，点击重启。",
+      "textRect": {
+        "x": 424,
+        "y": 723.9375,
+        "w": 176,
+        "h": 20.109375,
+        "bottom": 744.046875,
+        "right": 600
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--over is-record has-run-end is-seq",
+      "rect": {
+        "x": 297,
+        "y": 217.9375,
+        "w": 430,
+        "h": 332.109375,
+        "bottom": 550.046875,
+        "right": 727
+      },
+      "scrollHeight": 330,
+      "clientHeight": 330,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 161.953125,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "pageState": "gameover",
+    "id": "large-gameover-zh-1024",
+    "cardType": "gameover",
+    "large": true,
+    "lang": "zh",
+    "viewportSize": "1024x768",
+    "buildLine": "版本 f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 23566,
+    "barWaitMs": 3,
+    "screenshot": "large-gameover-zh-1024.png"
+  },
+  {
+    "state": "gameover",
+    "htmlLang": "zh-CN",
+    "dataTextSize": "l",
+    "textScale": "1.15",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 10,
+        "y": 788,
+        "w": 370,
+        "h": 44,
+        "bottom": 832,
+        "right": 380
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "16.1px",
+      "lineHeight": "20.125px",
+      "overflow": "visible",
+      "scrollWidth": 370,
+      "clientWidth": 370,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "更新已就绪，点击重启。",
+      "textRect": {
+        "x": 107,
+        "y": 799.9375,
+        "w": 176,
+        "h": 20.109375,
+        "bottom": 820.046875,
+        "right": 283
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--over is-record has-run-end is-seq",
+      "rect": {
+        "x": 8,
+        "y": 245.9375,
+        "w": 374,
+        "h": 352.109375,
+        "bottom": 598.046875,
+        "right": 382
+      },
+      "scrollHeight": 350,
+      "clientHeight": 350,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 189.953125,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "pageState": "gameover",
+    "id": "large-gameover-zh-390",
+    "cardType": "gameover",
+    "large": true,
+    "lang": "zh",
+    "viewportSize": "390x844",
+    "buildLine": "版本 f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 17786,
+    "barWaitMs": 2,
+    "screenshot": "large-gameover-zh-390.png"
+  },
+  {
+    "state": "clear",
+    "htmlLang": "zh-CN",
+    "dataTextSize": "m",
+    "textScale": "1",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 10,
+        "y": 788,
+        "w": 370,
+        "h": 44,
+        "bottom": 832,
+        "right": 380
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "14px",
+      "lineHeight": "17.5px",
+      "overflow": "visible",
+      "scrollWidth": 370,
+      "clientWidth": 370,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "更新已就绪，点击重启。",
+      "textRect": {
+        "x": 118,
+        "y": 801.25,
+        "w": 154,
+        "h": 17.5,
+        "bottom": 818.75,
+        "right": 272
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--clear has-run-end is-seq",
+      "rect": {
+        "x": 24,
+        "y": 180.875,
+        "w": 342,
+        "h": 482.25,
+        "bottom": 663.125,
+        "right": 366
+      },
+      "scrollHeight": 480,
+      "clientHeight": 480,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 124.875,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "pageState": "clear",
+    "id": "clear-zh-390",
+    "cardType": "clear",
+    "large": false,
+    "lang": "zh",
+    "viewportSize": "390x844",
+    "buildLine": "版本 f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 32440,
+    "barWaitMs": 17,
+    "screenshot": "clear-zh-390.png"
+  },
+  {
+    "state": "clear",
+    "htmlLang": "en",
+    "dataTextSize": "l",
+    "textScale": "1.15",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 10,
+        "y": 788,
+        "w": 370,
+        "h": 44,
+        "bottom": 832,
+        "right": 380
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "16.1px",
+      "lineHeight": "20.125px",
+      "overflow": "visible",
+      "scrollWidth": 370,
+      "clientWidth": 370,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "Update ready. Tap to restart.",
+      "textRect": {
+        "x": 57.828125,
+        "y": 799.9375,
+        "w": 274.34375,
+        "h": 20.109375,
+        "bottom": 820.046875,
+        "right": 332.171875
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--clear has-run-end is-seq",
+      "rect": {
+        "x": 24,
+        "y": 178.96875,
+        "w": 342,
+        "h": 486.0625,
+        "bottom": 665.03125,
+        "right": 366
+      },
+      "scrollHeight": 484,
+      "clientHeight": 484,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 122.96875,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "pageState": "clear",
+    "id": "large-clear-en-390",
+    "cardType": "clear",
+    "large": true,
+    "lang": "en",
+    "viewportSize": "390x844",
+    "buildLine": "Build f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 32400,
+    "barWaitMs": 3,
+    "screenshot": "large-clear-en-390.png"
+  },
+  {
+    "state": "clear",
+    "htmlLang": "zh-CN",
+    "dataTextSize": "l",
+    "textScale": "1.15",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 10,
+        "y": 788,
+        "w": 370,
+        "h": 44,
+        "bottom": 832,
+        "right": 380
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "16.1px",
+      "lineHeight": "20.125px",
+      "overflow": "visible",
+      "scrollWidth": 370,
+      "clientWidth": 370,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "更新已就绪，点击重启。",
+      "textRect": {
+        "x": 107,
+        "y": 799.9375,
+        "w": 176,
+        "h": 20.109375,
+        "bottom": 820.046875,
+        "right": 283
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--clear has-run-end is-seq",
+      "rect": {
+        "x": 24,
+        "y": 178.96875,
+        "w": 342,
+        "h": 486.0625,
+        "bottom": 665.03125,
+        "right": 366
+      },
+      "scrollHeight": 484,
+      "clientHeight": 484,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 122.96875,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 390,
+      "h": 844
+    },
+    "pageState": "clear",
+    "id": "large-clear-zh-390",
+    "cardType": "clear",
+    "large": true,
+    "lang": "zh",
+    "viewportSize": "390x844",
+    "buildLine": "版本 f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 32407,
+    "barWaitMs": 17,
+    "screenshot": "large-clear-zh-390.png"
+  },
+  {
+    "state": "clear",
+    "htmlLang": "en",
+    "dataTextSize": "l",
+    "textScale": "1.15",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 132,
+        "y": 712,
+        "w": 760,
+        "h": 44,
+        "bottom": 756,
+        "right": 892
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "16.1px",
+      "lineHeight": "20.125px",
+      "overflow": "visible",
+      "scrollWidth": 760,
+      "clientWidth": 760,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "Update ready. Tap to restart.",
+      "textRect": {
+        "x": 374.828125,
+        "y": 723.9375,
+        "w": 274.34375,
+        "h": 20.109375,
+        "bottom": 744.046875,
+        "right": 649.171875
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--clear has-run-end is-seq",
+      "rect": {
+        "x": 297,
+        "y": 136.96875,
+        "w": 430,
+        "h": 494.0625,
+        "bottom": 631.03125,
+        "right": 727
+      },
+      "scrollHeight": 492,
+      "clientHeight": 492,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 80.96875,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "pageState": "clear",
+    "id": "large-clear-en-1024",
+    "cardType": "clear",
+    "large": true,
+    "lang": "en",
+    "viewportSize": "1024x768",
+    "buildLine": "Build f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 32480,
+    "barWaitMs": 17,
+    "screenshot": "large-clear-en-1024.png"
+  },
+  {
+    "state": "clear",
+    "htmlLang": "zh-CN",
+    "dataTextSize": "l",
+    "textScale": "1.15",
+    "safeBottom": "0px",
+    "safeLeft": "0px",
+    "safeRight": "0px",
+    "bar": {
+      "hidden": false,
+      "visible": true,
+      "parent": "app",
+      "rect": {
+        "x": 132,
+        "y": 712,
+        "w": 760,
+        "h": 44,
+        "bottom": 756,
+        "right": 892
+      },
+      "bottomCss": "12px",
+      "minHeight": "44px",
+      "fontSize": "16.1px",
+      "lineHeight": "20.125px",
+      "overflow": "visible",
+      "scrollWidth": 760,
+      "clientWidth": 760,
+      "scrollHeight": 44,
+      "clientHeight": 44,
+      "clipped": false,
+      "text": "更新已就绪，点击重启。",
+      "textRect": {
+        "x": 424,
+        "y": 723.9375,
+        "w": 176,
+        "h": 20.109375,
+        "bottom": 744.046875,
+        "right": 600
+      },
+      "textInsideBar": true,
+      "hits": [
+        {
+          "dy": 5,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        },
+        {
+          "dy": 22,
+          "tag": "SPAN",
+          "id": "",
+          "inBar": true
+        },
+        {
+          "dy": 39,
+          "tag": "BUTTON",
+          "id": "sw-update",
+          "inBar": true
+        }
+      ]
+    },
+    "card": {
+      "className": "card card--clear has-run-end is-seq",
+      "rect": {
+        "x": 297,
+        "y": 136.96875,
+        "w": 430,
+        "h": 494.0625,
+        "bottom": 631.03125,
+        "right": 727
+      },
+      "scrollHeight": 492,
+      "clientHeight": 492,
+      "scrollTop": 0,
+      "visible": true
+    },
+    "gapCardToBar": 80.96875,
+    "overlapCard": false,
+    "barInsideViewport": true,
+    "viewport": {
+      "w": 1024,
+      "h": 768
+    },
+    "pageState": "clear",
+    "id": "large-clear-zh-1024",
+    "cardType": "clear",
+    "large": true,
+    "lang": "zh",
+    "viewportSize": "1024x768",
+    "buildLine": "版本 f6597bc84348e90f",
+    "devMsg": "UNLOCKALL applied. All 100 levels unlocked.",
+    "errors": [],
+    "cardShownAfterMs": 32531,
+    "barWaitMs": 22,
+    "screenshot": "large-clear-zh-1024.png"
+  }
+]

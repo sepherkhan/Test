@@ -15,10 +15,12 @@ import {
   isQuestDateKey,
   msToNextQuestDay,
   peekQuestState,
+  peekQuestStreak,
   peekQuestView,
   questDateKey,
   questHubView,
   reconcileQuestDay,
+  recordQuestDayPaid,
   recordQuestRunEnd,
   resetQuestState,
   sanitizeQuestState,
@@ -27,6 +29,7 @@ import {
 } from '../src/game/quests';
 import { STRINGS } from '../src/game/strings';
 import { DailyUI } from '../src/ui/daily';
+import { setLang } from '../src/i18n';
 
 const CSS = readFileSync(path.resolve('src/style.css'), 'utf8');
 const DAY1 = '2026-12-15';
@@ -340,7 +343,13 @@ describe('Daily Hub quest rows', () => {
     const challenge = list.querySelector('.daily-row--challenge')!;
     const section = document.getElementById('daily-quests')!;
     expect(section.tagName).toBe('LI');
-    expect(challenge.nextElementSibling).toBe(section);
+    const weekly = document.getElementById('weekly-goal')!;
+    expect(weekly.tagName).toBe('LI');
+    const missions = document.getElementById('weekly-missions')!;
+    expect(missions.tagName).toBe('LI');
+    expect(challenge.nextElementSibling).toBe(weekly);
+    expect(weekly.nextElementSibling).toBe(missions);
+    expect(missions.nextElementSibling).toBe(section);
     const rows = Array.from(section.querySelectorAll<HTMLElement>('.dq-row'));
     expect(rows.map((el) => el.dataset.quest)).toEqual(['run', 'dodge', 'level']);
     expect(section.querySelector('#daily-quests-title')?.textContent).toContain('Daily quests');
@@ -430,6 +439,98 @@ describe('Daily Hub quest rows', () => {
     expect(section.textContent).toContain('今日任务已全部完成。');
     expect(section.textContent).not.toContain('Time left');
     expect(section.textContent).not.toContain('ends in');
+  });
+
+  it('renders only three hub rows and three quest rows, with no legacy quest rows', () => {
+    mount(DAY1);
+    expect(document.querySelectorAll('#daily-list > .daily-row')).toHaveLength(3);
+    expect(document.querySelectorAll('#daily-quests .dq-row')).toHaveLength(3);
+    for (const id of ['quest_level', 'quest_crate', 'quest_quick', 'quest_bonus']) {
+      expect(document.querySelector(`#daily-list .daily-row--${id}`)).toBeNull();
+    }
+  });
+
+  it('shows Streak N only at 2+ and adds it to the aria-label', () => {
+    recordQuestDayPaid(DAY1, DAY1);
+    mount(DAY1);
+    let row = document.getElementById('daily-quest-streak')!;
+    expect(row.textContent).toContain('Quests done 1');
+    expect(row.textContent).toContain('Best streak 1');
+    expect(row.querySelector('.dq-streak__current')).toBeNull();
+    expect(row.getAttribute('aria-label')).not.toContain('Streak 1');
+
+    recordQuestDayPaid(DAY2, DAY2);
+    mount(DAY2);
+    row = document.getElementById('daily-quest-streak')!;
+    expect(row.querySelector('.dq-streak__current')?.textContent).toContain('Streak 2');
+    expect(row.querySelector('.dq-streak__current')?.textContent).toContain('连续 2 天');
+    expect(row.getAttribute('aria-label')).toContain('Streak 2');
+    expect(row.getAttribute('aria-label')).not.toContain('连续 2 天');
+
+    setLang('zh');
+    try {
+      mount(DAY2);
+      row = document.getElementById('daily-quest-streak')!;
+      expect(row.getAttribute('aria-label')).toContain('连续 2 天');
+      expect(row.getAttribute('aria-label')).not.toContain('Streak 2');
+    } finally {
+      setLang('en');
+    }
+    mount(DAY2);
+    row = document.getElementById('daily-quest-streak')!;
+
+    // A missed day hides the current streak and its aria text.
+    mount('2026-12-18');
+    row = document.getElementById('daily-quest-streak')!;
+    expect(row.querySelector('.dq-streak__current')).toBeNull();
+    expect(row.getAttribute('aria-label')).not.toContain('Streak');
+    expect(row.textContent).not.toMatch(/lost|loss|lose|broke/i);
+  });
+
+  it('keeps current streak state in nd.qrun and writes no nd.st.qMeta key', () => {
+    window.localStorage.setItem(QUEST_STORAGE_KEYS.runs, JSON.stringify(['run-a']));
+    window.localStorage.setItem(QUEST_STORAGE_KEYS.prog, JSON.stringify({ run: 1, dodge: 2, level: 3 }));
+    window.localStorage.setItem(QUEST_STORAGE_KEYS.day, DAY1);
+    window.localStorage.setItem(QUEST_STORAGE_KEYS.hi, DAY1);
+    window.localStorage.setItem(QUEST_STORAGE_KEYS.claim, JSON.stringify(['run']));
+
+    recordQuestDayPaid(DAY1, DAY1);
+    expect(window.localStorage.getItem('nd.st.qDays')).toBe('1');
+    expect(window.localStorage.getItem('nd.st.qBest')).toBe('1');
+    expect(window.localStorage.getItem('nd.st.qMeta')).toBeNull();
+    expect(JSON.parse(window.localStorage.getItem(QUEST_STORAGE_KEYS.runs) ?? '[]')).toEqual([
+      'run-a',
+      'st:1:2026-12-15',
+    ]);
+    // Existing quest keys are not changed by the counter write.
+    expect(window.localStorage.getItem(QUEST_STORAGE_KEYS.prog)).toBe(JSON.stringify({ run: 1, dodge: 2, level: 3 }));
+    expect(window.localStorage.getItem(QUEST_STORAGE_KEYS.day)).toBe(DAY1);
+    expect(window.localStorage.getItem(QUEST_STORAGE_KEYS.hi)).toBe(DAY1);
+    expect(window.localStorage.getItem(QUEST_STORAGE_KEYS.claim)).toBe(JSON.stringify(['run']));
+
+    // A repeat call on the same day writes nothing.
+    const before = JSON.stringify(Object.fromEntries(Object.keys(window.localStorage).sort().map((k) => [k, window.localStorage.getItem(k)])));
+    recordQuestDayPaid(DAY1, DAY1);
+    const after = JSON.stringify(Object.fromEntries(Object.keys(window.localStorage).sort().map((k) => [k, window.localStorage.getItem(k)])));
+    expect(after).toBe(before);
+
+    // Run-id double-count guard still works alongside the streak entry.
+    expect(recordQuestRunEnd('run-a', false, DAY1).counted).toBe(false);
+    expect(recordQuestRunEnd('run-b', false, DAY1).counted).toBe(true);
+    expect(JSON.parse(window.localStorage.getItem(QUEST_STORAGE_KEYS.runs) ?? '[]')).toEqual([
+      'run-a',
+      'run-b',
+      'st:1:2026-12-15',
+    ]);
+    expect(peekQuestStreak(DAY1)).toEqual({ days: 1, best: 1, current: 1 });
+
+    recordQuestDayPaid(DAY2, DAY2);
+    expect(JSON.parse(window.localStorage.getItem(QUEST_STORAGE_KEYS.runs) ?? '[]')).toEqual([
+      'run-a',
+      'run-b',
+      'st:2:2026-12-16',
+    ]);
+    expect(window.localStorage.getItem('nd.st.qMeta')).toBeNull();
   });
 });
 

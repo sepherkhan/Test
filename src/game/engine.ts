@@ -4,27 +4,82 @@
  */
 
 import { COMBO, DIFFICULTY, FEEL, JUICE, PICKUP, PLAYER, POWER, SCORING, SHIELD, TUNING, WORLD_HEIGHT, comboTier } from './config';
+import { JUICE_PALETTE, JUICE_PASS, confettiCount, hitStopMs, isRedHue, type ConfettiKind, type HitStopKind } from './juice';
+import {
+  BOSS3,
+  BOSS3_ARENAS,
+  boss3ArenaFor,
+  boss3ContentOffset,
+  boss3GateGeometry,
+  boss3LaneForX,
+  boss3LaneSpan,
+  boss3LockLanes,
+  boss3Schedule,
+  type Boss3Arena,
+  type Boss3ArenaId,
+  type Boss3Hazard,
+  type Boss3Info,
+  type Boss3LogEntry,
+  type Boss3Schedule,
+  type Boss3WaveDef,
+} from './boss3';
+import {
+  BOSS5,
+  BOSS5_PHASES,
+  boss5BeatIntervalFor,
+  boss5BeatKind,
+  boss5GapCentre,
+  boss5GapCentrePhone,
+  boss5NextBeatAt,
+  boss5VolleySide,
+  boss5WallSlot,
+  type Boss5BeatKind,
+  type Boss5Info,
+  type Boss5LogEntry,
+  type Boss5Orb,
+  type Boss5Side,
+} from './boss5';
 import {
   CAMPAIGN_SCORING,
+  FAIR_GAP_FLOOR_PX,
   FIELD_WIDTH,
+  LATE_BLOCK_WIDTHS,
+  LATE_LANE_CENTRES,
+  LATE_LEVEL_START,
   type GauntletDef,
   type GauntletSpawn,
   type LevelCode,
   type LevelDef,
   type MechanicCode,
 } from './levels';
+import {
+  BOSS4,
+  boss4Schedule,
+  type Boss4GateDef,
+  type Boss4GateLogEntry,
+  type Boss4Info,
+  type Boss4Schedule,
+} from './boss4';
 import { circleHitsRect, clamp, rand, smoothFactor, TAU } from './math';
+import { halfwayBossSpawnTime } from './halfwayPractice';
+import { dailyChallengeSpeedFor, mulberry32 } from './dailyChallenge';
 import { MECH, MechSystem } from './mechanics';
 import { ParticleSystem } from './particles';
 import {
+  INFINITE_HANDOVER_CAP,
+  INFINITE_OPENING_END,
+  INFINITE_OPENING_START,
   Spawner,
   deepMechanicActive,
   deepTierFor,
   infiniteMultiplierFor,
+  infiniteSpeedFor,
   levelFor,
   levelInfo,
+  openingIntervalAt,
   speedFor,
 } from './spawner';
+import { modifierForTime } from './infinitePatterns';
 import { getSkin, type SkinDef } from './skins';
 import type {
   ComboTrailNode,
@@ -44,6 +99,117 @@ import type {
 } from './types';
 
 type BoxTrailWord = NonNullable<SkinDef['box']>['trail'];
+
+function shiftBoss3ScheduleForStart(schedule: Boss3Schedule, startTime: number): Boss3Schedule {
+  const first = schedule.waves[0]?.time ?? schedule.lastWaveAt;
+  const spawnAt = halfwayBossSpawnTime(startTime, first);
+  const delta = spawnAt - first;
+  if (delta === 0) return schedule;
+  return {
+    ...schedule,
+    waves: schedule.waves.map((wave) => ({
+      ...wave,
+      time: wave.time + delta,
+      impactAt: wave.impactAt + delta,
+    })),
+    lastWaveAt: schedule.lastWaveAt + delta,
+    lastImpactAt: schedule.lastImpactAt + delta,
+    clearAt: schedule.clearAt + delta,
+  };
+}
+
+function shiftBoss4ScheduleForStart(schedule: Boss4Schedule, startTime: number): Boss4Schedule {
+  const first = schedule.gates[0]?.time ?? schedule.lastGateAt;
+  const spawnAt = halfwayBossSpawnTime(startTime, first);
+  const delta = spawnAt - first;
+  if (delta === 0) return schedule;
+  const sweepers = schedule.sweepers.map((sweeper) => ({
+    ...sweeper,
+    spawnTime: sweeper.spawnTime + delta,
+    expiresAt: sweeper.expiresAt + delta,
+  }));
+  const sweeperById = new Map(sweepers.map((sweeper) => [sweeper.id, sweeper]));
+  return {
+    gates: schedule.gates.map((gate) => ({ ...gate, time: gate.time + delta })),
+    groups: schedule.groups.map((group) => ({
+      ...group,
+      startTime: group.startTime + delta,
+      sweeper: group.sweeper ? (sweeperById.get(group.sweeper.id) ?? group.sweeper) : null,
+    })),
+    sweepers,
+    lastGateAt: schedule.lastGateAt + delta,
+    lastGateExitAt: schedule.lastGateExitAt + delta,
+    clearAt: schedule.clearAt + delta,
+  };
+}
+
+interface Boss3RunState {
+  schedule: Boss3Schedule;
+  arena: Boss3Arena;
+  arenaId: Boss3ArenaId;
+  nextWave: number;
+  wavesCleared: number;
+  pips: number;
+  clearing: boolean;
+  clearStart: number;
+  fadeLogged: boolean;
+  finished: boolean;
+  active: boolean;
+  coreAlpha: number;
+  planeY: number;
+}
+
+export interface SpawnLogEntry {
+  time: number;
+  kind: 'OPENING' | 'LATE' | 'EXTRA';
+  type: 'SOLO' | 'PAIR' | 'LASER' | 'WALL';
+  level?: number;
+  lanes?: number[];
+  freeLane?: number;
+  freeLanes?: number[];
+  side?: 'left' | 'right';
+  safeLane?: number;
+}
+
+export interface Boss4SweeperRuntime {
+  id: number;
+  phase: number;
+  group: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  vx: number;
+  speed: number;
+  side: 'left' | 'right';
+  minX: number;
+  maxX: number;
+  gapCentre: number;
+  gapWidth: number;
+  spawnTime: number;
+  expiresAt: number;
+}
+
+/** Three campaign lanes shared by the late-level set and the Infinite opening. */
+export const OPENING_LANES = [80, 500, 920] as const;
+export const LATE_LANES = LATE_LANE_CENTRES;
+
+/** Ordered SOLO / PAIR / LASER cycle per late level. */
+const LATE_CYCLES: Readonly<Record<number, readonly ('S' | 'P' | 'L')[]>> = {
+  61: ['S', 'S', 'S', 'S', 'S', 'S', 'L', 'P', 'S', 'L'],
+  62: ['P', 'L', 'S', 'P', 'L', 'S', 'S', 'S', 'S', 'S'],
+  63: ['S', 'S', 'L', 'S', 'S', 'L', 'S', 'S', 'L', 'S'],
+  64: ['S', 'S', 'L', 'S', 'S', 'L', 'S', 'P', 'S', 'L'],
+  65: ['S', 'S', 'L', 'S', 'S', 'L', 'S', 'P', 'S', 'L'],
+  66: ['S', 'S', 'L', 'P', 'S', 'L', 'P', 'S', 'L', 'S'],
+  67: ['S', 'S', 'L', 'P', 'S', 'L', 'P', 'S', 'L', 'S'],
+  68: ['L', 'S', 'S', 'S', 'L', 'P', 'S', 'L', 'S', 'L'],
+  69: ['L', 'S', 'S', 'S', 'L', 'P', 'S', 'L', 'S', 'L'],
+  70: [
+    'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S', 'S',
+    'L', 'P', 'L', 'L', 'P', 'L', 'L', 'P', 'L', 'L', 'L', 'L', 'L',
+  ],
+};
 
 /** Trail words map to the existing particle shapes. Counts stay small and capped. */
 const BOX_TRAIL_FX: Record<
@@ -102,6 +268,7 @@ const POWER_COLORS: Record<PowerKind, string> = {
   aegis: '45,226,166',
   bomb: '255,90,54',
 };
+const POWER_ENTRIES = Object.entries(POWER.weights) as Array<[PowerKind, number]>;
 
 export interface EngineJuiceSnapshot {
   freezeMs: number;
@@ -122,6 +289,11 @@ export interface EngineJuiceSnapshot {
   density: number;
   maxScreenGlow: number;
   flash: number;
+  flashRgb: string;
+  confetti: number;
+  confettiMax: number;
+  lastConfetti: { kind: ConfettiKind; count: number } | null;
+  lastHitStop: { kind: HitStopKind; ms: number } | null;
   bombEvents: number;
   lastRing: { kind: string; r0: number; r1: number; life: number; width: number; rgb: string; static: boolean } | null;
   lastSparks: { kind: string; count: number; rgb: string } | null;
@@ -132,12 +304,11 @@ export interface EngineJuiceSnapshot {
 }
 
 /** Weighted pick for the next power token. */
-function pickPowerKind(): PowerKind {
-  const entries = Object.entries(POWER.weights) as Array<[PowerKind, number]>;
+function pickPowerKind(rng: () => number = Math.random): PowerKind {
   let total = 0;
-  for (const [, weight] of entries) total += weight;
-  let roll = Math.random() * total;
-  for (const [kind, weight] of entries) {
+  for (const [, weight] of POWER_ENTRIES) total += weight;
+  let roll = rng() * total;
+  for (const [kind, weight] of POWER_ENTRIES) {
     roll -= weight;
     if (roll <= 0) return kind;
   }
@@ -148,13 +319,38 @@ const CODE_WEIGHTS: Record<LevelCode, number> = {
   MG: 9, BN: 8, LS: 5, SP: 8, GT: 0, CG: 8, HM: 6, FN: 4, MF: 5, SZ: 4,
 };
 
-function weightedCode(codes: readonly LevelCode[]): LevelCode {
+function weightedCode(codes: readonly LevelCode[], L?: LevelDef): LevelCode {
+  const weights = codes.map((c) => CODE_WEIGHTS[c] ?? 1);
+  const applyShare = (code: LevelCode, share: number | undefined) => {
+    if (share === undefined || share <= 0 || share >= 1) return;
+    const idx = codes.indexOf(code);
+    if (idx < 0 || codes.length < 2) return;
+    const others = weights.reduce((sum, w, i) => (i === idx ? sum : sum + w), 0);
+    if (others > 0) weights[idx] = (share / (1 - share)) * others;
+  };
+  // Difficulty-audit levels (L58 laser 35%, L60 laser 45% / pair 8%).
+  const shareEntries: Array<[LevelCode, number]> = [];
+  if (L?.laserShare !== undefined && L.laserShare > 0 && L.laserShare < 1) shareEntries.push(['LS', L.laserShare]);
+  if (L?.pairShare !== undefined && L.pairShare > 0 && L.pairShare < 1) shareEntries.push(['PR', L.pairShare]);
+  const present = shareEntries.filter(([code]) => codes.includes(code));
+  if (present.length === 2) {
+    const totalShare = present[0][1] + present[1][1];
+    const rest = 1 - totalShare;
+    if (rest > 0) {
+      const idxs = new Set(present.map(([code]) => codes.indexOf(code)));
+      const others = weights.reduce((sum, w, i) => (idxs.has(i) ? sum : sum + w), 0);
+      for (const [code, share] of present) weights[codes.indexOf(code)] = (share / rest) * others;
+    }
+  } else {
+    applyShare('LS', L?.laserShare);
+    applyShare('PR', L?.pairShare);
+  }
   let total = 0;
-  for (const c of codes) total += CODE_WEIGHTS[c] ?? 1;
+  for (const w of weights) total += w;
   let roll = Math.random() * total;
-  for (const c of codes) {
-    roll -= CODE_WEIGHTS[c] ?? 1;
-    if (roll <= 0) return c;
+  for (let i = 0; i < codes.length; i++) {
+    roll -= weights[i];
+    if (roll <= 0) return codes[i];
   }
   return codes[codes.length - 1];
 }
@@ -191,9 +387,22 @@ export class GameEngine {
   runMode: 'infinite' | 'campaign' = 'infinite';
   /** Active campaign level definition (null in Infinite). */
   campaign: LevelDef | null = null;
+  /** Steady field: campaign speed stays at the level's start speed. */
+  steady = false;
+  private slowHold = false;
   readonly mechs = new MechSystem();
   /** Last banner text (LASER INCOMING, FAN INCOMING, ...). */
   banner = '';
+  /** Spawns recorded for the deterministic bot and free-span audits. */
+  readonly spawnLog: SpawnLogEntry[] = [];
+  /** BOSS 03 wave/hit/clear event log. */
+  readonly boss3Log: Boss3LogEntry[] = [];
+  /** Live BOSS 03 hazards (public for rendering and checks). */
+  readonly boss3Hazards: Boss3Hazard[] = [];
+  /** BOSS 04 gate/sweeper/clear event log. */
+  readonly boss4Log: Boss4GateLogEntry[] = [];
+  /** Live BOSS 04 P3 sweepers (public for rendering and checks). */
+  readonly boss4Sweepers: Boss4SweeperRuntime[] = [];
 
   /** Run counters used for sparks and the debug snapshot. */
   smashes = 0;
@@ -221,9 +430,15 @@ export class GameEngine {
   private ghostMechTouched = new Set<number>();
   /** Combo presentation count, reset on an unshielded hit or 4 s idle. */
   combo = 0;
+  /** Wave 3: hazards that passed the bottom while the orb was alive and running. */
+  hazardsDodged = 0;
+  /** Wave 3: highest combo reached in this run. */
+  maxCombo = 0;
   lastNearMissTime = -99;
   private lastComboTime = -99;
-  private trailSamples: { x: number; y: number }[] = [];
+  private readonly trailSamples: { x: number; y: number }[] = Array.from({ length: 24 }, () => ({ x: 0, y: 0 }));
+  private trailHead = 0;
+  private trailCount = 0;
   /** Remaining simulation-only freeze in seconds (max 60 ms). */
   freezeTime = 0;
   private shakeLeft = 0;
@@ -238,6 +453,8 @@ export class GameEngine {
   lastShake: EngineJuiceSnapshot['lastShake'] = null;
   lastIcon: EngineJuiceSnapshot['lastIcon'] = null;
   lastFreeze: number | null = null;
+  lastConfetti: EngineJuiceSnapshot['lastConfetti'] = null;
+  lastHitStop: EngineJuiceSnapshot['lastHitStop'] = null;
   /** Power tokens on the field (never more than one). */
   readonly powerTokens: PowerToken[] = [];
   private invulnerable = false;
@@ -263,15 +480,50 @@ export class GameEngine {
     cleared: boolean;
     warned: boolean;
   } | null = null;
+  private boss3Run: Boss3RunState | null = null;
+  private boss3NextId = 1;
+  private boss4Run: {
+    schedule: Boss4Schedule;
+    gates: Map<number, { def: Boss4GateDef; clean: boolean; hitLogged: boolean }>;
+    nextGate: number;
+    nextSweeper: number;
+    wavesCleared: number;
+    pips: number;
+    clearing: boolean;
+    clearStart: number;
+    fadeLogged: boolean;
+    finished: boolean;
+    active: boolean;
+    coreAlpha: number;
+  } | null = null;
   private deepTier = -1;
   private deepMechTimer = 6;
   private nextObstacleId = 1_000_000;
+  private infiniteOpening = true;
+  /** Daily Challenge: date seed active until cleared; never mixed with normal runs. */
+  private dailySeed: number | null = null;
+  private dailyMode = false;
+  /** Separate seeded stream for pickups/timers so the hazard plan stays frame-independent. */
+  private dailyRng: () => number = Math.random;
+  private openingSpawns = 0;
+  private openingNextAt = INFINITE_OPENING_START;
+  private lateCursor = 0;
+  private lateLaneFreeAt = [-99, -99, -99];
+  private lateLaneBlockedAt = [-99, -99, -99];
+  private lateLaneShieldUntil = [-99, -99, -99];
+  private lateLastPairFree = 0;
+  private lateLasersSincePair = 0;
+  private lateLaserSide: 'left' | 'right' = 'right';
+  private lateLaserAt = -99;
+  private lateOuterCursor = 0;
+  private lateStairCursor = 0;
+  private lateExtraWall = false;
 
   /** Screen shake magnitude in world units. */
   shake = 0;
   /** Flash strength 0..1 and its colour as "r, g, b". Kept very subtle. */
   flash = 0;
-  flashRgb = '255,45,85';
+  flashRgb = JUICE_PASS.flash.rgb;
 
   /** Timestamps of recent near misses, used to open a fever. */
   private nearMissTimes: number[] = [];
@@ -282,12 +534,54 @@ export class GameEngine {
   private spawner = new Spawner();
   private spawnTimer = 0;
   private bonusTimer = 0;
+  /** Extra star cadence for the STAR SHOWER / TWIN STARS modifiers (Infinite only). */
+  private patternStarTimer = 0;
   private shieldTimer = 0;
   private trailTimer = 0;
   private nextPickupId = 1;
   private skin: SkinDef = getSkin(null);
   private onEvent: (event: GameEvent) => void;
   private reducedMotion = false;
+  private softerEffects = false;
+  private calm = false;
+  private softer = false;
+  private lowFx = false;
+  /** Hit feedback under Calm Play: 1px border tint for 120 ms, static. */
+  hitTint = 0;
+  /** Reduce Motion level-clear still border cue (never a flash). */
+  stillFlash = 0;
+  private flashHistory: Record<'hit' | 'flash', number[]> = { hit: [], flash: [] };
+
+  /** BOSS 05 BOUNCE CORE live orbs (read by the renderer and the bot). */
+  readonly boss5Orbs: Boss5Orb[] = [];
+  /** Full BOSS 05 timing log for the coder checks. */
+  readonly boss5Log: Boss5LogEntry[] = [];
+  private nextBossOrbId = 1;
+  private nextBossVolleyId = 1;
+  private boss5: {
+    phase: number;
+    beat: number;
+    attempt: number;
+    pips: number;
+    phasePips: number;
+    activeKind: Boss5BeatKind | null;
+    activeBeat: number;
+    activeAttempt: number;
+    activeClean: boolean;
+    activeWallId: number;
+    activeVolleyId: number;
+    activeSpawnAt: number;
+    volleyTotal: number;
+    volleyLaunched: number;
+    volleyExited: number;
+    launchQueue: Array<{ at: number; vx: number; vy: number; volleyId: number; beat: number; phase: number }>;
+    nextBeatAt: number;
+    inPause: boolean;
+    lastPipAt: number;
+    lastPipKind: Boss5BeatKind | null;
+    finSide: Boss5Side | null;
+    finished: boolean;
+  } | null = null;
 
   constructor(options: EngineOptions = {}) {
     this.onEvent = options.onEvent ?? (() => undefined);
@@ -300,13 +594,94 @@ export class GameEngine {
       this.freezeTime = 0;
       this.glows.length = 0;
       this.comboTrail.length = 0;
-      this.trailSamples.length = 0;
+      this.flash = 0;
+      this.resetTrailSamples();
     }
+  }
+
+  private resetTrailSamples(): void {
+    this.trailHead = 0;
+    this.trailCount = 0;
+  }
+
+  /** Calm play: cut particle density and bright bursts. */
+  setSofterEffects(value: boolean): void {
+    this.softerEffects = Boolean(value);
+    this.softer = Boolean(value);
+  }
+
+  /** Calm Play master and Softer effects. Calm hard-gates bursts, pulses, shake and flash. */
+  setCalm(calm: boolean, softer = false): void {
+    const wasCalm = this.calm;
+    this.calm = Boolean(calm);
+    this.softer = Boolean(softer);
+    this.softerEffects = Boolean(calm || softer);
+    this.particles.setCalm(this.calm);
+    if (this.calm) {
+      this.freezeTime = 0;
+      this.glows.length = 0;
+      this.comboTrail.length = 0;
+      this.resetTrailSamples();
+      this.refillTrailSamples();
+      this.shake = 0;
+      this.shakeTotal = 0;
+      this.shakeLeft = 0;
+      this.flash = 0;
+    } else if (wasCalm || this.trailSamples.length !== 24) {
+      // Calm Play off restores a valid 24-sample trail ring so a live combo can play on safely.
+      this.refillTrailSamples();
+      this.resetTrailSamples();
+    }
+  }
+
+  /** Fill the fixed 24-sample trail ring with the current player position. */
+  private refillTrailSamples(): void {
+    if (this.trailSamples.length !== 24) {
+      this.trailSamples.length = 0;
+      for (let i = 0; i < 24; i++) this.trailSamples.push({ x: this.player.x, y: this.player.y });
+      return;
+    }
+    for (const sample of this.trailSamples) {
+      sample.x = this.player.x;
+      sample.y = this.player.y;
+    }
+  }
+
+  get calmActive(): boolean {
+    return this.calm;
+  }
+
+  get calmPlay(): boolean {
+    return this.calm;
+  }
+
+  get softerActive(): boolean {
+    return this.softer;
+  }
+
+  get lowFxActive(): boolean {
+    return this.lowFx;
+  }
+
+  /** Low-end visual effects only: caps particles and turns glow and trail off. Simulation stays the same. */
+  setLowFx(value: boolean): void {
+    this.lowFx = Boolean(value);
+    this.particles.setLowFx(this.lowFx);
+    if (this.lowFx) {
+      this.glows.length = 0;
+      this.comboTrail.length = 0;
+      this.resetTrailSamples();
+    }
+  }
+
+  /** Extras (shake, burst, trail, pop) are off with Calm Play or Reduce Motion. */
+  private get extrasOff(): boolean {
+    return this.reducedMotion || this.calm;
   }
 
   /** Pause the simulation for a short moment. Ignored with Reduce Motion. */
   freeze(ms: number): void {
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     const seconds = Math.min(60, Math.max(0, ms)) / 1000;
     if (seconds > this.freezeTime) {
       this.freezeTime = seconds;
@@ -319,9 +694,9 @@ export class GameEngine {
     this.freezeTime = 0;
   }
 
-  /** Timed screen shake. Ignored with Reduce Motion (and scaled by the shake setting in the renderer). */
+  /** Timed screen shake. Ignored with Reduce Motion or Calm Play (scaled by the renderer otherwise). */
   shakeWith(amount: number, ms: number): void {
-    if (this.reducedMotion) return;
+    if (this.extrasOff) return;
     this.shakePeak = amount;
     this.shake = amount;
     this.shakeLeft = ms / 1000;
@@ -329,21 +704,112 @@ export class GameEngine {
     this.lastShake = { amount, ms };
   }
 
+  /** Q1 hit-stop: freeze the existing simulation time step for 45-70 ms. Never a DOM timer. */
+  hitStop(kind: HitStopKind = 'death', requested?: number): void {
+    if (this.extrasOff) return;
+    this.freeze(hitStopMs(kind, requested));
+    if (this.freezeTime > 0) this.lastHitStop = { kind, ms: Math.round(this.freezeTime * 1000) };
+  }
+
+  /** Cap hit and boss/edge flashes at 3 per rolling second, or 1 with Reduce Motion or Calm Play. */
+  private allowFlash(kind: 'hit' | 'flash'): boolean {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const recent = this.flashHistory[kind].filter((t) => now - t < 1000);
+    const cap = this.reducedMotion || this.calm ? 1 : 3;
+    if (recent.length >= cap) {
+      this.flashHistory[kind] = recent;
+      return false;
+    }
+    recent.push(now);
+    this.flashHistory[kind] = recent;
+    return true;
+  }
+
+  /** Read-only accessibility snapshot for browser checks. */
+  a11yFlashSnapshot(): { hitLastSecond: number; edgeLastSecond: number; hitTint: number; stillFlash: number } {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const count = (arr: number[]): number => arr.filter((t) => now - t < 1000).length;
+    return {
+      hitLastSecond: count(this.flashHistory.hit),
+      edgeLastSecond: count(this.flashHistory.flash),
+      hitTint: this.hitTint,
+      stillFlash: this.stillFlash,
+    };
+  }
+
+  /** Q1 playfield-edge flash (level clear). Skipped with Calm Play; Reduce Motion gets a still border cue. */
+  flashEdge(amount = JUICE_PASS.flash.clear, rgb = JUICE_PASS.flash.rgb): void {
+    if (isRedHue(rgb)) return;
+    if (this.reducedMotion) {
+      if (!this.allowFlash('flash')) return;
+      this.stillFlash = Math.max(this.stillFlash, 0.35);
+      return;
+    }
+    if (this.extrasOff) return;
+    if (!this.allowFlash('flash')) return;
+    this.flash = Math.max(0, Math.min(1, Number.isFinite(amount) ? amount : JUICE_PASS.flash.clear));
+    this.flashRgb = rgb;
+  }
+
+  /** Q1 canvas confetti burst (new best, level clear, achievement unlock). */
+  confettiBurst(kind: ConfettiKind): void {
+    if (this.extrasOff) return;
+    const requested = confettiCount(kind);
+    if (requested <= 0) return;
+    const W = this.world.width || 750;
+    const H = this.world.height || WORLD_HEIGHT;
+    this.particles.emit({
+      count: requested,
+      x: W / 2,
+      y: H * 0.32,
+      speedMin: 140,
+      speedMax: 430,
+      lifeMin: 0.62,
+      lifeMax: JUICE_PASS.confetti.maxLife,
+      sizeMin: 6,
+      sizeMax: 11,
+      colors: JUICE_PASS.confetti.palette,
+      shape: 'confetti',
+      drag: 1.5,
+      gravity: 480,
+      rotSpeed: 10,
+      alpha: 0.95,
+      offset: 24,
+    });
+    this.lastConfetti = { kind, count: requested };
+  }
+
+  /** Q1 level-clear canvas flash + confetti. */
+  levelClearFx(): void {
+    this.flashEdge();
+    this.confettiBurst('clear');
+  }
+
+  /** Update transient canvas FX (confetti, flash, shake) while a result card is on screen. */
+  updateOverlay(dt: number): void {
+    this.updateVisuals(dt);
+  }
+
   /** +1 combo for a star, near miss, pickup, shield block or bomb. */
   private bumpCombo(): void {
     this.combo++;
+    if (this.combo > this.maxCombo) this.maxCombo = this.combo;
     this.lastComboTime = this.time;
   }
 
   /** One-shot glow: ease in, then ease out, capped at 0.18 and never pulsing. */
   private addGlow(kind: 'local' | 'screen', x: number, y: number, rgb: string, peakRaw: number, upMs: number, downMs: number): void {
-    if (this.reducedMotion) return;
-    this.glowTimes = this.glowTimes.filter((t) => this.fxClock - t <= 1);
+    if (this.reducedMotion || this.calm || this.lowFx) return;
+    let write = 0;
+    for (let i = 0; i < this.glowTimes.length; i++) {
+      if (this.fxClock - this.glowTimes[i] <= 1) this.glowTimes[write++] = this.glowTimes[i];
+    }
+    this.glowTimes.length = write;
     if (kind === 'screen') {
       if (this.glowTimes.length >= FEEL.maxScreenGlowsPerSecond) return;
       this.glowTimes.push(this.fxClock);
     }
-    const peak = Math.min(FEEL.maxScreenGlow, Math.max(0, peakRaw));
+    const peak = Math.min(FEEL.maxScreenGlow, Math.max(0, peakRaw)) * (this.softerEffects ? 0.5 : 1);
     if (this.glows.length >= 8) this.glows.shift();
     this.glows.push({ kind, x, y, rgb, peak, up: upMs / 1000, down: downMs / 1000, age: 0 });
     this.lastGlow = { kind, peak, upMs, downMs, rgb };
@@ -371,7 +837,7 @@ export class GameEngine {
   private addStarPop(x: number, y: number, text: string): void {
     const id = y - FEEL.starPopStartAbove;
     const life = FEEL.starPopMs / 1000;
-    const rise = this.reducedMotion ? 0 : FEEL.starPopRise;
+    const rise = this.reducedMotion || this.calm ? 0 : FEEL.starPopRise;
     if (this.starPops.length >= FEEL.starPopCap) this.starPops.shift();
     this.starPops.push({
       x,
@@ -408,10 +874,18 @@ export class GameEngine {
     rgb: string,
     rmMs = ms,
   ): void {
-    const isStatic = this.reducedMotion;
+    const isStatic = this.reducedMotion || this.calm;
+    if (this.calm && !this.reducedMotion) {
+      // Calm Play: one static 6 px ring, 150 ms, no growth. Softer effects drops it to 40% opacity.
+      const life = 0.15;
+      const alpha = this.softer ? 0.4 : 1;
+      this.particles.ring(x, y, r1, 0, life, 6, rgb, alpha);
+      this.lastRing = { kind, r0, r1, life, width: 6, rgb, static: true };
+      return;
+    }
     const life = (isStatic ? rmMs : ms) / 1000;
-    if (isStatic) this.particles.ring(x, y, r1, 0, life, width, rgb);
-    else this.particles.ring(x, y, r0, (r1 - r0) / life, life, width, rgb);
+    if (isStatic) this.particles.ring(x, y, r1, 0, life, width, rgb, this.softer ? 0.4 : 1);
+    else this.particles.ring(x, y, r0, (r1 - r0) / life, life, width, rgb, this.softer ? 0.4 : 1);
     this.lastRing = { kind, r0, r1, life, width, rgb, static: isStatic };
   }
 
@@ -424,7 +898,7 @@ export class GameEngine {
     this.fxClock += dt;
     // Keep the QA particle budget trim in gauntlet phases.
     const gauntletPhase = Boolean(this.gauntletRun && this.gauntletRun.active && !this.gauntletRun.done);
-    this.particles.setDensity(gauntletPhase ? 0.7 : 1);
+    this.particles.setDensity(this.softerEffects ? 0.35 : gauntletPhase ? 0.7 : 1);
     this.particles.update(dt);
     this.updateFloaters(dt);
     this.updateStarPops(dt);
@@ -442,24 +916,30 @@ export class GameEngine {
       if (this.shake < 0.05) this.shake = 0;
     }
     this.flash = Math.max(0, this.flash - dt * 4.2);
+    if (this.stillFlash > 0) this.stillFlash = Math.max(0, this.stillFlash - dt);
+    if (this.hitTint > 0) this.hitTint = Math.max(0, this.hitTint - dt);
     const p = this.player;
     p.pulse *= Math.exp(-7 * dt);
     if (p.pulse < 0.005) p.pulse = 0;
 
-    // Orb trail: 0-6 nodes, newest at 0.22 opacity down to 0.06. Never with Reduce Motion.
-    if (this.reducedMotion || this.combo <= 0) {
+    // Orb trail: 0-6 nodes, newest at 0.22 opacity down to 0.06. Never with Reduce Motion or lowFx.
+    if (this.reducedMotion || this.calm || this.lowFx || this.combo <= 0) {
       this.comboTrail.length = 0;
-      this.trailSamples.length = 0;
+      this.resetTrailSamples();
     } else {
-      this.trailSamples.unshift({ x: p.x, y: p.y });
-      if (this.trailSamples.length > 24) this.trailSamples.length = 24;
+      this.trailHead = (this.trailHead + 1) % 24;
+      const newest = this.trailSamples[this.trailHead];
+      newest.x = p.x;
+      newest.y = p.y;
+      if (this.trailCount < 24) this.trailCount++;
       const count = Math.min(COMBO.maxTrailNodes, this.combo);
       for (let i = 0; i < count; i++) {
         const alpha =
           count <= 1
             ? COMBO.trailAlphaNear
             : COMBO.trailAlphaNear - (COMBO.trailAlphaNear - COMBO.trailAlphaFar) * (i / (count - 1));
-        const sample = this.trailSamples[Math.min(this.trailSamples.length - 1, (i + 1) * 2)];
+        const sampleIndex = Math.min(this.trailCount - 1, (i + 1) * 2);
+        const sample = this.trailSamples[(this.trailHead - sampleIndex + 24) % 24];
         const x = sample ? sample.x : p.x;
         const y = sample ? sample.y : p.y;
         const node = this.comboTrail[i];
@@ -497,6 +977,11 @@ export class GameEngine {
       density: this.particles.density,
       maxScreenGlow: FEEL.maxScreenGlow,
       flash: this.flash,
+      flashRgb: this.flashRgb,
+      confetti: items.filter((q) => q.shape === 'confetti').length,
+      confettiMax: JUICE_PASS.confetti.max,
+      lastConfetti: this.lastConfetti ? { ...this.lastConfetti } : null,
+      lastHitStop: this.lastHitStop ? { ...this.lastHitStop } : null,
       bombEvents: this.bombEvents,
       lastRing: this.lastRing ? { ...this.lastRing } : null,
       lastSparks: this.lastSparks ? { ...this.lastSparks } : null,
@@ -508,6 +993,7 @@ export class GameEngine {
   }
 
   /** Debug only: clear transient particles and FX logs before one event check. */
+  // DEV_TOOLS_START
   debugClearFx(): void {
     this.particles.clear();
     this.floaters.length = 0;
@@ -524,34 +1010,64 @@ export class GameEngine {
     this.lastShake = null;
     this.lastIcon = null;
     this.lastFreeze = null;
+    this.lastConfetti = null;
+    this.lastHitStop = null;
+    this.flashRgb = JUICE_PASS.flash.rgb;
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: set the combo count for chip/trail checks. */
+  // DEV_TOOLS_START
   debugSetCombo(value: number): void {
     this.combo = Math.max(0, Math.min(999, Math.floor(value)));
     this.lastComboTime = this.time;
     this.lastNearMissTime = this.time;
-    this.trailSamples.length = 0;
+    this.resetTrailSamples();
   }
+  // DEV_TOOLS_END
+
 
   /** Change the orb look (colours of trail, death burst and spawn flourish). */
   setSkin(skin: SkinDef): void {
     this.skin = skin;
   }
 
+  /** Daily Challenge seed (number = daily mode, null = normal live modes). */
+  setDailyChallengeSeed(seed: number | null): void {
+    this.dailySeed = seed !== null && Number.isFinite(seed) ? (seed as number) >>> 0 : null;
+    this.dailyMode = this.dailySeed !== null;
+  }
+
+  /** True while the engine is in a Daily Challenge run. */
+  get isDailyChallenge(): boolean {
+    return this.dailyMode;
+  }
+
+  private rr(min: number, max: number): number {
+    return min + this.dailyRng() * (max - min);
+  }
+
   /** Start a fresh run in the given layout (campaignLevel = null starts Infinite). */
-  reset(layout: WorldLayout, campaignLevel: LevelDef | null = null): void {
+  reset(layout: WorldLayout, campaignLevel: LevelDef | null = null, steady = false, startTime = 0): void {
+    const start = campaignLevel && Number.isFinite(startTime) && startTime > 0 ? startTime : 0;
     this.world.width = layout.width;
     this.world.height = layout.height;
     this.bottomOffset = layout.bottomOffset;
 
+    this.dailyMode = campaignLevel === null && this.dailySeed !== null;
+    this.dailyRng = this.dailyMode
+      ? mulberry32((((this.dailySeed as number) ^ 0x9e3779b9) >>> 0))
+      : Math.random;
     this.runMode = campaignLevel ? 'campaign' : 'infinite';
     this.campaign = campaignLevel;
+    this.steady = Boolean(campaignLevel && steady);
+    this.slowHold = false;
     this.mechs.reset(layout.width);
     this.banner = '';
     this.streamQueue = [];
     this.prevGapCentre = layout.width / 2;
-    this.campaignSecond = 0;
+    this.campaignSecond = campaignLevel ? Math.floor(start) : 0;
     this.starsTimer = CAMPAIGN_SCORING.starInterval;
     this.lastMGAt = -99;
     this.lastFanAt = -99;
@@ -562,12 +1078,27 @@ export class GameEngine {
     this.deepTier = -1;
     this.deepMechTimer = 6;
     this.nextObstacleId = 1_000_000;
+    this.spawnLog.length = 0;
+    this.infiniteOpening = campaignLevel === null && !this.dailyMode;
+    this.openingSpawns = 0;
+    this.openingNextAt = INFINITE_OPENING_START;
+    this.lateCursor = 0;
+    this.lateLaneFreeAt = [-99, -99, -99];
+    this.lateLaneBlockedAt = [-99, -99, -99];
+    this.lateLaneShieldUntil = [-99, -99, -99];
+    this.lateLastPairFree = 0;
+    this.lateLasersSincePair = 0;
+    this.lateLaserSide = 'right';
+    this.lateLaserAt = -99;
+    this.lateOuterCursor = 0;
+    this.lateStairCursor = 0;
+    this.lateExtraWall = campaignLevel?.id === 70 && start >= 45;
     this.gauntletRun = null;
     if (campaignLevel?.gauntlet) {
       const def = campaignLevel.gauntlet;
       this.gauntletRun = {
         def,
-        start: def.start(campaignLevel.target),
+        start: halfwayBossSpawnTime(start, def.start(campaignLevel.target)),
         fired: def.entries.map(() => false),
         wave: 0,
         active: false,
@@ -577,13 +1108,96 @@ export class GameEngine {
       };
     }
 
+    // BOSS 03 LOCK CORE uses its own deterministic 36-wave schedule.
+    this.boss3Log.length = 0;
+    this.boss3Hazards.length = 0;
+    this.boss3NextId = 1;
+    this.boss3Run = null;
+    if (campaignLevel?.boss3) {
+      const hasViewport =
+        typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth > 0;
+      const arena = hasViewport ? boss3ArenaFor(window.innerWidth) : BOSS3_ARENAS.phone;
+      this.boss3Run = {
+        schedule: shiftBoss3ScheduleForStart(boss3Schedule(arena), start),
+        arena,
+        arenaId: arena.id,
+        nextWave: 0,
+        wavesCleared: 0,
+        pips: 0,
+        clearing: false,
+        clearStart: 0,
+        fadeLogged: false,
+        finished: false,
+        active: true,
+        coreAlpha: 1,
+        planeY: layout.height - layout.bottomOffset,
+      };
+    }
+
+    // BOSS 05 BOUNCE CORE: fresh 48-pip run, no random spawns.
+    this.boss5 = null;
+    this.boss5Orbs.length = 0;
+    this.boss5Log.length = 0;
+    this.nextBossOrbId = 1;
+    this.nextBossVolleyId = 1;
+    if (campaignLevel?.boss5) {
+      this.boss5 = {
+        phase: 0,
+        beat: 0,
+        attempt: 1,
+        pips: 0,
+        phasePips: 0,
+        activeKind: null,
+        activeBeat: 0,
+        activeAttempt: 0,
+        activeClean: true,
+        activeWallId: 0,
+        activeVolleyId: 0,
+        activeSpawnAt: 0,
+        volleyTotal: 0,
+        volleyLaunched: 0,
+        volleyExited: 0,
+        launchQueue: [],
+        nextBeatAt: halfwayBossSpawnTime(start, 0),
+        inPause: false,
+        lastPipAt: -99,
+        lastPipKind: null,
+        finSide: null,
+        finished: false,
+      };
+    }
+    // BOSS 04 ECHO CORE uses its own fixed gate schedule instead of random spawns.
+    this.boss4Log.length = 0;
+    this.boss4Sweepers.length = 0;
+    this.boss4Run = null;
+    if (campaignLevel?.boss4) {
+      const schedule = shiftBoss4ScheduleForStart(
+        boss4Schedule('phone', layout.width, layout.height),
+        start,
+      );
+      this.boss4Run = {
+        schedule,
+        gates: new Map(),
+        nextGate: 0,
+        nextSweeper: 0,
+        wavesCleared: 0,
+        pips: 0,
+        clearing: false,
+        clearStart: 0,
+        fadeLogged: false,
+        finished: false,
+        active: true,
+        coreAlpha: 1,
+      };
+    }
+
     this.obstacles.length = 0;
     this.pickups.length = 0;
     this.floaters.length = 0;
     this.starPops.length = 0;
     this.glows.length = 0;
     this.comboTrail.length = 0;
-    this.trailSamples.length = 0;
+    this.resetTrailSamples();
     this.particles.clear();
     this.freezeTime = 0;
     this.shakeLeft = 0;
@@ -596,9 +1210,11 @@ export class GameEngine {
     this.lastShake = null;
     this.lastIcon = null;
     this.lastFreeze = null;
-    this.spawner.reset();
+    this.lastConfetti = null;
+    this.lastHitStop = null;
+    this.spawner.reset(this.dailyMode ? this.dailySeed : null);
 
-    this.time = 0;
+    this.time = start;
     this.score = 0;
     this.bombEvents = 0;
     this.level = campaignLevel ? campaignLevel.id : 1;
@@ -608,6 +1224,8 @@ export class GameEngine {
     this.invulnerable = false;
     this.shake = 0;
     this.flash = 0;
+    this.stillFlash = 0;
+    this.hitTint = 0;
     this.playerVx = 0;
     this.nextPickupId = 1;
 
@@ -628,14 +1246,17 @@ export class GameEngine {
     this.ghostMechTouched.clear();
     this.protectLock = 0;
     this.combo = 0;
+    this.maxCombo = 0;
+    this.hazardsDodged = 0;
     this.lastNearMissTime = -99;
     this.lastComboTime = -99;
     this.powerTokens.length = 0;
     this.powerTimer = campaignLevel ? CAMPAIGN_SCORING.tokenFirst : POWER.firstDelay;
     this.nextPowerId = 1;
 
-    this.spawnTimer = campaignLevel ? (campaignLevel.opening ? 1.5 : 0.8) : TUNING.firstSpawnDelay;
+    this.spawnTimer = campaignLevel ? (campaignLevel.opening && start === 0 ? 1.5 : 0.8) : INFINITE_OPENING_START;
     this.bonusTimer = campaignLevel ? CAMPAIGN_SCORING.starInterval : TUNING.firstBonusDelay;
+    this.patternStarTimer = 0;
     this.shieldTimer = TUNING.firstShieldDelay;
     this.trailTimer = 0;
 
@@ -647,8 +1268,8 @@ export class GameEngine {
     p.pulse = 0;
     p.alive = true;
 
-    // Spawn flourish in the skin's trail colours (skipped with reduced motion).
-    if (this.reducedMotion) return;
+    // Spawn flourish in the skin's trail colours (skipped with reduced motion or Calm Play).
+    if (this.reducedMotion || this.calm) return;
     const trail = this.skin.trail;
     this.particles.ring(p.x, p.y, p.radius * 0.8, 300, 0.36, 7, trail[1]);
     this.particles.emit({
@@ -739,12 +1360,14 @@ export class GameEngine {
 
     const W = this.world.width;
     const H = this.world.height;
+    this.slowHold = Boolean(control.holdSlow);
     this.time += dt;
 
     // Campaign: score per full second alive, then win on the target time.
+    // BOSS 05, BOSS 04 and BOSS 03 have no timer: they win on their own boss end state.
     if (this.campaign) {
       this.updateCampaignScore();
-      if (this.time >= this.campaign.target) {
+      if (!this.campaign.boss5 && !this.campaign.boss4 && !this.campaign.boss3 && this.time >= this.campaign.target) {
         this.time = this.campaign.target;
         this.win();
         return;
@@ -824,9 +1447,12 @@ export class GameEngine {
       }
     }
 
-    // Player steering: one target, no inertia.
-    const minX = p.radius + PLAYER.sidePadding;
-    const maxX = W - p.radius - PLAYER.sidePadding;
+    // Player steering: one target, no inertia. BOSS 03 keeps the orb inside its lane arena.
+    const arena3 = this.campaign?.boss3 ? this.boss3Run?.arena : null;
+    const minX = arena3 ? boss3ContentOffset(arena3, W) + p.radius : p.radius + PLAYER.sidePadding;
+    const maxX = arena3
+      ? boss3ContentOffset(arena3, W) + arena3.contentW - p.radius
+      : W - p.radius - PLAYER.sidePadding;
     const prevX = p.x;
     const speedScale =
       typeof control.speedScale === 'number' && Number.isFinite(control.speedScale)
@@ -863,9 +1489,27 @@ export class GameEngine {
     if (this.campaign) {
       this.updateCampaignSpawns(dt, W);
     } else {
-      this.spawnTimer -= dt;
-      if (this.spawnTimer <= 0) {
-        const speed = speedFor(this.time);
+      if (this.infiniteOpening) {
+        if (this.time >= INFINITE_OPENING_END) {
+          // Handover at 30 s: E becomes 7. Keep the existing spawner and carry the
+          // remaining opening timer across, capped at 0.85 s (no burst, no long gap).
+          this.infiniteOpening = false;
+          this.spawnTimer = Math.max(
+            0.0001,
+            Math.min(INFINITE_HANDOVER_CAP, this.openingNextAt - this.time) - dt,
+          );
+        } else if (this.openingSpawns < 30 && this.time + 1e-9 >= this.openingNextAt) {
+          const scheduledAt = this.openingNextAt;
+          this.spawnOpeningGroup(W);
+          this.openingSpawns++;
+          this.openingNextAt = scheduledAt + openingIntervalAt(scheduledAt);
+          this.spawnTimer = Math.max(0.0001, this.openingNextAt - this.time);
+        }
+      } else {
+        this.spawnTimer -= dt;
+      }
+      if (!this.infiniteOpening && this.spawnTimer <= 0) {
+        const speed = this.dailyMode ? dailyChallengeSpeedFor(this.time) : infiniteSpeedFor(this.time);
         const result = this.spawner.next({
           width: W,
           height: H,
@@ -873,7 +1517,10 @@ export class GameEngine {
           level: this.level,
           speed,
           playerX: p.x,
+          playerY: p.y,
           existing: this.obstacles,
+          daily: this.dailyMode,
+          rng: () => this.dailyRng(),
         });
         const room = DIFFICULTY.maxHazards - this.obstacles.length;
         if (result.hazards.length > 0 && result.hazards.length <= room) {
@@ -889,7 +1536,7 @@ export class GameEngine {
       if (this.powerTimer <= 0) {
         if (this.powerTokens.length === 0) {
           this.spawnPowerToken();
-          this.powerTimer = rand(POWER.gapMin, POWER.gapMax);
+          this.powerTimer = this.rr(POWER.gapMin, POWER.gapMax);
         } else {
           this.powerTimer = 1;
         }
@@ -898,17 +1545,20 @@ export class GameEngine {
       // Pickup schedule.
       this.bonusTimer -= dt;
       if (this.bonusTimer <= 0) {
-        this.bonusTimer = rand(TUNING.bonusGapMin, TUNING.bonusGapMax);
+        this.bonusTimer = this.rr(TUNING.bonusGapMin, TUNING.bonusGapMax);
         if (!this.pickups.some((q) => q.kind === 'bonus')) this.spawnPickup('bonus');
       }
+      // STAR SHOWER / TWIN STARS add stars only; star pickup value is unchanged.
+      // Daily Challenge has no modifier cycle at all.
+      if (!this.dailyMode) this.updateInfiniteStarModifier(dt);
       this.shieldTimer -= dt;
       if (this.shieldTimer <= 0) {
-        this.shieldTimer = rand(TUNING.shieldGapMin, TUNING.shieldGapMax);
+        this.shieldTimer = this.rr(TUNING.shieldGapMin, TUNING.shieldGapMax);
         if (!this.pickups.some((q) => q.kind === 'shield')) this.spawnPickup('shield');
       }
 
       // DEEP REDLINE mechanics join after 240 s in this order: BN, LS, SP, HM, FN, MF, SZ.
-      this.updateDeepMechanics(dt, W);
+      if (!this.dailyMode) this.updateDeepMechanics(dt, W);
     }
 
     this.mechs.update(dt, {
@@ -918,11 +1568,36 @@ export class GameEngine {
       onBanner: (text) => this.emitBanner(text),
       reducedMotion: this.reducedMotion,
     });
+    this.updateBoss5(dt);
+    if (this.boss5?.finished) return;
+    if (this.boss4Run?.active) this.updateBoss4Tick(dt);
+    if (this.boss3Run?.active) this.updateBoss3Tick(dt);
+    if (this.mode !== 'running') return;
     this.moveObstacles(dt);
     this.movePickups(dt);
     this.cull();
     this.collide();
     if (this.player.alive) this.checkNearMisses();
+  }
+
+  /** Pass D star modifiers: extra stars only, normal star value, same in calm/RM. */
+  private updateInfiniteStarModifier(dt: number): void {
+    const mode = modifierForTime(this.time).stars;
+    if (mode === 'normal') {
+      this.patternStarTimer = 0;
+      return;
+    }
+    this.patternStarTimer -= dt;
+    if (this.patternStarTimer > 0) return;
+    const bonusCount = this.pickups.filter((q) => q.kind === 'bonus').length;
+    if (mode === 'shower') {
+      this.patternStarTimer = 0.85;
+      if (bonusCount < 4) this.spawnPickup('bonus');
+    } else {
+      this.patternStarTimer = 1.6;
+      const add = Math.min(2, Math.max(0, 4 - bonusCount));
+      for (let i = 0; i < add; i++) this.spawnPickup('bonus');
+    }
   }
 
   /** Campaign uses m(L); Infinite adds Deep Redline tiers. Double Points and fever multiply the score. */
@@ -949,7 +1624,7 @@ export class GameEngine {
       JUICE.levelFlash,
       -10,
     );
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     this.particles.ring(p.x, p.y, p.radius * 0.9, 260, JUICE.levelFlash, 6, '167,139,250');
   }
 
@@ -960,24 +1635,34 @@ export class GameEngine {
   }
 
   /** Debug only: add base points through the normal multiplier path. */
+  // DEV_TOOLS_START
   debugGain(base: number): void {
     this.addScore(base * this.scoreMultiplier());
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: freeze the score and end the run now (tests the death-time commit). */
+  // DEV_TOOLS_START
   debugKill(scoreRaw: number): void {
     if (this.mode !== 'running') return;
     this.score = Math.max(0, Number.isFinite(scoreRaw) ? Math.floor(scoreRaw) : 0);
     const p = this.player;
     this.dieFrom(p.x, p.y, 60, 60);
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: toggle a test shield so checks do not end in a death. */
+  // DEV_TOOLS_START
   debugGod(): void {
     this.invulnerable = !this.invulnerable;
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: drop a star at an offset from the orb (to test Magnet). */
+  // DEV_TOOLS_START
   debugStar(dx: number, dy: number): void {
     const p = this.player;
     this.pickups.push({
@@ -990,8 +1675,11 @@ export class GameEngine {
       phase: 0,
     });
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: send a block past the orb with a 35 unit gap (to test the combo). */
+  // DEV_TOOLS_START
   debugNearMiss(): void {
     const p = this.player;
     this.obstacles.push({
@@ -1006,17 +1694,23 @@ export class GameEngine {
       phase: 0,
     });
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: drop a block right on the orb (to test Ghost and shields). */
+  // DEV_TOOLS_START
   debugBlockOnOrb(): void {
     const p = this.player;
     this.obstacles.push({ id: this.nextObstacleId--, kind: 'block', x: p.x, y: p.y, w: 90, h: 60, vx: 0, vy: 0, phase: 0 });
   }
+  // DEV_TOOLS_END
+
 
   /** Debug only: force one mechanic to spawn now (campaign and Infinite). */
+  // DEV_TOOLS_START
   debugForceMech(code: string): boolean {
     const W = this.world.width;
-    const speed = this.campaign ? this.campaign.speed : speedFor(this.time);
+    const speed = this.campaign ? this.campaign.speed : infiniteSpeedFor(this.time);
     const px = this.player.x;
     switch (code) {
       case 'MG':
@@ -1062,6 +1756,8 @@ export class GameEngine {
         return false;
     }
   }
+  // DEV_TOOLS_END
+
 
   private checkMilestones(): void {
     while (this.score >= this.nextMilestone) {
@@ -1078,7 +1774,7 @@ export class GameEngine {
     const cx = this.world.width / 2;
     const cy = this.world.height * 0.4;
     this.addFloater(cx, cy, `${value}!`, JUICE.milestoneTextSize, '255,243,196', JUICE.milestoneTextLife, -12);
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     this.particles.emit({
       count: JUICE.milestoneParticles,
       x: cx,
@@ -1196,6 +1892,54 @@ export class GameEngine {
     };
   }
 
+  get boss4Pips(): number {
+    return this.boss4Run?.pips ?? 0;
+  }
+
+  get boss4Info(): Boss4Info {
+    const run = this.boss4Run;
+    if (!run) {
+      return {
+        active: false,
+        pips: 0,
+        phase: 1,
+        phaseIndex: 0,
+        phasePips: 0,
+        totalPips: BOSS4.totalPips,
+        pipsPerPhase: BOSS4.pipsPerPhase,
+        wavesSpawned: 0,
+        wavesCleared: 0,
+        finished: false,
+        clearing: false,
+        coreAlpha: 0,
+        nextGateAt: null,
+        nextGateWave: null,
+        sweepers: 0,
+        log: this.boss4Log,
+      };
+    }
+    const phase = run.wavesCleared < 15 ? 1 : run.wavesCleared < 30 ? 2 : 3;
+    const next = run.schedule.gates[run.nextGate];
+    return {
+      active: run.active && !run.finished,
+      pips: run.pips,
+      phase: phase as 1 | 2 | 3,
+      phaseIndex: phase - 1,
+      phasePips: Math.max(0, Math.min(15, run.pips - (phase - 1) * 15)),
+      totalPips: BOSS4.totalPips,
+      pipsPerPhase: BOSS4.pipsPerPhase,
+      wavesSpawned: run.nextGate,
+      wavesCleared: run.wavesCleared,
+      finished: run.finished,
+      clearing: run.clearing,
+      coreAlpha: run.coreAlpha,
+      nextGateAt: next ? next.time : null,
+      nextGateWave: next ? next.wave : null,
+      sweepers: this.boss4Sweepers.length,
+      log: this.boss4Log,
+    };
+  }
+
   private emitBanner(text: string): void {
     this.banner = text;
     this.onEvent({ type: 'banner', text });
@@ -1206,6 +1950,7 @@ export class GameEngine {
     this.mode = 'won';
     this.feverTime = 0;
     this.onEvent({ type: 'win' });
+    this.levelClearFx();
   }
 
   private updateCampaignScore(): void {
@@ -1360,9 +2105,491 @@ export class GameEngine {
     }
   }
 
+  /** BOSS 04: spawn fixed gates and P3 sweepers from the deterministic schedule. */
+  private updateBoss4Spawns(): void {
+    const run = this.boss4Run;
+    if (!run || !run.active || run.finished || run.clearing) return;
+    const gates = run.schedule.gates;
+    while (run.nextGate < gates.length && this.time + 1e-9 >= gates[run.nextGate].time) {
+      const def = gates[run.nextGate];
+      const wall = this.mechs.spawnWall('WG', [{ centre: def.centre, width: def.gapWidth }], def.speed);
+      wall.w = this.world.width;
+      wall.h = BOSS4.gateHeightPhone;
+      wall.y = BOSS4.spawnY;
+      wall.gauntlet = true;
+      run.gates.set(wall.id, { def, clean: true, hitLogged: false });
+      this.boss4Log.push({
+        t: this.time,
+        event: 'gate-spawn',
+        scheduled: def.time,
+        wave: def.wave,
+        phase: def.phase,
+        group: def.group,
+        lane: def.lane,
+        centre: def.centre,
+        gap: def.gapWidth,
+        speed: def.speed,
+      });
+      run.nextGate++;
+    }
+    const sweepers = run.schedule.sweepers;
+    while (run.nextSweeper < sweepers.length && this.time + 1e-9 >= sweepers[run.nextSweeper].spawnTime) {
+      const def = sweepers[run.nextSweeper];
+      const x = def.minX === def.maxX ? def.minX : def.side === 'left' ? def.maxX : def.minX;
+      const vx = def.side === 'left' ? -def.speed : def.speed;
+      this.boss4Sweepers.push({
+        id: def.id,
+        phase: def.phase,
+        group: def.group,
+        x,
+        y: def.y,
+        w: def.w,
+        h: def.h,
+        vx,
+        speed: def.speed,
+        side: def.side,
+        minX: def.minX,
+        maxX: def.maxX,
+        gapCentre: def.gapCentre,
+        gapWidth: def.gapWidth,
+        spawnTime: def.spawnTime,
+        expiresAt: def.expiresAt,
+      });
+      this.boss4Log.push({
+        t: this.time,
+        event: 'sweeper-spawn',
+        scheduled: def.spawnTime,
+        phase: def.phase,
+        group: def.group,
+        side: def.side,
+        speed: def.speed,
+        x,
+        y: def.y,
+        minX: def.minX,
+        maxX: def.maxX,
+        gap: def.gapWidth,
+        centre: def.gapCentre,
+      });
+      run.nextSweeper++;
+    }
+  }
+
+  /** BOSS 04: move sweepers, score exited gates, run the safe pause and 200 ms core fade. */
+  private updateBoss4Tick(dt: number): void {
+    const run = this.boss4Run;
+    if (!run || !run.active || run.finished) return;
+    const H = this.world.height;
+    const walls = this.mechs.walls;
+
+    // Crossed the bottom edge this frame: count the wave exactly at exit.
+    for (let i = walls.length - 1; i >= 0; i--) {
+      const w = walls[i];
+      const rec = run.gates.get(w.id);
+      if (!rec) continue;
+      if (w.y - w.h / 2 >= H - 1e-9) {
+        walls.splice(i, 1);
+        this.completeBoss4Wave(rec, this.time);
+      }
+    }
+    // Fallback for a wall removed inside MechSystem (large dt).
+    const live = new Set(walls.map((w) => w.id));
+    for (const [wallId, rec] of Array.from(run.gates.entries())) {
+      if (!live.has(wallId)) this.completeBoss4Wave(rec, this.time);
+    }
+
+    if (run.clearing) {
+      const elapsed = this.time - run.clearStart;
+      const fadeElapsed = elapsed - BOSS4.safePause;
+      // Reduce Motion and Calm Play cut the core out at fade start; timings stay the same.
+      if (fadeElapsed > 0) run.coreAlpha = this.extrasOff ? 0 : Math.max(0, 1 - fadeElapsed / BOSS4.fadeSeconds);
+      if (!run.fadeLogged && fadeElapsed >= -1e-9) {
+        run.fadeLogged = true;
+        this.boss4Log.push({ t: this.time, event: 'core-fade-start', ms: BOSS4.fadeMs });
+      }
+      if (elapsed >= BOSS4.safePause + BOSS4.fadeSeconds - 1e-9) {
+        run.coreAlpha = 0;
+        run.finished = true;
+        run.active = false;
+        this.boss4Log.push({ t: this.time, event: 'boss-clear', pips: run.pips });
+        this.win();
+      }
+      return;
+    }
+
+    // Sweepers: 496 px/s side sweep, outside the gap span, removed when their group is done.
+    for (let i = this.boss4Sweepers.length - 1; i >= 0; i--) {
+      const s = this.boss4Sweepers[i];
+      s.x += s.vx * dt;
+      if (s.x <= s.minX) {
+        s.x = s.minX;
+        s.vx = Math.abs(s.vx);
+      } else if (s.x >= s.maxX) {
+        s.x = s.maxX;
+        s.vx = -Math.abs(s.vx);
+      }
+      if (this.time >= s.expiresAt) {
+        this.boss4Log.push({ t: this.time, event: 'sweeper-despawn', phase: s.phase, group: s.group, x: s.x });
+        this.boss4Sweepers.splice(i, 1);
+      }
+    }
+  }
+
+  private completeBoss4Wave(rec: { def: Boss4GateDef; clean: boolean; hitLogged: boolean }, t: number): void {
+    const run = this.boss4Run;
+    if (!run) return;
+    // Remove by the gate's map key: find the wall id for this record.
+    for (const [wallId, entry] of Array.from(run.gates.entries())) {
+      if (entry !== rec) continue;
+      run.gates.delete(wallId);
+      break;
+    }
+    run.wavesCleared++;
+    if (rec.clean) run.pips++;
+    this.boss4Log.push({
+      t,
+      event: 'gate-exit',
+      wave: rec.def.wave,
+      phase: rec.def.phase,
+      group: rec.def.group,
+      clean: rec.clean,
+      pip: rec.clean ? 1 : 0,
+      pips: run.pips,
+    });
+    if (run.wavesCleared === 15 || run.wavesCleared === 30) {
+      this.boss4Log.push({ t, event: 'phase', phase: run.wavesCleared === 15 ? 2 : 3 });
+    }
+    if (run.wavesCleared >= BOSS4.waves) {
+      run.clearing = true;
+      run.clearStart = t;
+      for (const s of this.boss4Sweepers) {
+        this.boss4Log.push({ t, event: 'sweeper-despawn', phase: s.phase, group: s.group, x: s.x });
+      }
+      this.boss4Sweepers.length = 0;
+      this.boss4Log.push({ t, event: 'safe-pause', pause: BOSS4.safePause });
+    }
+  }
+
+  private boss4MarkWallHit(ref: unknown): void {
+    const run = this.boss4Run;
+    if (!run || !run.active || run.finished) return;
+    const id = (ref as { id?: number } | null)?.id;
+    if (id === undefined) return;
+    const rec = run.gates.get(id);
+    if (!rec || !rec.clean) return;
+    rec.clean = false;
+    this.boss4Log.push({
+      t: this.time,
+      event: 'hit',
+      wave: rec.def.wave,
+      phase: rec.def.phase,
+      group: rec.def.group,
+      sweeper: false,
+    });
+  }
+
+  private boss4MarkGroupHit(group: number): void {
+    const run = this.boss4Run;
+    if (!run || !run.active || run.finished) return;
+    for (const rec of run.gates.values()) {
+      if (rec.def.group !== group || rec.def.phase !== 3) continue;
+      if (rec.clean) rec.clean = false;
+      if (!rec.hitLogged) {
+        rec.hitLogged = true;
+        this.boss4Log.push({
+          t: this.time,
+          event: 'hit',
+          wave: rec.def.wave,
+          phase: rec.def.phase,
+          group: rec.def.group,
+          sweeper: true,
+        });
+      }
+    }
+  }
+
+  get boss3Pips(): number {
+    return this.boss3Run?.pips ?? 0;
+  }
+
+  get boss3Info(): Boss3Info {
+    const run = this.boss3Run;
+    if (!run) {
+      return {
+        active: false,
+        pips: 0,
+        phase: 1,
+        phaseIndex: 0,
+        phasePips: 0,
+        totalPips: BOSS3.totalPips,
+        pipsPerPhase: BOSS3.pipsPerPhase,
+        wavesSpawned: 0,
+        wavesCleared: 0,
+        finished: false,
+        clearing: false,
+        coreAlpha: 0,
+        nextWaveAt: null,
+        nextWave: null,
+        remainingWarning: null,
+        hazards: 0,
+        arena: 'phone',
+        log: this.boss3Log,
+      };
+    }
+    const phase = run.wavesCleared < 12 ? 1 : run.wavesCleared < 24 ? 2 : 3;
+    const next = run.schedule.waves[run.nextWave];
+    const activeHazard = this.boss3Hazards.find((h) => !h.resolved);
+    return {
+      active: run.active && !run.finished,
+      pips: run.pips,
+      phase: phase as 1 | 2 | 3,
+      phaseIndex: phase - 1,
+      phasePips: Math.max(0, Math.min(12, run.pips - (phase - 1) * 12)),
+      totalPips: BOSS3.totalPips,
+      pipsPerPhase: BOSS3.pipsPerPhase,
+      wavesSpawned: run.nextWave,
+      wavesCleared: run.wavesCleared,
+      finished: run.finished,
+      clearing: run.clearing,
+      coreAlpha: run.coreAlpha,
+      nextWaveAt: next ? next.time : null,
+      nextWave: next ? next.wave : null,
+      remainingWarning: activeHazard ? Math.max(0, activeHazard.impactAt - this.time) : null,
+      hazards: this.boss3Hazards.filter((h) => !h.resolved).length,
+      arena: run.arenaId,
+      log: this.boss3Log,
+    };
+  }
+
+  /** BOSS 03: spawn waves on the fixed schedule and read the lock lane once. */
+  private updateBoss3Spawns(): void {
+    const run = this.boss3Run;
+    if (!run || !run.active || run.finished || run.clearing) return;
+    const W = this.world.width;
+    while (run.nextWave < run.schedule.waves.length) {
+      const def = run.schedule.waves[run.nextWave];
+      if (this.time + 1e-9 < def.time) break;
+      this.spawnBoss3Wave(run, def, W);
+      run.nextWave++;
+    }
+  }
+
+  private spawnBoss3Wave(
+    run: Boss3RunState,
+    def: Boss3WaveDef,
+    W: number,
+  ): void {
+    const spawnAt = this.time;
+    const impactAt = spawnAt + def.warning;
+    const lane = boss3LaneForX(this.player.x, run.arena, W);
+    const lanes = def.kind === 'lock' && def.lanesCovered === 2 ? boss3LockLanes(lane, run.arena) : [lane];
+    let blockX = 0;
+    let blockWidth = def.width;
+    let gapX = 0;
+    let gapWidth = 0;
+    let lockLeft = 0;
+    let lockRight = 0;
+    if (def.kind === 'lock') {
+      const span = boss3LaneSpan(lanes, run.arena, W);
+      blockWidth = def.width;
+      blockX = span.centre - blockWidth / 2;
+      lockLeft = span.left;
+      lockRight = span.right;
+    } else {
+      const geo = boss3GateGeometry(def.blockSide ?? 'left', run.arena, W);
+      blockX = geo.blockX;
+      blockWidth = geo.blockWidth;
+      gapX = geo.gapX;
+      gapWidth = geo.gapWidth;
+    }
+    const hazard: Boss3Hazard = {
+      id: this.boss3NextId++,
+      wave: def.wave,
+      phase: def.phase,
+      kind: def.kind,
+      lane,
+      lanes: lanes.slice(),
+      x: blockX + blockWidth / 2,
+      w: blockWidth,
+      h: def.height,
+      leadY: run.planeY - def.speed * def.warning,
+      speed: def.speed,
+      warning: def.warning,
+      spawnAt,
+      impactAt,
+      scheduled: def.time,
+      clean: true,
+      resolved: false,
+      hitLogged: false,
+      evaded: false,
+      lanesCovered: def.lanesCovered,
+      lockLeft,
+      lockRight,
+      blockSide: def.blockSide,
+      blockX,
+      blockWidth,
+      gapX,
+      gapWidth,
+      outline: def.kind === 'lock' ? BOSS3.markColor : BOSS3.gateColor,
+    };
+    this.boss3Hazards.push(hazard);
+    this.boss3Log.push({
+      t: spawnAt,
+      event: 'wave-spawn',
+      scheduled: def.time,
+      wave: def.wave,
+      phase: def.phase,
+      kind: def.kind,
+      lane,
+      lanes: lanes.slice(),
+      lanesCovered: def.lanesCovered,
+      x: hazard.x,
+      width: blockWidth,
+      gap: gapWidth,
+      blockSide: def.blockSide,
+      blockX,
+      gapX,
+      speed: def.speed,
+      warning: def.warning,
+      impactAt,
+    });
+  }
+
+  /** BOSS 03: move pillars, resolve the plane crossing, then run safe pause + fade. */
+  private updateBoss3Tick(_dt: number): void {
+    const run = this.boss3Run;
+    if (!run || !run.active || run.finished) return;
+    if (run.clearing) {
+      const elapsed = this.time - run.clearStart;
+      const fadeElapsed = elapsed - BOSS3.safePause;
+      // Reduce Motion and Calm Play cut the core out at fade start; timings stay the same.
+      if (fadeElapsed > 0) run.coreAlpha = this.extrasOff ? 0 : Math.max(0, 1 - fadeElapsed / BOSS3.fadeSeconds);
+      if (!run.fadeLogged && fadeElapsed >= -1e-9) {
+        run.fadeLogged = true;
+        this.boss3Log.push({ t: this.time, event: 'core-fade-start', ms: BOSS3.fadeMs });
+      }
+      if (elapsed >= BOSS3.safePause + BOSS3.fadeSeconds - 1e-9) {
+        run.coreAlpha = 0;
+        run.finished = true;
+        run.active = false;
+        this.boss3Log.push({ t: this.time, event: 'boss-clear', pips: run.pips });
+        this.win();
+      }
+      return;
+    }
+    const H = this.world.height;
+    const px = this.player.x;
+    for (let i = this.boss3Hazards.length - 1; i >= 0; i--) {
+      const h = this.boss3Hazards[i];
+      const age = this.time - h.spawnAt;
+      h.leadY = run.planeY - h.speed * h.warning + h.speed * age;
+      if (!h.resolved) {
+        // Leaving the marked lane keeps the orb safe even if it steps back later (no second read).
+        if (h.kind === 'lock' && !h.evaded && (px < h.lockLeft - 1e-9 || px > h.lockRight + 1e-9)) {
+          h.evaded = true;
+        }
+        if (age + 1e-9 >= h.warning) {
+          h.leadY = run.planeY;
+          this.resolveBoss3Wave(h, run);
+        }
+      }
+      if (h.leadY - h.h > H + 60) this.boss3Hazards.splice(i, 1);
+    }
+  }
+
+  private boss3HitsPlayer(h: Boss3Hazard): boolean {
+    const p = this.player;
+    const hitR = PLAYER.hitRadius;
+    const inset = PLAYER.hazardInset;
+    const top = h.leadY - h.h;
+    return circleHitsRect(
+      p.x,
+      p.y,
+      hitR,
+      h.blockX + inset,
+      top + inset,
+      Math.max(1, h.blockWidth - inset * 2),
+      Math.max(1, h.h - inset * 2),
+    );
+  }
+
+  private resolveBoss3Wave(h: Boss3Hazard, run: Boss3RunState): void {
+    h.resolved = true;
+    h.leadY = Math.max(h.leadY, run.planeY);
+    let clean = true;
+    let lethal = false;
+    if ((h.kind !== 'lock' || !h.evaded) && this.boss3HitsPlayer(h)) {
+      h.hitLogged = true;
+      if (!(this.invulnerable || this.powers.ghost > 0 || this.graceTime > 0 || this.mercyTime > 0)) {
+        clean = false;
+        if (this.shieldTime > 0) {
+          if (!this.shieldAbsorbed.has(h)) {
+            this.shieldAbsorbed.add(h);
+            this.smashes++;
+            if (!this.campaign) this.addScore(SCORING.smashPoints * this.scoreMultiplier());
+            this.graceTime = PLAYER.smashGrace;
+            this.bumpCombo();
+            this.smashFx({
+              x: h.blockX + h.blockWidth / 2,
+              y: h.leadY - h.h / 2,
+              w: h.blockWidth,
+              h: h.h,
+            });
+            this.onEvent({ type: 'smash' });
+          }
+        } else {
+          lethal = true;
+        }
+      }
+    }
+    h.clean = clean;
+    run.wavesCleared++;
+    if (clean) run.pips++;
+    this.boss3Log.push({
+      t: this.time,
+      event: 'wave-clear',
+      wave: h.wave,
+      phase: h.phase,
+      kind: h.kind,
+      lane: h.lane,
+      lanes: h.lanes.slice(),
+      x: h.x,
+      width: h.w,
+      warning: h.warning,
+      speed: h.speed,
+      impactAt: h.impactAt,
+      clean,
+      pip: clean ? 1 : 0,
+      pips: run.pips,
+      hit: !clean,
+    });
+    if (run.wavesCleared === 12 || run.wavesCleared === 24) {
+      this.boss3Log.push({ t: this.time, event: 'phase', phase: run.wavesCleared === 12 ? 2 : 3 });
+    }
+    if (!clean) {
+      this.boss3Log.push({ t: this.time, event: 'hit', wave: h.wave, phase: h.phase, kind: h.kind, lane: h.lane });
+    }
+    if (run.wavesCleared >= BOSS3.waves) {
+      run.clearing = true;
+      run.clearStart = this.time;
+      this.boss3Log.push({ t: this.time, event: 'safe-pause', pause: BOSS3.safePause });
+    }
+    if (lethal) this.dieFrom(h.blockX + h.blockWidth / 2, h.leadY, h.blockWidth, h.h);
+  }
+
+
   private updateCampaignSpawns(dt: number, W: number): void {
     const L = this.campaign;
     if (!L) return;
+    if (L.boss3) {
+      this.updateBoss3Spawns();
+      return;
+    }
+    // BOSS 05 runs its own fixed beat director and has no pickups or power tokens.
+    if (L.boss5) return;
+    if (L.boss4) {
+      this.updateBoss4Spawns();
+      return;
+    }
     this.updateStreamQueue(dt, W);
 
     const g = this.gauntletRun;
@@ -1392,7 +2619,7 @@ export class GameEngine {
           const lead = e.code === 'SZ' ? e.warn ?? MECH.zone.warn : 0;
           if (rel >= e.t - lead) {
             g.fired[i] = true;
-            this.fireGauntletEntry(e, g.def.speed, L);
+            this.fireGauntletEntry(e, this.steady ? L.speed : g.def.speed, L);
             if (e.wave > g.wave) {
               g.wave = e.wave;
               this.onEvent({ type: 'gauntlet', wave: g.wave });
@@ -1408,6 +2635,13 @@ export class GameEngine {
         this.mechs.clearGauntletField();
       }
       this.updateCampaignPickups(dt, false);
+      return;
+    }
+
+    // Levels 61-100: fixed three-lane gates with SOLO / PAIR / LASER mix.
+    if (L.id >= LATE_LEVEL_START) {
+      this.updateLateCampaignSpawns(dt, W);
+      this.updateCampaignPickups(dt, true);
       return;
     }
 
@@ -1685,7 +2919,7 @@ export class GameEngine {
     const codes = this.candidateCodes(L);
     if (codes.length === 0) return false;
     for (let attempt = 0; attempt < 6; attempt++) {
-      const code = weightedCode(codes);
+      const code = weightedCode(codes, L);
       if (this.spawnCode(L, code)) return true;
     }
     if (codes.includes('SG') && this.availableRoom() >= 1) {
@@ -1871,6 +3105,207 @@ export class GameEngine {
   }
 
   /** DEEP REDLINE: new mechanics join Infinite after 240 s, in spec order. */
+  /** Infinite opening pattern: gentle outer singles first, then tight gates and pickets. */
+  private spawnOpeningGroup(W: number): void {
+    const t = this.time;
+    const speed = speedFor(t);
+    const lanes = [W * 0.08, W * 0.5, W * 0.92] as const;
+    const i = this.openingSpawns;
+    if (i < 19) {
+      const lane = i % 2 === 0 ? 0 : 2;
+      this.addLaneBlock(lanes[lane], speed, Math.min(220, W * 0.22), 44);
+      this.spawnLog.push({ time: t, kind: 'OPENING', type: 'SOLO', lanes: [lane], freeLane: 1 });
+      return;
+    }
+    // 11-spawn cycle: narrow pair gate (one lane free), left picket, right picket,
+    // mirror gate, right picket, left picket. Every lane stays >= 1.2 s apart and
+    // every spawn leaves one lane clear for the full .80 s window either side.
+    const cycle: ReadonlyArray<['P' | 'S', number]> = [
+      ['P', 0],
+      ['S', 0],
+      ['S', 2],
+      ['P', 2],
+      ['S', 2],
+      ['S', 0],
+      ['P', 0],
+      ['S', 0],
+      ['S', 2],
+      ['P', 2],
+      ['S', 2],
+    ];
+    const [kind, lane] = cycle[i - 19];
+    if (kind === 'P') {
+      const blocked = [0, 1, 2].filter((l) => l !== lane);
+      this.mechs.spawnWall('WG', [{ centre: lanes[lane], width: 50 }], speed);
+      this.spawnLog.push({ time: t, kind: 'OPENING', type: 'PAIR', lanes: blocked, freeLane: lane });
+    } else {
+      this.addLaneBlock(lanes[lane], speed, 40, 44);
+      this.spawnLog.push({
+        time: t,
+        kind: 'OPENING',
+        type: 'SOLO',
+        lanes: [lane],
+        freeLane: lane === 0 ? 2 : 0,
+      });
+    }
+  }
+
+  private addLaneBlock(x: number, speed: number, w: number, h = 44): void {
+    this.obstacles.push({
+      id: this.nextObstacleId++,
+      kind: 'block',
+      x,
+      y: -h / 2 - 24,
+      w,
+      h,
+      vx: 0,
+      vy: speed,
+      phase: this.dailyMode ? this.rr(0, TAU) : rand(0, TAU),
+      free: true,
+    });
+  }
+
+  private updateLateCampaignSpawns(dt: number, _W: number): void {
+    const L = this.campaign;
+    if (!L) return;
+    if (L.id === 70 && !this.lateExtraWall && this.time >= 45) {
+      this.lateExtraWall = true;
+      this.mechs.spawnWall('WG', [{ centre: LATE_LANES[1], width: 360 }], L.speed);
+      this.lateLaneBlockedAt[0] = 45;
+      this.lateLaneBlockedAt[2] = 45;
+      this.lateLaneFreeAt[0] = 45 + 1.22;
+      this.lateLaneFreeAt[2] = 45 + 1.22;
+      this.lateLaneShieldUntil[1] = 45 + 0.82;
+      this.spawnLog.push({ time: this.time, kind: 'EXTRA', type: 'WALL', level: 70, freeLane: 1 });
+    }
+    this.spawnTimer -= dt;
+    if (this.spawnTimer <= 0) {
+      const ok = this.spawnLateGroup(L);
+      this.spawnTimer = ok ? L.interval : 0.02;
+    }
+  }
+
+  private spawnLateGroup(L: LevelDef): boolean {
+    const cycle = L.patternData?.cycle ?? LATE_CYCLES[L.id];
+    if (!cycle) return false;
+    const rule = L.patternData?.rule;
+    const t = this.time;
+    const speed = L.speed;
+    const lanes = LATE_LANES;
+    // Keep the open gap between adjacent lane blocks at or above the 128 px floor.
+    const fairGap = Math.max(FAIR_GAP_FLOOR_PX, L.patternData?.fairGap ?? FAIR_GAP_FLOOR_PX);
+    const maxBlockW = lanes[1] - lanes[0] - fairGap;
+    const soloW = Math.min(LATE_BLOCK_WIDTHS.solo, maxBlockW);
+    const pairW = Math.min(LATE_BLOCK_WIDTHS.pair, maxBlockW);
+    let type = cycle[this.lateCursor % cycle.length];
+    // Twin Gates: no laser in the first 6 s (delay the slot to keep the 7/1/2 mix exact).
+    if (L.id === 61 && t < 6 + 1e-6 && type === 'L') return false;
+    // L70 extra wall at 45 s covers the two outer lanes. Keep that gate's lanes
+    // lane-spacing safe and keep laser safe lanes clear around the wall.
+    const extraGuard = L.id === 70 && t > 45 - 1.22 && t < 45 + 1.22;
+    const extraFreeGuard = L.id === 70 && t > 45 - 0.82 && t < 45 + 0.82;
+    const laneReady = (lane: number) =>
+      this.lateLaneFreeAt[lane] <= t + 1e-6 &&
+      this.lateLaneShieldUntil[lane] <= t + 1e-6 &&
+      !(extraGuard && (lane === 0 || lane === 2)) &&
+      !(extraFreeGuard && lane === 1);
+    const laneClearPast = (lane: number) => this.lateLaneBlockedAt[lane] <= t - 0.82;
+    const commitLane = (lane: number) => {
+      this.lateLaneBlockedAt[lane] = t;
+      this.lateLaneFreeAt[lane] = t + 1.22;
+    };
+
+    if (type === 'S') {
+      const stairRule = rule === 'stair' || (!rule && (L.id === 63 || L.id === 69));
+      const outerRule = rule === 'outer' || (!rule && L.id === 65);
+      let pref = this.lateStairCursor % 3;
+      if (stairRule) {
+        pref = this.lateStairCursor % 3;
+      } else if (outerRule) {
+        pref = this.lateOuterCursor % 2 === 0 ? 0 : 2;
+      } else {
+        pref = (this.lateCursor + 1) % 3;
+      }
+      if (!laneReady(pref)) return false;
+      const blocked = pref;
+      const openLanes = [0, 1, 2].filter((lane) => lane !== blocked);
+      const free = openLanes.find(laneClearPast);
+      if (free === undefined) return false;
+      if (stairRule) this.lateStairCursor = (blocked + 1) % 3;
+      else if (outerRule) this.lateOuterCursor++;
+      this.lateCursor++;
+      if (L.id === 61) {
+        const gaps = openLanes.map((lane) => ({ centre: lanes[lane], width: 300 }));
+        this.mechs.spawnWall('DG', gaps, speed);
+        commitLane(blocked);
+        this.lateLaneShieldUntil[free] = t + 0.82;
+        this.spawnLog.push({ time: t, kind: 'LATE', level: L.id, type: 'SOLO', lanes: [blocked], freeLanes: [free] });
+      } else {
+        this.addLaneBlock(lanes[blocked], speed, soloW, 44);
+        commitLane(blocked);
+        this.lateLaneShieldUntil[free] = t + 0.82;
+        this.spawnLog.push({
+          time: t,
+          kind: 'LATE',
+          level: L.id,
+          type: 'SOLO',
+          lanes: [blocked],
+          freeLanes: [free],
+        });
+      }
+      return true;
+    }
+
+    if (type === 'P') {
+      const pairShift = rule === 'pair-shift' || (!rule && L.id === 62);
+      const pairHold = rule === 'pair-hold' || (!rule && L.id === 66);
+      const pairAlt = rule === 'pair-alt' || (!rule && L.id === 67);
+      const centerHold = rule === 'center-hold' || (!rule && L.id === 65);
+      let preferredFree = 1;
+      if (pairShift) {
+        preferredFree = (this.lateLastPairFree + this.lateLasersSincePair) % 3;
+      } else if (pairHold) {
+        preferredFree = this.lateLastPairFree;
+      } else if (pairAlt) {
+        preferredFree = this.lateLastPairFree === 0 ? 2 : 0;
+      } else if (centerHold) {
+        preferredFree = 1;
+      } else {
+        preferredFree = this.lateLastPairFree;
+      }
+      const free = preferredFree;
+      const blocked = [0, 1, 2].filter((lane) => lane !== free);
+      if (!blocked.every(laneReady) || !laneClearPast(free)) return false;
+      this.lateCursor++;
+      for (const lane of blocked) {
+        this.addLaneBlock(lanes[lane], speed, pairW, 44);
+        commitLane(lane);
+      }
+      this.lateLaneShieldUntil[free] = t + 0.82;
+      this.lateLastPairFree = free;
+      if (pairShift) this.lateLasersSincePair = 0;
+      this.spawnLog.push({ time: t, kind: 'LATE', level: L.id, type: 'PAIR', lanes: blocked, freeLane: free });
+      return true;
+    }
+
+    // LASER
+    if (L.id === 70 && Math.abs(t - 45) < 0.82) return false;
+    let side: 'left' | 'right' = this.lateLaserSide === 'left' ? 'right' : 'left';
+    if (t - this.lateLaserAt < 1.45) side = this.lateLaserSide;
+    // Keep the lane on the far side of the sweep clear for .80 s before spawn.
+    const safeLane = side === 'left' ? 2 : 0;
+    if (!laneClearPast(safeLane)) return false;
+    // Overlapping opposite-side beams would cover the whole field. Keep close beams on one side.
+    this.lateCursor++;
+    this.mechs.spawnLS(side, { warn: MECH.laser.warn, sweep: MECH.laser.crossing });
+    this.lateLaserSide = side;
+    this.lateLaserAt = t;
+    this.lateLaneShieldUntil[safeLane] = t + 0.82;
+    if (rule === 'pair-shift' || (!rule && L.id === 62)) this.lateLasersSincePair++;
+    this.spawnLog.push({ time: t, kind: 'LATE', level: L.id, type: 'LASER', side, safeLane });
+    return true;
+  }
+
   private updateDeepMechanics(dt: number, W: number): void {
     if (this.time < DIFFICULTY.deepStart) return;
     this.deepMechTimer -= dt;
@@ -1881,7 +3316,7 @@ export class GameEngine {
     );
     if (unlocked.length === 0) return;
     const code = unlocked[Math.floor(Math.random() * unlocked.length)];
-    const speed = speedFor(this.time);
+    const speed = infiniteSpeedFor(this.time);
     const room = DIFFICULTY.maxHazards - this.obstacles.length - this.mechs.hazardCost();
     const fan = this.mechs.fanBusy();
     if (room < 1) return;
@@ -1943,10 +3378,11 @@ export class GameEngine {
     const W = this.world.width;
     const pad = 8;
     // Slow-Mo: hazards fall at 60% speed, including the ones already on screen.
-    const slow = this.powers.slow > 0 ? POWER.slowFactor : 1;
+    // Playfield long press is hold-to-slow only; Steady field ignores Speed Zone boosts.
+    const slow = (this.powers.slow > 0 ? POWER.slowFactor : 1) * (this.slowHold ? 0.6 : 1);
     for (const o of this.obstacles) {
-      // Campaign Speed Zones: free hazards inside fall at 1.35x.
-      const zone = this.campaign ? this.mechs.speedFactor(o) : 1;
+      // Campaign Speed Zones: free hazards inside fall at 1.35x. Steady field keeps start speed.
+      const zone = this.campaign && !this.steady ? this.mechs.speedFactor(o) : 1;
       o.y += o.vy * dt * slow * zone;
       o.phase += dt;
       if (o.vx !== 0) {
@@ -1994,7 +3430,10 @@ export class GameEngine {
       const o = this.obstacles[i];
       if (o.y - o.h / 2 > H + 70) {
         this.obstacles.splice(i, 1);
-        // A hazard that leaves through the bottom while the loop is running was dodged.
+        // Wave 3: a hazard cleanly past the bottom while the run is live counts as dodged.
+        // Never counts while dying, paused, in menus or in a duel (those do not step here).
+        if (this.mode === 'running' && this.player.alive) this.hazardsDodged++;
+        // Daily quests: count a hazard that leaves through the bottom while the loop is running.
         if (this.mode === 'running') {
           this.dodges++;
           this.onEvent({ type: 'dodge' });
@@ -2056,6 +3495,9 @@ export class GameEngine {
     // Campaign mechanics (walls, bouncing hazards, lasers, splitters, fans, motes).
     const mhit = this.mechs.hitTest(p.x, p.y, hitR);
     if (mhit) {
+      // Any contact with the active boss wall fails this beat's clean pass, even when a
+      // shield, ghost or mercy saves the player.
+      if (this.boss5 && this.boss5.activeKind === 'wall') this.boss5.activeClean = false;
       if (this.invulnerable || this.powers.ghost > 0) {
         // No damage while invulnerable or in Ghost.
         if (!this.invulnerable && this.powers.ghost > 0) {
@@ -2084,10 +3526,59 @@ export class GameEngine {
       } else if (this.graceTime > 0 || this.mercyTime > 0) {
         // Forgiveness window: pass through without damage.
       } else {
+        if (this.boss4Run?.active) this.boss4MarkWallHit(mhit.ref);
         this.dieFrom(mhit.x, mhit.y, mhit.w, mhit.h);
         return;
       }
     }
+
+    // BOSS 05 BOUNCE CORE: bounce orbs use the live hit radius and teammate rules.
+    if (this.boss5) {
+      const b = this.boss5;
+      for (let i = this.boss5Orbs.length - 1; i >= 0; i--) {
+        const orb = this.boss5Orbs[i];
+        const dx = p.x - orb.x;
+        const dy = p.y - orb.y;
+        const reach = PLAYER.hitRadius + Math.max(1, orb.radius - PLAYER.hazardInset);
+        if (dx * dx + dy * dy > reach * reach) continue;
+        if (b.activeKind === 'volley') b.activeClean = false;
+        if (this.invulnerable) continue;
+        if (this.powers.ghost > 0) continue;
+        if (this.shieldTime > 0) {
+          this.boss5Orbs.splice(i, 1);
+          this.smashes++;
+          this.bumpCombo();
+          this.smashFx({ x: orb.x, y: orb.y, w: orb.radius * 2, h: orb.radius * 2 });
+          this.onEvent({ type: 'smash' });
+          continue;
+        }
+        if (this.graceTime > 0 || this.mercyTime > 0) continue;
+        this.dieFrom(orb.x, orb.y, orb.radius * 2, orb.radius * 2);
+        return;
+      }
+    }
+
+    // BOSS 04 P3 sweepers: normal crash; the pair's clean pips are marked lost.
+    if (this.boss4Run?.active && !this.invulnerable && this.powers.ghost <= 0 && !(this.graceTime > 0 || this.mercyTime > 0)) {
+      for (const s of this.boss4Sweepers) {
+        if (
+          circleHitsRect(
+            p.x,
+            p.y,
+            hitR,
+            s.x - s.w / 2 + inset,
+            s.y - s.h / 2 + inset,
+            Math.max(1, s.w - inset * 2),
+            Math.max(1, s.h - inset * 2),
+          )
+        ) {
+          this.boss4MarkGroupHit(s.group);
+          this.dieFrom(s.x, s.y, s.w, s.h);
+          return;
+        }
+      }
+    }
+
 
     for (let i = this.pickups.length - 1; i >= 0; i--) {
       const q = this.pickups[i];
@@ -2096,7 +3587,7 @@ export class GameEngine {
       const reach = PLAYER.hitRadius + q.radius + PLAYER.pickupBonus;
       if (dx * dx + dy * dy > reach * reach) continue;
       this.pickups.splice(i, 1);
-      p.pulse = 1;
+      if (!this.extrasOff) p.pulse = 1;
       if (q.kind === 'shield') {
         this.shieldTime = SHIELD.duration;
         if (this.campaign) this.addScore(CAMPAIGN_SCORING.shield * this.scoreMultiplier());
@@ -2130,8 +3621,8 @@ export class GameEngine {
   private spawnPowerToken(): void {
     const W = this.world.width;
     const r = POWER.radius;
-    const kind = pickPowerKind();
-    const x = clamp(this.player.x + rand(-0.3, 0.3) * W, 44 + r, Math.max(44 + r + 1, W - 44 - r));
+    const kind = pickPowerKind(this.dailyRng);
+    const x = clamp(this.player.x + this.rr(-0.3, 0.3) * W, 44 + r, Math.max(44 + r + 1, W - 44 - r));
     this.powerTokens.push({
       id: this.nextPowerId++,
       kind,
@@ -2139,14 +3630,14 @@ export class GameEngine {
       y: -r - 20,
       vy: POWER.fallSpeed,
       radius: r,
-      phase: rand(0, TAU),
+      phase: this.rr(0, TAU),
     });
   }
 
   /** Apply a collected power. Bomb and Aegis are instant; the others fill their slot. */
   private applyPower(kind: PowerKind): void {
     const p = this.player;
-    p.pulse = 1;
+    if (!this.extrasOff) p.pulse = 1;
     // Campaign: collecting any power token pays 100 x m(L).
     if (this.campaign) this.addScore(CAMPAIGN_SCORING.token * this.scoreMultiplier());
     if (kind === 'aegis') {
@@ -2169,7 +3660,7 @@ export class GameEngine {
       if (points > 0) this.addScore(points * this.scoreMultiplier());
       this.bumpCombo();
       // Pickup cue for the bomb token (non-RM ring/sparks + 30 ms freeze), then the smash.
-      if (!this.reducedMotion) this.powerPickupFx(p.x, p.y, 'bomb');
+      if (!this.reducedMotion && !this.calm) this.powerPickupFx(p.x, p.y, 'bomb');
       this.bombFx(p.x, p.y);
       this.onEvent({ type: 'bomb', cleared, points });
       return;
@@ -2201,7 +3692,7 @@ export class GameEngine {
     const rgb = POWER_COLORS[kind];
     this.lastIcon = { kind };
     this.juiceRing('power', x, y, pr.r0, pr.r1, pr.ms, pr.width, rgb, pr.rmMs);
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     this.particles.emit({
       count: FEEL.powerSparks,
       x,
@@ -2227,7 +3718,7 @@ export class GameEngine {
     this.lastIcon = { kind: 'bomb' };
     // Reduce Motion: one 260 ms static ring and the sound only.
     this.juiceRing('bomb', x, y, b.r0, b.r1, b.ms, b.width, b.rgb, b.rmMs);
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     this.particles.emit({
       count: FEEL.bombSparks,
       x,
@@ -2256,9 +3747,9 @@ export class GameEngine {
     const maxX = W - 44 - r;
     if (maxX <= minX) return;
 
-    let x = clamp(this.player.x + rand(-0.32, 0.32) * W, minX, maxX);
+    let x = clamp(this.player.x + this.rr(-0.32, 0.32) * W, minX, maxX);
     for (let i = 0; i < 7; i++) {
-      const candidate = i % 2 === 0 ? rand(minX, maxX) : clamp(this.player.x + rand(-0.34, 0.34) * W, minX, maxX);
+      const candidate = i % 2 === 0 ? this.rr(minX, maxX) : clamp(this.player.x + this.rr(-0.34, 0.34) * W, minX, maxX);
       const blocked = this.obstacles.some(
         (o) => o.y - o.h / 2 < 260 && Math.abs(o.x - candidate) < o.w / 2 + r + 26,
       );
@@ -2276,7 +3767,7 @@ export class GameEngine {
       y: -r - 16,
       vy: speed,
       radius: r,
-      phase: rand(0, TAU),
+      phase: this.rr(0, TAU),
     });
   }
 
@@ -2297,12 +3788,16 @@ export class GameEngine {
     this.protectLock = 0;
     this.combo = 0;
     this.comboTrail.length = 0;
-    this.trailSamples.length = 0;
+    this.resetTrailSamples();
     const go = FEEL.gameover;
-    const pink = '255,62,165';
+    const pink = JUICE_PALETTE[1];
+    const bossMuted = Boolean(this.boss5) && this.extrasOff;
+    const calmBoss = this.calm && Boolean(this.campaign?.boss4);
     // Pink ring + 16 shards at the hit (all finish inside 400 ms). Reduce Motion keeps a static ring only.
-    this.juiceRing('gameover', p.x, p.y, go.ringR0, go.ringR1, go.ringMs, 6, pink, go.rmRingMs);
-    if (!this.reducedMotion) {
+    // BOSS 05 under Calm Play or Reduce Motion has no hit pop at all.
+    if (!bossMuted && !calmBoss) this.juiceRing('gameover', p.x, p.y, go.ringR0, go.ringR1, go.ringMs, 6, pink, go.rmRingMs);
+    if ((this.calm || this.reducedMotion) && !bossMuted && !calmBoss && this.allowFlash('hit')) this.hitTint = 0.12;
+    if (!this.extrasOff && !calmBoss) {
       this.particles.emit({
         count: go.shards,
         x: p.x,
@@ -2313,7 +3808,7 @@ export class GameEngine {
         lifeMax: 0.34,
         sizeMin: 3,
         sizeMax: 8,
-        colors: [pink, '255,107,129', '255,211,77'],
+        colors: [JUICE_PALETTE[1], JUICE_PALETTE[0], JUICE_PALETTE[3]],
         shape: 'shard',
         drag: 1.8,
         gravity: 200,
@@ -2322,7 +3817,7 @@ export class GameEngine {
       });
       this.logSparks('gameover', go.shards, pink);
       this.shakeWith(go.shake, go.shakeMs);
-      this.freeze(go.freezeMs);
+      this.hitStop('death');
       // Red/mythic box skins get a capped death bloom on top of the normal burst.
       if (this.skin.box?.tier === 'red' || this.skin.box?.tier === 'mythic') {
         this.particles.ring(p.x, p.y, p.radius * 0.8, 420, 0.5, 8, this.skin.glow);
@@ -2365,6 +3860,7 @@ export class GameEngine {
       );
     }
     this.juiceRing('shield-hit', x, y, sh.r0, sh.r1, sh.ms, sh.width, sh.rgb, sh.rmMs);
+    if ((this.calm || this.reducedMotion) && this.allowFlash('hit')) this.hitTint = 0.12;
     if (this.reducedMotion) return;
     this.particles.emit({
       count: FEEL.shieldShards,
@@ -2385,7 +3881,8 @@ export class GameEngine {
     });
     this.logSparks('shield-hit', FEEL.shieldShards, sh.rgb);
     this.addGlow('local', p.x, p.y, FEEL.shieldGlow.rgb, FEEL.shieldGlow.peak, FEEL.shieldGlow.upMs, FEEL.shieldGlow.downMs);
-    this.freeze(FEEL.shieldFreezeMs);
+    if (this.boss5) this.hitStop('boss');
+    else this.freeze(FEEL.shieldFreezeMs);
     this.shakeWith(FEEL.shieldShake, FEEL.shieldShakeMs);
   }
 
@@ -2393,7 +3890,7 @@ export class GameEngine {
   private starPickupFx(x: number, y: number): void {
     const st = FEEL.star;
     this.juiceRing('star', x, y, st.r0, st.r1, st.ms, st.width, st.rgb, st.rmMs);
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     this.particles.emit({
       count: FEEL.starSparks,
       x,
@@ -2413,7 +3910,7 @@ export class GameEngine {
   }
 
   private pickupFx(x: number, y: number, shield: boolean): void {
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     this.shake = Math.max(this.shake, 4);
     this.particles.emit({
       count: shield ? 30 : 22,
@@ -2468,7 +3965,7 @@ export class GameEngine {
   }
 
   private emitTrail(): void {
-    if (this.reducedMotion) return;
+    if (this.reducedMotion || this.calm) return;
     const p = this.player;
     const r = p.radius;
     const star = this.skin.style === 'star';
@@ -2508,7 +4005,9 @@ export class GameEngine {
     const fx = clamp(x, margin, Math.max(margin, this.world.width - margin));
     // Drop the oldest label when the list is full.
     if (this.floaters.length >= MAX_FLOATERS) this.floaters.shift();
-    this.floaters.push({ x: fx, y, vy, text, life, maxLife: life, size, rgb });
+    // Reduce Motion and Calm Play keep the label still at full contrast.
+    const move = !(this.reducedMotion || this.calm);
+    this.floaters.push({ x: fx, y, vy: move ? vy : 0, text, life, maxLife: life, size, rgb });
   }
 
   private updateFloaters(dt: number): void {
@@ -2517,6 +4016,367 @@ export class GameEngine {
       f.life -= dt;
       f.y += f.vy * dt;
       if (f.life <= 0) this.floaters.splice(i, 1);
+    }
+  }
+
+  // ------------------------------------------------------------------------
+  // BOSS 05 BOUNCE CORE
+  // ------------------------------------------------------------------------
+
+  /** Live BOSS 05 snapshot for the HUD, renderer, bot and tests. */
+  get boss5Info(): Boss5Info | null {
+    const b = this.boss5;
+    if (!b) return null;
+    return {
+      active: true,
+      pips: b.pips,
+      phase: b.phase,
+      phasePips: b.phasePips,
+      totalPips: BOSS5.totalPips,
+      pipsPerPhase: BOSS5.pipsPerPhase,
+      beat: b.beat,
+      activeKind: b.activeKind,
+      finSide: b.finSide,
+      finished: b.finished,
+      inPause: b.inPause,
+      nextBeatAt: b.nextBeatAt,
+      orbs: this.boss5Orbs.length,
+      log: this.boss5Log,
+    };
+  }
+
+  get boss5Active(): boolean {
+    return this.boss5 !== null;
+  }
+
+  get boss5Pips(): number {
+    return this.boss5?.pips ?? 0;
+  }
+
+  private logBoss(entry: Boss5LogEntry): void {
+    this.boss5Log.push(entry);
+  }
+
+  private launchDueBossOrbs(): void {
+    const b = this.boss5;
+    if (!b) return;
+    for (let i = b.launchQueue.length - 1; i >= 0; i--) {
+      const q = b.launchQueue[i];
+      if (this.time + 1e-9 < q.at) continue;
+      b.launchQueue.splice(i, 1);
+      const orb: Boss5Orb = {
+        id: this.nextBossOrbId++,
+        volleyId: q.volleyId,
+        beat: q.beat,
+        phase: q.phase,
+        x: this.world.width / 2,
+        y: BOSS5.orbLaunchY,
+        vx: q.vx,
+        vy: q.vy,
+        radius: BOSS5.orbRadius,
+        bounces: 0,
+      };
+      this.boss5Orbs.push(orb);
+      b.volleyLaunched++;
+      this.logBoss({
+        t: this.time,
+        event: 'orb-launch',
+        phase: b.phase + 1,
+        beat: q.beat + 1,
+        volleyId: q.volleyId,
+        orbId: orb.id,
+        x: orb.x,
+        y: orb.y,
+        vx: orb.vx,
+        vy: orb.vy,
+        side: q.vx >= 0 ? 'right' : 'left',
+      });
+    }
+  }
+
+  private spawnBossBeat(): void {
+    const b = this.boss5;
+    if (!b || b.finished) return;
+    const phaseDef = BOSS5_PHASES[b.phase];
+    const kind = boss5BeatKind(b.beat);
+    const H = this.world.height;
+    const W = this.world.width;
+    b.activeKind = kind;
+    b.activeBeat = b.beat;
+    b.activeAttempt = b.attempt;
+    b.activeClean = true;
+    b.activeSpawnAt = this.time;
+    b.volleyTotal = 0;
+    b.volleyLaunched = 0;
+    b.volleyExited = 0;
+    b.launchQueue.length = 0;
+    if (kind === 'wall') {
+      const slot = boss5WallSlot(b.beat);
+      const centre = boss5GapCentre(slot, W);
+      const wall = this.mechs.spawnWall('WG', [{ centre, width: phaseDef.gap }], phaseDef.wallSpeed);
+      b.activeWallId = wall.id;
+      b.nextBeatAt = boss5NextBeatAt(phaseDef, 'wall', this.time, H);
+      this.logBoss({
+        t: this.time,
+        event: 'wall-spawn',
+        phase: b.phase + 1,
+        beat: b.beat + 1,
+        attempt: b.attempt,
+        wallId: wall.id,
+        slot,
+        centre,
+        phoneCentre: boss5GapCentrePhone(centre, W),
+        gap: phaseDef.gap,
+        speed: phaseDef.wallSpeed,
+        nextBeatAt: b.nextBeatAt,
+      });
+    } else {
+      const side = boss5VolleySide(b.beat);
+      const volleyId = this.nextBossVolleyId++;
+      b.activeVolleyId = volleyId;
+      b.volleyTotal = phaseDef.orbs;
+      const vx = (side === 'right' ? 1 : -1) * phaseDef.orbSide;
+      for (let i = 0; i < phaseDef.orbs; i++) {
+        b.launchQueue.push({
+          at: this.time + i * BOSS5.orbSpacing,
+          vx,
+          vy: phaseDef.orbDown,
+          volleyId,
+          beat: b.beat,
+          phase: b.phase,
+        });
+      }
+      b.nextBeatAt = boss5NextBeatAt(phaseDef, 'volley', this.time, H);
+      this.logBoss({
+        t: this.time,
+        event: 'volley-spawn',
+        phase: b.phase + 1,
+        beat: b.beat + 1,
+        attempt: b.attempt,
+        volleyId,
+        side,
+        orbs: phaseDef.orbs,
+        x: W / 2,
+        down: phaseDef.orbDown,
+        sideSpeed: phaseDef.orbSide,
+        spacing: BOSS5.orbSpacing,
+        nextBeatAt: b.nextBeatAt,
+      });
+      this.launchDueBossOrbs();
+    }
+  }
+
+  private finishBossBeat(exitTime: number, missing: boolean): void {
+    const b = this.boss5;
+    if (!b) return;
+    const kind = b.activeKind;
+    if (!kind) return;
+    const phaseDef = BOSS5_PHASES[b.phase];
+    const H = this.world.height;
+    const clean = b.activeClean && !missing;
+    if (kind === 'wall') {
+      this.logBoss({
+        t: exitTime,
+        event: 'wall-exit',
+        phase: b.phase + 1,
+        beat: b.beat + 1,
+        attempt: b.attempt,
+        wallId: b.activeWallId,
+        clean,
+        earned: clean,
+      });
+    } else {
+      this.logBoss({
+        t: exitTime,
+        event: 'volley-exit',
+        phase: b.phase + 1,
+        beat: b.beat + 1,
+        attempt: b.attempt,
+        volleyId: b.activeVolleyId,
+        orbs: b.volleyTotal,
+        clean,
+        earned: clean,
+      });
+    }
+    b.activeKind = null;
+    b.launchQueue.length = 0;
+    b.finSide = null;
+    const retryAt = Math.max(
+      b.activeSpawnAt + boss5BeatIntervalFor(phaseDef, kind, H),
+      exitTime + BOSS5.hazardGapSeconds,
+    );
+    if (!clean) {
+      this.logBoss({
+        t: exitTime,
+        event: 'beat-fail',
+        phase: b.phase + 1,
+        beat: b.beat + 1,
+        attempt: b.attempt,
+        kind,
+        pips: b.pips,
+      });
+      b.attempt++;
+      b.nextBeatAt = retryAt;
+      return;
+    }
+    b.pips = Math.min(BOSS5.totalPips, b.pips + 1);
+    b.phasePips = Math.min(BOSS5.pipsPerPhase, b.phasePips + 1);
+    b.lastPipAt = exitTime;
+    b.lastPipKind = kind;
+    this.logBoss({
+      t: exitTime,
+      event: 'pip',
+      phase: b.phase + 1,
+      beat: b.beat + 1,
+      attempt: b.attempt,
+      kind,
+      pips: b.pips,
+      phasePips: b.phasePips,
+    });
+    this.hitStop('boss');
+    this.shakeWith(JUICE_PASS.shake.boss, JUICE_PASS.shake.bossMs);
+    this.onEvent({ type: 'boss-pip', pips: b.pips, kind });
+    if (b.phasePips >= BOSS5.pipsPerPhase) {
+      if (b.phase >= BOSS5.phases - 1) {
+        b.finished = true;
+        b.nextBeatAt = exitTime;
+        this.logBoss({ t: exitTime, event: 'boss-clear', pips: b.pips });
+        this.win();
+        return;
+      }
+      b.phase++;
+      b.beat = 0;
+      b.attempt = 1;
+      b.phasePips = 0;
+      b.inPause = true;
+      b.nextBeatAt = exitTime + BOSS5.phasePauseSeconds;
+      this.logBoss({
+        t: exitTime,
+        event: 'phase-pause',
+        nextPhase: b.phase + 1,
+        pause: BOSS5.phasePauseSeconds,
+        pips: b.pips,
+      });
+      this.onEvent({ type: 'boss-phase', phase: b.phase + 1 });
+      return;
+    }
+    b.beat++;
+    b.attempt = 1;
+    b.nextBeatAt = retryAt;
+  }
+
+  /** Fin cue side (0.6 s before a volley), or null when no launch cue is active. */
+  private boss5CueSide(): Boss5Side | null {
+    const b = this.boss5;
+    if (!b || b.finished || b.inPause) return null;
+    let nextBeat = b.beat;
+    let nextAt = b.nextBeatAt;
+    if (b.activeKind === 'wall') {
+      nextBeat = b.beat + 1;
+      nextAt = b.nextBeatAt;
+    } else if (b.activeKind === 'volley') {
+      return null;
+    }
+    if (nextBeat < 0 || nextBeat >= BOSS5.beatsPerPhase) return null;
+    if (boss5BeatKind(nextBeat) !== 'volley') return null;
+    if (this.time < nextAt - BOSS5.finCueSeconds - 1e-9) return null;
+    return boss5VolleySide(nextBeat);
+  }
+
+  private updateBoss5(dt: number): void {
+    const b = this.boss5;
+    if (!b || b.finished) return;
+    if (this.mode !== 'running') return;
+    const W = this.world.width;
+    const H = this.world.height;
+
+    // Orb launches and flight. Orbs bounce off the side margins at full speed.
+    this.launchDueBossOrbs();
+    for (let i = this.boss5Orbs.length - 1; i >= 0; i--) {
+      const orb = this.boss5Orbs[i];
+      orb.x += orb.vx * dt;
+      orb.y += orb.vy * dt;
+      const lo = BOSS5.orbBounceMargin;
+      const hi = W - BOSS5.orbBounceMargin;
+      if (orb.x <= lo && orb.vx < 0) {
+        orb.x = lo;
+        orb.vx = Math.abs(orb.vx);
+        orb.bounces++;
+        this.logBoss({ t: this.time, event: 'orb-bounce', side: 'left', orbId: orb.id, x: orb.x, vx: orb.vx });
+      } else if (orb.x >= hi && orb.vx > 0) {
+        orb.x = hi;
+        orb.vx = -Math.abs(orb.vx);
+        orb.bounces++;
+        this.logBoss({ t: this.time, event: 'orb-bounce', side: 'right', orbId: orb.id, x: orb.x, vx: orb.vx });
+      }
+      orb.x = clamp(orb.x, lo, hi);
+      if (orb.y > H + BOSS5.orbExitPad) {
+        this.logBoss({
+          t: this.time,
+          event: 'orb-exit',
+          orbId: orb.id,
+          volleyId: orb.volleyId,
+          phase: orb.phase + 1,
+          x: orb.x,
+          y: orb.y,
+        });
+        this.boss5Orbs.splice(i, 1);
+        b.volleyExited++;
+      }
+    }
+
+    // Active wall leaves the bottom edge (top edge passes H) or a volley clears.
+    if (b.activeKind === 'wall') {
+      const wall = this.mechs.walls.find((w) => w.id === b.activeWallId);
+      if (!wall) {
+        this.finishBossBeat(this.time, true);
+      } else if (wall.y - wall.h / 2 >= H) {
+        const idx = this.mechs.walls.indexOf(wall);
+        if (idx >= 0) this.mechs.walls.splice(idx, 1);
+        this.finishBossBeat(this.time, false);
+      }
+    } else if (b.activeKind === 'volley') {
+      if (b.volleyLaunched >= b.volleyTotal && b.launchQueue.length === 0 && this.boss5Orbs.length === 0) {
+        this.finishBossBeat(this.time, false);
+      }
+    }
+    if (b.finished) return;
+
+    if (b.inPause && this.time + 1e-9 >= b.nextBeatAt) b.inPause = false;
+
+    // Spawn the next beat only after the previous hazard has fully left the bottom edge.
+    if (b.activeKind === null && !b.inPause && this.time + 1e-9 >= b.nextBeatAt) {
+      if (this.boss5Orbs.length === 0 && b.launchQueue.length === 0 && this.mechs.walls.length === 0) {
+        this.spawnBossBeat();
+      } else {
+        // Safety net: never share a frame with the previous hazard.
+        b.nextBeatAt = this.time + 0.001;
+        this.logBoss({ t: this.time, event: 'spawn-deferred' });
+      }
+    }
+
+    // Core fin cue: static colour 0.6 s before a volley; reset at phase start / after launch.
+    const cue = this.boss5CueSide();
+    if (cue !== b.finSide) {
+      b.finSide = cue;
+      this.logBoss({
+        t: this.time,
+        event: cue ? 'fin-on' : 'fin-off',
+        side: cue ?? '',
+        nextBeatAt: b.nextBeatAt,
+        volleyIn: cue ? Math.max(0, b.nextBeatAt - this.time) : 0,
+      });
+    }
+
+    // Coder invariant: no frame has a wall and an orb on screen together.
+    if (this.mechs.walls.length > 0 && (this.boss5Orbs.length > 0 || b.launchQueue.length > 0)) {
+      this.logBoss({
+        t: this.time,
+        event: 'invariant-overlap',
+        wallId: this.mechs.walls[0].id,
+        orbs: this.boss5Orbs.length,
+        queued: b.launchQueue.length,
+      });
     }
   }
 }

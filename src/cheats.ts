@@ -8,6 +8,7 @@
  * working), plays a short sound cue and returns a clear message. A bad code changes nothing.
  */
 
+import { DEV_TOOLS_ENABLED } from './config/flags';
 import { AudioEngine, type SoundName } from './game/audio';
 import { CampaignStore, type CampaignState, type LevelProgress } from './game/campaignSave';
 import { STORAGE_KEYS } from './game/config';
@@ -98,7 +99,7 @@ const CHEAT_DEFS: readonly CheatDef[] = [
       for (let i = 1; i <= MAX_LEVEL; i++) {
         levels[String(i)] = { cleared: true, stars: 3, best: goldFor(i) };
       }
-      campaign.mergeWrite({ levels });
+      campaign.mergeWrite({ levels, lateUnlocked: true });
       return `UNLOCKALL applied. All ${MAX_LEVEL} levels unlocked.`;
     },
   },
@@ -119,7 +120,7 @@ const CHEAT_DEFS: readonly CheatDef[] = [
   {
     code: 'ALLSKINS',
     pattern: 'ALLSKINS',
-    description: 'Give all 120 crate character skins as owned.',
+    description: 'Give all 410 crate character skins as owned.',
     re: /^ALLSKINS$/,
     apply: (_m, { save }) => {
       const ids = ALL_SKINS.map((skin) => skin.id);
@@ -159,11 +160,13 @@ const CHEAT_DEFS: readonly CheatDef[] = [
 ];
 
 /** The list of codes for the DEV panel: pattern/code and a short description. */
-export const CHEAT_CODES: readonly CheatCodeInfo[] = CHEAT_DEFS.map(({ code, pattern, description }) => ({
-  code,
-  pattern,
-  description,
-}));
+export const CHEAT_CODES: readonly CheatCodeInfo[] = DEV_TOOLS_ENABLED
+  ? CHEAT_DEFS.map(({ code, pattern, description }) => ({
+      code,
+      pattern,
+      description,
+    }))
+  : [];
 
 let cueEngine: AudioEngine | null = null;
 
@@ -180,7 +183,7 @@ function playCueWith(sound: boolean, volume: number, cue: SoundName): void {
 
 /** Short sound cue, gated by the saved sound setting and volume. Never breaks a cheat. */
 function playCue(save: SaveStore, cue: SoundName): void {
-  playCueWith(save.current.sound, save.current.volume, cue);
+  playCueWith(save.current.sound && !save.current.muted, save.current.volSfx, cue);
 }
 
 /** Cue for a rejected code: read the sound preference only, never create or write a save. */
@@ -190,9 +193,11 @@ function playStoredCue(cue: SoundName): void {
   try {
     const raw = readString(STORAGE_KEYS.save, '');
     if (raw) {
-      const parsed = JSON.parse(raw) as { sound?: unknown; volume?: unknown };
+      const parsed = JSON.parse(raw) as { sound?: unknown; volSfx?: unknown; volume?: unknown; muted?: unknown; mute?: unknown };
       if (typeof parsed.sound === 'boolean') sound = parsed.sound;
-      if (typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)) volume = parsed.volume;
+      if (parsed.muted === true || parsed.mute === true) sound = false;
+      if (typeof parsed.volSfx === 'number' && Number.isFinite(parsed.volSfx)) volume = parsed.volSfx;
+      else if (typeof parsed.volume === 'number' && Number.isFinite(parsed.volume)) volume = parsed.volume;
     }
   } catch {
     /* Corrupt save: use the defaults for the cue only. */
@@ -206,6 +211,7 @@ function playStoredCue(cue: SoundName): void {
  * plays a short sound cue and returns a clear message. A bad code changes nothing.
  */
 export function applyCheatCode(raw: string): CheatResult {
+  if (!DEV_TOOLS_ENABLED) return { ok: false, message: '' };
   const code = typeof raw === 'string' ? raw.trim().toUpperCase() : '';
   if (!code) return { ok: false, message: 'Enter a code.' };
 
@@ -216,6 +222,13 @@ export function applyCheatCode(raw: string): CheatResult {
       const save = new SaveStore();
       const campaign = new CampaignStore();
       const message = def.apply(match, { save, campaign });
+      // DEV codes never call checkAchievements and never pay badges. A separate guard key
+      // stops a later normal load from backfilling badges out of cheated data.
+      try {
+        window.localStorage.setItem('neonDodge.devGuard', '1');
+      } catch {
+        /* Storage blocked: the code still applied in memory. */
+      }
       playCue(save, 'bonus');
       return { ok: true, message };
     } catch {

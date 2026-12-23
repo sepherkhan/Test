@@ -274,7 +274,7 @@ export const FEEL = {
   },
   gameover: {
     ms: 1100,
-    freezeMs: 50,
+    freezeMs: 55,
     shake: 4,
     shakeMs: 140,
     ringR0: 24,
@@ -329,6 +329,8 @@ export const STORAGE_KEYS = {
   saveBackup: 'neonDodge.save.backup',
   /** Raw text of an unreadable save, kept before anything can overwrite it. */
   saveUnreadable: 'neonDodge.save.unreadable',
+  /** Pending one-time "New season. Track reset." notice on Daily Hub. */
+  seasonReset: 'neonDodge.seasonReset',
   /** Plain number mirror of the best score (the same value lives inside the save). */
   best: 'neonDodge.best',
   /** Old individual keys: read once for migration, then removed. */
@@ -355,4 +357,28 @@ export const STORAGE_KEYS = {
   campaignBackup: 'neonDodge.campaign.backup',
   /** Raw text of an unreadable campaign save. */
   campaignUnreadable: 'neonDodge.campaign.unreadable',
+  /** Player language choice (outside the save shape). */
+  lang: 'nd.lang',
+  /** Level-select scroll place: saved offset plus current level id. */
+  lvScroll: 'nd.lvScroll',
+  /** Duel lobby first-visit note flag (the only new duel key). */
+  duelIntro: 'nd.duelIntro',
+  /** Pass E Daily Challenge Run: local day tries and best score today only. */
+  dcDay: 'nd.dcday',
+  dcBest: 'nd.dcbest',
+  /** Pass F item 9: display text size ("s" | "m" | "l") and higher contrast ("true" | "false"). */
+  textSize: 'nd.set.textSize',
+  contrast: 'nd.set.contrast',
+  /** PASS H item 9: playfield background selection only. */
+  bgTheme: 'nd.set.bgTheme',
+  /** PASS K item 6: low-end visual effects switch only. */
+  lowFx: 'nd.set.lowFx',
+  /** PASS K item 7: drag sensitivity scale (0.8 | 1 | 1.25). */
+  dragScale: 'nd.set.dragScale',
+  /** PASS H item 7: local error log (last 20 errors on this device only). */
+  errorLog: 'nd.err.log',
+  /** PASS I item 5: local last 20 finished runs, newest first. No write until first run. */
+  runHistory: 'nd.st.history',
+  /** PASS L item 6: local last finished practice run for the static review. */
+  practiceReview: 'nd.st.pracLast',
 } as const;

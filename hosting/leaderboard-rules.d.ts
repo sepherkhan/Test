@@ -1,8 +1,28 @@
 export type BoardMode = 'infinite' | 'campaign' | 'duel';
 
 export const NAME_MAX: number;
+export const NAME_MIN: number;
+export const DEFAULT_NAME: string;
+export const LEET: Readonly<Record<string, string>>;
+export const RESERVED: readonly string[];
+export const BLOCKED: readonly string[];
 export const SCORE_MAX: number;
+export type NameCode = 'ok' | 'empty' | 'too_long' | 'bad_char' | 'blocked';
+export interface NameValidation {
+  ok: boolean;
+  cleaned: string;
+  code: NameCode;
+}
+export function stripBadChars(raw: unknown): string;
+export function countCodePoints(s: unknown): number;
+export function foldName(s: unknown): string;
+export function validateName(raw: unknown): NameValidation;
+export function isValidName(raw: unknown): boolean;
+export function safeDisplayName(raw: unknown): string;
 export const SERVER_RATE_LIMIT_MS: number;
+export const WEEK_MS: number;
+export const WEEK_EPOCH_MS: number;
+export function weekWindow(ms: number): { start: number; end: number } | null;
 export const LEADERBOARD_MAX_SCORE_PER_SEC: number;
 export const LEADERBOARD_SCORE_BUFFER: number;
 export const LEADERBOARD_MAX_DURATION_MS: number;
@@ -44,3 +64,75 @@ export function validateSubmission(
 ):
   | { ok: true; value: { name: string; score: number; mode: BoardMode; durationMs: number } }
   | { ok: false; field: 'body' | 'name' | 'score' | 'mode' | 'duration'; code?: string };
+
+export const ROOM_CODE_ALPHABET: string;
+export const ROOM_CODE_LENGTH: number;
+export const ROOM_CODE_RE: RegExp;
+export const ROOM_BOT_WAIT_MS: number;
+export const ROOM_BOT_TIERS: readonly ('none' | 'easy' | 'normal')[];
+export const ROOM_DEFAULT_BOT_TIER: 'normal';
+export function normalizeRoomBotTier(raw: unknown): 'none' | 'easy' | 'normal';
+export const ROOM_TTL_MS: number;
+export const ROOM_CLOSED_TTL_MS: number;
+export const ROOM_SEAT_GRACE_MS: number;
+export const QUEUE_ROW_MAX_AGE_MS: number;
+export const ROOM_CLEANUP_GRACE_MS: number;
+export const CLEANUP_BATCH_LIMIT: number;
+export const DUEL_REMATCH_WINDOW_MS: number;
+export const DUEL_REMATCH_CLOSE_MS: number;
+export const DUEL_REMATCH_START_DELAY_MS: number;
+export const DUEL_REMATCH_MATCH_MS: number;
+export const DUEL_REMATCH_CLEANUP_MS: number;
+export const DUEL_SCHEDULE: {
+  readonly firstTimesMs: readonly number[];
+  readonly intervalMs: number;
+  readonly slowTimeLagMs: number;
+  readonly slowTimeDurationMs: number;
+  readonly startDelayMs: number;
+  readonly matchMs: number;
+  readonly graceMs: number;
+};
+export const DUEL_POWERUP_TIMES_MS: readonly number[];
+export const DUEL_POWERUP_INTERVAL_MS: number;
+export const DUEL_SLOW_TIME_LAG_MS: number;
+export const DUEL_SLOW_TIME_DURATION_MS: number;
+export const DUEL_START_DELAY_MS: number;
+export function normalizeRoomCodeInput(raw: unknown): string;
+export function isValidRoomCode(raw: unknown): boolean;
+export function generateRoomCode(cryptoImpl?: { getRandomValues?: (bytes: Uint8Array) => void } | null): string;
+export function duelPowerupTimes(startAtMs: number, matchMs?: number): number[];
+export function duelPowerupSchedule(startAtMs: number, matchMs?: number): Array<{ index: number; at: number; offsetMs: number; kind: string; color: string; durationMs: number; cooldownMs: number }>;
+export const DUEL_POWERUP_FIRST_TIMES_MS: readonly number[];
+export const DUEL_POWERUP_FIRST_MS: number;
+export const DUEL_POWERUP_GAP_MS: number;
+export const DUEL_POWERUP_EARLY_MS: number;
+export const DUEL_POWERUP_WAITING_MS: number;
+export const DUEL_POWERUP_MATCH_MS: number;
+export const DUEL_POWERUP_HUD_HEIGHT_PX: number;
+export const DUEL_POWERUP_ORDER: readonly ['shield', 'blink', 'slow', 'surge'];
+export const DUEL_POWERUPS: Readonly<Record<string, {
+  kind: string;
+  key: string;
+  color: string;
+  rgb: string;
+  durationMs: number;
+  cooldownMs: number;
+  maxHazards: number;
+  hazardSpeed: number;
+  scoreFactor: number;
+  startLagMs: number;
+  onePerSlot: boolean;
+}>>;
+export function duelPowerForSlot(index: number): string;
+export function duelSlotAt(startAtMs: number, index: number): number;
+export function duelSlotCountdownSec(startAtMs: number, index: number, serverNowMs: number): number;
+export function duelHudTiming(startAtMs: number, serverNowMs: number, matchMs?: number): Record<string, any>;
+export function duelPowerEffectWindow(kind: string, confirmAtMs: number): { startsAt: number; endsAt: number };
+export function duelCooldownRemainingMs(kind: string, lastUsedAtMs: number | null, serverNowMs: number): number;
+export function duelActiveEffect(uses: unknown[], serverNowMs: number): Record<string, any> | null;
+export function evaluateDuelPowerUse(input: Record<string, any>): Record<string, any>;
+export function duelSeatPowerState(input: Record<string, any>): Record<string, any>;
+export function buildDuelPowerState(input: Record<string, any>): Record<string, any>;
+export function duelBaseScoreForTime(ms: number): number;
+export function duelAcceptedScore(tMs: number, startAtMs: number | null, uses: unknown[]): number;
+export function duelBlinkEndsNow(kind: string, hazardsSkipped: number): boolean;

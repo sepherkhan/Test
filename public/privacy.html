@@ -4,11 +4,12 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#03040e" />
-    <meta name="description" content="NEON DODGE Privacy Policy — what the game stores on your device, what optional online features send, and your choices." />
+    <meta name="description" content="NEON DODGE Privacy Policy — what the game stores on your device, what the game sends to the server, and your choices." />
     <title>NEON DODGE — Privacy Policy</title>
     <style>
       :root { color-scheme: dark; }
       * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
       html { scroll-behavior: smooth; }
       body { margin: 0; background: #050818; color: #dbe9ff; font: 16px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-text-size-adjust: 100%; }
       main { max-width: 780px; margin: 0 auto; padding: 32px 20px 72px; }
@@ -34,15 +35,15 @@
       .note { padding: 12px 14px; border: 1px solid rgba(103, 232, 249, 0.35); border-radius: 10px; background: rgba(10, 20, 50, 0.7); }
     </style>
   </head>
-  <body>
+  <body data-title-en="NEON DODGE — Privacy Policy" data-title-zh="NEON DODGE — 隐私政策" data-desc-en="NEON DODGE Privacy Policy — what the game stores on your device, what the game sends to the server, and your choices." data-desc-zh="NEON DODGE 隐私政策 — 游戏在设备上保存什么、游戏向服务器发送什么，以及你的选择。">
     <main>
-      <a class="back" href="./">← Back to NEON DODGE</a>
+      <a class="back" href="./"><span lang="en">← Back to NEON DODGE</span><span lang="zh-Hans">← 返回 NEON DODGE</span></a>
       <header>
-        <p class="eyebrow">NEON DODGE · LEGAL</p>
+        <p class="eyebrow"><span lang="en">NEON DODGE · LEGAL</span><span lang="zh-Hans">NEON DODGE · 法律</span></p>
         <h1><span lang="en">Privacy Policy</span> <span class="slash" aria-hidden="true">/</span> <span lang="zh-Hans">隐私政策</span></h1>
-        <p class="updated">Last updated: December 15, 2026 <span aria-hidden="true">·</span> <span lang="zh-Hans">最后更新：2026年12月15日</span></p>
-        <p class="summary" lang="en"><strong>In one line:</strong> NEON DODGE has no accounts, keeps your save on your device, and only sends data to the server if you choose the optional leaderboard or 1v1; it has no ads, trackers, analytics or data selling.</p>
-        <p class="summary" lang="zh-Hans"><strong>简要说明：</strong>NEON DODGE 没有账号，游戏进度保存在你的设备上；只有你选择使用排行榜或 1v1 时才会向服务器发送数据；游戏没有广告、追踪器、数据分析，也不出售数据。</p>
+        <p class="updated"><span lang="en">Last updated: December 15, 2026</span> <span aria-hidden="true">·</span> <span lang="zh-Hans">最后更新：2026年12月15日</span></p>
+        <p class="summary" lang="en"><strong>In one line:</strong> NEON DODGE has no accounts and keeps your save on your device. It sends your name and score when a run ends, and duels and quick match use the network. It has no ads, trackers, analytics or data selling.</p>
+        <p class="summary" lang="zh-Hans"><strong>简要说明：</strong>NEON DODGE 没有账号，游戏进度保存在你的设备上。一局结束时，游戏会发送你的名字和分数；好友对战和快速匹配需要网络。游戏没有广告、追踪器、数据分析，也不出售数据。</p>
         <nav class="lang-nav" aria-label="Language">
           <a href="#en" lang="en">English</a>
           <a href="#zh-hans" lang="zh-Hans">简体中文</a>
@@ -55,12 +56,12 @@
         <h3>1. Who we are and what this policy covers</h3>
         <p>
           NEON DODGE is an arcade game provided by RIGBY PLAYZ (“we”, “us”, “our”). It can be played
-          fully offline. Optional online features include the shared leaderboard, Quick Match 1v1
-          races and the REPORT/BLOCK tools. This policy explains what the game stores on your
+          fully offline. Online features include the shared leaderboard, Quick Match 1v1 races,
+          duels and the REPORT/BLOCK tools. This policy explains what the game stores on your
           device, what it sends to our server, how we use and keep that information, and the
           choices you have.
         </p>
-        <p>Questions or requests: <span class="placeholder">{{CONTACT_EMAIL}}</span>.</p>
+        <p>Questions or requests: contact us through <span class="placeholder">{{CONTACT_EMAIL}}</span>.</p>
 
         <h3>2. No accounts</h3>
         <p>
@@ -79,17 +80,17 @@
         </p>
         <p>
           This local information is not uploaded automatically. It stays on your device until you
-          reset progress, clear the app or site data, or uninstall the app. Backup codes are
-          exported and imported on your device only.
+          reset progress, clear the app or site data, or uninstall the app. The game also keeps a
+          backup on this device. A backup code can move your progress to another device.
         </p>
 
-        <h3>4. Information sent to our server (only when you choose online features)</h3>
-        <p>Playing offline sends nothing. If you use the shared leaderboard, Quick Match 1v1 or REPORT, the game sends only what those features need:</p>
+        <h3>4. Information sent to our server</h3>
+        <p>The game sends your name and score when a run ends. Duels and Quick Match use the network. The game sends only what these features need:</p>
         <ul>
-          <li><strong>Leaderboard:</strong> your nickname, score, game mode and time played. The public board shows your nickname, score, mode and when the score was set.</li>
+          <li><strong>Leaderboard:</strong> your nickname, score, game mode and time played. The public board shows your nickname and score.</li>
           <li><strong>Quick Match / 1v1:</strong> your random player ID, nickname, match ID, race seed, race progress and score, match result and race time. We use these to pair players, sync the race, show the result and allow a rematch.</li>
-          <li><strong>Reports:</strong> the reported nickname, the optional reason and the screen it came from. Reports are stored briefly and used only for moderation.</li>
-          <li><strong>IP address:</strong> our server reads your IP address to limit request rates and prevent abuse (for example, one leaderboard submission per 3 seconds and one report per 10 seconds). It may be stored briefly for this rate limiting.</li>
+          <li><strong>Reports:</strong> the reported nickname, the game mode and the day of the report. Reports are used only for moderation and are deleted after 90 days.</li>
+          <li><strong>IP address:</strong> our server reads your IP address to limit request rates and prevent abuse (for example, up to 20 score submissions per 60 seconds and up to 6 reports per 60 seconds). It may be stored briefly for this rate limiting.</li>
         </ul>
         <p>
           We do not receive your contacts, photos, precise location, advertising ID or account
@@ -99,7 +100,7 @@
 
         <h3>5. How we use information</h3>
         <p>
-          We use the information above only to run and protect the optional online features: to
+          We use the information above only to run and protect the online features: to
           show leaderboards, match 1v1 players, sync and score races, show match results, handle
           reports and blocking, check scores and times against fair-play limits, prevent spam and
           abuse, and keep the service working. We do not use it for advertising or profiling, and
@@ -109,7 +110,9 @@
         <h3>6. How long server data is kept</h3>
         <ul>
           <li>Quick Match queue entries, match rows and results: deleted after 24 hours (stale or timed-out entries sooner).</li>
-          <li>Leaderboard scores and reports (reported nickname and reason): deleted after 180 days.</li>
+          <li>Duel rooms: a room closes 45 seconds after a match.</li>
+          <li>Leaderboard scores: deleted after 180 days.</li>
+          <li>Leaderboard reports (reported nickname and day): deleted after 90 days.</li>
           <li>IP address entries used for rate limiting: deleted after 7 days.</li>
           <li>Local save data: kept on your device until you reset progress or clear the app or site data.</li>
         </ul>
@@ -138,14 +141,16 @@
 
         <h3>9. Your choices and rights</h3>
         <p>
-          You can play fully offline without a nickname, and no score is sent. You can choose or
-          change your nickname, reset local progress, clear local data, block or unblock names
-          locally, and choose whether to use the leaderboard or 1v1. You can contact us at
+          You can play fully offline without a nickname, and no score is sent. The game sends your
+          name and score when a run ends. You can choose or change your nickname, reset local
+          progress, clear local data, block or unblock names locally, and choose whether to play
+          duels or Quick Match. You can reach us through
           <span class="placeholder">{{CONTACT_EMAIL}}</span> to ask about access, correction,
           deletion or objection, or to ask us to remove a leaderboard entry or report. Because
           there are no accounts, we may not be able to identify records without the nickname and
-          approximate date or time. Your rights under the laws of {{GOVERNING_LAW}} and any
-          mandatory privacy law where you live are not limited by this policy.
+          approximate date or time.
+          <span data-legal-sentence="governing-law">Your rights under the laws of {{GOVERNING_LAW}} and any
+          mandatory privacy law where you live are not limited by this policy.</span>
         </p>
 
         <h3>10. Children’s privacy</h3>
@@ -155,7 +160,7 @@
           permission and supervision of a parent or guardian. The game has no chat, no accounts,
           no ads and no real-money purchases. A nickname and score on the shared leaderboard can
           be seen by other players, so a child should not use a real name or personal details.
-          Parents and guardians can contact <span class="placeholder">{{CONTACT_EMAIL}}</span> to
+          Parents and guardians can reach us through <span class="placeholder">{{CONTACT_EMAIL}}</span> to
           ask questions or ask us to delete a child’s leaderboard entry or other server data. We do
           not knowingly collect personal information from children under 13; if we learn that we
           have, we will delete it.
@@ -177,11 +182,15 @@
 
         <h3>13. Contact and applicable law</h3>
         <p>
-          For privacy questions or requests, contact
-          <span class="placeholder">{{CONTACT_EMAIL}}</span>. This policy is governed by the laws
-          of {{GOVERNING_LAW}}, without limiting mandatory privacy rights you have where you live.
+          For privacy questions or requests, contact us through
+          <span class="placeholder">{{CONTACT_EMAIL}}</span>.
+          <span data-legal-sentence="governing-law">This policy is governed by the laws
+          of {{GOVERNING_LAW}}, without limiting mandatory privacy rights you have where you live.</span>
           See also our <a href="./terms.html">Terms of Service &amp; Children’s Note</a>.
         </p>
+
+        <h3 id="leaderboard-names-reports">14. Leaderboard names and reports</h3>
+        <p>The display name a player types and the player's score are shown to other players on the leaderboard. The leaderboard keeps scores for 180 days, reports for 90 days, and rate-limit records for 7 days. We store the name, score, mode, day and run ticket. The game rejects a name that breaks the rules at entry and stores nothing for it; old rows are not renamed. A report stores the reported name and the day of the report. Run tickets are deleted after 180 days. Blocking a name keeps it in a list on your device only.</p>
       </article>
 
       <article id="zh-hans" lang="zh-Hans">
@@ -189,9 +198,9 @@
 
         <h3>1. 我们是谁以及本政策的适用范围</h3>
         <p>
-          NEON DODGE 是由 RIGBY PLAYZ（“我们”）提供的街机游戏。游戏可以完全离线游玩。可选的在线功能包括共享排行榜、快速匹配 1v1 对战以及举报/屏蔽工具。本政策说明游戏在你的设备上保存哪些信息、在什么情况下向服务器发送信息、我们如何使用和保留这些信息，以及你可以做出的选择。
+          NEON DODGE 是由 RIGBY PLAYZ（“我们”）提供的街机游戏。游戏可以完全离线游玩。在线功能包括共享排行榜、快速匹配 1v1 对战、好友对战以及举报/屏蔽工具。本政策说明游戏在你的设备上保存哪些信息、在什么情况下向服务器发送信息、我们如何使用和保留这些信息，以及你可以做出的选择。
         </p>
-        <p>如有疑问或请求，请联系：<span class="placeholder">{{CONTACT_EMAIL}}</span>。</p>
+        <p>如有疑问或请求，请通过<span class="placeholder">{{CONTACT_EMAIL}}</span>联系我们。</p>
 
         <h3>2. 没有账号</h3>
         <p>
@@ -203,16 +212,16 @@
           你的游戏存档保存在你的设备本地。其中可能包括最高分、SPARKS、已拥有和已装备的皮肤与主题、战役关卡与星星、成就、设置以及你选择的昵称。还包括为快速匹配生成的随机玩家 ID、你的本地屏蔽名单、你创建的备份代码以及离线游戏缓存。
         </p>
         <p>
-          这些本地信息不会自动上传。它们会一直保存在你的设备上，直到你重置进度、清除应用或网站数据，或卸载应用。备份代码只会在你的设备上导出和导入。
+          这些本地信息不会自动上传。它们会一直保存在你的设备上，直到你重置进度、清除应用或网站数据，或卸载应用。游戏也会在本设备上保留一份备份。备份码可以把进度移到另一台设备上。
         </p>
 
-        <h3>4. 发送到服务器的信息（仅当你选择使用在线功能时）</h3>
-        <p>离线游玩不会发送任何信息。如果你使用共享排行榜、快速匹配 1v1 或举报功能，游戏只会发送这些功能所需的信息：</p>
+        <h3>4. 发送到服务器的信息</h3>
+        <p>一局结束时，游戏会发送你的名字和分数。好友对战和快速匹配需要网络。游戏只会发送这些功能所需的信息：</p>
         <ul>
-          <li><strong>排行榜：</strong>你的昵称、分数、游戏模式和游玩时长。公开排行榜会显示你的昵称、分数、模式和成绩提交时间。</li>
+          <li><strong>排行榜：</strong>你的昵称、分数、游戏模式和游玩时长。公开排行榜会显示你的昵称和分数。</li>
           <li><strong>快速匹配 / 1v1：</strong>你的随机玩家 ID、昵称、比赛 ID、竞速种子、竞速进度和分数、比赛结果以及竞速用时。这些信息用于配对玩家、同步比赛、显示结果以及再来一局。</li>
-          <li><strong>举报：</strong>被举报的昵称、可选的原因以及来源界面。举报信息只会短暂保存，并仅用于内容审核。</li>
-          <li><strong>IP 地址：</strong>我们的服务器会读取你的 IP 地址，用于限制请求频率和防止滥用（例如，排行榜每 3 秒最多提交一次，举报每 10 秒最多提交一次）。为进行此类频率限制，IP 地址可能会被短暂保存。</li>
+          <li><strong>举报：</strong>被举报的昵称、游戏模式和举报日期。举报信息仅用于内容审核，并在 90 天后删除。</li>
+          <li><strong>IP 地址：</strong>我们的服务器会读取你的 IP 地址，用于限制请求频率和防止滥用（例如，每 60 秒最多提交 20 次排行榜分数，最多提交 6 次举报）。为进行此类频率限制，IP 地址可能会被短暂保存。</li>
         </ul>
         <p>
           我们不会收到你的通讯录、照片、精确位置、广告 ID 或账号凭据，因为游戏不使用这些信息。我们也不使用第三方数据分析、广告或追踪工具。
@@ -220,13 +229,15 @@
 
         <h3>5. 我们如何使用信息</h3>
         <p>
-          我们只会将上述信息用于运行和保护可选的在线功能：显示排行榜、匹配 1v1 玩家、同步比赛并计分、显示比赛结果、处理举报和屏蔽、按公平游戏规则检查分数和用时、防止垃圾信息和滥用，以及保持服务正常运行。我们不会将这些信息用于广告或用户画像，也不会出售或出租这些信息。
+          我们只会将上述信息用于运行和保护在线功能：显示排行榜、匹配 1v1 玩家、同步比赛并计分、显示比赛结果、处理举报和屏蔽、按公平游戏规则检查分数和用时、防止垃圾信息和滥用，以及保持服务正常运行。我们不会将这些信息用于广告或用户画像，也不会出售或出租这些信息。
         </p>
 
         <h3>6. 服务器数据的保留时间</h3>
         <ul>
           <li>快速匹配队列记录、比赛记录和结果：24 小时后删除（过期或超时的记录会更早删除）。</li>
-          <li>排行榜分数和举报信息（被举报的昵称和原因）：180 天后删除。</li>
+          <li>好友对战房间：一局结束后 45 秒关闭。</li>
+          <li>排行榜分数：180 天后删除。</li>
+          <li>排行榜举报（被举报的昵称和日期）：90 天后删除。</li>
           <li>用于频率限制的 IP 地址记录：7 天后删除。</li>
           <li>本地存档数据：保存在你的设备上，直到你重置进度或清除应用/网站数据。</li>
         </ul>
@@ -246,12 +257,12 @@
 
         <h3>9. 你的选择与权利</h3>
         <p>
-          你可以不设置昵称、完全离线游玩，此时不会发送任何分数。你可以选择或更改昵称、重置本地进度、清除本地数据、在本地屏蔽或解除屏蔽玩家，并自行决定是否使用排行榜或 1v1。你可以通过 <span class="placeholder">{{CONTACT_EMAIL}}</span> 联系我们，咨询访问、更正、删除或反对处理相关信息，或要求我们删除某个排行榜条目或举报记录。由于游戏没有账号，如果没有昵称和大致日期或时间，我们可能无法识别相关记录。本政策不影响你依据 {{GOVERNING_LAW}} 法律或你所在地区强制性隐私法律享有的权利。
+          你可以不设置昵称、完全离线游玩，此时不会发送任何分数。一局结束时，游戏会发送你的名字和分数。你可以选择或更改昵称、重置本地进度、清除本地数据、在本地屏蔽或解除屏蔽玩家，并自行决定是否玩好友对战或快速匹配。你可以通过<span class="placeholder">{{CONTACT_EMAIL}}</span>联系我们，咨询访问、更正、删除或反对处理相关信息，或要求我们删除某个排行榜条目或举报记录。由于游戏没有账号，如果没有昵称和大致日期或时间，我们可能无法识别相关记录。<span data-legal-sentence="governing-law">本政策不影响你依据 {{GOVERNING_LAW}} 法律或你所在地区强制性隐私法律享有的权利。</span>
         </p>
 
         <h3>10. 儿童隐私</h3>
         <p>
-          NEON DODGE 不面向未满 13 岁的儿童，未满 13 岁的儿童不得使用本游戏。年满 13 岁的未成年人只有在父母或监护人同意并监督的情况下，才可以使用本游戏及其在线功能。游戏没有聊天、账号、广告，也没有真钱购买。共享排行榜上的昵称和分数可被其他玩家看到，因此儿童不应使用真实姓名或个人资料。父母和监护人可以通过 <span class="placeholder">{{CONTACT_EMAIL}}</span> 联系我们咨询，或要求删除儿童的排行榜条目或其他服务器数据。我们不会在知情的情况下收集未满 13 岁儿童的个人信息；如果发现已经收集，我们会将其删除。
+          NEON DODGE 不面向未满 13 岁的儿童，未满 13 岁的儿童不得使用本游戏。年满 13 岁的未成年人只有在父母或监护人同意并监督的情况下，才可以使用本游戏及其在线功能。游戏没有聊天、账号、广告，也没有真钱购买。共享排行榜上的昵称和分数可被其他玩家看到，因此儿童不应使用真实姓名或个人资料。父母和监护人可以通过<span class="placeholder">{{CONTACT_EMAIL}}</span>联系我们咨询，或要求删除儿童的排行榜条目或其他服务器数据。我们不会在知情的情况下收集未满 13 岁儿童的个人信息；如果发现已经收集，我们会将其删除。
         </p>
 
         <h3>11. 安全</h3>
@@ -266,9 +277,71 @@
 
         <h3>13. 联系方式与适用法律</h3>
         <p>
-          如有隐私问题或请求，请联系 <span class="placeholder">{{CONTACT_EMAIL}}</span>。本政策受 {{GOVERNING_LAW}} 的法律管辖，但不限制你所在地区赋予你的强制性隐私权利。另请阅读我们的<a href="./terms.html">服务条款与儿童须知</a>。
+          如有隐私问题或请求，请通过<span class="placeholder">{{CONTACT_EMAIL}}</span>联系我们。<span data-legal-sentence="governing-law">本政策受 {{GOVERNING_LAW}} 的法律管辖，但不限制你所在地区赋予你的强制性隐私权利。</span>另请阅读我们的<a href="./terms.html">服务条款与儿童须知</a>。
         </p>
+
+        <h3 id="leaderboard-names-reports-zh">14. 排行榜昵称与举报</h3>
+        <p>玩家输入的显示名称和分数会显示给排行榜上的其他玩家。排行榜会保存分数 180 天、举报 90 天、频率限制记录 7 天。我们会保存昵称、分数、模式、日期和跑局票据。游戏会在输入时拒绝违反规则的昵称，不会保存该昵称，也不会重命名已有的记录。举报记录会保存被举报的昵称和举报日期。跑局票据在 180 天后删除。屏蔽名单只保存在你的设备上。</p>
       </article>
     </main>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        var body = document.body;
+        var nav = document.querySelector('.lang-nav');
+        function stored() {
+          try {
+            var value = localStorage.getItem('nd.lang');
+            return value === 'zh' ? 'zh' : value === 'en' ? 'en' : null;
+          } catch (e) { return null; }
+        }
+        function hashLang() {
+          if (location.hash === '#zh-hans') return 'zh';
+          if (location.hash === '#en') return 'en';
+          return null;
+        }
+        function apply(lang) {
+          var zh = lang === 'zh';
+          root.lang = zh ? 'zh-Hans' : 'en';
+          var show = zh ? 'zh-hans' : 'en';
+          var articles = document.querySelectorAll('article');
+          for (var i = 0; i < articles.length; i++) articles[i].hidden = articles[i].id !== show;
+          var paired = document.querySelectorAll('[lang="en"], [lang="zh-Hans"]');
+          for (var j = 0; j < paired.length; j++) {
+            var el = paired[j];
+            if (el === root || el.tagName === 'ARTICLE' || el.closest('article') || el.closest('.lang-nav')) continue;
+            el.hidden = (el.getAttribute('lang') === 'zh-Hans') !== zh;
+          }
+          var singles = document.querySelectorAll('.slash, .updated [aria-hidden="true"]');
+          for (var k = 0; k < singles.length; k++) singles[k].hidden = true;
+          if (body.dataset.titleZh) document.title = zh ? body.dataset.titleZh : body.dataset.titleEn;
+          var desc = document.querySelector('meta[name="description"]');
+          if (desc && body.dataset.descZh) desc.setAttribute('content', zh ? body.dataset.descZh : body.dataset.descEn);
+          if (nav) {
+            nav.setAttribute('aria-label', zh ? '语言' : 'Language');
+            var links = nav.querySelectorAll('a');
+            for (var n = 0; n < links.length; n++) {
+              if ((links[n].getAttribute('lang') === 'zh-Hans') === zh) links[n].setAttribute('aria-current', 'true');
+              else links[n].removeAttribute('aria-current');
+            }
+          }
+        }
+        function current() { return hashLang() || stored() || 'en'; }
+        apply(current());
+        window.addEventListener('hashchange', function () { apply(current()); });
+        if (nav) {
+          nav.addEventListener('click', function (event) {
+            var link = event.target && event.target.closest ? event.target.closest('a') : null;
+            if (!link) return;
+            var lang = link.getAttribute('lang') === 'zh-Hans' ? 'zh' : 'en';
+            event.preventDefault();
+            if (history.replaceState) history.replaceState(null, '', link.getAttribute('href'));
+            else location.hash = link.getAttribute('href');
+            apply(lang);
+            window.scrollTo(0, 0);
+          });
+        }
+      })();
+    </script>
   </body>
 </html>

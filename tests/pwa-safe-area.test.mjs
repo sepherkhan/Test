@@ -42,18 +42,23 @@ test('duel and quick-match HUD and action bars add the safe-area inset to their 
 test('standalone home-screen mode fills the screen and respects safe areas', () => {
   assert.match(indexHtml, /viewport-fit=cover/);
   assert.match(indexHtml, /apple-mobile-web-app-status-bar-style" content="black-translucent"/);
+  assert.match(indexHtml, /html,\s*body\s*\{\s*background:\s*#03040e;/);
   assert.match(
     indexHtml,
-    /@media \(display-mode: standalone\), \(display-mode: fullscreen\) \{\s*html,\s*body\s*\{\s*height: 100vh;/,
+    /@media \(display-mode: standalone\), \(display-mode: fullscreen\) \{\s*html,\s*body\s*\{\s*height: 100vh;\s*height: 100dvh;/,
   );
   assert.match(pwaCss, /@media \(display-mode: standalone\), \(display-mode: fullscreen\)/);
-  assert.match(pwaCss, /height: 100vh/);
-  assert.match(pwaCss, /min-height: 100vh/);
-  assert.doesNotMatch(pwaCss, /100dvh/);
+  assert.match(pwaCss, /height: 100dvh/);
+  assert.doesNotMatch(pwaCss, /#app\s*\{[^}]*height:\s*100dvh/);
   assert.match(pwaCss, /var\(--safe-bottom\)/);
   assert.match(pwaCss, /var\(--safe-left\)/);
   assert.match(pwaCss, /var\(--safe-right\)/);
   assert.match(pwaCss, /prefers-reduced-motion: reduce/);
+  // Standalone keeps a 62 px top floor; Safari tabs keep the plain env() inset.
+  assert.match(
+    css,
+    /@media \(display-mode: standalone\), \(display-mode: fullscreen\)\s*\{\s*:root\s*\{\s*--safe-top:\s*max\(env\(safe-area-inset-top, 0px\), 62px\);/,
+  );
   // Screens pad by the safe-area variables and the playfield reads the safe probe.
   assert.match(css, /padding-top: calc\(var\(--safe-top\) \+ var\(--s4\)\)/);
   const game = readFileSync('src/game/game.ts', 'utf8');

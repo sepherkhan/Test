@@ -3,15 +3,14 @@
    -------------------------------------------------------------------------- */
 
 /* Standalone home-screen app: iOS 26 shortens the layout viewport by the top
-   safe-area inset, so use the full visual height. Browser tabs keep 100%.
-   Safe-area padding is applied by the game screens. */
+   safe-area inset, so use the full dynamic visual height. Browser tabs keep
+   100%. #app stays fixed inset 0, so nested wrappers never double the height. */
 @supports (height: 100vh) {
   @media (display-mode: standalone), (display-mode: fullscreen) {
     html,
-    body,
-    #app {
+    body {
       height: 100vh;
-      min-height: 100vh;
+      height: 100dvh;
     }
   }
 }
@@ -76,12 +75,14 @@
   gap: 2px;
   min-width: 0;
   font-size: 11.5px;
+  font-size: calc((11.5px) * var(--text-scale));
   line-height: 1.35;
   letter-spacing: 0.01em;
 }
 
 .install-hint__title {
   font-size: 12px;
+  font-size: calc((12px) * var(--text-scale));
   font-weight: 800;
   color: #ffffff;
 }
@@ -92,6 +93,28 @@
 
 .install-hint__line--zh {
   color: #b8c8e6;
+}
+
+/* Show only the active language in PWA notices. */
+html:not([lang^='zh']) .install-hint__zh,
+html:not([lang^='zh']) .install-hint__line--zh,
+html:not([lang^='zh']) .sw-update__zh,
+html:not([lang^='zh']) .sw-update__line--zh {
+  display: none !important;
+}
+
+html[lang^='zh'] .install-hint__en,
+html[lang^='zh'] .install-hint__line--en,
+html[lang^='zh'] .sw-update__en,
+html[lang^='zh'] .sw-update__line--en {
+  display: none !important;
+}
+
+html[lang^='zh'] .install-hint__copy,
+html[lang^='zh'] .sw-update__copy,
+html[lang^='zh'] .sw-update__btn {
+  line-height: 1.5;
+  letter-spacing: 0;
 }
 
 .install-hint__close {
@@ -107,6 +130,7 @@
   color: #cfe3ff;
   font: inherit;
   font-size: 22px;
+  font-size: calc((22px) * var(--text-scale));
   line-height: 1;
   touch-action: manipulation;
 }
@@ -125,79 +149,71 @@
   }
 }
 
-/* Calm service worker update line: static, no motion, reload only on tap. */
-.sw-update {
-  position: fixed;
-  left: calc(var(--safe-left) + 10px);
-  right: calc(var(--safe-right) + 10px);
-  bottom: calc(var(--safe-bottom) + 10px);
-  z-index: 65;
+/* Calm update line at the bottom of the main menu: static, 14 px, no motion. */
+.menu-update {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 10px;
-  width: min(100% - 20px, 420px);
+  justify-content: center;
+  gap: 0;
+  width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: 2px 4px;
+  border: 0;
+  background: transparent;
+  color: #A9A3C9;
+  font: inherit;
+  font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  animation: none !important;
+  transition: none !important;
+}
+
+.menu-update[hidden] {
+  display: none !important;
+}
+
+/* On result screens the line sits in a static bottom layer above the overlay.
+   The card layout does not change. Home keeps the line in its own menu flow. */
+#app > .menu-update {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--safe-bottom) + 12px);
+  z-index: 37;
+  width: min(calc(100% - var(--safe-left) - var(--safe-right) - 20px), 760px);
   margin: 0 auto;
-  padding: 8px 8px 8px 12px;
-  border: 1px solid rgba(125, 211, 252, 0.32);
-  border-radius: 16px;
-  background: rgba(5, 9, 26, 0.95);
-  box-shadow: 0 14px 34px -18px rgba(0, 0, 0, 0.95);
-  color: #e6f3ff;
   pointer-events: auto;
 }
 
-.sw-update__copy {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  font-size: 11.5px;
-  line-height: 1.35;
-  letter-spacing: 0.01em;
+.menu-update__line {
+  display: block;
+  color: #A9A3C9;
+  font-size: 14px;
+  font-size: calc((14px) * var(--text-scale));
+  line-height: 1.25;
 }
 
-.sw-update__line {
-  color: #e6f3ff;
+.menu-update__line--zh {
+  letter-spacing: 0;
 }
 
-.sw-update__line--zh {
-  color: #b8c8e6;
+.menu-update:focus-visible {
+  outline: 2px solid #A9A3C9;
+  outline-offset: 2px;
 }
 
-.sw-update__btn {
-  flex: 0 0 auto;
-  min-height: 40px;
-  padding: 0 12px;
-  border: 1px solid rgba(125, 211, 252, 0.45);
-  border-radius: 10px;
-  background: rgba(10, 18, 44, 0.95);
-  color: #ffffff;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-  touch-action: manipulation;
-  cursor: pointer;
-}
-
-.sw-update__btn:active {
-  background: rgba(125, 211, 252, 0.16);
-}
-
-.sw-update__btn:disabled {
-  opacity: 0.6;
-}
-
-@media (max-width: 360px) {
-  .sw-update {
-    gap: 8px;
-    padding-left: 10px;
-  }
-  .sw-update__btn {
-    padding: 0 9px;
-    font-size: 11px;
-  }
+.menu-update:disabled {
+  opacity: 1;
+  cursor: default;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -205,7 +221,87 @@
     transition: none;
     transform: none;
   }
-  .sw-update {
-    transition: none;
+  .menu-update {
+    animation: none !important;
+    transition: none !important;
   }
+}
+
+#app[data-reduce-motion='true'] .menu-update {
+  animation: none !important;
+  transition: none !important;
+}
+
+
+/* Offline chip and calm static notes: no red, no animation, no layout jump. */
+.offline-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  background: rgba(11, 28, 48, 0.72);
+  color: #cbd5e1;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  animation: none !important;
+  transition: none !important;
+}
+
+.offline-chip[hidden],
+.offline-note[hidden] {
+  display: none !important;
+}
+
+.offline-note {
+  margin: 8px 0;
+  padding: 0;
+  color: #cbd5e1;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-align: center;
+  animation: none !important;
+  transition: none !important;
+}
+
+.board-offline-note {
+  margin: 8px 0 10px;
+}
+
+.quick-offline-note {
+  margin: 12px 0;
+}
+
+.duel-lobby__offline-note {
+  margin: 0 0 12px;
+}
+
+.daily-quest-offline-note {
+  margin: 6px 0 10px;
+  text-align: left;
+}
+
+.dq-claim.is-offline,
+.dq-claim:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .offline-chip,
+  .offline-note {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+#app[data-reduce-motion='true'] .offline-chip,
+#app[data-reduce-motion='true'] .offline-note {
+  animation: none !important;
+  transition: none !important;
 }
