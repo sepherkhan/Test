@@ -13,6 +13,10 @@ import { Game } from '../src/game/game';
 import { DailyUI } from '../src/ui/daily';
 import { setLang } from '../src/i18n';
 
+// This file runs several long fake-timer game flows. Give it its own 30 s limit
+// so a busy parallel run does not fail a deterministic test.
+vi.setConfig({ testTimeout: 30_000 });
+
 const HTML = readFileSync(path.resolve('index.html'), 'utf8');
 const CSS = readFileSync(path.resolve('src/style.css'), 'utf8');
 const BODY = HTML.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1] ?? '';
