@@ -76,7 +76,7 @@ Stop. Do not resolve on the phone. Ask the coding chat. Do not deploy. Unverifie
 
     - New database: run all 11 files in order.
     - Existing database: run 9 of the 11 files. Skip `0004_run_tickets.sql` and `0006_steady.sql`, because they run `ALTER TABLE scores ADD COLUMN` and fail with `duplicate column name` when the column already exists.
-    - Do not skip `0011_duel_seat_grace.sql`. It is safe to run more than once (`CREATE TABLE/INDEX IF NOT EXISTS`), and the Worker also adds the missing `rooms` columns on the first API request.
+    - `0011_duel_seat_grace.sql` is optional: the Worker's `ensureSchema` creates the same `rooms` table, indexes and columns on the first API request. Running the migration is harmless and only saves that first-request work.
     - `0008_rate_limit.sql` and `0010_rate_limit_counters.sql` repeat the same `CREATE ... IF NOT EXISTS` for `rate_limit_counters`, so both are safe on a database that already has the table.
 
     If a manual SQL run is ever needed, the coding chat does it, not the phone. `wrangler` is not a dependency in `package.json`, so the coding chat installs it first in the Freebuff coding chat:
