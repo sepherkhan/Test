@@ -33,13 +33,16 @@ Use this before submitting the Capacitor/iOS wrapper to App Store Connect.
 
 ## 3. Screenshots for App Store Connect
 
-Current Apple device sizes (portrait). Generate fresh screenshots from the wrapped app, no simulator
-chrome, and show real gameplay (menu, campaign, Quick Match, leaderboard, shop/loot).
+Current Apple device sizes (portrait). The App Store build is iPhone only and portrait only, so
+App Store Connect needs only the iPhone sizes. An iPad portrait lock needs `UIRequiresFullScreen`,
+which iPadOS 26 ignores, so Apple can reject an iPad build that stays portrait. Generate fresh
+screenshots from the wrapped app, no simulator chrome, and show real gameplay (menu, campaign,
+Quick Match, leaderboard, shop/loot).
 
 - iPhone 6.9" (primary): 1320 × 2868 or 1290 × 2796 px
 - iPhone 6.5": 1284 × 2778 or 1242 × 2688 px
-- iPad 13": 2064 × 2752 or 2048 × 2732 px
-- iPad 11": 1668 × 2420 or 1640 × 2360 px
+- iPad sizes (not needed for the iPhone-only app; kept for a future iPad build): iPad 13"
+  2064 × 2752 or 2048 × 2732 px; iPad 11" 1668 × 2420 or 1640 × 2360 px
 
 Keep at least 3–5 screenshots per size. Show the orb, hazards, HUD and the 100-level campaign.
 
@@ -83,5 +86,7 @@ Keep at least 3–5 screenshots per size. Show the orb, hazards, HUD and the 100
 - [ ] Start a run, die, save a score; check the leaderboard rank.
 - [ ] Play Quick Match, report and block an opponent; the name hides after blocking.
 - [ ] Open Settings → PRIVACY POLICY / TERMS & CHILDREN / BLOCKED PLAYERS.
-- [ ] Toggle SOUND, BALL SPEED, CONTROLS, HAPTICS (no errors on iPhone Safari or iPad).
-- [ ] Rotate the device and check the safe areas and the launch screen.
+- [ ] Toggle SOUND, BALL SPEED, CONTROLS, HAPTICS (no errors on iPhone Safari).
+- [ ] Turn the iPhone and check that the app stays in portrait (the app is iPhone only and
+  portrait only because an iPad portrait lock needs `UIRequiresFullScreen`, which iPadOS 26
+  ignores, so Apple can reject the build), with the safe areas and launch screen right.

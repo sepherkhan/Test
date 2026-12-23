@@ -131,7 +131,7 @@ The 10 slots, in order:
 9. Odds (the Crate odds screen)
 10. Leaderboard
 
-Each slot has two files: `slot-XX-phone.png` (1320 x 2868) and `slot-XX-ipad.png` (2048 x 2732).
+Each slot has two files: `slot-XX-phone.png` (1320 x 2868) and `slot-XX-ipad.png` (2048 x 2732). The App Store build is iPhone only and portrait only, so upload only the 10 phone PNGs for this release. The 10 iPad PNGs stay in the folder for a future iPad build; an iPad portrait lock needs `UIRequiresFullScreen`, which iPadOS 26 ignores, so Apple can reject the build.
 
 The build hash is the `main` commit you built and deployed in step 4. Get it with `git rev-parse HEAD` on `main`. Put the full 40-character hash in `store/screenshots-final/README.md`. Put the first 7 characters in every row of `store/screenshots-final/SHOT-LIST.md`. The later screenshot commit does not change the app build.
 
@@ -201,9 +201,9 @@ git commit -m "Update final store screenshots for 1.0.1"
 
 Plain `git push origin main` is also fine if it works.
 
-7. **You:** upload the 20 PNGs from `store/screenshots-final/` to App Store Connect.
+7. **You:** upload the 10 iPhone PNGs (`slot-01-phone.png` to `slot-10-phone.png`) from `store/screenshots-final/` to App Store Connect.
 
-If one image is wrong after upload: replace that one image only, with the same size. Do not replace the other 19. **For the coding chat:** get or make the one replacement from the same `main` build, copy only that file over `store/screenshots-final/<file name>`, check its size (phone 1320 x 2868, iPad 2048 x 2732), commit and push `main` with the connected GitHub push. **You:** upload only that one file.
+If one image is wrong after upload: replace that one image only, with the same size. Do not replace the other 9. **For the coding chat:** get or make the one replacement from the same `main` build, copy only that file over `store/screenshots-final/<file name>`, check its size (phone 1320 x 2868), commit and push `main` with the connected GitHub push. **You:** upload only that one file.
 
 ## 7. Roll back if needed
 
@@ -239,6 +239,6 @@ Push `main` with the connected GitHub push, or with plain `git push origin main`
 - **Red gate:** Do not deploy. If the message names `{{CONTACT_EMAIL}}` or `{{GOVERNING_LAW}}`, fix `legal-tokens.json`, save, and run `npm run release:check` again. For any other red line, stop and send the full output for help.
 - **White screen after deploy:** Close the tab and open https://neon-dodge-2xp8rz.freebuff.site again. If it is still white, roll back with step 7 and send a screenshot with the time.
 - **Old version still loading:** Close every tab of the game and open the live URL again. If the update line shows, tap it on the home screen. If the live update file version still does not match `dist/sw.js`, roll back with step 7 and send both version lines.
-- **Screenshot with the wrong size:** Do not upload it. Replace only that one image with a file of the same size (phone 1320 x 2868, iPad 2048 x 2732), then upload only that file.
+- **Screenshot with the wrong size:** Do not upload it. Replace only that one image with a file of the same size (phone 1320 x 2868), then upload only that file.
 - **A score that will not post:** Keep the game open and try once more on a stable connection. If it still fails, take a screenshot with the time, report what you did, and roll back with step 7 if this is on the live site.
 - **Lost save:** Do not clear Safari data and do not delete the home-screen app. Do not start a new game. Take a screenshot, report what you did before the save was lost, and roll back with step 7 if this is on the live site.

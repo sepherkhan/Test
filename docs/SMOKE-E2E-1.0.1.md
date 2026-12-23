@@ -121,7 +121,7 @@ After the three fixes, one 150% stress break remained at this head (fixed later 
   - `tests/browser/phone-layout-blockers.mjs`: FAIL at 320x568 loot open: a manually shown "Quest done · +30 SPARKS" cue overlaps `btn-loot-share` by 5 px. This is an existing base issue in a state outside the smoke path and is not caused by these fixes.
 - Neither pre-existing browser failure was changed or waived in this job.
 
-## What still needs a real iPhone or iPad
+## What still needs a real iPhone (web Safari and PWA; the App Store app is iPhone only and portrait locked)
 
 - Real touch and the real iOS keyboard in the Duel code box, including paste, autofill and viewport resize when the keyboard opens.
 - Safe-area insets and notch / home indicator. The smoke viewport had zero insets; the new odds margins and fixed top cues use `env(safe-area-inset-*)`.
@@ -130,5 +130,5 @@ After the three fixes, one 150% stress break remained at this head (fixed later 
 - Duel with a second device: create / join, a real opponent and the duel result. Step 5 only typed a code and backed out, so no network call was made.
 - Real iPhone Reduce Motion and Dynamic Type, text scale 150% on device, and Large text on short phones. Duel lobby at 150% fits 440 x 956; a shorter screen will scroll and needs a device check.
 - Device rotation, app background / foreground interruptions and pause / resume over longer periods. Step 10 only paused, resumed and quit in a short run.
-- Full iPad / tablet layout walk. Only the odds padding was measured at 768 and 1024 px, not a full tap pass.
+- Full tablet-width web layout walk (not the iPhone-only app). Only the odds padding was measured at 768 and 1024 px, not a full tap pass.
 - Longer real runs for frame rate, memory, audio cues and haptics. The smoke runs died after 4 to 5 seconds.

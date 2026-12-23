@@ -2,7 +2,7 @@
 
 Source build for the 20 PNGs: `79a9f3519611f9c8a97a94cb0eb9b5d7666fdcc7` (short `79a9f35`).
 
-Upload only the 20 PNGs in this folder. The files are committed on `feature/release-merge` (added in `0aef47b`, merged in `595485c`). The release branch head and gate results are in `docs/RELEASE-GATE-1.0.1.md`.
+The App Store build is iPhone only and portrait only, so upload only the 10 phone PNGs (`slot-XX-phone.png`) for this release. The 10 iPad PNGs (`slot-XX-ipad.png`) stay in this folder for a future iPad build and are not required for the iPhone-only app (an iPad portrait lock needs `UIRequiresFullScreen`, which iPadOS 26 ignores, so Apple can reject the build). The files are committed on `feature/release-merge` (added in `0aef47b`, merged in `595485c`). The release branch head and gate results are in `docs/RELEASE-GATE-1.0.1.md`.
 
 Sizes:
 - phone: iPhone 6.9-inch, 1320 × 2868 (`slot-XX-phone.png`)

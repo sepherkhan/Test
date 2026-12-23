@@ -45,7 +45,7 @@ The test builds a passing fixture and one failing fixture per check in a temp fo
 These steps only run on the Codemagic macOS machine. The script cannot confirm them:
 
 - `npx cap add ios` and `npx cap sync ios` create the Xcode project.
-- `PlistBuddy` edits `Info.plist` (portrait lock) and `sed` patches `TARGETED_DEVICE_FAMILY` in `App.xcodeproj` (the precheck checks that file when it is present).
+- `PlistBuddy` edits `Info.plist` (portrait lock) and `sed` patches `TARGETED_DEVICE_FAMILY` in `App.xcodeproj` (the precheck checks that file when it is present). The `sed` pattern is not proven on a Mac until the first Codemagic build; check the log that the patch step and the precheck pass.
 - `agvtool` writes the version and build number into `App.xcodeproj`.
 - `xcode-project use-profiles` sets up code signing with the API key and bundle ID.
 - `xcode-project build-ipa` produces the signed `.ipa` in `build/ios/ipa/`.
