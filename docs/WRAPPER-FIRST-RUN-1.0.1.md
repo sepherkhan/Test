@@ -10,13 +10,11 @@ Look at each one on the first build.
 
 ## Values to set before the first run
 
-1. **Bundle ID** (`CAPACITOR_APP_ID` and `bundle_identifier`)
+1. **Bundle ID** (`CAPACITOR_APP_ID`)
    - Open `codemagic.yaml`.
    - Set `CAPACITOR_APP_ID` under `environment.vars` to the real App Store bundle ID.
-   - Set `ios_signing.bundle_identifier` under `environment` to the same value.
-     This field must be plain text, not a variable.
    - The current value is `com.rigbyplayz.neondodge`. Change it if Apple gave you a different ID.
-   - The fallback in `capacitor.config.ts` is `com.example.neondodge`. It is a placeholder. Do not ship it.
+   - The fallback in `capacitor.config.ts` is also `com.rigbyplayz.neondodge`.
 
 2. **App Store Connect API key** (`NEON_DODGE_ASC_KEY`)
    - In App Store Connect, make an API key with the App Manager role. Download the `.p8` key file one time.
@@ -25,8 +23,19 @@ Look at each one on the first build.
 
 3. **Version numbers**
    - `IOS_MARKETING_VERSION` is the version the user sees. It is `1.0.1` now.
-   - `IOS_BUILD_NUMBER` is the build number. It is `1` now.
-   - Raise `IOS_BUILD_NUMBER` by 1 before each new upload to App Store Connect.
+   - `IOS_BUILD_NUMBER` is the manual build number fallback. It is `1` now.
+   - Set `APP_STORE_APPLE_ID` in the Codemagic environment variables (the app's Apple ID from App Store Connect) to get the next build number from App Store Connect on each build.
+   - Without `APP_STORE_APPLE_ID`, raise `IOS_BUILD_NUMBER` by 1 before each new upload.
+
+4. **Certificate private key** (`CERTIFICATE_PRIVATE_KEY`)
+   - Add `CERTIFICATE_PRIVATE_KEY` as a secret environment variable in Codemagic.
+   - Use the private key of your Apple Distribution certificate, or make a new 2048 bit RSA key (see the Codemagic automatic code signing docs).
+   - The build uses it to fetch or create the certificate and provisioning profile for `CAPACITOR_APP_ID`.
+   - Put `APP_STORE_APPLE_ID` and `CERTIFICATE_PRIVATE_KEY` in the Codemagic variable group named `ios_signing`, because `codemagic.yaml` imports that group with `groups: [ios_signing]`.
+
+5. **TestFlight tester group** (`beta_groups`)
+   - `codemagic.yaml` names the group `Internal testers`.
+   - Make sure a group with this name exists in App Store Connect under TestFlight, or change the name in `codemagic.yaml`.
 
 ## Steps marked CHECK in `codemagic.yaml`
 
@@ -34,9 +43,9 @@ Look at each one on the first build.
    - On the first run, the signing step fails if Codemagic cannot find a key with this name.
    - Fix: add the key with this exact name, or change the name in the file to match your key.
 
-2. **Bundle ID in signing** (`ios_signing.bundle_identifier: com.rigbyplayz.neondodge`)
-   - This value must match `CAPACITOR_APP_ID` and the bundle ID of the app in App Store Connect.
-   - Fix: if the signing step reports a profile or bundle ID error, make all three values the same.
+2. **Bundle ID in signing** (`CAPACITOR_APP_ID: com.rigbyplayz.neondodge`)
+   - This value must match the bundle ID of the app in your Apple Developer account and App Store Connect.
+   - Fix: if the signing step reports a profile or bundle ID error, make the values the same.
 
 3. **Version number step** (`agvtool new-marketing-version` and `agvtool new-version -all`)
    - This step writes the version and build number into the Xcode project.
@@ -51,8 +60,8 @@ Look at each one on the first build.
 ## Other things to look at on the first run
 
 - **Node and Xcode versions**: Capacitor 9 needs Node.js 24 or newer and Xcode 27 or newer.
-  The file uses `node: 24` and `xcode: latest`.
-  If the build fails on a tool version, pin an exact Xcode version in `xcode:`.
+  The file uses `node: 24` and `xcode: 27.2`.
+  If Codemagic no longer offers 27.2, change `xcode:` to an available version of 27 or newer.
 - **Upload to TestFlight**: after the build, the run uploads the `.ipa` to TestFlight.
   Check that the app appears in TestFlight in App Store Connect.
 - **Portrait lock**: the build sets portrait only for iPhone and iPad in `Info.plist`.

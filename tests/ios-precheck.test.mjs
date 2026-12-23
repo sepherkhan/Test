@@ -25,7 +25,7 @@ function fixtureFiles() {
       2,
     ),
     'capacitor.config.ts': `import type { CapacitorConfig } from '@capacitor/cli';
-const appId = process.env.CAPACITOR_APP_ID || 'com.example.neondodge';
+const appId = process.env.CAPACITOR_APP_ID || 'com.rigbyplayz.neondodge';
 type WrapperConfig = CapacitorConfig & { version: string };
 const config: WrapperConfig = {
   appId,

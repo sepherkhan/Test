@@ -11,11 +11,11 @@ import type { CapacitorConfig } from '@capacitor/cli';
  *   points the API base URL at the live HTTPS Worker and the Worker CORS headers
  *   allow the Capacitor origins.
  *
- * Bundle ID: set `CAPACITOR_APP_ID` in the environment (for example in
- * `codemagic.yaml` vars) to the real App Store bundle ID. The fallback below is
- * a placeholder and must not be shipped.
+ * Bundle ID: `CAPACITOR_APP_ID` can override it in the environment (for
+ * example in `codemagic.yaml` vars). The fallback is the real App Store bundle
+ * ID.
  */
-const appId = process.env.CAPACITOR_APP_ID || 'com.example.neondodge';
+const appId = process.env.CAPACITOR_APP_ID || 'com.rigbyplayz.neondodge';
 
 // Capacitor has no version field in its config type. Keep this wrapper version
 // equal to package.json and IOS_MARKETING_VERSION in codemagic.yaml; the

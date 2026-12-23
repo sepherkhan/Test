@@ -9,7 +9,8 @@ The script reads `package.json`, `capacitor.config.ts` and `codemagic.yaml` at t
 It fails with a clear message when any of these is wrong:
 
 1. **Placeholder app id**: the app id in `capacitor.config.ts`, or `CAPACITOR_APP_ID` / `ios_signing.bundle_identifier` in `codemagic.yaml`, still contains `com.example`.
-2. **App id mismatch**: the app id that `capacitor.config.ts` resolves to does not match `ios_signing.bundle_identifier` in `codemagic.yaml` exactly.
+2. **App id mismatch**: when `codemagic.yaml` has a literal `ios_signing.bundle_identifier`, the app id that `capacitor.config.ts` resolves to does not match it exactly.
+   When the workflow uses automatic signing (`app-store-connect fetch-signing-files`), the literal `bundle_identifier` is optional because signing uses `CAPACITOR_APP_ID`.
    When `capacitor.config.ts` reads `process.env.CAPACITOR_APP_ID`, the script uses the `CAPACITOR_APP_ID` value from `codemagic.yaml` (or the environment, or the fallback).
 3. **Version mismatch**: the version in `package.json`, `capacitor.config.ts` and `codemagic.yaml` (`IOS_MARKETING_VERSION`) do not all say `1.0.1`.
    Capacitor's own config type has no version field, so `capacitor.config.ts` carries `version: '1.0.1'` as an extra field for this check.
