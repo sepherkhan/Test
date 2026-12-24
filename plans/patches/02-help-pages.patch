@@ -1,0 +1,286 @@
+diff --git a/public/help/daily-practice.html b/public/help/daily-practice.html
+--- a/public/help/daily-practice.html
++++ b/public/help/daily-practice.html
+@@ -66,7 +66,7 @@
+         <h2>Daily quests</h2>
+         <p>Daily quests give up to 50 SPARKS a day.</p>
+         <h2>Daily play and badges</h2>
+-        <p>Daily play and badges track your play. Campaign and Endless count toward daily play and badges. Practice and Daily Challenge do not count.</p>
++        <p>Daily play and badges track your play. Campaign and INFINITE count toward daily play and badges. Practice and Daily Challenge do not count.</p>
+         <h2>Calmer play</h2>
+         <p>Calm play turns on softer effects, no moving background and a steady field. Turn on Calm play in the settings. You can turn Calm play off at any time. It does not change your save, your SPARKS, or your Collection. Reduce Motion follows the phone's own setting. If the phone setting is on, the game turns fades off. The game has no separate switch for it.</p>
+       </article>
+diff --git a/public/help/duel.html b/public/help/duel.html
+--- a/public/help/duel.html
++++ b/public/help/duel.html
+@@ -4,8 +4,8 @@
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1" />
+     <meta name="theme-color" content="#03040e" />
+-    <meta name="description" content="How Duel works, the 4-character room code, and when a room closes." />
+-    <title>NEON DODGE — Duel and room codes</title>
++    <meta name="description" content="How DUEL A FRIEND works, the 4-character room code, and when a room closes." />
++    <title>NEON DODGE — DUEL A FRIEND and room codes</title>
+     <style>
+       :root { color-scheme: dark; }
+       * { box-sizing: border-box; }
+@@ -50,7 +50,7 @@
+       <a class="back" href="../">← Back to NEON DODGE</a>
+       <header>
+         <p class="eyebrow">NEON DODGE · HELP</p>
+-        <h1>Duel and room codes</h1>
++        <h1>DUEL A FRIEND and room codes</h1>
+         <nav class="lang-nav" aria-label="Language">
+           <a href="index.html">Help home</a>
+           <a href="zh/duel.html" lang="zh-Hans">简体中文</a>
+@@ -58,16 +58,16 @@
+       </header>
+ 
+       <article lang="en">
+-        <h2>1. What Duel is</h2>
++        <h2>1. What DUEL A FRIEND is</h2>
+         <ul>
+-          <li>Duel is a match with a friend.</li>
+-          <li>Duel needs internet.</li>
++          <li>DUEL A FRIEND is a match with a friend.</li>
++          <li>DUEL A FRIEND needs internet.</li>
+           <li>The player with the higher score wins.</li>
+           <li>If both scores are equal, the match is a draw.</li>
+         </ul>
+         <h2>2. The room code</h2>
+         <ul>
+-          <li>A duel uses a 4-character room code.</li>
++          <li>A DUEL A FRIEND match uses a 4-character room code.</li>
+           <li>Share the code with your friend so they can join the room.</li>
+         </ul>
+         <h2>3. Waiting in a room</h2>
+diff --git a/public/help/faq.html b/public/help/faq.html
+--- a/public/help/faq.html
++++ b/public/help/faq.html
+@@ -82,7 +82,7 @@
+         <p>Your progress is saved on this device. A backup code can move your progress to another device. The game also keeps a backup on this device. There is no account. To ask us to delete your data, write to <span class="placeholder">{{CONTACT_EMAIL}}</span>.</p>
+         <h2>12. How do I write to you?</h2>
+         <p>Write to <span class="placeholder">{{CONTACT_EMAIL}}</span>. Tell us your device, your iOS version and the screen where the problem is.</p>
+-        <h2>13. How do I start a Duel?</h2>
++        <h2>13. How do I start a DUEL A FRIEND?</h2>
+         <p>Join a friend's room with a 4-character room code. The room stays open for 30 minutes. The room closes 45 seconds after a match.</p>
+       </article>
+     </main>
+diff --git a/public/help/game-modes.html b/public/help/game-modes.html
+--- a/public/help/game-modes.html
++++ b/public/help/game-modes.html
+@@ -4,7 +4,7 @@
+     <meta charset="UTF-8" />
+     <meta name="viewport" content="width=device-width, initial-scale=1" />
+     <meta name="theme-color" content="#03040e" />
+-    <meta name="description" content="The six ways to play NEON DODGE: Campaign, Endless, Practice, Daily Challenge, Quick Match and Duel." />
++    <meta name="description" content="The six ways to play NEON DODGE: Campaign, INFINITE, Practice, Daily Challenge, Quick Match and DUEL A FRIEND." />
+     <title>NEON DODGE — Game modes</title>
+     <style>
+       :root { color-scheme: dark; }
+@@ -61,25 +61,25 @@
+         <p>NEON DODGE has six ways to play. This page lists each mode. Pick a mode from the game home screen.</p>
+         <h2>Campaign</h2>
+         <p>Campaign has 100 levels. Some levels have a boss. Level 40 is a gauntlet. Finish a level to unlock the next one.</p>
+-        <h2>Endless</h2>
+-        <p>Endless has no end. Try to beat your best score.</p>
++        <h2>INFINITE</h2>
++        <p>INFINITE has no end. Try to beat your best score.</p>
+         <h2>Practice</h2>
+         <p>Practice is a place to practise. Use Practice to learn the controls.</p>
+         <h2>Daily Challenge</h2>
+         <p>Daily Challenge is one challenge. Play the challenge.</p>
+         <h2>Quick Match</h2>
+         <p>Quick Match pairs you with another player. Quick Match needs internet.</p>
+-        <h2>Duel</h2>
++        <h2>DUEL A FRIEND</h2>
+         <ul>
+-          <li>Duel is a match with a friend.</li>
++          <li>DUEL A FRIEND is a match with a friend.</li>
+           <li>Share a 4-character room code to open a room.</li>
+           <li>The room stays open for 30 minutes.</li>
+           <li>The room closes 45 seconds after a match.</li>
+           <li>A computer player can join after about 10 seconds.</li>
+-          <li>Duel needs internet.</li>
++          <li>DUEL A FRIEND needs internet.</li>
+         </ul>
+         <h2>Daily play and badges</h2>
+-        <p>Campaign and Endless count toward daily play and badges. Practice and Daily Challenge do not count.</p>
++        <p>Campaign and INFINITE count toward daily play and badges. Practice and Daily Challenge do not count.</p>
+       </article>
+     </main>
+   </body>
+diff --git a/public/help/index.html b/public/help/index.html
+--- a/public/help/index.html
++++ b/public/help/index.html
+@@ -68,7 +68,7 @@
+         <ul class="help-list">
+           <li><a href="game-modes.html">Game modes</a></li>
+           <li><a href="daily-practice.html">Daily Challenge and Practice</a></li>
+-          <li><a href="duel.html">Duel and room codes</a></li>
++          <li><a href="duel.html">DUEL A FRIEND and room codes</a></li>
+         </ul>
+         <h2>SPARKS, crates and skins</h2>
+         <ul class="help-list">
+diff --git a/public/help/one-minute.html b/public/help/one-minute.html
+--- a/public/help/one-minute.html
++++ b/public/help/one-minute.html
+@@ -61,7 +61,7 @@
+         <ol>
+           <li>Open the game in Safari on iPhone or iPad. On the game's first screen, start the game.</li>
+           <li>Drag your thumb to move. Avoid the red shapes. Stay alive to score.</li>
+-          <li>Pick a mode: Campaign 100 levels, Endless, Quick Match, Duel with a 4-character room code. Quick Match and Duel need internet.</li>
++          <li>Pick a mode: Campaign 100 levels, INFINITE, Quick Match, DUEL A FRIEND with a 4-character room code. Quick Match and DUEL A FRIEND need internet.</li>
+           <li>Spend SPARKS on crates. SPARKS are free, nothing costs real money. A crate costs 50 SPARKS.</li>
+           <li>Settings: Calm play. Reduce Motion follows the phone setting.</li>
+         </ol>
+diff --git a/public/help/starting-page.html b/public/help/starting-page.html
+--- a/public/help/starting-page.html
++++ b/public/help/starting-page.html
+@@ -72,11 +72,11 @@
+         <h2>3. The six modes</h2>
+         <ul>
+           <li>Campaign: 100 levels. Some levels have a boss.</li>
+-          <li>Endless: no finish line. The goal is a high score.</li>
++          <li>INFINITE: no finish line. The goal is a high score.</li>
+           <li>Quick Match: pairs you with another player. It needs internet.</li>
+-          <li>Duel: play with a friend using a 4-character room code. It needs internet.</li>
++          <li>DUEL A FRIEND: play with a friend using a 4-character room code. It needs internet.</li>
+           <li>Practice: practice only. It does not count toward daily play and badges.</li>
+-          <li>Daily Challenge: one run a day. It does not count toward daily play and badges.</li>
++          <li>Daily Challenge: three runs a day. It does not count toward daily play and badges.</li>
+         </ul>
+         <h2>4. SPARKS and crates</h2>
+         <ul>
+diff --git a/public/help/support-replies.html b/public/help/support-replies.html
+--- a/public/help/support-replies.html
++++ b/public/help/support-replies.html
+@@ -67,7 +67,7 @@
+         <p>NEON DODGE</p>
+         <h2>2. My score is not on the leaderboard</h2>
+         <p>Hello, and thank you for writing to us.</p>
+-        <p>Please check that you played Campaign or Endless mode.</p>
++        <p>Please check that you played Campaign or INFINITE mode.</p>
+         <p>Please also check your internet. The leaderboard needs internet.</p>
+         <p>If you have not entered a name yet, your score will not be saved to the leaderboard.</p>
+         <p>Send us your leaderboard name, the mode you played, and the rough time you played.</p>
+diff --git a/public/help/troubleshooting.html b/public/help/troubleshooting.html
+--- a/public/help/troubleshooting.html
++++ b/public/help/troubleshooting.html
+@@ -67,7 +67,7 @@
+         </ul>
+         <h2>2. Check the internet connection</h2>
+         <ul>
+-          <li>The game needs the internet for duels, Quick Match and the leaderboard.</li>
++          <li>The game needs the internet for DUEL A FRIEND matches, Quick Match and the leaderboard.</li>
+           <li>Turn Wi-Fi or mobile data on.</li>
+           <li>Then reload the page.</li>
+         </ul>
+diff --git a/public/help/wont-load.html b/public/help/wont-load.html
+--- a/public/help/wont-load.html
++++ b/public/help/wont-load.html
+@@ -70,7 +70,7 @@
+         <h2>Step 3: Check the internet connection</h2>
+         <ul>
+           <li>The game loads from the internet. The first time it opens, it needs internet.</li>
+-          <li>The game needs the internet for duels, Quick Match and the leaderboard.</li>
++          <li>The game needs the internet for DUEL A FRIEND matches, Quick Match and the leaderboard.</li>
+           <li>Check your internet connection.</li>
+           <li>Turn Wi-Fi or mobile data on.</li>
+           <li>Then reload the page.</li>
+diff --git a/public/help/zh/daily-practice.html b/public/help/zh/daily-practice.html
+--- a/public/help/zh/daily-practice.html
++++ b/public/help/zh/daily-practice.html
+@@ -66,7 +66,7 @@
+         </ul>
+         <h2>每日挑战</h2>
+         <ul>
+-          <li>每日挑战每天一局。</li>
++          <li>每日挑战每天三局。</li>
+           <li>每日挑战不算每日游玩，也不算徽章。</li>
+         </ul>
+         <h2>每日任务</h2>
+diff --git a/public/help/zh/game-modes.html b/public/help/zh/game-modes.html
+--- a/public/help/zh/game-modes.html
++++ b/public/help/zh/game-modes.html
+@@ -80,7 +80,7 @@
+         </ul>
+         <h2>每日挑战</h2>
+         <ul>
+-          <li>每天一局。</li>
++          <li>每天三局。</li>
+           <li>练习模式和每日挑战都不算每日游玩，也不算徽章。</li>
+         </ul>
+         <h2>快速匹配</h2>
+diff --git a/public/help/zh/report-block.html b/public/help/zh/report-block.html
+--- a/public/help/zh/report-block.html
++++ b/public/help/zh/report-block.html
+@@ -58,14 +58,14 @@
+       </header>
+ 
+       <article lang="zh-Hans">
+-        <h2>1. 排行榜显示什么</h2>
++        <h2>排行榜显示什么</h2>
+         <p>排行榜只显示名字和分数。游戏没有账号，也没有聊天。</p>
+         <p>你的名字和分数会显示在排行榜上，其他玩家可以看到。我们如何使用这些信息，见 <a href="../../privacy.html">/privacy.html</a> 的隐私政策。</p>
+-        <h2>2. 怎么举报一个名字</h2>
++        <h2>1. 举报名字</h2>
+         <p>举报：点名字旁边的「举报」，举报会马上记下，不用发邮件。</p>
+-        <h2>3. 举报会做什么，不会做什么</h2>
++        <h2>2. 屏蔽名字</h2>
+         <p>举报只是提醒游戏去检查，不是屏蔽。收到很多次举报后，游戏才会隐藏名字。游戏只算不同日期的举报。在 90 天内，有 5 个不同的日期收到举报，就会隐藏这个名字。隐藏后，这个名字不再出现在排行榜上，分数还在。屏蔽是另一件事：你可以自己屏蔽一个玩家，屏蔽后这个人的名字不再显示给你看。屏蔽只保存在这台设备上，其他玩家仍然能看到这个名字。举报满 5 个不同日期，名字才对所有人隐藏。游戏没有好友列表，也没有私信。</p>
+-        <h2>4. 如果名字还在</h2>
++        <h2>3. 如果名字还在</h2>
+         <p>举报一次后，名字可能还在。要满足上面的条件，名字才会隐藏。如果隐藏的名字又出现了，写信到 <span class="placeholder">{{CONTACT_EMAIL}}</span>。写明名字和日期。</p>
+       </article>
+     </main>
+diff --git a/public/help/zh/starting-page.html b/public/help/zh/starting-page.html
+--- a/public/help/zh/starting-page.html
++++ b/public/help/zh/starting-page.html
+@@ -76,7 +76,7 @@
+           <li>快速匹配：和另一位玩家配对，需要网络。</li>
+           <li>好友对战：用 4 个字符的房间代码和朋友对战，需要网络。</li>
+           <li>练习模式：只用来练习，不算每日游玩和徽章。</li>
+-          <li>每日挑战：每天一局，不算每日游玩和徽章。</li>
++          <li>每日挑战：每天三局，不算每日游玩和徽章。</li>
+         </ul>
+         <h2>4. 火花和宝箱</h2>
+         <ul>
+diff --git a/public/help/zh/troubleshooting.html b/public/help/zh/troubleshooting.html
+--- a/public/help/zh/troubleshooting.html
++++ b/public/help/zh/troubleshooting.html
+@@ -58,7 +58,7 @@
+       </header>
+ 
+       <article lang="zh-Hans">
+-        <h2>1. 游戏打不开或一直转圈</h2>
++        <h2>1. 刷新页面</h2>
+         <ul>
+           <li>检查网络是否正常。打开 Wi-Fi 或移动数据，然后刷新页面。</li>
+           <li>关掉这个标签页，再重新打开游戏。</li>
+@@ -66,14 +66,14 @@
+           <li>如果还是打不开，可以先在 Safari 里打开游戏试一次，再从主屏幕打开一次。</li>
+           <li>把 iOS 更新到最新版本。</li>
+         </ul>
+-        <h2>2. 没有声音</h2>
++        <h2>6. 没有声音</h2>
+         <ul>
+           <li>按设备侧边的音量键，把声音调大。</li>
+           <li>检查静音开关或静音模式是不是开着。</li>
+           <li>关掉这个标签页，再重新打开游戏。</li>
+           <li>游戏里的声音设置，请看<a href="no-sound.html">「游戏没有声音」</a>页面。</li>
+         </ul>
+-        <h2>3. 分数没有上排行榜</h2>
++        <h2>7. 分数没有上排行榜</h2>
+         <ul>
+           <li>没有填名字的时候，一局结束会出现「保存」和「跳过」。点「保存」才会把分数发到排行榜。</li>
+           <li>检查网络是否正常。好友对战、快速匹配和排行榜需要网络。</li>
+@@ -98,7 +98,7 @@
+           <li>减少动态效果跟随手机自己的设置。如果手机设置已开启，游戏会关闭淡入淡出。游戏没有单独的开关。</li>
+           <li>打字后如果画面偏上，请看<a href="screen-pushed-up.html">「打字后画面偏上」</a>页面。</li>
+         </ul>
+-        <h2>6. 联系客服</h2>
++        <h2>8. 联系客服</h2>
+         <ul>
+           <li>写信时请写上：排行榜上用的名字、设备型号、iOS 版本。</li>
+           <li>写清楚你遇到的问题，写明出现问题的画面。</li>

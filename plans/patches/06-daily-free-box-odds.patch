@@ -1,0 +1,675 @@
+diff --git a/src/game/game.ts b/src/game/game.ts
+index 3230877..2caa298 100644
+--- a/src/game/game.ts
++++ b/src/game/game.ts
+@@ -106,7 +106,7 @@ import { CanvasHealthWatchdog, releaseCanvas } from './canvasRecovery';
+ import { glowCache } from './glowCache';
+ import { recordError } from './errorLog';
+ import { DRAG_SCALE_KEY, normalizeDragScale, readDragScale, writeDragScale, type DragScale } from './dragTuning';
+-import { hubDateKey, mondayWeekKey, mondayWeekKeyAt, msToNextHubDay, type DailyHubClaimId } from './daily';
++import { freeBoxCrateFor, hubDateKey, mondayWeekKey, mondayWeekKeyAt, msToNextHubDay, type DailyHubClaimId } from './daily';
+ import {
+   canShowBackupReminder,
+   dismissBackupReminder,
+@@ -809,7 +809,7 @@ export class Game {
+   private readonly reviveFlow = new ReviveFlow();
+   private reviveWhere: 'over' | 'fail' | null = null;
+   private reviveRaf = 0;
+-  private shopReturn: 'menu' | 'paused' | 'gameover' = 'menu';
++  private shopReturn: 'menu' | 'paused' | 'gameover' | 'daily' = 'menu';
+   private readonly lootUI: LootUI;
+   private readonly collectionUI: CollectionUI;
+   private readonly shareUI: SharePreviewUI;
+@@ -1132,6 +1132,7 @@ export class Game {
+       onClose: () => this.closeLoot(),
+       onOpen: (count, crate) => this.openLootBox(crate, count),
+       onOpenBundle: (count, crate) => this.openLootBundle(crate, count),
++      onFreeOpen: (crate) => this.openDailyFreeBox(crate),
+       onCrate: (crate) => this.selectLootCrate(crate),
+       onCollection: () => this.openCollection('loot'),
+       onSound: (name) => this.audio.play(name),
+@@ -2637,6 +2638,10 @@ export class Game {
+     this.screen = this.shopReturn;
+     this.ui.setState(this.shopReturn);
+     if (this.shopReturn === 'menu') this.maybeShowBackupReminder();
++    if (this.shopReturn === 'daily') {
++      this.refreshDailyHub();
++      this.scheduleDailyBoundary();
++    }
+     this.audio.play('click');
+   }
+ 
+@@ -4595,6 +4600,13 @@ export class Game {
+     const today = this.todayHubKey();
+     // Rollover runs at the start of every claim, before the claim check.
+     this.save.dailyRollover(today, Date.now(), this.dailyWeekKey());
++    if (id === 'free_box') {
++      const claimed = this.save.current.dailyHub.claims.some((claim) => claim.id === 'free_box' && claim.date === today);
++      if (!claimed) {
++        this.openDailyFreeBoxSheet(today);
++        return;
++      }
++    }
+     const outcome = this.save.dailyClaim(
+       id,
+       today,
+@@ -4618,6 +4630,67 @@ export class Game {
+     this.dailyUI.announce(outcome);
+   }
+ 
++  /** Open the crate sheet for today's Free Box. The claim runs only on OPEN FREE · 0. */
++  private openDailyFreeBoxSheet(today: string): void {
++    if (this.screen !== 'daily') return;
++    const crate = freeBoxCrateFor(today);
++    this.clearDailyBoundary();
++    this.audio.play('click');
++    this.shopReturn = 'daily';
++    this.screen = 'loot';
++    this.ui.setState('loot');
++    this.lootUI.openFreeBox(crate, this.lootViewState());
++  }
++
++  /** Claim today's Free Box at 0 SPARKS and show the result in the shared reveal. */
++  private openDailyFreeBox(crate: CrateId): void {
++    if (this.screen !== 'loot' || this.shopReturn !== 'daily' || !isCrateId(crate)) return;
++    const today = this.todayHubKey();
++    if (crate !== freeBoxCrateFor(today)) {
++      // The UTC+8 day rolled over while the sheet was open: return to the refreshed Daily Hub.
++      this.closeLoot();
++      return;
++    }
++    const sparksBefore = this.coins;
++    this.save.dailyRollover(today, Date.now(), this.dailyWeekKey());
++    const outcome = this.save.dailyClaim(
++      'free_box',
++      today,
++      this.lootSeed(),
++      Date.now(),
++      this.dailyWeekKey(),
++      this.campaignStore.current,
++    );
++    if (!outcome.ok || !outcome.freeBox) {
++      this.applySave(this.save.current, false, false);
++      this.audio.play('click');
++      this.closeLoot();
++      this.dailyUI.announce(outcome);
++      return;
++    }
++    const box = outcome.freeBox;
++    recordBackupCrateOpened();
++    this.reportBadgeAwards(outcome.newly);
++    this.applySave(this.save.current);
++    this.maybePlaySparkChime(sparksBefore);
++    this.audio.play(box.duplicate ? 'bonus' : 'equip');
++    this.dailyUI.announce(outcome);
++    const result: LootOpenResult = {
++      ok: true,
++      spent: 0,
++      refund: box.refund,
++      balanceAfter: this.coins,
++      ownedAfter: Array.from(this.owned),
++      results: [{ skinId: box.skinId, tier: box.tier, duplicate: box.duplicate, refund: box.refund }],
++      newly: outcome.newly,
++      badgeSparks: outcome.badgeSparks,
++    };
++    this.lastLoot = result;
++    this.lastLootCrate = box.crate;
++    this.ui.showA11yVisual('crate', 'Crate opened', '宝箱已开启');
++    this.lootUI.play(result, this.lootViewState());
++  }
++
+   /** GO on the Daily Challenge row: play the next unlocked campaign level (any clear counts). */
+   private startDailyChallenge(): void {
+     if (this.screen !== 'daily') return;
+diff --git a/src/i18n.ts b/src/i18n.ts
+index c8412cb..4fb037c 100644
+--- a/src/i18n.ts
++++ b/src/i18n.ts
+@@ -370,6 +370,7 @@ export function translateToZh(text: string): string {
+   if ((m = core.match(/^DUPLICATE REFUNDS: COMMON \+(\d+) · UNCOMMON \+(\d+) · RARE \+(\d+) · EPIC \+(\d+) · SECRET \+([\d,]+) SPARKS$/)))
+     return text.replace(core, `重复返还：普通 +${m[1]} · 精良 +${m[2]} · 稀有 +${m[3]} · 史诗 +${m[4]} · 隐藏 +${m[5]} 火花`);
+   if ((m = core.match(/^(\d+) \/ (\d+) REVEALED$/))) return text.replace(core, `已揭晓 ${m[1]} / ${m[2]}`);
++  if (core === 'OPEN FREE · 0') return text.replace(core, '免费开启 · 0');
+   if ((m = core.match(/^OPEN (\d+) · ([\d,]+)$/))) return text.replace(core, `开启 ${m[1]} 次 · ${m[2]}`);
+   if ((m = core.match(/^(.+), (\d+)\/(\d+) owned$/)))
+     return text.replace(core, `${crateLabel(m[1])}，已拥有 ${m[2]}/${m[3]}`);
+diff --git a/src/style.css b/src/style.css
+index dddb5b8..872a496 100644
+--- a/src/style.css
++++ b/src/style.css
+@@ -26009,6 +26009,32 @@ textarea:focus-visible,
+   }
+ }
+ 
++/* Daily Hub free box: same crate sheet and odds panel, one 0 SPARKS open. */
++.shop-sheet--free .shop-bundles,
++.shop-sheet--free .shop-confirm-line,
++.shop-sheet--free .odds-entry--sheet {
++  display: none !important;
++}
++.shop-sheet--free .shop-open-row {
++  top: 368px;
++}
++.shop-sheet--free .shop-open-btn {
++  flex: 1 1 100%;
++}
++#screen-loot.is-free-open #btn-loot-again-one,
++#screen-loot.is-free-open #btn-loot-again-ten {
++  display: none !important;
++}
++@media (min-width: 600px) {
++  .shop-sheet.shop-sheet--bundles.shop-sheet--free {
++    height: 480px;
++  }
++  .shop-sheet--free .shop-open-row {
++    top: 376px;
++    height: 60px;
++  }
++}
++
+ /* iOS keyboard: shrink overlay screens to the visual viewport while a name field is focused. */
+ #app[data-keyboard='open'] .screen--overlay,
+ #app[data-keyboard='open'] .ugc-overlay {
+diff --git a/src/ui/loot.ts b/src/ui/loot.ts
+index 6e7da23..b334464 100644
+--- a/src/ui/loot.ts
++++ b/src/ui/loot.ts
+@@ -42,6 +42,8 @@ export interface LootUIHandlers {
+   onClose: () => void;
+   onOpen: (count: 1 | 10, crate: CrateId) => void;
+   onOpenBundle?: (count: CrateBundleCount, crate: CrateId) => void;
++  /** Free Daily Hub box: called once when the player taps OPEN FREE · 0. */
++  onFreeOpen?: (crate: CrateId) => void;
+   onCrate: (crate: CrateId) => void;
+   onCollection: () => void;
+   onSound: (name: SoundName) => void;
+@@ -74,6 +76,8 @@ interface SecretPending {
+ const REVEAL_STEP_MS = 380;
+ const AFTER_REVEAL_MS = 700;
+ const NEAR_MISS_HOLD_MS = 180;
++const FREE_OPEN_TEXT = 'OPEN FREE · 0';
++const FREE_OPEN_TEXT_ZH = '免费开启 · 0';
+ 
+ const TIER_COLOR: Record<DisplayTier, string> = CRATE_TIER_COLORS;
+ 
+@@ -202,6 +206,7 @@ export class LootUI {
+ 
+   private readonly shopBalanceLine: HTMLElement;
+   private readonly shopConfirmLine: HTMLElement;
++  private readonly shopBundles: HTMLElement;
+   private readonly shopGridScroll: HTMLElement;
+   private readonly shopGrid: HTMLElement;
+   private readonly shopEmpty: HTMLElement;
+@@ -275,6 +280,8 @@ export class LootUI {
+   private filter: 'all' | 'owned' | 'not-owned' | 'new' = 'all';
+   private sheetCrate: CrateId | null = null;
+   private previewSkinId: string | null = null;
++  private freeMode = false;
++  private freeOpenPending = false;
+ 
+   private skipAction: (() => void) | null = null;
+   private settleCleanup: (() => void) | null = null;
+@@ -329,6 +336,7 @@ export class LootUI {
+ 
+     this.shopBalanceLine = byId('shop-balance');
+     this.shopConfirmLine = byId('shop-confirm-line');
++    this.shopBundles = byId('shop-bundles');
+     this.shopGridScroll = byId('shop-grid-scroll');
+     this.shopGrid = byId('shop-grid');
+     this.shopEmpty = byId('shop-empty');
+@@ -390,9 +398,9 @@ export class LootUI {
+       if (event.target === this.bundleConfirm) this.cancelBundleConfirm();
+     });
+     byId('btn-loot-bundle-close').addEventListener('click', () => this.returnToShop());
+-    this.shopSheetClose.addEventListener('click', () => this.closeSheet());
++    this.shopSheetClose.addEventListener('click', () => this.handleSheetClose());
+     this.shopPreviewClose.addEventListener('click', () => this.showChips());
+-    this.shopBackdrop.addEventListener('click', () => this.closeSheet());
++    this.shopBackdrop.addEventListener('click', () => this.handleSheetClose());
+     this.shopSheet.addEventListener('click', (event) => event.stopPropagation());
+     for (const btn of this.shopFilterBtns) {
+       btn.addEventListener('click', () =>
+@@ -616,6 +624,14 @@ export class LootUI {
+     const crateId = this.sheetCrate;
+     if (!crateId) return;
+     const crate = getCrate(crateId);
++    const free = this.freeMode;
++    this.screen.classList.toggle('is-free-open', free);
++    this.shopSheet.classList.toggle('shop-sheet--free', free);
++    this.shopOpenOneBtn.textContent = free ? FREE_OPEN_TEXT : 'OPEN 1 · 50';
++    this.shopOpenOneBtn.dataset.zh = free ? FREE_OPEN_TEXT_ZH : '开启 1 次 · 50';
++    this.shopOpenOneBtn.disabled = false;
++    this.shopBundles.hidden = free;
++    this.shopOpenTenBtn.disabled = free;
+     this.shopSheet.style.setProperty('--sheet-crate-color', crate.color);
+     this.shopSheet.style.setProperty('--crate-color', crate.color);
+     this.shopSheetTitle.textContent = crate.name;
+@@ -647,7 +663,8 @@ export class LootUI {
+     this.shopChipGrid.replaceChildren(fragment);
+     this.showChips();
+     this.shopConfirmLine.classList.remove('is-error');
+-    this.shopConfirmLine.textContent = 'Tap Open to spend SPARKS now.';
++    this.shopConfirmLine.hidden = free;
++    this.shopConfirmLine.textContent = free ? '' : 'Tap Open to spend SPARKS now.';
+     this.updateSheetState();
+   }
+ 
+@@ -655,7 +672,8 @@ export class LootUI {
+     const balance = this.state.balance;
+     this.balance.textContent = formatNumber(balance);
+     this.shopBalanceLine.textContent = `SPARKS ${formatNumber(balance)}`;
+-    this.shopOpenOneBtn.classList.toggle('is-short', balance < LOOT_COST);
++    if (this.freeMode) this.shopOpenOneBtn.classList.remove('is-short');
++    else this.shopOpenOneBtn.classList.toggle('is-short', balance < LOOT_COST);
+     for (const btn of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-bundle-open]'))) {
+       const offer = CRATE_BUNDLES.find((entry) => entry.count === Number(btn.dataset.bundleOpen));
+       btn.classList.toggle('is-short', Boolean(offer && balance < offer.price));
+@@ -694,9 +712,21 @@ export class LootUI {
+     this.shopGridScroll.classList.remove('is-locked');
+     this.shopConfirmLine.classList.remove('is-error');
+     this.shopConfirmLine.textContent = 'Tap Open to spend SPARKS now.';
++    this.shopSheet.classList.remove('shop-sheet--free');
+     if (wasOpen) focusElement(this.sheetOpener);
+   }
+ 
++  /** Close the sheet before a free open, or return to the Daily Hub from it. */
++  private handleSheetClose(): void {
++    if (this.freeMode && this.sheetCrate !== null) {
++      this.freeMode = false;
++      this.freeOpenPending = false;
++      this.handlers.onClose();
++      return;
++    }
++    this.closeSheet();
++  }
++
+   private showChips(): void {
+     this.previewSkinId = null;
+     this.shopPreview.hidden = true;
+@@ -728,6 +758,15 @@ export class LootUI {
+   private openFromSheet(count: 1 | 10): void {
+     const crateId = this.sheetCrate;
+     if (!crateId) return;
++    if (this.freeMode) {
++      const openFree = this.handlers.onFreeOpen;
++      if (count !== 1 || this.freeOpenPending || !openFree) return;
++      if (!this.openGuard.allow()) return;
++      this.freeOpenPending = true;
++      this.shopOpenOneBtn.disabled = true;
++      openFree(crateId);
++      return;
++    }
+     const cost = count === 10 ? LOOT_TEN_COST : LOOT_COST;
+     if (this.state.balance < cost) {
+       const short = cost - this.state.balance;
+@@ -754,6 +793,12 @@ export class LootUI {
+     this.bundleConfirm.hidden = true;
+     this.bundleRevealList.replaceChildren();
+     this.bundleSummaryRarities.replaceChildren();
++    if (this.freeMode) {
++      this.freeMode = false;
++      this.freeOpenPending = false;
++      this.handlers.onClose();
++      return;
++    }
+     this.showView('open');
+     this.closeSheet();
+     this.updateSheetState();
+@@ -767,10 +812,23 @@ export class LootUI {
+     }
+   }
+ 
++  /** Open today's free Daily Hub crate through the same crate sheet and odds panel. */
++  openFreeBox(crateId: CrateId, state: LootViewState): void {
++    if (!CRATES.some((crate) => crate.id === crateId)) return;
++    this.open({ ...state, crate: crateId });
++    this.freeMode = true;
++    this.freeOpenPending = false;
++    this.screen.classList.add('is-free-open');
++    this.openSheet(crateId);
++  }
++
+   /** Show the opening screen and reset every transient view. */
+   open(state: LootViewState): void {
+     this.clearTimers();
+     this.secretPending = null;
++    this.freeMode = false;
++    this.freeOpenPending = false;
++    this.screen.classList.remove('is-free-open');
+     this.viewReveal.classList.remove('is-secret-pending', 'is-secret-complete');
+     this.viewReveal.removeAttribute('data-secret-stage');
+     this.revealCard.classList.remove('is-secret');
+@@ -821,6 +879,9 @@ export class LootUI {
+   /** Clear every timer and hide the screen. The game owns the screen state. */
+   close(): void {
+     this.clearTimers();
++    this.freeMode = false;
++    this.freeOpenPending = false;
++    this.screen.classList.remove('is-free-open');
+     this.secretPending = null;
+     this.confirmCallback = null;
+     this.currentResult = null;
+@@ -865,7 +926,10 @@ export class LootUI {
+   private applyVoiceoverLabels(): void {
+     const lang = getLang();
+     const openLabel = (n: number): string => openCratesLabel(n, lang);
+-    this.shopOpenOneBtn.setAttribute('aria-label', openLabel(1));
++    this.shopOpenOneBtn.setAttribute(
++      'aria-label',
++      this.freeMode ? (lang === 'zh' ? FREE_OPEN_TEXT_ZH : FREE_OPEN_TEXT) : openLabel(1),
++    );
+     this.shopOpenTenBtn.setAttribute('aria-label', openLabel(10));
+     const odds = t('vo.odds', lang);
+     for (const id of ['shop-odds-panel', 'loot-view-odds', 'loot-spin-odds', 'loot-odds-title']) {
+@@ -951,7 +1015,7 @@ export class LootUI {
+   /** Open the confirm sheet for one bundle of the crate chosen in the crate sheet. */
+   private openBundleConfirm(count: CrateBundleCount): void {
+     const crateId = this.sheetCrate;
+-    if (!crateId) return;
++    if (!crateId || this.freeMode) return;
+     if (!CRATE_BUNDLES.some((entry) => entry.count === count)) return;
+     if (!this.bundleConfirm.hidden) return;
+     this.bundleOffer = count;
+diff --git a/tests/daily-free-box-odds.test.ts b/tests/daily-free-box-odds.test.ts
+new file mode 100644
+index 0000000..6e98c32
+--- /dev/null
++++ b/tests/daily-free-box-odds.test.ts
+@@ -0,0 +1,297 @@
++import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
++import { readFileSync } from 'node:fs';
++import path from 'node:path';
++import { addHubDays, dailyHubView, freeBoxCrateFor } from '../src/game/daily';
++import { getCrate } from '../src/game/crates';
++import { crateLootOdds } from '../src/game/loot';
++import { CRATE_LOOT_CATALOGUES, STARTER_SKIN_ID } from '../src/game/skins';
++import { SaveStore } from '../src/game/save';
++import { Game } from '../src/game/game';
++import { LootUI } from '../src/ui/loot';
++import { setLang, translateToZh } from '../src/i18n';
++import type { CrateId } from '../src/game/crates';
++
++vi.setConfig({ testTimeout: 30_000 });
++
++const ROOT = path.resolve(__dirname, '..');
++const HTML = readFileSync(path.join(ROOT, 'index.html'), 'utf8');
++const BODY = HTML.match(/<body[^>]*>([\s\S]*?)<\/body>/)?.[1] ?? '';
++const MARKUP = BODY.replace(/<script[\s\S]*?<\/script>/g, '');
++const LOOT_MARKUP = HTML.match(/<section id="screen-loot"[\s\S]*?<\/section>/)?.[0] ?? '';
++const NATIVE_SET_ITEM = Storage.prototype.setItem;
++
++let ui: LootUI | null = null;
++let game: Game | null = null;
++
++function byId<T extends HTMLElement = HTMLElement>(id: string): T {
++  const el = document.getElementById(id);
++  if (!el) throw new Error(`missing #${id}`);
++  return el as T;
++}
++
++function click(id: string): void {
++  byId(id).click();
++}
++
++function stubDom(): void {
++  vi.stubGlobal('requestAnimationFrame', () => 1);
++  vi.stubGlobal('cancelAnimationFrame', () => {});
++  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} unobserve() {} });
++  vi.stubGlobal('matchMedia', (query: string) => ({
++    matches: false,
++    media: query,
++    addEventListener() {},
++    removeEventListener() {},
++  }));
++  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
++    const noop = () => {};
++    const gradient = () => ({ addColorStop: noop });
++    return new Proxy(
++      {
++        measureText: (text: string) => ({ width: text.length * 8 }),
++        createLinearGradient: gradient,
++        createRadialGradient: gradient,
++        createPattern: () => null,
++        getLineDash: () => [],
++        setTransform: noop,
++        clearRect: noop,
++        save: noop,
++        restore: noop,
++        translate: noop,
++        rotate: noop,
++        scale: noop,
++        beginPath: noop,
++        closePath: noop,
++        moveTo: noop,
++        lineTo: noop,
++        arc: noop,
++        arcTo: noop,
++        ellipse: noop,
++        quadraticCurveTo: noop,
++        bezierCurveTo: noop,
++        rect: noop,
++        fill: noop,
++        stroke: noop,
++        fillRect: noop,
++        strokeRect: noop,
++        clip: noop,
++        drawImage: noop,
++        setLineDash: noop,
++      },
++      { get: (target, prop) => (prop in target ? target[prop as keyof typeof target] : noop), set: () => true },
++    ) as unknown as CanvasRenderingContext2D;
++  });
++}
++
++function viewState(crate: CrateId) {
++  return { balance: 5000, owned: new Set<string>(), reduceMotion: true, calm: false, crate };
++}
++
++describe('Daily Hub Free Box uses the shared crate sheet and odds panel', () => {
++  beforeEach(() => {
++    window.localStorage.clear();
++    setLang('en');
++    document.body.innerHTML = LOOT_MARKUP;
++    stubDom();
++  });
++
++  afterEach(() => {
++    ui = null;
++    setLang('en');
++    document.body.innerHTML = '';
++    vi.useRealTimers();
++    vi.unstubAllGlobals();
++    vi.restoreAllMocks();
++  });
++
++  it('shows the crate name, live odds, Secret line and OPEN FREE · 0 before opening', () => {
++    const onFreeOpen = vi.fn();
++    ui = new LootUI({
++      onClose: vi.fn(),
++      onOpen: vi.fn(),
++      onCrate: vi.fn(),
++      onCollection: vi.fn(),
++      onSound: vi.fn(),
++      onHaptic: vi.fn(),
++      onFreeOpen,
++    });
++    ui.openFreeBox('spaceship', viewState('spaceship'));
++
++    const sheet = byId('shop-sheet');
++    expect(sheet.hidden).toBe(false);
++    expect(sheet.classList.contains('shop-sheet--free')).toBe(true);
++    expect(byId('screen-loot').classList.contains('is-free-open')).toBe(true);
++    expect(byId('shop-sheet-title').textContent).toBe(getCrate('spaceship').name);
++    expect(document.querySelector('#shop-odds-panel .shop-odds__title')?.textContent).toBe('Crate odds');
++    expect(
++      Array.from(document.querySelectorAll('#shop-odds-body .shop-odds-row')).map((row) => [
++        row.querySelector('span')?.textContent ?? '',
++        row.querySelectorAll('span')[1]?.textContent ?? '',
++      ]),
++    ).toEqual([
++      ['Common', '49.9%'],
++      ['Uncommon', '30%'],
++      ['Rare', '15%'],
++      ['Epic', '5%'],
++    ]);
++    const secret = byId('shop-odds-secret');
++    expect(secret.dataset.noSecret).toBe('false');
++    expect(secret.textContent).toContain('Secret');
++    expect(secret.textContent).toContain('0.1%');
++
++    const button = byId<HTMLButtonElement>('btn-loot-open-one');
++    expect(button.textContent).toBe('OPEN FREE · 0');
++    expect(button.dataset.zh).toBe('免费开启 · 0');
++    expect(button.getAttribute('aria-label')).toBe('OPEN FREE · 0');
++    expect(translateToZh('OPEN FREE · 0')).toBe('免费开启 · 0');
++    expect(byId('shop-bundles').hidden).toBe(true);
++    expect(byId('shop-confirm-line').hidden).toBe(true);
++
++    expect(onFreeOpen).not.toHaveBeenCalled();
++    button.click();
++    expect(onFreeOpen).toHaveBeenCalledTimes(1);
++    expect(onFreeOpen).toHaveBeenCalledWith('spaceship');
++    button.click();
++    expect(onFreeOpen).toHaveBeenCalledTimes(1);
++  });
++
++  it('shows the no-Secret line when the free crate has no Secret', () => {
++    ui = new LootUI({
++      onClose: vi.fn(),
++      onOpen: vi.fn(),
++      onCrate: vi.fn(),
++      onCollection: vi.fn(),
++      onSound: vi.fn(),
++      onHaptic: vi.fn(),
++      onFreeOpen: vi.fn(),
++    });
++    ui.openFreeBox('volcano', viewState('volcano'));
++    expect(byId('shop-sheet').hidden).toBe(false);
++    expect(byId('shop-sheet-title').textContent).toBe(getCrate('volcano').name);
++    const secret = byId('shop-odds-secret');
++    expect(secret.dataset.noSecret).toBe('true');
++    expect(secret.textContent).toBe('No Secret skin in this crate');
++    expect(byId('btn-loot-open-one').textContent).toBe('OPEN FREE · 0');
++  });
++});
++
++describe('Daily Hub Free Box open flow', () => {
++  beforeEach(() => {
++    vi.useFakeTimers();
++    window.localStorage.clear();
++    setLang('en');
++    stubDom();
++    Object.defineProperty(window.localStorage, 'setItem', {
++      configurable: true,
++      writable: true,
++      value: NATIVE_SET_ITEM,
++    });
++  });
++
++  afterEach(() => {
++    if (game) {
++      try {
++        game.destroy();
++      } catch {
++        /* ignore */
++      }
++      game = null;
++    }
++    document.body.innerHTML = '';
++    Object.defineProperty(window.localStorage, 'setItem', {
++      configurable: true,
++      writable: true,
++      value: NATIVE_SET_ITEM,
++    });
++    vi.useRealTimers();
++    vi.unstubAllGlobals();
++    vi.restoreAllMocks();
++    setLang('en');
++  });
++
++  it('shows odds first, opens at 0 SPARKS, pays the crate quest and stays once a day', () => {
++    // Pick a day whose free crate has a Secret and does not contain the starter skin,
++    // so the free pull is a new skin with no duplicate refund.
++    let day = '2026-12-15';
++    let found = false;
++    for (let i = 0; i < 100; i++) {
++      const crate = freeBoxCrateFor(day);
++      const catalogue = CRATE_LOOT_CATALOGUES[crate];
++      const hasStarter = catalogue.some((entry) => entry.id === STARTER_SKIN_ID);
++      if (crate !== 'spaceship' && !hasStarter && crateLootOdds(catalogue).secret > 0) {
++        found = true;
++        break;
++      }
++      day = addHubDays(day, 1);
++    }
++    expect(found).toBe(true);
++    const freeCrate = freeBoxCrateFor(day);
++
++    // Claim the Daily SPARKS row first so the First Daily badge cannot change the balance later.
++    const store = new SaveStore();
++    store.mergeWrite({ sparks: 500 });
++    expect(store.dailyClaim('sparks', day, 1, 1000).ok).toBe(true);
++    window.localStorage.setItem('nd.tour.done', '1');
++
++    document.body.innerHTML = MARKUP;
++    game = new Game();
++    if (game.debugState().screen === 'launch') click('btn-launch-start');
++    expect(game.debugState().screen).toBe('menu');
++    (game as unknown as { todayOverride: string | null }).todayOverride = day;
++    expect(game.debugOpenDaily()).toBe(true);
++    expect(game.debugState().screen).toBe('daily');
++
++    const before = game.debugState().save;
++    const beforeSparks = before.sparks;
++    const beforeOwned = before.owned.length;
++    const freeBtn = document.querySelector<HTMLButtonElement>(
++      '#daily-list button.daily-btn[data-daily-id="free_box"]',
++    );
++    expect(freeBtn).not.toBeNull();
++    expect(freeBtn!.disabled).toBe(false);
++    freeBtn!.click();
++
++    // The Daily Hub claim button opens the crate sheet first; nothing is rolled or charged yet.
++    expect(game.debugState().screen).toBe('loot');
++    expect(byId('shop-sheet').hidden).toBe(false);
++    expect(byId('shop-sheet').classList.contains('shop-sheet--free')).toBe(true);
++    expect(byId('shop-sheet-title').textContent).toBe(getCrate(freeCrate).name);
++    expect(document.querySelectorAll('#shop-odds-body .shop-odds-row')).toHaveLength(4);
++    expect(byId('shop-odds-secret').textContent).toContain('Secret');
++    expect(byId('shop-odds-secret').textContent).toContain('%');
++    expect(byId('btn-loot-open-one').textContent).toBe('OPEN FREE · 0');
++    expect(byId('shop-bundles').hidden).toBe(true);
++    expect(byId('shop-confirm-line').hidden).toBe(true);
++    const atSheet = game.debugState().save;
++    expect(atSheet.dailyHub.claims.some((claim) => claim.id === 'free_box' && claim.date === day)).toBe(false);
++    expect(atSheet.owned.length).toBe(beforeOwned);
++    expect(atSheet.sparks).toBe(beforeSparks);
++
++    click('btn-loot-open-one');
++    const after = game.debugState().save;
++    const freeClaims = after.dailyHub.claims.filter((claim) => claim.id === 'free_box' && claim.date === day);
++    expect(freeClaims).toHaveLength(1);
++    expect(freeClaims[0].skin).toBeTruthy();
++    expect(after.dailyHub.activity.crate).toBe(day);
++    expect(after.owned.length).toBe(beforeOwned + 1);
++    expect(after.owned).toContain(freeClaims[0].skin);
++    expect(after.sparks).toBe(beforeSparks);
++    expect(dailyHubView(after.dailyHub, day).quests.crate).toBe(true);
++
++    // Finish the reveal and return to the Daily Hub.
++    vi.advanceTimersByTime(300);
++    click('btn-loot-skip');
++    click('btn-loot-reveal-done');
++    expect(game.debugState().screen).toBe('daily');
++    expect(document.querySelector('#daily-list .daily-row--free_box')?.classList.contains('is-done')).toBe(true);
++
++    const reloaded = new SaveStore();
++    const quest = reloaded.dailyClaim('quest_crate', day, 1, 2000);
++    expect(quest).toMatchObject({ ok: true, sparks: 35 });
++    const freeAgain = reloaded.dailyClaim('free_box', day, 9, 3000);
++    expect(freeAgain.ok).toBe(false);
++    expect(freeAgain.reason).toBe('already');
++    const nextDay = reloaded.dailyClaim('free_box', addHubDays(day, 1), 10, 4000);
++    expect(nextDay.ok).toBe(true);
++  });
++});

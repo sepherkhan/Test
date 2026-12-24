@@ -1,0 +1,13 @@
+diff --git a/codemagic.yaml b/codemagic.yaml
+--- a/codemagic.yaml
++++ b/codemagic.yaml
+@@ -53,6 +53,9 @@ workflows:
+           # Worker and sets VITE_DEV_TOOLS=0.
+           npm run build:app
+ 
++      - name: Release string check
++        script: npm run release:check
++
+       - name: Add and sync the iOS project
+         script: |
+           set -euo pipefail

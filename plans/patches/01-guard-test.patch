@@ -1,0 +1,25 @@
+diff --git a/tests/fill-legal-tokens.test.mjs b/tests/fill-legal-tokens.test.mjs
+--- a/tests/fill-legal-tokens.test.mjs
++++ b/tests/fill-legal-tokens.test.mjs
+@@ -234,8 +234,18 @@ test('exits non-zero and lists the remaining matches when the check still fails'
+   );
+ });
+ 
+-test('the repo legal-tokens.json still holds empty placeholders on this branch', () => {
++test('the repo legal-tokens.json holds a valid pair of legal values', () => {
+   const data = JSON.parse(readFileSync(path.join(ROOT, 'legal-tokens.json'), 'utf8'));
+-  assert.equal(data.CONTACT_EMAIL, '');
+-  assert.equal(data.GOVERNING_LAW, '');
++  assert.deepEqual(Object.keys(data), ['CONTACT_EMAIL', 'GOVERNING_LAW']);
++  for (const key of ['CONTACT_EMAIL', 'GOVERNING_LAW']) {
++    assert.equal(typeof data[key], 'string', `${key} must be a string`);
++    assert.equal(data[key], data[key].trim(), `${key} must not have leading or trailing spaces`);
++    assert.doesNotMatch(data[key], /\{\{|\}\}|[<>]/, `${key} must not hold a template marker`);
++  }
++  const emailFilled = data.CONTACT_EMAIL !== '';
++  const lawFilled = data.GOVERNING_LAW !== '';
++  assert.equal(emailFilled, lawFilled, 'fill both values or leave both empty');
++  if (emailFilled) {
++    assert.match(data.CONTACT_EMAIL, /^[^\s@<>{}]+@[^\s@<>{}]+\.[^\s@<>{}]+$/, 'CONTACT_EMAIL must be a plain email address');
++  }
+ });

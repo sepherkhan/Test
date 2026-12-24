@@ -1,0 +1,297 @@
+diff --git a/capacitor.config.ts b/capacitor.config.ts
+--- a/capacitor.config.ts
++++ b/capacitor.config.ts
+@@ -25,7 +25,7 @@ type WrapperConfig = CapacitorConfig & { version: string };
+ const config: WrapperConfig = {
+   appId,
+   appName: 'NEON DODGE',
+-  version: '1.0.1',
++  version: '1.0.2',
+   webDir: 'dist',
+   backgroundColor: '#000000',
+   zoomEnabled: false,
+diff --git a/index.html b/index.html
+--- a/index.html
++++ b/index.html
+@@ -1729,7 +1729,7 @@
+                 <div class="set-row-group">
+                   <div class="set-row set-row--static" id="set-version-row">
+                     <div class="set-row__text">
+-                      <span class="set-row__label" id="btn-settings-version" data-i18n="set.version">Version 1.0.1 (1)</span>
++                      <span class="set-row__label" id="btn-settings-version" data-i18n="set.version">Version 1.0.2 (1)</span>
+                       <span id="settings-build" class="set-row__desc"></span>
+                     </div>
+                   </div>
+diff --git a/package-lock.json b/package-lock.json
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -1,12 +1,12 @@
+ {
+   "name": "neon-dodge",
+-  "version": "1.0.1",
++  "version": "1.0.2",
+   "lockfileVersion": 3,
+   "requires": true,
+   "packages": {
+     "": {
+       "name": "neon-dodge",
+-      "version": "1.0.1",
++      "version": "1.0.2",
+       "dependencies": {
+         "@capacitor/core": "^9.2.0",
+         "@capacitor/haptics": "^9.0.0",
+diff --git a/package.json b/package.json
+--- a/package.json
++++ b/package.json
+@@ -1,7 +1,7 @@
+ {
+   "name": "neon-dodge",
+   "private": true,
+-  "version": "1.0.1",
++  "version": "1.0.2",
+   "description": "NEON DODGE - a fast, polished neon arcade survival game for touch and keyboard.",
+   "type": "module",
+   "scripts": {
+diff --git a/public/support.html b/public/support.html
+--- a/public/support.html
++++ b/public/support.html
+@@ -85,7 +85,7 @@
+         <p>There are no accounts, no sign-in and no chat. We cannot look up a save for you.</p>
+ 
+         <h2>Version</h2>
+-        <p>Version: 1.0.1</p>
++        <p>Version: 1.0.2</p>
+         <p>Last updated: <time data-build-date datetime=""></time></p>
+         <p class="legal" data-legal-sentence="governing-law">This page is governed by the law of {{GOVERNING_LAW}}.</p>
+       </article>
+@@ -130,7 +130,7 @@
+         <p>游戏没有账号、登录和聊天功能。我们无法为你查找存档。</p>
+ 
+         <h2>版本</h2>
+-        <p>版本：1.0.1</p>
++        <p>版本：1.0.2</p>
+         <p>最后更新：<time data-build-date datetime=""></time></p>
+         <p class="legal" data-legal-sentence="governing-law">本页受 {{GOVERNING_LAW}} 法律管辖。</p>
+       </article>
+diff --git a/scripts/ios-precheck.mjs b/scripts/ios-precheck.mjs
+--- a/scripts/ios-precheck.mjs
++++ b/scripts/ios-precheck.mjs
+@@ -15,7 +15,7 @@ import path from 'node:path';
+ import { fileURLToPath } from 'node:url';
+ 
+ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+-const EXPECTED_VERSION = '1.0.1';
++const EXPECTED_VERSION = '1.0.2';
+ const EXPECTED_ASC_KEY = 'NEON_DODGE_ASC_KEY';
+ 
+ function parseArgs(argv) {
+diff --git a/src/game/strings.ts b/src/game/strings.ts
+--- a/src/game/strings.ts
++++ b/src/game/strings.ts
+@@ -1702,7 +1702,7 @@ const EN_SETTINGS_STRINGS: Readonly<Record<string, string>> = {
+   'set.terms': 'Terms of Use',
+   'set.privacy': 'Privacy Policy',
+   'set.support': 'Support',
+-  'set.version': 'Version 1.0.1 (1)',
++  'set.version': 'Version 1.0.2 (1)',
+   'set.reset': 'Reset progress',
+   'set.reset.desc': 'Clears progress but keeps SPARKS, skins, backup code and settings.',
+   'set.reset.step1.title': 'Reset progress?',
+@@ -1897,7 +1897,7 @@ const ZH_SETTINGS_STRINGS: Readonly<Record<string, string>> = {
+   'set.terms': '使用条款',
+   'set.privacy': '隐私政策',
+   'set.support': '支持',
+-  'set.version': '版本 1.0.1 (1)',
++  'set.version': '版本 1.0.2 (1)',
+   'set.reset': '重置进度',
+   'set.reset.desc': '清除进度，保留火花、皮肤、备份码和设置。',
+   'set.reset.step1.title': '重置进度？',
+diff --git a/src/game/uiStrings.ts b/src/game/uiStrings.ts
+--- a/src/game/uiStrings.ts
++++ b/src/game/uiStrings.ts
+@@ -211,7 +211,7 @@ const STATIC_PAIRS: readonly Pair[] = [
+       ] as const)
+     : []),
+   ['Version', '版本'],
+-  ['Version 1.0.1', '版本 1.0.1'],
++  ['Version 1.0.2', '版本 1.0.2'],
+   ['Back to menu', '返回主菜单'],
+   ['Back to levels', '返回关卡'],
+   ['Close settings', '关闭设置'],
+diff --git a/tests/browser/support-page.mjs b/tests/browser/support-page.mjs
+--- a/tests/browser/support-page.mjs
++++ b/tests/browser/support-page.mjs
+@@ -108,7 +108,7 @@ const EXPECTED = {
+       'Write to the contact address on this page with your leaderboard name, device model and iOS version.',
+       'Tell us what went wrong. We read every message.',
+       'There are no accounts, no sign-in and no chat. We cannot look up a save for you.',
+-      'Version: 1.0.1',
++      'Version: 1.0.2',
+       'Last updated:',
+     ],
+   },
+@@ -141,7 +141,7 @@ const EXPECTED = {
+       '请写信至本页上的联系地址，并附上你的排行榜名字、设备型号和 iOS 版本。',
+       '告诉我们哪里出了问题。我们会阅读每一条消息。',
+       '游戏没有账号、登录和聊天功能。我们无法为你查找存档。',
+-      '版本：1.0.1',
++      '版本：1.0.2',
+       '最后更新：',
+     ],
+   },
+diff --git a/tests/ios-precheck.test.mjs b/tests/ios-precheck.test.mjs
+--- a/tests/ios-precheck.test.mjs
++++ b/tests/ios-precheck.test.mjs
+@@ -15,7 +15,7 @@ function fixtureFiles() {
+       {
+         name: 'neon-dodge',
+         private: true,
+-        version: '1.0.1',
++        version: '1.0.2',
+         scripts: {
+           build: 'tsc --noEmit && VITE_DEV_TOOLS=${VITE_DEV_TOOLS:-0} vite build',
+           'build:app': 'tsc --noEmit && VITE_DEV_TOOLS=0 vite build --mode capacitor',
+@@ -30,7 +30,7 @@ type WrapperConfig = CapacitorConfig & { version: string };
+ const config: WrapperConfig = {
+   appId,
+   appName: 'NEON DODGE',
+-  version: '1.0.1',
++  version: '1.0.2',
+ };
+ export default config;
+ `,
+@@ -44,7 +44,7 @@ export default config;
+         bundle_identifier: com.rigbyplayz.neondodge
+       vars:
+         CAPACITOR_APP_ID: "com.rigbyplayz.neondodge"
+-        IOS_MARKETING_VERSION: "1.0.1"
++        IOS_MARKETING_VERSION: "1.0.2"
+         IOS_BUILD_NUMBER: "1"
+     scripts:
+       - name: Build the web app for the iOS bundle
+@@ -107,7 +107,7 @@ test('fails when the capacitor app id still has com.example', () => {
+       'capacitor.config.ts': `const config = {
+   appId: 'com.example.neondodge',
+   appName: 'NEON DODGE',
+-  version: '1.0.1',
++  version: '1.0.2',
+ };
+ export default config;
+ `,
+@@ -127,7 +127,7 @@ test('fails when the codemagic app id or bundle id still has com.example', () =>
+       'capacitor.config.ts': `const config = {
+   appId: 'com.rigbyplayz.neondodge',
+   appName: 'NEON DODGE',
+-  version: '1.0.1',
++  version: '1.0.2',
+ };
+ export default config;
+ `,
+@@ -150,7 +150,7 @@ test('fails when the capacitor app id and bundle identifier do not match', () =>
+       'capacitor.config.ts': `const config = {
+   appId: 'com.rigbyplayz.neondodge',
+   appName: 'NEON DODGE',
+-  version: '1.0.1',
++  version: '1.0.2',
+ };
+ export default config;
+ `,
+@@ -168,23 +168,23 @@ export default config;
+   );
+ });
+ 
+-test('fails when package.json version is not 1.0.1', () => {
++test('fails when package.json version is not 1.0.2', () => {
+   withFixture(
+     {
+-      'package.json': fixtureFiles()['package.json'].replace('"version": "1.0.1"', '"version": "1.0.2"'),
++      'package.json': fixtureFiles()['package.json'].replace('"version": "1.0.2"', '"version": "1.0.3"'),
+     },
+     (root) => {
+       const result = runPrecheck(root);
+       assert.equal(result.status, 1);
+-      assert.match(result.stderr, /package\.json version is "1\.0\.2"/);
++      assert.match(result.stderr, /package\.json version is "1\.0\.3"/);
+     },
+   );
+ });
+ 
+-test('fails when capacitor.config.ts version is not 1.0.1', () => {
++test('fails when capacitor.config.ts version is not 1.0.2', () => {
+   withFixture(
+     {
+-      'capacitor.config.ts': fixtureFiles()['capacitor.config.ts'].replace("version: '1.0.1'", "version: '1.0.0'"),
++      'capacitor.config.ts': fixtureFiles()['capacitor.config.ts'].replace("version: '1.0.2'", "version: '1.0.0'"),
+     },
+     (root) => {
+       const result = runPrecheck(root);
+@@ -194,15 +194,15 @@ test('fails when capacitor.config.ts version is not 1.0.1', () => {
+   );
+ });
+ 
+-test('fails when codemagic IOS_MARKETING_VERSION is not 1.0.1', () => {
++test('fails when codemagic IOS_MARKETING_VERSION is not 1.0.2', () => {
+   withFixture(
+     {
+-      'codemagic.yaml': fixtureFiles()['codemagic.yaml'].replace('IOS_MARKETING_VERSION: "1.0.1"', 'IOS_MARKETING_VERSION: "1.0.2"'),
++      'codemagic.yaml': fixtureFiles()['codemagic.yaml'].replace('IOS_MARKETING_VERSION: "1.0.2"', 'IOS_MARKETING_VERSION: "1.0.3"'),
+     },
+     (root) => {
+       const result = runPrecheck(root);
+       assert.equal(result.status, 1);
+-      assert.match(result.stderr, /IOS_MARKETING_VERSION is "1\.0\.2"/);
++      assert.match(result.stderr, /IOS_MARKETING_VERSION is "1\.0\.3"/);
+     },
+   );
+ });
+diff --git a/tests/settings-screen.test.ts b/tests/settings-screen.test.ts
+--- a/tests/settings-screen.test.ts
++++ b/tests/settings-screen.test.ts
+@@ -109,7 +109,7 @@ describe('settings screen: static markup and copy', () => {
+       ['set.terms', 'Terms of Use', '使用条款'],
+       ['set.privacy', 'Privacy Policy', '隐私政策'],
+       ['set.support', 'Support', '支持'],
+-      ['set.version', 'Version 1.0.1 (1)', '版本 1.0.1 (1)'],
++      ['set.version', 'Version 1.0.2 (1)', '版本 1.0.2 (1)'],
+     ];
+     for (const [key, en, zh] of rows) {
+       expect(t(key, 'en')).toBe(en);
+@@ -187,7 +187,7 @@ describe('settings screen: static markup and copy', () => {
+ 
+     const about = doc.querySelector('.set-group[data-group="about"]')!;
+     const versionRow = about.querySelector('#set-version-row')!;
+-    expect(versionRow.querySelector('#btn-settings-version')?.textContent).toBe('Version 1.0.1 (1)');
++    expect(versionRow.querySelector('#btn-settings-version')?.textContent).toBe('Version 1.0.2 (1)');
+     expect(versionRow.querySelector('#btn-settings-version')?.tagName).toBe('SPAN');
+     expect(versionRow.querySelector('button, a, .set-chevron')).toBeNull();
+     expect(versionRow.getAttribute('role')).toBeNull();
+@@ -543,7 +543,7 @@ describe('settings screen: interactive behaviour', () => {
+     expect(el('screen-settings').dataset.lang).toBe('zh');
+     expect(el('screen-settings').lang).toBe('zh-CN');
+     expect(document.querySelector('.set-title')?.textContent).toBe('设置');
+-    expect(el('btn-settings-version').textContent).toBe('版本 1.0.1 (1)');
++    expect(el('btn-settings-version').textContent).toBe('版本 1.0.2 (1)');
+     expect(el('set-lang-value').textContent).toBe('简体中文');
+     expect(el('link-terms').textContent?.trim()).toBe('使用条款');
+     expect(el('link-privacy').textContent?.trim()).toBe('隐私政策');
+@@ -554,7 +554,7 @@ describe('settings screen: interactive behaviour', () => {
+     el('set-lang-en').click();
+     expect(handlers.onLang).toHaveBeenCalledWith('en');
+     expect(el('screen-settings').dataset.lang).toBe('en');
+-    expect(el('btn-settings-version').textContent).toBe('Version 1.0.1 (1)');
++    expect(el('btn-settings-version').textContent).toBe('Version 1.0.2 (1)');
+   });
+ 
+   it('re-arms Settings status lines only while the screen is shown', () => {
+diff --git a/codemagic.yaml b/codemagic.yaml
+--- a/codemagic.yaml
++++ b/codemagic.yaml
+@@ -31,7 +31,7 @@ workflows:
+         # The one value to edit if the App Store bundle ID changes.
+         CAPACITOR_APP_ID: "com.rigbyplayz.neondodge"
+         # Editable marketing version.
+-        IOS_MARKETING_VERSION: "1.0.1"
++        IOS_MARKETING_VERSION: "1.0.2"
+         # Manual build number value, checked by npm run ios:precheck. The
+         # build step fails when APP_STORE_APPLE_ID is not set. Put
+         # APP_STORE_APPLE_ID in the ios_signing variable group (App Store
